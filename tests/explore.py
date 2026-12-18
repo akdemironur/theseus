@@ -36,6 +36,13 @@ def main():
     report("examples/replacement.cpp", {42})
     report("examples/class_replacement.cpp", {42})
     report("examples/class_reference.cpp", {42})
+    report("examples/class_member_replacement.cpp", {42})
+    report("tests/class_member_throw.cpp", {42})
+    assert run(0, "--all", "tests/class_member_gap.cpp") == [
+        "complete", "ub tests/class_member_gap.cpp:13:20: object outside its lifetime"]
+    for name, reason in [("noexcept", "a non-throwing function"), ("terminate", "cleanup during unwinding")]:
+        assert run(0, "--all", f"tests/class_member_{name}.cpp") == [
+            "complete", f"terminate exception escaped {reason}"]
     report("examples/class_order.cpp", {34, 65})
     report("tests/class_copy_order.cpp", {7, 42})
     report("tests/class_reference_nested.cpp", {42})

@@ -15,7 +15,7 @@ EXAMPLES = {
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "default_cells": 42, "class_replacement": 42, "class_reference": 42,
-    "class_order": 34,
+    "class_order": 34, "class_member_replacement": 42,
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
@@ -188,6 +188,18 @@ def main():
     pending = check("tests/class_reference_pending.cpp", 2,
                     "tests/class_reference_pending.cpp:12:17: invalid class lifetime transition", "--trace")
     assert pending.stderr.count("rule placeClass\n") == 2 and "rule commitClass" not in pending.stderr
+    tree = check("examples/class_member_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert [r for r in tree if r.endswith("Class") or r == "rule catchException"] == [
+        "rule endClass", "rule retireClass", "rule finishClass", "rule placeClass",
+        "rule retireClass", "rule finishClass", "rule catchException", "rule placeClass", "rule commitClass"]
+    throwing = check("tests/class_member_throw.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert [r for r in throwing if r.endswith("Class") or r in ("rule throwValue", "rule catchException")] == [
+        "rule endClass", "rule retireClass", "rule throwValue", "rule finishClass",
+        "rule catchException", "rule placeClass", "rule commitClass"]
+    check("tests/class_member_gap.cpp", 3, "tests/class_member_gap.cpp:13:20: object outside its lifetime")
+    for name, reason in [("noexcept", "a non-throwing function"), ("terminate", "cleanup during unwinding")]:
+        trace = check(f"tests/class_member_{name}.cpp", 5, f"exception escaped {reason}", "--trace").stderr
+        assert "rule finishClass" in trace and "rule catchException" not in trace
     rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
     assert rebuilt.count("rule beginCtor") == 3

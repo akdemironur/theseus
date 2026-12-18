@@ -1921,6 +1921,39 @@ fn class_reference_diagnostics() {
     check_ub_sources(class_placement::reference_invalid());
 }
 
+#[path = "differential/class_member_placement.rs"]
+mod class_member_placement;
+
+checked_inputs!(
+    class_member_domain,
+    class_member_inputs,
+    class_member_generator,
+    class_member_placement::SHAPES,
+    "class member placement"
+);
+
+#[test]
+fn class_member_replacement() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("class_member_replacement", 64),
+        class_member_inputs(),
+        |(kind, a, k, explicit)| {
+            let (source, expected) = class_member_placement::replacement(kind, a, k, explicit);
+            runner.compare_all(
+                &format!("class member placement {kind}"),
+                &source,
+                &[expected],
+            );
+        },
+    ));
+}
+
+#[test]
+fn class_member_diagnostics() {
+    check_ub_sources(class_member_placement::invalid());
+}
+
 #[path = "differential/class_exceptions.rs"]
 mod class_exceptions;
 
