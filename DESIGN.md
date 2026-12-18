@@ -505,6 +505,26 @@ does not infer those hypotheses for every reachable state. A separate
 model of stale aliases would be necessary before admitting nontransparent
 replacement.
 
+### Is a default-initialized replacement readable?
+
+N4861 [[expr.new]/22.1](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22.1)
+and [[dcl.init]/7.3](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#7.3)
+require default initialization when the new-initializer is absent.
+For `int` this starts a lifetime without supplying a value.
+[[basic.indet]/1–2](https://timsong-cpp.github.io/cppwp/n4861/basic.indet)
+governs a subsequent read. [CWG 1997](https://cplusplus.github.io/CWG/issues/1997.html)
+discusses whether a previous value could survive reuse. Under our
+CWG 2721 interpretation it belongs to the ended object. We do not
+generalize this choice to byte buffers or later editions.
+
+Following the [typed translation boundary](docs/Frontend.md#what-reaches-lean-from-standard-headers),
+the reader represents omission separately from an explicit zero.
+The `Placement.vacuous` rule has no operand that can throw. It schedules
+ordinary scalar initialization with the indeterminate marker and then
+pushes the pointer. `placement_default` proves this three-step path from
+successful reservation. `Memory.default_replacement_alias` proves that
+an old binding can supply the first value without changing the generation.
+
 ## What starts the lifetime of a union member?
 
 How can the same storage keep its owner and acquire a different scalar

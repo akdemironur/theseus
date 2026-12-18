@@ -1875,3 +1875,26 @@ reserved in this model. Reproduce the seeded property and diagnostics with
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture
 ```
+
+## D56 · Placement without an initializer
+
+In [the control](examples/placement_default.cpp) a reference assigns
+40 after `::new (&x) int`. A later `::new (&x) int()` supplies zero.
+Lean at `c128990` rejected the first placement with “expected a
+placement argument and initializer”. Clang emits just one child and
+no initializer style. This was a translation coverage exclusion. Both
+Lean modes now give 42, matching GCC 15.2.0 and Clang 22.1.2 on x86-64
+Linux at `-O0` and `-O2` with `-std=c++20 -pedantic-errors -ffp-contract=off`.
+
+N4861 [[expr.new]/22.1](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22.1)
+and [[basic.indet]/1–2](https://timsong-cpp.github.io/cppwp/n4861/basic.indet)
+support a live, indeterminate object. See [the treatment of prior
+contents](DESIGN.md#is-a-default-initialized-replacement-readable).
+The [early read](tests/placement_indeterminate.cpp) is checked only in Lean.
+
+The unseeded sweep used all 34 shapes, both settings for explicit
+lifetime end and input pairs (0,0), (39,2), (58,6) and (63,8).
+The old CLI excluded 64 of 272 defined cases. All now pass both Lean
+modes. GCC and Clang agreed in 1,088 runs with the same optimization
+levels and `-std=c++20 -pedantic-errors`. The D55 command replays the
+expanded property and its 20 separate diagnostics.

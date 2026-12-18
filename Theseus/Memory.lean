@@ -1708,13 +1708,16 @@ theorem reserveLocal_preserves {m m' : Memory} {x : Param} {a : Addr}
   cases h
   simp [Array.getElem?_push, old, Nat.ne_of_lt old]
 
-/-- A successful scalar initialization preserves names, ownership and
-    address identity. It changes only the targeted cell and cannot repeat. -/
-theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
-    (h : m.initScalar a v = .ok m') (determinate : v ≠ .uninit) :
+/-- [basic.life]/1. Both explicit and vacuous initialization start the
+    lifetime and preserve the frame. Only the former supplies a value. -/
+theorem initScalar_effect {m m' : Memory} {a : Addr} {v : Value}
+    (h : m.initScalar a v = .ok m') :
     m.phaseAt a.block = some .reserved ∧ m'.phaseAt a.block = some .live ∧
     m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size ∧
-    m'.address (.loc a) = m.address (.loc a) ∧ m'.load (.loc a) = .ok v ∧
+    m'.address (.loc a) = m.address (.loc a) ∧
+    m'.load (.loc a) = (match (generalizing := false) v with
+      | .uninit => .error (.ub "read of indeterminate value")
+      | x => .ok x) ∧
     (∀ w, m'.initScalar a w = .error (.unsupported "invalid scalar initialization")) ∧
     ∀ j, j ≠ a.block → m'.blocks[j]? = m.blocks[j]? := by
   by_cases hz : a.block = 0
@@ -1735,6 +1738,44 @@ theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
           hz, get, bound, ready, Bind.bind, Except.bind, Std.TreeMap.getD_insert_self]
         exact ⟨fun _ => rfl, fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩
       · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
+
+/-- A successful scalar initialization preserves names, ownership and
+    address identity. It changes only the targeted cell and cannot repeat. -/
+theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
+    (h : m.initScalar a v = .ok m') (determinate : v ≠ .uninit) :
+    m.phaseAt a.block = some .reserved ∧ m'.phaseAt a.block = some .live ∧
+    m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size ∧
+    m'.address (.loc a) = m.address (.loc a) ∧ m'.load (.loc a) = .ok v ∧
+    (∀ w, m'.initScalar a w = .error (.unsupported "invalid scalar initialization")) ∧
+    ∀ j, j ≠ a.block → m'.blocks[j]? = m.blocks[j]? := by
+  cases v <;> first | exact initScalar_effect h | contradiction
+
+/-- [dcl.init]/7.3, [basic.indet]/1–2. A default-initialized scalar is
+    live and addressable. Reading its indeterminate value is a distinct
+    fault from accessing storage outside the object's lifetime. -/
+theorem initScalar_uninit {m m' : Memory} {a : Addr}
+    (h : m.initScalar a .uninit = .ok m') :
+    m.phaseAt a.block = some .reserved ∧ m'.phaseAt a.block = some .live ∧
+    m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size ∧
+    m'.address (.loc a) = m.address (.loc a) ∧
+    m'.load (.loc a) = .error (.ub "read of indeterminate value") ∧
+    (∀ w, m'.initScalar a w = .error (.unsupported "invalid scalar initialization")) ∧
+    ∀ j, j ≠ a.block → m'.blocks[j]? = m.blocks[j]? :=
+  initScalar_effect h
+
+/-- An ordinary write to a complete live scalar does not read the old
+    contents. This includes the first store after vacuous initialization. -/
+theorem writeScalar_ready {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (nz : a.block ≠ 0)
+    (start : a.index = 0) (size : b.size = 1) (single : b.scalarPrefix = none)
+    (direct : b.arraySite = none) (live : b.phase = .live) (v : Value) :
+    let out := {m with
+      blocks := m.blocks.setIfInBounds a.block (some {b with cells := b.cells.insert 0 v})}
+    m.write (.loc a) v = .ok out ∧ out.address (.loc a) = .ok (.ptr a) := by
+  obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
+  simp [write, address, element, storageAt, accessFault, cellPhase, get, nz, start, size,
+    single, direct, live, bound, Bind.bind, Except.bind]
+  rfl
 
 /-- The gap before initialization, including a reuse interval, permits
     address formation but no load or store of this scalar. -/

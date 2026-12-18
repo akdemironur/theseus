@@ -514,7 +514,7 @@ def replacedInt (restore : Bool) : Program :=
   let before := [Stmt.decl ⟨"x", .int, false⟩ (literal 7),
     .decl ⟨"alias", .int, true⟩ (var "x"), .eval (.endInt unit "x")]
   let replacements := if restore then
-    [Stmt.eval (.place ptr "x" (literal 40)), .eval (.place ptr "x" (literal 42))] else []
+    [Stmt.eval (.place ptr "x" (some (literal 40))), .eval (.place ptr "x" (some (literal 42)))] else []
   programWith (before ++ replacements ++ [.ret (some (read "alias"))])
 
 theorem replacement42 : OutcomeOf (replacedInt true) (.normal 42) :=
@@ -532,7 +532,7 @@ def placementRetry (retry : Bool) : Program :=
   let fail := Expr.raise {intInfo with ty := .void} (some (literal 34))
   let init := Expr.binary intInfo "," (.unary locInfo "++" false (var "n"))
     (.binary intInfo "," fail (literal 0))
-  let replacement := Expr.place ptr "x" (add (add (read "saved") (read "i")) (read "n"))
+  let replacement := Expr.place ptr "x" (some (add (add (read "saved") (read "i")) (read "n")))
   let result := if retry then
       Expr.cast intInfo "LValueToRValue" (.unary locInfo "*" false replacement)
     else read "x"
@@ -540,7 +540,7 @@ def placementRetry (retry : Bool) : Program :=
     .decl ⟨"x", .int, false⟩ (literal 7),
     .decl ⟨"saved", .int, false⟩ (read "x"),
     .decl ⟨"n", .int, false⟩ (literal 0),
-    .attempt (.block [.eval (.place ptr "x" init)])
+    .attempt (.block [.eval (.place ptr "x" (some init))])
       [(some ⟨"i", .int, false⟩, .block [.ret (some result)])],
     .ret (some (literal 1))]
 
@@ -556,11 +556,29 @@ theorem failedPlacement : OutcomeOf (placementRetry false)
 def placementRead : Program :=
   let ptr := {intInfo with ty := Ty.ptr .int}
   programWith [.decl ⟨"x", .int, false⟩ (literal 42),
-    .decl ⟨"ref", .int, true⟩ (var "x"), .eval (.place ptr "x" (read "ref"))]
+    .decl ⟨"ref", .int, true⟩ (var "x"), .eval (.place ptr "x" (some (read "ref")))]
 
 theorem placementReadUB : OutcomeOf placementRead
     (.fault (.ub "example: object outside its lifetime")) :=
   initial_sound (fuel := 48) (by decide +kernel)
+
+/-- [expr.new]/22.1. A reference bound to the original object can
+    supply the first value of its transparently replacing successor. -/
+def defaultPlacement (write : Bool) : Program :=
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let start := [Stmt.decl ⟨"x", .int, false⟩ (literal 7),
+    .decl ⟨"alias", .int, true⟩ (var "x"),
+    .decl ⟨"p", ptr.ty, false⟩ (.place ptr "x" none)]
+  let first := if write then [Stmt.eval (.binary locInfo "=" (var "alias") (literal 42))] else []
+  let p := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "p")
+  programWith (start ++ first ++ [.ret (some (.cast intInfo "LValueToRValue" (.unary locInfo "*" false p)))])
+
+theorem defaultPlacement42 : OutcomeOf (defaultPlacement true) (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem defaultPlacementUB : OutcomeOf (defaultPlacement false)
+    (.fault (.ub "example: read of indeterminate value")) :=
+  initial_sound (fuel := 64) (by decide +kernel)
 
 /-- Change a field through the first handler. Rethrowing into an outer
     reference handler must expose the same live exception object. -/

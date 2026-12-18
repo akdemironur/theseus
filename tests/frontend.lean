@@ -350,29 +350,35 @@ private def placed (body : String) := "#include <new>\nint main(){" ++ body ++ "
 
 private def placementPlans : IO Unit := do
   let p ← IO.ofExcept (← read (placed "using I=int;int x=1;x.~I();::new (&x) int{42};return x;"))
-  let [_, .seq [.decl x _], .eval (.endInt d a), .eval (.place n b (.lit v 42)), .ret _] ← body p
+  let [_, .seq [.decl x _], .eval (.endInt d a), .eval (.place n b (some (.lit v 42))), .ret _] ← body p
     | throw (IO.userError "expected scalar destruction and placement construction")
   expect (x.id == a && a == b && d.ty == .void && n.ty == .ptr .int &&
     v.ty == .int && v.cat == .prvalue && d.cat == .prvalue && n.cat == .prvalue && n.atLoc.contains ":2:")
     "placement destination, location or result type"
   let p ← IO.ofExcept (← read (placed ("int x=3;::new (&x) int(42u);::new (&x) int{42u};" ++
     "::new (&x) int{};::new (&x) int();::new (&x) int(x);")))
-  let [.seq [.decl x _], .eval (.place _ a (.cast i "IntegralCast" (.lit u 42))),
-       .eval (.place _ b (.cast j "IntegralCast" (.lit w 42))),
-       .eval (.place _ c (.lit _ 0)), .eval (.place _ d (.lit _ 0)),
-       .eval (.place _ e (.cast k "LValueToRValue" (.var _ f)))] ← body p
+  let [.seq [.decl x _], .eval (.place _ a (some (.cast i "IntegralCast" (.lit u 42)))),
+       .eval (.place _ b (some (.cast j "IntegralCast" (.lit w 42)))),
+       .eval (.place _ c (some (.lit _ 0))), .eval (.place _ d (some (.lit _ 0))),
+       .eval (.place _ e (some (.cast k "LValueToRValue" (.var _ f))))] ← body p
     | throw (IO.userError "missing placement conversion, zero initialization or load")
   expect ([a,b,c,d,e,f].all (· == x.id) && u.ty == .uint && w.ty == .uint &&
     [i,j,k].all fun info => info.ty == .int && info.cat == .prvalue)
     "placement conversion or target mismatch"
   let p ← IO.ofExcept (← read (placed "int x=3;int n=0;::new (&x) int{true?(++n,41):throw 2};"))
-  let [.seq [.decl x _], .seq [.decl n _], .eval (.place _ dst (.cond i _
+  let [.seq [.decl x _], .seq [.decl n _], .eval (.place _ dst (some (.cond i _
         (.binary _ "," (.unary _ "++" false (.var _ side)) (.lit _ 41))
-        (.raise _ (some (.lit _ 2)))))] ← body p
+        (.raise _ (some (.lit _ 2))))))] ← body p
     | throw (IO.userError "placement must retain the conditional, comma and throwing arm")
   expect (dst == x.id && side == n.id && i.ty == .int && i.cat == .prvalue)
     "placement initializer lost its operand or result type"
+  let p ← IO.ofExcept (← read (placed "int x=3;::new (&x) int;"))
+  let [.seq [.decl x _], .eval (.place i id none)] ← body p
+    | throw (IO.userError "bare placement must not synthesize a zero initializer")
+  expect (id == x.id && i.ty == .ptr .int && i.cat == .prvalue)
+    "bare placement destination or pointer result"
   for src in [placed "int x=*::new (&x) int(42);return x;",
+              placed "int x=(::new (&x) int,42);return x;",
               "int main(){using I=int;int x=3;x.~I();x.~I();}"] do
     let .fault (.unsupported msg) ← probe src
       | throw (IO.userError s!"expected an inactive destination in {src}")
@@ -575,6 +581,7 @@ private def beforeLifetimeCases := [
   placed "int x=3;int& r=x;::new (&x) int((r=42,0));",
   placed "int x=3;try{::new (&x) int(false?1:throw 2);}catch(int){return x;}return 0;",
   placed "int x=3;int* p=&x;try{::new (&x) int((throw 2,0));}catch(int){return *p;}return 0;",
+  placed "using I=int;int x=3;int* p=::new (&x) int;x.~I();return *p;",
   "int main(){int x=x;return x;}",
   "int main(){int* p=p;return p==nullptr;}",
   "struct E{int n;};int main(){E e{e.n};return e.n;}",
@@ -585,6 +592,14 @@ private def beforeLifetimeCases := [
   "struct E{int n;E(int i):n(i){}};int main(){E a[2]{a[1].n,42};return a[0].n;}"]
 
 private def indeterminateCases := [
+  -- A bare placement has completed, so the first read fails for its
+  -- indeterminate value, independently of any value in the former object.
+  placed "int x=42;::new (&x) int;return x;",
+  placed "int x=42;int* p=&x;::new (&x) int;return *p;",
+  placed "int x=42;int& r=x;::new (&x) int;return r;",
+  placed "int x=42;int* p=::new (&x) int;return *p;",
+  placed "int x=42;::new (&x) int;++x;return x;",
+  placed "int x=0;::new (&x) int(42);::new (&x) int;return x;",
   "int main(){int x;return x;}",
   "int main(){int* p;return p==nullptr;}",
   "int main(){double a[3];a[0]=1.5;return int(a[1]);}",
@@ -602,6 +617,15 @@ private def localCases : List (String × Int) := [
   (placed ("using I=int;int x=1;int* p=&x;int& r=x;x.~I();if(&r!=p)return 0;" ++
     "int* q=::new (&x) int{42};return q==p && x==*q?r:0;"), 42),
   (placed "int x;int* p=::new (&x) int(42);return *p;", 42),
+  (placed "int x=3;::new (&x) int;x=42;return x;", 42),
+  (placed "int x;*::new (&x) int=42;return x;", 42),
+  (placed ("int x=3;int* p=&x;int& r=x;int* q=::new (&x) int;" ++
+    "if(p!=q || &r!=q)return 0;*p=42;return r;"), 42),
+  (placed "using I=int;int x=3;int& r=x;x.~I();int* p=::new (&x) int;r=42;return *p;", 42),
+  (placed "int x=3;::new (&x) int;::new (&x) int{};return x;", 0),
+  (placed "int x=3;::new (&x) int;::new (&x) int();return x;", 0),
+  (placed ("int x=3;try{::new (&x) int((throw 42,0));}" ++
+    "catch(int n){int* p=::new (&x) int;*p=n;}return x;"), 42),
   (placed "int x=3;int& r=x;{::new (&x) int();}return r+42;", 42),
   (placed "using I=int;int x=3;return (x.~I(),::new (&x) int{},x+42);", 42),
   (placed "int x=1;int& r=x;{int x=5;::new (&x) int(41);r+=x;}return x;", 42),
@@ -964,7 +988,13 @@ private def failures := [
   (placed "int* p=::new (std::nothrow) int(42);", "global ::new"),
   (placed "int x=3;::new (&x) const int(42);", "global ::new"),
   (placed "int x=3;::new (&x) int[1]{42};", "global ::new"),
-  (placed "int x=3;::new (&x) int;", "placement argument and initializer"),
+  (placed "int x=3;new (&x) int;", "global ::new"),
+  (placed "int x=3;::new (&x) int[1];", "global ::new"),
+  (placed "int x=3;::new (&x) unsigned;", "global ::new"),
+  (placed "int x=3;int* p=&x;::new (p) int;", "address of a direct int"),
+  (placed "int x=3;int& r=x;::new (&r) int;", "direct mutable automatic int"),
+  (placed "int x[1]{};::new (&x[0]) int;", "direct mutable automatic int"),
+  (placed "int x=3;return x+(::new (&x) int,1);", "unsequenced"),
   (placed "int x=3;int n=1;::new (&x) int(++n+n);", "unsequenced"),
   (placed "int x=3;(void)sizeof(::new (&x) int(++x));", "UnaryExprOrTypeTraitExpr"),
   (placed "int x=3;(void)noexcept(::new (&x) int(++x));", "CXXNoexceptExpr"),
@@ -1087,4 +1117,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 33 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 34 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

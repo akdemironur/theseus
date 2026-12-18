@@ -1,8 +1,8 @@
-// N4861 [basic.life]/5–8, [expr.call]/5, [expr.new]/23,25, [new.delete.placement].
+// N4861 [basic.life]/1,5–8, [expr.call]/5, [expr.new]/22–25, [new.delete.placement].
 // Each placement exactly overlays a complete mutable int with another int.
 // CWG 2721 places storage reuse before evaluation of the initializer.
 // Defined cases read only independent objects during that interval.
-pub const SHAPES: u8 = 26;
+pub const SHAPES: u8 = 34;
 
 fn main_body(body: &str) -> String {
     format!("#include <new>\nint main() {{\n  using I = int;\n  {body}\n}}")
@@ -195,9 +195,72 @@ pub fn placement(kind: u8, a: u8, k: u8, explicit: bool) -> (String, u8) {
             ),
             b + step + 2,
         ),
+        // [expr.new]/22.1, [dcl.init]/7.3, [basic.indet]/1–2. An omitted
+        // initializer starts a lifetime. The first assignment supplies
+        // the value, whether through the name, an alias or the result.
+        26 => (
+            format!(
+                "int* p = &x; {end}int* q = ::new (&x) int;
+  if (q != p) return 0;
+  x = {b}; return *q + 1;"
+            ),
+            b + 1,
+        ),
+        27 => (
+            format!("int& r = x; {end}int* q = ::new (&x) int; r = {b}; return *q + 1;"),
+            b + 1,
+        ),
+        28 => (
+            format!("int* p = &x; int& r = x; {end}::new (&x) int; *p = {c}; return r + 1;"),
+            c + 1,
+        ),
+        29 => (
+            format!("int* p = &x; {end}int* q = ::new (&x) int; *q = {b}; return *p + {step};"),
+            b + step,
+        ),
+        // The next replacement value-initializes the same storage. Its
+        // zero must be observable even through the preceding pointer.
+        30 => {
+            let zero = if explicit { "int()" } else { "int{}" };
+            (
+                format!(
+                    "{end}int* p = ::new (&x) int; *p = {};
+  if (x != {}) return 0;
+  ::new (&x) {zero}; return *p + {step};",
+                    b + 1,
+                    b + 1
+                ),
+                step,
+            )
+        }
+        // A scalar may end without ever receiving a value.
+        31 => (
+            format!(
+                "{end}int* p = ::new (&x) int; x.~I();
+  ::new (&x) int({c}); return *p + 1;"
+            ),
+            c + 1,
+        ),
+        32 => (
+            format!(
+                "{end}try {{ ::new (&x) int((throw {c}, {b})); return 0; }}
+  catch (int code) {{
+    if (code != {c}) return 0;
+    int* q = ::new (&x) int; *q = code + {step}; return *q;
+  }}"
+            ),
+            c + step,
+        ),
+        33 => (
+            format!(
+                "{end}int* p = ::new (&x) int; *p = {b}; int saved = *p;
+  int* q = ::new (&x) int; *p = saved + {step}; return *q;"
+            ),
+            b + step,
+        ),
         _ => unreachable!(),
     };
-    let decl = if kind == 12 {
+    let decl = if matches!(kind, 12 | 29) {
         "int x;".to_string()
     } else {
         format!("int x = {a};")
@@ -228,5 +291,21 @@ pub fn invalid() -> Vec<(String, &'static str)> {
     ]
     .into_iter()
     .map(|body| (main_body(body), "outside its lifetime"))
+    // These reads reach a live int. A previous generation's value
+    // cannot substitute for the missing first write.
+    .chain(
+        [
+            "int x = 1; ::new (&x) int; return x;",
+            "int x = 1; int& r = x; x.~I(); ::new (&x) int; return r;",
+            "int x = 1; int* p = &x; ::new (&x) int; return *p;",
+            "int x = 1; int* q = ::new (&x) int; return *q;",
+            "int x = 1; ::new (&x) int; x += 1; return 0;",
+            "int x = 1; int* p = ::new (&x) int{}; ::new (&x) int; return *p;",
+            "int x = 1; try { ::new (&x) int((throw 7, 2)); }
+  catch (int) { int* q = ::new (&x) int; return *q; } return 0;",
+        ]
+        .into_iter()
+        .map(|body| (main_body(body), "read of indeterminate value")),
+    )
     .collect()
 }

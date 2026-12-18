@@ -23,6 +23,7 @@ lake build
 .lake/build/bin/theseus examples/retained_address.cpp # ok 42
 .lake/build/bin/theseus examples/replacement.cpp  # ok 42
 .lake/build/bin/theseus examples/placement_retry.cpp # ok 42
+.lake/build/bin/theseus examples/placement_default.cpp # ok 42
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/paren_array.cpp  # ok 42

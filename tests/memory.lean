@@ -987,6 +987,27 @@ private def withInt (check : Memory → Addr → Except Fault α) : Except Fault
   let ptr ← live.leave.toPointer token (some .int)
   return ptr == .ptr a && (← live.leave.load (← live.leave.lookup "ref")) == .num 42 &&
     unsupported (live.changeScalar "ref" .reuse) && ub (live.leave.leave.deref ptr))
+-- Vacuous initialization permits an ordinary first write. Access to a
+-- reserved slot and an early read of its live successor fail distinctly.
+#guard expect true (withInt fun m a => do
+  let m ← m.bind "ref" true (.loc a)
+  let (mid, p) ← m.changeScalar "x" .reuse
+  let live ← mid.initScalar p .uninit
+  let .error (.ub "object outside its lifetime") := mid.load (.loc a) | return false
+  let .error (.ub "read of indeterminate value") := live.load (.loc a) | return false
+  let after ← live.write (← live.lookup "ref") (.num 42)
+  return live.liveScalar? "x" == some (a, 1) && after.liveScalar? "x" == some (a, 1) &&
+    (← after.load (.loc p)) == .num 42 && unsupported (after.initScalar a (.num 9)) &&
+    ub (after.leave.deref (.ptr p)))
+#guard expect true (withInt fun m a => do
+  let (mid, _) ← m.changeScalar "x" .reuse
+  let gap ← mid.cancelPlacement "x" a
+  let (again, p) ← gap.changeScalar "x" .reuse
+  let live ← again.initScalar p .uninit
+  let (ended, _) ← live.changeScalar "x" .destroy
+  return live.liveScalar? "x" == some (a, 2) && unsupported (live.cancelPlacement "x" p) &&
+    ended.liveScalar? "x" == none && ub (ended.write (.loc a) (.num 1)))
+
 -- Cancellation never revives the old generation or substitutes an alias
 -- for the declaration that owns the slot. A retry has its own generation.
 #guard expect true (withInt fun m a => do

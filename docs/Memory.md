@@ -270,6 +270,13 @@ and [[basic.life]/5–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#5)
 | Complete `int(41)` | live | 2 | 41 |
 | Leave the declaring scope | released slot | absent | UB |
 
+With [no initializer](../examples/placement_default.cpp),
+`::new (&x) int` completes a new lifetime. The value is indeterminate
+until a first assignment. An [early read](../tests/placement_indeterminate.cpp)
+therefore fails for a different reason than a load during reservation.
+An old reference may write the first value and a new pointer can read it.
+Both `int()` and `int{}` instead supply zero at completion.
+
 In [the retry example](../examples/placement_retry.cpp) generation 1
 fails after incrementing a counter. The old value is already gone.
 The pending commit becomes a cancellation, leaving the slot in the
@@ -530,6 +537,7 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `Memory.reserveLocal_spec` | A new non-null slot is named and addressable, and rejects reads and assignments. |
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
+| `Memory.initScalar_effect`, `Memory.initScalar_uninit`, `Memory.writeScalar_ready` | Vacuous completion makes a scalar live and writable. A read still requires a determinate value. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
 | `completed_iff`, `transfer_spec` | A completed result has a scoped cleanup. Transfer removes that registration and preserves every other block. |
@@ -538,6 +546,7 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `changeScalar_spec`, `changeScalar_gap` | The slot remains allocated. Its old payload is cleared and access is forbidden until initialization. |
 | `transparent_replacement`, `generation_succ`, `no_revival` | Successful initialization retains the same address. Bindings and other slots are preserved. A released slot cannot be reused. |
 | `placement_iff`, `placementAbort_iff`, `cancelPlacement_iff` | Starting and cancelling placement agree with the independent rules in both directions. |
+| `placement_default`, `Memory.default_replacement`, `Memory.liveScalar_write`, `Memory.default_replacement_alias` | Default placement advances the generation once. An ordinary write through the original binding preserves it. |
 | `placement_gap`, `placement_publish`, `placement_unwind` | Evaluation starts in the lifetime gap. A successful store precedes the result pointer. Exceptional cleanup propagates the same exception. |
 | `cancelPlacement_spec`, `cancelPlacement_gap`, `cancelPlacement_alias`, `reuse_cancelPlacement`, `cancelPlacement_reuse` | Cancellation preserves the address, retires the attempt and permits retry with a fresh generation. |
 | `arrayAddress_extent` | First successful address-of for a non-row complete array installs an extent-one view and preserves its original element extent. |

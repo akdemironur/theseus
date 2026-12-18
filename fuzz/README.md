@@ -57,7 +57,7 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 ## Properties and limits
 
 A clean default run checks 2,216 generated programs and 53 fixed cases,
-for 2,269 defined cases and 9,076 native executions. It also checks 144 separate
+for 2,269 defined cases and 9,076 native executions. It also checks 151 separate
 undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
 and the explicitly invoked compiler reproductions. There are 123 ordinary Rust
@@ -128,7 +128,7 @@ tests and 66 ignored tests, including the 38 macro checks above.
 | `scalar_replacement` | 64 + 1 fixed | Repeated placement, pseudo-destruction, aliases, shadowing, evaluated initializers, failure and retry |
 | `union_lifetimes` | 64 + 3 fixed | Default, empty, positional and designated lists, same and different active members, exceptions before and after assignment |
 | `union_diagnostics` | 10 fixed | Lean-only premature and inactive reads, including a failed switch |
-| `placement_diagnostics` | 13 fixed | Lean-only access during placement, after failure, lifetime end or storage release |
+| `placement_diagnostics` | 20 fixed | Lean-only access during placement, after failure or lifetime end, and reads before a first write |
 | `whole_array_comparisons` | 64 | Exact outcome sets for whole-array addresses, ordinary and heap rows, references and member layout |
 | `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
 | `retained_diagnostics` | 9 fixed | Lean-only value access, calls, nested member selection, conversions via ended bases and use after storage release |
@@ -287,15 +287,16 @@ address, checks its identity and observes a later mutation. D32 in
 the legal and premature conversions.
 
 The [scalar replacement generator](tests/differential/placement.rs) uses
-a direct mutable local `int`. Its 26 shapes vary aliases, lifetime end,
+a direct mutable local `int`. Its 34 shapes vary aliases, lifetime end,
 conversions, side effects, conditional evaluation and throwing
 initializers. Defined programs read only independent objects during
 the gap. The oracle uses the last completed generation, a saved value
 or a separate counter. Address comparisons check only identity. Every
 draw and the [retry control](../examples/placement_retry.cpp) also
-require an exact singleton in `--all`. Thirteen separate Lean-only
-programs check invalid access, including during initialization and in
-a handler after failure. Reproduce both checks with
+require an exact singleton in `--all`. Eight shapes cover omitted
+initializers, first writes and subsequent replacement. Thirteen
+Lean-only diagnostics cover expired or pending lifetimes. Seven more
+check reads of live, indeterminate replacements. Reproduce both checks with
 
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture

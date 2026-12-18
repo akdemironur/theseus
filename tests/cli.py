@@ -14,7 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
-    "placement_retry": 42,
+    "placement_retry": 42, "placement_default": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "rollback_reference": 42,
@@ -164,6 +164,14 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    bare = check("examples/placement_default.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert bare.count("rule placeDefault") == bare.count("rule place") == 1
+    start = bare.index("rule placeDefault")
+    assert bare[start+1:start+3] == ["rule initLocal", "rule push"]
+    assert bare.count("rule commitPlacement") == 1 and "rule abortPlacement" not in bare
+    empty_read = check("tests/placement_indeterminate.cpp", 3, "read of indeterminate value", "--trace")
+    assert empty_read.stderr.count("rule placeDefault\n") == 1
+    assert "rule commitPlacement" not in empty_read.stderr
     retry = check("examples/placement_retry.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert retry.count("rule place") == 2
     assert retry.count("rule commitPlacement") == retry.count("rule abortPlacement") == 1

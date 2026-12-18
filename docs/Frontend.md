@@ -446,7 +446,7 @@ unrecognized headers are rejected. This path trusts Clang and the selected
 standard headers. It never invokes a native copy of the input program.
 
 For [scalar placement](../examples/replacement.cpp) the reader requires
-an explicit `<new>` include and `::new (&x) int(expr)`, `int{expr}`,
+an explicit `<new>` include and `::new (&x) int`, `int(expr)`, `int{expr}`,
 `int()` or `int{}`. The Clang JSON lists the initializer first. The
 reader checks the global non-allocating new and delete signatures and
 the implicit conversion of `&x` to `void*`. It keeps the destination's
@@ -454,8 +454,10 @@ declaration ID, result type, category, source location and typed
 initializer in `Expr.place`. Conversions, selected branches, side effects
 and [exceptions](../examples/placement_retry.cpp) run after storage
 reuse. The initializer does not extend temporary lifetimes through the
-new-expression. An absent new-initializer and recursive reuse of the
-same pending slot are outside this subset.
+new-expression. An omitted initializer has no `initStyle` and only the
+placement argument. It becomes `none`. Empty parentheses or braces
+carry an explicit initializer and produce zero. Recursive reuse of
+the same pending slot is outside this subset.
 
 The pseudo-destructor call `x.~I()` for a local alias `using I = int`
 needs no header. It becomes `Expr.endInt`. Both operations require a

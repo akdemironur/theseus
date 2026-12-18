@@ -237,7 +237,17 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
       kind free == "FunctionDecl" && str free "name" == "operator delete" &&
       qual free == "void (void *, void *) noexcept" do
     s.reject j "expected global ::new from <new> for one mutable int"
-  let [init, cast] := children j | s.reject j "expected a placement argument and initializer"
+  -- [expr.new]/22.1 and [dcl.init]/7.3. Bare int has no initializer
+  -- and no initStyle key. Both int() and int{} supply a zero value.
+  let (init, cast) ← match (j.getObjVal? "initStyle").toOption, children j with
+    | none, [cast] => pure (none, cast)
+    | some (.str "call"), [e, cast] =>
+      if kind e == "InitListExpr" then s.reject e "unexpected placement initializer list"
+      else pure (some e, cast)
+    | some (.str "list"), [e, cast] =>
+      if kind e != "InitListExpr" then s.reject e "expected a placement initializer list"
+      else pure (some e, cast)
+    | _, _ => s.reject j "unexpected placement arguments or initializer style"
   let targetError := "expected the address of a direct int local in placement new"
   let [addr] := children cast | s.reject cast targetError
   let [x] := children addr | s.reject addr targetError
@@ -245,10 +255,11 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
       qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
       qual addr == "int *" do s.reject cast targetError
   let id ← intTarget s idx x
+  let some init := init | return .place i id none
   let value ← sub init
   unless qual init == "int" && value.info.ty == .int && value.info.cat == .prvalue do
     s.reject init "placement new requires an int prvalue initializer"
-  return .place i id value
+  return .place i id (some value)
 
 structure UnionAccess where
   owner : String

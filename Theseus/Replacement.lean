@@ -130,14 +130,21 @@ def liveScalar? (m : Memory) (id : String) : Option (Addr × Nat) := do
   let (a, b) ← m.intSlot? id
   if b.phase = .live then some (a, b.generation) else none
 
-private theorem clear_slot {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat) :
-    let next := {b with phase := p, generation := g, cells := ∅, fill := .uninit}
+private theorem update_slot {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat)
+    (cells : Std.TreeMap Nat Value) (fill : Value) :
+    let next := {b with phase := p, generation := g, cells, fill}
     let out := {m with blocks := m.blocks.setIfInBounds a.block (some next)}
     IntSlot out id a next ∧ SlotFrame m out a := by
   have bound := (Array.getElem?_eq_some_iff.mp slot.block).choose
   exact ⟨⟨slot.runtime, slot.name, slot.nonnull, slot.start, by simp [bound],
     slot.owner, slot.kind, slot.whole, slot.scalar, slot.direct, slot.size, slot.type⟩,
     ⟨rfl, by simp, fun j hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩⟩
+
+private theorem clear_slot {id : String} (slot : IntSlot m id a b) (p : Phase) (g : Nat) :
+    let next := {b with phase := p, generation := g, cells := ∅, fill := .uninit}
+    let out := {m with blocks := m.blocks.setIfInBounds a.block (some next)}
+    IntSlot out id a next ∧ SlotFrame m out a :=
+  update_slot slot p g ∅ .uninit
 
 theorem changeScalar_spec {id : String} (h : m.changeScalar id action = .ok (out, a)) :
     ∃ b next, IntSlot m id a b ∧ IntSlot out id a next ∧ SlotFrame m out a ∧
@@ -161,6 +168,26 @@ theorem changeScalar_gap {m out : Memory} {id : String} (h : m.changeScalar id a
   exact ⟨by simp [liveScalar?, intSlot_iff.mpr t, dead],
     inactive_scalar t.block t.nonnull t.start t.size t.scalar t.direct dead v⟩
 
+private theorem complete_replacement {id : String}
+    (h : m.changeScalar id .reuse = .ok (mid, a)) (v : Value) :
+    ∃ b out, IntSlot m id a b ∧ mid.initScalar a v = .ok out ∧
+      out.liveScalar? id = some (a, b.generation + 1) ∧
+      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
+      out.load (.loc a) = (match v with
+        | .uninit => .error (.ub "read of indeterminate value")
+        | x => .ok x) := by
+  obtain ⟨b, next, before, slot, frame, phase, gen, _⟩ := changeScalar_spec h
+  obtain ⟨out, init, stored⟩ := initScalar_ready slot.block slot.nonnull slot.start
+    slot.size slot.scalar phase v
+  obtain ⟨_, _, scopes, size, addr, value, _, other⟩ := initScalar_effect init
+  have preserved : SlotFrame mid out a := ⟨scopes, size, other⟩
+  have live : IntSlot out id a {next with phase := .live, cells := next.cells.insert 0 v} :=
+    ⟨by simpa [inConstant, constantFloor, scopes] using slot.runtime,
+      (preserved.lookup id).trans slot.name, slot.nonnull, slot.start, stored, slot.owner,
+      slot.kind, slot.whole, slot.scalar, slot.direct, slot.size, slot.type⟩
+  exact ⟨b, out, before, init, by simp [liveScalar?, intSlot_iff.mpr live, gen],
+    frame.trans preserved, addr.trans (changeScalar_gap h .unit).2.1, value⟩
+
 /-- A successful reservation admits initialization with any supplied integer.
     The new live object has the old address and a strictly later generation.
     All existing names continue to resolve as before, and a read through
@@ -170,18 +197,54 @@ theorem transparent_replacement {id : String}
     ∃ b out, IntSlot m id a b ∧ mid.initScalar a (.num n) = .ok out ∧
       out.liveScalar? id = some (a, b.generation + 1) ∧
       SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
+      out.load (.loc a) = .ok (.num n) :=
+  complete_replacement h (.num n)
+
+/-- [expr.new]/22.1, [dcl.init]/7.3, [basic.indet]/1–2. With no initializer,
+    the new int is live but indeterminate. Reuse ended the old lifetime
+    before initialization (CWG 2721, see also the discussion in CWG 1997). -/
+theorem default_replacement {id : String}
+    (h : m.changeScalar id .reuse = .ok (mid, a)) :
+    ∃ b out, IntSlot m id a b ∧ mid.initScalar a .uninit = .ok out ∧
+      out.liveScalar? id = some (a, b.generation + 1) ∧
+      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
+      out.load (.loc a) = .error (.ub "read of indeterminate value") :=
+  complete_replacement h .uninit
+
+/-- An ordinary store supplies a value to a live int without replacing
+    it. There is no premise requiring a determinate previous value. -/
+theorem liveScalar_write {m : Memory} {id : String}
+    (live : m.liveScalar? id = some (a, g)) (n : Int) :
+    ∃ out, m.write (.loc a) (.num n) = .ok out ∧ out.liveScalar? id = some (a, g) ∧
+      SlotFrame m out a ∧ out.address (.loc a) = .ok (.ptr a) ∧
       out.load (.loc a) = .ok (.num n) := by
-  obtain ⟨b, next, before, slot, frame, phase, gen, _⟩ := changeScalar_spec h
-  obtain ⟨out, init, stored⟩ := initScalar_ready slot.block slot.nonnull slot.start
-    slot.size slot.scalar phase (.num n)
-  obtain ⟨_, _, scopes, size, addr, value, _, other⟩ := initScalar_spec init (by simp)
-  have preserved : SlotFrame mid out a := ⟨scopes, size, other⟩
-  have live : IntSlot out id a {next with phase := .live, cells := next.cells.insert 0 (.num n)} :=
-    ⟨by simpa [inConstant, constantFloor, scopes] using slot.runtime,
-      (preserved.lookup id).trans slot.name, slot.nonnull, slot.start, stored, slot.owner,
-      slot.kind, slot.whole, slot.scalar, slot.direct, slot.size, slot.type⟩
-  exact ⟨b, out, before, init, by simp [liveScalar?, intSlot_iff.mpr live, gen],
-    frame.trans preserved, addr.trans (changeScalar_gap h .unit).2.1, value⟩
+  rcases hs : m.intSlot? id with _ | ⟨dest, b⟩ <;> simp [liveScalar?, hs] at live
+  obtain ⟨phase, rfl, rfl⟩ := live
+  have slot := intSlot_iff.mp hs
+  obtain ⟨write, addr⟩ := writeScalar_ready slot.block slot.nonnull slot.start slot.size
+    slot.scalar slot.direct phase (.num n)
+  obtain ⟨after, frame⟩ := update_slot slot b.phase b.generation (b.cells.insert 0 (.num n)) b.fill
+  exact ⟨_, write, by rw [liveScalar?, intSlot_iff.mpr after]; simp [phase], frame, addr,
+    load_write write (by simp)⟩
+
+/-- [basic.life]/8. An old reference names the indeterminate replacement
+    and can supply its first value. The write leaves its generation intact. -/
+theorem default_replacement_alias {m mid out : Memory} {id alias : String}
+    (reserve : m.changeScalar id .reuse = .ok (mid, a))
+    (init : mid.initScalar a .uninit = .ok out)
+    (binding : m.lookup alias = .ok (.loc a)) (n : Int) :
+    out.lookup alias = .ok (.loc a) ∧
+    out.load (.loc a) = .error (.ub "read of indeterminate value") ∧
+    ∃ written, out.write (.loc a) (.num n) = .ok written ∧
+      written.lookup alias = .ok (.loc a) ∧ written.liveScalar? id = out.liveScalar? id ∧
+      SlotFrame m written a ∧ written.load (.loc a) = .ok (.num n) := by
+  obtain ⟨_, _, _, done, live, frame, _, read⟩ := default_replacement reserve
+  rw [init] at done
+  cases done
+  obtain ⟨_, write, same, stable, _, value⟩ := liveScalar_write live n
+  have both := frame.trans stable
+  exact ⟨(frame.lookup alias).trans binding, read, _, write, (both.lookup alias).trans binding,
+    same.trans live.symm, both, value⟩
 
 /-- Replacing a live object directly advances its generation exactly once.
     This law can be applied again to the resulting live object. -/

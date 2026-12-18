@@ -79,7 +79,8 @@ def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Tra
   | .arrayAt i a ix => ("arrayAt", .live (.eval a :: .eval ix :: .arrayAt i a.info.ty :: k) vs m)
   | .recordArray i xs fill => ("recordArray", .live (.startArray i false xs fill :: k) vs m)
   | .unionRead i owner field => ("unionRead", loadUnion i owner field k vs m)
-  | .place i x e => ("place", placementCode i x e k vs m)
+  | .place i x none => ("placeDefault", placementCode i x none k vs m)
+  | .place i x (some e) => ("place", placementCode i x (some e) k vs m)
   | .endInt i id => ("endInt", endIntCode i k vs (m.changeScalar id .destroy))
   | .newObj i none x => ("newObj", .live (newObjectCode i x ++ k) vs m)
   | .newObj i (some n) x => ("newArray", .live (.eval n :: .allocateArray i x :: k) vs m)
@@ -411,7 +412,10 @@ private theorem dispatch_sound :
     case newObj _ n _ => cases n <;> constructor!
     case aggregate => exact .aggregate (aggregateInit_iff.mpr rfl)
     case unionRead => exact .unionRead (unionLoad_iff.mpr rfl)
-    case place => exact .place (placement_iff.mpr rfl)
+    case place _ _ init =>
+      cases init with
+      | none => exact .placeDefault (placement_iff.mpr rfl)
+      | some => exact .place (placement_iff.mpr rfl)
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
@@ -488,6 +492,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case arrayDecl h => cases arrayDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases placement_iff.mp h; exact ⟨_, rfl⟩
+  case placeDefault h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩

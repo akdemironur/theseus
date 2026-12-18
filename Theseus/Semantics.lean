@@ -213,7 +213,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | arrayIndex : Step p mode (.live (.arrayAt i ty :: k) vs m) (Theseus.arrayAt i ty k vs m)
   | recordArray : Step p mode (.live (.eval (.recordArray i xs fill) :: k) vs m)
       (.live (.startArray i false xs fill :: k) vs m)
-  | place : Placement i x e k vs m t → Step p mode (.live (.eval (.place i x e) :: k) vs m) t
+  | place : Placement i x k vs m (some e) t →
+      Step p mode (.live (.eval (.place i x (some e)) :: k) vs m) t
+  | placeDefault : Placement i x k vs m none t →
+      Step p mode (.live (.eval (.place i x none) :: k) vs m) t
   | commitPlacement : Step p mode (.live (.commitPlacement i x a :: k) vs m)
       (.live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) vs m)
   | abortPlacement : PlacementAbort i x a k vs m t →
@@ -405,11 +408,26 @@ inductive Steps (p : Program) (mode : Policy) : Nat → State → State → Prop
 theorem placement_gap {m mid : Memory} {x : String}
     (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
     (mode : Policy) (i : Info) (e : Expr) (k : Code) (vs : Stack) :
-    Step p mode (.live (.eval (.place i x e) :: k) vs m)
+    Step p mode (.live (.eval (.place i x (some e)) :: k) vs m)
       (.live (.eval e :: .commitPlacement i x a :: k) vs mid) ∧
     mid.liveScalar? x = none ∧ mid.load (.loc a) = .error (.ub "object outside its lifetime") := by
   have gap := Memory.changeScalar_gap reserve .unit
   exact ⟨.place (.reserve (Memory.scalarTransition_iff.mpr reserve)), gap.1, gap.2.2.1⟩
+
+/-- [expr.new]/22.1, [basic.indet]/1–2. Vacuous initialization needs
+    no expression evaluation. The published pointer already designates
+    the new live generation. Reading it still requires a first write. -/
+theorem placement_default {m mid : Memory} {x : String}
+    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
+    (mode : Policy) (i : Info) (k : Code) (vs : Stack) :
+    ∃ b out, Memory.IntSlot m x a b ∧
+      Steps p mode 3 (.live (.eval (.place i x none) :: k) vs m)
+        (.live k (.ptr a :: vs) out) ∧
+      out.liveScalar? x = some (a, b.generation + 1) ∧ Memory.SlotFrame m out a ∧
+      out.load (.loc a) = .error (.ub "read of indeterminate value") := by
+  obtain ⟨b, out, slot, init, live, frame, _, read⟩ := Memory.default_replacement reserve
+  exact ⟨b, out, slot, .cons (.placeDefault (.vacuous (Memory.scalarTransition_iff.mpr reserve)))
+    (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl)), live, frame, read⟩
 
 /-- [expr.new]/23. Only a successful store supplies the result pointer.
     No hypothesis constrains how the initializer produced its value. -/

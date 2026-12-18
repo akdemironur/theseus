@@ -302,3 +302,12 @@ open Theseus
 #print axioms PlacementSlot.keep
 #print axioms PendingPlacements.unwind
 #print axioms PendingPlacements.nested
+#print axioms Memory.initScalar_effect
+#print axioms Memory.initScalar_uninit
+#print axioms Memory.writeScalar_ready
+#print axioms Memory.default_replacement
+#print axioms Memory.liveScalar_write
+#print axioms Memory.default_replacement_alias
+#print axioms placement_default
+#print axioms Examples.defaultPlacement42
+#print axioms Examples.defaultPlacementUB

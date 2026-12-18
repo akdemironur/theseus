@@ -34,6 +34,9 @@ def main():
     report(nested, {27}, "--arity", "2", cutoff="arity")
     report("examples/whole_array_equality.cpp", {0, 1})
     report("examples/replacement.cpp", {42})
+    report("examples/placement_default.cpp", {42})
+    status, outcome = run(0, "--all", "tests/placement_indeterminate.cpp")
+    assert status == "complete" and outcome.startswith("ub ") and "read of indeterminate value" in outcome
     report("examples/placement_retry.cpp", {42})
     report("tests/placement_nested.cpp", {42})
     for name in ["placement_read", "placement_failed"]:
