@@ -102,6 +102,38 @@ See N4861 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.ba
 [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr)
 and [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 
+## When does a local get storage?
+
+An automatic scalar, pointer or one-dimensional scalar array declared
+without an initializer becomes an `uninit` statement. A later assignment
+can provide its first value, including through a pointer or reference.
+Reading an indeterminate value in the supported types gives a diagnostic.
+See N4861 [[dcl.init]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init)
+and [[basic.indet]](https://timsong-cpp.github.io/cppwp/n4861/basic.indet).
+
+The name of a local is in scope in its initializer. In
+`int a[]{40, a[0]+2}`, the first element already contains 40 when the
+second initializer reads it. The reader detects the declaration ID in
+the initializer, including Clang's filler list. An `arrayDecl` statement
+binds storage for this invocation before the first element runs, so a
+recursive call gets a fresh array. It retains the surrounding cleanup
+boundary even for a temporary with a trivial destructor. Earlier class
+elements can be read in the same way. During list initialization, reading
+or writing a later element before its lifetime begins is a lifetime
+violation. This differs from a read of an indeterminate value after a
+declaration such as `int a[2]`. See N4861
+[[basic.life]](https://timsong-cpp.github.io/cppwp/n4861/basic.life).
+
+Clang may label the early use of `a` with an unknown outer bound. The
+reader takes that bound from the completed local declaration only for
+a direct, possibly parenthesized use of the same declaration ID. It
+checks the referenced declaration's completed type, the leaf type and
+every inner bound. The extension applies to ordinary automatic built-in
+arrays. Self-references in other local initializers, including references,
+`constexpr` variables and `std::array`, remain excluded.
+See N4861 [[basic.scope.pdecl]](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl)
+and [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr).
+
 ## How are multidimensional arrays represented?
 
 Built-in local and member arrays retain their element type and every
@@ -169,9 +201,7 @@ selected element operation. A move of the owner can select a copy constructor fo
 an element that has no move constructor. The machine evaluates the source
 once and consumes fuel as it visits each element in order. The translated
 tree has the same number of nodes for an array of two or 100,000 elements.
-Local initializers referring to the variable under construction,
-one-dimensional local scalar arrays declared without an initializer and
-array assignment operators remain outside the fragment. See N4861
+Array assignment operators remain outside the fragment. See N4861
 [[class.copy.ctor]](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor),
 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
 [[class.temporary]](https://timsong-cpp.github.io/cppwp/n4861/class.temporary)
@@ -323,8 +353,8 @@ already have removed the qualifier before the outer cast. See N4861
 [[dcl.type.cv]](https://timsong-cpp.github.io/cppwp/n4861/dcl.type.cv)
 and [[expr.cast]](https://timsong-cpp.github.io/cppwp/n4861/expr.cast).
 
-Volatile types, unrestricted inclusion of other files,
-self-referential local initializers and promoted compound assignments are
+Volatile types, unrestricted inclusion of other files, self-references
+outside ordinary automatic built-in arrays and promoted compound assignments are
 outside the current fragment. Other exclusions include class-valued
 parameters and results by value, placement allocation,
 delegating constructors and out-of-class method definitions. Clang checks

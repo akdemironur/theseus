@@ -137,12 +137,12 @@ def binaryValue (m : Memory) (t : Ty) (op : String) (a b : Value) : Checked Valu
     match op with
     | "+" => m.offset a n
     | "-" => m.offset a (-n)
-    | "[]" => m.deref (← m.offset a n)
+    | "[]" => m.designate (← m.offset a n)
     | _ => throw (.unsupported s!"pointer operation {op}")
   | .num n, .ptr _ =>
     match op with
     | "+" => m.offset b n
-    | "[]" => m.deref (← m.offset b n)
+    | "[]" => m.designate (← m.offset b n)
     | _ => throw (.unsupported s!"pointer operation {op}")
   | .ptr x, .ptr y =>
     if op == "-" then return .num (← m.diff a b)
@@ -172,7 +172,7 @@ def unaryOp (m : Memory) (t : Ty) (op : String) (post : Bool) (v : Value) :
   | "&" =>
     if let .ptr (.array elem n) := t then return ← m.arrayAddress v elem n
     return (m, ← m.address v)
-  | "*" => return (m, ← m.deref v)
+  | "*" => return (m, ← m.designate v)
   | "++" | "--" =>
     m.modifiable v
     let old ← m.load v

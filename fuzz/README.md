@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 20 tests covering 22 named generators. Each
+The first Rust command runs 21 tests covering 23 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 22 macro-generated tests used by
+`check_shrinker`. The second runs the 23 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,192 generated programs and 20 fixed cases,
-for 1,212 defined cases and 4,848 native executions. It also checks 65 separate
+A clean default run checks 1,256 generated programs and 20 fixed cases,
+for 1,276 defined cases and 5,104 native executions. It also checks 73 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 74 ordinary Rust
-tests and 29 ignored tests, including the 22 macro checks above.
+and the explicitly invoked compiler reproductions. There are 77 ordinary Rust
+tests and 30 ignored tests, including the 23 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -88,6 +88,8 @@ tests and 29 ignored tests, including the 22 macro checks above.
 | `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
 | `standalone_arrays` | 64 | Automatic arrays, temporary references, variable and zero first bounds, default initialization and cleanup after exceptions |
 | `standalone_array_diagnostics` | 7 fixed | Lean-only checks for indeterminate cells, bounds, expired rows and invalid deletion |
+| `local_initialization` | 64 | First writes, scalar and pointer aliases, earlier-element reads, inferred bounds, class construction and cleanup |
+| `local_init_diagnostics` | 8 fixed | Lean-only indeterminate reads and access before a scalar or class element's lifetime begins |
 | `multidimensional_members` | 64 | Row identities, references, nested fillers, copy and move, construction order and failed cleanup across row boundaries |
 | `matrix_diagnostics` | 7 fixed | Lean-only row bounds, one-past subtraction, stale rows and indeterminate reads |
 | `default_member_initializers` | 64 | Earlier subobjects, inherited storage, references, suppressed side effects, array copies and failed initialization |
@@ -292,6 +294,7 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential recursive_zero_initialization -- --exact --nocapture
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential large_array_copies -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential member_array_lifetimes -- --exact --nocapture
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential local_initialization -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture

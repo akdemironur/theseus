@@ -43,9 +43,9 @@ inductive BinaryResult (i : Info) (op : String) (rev : Bool) (k : Code) (m : Mem
 inductive FieldPlan (dest : Option Value) (x : Param) :
     Expr → Code → Stack → Memory → State → Prop where
   | direct : (∀ i a, e ≠ .cleanup i a) → FieldPlan dest x e k vs m
-      (.live (fieldCode e.info dest x e k) vs m)
+      (startField e.info dest x e k vs m)
   | temporary : FieldPlan dest x (.cleanup i a) k vs m
-      (.live (fieldCode i dest x a (.leave :: k)) vs m.enter)
+      (startField i dest x a (.leave :: k) vs m.enter)
 
 /-- A bad field destination aborts before any initializer is evaluated.
     A valid one supplies the address, element type and extent to the rule. -/
@@ -69,6 +69,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (ss.map Instr.exec ++ .leave :: k) vs m.enter)
   | decl : Step p mode (.live (.exec (.decl x e) :: k) vs m)
       (.live (declareCode x e ++ k) vs (if needsTempScope x e then m.enter else m))
+  | uninit : Step p mode (.live (.exec (.uninit i x) :: k) vs m)
+      (uninitialized i x k vs m)
+  | arrayDecl : Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m)
+      (declareArray p x e k vs m)
   | constDecl : Step p mode (.live (.exec (.constDecl x e) :: k) vs m)
       (.live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | fieldInit : Step p mode (.live (.exec (.fieldInit x e) :: k) vs m)

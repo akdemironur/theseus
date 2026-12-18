@@ -21,8 +21,8 @@ private def accesses : Nat → Json → Bool × Bool
       let (cr,cw) := accesses n c
       (r || cr, w || cw)) (reads, writes)
 
-/-- Avoid resolving a declaration's own initializer to a previous activation in
-    a recursive call. This subset binds a local *after* evaluating its initializer. -/
+/-- A declaration ID repeats across recursive calls. An initializer using
+    its own ID needs the current activation's storage before evaluation. -/
 def usesDecl (id : String) : Nat → Json → Bool
   | 0, _ => true
   | n + 1, j =>

@@ -77,6 +77,9 @@ structure Block where
   size : Nat
   fill : Value
   cells : Std.TreeMap Nat Value
+  /-- During explicit scalar array initialization only the first n cells
+      have begun their lifetimes. Rows inherit this state when allocated. -/
+  scalarPrefix : Option Nat := none
   fields : List Member := []
   /-- Parent identity and LP64 byte offset inside that parent. -/
   position : Option (Nat × Nat) := none
@@ -185,9 +188,11 @@ def load (m : Memory) (v : Value) : Except Fault Value :=
     match m.element a with
     | .error f => .error f
     | .ok b =>
-      match b.cells.getD a.index b.fill with
-      | .uninit => .error (.ub "read of indeterminate value")
-      | x => .ok x
+      if b.scalarPrefix.any (· ≤ a.index) then .error (.ub "array element outside its lifetime")
+      else
+        match b.cells.getD a.index b.fill with
+        | .uninit => .error (.ub "read of indeterminate value")
+        | x => .ok x
   | _ => .error (.unsupported "load requires a glvalue")
 
 def modifiable (m : Memory) (v : Value) : Except Fault Unit := do
@@ -201,8 +206,10 @@ def write (m : Memory) (loc val : Value) : Except Fault Memory :=
     match m.element a with
     | .error f => .error f
     | .ok b =>
-      let b' := { b with cells := b.cells.insert a.index val }
-      .ok { m with blocks := m.blocks.setIfInBounds a.block (some b') }
+      if b.scalarPrefix.any (· ≤ a.index) then .error (.ub "array element outside its lifetime")
+      else
+        let b' := { b with cells := b.cells.insert a.index val }
+        .ok { m with blocks := m.blocks.setIfInBounds a.block (some b') }
   | _ => .error (.unsupported "store requires a glvalue")
 
 private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
@@ -440,7 +447,7 @@ def addRow (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Memory × 
     throw (.unsupported "invalid subarray position")
   let (m, a) ← m.reserveMember (.array t n) (parent.block, index * b.recordBytes) b.recordBytes b.zeroed
   let child ← m.live a
-  let child := { child with rowSite := some ⟨parent.block, index⟩ }
+  let child := { child with rowSite := some ⟨parent.block, index⟩, scalarPrefix := b.scalarPrefix }
   let blocks := m.blocks.setIfInBounds a.block (some child)
   let outer := { b with elements := some (rows.push a) }
   return ({ m with blocks := blocks.setIfInBounds parent.block (some outer) }, a, .array t n)
@@ -479,9 +486,41 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
   | none => return (mem, .loc a)
   | some arr => return (← mem.prepareElement arr a, .loc a)
 
+def deref (m : Memory) (p : Value) : Except Fault Value := do
+  let .ptr a := p | throw (.unsupported "indirection requires a pointer")
+  let b ← m.element a
+  let some xs := b.elements | return .loc a
+  let some elem := if a.index == xs.size then b.pending else xs[a.index]?
+    | throw (.ub "array element outside its lifetime")
+  let _ ← m.element elem
+  return .loc elem
+
+/-- [basic.life]/6–7. An in-bounds glvalue can designate the storage of a
+    future class element. Taking its address or binding a reference to it
+    does not require reading the object or selecting one of its fields. -/
+def designate (m : Memory) (p : Value) : Except Fault Value := do
+  let .ptr a := p | throw (.unsupported "indirection requires a pointer")
+  let b ← m.element a
+  if let .buildingArray _ := b.storage then
+    if let some (.record _) := b.ty then
+      if let some xs := b.elements then
+        if a.index > xs.size || (a.index == xs.size && b.pending.isNone) then
+          return .loc a
+  m.deref p
+
+/-- Resolve a deferred slot when an operation needs the class object.
+    A saved reference may outlive the initialization of the entire array. -/
+private def recordAt (m : Memory) (a : Addr) : Except Fault (Addr × Block) := do
+  let b ← m.element a
+  if b.elements.isSome then
+    if let some (.record _) := b.ty then
+      let .loc child ← m.deref (.ptr a) | throw (.unsupported "missing class element")
+      return (child, ← m.element child)
+  return (a, b)
+
 def member (m : Memory) (obj : Value) (id : String) : Except Fault Value := do
   let .loc a := obj | throw (.unsupported "member access requires an object")
-  let b ← m.element a
+  let (_, b) ← m.recordAt a
   let some f := b.fields.find? (·.id == id) | throw (.unsupported s!"unknown field {id}")
   let some field := f.binding | throw (.ub "use of uninitialized member")
   return .loc field
@@ -497,15 +536,45 @@ def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr :
     throw (.unsupported "invalid array field destination")
   return a
 
-/-- Value-initialize the omitted suffix *after* the explicit initializers.
-    A large bound needs no list of zeros. Writes to later slots by an earlier
-    expression cannot override the subsequent initialization of those slots. -/
-def fillMemberTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
+/-- [basic.life], [dcl.init.aggr]. A local array is named before its rows
+    are built. A member already has its rows, so mark those rows as well.
+    No traversal of individual scalars is required. -/
+def beginArray (m : Memory) (a : Addr) : Ty → Except Fault Memory
+  | .array t n => do
+    if let .record _ := t.arrayShape.1 then return m
+    let b ← m.live a
+    unless a.index == 0 && b.size == n && b.ty == some t do
+      throw (.unsupported "array initialization type mismatch")
+    let b := { b with scalarPrefix := some 0 }
+    let m := { m with blocks := m.blocks.setIfInBounds a.block (some b) }
+    (b.elements.getD #[]).foldlM (fun mem child => beginArray mem child t) m
+  | _ => .error (.unsupported "expected array initialization")
+
+/-- The element initializer may start the next lifetime. Ordinary writes,
+    including writes through aliases, must target a completed element. -/
+def initItem (m : Memory) (a : Addr) (v : Value) : Except Fault Memory :=
+  match m.element a with
+  | .error f => .error f
+  | .ok b =>
+    match b.scalarPrefix with
+    | none => m.write (.loc a) v
+    | some n =>
+      if a.index = n then
+        let b := { b with scalarPrefix := some (n+1) }
+        let m := { m with blocks := m.blocks.setIfInBounds a.block (some b) }
+        m.write (.loc a) v
+      else .error (.unsupported "out-of-order array initialization")
+
+/-- Value-initialize the omitted suffix after completing the explicit prefix.
+    The fill value covers even a large bound without a list of zeros. -/
+def fillScalarTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
     Except Fault Memory := do
   let b ← m.live a
-  unless a.index == 0 && b.storage == .member && b.elements.isNone && start ≤ b.size do
+  unless a.index == 0 && (b.storage == .member || b.storage == .auto) &&
+      b.elements.isNone && b.fields.isEmpty && start ≤ b.size &&
+      b.scalarPrefix.getD start == start do
     throw (.unsupported "invalid scalar array suffix")
-  let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v }
+  let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v, scalarPrefix := none }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
 
 /-- Remove a completed object's lexical cleanup. A synthetic aggregate
@@ -750,15 +819,6 @@ def arrayAddress (m : Memory) (loc : Value) (elem : Ty) (n : Nat) :
   let blocks := blocks.setIfInBounds a.block (some { b with whole := some view })
   return ({ m with blocks }, .ptr view)
 
-def deref (m : Memory) (p : Value) : Except Fault Value := do
-  let .ptr a := p | throw (.unsupported "indirection requires a pointer")
-  let b ← m.element a
-  let some xs := b.elements | return .loc a
-  let some elem := if a.index == xs.size then b.pending else xs[a.index]?
-    | throw (.ub "array element outside its lifetime")
-  let _ ← m.element elem
-  return .loc elem
-
 def rowAt (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Addr × Ty × Nat) := do
   let site := {parent with index}
   let .loc a ← m.deref (.ptr site) | throw (.unsupported "missing array row")
@@ -772,7 +832,7 @@ private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := 
     | .ptr _ => m.deref v
     | _ => pure v
   let .loc a := loc | throw (.unsupported "expected a class object")
-  return (a, ← m.element a)
+  m.recordAt a
 
 def isBaseSubobject (m : Memory) (v : Value) : Except Fault Bool := do
   let (_, b) ← m.receiver v
@@ -917,6 +977,10 @@ theorem load_write {m m' : Memory} {loc val : Value}
     | error _ => simp [he] at h
     | ok b =>
       simp [he] at h
+      split at h
+      · contradiction
+      rename_i ready
+      injection h with h
       subst m'
       unfold element live at he
       split at he
@@ -933,10 +997,36 @@ theorem load_write {m m' : Memory} {loc val : Value}
             · rename_i b' hb'
               cases hn
               have hsize := (Array.getElem?_eq_some_iff.mp hb').choose
-              simp [load, element, live, hnz, hsize, hb,
+              simp [load, element, live, hnz, hsize, hb, ready,
                 Std.TreeMap.getD_insert_self]
             · contradiction
         · contradiction
+
+/-- An element outside the initialized prefix cannot be read or assigned
+    through any glvalue naming its cell, even when it has pre-zeroed storage. -/
+theorem scalar_before_lifetime {m : Memory} {a : Addr} {b : Block} {n : Nat}
+    (nonnull : a.block ≠ 0) (liveBlock : m.blocks[a.block]? = some (some b))
+    (within : a.index < b.size) (progress : b.scalarPrefix = some n) (future : n ≤ a.index)
+    (v : Value) :
+    m.load (.loc a) = .error (.ub "array element outside its lifetime") ∧
+    m.write (.loc a) v = .error (.ub "array element outside its lifetime") := by
+  simp [load, write, element, live, nonnull, liveBlock, within, progress, Option.any, future]
+
+/-- Each completed scalar initializer is visible to the following clause. -/
+theorem load_initItem {m m' : Memory} {a : Addr} {v : Value}
+    (h : m.initItem a v = .ok m') (init : v ≠ .uninit) : m'.load (.loc a) = .ok v := by
+  cases he : m.element a with
+  | error e => simp [initItem, he] at h
+  | ok b =>
+    cases hp : b.scalarPrefix with
+    | none =>
+      simp [initItem, he, hp] at h
+      exact load_write h init
+    | some n =>
+      by_cases hn : a.index = n
+      · simp [initItem, he, hp, hn] at h
+        exact load_write h init
+      · simp [initItem, he, hp, hn] at h
 
 /-- Binding a reference does not allocate storage or change object identity. -/
 theorem reference_alias {m m' : Memory} {id : String} {v : Value} {ty : Option Ty}

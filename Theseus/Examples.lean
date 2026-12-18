@@ -325,4 +325,29 @@ set_option maxRecDepth 16384 in
 theorem arrayTemporary42 : OutcomeOf arrayTemporary (.normal 42) :=
   initial_sound (fuel := 48) (by decide +kernel)
 
+/-- An automatic scalar is writable immediately. The array's next clause
+    may read the completed first element, while its own cell is still pending. -/
+def localArray (early : Bool) : Program :=
+  let arr := {locInfo with ty := Ty.array .int 2}
+  let atCell := fun j => Expr.arrayAt locInfo (.var arr "a") (literal j)
+  let get := fun j => Expr.cast intInfo "LValueToRValue" (atCell j)
+  let first := if early then
+      Expr.cast intInfo "LValueToRValue" (.binary locInfo "=" (atCell 1) (literal 20))
+    else literal 20
+  programWith [
+    .uninit intInfo ⟨"n", .int, false⟩,
+    .arrayDecl ⟨"a", arr.ty, false⟩
+      (.initList {arr with cat := .prvalue} [first, add (get 0) (literal 2)]),
+    .eval (.binary locInfo "=" (var "n") (add (get 0) (get 1))),
+    .ret (some (read "n"))]
+
+set_option maxRecDepth 16384 in
+theorem localArray42 : OutcomeOf (localArray false) (.normal 42) :=
+  initial_sound (fuel := 96) (by decide +kernel)
+
+set_option maxRecDepth 16384 in
+theorem localArrayEarly : OutcomeOf (localArray true)
+    (.fault (.ub "example: array element outside its lifetime")) :=
+  initial_sound (fuel := 96) (by decide +kernel)
+
 end Theseus.Examples

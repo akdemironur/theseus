@@ -193,6 +193,27 @@ constructor before the instruction that commits the element. This gives
 a throwing copy the same prefix cleanup as direct construction under
 [class.copy.ctor]/14 and [except.ctor]/3.
 
+## When is an automatic array element usable?
+
+[Ramananandro, Dos Reis and Leroy, §3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
+track the construction state of a field separately from its contents.
+An automatic `int a[2];` needs both elements to be writable even though
+neither has a value. In `int a[2]{40, a[0]+2};` only the first element
+is accessible while the second initializer runs. A single indeterminate
+marker cannot distinguish these cases. For built-in arrays the element
+order in N4861 [[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6)
+allows one completed-prefix count per scalar row. The omitted suffix
+is initialized by one sparse update after the explicit clauses finish.
+
+The reader recognizes a local's declaration ID even in its own initializer.
+`arrayDecl` binds this invocation's storage before evaluating any clause,
+which keeps recursion and lifetime extension independent. Under
+[[basic.life]/6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#6)
+an in-bounds glvalue may designate storage without accessing the value.
+For a class element the slot can therefore be named before its constructor
+runs. Member selection and calls still require the receiver. See
+[D23–D25](DISAGREEMENTS.md#d23--an-inferred-array-bound-was-lost-inside-its-initializer).
+
 ## Where does a row end?
 
 For [multidimensional fields](examples/matrix.cpp), the selection paths

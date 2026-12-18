@@ -94,3 +94,7 @@ open Theseus
 #print axioms defaultRows_steps
 #print axioms Examples.heapMatrix42
 #print axioms Examples.arrayTemporary42
+#print axioms Memory.scalar_before_lifetime
+#print axioms Memory.load_initItem
+#print axioms Examples.localArray42
+#print axioms Examples.localArrayEarly

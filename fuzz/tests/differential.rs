@@ -1394,3 +1394,21 @@ fn gcc_row_cleanup_campaign() {
         },
     ));
 }
+
+#[path = "differential/local_init.rs"]
+mod local_init;
+
+program_property!(
+    local_init_domain,
+    local_init_inputs,
+    local_init_generator,
+    local_initialization,
+    local_init::SHAPES,
+    local_init::local_init,
+    "local initialization"
+);
+
+#[test]
+fn local_init_diagnostics() {
+    check_ub_sources(local_init::invalid());
+}

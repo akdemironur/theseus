@@ -28,7 +28,7 @@ def applyBinary (i : Info) (op : String) (rev : Bool) (k : Code)
     | .error f => checked i (.error f)
   | _ => invalid "missing operands"
 
-def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
+def execStmt (program : Program) (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match s with
   | .skip => ("skip", .live k vs m)
   | .seq ss => ("seq", .live (ss.map Instr.exec ++ k) vs m)
@@ -36,6 +36,8 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .decl p e =>
     let scope := if needsTempScope p e then m.enter else m
     ("decl", .live (declareCode p e ++ k) vs scope)
+  | .uninit i x => ("uninit", uninitialized i x k vs m)
+  | .arrayDecl x e => ("arrayDecl", declareArray program x e k vs m)
   | .constDecl x e =>
     ("constDecl", .live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | .fieldInit p e => ("fieldInit", .live (setupField p e :: k) vs m)
@@ -95,7 +97,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .rangeBegin i x b => ("rangeBegin", rangeBegin i x b k vs m)
   | .rangeNext _ _ _ _ _ 0 => ("rangeDone", .live k vs m)
   | .rangeNext i x b arr index (n+1) => ("rangeItem", rangeItem i x b arr index n k vs m)
-  | .exec s => execStmt s k vs m
+  | .exec s => execStmt p s k vs m
   | .eval e => evalExpr e k vs m
   | .barrier => ("barrier", .live k vs m)
   | .throwValue i ty => ("throwValue", throwException i ty k vs m)

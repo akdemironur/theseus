@@ -68,6 +68,8 @@ inductive Stmt where
   | seq (items : List Stmt)
   | block (items : List Stmt)
   | decl (param : Param) (init : Expr)
+  | uninit (i : Info) (param : Param)
+  | arrayDecl (param : Param) (init : Expr)
   | constDecl (param : Param) (init : Expr)
   | fieldInit (field : Param) (init : Expr)
   | arrayCopy (i : Info) (field : Param) (source : Expr) (ctor : Option String)

@@ -39,13 +39,22 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   unless (str j "storageClass").isEmpty && (str j "tls").isEmpty do
     s.reject j "non-automatic local"
   let p ← binding s idx j
-  if !p.isRef && (children j).isEmpty then
+  let ordinary := !p.isRef && !flag j "constexpr" && (stdArraySize idx (qual j)).isNone
+  if ordinary && (children j).isEmpty then
+    let i : Info := ⟨p.ty, .prvalue, s.loc j⟩
+    if let .record _ := p.ty.arrayShape.1 then s.reject j "missing class initializer"
     if let .array (.array ..) _ := p.ty then
-      if let .record _ := p.ty.arrayShape.1 then s.reject j "missing class array initializer"
       -- The automatic array and its rows exist, but no scalar stores occur.
-      return .decl p (.recordArray ⟨p.ty, .prvalue, s.loc j⟩ [] none)
+      return .decl p (.recordArray i [] none)
+    return .uninit i p
   let [init] := children j | s.reject j "expected one initializer for a local variable"
-  if usesDecl p.id 513 init then s.reject j "self-reference in local initializer"
+  if usesDecl p.id 513 init then
+    -- Install this activation's whole array before evaluating any element.
+    -- The initializer retains its own end-of-full-expression cleanup.
+    if let .array .. := p.ty then
+      if ordinary then
+        return .arrayDecl p (← fullExpr s {idx with initializingArray := some p} init false)
+    s.reject j "self-reference in local initializer"
   let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
   let constInt := integral && (qual j).contains "const" && !p.isRef
   if flag j "constexpr" || (constInt && idx.constantUses.contains p.id) then

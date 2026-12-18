@@ -129,6 +129,7 @@ structure Index where
   methods : List (String × String)
   standardHeaders : Bool := false
   extending : Option String := none
+  initializingArray : Option Param := none
 
 def Index.directAggregate (idx : Index) (name : String) : Bool :=
   idx.nested.contains name || idx.arrayOwners.contains name
@@ -324,6 +325,27 @@ def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
   let ty ← readTy s idx j 32 name
   return ⟨str j "id", ty, isRef⟩
 
+private def referredLocal : Nat → Json → Option Json
+  | 0, _ => none
+  | n + 1, j =>
+    match kind j, children j with
+    | "ParenExpr", [x] => referredLocal n x
+    | "DeclRefExpr", [] => some (field j "referencedDecl")
+    | _, _ => none
+
+/-- A use inside `int a[][2]{{42},{a[0][0]}}` can still have type
+    `int[][2]`. Only the declaration being initialized supplies its bound.
+    The referenced declaration and all inner extents must agree. -/
+private def completeArrayUse (s : Source) (idx : Index) (j : Json) (p : Param) : Check Ty := do
+  let some decl := referredLocal 512 j | s.reject j "expected a direct use of the current array"
+  let .array item _ := p.ty | s.reject j "expected an array declaration"
+  let [leaf, dims] := (qual j).splitOn "[]" | s.reject j "expected an omitted outer array bound"
+  unless kind decl == "VarDecl" && str decl "id" == p.id && !leaf.contains "[" &&
+      (← readTy s idx j 32 (leaf ++ dims)) == item &&
+      (← readTy s idx j 32 (qual decl)) == p.ty do
+    s.reject j "inconsistent reference to an array with an inferred bound"
+  return p.ty
+
 def info (s : Source) (idx : Index) (j : Json) (newArray : Bool := false) : Check Info := do
   let cat ← match str j "valueCategory" with
     | "lvalue" => pure Cat.lvalue
@@ -331,6 +353,8 @@ def info (s : Source) (idx : Index) (j : Json) (newArray : Bool := false) : Chec
     | "xvalue" => pure Cat.xvalue
     | _ => s.reject j "expected an expression with a value category"
   let ty ← if kind j == "CXXNullPtrLiteralExpr" then pure (.ptr .void)
+    else if let some p := idx.initializingArray.filter (fun _ => !newArray && (qual j).contains "[]") then
+      completeArrayUse s idx j p
     else readType s idx j 32 newArray (qual j)
   return ⟨ty, cat, s.loc j⟩
 

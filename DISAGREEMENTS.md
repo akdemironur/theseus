@@ -670,3 +670,104 @@ element with a typed zero for omitted slots. Both reductions yield 42.
 `Examples.arrayTemporary42` checks the first result in the kernel and
 shape 14 of `standalone_arrays` varies both forms. No question remains
 for these scalar temporaries.
+
+## D23 · An inferred array bound was lost inside its initializer
+
+The deterministic local initialization sweep exposed eight frontend
+exclusions among 128 generated inputs. Shapes 8 and 11 failed when the
+bound was inferred. The fixed inputs included `(8,0,0,false)` and
+`(11,0,0,false)`. No random seed was involved. The smaller case reduced to
+
+```cpp
+int main(){int a[]{42,a[0]};return a[1];}
+```
+
+On the working tree based on `0bfc51a`, the new regression in
+`tests/frontend.lean` first failed at column 23 with
+`unsupported type 'int[]' (DeclRefExpr)`. GCC 15.2.0 and Clang 22.1.2
+returned 42 at both `-O0` and `-O2` with `-std=c++20`,
+`-pedantic-errors` and `-ffp-contract=off`.
+
+Under N4861
+[[basic.scope.pdecl]](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl),
+[[dcl.array]](https://timsong-cpp.github.io/cppwp/n4861/dcl.array) and
+[[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr),
+the name is visible in its initializer, the two clauses determine the
+bound and the second clause can read the completed first element.
+Clang still labeled that early use `int[]` but supplied the completed
+`int[2]` on the referenced declaration. The reader now recovers the
+bound for a direct or parenthesized use of this exact declaration after
+checking its ID, element type and every inner extent. Theseus returns 42
+on the reduction and matches all 128 expected results. No question
+remains for these direct and parenthesized uses.
+
+The seeded campaign later generated an inferred two-dimensional bound
+at `(11,45,4,false)`. That case now passes. Reproduce it with
+
+```sh
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential local_initialization -- --exact --nocapture
+```
+
+## D24 · A write started an array element's lifetime too soon
+
+A hand-written probe on the local initialization extension of `0bfc51a`
+reduced to
+
+```cpp
+int main() {
+    int a[2]{a[1] = 21, a[0]};
+    return a[0] + a[1];
+}
+```
+
+Before the fix, Theseus returned 42. The same happened through an
+`int&` parameter and in a later row. The source has undefined behavior.
+No native result was used. The tests use the tool versions above and
+need no random seed. In a separate syntax-only check, Clang rejected
+the same assignment in a required constant expression.
+
+The declaration is already in scope. Under N4861
+[[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6),
+the second element's initialization follows the first. Its lifetime
+has not begun at the assignment. Both reading and modifying count as
+[access](https://timsong-cpp.github.io/cppwp/n4861/defns.access), which
+[[basic.life]/1,7](https://timsong-cpp.github.io/cppwp/n4861/basic.life)
+forbids at this point. In contrast, a declaration such as `int a[2];`
+completes vacuous initialization and permits a first write to either cell.
+
+This was a storage-model error. Failing checks in [the CLI suite](tests/cli.py)
+preceded the fix. Scalar array initialization now tracks the completed
+prefix of each row independently of its stored values. Only the
+initializer can extend that prefix. Ordinary assignments and reads
+through any alias check it. The reduction now gives `array element
+outside its lifetime`. The kernel checks both a legal earlier read and
+a premature write. No question remains for these scalar arrays.
+
+## D25 · Taking the address of a future class element
+
+A second hand-written probe on the same extension reduced to
+
+```cpp
+struct X { int n; };
+int main() {
+    X* p;
+    X a[2]{{(p = &a[1], 40)}, {a[0].n + 2}};
+    return p == a + 1 ? p->n : 1;
+}
+```
+
+GCC and Clang with the versions above, `-std=c++20 -pedantic-errors
+-ffp-contract=off` and both optimization levels returned 42. No seed
+was involved. Theseus reported a lifetime violation at `&a[1]` but
+accepted the equivalent `a + 1`. The same error affected addresses passed
+as constructor arguments and addresses in a later row.
+
+Under N4861 [[basic.life]/6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#6)
+and [[expr.unary.op]](https://timsong-cpp.github.io/cppwp/n4861/expr.unary.op),
+the storage may be designated before construction. No member is used
+here until both elements have completed. The interpreter demanded the
+class object at subscripting time. Two CLI regressions failed before the
+fix. A glvalue may now name an in-bounds slot before construction.
+Member access and non-static calls require the object at the time of use.
+All reduced variants now return 42 and early calls are diagnosed. The
+change does not model placement construction or storage reuse.

@@ -24,7 +24,8 @@ The comparison point is C++20 working draft **N4861**,
 [`[expr.add]`](https://timsong-cpp.github.io/cppwp/n4861/expr.add).
 A scalar has extent one. Array arithmetic permits the one-past position,
 including a zero-length dynamic array's initial pointer. Dereference and
-reference binding require a live element. The null-plus-zero and null-minus-null
+reference binding require allocated, in-bounds storage. Access to a value
+also requires a live element. The null-plus-zero and null-minus-null
 exceptions are explicit. Separate storage identities cannot be subtracted.
 The model chooses unequal when comparing a complete object's start address
 to the one-past address of a different complete object. The relation can also
@@ -68,6 +69,30 @@ These choices follow N4861
 Indeterminate scalar contents remain distinct from zero. Reading one is UB
 for the scalar types supported here. Copying a stale pointer retains its
 identity. Dereferencing or deleting it is diagnosed as UB.
+
+## What can an initializer observe?
+
+In [the delayed write example](../examples/late_write.cpp), binding
+references to the output, pointer and array does not read any value.
+The default-initialized cells are live. Reading one before the first
+write yields an indeterminate-value fault. In [the list example](../examples/array_progress.cpp),
+the local name denotes the new array throughout its initialization.
+Each scalar initializer extends the row's completed prefix by one.
+A later clause can modify an earlier cell. The current and later cells
+cannot be read or assigned until their own initialization completes.
+The prefix check also applies through aliases and to explicitly
+initialized scalar rows of member arrays. For a member array this check
+starts at its own initializer. The store does not yet track the start of
+every sibling field's lifetime throughout an enclosing constructor.
+
+For a class array, `designate` permits an in-bounds slot to represent
+the glvalue of a future element. Its address is already the array
+identity and index. Selecting a member through a saved reference
+resolves the original slot to the child object then present. A
+non-static call checks its receiver even for a method that never reads a
+field. See N4861 [[basic.life]](https://timsong-cpp.github.io/cppwp/n4861/basic.life),
+[[basic.indet]](https://timsong-cpp.github.io/cppwp/n4861/basic.indet)
+and [[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6).
 
 ## How are member construction and destruction ordered?
 
@@ -251,6 +276,8 @@ The latter checks 149 concrete cases and prints the axioms of these theorems.
 | `Memory.memberActions_last` | The last completed live element is scheduled first, even with an additional pending element. |
 | `Memory.memberArray_cleanup` | The member array is scheduled between its later and earlier siblings. Its cleanup uses exactly its completed prefix. |
 | `Memory.row_cleanup` | Later rows precede the interrupted row and its completed prefix. Earlier rows follow. |
+| `Memory.scalar_before_lifetime` | A pending cell rejects both reads and ordinary writes, independently of its stored value. |
+| `Memory.load_initItem` | A completed initializer storing a determinate value makes that value available at its destination. |
 | `Memory.finishMemberArray` | A completed embedded array retains its identity, belongs to its parent and leaves all scopes unchanged. |
 | `Memory.newException_fresh` | Exception allocation appends a new block and leaves all lexical scopes unchanged. |
 | `Memory.baseCast_null` | Any base path preserves a null pointer. |

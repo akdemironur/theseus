@@ -150,6 +150,19 @@ def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   | .record _ => m.bind x.id true v
   | _ => m.bind x.id false v (some x.ty)
 
+/-- [dcl.init] Default initialization of an automatic scalar gives it
+    storage but performs no store of a value. The same applies per cell. -/
+def defaultLocal (m : Memory) (x : Param) : Checked Memory := do
+  if x.isRef then throw (.unsupported "missing reference initializer")
+  match x.ty with
+  | .record .. | .array (.record ..) _ | .array (.array ..) _ | .void =>
+    throw (.unsupported "expected scalar storage")
+  | .array t n => m.array x.id n [] .uninit (some t)
+  | t => m.bind x.id false .uninit (some t)
+
+def uninitialized (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do return .live k vs (← defaultLocal m x)
+
 /-- Stop at the first scope exit and resume the jump only after cleanup.
     A throwing destructor can still transfer control to an enclosing handler
     and cancel the jump, including a pending return value. -/
@@ -347,6 +360,11 @@ def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
   if m.inConstant && !p.constantFns.contains name then
     throw (.unsupported "non-constexpr call in constant evaluation")
   unless f.params.length == args.length do throw (.unsupported "wrong argument count")
+  -- A non-static call requires its receiver even if the method body never
+  -- reads a field. Merely taking the receiver's address does not.
+  if let (param :: _, ptr :: _) := (f.params, args) then
+    if param.id == "this" then
+      let _ ← m.deref ptr
   let m ← (f.params.zip args).foldlM (fun m (param, v) => bindParam m param v) m.enter
   let exit := if f.nonThrowing then Instr.barrier :: k else k
   return .live (setup ++ .exec f.body :: .endCall name f.result :: exit) vs m
@@ -458,17 +476,29 @@ def fieldCode (i : Info) (dest : Option Value) (field : Param) (e : Expr) (k : C
   | .initList _ xs => .scalarMember i dest field xs :: k
   | _ => .eval e :: .initField i dest field :: k
 
+def fieldOwner (m : Memory) : Option Value → Checked Value
+  | some obj => pure obj
+  | none => do m.deref (← m.load (← m.lookup "this"))
+
+/-- The member's own initializer determines whether its scalar elements
+    start their lifetimes one by one or have vacuous initialization. -/
+def startField (i : Info) (dest : Option Value) (field : Param) (e : Expr) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let m ← match e with
+      | .initList .. | .recordArray .. => do
+        let a ← m.arrayMember (← fieldOwner m dest) field
+        m.beginArray a field.ty
+      | _ => pure m
+    return .live (fieldCode i dest field e k) vs m
+
 /-- A mem-initializer is a full-expression. Transfer ownership of its result
     before destroying argument temporaries, even for an elided construction. -/
 def evalField (dest : Option Value) (field : Param) (e : Expr) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   match e with
-  | .cleanup i a => .live (fieldCode i dest field a (.leave :: k)) vs m.enter
-  | _ => .live (fieldCode e.info dest field e k) vs m
-
-def fieldOwner (m : Memory) : Option Value → Checked Value
-  | some obj => pure obj
-  | none => do m.deref (← m.load (← m.lookup "this"))
+  | .cleanup i a => startField i dest field a (.leave :: k) vs m.enter
+  | _ => startField e.info dest field e k vs m
 
 def initializeField (i : Info) (dest : Option Value) (field : Param) (k : Code)
     (vs : Stack) (m : Memory) : State :=
@@ -492,15 +522,45 @@ def scalarItems (i : Info) (a : Addr) (ty : Ty) : Nat → List Expr → Code →
   | n, x :: xs, k => .eval x :: .storeItem x.info {a with index := n} ::
       scalarItems i a ty (n+1) xs k
 
+/-- [basic.scope.pdecl], [dcl.init.aggr] Bind an array before evaluating
+    the first clause. The name and the loop share one object. A surrounding
+    initializer scope promotes that object before destroying temporaries. -/
+def declareArray (p : Program) (x : Param) (e : Expr) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
+  checked e.info do
+    let .array t n := x.ty | throw (.unsupported "expected array declaration")
+    let (m, init, tail) := match e with
+      | .cleanup i a =>
+        (m.enter, a, Instr.promote i :: .bindOuter i { x with isRef := true } :: .leave :: k)
+      | _ => (m, e, Instr.drop :: k)
+    unless !x.isRef && n > 0 && init.info.ty == x.ty do
+      throw (.unsupported "invalid local array initializer")
+    match init with
+    | .initList info xs =>
+      if xs.length > n then throw (.unsupported "excess local array initializers")
+      let m ← defaultLocal m x
+      let .loc a ← m.lookup x.id | throw (.unsupported "missing local array")
+      return .live (scalarItems info a t 0 xs (.push (.loc a) :: tail)) vs (← m.beginArray a x.ty)
+    | .recordArray info xs fill =>
+      if xs.length > n then throw (.unsupported "excess local array initializers")
+      let (m, arr) ← m.reserveArray t n false p.records
+      let .loc a := arr | throw (.unsupported "missing local array")
+      let m ← m.bind x.id true arr
+      let next := match t with
+        | .array .. => Instr.startRows info a n (some (xs, fill))
+        | _ => .arrayNext info arr n xs fill
+      return .live (next :: tail) vs (← m.beginArray a x.ty)
+    | _ => throw (.unsupported "expected local array initializers")
+
 def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let (v, rest) ← pop vs
-    return .live k rest (← m.write (.loc a) v)
+    return .live k rest (← m.initItem a v)
 
 def fillTail (i : Info) (a : Addr) (n : Nat) (ty : Ty)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
-    return .live k vs (← m.fillMemberTail a n (zero ty))
+    return .live k vs (← m.fillScalarTail a n (zero ty))
 
 /-- Build the array tree before any user initializer, including when
     default initialization of scalar elements performs no stores. -/

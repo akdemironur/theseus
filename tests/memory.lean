@@ -4,6 +4,8 @@ open Theseus
 
 #print axioms Memory.reference_alias
 #print axioms Memory.load_write
+#print axioms Memory.load_initItem
+#print axioms Memory.scalar_before_lifetime
 #print axioms Memory.pointer_roundtrip
 #print axioms Memory.pointer_roundtrip_as
 #print axioms Memory.unspecifiedEq_symm
@@ -486,10 +488,10 @@ private def scalarMember (check : Memory → Value → Addr → Except Fault α)
   let m ← m.write (.loc a) (.num 42)
   let last := {a with index := 2}
   let m ← m.write (.loc last) (.num 5)
-  let m ← m.fillMemberTail a 1 (.num 0)
+  let m ← m.fillScalarTail a 1 (.num 0)
   return (← m.load (.loc a)) == .num 42 && (← m.load (.loc last)) == .num 0 &&
     ub ((m.endRecord owner).deref (.ptr last)))
-#guard unsupported (scalarMember fun m _ a => m.fillMemberTail a 4 (.num 0))
+#guard unsupported (scalarMember fun m _ a => m.fillScalarTail a 4 (.num 0))
 #guard unsupported (scalarMember fun m owner _ =>
   m.arrayMember owner {numbers with ty := .array .int 4})
 #guard unsupported (base.record [⟨"bad", .array .int 0, false⟩])
@@ -497,7 +499,7 @@ private def scalarMember (check : Memory → Value → Addr → Except Fault α)
   let big : Param := ⟨"big", .array .int 1000000000, false⟩
   let (m, obj) ← base.record [big]
   let a ← m.arrayMember obj big
-  let m ← m.fillMemberTail a 0 (.num 0)
+  let m ← m.fillScalarTail a 0 (.num 0)
   m.load (.loc {a with index := 999999999}))
 
 private def memberPrefix (check : Memory → Value → Value → Value → Except Fault α) :
@@ -667,5 +669,37 @@ private def rows (heap : Bool) (check : Memory → Value → Value → Addr → 
   return (← m.load item) == .num 42 && (← m.load tail) == .num 0 && ub (m.leave.load item))
 #guard unsupported (base.materialize (.array .int 1) (.list [.num 1,.num 2]))
 #guard unsupported (base.materialize (.array leafTy 1) (.list []))
+
+private def pendingScalars (check : Memory → Addr → Except Fault α) : Except Fault α := do
+  let m ← base.array "v" 3 [] .uninit (some .int)
+  let .loc a ← m.lookup "v" | throw (.unsupported "missing local")
+  check (← m.beginArray a (.array .int 3)) a
+
+#guard ub (pendingScalars fun m a => m.load (.loc a))
+#guard ub (pendingScalars fun m a => m.write (.loc a) (.num 42))
+#guard unsupported (pendingScalars fun m a => m.initItem {a with index := 1} (.num 42))
+#guard unsupported (pendingScalars fun m a => m.fillScalarTail a 1 (.num 0))
+#guard expect true (pendingScalars fun m a => do
+  let saved ← m.offset (.ptr a) 2
+  let alias ← m.designate saved
+  let m ← m.initItem a (.num 1)
+  let m ← m.write (.loc a) (.num 42)
+  let premature := ub (m.write alias (.num 1))
+  let m ← m.fillScalarTail a 1 (.num 0)
+  return premature && (← m.load (.loc a)) == .num 42 && (← m.load alias) == .num 0 &&
+    (← m.address alias) == saved)
+#guard expect true (matrix fun m _ a x y => do
+  let m ← m.beginArray a grid.ty
+  let m ← m.initItem x (.num 7)
+  let m ← m.fillScalarTail x 1 (.num 0)
+  return (← m.load (.loc x)) == .num 7 && ub (m.load (.loc y)) && ub (m.write (.loc y) (.num 1)))
+#guard expect true (memberPrefix fun m _ arr _ => do
+  let ptr ← m.offset (← m.address arr) 1
+  let saved ← m.designate ptr
+  let early := ub (m.member saved owned.id)
+  let (m, cell) ← attach m arr 42
+  let (m, _) ← m.finishArray arr
+  return early && (← m.address saved) == ptr && (← m.deref ptr) == cell &&
+    (← m.load (← m.member saved owned.id)) == .num 42)
 
 end MemoryTests

@@ -13,7 +13,7 @@ EXAMPLES = {
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
-    "local_matrix": 42, "heap_matrix": 42,
+    "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -94,6 +94,15 @@ def main():
         assert run.stderr.count("rule attachElement\n") == completed
         assert run.stderr.count("rule catchException\n") == 1
         assert "rule rowsDone\n" not in run.stderr
+    output = check("tests/local_array_output.cpp", 0, "ok 42", "--trace")
+    assert output.stderr.count("rule uninit\n") == 3
+    check("tests/local_array_progress.cpp", 0, "ok 42")
+    recursive = check("tests/local_array_reentry.cpp", 0, "ok 42", "--trace")
+    assert recursive.stderr.count("rule arrayDecl\n") == 9 + 4
+    assert recursive.stderr.count("rule storeItem\n") == 3 * (9 + 4)
+    prefix = check("tests/local_array_throw.cpp", 0, "ok 42", "--trace")
+    assert prefix.stderr.count("rule attachElement\n") == 3
+    assert prefix.stderr.count("rule catchException\n") == 1
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -168,7 +177,65 @@ def main():
         ("struct C{int n;C(){n+=21;}};struct O{C c;};"
          "int main(){int n=2;auto p=new O[n][2]();int v=p[0][1].c.n+p[1][0].c.n;"
          "delete[] p;return v;}", 0, "ok 42"),
-        ("int main(){int a[2][2]{{18,a[0][0]+1},{20,21}};return a[1][1];}",
+        # Taking an address or binding a reference does not read the value.
+        ("int main(){int n;int& r=n;r=42;return n;}", 0, "ok 42"),
+        ("int main(){bool b;unsigned n;double d;float f;b=true;n=40;d=1.0;f=1.0f;"
+         "return b?n+int(d+f):1;}", 0, "ok 42"),
+        ("int main(){int n;int* p[2];p[1]=&n;*p[1]=42;return n;}", 0, "ok 42"),
+        ("int main(){int a[3];int (*p)[3]=&a;(*p)[2]=42;return a[2];}", 0, "ok 42"),
+        ("int main(){int n;int* p;p=nullptr;return p?n:42;}", 0, "ok 42"),
+        ("int main(){int n;return n;}", 3, "indeterminate"),
+        ("int main(){int n;int& r=n;return ++r;}", 3, "indeterminate"),
+        ("int main(){int* p;return p==nullptr;}", 3, "indeterminate"),
+        ("int main(){bool b;return b?42:1;}", 3, "indeterminate"),
+        ("int main(){double d;return int(d);}", 3, "indeterminate"),
+        ("int main(){int a[3];a[0]=42;return a[1];}", 3, "indeterminate"),
+        ("int main(){int* p[2];p[0]=nullptr;return !p[1];}", 3, "indeterminate"),
+        ("int main(){int* p;{int a[3];a[1]=42;p=a+1;}return *p;}",
+         3, "outside its lifetime"),
+        # Each completed element is available to the following initializers.
+        ("int main(){int a[2][2]{{18,a[0][0]+1},{a[0][1]+1,a[1][0]+1}};"
+         "return a[1][1]*2;}", 0, "ok 42"),
+        ("int main(){int a[4]{21,a[0]};return a[0]+a[1]+a[2]+a[3];}", 0, "ok 42"),
+        ("int take(int*& p,int& v){p=&v;return ++v;}"
+         "int main(){int* p;int a[2]{20,take(p,a[0])};return p==a?*p+a[1]:1;}",
+         0, "ok 42"),
+        ("int main(){int n=42;int* p[2]{&n,p[0]};return *p[1];}", 0, "ok 42"),
+        ("struct T{int& n;~T(){++n;}};int read(const T& t){return t.n;}"
+         "int main(){int a[3]{20,read(T{a[0]}),a[0]};return a[0]+a[2]+1;}", 0, "ok 42"),
+        # A future element's address may be saved. Its value is inaccessible
+        # until that element has been initialized, including through an alias.
+        ("int main(){int* p;int a[3]{40,(p=&a[2],2),a[0]+a[1]};"
+         "return p==a+2?*p:1;}", 0, "ok 42"),
+        ("int save(int*& p,int& v){p=&v;return 2;}"
+         "int main(){int* p;int a[2][2]{{40,save(p,a[1][0])},{a[0][0]+a[0][1]}};"
+         "return p==a[1]?*p:1;}", 0, "ok 42"),
+        ("struct X{int n;};int main(){X* p;X a[2]{{(p=&a[1],40)},{a[0].n+2}};"
+         "return p==a+1?p->n:1;}", 0, "ok 42"),
+        ("struct X{int n;X* self;X(int v,X* p):n(v),self(p){}};"
+         "int main(){X a[2]{{40,&a[0]},{a[0].n+2,&a[1]}};"
+         "return a[1].self==a+1?a[1].n:1;}", 0, "ok 42"),
+        ("struct X{int n;int value(){return 42;}};"
+         "int main(){X a[2]{{a[1].value()},{21}};return a[0].n;}", 3, "outside its lifetime"),
+        ("struct O{int a[2][1];O():a{{a[1][0]=21},{a[0][0]}}{}};"
+         "int main(){O o;return o.a[0][0]+o.a[1][0];}", 3, "outside its lifetime"),
+        ("int main(){int a[2]{a[1]=21,a[0]};return a[0]+a[1];}",
+         3, "outside its lifetime"),
+        ("int main(){int a[2]{a[0]=21,a[0]};return a[0]+a[1];}",
+         3, "outside its lifetime"),
+        ("int set(int& n){n=21;return n;}"
+         "int main(){int a[2]{set(a[1]),a[0]};return a[0]+a[1];}",
+         3, "outside its lifetime"),
+        ("int main(){int a[2][1]{{a[1][0]=21},{a[0][0]}};return a[0][0]+a[1][0];}",
+         3, "outside its lifetime"),
+        ("int main(){int a[3]{a[1],42,43};return a[0];}", 3, "outside its lifetime"),
+        ("int main(){int a[2][2]{{a[1][0],1},{42,2}};return a[0][0];}",
+         3, "outside its lifetime"),
+        ("struct X{int n;};int main(){X a[2]{{a[1].n},{42}};return a[0].n;}",
+         3, "outside its lifetime"),
+        ("int main(){int a[2]{1,a[2]};return a[1];}", 3, "out-of-bounds"),
+        ("int main(){int x=x;return x;}", 2, "self-reference in local initializer"),
+        ("struct X{int n;};int main(){X x{x.n};return x.n;}",
          2, "self-reference in local initializer"),
         ("int main(){int a[2][2];a[1][1]=1;return a[0][1];}", 3, "indeterminate"),
         ("int main(){int a[2][2]{};return a[0][2];}", 3, "out-of-bounds"),
@@ -297,7 +364,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 33 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 37 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

@@ -17,6 +17,8 @@ lake build
 .lake/build/bin/theseus examples/return.cpp       # ok 42
 .lake/build/bin/theseus examples/reference.cpp    # ok 82
 .lake/build/bin/theseus examples/value.cpp        # ok 81
+.lake/build/bin/theseus examples/late_write.cpp   # ok 42
+.lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
 .lake/build/bin/theseus examples/record_array.cpp # ok 42

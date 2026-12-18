@@ -114,6 +114,31 @@ private def standaloneSource := "struct E{int n;E():n(7){}};int main(){int n=3;i
   "a[1][2]=13;p[2][1]=20;int v=a[1][2]+p[2][1]+q[2][0]+r[0][0]+r[2][1]+s[1][0].n;" ++
   "delete[] s;delete[] r;delete[] q;delete[] p;return v;}"
 
+private def localSource := "struct E{int n;E(int x):n(x){}};int main(){int x;int* p;int a[3];" ++
+  "int b[3]{40,b[0]+1,b[1]+1};E c[2]{40,c[0].n+2};int d[2][2]{{20},{d[0][0]+22}};" ++
+  "p=&x;*p=b[2];a[2]=c[1].n;return x==42&&a[2]==42?d[1][0]:1;}"
+
+private def localPlans : IO Unit := do
+  let p ← IO.ofExcept (← read localSource)
+  let .seq [.uninit xi x] :: .seq [.uninit pi ptr] :: .seq [.uninit ai a] ::
+      .seq [.arrayDecl b (.initList bi [_, _, _])] ::
+      .seq [.arrayDecl c (.cleanup _ (.recordArray ci [_, _] none))] ::
+      .seq [.arrayDecl d (.recordArray di [_, _] none)] :: _ ← body p
+    | throw (IO.userError "missing uninitialized local or early array binding")
+  expect (x.ty == .int && xi.ty == x.ty && ptr.ty == .ptr .int && pi.ty == ptr.ty &&
+    a.ty == .array .int 3 && ai.ty == a.ty && b.ty == a.ty && bi.ty == b.ty &&
+    c.ty == .array (.record "E") 2 && ci.ty == c.ty &&
+    d.ty == .array (.array .int 2) 2 && di.ty == d.ty) "local declaration lost its type"
+  let p ← IO.ofExcept (← read "struct E{int n;};int main(){int a[3]{E{40}.n,a[0]+2};return a[1];}")
+  let [.seq [.arrayDecl _ (.cleanup _ (.initList _ [_, _]))], _] ← body p
+    | throw (IO.userError "lost full-expression cleanup around a trivial temporary")
+  let p ← IO.ofExcept (← read "int main(){int a[]{42,a[0]};return a[1];}")
+  let [.seq [.arrayDecl arr (.initList _ [_, .cast _ "LValueToRValue"
+      (.binary _ "[]" (.cast _ "ArrayToPointerDecay" (.var src id)) _)])], _] ← body p
+    | throw (IO.userError "missing reference to the current array")
+  expect (arr.id == id && arr.ty == .array .int 2 && src.ty == arr.ty && src.cat == .lvalue)
+    "incorrect completed type or declaration for an inferred bound"
+
 private def standalonePlans : IO Unit := do
   let p ← IO.ofExcept (← read standaloneSource)
   let _ :: .seq [.decl a (.recordArray ai [] none)] ::
@@ -355,7 +380,17 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r=R();};int main(){O o=O();return o.r.x;}", 42),
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
+private def beforeLifetimeCases := [
+  "int main(){int a[2]={a[1],42};return a[0];}",
+  "int main(){int a[2][2]{{a[1][0],42}};return a[0][0];}",
+  "int main(){int a[2]{(a[1]=41),42};return a[0];}",
+  "int main(){int a[2][2]{{(a[1][0]=41),42},{1}};return a[0][0];}",
+  "struct E{int n;E(int i):n(i){}};int main(){E a[2]{a[1].n,42};return a[0].n;}"]
+
 private def indeterminateCases := [
+  "int main(){int x;return x;}",
+  "int main(){int* p;return p==nullptr;}",
+  "int main(){double a[3];a[0]=1.5;return int(a[1]);}",
   "int main(){int a[2][3];a[1][0]=42;return a[0][0];}",
   "int main(){int n=2;auto a=new int[n][3];a[0][0]=42;return a[1][0];}",
   "struct C{int n;};int main(){int n=2;auto a=new C[n][3];return a[1][0].n;}",
@@ -364,6 +399,39 @@ private def indeterminateCases := [
   "struct Q{int n;};struct O{Q q;};int main(){O o;return o.q.n;}",
   "struct T{int n;};struct R{int y;R(){T t;y=t.n;}};struct O{R r;};int main(){O x=O();return x.r.y;}",
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
+
+private def localCases : List (String × Int) := [
+  (localSource, 42),
+  ("int main(){int a[]{42,a[0]};return a[1];}", 42),
+  ("int main(){int a[][2]{{42},{a[0][0]}};return a[1][0];}", 42),
+  ("struct E{int n;E(int i):n(i){}};int main(){E a[]{41,a[0].n+1};return a[1].n;}", 42),
+  ("int main(){int x=42;int *v[]{&x,v[0]};return *v[1];}", 42),
+  ("int main(){int a[]{42,(a)[0]};return a[1];}", 42),
+  ("constexpr int f(){int x;x=42;return x;}int main(){constexpr int v=f();return v;}", 42),
+  ("constexpr int f(){int a[2]{20,a[0]+2};return a[1]+a[0];}int main(){constexpr int v=f();return v;}", 42),
+  ("int main(){int x;int* p;int** q;q=&p;*q=&x;**q=42;return x;}", 42),
+  ("int main(){bool b;unsigned int n;long x;unsigned long y;float f;double d;" ++
+    "b=true;n=7;x=6;y=6;f=2.5f;d=20.5;return b?int(n+x+y+f+d):0;}", 42),
+  ("int main(){int a[4];int& r=a[3];r=42;return a[3];}", 42),
+  ("int main(){int a[2][3];int(*r)[3];r=a;r[1][2]=42;return a[1][2];}", 42),
+  ("int main(){int x;int* a[3];a[1]=&x;*a[1]=42;return x;}", 42),
+  ("int main(){int a[4]={20,a[0]+2};return a[0]+a[1]+a[3];}", 42),
+  ("int main(){int* p=nullptr;int a[2]{(p=&a[1],1),42};return *p;}", 42),
+  ("int main(){int a[2]={20,a[0]+=2};return a[0]+a[1]-2;}", 42),
+  ("int main(){int a[2][2]{{18,a[0][0]+1},{a[0][1]+1,a[1][0]+1}};return a[1][1]*2;}", 42),
+  ("int main(){int a[2][2][2]{{{20},{a[0][0][0]+1}},{{a[0][1][0]*2}}};" ++
+    "return a[1][0][0]+a[1][1][0];}", 42),
+  ("struct E{int n;E(int x):n(x){}};int main(){E a[2][2]{{39,a[0][0].n+1}," ++
+    "{a[0][1].n+1,a[1][0].n+1}};return a[1][1].n;}", 42),
+  ("int f(int n){int a[2]{n,n==0?0:f(n-1)+a[0]};return a[1];}int main(){return f(6)*2;}", 42),
+  ("struct E{int& n;int d;E(int& x,int i):n(x),d(i){}~E(){n=10*n+d;}};" ++
+    "int main(){int n=0;{E a[2]{{n,2},{n,a[0].d*2}};}return n;}", 42),
+  ("struct E{int& n;int d;E(int& x,int i):n(x),d(i){if(i==3)throw 42;}~E(){n=10*n+d;}};" ++
+    "int main(){int n=0;try{E a[3]{{n,1},{n,a[0].d+1},{n,a[1].d+1}};}" ++
+    "catch(int v){return n==21?v:1;}return 2;}", 42),
+  ("struct E{int n;E(int x):n(x){}~E(){}};int main(){int a[2]={E(40).n,a[0]+E(2).n};return a[1];}", 42),
+  ("int main(){int n=0;for(int k=0;k<3;++k){int a[2]={k,a[0]+13};n+=a[1];}return n;}", 42),
+  ("struct E{int n;E(int x):n(x){}E(const E& x):n(x.n+1){}};int main(){E a[2]{41,a[0]};return a[1].n;}", 42)]
 
 private def standaloneCases : List (String × Int) := [
   ("int main(){const int(&a)[2]={0,42};return a[1];}", 42),
@@ -499,13 +567,17 @@ private def exceptionSpecs : IO Unit := do
 
 private def objects : IO Unit := do
   for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
-      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases ++ standaloneCases do
+      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases ++ standaloneCases ++ localCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
   let out ← probe "struct A{int x=4;};int main(){A* a=new A;int* p=&a->x;delete a;return *p;}"
   let .fault (.ub msg) := out | throw (IO.userError s!"expired field: {repr out}")
   expect (msg.contains "outside its lifetime") msg
+  for src in beforeLifetimeCases do
+    let out ← probe src
+    let .fault (.ub msg) := out | throw (IO.userError s!"expected premature access: {repr out} in {src}")
+    expect (msg.contains "outside its lifetime") msg
   for src in indeterminateCases do
     let out ← probe src
     let .fault (.ub msg) := out | throw (IO.userError s!"expected indeterminate read: {repr out} in {src}")
@@ -552,7 +624,11 @@ private def failures := [
   ("#define F(x) x.f()\nstruct B{virtual int f(){return 1;}};int g(B& b){return F(b);}int main(){}",
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
-  ("int main(){int a[2][3]{{42},{a[0][0]}};return a[1][0];}", "self-reference in local initializer"),
+  ("int main(){int (&a)[2]=a;return 0;}", "self-reference in local initializer"),
+  ("struct E{int n;E(E* x):n(x==this?42:1){}};int main(){E e(&e);return e.n;}", "self-reference"),
+  ("int main(){constexpr int a[2]{42,a[0]};return a[1];}", "self-reference"),
+  ("int main(){static int a[2]{42,a[0]};return a[1];}", "non-automatic local"),
+  (arrayHeader ++ "int main(){std::array<int,2> a{42,a[0]};return a[1];}", "self-reference"),
   ("int main(){using A=int[][3];return 0;}", "unsupported type 'int[][3]'"),
   ("struct M{int a[2][3];};int main(){M m{};const int(*p)[3]=m.a;return reinterpret_cast<long>(p);}",
     "integer token for pointer to const"),
@@ -582,6 +658,7 @@ def main : IO Unit := do
   memberArrayCopy
   matrixPlans
   standalonePlans
+  localPlans
   zeroPlans
   specialization
   floating
@@ -594,5 +671,5 @@ def main : IO Unit := do
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
-    standaloneCases.length + indeterminateCases.length + 1
-  IO.println s!"frontend: 18 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+    standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + 1
+  IO.println s!"frontend: 19 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
