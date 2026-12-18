@@ -373,9 +373,21 @@ destructor for the failed element. The completed prefix specifies the
 initial reverse cleanup plan. The continuation stores the unexecuted tail,
 including if an element destructor throws. Querying the prefix again during
 teardown would include already visited elements. A completed automatic array
-retains lexical ownership. A completed dynamic array moves to the heap, where only a matching
-`delete[]` at its start can release it. A zero-length dynamic array has no
+retains lexical ownership. A dynamic array sheds its lexical rollback
+obligation on completion. Only a matching `delete[]` at its start can
+release it. A zero-length dynamic array has no
 dereferenceable elements.
+
+For an initialized scalar `new[]`, `reserveScalarArray_spec` gives a
+fresh dynamic block under construction with completed prefix zero.
+Each explicit clause writes one cell. `fillScalarTail_dynamic` completes
+the exact remaining suffix. `releaseScalarArray_spec` preserves the block
+and returns ownership to the caller only for a live, deletable array.
+If initialization throws, `leave_dynamic_array` retires a block still on
+its owner's list even with newer temporaries in front of it. This lemma
+assumes that the scope owns the block at exit. The exception raised by
+[an invalid bound](../tests/array_bound_rethrow.cpp) has its own identity
+outside that list. `newLengthException_fresh` also checks final retirement.
 
 An array-valued field has its own block linked to its parent at a fixed byte
 offset. Layout uses the alignment of one element and the count times its
@@ -414,12 +426,12 @@ See the [layout decision](../DESIGN.md#where-does-a-row-end) and
 
 An automatic matrix keeps its owner in the lexical cleanup stack. A
 dynamic one has the same protection during construction. Once all rows
-succeed, the outer allocation transfers to dynamic storage, preserving
-each existing row and element location. Only a matching `delete[]` of
+succeed, the outer allocation leaves the lexical cleanup stack. Its
+dynamic storage and every row and element location stay unchanged. Only a matching `delete[]` of
 the original allocation can release it. A zero runtime bound creates
-a deletable pointer with no accessible rows. The ordinary successful
-allocation model excludes allocation failure and a bound smaller than
-the explicit prefix. See N4861
+a deletable pointer with no accessible rows. A runtime bound smaller than the number of explicit
+rows raises a length exception before construction. Ordinary allocation
+is otherwise assumed to succeed within the model's limits. See N4861
 [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and
 [[expr.delete]](https://timsong-cpp.github.io/cppwp/n4861/expr.delete).
 

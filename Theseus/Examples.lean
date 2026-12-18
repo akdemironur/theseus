@@ -758,4 +758,48 @@ set_option maxRecDepth 16384 in
 theorem parenFields42 : OutcomeOf parenFields (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
+/-- A bad length skips the throwing initializer. A good length reaches
+    it. Only the length exception bypasses the integral handler. -/
+def arrayLength (n : Int) : Program :=
+  let unit := {intInfo with ty := .void}
+  let ptr := {intInfo with ty := .ptr .int}
+  let arr := {intInfo with ty := .array .int 1}
+  let fail : Func := ⟨"fail", [], .int, .block [.eval (.raise unit (some (literal 7)))], false⟩
+  let init := Expr.initList arr [.call intInfo "fail" []]
+  let e := Expr.newObj ptr (some (read "n")) (some init)
+  let p := programWith [
+    .decl ⟨"n", .int, false⟩ (literal n),
+    .attempt (.block [.eval e]) [
+      (some ⟨"i", .int, false⟩, .block [.ret (some (read "i"))]),
+      (none, .block [.ret (some (literal 42))])]]
+  {p with funcs := fail :: p.funcs}
+
+set_option maxRecDepth 16384 in
+theorem arrayLength42 :
+    OutcomeOf (arrayLength 0) (.normal 42) ∧ OutcomeOf (arrayLength (-1)) (.normal 42) ∧
+    OutcomeOf (arrayLength 1) (.normal 7) :=
+  ⟨initial_sound (fuel := 96) (by decide +kernel),
+   initial_sound (fuel := 96) (by decide +kernel),
+   initial_sound (fuel := 96) (by decide +kernel)⟩
+
+/-- The runtime extent is three and the supplied prefix has length two.
+    The pointer remains valid after the initializer scope exits. -/
+def heapPrefix : Program :=
+  let ptr := {intInfo with ty := .ptr .int}
+  let arr := {intInfo with ty := .array .int 2}
+  let p := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "p")
+  let get := fun j => Expr.cast intInfo "LValueToRValue" (.binary locInfo "[]" p (literal j))
+  let init := Expr.initList arr [read "n", literal 38]
+  let bound := Expr.unary intInfo "++" true (var "n")
+  programWith [
+    .decl ⟨"n", .int, false⟩ (literal 3),
+    .decl ⟨"p", ptr.ty, false⟩ (.cleanup ptr (.newObj ptr (some bound) (some init))),
+    .decl ⟨"r", .int, false⟩ (add (add (get 0) (get 1)) (get 2)),
+    .eval (.deleteObj {intInfo with ty := .void} true p),
+    .ret (some (read "r"))]
+
+set_option maxRecDepth 16384 in
+theorem heapPrefix42 : OutcomeOf heapPrefix (.normal 42) :=
+  initial_sound (fuel := 144) (by decide +kernel)
+
 end Theseus.Examples

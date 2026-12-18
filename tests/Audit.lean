@@ -252,3 +252,17 @@ open Theseus
 #print axioms scalarReservation_lookup
 #print axioms aggregateReservation_lookup
 #print axioms ArrayDeclaration.bound
+#print axioms Memory.reserveScalarArray_spec
+#print axioms Memory.reserveScalarArray_rollback
+#print axioms Memory.leave_dynamic_array
+#print axioms Memory.fillScalarTail_dynamic
+#print axioms Memory.releaseScalarArray_spec
+#print axioms Memory.newLengthException_fresh
+#print axioms lengthFailure_iff
+#print axioms beginAllocation_iff
+#print axioms arrayBound_iff
+#print axioms ArrayBound.short
+#print axioms short_array_throws
+#print axioms publishArray_iff
+#print axioms Examples.arrayLength42
+#print axioms Examples.heapPrefix42

@@ -222,6 +222,18 @@ private def localPlans : IO Unit := do
   expect (arr.id == id && arr.ty == .array .int 2 && src.ty == arr.ty && src.cat == .lvalue)
     "incorrect completed type or declaration for an inferred bound"
 
+private def newArrayPlans : IO Unit := do
+  let p ← IO.ofExcept (← read ("int main(){int n=3;auto a=new int[n](1,2);" ++
+    "auto b=new int[static_cast<unsigned long>(n)];auto c=new int[n+1u];" ++
+    "delete[] a;delete[] b;delete[] c;}"))
+  let _ :: .seq [.decl _ (.newObj _ (some (.cast si "LValueToRValue" _))
+        (some (.initList ai [.lit _ 1, .lit _ 2])))] ::
+      .seq [.decl _ (.newObj _ (some (.cast ui "NoOp" (.cast _ "IntegralCast" _))) none)] ::
+      .seq [.decl _ (.newObj _ (some (.binary sum "+" (.cast _ "IntegralCast" _) _)) none)] ::
+      _ ← body p | throw (IO.userError "incorrect conversion of a runtime array bound")
+  expect (si.ty == .int && ui.ty == .ulong && sum.ty == .uint && ai.ty == .array .int 2)
+    "lost signedness, explicit cast, usual arithmetic conversion or initializer prefix"
+
 private def standalonePlans : IO Unit := do
   let p ← IO.ofExcept (← read standaloneSource)
   let _ :: .seq [.arrayDecl a (.recordArray ai [] none)] ::
@@ -633,6 +645,18 @@ private def localCases : List (String × Int) := [
   ("struct E{int n;E(int x):n(x){}E(const E& x):n(x.n+1){}};int main(){E a[2]{41,a[0]};return a[1].n;}", 42)]
 
 private def standaloneCases : List (String × Int) := [
+  ("int main(){int n=0;int* p=new int[n]();delete[] p;return 42;}", 42),
+  ("int main(){int n=3;int* p=new int[n](40,2);int r=p[0]+p[1]+p[2];delete[] p;return r;}", 42),
+  ("int main(){int n=1;auto p=new int[n][2]({40,2});int r=p[0][0]+p[0][1];delete[] p;return r;}", 42),
+  ("int main(){auto p=new int[](40,2);int r=p[0]+p[1];delete[] p;return r;}", 42),
+  ("int main(){int n=1;try{auto p=new int[n](1,2);delete[] p;}catch(...){return 42;}return 0;}", 42),
+  ("struct T{int x;}; int main(){int n=-1;try{auto p=new T[n];delete[] p;}catch(...){return 42;}return 0;}", 42),
+  ("int main(){int n=1;try{auto p=new int[n][2]{{1},{2}};delete[] p;}catch(...){return 42;}return 0;}", 42),
+  ("struct T{int x;};int main(){int n=0;try{auto p=new T[n](T{1});delete[] p;}catch(...){return 42;}return 0;}", 42),
+  ("int bound(){throw 42;}int fail(){throw 0;}int main(){try{int* p=new int[bound()](fail());" ++
+    "delete[] p;}catch(int i){return i;}return 0;}", 42),
+  ("int fail(){throw 42;}int main(){int n=2;try{auto p=new int[n](1,fail());delete[] p;}" ++
+    "catch(int i){return i;}catch(...){return 0;}return 0;}", 42),
   ("int main(){const int(&a)[2]={0,42};return a[1];}", 42),
   ("int main(){using A=int[3];const int& r=A{42,1,2}[0];return r;}", 42),
   (standaloneSource, 42),
@@ -841,7 +865,6 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
-  ("int main(){int n=2;int* a=new int[n](1,2);delete[] a;}", "parenthesized new[] initializer"),
   ("struct D{int n;};struct E{int n;const D& d=D{n};};int main(){E e(42);}",
     "unsupported extension of temporary lifetime"),
   (resultHolder ++ "int main(){int n=42;R x=(0,R{D{&n}});return n;}",
@@ -1003,6 +1026,7 @@ def main : IO Unit := do
   memberArrayCopy
   matrixPlans
   standalonePlans
+  newArrayPlans
   localPlans
   dmiPlans
   destinationPlans
@@ -1023,4 +1047,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 30 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 31 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

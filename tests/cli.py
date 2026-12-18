@@ -16,7 +16,7 @@ EXAMPLES = {
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
-    "paren_aggregate": 42, "paren_array": 42,
+    "heap_prefix": 42, "paren_aggregate": 42, "paren_array": 42,
     "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
     "argument_conversion": 6, "standard_array": 42, "publication": 42,
     "whole_array_equality": 0, "argument_order": 1, "nested_calls": 27, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -162,6 +162,21 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    heap = check("examples/heap_prefix.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert heap.count("rule newArray") == heap.count("rule allocateArray") == 1
+    assert heap.count("rule storeItem") == 2
+    assert (heap.index("rule allocateArray") < heap.index("rule storeItem")
+            < heap.index("rule fillTail") < heap.index("rule publishArray") < heap.index("rule free"))
+    for name in ["array_bound_throw", "array_bound_rethrow", "array_negative"]:
+        reject = check(f"tests/{name}.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+        assert reject.count("rule allocateArray") == 1
+        assert not {"rule call", "rule storeItem", "rule startArray", "rule publishArray"} & set(reject)
+        assert reject.count("rule catchException") == (2 if name == "array_bound_rethrow" else 1)
+    for name in ["heap_omitted_row", "heap_explicit_default", "heap_failed_row"]:
+        check(f"tests/{name}.cpp", 0, "ok 42")
+    suffix = check("tests/heap_suffix_throw.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert suffix.count("rule attachElement") == 2 and suffix.count("rule arrayFill") == 1
+    assert "rule arrayDone" not in suffix and "rule free" not in suffix
     check("tests/inplace_aggregate.cpp", 0, "ok 42")
     check("tests/inplace_temporary.cpp", 0, "ok 42")
     # The scalar is initialized before full-expression cleanup (D26).
@@ -221,6 +236,16 @@ def main():
     matrix = "struct M{int a[2][3];};"
     records = "struct C{int n;};struct M{C a[2][2];};"
     samples = [
+        ("int main(){int n=0;auto p=new int[n](1);delete[] p;}", 5, "no matching handler"),
+        ("int main(){int n=0;int* p=new int[n]();int v=p[0];delete[] p;return v;}", 3, "out-of-bounds"),
+        ("int main(){int n=-1;auto p=new int[static_cast<unsigned long>(n)]();delete[] p;}",
+         2, "abstract allocation limit"),
+        ("int fail(){throw 1;} int main(){unsigned long n=4294967296ul;try{auto p=new int[n]{fail()};"
+         "delete[] p;}catch(...){return 0;}}", 2, "abstract allocation limit"),
+        ("int main(){int n=1;auto p=new int[n];return p[0];}", 3, "indeterminate"),
+        ("int main(){int n=2;auto p=new int[n](42);delete[] p;return p[0];}", 3, "outside its lifetime"),
+        ("int main(){int n=-1;auto p=new int[static_cast<unsigned>(n)](42);"
+         "int v=p[0]+p[4294967294u];delete[] p;return v;}", 0, "ok 42"),
         (matrix + "int main(){M m{18,2,1,21};"
          "return m.a[0][0]+m.a[0][1]+m.a[0][2]+m.a[1][0]+m.a[1][2];}", 0, "ok 42"),
         (matrix + "int main(){M m;m.a[1][2]=42;return m.a[1][2];}", 0, "ok 42"),

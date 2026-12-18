@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 35 tests covering 37 named generators. Each
+The first Rust command runs 36 tests covering 38 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 37 macro-generated tests used by
+`check_shrinker`. The second runs the 38 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,152 generated programs and 47 fixed cases,
-for 2,199 defined cases and 8,796 native executions. It also checks 138 separate
-undefined-behavior diagnostics, eight termination outcomes and eleven translation
-errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 118 ordinary Rust
-tests and 59 ignored tests, including the 37 macro checks above.
+A clean default run checks 2,216 generated programs and 49 fixed cases,
+for 2,265 defined cases and 9,060 native executions. It also checks 138 separate
+undefined-behavior diagnostics, eight termination outcomes, 12 Lean-only bound checks
+and 14 translation errors. These totals exclude generator self-checks, remembered regressions
+and the explicitly invoked compiler reproductions. There are 121 ordinary Rust
+tests and 65 ignored tests, including the 38 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -74,7 +74,9 @@ tests and 59 ignored tests, including the 37 macro checks above.
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `paren_lifetimes` | 64 + 6 fixed | Ordered aggregate and array initialization, defaults, narrowing, constructor choice, temporary lifetimes and rollback |
 | `paren_diagnostics` | 2 fixed | Lean-only reads of expired direct reference elements |
-| `rejected_aggregate_forms` | 5 fixed | Syntax-only checks for excess clauses, brace elision, narrowing in braces and a missing reference initializer |
+| `rejected_aggregate_forms` | 8 fixed | Syntax-only checks for excess clauses, brace elision, narrowing, a missing reference initializer and a deleted default constructor |
+| `dynamic_arrays` | 64 + 2 fixed | Bounds, ordered scalar and class prefixes, zero-filled suffixes, multidimensional rows, rollback and deletion |
+| `array_bound_lean_only` | 12 fixed | Negative, short and exact-fit bounds in both Lean modes |
 | `glvalue_lifetimes` | 64 + 4 fixed | Conditional, comma, array and base reference paths, existing objects and call results |
 | `glvalue_diagnostics` | 4 fixed | Lean-only reads of expired conditional, indirect and comma results or an escaped temporary |
 | `prvalue_lifetimes` | 64 + 1 fixed | Aggregate results, reference members, calls, discarded objects and new-initializers |
@@ -430,19 +432,28 @@ admits one. Multi-expression arrays apply [CWG 2708](https://cplusplus.github.io
 The [four strict comparisons](../DISAGREEMENTS.md#d46--an-omitted-class-element-in-a-parenthesized-aggregate)
 stay separate from the generated inputs.
 
-Run just the thirteen properties that exercise exact sets with
+The [dynamic array generator](tests/differential/dynamic_arrays.rs)
+varies 18 shapes, the initializer form, the bound and the values.
+The bound counts outer elements. Logs distinguish normal deletion,
+failure in an explicit element, and failure in an omitted suffix.
+A scalar input can throw during the second initializer. Empty arrays
+are deleted without a read. The native property uses small valid
+bounds. [Five strict reductions](../DISAGREEMENTS.md#d50--an-invalid-length-precedes-the-initializer)
+cover the compiler disagreements separately. Negative bounds stay in Lean.
+
+Run just the fourteen properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the thirteen properties
+the default seed and an empty regression directory, the fourteen properties
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
-67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases and 70 parenthesized
-initialization cases. These 624 searches reuse the defined sources above.
+67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
+initializations and 66 dynamic arrays. These 690 searches reuse the defined sources above.
 
 ### Traces and coverage
 

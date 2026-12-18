@@ -81,7 +81,8 @@ def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Tra
   | .unionRead i owner field => ("unionRead", loadUnion i owner field k vs m)
   | .place i id n => ("place", placementCode i id n k vs (m.changeScalar id .reuse))
   | .endInt i id => ("endInt", endIntCode i k vs (m.changeScalar id .destroy))
-  | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
+  | .newObj i none x => ("newObj", .live (newObjectCode i x ++ k) vs m)
+  | .newObj i (some n) x => ("newArray", .live (.eval n :: .allocateArray i x :: k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
   | .member i a f => ("member", .live (.eval a :: .field i f :: k) vs m)
   | .aggregate i form xs => ("aggregate", assembleAggregate i form xs k vs (aggregateSite p i k m))
@@ -143,7 +144,9 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     if isVirtual name then ("virtualCall", invokeVirtual p i name order k vs m)
     else ("invoke", invoke p i name order k vs m)
   | .pack n => ("pack", .live k (.list (vs.take n).reverse :: vs.drop n) m)
-  | .alloc i arr init => ("alloc", allocate i arr init k vs m)
+  | .alloc i init => ("alloc", allocate i init k vs m)
+  | .allocateArray i init => ("allocateArray", allocateArray i k m (arrayRequest i init) vs)
+  | .publishArray i a => ("publishArray", publishArray i a k vs m)
   | .heapObject i => ("heapObject", heapObject i k vs m)
   | .free i arr => ("free", deallocate p i arr k vs m)
   | .leave => ("leave", .live (cleanupCode m ++ k) vs m)
@@ -401,12 +404,15 @@ private theorem dispatch_sound :
   case eval e =>
     cases e
     case raise val => cases val <;> constructor!
+    case newObj _ n _ => cases n <;> constructor!
     case aggregate => exact .aggregate (aggregateInit_iff.mpr rfl)
     case unionRead => exact .unionRead (unionLoad_iff.mpr rfl)
     case place => exact .place (Memory.scalarTransition_iff.mpr rfl)
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
+  case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
+  case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
   case startRows i a n init => rcases init with _ | ⟨xs, fill⟩ <;> constructor!
   case buildRows i a j n => cases n <;> constructor!
@@ -462,6 +468,8 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   cases h
   case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
+  case allocateArray h => cases arrayBound_iff.mp h; exact ⟨_, rfl⟩
+  case publishArray h => cases publishArray_iff.mp h; exact ⟨_, rfl⟩
   case aggregate h => cases aggregateInit_iff.mp h; exact ⟨_, rfl⟩
   case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
   case markExtension h => cases markExtension_iff.mp h; exact ⟨_, rfl⟩

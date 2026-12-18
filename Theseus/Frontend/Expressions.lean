@@ -57,6 +57,36 @@ private def arrayItems (s : Source) (j : Json) : Check (List Json) := do
       s.reject j "unsupported array filler"
     return items
 
+/-- [expr.new]/9.1 tests negativity before the conversion to size_t. Only
+    Clang's outer implicit conversion belongs to new[]. Explicit casts and
+    the usual arithmetic conversions inside the bound still take effect. -/
+private def arrayBound (s : Source) (j : Json) (converted : Expr) : Check Expr := do
+  unless converted.info.ty == .ulong && converted.info.cat == .prvalue do
+    s.reject j "expected a size_t array bound"
+  if kind j == "ImplicitCastExpr" && str j "castKind" == "IntegralCast" &&
+      !flag j "isPartOfExplicitCast" then
+    let .cast _ "IntegralCast" before := converted | s.reject j "malformed new[] bound conversion"
+    unless before.info.cat == .prvalue && [Ty.int, .uint, .long, .ulong, .bool].contains before.info.ty do
+      s.reject j "expected an integral array bound"
+    return before
+  return converted
+
+/-- Clang gives both list forms an explicit prefix and an optional filler
+    for the remaining elements. With a runtime bound the type can name
+    just the prefix, even when the filler is present. -/
+private def checkNewList (s : Source) (idx : Index) (j x : Json) (base : Ty) (n : Nat) :
+    Check Unit := do
+  let some form := aggregateForm? x | return ()
+  let xs := children x
+  let fs := filler x
+  let count := if fs.isEmpty then xs.length else fs.length - 1
+  unless count ≤ n && (if fs.isEmpty then count == n else xs.isEmpty) do
+    s.reject x "malformed new[] initializer prefix"
+  if form == .parens && (str j "initStyle" != "call" || count == 0) then
+    s.reject x "expected a nonempty parenthesized new[] initializer"
+  for item in xs ++ fs do
+    unless (← info s idx item).ty == base do s.reject item "new[] element type mismatch"
+
 private def allowedCasts := ["LValueToRValue", "IntegralCast", "IntegralToBoolean",
   "NoOp", "ToVoid", "ArrayToPointerDecay", "PointerToBoolean", "NullToPointer",
   "PointerToIntegral", "IntegralToPointer", "FloatingCast", "IntegralToFloating",
@@ -477,7 +507,7 @@ private def readExpr (s : Source) (idx : Index) :
       let .ptr base := i.ty | s.reject j "expected a pointer result"
       if flag j "isArray" then
         let size :: rest := xs | s.reject j "missing new[] size"
-        let bound ← sub size
+        let bound ← arrayBound s size (← sub size)
         -- For a runtime bound Clang types the initializer using the
         -- explicit prefix length or an empty first extent. Only the
         -- pointee type determines the shape of each allocated row.
@@ -486,10 +516,10 @@ private def readExpr (s : Source) (idx : Index) :
             if let .record _ := base.arrayShape.1 then s.reject j "missing class array initializer"
             pure none
           | [x] => do
-            if kind x == "CXXParenListInitExpr" then s.reject x "parenthesized new[] initializer"
             let e ← readExpr s idx depth true none x
-            let .array item _ := e.info.ty | s.reject x "expected an array initializer"
+            let .array item n := e.info.ty | s.reject x "expected an array initializer"
             unless item == base do s.reject x "new[] initializer element type mismatch"
+            checkNewList s idx j x base n
             match base, e with
             | .record .., .recordArray .. | .array .., .recordArray .. => pure (some e)
             | .record .., _ | .array .., _ => s.reject x "expected class or row initializers"

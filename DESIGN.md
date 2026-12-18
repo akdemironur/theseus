@@ -319,8 +319,8 @@ See [class.base.init](https://timsong-cpp.github.io/cppwp/n4861/class.base.init)
 For an array, a pending element already knows its canonical address.
 Only the completed prefix participates in reverse destruction. Each element
 initializer is evaluated separately, including a repeated initializer for
-the suffix. An array created with `new[]` transfers to dynamic storage only
-on success. No list of expressions proportional to a runtime bound is built.
+the suffix. `new[]` reserves dynamic storage with lexical rollback protection
+until initialization succeeds. No list proportional to the bound is built.
 See [expr.new](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and
 [except.ctor](https://timsong-cpp.github.io/cppwp/n4861/except.ctor).
 
@@ -586,6 +586,51 @@ value initializer runs each row's initializer before ownership transfer.
 The kernel checks both [dynamic suffix initialization](Theseus/Examples.lean)
 and lifetime extension of a materialized scalar array. See D21 and D22
 in [the investigation log](DISAGREEMENTS.md).
+
+## What can run before an array bound fails?
+
+In [the scalar example](examples/heap_prefix.cpp), `n++` yields three
+and the first initializer sees four. Evaluating all expressions and
+then allocating would also run an initializer when the bound is invalid.
+Following the [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html)
+distinction between a rule and its implementation, [ArrayBound](Theseus/NewArray.lean)
+classifies the result of the bound before any initializer enters the
+continuation. `ArrayBound.short` rules out allocation for a negative
+length or an explicit prefix longer than the array. `short_array_throws`
+derives the exceptional successor when exception storage is available
+outside constant evaluation. The equivalences for `ArrayBound`,
+`LengthFailure`, `BeginAllocation` and `PublishArray` cover both successful
+and failing premises. Typed request classification and store primitives
+are shared. The rules do not use the interpreter's dispatcher.
+
+N4861 [[expr.new]/9](https://timsong-cpp.github.io/cppwp/n4861/expr.new#9)
+tests negativity before conversion to `size_t`. The
+[typed frontend](docs/Frontend.md#how-do-member-defaults-and-heap-construction-change-initialization)
+preserves intervening conversions following the cpp2v approach discussed
+above. Paragraph 9.4 names braces. We also apply
+[CWG 3011](https://cplusplus.github.io/CWG/issues/3011.html), accepted
+as a defect resolution in November 2025, to parenthesized lists. Compare
+[D50 and D51](DISAGREEMENTS.md#d50--an-invalid-length-precedes-the-initializer).
+Clang checks constant bounds and the constraints on hypothetical elements.
+The ordinary throwing form uses a fresh opaque
+`std::bad_array_new_length` exception with catch-all and rethrow support.
+The model does not supply the standard exception hierarchy or payload.
+The abstract bounds on counts and identities are resource limits.
+Exceeding them reports unsupported. There is no target byte limit model,
+general allocation failure, custom allocator or nonthrowing form here.
+
+Under [[expr.new]/22–25](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22)
+and [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2),
+allocation precedes initialization and failure triggers cleanup. As in
+the subobject work of [Ramananandro et al.](https://gallium.inria.fr/~tramanan/cxx/),
+the destination has an identity before it owns completed elements.
+For a scalar list, reservation, ordered writes, sparse suffix initialization
+and release of rollback ownership are separate operations. A plain
+`new int[n]` has vacuous initialization and indeterminate cells.
+The [memory lemmas](docs/Memory.md#how-does-an-array-acquire-and-release-its-elements)
+are conditional on successful primitive operations and the current owner.
+They establish no invariant over arbitrary intervening programs.
 
 ## When is a nested object already zero?
 

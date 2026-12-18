@@ -135,6 +135,10 @@ structure Memory where
   scopes : List Scope := [{}]
   deriving Repr, Inhabited
 
+/-- The opaque exception object for a failed ordinary array bound check
+    [expr.new]/9.6.2. It does not depend on a user record declaration. -/
+abbrev lengthExceptionTy : Ty := .record "std::bad_array_new_length"
+
 namespace Memory
 
 /-- A constant initializer has a private store. It can read earlier constant
@@ -280,12 +284,13 @@ private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
 private def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
     (fill : Value) (ty : Option Ty := none)
     (position : Option (Nat × Nat) := none) (phase : Phase := .live)
-    (scalarDecl : Option String := none) : Except Fault (Memory × Addr) := do
+    (scalarDecl : Option String := none) (scalarPrefix : Option Nat := none) :
+    Except Fault (Memory × Addr) := do
   if size >= 2^32 || m.blocks.size >= 2^31 then
     throw (.unsupported "abstract allocation limit")
   if vs.length > size then throw (.unsupported "initializer exceeds allocation")
   let cells := Std.TreeMap.ofList (vs.zipIdx.map Prod.swap)
-  let b := { storage := kind, ty, size, fill, cells, position, phase, scalarDecl : Block }
+  let b := { storage := kind, ty, size, fill, cells, position, phase, scalarDecl, scalarPrefix : Block }
   return ({ m with blocks := m.blocks.push (some b) }, ⟨m.blocks.size, 0⟩)
 
 /-- [basic.scope.pdecl]/1. Install the name before evaluating any clause
@@ -323,6 +328,12 @@ def newException (m : Memory) (ty : Ty) (value : Value) : Except Fault (Memory �
     let (m', a) ← m.reserve .exception 1 [value] .uninit (some ty)
     return (m', .loc a)
   | _, _ => throw (.unsupported "expected integral exception object")
+
+/-- [expr.new]/9, [except.throw]. Invalid runtime bounds create a fresh
+    exception object before any array storage or initializer evaluation. -/
+def newLengthException (m : Memory) : Except Fault (Memory × Value) := do
+  let (m', a) ← m.reserve .exception 1 [] .uninit (some lengthExceptionTy)
+  return (m', .loc a)
 
 def endException (m : Memory) (obj : Value) : Memory :=
   match obj with
@@ -669,6 +680,20 @@ def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr :
     throw (.unsupported "invalid array field destination")
   return a
 
+private def scalarElement : Ty → Bool
+  | .void | .record _ | .array .. => false
+  | _ => true
+
+/-- [expr.new]/22–25. Reserve before evaluating the first clause. The
+    current scope owns rollback until initialization succeeds. A scalar
+    array has no destructor actions, even after completing a prefix. -/
+def reserveScalarArray (m : Memory) (t : Ty) (n : Nat) : Except Fault (Memory × Addr) := do
+  unless scalarElement t do throw (.unsupported "expected scalar array elements")
+  let s :: rest := m.scopes | throw (.unsupported "array outside scope")
+  let (m', a) ← m.reserve (.dynamic true) n [] .uninit (some t)
+    (phase := .constructing) (scalarPrefix := some 0)
+  return ({ m' with scopes := { s with owned := a.block :: s.owned } :: rest }, a)
+
 /-- [basic.life], [dcl.init.aggr]. A local array is named before its rows
     are built. A member already has its rows, so mark those rows as well.
     No traversal of individual scalars is required. -/
@@ -703,12 +728,26 @@ def initItem (m : Memory) (a : Addr) (v : Value) : Except Fault Memory :=
 def fillScalarTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
     Except Fault Memory := do
   let b ← m.storageAt a
-  unless a.index == 0 && (b.storage == .member || b.storage == .auto) &&
+  let dynamic := b.storage == .dynamic true && b.phase == .constructing &&
+    b.scalarPrefix == some start && b.ty.any scalarElement && b.destructor.isNone
+  unless a.index == 0 && (b.storage == .member || b.storage == .auto || dynamic) &&
       b.elements.isNone && b.fields.isEmpty && start ≤ b.size &&
       b.scalarPrefix.getD start == start do
     throw (.unsupported "invalid scalar array suffix")
   let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v, scalarPrefix := none, phase := .live }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
+
+/-- [expr.new]/23. After the entire suffix is initialized, release the
+    lexical rollback obligation. The live allocation remains for delete[]. -/
+def releaseScalarArray (m : Memory) (a : Addr) : Except Fault Memory := do
+  let b ← m.storageAt a
+  unless a.index == 0 && b.storage == .dynamic true && b.phase == .live &&
+      b.ty.any scalarElement && b.scalarPrefix.isNone && b.elements.isNone &&
+      b.fields.isEmpty && b.destructor.isNone do
+    throw (.unsupported "expected a completed dynamic scalar array")
+  let s :: rest := m.scopes | throw (.unsupported "array outside scope")
+  unless s.owned.contains a.block do throw (.unsupported "no lexical owner for scalar array")
+  return { m with scopes := { s with owned := s.owned.filter (· != a.block) } :: rest }
 
 /-- Remove a completed object's lexical cleanup. A synthetic aggregate
     constructor may receive it from the surrounding initializer scope. -/
@@ -1756,6 +1795,204 @@ theorem finish_owner_released {m : Memory} {a : Addr} {b : Block}
   have bound := (Array.getElem?_eq_some_iff.mp hb).choose
   have gone := m.endRecord_tombstone a bound
   simp [finishDestruction, hb, hm, gone, deref, element, storageAt, nz, Bind.bind, Except.bind]
+
+/-- [expr.new]/23. Reservation appends one fresh block with an empty live
+    prefix. Only the current scope acquires ownership, without any exit
+    action, so even a zero bound needs no element or destructor traversal. -/
+theorem reserveScalarArray_spec {m m' : Memory} {t : Ty} {n : Nat} {a : Addr}
+    (h : m.reserveScalarArray t n = .ok (m', a)) :
+    a = ⟨m.blocks.size, 0⟩ ∧
+    m'.blocks = m.blocks.push (some {
+      storage := .dynamic true, phase := .constructing, scalarPrefix := some 0,
+      size := n, ty := some t, fill := .uninit, cells := ∅ }) ∧
+    ∃ s rest, m.scopes = s :: rest ∧
+      m'.scopes = { s with owned := a.block :: s.owned } :: rest := by
+  by_cases allowed : scalarElement t = true
+  · cases hs : m.scopes <;> simp [reserveScalarArray, allowed, hs, reserve] at h
+    split at h <;> cases h
+    exact ⟨rfl, rfl, _, _, rfl, rfl⟩
+  · simp [reserveScalarArray, allowed] at h
+    contradiction
+
+/-- The array bound exception has its own identity, outside lexical
+    ownership. The handler releases that identity on its final exit. -/
+theorem newLengthException_fresh {m m' : Memory} {obj : Value}
+    (h : m.newLengthException = .ok (m', obj)) :
+    obj = .loc ⟨m.blocks.size, 0⟩ ∧ m'.scopes = m.scopes ∧
+    m'.blocks = m.blocks.push (some {
+      storage := .exception, ty := some lengthExceptionTy, size := 1,
+      fill := .uninit, cells := ∅ }) ∧
+    (m'.endException obj).blocks[m.blocks.size]? = some none := by
+  simp [newLengthException, reserve] at h
+  split at h <;> cases h
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  simp [endException, expire]
+  apply retire_clears
+  exact .inr ⟨by simp, rfl, by simp⟩
+
+/-- Only the exact completed prefix can be extended by the sparse
+    suffix update. The operation keeps the same dynamic storage and
+    rollback obligation while marking every remaining cell live. -/
+theorem fillScalarTail_dynamic {m m' : Memory} {a : Addr} {b : Block} {n : Nat} {v : Value}
+    (present : m.blocks[a.block]? = some (some b)) (dyn : b.storage = .dynamic true)
+    (h : m.fillScalarTail a n v = .ok m') :
+    b.phase = .constructing ∧ b.scalarPrefix = some n ∧ n ≤ b.size ∧
+    m'.scopes = m.scopes ∧ m'.blocks[a.block]? = some (some { b with
+      cells := b.cells.filter (fun i _ => i < n), fill := v, scalarPrefix := none, phase := .live }) := by
+  by_cases null : a.block = 0
+  · simp [fillScalarTail, storageAt, null] at h
+    contradiction
+  have bound := (Array.getElem?_eq_some_iff.mp present).choose
+  simp [fillScalarTail, storageAt, null, present, dyn, Bind.bind, Except.bind] at h
+  split at h <;> cases h
+  rename_i valid
+  obtain ⟨⟨⟨⟨⟨_, storage⟩, _⟩, _⟩, count⟩, _⟩ := valid
+  rcases storage with (bad | bad) | ⟨⟨⟨⟨_, phase⟩, progress⟩, _⟩, _⟩
+  · contradiction
+  · contradiction
+  have constructing : b.phase = .constructing := by
+    cases hp : b.phase <;> simp [hp] at phase ⊢ <;> contradiction
+  exact ⟨constructing, progress, count, rfl, by simp [bound, dyn]⟩
+
+/-- The successful new-expression transfers no cells. Its live, deletable
+    allocation is detached from the current scope's rollback list. -/
+theorem releaseScalarArray_spec {m m' : Memory} {a : Addr}
+    (h : m.releaseScalarArray a = .ok m') :
+    m'.blocks = m.blocks ∧ m'.phaseAt a.block = some .live ∧
+    m'.deletingArray (.ptr a) = .ok none ∧
+    ∃ s rest, m.scopes = s :: rest ∧ a.block ∈ s.owned ∧
+      m'.scopes = { s with owned := s.owned.filter (· != a.block) } :: rest := by
+  by_cases null : a.block = 0
+  · simp [releaseScalarArray, storageAt, null] at h
+    contradiction
+  cases present : m.blocks[a.block]? with
+  | none => simp [releaseScalarArray, storageAt, null, present] at h; contradiction
+  | some slot =>
+    cases slot with
+    | none => simp [releaseScalarArray, storageAt, null, present] at h; contradiction
+    | some b =>
+      cases hs : m.scopes <;>
+        simp [releaseScalarArray, storageAt, null, present, hs, Bind.bind, Except.bind] at h
+      · split at h <;> contradiction
+      split at h <;> try contradiction
+      split at h <;> cases h
+      rename_i s rest valid owns
+      obtain ⟨⟨⟨⟨⟨⟨⟨first, dyn⟩, live⟩, _⟩, _⟩, scalar⟩, _⟩, _⟩ := valid
+      have phase : b.phase = .live := by
+        cases hp : b.phase <;> simp [hp] at live ⊢ <;> contradiction
+      have kind : b.storage = .dynamic true := by
+        cases hk : b.storage <;> simp [hk] at dyn ⊢ <;> try contradiction
+        cases ‹Bool› <;> cases dyn
+        rfl
+      refine ⟨rfl, by simp [phaseAt, null, present, phase], ?_, _, _, rfl, owns, rfl⟩
+      have nz : (a == Addr.null) = false := by
+        change (a.block == 0 && a.index == 0) = false
+        simp [null]
+      simp [deletingArray, deleteTarget, storageAt, null, present, phase, kind, first, nz,
+        show (Phase.live == Phase.destroying) = false from rfl,
+        show (Phase.live != Phase.live) = false from rfl,
+        show (Storage.dynamic true != Storage.dynamic true) = false from rfl,
+        Bind.bind, Except.bind, Pure.pure, Except.pure, scalar]
+
+/-- A cleanup may follow an alias to a different owner. At any other
+    allocated slot its only possible effect is to leave a tombstone. -/
+private theorem retire_frame (fuel : Nat) (bs : Array (Option Block)) (id j : Nat)
+    (b : Block) (h : bs[j]? = some (some b) ∨ bs[j]? = some none) :
+    (retire fuel bs id)[j]? = some (some b) ∨ (retire fuel bs id)[j]? = some none := by
+  let P := fun xs : Array (Option Block) => xs[j]? = some (some b) ∨ xs[j]? = some none
+  have clear (xs : Array (Option Block)) (i : Nat) (hx : P xs) : P (xs.setIfInBounds i none) := by
+    by_cases eq : i = j
+    · subst i
+      have within : j < xs.size := by
+        rcases hx with hx | hx <;> exact (Array.getElem?_eq_some_iff.mp hx).choose
+      exact .inr (by simp [within])
+    · unfold P
+      rw [Array.getElem?_setIfInBounds_ne eq]
+      exact hx
+  induction fuel generalizing bs id with
+  | zero => exact h
+  | succ fuel ih =>
+    rw [retire]
+    split
+    · exact h
+    · exact h
+    · rename_i owner _
+      refine List.foldlRecOn (motive := P) owner.fields _ ?_ ?_
+      · refine Array.foldl_induction (fun _ xs => P xs) ?_ ?_
+        · cases owner.whole with
+          | none => exact clear bs id h
+          | some a => exact clear _ a.block (clear bs id h)
+        · intro i xs hx
+          exact ih xs _ hx
+      · intro xs hx f _
+        cases f.binding with
+        | none => exact hx
+        | some a =>
+          by_cases ref : f.isRef
+          · simpa [ref] using hx
+          · simpa [ref] using ih xs a.block hx
+
+/-- [expr.new]/25. Exiting with a provisional dynamic array always
+    retires it, even when newer temporaries precede it in the scope.
+    No assumption about the number of initialized elements is needed. -/
+theorem leave_dynamic_array {m : Memory} {s : Scope} {rest : List Scope} {id : Nat} {b : Block}
+    (hs : m.scopes = s :: rest) (owner : id ∈ s.owned)
+    (present : m.blocks[id]? = some (some b)) (dyn : b.storage = .dynamic true) :
+    m.leave.blocks[id]? = some none := by
+  let step (mem : Memory) (i : Nat) :=
+    match mem.blocks[i]? with
+    | some (some {storage := .member, ..}) => mem
+    | _ => mem.expire i
+  let dead := fun mem : Memory => mem.blocks[id]? = some none
+  have stays (mem : Memory) (i : Nat) (h : dead mem) : dead (step mem i) := by
+    unfold step
+    split
+    · exact h
+    · exact retire_preserves_tombstone _ _ _ _ h
+  suffices ∀ ids : List Nat, ∀ mem : Memory,
+      (mem.blocks[id]? = some (some b) ∧ id ∈ ids) ∨ dead mem →
+      dead (ids.foldl step mem) by
+    rw [leave, hs]
+    exact this s.owned {m with scopes := rest} (.inl ⟨present, owner⟩)
+  intro ids
+  induction ids with
+  | nil =>
+    intro mem h
+    simpa using h
+  | cons i ids ih =>
+    intro mem h
+    apply ih
+    rcases h with ⟨alive, owns⟩ | past
+    · rcases List.mem_cons.mp owns with rfl | later
+      · right
+        have bound := (Array.getElem?_eq_some_iff.mp alive).choose
+        have same : step mem id = mem.expire id := by
+          unfold step
+          rw [alive]
+          split
+          · rename_i bad
+            cases bad
+            contradiction
+          · rfl
+        rw [same]
+        exact retire_clears _ _ _ _ (.inr ⟨Nat.zero_lt_of_lt bound, rfl, bound⟩)
+      · unfold step
+        split
+        · exact .inl ⟨alive, later⟩
+        · rcases retire_frame mem.blocks.size mem.blocks i id b (.inl alive) with now | gone
+          · exact .inl ⟨now, later⟩
+          · exact .inr gone
+    · exact .inr (stays mem i past)
+
+/-- In particular, throwing in the very first initializer releases even
+    an array whose elements have never started their lifetimes. -/
+theorem reserveScalarArray_rollback {m m' : Memory} {t : Ty} {n : Nat} {a : Addr}
+    (h : m.reserveScalarArray t n = .ok (m', a)) :
+    m'.leave.blocks[a.block]? = some none := by
+  obtain ⟨rfl, appended, s, rest, _, scopes⟩ := reserveScalarArray_spec h
+  have fresh := congrArg (fun bs => bs[m.blocks.size]?) appended
+  simp at fresh
+  exact leave_dynamic_array scopes List.mem_cons_self fresh rfl
 
 end Memory
 end Theseus

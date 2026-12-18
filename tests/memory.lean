@@ -1238,3 +1238,47 @@ private def make := Expr.construct (entry (.record "C")) "" []
   | _ => false
 
 end ArrayTests
+
+namespace DynamicStorageTests
+
+private def failed (x : Except Fault α) : Bool := x.toOption.isNone
+
+private def sample (n : Nat) : Except Fault Bool := do
+  let m := ({} : Memory).enter
+  let (r, a) ← m.reserveScalarArray .int n
+  let (mid, _) ← r.materialize .int (.num 9)
+  unless mid.leave.phaseAt a.block == some .ended &&
+      failed (mid.releaseScalarArray a) &&
+      failed (mid.fillScalarTail a 1 (.num 0)) do return false
+  let (q, i) ← if n == 0 then pure (mid, 0) else do
+    let q ← mid.initItem a (.num 8)
+    unless q.leave.phaseAt a.block == some .ended && failed (q.fillScalarTail a 0 (.num 0)) do
+      throw (.unsupported "rollback")
+    pure (q, 1)
+  let filled ← q.fillScalarTail a i (.num 0)
+  unless failed (filled.fillScalarTail a i (.num 1)) &&
+      failed (filled.enter.releaseScalarArray a) do return false
+  let out ← filled.releaseScalarArray a
+  unless failed (out.releaseScalarArray a) && out.leave.phaseAt a.block == some .live do return false
+  if n > 0 then
+    unless (← out.leave.load (.loc a)) == .num 8 do return false
+  if n > 1 then
+    unless (← out.leave.load (.loc ⟨a.block, n-1⟩)) == .num 0 do return false
+  return (← out.leave.free true (.ptr a)).phaseAt a.block == some .ended
+
+#guard (sample 0).toOption == some true
+#guard (sample 1).toOption == some true
+#guard (sample 12).toOption == some true
+#guard (sample (2^32-1)).toOption == some true
+#guard failed (sample (2^32))
+#guard failed (({} : Memory).reserveScalarArray (.array .int 3) 4)
+#guard failed (({} : Memory).reserveScalarArray (.record "A") 4)
+#guard failed (({} : Memory).reserveScalarArray .void 4)
+#guard failed (({scopes := []} : Memory).reserveScalarArray .int 4)
+#guard (do
+  let (out, x) ← ({} : Memory).newLengthException
+  let .loc a := x | return false
+  return out.leave.phaseAt a.block == some .live &&
+    (out.leave.endException x).phaseAt a.block == some .ended : Except Fault Bool).toOption == some true
+
+end DynamicStorageTests

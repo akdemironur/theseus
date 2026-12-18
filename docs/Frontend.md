@@ -87,9 +87,8 @@ for `int a[](40, 2)`. `array_filler` contains the implicit initializer
 first, followed by the explicit prefix. A complete list can instead
 use ordinary children. Both spellings lower to the existing ordered
 array nodes. We use the [CWG 2708 correction](https://cplusplus.github.io/CWG/issues/2708.html)
-to N4861 [dcl.init]/14. A nonempty parenthesized initializer on
-`new[]` is excluded here. Its runtime bound needs a separate check
-before any initializer effects.
+to N4861 [dcl.init]/14. A parenthesized `new[]` list keeps its
+explicit prefix separate from the runtime bound, just like braces.
 
 A local reference starts in the glvalue context. The two value operands
 of a glvalue conditional can both have a qualifying path. The machine
@@ -165,7 +164,16 @@ the allocation expression. For local and heap arrays of class objects,
 the AST holds an explicit prefix and an optional expression evaluated
 afresh for each remaining element. Clang may store that expression first
 in its JSON `array_filler` list. A dynamic array size stays in the outer
-`new` expression so its effects occur once. The `delete` expression keeps
+`new` expression so its effects occur once. For N4861
+[[expr.new]/9.1](https://timsong-cpp.github.io/cppwp/n4861/expr.new#9.1),
+the reader removes only the outer implicit integral conversion to LP64
+`size_t`. Thus `int n = -1` fails the signed check. In
+`new int[static_cast<unsigned long>(n)]` the user conversion survives
+and produces a large unsigned value outside the model's capacity.
+Unsigned arithmetic inside the bound is preserved too. Clang diagnoses
+ill-formed constant lengths. The machine checks dynamic ones, including
+the [CWG 3011](https://cplusplus.github.io/CWG/issues/3011.html) correction
+for explicit parenthesized clauses. The `delete` expression keeps
 the operand type and the distinction between scalar and array deletion.
 See N4861 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
 [[dcl.init]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init),

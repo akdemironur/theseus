@@ -1,3 +1,4 @@
+import Theseus.NewArray
 import Theseus.ArrayDeclaration
 import Theseus.Aggregate
 import Theseus.Exceptions
@@ -214,8 +215,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.eval (.place i x n) :: k) vs m) (placementCode i x n k vs result)
   | endInt : Memory.ScalarTransition m x .destroy result →
       Step p mode (.live (.eval (.endInt i x) :: k) vs m) (endIntCode i k vs result)
-  | newObj : Step p mode (.live (.eval (.newObj i n e) :: k) vs m)
-      (.live (newCode i n e ++ k) vs m)
+  | newObj : Step p mode (.live (.eval (.newObj i none e) :: k) vs m)
+      (.live (newObjectCode i e ++ k) vs m)
+  | newArray : Step p mode (.live (.eval (.newObj i (some n) e) :: k) vs m)
+      (.live (.eval n :: .allocateArray i e :: k) vs m)
   | deleteObj : Step p mode (.live (.eval (.deleteObj i arr e) :: k) vs m)
       (.live (.eval e :: .free i arr :: k) vs m)
   | member : Step p mode (.live (.eval (.member i e f) :: k) vs m)
@@ -281,7 +284,11 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (Theseus.invoke p i f order k vs m)
   | pack : Step p mode (.live (.pack n :: k) vs m)
       (.live k (.list (vs.take n).reverse :: vs.drop n) m)
-  | alloc : Step p mode (.live (.alloc i arr init :: k) vs m) (allocate i arr init k vs m)
+  | alloc : Step p mode (.live (.alloc i init :: k) vs m) (allocate i init k vs m)
+  | allocateArray : ArrayBound i k m (arrayRequest i init) vs t →
+      Step p mode (.live (.allocateArray i init :: k) vs m) t
+  | publishArray : PublishArray i a k vs m t →
+      Step p mode (.live (.publishArray i a :: k) vs m) t
   | heapObject : Step p mode (.live (.heapObject i :: k) vs m) (Theseus.heapObject i k vs m)
   | free : Step p mode (.live (.free i arr :: k) vs m) (deallocate p i arr k vs m)
   | leave : Step p mode (.live (.leave :: k) vs m) (.live (cleanupCode m ++ k) vs m)

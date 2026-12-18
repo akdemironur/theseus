@@ -2234,6 +2234,9 @@ fn rejected_aggregate_forms() {
         "struct S{int a[2];}; int main(){S s(1,2);}",
         "struct S{int n;}; int main(){S s{1.75};}",
         "struct S{int n;int& ref;}; int main(){S s(1);}",
+        "int main(){auto p=new int[1](1,2);}",
+        "int main(){auto p=new int[1]{1,2};}",
+        "struct A{A(int){}A()=delete;};int main(){int n=1;auto p=new A[n](A(1));}",
     ] {
         fs::write(&path, source).unwrap();
         for compiler in [&runner.gcc, &runner.clang] {
@@ -2296,6 +2299,132 @@ fn paren_array_binding() {
     Runner::new().compare_all(
         "parenthesized array containing a braced reference element",
         include_str!("../../tests/paren_nested_array.cpp"),
+        &[42],
+    );
+}
+
+#[path = "differential/dynamic_arrays.rs"]
+mod dynamic_arrays;
+
+checked_inputs!(
+    dynamic_array_domain,
+    dynamic_array_inputs,
+    dynamic_array_generator,
+    dynamic_arrays::SHAPES,
+    "dynamic array"
+);
+
+#[test]
+fn dynamic_arrays() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "postincrement before the scalar allocation",
+        include_str!("../../examples/heap_prefix.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "throwing value-initialized class suffix",
+        include_str!("../../tests/heap_suffix_throw.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("dynamic_arrays", 64),
+        dynamic_array_inputs(),
+        |(kind, a, k, parens)| {
+            let (source, expected) = dynamic_arrays::dynamic_arrays(kind, a, k, parens);
+            let form = if parens { "parentheses" } else { "braces" };
+            runner.compare_all(
+                &format!("dynamic array {kind} with {form}"),
+                &source,
+                &[expected],
+            );
+        },
+    ));
+}
+
+// A zero or negative bound and a prefix that does not fit bypass
+// fail(). An exact fit reaches it. Never allocate the negative cases
+// natively. The two strict runs below use zero bounds.
+#[test]
+fn array_bound_lean_only() {
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bound.cpp");
+    for n in [-1, 0, 1] {
+        for (items, count) in [("fail()", 1), ("fail(),2", 2)] {
+            for init in [format!("{{{items}}}"), format!("({items})")] {
+                let source = format!(
+                    "int fail(){{throw 7;}} int main(){{int n={n};
+                     try{{int* p=new int[n]{init};delete[] p;}}
+                     catch(int i){{return i;}}catch(...){{return 42;}}return 1;}}"
+                );
+                let expected = if n < count { 42 } else { 7 };
+                fs::write(&path, &source).unwrap();
+                for all in [false, true] {
+                    let mut cmd = timed(&runner.lean);
+                    cmd.env("CLANGXX", &runner.clang);
+                    if all {
+                        cmd.arg("--all");
+                    }
+                    let out = invoke(cmd.arg(&path));
+                    let correct = if all {
+                        exact_outcomes(&out.stdout, &[expected])
+                    } else {
+                        out.stdout == format!("ok {expected}\n").as_bytes()
+                    };
+                    assert!(out.status.success() && correct, "{source}\n{out:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "strict Clang short array bound before a throwing initializer, see D50"]
+fn short_array_before_initializer() {
+    Runner::new().compare_all(
+        "short braced new[] bound",
+        include_str!("../../tests/array_bound_throw.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict Clang short parenthesized bound and rethrow, see D50"]
+fn short_array_rethrow() {
+    Runner::new().compare_all(
+        "short parenthesized new[] bound",
+        include_str!("../../tests/array_bound_rethrow.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC explicit default constructor for a value-initialized suffix, see D51"]
+fn heap_explicit_default() {
+    Runner::new().compare_all(
+        "explicit default constructor",
+        include_str!("../../tests/heap_explicit_default.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict Clang omitted class row, see D52"]
+fn heap_omitted_row() {
+    Runner::new().compare_all(
+        "every element in the omitted row is initialized",
+        include_str!("../../tests/heap_omitted_row.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC duplicate cleanup after throwing in a heap row, see D21"]
+fn heap_failed_row() {
+    Runner::new().compare_all(
+        "heap row cleanup on constructor failure",
+        include_str!("../../tests/heap_failed_row.cpp"),
         &[42],
     );
 }

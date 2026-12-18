@@ -646,6 +646,16 @@ EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 EPHYRA_REPLAY=20261218:19 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_row_cleanup_campaign -- --ignored --exact --nocapture
 ```
 
+The [dynamic counter](tests/heap_failed_row.cpp) reproduces this with
+a fixed two-by-two `new[]` and parenthesized row clauses. The first two
+constructors complete and the third throws. Starting at 40, Theseus
+and Clang return 42. GCC returns 44. This is an unseeded reduction
+using the D50 toolchains and flags. Changing the initializer shape
+matters. The ordinary dynamic generator uses a runtime bound, explicit
+destructor tags and a different constructor. Its second-row failures
+pass. The strict `heap_failed_row` test retains the fixed reduction.
+The same prefix rule applies on both storage durations.
+
 ## D22 · Materialization packed an array into one cell
 
 A hand-written reference-binding probe, independent of the random seed,
@@ -1667,3 +1677,85 @@ We classify this as a wording question. The [frontend test](tests/frontend.lean)
 requires a located exclusion for a default that binds such a temporary.
 A reference default that aliases an earlier live field has no such
 materialization and remains covered.
+
+## D50 · An invalid length precedes the initializer
+
+D50–D52 and the dynamic D21 control are hand reductions from the
+array boundary sweep, with no random seed. The target is x86-64 Linux.
+GCC 15.2.0 and Clang 22.1.2 used `-std=c++20 -pedantic-errors -ffp-contract=off`
+at `-O0` and `-O2`. The passing generated suite uses seed 20261218.
+
+In [the braced case](tests/array_bound_throw.cpp), `n` is a non-constant
+integer with value zero. Evaluating `new int[n]{fail()}` must skip
+`fail()`, which would throw 7. In [the parenthesized case](tests/array_bound_rethrow.cpp)
+the length exception passes through a catch-all, rethrow and a local
+destructor before the outer handler reads the counter.
+
+| Form | Theseus | GCC both | Clang -O0 | Clang -O2 |
+| --- | ---: | ---: | ---: | ---: |
+| Braced | 42 | 42 | 42 | 7 |
+| Parenthesized with rethrow | 42 | 42 | 42 | 0 |
+
+Under N4861 [[expr.new]/9.4–9.6.2](https://timsong-cpp.github.io/cppwp/n4861/expr.new#9.4)
+the excess braced clause makes the length invalid. The ordinary throwing
+form must raise an exception matching `std::bad_array_new_length`.
+[CWG 3011](https://cplusplus.github.io/CWG/issues/3011.html) extends
+the test to the parenthesized list. Permitted allocation elision does
+not authorize evaluating a skipped initializer. The optimized braced
+case throws the integer in Clang's IR. We classify this as a potential
+Clang conformance defect. The stage responsible remains open.
+
+Theseus at `cc01c4a` also returned 7 for braces, a model defect.
+It scheduled the initializer before allocation. Separately, converting
+[a signed negative bound](tests/array_negative.cpp) to unsigned too early
+produced an unsupported allocation limit. Both now use the pre-conversion
+check and the exception path. Exact fit reaches the integer throw.
+Twelve Lean-only combinations cover both forms, two prefix sizes and
+lengths −1, 0 and 1. Native strict tests use only zero lengths.
+
+## D51 · The explicit default constructor of an omitted array element
+
+[The reduction](tests/heap_explicit_default.cpp) supplies one element
+to `new E[n](E(40))`, where `n` is two. The explicit default constructor
+sets the other value to two. Theseus and Clang return 42. GCC rejects
+the program at both levels because list initialization would use an
+explicit constructor. A fixed bound of two gives the same disagreement.
+With a fixed exact fit of one and `E(42)`, all three return 42.
+With braces and an omitted element, both compilers reject the source.
+
+N4861 [[dcl.init]/17.5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.5)
+value-initializes remaining elements for the parenthesized form.
+See [CWG 2102](https://cplusplus.github.io/CWG/issues/2102.html) for
+hypothetical element checks and the final wording of
+[CWG 3011](https://cplusplus.github.io/CWG/issues/3011.html) for which
+initialization applies. The explicit constructor is eligible. This looks
+like a GCC conformance issue. Whether other GCC releases agree is open.
+
+## D52 · An omitted row with default member initializers
+
+[The reduction](tests/heap_omitted_row.cpp) uses
+`struct E { int n = 42; };` and reads `p[0][1].n` after
+`new E[1][2]{}`. Theseus and GCC return 42. Clang returned 0 at
+`-O0` and 232 in one optimized run. Its optimized IR returns
+`undef`, so the last number is not a stable prediction.
+
+In a native-only control, `int count = 40;` at namespace scope and
+`int n = ++count;` in the class let us observe the number of initializers
+without reading an element. GCC returns 42 and Clang 41 at both levels.
+An explicit empty row, trailing `()` or shape `[2][1]` gives 42
+everywhere. The namespace variable is outside our translation subset.
+Clang's JSON supplies a repeated row initializer. The Lean reader applies
+the inner initializer to both elements.
+
+N4861 [[dcl.init.aggr]/5–6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#5)
+recursively initializes omitted aggregate elements. Both objects
+have a default member initializer. We classify the missing second
+effect as a potential Clang conformance defect. Its scope beyond the
+recorded shapes is unknown.
+
+These five strict tests retain their required answers and fail on the
+recorded compilers. They are separate from the passing campaign.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row --nocapture --test-threads=1
+```

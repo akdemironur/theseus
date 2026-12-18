@@ -87,7 +87,9 @@ inductive Instr where
   | saveCall (tree : CallTree) (slot : Nat) (todo : List CallStage) (saved : CallResults)
   | invoke (i : Info) (name : String) (order : List Nat)
   | pack (n : Nat)
-  | alloc (i : Info) (isArray hasInit : Bool)
+  | alloc (i : Info) (hasInit : Bool)
+  | allocateArray (i : Info) (init : Option Expr)
+  | publishArray (i : Info) (a : Addr)
   | heapObject (i : Info)
   | free (i : Info) (isArray : Bool)
   | leave
@@ -480,17 +482,10 @@ def convertBase (p : Program) (i : Info) (path : List (String × Bool)) (k : Cod
       if (baseRequirements p m v path).all (activeBase m v) then .live k (target :: rest) m
       else checked i (.error (.ub "base conversion through an object outside its lifetime"))
 
-def newCode (i : Info) (size init : Option Expr) : Code :=
-  match i.ty, size, init with
-  | .ptr (.array ..), some n, some (.recordArray ai xs fill)
-  | .ptr (.record _), some n, some (.recordArray ai xs fill) =>
-    [.eval n, .startArray ai true xs fill]
-  | .ptr row@(.array ..), some n, none =>
-    [.eval n, .startArray {i with ty := .array row 0} true [] none]
-  | .ptr (.record _), none, some init => [.eval init, .heapObject i]
-  | _, _, _ =>
-    (size.toList.map Instr.eval) ++ (init.toList.map Instr.eval) ++
-      [.alloc i size.isSome init.isSome]
+def newObjectCode (i : Info) (init : Option Expr) : Code :=
+  match i.ty, init with
+  | .ptr (.record _), some e => [.eval e, .heapObject i]
+  | _, _ => init.toList.map Instr.eval ++ [.alloc i init.isSome]
 
 def heapObject (i : Info) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -498,15 +493,14 @@ def heapObject (i : Info) (k : Code) (vs : Stack) (m : Memory) : State :=
     let (m, ptr) ← m.toHeap obj
     return .live k (ptr :: rest) m
 
-def allocate (i : Info) (isArray hasInit : Bool) (k : Code) (vs : Stack) (m : Memory) : State :=
+def allocate (i : Info) (hasInit : Bool) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let .ptr ty := i.ty | throw (.unsupported "new must return pointer")
-    let (init, vs) ← if hasInit then pop vs else pure (.list [], vs)
-    let (size, vs) ← if isArray then pop vs else pure (.num 1, vs)
-    let .num n := size | throw (.unsupported "invalid allocation size")
-    if n < 0 then throw (.unsupported "throwing allocation")
-    let xs := match init with | .list items => items | v => [v]
-    let (m, ptr) ← m.alloc isArray n.toNat xs (if hasInit then zero ty else .uninit) (some ty)
+    let (xs, vs) ← if hasInit then do
+      let (v, rest) ← pop vs
+      pure ([v], rest)
+    else pure ([], vs)
+    let (m, ptr) ← m.alloc false 1 xs .uninit (some ty)
     return .live k (ptr :: vs) m
 
 def deallocate (p : Program) (i : Info) (isArray : Bool) (k : Code) (vs : Stack) (m : Memory) : State :=
