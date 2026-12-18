@@ -1,3 +1,4 @@
+import Theseus.TraceCheck
 import Theseus.Comparison
 import Theseus.ScalarResults
 import Theseus.ScalarEffects
@@ -17,6 +18,22 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms TraceCheck.Kind.code_iff
+#print axioms TraceCheck.feed_append
+#print axioms TraceCheck.feed_bound
+#print axioms TraceCheck.mismatch_sticky
+#print axioms TraceCheck.finish_feed_iff
+#print axioms TraceCheck.check_iff
+#print axioms TraceCheck.columnStep_eq
+#print axioms TraceCheck.columns_iff
+#print axioms TraceCheck.reject_iff
+#print axioms TraceCheck.extra_suffix
+#print axioms TraceCheck.missing_destroy
+#print axioms TraceCheck.duplicate_destroy
+#print axioms TraceCheck.wrong_event
+#print axioms TraceCheck.reversed_destroy
+#print axioms TraceCheck.incomplete_destroy
+#print axioms TraceCheck.stale_destroy
 #print axioms evidence_reachable_iff
 #print axioms evidence_inconclusive_iff
 #print axioms Found.sound
