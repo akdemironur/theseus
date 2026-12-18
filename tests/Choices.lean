@@ -62,3 +62,44 @@ example (i : Info) (arr : Value) (vs : Stack) (m : Memory) (k : Code) :
     Step program .fixed (.live (.arrayNext i arr 1 [] none :: k) vs m)
       (checked i (.error (.unsupported "missing record array initializer"))) :=
   .arrayMissing
+
+-- The load can miss publication. Both continuations in the same program
+-- execute further code after the two joins.
+example (i : Info) (k : Code) (vs : Stack) (m : Memory) :
+    Step program .all (.live (.exec (.publish i "d" "r" 42 true true) :: k) vs m)
+      (finishPublication i "d" "r" 42 (.returned 0) k vs m) :=
+  .missPublication rfl (MP.eval_sound ⟨42, true, true⟩ false)
+
+private def mark (n : Int) := Expr.call intInfo "mark" [.var refInfo "i", .lit intInfo n]
+private def sum (a b : Expr) := Expr.binary intInfo "+" a b
+private def marks := sum (sum (mark 1) (mark 2)) (sum (mark 3) (mark 4))
+private def marksProgram : Program :=
+  let fn : Func := ⟨"mark", [⟨"s", .int, true⟩, ⟨"n", .int, false⟩], .int, .block [
+    .eval (.binary refInfo "=" (.var refInfo "s")
+      (sum (.binary intInfo "*" (load "s") (.lit intInfo 10)) (load "n"))),
+    .ret (some (load "n"))], false⟩
+  { funcs := [fn] }
+private def marksBefore : State := .live [.eval marks, .drop, .eval (load "i")] [] mem
+private def marksTree := CallTree.fork intInfo "+"
+  (.fork intInfo "+" (.leaf (mark 1)) (.leaf (mark 2)))
+  (.fork intInfo "+" (.leaf (mark 3)) (.leaf (mark 4)))
+private def mixed : State :=
+  .live (scheduledCalls marksTree [(mark 1, 0), (mark 3, 2), (mark 2, 1), (mark 4, 3)] ++
+    [.drop, .eval (load "i")]) [] mem
+
+-- 1324 cannot be obtained by choosing one whole operand first at every node.
+private theorem interleaved : Step marksProgram .all marksBefore mixed := by
+  exact Step.interleave (tree := marksTree) (i := intInfo) (op := "+")
+    (a := sum (mark 1) (mark 2)) (b := sum (mark 3) (mark 4))
+    (xs := [(mark 1, 0), (mark 3, 2), (mark 2, 1), (mark 4, 3)]) rfl rfl
+    (.cons _ (.swap _ _ [_]))
+
+set_option maxRecDepth 8192 in
+example : ∃ t, Reaches marksProgram .fixed marksBefore t ∧ Final t (.normal 1234) :=
+  run_sound (fuel := 192) (by decide +kernel)
+
+set_option maxRecDepth 8192 in
+example : ∃ t, Reaches marksProgram .all marksBefore t ∧ Final t (.normal 1324) := by
+  have h : run marksProgram 192 mixed = some (.normal 1324) := by decide +kernel
+  obtain ⟨t, hr, hf⟩ := run_sound (mode := .all) h
+  exact ⟨t, .cons interleaved hr, hf⟩

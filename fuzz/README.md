@@ -4,6 +4,8 @@ These tests use the [Ephyra generator and runner](https://github.com/datadog-lab
 following its [startup guide](https://github.com/datadog-labs/ephyra/blob/main/STARTUP.md).
 The C++20 rules determine the oracle. Clause references use [draft N4861](https://isocpp.org/files/papers/N4861.pdf). Each defined source goes to Theseus, GCC
 and Clang. Both native compilers run at `-std=c++20 -O0` and `-std=c++20 -O2`.
+The `floating_point` property also sets `-ffp-contract=off` at both levels.
+The `publication` property adds `-pthread`. Module builds use the flags below.
 
 - A literal returned from `main` must produce that value in all five executions
   ([basic.start.main]). Every compared result is in the range 0 through 255.
@@ -19,8 +21,9 @@ and Clang. Both native compilers run at `-std=c++20 -O0` and `-std=c++20 -O2`.
 
 ## Running the tests
 
-Use Rust 1.88 or later, GNU `timeout`, GCC and Clang on x86-64 Linux. From
-the repository root, run
+Use Rust 1.88 or later, GNU `timeout`, GCC and Clang on x86-64 Linux. The
+module, thread and library properties were tested with GCC 15.2, Clang 22.1
+and the system C++ headers. From the repository root, run
 
 ```sh
 lake build
@@ -29,10 +32,11 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs `check_generator` and `check_shrinker` on 4,096
-draws each per generator. The second runs the same macro-generated tests
-used by `ephyra check`, including shrink chains and mutations. No CLI install
-is needed. The 256 distinct return values form the entire literal domain.
+The first Rust command runs 14 tests covering 16 named generators. Each
+generator gets 4,096 draws for `check_generator` and 4,096 for
+`check_shrinker`. The second runs the 16 macro-generated tests used by
+`ephyra check`, including shrink chains and mutations, with 10,000 draws each.
+No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
 
 Set `CXX` to a GCC C++ driver, `CLANGXX` to a Clang C++ driver, and `THESEUS`
@@ -52,11 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 544 generated programs and 19 fixed scalar cases,
-for 563 defined cases and 2,252 native executions. It also checks 30 separate
-undefined-behavior diagnostics and five termination outcomes. These totals
-exclude generator self-checks, remembered regressions and the explicitly
-invoked GCC reproductions.
+A clean default run checks 808 generated programs and 19 fixed scalar cases,
+for 827 defined cases and 3,308 native executions. It also checks 41 separate
+undefined-behavior diagnostics, five termination outcomes and six translation
+errors. These totals exclude generator self-checks, remembered regressions
+and the explicitly invoked compiler reproductions. There are 57 ordinary Rust
+tests and 19 ignored tests, including the 16 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -66,6 +71,7 @@ invoked GCC reproductions.
 | `scalar_sweep` | 19 fixed | One case per scalar template, including the while loop missed by the first 64 random draws |
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
 | `argument_order` | 8 | Each result checked against both legal argument orders |
+| `call_schedules` | 8 | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
@@ -73,18 +79,33 @@ invoked GCC reproductions.
 | `heap_cleanup` | 8 | One dynamically allocated record and cleanup at delete |
 | `indirect_reference` | 8 | Bind a returned reference before destroying its argument temporary, with no later access |
 | `member_initializers` | 8 | A default member initializer reads an earlier member |
+| `aggregate_initialization` | 8 | Aggregate containing a nontrivial member and a dependent default member initializer |
 | `member_layout` | 8 | Equality at adjacent and separated scalar members, ordering within one record |
 | `nested_members` | 64 | Member initialization, identity, implicit copy and move, cleanup after return, loop exits, temporaries and delete |
 | `expired_members` | 3 fixed | Lean-only reads of a member or its scalar after owner cleanup |
 | `record_arrays` | 64 | Automatic and heap arrays, array decay and pointer identity, default and partial lists, construction and destruction order |
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
+| `throwing_destructors` | 8 | A destructor throws during a return or break, reaching the handler around that jump |
 | `exception_diagnostics` | 3 fixed | Lean-only reads through pointers to an unwound local, an expired exception object and a destroyed member |
 | `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
 | `virtual_dispatch` | 64 | Final overriders, hidden and qualified calls, construction and destruction phases, virtual deletion |
 | `dispatch_diagnostics` | 2 fixed | Lean-only calls through expired base pointers and references |
+| `floating_point` | 64 | Binary32 and binary64 arithmetic, exact representations, conversions, signed zero and quiet NaN comparisons |
+| `floating_diagnostics` | 4 fixed | Lean-only out-of-range conversions and division by positive or negative zero |
+| `function_templates` | 64 | Value and reference parameters, explicit and implicit specialization, overloading, nesting and recursion |
+| `template_diagnostics` | 2 fixed | Lean-only invalid dereferences in or after instantiated functions |
+| `constant_evaluation` | 64 | Constant and runtime uses of the same functions, local mutation, recursion, conditional throw and template calls |
+| `rejected_constants` | 4 fixed | Syntax-only rejection by both native compilers and Theseus before executing Lean rules |
+| `module_imports` | 16 | Exported aggregate, mutation via a reference, ordered module and importer initialization |
+| `module_internal_linkage` | 8 | Same-named private functions in two units and an imported integer in a partially initialized array |
+| `hidden_module_names` | 2 fixed | Rejection of imports using a non-exported function or type |
+| `standard_arrays` | 16 | `std::array<int,N>` indexing, element aliases, range-for by value or reference, continue and break |
+| `standard_bounds` | 2 fixed | Lean-only access past the last element or with a negative index |
+| `publication` | 8 | Two joined threads with release store and acquire load, allowing both zero and the published payload |
+| `publication_diagnostics` | 3 fixed | Lean-only checks with the store, load or both relaxed |
 | `diagnostics`, `memory_diagnostics` | 7 each | Lean-only UB examples, never compiled to native binaries |
 
 The templates in [programs.rs](tests/differential/programs.rs) also compute the
@@ -124,7 +145,10 @@ objects and dynamic allocations. Rethrowing preserves the exception object
 [expr.throw]. A handler taking `int&` can modify it, while changes to a by-value
 copy leave the original unchanged [except.handle]. The tests also cover a
 rethrow from a called function and restoration of the active exception after
-a nested handler returns. The five `termination` tests check exit status 5 and
+a nested handler returns. A destructor declared `noexcept(false)` can throw
+while leaving a protected block normally. The handler still applies while
+destroying the block's objects [stmt.jump], [except.handle]. The five
+`termination` tests check exit status 5 and
 the CLI's reason for calling `std::terminate` [except.terminate]. They never
 run a native executable.
 
@@ -139,18 +163,94 @@ three classes makes a virtual call, either directly or through an inherited
 helper [class.cdtor]. A separate test deletes a derived object through a
 virtual base-class destructor [expr.delete].
 
+The [floating-point cases](tests/differential/language.rs) assume the target's
+IEEE 754 binary32 and binary64 formats with round-to-nearest, ties-to-even
+[basic.fundamental], [conv.fp], [conv.fpint]. Rust computes expected finite
+results and the generated C++ compares complete object representations
+through `__builtin_bit_cast`. One cancellation example checks that a product
+rounds before subtraction. The zero case checks both signs and equality.
+Quiet NaNs are constructed from bits and tested only by comparisons and
+Boolean conversion. No payload propagation is assumed. The positive cases
+avoid overflow and zero divisors [expr.mul].
+
+The function templates test which specialization is selected and the effects
+of the resulting parameter types [temp.deduct.call], [temp.inst],
+[temp.expl.spec]. The constant-expression cases use the compiler intrinsic
+`__builtin_is_constant_evaluated()` to distinguish required constant evaluation
+from an ordinary runtime call [expr.const], [meta.const.eval]. A constant
+expression may mutate a local whose lifetime began during its evaluation.
+The rejected sources attempt to modify an earlier local, throw, divide by
+zero or call a runtime-only function. GCC and Clang check these inputs with
+`-std=c++20 -pedantic-errors -fsyntax-only` and no executable is built.
+
+The four-call test appends one distinct decimal digit to a shared integer in
+each function body [intro.execution]. It generates all 24 complete orders,
+including orders alternating between the operands of the outer addition.
+Reducing the integer modulo 251 leaves 24 distinct exit codes for each set
+of digits. Observations check membership in that set independently.
+
+The [library cases](tests/differential/library.rs) bound array lengths by four
+[array.overview], [stmt.ranged]. The publication test joins both workers
+before returning the observed result [thread.thread.member]. An acquire load
+that sees the release store synchronizes with it [atomics.order]. If it sees
+the initial zero, the consumer skips the payload read. Relaxing either side
+allows an execution with a data race [intro.races]. Only Theseus sees those
+inputs, using the policy that observes publication.
+
 Each run prints counts from the child's Lean `--trace` output. Counts include
 replays and shrink attempts. Measure a clean passing run when comparing
 coverage. For example, literal returns skipped the normal scope exit path,
 so the `fallthrough` generator produces nested empty scopes. The first combined
 run missed `brk` and `promote`, so `exit_cleanup` checks that cleanup runs after
 the last statement before the break and before control leaves the loop.
+Constructor-only tests left `aggregate` uncovered. The aggregate property
+now asserts that this transition occurred.
+
+## Module builds
+
+The [module tests](tests/differential/modules.rs) write one interface and one
+importer. Each compiler and optimization level gets a private temporary build
+directory so GCC's `gcm.cache` and Clang's PCM files cannot leak across runs.
+For example, with the source files in the current directory, use these
+commands in a fresh directory for each optimization level.
+
+```sh
+opt=-O0  # repeat with -O2
+g++ -std=c++20 "$opt" -fmodules-ts -x c++ -c counter.cppm -o counter.o
+g++ -std=c++20 "$opt" -fmodules-ts main.cpp counter.o -o gcc-run
+clang++-22 -std=c++20 "$opt" --precompile counter.cppm -o counter.pcm
+clang++-22 -std=c++20 "$opt" -fmodule-file=counter=counter.pcm main.cpp counter.pcm -o clang-run
+"$THESEUS" --trace --module counter.cppm main.cpp
+```
+
+The importer uses an exported type, function and optional integer. Where
+both units have ordered dynamic initialization, the module initializes its
+integer before the importer increments it [module.import], [basic.start.dynamic].
+The negative tests build the interface first and require the importer to be
+rejected at `-O0 -fsyntax-only`. They never link or run it.
+
+Two namespace-scope functions explicitly declared `static` in separate units
+have distinct identities [basic.link]. The normal property calls the exported
+wrapper and checks the module-local result. It also covers the reference to
+an imported integer that Clang records in the array initializer's
+`array_filler`. The [strict Clang reproducer](tests/differential/clang_modules)
+calls the wrapper and then the importer's private function. It requires the
+importer's result of 1. Clang 22.1.2 instead emits 2 at both optimization
+levels. Run this test separately to detect when the compiler behavior changes.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_module_linkage -- --ignored --exact --nocapture
+```
 
 ## Seeding and replay
 
 ```sh
 EPHYRA_TESTS=64 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
+EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
+EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
 ```
 
 Use the failing property name and the reported seed and iteration for

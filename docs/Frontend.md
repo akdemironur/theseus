@@ -119,6 +119,96 @@ elements when construction fails. See N4861
 [[except.spec]](https://timsong-cpp.github.io/cppwp/n4861/except.spec)
 and [[except.ctor]](https://timsong-cpp.github.io/cppwp/n4861/except.ctor).
 
+## How are floating values and representation casts preserved?
+
+On the x86-64 Linux target the reader maps `float` to binary32 and `double`
+to binary64. It retains Clang's round-tripping decimal spelling of the
+target value, even for a hexadecimal source literal. Lean parses the
+spelling as a rational and rounds to the destination format. Unary minus
+stays separate, which preserves negative zero. Clang receives
+`-ffp-contract=off`. The reader rejects nondefault floating options in the
+tree, nonfinite literal spellings and `long double`. It preserves arithmetic
+conversions and distinguishes them from `__builtin_bit_cast`. That builtin
+reads the operand object and reinterprets its representation. The supported
+pairs are `unsigned int` and `float`, and `unsigned long` and `double`,
+in either direction. See N4861
+[[lex.fcon]](https://timsong-cpp.github.io/cppwp/n4861/lex.fcon),
+[[conv.fpint]](https://timsong-cpp.github.io/cppwp/n4861/conv.fpint)
+and [[bit.cast]](https://timsong-cpp.github.io/cppwp/n4861/bit.cast).
+
+## How do specializations and constant evaluation interact?
+
+For free function templates Clang elaborates concrete functions. It places
+implicit specializations under the template and explicit specializations
+among the top-level declarations. Only the concrete definitions enter the
+program. A specialization call identifies the selected mangled function,
+including its substituted parameter and result types. The reader also
+accepts integer and boolean literal substitutions for non-type parameters.
+Class templates and parameter packs are excluded from this translation.
+
+The program records the names of defined free `constexpr` functions. The
+same function body can execute during constant evaluation and at runtime.
+A local numeric `constexpr` declaration preserves its initializer tree and
+starts constant evaluation in Lean. The builtin
+`__builtin_is_constant_evaluated()` reads the active context. No folded
+function result from Clang supplies the value. Clang remains responsible
+for rejecting ill-formed constant expressions.
+
+A const integral local without `constexpr` may also require constant
+evaluation. The reader recognizes a declaration referenced by a constant
+non-ODR use in Clang's AST. When a translation unit observes the evaluation
+context, the reader conservatively rejects other potentially ambiguous
+const integral or reference initializers that contain calls. Immediate
+functions, `if constexpr` and class-valued constant locals are excluded.
+See N4861 [[temp.inst]](https://timsong-cpp.github.io/cppwp/n4861/temp.inst),
+[[expr.const]](https://timsong-cpp.github.io/cppwp/n4861/expr.const)
+and [[meta.const.eval]](https://timsong-cpp.github.io/cppwp/n4861/meta.const.eval).
+
+## What reaches Lean from standard headers?
+
+The library fragment allows `<array>`, `<atomic>` and `<thread>` includes,
+a single `main` and line comments. Clang still checks the program against
+the installed C++20 headers. It runs in syntax-only mode with `-pthread`
+and `-ast-dump-filter=main`. The filter can match unrelated header names
+that contain the substring `main`. The reader parses the resulting sequence
+of JSON objects and selects exactly one function named `main` in the input
+file. It checks the source before and after that function so an omitted
+global definition or initializer cannot disappear silently. Other
+declarations outside `main`, additional preprocessor directives and
+unrecognized headers are rejected. This path trusts Clang and the selected
+standard headers. It never invokes a native copy of the input program.
+
+For a list-initialized local `std::array<int, N>` with positive `N`, the
+reader checks that Clang's nested storage initializer has type `int[N]`.
+The elements use ordinary array storage. A separate subscript expression
+checks the library precondition even for a discarded glvalue. A range
+loop over a named local keeps the user's variable ID and whether the
+binding copies or aliases each element. The machine traverses the range
+in order. It does not execute the implementation's iterator functions.
+See N4861 [[array.overview]](https://timsong-cpp.github.io/cppwp/n4861/array.overview),
+[[array.access]](https://timsong-cpp.github.io/cppwp/n4861/array.access)
+and [[stmt.ranged]](https://timsong-cpp.github.io/cppwp/n4861/stmt.ranged).
+
+The thread fragment recognizes a bounded publication example. Two
+distinct `int` locals and a `std::atomic<int>` flag start at zero.
+The writer assigns a literal payload and stores one with release or
+relaxed ordering. The reader loads once with acquire or relaxed ordering
+and copies the payload to the result only on a nonzero load. Both thread
+lambdas must capture exactly their shared variables by reference. The
+caller starts and joins the writer and reader in that order. The reader
+matches declaration IDs for every capture, assignment, atomic receiver
+and join. It rejects extra worker effects, a miss branch, and later uses of
+the flag or thread handles. The two ordinary locals remain visible after
+the region. The machine assumes successful thread creation and joins.
+
+A load of the released value with acquire ordering synchronizes the data
+accesses. A relaxed operation on either side removes that guarantee. The
+race diagnosis applies to the execution in which the reader observes the
+store and accesses the payload. See N4861
+[[atomics.order]](https://timsong-cpp.github.io/cppwp/n4861/atomics.order),
+[[intro.races]](https://timsong-cpp.github.io/cppwp/n4861/intro.races)
+and [[thread.thread.member]](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.member).
+
 ## Frontend limits
 
 Clang checks `const` access. The Lean types erase it, so casts that could

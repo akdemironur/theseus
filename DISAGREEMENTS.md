@@ -255,6 +255,31 @@ program now returns 0. The `indirect_reference` property passed eight draws
 at seed 20261218. A separate Lean-only probe reads `r` in the next statement
 and reports UB. No open question remains for this binding pattern.
 
+## D10 · Address of an array element
+
+```cpp
+#include <array>
+int main() { std::array<int,1> a{}; return *&a[0]; }
+```
+
+The `standard_arrays` property failed at seed 20261218, iteration 0.
+The original tuple `(0,55,0,false)` shrank to `(0,0,0,false)`. The four
+native builds returned 1 on the shrunk property and 0 on the further
+[reduction](tests/array_alias.cpp). Theseus rejected the unary operator
+in both. The flags and versions at the top apply. The offending glvalue
+was already an `int`. Clang serialized the address as `value_type *`.
+The failed property, original CLI replay and minimized test establish a
+frontend gap. The translator resolves the alias for this checked standard
+array access before taking the address. This preserves the element identity
+required by [array.overview](https://timsong-cpp.github.io/cppwp/n4861/array.overview)
+and [expr.unary.op](https://timsong-cpp.github.io/cppwp/n4861/expr.unary.op).
+The reduced CLI case now returns 0 and the property replay passes.
+No general library alias resolution is assumed.
+
+```sh
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
+```
+
 ## D11 · A throwing destructor canceled a jump
 
 ```cpp
@@ -283,4 +308,138 @@ a distinct termination case. No question remains for the reduced example.
 
 ```sh
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
+```
+
+## D12 · A reader can miss the release store
+
+The minimal [message-passing example](examples/publication.cpp) uses two
+ordinary integers initialized to zero and one atomic flag initialized to
+zero. The writer assigns 42 to the payload and stores one with release
+ordering. The reader copies the payload if an acquire load sees one.
+The programs use the versions and flags above with `-pthread`. In one
+hand-run sample with no random seed, GCC returned 42 at both levels and
+Clang returned 42 at `-O0` and 0 at `-O2`. Theseus chose 42. Runs can
+differ with the same binary. The harness also observed both schedules.
+
+The two joins precede the final read. Neither join orders the atomic load
+after the store. Both 0 and 42 are permitted under
+[intro.races](https://timsong-cpp.github.io/cppwp/n4861/intro.races) and
+[atomics.order](https://timsong-cpp.github.io/cppwp/n4861/atomics.order).
+The [event proofs](docs/Concurrency.md) account for the two sources of
+the flag value. This is a permitted difference, with no semantic change
+required. The `publication` generator checks set membership for each run.
+Cases that can race are excluded from native execution.
+
+## D13 · Local functions with the same name in two units
+
+[Interface](tests/module_linkage/m.cppm) and [importer](tests/module_linkage/main.cpp)
+for the minimized handwritten case follow.
+
+```cpp
+// m.cppm
+export module m;
+static int inside() { return 42; }
+export int seen() { return inside(); }
+
+// main.cpp
+import m;
+static int inside() { return 1; }
+int main() { return seen(); }
+```
+
+All four builds returned 42. Theseus returned 1. The generated
+`module_internal_linkage` property at seed 20261218, iteration 0, shrank to
+`(0,0,0,false)`, giving native 16 and Lean 1. D13–D15 use the versions at
+the top and the [module build commands](fuzz/README.md#module-builds)
+with GCC `-fmodules-ts` and Clang `--precompile` and `-fmodule-file`, at
+both `-O0` and `-O2`.
+
+The original dumps had distinct declaration IDs but the same mangled
+name `_ZL6insidev`. The machine looked up the first body with that name.
+[basic.link](https://timsong-cpp.github.io/cppwp/n4861/basic.link) gives each
+static function internal linkage. The body of the exported non-inline function
+may use its unit's internal function. This was a frontend identity bug.
+[The regression](tests/cli.py) failed before the fix. The module now has
+a private symbol namespace. Imported references resolve the exported
+declaration's identity and hence its symbol. The minimized test returns 42
+and the generated replay passes. General multi-unit linking remains excluded.
+
+## D14 · Imported name in an array initializer
+
+```cpp
+// m.cppm
+export module m;
+export int x = 42;
+
+// main.cpp
+import m;
+int main() { int a[2] = {x}; return a[0]; }
+```
+
+The [two-file regression](tests/module_array) returned 42 on all four
+native builds. Theseus reported no active declaration for an importer id.
+With seed 20261218 and `module_internal_linkage` iteration 2, Ephyra shrank
+`(3,12,8,false)` to `(3,0,0,false)`. All four native builds returned 0 and
+the same Lean diagnostic occurred. Explicitly initializing both elements
+removed the failure.
+
+Clang put the reference to the exported variable under `array_filler`,
+a sibling of `inner`. The module linker visited only `inner` while the array
+reader visited both. The reduced CLI regression failed before the linker
+was corrected. It now resolves references on both paths. The original
+program and the replay pass. This is a translation bug under
+[module.import](https://timsong-cpp.github.io/cppwp/n4861/module.import) and
+[dcl.init.aggr](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr).
+No question remains for these initializer forms.
+
+```sh
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
+EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
+```
+
+## D15 · Clang emits the other unit's private function body
+
+```cpp
+// counter.cppm
+export module counter;
+static int inside() { return 2; }
+export int seen() { return inside(); }
+
+// main.cpp
+import counter;
+static int inside() { return 1; }
+int main() { seen(); return inside(); }
+```
+
+The original variant of `module_internal_linkage` evaluated
+`seen() + 2 * inside()`. Ephyra seed 20261218, iteration 5, shrank
+`(3,4,7,true)` to `(0,0,0,true)`. With 16 in the interface and 1 in the
+importer, Theseus and GCC returned 18, while Clang returned 48.
+[The reduced test](fuzz/tests/differential/clang_modules) removes arithmetic.
+Theseus and GCC returned 1. Clang 22.1.2 returned 2 at both levels.
+Removing the call to `seen()` restored 1.
+
+The importer's Clang AST identifies its own definition returning 1.
+The importer's LLVM IR instead defines the internal function to return
+2 before the linker runs. At `-O2`, Clang folds the result to 2.
+The same failure occurs with separate compilation. From a scratch copy
+of the reduced files the commands are
+
+```sh
+opt=-O0  # repeat at -O2
+clang++-22 -std=c++20 "$opt" --precompile counter.cppm -o counter.pcm
+clang++-22 -std=c++20 "$opt" -c counter.pcm -o module.o
+clang++-22 -std=c++20 "$opt" -fmodule-file=counter=counter.pcm -c main.cpp -o main.o
+clang++-22 "$opt" main.o module.o -o separate
+clang++-22 -std=c++20 "$opt" -fmodule-file=counter=counter.pcm -S -emit-llvm main.cpp -o main.ll
+```
+
+The internal linkage rule from D13 requires 1. This appears to be a Clang
+code-generation defect. Its status in other releases is unknown. Keep the
+oracle at 1 and run the expected failure separately. The passing corpus
+still exercises module-local names with the exported wrapper. It excludes
+this exact two-body emission pattern.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_module_linkage -- --ignored --exact --nocapture
 ```

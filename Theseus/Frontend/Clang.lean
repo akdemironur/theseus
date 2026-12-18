@@ -58,7 +58,7 @@ def checkAttributes (s : Source) (decl : Json) : Check Unit := do
     let j := if (field (position attr) "offset").isNull then decl else attr
     s.reject j s!"unsupported declaration attribute {kind attr}"
 
-private def findClang : IO String := do
+def findClang : IO String := do
   if let some cmd ← IO.getEnv "CLANGXX" then return cmd
   let dirs := System.SearchPath.parse ((← IO.getEnv "PATH").getD "")
   for cmd in ["clang++", "clang++-23", "clang++-22", "clang++-21", "clang++-20",
@@ -68,20 +68,64 @@ private def findClang : IO String := do
       if ← path.pathExists then return path.toString
   throw (IO.userError "cannot locate clang++, set CLANGXX to the compiler path")
 
+private def directive (line : String) : String :=
+  let text := ((line.splitOn "//").headD "").trimAscii.toString
+  if text.startsWith "#" then (text.drop 1).trimAscii.toString else ""
+
+private def includeLine (line : String) : Bool :=
+  let d := directive line
+  d.startsWith "include"
+
+private def validHeaderLine (line : String) : Bool :=
+  if ((line.splitOn "//").headD "").trimAscii.isEmpty then true
+  else includeLine line && ["<array>", "<atomic>", "<thread>"].contains
+    ((directive line).drop 7).trimAscii.toString
+
+/-- A filtered dump is a sequence of top-level JSON objects. The filter
+    matches substrings, even in standard headers. Select exactly the user's
+    main and check both sides of its source range so that filtering cannot
+    silently hide another definition or a global initializer. -/
+private def libraryUnit (s : Source) (absolute output : String) : Check Json := do
+  let json ← Json.parse ("[" ++ output.replace "}\n{" "},{" ++ "]")
+  let roots := (json.getArr?.toOption.getD #[]).toList
+  let [main] := roots.filter (fun j =>
+      kind j == "FunctionDecl" && str j "name" == "main" &&
+      str (position j) "file" == absolute && (field (position j) "includedFrom").isNull)
+    | throw s!"{s.path}:1:1: expected one definition of main with standard headers"
+  let range := field main "range"
+  let some a := (field (field range "begin") "offset").getNat?.toOption
+    | s.reject main "missing source range for main"
+  let some b := (field (field range "end") "offset").getNat?.toOption
+    | s.reject main "missing source range for main"
+  let some before := String.fromUTF8? (s.bytes.extract 0 a) | s.reject main "invalid preamble"
+  let some after := String.fromUTF8? (s.bytes.extract (b+1) s.bytes.size) | s.reject main "invalid suffix"
+  let some body := String.fromUTF8? (s.bytes.extract a (b+1)) | s.reject main "invalid function"
+  for (line, n) in (before.splitOn "\n").zipIdx do
+    unless validHeaderLine line do
+      throw s!"{s.path}:{n+1}:1: expected only <array>, <atomic> or <thread> includes before main"
+  unless (after.splitOn "\n").all (fun line => ((line.splitOn "//").headD "").trimAscii.isEmpty) &&
+      !(body.splitOn "\n").any (fun line => !(directive line).isEmpty) do
+    s.reject main "extra declarations or directives in standard-header input"
+  return Json.mkObj [("kind", .str "TranslationUnitDecl"), ("inner", .arr #[main]),
+    ("standardHeaders", .bool true)]
+
 def readUnit (path : String) : IO (Check (Source × Json)) := do
   try
     let src : Source := ⟨path, ← IO.FS.readBinFile path⟩
     let absolute ← IO.FS.realPath path
+    let filtered := (((String.fromUTF8? src.bytes).getD "").splitOn "\n").any includeLine
+    let extra := if filtered then #["-pthread", "-Xclang", "-ast-dump-filter=main"] else #[]
     let result ← IO.Process.output {
       cmd := ← findClang
       args := #["-x", "c++", "--target=x86_64-pc-linux-gnu", "-std=c++20",
-        "-pedantic-errors", "-fsyntax-only", "-fno-color-diagnostics",
-        "-Xclang", "-ast-dump=json", "--", absolute.toString]
+        "-pedantic-errors", "-ffp-contract=off", "-fsyntax-only", "-fno-color-diagnostics",
+        "-Xclang", "-ast-dump=json"] ++ extra ++ #["--", absolute.toString]
     }
     if result.exitCode != 0 then
       return .error s!"Clang rejected input: {result.stderr.trimAscii}"
     return do
-      let ast ← Json.parse result.stdout
+      let ast ← if filtered then libraryUnit src absolute.toString result.stdout
+        else Json.parse result.stdout
       unless kind ast == "TranslationUnitDecl" do
         throw s!"{path}:1:1: expected a Clang translation unit"
       return (src, ast)

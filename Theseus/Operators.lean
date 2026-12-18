@@ -6,13 +6,24 @@ abbrev Checked := Except Fault
 
 def boolean (b : Bool) : Value := .num (if b then 1 else 0)
 
+def fpCheck : FP.Result α → Checked α
+  | .ok v => .ok v
+  | .error (.ub s) => .error (.ub s)
+  | .error (.unsupported s) => .error (.unsupported s)
+
+def Ty.fpFormat : Ty → Option FP.Format
+  | .float32 => some .binary32
+  | .float64 => some .binary64
+  | _ => none
+
 def truth : Value → Checked Bool
   | .num n => .ok (n != 0)
+  | .fp f bits => fpCheck (FP.truth f bits)
   | .ptr a => .ok (a != .null)
   | _ => .error (.unsupported "expected a contextual conversion to bool")
 
 def Ty.bits : Ty → Nat
-  | .long | .ulong => 64
+  | .long | .ulong | .float64 => 64
   | _ => 32
 
 def Ty.signed (t : Ty) := t == .int || t == .long
@@ -34,11 +45,41 @@ def arithmetic (t : Ty) (n : Int) : Checked Value :=
 def literal (i : Info) (n : Int) : Value :=
   match i.ty with
   | .ptr _ => .ptr .null
+  | .float32 => .fp .binary32 0
+  | .float64 => .fp .binary64 0
   | _ => convert i.ty n
+
+def floatingLiteral (ty : Ty) (decimal : String) : Checked Value := do
+  let some fmt := ty.fpFormat | throw (.unsupported "expected floating literal type")
+  return .fp fmt (← fpCheck (FP.ofDecimal fmt decimal))
+
+def bitCast (t : Ty) (v : Value) : Checked Value := do
+  match t, v with
+  | .uint, .fp .binary32 b => return .num (← fpCheck (FP.rawBits .binary32 b))
+  | .ulong, .fp .binary64 b => return .num (← fpCheck (FP.rawBits .binary64 b))
+  | _, .num n =>
+    let some fmt := t.fpFormat | throw (.unsupported "expected floating bit-cast target")
+    if n < 0 then throw (.unsupported "expected unsigned bit pattern")
+    return .fp fmt (← fpCheck (FP.rawBits fmt n.toNat))
+  | _, _ => throw (.unsupported "unsupported bit-cast types")
 
 def castValue (m : Memory) (t : Ty) (kind : String) (v : Value) : Checked Value := do
   match kind with
   | "LValueToRValue" => m.load v
+  | "BitCast" => bitCast t v
+  | "IntegralToFloating" =>
+    let .num n := v | throw (.unsupported "expected integral operand")
+    let some f := t.fpFormat | throw (.unsupported "expected floating target")
+    return .fp f (← fpCheck (FP.ofInt f n))
+  | "FloatingCast" =>
+    let .fp f bits := v | throw (.unsupported "expected floating operand")
+    let some dst := t.fpFormat | throw (.unsupported "expected floating target")
+    return .fp dst (← fpCheck (FP.convert f dst bits))
+  | "FloatingToIntegral" =>
+    let .fp f bits := v | throw (.unsupported "expected floating operand")
+    let lo := if t.signed then -(t.modulus / 2) else 0
+    return .num (← fpCheck (FP.toInt f bits lo (lo + t.modulus - 1)))
+  | "FloatingToBoolean" => return boolean (← truth v)
   | "IntegralCast" =>
     let .num n := v | throw (.unsupported "non-integer integral conversion")
     return convert t n
@@ -88,6 +129,10 @@ def binaryValue (m : Memory) (t : Ty) (op : String) (a b : Value) : Checked Valu
   if op == "," then return b
   match a, b with
   | .num x, .num y => integerOp t op x y
+  | .fp f x, .fp g y =>
+    if f != g then throw (.unsupported "missing floating conversion")
+    if t == .bool then return boolean (← fpCheck (FP.cmp f op x y))
+    return .fp f (← fpCheck (FP.arith f op x y))
   | .ptr _, .num n =>
     match op with
     | "+" => m.offset a n
@@ -113,6 +158,7 @@ def isAssign (op : String) : Bool :=
 def binaryOp (m : Memory) (t : Ty) (op : String) (a b : Value) :
     Checked (Memory × Value) := do
   if isAssign op then
+    m.modifiable a
     let v ← if op == "=" then pure b else
       binaryValue m t (op.dropEnd 1).toString (← m.load a) b
     return (← m.write a v, a)
@@ -126,10 +172,16 @@ def unaryOp (m : Memory) (t : Ty) (op : String) (post : Bool) (v : Value) :
   | "&" => return (m, ← m.address v)
   | "*" => return (m, ← m.deref v)
   | "++" | "--" =>
+    m.modifiable v
     let old ← m.load v
-    let x ← binaryValue m t (if op == "++" then "+" else "-") old (.num 1)
+    let one ← match old with
+      | .fp f _ => do pure (.fp f (← fpCheck (FP.ofInt f 1)))
+      | _ => pure (.num 1)
+    let x ← binaryValue m t (if op == "++" then "+" else "-") old one
     return (← m.write v x, if post then old else v)
   | "-" | "~" =>
+    if let .fp f bits := v then
+      if op == "-" then return (m, .fp f (← fpCheck (FP.neg f bits)))
     let .num n := v | throw (.unsupported s!"invalid operand for {op}")
     if op == "~" then return (m, convert t (-n - 1))
     return (m, ← arithmetic t (-n))

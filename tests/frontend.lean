@@ -84,10 +84,60 @@ private def inheritance : IO Unit := do
     | throw (IO.userError "missing virtual or nonvirtual upcast")
   expect (a.cat == .lvalue && b.ty == .ptr (.record "L")) "wrong base conversion category or type"
 
+private def templatePhase := "template<class T,int K> constexpr int f(T n){" ++
+  "if(__builtin_is_constant_evaluated())return n+K;return n-K;}" ++
+  "int main(){constexpr int i=f<int,3>(8);const int j=f<int,3>(8);int k=f<int,3>(8);return i+j+k;}"
+
+private def specialization : IO Unit := do
+  let p ← IO.ofExcept (← read templatePhase)
+  let [.seq [.constDecl _ (.specialization _ c _)],
+       .seq [.constDecl _ (.specialization _ folded _)],
+       .seq [.decl _ (.specialization _ runtime _)], _] ← body p
+    | throw (IO.userError "missing specialization or constant declaration")
+  expect (c == folded && c == runtime && p.constantFns == [c]) "inconsistent specialization or phase"
+  let [.branch (.isConstant i) _ _, _] ← body p c
+    | throw (IO.userError "missing evaluation context test")
+  expect (i.ty == .bool) "phase test type"
+
+private def floatBits := "int main(){float x=0x1.8p+0f;unsigned int b=__builtin_bit_cast(unsigned int,x);" ++
+  "return b==0x3fc00000u;}"
+
+private def floating : IO Unit := do
+  let p ← IO.ofExcept (← read floatBits)
+  let [.seq [.decl _ (.fpLit f "1.5")],
+       .seq [.decl _ (.cast b "BitCast" (.cast l "LValueToRValue" _))], _] ← body p
+    | throw (IO.userError "missing floating literal or bitwise cast")
+  expect (f.ty == .float32 && b.ty == .uint && l.ty == .float32) "wrong floating types"
+
 private def probe (src : String) : IO Outcome := do
   let p ← IO.ofExcept (← read src)
   let some out := run p 5000 (initial p) | throw (IO.userError "test ran out of fuel")
   return out
+
+private def arrayHeader := "#include <array>\n"
+
+private def publication := "#include <atomic>\n#include <thread>\n" ++
+  "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
+  "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
+  "std::thread reader([&]{if(flag.load(std::memory_order_acquire)){result=data;}});" ++
+  "writer.join();reader.join();return result+data;}"
+
+private def standardHeaders : IO Unit := do
+  let src := arrayHeader ++ "int main(){std::array<int,4> a{{2,4,6}};int& r=a[0];++r;" ++
+    "if(&r!=&a[0])return 255; for(auto& x:a)++x;int n=0;" ++
+    "for(const int& x:a)n+=x;for(int y:a)++y;return n+a[0];}"
+  let .normal 21 ← probe src | throw (IO.userError "array binding or range traversal")
+  let .fault (.ub bounds) ← probe (arrayHeader ++ "int main(){std::array<int,2>a{};a[2];return 0;}")
+    | throw (IO.userError "discarded invalid array glvalue")
+  expect (bounds.contains "index out of bounds") "wrong array diagnostic"
+  let p ← IO.ofExcept (← read publication)
+  let [.seq [.decl d _], .seq [.decl r _], .publish _ data result 42 true true, .ret _] ← body p
+    | throw (IO.userError "missing checked publication")
+  expect (d.id == data && r.id == result && data != result) "shared declaration identity"
+  let some (.normal 84) := run p 5000 (initial p) | throw (IO.userError "publication execution")
+  let .fault (.ub race) ← probe (publication.replace "memory_order_release" "memory_order_relaxed")
+    | throw (IO.userError "relaxed publication diagnosis")
+  expect (race.contains "data race") "wrong race diagnostic"
 
 private def trivialTemporary := "struct A{int x; A(A*& p):x(42){p=this;}}; "
 
@@ -156,6 +206,29 @@ private def baseCases : List (String × Int) := [
   ("struct A{int& n;A(int& x):n(x){++n;}~A(){n+=3;}};struct B{B(){throw 5;}};" ++
     "struct D:A,B{D(int& n):A(n),B(){}~D(){n+=8;}};int main(){int x=0;try{D d(x);}catch(int n){x+=n;}return x;}", 9)]
 
+private def languageCases : List (String × Int) := [
+  (templatePhase, 27),
+  ("template<class T> int bump(T x){return ++x;}" ++
+    "int main(){int n=1;int a=bump<int>(n);int b=bump<int&>(n);return a+b+n;}", 6),
+  ("template<class T> int score(const T& x){return x+1;}" ++
+    "template<> int score<unsigned int>(const unsigned int& x){return x+3;}" ++
+    "int main(){int n=4;unsigned int m=n;return score(n)+score(m);}", 12),
+  ("constexpr int phase(){return __builtin_is_constant_evaluated()?3:9;}" ++
+    "constexpr int f(int n){int x=0;for(int i=0;i<n;i++) x+=phase();return x;}" ++
+    "int main(){constexpr int a=f(2);int b=f(2);return a+b;}", 24),
+  ("constexpr int inc(int& n){return ++n;}constexpr int sum(int x){int y=inc(x);return y+x;}" ++
+    "int main(){constexpr int n=sum(4);constexpr int m=sum(n);return n+m;}", 32),
+  (floatBits, 1),
+  ("int main(){float x=-0.0f;double y=x;" ++
+    "return 1+(__builtin_bit_cast(unsigned long,y)==9223372036854775808ul)+(!y);}", 3),
+  ("int main(){double x=__builtin_bit_cast(double,0x7ff8000000000001ul);" ++
+    "return (x!=x)+2*(x==x)+4*bool(x);}", 5),
+  ("int main(){float x=__builtin_bit_cast(float,1u);float y=x+x;return __builtin_bit_cast(unsigned int,y);}", 2),
+  ("int main(){double x=0.1;float y=x;return __builtin_bit_cast(unsigned int,y)==1036831949u;}", 1),
+  ("int main(){constexpr float x=1.5f;constexpr unsigned int y=__builtin_bit_cast(unsigned int,x);" ++
+    "return y==1069547520u;}", 1),
+  ("int main(){float a[2]{};double x{};return (!x)+(!a[0])+(!a[1]);}", 3)]
+
 private def exceptionSpecs : IO Unit := do
   let p ← IO.ofExcept (← read ("struct L{~L() noexcept(false){throw 1;}};" ++
     "struct O{L l;~O() noexcept=default;}; int fail(){throw 1;}" ++
@@ -169,7 +242,7 @@ private def exceptionSpecs : IO Unit := do
   expect f.nonThrowing "lost defaulted constructor noexcept specification"
 
 private def objects : IO Unit := do
-  for (src, expected) in objectCases ++ extendedCases ++ baseCases do
+  for (src, expected) in objectCases ++ extendedCases ++ baseCases ++ languageCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -178,7 +251,25 @@ private def objects : IO Unit := do
   expect (msg.contains "outside its lifetime") msg
 
 private def failures := [
-  ("int main(){\n  double x=0; return 0;}", ":2:10: unsupported type 'double'"),
+  (arrayHeader ++ "int global=9; int main(){return 0;}", "expected only <array>"),
+  (arrayHeader ++ "int main(){return 0;} int global=9;", "extra declarations"),
+  (arrayHeader ++ "int main(){std::array<unsigned int,2> a{};return a[0];}", "unsupported type"),
+  (arrayHeader ++ "int main(){std::array<int,2> a{};return a.at(0);}", "unresolved member function"),
+  (arrayHeader ++ "int main(){std::array<int,2> a{};for(double x:a){}return 0;}", "range variable"),
+  (publication.replace "[&]{data=42" "[&flag,data]()mutable{data=42", "captured by reference"),
+  (publication.replace "data=42;" "data=42;++data;", "payload assignment followed by store"),
+  (publication.replace "memory_order_acquire" "memory_order_seq_cst", "expected memory_order_acquire"),
+  (publication.replace "writer.join();reader.join();" "reader.join();writer.join();", "unexpected receiver"),
+  (publication.replace "return result+data;" "return flag.load();", "outside the publication region"),
+  ("int main(){\n  long double x=0; return 0;}", ":2:15: unsupported type 'long double'"),
+  ("int main(){return __builtin_bit_cast(int,1.0f);}", "bit cast requires equal-width"),
+  ("int main(){float x=1;double y=2;x+=y;return x;}", "promoted left operand"),
+  ("int main(){\n#pragma clang fp contract(fast)\nfloat x=1;return x;}", "nondefault floating-point options"),
+  ("struct A{int x;};int main(){constexpr A a{1};return a.x;}", "constexpr local requires a numeric scalar"),
+  ("consteval int f(){return 1;} int main(){return f();}", "consteval function"),
+  ("constexpr int f(){return __builtin_is_constant_evaluated()?1:2;}" ++
+    "int main(){const int x=f();return *&x;}", "ambiguous trial constant evaluation"),
+  ("template<class...T>int f(T...){return 1;} int main(){return f(2);}", "template parameter pack"),
   ("int main(){int x=x;return x;}", "self-reference"),
   ("int main(){int x=0;return x++ + x;}", "unsequenced"),
   ("int main(){static int x=0;return x;}", "non-automatic"),
@@ -212,10 +303,13 @@ def main : IO Unit := do
   lifetime
   recordMethods
   inheritance
+  specialization
+  floating
+  standardHeaders
   exceptionSpecs
   temporaryBoundaries
   objects
   for (src, msg) in failures do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
-  IO.println s!"frontend: 7 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + 1} object and exception executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 10 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + 1} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

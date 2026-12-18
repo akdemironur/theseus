@@ -16,7 +16,7 @@ def binaryCode (i : Info) (op : String) (a b : Expr) : Code :=
   if op = "&&" then [.eval a, .choose i [.eval b] [.push (.num 0)]]
   else if op = "||" then [.eval a, .choose i [.push (.num 1)] [.eval b]]
   else if isAssign op then [.eval b, .eval a, .binary i op true]
-  else [.eval a, .eval b, .binary i op false]
+  else ordinaryCode i op a b
 
 def applyBinary (i : Info) (op : String) (rev : Bool) (k : Code)
     (vs : Stack) (m : Memory) : State :=
@@ -36,6 +36,8 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .decl p e =>
     let scope := if needsTempScope p e then m.enter else m
     ("decl", .live (declareCode p e ++ k) vs scope)
+  | .constDecl x e =>
+    ("constDecl", .live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | .fieldInit p e => ("fieldInit", .live (setupField p e :: k) vs m)
   | .eval e => ("discard", .live (.eval e :: .drop :: k) vs m)
   | .ret none => ("retVoid", .live (.jump .ret :: k) (.unit :: vs) m)
@@ -45,6 +47,10 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .loop t b inc first =>
     let code := if first then loopTest t b inc else loopBody t b inc
     ("loop", .live (code ++ k) vs m)
+  | .arrayFor x a b => ("arrayFor", .live (.eval a :: .rangeBegin a.info x b :: k) vs m)
+  | .publish i data result payload rel acq =>
+    let out := MP.eval ⟨payload, rel, acq⟩ true
+    ("publish", finishPublication i data result payload out k vs m)
   | .attempt b hs => ("attempt", .live (.exec b :: .handler hs vs :: k) vs m)
   | .brk => ("brk", .live (unwind .brk k) vs m)
   | .cont => ("cont", .live (unwind .cont k) vs m)
@@ -52,6 +58,9 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
 def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match e with
   | .lit i n => ("lit", .live k (literal i n :: vs) m)
+  | .fpLit i decimal => ("fpLit", readFloat i decimal k vs m)
+  | .isConstant _ => ("isConstant", .live k (boolean m.inConstant :: vs) m)
+  | .specialization i fn args => ("specialization", .live (.eval (.call i fn args) :: k) vs m)
   | .var i x => ("var", readVar i x k vs m)
   | .cast i c a => ("cast", .live (.eval a :: .cast i c :: k) vs m)
   | .baseCast i path a => ("baseCast", .live (.eval a :: .baseCast i path :: k) vs m)
@@ -61,6 +70,7 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
     ("cond", .live (.eval t :: .choose i [.eval a] [.eval b] :: k) vs m)
   | .call i f args => ("call", .live (callCode i f args.zipIdx ++ k) vs m)
   | .initList _ xs => ("initList", .live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
+  | .arrayAt i a ix => ("arrayAt", .live (.eval a :: .eval ix :: .arrayAt i a.info.ty :: k) vs m)
   | .recordArray i xs fill => ("recordArray", .live (.startArray i false xs fill :: k) vs m)
   | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
@@ -72,6 +82,12 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
 
 def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match cmd with
+  | .initModule link => ("initModule", .live (moduleCode link ++ k) vs m)
+  | .initUnit gs => ("initUnit", .live (gs.filterMap dynamicInit ++ k) vs m)
+  | .arrayAt i ty => ("arrayIndex", arrayAt i ty k vs m)
+  | .rangeBegin i x b => ("rangeBegin", rangeBegin i x b k vs m)
+  | .rangeNext _ _ _ _ _ 0 => ("rangeDone", .live k vs m)
+  | .rangeNext i x b arr index (n+1) => ("rangeItem", rangeItem i x b arr index n k vs m)
   | .exec s => execStmt s k vs m
   | .eval e => evalExpr e k vs m
   | .barrier => ("barrier", .live k vs m)
@@ -86,6 +102,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .push v => ("push", .live k (v :: vs) m)
   | .drop => ("drop", .live k vs.tail m)
   | .bind i x => ("bind", declare i x k vs m)
+  | .restoreConstant i x outer => ("restoreConstant", restoreConstant i x outer k vs m)
   | .bindOuter i x => ("bindOuter", declareOuter i x k vs m)
   | .choose i yes no => ("choose", selectCode i yes no k vs m)
   | .again t b inc => ("again", .live (.exec inc :: (loopTest t b inc ++ k)) vs m)
@@ -94,6 +111,9 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .cast i c => ("convert", applyCast i c k vs m)
   | .unary i op post => ("applyUnary", applyUnary i op post k vs m)
   | .binary i op rev => ("applyBinary", applyBinary i op rev k vs m)
+  | .replayCalls tree order =>
+    let (values, rest) := gather order vs
+    ("replayCalls", .live (tree.replay values ++ k) rest m)
   | .baseCast i path => ("convertBase", convertBase i path k vs m)
   | .baseInit x e => ("baseInit", initializeBase x e k vs m)
   | .invoke i name order =>
@@ -189,6 +209,7 @@ private theorem dispatch_sound :
   cases cmd
   case exec s =>
     cases s
+    case publish => exact .publish (MP.eval_sound _ true)
     case ret e => cases e <;> constructor!
     all_goals constructor
   case eval e =>
@@ -196,6 +217,7 @@ private theorem dispatch_sound :
     case raise val => cases val <;> constructor!
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
+  case rangeNext i x b arr index n => cases n <;> constructor!
   case invoke i f order =>
     cases h : isVirtual f <;> simp only [dispatch, h, Bool.false_eq_true, ite_true, ite_false]
     · exact .invoke h
@@ -232,6 +254,7 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
   case binary hp => cases plan_iff.mp hp; exact ⟨_, rfl⟩
+  case publish h => cases MP.eval_complete h; exact ⟨_, rfl⟩
   case invoke h => exact ⟨"invoke", by simp [step, dispatch, h]⟩
   case virtualCall h => exact ⟨"virtualCall", by simp [step, dispatch, h]⟩
   case unwindCleanup h => exact ⟨"unwindCleanup", by simp [step, dispatch, h]⟩

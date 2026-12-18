@@ -1,4 +1,5 @@
 import Theseus.Dispatch
+import Theseus.Concurrency
 
 namespace Theseus
 
@@ -18,13 +19,29 @@ structure ExceptionObject where
 
 abbrev Handlers := List (Option Param × Stmt)
 
+/-- A tree of unsequenced built-in operators over complete call evaluations.
+    Leaves retain all conversions, arguments and calls to user functions. -/
+inductive CallTree where
+  | leaf (e : Expr)
+  | fork (i : Info) (op : String) (left right : CallTree)
+
+def CallTree.leaves : CallTree → List Expr
+  | .leaf e => [e]
+  | .fork _ _ l r => l.leaves ++ r.leaves
+
 /-- Suspended evaluations. The endCall and again markers delimit nonlocal jumps. -/
 inductive Instr where
   | exec (s : Stmt)
+  | initModule (link : ModuleLink)
+  | initUnit (items : List Global)
+  | arrayAt (i : Info) (ty : Ty)
+  | rangeBegin (i : Info) (p : Param) (body : Stmt)
+  | rangeNext (i : Info) (p : Param) (body : Stmt) (arr : Value) (index remaining : Nat)
   | eval (e : Expr)
   | push (v : Value)
   | drop
   | bind (i : Info) (x : Param)
+  | restoreConstant (i : Info) (x : Param) (outer : Memory)
   | bindOuter (i : Info) (x : Param)
   | choose (i : Info) (yes no : List Instr)
   | again (test : Expr) (body incr : Stmt)
@@ -39,6 +56,7 @@ inductive Instr where
   | cast (i : Info) (kind : String)
   | unary (i : Info) (op : String) (post : Bool)
   | binary (i : Info) (op : String) (rightFirst : Bool)
+  | replayCalls (tree : CallTree) (order : List Nat)
   | invoke (i : Info) (name : String) (order : List Nat)
   | pack (n : Nat)
   | alloc (i : Info) (isArray hasInit : Bool)
@@ -70,11 +88,30 @@ inductive Final : State → Outcome → Prop where
 
 def initial (p : Program) : State :=
   match p.funcs.find? (·.name == "main") with
-  | some f => .live [.exec f.body, .endCall "main" .int] [] {}
+  | some f =>
+    let launch := [Instr.exec f.body, .endCall "main" .int]
+    .live (p.moduleLink.toList.map Instr.initModule ++ launch) [] {}
   | none => .final (.fault (.unsupported "missing main"))
 
 abbrev Code := List Instr
 abbrev Stack := List Value
+
+def staticInit (g : Global) : Instr :=
+  .exec (.decl g.param (if g.dynamic then .lit g.init.info 0 else g.init))
+
+def dynamicInit (g : Global) : Option Instr := do
+  guard g.dynamic
+  let i := { g.init.info with ty := g.param.ty, cat := Cat.lvalue }
+  return .exec (.eval (.binary i "=" (.var i g.param.id) g.init))
+
+def moduleCode (link : ModuleLink) : Code :=
+  (link.interfaceGlobals ++ link.importerGlobals).map staticInit ++
+    [.initUnit link.interfaceGlobals, .initUnit link.importerGlobals]
+
+theorem module_init_order (link : ModuleLink) :
+    (moduleCode link).drop (link.interfaceGlobals.length + link.importerGlobals.length) =
+    [.initUnit link.interfaceGlobals, .initUnit link.importerGlobals] := by
+  simp [moduleCode, List.map_append, List.drop_append]
 
 def invalid (msg : String) : State := .final (.fault (.unsupported msg))
 
@@ -94,6 +131,8 @@ def pop : Stack → Checked (Value × Stack)
 
 def zero : Ty → Value
   | .ptr _ => .ptr .null
+  | .float32 => .fp .binary32 0
+  | .float64 => .fp .binary64 0
   | _ => .num 0
 
 def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
@@ -112,6 +151,11 @@ def unwind (j : Jump) : Code → Code
   | [] => []
   | .leave :: k => .leave :: .jump j :: k
   | .endCatch e :: k => .endCatch e :: unwind j k
+  | .rangeNext i x body arr index n :: k =>
+    match j with
+    | .ret => unwind j k
+    | .brk => k
+    | .cont => .rangeNext i x body arr index n :: k
   | .again t body incr :: k =>
     match j with
     | .ret => unwind j k
@@ -137,6 +181,67 @@ def loopTest (t : Expr) (b inc : Stmt) : Code :=
 def reversible (op : String) : Bool :=
   ["+", "-", "*", "/", "%", "&", "|", "^", "<", ">", "<=", ">=", "==", "!="].contains op
 
+def callTree? : Expr → Option CallTree
+  | .call i f args => some (.leaf (.call i f args))
+  | .specialization i f args => some (.leaf (.specialization i f args))
+  | .binary i op a b => do
+    guard (reversible op)
+    return .fork i op (← callTree? a) (← callTree? b)
+  | _ => none
+
+def scheduledCalls (tree : CallTree) (xs : List (Expr × Nat)) : Code :=
+  xs.map (fun x => .eval x.1) ++ [.replayCalls tree (xs.map Prod.snd)]
+
+def ordinaryCode (i : Info) (op : String) (a b : Expr) : Code :=
+  match callTree? (.binary i op a b) with
+  | some tree => scheduledCalls tree tree.leaves.zipIdx
+  | none => [.eval a, .eval b, .binary i op false]
+
+/-- Compute each pure operator once, in its original grouping, using the
+    saved results. No argument or call is evaluated again. -/
+def CallTree.replay : CallTree → Stack → Code
+  | .leaf _, vals => [.push (vals.headD .uninit)]
+  | .fork i op l r, vals =>
+    l.replay vals ++ r.replay (vals.drop l.leaves.length) ++ [.binary i op false]
+
+/-- The library contract uses the same live element locations as a built-in
+    array. operator[] requires a valid index even when the glvalue is discarded. -/
+def arrayElement (m : Memory) (arr : Value) (n : Nat) (index : Int) : Checked Value := do
+  if index < 0 || index ≥ n then throw (.ub "std::array index out of bounds")
+  m.deref (← m.offset (← m.address arr) index)
+
+def arrayAt (i : Info) (ty : Ty) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .array _ n := ty | throw (.unsupported "expected a fixed-size array")
+    let (.num index, rest) ← pop vs | throw (.unsupported "expected an integer subscript")
+    let (arr, rest) ← pop rest
+    return .live k ((← arrayElement m arr n index) :: rest) m
+
+def rangeBegin (i : Info) (x : Param) (body : Stmt) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .array _ n := i.ty | throw (.unsupported "expected an array range")
+    let (arr, rest) ← pop vs
+    return .live (.rangeNext i x body arr 0 n :: k) rest m
+
+def rangeItem (i : Info) (x : Param) (body : Stmt) (arr : Value) (index n : Nat)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .array _ size := i.ty | throw (.unsupported "expected an array range")
+    let loc ← arrayElement m arr size index
+    let v ← if x.isRef then pure loc else m.load loc
+    let m ← bindParam m.enter x v
+    return .live (.exec body :: .leave :: .rangeNext i x body arr (index+1) n :: k) vs m
+
+def finishPublication (i : Info) (data result : String) (payload : Int) (out : MP.Outcome)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    match out with
+    | .race => throw (.ub "data race on non-atomic payload")
+    | .returned n =>
+      let m ← m.write (← m.lookup data) (.num payload)
+      let m ← m.write (← m.lookup result) (.num n)
+      return .live k vs m
+
 def applyUnary (i : Info) (op : String) (post : Bool) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -155,6 +260,30 @@ def applyCast (i : Info) (kind : String) (k : Code) (vs : Stack) (m : Memory) : 
         return .live k (x :: vs) m
     let x ← castValue m i.ty kind v
     return .live k (x :: vs) m
+
+/-- A scalar constant result crosses the evaluation boundary. All other
+    storage created during constant evaluation is private to that evaluation. -/
+def restoreConstant (i : Info) (x : Param) (outer : Memory) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (v, rest) ← pop vs
+    match v with
+    | .num _ | .fp .. => pure ()
+    | _ => throw (.unsupported "non-scalar constant result")
+    let leaked := (m.blocks.extract outer.blocks.size m.blocks.size).any fun block =>
+      match block with
+      | some {storage := .dynamic _, ..} => true
+      | _ => false
+    if leaked then throw (.unsupported "allocation survives constant evaluation")
+    let outer ← bindParam outer x v
+    let s :: scopes := outer.scopes | throw (.unsupported "missing constant scope")
+    let s := {s with constants := x.id :: s.constants}
+    return .live k rest {outer with scopes := s :: scopes}
+
+def readFloat (i : Info) (decimal : String) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let v ← floatingLiteral i.ty decimal
+    return .live k (v :: vs) m
 
 def declare (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -206,6 +335,8 @@ def gather (order : List Nat) (vs : Stack) : Stack × Stack :=
 def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
     (vs : Stack) (m : Memory) : Checked State := do
   let some f := p.funcs.find? (·.name == name) | throw (.unsupported s!"missing function {name}")
+  if m.inConstant && !p.constantFns.contains name then
+    throw (.unsupported "non-constexpr call in constant evaluation")
   unless f.params.length == args.length do throw (.unsupported "wrong argument count")
   let m ← (f.params.zip args).foldlM (fun m (param, v) => bindParam m param v) m.enter
   let exit := if f.nonThrowing then Instr.barrier :: k else k

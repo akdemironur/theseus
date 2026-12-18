@@ -102,4 +102,54 @@ set_option maxRecDepth 8192 in
 theorem virtual42 : OutcomeOf virtualProgram (.normal 42) :=
   initial_sound (fuel := 96) (by decide +kernel)
 
+
+/-- The format conversion rounds 16777217 to 16777216, even at a tie. -/
+def rounded : Program :=
+  let src := Expr.lit {intInfo with ty := .uint} 16777217
+  let single := Expr.cast {intInfo with ty := .float32} "IntegralToFloating" src
+  programWith [.ret (some (.cast intInfo "FloatingToIntegral" single))]
+
+def constantCall : Program :=
+  let fn : Func := ⟨"select<int>", [], .int, .ret (some
+    (.cond intInfo (.isConstant {intInfo with ty := .bool}) (literal 40) (literal 2))), false⟩
+  let call := Expr.specialization intInfo fn.name []
+  let program := programWith [.constDecl ⟨"x", .int, false⟩ call,
+    .ret (some (add (read "x") call))]
+  { program with funcs := fn :: program.funcs, constantFns := [fn.name] }
+
+def moduleStartup : Program :=
+  let first : Global := ⟨⟨"module.state", .int, false⟩, literal 40, false⟩
+  let seen : Global := ⟨⟨"seen", .int, false⟩, add (read "module.state") (literal 2), true⟩
+  let program := programWith [.ret (some (read "seen"))]
+  { program with moduleLink := some ⟨"counter", ["module.state"], [first], [seen]⟩ }
+
+def standardArray : Program :=
+  let i := {locInfo with ty := Ty.array .int 2}
+  let a := Expr.var i "a"
+  let second := Expr.arrayAt locInfo a (literal 1)
+  programWith [
+    .decl ⟨"a", i.ty, false⟩ (.initList i [literal 0, literal 41]),
+    .arrayFor ⟨"x", .int, true⟩ a (.eval (.unary locInfo "++" false (var "x"))),
+    .ret (some (.cast intInfo "LValueToRValue" second))]
+
+def publication : Program :=
+  programWith [.decl ⟨"data", .int, false⟩ (literal 0),
+    .decl ⟨"result", .int, false⟩ (literal 0),
+    .publish intInfo "data" "result" 42 true true, .ret (some (read "result"))]
+
+theorem rounded32 : OutcomeOf rounded (.normal 16777216) :=
+  initial_sound (fuel := 32) (by decide +kernel)
+
+theorem constantCall42 : OutcomeOf constantCall (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem moduleStartup42 : OutcomeOf moduleStartup (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem standardArray42 : OutcomeOf standardArray (.normal 42) :=
+  initial_sound (fuel := 80) (by decide +kernel)
+
+theorem publication42 : OutcomeOf publication (.normal 42) :=
+  initial_sound (fuel := 32) (by decide +kernel)
+
 end Theseus.Examples

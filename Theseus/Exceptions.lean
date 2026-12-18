@@ -16,6 +16,7 @@ def catchException (ex : ExceptionObject) (param : Option Param) (body : Stmt)
 
 def throwException (i : Info) (ty : Ty) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
+    if m.inConstant then throw (.unsupported "throw in constant evaluation")
     let (v, rest) ← pop vs
     let (m, obj) ← m.newException ty v
     return .live (.propagate ⟨ty, obj⟩ :: k) rest m

@@ -19,7 +19,7 @@ inductive BinaryPlan (i : Info) (a b : Expr) : String → Code → Prop where
   | assignment : op ≠ "&&" → op ≠ "||" → isAssign op = true →
       BinaryPlan i a b op [.eval b, .eval a, .binary i op true]
   | ordinary : op ≠ "&&" → op ≠ "||" → isAssign op = false →
-      BinaryPlan i a b op [.eval a, .eval b, .binary i op false]
+      BinaryPlan i a b op (ordinaryCode i op a b)
 
 inductive Select (i : Info) (yes no k : Code) (m : Memory) : Stack → State → Prop where
   | positive : truth v = .ok true → Select i yes no k m (v :: vs) (.live (yes ++ k) vs m)
@@ -48,9 +48,13 @@ inductive FieldPlan (dest : Option Value) (x : Param) :
       (.live (.eval a :: .initField i dest x :: .leave :: k) vs m.enter)
 
 /-- The leftmost instruction is active. The remaining instructions are its
-    continuation. The last four rules add permitted alternatives. -/
+    continuation. The final rules add permitted alternatives. -/
 inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | finish : Step p mode (.live [] vs m) (Theseus.finish vs)
+  | initModule : Step p mode (.live (.initModule link :: k) vs m)
+      (.live (moduleCode link ++ k) vs m)
+  | initUnit : Step p mode (.live (.initUnit gs :: k) vs m)
+      (.live (gs.filterMap dynamicInit ++ k) vs m)
   | skip : Step p mode (.live (.exec .skip :: k) vs m) (.live k vs m)
   | seq : Step p mode (.live (.exec (.seq ss) :: k) vs m)
       (.live (ss.map Instr.exec ++ k) vs m)
@@ -58,6 +62,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (ss.map Instr.exec ++ .leave :: k) vs m.enter)
   | decl : Step p mode (.live (.exec (.decl x e) :: k) vs m)
       (.live (declareCode x e ++ k) vs (if needsTempScope x e then m.enter else m))
+  | constDecl : Step p mode (.live (.exec (.constDecl x e) :: k) vs m)
+      (.live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | fieldInit : Step p mode (.live (.exec (.fieldInit x e) :: k) vs m)
       (.live (setupField x e :: k) vs m)
   | discard : Step p mode (.live (.exec (.eval e) :: k) vs m)
@@ -70,12 +76,28 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval t :: .choose t.info [.exec a] [.exec b] :: k) vs m)
   | loop : Step p mode (.live (.exec (.loop t b inc first) :: k) vs m)
       (.live ((if first then loopTest t b inc else loopBody t b inc) ++ k) vs m)
+  | arrayFor : Step p mode (.live (.exec (.arrayFor x a b) :: k) vs m)
+      (.live (.eval a :: .rangeBegin a.info x b :: k) vs m)
+  | rangeBegin : Step p mode (.live (.rangeBegin i x b :: k) vs m)
+      (Theseus.rangeBegin i x b k vs m)
+  | rangeDone : Step p mode (.live (.rangeNext i x b arr index 0 :: k) vs m) (.live k vs m)
+  | rangeItem : Step p mode (.live (.rangeNext i x b arr index (n+1) :: k) vs m)
+      (Theseus.rangeItem i x b arr index n k vs m)
+  | publish : MP.Permitted ⟨payload, rel, acq⟩ true out →
+      Step p mode (.live (.exec (.publish i data result payload rel acq) :: k) vs m)
+        (finishPublication i data result payload out k vs m)
   | attempt : Step p mode (.live (.exec (.attempt b hs) :: k) vs m)
       (.live (.exec b :: .handler hs vs :: k) vs m)
   | brk : Step p mode (.live (.exec .brk :: k) vs m) (.live (unwind .brk k) vs m)
   | cont : Step p mode (.live (.exec .cont :: k) vs m) (.live (unwind .cont k) vs m)
   | lit : Step p mode (.live (.eval (.lit i n) :: k) vs m)
       (.live k (literal i n :: vs) m)
+  | fpLit : Step p mode (.live (.eval (.fpLit i decimal) :: k) vs m)
+      (readFloat i decimal k vs m)
+  | isConstant : Step p mode (.live (.eval (.isConstant i) :: k) vs m)
+      (.live k (boolean m.inConstant :: vs) m)
+  | specialization : Step p mode (.live (.eval (.specialization i fn args) :: k) vs m)
+      (.live (.eval (.call i fn args) :: k) vs m)
   | var : Step p mode (.live (.eval (.var i x) :: k) vs m) (readVar i x k vs m)
   | cast : Step p mode (.live (.eval (.cast i c e) :: k) vs m)
       (.live (.eval e :: .cast i c :: k) vs m)
@@ -91,6 +113,9 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (callCode i f args.zipIdx ++ k) vs m)
   | initList : Step p mode (.live (.eval (.initList i xs) :: k) vs m)
       (.live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
+  | arrayAt : Step p mode (.live (.eval (.arrayAt i a ix) :: k) vs m)
+      (.live (.eval a :: .eval ix :: .arrayAt i a.info.ty :: k) vs m)
+  | arrayIndex : Step p mode (.live (.arrayAt i ty :: k) vs m) (Theseus.arrayAt i ty k vs m)
   | recordArray : Step p mode (.live (.eval (.recordArray i xs fill) :: k) vs m)
       (.live (.startArray i false xs fill :: k) vs m)
   | newObj : Step p mode (.live (.eval (.newObj i n e) :: k) vs m)
@@ -119,6 +144,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | push : Step p mode (.live (.push v :: k) vs m) (.live k (v :: vs) m)
   | drop : Step p mode (.live (.drop :: k) vs m) (.live k vs.tail m)
   | bind : Step p mode (.live (.bind i x :: k) vs m) (declare i x k vs m)
+  | restoreConstant : Step p mode (.live (.restoreConstant i x outer :: k) vs m)
+      (Theseus.restoreConstant i x outer k vs m)
   | bindOuter : Step p mode (.live (.bindOuter i x :: k) vs m) (declareOuter i x k vs m)
   | choose : Select i a b k m vs t → Step p mode (.live (.choose i a b :: k) vs m) t
   | again : Step p mode (.live (.again t b inc :: k) vs m)
@@ -129,6 +156,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | applyUnary : Step p mode (.live (.unary i op post :: k) vs m)
       (Theseus.applyUnary i op post k vs m)
   | applyBinary : BinaryResult i op rev k m vs t → Step p mode (.live (.binary i op rev :: k) vs m) t
+  | replayCalls : Step p mode (.live (.replayCalls tree order :: k) vs m)
+      (.live (tree.replay (gather order vs).1 ++ k) (gather order vs).2 m)
   | convertBase : Step p mode (.live (.baseCast i path :: k) vs m)
       (Theseus.convertBase i path k vs m)
   | baseInit : Step p mode (.live (.baseInit x e :: k) vs m) (initializeBase x e k vs m)
@@ -170,6 +199,13 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (((m.memberActions obj).map fun (d, sub) => Instr.destroy d sub) ++ .endObject obj :: k) vs m)
   | endObject : Step p mode (.live (.endObject obj :: k) vs m) (.live k vs (m.endRecord obj))
   | promote : Step p mode (.live (.promote i :: k) vs m) (promoteObject i k vs m)
+  | missPublication : mode = .all → MP.Permitted ⟨payload, rel, acq⟩ false out →
+      Step p mode (.live (.exec (.publish i data result payload rel acq) :: k) vs m)
+        (finishPublication i data result payload out k vs m)
+  | interleave : mode = .all → callTree? (.binary i op a b) = some tree →
+      xs.Perm tree.leaves.zipIdx →
+      Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
+        (.live (scheduledCalls tree xs ++ k) vs m)
   | rightFirst : mode = .all → reversible op = true →
       Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
         (.live (.eval b :: .eval a :: .binary i op true :: k) vs m)

@@ -2,6 +2,7 @@ namespace Theseus
 
 inductive Ty where
   | int | uint | bool | long | ulong | void
+  | float32 | float64
   | ptr (base : Ty)
   | array (base : Ty) (size : Nat)
   | record (name : String)
@@ -27,6 +28,8 @@ structure Param where
 
 inductive Expr where
   | lit (info : Info) (n : Int)
+  | fpLit (info : Info) (spelling : String)
+  | isConstant (info : Info)
   | var (info : Info) (id : String)
   | cast (info : Info) (kind : String) (e : Expr)
   | baseCast (info : Info) (path : List (String × Bool)) (e : Expr)
@@ -34,7 +37,9 @@ inductive Expr where
   | binary (info : Info) (op : String) (lhs rhs : Expr)
   | cond (info : Info) (test yes no : Expr)
   | call (info : Info) (name : String) (args : List Expr)
+  | specialization (info : Info) (fn : String) (args : List Expr)
   | initList (info : Info) (items : List Expr)
+  | arrayAt (info : Info) (base index : Expr)
   | recordArray (info : Info) (items : List Expr) (fill : Option Expr)
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
@@ -45,8 +50,10 @@ inductive Expr where
   deriving Repr, Inhabited
 
 def Expr.info : Expr → Info
-  | .lit i _ | .var i _ | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
-  | .cond i .. | .call i .. | .initList i _ | .recordArray i .. | .newObj i .. | .deleteObj i ..
+  | .lit i _ | .fpLit i _ | .isConstant i | .specialization i .. | .var i _
+  | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
+  | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
+  | .newObj i .. | .deleteObj i ..
   | .member i .. | .construct i .. | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where
@@ -54,11 +61,14 @@ inductive Stmt where
   | seq (items : List Stmt)
   | block (items : List Stmt)
   | decl (param : Param) (init : Expr)
+  | constDecl (param : Param) (init : Expr)
   | fieldInit (field : Param) (init : Expr)
   | eval (e : Expr)
   | ret (e : Option Expr)
   | branch (test : Expr) (yes no : Stmt)
   | loop (test : Expr) (body incr : Stmt) (testFirst : Bool)
+  | arrayFor (param : Param) (arr : Expr) (body : Stmt)
+  | publish (i : Info) (data result : String) (payload : Int) (release acquire : Bool)
   | brk | cont
   | attempt (body : Stmt) (handlers : List (Option Param × Stmt))
   deriving Repr, Inhabited
@@ -80,9 +90,26 @@ structure Record where
   virtualDtor : Bool := false
   deriving Repr, Inhabited
 
+structure Global where
+  param : Param
+  init : Expr
+  dynamic : Bool
+  deriving Repr, Inhabited
+
+/-- One named interface and its importer. Identities are linked before
+    evaluation. Ordered dynamic initialization follows the import edge. -/
+structure ModuleLink where
+  name : String
+  exports : List String
+  interfaceGlobals : List Global
+  importerGlobals : List Global
+  deriving Repr, Inhabited
+
 structure Program where
   funcs : List Func
   records : List Record := []
+  constantFns : List String := []
+  moduleLink : Option ModuleLink := none
   deriving Repr, Inhabited
 
 end Theseus

@@ -1,4 +1,5 @@
 import Theseus.Syntax
+import Theseus.Float
 import Std.Data.TreeMap
 
 namespace Theseus
@@ -14,6 +15,7 @@ def Addr.null : Addr := ⟨0, 0⟩
 /-- A glvalue identifies an object. Its address as a prvalue has a different tag. -/
 inductive Value where
   | num (n : Int)
+  | fp (format : FP.Format) (bits : Nat)
   | ptr (a : Addr)
   | loc (a : Addr)
   | unit
@@ -25,6 +27,7 @@ inductive Value where
 mutual
   def Value.same : Value → Value → Bool
     | .num a, .num b => a == b
+    | .fp f a, .fp g b => f == g && a == b
     | .loc a, .loc b | .ptr a, .ptr b => a == b
     | .unit, .unit | .uninit, .uninit => true
     | .list as, .list bs => Value.sameList as bs
@@ -85,6 +88,8 @@ structure Block where
 
 structure Scope where
   names : List (String × Addr) := []
+  constants : List String := []
+  constantStart : Option Nat := none
   owned : List Nat := []
   exits : List (String × Value) := []
   deriving Repr, Inhabited
@@ -96,6 +101,21 @@ structure Memory where
   deriving Repr, Inhabited
 
 namespace Memory
+
+/-- A constant initializer has a private store. It can read earlier constant
+    declarations and use objects created during its own evaluation. -/
+def constantContext (m : Memory) : Memory :=
+  let constants := m.scopes.map fun s =>
+    { names := s.names.filter (fun (id, _) => s.constants.contains id),
+      constants := s.constants : Scope }
+  { m with scopes := { constantStart := some m.blocks.size } :: constants }
+
+def constantFloor (m : Memory) : Option Nat := m.scopes.findSome? (·.constantStart)
+
+def inConstant (m : Memory) : Bool := m.constantFloor.isSome
+
+theorem constantContext_active (m : Memory) : m.constantContext.inConstant = true := by
+  simp [constantContext, inConstant, constantFloor]
 
 def enter (m : Memory) : Memory := { m with scopes := {} :: m.scopes }
 
@@ -150,6 +170,11 @@ def load (m : Memory) (v : Value) : Except Fault Value :=
       | .uninit => .error (.ub "read of indeterminate value")
       | x => .ok x
   | _ => .error (.unsupported "load requires a glvalue")
+
+def modifiable (m : Memory) (v : Value) : Except Fault Unit := do
+  if let some limit := m.constantFloor then
+    if let .loc a := v then
+      if a.block < limit then throw (.unsupported "constant evaluation modifies an earlier object")
 
 def write (m : Memory) (loc val : Value) : Except Fault Memory :=
   match loc with
@@ -241,7 +266,7 @@ def promote (m : Memory) (obj : Value) : Except Fault Memory := do
     A reference occupies a pointer slot without creating a referent. -/
 private def scalarBytes : Ty → Nat
   | .bool => 1
-  | .int | .uint => 4
+  | .int | .uint | .float32 => 4
   | _ => 8
 
 private def roundUp (n alignment : Nat) := ((n + alignment - 1) / alignment) * alignment

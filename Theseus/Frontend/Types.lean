@@ -90,6 +90,10 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
 structure Index where
   names : List (String × String)
   definitions : List String
+  specializations : List String
+  constantFns : List String
+  constantUses : List String
+  testsConstant : Bool
   records : List String
   classes : List (String × ClassInfo)
   withDefaults : List String
@@ -97,7 +101,45 @@ structure Index where
   tails : List ((String × Nat) × List Json)
   constructors : List ((String × String) × String)
   methods : List (String × String)
+  standardHeaders : Bool := false
   extending : Option String := none
+
+/-- A constant, non-ODR read identifies a local whose initializer Clang
+    established was constant. The optional value folded by Clang is ignored. -/
+private def constantReads : Nat → Json → List String
+  | 0, _ => []
+  | n + 1, j =>
+    let sub := (children j ++ filler j).flatMap (constantReads n)
+    if kind j == "DeclRefExpr" && str j "nonOdrUseReason" == "constant" then
+      str (field j "referencedDecl") "id" :: sub
+    else sub
+
+def constantBuiltin (j : Json) : Bool :=
+  kind j == "DeclRefExpr" &&
+  str (field j "referencedDecl") "name" == "__builtin_is_constant_evaluated"
+
+private def observesConstant : Nat → Json → Bool
+  | 0, _ => true
+  | n + 1, j => constantBuiltin j || (children j ++ filler j).any (observesConstant n)
+
+/-- Clang nests implicit specializations under FunctionTemplateDecl. Explicit
+    specializations have a stub there and a complete top-level FunctionDecl.
+    Only concrete declarations carry a mangled name. -/
+def concreteDecls (s : Source) (decls : List Json) : Check (List Json) := do
+  let mut out := []
+  for j in decls do
+    if kind j != "FunctionTemplateDecl" then
+      out := j :: out
+      continue
+    checkAttributes s j
+    for child in children j do
+      match kind child with
+      | "FunctionDecl" =>
+        unless (str child "mangledName").isEmpty do out := child :: out
+      | "TemplateTypeParmDecl" | "NonTypeTemplateParmDecl" =>
+        if flag child "isParameterPack" then s.reject child "template parameter pack"
+      | _ => s.reject child "unsupported function template parameter or constraint"
+  return out.reverse
 
 def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let fs := decls.filter fun j => kind j == "FunctionDecl"
@@ -128,6 +170,12 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   return {
     names := fs.map fun j => (str j "id", str j "mangledName")
     definitions := defs.map fun j => str j "mangledName"
+    specializations := fs.filterMap fun j =>
+      if (children j).any (fun x => kind x == "TemplateArgument") then
+        some (str j "mangledName") else none
+    constantFns := (defs.filter (flag · "constexpr")).map (str · "mangledName")
+    constantUses := decls.flatMap (constantReads 1024)
+    testsConstant := decls.any (observesConstant 1024)
     records := names
     classes
     nested
@@ -147,6 +195,13 @@ def aggregateName (name : String) (count : Option Nat := none) :=
 def defaultName (name : String) (zero : Bool) :=
   (if zero then "value." else "default.") ++ name
 
+def stdArraySize (idx : Index) (t : String) : Option Nat := do
+  let t := unqualify t
+  guard (idx.standardHeaders && t.startsWith "std::array<int, " && t.endsWith ">")
+  let n ← ((t.drop "std::array<int, ".length).dropEnd 1).toString.toNat?
+  guard (n > 0)
+  return n
+
 def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
   | 0, _ => s.reject j "type nesting limit"
   | depth + 1, name => do
@@ -157,8 +212,16 @@ def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
     | "bool" => return .bool
     | "long" => return .long
     | "unsigned long" => return .ulong
+    | "float" => return .float32
+    | "double" => return .float64
     | "void" => return .void
     | _ =>
+      if let some n := stdArraySize idx name then return .array .int n
+      -- Under address-of, Clang can spell the pointee as the library's
+      -- value_type alias even though operator[] itself is desugared to int.
+      if idx.standardHeaders && name == "value_type" && kind j == "UnaryOperator" &&
+          str j "opcode" == "&" && (children j).any (fun x =>
+            kind x == "CXXOperatorCallExpr" && unqualify (qual x) == "int") then return .int
       if name.endsWith "*" then
         return .ptr (← readTy s idx j depth (name.dropEnd 1).toString)
       if name.endsWith "]" then

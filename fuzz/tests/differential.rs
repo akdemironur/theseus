@@ -26,6 +26,7 @@ struct Runner {
     gcc: String,
     clang: String,
     hits: RefCell<BTreeMap<String, usize>>,
+    extra: &'static [&'static str],
 }
 
 fn timed(exe: impl AsRef<Path>) -> Command {
@@ -40,10 +41,17 @@ fn invoke(command: &mut Command) -> Output {
         .unwrap_or_else(|e| panic!("{command:?}: {e}"))
 }
 
-fn native(compiler: &str, opt: &str, source: &Path, binary: PathBuf) -> Result<u8, String> {
+fn native(
+    compiler: &str,
+    opt: &str,
+    extra: &[&str],
+    source: &Path,
+    binary: PathBuf,
+) -> Result<u8, String> {
     let build = invoke(
         timed(compiler)
             .args(["-std=c++20", opt])
+            .args(extra)
             .arg(source)
             .arg("-o")
             .arg(&binary),
@@ -55,6 +63,10 @@ fn native(compiler: &str, opt: &str, source: &Path, binary: PathBuf) -> Result<u
             String::from_utf8_lossy(&build.stderr)
         ));
     }
+    native_exit(binary)
+}
+
+fn native_exit(binary: PathBuf) -> Result<u8, String> {
     let run = invoke(&mut timed(binary));
     // A normal return of 124 is legal. GNU timeout --verbose writes to stderr on expiry.
     if !run.stderr.is_empty() || !run.stdout.is_empty() || run.status.code().is_none() {
@@ -92,16 +104,26 @@ impl Runner {
             gcc,
             clang,
             hits: RefCell::default(),
+            extra: &[],
         }
     }
 
+    fn with_native_flags(mut self, extra: &'static [&'static str]) -> Self {
+        self.extra = extra;
+        self
+    }
+
     fn interpret(&self, source: &Path) -> Output {
-        let output = invoke(
-            timed(&self.lean)
-                .env("CLANGXX", &self.clang)
-                .arg("--trace")
-                .arg(source),
-        );
+        self.interpret_files(source, None)
+    }
+
+    fn interpret_files(&self, source: &Path, interface: Option<&Path>) -> Output {
+        let mut command = timed(&self.lean);
+        command.env("CLANGXX", &self.clang).arg("--trace");
+        if let Some(module) = interface {
+            command.arg("--module").arg(module);
+        }
+        let output = invoke(command.arg(source));
         let mut hits = self.hits.borrow_mut();
         for line in String::from_utf8_lossy(&output.stderr).lines() {
             if let Some(name) = line.strip_prefix("rule ") {
@@ -112,9 +134,22 @@ impl Runner {
     }
 
     fn compare(&self, family: &str, source: &str, allowed: &[u8]) {
+        self.compare_files(family, source, None, allowed);
+    }
+
+    fn compare_files(&self, family: &str, source: &str, interface: Option<&str>, allowed: &[u8]) {
         ephyra::classify(true, family);
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("test.cpp");
+        let module = interface.map(|text| {
+            let path = dir.path().join("counter.cppm");
+            fs::write(&path, text).unwrap();
+            path
+        });
+        let path = dir.path().join(if interface.is_some() {
+            "main.cpp"
+        } else {
+            "test.cpp"
+        });
         fs::write(&path, source).unwrap();
         let variants = [
             (&self.gcc, "-O0"),
@@ -129,11 +164,16 @@ impl Runner {
                 .map(|(i, &(compiler, opt))| {
                     let binary = dir.path().join(format!("run{i}"));
                     let source = &path;
-                    scope.spawn(move || native(compiler, opt, source, binary))
+                    let flags = self.extra;
+                    let interface = module.as_deref();
+                    scope.spawn(move || match interface {
+                        Some(unit) => modules::native(compiler, i >= 2, opt, unit, source, None),
+                        None => native(compiler, opt, flags, source, binary),
+                    })
                 })
                 .collect::<Vec<_>>();
             (
-                self.interpret(&path),
+                self.interpret_files(&path, module.as_deref()),
                 jobs.into_iter()
                     .map(|j| j.join().unwrap())
                     .collect::<Vec<_>>(),
@@ -165,9 +205,11 @@ impl Runner {
                 ),
             };
             ephyra::signature(format!("{family} {reason}"));
+            let prefix = interface.unwrap_or("");
             panic!(
-                "{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?}\n{}",
+                "{prefix}{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?} extra={:?}\n{}",
                 lean.status,
+                self.extra,
                 String::from_utf8_lossy(&lean.stderr)
             );
         }
@@ -484,7 +526,9 @@ fn check_ub_sources(cases: Vec<(String, &str)>) {
         assert!(
             result.status.code() == Some(3)
                 && result.stdout.starts_with(b"ub ")
-                && String::from_utf8_lossy(&result.stdout).contains("ub.cpp:1:")
+                && (1..=source.lines().count()).any(|line| {
+                    String::from_utf8_lossy(&result.stdout).contains(&format!("ub.cpp:{line}:"))
+                })
                 && String::from_utf8_lossy(&result.stdout).contains(expected),
             "{source}\n{result:?}"
         );
@@ -716,9 +760,8 @@ mod bases;
 
 // Give each family its own seed/replay name and generated Ephyra self-check.
 // All use the same bounded argument tuple, but have different source templates.
-macro_rules! lifetime_property {
-    ($domain:ident, $inputs:ident, $generator:ident, $property:ident,
-     $count:path, $render:path, $label:literal) => {
+macro_rules! checked_inputs {
+    ($domain:ident, $inputs:ident, $generator:ident, $count:path, $label:literal) => {
         #[ephyra::generator]
         fn $domain(p: &Input) -> bool {
             p.0 < $count && p.1 < 64 && p.2 <= 8
@@ -741,10 +784,17 @@ macro_rules! lifetime_property {
             )
             .assert_passed();
         }
+    };
+}
+
+macro_rules! program_property {
+    ($domain:ident, $inputs:ident, $generator:ident, $property:ident,
+     $count:path, $render:path, $label:literal $(, $flag:literal)*) => {
+        checked_inputs!($domain, $inputs, $generator, $count, $label);
 
         #[test]
         fn $property() {
-            let runner = Runner::new();
+            let runner = Runner::new().with_native_flags(&[$($flag),*]);
             runner.report(check(
                 &config(stringify!($property), 64),
                 $inputs(),
@@ -757,7 +807,7 @@ macro_rules! lifetime_property {
     };
 }
 
-lifetime_property!(
+program_property!(
     member_domain,
     member_inputs,
     member_generator,
@@ -766,7 +816,7 @@ lifetime_property!(
     lifetimes::member,
     "member"
 );
-lifetime_property!(
+program_property!(
     array_domain,
     array_inputs,
     array_generator,
@@ -775,7 +825,7 @@ lifetime_property!(
     lifetimes::record_array,
     "array"
 );
-lifetime_property!(
+program_property!(
     exception_domain,
     exception_inputs,
     exception_generator,
@@ -784,7 +834,7 @@ lifetime_property!(
     lifetimes::exception,
     "exception"
 );
-lifetime_property!(
+program_property!(
     base_domain,
     base_inputs,
     base_generator,
@@ -793,7 +843,7 @@ lifetime_property!(
     bases::base,
     "base"
 );
-lifetime_property!(
+program_property!(
     dispatch_domain,
     dispatch_inputs,
     dispatch_generator,
@@ -802,6 +852,59 @@ lifetime_property!(
     bases::dispatch,
     "dispatch"
 );
+
+#[path = "differential/language.rs"]
+mod language;
+
+program_property!(
+    template_domain,
+    template_inputs,
+    template_generator,
+    function_templates,
+    language::TEMPLATES,
+    language::specialization,
+    "template"
+);
+
+program_property!(
+    floating_domain,
+    floating_inputs,
+    floating_generator,
+    floating_point,
+    language::FLOATS,
+    language::floating,
+    "floating",
+    "-ffp-contract=off"
+);
+
+#[test]
+fn template_diagnostics() {
+    check_ub_sources(language::invalid_specializations());
+}
+
+#[test]
+fn floating_diagnostics() {
+    check_ub_sources(language::invalid_floating());
+}
+
+// Constructor-only cases missed the separate aggregate transition.
+#[test]
+fn aggregate_initialization() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("aggregate_initialization", 8),
+        gens::int(0u8..=63),
+        |n| {
+            let source = format!(
+                "struct Part {{ int n; Part(int k) : n(k) {{}} ~Part() {{}} }};
+struct Owner {{ Part p; int v=p.n+1; }};
+int main() {{ Owner a{{{{{n}}}}}; return a.v; }}"
+            );
+            runner.compare("aggregate initialization", &source, &[n + 1]);
+        },
+    ));
+    assert!(runner.hits.borrow().contains_key("aggregate"));
+}
 
 #[test]
 fn expired_members() {
@@ -873,6 +976,169 @@ fn termination() {
     );
 }
 
+program_property!(
+    constant_domain,
+    constant_inputs,
+    constant_generator,
+    constant_evaluation,
+    language::CONSTANTS,
+    language::constant,
+    "constant"
+);
+
+// A non-constant initializer of a constexpr variable is ill-formed. Check the
+// diagnostic during translation, never by running one of the rejected inputs.
+#[test]
+fn rejected_constants() {
+    let runner = Runner::new();
+    for source in language::REJECTED_CONSTANTS {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("constant.cpp");
+        fs::write(&path, source).unwrap();
+        for compiler in [&runner.gcc, &runner.clang] {
+            let result = invoke(
+                timed(compiler)
+                    .args(["-std=c++20", "-pedantic-errors", "-fsyntax-only"])
+                    .arg(&path),
+            );
+            let diagnostic = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                result.status.code() == Some(1)
+                    && diagnostic.contains("constant.cpp:1:")
+                    && (diagnostic.contains("constant expression")
+                        || diagnostic.contains("constexpr")),
+                "{compiler}\n{source}\n{result:?}"
+            );
+        }
+        let result = runner.interpret(&path);
+        let text = String::from_utf8_lossy(&result.stdout);
+        assert!(
+            result.status.code() == Some(2)
+                && text.starts_with("unsupported Clang rejected input:")
+                && text.contains("constant.cpp:1:")
+                && text.contains("constant expression"),
+            "{source}\n{result:?}"
+        );
+    }
+    assert!(
+        runner.hits.borrow().is_empty(),
+        "rejected source reached execution"
+    );
+}
+
+#[path = "differential/modules.rs"]
+mod modules;
+
+checked_inputs!(
+    module_domain,
+    module_inputs,
+    module_generator,
+    modules::SHAPES,
+    "module"
+);
+
+#[test]
+fn module_imports() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("module_imports", 16),
+        module_inputs(),
+        |(i, a, k, flag)| {
+            let (unit, source, value) = modules::source(i, a, k, flag);
+            runner.compare_files(&format!("module {i}"), &source, Some(&unit), &[value]);
+        },
+    ));
+}
+
+#[test]
+fn hidden_module_names() {
+    let runner = Runner::new();
+    for (source, name) in modules::REJECTED {
+        let dir = tempfile::tempdir().unwrap();
+        let interface = dir.path().join("counter.cppm");
+        let importer = dir.path().join("main.cpp");
+        fs::write(&interface, modules::HIDDEN).unwrap();
+        fs::write(&importer, source).unwrap();
+        for (compiler, clang) in [(&runner.gcc, false), (&runner.clang, true)] {
+            modules::native(compiler, clang, "-O0", &interface, &importer, Some(name)).unwrap();
+        }
+        let result = runner.interpret_files(&importer, Some(&interface));
+        let message = String::from_utf8_lossy(&result.stdout);
+        assert!(
+            result.status.code() == Some(2)
+                && message.starts_with("unsupported ")
+                && message.contains("main.cpp:")
+                && message.contains(name),
+            "{source}\n{result:?}"
+        );
+    }
+    assert!(
+        runner.hits.borrow().is_empty(),
+        "rejected importer reached execution"
+    );
+}
+
+#[test]
+fn call_schedules() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("call_schedules", 8),
+        gens::int(0u8..=5),
+        |offset| {
+            let (source, allowed) = programs::scheduled_calls(offset);
+            assert_eq!(allowed.len(), 24);
+            runner.compare("four call order", &source, &allowed);
+        },
+    ));
+}
+
+#[path = "differential/library.rs"]
+mod library;
+
+checked_inputs!(
+    library_domain,
+    library_inputs,
+    library_generator,
+    library::ARRAYS,
+    "library"
+);
+
+#[test]
+fn standard_arrays() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("standard_arrays", 16),
+        library_inputs(),
+        |(i, a, k, flag)| {
+            let (source, expected) = library::array(i, a, k, flag);
+            runner.compare(&format!("standard array {i}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn standard_bounds() {
+    check_ub_sources(library::bounds());
+}
+
+#[test]
+fn publication() {
+    let runner = Runner::new().with_native_flags(&["-pthread"]);
+    runner.report(check(
+        &config("publication", 8),
+        gens::int(1u8..=255),
+        |payload| {
+            let source = library::publication(payload, "release", "acquire");
+            runner.compare("publication", &source, &[0, payload]);
+        },
+    ));
+}
+
+#[test]
+fn publication_diagnostics() {
+    check_ub_sources(library::races());
+}
+
 // A throwing destructor can transfer control to the handler surrounding a
 // return or break. The pending jump must not bypass that handler.
 #[test]
@@ -903,4 +1169,54 @@ int main() {{
             runner.compare(&format!("throw on {exit}"), &source, &[code]);
         },
     ));
+}
+
+// [basic.link] The module and importer can have same-named internal
+// functions. Keep the two result ranges disjoint even while shrinking.
+#[test]
+fn module_internal_linkage() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("module_internal_linkage", 8),
+        module_inputs(),
+        |(kind, a, k, _)| {
+            if kind == 3 {
+                // Clang puts this reference in array_filler, outside inner.
+                let unit = format!("export module counter;\nexport int counterState={a};\n");
+                let source = "import counter;\nint main(){int a[2]={counterState}; return a[0];}";
+                runner.compare_files("module partial array", source, Some(&unit), &[a]);
+                return;
+            }
+            let module_value = a + 16;
+            let local_value = k + 1;
+            let unit = format!(
+                "export module counter;
+static int inside() {{ return {module_value}; }}
+export int seen() {{ return inside(); }}
+"
+            );
+            let source = format!(
+                "import counter;
+static int inside() {{ return {local_value}; }}
+int main() {{ return seen(); }}"
+            );
+            runner.compare_files(
+                "module internal linkage",
+                &source,
+                Some(&unit),
+                &[module_value],
+            );
+        },
+    ));
+}
+
+#[test]
+#[ignore = "strict Clang 22 module-local code generation reproducer, see DISAGREEMENTS.md"]
+fn clang_module_linkage() {
+    Runner::new().compare_files(
+        "Clang module internal linkage",
+        include_str!("differential/clang_modules/main.cpp"),
+        Some(include_str!("differential/clang_modules/counter.cppm")),
+        &[1],
+    );
 }

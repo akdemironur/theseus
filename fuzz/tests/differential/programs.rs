@@ -342,3 +342,36 @@ int main() {{ S s{{{a}}}; S& r = s; {{ S saved = s; r.add({n}); if (saved.x != {
         _ => unreachable!(),
     }
 }
+
+// [intro.execution] permits any order of the four executions, including
+// orders that alternate between the two sides of the outer addition.
+pub fn scheduled_calls(offset: u8) -> (String, Vec<u8>) {
+    fn orders(prefix: u16, digits: &mut [u8], outcomes: &mut Vec<u8>) {
+        if digits.is_empty() {
+            outcomes.push((prefix % 251) as u8);
+            return;
+        }
+        for j in 0..digits.len() {
+            digits.swap(0, j);
+            orders(
+                10 * prefix + u16::from(digits[0]),
+                &mut digits[1..],
+                outcomes,
+            );
+            digits.swap(0, j);
+        }
+    }
+    let [a, b, c, d] = [1, 2, 3, 4].map(|n| n + offset);
+    let source = format!(
+        "int mark(int& s, int x) {{ s=10*s+x; return x; }}
+int main() {{
+  int s=0; int n=(mark(s,{a})+mark(s,{b}))+(mark(s,{c})+mark(s,{d}));
+  return s%251;
+}}"
+    );
+    let mut allowed = Vec::with_capacity(24);
+    orders(0, &mut [a, b, c, d], &mut allowed);
+    allowed.sort_unstable();
+    allowed.dedup();
+    (source, allowed)
+}

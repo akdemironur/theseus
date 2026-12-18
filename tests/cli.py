@@ -11,6 +11,8 @@ EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
+    "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
+    "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
 }
 
@@ -29,12 +31,19 @@ def check(src, status, message, *flags):
 def main():
     for name, value in EXAMPLES.items():
         check(f"examples/{name}.cpp", 0, f"ok {value}")
+    mod = check("examples/modules/main.cpp", 0, "ok 42", "--trace", "--module",
+                "examples/modules/counter.cppm")
+    assert mod.stderr.count("rule initModule\n") == 1
+    assert mod.stderr.count("rule initUnit\n") == 2
+    check("tests/module_linkage/main.cpp", 0, "ok 42", "--module", "tests/module_linkage/m.cppm")
+    check("tests/module_array/main.cpp", 0, "ok 42", "--module", "tests/module_array/m.cppm")
     check("tests/memory_destroy_order.cpp", 3, "object outside its lifetime")
     check("tests/memory_const_token.cpp", 2, "integer token for pointer to const")
     check("fuzz/tests/differential/argument.cpp", 0, "ok 0")
     check("tests/indirect_reference.cpp", 0, "ok 0")
     check("tests/repeated_destruction.cpp", 3, "destructor already running")
     check("tests/member_layout.cpp", 0, "ok 1")
+    check("tests/array_alias.cpp", 0, "ok 0")
     check("tests/throwing_exit.cpp", 0, "ok 42")
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
@@ -44,6 +53,8 @@ def main():
     check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
     check(literal, 0, "ok 42", "--fuel", str(len(trace)))
     samples = [
+        ("#include <array>\nint main(){int* p=nullptr;{std::array<int,2> arr{1,2};"
+         "p=&arr[1];}return *p;}", 3, "object outside its lifetime"),
         ("struct X{~X() noexcept(false){throw 42;}};int main(){int n=0;"
          "try{X x;return 1;}catch(int i){n=i;}return n;}", 0, "ok 42"),
         ("struct X{~X() noexcept(false){throw 42;}};int main(){while(true){"
@@ -73,7 +84,7 @@ def main():
         ("int main(){ return (-3 >> 1) + 44; }", 0, "ok 42"),
         ("int main(){ return (1 << 31) == (-2147483647-1); }", 0, "ok 1"),
         ("int main(){ int x=0; return 1 / x; }", 3, "division or remainder by zero"),
-        ("int main(){\n    double d = 0; return 0; }", 2, "probe case.cpp:2:12:"),
+        ("int main(){\n    long double d = 0; return 0; }", 2, "probe case.cpp:2:17:"),
         ("int main(){ return nope; }", 2, "Clang rejected input"),
         ("int main(){ int x=0; return x++ + x; }", 2, "unsequenced"),
         ("int main(){ int* p=nullptr; delete p; return !p; }", 0, "ok 1"),
@@ -102,7 +113,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} examples, 7 saved regressions, 4 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 10 saved regressions, 4 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

@@ -5,8 +5,9 @@ namespace Frontend
 open Lean (Json)
 
 def translate (s : Source) (ast : Json) : Check Program := do
-  let decls := (children ast).filter fun j => !flag j "isImplicit"
+  let decls ← concreteDecls s ((children ast).filter fun j => !flag j "isImplicit")
   let idx ← makeIndex s decls
+  let idx := {idx with standardHeaders := flag ast "standardHeaders"}
   let mut funcs := []
   let mut records := []
   for j in decls do
@@ -29,7 +30,7 @@ def translate (s : Source) (ast : Json) : Check Program := do
     | _ => s.reject j "unsupported top-level declaration"
   unless funcs.any (fun f : Func => f.name == "main") do
     throw s!"{s.path}:1:1: missing definition of main"
-  return {funcs := funcs.reverse, records := records.reverse}
+  return {funcs := funcs.reverse, records := records.reverse, constantFns := idx.constantFns}
 
 end Frontend
 

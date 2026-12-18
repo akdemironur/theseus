@@ -1,4 +1,4 @@
-import Theseus.Frontend.Expressions
+import Theseus.Frontend.Publication
 
 namespace Theseus.Frontend
 open Lean (Json)
@@ -17,6 +17,12 @@ private def extendsTemporary (id : String) : Nat → Json → Bool
       str j "castKind" == "NoOp" && extendsTemporary id n x
     | _, _ => false
 
+private def hasCall : Nat → Json → Bool
+  | 0, _ => true
+  | n + 1, j =>
+    ["CallExpr", "CXXMemberCallExpr", "CXXConstructExpr", "CXXTemporaryObjectExpr"].contains
+      (kind j) || (children j ++ filler j).any (hasCall n)
+
 private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   checkAttributes s j
   if kind j == "TypeAliasDecl" || kind j == "TypedefDecl" then
@@ -28,6 +34,16 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   let p ← binding s idx j
   let [init] := children j | s.reject j "expected one initializer for a local variable"
   if usesDecl p.id 513 init then s.reject j "self-reference in local initializer"
+  let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
+  let constInt := integral && (qual j).contains "const" && !p.isRef
+  if flag j "constexpr" || (constInt && idx.constantUses.contains p.id) then
+    unless !p.isRef && (integral || p.ty == .float32 || p.ty == .float64) do
+      s.reject j "constexpr local requires a numeric scalar"
+    return .constDecl p (← expr s idx init)
+  -- A reference or const integral local can undergo trial constant evaluation.
+  -- The JSON does not label the result of a trial on the VarDecl itself.
+  if (constInt || p.isRef) && idx.testsConstant && hasCall 512 init then
+    s.reject j "ambiguous trial constant evaluation of local initializer"
   if p.isRef && extendsTemporary p.id 512 init then
     let e ← expr s {idx with extending := some p.id} init
     let inner := match e with | .cleanup _ x => x | x => x
@@ -52,13 +68,32 @@ private def catchParam (s : Source) (idx : Index) (handler decl : Json) :
   let id := if p.id.isEmpty then "catch." ++ str handler "id" else p.id
   return some {p with id}
 
+/-- The iterator declarations and comparisons are synthesized by Clang.
+    A direct range over std::array<int, N> visits the N elements in order.
+    Keep the user's binding identity and whether it aliases an element. -/
+private def arrayRange (s : Source) (idx : Index) (j start range element : Json) :
+    Check (Param × Expr) := do
+  unless (kind start).isEmpty do s.reject start "initializer in array range loop"
+  let [hidden] := children range | s.reject j "expected a range declaration"
+  let [base] := children hidden | s.reject j "expected a range expression"
+  let arr ← stdArrayBase s idx base
+  let [v] := children element | s.reject j "expected a range variable"
+  checkAttributes s v
+  unless kind v == "VarDecl" && (str v "storageClass").isEmpty &&
+      ["int", "const int", "int &", "const int &", "value_type &", "const value_type &"].contains
+        (qual v) do s.reject v "expected an int or int& range variable"
+  return (⟨str v "id", .int, (qual v).endsWith "&"⟩, arr)
+
 def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
   | 0, j => s.reject j "statement nesting limit"
   | depth + 1, j => do
+    unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
     let sub := stmt s idx depth
     let read := expr s idx
     match kind j, children j with
-    | "CompoundStmt", xs => return .block (← xs.mapM sub)
+    | "CompoundStmt", xs =>
+      if idx.standardHeaders then return .block (← Publication.block s sub xs)
+      return .block (← xs.mapM sub)
     | "DeclStmt", xs => return .seq (← xs.mapM (localDecl s idx))
     | "NullStmt", [] => return .skip
     | "ReturnStmt", [x] => return .ret (some (← read x))
@@ -89,6 +124,9 @@ def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
       return .loop (← read test) (withScope (← sub body)) .skip true
     | "DoStmt", [body, test] =>
       return .loop (← read test) (withScope (← sub body)) .skip false
+    | "CXXForRangeStmt", [start, range, _, _, _, _, elem, body] =>
+      let (p, arr) ← arrayRange s idx j start range elem
+      return .arrayFor p arr (withScope (← sub body))
     | "ForStmt", [init, condDecl, test, incr, body] =>
       unless (kind condDecl).isEmpty do s.reject condDecl "for condition declaration"
       let pre ← if (kind init).isEmpty then pure .skip else sub init
@@ -103,7 +141,7 @@ def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
 
 def parameters (s : Source) (idx : Index) (j : Json) :
     Check (List Param × List Json) := do
-  let xs := children j
+  let xs := (children j).dropWhile (fun x => kind x == "TemplateArgument")
   let ps := xs.takeWhile fun x => kind x == "ParmVarDecl"
   let params ← ps.mapM fun p => do
     checkAttributes s p
@@ -135,6 +173,7 @@ def nonThrowing (s : Source) (j : Json) : Check Bool := do
 
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
   let name := str j "mangledName"
+  if flag j "immediate" then s.reject j "consteval function"
   if flag j "variadic" || name.isEmpty then s.reject j "unsupported function signature"
   let (params, rest) ← parameters s idx j
   if name == "main" && !params.isEmpty then s.reject j "main with parameters"

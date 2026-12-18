@@ -14,7 +14,7 @@ private def accesses : Nat → Json → Bool × Bool
   | 0, _ => (true, true)
   | n + 1, j =>
     let op := str j "opcode"
-    let reads := str j "castKind" == "LValueToRValue"
+    let reads := str j "castKind" == "LValueToRValue" || kind j == "BuiltinBitCastExpr"
     let writes := assignmentOps.contains op || op == "++" || op == "--" ||
       kind j == "CXXDeleteExpr"
     (children j ++ filler j).foldl (fun (r,w) c =>
@@ -57,7 +57,18 @@ private def arrayItems (s : Source) (j : Json) : Check (List Json) := do
 
 private def allowedCasts := ["LValueToRValue", "IntegralCast", "IntegralToBoolean",
   "NoOp", "ToVoid", "ArrayToPointerDecay", "PointerToBoolean", "NullToPointer",
-  "PointerToIntegral", "IntegralToPointer"]
+  "PointerToIntegral", "IntegralToPointer", "FloatingCast", "IntegralToFloating",
+  "FloatingToIntegral", "FloatingToBoolean"]
+
+private def bitCast (s : Source) (j : Json) (i : Info) (x : Expr) : Check Expr := do
+  match i.ty, x.info.ty with
+  | .float32, .uint | .uint, .float32 | .float64, .ulong | .ulong, .float64 =>
+    -- The builtin reads an object representation. Clang materializes
+    -- prvalues but supplies no separate load for a glvalue operand.
+    let arg := if x.info.cat == .prvalue then x else
+      .cast {x.info with cat := .prvalue} "LValueToRValue" x
+    return .cast i "BitCast" arg
+  | _, _ => s.reject j "bit cast requires equal-width floating and unsigned integer types"
 
 private def memberBase (s : Source) (j : Json) (base : Expr) : Check Expr := do
   unless flag j "isArrow" do return base
@@ -119,18 +130,38 @@ private def basePath (s : Source) (idx : Index) (j : Json) : Check (List (String
     unless idx.records.contains name do s.reject j "unknown class on base path"
     return (name, flag item "isVirtual")
 
+def stdArrayBase (s : Source) (idx : Index) (j : Json) : Check Expr := do
+  let d := field j "referencedDecl"
+  unless kind j == "DeclRefExpr" && kind d == "VarDecl" && (stdArraySize idx (qual j)).isSome do
+    s.reject j "expected a direct reference to a local std::array<int, N>"
+  return .var (← info s idx j) (str d "id")
+
 def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
   | 0, j => s.reject j "expression nesting limit"
   | depth + 1, j => do
+    unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
     let i ← info s idx j
     let sub := exprAt s idx depth
     match kind j, children j with
     | "IntegerLiteral", [] =>
       let some n := (str j "value").toInt? | s.reject j "invalid integer literal"
       return .lit i n
+    | "FloatingLiteral", [] =>
+      let value := str j "value"
+      unless value.toList.any Char.isDigit &&
+          value.toList.all (fun c => c.isDigit || ['.', 'e', 'E', '+', '-'].contains c) do
+        s.reject j "non-finite floating literal"
+      return .fpLit i value
+    | "BuiltinBitCastExpr", [x] => bitCast s j i (← sub x)
+    | "SubstNonTypeTemplateParmExpr", [param, x] =>
+      unless kind param == "NonTypeTemplateParmDecl" &&
+          ["IntegerLiteral", "CXXBoolLiteralExpr"].contains (kind x) do
+        s.reject j "unsupported non-type template substitution"
+      sub x
     | "CXXBoolLiteralExpr", [] => return .lit i (if flag j "value" then 1 else 0)
     | "CXXNullPtrLiteralExpr", [] => return .lit i 0
     | "DeclRefExpr", [] =>
+      if (stdArraySize idx (qual j)).isSome then s.reject j "unsupported use of a std::array object"
       let decl := field j "referencedDecl"
       unless ["VarDecl", "ParmVarDecl"].contains (kind decl) do
         s.reject j "unsupported declaration reference"
@@ -158,7 +189,14 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       return .binary i (← checkBinary s idx i j x y) (← sub x) (← sub y)
     | "ConditionalOperator", [c, x, y] => return .cond i (← sub c) (← sub x) (← sub y)
     | "CallExpr", f :: args =>
-      return .call i (← callee s idx depth f) (← args.mapM sub)
+      if str f "castKind" == "BuiltinFnToFnPtr" then
+        if let [decl] := children f then
+          if constantBuiltin decl && args.isEmpty then return .isConstant i
+        s.reject j "unsupported compiler builtin"
+      let name ← callee s idx depth f
+      let vs ← args.mapM sub
+      if idx.specializations.contains name then return .specialization i name vs
+      return .call i name vs
     | "CXXThrowExpr", [] => return .raise i none
     | "CXXThrowExpr", [x] =>
       let v ← sub x
@@ -194,7 +232,17 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       return .cast i (kind j) (← sub x)
     | "CXXBindTemporaryExpr", [x] => return .cast i (kind j) (← sub x)
     | "ArraySubscriptExpr", [a, b] => return .binary i "[]" (← sub a) (← sub b)
+    | "CXXOperatorCallExpr", [f, a, b] =>
+      let [ref] := children f | s.reject j "unsupported overloaded operator"
+      unless str (field ref "referencedDecl") "name" == "operator[]" && i.ty == .int do
+        s.reject j "unsupported overloaded operator"
+      return .arrayAt i (← stdArrayBase s idx a) (← sub b)
     | "InitListExpr", xs =>
+      if let some n := stdArraySize idx (qual j) then
+        let [elements] := xs | s.reject j "expected scalar std::array storage"
+        let result ← sub elements
+        unless result.info.ty == .array .int n do s.reject j "unexpected std::array layout"
+        return result
       if let .record name := i.ty then
         -- Omitted members can refer to an earlier field of the new object,
         -- so evaluate the defaulted suffix inside the generated constructor.
