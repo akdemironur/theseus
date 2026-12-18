@@ -574,6 +574,52 @@ int main() {{ int i = {i}; return pair(i++, i++); }}"
     ));
 }
 
+// N4861 [expr.call]/8 and [dcl.init.list]/4. Different owners have
+// disjoint storage, but argument evaluation may read the other object.
+#[test]
+fn class_argument_orders() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "independent and dependent class replacements",
+        include_str!("../../examples/class_order.cpp"),
+        &[34, 65],
+    );
+    runner.report(check(
+        &config("class_argument_orders", 32),
+        gens::int(0u8..=127),
+        |bits| {
+            let x = bits % 8;
+            let y = (bits / 8) % 8;
+            let braced = bits >= 64;
+            let (open, close) = if braced { ("{", "}") } else { ("(", ")") };
+            let source = format!(
+                "#include <new>
+struct X {{ int n; X(int v) : n(v) {{}} }};
+struct Pair {{
+  int value;
+  Pair(X* a, X* b) : value(10 * a->n + b->n) {{}}
+}};
+int main() {{
+  X x(0); X y(0); X& a = x; X& b = y;
+  Pair p(::new (&a) X({x}), ::new (&b) X({y}));
+  if (p.value != {x} * 10 + {y}) return 255;
+  Pair q{open}::new (&a) X(y.n + 1), ::new (&b) X(x.n + 1){close};
+  return q.value;
+}}"
+            );
+            // Left first gives (y+1, y+2), right first (x+2, x+1).
+            // The scores are distinct modulo 11 and never exceed 98.
+            let scores = [11 * y + 12, 11 * x + 21];
+            let (label, count) = if braced {
+                ("braced class replacements", 1)
+            } else {
+                ("parenthesized class replacements", 2)
+            };
+            runner.compare_all(label, &source, &scores[..count]);
+        },
+    ));
+}
+
 #[test]
 fn memory_diagnostics() {
     check_ub(&[

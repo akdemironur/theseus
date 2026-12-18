@@ -56,11 +56,11 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,472 generated programs and 55 fixed cases,
-for 2,527 defined cases and 10,108 native executions. It also checks 192 separate
+A clean default run checks 2,504 generated programs and 56 fixed cases,
+for 2,560 defined cases and 10,240 native executions. It also checks 192 separate
 undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 134 ordinary Rust
+and the explicitly invoked compiler reproductions. There are 135 ordinary Rust
 tests and 71 ignored tests, including the 42 macro checks above.
 
 | Test | Default draws | Scope |
@@ -70,6 +70,7 @@ tests and 71 ignored tests, including the 42 macro checks above.
 | `scalars` | 64 | Value/reference parameters, shadowing, recursion, loops, comparisons, assignments, integer operations, conversions and short circuits |
 | `scalar_sweep` | 19 fixed | One case per scalar template, including the while loop missed by the first 64 random draws |
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
+| `class_argument_orders` | 32 + 1 fixed | Independent placements, cross-reads, braced sequencing and two possible constructor orders |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `paren_lifetimes` | 64 + 6 fixed | Ordered aggregate and array initialization, defaults, narrowing, constructor choice, temporary lifetimes and rollback |
@@ -401,6 +402,18 @@ invalid accesses and four destruction violations run only in Lean.
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_reference_placement class_reference_diagnostics --test-threads=1 --nocapture
 ```
 
+The [order property](../examples/class_order.cpp) uses the built-in
+integer generator on 0–127. Two three-bit fields set the initial values
+`x` and `y`. One bit selects parentheses or braces for the second pair.
+The first pair consists of independent placement expressions. Its result
+must be `10*x + y`. The second pair reads the peer and adds one.
+Left first gives `11*y + 12`. Right first gives `11*x + 21`.
+The two results are distinct modulo 11, and neither can exceed 98.
+Braces allow only the first. The test checks both native compilers
+against the permitted set and requires the complete Lean set.
+[The full sweep](../DISAGREEMENTS.md#d62--two-permitted-orders-of-replacement-arguments)
+also covers every input outside the seeded sample.
+
 ### Exact sets of outcomes
 
 The [argument-order](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
@@ -528,22 +541,22 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the twenty-one tests that exercise exact sets with
+Run just the twenty-two tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the twenty-one tests
-check 8 argument orders, 5 one-past comparisons, 1 four-call case,
+the default seed and an empty regression directory, the twenty-two tests
+check 8 argument orders, 33 class replacement orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 54 local initializations
-and 64 first writes. The 1,070 exact
+and 64 first writes. The 1,103 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage
@@ -605,6 +618,8 @@ EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.t
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reference_placement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_replacement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_reference_placement -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
+EPHYRA_REPLAY=20261218:31 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential base_initialization_phases -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
@@ -612,6 +627,7 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
 ```
 
+The class order replays select 27 (parentheses) and 81 (braces).
 Both reference placement replays select `(8, 45, 4, false)`. The scalar
 case retries through a second reference. The class case throws during
 argument evaluation and retries through the original owner. The direct

@@ -81,6 +81,20 @@ potential GCC conformance defect in D1. With `X{++i, ++i}`,
 fixes left-to-right evaluation. Both compilers and the exhaustive search
 then agree on 12 alone. The passing class property includes that control.
 
+The reduced placement source removes decimal encoding and the choice
+between two permitted results. Its only required result is 0.
+
+```cpp
+#include <new>
+struct X { int same; X(int a, int b) : same(a == b) {} };
+int main() { X x(0, 0); int i = 0; ::new (&x) X(++i, ++i); return x.same; }
+```
+
+This hand-written control has no seed. With `-std=c++20 -pedantic-errors`
+at `-O0` and `-O2`, GCC returned 1 and Clang returned 0. Both Lean
+modes gave 0. Keep the strict test on the original two-result version
+so it also checks completeness of the exploration.
+
 ```sh
 out=$(mktemp -d)
 g++ -std=c++20 -pedantic-errors -O0 -fdump-tree-gimple="$out/dump" tests/class_argument_order.cpp -o "$out/run"
@@ -2002,8 +2016,19 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 ## D59 · Replacing an automatic class
 
+The reduced control is independent of the generator.
+
+```cpp
+#include <new>
+struct X {};
+int main() { X x; ::new (&x) X; return 42; }
+```
+
 The previous CLI at `c462570` rejected the record definition following
-`#include <new>` in [the example](examples/class_replacement.cpp).
+`#include <new>` in this control and [the example](examples/class_replacement.cpp).
+The reduced source now gives 42 in both Lean modes and all four native
+configurations below. The remaining question is how to preserve cleanup
+of independently destructible members during replacement.
 It also rejected the [headerless destructor call](tests/class_owed.cpp).
 These were coverage exclusions. The declaration and placement now
 identify the same complete object and ordinary fields. An explicit call
@@ -2048,8 +2073,19 @@ main-only route. This does not provide a general preprocessor.
 
 ## D61 · Class replacement through a reference
 
+Adding one reference to the D59 control isolates the target check.
+
+```cpp
+#include <new>
+struct X {};
+int main() { X x; X& r = x; ::new (&r) X; return 42; }
+```
+
 At `180e205` a named `X&` could observe a replacement but could not
-select its destination. The [reference example](examples/class_reference.cpp)
+select its destination. The reduced source above now gives 42 in both
+Lean modes and all four native configurations below. Whether an arbitrary
+pointer selects a suitable complete object is still outside this frontend.
+The [reference example](examples/class_reference.cpp)
 was rejected at the placement address. This was a coverage exclusion.
 Under N4861 [expr.type]/1 and [dcl.init.ref]/2,5, the expression denotes
 the selected object. Its original declaration retains the implicit call
@@ -2068,4 +2104,42 @@ appeared.
 
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_reference_placement class_reference_diagnostics --test-threads=1 --nocapture
+```
+
+## D62 · Two permitted orders of replacement arguments
+
+In [the constructor example](examples/class_order.cpp), the first two
+placements establish `x.n = 4` and `y.n = 2` whichever parameter is
+initialized first. Each subsequent placement reads the other member.
+N4861 [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+permits either complete parameter initialization first.
+
+| Source | First argument first | Second argument first | GCC -O0 and -O2 | Clang -O0 and -O2 |
+| --- | ---: | ---: | ---: | ---: |
+| [Add one to the peer](examples/class_order.cpp) | 34 | 65 | 65 | 34 |
+| [Copy the peer](tests/class_copy_order.cpp) | 7 | 42 | 42 | 7 |
+
+These differences are permitted language choices. The copy case removes
+the arithmetic and the independent pair. Both controls are handwritten.
+The generated campaign uses seed 20261218. At iteration zero its input
+27 selects parentheses and initial values (3,3). The two scores are
+45 and 54. Iteration 31 selects 81, braces and (1,2), requiring 34.
+Both replays passed without changing the oracle. Both complete Lean
+sets match the two columns of permitted results. The fixed policy
+selects the first argument first. For the copy case there is also a
+[kernel proof](Theseus/Examples.lean) of the complete set.
+
+A separate sweep covered all 128 inputs of `class_argument_orders`.
+Each of the 64 parenthesized cases had two results. GCC chose the second
+argument first throughout, while Clang chose the first. All 64 braced
+controls had just the first order under
+[[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4).
+Both Lean modes and 512 runs of GCC 15.2.0 and Clang 22.1.2 with
+`-std=c++20 -pedantic-errors` at `-O0` and `-O2` respected those sets.
+This does not predict the choices of another build or compiler.
+
+```sh
+.lake/build/bin/theseus --all examples/class_order.cpp
+.lake/build/bin/theseus --all tests/class_copy_order.cpp
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 ```
