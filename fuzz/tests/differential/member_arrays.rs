@@ -212,3 +212,97 @@ pub fn invalid() -> Vec<(String, &'static str)> {
         ("struct E{int v;E(int*& p,bool fail):v(4){if(fail)throw 1;p=&v;} ~E(){}}; struct O{E a[2];O(int*& p):a{{p,false},{p,true}}{}}; int main(){int* p=nullptr;try{O o(p);}catch(...){return *p;}return 0;}".into(),expired),
     ]
 }
+
+// The lengths exceed the old translation limit. Each emitted loop is bounded by
+// n, and a failing copy can schedule at most n completed element destructors.
+pub const COPY_SHAPES: u8 = 6;
+
+pub fn copy_array(kind: u8, a: u8, k: u8, flag: bool) -> (String, u8) {
+    let n = 33 + k;
+    let last = n - 1;
+    let init = if flag { "static_cast<O&&>(x)" } else { "x" };
+    match kind {
+        0 => (
+            format!(
+                "struct O {{ int v[{n}]; int* p[{n}]; }};
+int main() {{
+  O x{{{{{a}}}, {{}}}}; x.v[{last}]={k}; x.p[1]=&x.v[{last}];
+  O y={init}; ++*y.p[1]; ++y.v[0];
+  if (y.p[0] || y.p[1]!=&x.v[{last}] || y.v[5]) return 255;
+  return x.v[0]+y.v[0]+x.v[{last}]+y.v[{last}];
+}}"
+            ),
+            2 * (a + k) + 2,
+        ),
+        1 | 2 => {
+            // When no move is declared, the xvalue still selects the const copy.
+            let mov = if kind == 1 {
+                "E(E&& e):n(e.n+2),self(this){e.n=0;}"
+            } else {
+                ""
+            };
+            let moved = flag && kind == 1;
+            let expected = if moved { a + 2 } else { 2 * a + 1 };
+            (
+                format!(
+                    "struct E {{
+  int n; E* self;
+  E():n({a}),self(this){{}}
+  E(const E& e):n(e.n+1),self(this){{}} {mov}
+}};
+struct O{{E es[{n}];}};
+int main() {{
+  O x; O y={init};
+  for(int j=0;j<{n};++j) if(y.es[j].self!=y.es+j) return 255;
+  return x.es[{last}].n+y.es[{last}].n;
+}}"
+                ),
+                expected,
+            )
+        }
+        3 => {
+            // Changing the last source through the first element is sequenced
+            // before the last copy constructor reads it.
+            (
+                format!(
+                    "struct E {{
+  int n; int* later;
+  E():n({a}),later(nullptr){{}}
+  E(const E& e):n(e.n),later(nullptr){{ if(e.later)*e.later+={k}+1; }}
+}};
+struct O{{E es[{n}];}};
+int main() {{
+  O x; x.es[0].later=&x.es[{last}].n;
+  O y={init}; return y.es[0].n+y.es[{last}].n;
+}}"
+                ),
+                2 * a + k + 1,
+            )
+        }
+        4 | 5 => {
+            let stop = if kind == 4 { last } else { a % n };
+            (
+                format!(
+                    "struct E {{
+  int id; int* count; bool copy;
+  E():id(0),count(nullptr),copy(false){{}}
+  E(const E& e):id(e.id),count(e.count),copy(true){{if(id=={stop})throw {a};}}
+  ~E(){{if(copy){{ if(id!={stop}-1-*count)*count=-100; else ++*count; }}}}
+}};
+struct O{{E es[{n}];}};
+int main() {{
+  int destroyed=0; O x;
+  for(int j=0;j<{n};++j){{x.es[j].count=&destroyed; x.es[j].id=j;}}
+  try {{ O y={init}; }} catch(int code) {{
+    if(destroyed!={stop})return 255;
+    return code+destroyed;
+  }}
+  return 254;
+}}"
+                ),
+                a + stop,
+            )
+        }
+        _ => unreachable!(),
+    }
+}

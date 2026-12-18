@@ -11,7 +11,7 @@ EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
-    "member_array": 42, "member_array_cleanup": 42,
+    "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -50,6 +50,12 @@ def main():
     check("tests/member_array_progress.cpp", 0, "ok 42")
     check("tests/member_array_lifetime.cpp", 3, "object outside its lifetime")
     check("tests/member_array_throwing_destructor.cpp", 0, "ok 42")
+    scalar = check("tests/large_array_scalar.cpp", 0, "ok 42", "--trace")
+    assert scalar.stderr.count("rule copyScalar\n") == 65 + 34
+    assert scalar.stderr.count("rule copyScalarDone\n") == 2
+    throwing = check("tests/large_array_throw.cpp", 0, "ok 42", "--trace")
+    assert throwing.stderr.count("rule copyClass\n") == 36
+    assert "rule copyClassDone\n" not in throwing.stderr
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -57,6 +63,10 @@ def main():
     check(literal, 4, "fuel", "--fuel", "0")
     check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
     check(literal, 0, "ok 42", "--fuel", str(len(trace)))
+    copying = check("tests/large_array_fuel.cpp", 4, "fuel", "--trace", "--fuel", "200")
+    steps = copying.stderr.splitlines()
+    assert len(steps) == 200 and steps.count("rule copyScalar") > 1
+    assert "rule copyScalarDone" not in steps and "rule finish" not in steps
     samples = [
         ("struct S{int a[3]; int tail;}; int main(){S s{{1},7}; return s.a[3];}",
          3, "out-of-bounds"),
@@ -139,7 +149,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 14 saved regressions, 4 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 16 saved regressions, 5 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

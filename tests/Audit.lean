@@ -79,3 +79,6 @@ open Theseus
 #print axioms memberPlan_iff
 #print axioms Examples.scalarMemberArray42
 #print axioms Examples.failedMemberArray42
+#print axioms scalarCopy_steps
+#print axioms classCopy_pending
+#print axioms Examples.copiedArray42

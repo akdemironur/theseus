@@ -72,6 +72,8 @@ inductive Instr where
   | scalarMember (i : Info) (obj : Option Value) (p : Param) (xs : List Expr)
   | storeItem (i : Info) (a : Addr)
   | fillTail (i : Info) (a : Addr) (start : Nat) (elem : Ty)
+  | copyBegin (i : Info) (p : Param) (ctor : Option String)
+  | copyNext (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
   | aggregate (i : Info) (args : List Expr)
   | startArray (i : Info) (dynamic : Bool) (items : List Expr) (fill : Option Expr)
   | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
@@ -493,6 +495,32 @@ def fillTail (i : Info) (a : Addr) (n : Nat) (ty : Ty)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     return .live k vs (← m.fillMemberTail a n (zero ty))
+
+/-- [class.copy.ctor] Evaluate the source array only once, even if the
+    element constructor has side effects on later source elements. -/
+def copyBegin (i : Info) (field : Param) (ctor : Option String)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (source, rest) ← pop vs
+    let (dst, ty, n) ← memberDestination m none field 0 ctor.isSome
+    unless ty == i.ty do throw (.unsupported "inconsistent array copy element type")
+    let ptr ← m.address source
+    return .live (.copyNext i dst ptr 0 n ctor :: k) rest m
+
+def copySource (m : Memory) (src : Value) (index : Nat) : Checked Value := do
+  m.deref (← m.offset src index)
+
+def copyScalar (i : Info) (dst : Addr) (src : Value) (index : Nat)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let v ← m.load (← copySource m src index)
+    return .live k vs (← m.write (.loc {dst with index}) v)
+
+def copyClass (i : Info) (dst : Addr) (src : Value) (index : Nat) (ctor : String)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let arg ← copySource m src index
+    return .live (.construct i ctor [0] :: .attachElement i (.loc dst) :: k) (arg :: vs) m
 
 /-- Reserve one array identity and evaluate each initializer separately. No
     code or storage proportional to a dynamic bound is built in this step. -/

@@ -75,7 +75,7 @@ private def memberBase (s : Source) (j : Json) (base : Expr) : Check Expr := do
   let .ptr ty := base.info.ty | s.reject j "expected a pointer to a record"
   return .unary ⟨ty, .lvalue, s.loc j⟩ "*" false base
 
-private def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check String := do
+def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check String := do
   let .record owner := i.ty | s.reject j "expected record construction"
   let sig := str (field j "ctorType") "qualType"
   let some name := idx.constructors.lookup (owner, sig)
@@ -141,10 +141,6 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
   | 0, j => s.reject j "expression nesting limit"
   | depth + 1, j => do
     unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
-    if let some (id, source, k) := idx.arrayCopy then
-      if kind j == "ArrayInitIndexExpr" then
-        return .lit ⟨.ulong, .prvalue, s.loc j⟩ k
-      if kind j == "OpaqueValueExpr" && str j "id" == id then return source
     let i ← info s idx j
     let sub := exprAt s idx depth
     match kind j, children j with
@@ -176,6 +172,10 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
     | "CXXReinterpretCastExpr", [x] | "CXXFunctionalCastExpr", [x] =>
       let k := str j "castKind"
       if k == "DerivedToBase" || k == "UncheckedDerivedToBase" then
+        -- A C-style cast can drop the pointee's const in this implicit
+        -- conversion. The enclosing NoOp then sees an unqualified source.
+        if (qual x).startsWith "const " && !(qual j).startsWith "const " then
+          s.reject j "base conversion discards const"
         return .baseCast i (← basePath s idx j) (← sub x)
       if k == "ConstructorConversion" then return ← sub x
       if k == "PointerToIntegral" && (qual x).contains "const" then

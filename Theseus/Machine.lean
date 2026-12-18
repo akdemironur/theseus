@@ -39,6 +39,8 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .constDecl x e =>
     ("constDecl", .live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | .fieldInit p e => ("fieldInit", .live (setupField p e :: k) vs m)
+  | .arrayCopy i x src ctor =>
+    ("arrayCopy", .live (.eval src :: .copyBegin i x ctor :: k) vs m)
   | .eval e => ("discard", .live (.eval e :: .drop :: k) vs m)
   | .ret none => ("retVoid", .live (.jump .ret :: k) (.unit :: vs) m)
   | .ret (some e) => ("ret", .live (.eval e :: .jump .ret :: k) vs m)
@@ -142,6 +144,14 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
       (memberDestination m dest x xs.length false))
   | .storeItem i a => ("storeItem", storeItem i a k vs m)
   | .fillTail i a n ty => ("fillTail", fillTail i a n ty k vs m)
+  | .copyBegin i x ctor => ("copyBegin", copyBegin i x ctor k vs m)
+  | .copyNext _ _ _ _ 0 none => ("copyScalarDone", .live k vs m)
+  | .copyNext i dst _ _ 0 (some _) =>
+    ("copyClassDone", .live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
+  | .copyNext i dst src j (n+1) none =>
+    ("copyScalar", copyScalar i dst src j (.copyNext i dst src (j+1) n none :: k) vs m)
+  | .copyNext i dst src j (n+1) (some ctor) =>
+    ("copyClass", copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
   | .aggregate i xs => ("aggregate", aggregateObject p i xs k vs m)
   | .startArray i dyn xs fill => ("startArray", startArray i dyn xs fill k vs m)
   | .arrayNext i arr 0 _ _ => ("arrayDone", finishArray i arr k vs m)
@@ -241,6 +251,7 @@ private theorem dispatch_sound :
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case copyNext i dst src index n ctor => cases n <;> cases ctor <;> constructor!
   case invoke i f order =>
     cases h : isVirtual f <;> simp only [dispatch, h, Bool.false_eq_true, ite_true, ite_false]
     · exact .invoke h

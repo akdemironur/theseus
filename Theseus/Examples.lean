@@ -206,4 +206,28 @@ set_option maxRecDepth 16384 in
 theorem failedMemberArray42 : OutcomeOf failedMemberArray (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
+/-- The generated copy constructor reads the source once. A subsequent
+    store to the copy leaves the source array unchanged. -/
+def copiedArray : Program :=
+  let owner := objInfo "O"
+  let field : Param := ⟨"v", .array .int 2, false⟩
+  let arr := {locInfo with ty := field.ty}
+  let access := fun (id : String) =>
+    Expr.member arr (.var {owner with cat := .lvalue} id) field.id
+  let item := fun (id : String) => Expr.arrayAt locInfo (access id) (literal 1)
+  let fetch := fun (id : String) => Expr.cast intInfo "LValueToRValue" (item id)
+  let copy : Func := ⟨"copy", [⟨"this", .ptr owner.ty, false⟩, ⟨"src", owner.ty, true⟩],
+    .void, .arrayCopy intInfo field (access "src") none, false⟩
+  let make := Expr.construct owner "{}@aggregate" [.initList arr [literal 0, literal 20]]
+  let prog := programWith [
+    .decl ⟨"x", owner.ty, false⟩ make,
+    .decl ⟨"y", owner.ty, false⟩ (.construct owner "copy" [.var {owner with cat := .lvalue} "x"]),
+    .eval (.binary locInfo "=" (item "y") (literal 22)),
+    .ret (some (add (fetch "x") (fetch "y")))] [{ name := "O", fields := [field] }]
+  { prog with funcs := copy :: prog.funcs }
+
+set_option maxRecDepth 16384 in
+theorem copiedArray42 : OutcomeOf copiedArray (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
 end Theseus.Examples

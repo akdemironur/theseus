@@ -1238,3 +1238,13 @@ program_property!(
 fn member_array_diagnostics() {
     check_ub_sources(member_arrays::invalid());
 }
+
+program_property!(
+    copy_array_domain,
+    copy_array_inputs,
+    copy_array_generator,
+    large_array_copies,
+    member_arrays::COPY_SHAPES,
+    member_arrays::copy_array,
+    "array copy"
+);

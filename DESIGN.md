@@ -183,6 +183,16 @@ An implicit copy or move follows Clang's selected element constructor under
 [class.copy.ctor](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor).
 The [memory notes](docs/Memory.md) explain the two ownership lemmas.
 
+Clang's implicit array copy loop shares the source expression. Retaining
+one source and reading its current element at each step allows a constructor
+to modify a later source element. The extent affects execution fuel without
+expanding the AST. For an elementwise scalar copy described by `ScalarCopies`,
+`scalarCopy_steps` derives exactly one transition per item plus one for
+completion. For class elements, `classCopy_pending` places the selected
+constructor before the instruction that commits the element. This gives
+a throwing copy the same prefix cleanup as direct construction under
+[class.copy.ctor]/14 and [except.ctor]/3.
+
 ## What survives a throw?
 
 An exception object has independent storage. Typed handlers bind a copy or

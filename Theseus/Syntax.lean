@@ -63,6 +63,7 @@ inductive Stmt where
   | decl (param : Param) (init : Expr)
   | constDecl (param : Param) (init : Expr)
   | fieldInit (field : Param) (init : Expr)
+  | arrayCopy (i : Info) (field : Param) (source : Expr) (ctor : Option String)
   | eval (e : Expr)
   | ret (e : Option Expr)
   | branch (test : Expr) (yes no : Stmt)

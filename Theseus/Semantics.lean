@@ -73,6 +73,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | fieldInit : Step p mode (.live (.exec (.fieldInit x e) :: k) vs m)
       (.live (setupField x e :: k) vs m)
+  | arrayCopy : Step p mode (.live (.exec (.arrayCopy i x src ctor) :: k) vs m)
+      (.live (.eval src :: .copyBegin i x ctor :: k) vs m)
   | discard : Step p mode (.live (.exec (.eval e) :: k) vs m)
       (.live (.eval e :: .drop :: k) vs m)
   | ret : Step p mode (.live (.exec (.ret (some e)) :: k) vs m)
@@ -195,6 +197,16 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (Theseus.storeItem i a k vs m)
   | fillTail : Step p mode (.live (.fillTail i a n ty :: k) vs m)
       (Theseus.fillTail i a n ty k vs m)
+  | copyBegin : Step p mode (.live (.copyBegin i x ctor :: k) vs m)
+      (Theseus.copyBegin i x ctor k vs m)
+  | copyScalar : Step p mode (.live (.copyNext i dst src j (n+1) none :: k) vs m)
+      (Theseus.copyScalar i dst src j (.copyNext i dst src (j+1) n none :: k) vs m)
+  | copyClass : Step p mode (.live (.copyNext i dst src j (n+1) (some ctor) :: k) vs m)
+      (Theseus.copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
+  | copyScalarDone : Step p mode (.live (.copyNext i dst src j 0 none :: k) vs m)
+      (.live k vs m)
+  | copyClassDone : Step p mode (.live (.copyNext i dst src j 0 (some ctor) :: k) vs m)
+      (.live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
   | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
   | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
       (Theseus.startArray i dyn xs fill k vs m)
@@ -245,6 +257,40 @@ inductive Reaches (p : Program) (mode : Policy) : State → State → Prop where
 inductive Steps (p : Program) (mode : Policy) : Nat → State → State → Prop where
   | refl : Steps p mode 0 s s
   | cons : Step p mode s t → Steps p mode n t u → Steps p mode (n+1) s u
+
+/-- Elementwise scalar copy on memory alone. Each read observes the state
+    left by the previous element. No control stack or execution fuel occurs
+    in this relation. -/
+inductive ScalarCopies (dst : Addr) (src : Value) : Nat → Nat → Memory → Memory → Prop where
+  | done : ScalarCopies dst src j 0 m m
+  | item : copySource m src j = .ok loc → m.load loc = .ok v →
+      m.write (.loc {dst with index := j}) v = .ok m' →
+      ScalarCopies dst src (j+1) n m' out → ScalarCopies dst src j (n+1) m out
+
+/-- A successful copy of n scalar elements takes exactly n item steps and
+    a final transition to the continuation. It leaves the operand stack intact. -/
+theorem scalarCopy_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
+    (h : ScalarCopies dst src j n m out) :
+    Steps p mode (n+1) (.live (.copyNext i dst src j n none :: k) vs m) (.live k vs out) := by
+  induction h with
+  | done => exact .cons .copyScalarDone .refl
+  | item hs hr hw _ ih =>
+    apply Steps.cons .copyScalar
+    simp only [copyScalar, hs, Bind.bind, Except.bind, hr, hw]
+    exact ih
+
+/-- The copy of a class element runs the selected constructor before
+    committing that element to the destination's completed prefix. -/
+theorem classCopy_pending (p : Program) (mode : Policy) (i : Info) (dst : Addr)
+    (k : Code) (vs : Stack) (n : Nat) (ctor : String)
+    (h : copySource m src j = .ok arg) :
+    Step p mode (.live (.copyNext i dst src j (n+1) (some ctor) :: k) vs m)
+      (.live (.construct i ctor [0] :: .attachElement i (.loc dst) ::
+        .copyNext i dst src (j+1) n (some ctor) :: k) (arg :: vs) m) := by
+  have hs := Step.copyClass (p := p) (mode := mode) (i := i) (dst := dst)
+    (src := src) (j := j) (n := n) (ctor := ctor) (k := k) (vs := vs) (m := m)
+  simp only [copyClass, h, Bind.bind, Except.bind] at hs
+  exact hs
 
 def OutcomeOf (p : Program) (o : Outcome) : Prop :=
   ∃ t, Reaches p .all (initial p) t ∧ Final t o

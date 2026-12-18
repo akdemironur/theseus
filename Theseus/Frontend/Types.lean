@@ -9,7 +9,10 @@ open Lean (Json)
 private def unqualify (name : String) : String :=
   let n := name.trimAscii.toString
   let n := if n.startsWith "const " then (n.drop 6).toString else n
-  if n.endsWith " const" then (n.dropEnd 6).toString else n
+  -- Clang prints a const pointer as "T *const", including when the
+  -- qualification comes from accessing a pointer field through a const owner.
+  if n.endsWith "*const" then (n.dropEnd 5).toString
+  else if n.endsWith " const" then (n.dropEnd 6).toString else n
 
 def filler (j : Json) := ((field j "array_filler").getArr?.toOption.getD #[]).toList
 
@@ -51,7 +54,7 @@ private def methodKey (m : Json) : String :=
   let params := (children m).filter (fun x => kind x == "ParmVarDecl")
   let args := params.map fun p =>
     let t := qual p
-    if t.endsWith " *const" then (t.dropEnd 5).toString
+    if t.endsWith "*const" then (t.dropEnd 5).toString
     else if t.contains "*" || t.contains "&" then t else unqualify t
   let sig := ((qual m).splitOn " noexcept").headD ""
   let cvref := (sig.splitOn ")").getLast?.getD ""
@@ -104,8 +107,6 @@ structure Index where
   methods : List (String × String)
   standardHeaders : Bool := false
   extending : Option String := none
-  /-- Opaque source, checked member access and index of a generated array copy. -/
-  arrayCopy : Option (String × Expr × Nat) := none
 
 def Index.directAggregate (idx : Index) (name : String) : Bool :=
   idx.nested.contains name || idx.arrayOwners.contains name

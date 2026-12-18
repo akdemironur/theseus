@@ -7,13 +7,25 @@ private def receiver (owner : String) : Param := ⟨"this", .ptr (.record owner)
 
 private abbrev Defaults := List (String × Expr)
 
-/-- ArrayInitLoopExpr shares a source with all iterations. Accept only the
-    compiler-generated access to the same field of a constructor parameter.
-    This lets us reuse a pure address expression without repeating any
-    user effects. The loop body retains Clang's selected element constructor. -/
-private def copyArray (s : Source) (idx : Index) (f : Param) (x : Json) : Check Expr := do
-  let .array elem n := f.ty | s.reject x "expected an array member"
-  if n > 32 then s.reject x "implicit copy or move of more than 32 array elements"
+/-- A move of an array can still select a const-reference copy constructor.
+    In that case Clang wraps the indexed xvalue in a qualification conversion. -/
+private def checkCopyIndex (s : Source) (shared arg : Json) : Check Unit := do
+  let item ← if kind arg == "ImplicitCastExpr" && str arg "castKind" == "NoOp" then do
+      let [x] := children arg | s.reject arg "invalid array element qualification"
+      pure x
+    else pure arg
+  let [decay, k] := children item | s.reject item "expected an indexed array element"
+  let [alias] := children decay | s.reject decay "missing array copy source"
+  unless kind item == "ArraySubscriptExpr" && kind k == "ArrayInitIndexExpr" &&
+      kind decay == "ImplicitCastExpr" && str decay "castKind" == "ArrayToPointerDecay" &&
+      kind alias == "OpaqueValueExpr" && str alias "id" == str shared "id" do
+    s.reject item "expected the shared array source at the current copy index"
+
+/-- Check the two forms of Clang's generated ArrayInitLoopExpr. The shared
+    source is evaluated once. The machine loads one scalar or invokes the
+    selected element constructor at each index, consuming fuel as it goes. -/
+private def copyArray (s : Source) (idx : Index) (f : Param) (x : Json) : Check Stmt := do
+  let .array elem _ := f.ty | s.reject x "expected an array member"
   let [shared, body] := children x | s.reject x "expected an array copy source and body"
   let [source] := children shared | s.reject x "missing shared array copy source"
   let [object] := children source | s.reject x "expected array member access"
@@ -26,16 +38,26 @@ private def copyArray (s : Source) (idx : Index) (f : Param) (x : Json) : Check 
       str source "referencedMemberDecl" == f.id && kind param == "DeclRefExpr" &&
       kind (field param "referencedDecl") == "ParmVarDecl" do
     s.reject x "expected array member of a copy or move constructor parameter"
-  let base ← exprAt s idx 512 source
-  let i ← info s idx x
-  unless base.info.ty == f.ty && i.ty == f.ty do s.reject x "inconsistent array copy types"
-  let values ← (List.range n).mapM fun k =>
-    exprAt s {idx with arrayCopy := some (str shared "id", base, k)} 512 body
-  if let .record _ := elem then return .recordArray i values none
-  return .initList i values
+  let cat ← match str source "valueCategory" with
+    | "lvalue" => pure Cat.lvalue
+    | "xvalue" => pure Cat.xvalue
+    | _ => s.reject source "expected a glvalue array source"
+  let base := Expr.member ⟨f.ty, cat, s.loc source⟩ (← exprAt s idx 512 object) f.id
+  let i ← info s idx body
+  unless (← info s idx x).ty == f.ty && i.ty == elem && i.cat == .prvalue do
+    s.reject x "inconsistent array copy types"
+  let [arg] := children body | s.reject body "expected one array element copy operand"
+  checkCopyIndex s shared arg
+  match elem with
+  | .record _ =>
+    unless kind body == "CXXConstructExpr" do s.reject body "expected an element constructor"
+    return .arrayCopy i f base (some (← constructorName s idx i body))
+  | _ =>
+    unless kind body == "ImplicitCastExpr" && str body "castKind" == "LValueToRValue" do
+      s.reject body "expected a scalar array element load"
+    return .arrayCopy i f base none
 
 private def fieldValue (s : Source) (idx : Index) (f : Param) (x : Json) : Check Expr := do
-  if kind x == "ArrayInitLoopExpr" then return ← copyArray s idx f x
   let direct := match f.ty with | .record _ => !f.isRef | _ => false
   fullExpr s idx x direct
 
@@ -62,12 +84,13 @@ private def initializers (s : Source) (idx : Index) (ctor : Json)
         pure (str target "id")
     let some f := fields.find? (·.id == id)
       | s.reject ctor "unresolved member or base initializer"
-    let e ← if kind x == "CXXDefaultInitExpr" then do
+    let code ← if kind x == "ArrayInitLoopExpr" then copyArray s idx f x
+      else if kind x == "CXXDefaultInitExpr" then do
         let some e := defaults.lookup id | s.reject ctor "missing default member initializer"
-        pure e
-      else fieldValue s idx f x
-    inits := (id, e) :: inits
-  return fields.filterMap fun f => (inits.lookup f.id).map (.fieldInit f)
+        pure (Stmt.fieldInit f e)
+      else pure (Stmt.fieldInit f (← fieldValue s idx f x))
+    inits := (id, code) :: inits
+  return fields.filterMap fun f => inits.lookup f.id
 
 private def method (s : Source) (idx : Index) (owner : String) (fields : List Param)
     (defaults : Defaults) (j : Json) : Check Func := do

@@ -97,11 +97,13 @@ a reference to an element of a temporary's member array can extend the
 complete object's lifetime when Clang identifies the extending declaration.
 
 For an implicitly generated copy or move, Clang uses `ArrayInitLoopExpr`.
-The reader checks that the shared source is the same member of a constructor
-parameter. It can then reuse the side-effect-free address expression for
-each index without evaluating any user code twice. The element body retains
-the selected copy or move constructor and its argument category. This
-translation expands at most 32 elements per implicit array copy or move.
+The reader checks that the source is the same member of a constructor
+parameter and that the loop indexes the shared source. A single Lean
+statement records that source, its argument category and the selected
+element operation. A move of the owner can select a copy constructor for
+an element that has no move constructor. The machine evaluates the source
+once and consumes fuel as it visits each element in order. The translated
+tree has the same number of nodes for an array of two or 100,000 elements.
 Multidimensional members and array assignment operators remain outside the
 fragment. See N4861
 [[class.copy.ctor]](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor),
@@ -243,9 +245,19 @@ and [[thread.thread.member]](https://timsong-cpp.github.io/cppwp/n4861/thread.th
 
 ## Frontend limits
 
-Clang checks `const` access. The Lean types erase it, so casts that could
-remove const and pointer-to-integer conversion of a pointer to const are
-restricted. Volatile types, unrestricted inclusion of other files,
+Clang checks `const` access before the reader erases qualifiers. A pointer
+field read through a const owner can have type `T *const`. Copying this
+pointer or binding `T *const&` preserves access to the original pointee.
+The type `const T *` also restricts access to that pointee. The reader
+checks the original Clang types when rejecting casts that can discard
+const or convert a pointer to const into an integer token. This includes
+the implicit derived-to-base step of a C-style cast, where Clang can
+already have removed the qualifier before the outer cast. See N4861
+[[expr.ref]](https://timsong-cpp.github.io/cppwp/n4861/expr.ref),
+[[dcl.type.cv]](https://timsong-cpp.github.io/cppwp/n4861/dcl.type.cv)
+and [[expr.cast]](https://timsong-cpp.github.io/cppwp/n4861/expr.cast).
+
+Volatile types, unrestricted inclusion of other files,
 self-referential local initializers and promoted compound assignments are
 outside the current fragment. Other exclusions include class-valued
 parameters and results by value, placement allocation,

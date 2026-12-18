@@ -443,3 +443,56 @@ this exact two-body emission pattern.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_module_linkage -- --ignored --exact --nocapture
 ```
+
+## D16 · A const source object qualifies its pointer field
+
+A large-array copy test first exposed this translation gap. The reduced
+case removes the array and keeps the read through a const reference.
+
+```cpp
+struct T { int n; };
+struct I {
+    T* p;
+    I(T& t) : p(&t) {}
+    I(const I& o) : p(o.p) { ++p->n; }
+};
+int main() { T t{41}; I x(t); I y(x); return t.n; }
+```
+
+In `large_array_copies`, seed 20261218 at iteration 2 shrank
+`(4,12,8,false)` to `(4,0,0,false)`. The 33-element copy throws on
+element 32. All four native executions returned 32 and the CLI rejected
+the read of `int *const`. The same parser gap arose at iterations 3 and
+14. With the smaller program above, GCC and Clang each returned 42 at
+both levels. The CLI rejected `T *const` before execution.
+
+Clang correctly qualifies the pointer field when read through `o`.
+The target of the pointer is still mutable per
+[[expr.ref]](https://timsong-cpp.github.io/cppwp/n4861/expr.ref) and
+[[dcl.type.cv]](https://timsong-cpp.github.io/cppwp/n4861/dcl.type.cv).
+The frontend now recognizes the top-level `*const` spelling, including
+under references. Volatile access stays excluded. The reduced case
+returns 42. All three stored inputs, the original replay and a fresh
+64-draw run passed. The harness and the expected answers are unchanged.
+
+## D17 · A base conversion inside a C-style cast can remove const
+
+```cpp
+struct B { int n; };
+struct D : B {};
+int main() { const D d{{1}}; ((B*)&d)->n = 2; return d.n; }
+```
+
+A directed review of D16 found this separate frontend error. There was no
+random seed. Both compilers accepted the source with `-std=c++20 -fsyntax-only`.
+No native binary was executed. The CLI incorrectly reported `ok 2`.
+Clang's implicit `DerivedToBase` conversion already produces `B*` from
+`const D*`. Checking just the outer no-op cast missed that change.
+
+The write to the const object has undefined behavior under
+[[dcl.type.cv]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.type.cv#4).
+See also [[expr.cast]](https://timsong-cpp.github.io/cppwp/n4861/expr.cast)
+and [[conv.ptr]](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr).
+Until the store distinguishes const objects, the frontend conservatively
+rejects such a conversion with a location. A cast alone does not imply a
+write to a const object. The regression checks rejection at the conversion.

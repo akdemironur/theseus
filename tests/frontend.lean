@@ -96,6 +96,25 @@ private def arrayFields : IO Unit := do
   expect (a.ty == .array .int 2 && b.id == zero.id && v.id == elems.id &&
     v.ty == .array (.record "E") 3 && named != fill) "array types or selected element constructors"
 
+private def copyOnly := "struct E{int n;E():n(1){}E(const E& e):n(e.n+1){}};" ++
+  "struct A{E a[36];};int main(){A x{};x.a[35].n=7;A y=static_cast<A&&>(x);" ++
+  "return y.a[0].n+y.a[35].n+x.a[35].n;}"
+
+private def memberArrayCopy : IO Unit := do
+  let p ← IO.ofExcept (← read "struct A{int a[100000];};int main(){A x{};A y=x;return y.a[99999];}")
+  let some ctor := p.funcs.find? (·.name == "_ZN1AC1ERKS_") | throw (IO.userError "missing array copy")
+  let .seq [.arrayCopy i f (.member src _ id) none, .block []] := ctor.body
+    | throw (IO.userError "expected one scalar copy loop for a large array")
+  expect (i.ty == .int && f.ty == .array .int 100000 && f.id == id &&
+    src.cat == .lvalue && src.ty == f.ty) "wrong scalar array copy source"
+  expect (run p 150 (initial p)).isNone "large array copy did not consume per-element fuel"
+  let p ← IO.ofExcept (← read copyOnly)
+  let some ctor := p.funcs.find? (·.name == "_ZN1AC1EOS_") | throw (IO.userError "missing array move")
+  let .seq [.arrayCopy i f (.member src _ id) (some selected), .block []] := ctor.body
+    | throw (IO.userError "expected a record array copy loop")
+  expect (i.ty == .record "E" && f.id == id && src.cat == .xvalue &&
+    selected == "_ZN1EC1ERKS_") "move of owner did not select the element copy constructor"
+
 private def templatePhase := "template<class T,int K> constexpr int f(T n){" ++
   "if(__builtin_is_constant_evaluated())return n+K;return n-K;}" ++
   "int main(){constexpr int i=f<int,3>(8);const int j=f<int,3>(8);int k=f<int,3>(8);return i+j+k;}"
@@ -218,7 +237,26 @@ private def baseCases : List (String × Int) := [
   ("struct A{int& n;A(int& x):n(x){++n;}~A(){n+=3;}};struct B{B(){throw 5;}};" ++
     "struct D:A,B{D(int& n):A(n),B(){}~D(){n+=8;}};int main(){int x=0;try{D d(x);}catch(int n){x+=n;}return x;}", 9)]
 
+private def pointerQualifierCases : List (String × Int) := [
+  ("struct T{int n;};struct I{T* p;I(T& t):p(&t){}I(const I& o):p(o.p){++p->n;}};" ++
+    "int main(){T t{41};I x(t);I y(x);return t.n;}", 42),
+  ("int read(const int* const& p){return *p;}int bump(int* const& p){return ++*p;}" ++
+    "int main(){int n=19;int* const p=&n;const int* const q=p;int k=bump(p);return k+read(q);}", 40),
+  ("struct T{int n;};struct A{T* p;T* const q;};T* copy(T* const p){return p;}" ++
+    "int main(){T t{3};const A a{&t,&t};T*const x=a.p;T*const& r=a.q;T* const *pp=&x;" ++
+    "++(*pp)->n;return copy(r)->n;}", 4)]
+
 private def memberArrayCases : List (String × Int) := [
+  ("struct A{int a[128];};int main(){A x{{3,4}};x.a[127]=5;A y=x;A z=static_cast<A&&>(y);" ++
+    "++z.a[127];return x.a[127]+y.a[1]+z.a[127];}", 15),
+  (copyOnly, 17),
+  ("struct E{int n;};struct A{E a[40];};int main(){A x{};x.a[39].n=9;A y=x;" ++
+    "++y.a[39].n;return y.a[39].n+x.a[39].n;}", 19),
+  ("struct A{int* p[37];};int main(){int n=13;A a{{&n}};A b=static_cast<A&&>(a);" ++
+    "++*b.p[0];return *a.p[0]+!b.p[36];}", 15),
+  ("struct E{int& n;int d;E(int& x,int i):n(x),d(i){}E(const E& e):n(e.n),d(e.d){if(d==3)throw 5;}" ++
+    "~E(){n+=d;}};struct A{E a[3];};int main(){int n=0;A x{{{n,1},{n,2},{n,3}}};" ++
+    "try{A y=x;}catch(int v){return n+v;}return 0;}", 8),
   ("struct A{int a[3];A():a{5,a[0]+4}{}};int main(){A x;return x.a[0]+x.a[1]+x.a[2];}", 14),
   ("struct A{int a[2];int i;A(){a[0]=6;a[1]=5;i=3;}};int main(){A x;int *p=x.a;return *(p+1)+x.i;}", 8),
   ("struct A{int a[3];A()=default;};int main(){A x{};return x.a[1];}", 0),
@@ -283,7 +321,8 @@ private def exceptionSpecs : IO Unit := do
   expect f.nonThrowing "lost defaulted constructor noexcept specification"
 
 private def objects : IO Unit := do
-  for (src, expected) in objectCases ++ extendedCases ++ baseCases ++ languageCases ++ memberArrayCases do
+  for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
+      languageCases ++ memberArrayCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -295,6 +334,16 @@ private def objects : IO Unit := do
   expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("struct B{int n;};struct D:B{};int main(){const D d{{1}};((B*)&d)->n=2;return d.n;}",
+    "base conversion discards const"),
+  ("int main(){const int x=1;const int* const p=&x;const int* const& r=p;return *(int*)r;}",
+    "C-style cast of const object"),
+  ("int main(){const int x=1;const int* const p=&x;return reinterpret_cast<long>(p);}",
+    "integer token for pointer to const"),
+  ("int main(){int x=1;int* const p=&x;int* const& r=p;return reinterpret_cast<long>(&r);}",
+    "integer token for pointer to const"),
+  ("int main(){int n=1;int* volatile p=&n;return *p;}", "unsupported type"),
+  ("int main(){int n=1;volatile int* const p=&n;return *p;}", "unsupported type"),
   (arrayHeader ++ "int global=9; int main(){return 0;}", "expected only <array>"),
   (arrayHeader ++ "int main(){return 0;} int global=9;", "extra declarations"),
   (arrayHeader ++ "int main(){std::array<unsigned int,2> a{};return a[0];}", "unsupported type"),
@@ -325,7 +374,6 @@ private def failures := [
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
   ("struct L{int x;};struct O{L a[2][3];};int main(){}", "unsupported type"),
-  ("struct A{int a[33];};int main(){A x{};A y(x);}", "implicit copy or move of more than 32"),
   ("struct L{int x;};struct O{L a;O()=default;};int main(){O o{};}", "zero-initialization"),
   ("int main(){try{throw 1u;}catch(...){}}", "only int exceptions"),
   ("int main(){try{throw 1;}catch(long){}}", "int& catch parameter"),
@@ -349,6 +397,7 @@ def main : IO Unit := do
   recordMethods
   inheritance
   arrayFields
+  memberArrayCopy
   specialization
   floating
   standardHeaders
@@ -358,4 +407,4 @@ def main : IO Unit := do
   for (src, msg) in failures do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
-  IO.println s!"frontend: 11 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + memberArrayCases.length + 2} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 13 translation checks, 1 low-fuel check, 5 lifetime executions, {pointerQualifierCases.length + objectCases.length + extendedCases.length + baseCases.length + memberArrayCases.length + 2} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
