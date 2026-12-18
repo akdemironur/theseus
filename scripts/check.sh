@@ -6,10 +6,13 @@ lake build
 lake env lean tests/Audit.lean | python3 scripts/audit.py
 lake env lean tests/Choices.lean
 lake env lean tests/lifetime.lean
+lake env lean tests/owned.lean
 lake env lean tests/memory.lean
 lake env lean tests/float.lean
 lake env lean tests/concurrency.lean
 lake env lean --run tests/frontend.lean
+python3 scripts/fixtures.py
+python3 tests/fixtures.py
 python3 tests/cli.py
 python3 tests/explore.py
 python3 tests/coverage_check.py

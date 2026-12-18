@@ -1,3 +1,4 @@
+import Theseus.CoreAccess
 import Theseus.OwnedLists
 import Theseus.OwnedExample
 
@@ -86,8 +87,34 @@ private def book : Ledger.Book :=
 
 private def swapped := {state with scopes := [{scope with exits := scope.exits.reverse}]}
 #guard forest swapped
+#guard rosters state book
+
+-- Both stacks contain live eligible tickets but assigning one to
+-- the other owner must fail even if every block remains unchanged.
+private def crossed : Ledger.Book :=
+  {roots := [⟨⟨⟨5,0⟩,9,"~Box"⟩,.live,[⟨⟨4,0⟩,2,"~Leaf"⟩]⟩,
+             ⟨⟨⟨2,0⟩,2,"~Box"⟩,.live,[⟨⟨7,0⟩,9,"~Leaf"⟩]⟩]}
+
+#guard Ledger.valid crossed (.live [.leave] [] state)
+#guard !rosters state crossed
 #guard Ledger.valid book (.live [.leave] [] state)
 #guard !Ledger.valid book (.live [.leave] [] swapped)
+
+-- A changed value preserves the route. A renamed field changes it.
+private def renamed : Memory :=
+  let x := ownerBlock "a" 2 2
+  put state 2 {x with fields := x.fields.map fun f =>
+    if f.id == "tag" then {f with id := "other"} else f}
+
+#guard layout state one
+#guard forest renamed
+#guard !layout state renamed
+#guard layout state (state.endRecord (.loc ⟨2,0⟩))
+#guard !layout (state.endRecord (.loc ⟨2,0⟩)) state
+
+example : Route state 2 [⟨"tag",false,some ⟨3,0⟩,8⟩] 3 .int := by
+  exact .via (x := ownerBlock "a" 2 2) (a := ⟨3,0⟩) rfl (.inl ⟨"Box",rfl⟩)
+    (.tail _ (.head _)) rfl rfl (.here (x := cell 2 2 1) rfl (.inr rfl) rfl rfl)
 
 example (xs : List Bool) : CoreLife.Accepted (OwnedExample.program xs) :=
   OwnedExample.accepted xs
