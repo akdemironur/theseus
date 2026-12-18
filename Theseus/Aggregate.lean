@@ -45,7 +45,7 @@ def aggregateSite (p : Program) (i : Info) (k : Code) (m : Memory) : Checked Agg
   let .record name := i.ty | throw (.unsupported "aggregate result type")
   let some r := p.records.find? (·.name == name) | throw (.unsupported "missing aggregate")
   let site := constructionSite k
-  let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
+  let (m, obj) ← m.beginRecord r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
     (← inheritedZero m site) (← recordDestination m site)
   return ⟨r, obj, ← rowSetup i obj r.fields m, m⟩
 

@@ -1,5 +1,5 @@
 import Theseus.Dispatch
-import Theseus.ClassStorage
+import Theseus.MemberReentry
 import Theseus.Replacement
 import Theseus.Concurrency
 
@@ -69,6 +69,7 @@ inductive Instr where
   | abortPlacement (i : Info) (x : String) (a : Addr)
   | commitClass (i : Info) (key : ClassKey)
   | retireClass (i : Info) (key : ClassKey)
+  | finishClass (i : Info) (key : ClassKey)
   | defaultField (i : Info) (obj : Option Value) (x : Param)
   | defaults (i : Info) (obj : Value) (fields : List (Param × Expr))
   | endReceiver
@@ -886,7 +887,7 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     let (args, rest) := gather order vs
     let site := constructionSite k
     let pre := valueInit || (← inheritedZero m site)
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)
+    let (m, obj) ← m.beginRecord r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)
     constructorBody p i ctor r obj args rest (.register (r.dtor.getD "") obj :: k) m
 
 /-- [intro.execution]/3.5. A default member initializer used in an

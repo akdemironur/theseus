@@ -14,7 +14,7 @@ theorem Step.placeClass_alias_iff {m : Memory} {id alias : String}
   have eq : ClassPlacement p i m id name e k vs t ↔
       ClassPlacement p i m alias name e k vs t := by
     rw [classPlacement_iff, classPlacement_iff]
-    simp only [classPlacement, selectClass, classTarget_alias same]
+    simp only [classPlacement, selectClass, classTarget_alias same, nestedTarget?, localOwner_alias same]
   constructor
   · intro h; cases h with | placeClass step => exact .placeClass (eq.mp step)
   · intro h; cases h with | placeClass step => exact .placeClass (eq.mpr step)
@@ -26,7 +26,7 @@ theorem Step.endClass_alias_iff {m : Memory} {id alias : String}
   have eq : ClassSelection p i m id name (ExplicitDestruction p i m k vs) t ↔
       ClassSelection p i m alias name (ExplicitDestruction p i m k vs) t := by
     rw [endClass_iff, endClass_iff]
-    simp only [selectClass, classTarget_alias same]
+    simp only [selectClass, classTarget_alias same, nestedTarget?, localOwner_alias same]
   constructor
   · intro h; cases h with | endClass step => exact .endClass (eq.mp step)
   · intro h; cases h with | endClass step => exact .endClass (eq.mpr step)

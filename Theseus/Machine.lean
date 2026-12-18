@@ -127,7 +127,8 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .commitPlacement i x a =>
     ("commitPlacement", .live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) vs m)
   | .commitClass i key => ("commitClass", applyClass p i m key .publish fun out => .live k (.ptr key.addr :: vs) out)
-  | .retireClass i key => ("retireClass", applyClass p i m key (.retire i.atLoc) fun out => .live k vs out)
+  | .retireClass i key => ("retireClass", retireClass p i m key k vs)
+  | .finishClass i key => ("finishClass", applyClass p i m key (.retire i.atLoc) fun out => .live k vs out)
   | .abortPlacement i x a => ("abortPlacement", abortPlacement i x a k vs m)
   | .defaultField i obj x => ("defaultField", defaultField i obj x k vs m)
   | .defaults i obj fields => ("defaults", aggregateDefaults i obj fields k vs m)
@@ -434,7 +435,8 @@ private theorem dispatch_sound :
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
   case commitClass => exact .commitClass (classUpdate_iff.mpr rfl)
-  case retireClass => exact .retireClass (classUpdate_iff.mpr rfl)
+  case retireClass => exact .retireClass (classRetirement_iff.mpr rfl)
+  case finishClass => exact .finishClass (classUpdate_iff.mpr rfl)
   case construct => exact .beginCtor (launchCtor_iff.mpr rfl)
   case valueConstruct => exact .valueConstruct (launchCtor_iff.mpr rfl)
   case destroy => exact .destroy (autoDestroy_iff.mpr rfl)
@@ -516,7 +518,8 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case placeClass h => cases classPlacement_iff.mp h; exact ⟨_, rfl⟩
   case endClass h => cases endClass_iff.mp h; exact ⟨_, rfl⟩
   case commitClass h => cases classUpdate_iff.mp h; exact ⟨_, rfl⟩
-  case retireClass h => cases classUpdate_iff.mp h; exact ⟨_, rfl⟩
+  case retireClass h => cases classRetirement_iff.mp h; exact ⟨_, rfl⟩
+  case finishClass h => cases classUpdate_iff.mp h; exact ⟨_, rfl⟩
   case beginCtor h => cases launchCtor_iff.mp h; exact ⟨_, rfl⟩
   case valueConstruct h => cases launchCtor_iff.mp h; exact ⟨_, rfl⟩
   case destroy h => cases autoDestroy_iff.mp h; exact ⟨_, rfl⟩

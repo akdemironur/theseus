@@ -26,7 +26,7 @@ theorem retainedMember_iff :
       exact .retained rfl h storage gen
 
 private def ordinaryReserved (b : Block) : Bool :=
-  b.storage == .member && b.phase == .reserved && b.generation != 0 &&
+  b.storage == .member && decide (b.phase = .reserved) && b.generation != 0 &&
     b.size == 1 && b.position.isSome && b.destructor.isNone && b.owedAt.isNone &&
     b.localDecl.isNone && b.derivedRoot.isNone && b.elements.isNone && b.variants.isNone &&
     b.arraySite.isNone && b.rowSite.isNone && b.pending.isNone && b.whole.isNone &&
@@ -92,6 +92,22 @@ theorem memberSite_iff :
 
 def memberKey (a : Addr) (r : Record) : ClassKey := ⟨a, "", r.name, r.dtor.getD ""⟩
 
+/-- A valid retained site always admits the transition to construction.
+    The executable's error branch cannot occur after this check. -/
+theorem MemberSite.start
+    (site : MemberSite m a b fields ty records destination baseOwner s ss r)
+    (old : RetainedMember m slot a b) (z : Bool) :
+    ClassTransition m (memberKey a r) (.start z)
+      (.ok (m.editClass (memberKey a r) b (.start z))) := by
+  have phase : b.phase = .reserved := by
+    have valid := site.shape
+    cases eq : b.phase <;> first | rfl | simp [reentryShape, ordinaryReserved, eq] at valid
+  cases old with
+  | retained _ present _ _ =>
+    refine .change (b := b) present ?_ ((classImage_iff present).mpr rfl)
+    rw [phase]
+    exact .beginCtor
+
 /-- Like fresh member construction, the current scope owns rollback until
     successful registration and attachment to the containing object. -/
 def claimMember (m : Memory) (a : Addr) (s : Scope) (ss : List Scope) : Memory :=
@@ -121,10 +137,6 @@ inductive BeginRecord (m : Memory) (fields : List Param) (ty : Option Ty)
       (∀ s ss r, ¬ MemberSite m a b fields ty records destination baseOwner s ss r) →
       BeginRecord m fields ty records destination baseOwner zeroed slot
         (.error (.unsupported "invalid retained member destination"))
-  | failed : RetainedMember m slot a b →
-      MemberSite m a b fields ty records destination baseOwner s ss r →
-      ClassTransition m (memberKey a r) (.start zeroed) (.error f) →
-      BeginRecord m fields ty records destination baseOwner zeroed slot (.error f)
   | reenter : RetainedMember m slot a b →
       MemberSite m a b fields ty records destination baseOwner s ss r →
       ClassTransition m (memberKey a r) (.start zeroed) (.ok next) →
@@ -146,7 +158,7 @@ theorem beginRecord_iff :
       rcases hs : m.memberSite? a b fields ty records destination baseOwner with _ | ⟨s,ss,r⟩
       · simp [beginRecord, retainedMember_iff.mp retained, hs]
       · exact (invalid s ss r (memberSite_iff.mpr hs)).elim
-    | failed retained valid step | reenter retained valid step =>
+    | reenter retained valid step =>
       simp [beginRecord, retainedMember_iff.mp retained, memberSite_iff.mp valid,
         classTransition_iff.mp step]
   · rintro rfl
@@ -160,9 +172,9 @@ theorem beginRecord_iff :
       simp [memberSite_iff, ht]
     dsimp only
     have valid := memberSite_iff.mpr ht
-    cases step : m.changeClass (memberKey a r) (.start zeroed) with
-    | error f => exact .failed retained valid (classTransition_iff.mpr step)
-    | ok next => exact .reenter retained valid (classTransition_iff.mpr step)
+    have step := valid.start retained zeroed
+    rw [classTransition_iff.mp step]
+    exact .reenter retained valid step
 
 /-- Starting a retained member claims rollback in the current scope.
     Every generation and field coordinate stays fixed. The owner's phase

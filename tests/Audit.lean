@@ -427,3 +427,6 @@ open Theseus
 #print axioms Memory.memberSite_iff
 #print axioms Memory.beginRecord_iff
 #print axioms Memory.BeginRecord.retained_frame
+#print axioms Memory.MemberSite.start
+#print axioms nestedUpdate_iff
+#print axioms classRetirement_iff

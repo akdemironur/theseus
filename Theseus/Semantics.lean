@@ -231,8 +231,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.eval (.endClass i x name) :: k) vs m) t
   | commitClass : ClassUpdate p i m key .publish (fun out => .live k (.ptr key.addr :: vs) out) t →
       Step p mode (.live (.commitClass i key :: k) vs m) t
-  | retireClass : ClassUpdate p i m key (.retire i.atLoc) (fun out => .live k vs out) t →
+  | retireClass : ClassRetirement p i m key k vs t →
       Step p mode (.live (.retireClass i key :: k) vs m) t
+  | finishClass : ClassUpdate p i m key (.retire i.atLoc) (fun out => .live k vs out) t →
+      Step p mode (.live (.finishClass i key :: k) vs m) t
   | newObj : Step p mode (.live (.eval (.newObj i none e) :: k) vs m)
       (.live (newObjectCode i e ++ k) vs m)
   | newArray : Step p mode (.live (.eval (.newObj i (some n) e) :: k) vs m)

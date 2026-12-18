@@ -58,7 +58,7 @@ theorem class_unwind {m : Memory} {key : ClassKey} {i : Info}
     again, retry⟩
   rintro _ (rfl | rfl) <;>
     exact .cons (.unwindCleanup (code := [.retireClass i key]) (rest := k) rfl)
-      (.cons (.retireClass (.changed slot change)) .refl)
+      (.cons (.retireClass (.flat slot (.changed slot change))) .refl)
 
 /-- [basic.life]/9. If the original registration is still pending at
     scope exit and no replacement has discharged the obligation, cleanup
