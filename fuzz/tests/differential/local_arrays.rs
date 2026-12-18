@@ -3,7 +3,13 @@
 // the special empty case has a zero bound and it never indexes the result.
 pub const SHAPES: u8 = 15;
 
-fn array(heap: bool, ty: &str, rows: u8, suffix: &str, init: &str) -> (String, &'static str) {
+pub(super) fn array(
+    heap: bool,
+    ty: &str,
+    rows: u8,
+    suffix: &str,
+    init: &str,
+) -> (String, &'static str) {
     if heap {
         (
             format!("int rows={rows}; {ty} (*v){suffix}=new {ty}[rows]{suffix}{init};"),
@@ -15,61 +21,158 @@ fn array(heap: bool, ty: &str, rows: u8, suffix: &str, init: &str) -> (String, &
     }
 }
 
-// The three traces distinguish normal destruction, a failed explicit
-// constructor, and a failed default constructor in a partly filled row.
-// Eight base-five digits after a <= 63 leave signed int ample room.
-fn trace(kind: u8, a: u8, k: u8, heap: bool, second_row: bool) -> (String, u8) {
-    let (default, explicit, init, events): (&str, &str, &str, &[u32]) = match kind {
-        9 => (
-            "",
-            "",
-            "{{{n,1},{n,2}},{{n,3},{n,4}}}",
-            &[1, 2, 3, 4, 4, 3, 2, 1],
-        ),
-        10 if !second_row => ("", "if(id==2) throw code;", "{{{n,1},{n,2}}}", &[1, 2, 1]),
-        11 if !second_row => ("throw code;", "", "{{{n,1}}}", &[1, 1]),
-        10 => (
-            "",
-            "if(id==4) throw code;",
-            "{{{n,1},{n,2}},{{n,3},{n,4}}}",
-            &[1, 2, 3, 4, 3, 2, 1],
-        ),
-        11 => (
-            "throw code;",
-            "",
-            "{{{n,1},{n,2}},{{n,3}}}",
-            &[1, 2, 3, 3, 2, 1],
-        ),
+use super::trace_check::{Event, Kind, checker};
+
+// Independent observable words [dcl.init.aggr]/6–8, [except.ctor]/2–3,
+// [class.dtor], [expr.delete]. Only a completed element may be destroyed.
+// The failing element emits entry and failure, never completion.
+fn expected(kind: u8, second_row: bool, generation: u8) -> Vec<Event> {
+    use Kind::{Complete as C, Destroy as D, Enter as E, Fail as F};
+    let word = match (kind, second_row) {
+        (9, _) => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (C, 3),
+            (E, 4),
+            (C, 4),
+            (D, 4),
+            (D, 3),
+            (D, 2),
+            (D, 1),
+        ][..],
+        (10 | 11, false) => &[(E, 1), (C, 1), (E, 2), (F, 2), (D, 1)],
+        (10 | 11, true) => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (C, 3),
+            (E, 4),
+            (F, 4),
+            (D, 3),
+            (D, 2),
+            (D, 1),
+        ],
         _ => unreachable!(),
+    };
+    word.iter()
+        .map(|&(kind, slot)| Event {
+            kind,
+            slot,
+            generation,
+        })
+        .collect()
+}
+
+fn trace(kind: u8, a: u8, k: u8, heap: bool, second_row: bool) -> (String, u8) {
+    let generation = a + 1;
+    let oracle = checker(&expected(kind, second_row, generation));
+    let init = match (kind, second_row) {
+        (9, _) | (10, true) => "{{{n,1},{n,2}},{{n,3},{n,4}}}",
+        (10, false) => "{{{n,1},{n,2}}}",
+        (11, false) => "{{{n,1}}}",
+        (11, true) => "{{{n,1},{n,2}},{{n,3}}}",
+        _ => unreachable!(),
+    };
+    // Only shape 11 enters the omitted initializer. It is always column
+    // one. Column zero is live in that same row, and the throw prevents
+    // any subsequent row from starting. Never step between rows via this.
+    let default = if kind == 11 {
+        "E():log((this-1)->log),id((this-1)->id+1) {
+    log->push(0,id,epoch); log->push(2,id,epoch); throw code;
+  }"
+    } else {
+        "E():log(nullptr),id(0) { throw 255; }"
+    };
+    let failure = if kind == 10 {
+        let index = if second_row { 4 } else { 2 };
+        format!("if(id=={index}) {{ log->push(2,id,epoch); throw code; }}")
+    } else {
+        String::new()
     };
     let (create, release) = array(heap, "E", 2, "[2]", init);
     let run = if kind == 9 {
-        format!("{{ {create} {release} }} return (n+{k})%251;")
+        format!("{{ {create} {release} }} return n.accepted();")
     } else {
-        format!("try {{ {create} {release} }} catch(int x) {{ return (n+x)%251; }} return 255;")
+        format!(
+            "try {{ {create} {release} }} catch(int x) {{ if(x!={k}) return 255; return n.accepted(); }} return 254;"
+        )
     };
-    let result = events.iter().fold(u32::from(a), |n, d| 5 * n + d);
     (
         format!(
-            "struct E {{
-  int* log; int id; int code={k};
-  E():log(nullptr),id(0) {{ {default} }}
-  E(int& n,int i):log(&n),id(i) {{ n=5*n+id; {explicit} }}
-  ~E() {{ if(log) *log=5*(*log)+id; }}
+            "{oracle}
+struct E {{
+  Trace* log; int id; int code={k}; int epoch={generation};
+  {default}
+  E(Trace& n,int i):log(&n),id(i) {{
+    log->push(0,id,epoch); {failure}
+    log->push(1,id,epoch);
+  }}
+  ~E() {{ log->push(3,id,epoch); }}
 }};
-int main() {{ int n={a}; {run} }}"
+int main() {{ Trace n{{}}; {run} }}"
         ),
-        ((result + u32::from(k)) % 251) as u8,
+        1,
     )
 }
 
-// GCC 15.2 can destroy an earlier local row twice when construction of
-// the next row throws. Preserve the original examples and correct answers
-// for the strict compiler tests. Ordinary draws still cross a row boundary
-// for new[], and exercise local throws within the first row.
-pub fn strict_unwind(kind: u8, a: u8, k: u8) -> (String, u8) {
+// One slot, three attempts. The failed second construction is repaired
+// before scope exit. Only the third object can receive automatic cleanup.
+pub fn reuse() -> String {
+    use Kind::{Complete as C, Destroy as D, Enter as E, Fail as F};
+    let word = [
+        (E, 1),
+        (C, 1),
+        (D, 1),
+        (E, 2),
+        (F, 2),
+        (E, 3),
+        (C, 3),
+        (D, 3),
+    ];
+    let expected: Vec<_> = word
+        .into_iter()
+        .map(|(kind, generation)| Event {
+            kind,
+            slot: 1,
+            generation,
+        })
+        .collect();
+    let oracle = checker(&expected);
+    format!(
+        "#include <new>
+{oracle}
+struct X {{
+  Trace* log; int generation;
+  X(Trace* p,int g):log(p),generation(g) {{
+    log->push(0,1,generation);
+    if(g==2) {{ log->push(2,1,generation); throw 7; }}
+    log->push(1,1,generation);
+  }}
+  ~X() {{ log->push(3,1,generation); }}
+}};
+int main() {{
+  Trace obs{{}};
+  {{
+    X x(&obs,1);
+    x.~X();
+    try {{ ::new (&x) X(&obs,2); }}
+    catch(int code) {{ ::new (&x) X(&obs,3); if(code!=7) return 0; }}
+  }}
+  return obs.accepted();
+}}"
+    )
+}
+
+// Full local second-row failure is a D21 strict diagnostic. Keep it out
+// of the ordinary generator without skipping the Lean-side exact check.
+pub fn exact_cross_row(kind: u8) -> String {
     assert!(matches!(kind, 10 | 11));
-    trace(kind, a, k, false, true)
+    trace(kind, 34, 0, false, true).0
 }
 
 pub fn local_array(kind: u8, a: u8, k: u8, heap: bool) -> (String, u8) {

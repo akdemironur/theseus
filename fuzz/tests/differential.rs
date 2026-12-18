@@ -250,24 +250,30 @@ impl Runner {
     }
 
     fn explore(&self, source: &str) -> Output {
-        self.explore_with_nodes(source, 500_000)
+        self.explore_with_limits(source, 500_000, 2_000)
     }
 
-    fn explore_with_nodes(&self, source: &str, nodes: usize) -> Output {
+    fn explore_with_limits(&self, source: &str, nodes: usize, fuel: usize) -> Output {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("test.cpp");
         fs::write(&path, source).unwrap();
-        invoke(&mut self.explore_command(&path, None, nodes))
+        invoke(&mut self.explore_command(&path, None, nodes, fuel))
     }
 
-    fn explore_command(&self, path: &Path, interface: Option<&Path>, nodes: usize) -> Command {
+    fn explore_command(
+        &self,
+        path: &Path,
+        interface: Option<&Path>,
+        nodes: usize,
+        fuel: usize,
+    ) -> Command {
         let mut cmd = timed(&self.lean);
         cmd.env("CLANGXX", &self.clang).args([
             "--all",
             "--nodes",
             &nodes.to_string(),
             "--fuel",
-            "2000",
+            &fuel.to_string(),
         ]);
         if let Some(module) = interface {
             cmd.arg("--module").arg(module);
@@ -281,7 +287,8 @@ impl Runner {
     // reject any extra outcome, and count these separately from exact sets.
     fn compare_bounded_singleton(&self, family: &str, source: &str, expected: u8) {
         self.compare(family, source, &[expected]);
-        let output = self.explore(source);
+        // The exact four-element trace needs over 2,400 fixed steps.
+        let output = self.explore_with_limits(source, 500_000, 3_000);
         if output.status.code() == Some(6) && singleton_cutoff(&output.stdout, expected) {
             self.node_cutoffs.set(self.node_cutoffs.get() + 1);
         } else {
@@ -380,7 +387,7 @@ impl Runner {
                 let fixed =
                     value.filter(|n| lean.status.success() && answer == format!("ok {n}\n"));
                 let search = self
-                    .explore_command(&path, module.as_deref(), 500_000)
+                    .explore_command(&path, module.as_deref(), 500_000, 2_000)
                     .output();
                 let evidence = match search {
                     Ok(ref out) if out.stderr.is_empty() => {
@@ -1392,7 +1399,7 @@ fn call_schedules() {
         family,
         source,
         &expected,
-        runner.explore_with_nodes(source, 1_000_000),
+        runner.explore_with_limits(source, 1_000_000, 2_000),
     );
     runner.report(check(
         &config("call_schedules", 8),
@@ -1657,8 +1664,12 @@ fn matrix_diagnostics() {
     check_ub_sources(matrices::invalid());
 }
 
+#[path = "differential/d21.rs"]
+mod d21;
 #[path = "differential/local_arrays.rs"]
 mod local_arrays;
+#[path = "differential/trace_check.rs"]
+mod trace_check;
 
 program_property!(
     local_array_domain,
@@ -1669,6 +1680,83 @@ program_property!(
     local_arrays::local_array,
     "standalone array"
 );
+
+#[test]
+fn exact_lifetime_histories() {
+    let runner = Runner::new();
+    for (source, accept) in trace_check::mutations() {
+        runner.compare("lifetime word mutation", &source, &[u8::from(accept)]);
+    }
+    // Cover every local/heap case even if a seed misses one. At 34,0
+    // the old digest accepted missing and duplicate final destruction.
+    for heap in [false, true] {
+        for kind in 9..=11 {
+            let (source, expected) = local_arrays::local_array(kind, 34, 0, heap);
+            runner.compare("exact array lifetime", &source, &[expected]);
+        }
+    }
+    runner.compare("repair and automatic cleanup", &local_arrays::reuse(), &[1]);
+    runner.compare(
+        "lifetime trace example",
+        include_str!("../../examples/lifetime_trace.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "runtime row bound",
+        include_str!("../../tests/heap_runtime_failure.cpp"),
+        &[3],
+    );
+    eprintln!("Lean exact outcome sets {}", runner.exact_sets.get());
+    eprintln!("Lean rule hits {:?}", runner.hits.borrow());
+}
+
+#[test]
+fn exact_local_rollback_model() {
+    // The historical compiler discrepancy is exercised separately. Keep
+    // both exact cross-row traces required on the ordinary model run.
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("rollback.cpp");
+    for kind in [10, 11] {
+        let source = local_arrays::exact_cross_row(kind);
+        fs::write(&path, &source).unwrap();
+        let out = runner.interpret(&path);
+        assert!(
+            out.status.success() && out.stdout == b"ok 1\n",
+            "{source}\n{out:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 braced new[] with a constant bound, see D21"]
+fn heap_braced_failure() {
+    Runner::new().compare(
+        "constant row bound",
+        include_str!("../../tests/heap_braced_failure.cpp"),
+        &[3],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 local array rollback, see D21"]
+fn gcc_row_exact_explicit() {
+    Runner::new().compare(
+        "explicit cross-row trace",
+        &local_arrays::exact_cross_row(10),
+        &[1],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 local array rollback, see D21"]
+fn gcc_row_exact_default() {
+    Runner::new().compare(
+        "default cross-row trace",
+        &local_arrays::exact_cross_row(11),
+        &[1],
+    );
+}
 
 #[test]
 fn standalone_array_diagnostics() {
@@ -1693,10 +1781,7 @@ fn gcc_row_cleanup_campaign() {
         &config("gcc_row_cleanup_campaign", 64),
         inputs(14), // Preserve the discovery corpus before the temporary-array extension.
         |(kind, a, k, heap)| {
-            let (source, expected) = match (kind, heap) {
-                (10 | 11, false) => local_arrays::strict_unwind(kind, a, k),
-                _ => local_arrays::local_array(kind, a, k, heap),
-            };
+            let (source, expected) = d21::original(kind, a, k, heap);
             runner.compare(&format!("standalone array {kind}"), &source, &[expected]);
         },
     ));

@@ -14,49 +14,80 @@ fn owner(types: &str, body: &str, heap: bool, expected: u8) -> (String, u8) {
     )
 }
 
-// [class.base.init], [class.dtor], [except.ctor]. A completed owner appends
-// its own event before destroying the elements. A failed construction only
-// destroys the completed prefix, including the part in the second row.
-// At most nine base-six digits follow a <= 63, so signed int suffices.
+// [class.base.init], [class.dtor], [except.ctor]. Observe constructor
+// entry, completion or failure, and destruction for each E. The containing
+// O adds a destructor-body event before its members. Its copy remains
+// implicit. Source and destination occupy different slots, each used once.
 fn trace(kind: u8, a: u8, k: u8, heap: bool) -> (String, u8) {
+    use super::trace_check::{Event, Kind, checker};
     let copy = kind == 10;
     let fail = if kind == 8 { 0 } else { 3 + k % 2 };
-    let first = if copy { "O source(out);" } else { "" };
-    let arg = if copy { "source" } else { "out" };
+    let event = |kind, id| Event {
+        kind,
+        slot: a + id,
+        generation: 1,
+    };
+    let completed = |id| [event(Kind::Enter, id), event(Kind::Complete, id)];
+    // The source (if any) outlives the failed destination and its handler.
+    let mut expected = Vec::new();
+    if copy {
+        expected.extend((1..=4).flat_map(completed));
+    }
+    let base = if copy { 5 } else { 0 };
+    let prefix = if fail == 0 { 4 } else { fail - 1 };
+    expected.extend((1..=prefix).flat_map(|i| completed(base + i)));
+    if fail == 0 {
+        expected.push(event(Kind::Destroy, 5));
+    } else {
+        expected.push(event(Kind::Enter, base + fail));
+        expected.push(event(Kind::Fail, base + fail));
+    }
+    expected.extend((1..=prefix).rev().map(|i| event(Kind::Destroy, base + i)));
+    if copy {
+        expected.extend((1..=5).rev().map(|i| event(Kind::Destroy, i)));
+    }
+    let first = if copy { "O source(trace);" } else { "" };
+    let arg = if copy { "source" } else { "trace" };
     let run = if heap {
         format!("O* p=new O({arg}); delete p;")
     } else {
         format!("O x({arg});")
     };
-    let catch = if fail == 0 {
-        format!("{{ {run} }} return (out+{k})%251;")
+    let body = if fail == 0 {
+        run
     } else {
-        format!("try {{ {run} }} catch(int code) {{return (out+code)%251;}} return 255;")
+        format!(
+            "int caught=-1; try {{ {run} }} catch(int code) {{ caught=code; }}
+    if(caught!={k}) return 0;"
+        )
     };
+    let check = checker(&expected);
+    let failing_slot = if fail == 0 { 0 } else { a + base + fail };
     let source = format!(
-        "struct E {{
-  int& out; int id; bool record;
-  E(int& n,int i):out(n),id(i),record({}) {{ if(record) log(); }}
-  E(const E& e):out(e.out),id(e.id),record(true) {{ log(); }}
-  void log() {{ out=6*out+id; if(id=={fail}) throw {k}; }}
-  ~E() {{ if(record) out=6*out+id; }}
+        "{check}
+struct E {{
+  Trace& out; int slot;
+  E(Trace& t,int i):out(t),slot({a}+i) {{ log(); }}
+  E(const E& e):out(e.out),slot(e.slot+5) {{ log(); }}
+  void log() {{
+    out.push(0,slot,1);
+    if(slot=={failing_slot}) {{ out.push(2,slot,1); throw {k}; }}
+    out.push(1,slot,1);
+  }}
+  ~E() {{ out.push(3,slot,1); }}
 }};
 struct O {{
   E v[2][2];
-  O(int& n):v{{{{{{n,1}},{{n,2}}}},{{{{n,3}},{{n,4}}}}}} {{}}
-  ~O() {{ v[0][0].out=6*v[0][0].out+5; }}
+  O(Trace& t):v{{{{{{t,1}},{{t,2}}}},{{{{t,3}},{{t,4}}}}}} {{}}
+  ~O() {{ v[0][0].out.push(3,v[0][0].slot+4,1); }}
 }};
-int main() {{ int out={a}; {first} {catch} }}",
-        !copy
+int main() {{
+  Trace trace{{}};
+  {{ {first} {body} }}
+  return trace.accepted();
+}}"
     );
-    let events: &[u32] = match fail {
-        0 => &[1, 2, 3, 4, 5, 4, 3, 2, 1],
-        3 => &[1, 2, 3, 2, 1],
-        4 => &[1, 2, 3, 4, 3, 2, 1],
-        _ => unreachable!(),
-    };
-    let log = events.iter().fold(u32::from(a), |n, d| 6 * n + d);
-    (source, ((log + u32::from(k)) % 251) as u8)
+    (source, 1)
 }
 
 pub fn matrix(kind: u8, a: u8, k: u8, heap: bool) -> (String, u8) {

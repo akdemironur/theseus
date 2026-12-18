@@ -20,7 +20,7 @@ EXAMPLES = {
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
-    "rollback_reference": 42,
+    "rollback_reference": 42, "lifetime_trace": 42,
     "empty_rows": 42, "heap_prefix": 42, "paren_aggregate": 42, "paren_array": 42,
     "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
     "argument_conversion": 6, "standard_array": 42, "publication": 42,
@@ -295,6 +295,8 @@ def main():
         assert reject.count("rule catchException") == (2 if name == "array_bound_rethrow" else 1)
     for name in ["heap_omitted_row", "heap_explicit_default", "heap_failed_row"]:
         check(f"tests/{name}.cpp", 0, "ok 42")
+    for name in ["heap_braced_failure", "heap_runtime_failure"]:
+        check(f"tests/{name}.cpp", 0, "ok 3")
     suffix = check("tests/heap_suffix_throw.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert suffix.count("rule attachElement") == 2 and suffix.count("rule arrayFill") == 1
     assert "rule arrayDone" not in suffix and "rule free" not in suffix

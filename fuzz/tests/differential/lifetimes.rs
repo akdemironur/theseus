@@ -1,4 +1,5 @@
-// These oracles compute in Rust. The source has no tracing runtime of its own.
+// Rust specifies the expected results. Instrumented cases also check each
+// event against a bounded trace in the generated source.
 // Sampling and shrinking never expose a native address through the exit code.
 pub const MEMBERS: u8 = 12;
 
@@ -147,38 +148,55 @@ pub fn expired_members() -> Vec<(String, &'static str)> {
 
 pub const ARRAYS: u8 = 12;
 
-/// Each event contributes a base-three digit. Observe the result only after
-/// all three elements have been destroyed. The largest trace is below 47,000.
+/// Check the entire trace after the array goes out of scope. The original
+/// integer updates are a separate payload check, bounded below 47,000.
 fn ordered_array(kind: u8, a: u8, reverse: bool) -> (String, u8) {
+    use super::trace_check::{Event, Kind, checker};
     let digits = if reverse { [2, 1, 0] } else { [0, 1, 2] };
+    let event = |kind, slot| Event {
+        kind,
+        slot,
+        generation: 1,
+    };
+    let expected = digits
+        .iter()
+        .flat_map(|&i| [event(Kind::Enter, i), event(Kind::Complete, i)])
+        .chain(digits.iter().rev().map(|&i| event(Kind::Destroy, i)))
+        .collect::<Vec<_>>();
+    let check = checker(&expected);
     let result = digits
         .iter()
         .chain(digits.iter().rev())
-        .fold(u32::from(a), |x, d| 3 * x + d);
+        .fold(u32::from(a), |x, &d| 3 * x + u32::from(d));
     let init = format!(
-        "{{{{n, {}}}, {{n, {}}}, {{n, {}}}}}",
+        "{{{{trace, n, {}}}, {{trace, n, {}}}, {{trace, n, {}}}}}",
         digits[0], digits[1], digits[2]
     );
     let (class, body) = match kind {
         0 => ("", format!("{{ E values[3]{init}; }}")),
         1 => ("", format!("E* p = new E[3]{init}; delete[] p;")),
         2 => (
-            "struct Item { E leaf; Item(int& x, int d) : leaf(x, d) {} };",
+            "struct Item { E leaf; Item(Trace& t, int& x, int d) : leaf(t, x, d) {} };",
             format!("{{ Item values[3]{init}; }}"),
         ),
         _ => unreachable!(),
     };
     (
         format!(
-            "struct E {{
-  int& x; int digit;
-  E(int& n, int d) : x(n), digit(d) {{ x = 3*x + digit; }}
-  ~E() {{ x = 3*x + digit; }}
+            "{check}
+struct E {{
+  Trace& log; int& x; int digit;
+  E(Trace& t, int& n, int d) : log(t), x(n), digit(d) {{
+    log.push(0,digit,1);
+    x = 3*x + digit;
+    log.push(1,digit,1);
+  }}
+  ~E() {{ log.push(3,digit,1); x = 3*x + digit; }}
 }};
 {class}
-int main() {{ int n = {a}; {body} return n % 251; }}"
+int main() {{ Trace trace{{}}; int n = {a}; {body} if(n!={result}) return 0; return trace.accepted(); }}"
         ),
-        (result % 251) as u8,
+        1,
     )
 }
 
@@ -273,64 +291,88 @@ pub fn invalid_arrays() -> Vec<(String, &'static str)> {
 
 pub const EXCEPTIONS: u8 = 12;
 
-/// The failing constructor appends its digit, but only its completed siblings
-/// run destructors. The enclosing object never completes construction.
+/// Slot 3 is the owner's constructor body. It is reached only if both
+/// member constructors complete. The array's third element uses slot 0.
 fn partial_construction(kind: u8, a: u8, k: u8, flag: bool) -> (String, u8) {
+    use super::trace_check::{Event, Kind, checker};
+
+    // N4861 [except.ctor]/3. Only the completed prefix unwinds. Preserve
+    // the original scalar updates and check the exception code separately.
+    let (completed, failed, digits): (&[u8], u8, &[u32]) = match (kind, flag) {
+        (0, _) => (&[], 1, &[1]),
+        (1, _) | (3 | 4, true) => (&[1], 2, &[1, 2, 1]),
+        (2, _) => (&[1, 2], 3, &[1, 2, 2, 1]),
+        (3 | 4, false) => (&[1, 2], 0, &[1, 2, 0, 2, 1]),
+        _ => unreachable!(),
+    };
+    let event = |kind, slot| Event {
+        kind,
+        slot,
+        generation: 1,
+    };
+    let expected = completed
+        .iter()
+        .flat_map(|&i| [event(Kind::Enter, i), event(Kind::Complete, i)])
+        .chain([event(Kind::Enter, failed), event(Kind::Fail, failed)])
+        .chain(completed.iter().rev().map(|&i| event(Kind::Destroy, i)))
+        .collect::<Vec<_>>();
+    let check = checker(&expected);
+    let observed = digits.iter().fold(u32::from(a), |x, d| 3 * x + d);
     let part = format!(
         "struct Part {{
-  int& x; int digit;
-  Part(int& n, int tag, bool fail) : x(n), digit(tag) {{
-    x = 3*x + digit; if (fail) throw {k};
+  Trace& log; int& x; int digit;
+  Part(Trace& t, int& n, int tag, bool fail) : log(t), x(n), digit(tag) {{
+    log.push(0,digit,1);
+    x = 3*x + digit;
+    if (fail) {{ log.push(2,digit,1); throw {k}; }}
+    log.push(1,digit,1);
   }}
-  ~Part() {{ x = 3*x + digit; }}
+  ~Part() {{ log.push(3,digit,1); x = 3*x + digit; }}
 }};"
     );
-    let (owner, statement, events): (String, String, &[u32]) = if kind < 3 {
+    let (owner, statement) = if kind < 3 {
         let owner = format!(
             "struct Owner {{
-  int& x; Part a; Part b;
-  Owner(int& n) : x(n), a(n, 1, {}), b(n, 2, {}) {{ throw {k}; }}
-  ~Owner() {{ x += 42; }}
+  Trace& log; int& x; Part a; Part b;
+  Owner(Trace& t, int& n) : log(t), x(n), a(t, n, 1, {}), b(t, n, 2, {}) {{
+    log.push(0,3,1); log.push(2,3,1); throw {k};
+  }}
+  ~Owner() {{ log.push(3,3,1); x += 42; }}
 }};",
             kind == 0,
             kind == 1
         );
         let attempt = if flag {
-            "Owner* p = new Owner(n); delete p;"
+            "Owner* p = new Owner(trace,n); delete p;"
         } else {
-            "Owner local(n);"
+            "Owner local(trace,n);"
         };
-        let events: &[u32] = match kind {
-            0 => &[1],
-            1 => &[1, 2, 1],
-            _ => &[1, 2, 2, 1],
-        };
-        (owner, attempt.into(), events)
+        (owner, attempt.into())
     } else {
-        let init = format!("{{{{n, 1, false}}, {{n, 2, {flag}}}, {{n, 0, true}}}}");
+        let init = format!("{{{{trace,n,1,false}}, {{trace,n,2,{flag}}}, {{trace,n,0,true}}}}");
         let attempt = if kind == 3 {
             format!("Part values[3]{init};")
         } else {
             format!("Part* p = new Part[3]{init}; delete[] p;")
         };
-        (
-            String::new(),
-            attempt,
-            if flag { &[1, 2, 1] } else { &[1, 2, 0, 2, 1] },
-        )
+        (String::new(), attempt)
     };
-    let observed = events.iter().fold(u32::from(a), |x, d| 3 * x + d);
     (
         format!(
-            "{part}
+            "{check}
+{part}
 {owner}
 int main() {{
+  Trace trace{{}};
   int n = {a};
-  try {{ {statement} }} catch (int code) {{ return (n + code) % 251; }}
+  try {{ {statement} }} catch (int code) {{
+    if (code != {k} || n != {observed}) return 0;
+    return trace.accepted();
+  }}
   return 255;
 }}"
         ),
-        ((observed + u32::from(k)) % 251) as u8,
+        1,
     )
 }
 

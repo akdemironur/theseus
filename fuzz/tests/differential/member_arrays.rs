@@ -1,106 +1,262 @@
-// C arrays stored inside complete objects. These values stay well within
-// signed int: at most eight base-five digits after an initial value <= 63.
+// C arrays stored inside complete objects. "Enter" denotes constructor
+// body entry, which follows initialization of that object's subobjects.
+use super::trace_check::{Event, Kind, checker};
+use Kind::{Complete as C, Destroy as D, Enter as E, Fail as F};
+
 pub const SHAPES: u8 = 12;
 
-fn append(initial: u32, digits: &[u32]) -> u32 {
-    digits.iter().fold(initial, |s, d| 5 * s + d)
+fn monitor(generation: u8, word: &[(Kind, u8)]) -> String {
+    let expected: Vec<_> = word
+        .iter()
+        .map(|&(kind, slot)| Event {
+            kind,
+            slot,
+            generation,
+        })
+        .collect();
+    checker(&expected)
 }
 
-fn ordered(initial: u8, k: u8, heap: bool) -> (String, u8) {
-    let step = k + 1;
-    let owner = if heap {
-        "Owner* p=new Owner(n); delete p;"
+// [class.base.init], [class.dtor]. Declaration order determines when the
+// array and siblings are built even with reversed mem-initializers.
+// The owner destructor body runs before any of their destructors.
+fn ordered(generation: u8, k: u8, heap: bool) -> (String, u8) {
+    let owner = 5 + k;
+    let trace = monitor(
+        generation,
+        &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (C, 3),
+            (E, 4),
+            (C, 4),
+            (E, owner),
+            (C, owner),
+            (D, owner),
+            (D, 4),
+            (D, 3),
+            (D, 2),
+            (D, 1),
+        ],
+    );
+    let body = if heap {
+        "Owner* p=new Owner(t); delete p;"
     } else {
-        "{ Owner o(n); }"
+        "{ Owner o(t); }"
     };
-    let trace = append(u32::from(initial), &[1, 2, 3, 4]);
-    let expected = append(trace + u32::from(step), &[4, 3, 2, 1]);
     (
         format!(
-            "struct E {{
-  int& x; int digit;
-  E(int& n,int d):x(n),digit(d) {{ x=5*x+digit; }}
-  ~E() {{ x=5*x+digit; }}
+            "{trace}
+struct E {{
+  Trace* p; int id;
+  E(Trace& t,int d):p(&t),id(d) {{ t.push(0,id,{generation}); t.push(1,id,{generation}); }}
+  ~E() {{ p->push(3,id,{generation}); }}
 }};
 struct Owner {{
   E before; E items[2]; E after;
-  Owner(int& n):after(n,4),items{{{{n,2}},{{n,3}}}},before(n,1) {{}}
-  ~Owner() {{ before.x+={step}; }}
+  Owner(Trace& t):after(t,4),items{{{{t,2}},{{t,3}}}},before(t,1) {{
+    t.push(0,{owner},{generation}); t.push(1,{owner},{generation});
+  }}
+  ~Owner() {{ before.p->push(3,{owner},{generation}); }}
 }};
-int main() {{ int n={initial}; {owner} return n%251; }}"
+int main() {{ Trace t{{}}; {body} return t.accepted(); }}"
         ),
-        (expected % 251) as u8,
+        1,
     )
 }
 
-// The failed element's constructor runs, but its destructor does not. A
-// completed child of that element still needs cleanup [except.ctor].
-fn unwind(kind: u8, initial: u8, code: u8, heap: bool) -> (String, u8) {
-    let (nested, ty, init, after, events): (&str, &str, &str, &str, &[u32]) = match kind {
-        7 => ("", "E items[2];", "", "false", &[1, 1]),
-        8 => (
-            "",
-            "E items[3];",
-            "items{{n,2,false},{n,3,false}},",
-            "false",
-            &[1, 2, 3, 3, 2, 1],
+fn nested(generation: u8, k: u8) -> (String, u8) {
+    let base = 2 + k;
+    let (a, b) = (base + 1, base + 2);
+    let trace = monitor(
+        generation,
+        &[
+            (E, 1),
+            (C, 1),
+            (E, a),
+            (C, a),
+            (E, 2),
+            (C, 2),
+            (E, b),
+            (C, b),
+            (D, b),
+            (D, 2),
+            (D, a),
+            (D, 1),
+        ],
+    );
+    (
+        format!(
+            "{trace}
+struct Leaf {{
+  Trace* p; int id;
+  Leaf(Trace& t,int d):p(&t),id(d) {{ t.push(0,id,{generation}); t.push(1,id,{generation}); }}
+  ~Leaf() {{ p->push(3,id,{generation}); }}
+}};
+struct Item {{
+  Leaf leaf;
+  Item(Trace& t,int d):leaf(t,d) {{
+    t.push(0,d+{base},{generation}); t.push(1,d+{base},{generation});
+  }}
+  ~Item() {{ leaf.p->push(3,leaf.id+{base},{generation}); }}
+}};
+struct Owner {{ Item xs[2]; }};
+int main() {{ Trace t{{}}; {{ Owner o{{{{{{t,1}},{{t,2}}}}}}; }} return t.accepted(); }}"
         ),
-        9 => (
-            "",
-            "E items[2];",
-            "items{{n,2,false},{n,3,true}},",
-            "false",
-            &[1, 2, 3, 2, 1],
+        1,
+    )
+}
+
+// With no constructor argument the default elements cannot log at entry.
+// Observe their initialized state when the owner's body gets control.
+fn default_elements(generation: u8) -> (String, u8) {
+    let trace = monitor(generation, &[(D, 2), (D, 1)]);
+    (
+        format!(
+            "{trace}
+struct E {{
+  Trace* p; int id;
+  E():p(nullptr),id(1) {{}}
+  ~E() noexcept(false) {{ if(!p) throw 254; p->push(3,id,{generation}); }}
+}};
+struct Owner {{
+  E xs[2];
+  Owner(Trace& t) {{
+    if(xs[0].p || xs[1].p || xs[0].id!=1 || xs[1].id!=1) throw 253;
+    xs[0].p=&t; xs[1].p=&t; ++xs[1].id;
+  }}
+}};
+int main() {{ Trace t{{}}; {{ Owner o(t); }} return t.accepted(); }}"
         ),
-        10 => (
-            "",
-            "E items[2];",
-            "items{{n,2,false},{n,3,false}},",
-            "true",
-            &[1, 2, 3, 4, 3, 2, 1],
-        ),
-        11 => (
-            "struct Item {
-  E leaf;
-  Item(int& n,int d,bool fail):leaf(n,d,false) { if(fail) throw 5; }
-  ~Item() { leaf.p[0]=5*leaf.p[0]+4; }
-};",
-            "Item items[2];",
-            "items{{n,2,false},{n,3,true}},",
-            "false",
-            &[1, 2, 3, 3, 4, 2, 1],
-        ),
+        1,
+    )
+}
+
+// [except.ctor] The failed element's completed children precede earlier
+// array elements in rollback. For 7/8 the default constructor has no log.
+// Check its exception separately. The handler cannot observe which
+// default element threw or emit an event at the point of failure.
+fn unwind(kind: u8, generation: u8, code: u8, heap: bool) -> (String, u8) {
+    let word: &[(Kind, u8)] = match kind {
+        7 => &[(E, 1), (C, 1), (D, 1)],
+        8 => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (C, 3),
+            (D, 3),
+            (D, 2),
+            (D, 1),
+        ],
+        9 => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (F, 3),
+            (D, 2),
+            (D, 1),
+        ],
+        10 => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 3),
+            (C, 3),
+            (E, 5),
+            (F, 5),
+            (D, 3),
+            (D, 2),
+            (D, 1),
+        ],
+        11 => &[
+            (E, 1),
+            (C, 1),
+            (E, 2),
+            (C, 2),
+            (E, 6),
+            (C, 6),
+            (E, 3),
+            (C, 3),
+            (E, 7),
+            (F, 7),
+            (D, 3),
+            (D, 6),
+            (D, 2),
+            (D, 1),
+        ],
         _ => unreachable!(),
     };
-    let attempt = if heap {
-        "Owner* p=new Owner(n); delete p;"
-    } else {
-        "Owner o(n);"
+    let trace = monitor(generation, word);
+    let default_code = 32 + code;
+    let (ty, init, after) = match kind {
+        7 => ("E items[2];", "", "false"),
+        8 => ("E items[3];", "items{{t,2,false},{t,3,false}},", "false"),
+        9 => ("E items[2];", "items{{t,2,false},{t,3,true}},", "false"),
+        10 => ("E items[2];", "items{{t,2,false},{t,3,false}},", "true"),
+        11 => ("Item items[2];", "items{{t,2,false},{t,3,true}},", "false"),
+        _ => unreachable!(),
     };
-    let payload = if kind == 11 { 5 } else { code };
+    let nested = if kind == 11 {
+        format!(
+            "struct Item {{
+  E leaf;
+  Item(Trace& t,int d,bool fail):leaf(t,d,false) {{
+    t.push(0,d+4,{generation});
+    if(fail) {{ t.push(2,d+4,{generation}); throw 5; }}
+    t.push(1,d+4,{generation});
+  }}
+  ~Item() {{ leaf.p->push(3,leaf.id+4,{generation}); }}
+}};"
+        )
+    } else {
+        String::new()
+    };
+    let attempt = if heap {
+        "Owner* p=new Owner(t); delete p;"
+    } else {
+        "Owner o(t);"
+    };
+    let payload = match kind {
+        7 | 8 => default_code,
+        11 => 5,
+        _ => code,
+    };
     let source = format!(
-        "struct E {{
-  int* p; int digit;
-  E():p(nullptr),digit(0) {{ throw {code}; }}
-  E(int& n,int d,bool fail):p(&n),digit(d) {{ *p=5*(*p)+digit; if(fail) throw {code}; }}
-  ~E() {{ *p=5*(*p)+digit; }}
+        "{trace}
+struct E {{
+  Trace* p; int id;
+  E():p(nullptr),id(0) {{ throw {default_code}; }}
+  E(Trace& t,int d,bool fail):p(&t),id(d) {{
+    t.push(0,id,{generation});
+    if(fail) {{ t.push(2,id,{generation}); throw {code}; }}
+    t.push(1,id,{generation});
+  }}
+  ~E() noexcept(false) {{ if(!p) throw 254; p->push(3,id,{generation}); }}
 }};
 {nested}
 struct Owner {{
   E before; {ty} E after;
-  Owner(int& n):before(n,1,false),{init}after(n,4,{after}) {{}}
-  ~Owner() {{ *before.p+=37; }}
+  Owner(Trace& t):before(t,1,false),{init}after(t,5,{after}) {{}}
+  ~Owner() {{ before.p->push(3,8,{generation}); }}
 }};
 int main() {{
-  int n={initial};
-  try {{ {attempt} }} catch(int x) {{ return (n+x)%251; }}
+  Trace t{{}};
+  try {{ {attempt} }} catch(int x) {{
+    if(x!={payload}) return 0;
+    return t.accepted();
+  }}
   return 255;
 }}"
     );
-    (
-        source,
-        ((append(u32::from(initial), events) + u32::from(payload)) % 251) as u8,
-    )
+    (source, 1)
 }
 
 pub fn member_array(kind: u8, a: u8, k: u8, flag: bool) -> (String, u8) {
@@ -157,47 +313,8 @@ int main() {{
             2 * (a + k) + 6,
         ),
         4 => ordered(a, k, flag),
-        5 => {
-            let step = u32::from(k) + 1;
-            let trace = append(u32::from(a), &[1, 2]);
-            let result = append(append(trace + step, &[2]) + step, &[1]);
-            (
-                format!(
-                    "struct Leaf {{
-  int& x; int d; Leaf(int& n,int v):x(n),d(v) {{ x=5*x+d; }}
-  ~Leaf() {{ x=5*x+d; }}
-}};
-struct Item {{
-  Leaf leaf; Item(int& n,int d):leaf(n,d) {{}}
-  ~Item() {{ leaf.x+={step}; }}
-}};
-struct Owner {{ Item xs[2]; }};
-int main() {{ int n={a}; {{ Owner o{{{{{{n,1}},{{n,2}}}}}}; }} return n%251; }}"
-                ),
-                (result % 251) as u8,
-            )
-        }
-        6 => {
-            let before = append(u32::from(a), &[1, 2]);
-            (
-                format!(
-                    "struct E {{
-  int* p; int d;
-  E():p(nullptr),d(1) {{}}
-  ~E() {{ if(p) *p=5*(*p)+d; }}
-}};
-struct Owner {{
-  E xs[2];
-  Owner(int& n) {{
-    xs[0].p=&n; xs[1].p=&n; ++xs[1].d;
-    n=5*n+xs[0].d; n=5*n+xs[1].d;
-  }}
-}};
-int main() {{ int n={a}; {{ Owner o(n); }} return n%251; }}"
-                ),
-                (append(before, &[2, 1]) % 251) as u8,
-            )
-        }
+        5 => nested(a, k),
+        6 => default_elements(a),
         7..=11 => unwind(kind, a, k, flag),
         _ => unreachable!(),
     }

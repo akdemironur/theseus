@@ -207,27 +207,42 @@ int main() {{
             )
         }
         15 => {
+            use super::trace_check::{Event, Kind, checker};
             let step = k + b;
-            let digits = [a, a + 1, a + 1 + step, a + 2 + step];
-            let log = digits
-                .iter()
-                .rev()
-                .fold(0u32, |n, &x| (7 * n + u32::from(x)) % 251);
+            // Identity is independent of payload. The two middle values
+            // coincide at step zero, but these are still distinct lifetimes.
+            let event = |kind, slot| Event {
+                kind,
+                slot,
+                generation: 1,
+            };
+            let expected = (0..4)
+                .flat_map(|i| [event(Kind::Enter, i), event(Kind::Complete, i)])
+                .chain((0..4).rev().map(|i| event(Kind::Destroy, i)))
+                .collect::<Vec<_>>();
+            let check = checker(&expected);
+            let [first, second, third, fourth] = [a, a + 1, a + 1 + step, a + 2 + step];
             (
                 format!(
-                    "struct E {{
-  int& out; int n;
-  E(int& log,int x):out(log),n(x){{}}
-  ~E(){{out=(7*out+n)%251;}}
+                    "{check}
+struct E {{
+  Trace& out; int slot; int& observed; int n;
+  E(Trace& log,int id,int& value,int x):out(log),slot(id),observed(value),n(x){{
+    out.push(0,slot,1);
+    out.push(1,slot,1);
+  }}
+  ~E(){{observed=n; out.push(3,slot,1);}}
 }};
 int main() {{
-  int n=0;
-  {{ E v[2][2]{{{{{{n,{a}}},{{n,v[0][0].n+1}}}},
-                {{{{n,v[0][1].n+{step}}},{{n,v[1][0].n+1}}}}}}; }}
-  return n;
+  Trace trace{{}};
+  int seen[4]{{-1,-1,-1,-1}};
+  {{ E v[2][2]{{{{{{trace,0,seen[0],{a}}},{{trace,1,seen[1],v[0][0].n+1}}}},
+                {{{{trace,2,seen[2],v[0][1].n+{step}}},{{trace,3,seen[3],v[1][0].n+1}}}}}}; }}
+  if(seen[0]!={first} || seen[1]!={second} || seen[2]!={third} || seen[3]!={fourth}) return 0;
+  return trace.accepted();
 }}"
                 ),
-                log as u8,
+                1,
             )
         }
         // The high bit distinguishes unsigned long from a 32-bit store.

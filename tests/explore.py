@@ -147,6 +147,10 @@ def main():
     for name in ["array_bound_throw", "array_bound_rethrow", "array_negative", "heap_explicit_default",
                  "heap_omitted_row", "heap_failed_row", "heap_suffix_throw"]:
         report(f"tests/{name}.cpp", {42})
+    for name in ["heap_braced_failure", "heap_runtime_failure"]:
+        report(f"tests/{name}.cpp", {3})
+    report("examples/lifetime_trace.cpp", {42}, "--nodes", "500000", "--fuel", "2000",
+           cutoff="nodes")
     report("examples/paren_aggregate.cpp", {42}, "--arity", "0")
     report("examples/paren_array.cpp", {42}, "--arity", "0")
     report("tests/paren_order.cpp", {1}, "--arity", "0")
