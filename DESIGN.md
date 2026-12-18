@@ -608,6 +608,39 @@ restriction on arrays in N4861 /14. The reader still requires a typed
 array initializer and uses the same independent local declaration rules
 for both forms.
 
+## What does a declaration without an initializer do?
+
+N4861 [[basic.scope.pdecl]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl#1)
+places the name before the initializer. [[dcl.init]/7.2–3](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#7.2)
+applies default initialization to each array element and supplies no
+value for these scalar types. Under [[basic.life]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1)
+even vacuous completion begins a lifetime. An [indeterminate read](https://timsong-cpp.github.io/cppwp/n4861/basic.indet#2)
+is a separate fault from using a future element too early.
+
+We use the construction-state distinction from the [C++ object
+study](https://gallium.inria.fr/~tramanan/cxx/) for scalar cells too.
+Every automatic scalar, including a pointer, now uses the same
+`reserveLocal` and `initLocal` operations as an initialized declaration.
+A rank-one scalar array starts directly in the constructing phase with
+zero completed cells. Omission completes all cells with the indeterminate
+marker. An empty list completes them with the element type's zero.
+A repeated suffix fill on a live automatic object would overwrite
+existing values. It now requires the exact pending prefix.
+
+Following [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+[the rules](Theseus/DefaultDeclaration.lean) distinguish both successful
+paths, malformed declarations and reservation failure. The executable
+branch selects a shape and handles memory errors separately.
+[`DefaultDeclaration.completes`](Theseus/DefaultLifetime.lean) assumes
+a nonempty block table containing the reserved null index and a
+successful first step. It derives completion, including the existence of
+the second step, in either policy. Any in-bounds cell admits a first
+ordinary write. The proof treats one scalar as one cell for this property.
+Array and scalar storage remain distinct for pointer and reuse checks.
+The result describes two adjacent transitions, with no intervening
+evaluation. Arrays of rows and class construction have their own rules.
+
 ## When is an automatic array element usable?
 
 [Ramananandro, Dos Reis and Leroy, §3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)

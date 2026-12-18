@@ -14,6 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
+    "default_cells": 42,
     "placement_retry": 42, "placement_default": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
@@ -143,6 +144,12 @@ def main():
         assert "rule rowsDone\n" not in run.stderr
     output = check("tests/local_array_output.cpp", 0, "ok 42", "--trace")
     assert output.stderr.count("rule uninit\n") == 3
+    default = check("examples/default_cells.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert [default[j+1] for j, rule in enumerate(default) if rule == "rule uninit"] == [
+        "rule defaultArray", "rule initLocal", "rule initLocal"
+    ]
+    assert default.count("rule fillTail") == 1 and "rule storeItem" not in default
+    check("tests/default_neighbor.cpp", 3, "read of indeterminate value")
     check("tests/local_array_progress.cpp", 0, "ok 42")
     recursive = check("tests/local_array_reentry.cpp", 0, "ok 42", "--trace")
     assert recursive.stderr.count("rule arrayDecl\n") == 9 + 4
@@ -152,8 +159,10 @@ def main():
     assert prefix.stderr.count("rule catchException\n") == 1
     check("tests/inplace_paths.cpp", 0, "ok 42")
     reentry = check("tests/inplace_reentry.cpp", 0, "ok 42", "--trace")
-    # Seven pending declarations in each of the two recursive functions.
-    assert reentry.stderr.count("rule initLocal\n") == 7 + 7
+    # Seven pending initializers per function, plus the pointer in each sum frame.
+    assert reentry.stderr.count("rule decl\n") == 7 + 7
+    assert reentry.stderr.count("rule uninit\nrule initLocal\n") == 7
+    assert reentry.stderr.count("rule initLocal\n") == 7 + 7 + 7
     check("tests/inplace_loop.cpp", 0, "ok 42")
     for name in ["paren_order", "paren_ctor"]:
         check(f"tests/{name}.cpp", 0, "ok 1")

@@ -183,7 +183,10 @@ and [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 ## When does a local get storage?
 
 An automatic scalar, pointer or one-dimensional scalar array declared
-without an initializer becomes an `uninit` statement. A later assignment
+without an initializer becomes an `uninit` statement. It reserves
+the named storage. The next step is `initLocal` for a scalar or
+`defaultArray` for an array. The [empty braced array](../examples/default_cells.cpp)
+instead uses `arrayDecl` followed by `fillTail`. A later assignment
 can provide its first value, including through a pointer or reference.
 Reading an indeterminate value in the supported types gives a diagnostic.
 See N4861 [[dcl.init]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init)

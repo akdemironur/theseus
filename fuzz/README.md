@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 36 tests covering 38 named generators. Each
+The first Rust command runs 37 tests covering 39 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 38 macro-generated tests used by
+`check_shrinker`. The second runs the 39 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,216 generated programs and 53 fixed cases,
-for 2,269 defined cases and 9,076 native executions. It also checks 151 separate
+A clean default run checks 2,280 generated programs and 53 fixed cases,
+for 2,333 defined cases and 9,332 native executions. It also checks 161 separate
 undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 123 ordinary Rust
-tests and 66 ignored tests, including the 38 macro checks above.
+and the explicitly invoked compiler reproductions. There are 125 ordinary Rust
+tests and 67 ignored tests, including the 39 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -104,7 +104,8 @@ tests and 66 ignored tests, including the 38 macro checks above.
 | `standalone_arrays` | 64 | Automatic arrays, temporary references, variable and zero first bounds, default initialization and cleanup after exceptions |
 | `standalone_array_diagnostics` | 7 fixed | Lean-only checks for indeterminate cells, bounds, expired rows and invalid deletion |
 | `local_initialization` | 64 | First writes, scalar and pointer aliases, earlier-element reads, inferred bounds, class construction and cleanup |
-| `local_init_diagnostics` | 8 fixed | Lean-only indeterminate reads and access before a scalar or class element's lifetime begins |
+| `first_writes` | 64 | First writes and untouched neighbors in scalar and array declarations, empty lists, aliases and shadowing during unwinding |
+| `local_init_diagnostics` | 18 fixed | Lean-only indeterminate reads and access before a scalar or class element's lifetime begins |
 | `inplace_initialization` | 64 | A local's address in its initializer, alias retention across calls, recursive declarations, aggregate and constructor destinations, temporary cleanup |
 | `inplace_diagnostics` | 8 fixed | Lean-only premature scalar reads and writes, early member access and calls, and an expired alias |
 | `member_initialization_phases` | 64 | Calls after base initialization, first writes to omitted members, earlier fields in nested aggregates and arrays, saved addresses and partial cleanup |
@@ -216,6 +217,27 @@ a heap constructor in the second. The two `gcc_row_cleanup` tests preserve
 the cross-row automatic failures and the destructor-count oracle. D21 in
 [the log](../DISAGREEMENTS.md) gives both replay indices. A separate
 temporary-array shape covers D22.
+
+The [local initialization generator](tests/differential/local_init.rs)
+keeps shapes 0–15 in the original domain so the D23 replay still
+selects the inferred array bound. The separate `first_writes` property
+covers shapes 16–25. It uses exactly representable floating values and
+includes an LP64 integer above the 32-bit range. Every new draw must
+return the exact singleton under `--all`. The 18 separate diagnostics
+run only in Lean.
+
+For the original property every case still checks the fixed interpreter
+and all four native results. The two loop shapes (4 and 7) and repeated
+class destruction (15) can exceed 500,000 search nodes. For these shapes,
+a partial report must have status 6, the exact `incomplete nodes` header
+and just the expected witness. Any other interruption, missing witness or
+additional outcome fails the check. The harness reports node cutoffs
+separately. They establish no completeness claim. All other shapes
+require a complete search.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact first_writes local_initialization local_init_diagnostics exact_outcome_reports --test-threads=1 --nocapture
+```
 
 The [in-place initializer cases](tests/differential/inplace.rs) distinguish
 designating storage from accessing its value [basic.scope.pdecl], [basic.life].
@@ -457,20 +479,21 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the sixteen tests that exercise exact sets with
+Run just the eighteen tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the sixteen tests
+the default seed and an empty regression directory, the eighteen tests
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
-initializations, 66 dynamic arrays, three rollback controls and 65 scalar
-placements. These 758 searches reuse the defined sources above.
+initializations, 66 dynamic arrays, three rollback controls, 65 scalar
+placements, 54 local initializations and 64 first writes. The 876 exact
+sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage
 

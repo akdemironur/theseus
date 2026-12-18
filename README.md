@@ -18,6 +18,7 @@ lake build
 .lake/build/bin/theseus examples/reference.cpp    # ok 82
 .lake/build/bin/theseus examples/value.cpp        # ok 81
 .lake/build/bin/theseus examples/late_write.cpp   # ok 42
+.lake/build/bin/theseus --trace examples/default_cells.cpp # first write and empty list
 .lake/build/bin/theseus examples/local_identity.cpp # ok 42
 .lake/build/bin/theseus examples/self_reference.cpp # ok 42
 .lake/build/bin/theseus examples/retained_address.cpp # ok 42

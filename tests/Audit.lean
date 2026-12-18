@@ -1,3 +1,4 @@
+import Theseus.DefaultLifetime
 import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
@@ -311,3 +312,17 @@ open Theseus
 #print axioms placement_default
 #print axioms Examples.defaultPlacement42
 #print axioms Examples.defaultPlacementUB
+#print axioms Memory.reserveLocal_block
+#print axioms Memory.vacuousLocal
+#print axioms Memory.reserveLocalArray_spec
+#print axioms Memory.reserveLocalArray_lookup
+#print axioms Memory.reserveLocalArray_before
+#print axioms Memory.fillScalarTail_auto
+#print axioms Memory.indeterminateArray_of_cells
+#print axioms Memory.reserveLocalArray_default
+#print axioms localScalarArray_iff
+#print axioms defaultDeclaration_iff
+#print axioms scalarTail_iff
+#print axioms DefaultDeclaration.completes
+#print axioms Examples.vacuousCells42
+#print axioms Examples.vacuousNeighbor

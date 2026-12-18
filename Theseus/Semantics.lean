@@ -1,4 +1,5 @@
 import Theseus.Placement
+import Theseus.DefaultDeclaration
 import Theseus.Rollback
 import Theseus.NewArray
 import Theseus.ArrayDeclaration
@@ -145,8 +146,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | block : Step p mode (.live (.exec (.block ss) :: k) vs m)
       (.live (ss.map Instr.exec ++ .leave :: k) vs m.enter)
   | decl : Declaration x k vs m e t → Step p mode (.live (.exec (.decl x e) :: k) vs m) t
-  | uninit : Step p mode (.live (.exec (.uninit i x) :: k) vs m)
-      (uninitialized i x k vs m)
+  | uninit : DefaultDeclaration i x k vs m t →
+      Step p mode (.live (.exec (.uninit i x) :: k) vs m) t
   | arrayDecl : ArrayDeclaration p x e k vs m t →
       Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m) t
   | unionDecl : UnionDeclaration i x fields init k vs m t →
@@ -324,8 +325,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | copyRowsDone : Step p mode (.live (.copyRows i dst src j 0 ctor :: k) vs m) (.live k vs (m.finishRows dst))
   | storeItem : Step p mode (.live (.storeItem i a :: k) vs m)
       (Theseus.storeItem i a k vs m)
-  | fillTail : Step p mode (.live (.fillTail i a n ty :: k) vs m)
-      (Theseus.fillTail i a n ty k vs m)
+  | fillTail : ScalarTail i a n (zero ty) k vs m t →
+      Step p mode (.live (.fillTail i a n ty :: k) vs m) t
+  | defaultArray : ScalarTail i a 0 .uninit k vs m t →
+      Step p mode (.live (.defaultArray i a :: k) vs m) t
   | copyBegin : Step p mode (.live (.copyBegin i x ctor :: k) vs m)
       (Theseus.copyBegin i x ctor k vs m)
   | copyScalar : Step p mode (.live (.copyNext i dst src j (n+1) none :: k) vs m)

@@ -41,6 +41,9 @@ def verify_record(log, table, covered, total, counts):
         f"{exact:,} differential exact sets",
         f"{len(theorems):,} audited results",
     ]
+    incomplete = sum(map(int, re.findall(r"^Lean incomplete node searches (\d+)$", log, re.MULTILINE)))
+    if incomplete or "incomplete node searches" in summary:
+        metrics.append(f"{incomplete:,} incomplete node searches")
     # A full scripts/check.sh log also contains the CLI inventory. Cargo
     # alone emits no such lines, so check them when present.
     for line in log.splitlines():

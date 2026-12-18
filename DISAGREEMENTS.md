@@ -1898,3 +1898,40 @@ The old CLI excluded 64 of 272 defined cases. All now pass both Lean
 modes. GCC and Clang agreed in 1,088 runs with the same optimization
 levels and `-std=c++20 -pedantic-errors`. The D55 command replays the
 expanded property and its 20 separate diagnostics.
+
+## D57 · Completion could overwrite a live automatic array
+
+This is a model invariant defect found by an unseeded Lean probe.
+At `81dbc00`, the following sequence returned zero. The final fill
+was accepted after an ordinary write to a completed array.
+
+```lean
+import Theseus.Memory
+open Theseus in
+def repeated : Except Fault Value := do
+  let m ← ({} : Memory).array "a" 2 [] .uninit (some .int)
+  let .loc a ← m.lookup "a" | throw (.unsupported "missing")
+  let mid ← m.beginArray a (.array .int 2)
+  let live ← mid.fillScalarTail a 0 .uninit
+  let written ← live.write (.loc a) (.num 42)
+  let again ← written.fillScalarTail a 0 (.num 0)
+  again.load (.loc a)
+```
+
+No well-formed source is known to schedule this second completion.
+N4861 [[dcl.init]/7](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#7)
+and [[basic.life]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1)
+give each cell one lifetime here. The primitive now rejects the second
+request with `invalid scalar array suffix`. The
+[guards](tests/memory.lean) include the first and last cells, an empty
+suffix, and the largest supported abstract bound. `fillScalarTail_auto`
+proves rejection for any subsequent start and fill value in the
+completion state. This result applies to automatic arrays. The separate
+member operation has additional uses during aggregate initialization.
+
+The [defined control](examples/default_cells.cpp) writes one cell above
+the 32-bit range and reads an independently zero-initialized array.
+Both Lean modes and GCC 15.2.0 and Clang 22.1.2 on x86-64 Linux returned
+42 with `-std=c++20 -pedantic-errors -ffp-contract=off` at `-O0` and
+`-O2`. No native test attempts the invalid second operation or reads
+an [indeterminate neighbor](tests/default_neighbor.cpp).

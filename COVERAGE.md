@@ -11,20 +11,20 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 309 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 323 audited results use only standard Lean axioms or none. |
 | Frontend | 454 checks passed, including 122 located rejections. |
-| Storage and numeric properties | 268 memory guards and 110 floating-point guards passed. |
+| Storage and numeric properties | 283 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
-| CLI | 53 single-file examples, a two-unit module example, 103 saved regressions, 11 fuel or trace checks and 207 additional probes passed. |
-| Bounded exploration | 47 Lean guards, 96 CLI checks, 758 differential exact sets and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases passed. All seven non-fixed rules have executable alternatives. |
-| Differential suite | 2,216 generated draws across 50 properties plus 53 fixed cases. Each of 2,269 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 9,076 native executions. GCC used the D20 workaround for 64 optimized runs. |
-| Diagnostics | 151 UB and 8 termination checks ran only in Lean. Fourteen ill-formed programs were checked by the frontend and both native compilers without executing them. |
-| Generator validation | 38 macro checks at 10,000 draws each. 36 regular tests cover all 38 generators at 4,096 generation and 4,096 shrink checks each. Some finite domains have repeated draws. |
+| CLI | 54 single-file examples, a two-unit module example, 104 saved regressions, 12 fuel or trace checks and 207 additional probes passed. |
+| Bounded exploration | 47 Lean guards, 98 CLI checks, 876 differential exact sets and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases passed. The 10 incomplete node searches are counted separately. All seven non-fixed rules have executable alternatives. |
+| Differential suite | 2,280 generated draws across 51 properties plus 53 fixed cases. Each of 2,333 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 9,332 native executions. GCC used the D20 workaround for 64 optimized runs. |
+| Diagnostics | 161 UB and 8 termination checks ran only in Lean. Fourteen ill-formed programs were checked by the frontend and both native compilers without executing them. |
+| Generator validation | 39 macro checks at 10,000 draws each. 37 regular tests cover all 39 generators at 4,096 generation and 4,096 shrink checks each. Some finite domains have repeated draws. |
 | Replays | Saved examples and seeded cases for D7, D10, D11, D13, D14, D16, D23 and D32 pass. [Commands](fuzz/README.md#seeding-and-replay) use seed 20261218 and zero-based indices. |
 | Strict compiler reproducers | Two GCC prefix-increment checks reproduced D1. One Clang module check reproduced D15. The unmodified GCC lifetime campaign and its fixed reproducer exposed D20. A local array campaign and fixed counter reproduced D21. Two strict pairs reproduced Clang temporary cleanup disagreements D26 and D28. The syntax-only check reproduced D35 on both compilers. D39 and D40 reproduced different cleanup orders and missing cleanup. D41 and D42 reproduced opposite results for explicit and conditional prvalues. D44 and D45 reproduced GCC array lifetime disagreements. The parenthesized D28 control and D46–D48 reproduced cleanup, default construction and nested lifetime differences. Two short bounds, an explicit constructor, a missing row effect and duplicate destruction reproduced D50–D52 and the dynamic D21 control. D54 reproduced differing rollback order and a missing temporary destructor. All twenty-eight checks are separate. |
 
-The default Rust run reports 123 passing tests and 66 ignored. The script
-runs 38 ignored generator checks separately. The [strict checks](README.md)
+The default Rust run reports 125 passing tests and 67 ignored. The script
+runs 39 ignored generator checks separately. The [strict checks](README.md)
 retain the language-required answers. The float comparisons add
 `-ffp-contract=off`. The publication property uses `-pthread`. The
 `recursive_zero_initialization` property adds `-fno-lifetime-dse` only
@@ -53,6 +53,7 @@ of the ISO text.
 | Parameterless `int main()`, one translation unit | [return](examples/return.cpp), `fallthrough` | Kernel-checked 42, implicit zero and exact fuel boundary |
 | Initialized locals, shadowing, assignment, references | [reference](examples/reference.cpp), [value](examples/value.cpp) | `reference_alias` and `load_write`. Kernel-checked ASTs and end-to-end CLI regressions produce 82 and 81. |
 | Default-initialized locals and array initialization order | [First writes](examples/late_write.cpp), [earlier elements](examples/array_progress.cpp), `local_initialization` | `scalar_before_lifetime`, `load_initItem`, `localArray42` and `localArrayEarly`. Pointer and reference aliases, rank-one and rank-two arrays, recursion, inferred bounds and prefix cleanup. |
+| Vacuous scalar and array completion | [LP64 cells and zeros](examples/default_cells.cpp), [unwritten neighbor](tests/default_neighbor.cpp), `first_writes` | `defaultDeclaration_iff`, `scalarTail_iff`, `DefaultDeclaration.completes`, `Memory.reserveLocalArray_default`, `Memory.vacuousLocal`, `Memory.fillScalarTail_auto`, `vacuousCells42`, `vacuousNeighbor`. Positive rank-one scalar arrays and scalar locals. |
 | Named scalar and class destinations | [Saving a local address](examples/local_identity.cpp), [self-reference](examples/self_reference.cpp), `inplace_initialization` | `declaration_iff`, `initialization_iff`, `reserveLocal_spec`, `initScalar_spec`, `shadowedInitializerUB` and `scalarCleanup42`. Includes cleanup before unwinding and aliases through reference parameters. |
 | Class and member phases | [Nested destination](tests/inplace_aggregate.cpp), `member_initialization_phases` | `registration_spec`, `beginDestruction_spec`, `endRecord_ended`, `nestedDestination42`. Lifetime and stored contents are separate. Retirement and fresh reservation preserve tombstones. |
 | `int`, `unsigned int`, `long`, `unsigned long`, `bool`, conversions | [integers](examples/integers.cpp), `assignments` | Conversions, wrap, signed division and remainder, bit operations, comparisons, shift errors and signed overflow |
@@ -124,8 +125,8 @@ complete UB detection.
 
 ## Measured Step rules
 
-The default passing harness run exercised **130 of 132 fixed-policy rules**
-in **677,042 transitions**. The `arrayMissing` guard covers a malformed
+The default passing harness run exercised **131 of 133 fixed-policy rules**
+in **682,367 transitions**. The `arrayMissing` guard covers a malformed
 array AST that the frontend cannot produce. It has a direct Lean derivation
 in [Choices.lean](tests/Choices.lean). The lifetime properties
 now exercise the standalone `recordArray` expression through
@@ -145,11 +146,11 @@ again | 2019
 aggregate | 1055
 alloc | 7
 allocateArray | 166
-applyBinary | 26964
-applyUnary | 21121
+applyBinary | 27425
+applyUnary | 21236
 arrayAt | 46
 arrayCopy | 125
-arrayDecl | 245
+arrayDecl | 254
 arrayDone | 692
 arrayFill | 2453
 arrayFor | 11
@@ -157,32 +158,32 @@ arrayIndex | 46
 arrayItem | 717
 arrayMissing | 0
 attachElement | 4781
-attempt | 514
+attempt | 537
 barrier | 7338
 baseCast | 864
 baseInit | 624
 beginCtor | 6430
-binary | 27364
-bind | 384
+binary | 27851
+bind | 399
 bindOuter | 615
-block | 18980
-branch | 5911
+block | 19103
+branch | 5941
 brk | 27
 buildRow | 623
 call | 1456
 callOrder | 0
-cast | 54052
-catchException | 480
-choose | 8900
+cast | 54658
+catchException | 503
+choose | 8975
 cleanup | 106
 commitPlacement | 52
 commitReference | 149
 commitUnion | 158
-cond | 341
+cond | 368
 constDecl | 80
 construct | 4831
 cont | 22
-convert | 54181
+convert | 54777
 convertBase | 864
 copyBegin | 125
 copyClass | 1757
@@ -192,45 +193,46 @@ copyRowsDone | 28
 copyScalar | 874
 copyScalarDone | 57
 ctorOrder | 0
-decl | 5236
+decl | 5317
+defaultArray | 112
 defaultField | 369
 defaultRows | 38
 defaults | 41
 deleteObj | 260
 destroy | 21725
 destroyMembers | 22157
-discard | 10690
-drop | 20099
-endCatch | 436
+discard | 10848
+drop | 20243
+endCatch | 459
 endInt | 35
 endObject | 22148
 endReceiver | 41
 evalField | 15012
-expire | 33795
+expire | 33995
 extended | 224
 fall | 9523
 field | 23444
 fieldDefault | 168
 fieldInit | 13223
-fillTail | 358
-finish | 2269
-fpLit | 138
+fillTail | 367
+finish | 2333
+fpLit | 149
 free | 260
 handler | 20
 heapObject | 122
 initField | 14537
 initList | 13
-initLocal | 4522
+initLocal | 4689
 initModule | 24
 initRow | 388
 initUnit | 48
 interleave | 0
 invoke | 1316
 isConstant | 58
-jump | 8058
-leave | 33805
+jump | 8186
+leave | 34005
 listRows | 80
-lit | 25369
+lit | 25790
 loop | 222
 markExtension | 224
 member | 23452
@@ -245,8 +247,8 @@ placeDefault | 34
 promote | 466
 publish | 11
 publishArray | 33
-push | 870
-raise | 456
+push | 879
+raise | 479
 rangeBegin | 11
 rangeDone | 10
 rangeItem | 30
@@ -255,7 +257,7 @@ recordMember | 323
 register | 7255
 replayCalls | 134
 restoreConstant | 80
-ret | 3583
+ret | 3657
 retVoid | 13
 rethrow | 43
 rightFirst | 0
@@ -263,19 +265,19 @@ rowsDone | 158
 rowsReady | 266
 saveCall | 0
 scalarMember | 79
-seq | 15737
-skip | 4068
+seq | 15935
+skip | 4095
 specialization | 161
 startArray | 155
 storeItem | 451
 terminate | 7
-throwValue | 448
-unary | 21124
-uninit | 105
+throwValue | 471
+unary | 21239
+uninit | 213
 unionAssign | 82
 unionDecl | 97
 unionRead | 139
-unwindCleanup | 2084
+unwindCleanup | 2107
 valueConstruct | 142
-var | 45094
+var | 45511
 virtualCall | 135

@@ -107,6 +107,7 @@ inductive Instr where
   | copyRows (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
   | storeItem (i : Info) (a : Addr)
   | fillTail (i : Info) (a : Addr) (start : Nat) (elem : Ty)
+  | defaultArray (i : Info) (a : Addr)
   | copyBegin (i : Info) (p : Param) (ctor : Option String)
   | copyNext (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
   | startRows (i : Info) (a : Addr) (n : Nat) (init : Option (List Expr × Option Expr))
@@ -183,21 +184,27 @@ def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   | .record _ => m.bind x.id true v
   | _ => m.bind x.id false v (some x.ty)
 
-/-- [dcl.init] Default initialization of an automatic scalar gives it
-    storage but performs no store of a value. The same applies per cell. -/
-def defaultLocal (m : Memory) (x : Param) : Checked Memory := do
-  if x.isRef then throw (.unsupported "missing reference initializer")
-  match x.ty with
-  | .record .. | .array (.record ..) _ | .array (.array ..) _ | .void =>
-    throw (.unsupported "expected scalar storage")
-  | .array t n => m.array x.id n [] .uninit (some t)
-  | .int =>
-    let (m, a) ← m.reserveLocal x
-    m.initScalar a .uninit
-  | t => m.bind x.id false .uninit (some t)
+/-- A complete local array requires a positive bound. Rows and records
+    have separate construction plans. -/
+def localScalarArray : Ty → Option (Ty × Nat)
+  | .array t n => if Memory.scalarElement t && 0 < n then some (t, n) else none
+  | _ => none
 
+/-- [dcl.init]/7. No user code intervenes between the reservation
+    and vacuous completion of a scalar or a row of scalar cells. -/
 def uninitialized (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do return .live k vs (← defaultLocal m x)
+  if x.isRef then checked i (.error (.unsupported "missing reference initializer"))
+  else if Memory.scalarElement x.ty then
+    match m.reserveLocal x with
+    | .error f => checked i (.error f)
+    | .ok (mid, a) => .live (.initLocal i x a :: k) (.uninit :: vs) mid
+  else
+    match localScalarArray x.ty with
+    | none => checked i (.error (.unsupported "expected scalar storage"))
+    | some (t, n) =>
+      match m.reserveLocalArray x.id t n with
+      | .error f => checked i (.error f)
+      | .ok (mid, a) => .live (.defaultArray i a :: k) vs mid
 
 /-- Stop at the first scope exit and resume the jump only after cleanup.
     A throwing destructor can still transfer control to an enclosing handler
@@ -597,10 +604,10 @@ def scalarItems (i : Info) (a : Addr) (ty : Ty) : Nat → List Expr → Code →
 /-- The name and the initializing loop use the same storage. For a scalar
     array no cell is live yet. Rows and class arrays start with an empty
     completion prefix and are bound to their reserved block. -/
-def scalarReservation (m : Memory) (x : Param) : Checked (Memory × Addr) := do
-  let m ← defaultLocal m x
-  let .loc a ← m.lookup x.id | throw (.unsupported "missing local array")
-  return (← m.beginArray a x.ty, a)
+def scalarReservation (m : Memory) (x : Param) : Checked (Memory × Addr) :=
+  match localScalarArray x.ty with
+  | some (t, n) => m.reserveLocalArray x.id t n
+  | none => .error (.unsupported "expected a local array of scalars")
 
 def aggregateReservation (p : Program) (m : Memory) (x : Param) (t : Ty) (n : Nat) :
     Checked (Memory × Addr) := do
@@ -661,10 +668,11 @@ def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State
     let (v, rest) ← pop vs
     return .live k rest (← m.initItem a v)
 
-def fillTail (i : Info) (a : Addr) (n : Nat) (ty : Ty)
+def finishTail (i : Info) (a : Addr) (n : Nat) (v : Value)
     (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    return .live k vs (← m.fillScalarTail a n (zero ty))
+  match m.fillScalarTail a n v with
+  | .error f => checked i (.error f)
+  | .ok out => .live k vs out
 
 /-- Build the array tree before any user initializer, including when
     default initialization of scalar elements performs no stores. -/

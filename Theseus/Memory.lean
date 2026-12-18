@@ -302,6 +302,15 @@ def reserveLocal (m : Memory) (x : Param) : Except Fault (Memory × Addr) := do
     (scalarDecl := owner)
   return (← m.name x.id a true, a)
 
+/-- [basic.scope.pdecl]/1, [basic.life]/1. Bind the array name before
+    any element initialization. The caller has selected scalar elements.
+    Even a one-element array has no complete scalar declaration authority. -/
+def reserveLocalArray (m : Memory) (id : String) (t : Ty) (n : Nat) :
+    Except Fault (Memory × Addr) := do
+  let (m, a) ← m.reserve .auto n [] .uninit (some t)
+    (phase := .constructing) (scalarPrefix := some 0)
+  return (← m.name id a true, a)
+
 /-- A store in the initializing continuation starts this scalar's lifetime.
     An ordinary assignment has no such authority. -/
 def initScalar (m : Memory) (a : Addr) (v : Value) : Except Fault Memory := do
@@ -681,7 +690,7 @@ def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr :
     throw (.unsupported "invalid array field destination")
   return a
 
-private def scalarElement : Ty → Bool
+def scalarElement : Ty → Bool
   | .void | .record _ | .array .. => false
   | _ => true
 
@@ -724,16 +733,19 @@ def initItem (m : Memory) (a : Addr) (v : Value) : Except Fault Memory :=
         m.write (.loc a) v
       else .error (.unsupported "out-of-order array initialization")
 
-/-- Value-initialize the omitted suffix after completing the explicit prefix.
-    The fill value covers even a large bound without a list of zeros. -/
+/-- Complete the omitted suffix after the explicit prefix. A missing
+    initializer leaves the whole array indeterminate. A list supplies
+    the element type's zero value. Both representations stay sparse. -/
 def fillScalarTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
     Except Fault Memory := do
   let b ← m.storageAt a
-  let dynamic := b.storage == .dynamic true && b.phase == .constructing &&
-    b.scalarPrefix == some start && b.ty.any scalarElement && b.destructor.isNone
-  unless a.index == 0 && (b.storage == .member || b.storage == .auto || dynamic) &&
-      b.elements.isNone && b.fields.isEmpty && start ≤ b.size &&
-      b.scalarPrefix.getD start == start do
+  let progress := decide (b.phase = .constructing ∧ b.scalarPrefix = some start)
+  let ready := match b.storage with
+    | .auto => progress
+    | .member => b.scalarPrefix.getD start == start
+    | .dynamic true => progress && b.ty.any scalarElement && b.destructor.isNone
+    | _ => false
+  unless a.index == 0 && ready && b.elements.isNone && b.fields.isEmpty && start ≤ b.size do
     throw (.unsupported "invalid scalar array suffix")
   let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v, scalarPrefix := none, phase := .live }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
@@ -1696,6 +1708,18 @@ theorem reserveLocal_spec {m m' : Memory} {x : Param} {a : Addr}
     accessFault, cellPhase, List.lookup_cons_self]
   exact ⟨rfl, rfl⟩
 
+theorem reserveLocal_block {m mid : Memory} {x : Param} {a : Addr}
+    (h : m.reserveLocal x = .ok (mid, a)) :
+    ∃ b, mid.blocks[a.block]? = some (some b) ∧ b.size = 1 ∧
+      b.scalarPrefix = none ∧ b.arraySite = none ∧ b.phase = .reserved := by
+  by_cases limit : 2147483648 ≤ m.blocks.size
+  · simp [reserveLocal, reserve, limit] at h
+    contradiction
+  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, name, hs] at h
+  · contradiction
+  cases h
+  simp
+
 /-- Allocation preserves *all* old storage, including tombstones. -/
 theorem reserveLocal_preserves {m m' : Memory} {x : Param} {a : Addr}
     (h : m.reserveLocal x = .ok (m', a)) {j : Nat} (old : j < m.blocks.size) :
@@ -1707,6 +1731,129 @@ theorem reserveLocal_preserves {m m' : Memory} {x : Param} {a : Addr}
   · contradiction
   cases h
   simp [Array.getElem?_push, old, Nat.ne_of_lt old]
+
+/-- A local array receives fresh storage and a single lexical owner.
+    Its initial prefix is empty and its name shadows earlier bindings. -/
+theorem reserveLocalArray_spec {m mid : Memory} {id : String} {t : Ty} {n : Nat} {a : Addr}
+    (h : m.reserveLocalArray id t n = .ok (mid, a)) :
+    a = ⟨m.blocks.size, 0⟩ ∧
+    mid.blocks = m.blocks.push (some {
+      storage := .auto, phase := .constructing, scalarPrefix := some 0,
+      size := n, ty := some t, fill := .uninit, cells := ∅ }) ∧
+    ∃ s rest, m.scopes = s :: rest ∧
+      mid.scopes = {s with names := (id, a) :: s.names, owned := a.block :: s.owned} :: rest := by
+  by_cases limit : 4294967296 ≤ n ∨ 2147483648 ≤ m.blocks.size
+  · simp [reserveLocalArray, reserve, limit] at h
+    contradiction
+  cases hs : m.scopes <;> simp [reserveLocalArray, reserve, limit, name, hs] at h
+  · contradiction
+  cases h
+  exact ⟨rfl, rfl, _, _, rfl, rfl⟩
+
+theorem reserveLocalArray_lookup {m mid : Memory} {id : String} {t : Ty} {n : Nat} {a : Addr}
+    (h : m.reserveLocalArray id t n = .ok (mid, a)) :
+    mid.lookup id = .ok (.loc a) := by
+  obtain ⟨_, _, _, _, _, scopes⟩ := reserveLocalArray_spec h
+  simp [lookup, scopes, List.lookup_cons_self]
+  rfl
+
+/-- [basic.scope.pdecl]/1, [basic.life]/1. The fresh array has a name
+    but no initialized elements. All older storage stays intact. -/
+theorem reserveLocalArray_before {m mid : Memory} {id : String} {t : Ty} {n : Nat} {a : Addr}
+    (nonempty : 0 < m.blocks.size) (h : m.reserveLocalArray id t n = .ok (mid, a)) :
+    mid.phaseAt a.block = some .constructing ∧
+    (∀ j, j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?) ∧
+    ∀ i, i < n → ∀ v,
+      mid.load (.loc ⟨a.block, i⟩) = .error (.ub "array element outside its lifetime") ∧
+      mid.write (.loc ⟨a.block, i⟩) v = .error (.ub "array element outside its lifetime") := by
+  obtain ⟨rfl, fresh, _⟩ := reserveLocalArray_spec h
+  have nz := Nat.ne_of_gt nonempty
+  have present := congrArg (fun bs => bs[m.blocks.size]?) fresh
+  simp at present
+  refine ⟨by simp [phaseAt, nz, present], ?_, ?_⟩
+  · intro j old
+    simp [fresh, Array.getElem?_push, old, Nat.ne_of_lt old]
+  · intro i hi v
+    exact scalar_before_lifetime (a := ⟨m.blocks.size, i⟩) nz present hi rfl (Nat.zero_le i) v
+
+/-- Completing an automatic array requires its exact construction prefix,
+    marks the whole array live and discharges the initialization authority. -/
+theorem fillScalarTail_auto {m out : Memory} {a : Addr} {b : Block} {n : Nat} {v : Value}
+    (present : m.blocks[a.block]? = some (some b)) (localArray : b.storage = .auto)
+    (h : m.fillScalarTail a n v = .ok out) :
+    b.phase = .constructing ∧ b.scalarPrefix = some n ∧ n ≤ b.size ∧
+    out.scopes = m.scopes ∧ out.blocks.size = m.blocks.size ∧
+    (∀ j, j ≠ a.block → out.blocks[j]? = m.blocks[j]?) ∧
+    out.blocks[a.block]? = some (some { b with
+      cells := b.cells.filter (fun i _ => i < n), fill := v, scalarPrefix := none, phase := .live }) ∧
+    ∀ j w, out.fillScalarTail a j w = .error (.unsupported "invalid scalar array suffix") := by
+  by_cases null : a.block = 0
+  · simp [fillScalarTail, storageAt, null] at h
+    contradiction
+  have bound := (Array.getElem?_eq_some_iff.mp present).choose
+  simp [fillScalarTail, storageAt, null, present, localArray, Bind.bind, Except.bind] at h
+  split at h <;> cases h
+  rename_i valid
+  obtain ⟨⟨⟨⟨_, ⟨phase, progress⟩⟩, _⟩, _⟩, count⟩ := valid
+  refine ⟨phase, progress, count, rfl, by simp, ?_, by simp [bound, localArray], ?_⟩
+  · exact fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)
+  · intro j w
+    simp [fillScalarTail, storageAt, null, bound, Bind.bind, Except.bind]
+    rfl
+
+/-- [dcl.init]/7.2–3, [basic.indet]/1–2. Any element can receive its first
+    value without reading the old contents. The write changes neither
+    other elements nor allocation identities or lexical bindings. -/
+structure IndeterminateArray (m : Memory) (a : Addr) (n : Nat) : Prop where
+  read : ∀ i, i < n → m.load (.loc ⟨a.block, i⟩) = .error (.ub "read of indeterminate value")
+  write : ∀ i, i < n → ∀ v, v ≠ .uninit → ∃ out,
+    m.write (.loc ⟨a.block, i⟩) v = .ok out ∧ out.load (.loc ⟨a.block, i⟩) = .ok v ∧
+    out.scopes = m.scopes ∧ out.blocks.size = m.blocks.size ∧
+    (∀ j, j ≠ a.block → out.blocks[j]? = m.blocks[j]?) ∧
+    ∀ j, j < n → j ≠ i → out.load (.loc ⟨a.block, j⟩) = m.load (.loc ⟨a.block, j⟩)
+
+theorem indeterminateArray_of_cells {m : Memory} {a : Addr} {b : Block}
+    (nz : a.block ≠ 0) (present : m.blocks[a.block]? = some (some b))
+    (live : b.phase = .live) (complete : b.scalarPrefix = none)
+    (empty : ∀ i, i < b.size → b.cells.getD i b.fill = .uninit) :
+    IndeterminateArray m a b.size := by
+  constructor
+  · intro i hi
+    simp [load, element, storageAt, nz, present, hi, accessFault, cellPhase, live, complete, empty i hi]
+  · intro i hi v det
+    let out := {m with
+      blocks := m.blocks.setIfInBounds a.block (some {b with cells := b.cells.insert i v})}
+    have store : m.write (.loc ⟨a.block, i⟩) v = .ok out := by
+      simp [write, element, storageAt, nz, present, hi, accessFault, cellPhase, live, complete, out]
+    refine ⟨out, store, load_write store det, rfl, by simp [out], ?_, ?_⟩
+    · exact fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)
+    · intro j hj ne
+      obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp present
+      simp [out, load, element, storageAt, nz, bound, get, hj, accessFault, cellPhase,
+        live, complete, Std.TreeMap.getD_insert, Ne.symm ne]
+
+/-- A fresh local array can always complete default initialization.
+    Completion uses a sparse fill, retains the new binding and touches
+    no neighboring block. No premise assumes a successful fill. -/
+theorem reserveLocalArray_default {m mid : Memory} {id : String} {t : Ty} {n : Nat} {a : Addr}
+    (nonempty : 0 < m.blocks.size) (h : m.reserveLocalArray id t n = .ok (mid, a)) :
+    ∃ out, mid.fillScalarTail a 0 .uninit = .ok out ∧ out.lookup id = .ok (.loc a) ∧
+      out.phaseAt a.block = some .live ∧ out.scopes = mid.scopes ∧
+      out.blocks.size = mid.blocks.size ∧
+      (∀ j, j ≠ a.block → out.blocks[j]? = mid.blocks[j]?) ∧
+      IndeterminateArray out a n := by
+  obtain ⟨rfl, fresh, _⟩ := reserveLocalArray_spec h
+  have nz := Nat.ne_of_gt nonempty
+  have present := congrArg (fun bs => bs[m.blocks.size]?) fresh
+  simp at present
+  obtain ⟨out, done⟩ : ∃ out, mid.fillScalarTail ⟨m.blocks.size, 0⟩ 0 .uninit = .ok out := by
+    simp [fillScalarTail, storageAt, nz, present, Bind.bind, Except.bind, Pure.pure, Except.pure]
+  obtain ⟨_, _, _, scopes, size, other, after, _⟩ := fillScalarTail_auto present rfl done
+  refine ⟨out, done, ?_, by simp [phaseAt, nz, after], scopes, size, other, ?_⟩
+  · simpa [lookup, scopes] using reserveLocalArray_lookup h
+  · exact indeterminateArray_of_cells nz after rfl rfl (by
+      intro i _
+      simp [Std.TreeMap.getD_filter])
 
 /-- [basic.life]/1. Both explicit and vacuous initialization start the
     lifetime and preserve the frame. Only the former supplies a value. -/
@@ -2015,12 +2162,7 @@ theorem fillScalarTail_dynamic {m m' : Memory} {a : Addr} {b : Block} {n : Nat} 
   simp [fillScalarTail, storageAt, null, present, dyn, Bind.bind, Except.bind] at h
   split at h <;> cases h
   rename_i valid
-  obtain ⟨⟨⟨⟨⟨_, storage⟩, _⟩, _⟩, count⟩, _⟩ := valid
-  rcases storage with (bad | bad) | ⟨⟨⟨⟨_, phase⟩, progress⟩, _⟩, _⟩
-  · contradiction
-  · contradiction
-  have constructing : b.phase = .constructing := by
-    cases hp : b.phase <;> simp [hp] at phase ⊢ <;> contradiction
+  obtain ⟨⟨⟨⟨_, ⟨⟨⟨constructing, progress⟩, _⟩, _⟩⟩, _⟩, _⟩, count⟩ := valid
   exact ⟨constructing, progress, count, rfl, by simp [bound, dyn]⟩
 
 /-- The successful new-expression transfers no cells. Its live, deletable

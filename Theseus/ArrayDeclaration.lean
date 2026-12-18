@@ -256,19 +256,9 @@ theorem Memory.beginArray_scopes {m out : Memory} {a : Addr} {t : Ty}
 theorem scalarReservation_lookup {m out : Memory}
     (h : scalarReservation m x = .ok (out, a)) : out.lookup x.id = .ok (.loc a) := by
   unfold scalarReservation at h
-  cases hd : defaultLocal m x <;> simp only [hd, Bind.bind, Except.bind] at h
+  split at h
+  · exact Memory.reserveLocalArray_lookup h
   · contradiction
-  rename_i reserved
-  cases hn : reserved.lookup x.id <;> simp only [hn] at h
-  · contradiction
-  rename_i v
-  cases v <;> try contradiction
-  rename_i addr
-  cases hb : reserved.beginArray addr x.ty <;> simp only [hb] at h
-  · contradiction
-  cases h
-  simp only [Memory.lookup, Memory.beginArray_scopes hb]
-  exact hn
 
 theorem aggregateReservation_lookup {m out : Memory}
     (h : aggregateReservation p m x t n = .ok (out, a)) : out.lookup x.id = .ok (.loc a) := by

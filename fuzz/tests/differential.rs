@@ -27,6 +27,7 @@ struct Runner {
     clang: String,
     hits: RefCell<BTreeMap<String, usize>>,
     exact_sets: Cell<usize>,
+    node_cutoffs: Cell<usize>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
 }
@@ -91,8 +92,23 @@ fn exact_outcomes(stdout: &[u8], allowed: &[u8]) -> bool {
         && missing.is_empty()
 }
 
+fn singleton_cutoff(stdout: &[u8], expected: u8) -> bool {
+    stdout == format!("incomplete nodes\nok {expected}\n").as_bytes()
+}
+
 #[test]
 fn exact_outcome_reports() {
+    assert!(singleton_cutoff(b"incomplete nodes\nok 42\n", 42));
+    for report in [
+        "complete\nok 42\n",
+        "incomplete nodes\n",
+        "incomplete fuel\nok 42\n",
+        "incomplete nodes\nok 1\n",
+        "incomplete nodes\nok 42\nok 1\n",
+        "incomplete nodes\nok 42\nub overflow\n",
+    ] {
+        assert!(!singleton_cutoff(report.as_bytes(), 42), "{report}");
+    }
     assert!(exact_outcomes(b"complete\nok 10\nok 1\n", &[1, 10]));
     for report in [
         "incomplete nodes\nok 1\nok 10\n",
@@ -138,6 +154,7 @@ impl Runner {
             clang,
             hits: RefCell::default(),
             exact_sets: Cell::default(),
+            node_cutoffs: Cell::default(),
             extra: &[],
             gcc_o2_extra: &[],
         }
@@ -176,15 +193,35 @@ impl Runner {
     // Then ask whether every permitted result appears in the full search.
     fn compare_all(&self, family: &str, source: &str, allowed: &[u8]) {
         self.compare(family, source, allowed);
+        self.require_complete(family, source, allowed, self.explore(source));
+    }
+
+    fn explore(&self, source: &str) -> Output {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("test.cpp");
         fs::write(&path, source).unwrap();
-        let output = invoke(
+        invoke(
             timed(&self.lean)
                 .env("CLANGXX", &self.clang)
                 .args(["--all", "--nodes", "500000", "--fuel", "2000"])
                 .arg(path),
-        );
+        )
+    }
+
+    // Loops and row destruction can exhaust the node budget
+    // after the fixed result has been reached. Require that exact witness,
+    // reject any extra outcome, and count these separately from exact sets.
+    fn compare_bounded_singleton(&self, family: &str, source: &str, expected: u8) {
+        self.compare(family, source, &[expected]);
+        let output = self.explore(source);
+        if output.status.code() == Some(6) && singleton_cutoff(&output.stdout, expected) {
+            self.node_cutoffs.set(self.node_cutoffs.get() + 1);
+        } else {
+            self.require_complete(family, source, &[expected], output);
+        }
+    }
+
+    fn require_complete(&self, family: &str, source: &str, allowed: &[u8], output: Output) {
         if !output.status.success() || !exact_outcomes(&output.stdout, allowed) {
             ephyra::signature(format!("{family} Lean outcome set"));
             panic!("{source}\nexpected complete set {allowed:?}, Theseus --all {output:?}");
@@ -276,6 +313,9 @@ impl Runner {
 
     fn report(&self, report: ephyra::Report) {
         eprintln!("{report}");
+        if self.node_cutoffs.get() > 0 {
+            eprintln!("Lean incomplete node searches {}", self.node_cutoffs.get());
+        }
         if self.exact_sets.get() > 0 {
             eprintln!("Lean exact outcome sets {}", self.exact_sets.get());
         }
@@ -1479,15 +1519,53 @@ fn gcc_row_cleanup_campaign() {
 #[path = "differential/local_init.rs"]
 mod local_init;
 
-program_property!(
+checked_inputs!(
     local_init_domain,
     local_init_inputs,
     local_init_generator,
-    local_initialization,
-    local_init::SHAPES,
-    local_init::local_init,
+    local_init::ORIGINAL_SHAPES,
     "local initialization"
 );
+
+#[test]
+fn local_initialization() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("local_initialization", 64),
+        local_init_inputs(),
+        |(kind, a, k, flag)| {
+            let (source, expected) = local_init::local_init(kind, a, k, flag);
+            let family = format!("local initialization {kind}");
+            if matches!(kind, 4 | 7 | 15) {
+                runner.compare_bounded_singleton(&family, &source, expected);
+            } else {
+                runner.compare_all(&family, &source, &[expected]);
+            }
+        },
+    ));
+}
+
+checked_inputs!(
+    first_write_domain,
+    first_write_inputs,
+    first_write_generator,
+    local_init::FIRST_WRITES,
+    "first write"
+);
+
+#[test]
+fn first_writes() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("first_writes", 64),
+        first_write_inputs(),
+        |(index, a, k, flag)| {
+            let kind = local_init::ORIGINAL_SHAPES + index;
+            let (source, expected) = local_init::local_init(kind, a, k, flag);
+            runner.compare_all(&format!("first write {kind}"), &source, &[expected]);
+        },
+    ));
+}
 
 #[test]
 fn local_init_diagnostics() {

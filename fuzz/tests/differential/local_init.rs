@@ -1,7 +1,10 @@
-// [dcl.init], [dcl.init.aggr]. An address can be taken before a scalar
-// receives its first value. Every read below follows a store, including
-// reads by a later initializer of an earlier array element.
-pub const SHAPES: u8 = 16;
+// N4861 [basic.life]/1, [dcl.init]/7, [basic.indet]/1–2, [dcl.init.aggr].
+// An address can be taken before a scalar receives its first value.
+// Defined cases read only initialized scalars and array elements.
+// Keep the original domain stable for D23's seed and iteration.
+pub const ORIGINAL_SHAPES: u8 = 16;
+pub const SHAPES: u8 = 26;
+pub const FIRST_WRITES: u8 = SHAPES - ORIGINAL_SHAPES;
 
 fn body(code: &str, result: u8) -> (String, u8) {
     (format!("int main() {{ {code} }}"), result)
@@ -227,6 +230,119 @@ int main() {{
                 log as u8,
             )
         }
+        // The high bit distinguishes unsigned long from a 32-bit store.
+        16 => body(
+            &format!(
+                "unsigned long v; unsigned long zero{{}}; unsigned long& r=v;
+  r=4294967296ul+{a}ul;
+  if(zero!=0ul || v<4294967296ul) return 255;
+  return static_cast<int>(v-4294967296ul)+{k}+{b};"
+            ),
+            a + k + b,
+        ),
+        17 => body(
+            &format!(
+                "bool v; bool zero{{}}; bool* p=&v; *p={flag};
+  if(zero) return 255;
+  return v ? {a}+1 : {k}+1;"
+            ),
+            if flag { a + 1 } else { k + 1 },
+        ),
+        18 => {
+            let (ty, suffix) = if flag { ("float", "f") } else { ("double", "") };
+            body(
+                &format!(
+                    "{ty} v; {ty} zero{{}}; {ty}& r=v; r={a}.5{suffix};
+  if(zero!=0) return 255;
+  return static_cast<int>(v*2)+{k};"
+                ),
+                2 * a + 1 + k,
+            )
+        }
+        19 => body(
+            &format!(
+                "int x={a}; int y={k}; int* p; p=&x;
+  try {{ int* p; if({flag}) {{ p=&y; ++*p; }} throw 1; }}
+  catch(int n) {{ *p+=n; }}
+  return p==&x ? x+y : 255;"
+            ),
+            a + k + b + 1,
+        ),
+        // Write through a pointer to one cell. Only the empty-list form
+        // permits inspecting the selected cell and its neighbor beforehand.
+        20..=23 => {
+            let i = (a + k) % 3;
+            let j = (i + 1) % 3;
+            let (ty, zero, write, read, expected) = match kind {
+                20 => (
+                    "unsigned long",
+                    "0ul",
+                    format!("*p=4294967296ul+{a}ul;"),
+                    format!(
+                        "v[{i}]<4294967296ul ? 255 : static_cast<int>(v[{i}]-4294967296ul)+{k}"
+                    ),
+                    a + k,
+                ),
+                21 => (
+                    "bool",
+                    "false",
+                    format!("*p={};", a > k),
+                    format!("v[{i}] ? {a} : {k}"),
+                    a.max(k),
+                ),
+                22 => {
+                    let ty = if a.is_multiple_of(2) {
+                        "float"
+                    } else {
+                        "double"
+                    };
+                    (
+                        ty,
+                        "0",
+                        format!("*p={a}.5;"),
+                        format!("static_cast<int>(v[{i}]*2)+{k}"),
+                        2 * a + 1 + k,
+                    )
+                }
+                23 => (
+                    "int*",
+                    "nullptr",
+                    format!("int x={a}; *p=&x; *v[{i}]+={k};"),
+                    format!("v[{i}]==&x ? x : 255"),
+                    a + k,
+                ),
+                _ => unreachable!(),
+            };
+            let init = if flag {
+                format!("{{}}; if(v[{i}]!={zero} || v[{j}]!={zero}) return 255;")
+            } else {
+                ";".to_string()
+            };
+            body(
+                &format!("{ty} v[3]{init}\n  {ty}* p=&v[{i}]; {write} return {read};"),
+                expected,
+            )
+        }
+        // After unwinding, the handler must see the outer binding. Only
+        // the indicated cell of each shadowing array has been written.
+        24 => body(
+            &format!(
+                "unsigned long v[2]; v[{b}]={a}ul;
+  try {{ unsigned long v[2]; v[{b}]={k}ul; throw static_cast<int>(v[{b}]); }}
+  catch(int n) {{ v[{b}]+=n; }}
+  return static_cast<int>(v[{b}]);"
+            ),
+            a + k,
+        ),
+        25 => body(
+            &format!(
+                "unsigned v[2]; unsigned n;
+  try {{ unsigned v[2]; v[{b}]={k}u; throw static_cast<int>(v[{b}]); }}
+  catch(int code) {{ unsigned n; n=code; v[{b}]=n; }}
+  n={a}u; return static_cast<int>(v[{b}]+n);"
+            ),
+            a + k,
+        ),
         _ => unreachable!(),
     }
 }
@@ -255,6 +371,20 @@ pub fn invalid() -> Vec<(String, &'static str)> {
         (
             "struct E{int n;}; int main(){E v[2]{{v[1].n},{3}};return v[0].n;}".into(),
             early,
+        ),
+        (main("unsigned long n; return n==0ul;"), "indeterminate"),
+        (main("bool n; return n ? 1 : 0;"), "indeterminate"),
+        (main("float n; return static_cast<int>(n);"), "indeterminate"),
+        (main("double n; double& r=n; return r==0;"), "indeterminate"),
+        (main("unsigned long v[2]; v[0]=7; return v[1]==0;"), "indeterminate"),
+        (main("bool v[2]; v[1]=false; return v[0];"), "indeterminate"),
+        (main("float v[2]; v[0]=1; return v[1]==0;"), "indeterminate"),
+        (main("double v[2]; double* p=&v[1]; return *p==0;"), "indeterminate"),
+        (main("int* v[2]; v[1]=nullptr; return v[0]==nullptr;"), "indeterminate"),
+        (
+            main("unsigned long v[2]; try { unsigned long v[2]; v[0]=1; throw 1; }
+  catch(int) {} return v[0]==1;"),
+            "indeterminate",
         ),
     ]
 }

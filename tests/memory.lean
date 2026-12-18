@@ -1,3 +1,4 @@
+import Theseus.DefaultDeclaration
 import Theseus.ArrayDeclaration
 import Theseus.Unions
 
@@ -1396,3 +1397,55 @@ private def sample (n : Nat) : Except Fault Bool := do
     (out.leave.endException x).phaseAt a.block == some .ended : Except Fault Bool).toOption == some true
 
 end DynamicStorageTests
+
+namespace DefaultStorageTests
+
+private def sample (n : Nat) : Except Fault Bool := do
+  let old ← ({} : Memory).bind "a" false (.num 7)
+  let (mid, a) ← old.enter.reserveLocalArray "a" .int n
+  let last := {a with index := n-1}
+  unless (← mid.lookup "a") == .loc a && mid.phaseAt a.block == some .constructing &&
+      MemoryTests.unsupported (mid.fillScalarTail a 1 .uninit) do return false
+  let .error (.ub "array element outside its lifetime") := mid.load (.loc last) | return false
+  let out ← mid.fillScalarTail a 0 .uninit
+  let .error (.ub "read of indeterminate value") := out.load (.loc last) | return false
+  let written ← out.write (.loc last) (.num 42)
+  unless n == 1 || MemoryTests.ub (written.load (.loc a)) do return false
+  return out.phaseAt a.block == some .live && (← written.load (.loc last)) == .num 42 &&
+    MemoryTests.unsupported (written.fillScalarTail a 0 (.num 0)) &&
+    MemoryTests.unsupported (out.fillScalarTail a n .uninit) &&
+    (← written.leave.load (← written.leave.lookup "a")) == .num 7 &&
+    MemoryTests.ub (written.leave.load (.loc last))
+
+#guard (sample 1).toOption == some true
+#guard (sample 4).toOption == some true
+#guard (sample (2^32-1)).toOption == some true
+#guard MemoryTests.unsupported (({} : Memory).reserveLocalArray "a" .int (2^32))
+#guard MemoryTests.unsupported (({scopes := []} : Memory).reserveLocalArray "a" .int 2)
+
+private def start (ty : Ty) (ref := false) (m : Memory := {}) : State :=
+  uninitialized ⟨ty, .lvalue, "test"⟩ ⟨"x", ty, ref⟩ [.drop] [.num 9] m
+
+private def rejected (s : State) : Bool :=
+  match s with
+  | .final (.fault (.unsupported _)) => true
+  | _ => false
+
+#guard rejected (start .int true)
+#guard rejected (start .void)
+#guard rejected (start (.record "C"))
+#guard rejected (start (.array .int 0))
+#guard rejected (start (.array .void 2))
+#guard rejected (start (.array (.array .int 2) 2))
+#guard rejected (start .bool false {scopes := []})
+#guard rejected (start (.array .float32 2) false {scopes := []})
+#guard match start (.ptr .int) with
+  | .live [.initLocal _ x a, .drop] [.uninit, .num 9] m =>
+    m.phaseAt a.block == some .reserved && (m.lookup x.id).toOption == some (.loc a)
+  | _ => false
+#guard match start (.array .ulong 4) with
+  | .live [.defaultArray _ a, .drop] [.num 9] m =>
+    m.phaseAt a.block == some .constructing && (m.lookup "x").toOption == some (.loc a)
+  | _ => false
+
+end DefaultStorageTests

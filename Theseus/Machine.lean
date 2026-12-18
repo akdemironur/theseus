@@ -175,7 +175,8 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     ("copyRow", copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
   | .copyRows _ dst _ _ 0 _ => ("copyRowsDone", .live k vs (m.finishRows dst))
   | .storeItem i a => ("storeItem", storeItem i a k vs m)
-  | .fillTail i a n ty => ("fillTail", fillTail i a n ty k vs m)
+  | .fillTail i a n ty => ("fillTail", finishTail i a n (zero ty) k vs m)
+  | .defaultArray i a => ("defaultArray", finishTail i a 0 .uninit k vs m)
   | .copyBegin i x ctor => ("copyBegin", copyBegin i x ctor k vs m)
   | .copyNext _ dst _ _ 0 none => ("copyScalarDone", .live k vs (m.markLive dst))
   | .copyNext i dst _ _ 0 (some _) =>
@@ -403,6 +404,7 @@ private theorem dispatch_sound :
     case unionAssign => exact .unionAssign (unionPlan_iff.mpr rfl)
     case arrayDecl => exact .arrayDecl (arrayDeclaration_iff.mpr rfl)
     case decl => exact .decl (declaration_iff.mpr rfl)
+    case uninit => exact .uninit (defaultDeclaration_iff.mpr rfl)
     case publish => exact .publish (MP.eval_sound _ true)
     case ret e => cases e <;> constructor!
     all_goals constructor
@@ -419,6 +421,8 @@ private theorem dispatch_sound :
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
+  case fillTail => exact .fillTail (scalarTail_iff.mpr rfl)
+  case defaultArray => exact .defaultArray (scalarTail_iff.mpr rfl)
   case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
@@ -491,6 +495,9 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case commitUnion h => cases unionCommit_iff.mp h; exact ⟨_, rfl⟩
   case arrayDecl h => cases arrayDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
+  case uninit h => cases defaultDeclaration_iff.mp h; exact ⟨_, rfl⟩
+  case fillTail h => cases scalarTail_iff.mp h; exact ⟨_, rfl⟩
+  case defaultArray h => cases scalarTail_iff.mp h; exact ⟨_, rfl⟩
   case place h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case placeDefault h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩

@@ -104,6 +104,15 @@ identity. Dereferencing or deleting it is diagnosed as UB.
 
 In [the delayed write example](../examples/late_write.cpp), binding
 references to the output, pointer and array does not read any value.
+All supported local scalars first reserve a named slot. A rank-one
+scalar array starts with a named block and an empty completed prefix.
+The next step completes vacuous initialization for the entire declaration
+without evaluating any expression. In [this example](../examples/default_cells.cpp)
+the assignment through `p` changes only one cell, while `zeros[2]{}`
+supplies zeros to both its cells. An [untouched neighbor](../tests/default_neighbor.cpp)
+still has no determinate value. Repeating the suffix operation on a live
+automatic array is rejected, including for a suffix of length zero.
+
 The default-initialized cells are live. Reading one before the first
 write yields an indeterminate-value fault. In [the braced](../examples/array_progress.cpp) and [parenthesized](../examples/paren_array.cpp) examples,
 the local name denotes the new array throughout its initialization.
@@ -534,6 +543,10 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `arrayDeclaration_iff`, `arrayPreparation_iff`, `arrayRoute_iff` | Direct and temporary scopes, bounds checks and row selection match the executable setup in both directions. |
 | `ArrayDeclaration.bound`, `Memory.beginArray_scopes` | A successful start binds the array before element evaluation. Preparing nested rows preserves the lexical scopes. |
 | `ScalarItems.ordered` | Each explicit clause precedes the store to its own index. The suffix fill starts at the next index and preserves the continuation. |
+| `defaultDeclaration_iff`, `scalarTail_iff` | Reservation and completion agree with their separate rules on success, malformed inputs and memory errors. |
+| `DefaultDeclaration.completes`, `Memory.vacuousLocal` | From a successful reservation and a nonempty initial block table, two steps give a fresh, named live object. Prior storage is preserved. Every cell permits a first write. |
+| `Memory.reserveLocalArray_before`, `Memory.reserveLocalArray_default` | A future cell rejects access, a completed cell rejects indeterminate reads, and its first write leaves neighboring cells unchanged. |
+| `Memory.fillScalarTail_auto` | The prefix must match the requested start. Completion of an automatic array consumes that permission. |
 | `Memory.reserveLocal_spec` | A new non-null slot is named and addressable, and rejects reads and assignments. |
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |

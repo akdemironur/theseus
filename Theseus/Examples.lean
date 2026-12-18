@@ -351,6 +351,24 @@ theorem localArrayEarly : OutcomeOf (localArray true)
     (.fault (.ub "example: array element outside its lifetime")) :=
   initial_sound (fuel := 96) (by decide +kernel)
 
+/-- One cell can be written without supplying any value to its sibling.
+    Default initialization and the first assignment are separate actions. -/
+def vacuousCells (neighbor : Bool) : Program :=
+  let ty := Ty.array .int 2
+  let arr := {locInfo with ty}
+  let cell := fun j => Expr.arrayAt locInfo (.var arr "a") (literal j)
+  programWith [
+    .uninit arr ⟨"a", ty, false⟩,
+    .eval (.binary locInfo "=" (cell 0) (literal 42)),
+    .ret (some (.cast intInfo "LValueToRValue" (cell (if neighbor then 1 else 0))))]
+
+theorem vacuousCells42 : OutcomeOf (vacuousCells false) (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem vacuousNeighbor : OutcomeOf (vacuousCells true)
+    (.fault (.ub "example: read of indeterminate value")) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
 /-- [basic.scope.pdecl]/1. The inner x already hides the live outer x.
     Its allocated storage does not yet supply a value. -/
 def shadowedInitializer : Program :=
