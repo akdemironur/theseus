@@ -282,7 +282,9 @@ one explicit row. Other forms can have an empty or zero outer extent.
 Only the immediate initializer of `new[]` accepts those bounds. Each
 inner bound must agree with the result pointer's row type. The reader
 keeps the runtime count, explicit rows and repeated initializer separate.
-The count is evaluated once, before the row initializers. Plain
+The count is evaluated once, before the row initializers. For a
+[fixed zero outer bound](../examples/empty_rows.cpp), Clang can leave
+out the row filler entirely. No row initializer is needed in this case. Plain
 `new int[n][3]` leaves the scalar elements indeterminate, while a
 trailing `()` or `{}` requests zero-initialization. An omitted source
 bound in `new int[][3]{{2}}` uses the count inferred by Clang.

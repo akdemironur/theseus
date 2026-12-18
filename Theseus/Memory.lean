@@ -788,7 +788,7 @@ private def schedule (s : Scope) (a : Addr) (name : String) : Scope :=
     exits := (name, .loc a) :: s.exits.filter (·.2 != .loc a) }
 
 /-- Automatic arrays keep their lexical cleanup and members stay with their
-    parent. A completed new[] transfers its identity into dynamic storage. -/
+    parent. A completed new[] no longer needs lexical rollback. -/
 def finishArray (m : Memory) (arr : Value) : Except Fault (Memory × Value) := do
   let (a, b, dynamic, xs) ← m.building arr
   unless b.pending.isNone && xs.size == b.size do

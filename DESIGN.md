@@ -587,6 +587,21 @@ The kernel checks both [dynamic suffix initialization](Theseus/Examples.lean)
 and lifetime extension of a materialized scalar array. See D21 and D22
 in [the investigation log](DISAGREEMENTS.md).
 
+### Does an array of zero rows need a filler?
+
+No element is initialized for a valid zero outer bound under N4861
+[[expr.new]/9](https://timsong-cpp.github.io/cppwp/n4861/expr.new#9).
+Clang can omit the entire row filler in [this case](examples/empty_rows.cpp).
+Manufacturing an initializer would introduce a fictitious first element.
+Following the typed AST decision above, we keep the optional expression.
+`CompositeStart.empty` goes from a successful reservation directly to
+the completion instruction. For a positive bound, `ArrayRoute` shares
+the row and element rules with local declarations. A missing class row
+initializer still fails there. `compositeStart_iff` proves both directions
+after the shared reservation primitive. `Examples.emptyRows42` checks
+the subsequent publication and deletion. This does not license zero
+bounds on automatic arrays or relax translation-time constructor checks.
+
 ## What can run before an array bound fails?
 
 In [the scalar example](examples/heap_prefix.cpp), `n++` yields three

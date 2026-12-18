@@ -433,11 +433,13 @@ The [four strict comparisons](../DISAGREEMENTS.md#d46--an-omitted-class-element-
 stay separate from the generated inputs.
 
 The [dynamic array generator](tests/differential/dynamic_arrays.rs)
-varies 18 shapes, the initializer form, the bound and the values.
+varies 19 shapes, the initializer form, the bound and the values.
 The bound counts outer elements. Logs distinguish normal deletion,
 failure in an explicit element, and failure in an omitted suffix.
 A scalar input can throw during the second initializer. Empty arrays
-are deleted without a read. The native property uses small valid
+are deleted without a read. A throwing constructor guards against
+accidental initialization of a zero-length outer array of rank two to
+four. The native property uses small valid
 bounds. [Five strict reductions](../DISAGREEMENTS.md#d50--an-invalid-length-precedes-the-initializer)
 cover the compiler disagreements separately. Negative bounds stay in Lean.
 

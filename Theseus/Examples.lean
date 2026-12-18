@@ -802,4 +802,19 @@ set_option maxRecDepth 16384 in
 theorem heapPrefix42 : OutcomeOf heapPrefix (.normal 42) :=
   initial_sound (fuel := 144) (by decide +kernel)
 
+/-- A fixed zero extent needs no initializer for the missing first row.
+    The result still denotes a live allocation that can be deleted. -/
+def emptyRows : Program :=
+  let row := Ty.array (.record "E") 2
+  let ptr := {intInfo with ty := .ptr row}
+  let arr := {intInfo with ty := .array row 0}
+  let init := Expr.recordArray arr [] none
+  let e := Expr.newObj ptr (some (literal 0)) (some init)
+  programWith [
+    .eval (.deleteObj {intInfo with ty := .void} true e),
+    .ret (some (literal 42))] [{name := "E", fields := []}]
+
+theorem emptyRows42 : OutcomeOf emptyRows (.normal 42) :=
+  initial_sound (fuel := 48) (by decide +kernel)
+
 end Theseus.Examples

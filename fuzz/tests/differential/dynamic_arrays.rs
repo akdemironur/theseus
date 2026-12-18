@@ -1,7 +1,7 @@
 // N4861 [expr.new]/9,22–25, [dcl.init]/17.5 (CWG 2708), [dcl.init.aggr],
 // [except.ctor] and [expr.delete]. The runtime bound counts complete rows.
 // All valid allocations are small. There is no read from an empty array.
-pub const SHAPES: u8 = 18;
+pub const SHAPES: u8 = 19;
 const NEXT: &str = "int next(int& i) { return i++; }";
 const TAG: &str = "struct J { int* p; int id; ~J() { *p *= 2; *p += id; } };";
 
@@ -223,6 +223,23 @@ pub fn dynamic_arrays(kind: u8, a: u8, k: u8, parens: bool) -> (String, u8) {
   return log+{a};"
                 ),
                 reverse + a,
+            )
+        }
+        // Clang can omit the row filler for a braced, constant zero bound.
+        // Neither that form nor the runtime control constructs a leaf.
+        18 => {
+            let bound = if a.is_multiple_of(2) { "0" } else { "n" };
+            let rows = ["[2]", "[2][3]", "[2][3][1]"][usize::from(k % 3)];
+            let list = init("");
+            run(
+                "struct E { E() { throw 7; } };",
+                0,
+                format!(
+                    "try {{ auto v=new E[{bound}]{rows}{list}; delete[] v; }}
+  catch (int) {{ return 255; }}
+  return {a}+{x};"
+                ),
+                a + x,
             )
         }
         _ => unreachable!(),

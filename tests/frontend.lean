@@ -619,6 +619,8 @@ private def localCases : List (String × Int) := [
   ("int main(){int x=42;int *v[]{&x,v[0]};return *v[1];}", 42),
   ("int main(){int a[]{42,(a)[0]};return a[1];}", 42),
   ("constexpr int f(){int x;x=42;return x;}int main(){constexpr int v=f();return v;}", 42),
+  ("constexpr int f(int n){auto p=new int[n](42); int r=p[0]; delete[] p; return r;}" ++
+    "int main(){constexpr int x=f(1);return x;}", 42),
   ("constexpr int f(){int a[2]{20,a[0]+2};return a[1]+a[0];}int main(){constexpr int v=f();return v;}", 42),
   ("int main(){int x;int* p;int** q;q=&p;*q=&x;**q=42;return x;}", 42),
   ("int main(){bool b;unsigned int n;long x;unsigned long y;float f;double d;" ++

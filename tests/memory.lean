@@ -1237,6 +1237,25 @@ private def make := Expr.construct (entry (.record "C")) "" []
   | .live [.arrayNext _ a 2 [_] (some _), .drop] [] m => (m.lookup "x").toOption == some a
   | _ => false
 
+private def dynamicRows (n : Int) (fill : Option Expr := none) : State :=
+  let i := entry (.array (.array (.record "C") 2) 0)
+  startArray i [] fill [.drop] (reserveComposite program i true [] [.num n, .num 9] {})
+
+private def noRow (fill : Option Expr) : Bool :=
+  match dynamicRows 0 fill with
+  | .live [.arrayNext _ (.loc a) 0 [] none, .drop] [.num 9] m =>
+    m.phaseAt a.block == some .constructing &&
+    match m.finishArray (.loc a) with
+    | .ok (out, .ptr b) => a == b && out.leave.phaseAt a.block == some .live &&
+      (out.leave.finishDestruction (.loc b)).phaseAt a.block == some .ended
+    | _ => false
+  | _ => false
+
+#guard noRow none
+#guard noRow (some make)
+#guard error (dynamicRows 1) "missing class initializer"
+#guard error (dynamicRows (-1)) "throwing array allocation"
+
 end ArrayTests
 
 namespace DynamicStorageTests

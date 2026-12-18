@@ -16,7 +16,7 @@ EXAMPLES = {
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
-    "heap_prefix": 42, "paren_aggregate": 42, "paren_array": 42,
+    "empty_rows": 42, "heap_prefix": 42, "paren_aggregate": 42, "paren_array": 42,
     "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
     "argument_conversion": 6, "standard_array": 42, "publication": 42,
     "whole_array_equality": 0, "argument_order": 1, "nested_calls": 27, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -162,6 +162,9 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    empty = check("examples/empty_rows.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert empty.count("rule startArray") == empty.count("rule arrayDone") == empty.count("rule free") == 1
+    assert not {"rule beginCtor", "rule buildRows", "rule arrayItem", "rule arrayFill"} & set(empty)
     heap = check("examples/heap_prefix.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert heap.count("rule newArray") == heap.count("rule allocateArray") == 1
     assert heap.count("rule storeItem") == 2

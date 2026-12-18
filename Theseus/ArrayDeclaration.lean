@@ -35,30 +35,30 @@ theorem ScalarItems.ordered (h : ScalarItems i a t n xs k code) :
       ← Nat.add_assoc, Nat.add_right_comm _ 1]
     rfl
 
-/-- Once the name is bound, record construction and row setup share
+/-- After reservation, record construction and row setup share
     the same complete array identity. Default scalar rows are distinct
     from a list with an implicit value-initialized tail. -/
-inductive ArrayRoute (loc i : Info) (x : Param) (t : Ty) (n : Nat) (a : Addr)
+inductive ArrayRoute (loc i : Info) (t : Ty) (n : Nat) (a : Addr)
     (k : Code) (vs : Stack) (m : Memory) : List Expr → Option Expr → State → Prop where
-  | records : arrayType t = false → ArrayRoute loc i x t n a k vs m xs fill
+  | records : arrayType t = false → ArrayRoute loc i t n a k vs m xs fill
       (.live (.arrayNext i (.loc a) n xs fill :: k) vs m)
   | vacuous : arrayType t = true → (∀ name, t.arrayShape.1 ≠ .record name) →
-      ArrayRoute loc i x t n a k vs m [] none (.live (.startRows i a n none :: k) vs m)
+      ArrayRoute loc i t n a k vs m [] none (.live (.startRows i a n none :: k) vs m)
   | missing : arrayType t = true → t.arrayShape.1 = .record name →
-      ArrayRoute loc i x t n a k vs m [] none
+      ArrayRoute loc i t n a k vs m [] none
         (checked loc (.error (.unsupported "missing class initializer")))
-  | rows : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a x.ty = .ok m' →
-      ArrayRoute loc i x t n a k vs m xs fill
+  | rows : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a (.array t n) = .ok m' →
+      ArrayRoute loc i t n a k vs m xs fill
         (.live (.startRows i a n (some (xs, fill)) :: k) vs m')
-  | failure : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a x.ty = .error f →
-      ArrayRoute loc i x t n a k vs m xs fill (checked loc (.error f))
+  | failure : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a (.array t n) = .error f →
+      ArrayRoute loc i t n a k vs m xs fill (checked loc (.error f))
 
 private theorem supplied_iff {xs : List Expr} {fill : Option Expr} :
     (xs.isEmpty && fill.isNone) = false ↔ xs ≠ [] ∨ fill ≠ none := by
   cases xs <;> cases fill <;> simp
 
-theorem arrayRoute_iff : ArrayRoute loc i x t n a k vs m xs fill out ↔
-    routeArray loc i x t n a xs fill k vs m = out := by
+theorem arrayRoute_iff : ArrayRoute loc i t n a k vs m xs fill out ↔
+    routeArray loc i t n a xs fill k vs m = out := by
   constructor
   · intro h
     cases h with
@@ -73,12 +73,36 @@ theorem arrayRoute_iff : ArrayRoute loc i x t n a k vs m xs fill out ↔
     cases ht : arrayType t <;> simp only [routeArray, ht, Bool.false_eq_true, ite_false, ite_true]
     · exact .records ht
     cases hs : xs.isEmpty && fill.isNone
-    · cases hb : m.beginArray a x.ty with
+    · cases hb : m.beginArray a (.array t n) with
       | error => exact .failure ht (supplied_iff.mp hs) hb
       | ok => exact .rows ht (supplied_iff.mp hs) hb
     · simp at hs
       obtain ⟨rfl, rfl⟩ := hs
       cases he : t.arrayShape.1 <;> first | exact .missing ht he | exact .vacuous ht (by simp [he])
+
+/-- N4861 [expr.new]/9. A valid zero bound still requires allocation.
+    Even when a filler is present no subobject is initialized. For a
+    nonempty array use the same element rules as a declaration. -/
+inductive CompositeStart (i : Info) (xs : List Expr) (fill : Option Expr) (k : Code) :
+    Checked (Memory × Addr × Ty × Nat × Stack) → State → Prop where
+  | error : CompositeStart i xs fill k (.error f) (checked i (.error f))
+  | empty : CompositeStart i xs fill k (.ok (m, a, t, 0, vs))
+      (.live (.arrayNext i (.loc a) 0 [] none :: k) vs m)
+  | nonempty : ArrayRoute i i t (n+1) a k vs m xs fill out →
+      CompositeStart i xs fill k (.ok (m, a, t, n+1, vs)) out
+
+theorem compositeStart_iff : CompositeStart i xs fill k r out ↔
+    startArray i xs fill k r = out := by
+  constructor
+  · intro h
+    cases h with
+    | error | empty => rfl
+    | nonempty h => exact arrayRoute_iff.mp h
+  · rintro rfl
+    rcases r with f | ⟨m, a, t, _ | n, vs⟩
+    · exact .error
+    · exact .empty
+    · exact .nonempty (arrayRoute_iff.mpr rfl)
 
 /-- N4861 [dcl.init]/17.5 and [dcl.init.aggr]. Bounds are checked before
     reservation. Neither a failed reservation nor excess clauses schedule
@@ -91,7 +115,7 @@ inductive ArrayPreparation (p : Program) (x : Param) (loc : Info) (t : Ty) (n : 
   | scalarError : xs.length ≤ n → scalarReservation m x = .error f →
       ArrayPreparation p x loc t n k vs m (.initList i xs) (checked loc (.error f))
   | aggregate : xs.length ≤ n → aggregateReservation p m x t n = .ok (m', a) →
-      ArrayRoute loc i x t n a k vs m' xs fill out →
+      ArrayRoute loc i t n a k vs m' xs fill out →
       ArrayPreparation p x loc t n k vs m (.recordArray i xs fill) out
   | aggregateError : xs.length ≤ n → aggregateReservation p m x t n = .error f →
       ArrayPreparation p x loc t n k vs m (.recordArray i xs fill) (checked loc (.error f))

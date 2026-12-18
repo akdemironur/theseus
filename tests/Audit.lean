@@ -266,3 +266,5 @@ open Theseus
 #print axioms publishArray_iff
 #print axioms Examples.arrayLength42
 #print axioms Examples.heapPrefix42
+#print axioms compositeStart_iff
+#print axioms Examples.emptyRows42

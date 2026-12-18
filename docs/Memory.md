@@ -429,7 +429,8 @@ dynamic one has the same protection during construction. Once all rows
 succeed, the outer allocation leaves the lexical cleanup stack. Its
 dynamic storage and every row and element location stay unchanged. Only a matching `delete[]` of
 the original allocation can release it. A zero runtime bound creates
-a deletable pointer with no accessible rows. A runtime bound smaller than the number of explicit
+a deletable pointer with no accessible rows. The [empty array](../examples/empty_rows.cpp)
+still passes through reservation and completion, even if there is no filler. A runtime bound smaller than the number of explicit
 rows raises a length exception before construction. Ordinary allocation
 is otherwise assumed to succeed within the model's limits. See N4861
 [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and

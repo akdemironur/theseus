@@ -328,8 +328,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live k vs (m.markLive dst))
   | copyClassDone : Step p mode (.live (.copyNext i dst src j 0 (some ctor) :: k) vs m)
       (.live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
-  | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
-      (Theseus.startArray p i dyn xs fill k vs m)
+  | startArray : CompositeStart i xs fill k (reserveComposite p i dyn xs vs m) out →
+      Step p mode (.live (.startArray i dyn xs fill :: k) vs m) out
   | defaultRows : Step p mode (.live (.startRows i a n none :: k) vs m)
       (.live (.buildRows i a 0 n :: .arrayNext i (.loc a) 0 [] none :: k) vs m)
   | listRows : Step p mode (.live (.startRows i a n (some (xs, fill)) :: k) vs m)

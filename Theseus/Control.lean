@@ -616,7 +616,7 @@ def aggregateReservation (p : Program) (m : Memory) (x : Param) (t : Ty) (n : Na
 
 /-- An array of rows needs a structural pass before any initializer.
     Vacuous default initialization of scalar rows performs no stores. -/
-def routeArray (loc i : Info) (x : Param) (t : Ty) (n : Nat) (a : Addr)
+def routeArray (loc i : Info) (t : Ty) (n : Nat) (a : Addr)
     (xs : List Expr) (fill : Option Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
   if arrayType t then
     if xs.isEmpty && fill.isNone then
@@ -624,7 +624,7 @@ def routeArray (loc i : Info) (x : Param) (t : Ty) (n : Nat) (a : Addr)
       | .record _ => checked loc (.error (.unsupported "missing class initializer"))
       | _ => .live (.startRows i a n none :: k) vs m
     else
-      match m.beginArray a x.ty with
+      match m.beginArray a (.array t n) with
       | .error f => checked loc (.error f)
       | .ok m' => .live (.startRows i a n (some (xs, fill)) :: k) vs m'
   else .live (.arrayNext i (.loc a) n xs fill :: k) vs m
@@ -640,7 +640,7 @@ def prepareArray (p : Program) (x : Param) (loc : Info) (t : Ty) (n : Nat)
     if xs.length > n then checked loc (.error (.unsupported "excess local array initializers"))
     else match aggregateReservation p m x t n with
     | .error f => checked loc (.error f)
-    | .ok (m', a) => routeArray loc i x t n a xs fill k vs m'
+    | .ok (m', a) => routeArray loc i t n a xs fill k vs m'
   | _ => checked loc (.error (.unsupported "expected local array initializers"))
 
 def localArray (p : Program) (x : Param) (loc : Info) (init : Expr)
@@ -754,27 +754,26 @@ def copyClass (i : Info) (dst : Addr) (src : Value) (index : Nat) (ctor : String
     let arg ← copySource m src index
     return .live (.construct i ctor [0] :: .attachElement i (.loc dst) :: k) (arg :: vs) m
 
-/-- Reserve one array identity and evaluate each initializer separately. No
-    code or storage proportional to a dynamic bound is built in this step. -/
-def startArray (p : Program) (i : Info) (dynamic : Bool) (xs : List Expr) (fill : Option Expr)
-    (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let .array ty n := i.ty | throw (.unsupported "expected an array type")
-    let (size, rest) ← if dynamic then pop vs else pure (.num n, vs)
-    let .num length := size | throw (.unsupported "expected an array bound")
-    if length < xs.length then throw (.unsupported "throwing array allocation")
-    let (m, arr) ← m.reserveArray ty length.toNat dynamic p.records
-    if let .array .. := ty then
-      let .loc a := arr | throw (.unsupported "missing array destination")
-      -- The empty, filler-free form is scalar default initialization.
-      -- Even an empty braced list carries the value-initializing row filler.
-      let init ← if xs.isEmpty && fill.isNone then do
-        if let .record _ := ty.arrayShape.1 then throw (.unsupported "missing class initializer")
-        pure none
-      else pure (some (xs, fill))
-      let m ← if init.isSome then m.beginArray a (.array ty length.toNat) else pure m
-      return .live (.startRows i a length.toNat init :: k) rest m
-    return .live (.arrayNext i arr length.toNat xs fill :: k) rest m
+/-- Check the shape and reserve one identity. A dynamic length has
+    already passed the language-level check in [expr.new]/9. -/
+def reserveComposite (p : Program) (i : Info) (dynamic : Bool) (xs : List Expr)
+    (vs : Stack) (m : Memory) : Checked (Memory × Addr × Ty × Nat × Stack) := do
+  let .array ty n := i.ty | throw (.unsupported "expected an array type")
+  let (size, rest) ← if dynamic then pop vs else pure (.num n, vs)
+  let .num length := size | throw (.unsupported "expected an array bound")
+  if length < xs.length then throw (.unsupported "throwing array allocation")
+  let (m, arr) ← m.reserveArray ty length.toNat dynamic p.records
+  let .loc a := arr | throw (.unsupported "missing array destination")
+  return (m, a, ty, length.toNat, rest)
+
+/-- An empty array has no rows to build or elements to initialize.
+    Keep the completion step, which checks the prefix and releases
+    dynamic storage from the lexical cleanup stack. -/
+def startArray (i : Info) (xs : List Expr) (fill : Option Expr) (k : Code) :
+    Checked (Memory × Addr × Ty × Nat × Stack) → State
+  | .error f => checked i (.error f)
+  | .ok (m, a, _, 0, vs) => .live (.arrayNext i (.loc a) 0 [] none :: k) vs m
+  | .ok (m, a, t, n+1, vs) => routeArray i i t (n+1) a xs fill k vs m
 
 def finishArray (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do

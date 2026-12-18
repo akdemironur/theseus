@@ -180,7 +180,8 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     ("copyScalar", copyScalar i dst src j (.copyNext i dst src (j+1) n none :: k) vs m)
   | .copyNext i dst src j (n+1) (some ctor) =>
     ("copyClass", copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
-  | .startArray i dyn xs fill => ("startArray", startArray p i dyn xs fill k vs m)
+  | .startArray i dyn xs fill =>
+    ("startArray", startArray i xs fill k (reserveComposite p i dyn xs vs m))
   | .startRows i a n none =>
     ("defaultRows", .live (.buildRows i a 0 n :: .arrayNext i (.loc a) 0 [] none :: k) vs m)
   | .startRows i a n (some (xs, fill)) =>
@@ -414,6 +415,7 @@ private theorem dispatch_sound :
   case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case startArray => exact .startArray (compositeStart_iff.mpr rfl)
   case startRows i a n init => rcases init with _ | ⟨xs, fill⟩ <;> constructor!
   case buildRows i a j n => cases n <;> constructor!
   case rowNext i a j n xs fill => cases n <;> constructor!
@@ -468,6 +470,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   cases h
   case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
+  case startArray h => cases compositeStart_iff.mp h; exact ⟨_, rfl⟩
   case allocateArray h => cases arrayBound_iff.mp h; exact ⟨_, rfl⟩
   case publishArray h => cases publishArray_iff.mp h; exact ⟨_, rfl⟩
   case aggregate h => cases aggregateInit_iff.mp h; exact ⟨_, rfl⟩

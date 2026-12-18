@@ -44,6 +44,7 @@ lake build
 .lake/build/bin/theseus examples/interleaving.cpp  # source order, ok 230
 .lake/build/bin/theseus --module examples/modules/counter.cppm examples/modules/main.cpp
 .lake/build/bin/theseus --trace examples/heap_object.cpp
+.lake/build/bin/theseus --trace examples/empty_rows.cpp   # allocation and deletion, no constructor
 .lake/build/bin/theseus --trace examples/heap_prefix.cpp  # n++ precedes both initializers
 .lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
 ```

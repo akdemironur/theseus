@@ -1759,3 +1759,24 @@ recorded compilers. They are separate from the passing campaign.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row --nocapture --test-threads=1
 ```
+
+## D53 · A class array with no rows
+
+In [the reduction](examples/empty_rows.cpp), `new E[0][2]{}` has no
+first row. The default constructor would throw if reached. The valid
+empty allocation is deleted and the program returns 42. This is a
+hand reduction with the D50 target, versions and flags. GCC and Clang
+returned 42 in all four runs. Theseus at `3f50571` rejected the program
+with “missing class initializer”. A variable bound of zero and a fixed
+zero with `()` both worked.
+
+Clang emits no row filler for the fixed braced case. The old route
+mistook that absence for a missing class initializer even when the
+number of required initializers was zero. This was a model coverage
+defect. Under N4861 [[expr.new]/9](https://timsong-cpp.github.io/cppwp/n4861/expr.new#9)
+the allocation still takes place. The empty case now bypasses only
+row construction. Constructor eligibility remains a frontend check.
+See [CWG 2102](https://cplusplus.github.io/CWG/issues/2102.html).
+A sweep over two to four dimensions found nine such exclusions in
+36 cases. All now give the predicted results in both Lean modes and
+all 144 native executions.
