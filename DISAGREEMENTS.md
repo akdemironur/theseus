@@ -1935,3 +1935,43 @@ Both Lean modes and GCC 15.2.0 and Clang 22.1.2 on x86-64 Linux returned
 42 with `-std=c++20 -pedantic-errors -ffp-contract=off` at `-O0` and
 `-O2`. No native test attempts the invalid second operation or reads
 an [indeterminate neighbor](tests/default_neighbor.cpp).
+
+## D58 · Selecting a replacement through a reference
+
+The following unseeded control was outside the translation subset at
+`f340267`. The reader rejected the reference at the placement argument
+with “expected a direct mutable automatic int local in main”.
+
+```cpp
+#include <new>
+int main() {
+  int x = 3;
+  int& r = x;
+  ::new (&r) int(42);
+  return x;
+}
+```
+
+The [conditional control](examples/placement_reference.cpp) also failed
+at the pseudo-destructor. Clang retains each reference's own declaration
+ID. The initializer selects the referent once under N4861
+[[dcl.init.ref]/2,5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#2)
+and [[expr.cond]/5](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#5).
+The [resolution rules](DESIGN.md#which-object-does-placement-through-a-reference-replace)
+check the owner's exact address before destruction or reuse. The
+[initialization gap](tests/placement_reference_read.cpp) still forbids
+a read through the original name. That input runs only in Lean.
+
+Classification is a coverage exclusion. Both Lean modes now return 42
+on the defined controls, as do GCC 15.2.0 and Clang 22.1.2 on x86-64
+Linux at `-O0` and `-O2` with `-std=c++20 -pedantic-errors`.
+An unseeded sweep used all 12 [reference shapes](fuzz/tests/differential/placement.rs),
+both settings for explicit destruction and input pairs (0,0), (39,2),
+(58,6) and (63,8). The previous CLI rejected all 96 defined cases.
+All now agree in both Lean modes and 384 native runs. Nine diagnostic
+inputs were checked separately in both Lean modes. Indirect destinations
+and references to subobjects remain outside the subset.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact reference_placement reference_placement_diagnostics --test-threads=1 --nocapture
+```

@@ -334,3 +334,14 @@ open Theseus
 #print axioms Memory.initItem_advance
 #print axioms storeItem_live_iff
 #print axioms storeItem_progress_iff
+#print axioms Memory.scalarTarget_iff
+#print axioms Memory.selectedTransition_iff
+#print axioms Memory.selected_success_iff
+#print axioms Memory.select_direct
+#print axioms Memory.selected_reserved
+#print axioms Memory.changeSelected_alias
+#print axioms Memory.cancelPlacement_selected
+#print axioms Step.place_alias_iff
+#print axioms Step.endInt_alias_iff
+#print axioms Examples.referencePlacement_result
+#print axioms Memory.leave_reference_replacement

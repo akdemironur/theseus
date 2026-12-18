@@ -2,6 +2,35 @@ import Theseus.Semantics
 
 namespace Theseus
 
+/-- [dcl.init.ref]/2. Once bound, either name gives exactly the same
+    transitions, including the canonical commit or cancellation target.
+    The argument covers default placement and explicit initializers. -/
+theorem Step.place_alias_iff {m : Memory} {name alias : String}
+    (same : m.lookup name = m.lookup alias) :
+    Step p mode (.live (.eval (.place i name init) :: k) vs m) t ↔
+    Step p mode (.live (.eval (.place i alias init) :: k) vs m) t := by
+  have eq : Placement i name k vs m init t ↔ Placement i alias k vs m init t := by
+    rw [placement_iff, placement_iff]
+    simp only [placementCode, Memory.changeSelected_alias same]
+  cases init <;> constructor
+  · intro h; cases h with | placeDefault step => exact .placeDefault (eq.mp step)
+  · intro h; cases h with | placeDefault step => exact .placeDefault (eq.mpr step)
+  · intro h; cases h with | place step => exact .place (eq.mp step)
+  · intro h; cases h with | place step => exact .place (eq.mpr step)
+
+theorem Step.endInt_alias_iff {m : Memory} {name alias : String}
+    (same : m.lookup name = m.lookup alias) :
+    Step p mode (.live (.eval (.endInt i name) :: k) vs m) t ↔
+    Step p mode (.live (.eval (.endInt i alias) :: k) vs m) t := by
+  have eq : ∀ result, Memory.SelectedTransition m name .destroy result ↔
+      Memory.SelectedTransition m alias .destroy result := by
+    intro result
+    rw [Memory.selectedTransition_iff, Memory.selectedTransition_iff,
+      Memory.changeSelected_alias same]
+  constructor
+  · intro h; cases h with | endInt step => exact .endInt ((eq _).mp step)
+  · intro h; cases h with | endInt step => exact .endInt ((eq _).mpr step)
+
 /-- A reserved generation at a fixed automatic storage coordinate. -/
 structure PlacementSlot where
   name : String

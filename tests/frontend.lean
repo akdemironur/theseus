@@ -385,6 +385,17 @@ private def placementPlans : IO Unit := do
     expect (msg.contains "invalid scalar lifetime transition" && msg.contains "input unit.cpp:")
       "expected a located scalar lifetime exclusion"
 
+private def referencePlacementPlan : IO Unit := do
+  let p ← IO.ofExcept (← read (placed ("using I=int;int x=1,y=2;int& a=(x),&b=a;" ++
+    "int& r=(++x?b:(y));(r).~I();::new (&(r)) int{42};return x;")))
+  let [_, .seq [.decl x _, .decl y _], .seq [.decl a (.var _ u), .decl b (.var _ v)],
+       .seq [.decl r (.cond c _ (.var _ left) (.var _ right))],
+       .eval (.endInt _ d), .eval (.place _ dst (some (.lit _ 42))), .ret _] ← body p
+    | throw (IO.userError "missing reference chain or conditional placement target")
+  expect (a.isRef && b.isRef && r.isRef && u == x.id && v == a.id &&
+    c.cat == .lvalue && left == b.id && right == y.id && d == r.id && dst == r.id)
+    "placement and destruction must retain the selected reference declaration"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -566,6 +577,9 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "int main(){using I=int;int x=3;int& r=x;r.~I();return x;}",
+  placed "int x=3;int& r=x;::new (&r) int(x);return 0;",
+  placed "int x=3;int& r=x;try{::new (&r) int((throw 1,0));}catch(int){}return x;",
   "int main(){int a[2](a[1],42);return a[0];}",
   "struct R{int x,y;};int main(){R r(r.y,42);return r.x;}",
   "struct R{const int& n;};int main(){R r(42);return r.n;}",
@@ -592,6 +606,7 @@ private def beforeLifetimeCases := [
   "struct E{int n;E(int i):n(i){}};int main(){E a[2]{a[1].n,42};return a[0].n;}"]
 
 private def indeterminateCases := [
+  placed "int x=3;int& r=x;::new (&r) int;return x;",
   -- A bare placement has completed, so the first read fails for its
   -- indeterminate value, independently of any value in the former object.
   placed "int x=42;::new (&x) int;return x;",
@@ -613,6 +628,14 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  (placed "int x=3;int& r=x;::new (&r) int(42);return x;", 42),
+  (placed "int x=3;int& r=x;::new (&r) int;x=42;return r;", 42),
+  (placed "using I=int;int x=3;int& r=x,&s=r;r.~I();::new (&s) int{42};return x;", 42),
+  (placed ("int x=2,y=9,n=0;int& a=(x),&b=y;int& r=(++n==1?b:(a));" ++
+    "::new ((&(r))) int(39);return x+y+n;"), 42),
+  (placed "int x=1,y=2;int& r=(false?y:x);{int x=0;::new (&r) int(40);}return x+y;", 42),
+  (placed ("int x=1;int& r=x;try{::new (&r) int((throw 42,0));}" ++
+    "catch(int i){::new (&x) int(i);}return r;"), 42),
   ("int main(){using I=int;int x=3;int* p=&x;x.~I();return p==&x?42:0;}", 42),
   (placed ("using I=int;int x=1;int* p=&x;int& r=x;x.~I();if(&r!=p)return 0;" ++
     "int* q=::new (&x) int{42};return q==p && x==*q?r:0;"), 42),
@@ -992,7 +1015,7 @@ private def failures := [
   (placed "int x=3;::new (&x) int[1];", "global ::new"),
   (placed "int x=3;::new (&x) unsigned;", "global ::new"),
   (placed "int x=3;int* p=&x;::new (p) int;", "address of a direct int"),
-  (placed "int x=3;int& r=x;::new (&r) int;", "direct mutable automatic int"),
+  (placed "int x[1]{};int& r=x[0];::new (&r) int;", "direct mutable automatic int"),
   (placed "int x[1]{};::new (&x[0]) int;", "direct mutable automatic int"),
   (placed "int x=3;return x+(::new (&x) int,1);", "unsequenced"),
   (placed "int x=3;int n=1;::new (&x) int(++n+n);", "unsequenced"),
@@ -1000,7 +1023,10 @@ private def failures := [
   (placed "int x=3;(void)noexcept(::new (&x) int(++x));", "CXXNoexceptExpr"),
   (placed "int x=3;int* p=&x;::new (p) int(42);", "address of a direct int"),
   (placed "int x=3;::new ((++x,&x)) int(42);", "address of a direct int"),
-  (placed "int x=3;int& r=x;::new (&r) int(42);", "direct mutable automatic int"),
+  (placed "int x=3;int* p=&x;int& r=*p;::new (&r) int(42);", "direct mutable automatic int"),
+  (placed "int x=3;int& r=static_cast<int&>(x);::new (&r) int(42);", "direct mutable automatic int"),
+  (placed "int x=3,y[1]{};int& r=true?x:y[0];::new (&r) int(42);", "direct mutable automatic int"),
+  (placed "int x=3;int& r=x;return x+*::new (&r) int(42);", "unsequenced"),
   (placed "int x[1]{};::new (&x[0]) int(42);", "direct mutable automatic int"),
   (placed "const int x=3;::new (const_cast<int*>(&x)) int(42);", "address of a direct int"),
   (placed "static int x=3;::new (&x) int(42);", "non-automatic local"),
@@ -1010,7 +1036,8 @@ private def failures := [
   (placed "int x=3;return ::new (&x) int(41)==::new (&x) int(42);", "unsequenced"),
   ("int main(){using I=int;int x=3;return (x.~I(),1)+x;}", "unsequenced"),
   ("int main(){using I=int;int x=3;int* p=&x;p->~I();}", "direct mutable automatic int"),
-  ("int main(){using I=int;int x=3;int& r=x;r.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;int x=3;const int& r=x;r.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;try{throw 1;}catch(int x){int& r=x;r.~I();}}", "direct mutable automatic int"),
   ("int main(){using I=int;I x=3;x.~I();}", "direct mutable automatic int"),
   ("int main(){using I=int;const int x=3;x.~I();}", "direct mutable automatic int"),
   ("int main(){using I=int;constexpr int x=3;x.~I();}", "direct mutable automatic int"),
@@ -1104,6 +1131,7 @@ def main : IO Unit := do
   specialization
   floating
   placementPlans
+  referencePlacementPlan
   standardHeaders
   aggregateException
   constructedException
@@ -1117,4 +1145,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 34 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 35 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

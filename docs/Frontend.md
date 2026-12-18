@@ -460,14 +460,19 @@ reuse. The initializer does not extend temporary lifetimes through the
 new-expression. An omitted initializer has no `initStyle` and only the
 placement argument. It becomes `none`. Empty parentheses or braces
 carry an explicit initializer and produce zero. Recursive reuse of
-the same pending slot is outside this subset.
+the [same pending slot](../tests/placement_reference_pending.cpp) is
+outside this subset even when the second operation uses another reference.
 
 The pseudo-destructor call `x.~I()` for a local alias `using I = int`
-needs no header. It becomes `Expr.endInt`. Both operations require a
-direct reference to a mutable automatic variable declared as `int` in
-`main`. This check runs before cv erasure. A typedef spelling for the
-variable, a reference, pointer indirection, parameter, array element,
-handler binding or range binding is outside the subset. The conflict
+needs no header. It becomes `Expr.endInt`. Both operations accept an
+ordinary mutable automatic `int` in `main` or a named local `int&`
+bound to an eligible declaration. The check visits declarators in order
+before cv erasure. It follows chains of names and parentheses and requires
+both arms of a conditional lvalue to qualify. The condition remains in
+the initializer. The [selected reference](../examples/placement_reference.cpp)
+retains its own declaration ID until execution. A typedef spelling for
+the variable, casts, pointer indirection, parameters, array elements,
+handler bindings and range bindings are outside the subset. The conflict
 check treats both operations as writes, including when the other
 operand reads through a pointer. See [storage and aliasing](Memory.md#what-survives-a-scalar-replacement).
 

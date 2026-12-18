@@ -180,7 +180,8 @@ structure Index where
       class prvalue comma expression. -/
   commaResult : Bool := false
   initializingArray : Option Param := none
-  /-- Declaration IDs of complete mutable automatic int objects in main.
+  /-- Declaration IDs of complete mutable automatic int objects in main
+      and local int& bindings known to select only such objects.
       The ordinary translated type erases top-level cv-qualification. -/
   reusableInts : List String := []
 

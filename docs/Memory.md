@@ -295,6 +295,15 @@ It reserves generation 2 and reads 42 through the new pointer.
 An [alias load during initialization](../tests/placement_read.cpp) or
 [after failure](../tests/placement_failed.cpp) instead reports UB.
 
+In [placement through a reference](../examples/placement_reference.cpp),
+`alias.~I()` ends the lifetime of `x`. The first placement uses
+`&selected` and throws. Its pending cleanup still names `x`. The
+retry uses `&alias`, and the original pointer sees 40. Changing the
+selector after binding has no effect, so `y` retains 2. The memory
+check requires the owner's current address to equal the reference's
+address, including the index. A reference never gains its own authority
+to cancel the pending placement or release the block.
+
 For [nested initializers](../tests/placement_nested.cpp), unwinding
 visits the inner reservation first. Given distinct matching reservations,
 [`PendingPlacements.unwind`](../Theseus/PlacementUnwind.lean) proves
@@ -560,6 +569,9 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `intSlot_iff`, `scalarTransition_iff` | Slot recognition and both executable lifetime operations agree with their independent rules, including refusals. |
 | `changeScalar_spec`, `changeScalar_gap` | The slot remains allocated. Its old payload is cleared and access is forbidden until initialization. |
 | `transparent_replacement`, `generation_succ`, `no_revival` | Successful initialization retains the same address. Bindings and other slots are preserved. A released slot cannot be reused. |
+| `scalarTarget_iff`, `selectedTransition_iff`, `selected_success_iff` | Name resolution and selection agree with execution. The selected address must be the address changed by the owner. |
+| `Step.place_alias_iff`, `Step.endInt_alias_iff`, `cancelPlacement_selected` | Equal bindings have identical successors. A reference can retry after cancellation without changing the owner. |
+| `leave_reference_replacement` | Leaving an inner reference-only scope preserves the outer replacement's live generation, initialized value, original bindings and unrelated storage. |
 | `placement_iff`, `placementAbort_iff`, `cancelPlacement_iff` | Starting and cancelling placement agree with the independent rules in both directions. |
 | `placement_default`, `Memory.default_replacement`, `Memory.liveScalar_write`, `Memory.default_replacement_alias` | Default placement advances the generation once. An ordinary write through the original binding preserves it. |
 | `placement_gap`, `placement_publish`, `placement_unwind` | Evaluation starts in the lifetime gap. A successful store precedes the result pointer. Exceptional cleanup propagates the same exception. |

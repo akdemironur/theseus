@@ -222,7 +222,7 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) vs m)
   | abortPlacement : PlacementAbort i x a k vs m t →
       Step p mode (.live (.abortPlacement i x a :: k) vs m) t
-  | endInt : Memory.ScalarTransition m x .destroy result →
+  | endInt : Memory.SelectedTransition m x .destroy result →
       Step p mode (.live (.eval (.endInt i x) :: k) vs m) (endIntCode i k vs result)
   | newObj : Step p mode (.live (.eval (.newObj i none e) :: k) vs m)
       (.live (newObjectCode i e ++ k) vs m)
@@ -415,7 +415,7 @@ theorem placement_gap {m mid : Memory} {x : String}
       (.live (.eval e :: .commitPlacement i x a :: k) vs mid) ∧
     mid.liveScalar? x = none ∧ mid.load (.loc a) = .error (.ub "object outside its lifetime") := by
   have gap := Memory.changeScalar_gap reserve .unit
-  exact ⟨.place (.reserve (Memory.scalarTransition_iff.mpr reserve)), gap.1, gap.2.2.1⟩
+  exact ⟨.place (.reserve (Memory.select_direct reserve)), gap.1, gap.2.2.1⟩
 
 /-- [expr.new]/22.1, [basic.indet]/1–2. Vacuous initialization needs
     no expression evaluation. The published pointer already designates
@@ -429,7 +429,7 @@ theorem placement_default {m mid : Memory} {x : String}
       out.liveScalar? x = some (a, b.generation + 1) ∧ Memory.SlotFrame m out a ∧
       out.load (.loc a) = .error (.ub "read of indeterminate value") := by
   obtain ⟨b, out, slot, init, live, frame, _, read⟩ := Memory.default_replacement reserve
-  exact ⟨b, out, slot, .cons (.placeDefault (.vacuous (Memory.scalarTransition_iff.mpr reserve)))
+  exact ⟨b, out, slot, .cons (.placeDefault (.vacuous (Memory.select_direct reserve)))
     (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl)), live, frame, read⟩
 
 /-- [expr.new]/23. Only a successful store supplies the result pointer.

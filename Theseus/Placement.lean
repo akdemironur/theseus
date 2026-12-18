@@ -1,4 +1,5 @@
 import Theseus.Control
+import Theseus.ScalarTarget
 
 namespace Theseus
 
@@ -8,34 +9,34 @@ namespace Theseus
     absent, vacuous initialization starts a lifetime with no value to read. -/
 inductive Placement (i : Info) (x : String) (k : Code) (vs : Stack) (m : Memory) :
     Option Expr → State → Prop where
-  | reserve : Memory.ScalarTransition m x .reuse (.ok (mid, a)) →
-      Placement i x k vs m (some e) (.live (.eval e :: .commitPlacement i x a :: k) vs mid)
-  | vacuous : Memory.ScalarTransition m x .reuse (.ok (mid, a)) →
+  | reserve : Memory.SelectedTransition m x .reuse (.ok (owner, mid, a)) →
+      Placement i x k vs m (some e) (.live (.eval e :: .commitPlacement i owner a :: k) vs mid)
+  | vacuous : Memory.SelectedTransition m x .reuse (.ok (owner, mid, a)) →
       Placement i x k vs m none
-        (.live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) (.uninit :: vs) mid)
-  | failure : Memory.ScalarTransition m x .reuse (.error f) →
+        (.live (.initLocal i ⟨owner, .int, false⟩ a :: .push (.ptr a) :: k) (.uninit :: vs) mid)
+  | failure : Memory.SelectedTransition m x .reuse (.error f) →
       Placement i x k vs m e (checked i (.error f))
 
 def placementCode (i : Info) (x : String) (e : Option Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  match m.changeScalar x .reuse with
+  match m.changeSelected x .reuse with
   | .error f => checked i (.error f)
-  | .ok (mid, a) =>
+  | .ok (owner, mid, a) =>
     match e with
-    | none => .live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) (.uninit :: vs) mid
-    | some init => .live (.eval init :: .commitPlacement i x a :: k) vs mid
+    | none => .live (.initLocal i ⟨owner, .int, false⟩ a :: .push (.ptr a) :: k) (.uninit :: vs) mid
+    | some init => .live (.eval init :: .commitPlacement i owner a :: k) vs mid
 
 theorem placement_iff : Placement i x k vs m e t ↔ placementCode i x e k vs m = t := by
   constructor
   · intro h
     cases h with
-    | reserve h | vacuous h | failure h => simp [placementCode, Memory.scalarTransition_iff.mp h]
+    | reserve h | vacuous h | failure h => simp [placementCode, Memory.selectedTransition_iff.mp h]
   · rintro rfl
     unfold placementCode
-    rcases h : m.changeScalar x .reuse with f | ⟨mid, a⟩
-    · exact .failure (Memory.scalarTransition_iff.mpr h)
+    rcases h : m.changeSelected x .reuse with f | ⟨owner, mid, a⟩
+    · exact .failure (Memory.selectedTransition_iff.mpr h)
     · cases e with
-      | none => exact .vacuous (Memory.scalarTransition_iff.mpr h)
-      | some => exact .reserve (Memory.scalarTransition_iff.mpr h)
+      | none => exact .vacuous (Memory.selectedTransition_iff.mpr h)
+      | some => exact .reserve (Memory.selectedTransition_iff.mpr h)
 
 /-- [expr.new]/25 and [new.delete.placement]. The matching global
     placement delete releases no storage. The failed object has no

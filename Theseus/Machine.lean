@@ -81,7 +81,7 @@ def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Tra
   | .unionRead i owner field => ("unionRead", loadUnion i owner field k vs m)
   | .place i x none => ("placeDefault", placementCode i x none k vs m)
   | .place i x (some e) => ("place", placementCode i x (some e) k vs m)
-  | .endInt i id => ("endInt", endIntCode i k vs (m.changeScalar id .destroy))
+  | .endInt i id => ("endInt", endIntCode i k vs (m.changeSelected id .destroy))
   | .newObj i none x => ("newObj", .live (newObjectCode i x ++ k) vs m)
   | .newObj i (some n) x => ("newArray", .live (.eval n :: .allocateArray i x :: k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
@@ -418,7 +418,7 @@ private theorem dispatch_sound :
       cases init with
       | none => exact .placeDefault (placement_iff.mpr rfl)
       | some => exact .place (placement_iff.mpr rfl)
-    case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
+    case endInt => exact .endInt (Memory.selectedTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
   case storeItem => exact .storeItem (scalarStore_iff.mpr rfl)
@@ -503,7 +503,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case place h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case placeDefault h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩
-  case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
+  case endInt h => cases Memory.selectedTransition_iff.mp h; exact ⟨_, rfl⟩
   case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩
   case throwValue h => cases throwValue_iff.mp h; exact ⟨_, rfl⟩
   case endCatch h => cases handlerExit_iff.mp h; exact ⟨_, rfl⟩

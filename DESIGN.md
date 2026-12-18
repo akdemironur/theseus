@@ -525,6 +525,45 @@ pushes the pointer. `placement_default` proves this three-step path from
 successful reservation. `Memory.default_replacement_alias` proves that
 an old binding can supply the first value without changing the generation.
 
+### Which object does placement through a reference replace?
+
+In [the conditional example](examples/placement_reference.cpp), `selected`
+binds to `x` once and `alias` binds to the same object. Changing the flag
+cannot redirect either reference to `y`. N4861
+[[expr.cond]/1,5](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#5)
+selects one lvalue. [[dcl.init.ref]/2,5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#2)
+fixes the binding. The pseudo-destructor ends the lifetime of the
+designated scalar under [[expr.call]/5](https://timsong-cpp.github.io/cppwp/n4861/expr.call#5).
+The reference has its own lifetime under
+[[basic.life]/2](https://timsong-cpp.github.io/cppwp/n4861/basic.life#2).
+Taking its referent's address during the gap requires no value read
+under [[expr.unary.op]/3](https://timsong-cpp.github.io/cppwp/n4861/expr.unary.op#3)
+and [[basic.life]/7–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#7).
+
+Following the [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+separation of elaboration and semantics, the reader keeps the reference ID
+and the typed lvalue initializer. This leaves any side effects in the
+binding step. The [target rules](Theseus/ScalarTarget.lean) recover the
+owning declaration from the selected block and check that its current
+binding agrees on both block and index. `IntSlot` still requires the
+owner. Only that ID enters the commit or cancellation continuation.
+The existing proof for a prefix of distinct pending placements therefore
+applies even when the source uses different references.
+
+`selected_success_iff` characterizes success by the binding and a
+successful owner transition. `Step.place_alias_iff` and
+`Step.endInt_alias_iff` establish identical successor sets for identical
+bindings, including on failure. `cancelPlacement_selected` proves a
+retry through any still-bound alias reserves the next generation and
+preserves other blocks. `leave_reference_replacement` covers a fresh
+inner scope containing just the reference. With distinct declaration
+IDs, leaving that scope after a successful integer replacement keeps
+the new generation and value in the outer scope. This proof assumes
+an immediate store after reservation. It does not constrain arbitrary
+intervening expression effects.
+The frontend's check that all candidate owners
+are mutable, complete automatic integers remains outside the Lean proofs.
+
 ## What starts the lifetime of a union member?
 
 How can the same storage keep its owner and acquire a different scalar

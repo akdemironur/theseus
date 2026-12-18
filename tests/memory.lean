@@ -1,3 +1,4 @@
+import Theseus.ScalarTarget
 import Theseus.DefaultDeclaration
 import Theseus.ArrayDeclaration
 import Theseus.Unions
@@ -1007,6 +1008,34 @@ private def withInt (check : Memory → Addr → Except Fault α) : Except Fault
   let ptr ← live.leave.toPointer token (some .int)
   return ptr == .ptr a && (← live.leave.load (← live.leave.lookup "ref")) == .num 42 &&
     unsupported (live.changeScalar "ref" .reuse) && ub (live.leave.leave.deref ptr))
+-- Only the owner has changeScalar/cancelPlacement authority. The
+-- selected operation recovers that owner from an alias at the same address.
+#guard expect true (withInt fun m a => do
+  let m ← m.enter.bind "r" true (.loc a)
+  let (x, ended, p) ← m.changeSelected "r" .destroy
+  let (y, pending, q) ← ended.changeSelected "r" .reuse
+  let gap ← pending.cancelPlacement y q
+  let (z, retry, t) ← gap.changeSelected "r" .reuse
+  let live ← retry.initScalar t (.num 42)
+  return [x, y, z].all (· == "x") && [p, q, t].all (· == a) &&
+    live.leave.liveScalar? "x" == some (a, 2) && (← live.leave.load (.loc a)) == .num 42 &&
+    unsupported (live.leave.changeSelected "r" .reuse) && ub (live.leave.leave.deref (.ptr a)))
+#guard unsupported (withInt fun m a => do
+  let m ← m.bind "r" true (.loc a)
+  -- A different active binding for the owner ID must not redirect the change.
+  let (m, other) ← m.enter.reserveLocal ⟨"x", .int, false⟩
+  (← m.initScalar other (.num 0)).changeSelected "r" .destroy)
+#guard unsupported (withInt fun m a => do
+  -- Deliberately malformed one-past binding to a genuine scalar block.
+  let s := { names := [("r", {a with index := 1})] : Scope }
+  ({m with scopes := s :: m.scopes}).changeSelected "r" .reuse)
+#guard unsupported (do
+  let m ← base.array "x" 1 [.num 1] .uninit (some .int)
+  let m ← m.bind "r" true (← m.lookup "x")
+  m.changeSelected "r" .reuse)
+#guard unsupported (withInt fun m a => do
+  let m ← m.bind "r" true (.loc a)
+  m.constantContext.changeSelected "r" .reuse)
 -- Vacuous initialization permits an ordinary first write. Access to a
 -- reserved slot and an early read of its live successor fail distinctly.
 #guard expect true (withInt fun m a => do

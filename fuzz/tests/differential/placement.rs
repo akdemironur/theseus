@@ -309,3 +309,150 @@ pub fn invalid() -> Vec<(String, &'static str)> {
     )
     .collect()
 }
+
+// [dcl.init.ref]/5, [expr.cond]/5, [basic.life]/7–8. A reference binds
+// once to a particular lvalue. Its own scope and spelling cannot change
+// which complete object is replaced. Keep the original generator stable.
+pub const REFERENCE_SHAPES: u8 = 12;
+
+pub fn reference(kind: u8, a: u8, k: u8, explicit: bool) -> (String, u8) {
+    // Distinct ranges separate the two owners and the new value. Zero
+    // signals a failed identity, preservation or sequencing check.
+    let y = a + 64;
+    let value = a + 128;
+    let step = k + 1;
+    let end = if explicit { "r.~I(); " } else { "" };
+    let left = a.is_multiple_of(2);
+    let (selected, other) = if left { ("x", "y") } else { ("y", "x") };
+    let untouched = if left { y } else { a };
+    let (body, expected) = match kind {
+        0 => (
+            format!(
+                "int& r = x; int* p = &x; {end}int* q = ::new (&r) int{{{value}}};
+  return q == p && *p == r ? x + {step} : 0;"
+            ),
+            value + step,
+        ),
+        1 => (
+            format!(
+                "int& r = x; int& s = r; {end}int* q = ::new (&s) int;
+  r = {value}; return *q == x ? s + {step} : 0;"
+            ),
+            value + step,
+        ),
+        2 => (
+            format!(
+                "int& r = x; {end}::new (&r) int(); x += {step};
+  if (r != {step}) return 0;
+  r.~I(); ::new (&x) int{{{value}}}; return r;"
+            ),
+            value,
+        ),
+        // The reference dies in the inner scope. The replacement does not.
+        3 => (
+            format!(
+                "int* p = &x;
+  {{ int& r = x; int x = {y}; {end}::new (&r) int(x + {step}); }}
+  return *p == x ? x : 0;"
+            ),
+            y + step,
+        ),
+        4 => (
+            format!(
+                "int& r = x; int y = {y};
+  {{ int& r = y; {end}::new (&r) int({value}); }}
+  {end}::new (&r) int{{}}; return x == 0 ? y + {step} : 0;"
+            ),
+            value + step,
+        ),
+        5 => (
+            format!(
+                "int y = {y}; bool pick = {left}; int& r = pick ? x : y;
+  pick = !pick; {end}::new (&r) int({value});
+  return {other} == {untouched} ? {selected} + {step} : 0;"
+            ),
+            value + step,
+        ),
+        6 => (
+            format!(
+                "int y = {y}; int calls = 0; int& r = ++calls == 1 ? x : y;
+  {end}::new (&r) int({value}); if (x != {value}) return 0;
+  r.~I(); ::new (&r) int(y + {step});
+  return calls == 1 && y == {y} ? x : 0;"
+            ),
+            y + step,
+        ),
+        7 => (
+            format!(
+                "int& r = x; int& s = r; {end}int* p = ::new (&r) int({value});
+  s.~I(); ::new (&s) int({y}); *p += {step}; return x;"
+            ),
+            y + step,
+        ),
+        // Only the address is used during the gap. The retry can go
+        // through a different alias than the failed reservation.
+        8 => (
+            format!(
+                "int& r = x; int& s = r; int n = 0; {end}
+  try {{ ::new (&r) int((++n, throw {value}, 0)); return 0; }}
+  catch (int code) {{
+    int* q = ::new (&s) int(code + {step});
+    return n == 1 && q == &x ? *q : 0;
+  }}"
+            ),
+            value + step,
+        ),
+        9 => (
+            format!(
+                "int y = {y}; int& r = x; int& s = y; {end}
+  try {{ ::new (&r) int(*::new (&s) int((throw {value}, 0))); return 0; }}
+  catch (int code) {{
+    int* p = ::new (&x) int(code);
+    int* q = ::new (&s) int({step});
+    return *p + *q;
+  }}"
+            ),
+            value + step,
+        ),
+        10 => (
+            format!(
+                "int y = {y}; bool pick = {left}; int& r = pick ? x : y;
+  int& s = pick ? y : x; {end}::new (&r) int(s + {step});
+  return {other} == {untouched} ? {selected} : 0;"
+            ),
+            untouched + step,
+        ),
+        11 => (
+            format!(
+                "int& r = x; int* p = &r; {end}::new (&r) int({value});
+  r.~I(); return &x == p ? {step} : 0;"
+            ),
+            step,
+        ),
+        _ => unreachable!(),
+    };
+    (main_body(&format!("int x = {a}; {body}")), expected)
+}
+
+pub fn reference_invalid() -> Vec<(String, &'static str)> {
+    [
+        "int x = 1; int& r = x; r.~I(); return x;",
+        "int x = 1; int& r = x; int& s = r; s.~I(); r = 3; return 0;",
+        "int x = 1; int y = 2; bool pick = false; int& r = pick ? x : y; r.~I(); return y;",
+        "int x = 1; int& r = x; ::new (&r) int(x); return 0;",
+        "int x = 1; int* p = &x; int& r = x; ::new (&r) int(*p); return 0;",
+        "int x = 1; int& r = x; try { ::new (&r) int((throw 7, 2)); } catch (int) {} return x;",
+        "int* p = nullptr; { int x = 1; int& r = x; p = ::new (&r) int(2); } return *p;",
+    ]
+    .into_iter()
+    .map(|body| (main_body(body), "outside its lifetime"))
+    .chain(
+        [
+            "int x = 1; int& r = x; ::new (&r) int; return x;",
+            "int x = 1; int& r = x; int& s = r; r.~I(); ::new (&s) int; return r;",
+        ]
+        .into_iter()
+        .map(|body| (main_body(body), "read of indeterminate value")),
+    )
+    .collect()
+}

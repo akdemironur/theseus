@@ -1766,6 +1766,32 @@ fn placement_diagnostics() {
     check_ub_sources(placement::invalid());
 }
 
+checked_inputs!(
+    reference_placement_domain,
+    reference_placement_inputs,
+    reference_placement_generator,
+    placement::REFERENCE_SHAPES,
+    "reference placement"
+);
+
+#[test]
+fn reference_placement() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("reference_placement", 64),
+        reference_placement_inputs(),
+        |(kind, a, k, explicit)| {
+            let (source, expected) = placement::reference(kind, a, k, explicit);
+            runner.compare_all(&format!("reference placement {kind}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn reference_placement_diagnostics() {
+    check_ub_sources(placement::reference_invalid());
+}
+
 #[path = "differential/class_exceptions.rs"]
 mod class_exceptions;
 

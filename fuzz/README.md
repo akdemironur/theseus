@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 37 tests covering 39 named generators. Each
+The first Rust command runs 38 tests covering 40 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 39 macro-generated tests used by
+`check_shrinker`. The second runs the 40 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,280 generated programs and 53 fixed cases,
-for 2,333 defined cases and 9,332 native executions. It also checks 161 separate
+A clean default run checks 2,344 generated programs and 53 fixed cases,
+for 2,397 defined cases and 9,588 native executions. It also checks 170 separate
 undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 125 ordinary Rust
-tests and 67 ignored tests, including the 39 macro checks above.
+and the explicitly invoked compiler reproductions. There are 128 ordinary Rust
+tests and 68 ignored tests, including the 40 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -129,6 +129,8 @@ tests and 67 ignored tests, including the 39 macro checks above.
 | `scalar_replacement` | 64 + 1 fixed | Repeated placement, pseudo-destruction, aliases, shadowing, evaluated initializers, failure and retry |
 | `union_lifetimes` | 64 + 3 fixed | Default, empty, positional and designated lists, same and different active members, exceptions before and after assignment |
 | `union_diagnostics` | 10 fixed | Lean-only premature and inactive reads, including a failed switch |
+| `reference_placement` | 64 | Named reference targets, conditional lvalues, shadowing, scope exit and retry |
+| `reference_placement_diagnostics` | 9 fixed | Lean-only alias access after lifetime end, during reuse and before a first write |
 | `placement_diagnostics` | 20 fixed | Lean-only access during placement, after failure or lifetime end, and reads before a first write |
 | `whole_array_comparisons` | 64 | Exact outcome sets for whole-array addresses, ordinary and heap rows, references and member layout |
 | `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
@@ -318,10 +320,20 @@ draw and the [retry control](../examples/placement_retry.cpp) also
 require an exact singleton in `--all`. Eight shapes cover omitted
 initializers, first writes and subsequent replacement. Thirteen
 Lean-only diagnostics cover expired or pending lifetimes. Seven more
-check reads of live, indeterminate replacements. Reproduce both checks with
+check reads of live, indeterminate replacements.
+
+The separate [reference property](../examples/placement_reference.cpp)
+keeps the original draw sequence stable. Twelve shapes select an owner
+through an `int&`, sometimes via another reference or a conditional
+lvalue. A changed flag and a counter check that binding occurs once.
+Disjoint ranges for the two locals and their replacements expose
+selection errors. Cases include a failing nested placement and a retry
+through a second name. Every defined draw must have exactly the predicted
+singleton outcome in `--all`. Seven lifetime violations and two
+indeterminate reads run only in Lean. Reproduce both families with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics reference_placement reference_placement_diagnostics --test-threads=1 --nocapture
 ```
 
 The [retained storage property](tests/differential/retained.rs) separates
@@ -479,20 +491,21 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the eighteen tests that exercise exact sets with
+Run just the nineteen tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the eighteen tests
+the default seed and an empty regression directory, the nineteen tests
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
-placements, 54 local initializations and 64 first writes. The 876 exact
+placements, 64 placements through references, 54 local initializations
+and 64 first writes. The 940 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage
@@ -551,6 +564,7 @@ EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.t
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential large_array_copies -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential member_array_lifetimes -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential local_initialization -- --exact --nocapture
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reference_placement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential base_initialization_phases -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
@@ -558,6 +572,8 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
 ```
 
+The reference placement replay selects `(8, 45, 4, false)`. It cancels
+one reservation, catches the exception and retries through a second name.
 Use the failing property name and the reported seed and iteration for
 a new failure. Setting the random draw count to zero still runs the replay.
 The report lists the replay separately from the count of new random tests.

@@ -253,23 +253,40 @@ def nonThrowing (s : Source) (j : Json) : Check Bool := do
     s.reject j "computed exception specification"
   return false
 
-/-- Only ordinary declaration statements introduce reuse destinations.
-    Skip handler parameters, range bindings and declarations inside expressions.
-    Check the spelling before Clang's alias desugaring and our cv erasure. -/
-private def reusableInts : Nat → Json → List String
-  | 0, _ => []
+/-- [dcl.init.ref]/5 and [expr.cond]/1,5. Check both possible referents.
+    The translated initializer still evaluates the condition exactly once
+    and binds the chosen address, which cannot be known in general here. -/
+private def intReferent (ids : List String) : Nat → Json → Bool
+  | 0, _ => false
   | n + 1, j =>
+    match kind j, children j with
+    | "ParenExpr", [x] => intReferent ids n x
+    | "ConditionalOperator", [_, yes, no] =>
+      str j "valueCategory" == "lvalue" && qual j == "int" &&
+        intReferent ids n yes && intReferent ids n no
+    | _, _ => (intTargetId? ids j).isSome
+
+private def addIntTarget (ids : List String) (d : Json) : List String := Id.run do
+  unless kind d == "VarDecl" && (str d "storageClass").isEmpty && (str d "tls").isEmpty &&
+      !flag d "constexpr" && !flag d "isImplicit" do return ids
+  match str (field d "type") "qualType", children d with
+  | "int", _ => return str d "id" :: ids
+  | "int &", [init] => return if intReferent ids 512 init then str d "id" :: ids else ids
+  | _, _ => return ids
+
+/-- Visit ordinary declarations in order, including multiple declarators.
+    Clang resolves each name to a unique declaration ID. Skip handler and
+    range bindings, and check qualifications before type erasure. -/
+private def reusableInts : Nat → List String → Json → List String
+  | 0, ids, _ => ids
+  | n + 1, ids, j =>
     let xs := children j
     match kind j with
-    | "DeclStmt" => xs.filterMap fun d =>
-      if kind d == "VarDecl" && str (field d "type") "qualType" == "int" &&
-          (str d "storageClass").isEmpty && (str d "tls").isEmpty &&
-          !flag d "constexpr" && !flag d "isImplicit" then some (str d "id")
-      else none
-    | "CXXForRangeStmt" => (xs.getLast?.toList).flatMap (reusableInts n)
+    | "DeclStmt" => xs.foldl addIntTarget ids
+    | "CXXForRangeStmt" => xs.getLast?.toList.foldl (reusableInts n) ids
     | "CompoundStmt" | "IfStmt" | "ForStmt" | "WhileStmt" | "DoStmt"
-    | "CXXTryStmt" | "CXXCatchStmt" => xs.flatMap (reusableInts n)
-    | _ => []
+    | "CXXTryStmt" | "CXXCatchStmt" => xs.foldl (reusableInts n) ids
+    | _ => ids
 
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
   let name := str j "mangledName"
@@ -283,7 +300,7 @@ def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := 
   | [] => return none
   | [body] =>
     unless kind body == "CompoundStmt" do s.reject body "unsupported function body"
-    let idx := if name == "main" then {idx with reusableInts := reusableInts 512 body} else idx
+    let idx := if name == "main" then {idx with reusableInts := reusableInts 512 [] body} else idx
     return some ⟨name, params, result, ← stmt s idx 512 body, spec⟩
   | _ => s.reject j "unsupported function definition"
 

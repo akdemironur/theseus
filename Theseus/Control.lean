@@ -400,9 +400,9 @@ def finishLocal (i : Info) (x : Param) (a : Addr) (k : Code) (vs : Stack) (m : M
       return .live k rest m
     return .live k rest (← m.initScalar a v)
 
-def endIntCode (i : Info) (k : Code) (vs : Stack) : Checked (Memory × Addr) → State
+def endIntCode (i : Info) (k : Code) (vs : Stack) : Checked (String × Memory × Addr) → State
   | .error f => checked i (.error f)
-  | .ok (m, _) => .live k (.unit :: vs) m
+  | .ok (_, m, _) => .live k (.unit :: vs) m
 
 def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   args.map (fun a => .eval a.1) ++ [.invoke i name (args.map Prod.snd)]

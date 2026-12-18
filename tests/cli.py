@@ -15,7 +15,7 @@ EXAMPLES = {
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "default_cells": 42,
-    "placement_retry": 42, "placement_default": 42,
+    "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "rollback_reference": 42,
@@ -189,12 +189,21 @@ def main():
     assert abort < retry.index("rule catchException") < retry.index("rule place", abort)
     commit = retry.index("rule commitPlacement")
     assert retry[commit+1:commit+3] == ["rule initLocal", "rule push"]
+    selected = check("examples/placement_reference.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert [rule for rule in selected if rule in {
+        "rule cond", "rule endInt", "rule place", "rule abortPlacement", "rule catchException",
+        "rule commitPlacement"
+    }] == ["rule cond", "rule endInt", "rule place", "rule abortPlacement", "rule catchException",
+           "rule place", "rule commitPlacement"]
+    pending = check("tests/placement_reference_pending.cpp", 2, ":6:19: invalid scalar lifetime transition",
+                    "--trace").stderr.splitlines()
+    assert pending.count("rule place") == 2 and "rule commitPlacement" not in pending
     nested = check("tests/placement_nested.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     split = nested.index("rule catchException")
     assert nested[:split].count("rule place") == nested[:split].count("rule abortPlacement") == 2
     assert "rule commitPlacement" not in nested[:split] and "rule abortPlacement" not in nested[split:]
     assert nested[split:].count("rule place") == nested[split:].count("rule commitPlacement") == 2
-    for name in ["placement_read", "placement_failed"]:
+    for name in ["placement_read", "placement_failed", "placement_reference_read"]:
         bad = check(f"tests/{name}.cpp", 3, "outside its lifetime", "--trace").stderr.splitlines()
         assert bad.count("rule place") == 1 and "rule commitPlacement" not in bad
         assert bad.count("rule abortPlacement") == (1 if name == "placement_failed" else 0)
@@ -344,7 +353,7 @@ def main():
         ("struct C{int n;C(){n+=21;}};struct O{C c;};"
          "int main(){int n=2;auto p=new O[n][2]();int v=p[0][1].c.n+p[1][0].c.n;"
          "delete[] p;return v;}", 0, "ok 42"),
-        # Only direct, complete int locals can be transparently replaced.
+        # Complete mutable int locals can also be selected through a reference.
         ("#include <new>\nint main(){int x=1;int* p=&x;auto t=(unsigned long)p;"
          "::new (&x) int{42};return *(int*)t;}", 0, "ok 42"),
         ("#include <new>\nint main(){int x=1;int& r=x;{::new (&x) int{42};}return r;}", 0, "ok 42"),

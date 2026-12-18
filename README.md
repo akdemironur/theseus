@@ -25,6 +25,7 @@ lake build
 .lake/build/bin/theseus examples/replacement.cpp  # ok 42
 .lake/build/bin/theseus examples/placement_retry.cpp # ok 42
 .lake/build/bin/theseus examples/placement_default.cpp # ok 42
+.lake/build/bin/theseus --all examples/placement_reference.cpp # complete, ok 42
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/paren_array.cpp  # ok 42
@@ -72,6 +73,7 @@ Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, [transparent scalar replacement](examples/replacement.cpp),
 [retry after a throwing initializer](examples/placement_retry.cpp),
+[placement through a selected reference](examples/placement_reference.cpp),
 [union member changes](examples/union.cpp), [temporary lifetime extension](examples/selected_lifetime.cpp),
 classes, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),

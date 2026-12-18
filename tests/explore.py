@@ -41,8 +41,11 @@ def main():
     status, outcome = run(0, "--all", "tests/placement_indeterminate.cpp")
     assert status == "complete" and outcome.startswith("ub ") and "read of indeterminate value" in outcome
     report("examples/placement_retry.cpp", {42})
+    report("examples/placement_reference.cpp", {42})
+    assert run(0, "--all", "tests/placement_reference_pending.cpp") == [
+        "complete", "unsupported tests/placement_reference_pending.cpp:6:19: invalid scalar lifetime transition"]
     report("tests/placement_nested.cpp", {42})
-    for name in ["placement_read", "placement_failed"]:
+    for name in ["placement_read", "placement_failed", "placement_reference_read"]:
         status, outcome = run(0, "--all", f"tests/{name}.cpp")
         assert status == "complete" and outcome.startswith("ub ") and "outside its lifetime" in outcome
     report("examples/class_exception.cpp", {42})

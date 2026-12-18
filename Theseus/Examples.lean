@@ -598,6 +598,32 @@ theorem defaultPlacementUB : OutcomeOf (defaultPlacement false)
     (.fault (.ub "example: read of indeterminate value")) :=
   initial_sound (fuel := 64) (by decide +kernel)
 
+/-- A conditional selects a reference once. Even after the flag changes,
+    explicit destruction and both attempts must select the original slot.
+    A wrong selection would leave a different sum or access a dead object. -/
+def referencePlacement (left : Bool) : Program :=
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let unit := {intInfo with ty := Ty.void}
+  let flag := {intInfo with ty := Ty.bool}
+  let flagLoc := Expr.var {flag with cat := .lvalue} "left"
+  let choice := Expr.cond locInfo (.cast flag "LValueToRValue" flagLoc) (var "x") (var "y")
+  let fail := Expr.binary intInfo "," (.raise unit (some (literal 40))) (literal 0)
+  programWith [
+    .decl ⟨"x", .int, false⟩ (literal 7), .decl ⟨"y", .int, false⟩ (literal 2),
+    .decl ⟨"left", .bool, false⟩ (.lit flag (if left then 1 else 0)),
+    .decl ⟨"selected", .int, true⟩ choice,
+    .decl ⟨"alias", .int, true⟩ (var "selected"),
+    .eval (.binary {flag with cat := .lvalue} "=" flagLoc (.lit flag (if left then 0 else 1))),
+    .eval (.endInt unit "alias"),
+    .attempt (.block [.eval (.place ptr "selected" (some fail))])
+      [(some ⟨"code", .int, false⟩, .block [.eval (.place ptr "alias" (some (read "code")))])],
+    .ret (some (add (read "x") (read "y")))]
+
+set_option maxRecDepth 16384 in
+theorem referencePlacement_result (left : Bool) :
+    OutcomeOf (referencePlacement left) (.normal (if left then 42 else 47)) := by
+  cases left <;> exact initial_sound (fuel := 160) (by decide +kernel)
+
 /-- Change a field through the first handler. Rethrowing into an outer
     reference handler must expose the same live exception object. -/
 def classRethrow : Program :=

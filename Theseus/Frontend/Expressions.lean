@@ -214,13 +214,25 @@ private def exceptionConstruction : Expr → Bool
   | .construct ⟨.record _, .prvalue, _⟩ ctor args => !ctor.isEmpty || args.isEmpty
   | _ => false
 
-private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
+private def unparen : Nat → Json → Json
+  | 0, j => j
+  | n + 1, j =>
+    match kind j, children j with
+    | "ParenExpr", [x] => unparen n x
+    | _, _ => j
+
+/-- Preserve the selected declaration, including a reference's own ID.
+    Only parentheses may intervene between the operation and that name. -/
+def intTargetId? (ids : List String) (j : Json) : Option String := do
   let d := field j "referencedDecl"
   let id := str d "id"
-  unless kind j == "DeclRefExpr" && (children j).isEmpty && kind d == "VarDecl" &&
-      str j "valueCategory" == "lvalue" && qual j == "int" &&
-      !id.isEmpty && idx.reusableInts.contains id do
-    s.reject j "expected a direct mutable automatic int local in main"
+  guard (kind j == "DeclRefExpr" && (children j).isEmpty && kind d == "VarDecl" &&
+    str j "valueCategory" == "lvalue" && qual j == "int" && !id.isEmpty && ids.contains id)
+  return id
+
+private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
+  let some id := intTargetId? idx.reusableInts (unparen 512 j)
+    | s.reject j "expected a direct mutable automatic int local in main or an eligible int& alias"
   return id
 
 /-- Clang lists the initializer before the placement argument. Check the
@@ -248,8 +260,9 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
       if kind e != "InitListExpr" then s.reject e "expected a placement initializer list"
       else pure (some e, cast)
     | _, _ => s.reject j "unexpected placement arguments or initializer style"
-  let targetError := "expected the address of a direct int local in placement new"
+  let targetError := "expected the address of a direct int local or int& alias in placement new"
   let [addr] := children cast | s.reject cast targetError
+  let addr := unparen 512 addr
   let [x] := children addr | s.reject addr targetError
   unless kind cast == "ImplicitCastExpr" && str cast "castKind" == "BitCast" &&
       qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
@@ -285,13 +298,6 @@ def unionAccess? (s : Source) (idx : Index) (j : Json) : Check (Option UnionAcce
       str j "valueCategory" == "lvalue" do
     s.reject j "union member requires a direct automatic union local"
   return some ⟨str decl "id", f, fields.any (·.ty != f.ty)⟩
-
-private def unparen : Nat → Json → Json
-  | 0, j => j
-  | n + 1, j =>
-    match kind j, children j with
-    | "ParenExpr", [x] => unparen n x
-    | _, _ => j
 
 /-- Pass the automatic destination only through syntax which initializes
     that object or designates the corresponding temporary. The default
