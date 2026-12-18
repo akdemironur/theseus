@@ -518,3 +518,18 @@ their executions during outcome enumeration from the counts.
 log=$(mktemp)
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --nocapture --test-threads=1 >"$log" 2>&1 && python3 fuzz/coverage.py "$log"
 ```
+
+To compare the recorded counts, use the documented seed, toolchain
+and empty replay directory. The full log includes the CLI checks.
+
+```sh
+log=$(mktemp)
+EPHYRA_SEED=20261218 scripts/check.sh --fuzz >"$log" 2>&1 && python3 fuzz/coverage.py --check "$log"
+```
+
+The checker compares the full rule table and measured totals with
+[COVERAGE.md](../COVERAGE.md), including exact differential sets and the
+number of distinct theorem names in `tests/Audit.lean`. The axiom audit
+itself still runs in `scripts/check.sh`. The differential-only log printed
+by that script works too, omitting the CLI inventory. For another seed
+or a focused property, omit `--check` to print its own table.

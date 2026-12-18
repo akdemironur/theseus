@@ -4,6 +4,8 @@ Recorded on 2026-12-18 for C++20 on x86-64 Linux, with Lean 4.37.1, GCC 15.2.0,
 Clang 22.1.2 and Ephyra 0.0.1. Reproduce from a fresh checkout with
 `EPHYRA_SEED=20261218 scripts/check.sh --fuzz`. See
 [the proof boundary](DESIGN.md) and [the disagreement log](DISAGREEMENTS.md).
+Check these measurements against a saved run with
+[`python3 fuzz/coverage.py --check LOG`](fuzz/README.md#trace-coverage).
 
 ## What ran
 

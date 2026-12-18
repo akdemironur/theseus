@@ -22,7 +22,7 @@ EXAMPLES = {
 }
 
 
-def check(src, status, message, *flags):
+def run_case(src, status, message, *flags):
     result = subprocess.run([CLI, *flags, src], cwd=ROOT, timeout=10,
                             text=True, capture_output=True)
     output = result.stdout.strip()
@@ -35,11 +35,25 @@ def check(src, status, message, *flags):
 
 def main():
     for name, value in EXAMPLES.items():
-        check(f"examples/{name}.cpp", 0, f"ok {value}")
-    mod = check("examples/modules/main.cpp", 0, "ok 42", "--trace", "--module",
-                "examples/modules/counter.cppm")
+        run_case(f"examples/{name}.cpp", 0, f"ok {value}")
+    mod = run_case("examples/modules/main.cpp", 0, "ok 42", "--trace", "--module",
+                   "examples/modules/counter.cppm")
     assert mod.stderr.count("rule initModule\n") == 1
     assert mod.stderr.count("rule initUnit\n") == 2
+    saved = set()
+    extra_checks = 0
+
+    def check(src, status, message, *flags):
+        nonlocal extra_checks
+        result = run_case(src, status, message, *flags)
+        # Re-running an example for its trace or probing the fuel limit
+        # is an additional check, even when the input is a saved file.
+        if src.startswith("examples/") or "--fuel" in flags:
+            extra_checks += 1
+        else:
+            saved.add(src)
+        return result
+
     check("tests/module_linkage/main.cpp", 0, "ok 42", "--module", "tests/module_linkage/m.cppm")
     check("tests/module_array/main.cpp", 0, "ok 42", "--module", "tests/module_array/m.cppm")
     for name in ["glvalue_base", "glvalue_comma", "glvalue_reversed"]:
@@ -559,11 +573,11 @@ def main():
         for source, status, message in samples:
             path.write_text(source)
             try:
-                check(path, status, message, "--fuel", "2000")
+                run_case(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 82 saved regressions, 7 trace/fuel checks "
-          f"and {len(samples)} other probes")
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, "
+          f"{len(saved)} saved regressions, {extra_checks} trace/fuel checks and {len(samples)} other probes")
 
 
 if __name__ == "__main__":
