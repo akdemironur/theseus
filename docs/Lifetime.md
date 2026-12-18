@@ -1,12 +1,18 @@
 # Checked lifetimes and nested constructor failure
 
+This page describes the single-root `Lifetime.check` class-table result.
+For ordinary `Program` inputs, multiple roots and competing argument
+orders, see [core lifetime safety](CoreLifetime.md). Its
+[cleanup ledger](Ledger.md) projects to the adoption and entry events
+used here.
+
 A failed constructor can leave work at several levels. Suppose `Owner`
 has members `A, B` and `B` has members `X, Y`. If `Y` throws after `A`
 and `X` have completed, the live obligations are `X, A`. In particular
 `B` owns `X` while `B` itself is still under construction. A list of
 completed direct children of `Owner` would miss the first destructor.
 
-[The main theorem](../Theseus/LifetimeSafety.lean) derives the cleanup
+[The class-table theorem](../Theseus/LifetimeSafety.lean) derives the cleanup
 obligations from declarations and real execution steps. It covers a
 single-threaded core fragment with one automatic root, recursively owned
 record members, throwing constructors, shared writes, calls, handlers
@@ -57,7 +63,7 @@ budget, expected word, concrete slot number or effect proof is an input.
 | Concrete certificates | [Integration](../Theseus/RollbackIntegration.lean) constructs particular witnesses at execution checkpoints. [Bounded.exact](../Theseus/RollbackCheck.lean) and [its applications](../Theseus/RollbackResults.lean) cover the unrestricted paths of four concrete programs using successful bounded certificates. | A declaration-level theorem applicable without computing such a certificate. |
 | Empirical validation | The [earlier tests](Rollback.md#trust-and-reproduction) exercise frontend translations, selected observations and native executions. | Correspondence to the language standard and the frontend remains a separate problem. |
 
-The new proof reuses `Step`, [Walk, observe and Ticket](../Theseus/RollbackTrace.lean),
+The class-table proof reuses `Step`, [Walk, observe and Ticket](../Theseus/RollbackTrace.lean),
 memory operations and exception search. It generalizes the obligation
 argument separately. It neither assumes nor attempts to construct a
 leaf-only `Building` proof for a nonleaf.
@@ -176,8 +182,8 @@ unproved. The implementation divides the work as follows.
    introduce no reversible expression region or competing scheduling
    choices. Fixed determinism therefore identifies each actual successor.
    The theorem covers `.all` and `.fixed`, with no genuine branching
-   within this grammar. Supporting competing orders will require a
-   simulation branch for every possible successor.
+   within this grammar. The [core proof rules](../Theseus/CoreRules.lean)
+   separately check every permitted successor at a fork.
 
 ## What the invariant says
 
@@ -319,7 +325,7 @@ and witness bounds occur only in applications.
 
 ## Replacement and the remaining boundary
 
-The main theorem uses fresh storage with generation zero. The
+The class-table theorem uses fresh storage with generation zero. The
 [replacement extension](../Theseus/LifetimeReplacement.lean) composes
 the effect proof with the existing [lexical history](../Theseus/LexicalCleanup.lean)
 rules. It is **conditional**. It requires an incoming owner and history,
@@ -338,14 +344,18 @@ exception, and a nested slot for the tree results.
   reservation count plus one. Each descendant advances by one, is
   reserved and loses its old destructor. The member actions are empty
   and the lexical scope survives. The proof stops before argument
-  evaluation. Deriving the initial replacement history and proving
-  reconstruction, repeated failure and publication from syntax are open.
+  evaluation.
 
-Other open problems include multiple automatic roots, dynamic conditions,
-nonempty arguments and competing schedules, references into the owned
-tree, arbitrary user calls, bases, arrays, delegating constructors,
-throwing destructors on ordinary scope exit, rethrows, general
-`noexcept` barriers and reentrant lifetime changes. The audit concerns
+The [core program proof](CoreLifetime.md) derives its ledger from the
+initial state. [Repeated attempts](../Theseus/RepairChoice.lean) cover
+rethrows during argument evaluation, constructor failure and publication
+under competing orders. The [translated examples](FixtureProofs.md)
+combine multiple roots, nested rollback and access through a saved
+pointer after repair.
+
+The two results still leave arbitrary user calls, bases, arrays,
+delegating constructors, general exception specifications and reentrant
+lifetime changes outside their common scope. The audit concerns
 the Lean model with shared memory and control primitives. It does not
 certify frontend translation, compiler behavior, general resource leak
 freedom or the correctness of the model against ISO C++.

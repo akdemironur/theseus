@@ -28,6 +28,7 @@ lake build
 .lake/build/bin/theseus --all examples/placement_reference.cpp # complete, ok 42
 .lake/build/bin/theseus --all examples/class_replacement.cpp  # complete, ok 42
 .lake/build/bin/theseus --all examples/class_member_replacement.cpp # complete, ok 42
+.lake/build/bin/theseus --all tests/fixtures/lifetime/retry.cpp # complete, ok 123 and ok 1425
 .lake/build/bin/theseus examples/deleted_default.cpp  # ok 42
 .lake/build/bin/theseus --all examples/class_reference.cpp    # complete, ok 42
 .lake/build/bin/theseus --all examples/class_order.cpp        # complete, ok 34 and ok 65
@@ -274,10 +275,20 @@ same extra destructor calls with a simple counter.
 
 ## What the proofs establish
 
-For [checked nested records](docs/Lifetime.md), a static class table
+For [validated core programs](docs/CoreLifetime.md),
+[`CoreLife.lifetime_safety`](Theseus/CoreSafety.lean) covers the given
+execution prefix and every legal next step under unrestricted evaluation.
+It proves ownership and [cleanup order across generations](docs/Ledger.md),
+rules out modeled faults and separately proves termination of execution.
+In [the translated retry case](docs/FixtureProofs.md), the order of two
+increments decides whether a completed member rolls back. At scope exit
+both schedules destroy `y` before the new `x`. The CLI explores the model.
+Admission to the verified fragment is a separate Lean proof.
+
+For [the single-root fragment](docs/Lifetime.md), a static class table
 is enough to prove lifetime safety at every execution prefix. The
 [checker](Theseus/LifetimeChecker.lean) and
-[main theorem](Theseus/LifetimeSafety.lean) cover arbitrary finite
+[class-table theorem](Theseus/LifetimeSafety.lean) cover arbitrary finite
 by-value member trees that pass the layout and storage checks. If
 `Owner` constructs `A`, then `B` constructs `X` and fails on `Y`,
 [the proof](Theseus/LifetimeExamples.lean) gives destructor entries

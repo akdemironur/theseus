@@ -403,11 +403,18 @@ a placement destination here.
 
 ## How are member construction and destruction ordered?
 
-For the [checked record fragment](Lifetime.md#storage-and-phases),
-every reachable record has a path to the unique automatic owner.
+For the [single-root class-table fragment](Lifetime.md#storage-and-phases),
+every reachable record has a path to the sole automatic owner.
 [Release](../Theseus/LifetimeRelease.lean) follows actual owned bindings
 through increasing block numbers. It reaches failed and unstarted slots
 even though those slots issue no destructor actions.
+
+For [validated core programs](CoreLifetime.md), each tracked block has
+its own unique automatic ancestor. [Forest.separated](../Theseus/OwnedForest.lean)
+excludes sharing an ordinary descendant between roots.
+[Frame.one_tree](../Theseus/OwnedFrame.lean) protects the other trees'
+blocks and registrations at a live transition. Different owners can
+refer to the same external integer, so their writes may still interact.
 
 The [object-model study](https://gallium.inria.fr/~tramanan/cxx/) motivates
 keeping object storage, initialized contents and pending cleanup separate.
@@ -459,6 +466,11 @@ published replacement can enter its implicit destructor. Reaching the
 command with an unrepaired retired object yields UB. These arguments do
 not cover arbitrary overlapping storage or replacement of an active
 sibling during rollback.
+
+The [cleanup ledger](Ledger.md) derives the reservation count and latest
+publication from the observed prefix. In [the translated retry case](FixtureProofs.md),
+the same saved address reads the live tag of generation 1 or 2. Both
+paths retain the original position of `x`'s implicit call behind `y`'s.
 
 ## When do two inheritance paths identify the same base?
 

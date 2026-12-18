@@ -694,9 +694,10 @@ status and does not supply the rule for this profile.
 
 Under [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2)
 a failed constructor never earns a complete-object destructor. This
-subset excludes members requiring separate destructor calls. An argument
-or constructor exception unwinds through the pending commit. A throwing
-explicit destructor unwinds through its own retirement instruction.
+flat replacement proof excludes members requiring separate destructor
+calls. An argument or constructor exception unwinds through the pending
+commit. A throwing explicit destructor unwinds through its own
+retirement instruction.
 Either way the machine retires the fields and resumes propagation. A
 handler inside the scope can reconstruct the object. One outside it
 cannot bypass the [earlier implicit call](tests/class_owed_unwind.cpp).
@@ -1467,7 +1468,7 @@ derivation. Frontend checks and compiler comparisons have their own
 
 ## Can the program itself justify the cleanup history?
 
-For [a checked class table](docs/Lifetime.md), yes. We prove each
+For [a checked single-root class table](docs/Lifetime.md), yes. We prove each
 constructor against two continuations. Success exposes a registration
 with a completed forest of members. Failure exposes the end of the
 unpublished object after its internal rollback. The induction produces
@@ -1484,3 +1485,20 @@ as the fixed one. The [checker](Theseus/LifetimeChecker.lean) uses static
 layout, declarations and a conservative storage calculation. Its
 soundness and the [execution proof](Theseus/LifetimeSafety.lean) are
 independent of the example traces and exploration limits.
+
+### What changes when evaluation orders compete?
+
+For [ordinary core programs](docs/CoreLifetime.md), the validator checks
+syntax and local obligations at each instruction, including every
+permitted successor. The [prefix proof](Theseus/CoreSafety.lean) uses
+the current store and [past observations](docs/Ledger.md). A separate
+decreasing rank proves termination. At a placement fork the two arms
+can publish different generations, so the proof allows different
+continuations and outcomes.
+
+In [the symbolic repair family](Theseus/RepairChoice.lean), after any
+finite list of rethrows, one order of `X(i++, i++)` succeeds and the
+other requires another reservation. The [translated retry case](docs/FixtureProofs.md)
+also has a live sibling and nested members. The two trees occupy
+disjoint storage but their destructors update one shared log. The
+exact history proofs check entries independently of the log.
