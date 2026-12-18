@@ -19,11 +19,12 @@ inductive HandlerEnv (e : Env) : Option Param → Env → Prop where
   | integer : v.ty = .int → Fresh e v → HandlerEnv e (some v) (v :: e)
 
 /-- Ordinary evaluation is unavailable in a gap. A direct throw
-preserves the gap, as does a placement with a throwing argument.
+or local scalar reset preserves the gap, as does a placement with a throwing argument.
 A potentially returning placement must select the same binding and
 type. Its exceptional continuation remains subject to the handler rule. -/
 inductive EffectRule (p : Program) (e : Env) : Gap → Expr → Gap → Prop where
   | plain : exprOK p e a = true → EffectRule p e none a none
+  | reset : resetLocal e a = true → exprOK p e a = true → EffectRule p e g a g
   | raise : exprOK p e (.raise i v) = true → EffectRule p e g (.raise i v) g
   | destroy : declared e x (.record n) = true →
       EffectRule p e none (.endClass i x n) (some (x,n))
@@ -93,11 +94,12 @@ private theorem fresh_extend {e e' : Env} {x : Param} (h : extend e x = some e')
   exact ⟨h.1,h.2.symm⟩
 
 private theorem ordinary_effect {p : Program} {e : Env} {a : Expr} {g : Gap}
-    (whenGap : g = none ∨ throwsDirect (.eval a) = true) (typed : exprOK p e a = true) :
+    (whenGap : (g = none ∨ throwsDirect (.eval a) = true) ∨ resetLocal e a = true) (typed : exprOK p e a = true) :
     EffectRule p e g a g := by
-  rcases whenGap with rfl | raise
+  rcases whenGap with (rfl | raise) | reset
   · exact .plain typed
   · cases a <;> first | contradiction | exact .raise typed
+  · exact .reset reset typed
 
 private theorem effects {p : Program} {e : Env} {g h : Gap} {a : Expr}
     (ok : effect p e g a = some h) : StmtRule p e g (.eval a) h := by

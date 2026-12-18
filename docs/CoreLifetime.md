@@ -38,10 +38,12 @@ choice policy, claimed result or cleanup history is supplied.
    judgments track the environment and the outstanding gap on fallthrough.
 2. [CoreRules](../Theseus/CoreRules.lean) checks assertions about the
    current control stack, operand stack, memory and ledger. A region
-   supplies a predicate `A : Point → Nat → Prop`. Each labelled point has
-   to pass its site checks. For **each** `Step p .all` from that point,
-   the edit must be legal, the ledger update must succeed, and the new
-   point must either meet the exit assertion or have a smaller label.
+   supplies an `Assertion` built from the empty set, labels indexed by
+   natural numbers, union and rank shifts. A label gives a rank and
+   a family `Nat → Point`. The validator checks every point in that
+   family, including every element of its one-instruction successor list.
+   The site and edit checks must pass, the ledger update must succeed,
+   and the next point must meet the exit assertion or have a smaller rank.
    An open region may stop at its interface. A closed one has exit
    assertion `False`. A label can cover arbitrarily many configurations.
 3. `To.thenRegion` composes interfaces. `Region.fork` combines alternative
@@ -161,8 +163,8 @@ saved binding, alias, value and conversion, including the repaired path.
 | --- | --- |
 | A single runtime program, integer main, ordinary records with named destructor functions, by-value records, integers and integer reference fields | The ownership relation models disjoint ordinary subobjects. Bases, unions, overlapping fields, arrays, virtual dispatch and general overlays need other layout rules. |
 | Distinct declaration IDs and field IDs, receiver-first methods with integer or integer-reference arguments, restricted expressions and one integer or catch-all handler per try | These are the environment, conversion and handler forms proved here. Two fields may have the same class. Constructor lookup strips the brace marker for signature matching only. Execution retains argument spelling and exception specifications. |
-| Receiver-based compound writes through integer references, local integer post-increment, selected comparisons, address operations and conversions | These suffice for noncommuting effects and saved accesses. The syntax tests alone cannot rule out overflow, stale storage or bad receiver values. The instruction obligations cover those cases. |
-| One selected gap name per syntactic control path, matching type, restricted placement arguments, matching branch joins | This rules out many ambiguous alias and control flows. A handler starts with the incoming gap. Actual exception search and the machine's checked complete-object selection still have to verify. |
+| Receiver-based compound writes through integer references, local integer post-increment and assignment of a literal to a non-reference integer, selected comparisons, address operations and conversions | These suffice for noncommuting effects and saved accesses. The syntax tests alone cannot rule out overflow, stale storage or bad receiver values. The instruction obligations cover those cases. |
+| One selected gap name per syntactic control path, matching type, restricted placement arguments, local scalar resets, matching branch joins | This rules out many ambiguous alias and control flows. A handler starts with the incoming gap. Actual exception search and the machine's checked complete-object selection still have to verify. |
 | One provisional member ticket and one active cleanup stack, exact saved members per live root | This excludes some constructor-local lifetimes interleaved with an unfinished enclosing tree. It supports the two-root examples and nested handlers below. |
 | Single-cell tracked blocks, empty or singleton sparse maps in frame comparisons, machine layout and allocation checks | The model uses signed 32-bit integers, block numbers below 2^31 and allocation sizes below 2^32. A reachable resource or range fault prevents admission. The natural-number generation count is independent of allocation count. |
 

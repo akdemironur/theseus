@@ -38,6 +38,13 @@ def shared (p : Program) : Expr → Bool
     (recordOf p i.ty).any (fun r => r.fields.contains ⟨id,.int,true⟩)
   | _ => false
 
+/-- A handler may restore a separate, non-reference integer even
+while the selected record is absent. The RHS cannot inspect the gap. -/
+def resetLocal (e : Env) : Expr → Bool
+  | .binary i "=" (.var j x) (.lit k _) =>
+      i.ty == .int && j.ty == .int && k.ty == .int && e.contains ⟨x,.int,false⟩
+  | _ => false
+
 mutual
 def exprOK (p : Program) (e : Env) : Expr → Bool
   | .lit i n => i.ty == .int && -(2^31) ≤ n && n < 2^31
@@ -48,8 +55,9 @@ def exprOK (p : Program) (e : Env) : Expr → Bool
   | .unary i "*" false a => a.info.ty == .ptr i.ty && exprOK p e a
   | .unary i "&" false a => i.ty == .ptr a.info.ty && exprOK p e a
   | .unary _ "++" true (.var i x) => i.ty == .int && e.contains ⟨x,.int,false⟩
-  | .binary _ op a b =>
-    (["==","!=",","].contains op || (["*=","+="].contains op && shared p a)) &&
+  | .binary i op a b =>
+    (["==","!=",","].contains op || (["*=","+="].contains op && shared p a) ||
+      resetLocal e (.binary i op a b)) &&
     exprOK p e a && exprOK p e b
   | .construct i name args => signature p i.ty name args && argsOK p e args
   | .raise _ (some x) => x.info.ty == .int && exprOK p e x
@@ -69,8 +77,7 @@ def throwsDirect : Stmt → Bool
   | .eval (.raise ..) => true
   | _ => false
 
-/-- In a gap only another attempt on that same selected name is
-available. Do not allow an old member load as one of its arguments. -/
+/-- Placement in a gap is restricted to the selected name. Do not allow an old member load as one of its arguments. -/
 def gapArg : Expr → Bool
   | .lit .. | .var .. | .unary _ "++" true (.var ..) => true
   | .binary _ "," (.raise _ none) (.lit ..) => true
@@ -89,7 +96,7 @@ def effect (p : Program) (e : Env) (g : Gap) (a : Expr) : Option Gap := do
     guard (i.ty == .record n && args.all gapArg && exprOK p e init)
     return if args.any noReturnArg then g else none
   | x =>
-    guard ((g.isNone || throwsDirect (.eval x)) && exprOK p e x)
+    guard ((g.isNone || throwsDirect (.eval x) || resetLocal e x) && exprOK p e x)
     return g
 
 def extend (e : Env) (x : Param) : Option Env := do
