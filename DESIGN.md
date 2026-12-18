@@ -144,10 +144,19 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
   relation adds a missed load. A single trace cannot certify freedom from
   UB on every path.
 
+The [scalar region specification and guarantees](docs/Evaluation.md)
+explain exactly when the context rules apply. `scalarOrder` can enter a
+region before either operand. `scalarNext` can resume with any enabled
+occurrence. The deterministic `resumeScalar` rule uses the first ready
+action. After a successful call it restores only the returned value at
+the hole. Abrupt propagation discards the suspended region. The older
+alternatives still supply candidate paths in the formal machine. Their
+equivalence to a subset of the new traces is an open general proof obligation.
+
 ## How does bounded exploration work?
 
 [`successors`](Theseus/Explore.lean) starts with the ordinary machine step
-and adds the seven alternatives of `Step p .all`. [Permutation generation](Theseus/Permutations.lean)
+and adds the nine alternative rules of `Step p .all`. [Permutation generation](Theseus/Permutations.lean)
 inserts each indexed argument at every possible cut. It keeps the receiver
 first for methods and skips the already executed source schedule. Braced
 constructor arguments stay in list order. A call tree replays operators in
@@ -160,7 +169,10 @@ removed from the work list, including finals. Before generating permutations
 the interpreter compares the number of movable arguments or total call stages
 with the arity bound. Above it, the interpreter follows just the fixed step
 and records a cutoff. The CLI restricts this option to seven to bound the
-factorial work of an individual expansion. One or zero movable arguments
+factorial work of an individual expansion. Context selection itself has no
+factorial list. Node and depth budgets apply to successive reductions, with
+the existing arity check still made at a shared call-tree entry.
+One or zero movable arguments
 never require a permutation choice. Neither budget measures host time
 or memory within shared primitives.
 

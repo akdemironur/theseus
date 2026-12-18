@@ -23,6 +23,16 @@ it were parentheses. See C++20 draft N4861
 The frontend is outside the proof. In particular, Clang JSON is version-sensitive
 and its declaration IDs are meaningful only within the current dump.
 
+[Scalar regression checks](../tests/frontend.lean) inspect both reference
+results and calling conversions. They also check that exchanging summands
+preserves the division node, its site and its enclosing handler. The
+inductive [region grammar](../Theseus/ScalarFragment.lean) begins after
+this translation. The raw AST access check conservatively rejects
+unsequenced writes against reads or other writes, including writes in
+arguments of opposing calls. Calls in the two operands can still modify
+the same object in their bodies. Two arguments of one call have a separate
+parameter-initialization rule. See [the evaluation assumptions](Evaluation.md).
+
 ## How are class calls and cleanup boundaries recovered?
 
 For a direct call the frontend resolves the selected declaration ID to its

@@ -117,8 +117,16 @@ ok 1
 $ .lake/build/bin/theseus --all examples/nested_calls.cpp
 complete
 ok 27
-ok 54
 ok 30
+ok 54
+$ .lake/build/bin/theseus --all examples/order_load.cpp
+complete
+ok 1
+ok 2
+$ .lake/build/bin/theseus --all examples/order_fault_left.cpp
+complete
+ok 42
+ub examples/order_fault_left.cpp:8:16: division or remainder by zero
 ```
 
 In [the last example](examples/nested_calls.cpp), `g` must finish before
@@ -128,6 +136,14 @@ calls can add a stage. In [the pointer example](examples/argument_conversion.cpp
 `g` returns a reference to a pointer and `f` takes a copy. Running
 `h` before or after the copy changes which array element `f` writes.
 Use `--all --arity 4` to see all four results.
+
+In [the delayed load](examples/order_load.cpp), another body can change
+the object between returning a reference and reading it. Passing the
+value through [an identity function](examples/order_load_id.cpp) gives
+the same set. In [either order](examples/order_fault_right.cpp) of the
+throwing sum, the division can fault before the handler runs. UB is
+reachable, so neither division example is a native oracle. See the
+[fragment, proofs and limits](docs/Evaluation.md).
 
 A complete report (exit 0) lists each distinct result, including any
 `ub`, `terminate` or `unsupported` reached by the core. Look at every line

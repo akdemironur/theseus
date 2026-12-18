@@ -2374,3 +2374,8 @@ summands exchanged. Replaying every operator after all leaves hid the
 fault on one side, a **model omission**. Under [intro.abstract]/5 a
 possible undefined execution removes implementation obligations for
 this input. No claim excluding a native result follows.
+
+The [context and result proofs](docs/Evaluation.md) now cover D68 and D69.
+Both load programs have exactly the modeled normal set {1, 2}. Each sum
+with division has exactly the ordinary result 42 and one located UB
+diagnostic. The frontend tests check the grouping and the conversion sites.
