@@ -1412,3 +1412,103 @@ program_property!(
 fn local_init_diagnostics() {
     check_ub_sources(local_init::invalid());
 }
+
+#[path = "differential/inplace.rs"]
+mod inplace;
+
+program_property!(
+    inplace_domain,
+    inplace_inputs,
+    inplace_generator,
+    inplace_initialization,
+    inplace::SHAPES,
+    inplace::inplace,
+    "in-place initialization"
+);
+
+#[test]
+fn inplace_diagnostics() {
+    check_ub_sources(inplace::invalid());
+}
+
+#[test]
+#[ignore = "strict Clang 22 temporary cleanup order reproducer, see D26"]
+fn clang_inplace_cleanup_minimal() {
+    Runner::new().compare(
+        "temporary destructor after scalar initialization",
+        inplace::REDUCED,
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict Clang 22 temporary cleanup during scalar initialization, see D26"]
+fn clang_inplace_cleanup_campaign() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("clang_inplace_cleanup_campaign", 64),
+        inplace_inputs(),
+        |(kind, a, k, flag)| {
+            let (source, expected) = if kind == 6 {
+                inplace::cleanup(a, k, flag)
+            } else {
+                inplace::inplace(kind, a, k, flag)
+            };
+            runner.compare(
+                &format!("in-place initialization {kind}"),
+                &source,
+                &[expected],
+            );
+        },
+    ));
+}
+
+#[path = "differential/member_phases.rs"]
+mod member_phases;
+
+program_property!(
+    member_phase_domain,
+    member_phase_inputs,
+    member_phase_generator,
+    member_initialization_phases,
+    member_phases::SHAPES,
+    member_phases::member_phase,
+    "member initialization phase"
+);
+
+#[test]
+fn member_phase_diagnostics() {
+    check_ub_sources(member_phases::invalid());
+}
+
+#[test]
+#[ignore = "strict Clang 22 aggregate default member cleanup reproducer, see D28"]
+fn clang_default_member_cleanup_minimal() {
+    Runner::new().compare(
+        "default member temporary in an aggregate",
+        member_phases::REDUCED,
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict Clang 22 default member cleanup across an aggregate array, see D28"]
+fn clang_default_member_cleanup_array() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("clang_default_member_cleanup_array", 64).failures(1),
+        inputs(14), // Keep the D28 replay sequence from before the D31 extension.
+        |(kind, a, k, flag)| {
+            let (source, expected) = if kind == 11 {
+                member_phases::strict_array(a, k, flag)
+            } else {
+                member_phases::member_phase(kind, a, k, flag)
+            };
+            runner.compare(
+                &format!("member initialization phase {kind}"),
+                &source,
+                &[expected],
+            );
+        },
+    ));
+}

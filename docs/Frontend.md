@@ -30,8 +30,8 @@ mangled definition name. For object construction Clang 22 supplies the selected
 signature and class, so the frontend indexes constructors by that pair. It
 preserves braced sequencing and emits field initializers in declaration order,
 even when written in another order. A member function receives a distinguished
-`this` pointer before its explicit arguments. Aggregate initialization of scalar
-and reference fields lowers to an internal field-initialization function.
+`this` pointer before its explicit arguments. Each aggregate element
+initializes its own destination before the next element is evaluated.
 [The object-model work of Ramananandro](https://gallium.inria.fr/~tramanan/cxx/)
 motivates distinguishing the complete object from its members, including while
 constructing and destroying it. The C++20 checks here use N4861
@@ -63,7 +63,12 @@ body, the `zero` operation requires its `defaultCtor.trivial` evidence.
 When Clang supplies a generated body for a nested object, `zero:` followed
 by the mangled name requests zero-initialization before that body runs.
 For a class with only scalar and reference fields or scalar arrays,
-`value.Owner` performs the zero phase followed by any in-class initializers.
+`zero:default.Owner` requests the same preliminary zeroing before the
+generated `default.Owner` body. Both default and value initialization
+use this one body in declaration order. A `fieldDefault` statement
+starts the lifetime of an omitted scalar or scalar array without writing
+a value. This preserves any preliminary zeroes. An explicit member
+initializer or an in-class default uses `fieldInit` instead.
 
 The zero phase covers member objects, array elements and base subobjects,
 including shared virtual bases. A member's own user-provided constructor
@@ -73,11 +78,19 @@ casts and comma expressions. The machine forwards the destination through
 these wrappers and the right operand of a comma expression. Independent
 temporaries and constructor locals retain their own initialization rules.
 
-For a nested aggregate, each explicit element initializes its destination
-in list order. A separate helper evaluates the remaining default initializers
-on the new object. This keeps expressions in the explicit prefix in the
-caller's scope and avoids a synthetic copy of each class-valued element.
-A later explicit element after a defaulted one is rejected.
+For an aggregate, explicit elements run in the caller's scope. The
+record stores the remaining member initializers by prefix length. They
+run with the new object as `this`, sharing the caller's full-expression.
+This preserves earlier member values in `E e{41, e.n + 1}` and keeps
+temporaries in a default member initializer alive through the last
+element. Each member initialization in a constructor has its own
+cleanup boundary. Clang 22 can attach a cleanup to the default
+expression used in both contexts. The reader moves that boundary out to
+the enclosing full-expression for aggregate elements, including array
+elements. A later explicit element after a defaulted one is rejected.
+See N4861 [[intro.execution]/3–5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#3),
+[[class.temporary]/4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4)
+and [the cleanup regression D28](../DISAGREEMENTS.md#d28--a-default-member-initializer-destroyed-a-temporary-too-early).
 
 Under N4861
 [[dcl.init.list]/3.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#3.2),
@@ -111,10 +124,22 @@ Reading an indeterminate value in the supported types gives a diagnostic.
 See N4861 [[dcl.init]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init)
 and [[basic.indet]](https://timsong-cpp.github.io/cppwp/n4861/basic.indet).
 
-The name of a local is in scope in its initializer. In
-`int a[]{40, a[0]+2}`, the first element already contains 40 when the
-second initializer reads it. The reader detects the declaration ID in
-the initializer, including Clang's filler list. An `arrayDecl` statement
+The name of a local is in scope in its initializer. A `decl` statement
+reserves storage for an ordinary scalar, pointer or class object first.
+A call in `int x = save(&x)` can save the address before returning the
+initial value. A read or write through that address before initialization
+finishes is a lifetime violation. A constructor receiving `&obj` can
+compare it with `this`. The reader preserves the result object through
+parentheses, temporary binding, a no-op class cast, the right side of a
+comma expression and conditional branches that construct the result.
+A conditional can also have one throw arm, which unwinds without
+creating a result object.
+Numeric constant evaluation reserves the corresponding local in its own
+store. A reference declaration still binds an existing object.
+
+In `int a[]{40, a[0]+2}`, the first element already contains 40 when
+the second initializer reads it. Each ordinary built-in array with an
+explicit initializer uses an `arrayDecl` statement. The interpreter
 binds storage for this invocation before the first element runs, so a
 recursive call gets a fresh array. It retains the surrounding cleanup
 boundary even for a temporary with a trivial destructor. Earlier class
@@ -129,8 +154,8 @@ reader takes that bound from the completed local declaration only for
 a direct, possibly parenthesized use of the same declaration ID. It
 checks the referenced declaration's completed type, the leaf type and
 every inner bound. The extension applies to ordinary automatic built-in
-arrays. Self-references in other local initializers, including references,
-`constexpr` variables and `std::array`, remain excluded.
+arrays. Reference declarations bound to themselves and self-references
+in the restricted `std::array` model remain excluded.
 See N4861 [[basic.scope.pdecl]](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl)
 and [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr).
 
@@ -142,10 +167,10 @@ each an array of three integers. A list of rows carries the explicit
 prefix and a repeated initializer for any remaining rows. At the final
 dimension the reader distinguishes scalar lists from class constructors.
 Clang omits the initializer for a default-initialized scalar array.
-For a member this leaves the declared field without an initializer
-statement. For a multidimensional local the reader emits an empty row
-sequence without a filler. In both cases the rows exist and their
-scalar slots remain indeterminate. An empty initializer list requests
+The reader emits `fieldDefault` for an omitted member in a constructor
+body and an empty row sequence without a filler for a multidimensional
+local. In both cases the rows exist and the scalar slots retain their
+prior state, usually indeterminate. An empty initializer list requests
 zeroes. A partial list supplies a prefix and the machine zero-initializes
 the remaining scalar slots. This distinction also applies to in-class
 initializers and to the zero-initialization phase of a defaulted constructor
@@ -353,8 +378,7 @@ already have removed the qualifier before the outer cast. See N4861
 [[dcl.type.cv]](https://timsong-cpp.github.io/cppwp/n4861/dcl.type.cv)
 and [[expr.cast]](https://timsong-cpp.github.io/cppwp/n4861/expr.cast).
 
-Volatile types, unrestricted inclusion of other files, self-references
-outside ordinary automatic built-in arrays and promoted compound assignments are
+Volatile types, unrestricted inclusion of other files and promoted compound assignments are
 outside the current fragment. Other exclusions include class-valued
 parameters and results by value, placement allocation,
 delegating constructors and out-of-class method definitions. Clang checks

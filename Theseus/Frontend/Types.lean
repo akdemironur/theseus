@@ -131,9 +131,6 @@ structure Index where
   extending : Option String := none
   initializingArray : Option Param := none
 
-def Index.directAggregate (idx : Index) (name : String) : Bool :=
-  idx.nested.contains name || idx.arrayOwners.contains name
-
 /-- Scalar arrays follow the ordinary scalar default/zero initialization
     rules. Their generated copy and move bodies must still run elementwise. -/
 def generatedBody (nested arrays : List String) (owner : String) (m : Json) : Bool :=
@@ -183,6 +180,8 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let defs := fs.filter fun j => (children j).any fun x => kind x == "CompoundStmt"
   let records := decls.filter fun j => kind j == "CXXRecordDecl" && flag j "completeDefinition"
   let names := records.map (str · "name")
+  let aggregates := records.filterMap fun r =>
+    if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
   let mut classes := []
   for r in records do
     classes := (str r "name", ← classInfo s classes r) :: classes
@@ -223,12 +222,10 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     constantUses := decls.flatMap (constantReads 1024)
     testsConstant := decls.any (observesConstant 1024)
     records := names
-    aggregates := records.filterMap fun r =>
-      if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
+    aggregates
     classes
     nested, arrayOwners
-    tails := if nested.isEmpty && arrayOwners.isEmpty then []
-      else decls.flatMap (aggregateTails (nested ++ arrayOwners) 1024)
+    tails := if aggregates.isEmpty then [] else decls.flatMap (aggregateTails aggregates 1024)
     withDefaults := records.filterMap fun j =>
       if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
     constructors, methods }
@@ -250,11 +247,7 @@ def splitReference (name : String) : String × Bool :=
     else head
   (target ++ suffix, target != head)
 
-def aggregateName (name : String) (count : Option Nat := none) :=
-  "aggregate." ++ (count.map (fun n => s!"{n}.")).getD "" ++ name
-
-def defaultName (name : String) (zero : Bool) :=
-  (if zero then "value." else "default.") ++ name
+def defaultName (name : String) := "default." ++ name
 
 def stdArraySize (idx : Index) (t : String) : Option Nat := do
   let t := unqualify t

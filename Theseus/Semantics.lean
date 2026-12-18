@@ -54,6 +54,42 @@ inductive MemberPlan (i : Info) (start : Addr → Ty → Nat → State) :
   | ready : MemberPlan i start (.ok (a, ty, n)) (start a ty n)
   | error : MemberPlan i start (.error f) (checked i (.error f))
 
+/-- [basic.scope.pdecl], [intro.execution]. An object receives storage
+    before any argument runs. The temporary scope transfers that same
+    allocation out before the argument destructors run. -/
+inductive Declaration (x : Param) (k : Code) (vs : Stack) (m : Memory) : Expr → State → Prop where
+  | reference : x.isRef = true → Declaration x k vs m e (referenceCode x e k vs m)
+  | array : x.isRef = false → arrayType x.ty = true →
+      Declaration x k vs m e (.live (.exec (.arrayDecl x e) :: k) vs m)
+  | direct : x.isRef = false → arrayType x.ty = false → (∀ i a, e ≠ .cleanup i a) →
+      m.reserveLocal x = .ok (m', a) →
+      Declaration x k vs m e (.live (.eval e :: .initLocal e.info x a :: k) vs m')
+  | temporary : x.isRef = false → arrayType x.ty = false →
+      m.enter.reserveLocal x = .ok (m', a) →
+      Declaration x k vs m (.cleanup i init)
+        (.live (.eval init :: .initLocal i x a :: .push (.loc a) :: .promote i ::
+          .bindOuter i {x with isRef := true} :: .leave :: k) vs m')
+  | failure : x.isRef = false → arrayType x.ty = false → (∀ i a, e ≠ .cleanup i a) →
+      m.reserveLocal x = .error f → Declaration x k vs m e (checked e.info (.error f))
+  | tempFailure : x.isRef = false → arrayType x.ty = false →
+      m.enter.reserveLocal x = .error f →
+      Declaration x k vs m (.cleanup i init) (checked i (.error f))
+
+/-- Scalar completion performs the initializing store. Class completion
+    requires identity with the result that has finished construction. -/
+inductive Initialization (i : Info) (x : Param) (a : Addr) (k : Code) (m : Memory) :
+    Stack → State → Prop where
+  | scalar : (∀ name, x.ty ≠ .record name) → m.initScalar a v = .ok m' →
+      Initialization i x a k m (v :: vs) (.live k vs m')
+  | failure : (∀ name, x.ty ≠ .record name) → m.initScalar a v = .error f →
+      Initialization i x a k m (v :: vs) (checked i (.error f))
+  | constructed : x.ty = .record name → (v == .loc a && m.phaseAt a.block == some .live) = true →
+      Initialization i x a k m (v :: vs) (.live k vs m)
+  | wrongObject : x.ty = .record name → (v == .loc a && m.phaseAt a.block == some .live) = false →
+      Initialization i x a k m (v :: vs)
+        (checked i (.error (.unsupported "initializer did not construct the named result object")))
+  | empty : Initialization i x a k m [] (checked i (.error (.unsupported "empty operand stack")))
+
 /-- The leftmost instruction is active. The remaining instructions are its
     continuation. The final rules add permitted alternatives. -/
 inductive Step (p : Program) (mode : Policy) : State → State → Prop where
@@ -67,14 +103,15 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (ss.map Instr.exec ++ k) vs m)
   | block : Step p mode (.live (.exec (.block ss) :: k) vs m)
       (.live (ss.map Instr.exec ++ .leave :: k) vs m.enter)
-  | decl : Step p mode (.live (.exec (.decl x e) :: k) vs m)
-      (.live (declareCode x e ++ k) vs (if needsTempScope x e then m.enter else m))
+  | decl : Declaration x k vs m e t → Step p mode (.live (.exec (.decl x e) :: k) vs m) t
   | uninit : Step p mode (.live (.exec (.uninit i x) :: k) vs m)
       (uninitialized i x k vs m)
   | arrayDecl : Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m)
       (declareArray p x e k vs m)
   | constDecl : Step p mode (.live (.exec (.constDecl x e) :: k) vs m)
-      (.live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
+      (.live (.exec (.decl x e) :: .restoreConstant e.info x m :: k) vs m.constantContext)
+  | fieldDefault : Step p mode (.live (.exec (.fieldDefault i x) :: k) vs m)
+      (.live (.defaultField i none x :: k) vs m)
   | fieldInit : Step p mode (.live (.exec (.fieldInit x e) :: k) vs m)
       (.live (setupField x e :: k) vs m)
   | arrayCopy : Step p mode (.live (.exec (.arrayCopy i x src ctor) :: k) vs m)
@@ -157,6 +194,12 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | push : Step p mode (.live (.push v :: k) vs m) (.live k (v :: vs) m)
   | drop : Step p mode (.live (.drop :: k) vs m) (.live k vs.tail m)
   | bind : Step p mode (.live (.bind i x :: k) vs m) (declare i x k vs m)
+  | initLocal : Initialization i x a k m vs t → Step p mode (.live (.initLocal i x a :: k) vs m) t
+  | defaultField : Step p mode (.live (.defaultField i obj x :: k) vs m)
+      (Theseus.defaultField i obj x k vs m)
+  | defaults : Step p mode (.live (.defaults i obj fields :: k) vs m)
+      (aggregateDefaults i obj fields k vs m)
+  | endReceiver : Step p mode (.live (.endReceiver :: k) vs m) (.live k vs m.endReceiver)
   | restoreConstant : Step p mode (.live (.restoreConstant i x outer :: k) vs m)
       (Theseus.restoreConstant i x outer k vs m)
   | bindOuter : Step p mode (.live (.bindOuter i x :: k) vs m) (declareOuter i x k vs m)
@@ -202,10 +245,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | rowsReady : Step p mode (.live (.buildRows i a j 0 :: k) vs m) (.live k vs m)
   | initRow : Step p mode (.live (.rowNext i a j (n+1) xs fill :: k) vs m)
       (Theseus.initRow i a j xs fill (.rowNext i a (j+1) n xs.tail fill :: k) vs m)
-  | rowsDone : Step p mode (.live (.rowNext i a j 0 xs fill :: k) vs m) (.live k vs m)
+  | rowsDone : Step p mode (.live (.rowNext i a j 0 xs fill :: k) vs m) (.live k vs (m.finishRows a))
   | copyRow : Step p mode (.live (.copyRows i dst src j (n+1) ctor :: k) vs m)
       (Theseus.copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
-  | copyRowsDone : Step p mode (.live (.copyRows i dst src j 0 ctor :: k) vs m) (.live k vs m)
+  | copyRowsDone : Step p mode (.live (.copyRows i dst src j 0 ctor :: k) vs m) (.live k vs (m.finishRows dst))
   | storeItem : Step p mode (.live (.storeItem i a :: k) vs m)
       (Theseus.storeItem i a k vs m)
   | fillTail : Step p mode (.live (.fillTail i a n ty :: k) vs m)
@@ -217,7 +260,7 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | copyClass : Step p mode (.live (.copyNext i dst src j (n+1) (some ctor) :: k) vs m)
       (Theseus.copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
   | copyScalarDone : Step p mode (.live (.copyNext i dst src j 0 none :: k) vs m)
-      (.live k vs m)
+      (.live k vs (m.markLive dst))
   | copyClassDone : Step p mode (.live (.copyNext i dst src j 0 (some ctor) :: k) vs m)
       (.live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
   | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
@@ -312,9 +355,9 @@ theorem defaultRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (v
     left by the previous element. No control stack or execution fuel occurs
     in this relation. -/
 inductive ScalarCopies (dst : Addr) (src : Value) : Nat → Nat → Memory → Memory → Prop where
-  | done : ScalarCopies dst src j 0 m m
+  | done : ScalarCopies dst src j 0 m (m.markLive dst)
   | item : copySource m src j = .ok loc → m.load loc = .ok v →
-      m.write (.loc {dst with index := j}) v = .ok m' →
+      m.initItem {dst with index := j} v = .ok m' →
       ScalarCopies dst src (j+1) n m' out → ScalarCopies dst src j (n+1) m out
 
 /-- A successful copy of n scalar elements takes exactly n item steps and

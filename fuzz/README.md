@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 21 tests covering 23 named generators. Each
+The first Rust command runs 23 tests covering 25 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 23 macro-generated tests used by
+`check_shrinker`. The second runs the 25 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,256 generated programs and 20 fixed cases,
-for 1,276 defined cases and 5,104 native executions. It also checks 73 separate
+A clean default run checks 1,384 generated programs and 20 fixed cases,
+for 1,404 defined cases and 5,616 native executions. It also checks 91 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 77 ordinary Rust
-tests and 30 ignored tests, including the 23 macro checks above.
+and the explicitly invoked compiler reproductions. There are 83 ordinary Rust
+tests and 36 ignored tests, including the 25 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -90,6 +90,10 @@ tests and 30 ignored tests, including the 23 macro checks above.
 | `standalone_array_diagnostics` | 7 fixed | Lean-only checks for indeterminate cells, bounds, expired rows and invalid deletion |
 | `local_initialization` | 64 | First writes, scalar and pointer aliases, earlier-element reads, inferred bounds, class construction and cleanup |
 | `local_init_diagnostics` | 8 fixed | Lean-only indeterminate reads and access before a scalar or class element's lifetime begins |
+| `inplace_initialization` | 64 | A local's address in its initializer, alias retention across calls, recursive declarations, aggregate and constructor destinations, temporary cleanup |
+| `inplace_diagnostics` | 8 fixed | Lean-only premature scalar reads and writes, early member access and calls, and an expired alias |
+| `member_initialization_phases` | 64 | Calls after base initialization, first writes to omitted members, earlier fields in nested aggregates and arrays, saved addresses and partial cleanup |
+| `member_phase_diagnostics` | 10 fixed | Lean-only calls before base initialization, premature writes, indeterminate reads and access to unconstructed members |
 | `multidimensional_members` | 64 | Row identities, references, nested fillers, copy and move, construction order and failed cleanup across row boundaries |
 | `matrix_diagnostics` | 7 fixed | Lean-only row bounds, one-past subtraction, stale rows and indeterminate reads |
 | `default_member_initializers` | 64 | Earlier subobjects, inherited storage, references, suppressed side effects, array copies and failed initialization |
@@ -186,6 +190,44 @@ a heap constructor in the second. The two `gcc_row_cleanup` tests preserve
 the cross-row automatic failures and the destructor-count oracle. D21 in
 [the log](../DISAGREEMENTS.md) gives both replay indices. A separate
 temporary-array shape covers D22.
+
+The [in-place initializer cases](tests/differential/inplace.rs) distinguish
+designating storage from accessing its value [basic.scope.pdecl], [basic.life].
+A callee can retain a pointer to the local that its return value initializes.
+Recursion repeats the same declaration up to eight levels deep. Each call
+must retain its own destination. Constructors compare an argument with
+`this`, read earlier fields through `this`, and use the saved external pointer
+to access the result only after construction [class.cdtor]. A failed
+constructor destroys the completed guard exactly once [except.ctor].
+
+The ordinary temporary cases test a saved pointer and a write into a
+completed aggregate. The two strict `clang_inplace_cleanup` tests cover
+a destructor that writes directly into the newly initialized scalar.
+They require the post-destruction value [intro.execution], [class.temporary].
+See D26 in [the log](../DISAGREEMENTS.md) for the compiler results and replay.
+
+The [member initialization cases](tests/differential/member_phases.rs)
+save a pointer or reference to a later class member and defer access to
+its fields until that member is live. A later initializer can also read a
+completed field inside the same nested aggregate or array [dcl.init.aggr].
+The tests call member functions only after all base initializers finish
+and first write omitted scalars after their vacuous initialization
+[class.base.init], [basic.life]. The Lean-only cases check those boundaries
+in the opposite order. See D27 and D29 in [the log](../DISAGREEMENTS.md).
+
+In the constructor control, the temporary from one default member initializer
+is destroyed before the next initializer runs [class.base.init]. During
+aggregate initialization the temporary survives to the end of the enclosing
+full-expression [intro.execution], [class.temporary]. The two strict
+`clang_default_member_cleanup` tests preserve this aggregate expectation
+for a single object and an array. D28 in [the log](../DISAGREEMENTS.md)
+gives the commands and the minimized replay.
+
+The fifteenth member initialization shape covers D31. The inner aggregate
+temporary completes first, so its destructor runs last [class.temporary].
+The outer and inner destructors append distinct decimal digits to the same
+counter. The first digit must belong to the outer object. The strict D28
+replay keeps its original 14 shapes.
 
 For [recursive initialization](tests/differential/zero_init.rs), the
 passing run uses `-fno-lifetime-dse` only on GCC at `-O2`. This keeps the

@@ -78,6 +78,15 @@ private def fieldValue (s : Source) (idx : Index) (f : Param) (x : Json) : Check
   let direct := match f.ty with | .record _ => !f.isRef | _ => false
   fullExpr s idx x direct
 
+/-- Default initialization of an omitted scalar member starts its lifetime
+    without changing its stored value. The same applies to every scalar
+    leaf of an omitted array. Class subobjects use a selected constructor. -/
+private def defaultField (loc : String) (f : Param) : Option Stmt :=
+  if f.isRef then none else
+  match f.ty.arrayShape.1 with
+  | .record _ => none
+  | _ => some (.fieldDefault ⟨f.ty, .prvalue, loc⟩ f)
+
 /-- Every explicit initializer of a field runs in the context
     of the new object. Match it by ID, then emit statements in declaration order. -/
 private def initializers (s : Source) (idx : Index) (ctor : Json)
@@ -107,7 +116,8 @@ private def initializers (s : Source) (idx : Index) (ctor : Json)
         pure (Stmt.fieldInit f e)
       else pure (Stmt.fieldInit f (← fieldValue s idx f x))
     inits := (id, code) :: inits
-  return fields.filterMap fun f => inits.lookup f.id
+  let loc := s.loc ctor
+  return fields.filterMap fun f => inits.lookup f.id <|> defaultField loc f
 
 private def method (s : Source) (idx : Index) (owner : String) (fields : List Param)
     (defaults : Defaults) (j : Json) : Check Func := do
@@ -120,46 +130,24 @@ private def method (s : Source) (idx : Index) (owner : String) (fields : List Pa
   let inits := rest.takeWhile fun x => kind x == "CXXCtorInitializer"
   let [body] := rest.drop inits.length | s.reject j "expected an inline member definition"
   unless kind body == "CompoundStmt" do s.reject body "unsupported member body"
-  let pre ← initializers s idx j fields defaults inits
+  let pre ← if kind j == "CXXConstructorDecl" then initializers s idx j fields defaults inits
+    else pure []
   let code ← stmt s idx 512 body
   return ⟨name, receiver owner :: params, result, .seq (pre ++ [code]), ← nonThrowing s j⟩
 
-private def zeroField (f : Param) (loc : String) : Stmt :=
-  let i : Info := ⟨f.ty, .prvalue, loc⟩
-  match f.ty with
-  | .array .. => .fieldInit f (arrayFill loc none f.ty)
-  | _ => .fieldInit f (.lit i 0)
-
-/-- For a non-user-provided default constructor, value initialization first
-    zero-initializes the non-reference fields. Plain default initialization
-    leaves fields without an initializer indeterminate. -/
+/-- Value initialization can request preliminary zeroing at the call site.
+    Both forms execute this same pass in member declaration order. -/
 private def defaultCtor (owner : String) (fields : List Param) (defaults : Defaults)
-    (loc : String) (zero : Bool) : Func :=
-  let pre := if zero then (fields.filter (!·.isRef)).map (zeroField · loc) else []
-  let init := fields.filterMap fun f => (defaults.lookup f.id).map (.fieldInit f)
-  ⟨defaultName owner zero, [receiver owner], .void, .seq (pre ++ init), false⟩
+    (loc : String) : Func :=
+  let init := fields.filterMap fun f =>
+    (defaults.lookup f.id).map (.fieldInit f) <|> defaultField loc f
+  ⟨defaultName owner, [receiver owner], .void, .seq init, false⟩
 
-/-- A synthetic constructor receives the explicitly provided prefix in list
-    order. Omitted fields in the suffix use their default or a zero value. -/
-private def aggregate (owner : String) (fields : List Param) (defaults : Defaults)
-    (loc : String) (count : Option Nat) : Func :=
-  let n := count.getD fields.length
-  let params := (fields.take n).map fun f => {f with id := "arg." ++ f.id}
-  let init := (fields.zip params).map fun (f, p) =>
-    let v := Expr.var ⟨p.ty, .lvalue, loc⟩ p.id
-    let x := if p.isRef then v else Expr.cast ⟨p.ty, .prvalue, loc⟩ "LValueToRValue" v
-    Stmt.fieldInit f x
-  let tail := (fields.drop n).map fun f =>
-    match defaults.lookup f.id with
-    | some x => Stmt.fieldInit f x
-    | none => zeroField f loc
-  ⟨aggregateName owner count, receiver owner :: params, .void, .seq (init ++ tail), false⟩
-
-/-- A nested aggregate initializes the explicit prefix in the caller, directly
-    attaching each constructed object. The suffix is evaluated on the destination,
-    with no synthetic record-valued parameters or copy. -/
+/-- Omitted aggregate elements run with the new receiver in the enclosing
+    full-expression. A function call here would retire temporaries early. -/
 private def aggregateTail (s : Source) (idx : Index) (owner : String)
-    (fields : List Param) (defaults : Defaults) (n : Nat) (xs : List Json) : Check Func := do
+    (fields : List Param) (defaults : Defaults) (n : Nat) (xs : List Json) :
+    Check (Nat × List (Param × Expr)) := do
   let mut code := []
   unless (fields.drop n).length == xs.length do
     throw s!"{s.path}:1:1: unexpected aggregate suffix for {owner}"
@@ -168,8 +156,8 @@ private def aggregateTail (s : Source) (idx : Index) (owner : String)
         let some e := defaults.lookup f.id | s.reject x "missing default member initializer"
         pure e
       else fieldValue s idx f x
-    code := Stmt.fieldInit f value :: code
-  return ⟨aggregateName owner (some n), [receiver owner], .void, .seq code.reverse, false⟩
+    code := (f, aggregateElement value) :: code
+  return (n, code.reverse)
 
 def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Func) := do
   let name := str r "name"
@@ -209,7 +197,7 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       funcs := f :: funcs
     | _ => s.reject m "unsupported class member"
   let nested := idx.nested.contains name
-  if idx.directAggregate name then
+  if nested || idx.arrayOwners.contains name then
     -- Even a defaulted outer copy or move can call a user-defined inner
     -- constructor. Clang's generated body records the selected overload.
     for m in children r do
@@ -224,17 +212,14 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
     let spec ← match selected with
       | some m => nonThrowing s m
       | none => pure false
-    for zero in [false, true] do
-      let f := defaultCtor name fields defaults (s.loc r) zero
-      funcs := {f with nonThrowing := spec} :: funcs
+    let f := defaultCtor name fields defaults (s.loc r)
+    funcs := {f with nonThrowing := spec} :: funcs
+  let mut aggregateTails := []
   if flag (field r "definitionData") "isAggregate" then
-    unless idx.directAggregate name do funcs := aggregate name fields defaults (s.loc r) none :: funcs
     for (f, n) in fields.zipIdx do
       if (defaults.lookup f.id).isSome then
-        if idx.directAggregate name then
-          if let some xs := idx.tails.lookup (name, n) then
-            funcs := (← aggregateTail s idx name fields defaults n xs) :: funcs
-        else funcs := aggregate name fields defaults (s.loc r) (some n) :: funcs
-  return ({name, fields, dtor, virtuals := cls.virtuals, virtualDtor := cls.virtualDtor}, funcs)
+        if let some xs := idx.tails.lookup (name, n) then
+          aggregateTails := (← aggregateTail s idx name fields defaults n xs) :: aggregateTails
+  return ({name, fields, dtor, virtuals := cls.virtuals, virtualDtor := cls.virtualDtor, aggregateTails}, funcs)
 
 end Theseus.Frontend

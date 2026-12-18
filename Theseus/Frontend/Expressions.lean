@@ -88,7 +88,7 @@ def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check Str
       s.reject j "zero-initialization requires an implicit or defaulted default constructor"
     if !name.isEmpty then return "zero:" ++ name
     if !idx.nested.contains owner && idx.withDefaults.contains owner then
-      return defaultName owner true
+      return "zero:" ++ defaultName owner
     unless target.trivialDefault do
       s.reject j "missing nontrivial default constructor body for value-initialization"
     return "zero"
@@ -96,7 +96,7 @@ def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check Str
       (idx.arrayOwners.contains owner && !(children j).isEmpty)) then
     s.reject j "missing implicit constructor body for nested object"
   if name.isEmpty && (children j).isEmpty && idx.withDefaults.contains owner then
-    return defaultName owner false
+    return defaultName owner
   return if flag j "list" && !name.isEmpty then "{}" ++ name else name
 
 /-- A synthesized omitted class member has its entire range at the closing
@@ -141,15 +141,25 @@ def stdArrayBase (s : Source) (idx : Index) (j : Json) : Check Expr := do
     s.reject j "expected a direct reference to a local std::array<int, N>"
   return .var (← info s idx j) (str d "id")
 
-/-- An elided aggregate initializer in a new-expression can retain a
-    temporary binding and a class-valued functional cast around its result. -/
-private def directConstruction : Expr → Bool
-  | .construct .. => true
+/-- Follow only the result-preserving wrappers recognized by the machine
+    when routing a constructor to the named local or heap destination. -/
+def directConstruction : Expr → Bool
+  | .construct ⟨.record _, .prvalue, _⟩ .. => true
   | .cast ⟨.record _, .prvalue, _⟩ "NoOp" x
   | .cast ⟨.record _, .prvalue, _⟩ "CXXBindTemporaryExpr" x => directConstruction x
   | .binary ⟨.record _, .prvalue, _⟩ "," _ x => directConstruction x
+  -- A throw arm unwinds without supplying a result object.
+  | .cond ⟨.record _, .prvalue, _⟩ _ (.raise ..) x
+  | .cond ⟨.record _, .prvalue, _⟩ _ x (.raise ..) => directConstruction x
   | .cond ⟨.record _, .prvalue, _⟩ _ a b => directConstruction a && directConstruction b
   | _ => false
+
+/-- An aggregate element is part of the enclosing full-expression, even
+    when Clang reuses a default member initializer with a cleanup wrapper.
+    Keep wrappers inside the element and remove only its outer boundary. -/
+def aggregateElement : Expr → Expr
+  | .cleanup _ x => aggregateElement x
+  | e => e
 
 private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Check Expr
   | 0, _, j => s.reject j "expression nesting limit"
@@ -272,27 +282,27 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
             unless idx.aggregates.contains name do
               s.reject j "single same-type prvalue in a non-aggregate list (CWG 2311)"
             return ← sub x
-        -- Omitted members can refer to an earlier field of the new object,
-        -- so evaluate the defaulted suffix inside the generated constructor.
+        -- The defaulted suffix uses the new object as its receiver while
+        -- remaining part of the caller's full-expression.
         let args := xs.takeWhile fun x => kind x != "CXXDefaultInitExpr"
         let tail := xs.drop args.length
         unless tail.all (omitted j) do
           s.reject j "explicit aggregate element after a default member initializer"
-        if idx.directAggregate name then
-          if !tail.isEmpty && (idx.tails.lookup (name, args.length)).isNone then
-            s.reject j "missing default aggregate suffix"
-          return .construct i "{}@aggregate" (← args.mapM sub)
-        let count := if tail.isEmpty then none else some args.length
-        return .construct i ("{}" ++ aggregateName name count) (← args.mapM sub)
+        unless idx.aggregates.contains name do s.reject j "missing selected constructor"
+        if !tail.isEmpty && (idx.tails.lookup (name, args.length)).isNone then
+          s.reject j "missing default aggregate suffix"
+        -- Even a flat aggregate may use a completed earlier member in a
+        -- later initializer. Evaluating all fields as call arguments loses it.
+        return .construct i "{}@aggregate" ((← args.mapM sub).map aggregateElement)
       if let .array elem _ := i.ty then
         match elem with
         | .record .. | .array .. => pure ()
-        | _ => return .initList i (← (← arrayItems s j).mapM sub)
+        | _ => return .initList i ((← (← arrayItems s j).mapM sub).map aggregateElement)
         match filler j with
-        | [] => return .recordArray i (← xs.mapM sub) none
+        | [] => return .recordArray i ((← xs.mapM sub).map aggregateElement) none
         | fill :: items =>
           unless xs.isEmpty do s.reject j "unexpected record array filler"
-          return .recordArray i (← items.mapM sub) (some (← sub fill))
+          return .recordArray i ((← items.mapM sub).map aggregateElement) (some (aggregateElement (← sub fill)))
       match xs with
       | [] => return .lit i 0
       | [x] => sub x
@@ -350,7 +360,8 @@ def exprAt (s : Source) (idx : Index) (depth : Nat) (j : Json) : Check Expr :=
 private def mayMaterialize (idx : Index) : Nat → Json → Bool
   | 0, _ => true
   | n + 1, j =>
-    ["CXXConstructExpr", "CXXTemporaryObjectExpr", "MaterializeTemporaryExpr"].contains (kind j) ||
+    ["CXXConstructExpr", "CXXTemporaryObjectExpr", "MaterializeTemporaryExpr", "ExprWithCleanups"].contains (kind j) ||
+    (kind j == "CXXDefaultInitExpr" && (children j).isEmpty) ||
     (kind j == "InitListExpr" && idx.records.contains (qual j)) ||
     (children j ++ filler j).any (mayMaterialize idx n)
 
@@ -359,7 +370,7 @@ def fullExpr (s : Source) (idx : Index) (j : Json) (directResult : Bool) : Check
   if let .cleanup .. := e then return e
   let direct := directResult &&
     ["CXXConstructExpr", "CXXTemporaryObjectExpr", "InitListExpr"].contains (kind j)
-  let roots := if direct then children j else [j]
+  let roots := if direct then children j ++ filler j else [j]
   if roots.any (mayMaterialize idx 512) then return .cleanup e.info e
   return e
 

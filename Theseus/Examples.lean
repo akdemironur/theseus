@@ -251,7 +251,8 @@ def recursiveZero : Program :=
   let self := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "this")
   let x := Expr.member locInfo (.unary {r with cat := .lvalue} "*" false self) "x"
   let elem : Func := ⟨"elem", [⟨"this", ptr.ty, false⟩], .void,
-    .eval (.binary locInfo "+=" x (literal 42)), false⟩
+    .seq [.fieldDefault intInfo ⟨"x", .int, false⟩,
+      .eval (.binary locInfo "+=" x (literal 42))], false⟩
   let init := Expr.cast r "CXXBindTemporaryExpr" (.construct r "elem" [])
   let parent : Func := ⟨"parent", [⟨"this", .ptr o.ty, false⟩], .void,
     .fieldInit field (.recordArray arr [init] (some init)), false⟩
@@ -349,5 +350,60 @@ set_option maxRecDepth 16384 in
 theorem localArrayEarly : OutcomeOf (localArray true)
     (.fault (.ub "example: array element outside its lifetime")) :=
   initial_sound (fuel := 96) (by decide +kernel)
+
+/-- [basic.scope.pdecl]/1. The inner x already hides the live outer x.
+    Its allocated storage does not yet supply a value. -/
+def shadowedInitializer : Program :=
+  programWith [.decl ⟨"x", .int, false⟩ (literal 42),
+    .block [.decl ⟨"x", .int, false⟩ (read "x")], .ret (some (read "x"))]
+
+theorem shadowedInitializerUB : OutcomeOf shadowedInitializer
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 48) (by decide +kernel)
+
+/-- [intro.execution]/5, [class.temporary]/4. Even when the first operand
+    of a comma expression creates a temporary, its destructor observes the
+    scalar after initialization. A premature store would be a fault. -/
+def scalarCleanup : Program :=
+  let guard := objInfo "Guard"
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let recv := {intInfo with ty := Ty.ptr guard.ty}
+  let self := Expr.cast recv "LValueToRValue" (.var {recv with cat := .lvalue} "this")
+  let field := Expr.member {ptr with cat := .lvalue}
+    (.unary {guard with cat := .lvalue} "*" false self) "p"
+  let target := Expr.unary locInfo "*" false (.cast ptr "LValueToRValue" field)
+  let dtor : Func := ⟨"D", [⟨"this", recv.ty, false⟩], .void,
+    .eval (.binary locInfo "+=" target (literal 2)), true⟩
+  let tmp := Expr.construct guard "{}@aggregate" [.unary ptr "&" false (var "x")]
+  let init := Expr.cleanup intInfo (.binary intInfo "," tmp (literal 40))
+  let p := programWith [.decl ⟨"x", .int, false⟩ init, .ret (some (read "x"))]
+    [{ name := "Guard", fields := [⟨"p", ptr.ty, false⟩], dtor := some "D" }]
+  {p with funcs := dtor :: p.funcs}
+
+set_option maxRecDepth 16384 in
+theorem scalarCleanup42 : OutcomeOf scalarCleanup (.normal 42) :=
+  initial_sound (fuel := 112) (by decide +kernel)
+
+/-- A nested aggregate has one identity before, during and after its
+    initialization. A pointer saved by its sibling denotes that identity. -/
+def nestedDestination : Program :=
+  let pair := objInfo "Pair"
+  let box := objInfo "Box"
+  let ptr := {intInfo with ty := Ty.ptr pair.ty}
+  let obj := Expr.var {box with cat := .lvalue} "x"
+  let cell := Expr.member {pair with cat := .lvalue} obj "cell"
+  let saved := Expr.cast ptr "LValueToRValue" (.member {ptr with cat := .lvalue} obj "saved")
+  let through := Expr.unary {pair with cat := .lvalue} "*" false saved
+  let first := Expr.cast intInfo "LValueToRValue" (.member locInfo cell "a")
+  let inner := Expr.construct pair "{}@aggregate" [literal 40, add first (literal 2)]
+  let outer := Expr.construct box "{}@aggregate" [.unary ptr "&" false cell, inner]
+  programWith [.decl ⟨"x", box.ty, false⟩ outer,
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo through "b")))] [
+      { name := "Pair", fields := [⟨"a", .int, false⟩, ⟨"b", .int, false⟩] },
+      { name := "Box", fields := [⟨"saved", ptr.ty, false⟩, ⟨"cell", pair.ty, false⟩] }]
+
+set_option maxRecDepth 16384 in
+theorem nestedDestination42 : OutcomeOf nestedDestination (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
 
 end Theseus.Examples

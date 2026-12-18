@@ -81,9 +81,11 @@ Each scalar initializer extends the row's completed prefix by one.
 A later clause can modify an earlier cell. The current and later cells
 cannot be read or assigned until their own initialization completes.
 The prefix check also applies through aliases and to explicitly
-initialized scalar rows of member arrays. For a member array this check
-starts at its own initializer. The store does not yet track the start of
-every sibling field's lifetime throughout an enclosing constructor.
+initialized scalar rows of member arrays. Scalar members and their array rows begin in reserved storage. A later
+sibling's slots cannot be accessed by an earlier initializer, including
+through a saved pointer. A `fieldDefault` step makes an omitted scalar
+or its array cells live without overwriting preliminary zeroes. See
+[the sibling regression](../DISAGREEMENTS.md#d29--writing-to-a-later-member-during-initialization).
 
 For a class array, `designate` permits an in-bounds slot to represent
 the glvalue of a future element. Its address is already the array
@@ -94,14 +96,61 @@ field. See N4861 [[basic.life]](https://timsong-cpp.github.io/cppwp/n4861/basic.
 [[basic.indet]](https://timsong-cpp.github.io/cppwp/n4861/basic.indet)
 and [[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6).
 
+## How does a named object acquire a lifetime?
+
+Under N4861 [[basic.scope.pdecl]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl#1)
+the variable's name is visible before the initializer runs. Under
+[[basic.life]/1,6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1)
+its address can already designate storage. These two facts do not imply
+that an ordinary read, assignment or member call is valid. The
+[scalar example](../examples/local_identity.cpp) saves the address through
+a reference parameter. The [class example](../examples/self_reference.cpp)
+passes a reference to the destination into its constructor. Both use the
+completed object through the original alias.
+
+`Storage` records ownership. `phaseAt` observes the block's state at an
+allocation identity. It returns no phase for null or an unallocated index.
+`cellPhase` refines the phase for each cell in a scalar array. Record array
+elements have their own blocks and a stable array address.
+
+| Phase | Meaning | Enabled operations in this fragment |
+| --- | --- | --- |
+| `reserved` | Storage exists before initialization completes | Address formation, binding a reference, and passing an alias |
+| `constructing` | A class or array is being initialized | Access completed subobjects. Use the active constructor for dispatch. |
+| `live` | Initialization has completed, possibly vacuously | Read a determinate value, write a modifiable cell, or start destruction |
+| `destroying` | The class destructor has started | Use surviving members and the active destructor. A second delete fails. |
+| `ended` | The block was retired | Reject indirection. Fresh declarations cannot revive old pointers. |
+
+The table describes a block and its own lifetime. Contents, including
+an indeterminate scalar or a preliminary zero, are a separate property.
+Constructor argument evaluation precedes entry to the constructor.
+A failed argument leaves only the reservation to retire. A throw after
+construction starts unwinds completed subobjects without registering
+a complete-object destructor. The `register` step moves a completed object
+to the front of the cleanup sequence. A nested temporary can complete
+before the enclosing aggregate even though the aggregate reserved its
+storage first. [D31](../DISAGREEMENTS.md#d31--nested-aggregate-temporaries-finished-in-a-different-order-from-allocation)
+checks this order with two observable destructor effects.
+
+The model tracks the active construction branch for method calls.
+[[class.base.init]/16](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#16)
+requires the base initializers to have completed before a member call
+from another initializer on that object. The check includes indirect
+calls and an inherited method of an already completed base. An operation
+using a value through a non-`this` alias during construction can have an
+unspecified result under [[class.cdtor]/2](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#2).
+Theseus uses the current contents and does not enumerate other such values.
+The restrictions on designating a member of a future subobject are
+discussed in [D30](../DISAGREEMENTS.md#d30--a-nested-aggregate-was-invisible-until-completion).
+
 ## How are member construction and destruction ordered?
 
 The [object-model study](https://gallium.inria.fr/~tramanan/cxx/) motivates
 keeping object storage, initialized contents and pending cleanup separate.
-The store reserves slots in declaration order. A reference or nested class
-slot starts unbound. A completed member constructor transfers its object
-identity and cleanup from the initializer scope to the parent slot. Its
-address remains stable. For scalar and reference fields, memberwise copy or
+The store reserves data member slots in declaration order. A reference
+starts unbound. A nested class member receives its identity before the
+first initializer and constructs directly in its reserved slot. Completion
+transfers cleanup responsibility to the enclosing record. For scalar and reference fields, memberwise copy or
 move reuses reference bindings and copies scalar values. A nested class with
 a nontrivial copy or move must run the corresponding constructor.
 Constructor and destructor bodies execute in the control machine. Its
@@ -261,10 +310,18 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 149 concrete cases and prints the axioms of these theorems.
+The latter checks 169 concrete cases. The full axiom audit in
+[`tests/Audit.lean`](../tests/Audit.lean) includes the following results.
 
 | Theorem | Guarantee |
 | --- | --- |
+| `Memory.reserveLocal_spec` | A new non-null slot is named and addressable, and rejects reads and assignments. |
+| `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
+| `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
+| `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
+| `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
+| `Memory.endRecord_ended` | Retiring a non-null, in-bounds object leaves its block in the ended phase. |
+| `Memory.retire_preserves_tombstone` | Recursive retirement preserves all existing tombstones, even for arbitrary graphs. |
 | `Memory.reference_alias` | A successful reference binding leaves all blocks unchanged and lookup recovers the same location. |
 | `Memory.load_write` | A successful write of an initialized value can be read back at that location. |
 | `Memory.pointer_roundtrip` | After a successful pointer-to-integer conversion, decoding in the same memory recovers the pointer. |

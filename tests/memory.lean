@@ -219,8 +219,12 @@ private def grandchild : Param := ⟨"mid", .record "Middle", false⟩
 private def second : Param := ⟨"other", leafTy, false⟩
 private def classes := [leaf, middle]
 
-private def buildLeaf (m : Memory) (x : Value) : Except Fault (Memory × Value) := do
-  let (m, o) ← m.record leaf.fields (some leafTy) classes
+private def slot (m : Memory) (parent : Value) (field : Param) : Except Fault Addr := do
+  let .loc a ← m.member parent field.id | throw (.unsupported "expected field slot")
+  return a
+
+private def buildLeaf (m : Memory) (x : Value) (a : Addr) : Except Fault (Memory × Value) := do
+  let (m, o) ← m.record leaf.fields (some leafTy) classes (slot := some a)
   let m ← m.initField o linked x
   let m ← m.initField o owned (.num 19)
   return (m.onExit "Leaf.dtor" o, o)
@@ -230,7 +234,7 @@ private def nested (op : Memory → Value → Value → Value → Except Fault �
   let m ← base.bind "external" false (.num 3)
   let x ← m.lookup "external"
   let (m, parent) ← m.enter.record [child, owned, second] (some (.record "Parent")) classes
-  let (m, sub) ← buildLeaf m.enter x
+  let (m, sub) ← buildLeaf m.enter x (← slot m parent child)
   let m ← m.initField parent child sub
   op m.leave parent sub x
 
@@ -239,14 +243,19 @@ private def nested (op : Memory → Value → Value → Value → Except Fault �
 #guard expect (.num 19) (nested fun m p _ _ => do
   m.load (← m.member (← m.member p child.id) owned.id))
 #guard expect true (nested fun m p sub x => do
-  let (m, other) ← buildLeaf m x
+  let m ← m.defaultMember (← slot m p owned) owned.ty
+  let (m, other) ← buildLeaf m x (← slot m p second)
   let m ← m.initField p second other
   let scalar ← m.member p owned.id
   return m.memberActions p == [("Leaf.dtor", other), ("", scalar), ("Leaf.dtor", sub)])
 #guard expect true (nested fun m p sub _ => do
+  let m ← m.defaultMember (← slot m p owned) owned.ty
   let scalar ← m.member p owned.id
   return m.memberActions p == [("", scalar), ("Leaf.dtor", sub)])
-#guard ub (nested fun m p _ _ => m.member p second.id)
+#guard ub (nested fun m p _ _ => do m.member (← m.member p second.id) owned.id)
+#guard expect true (nested fun m p _ _ => do
+  let a ← slot m p second
+  return m.phaseAt a.block == some .reserved && (← m.address (.loc a)) == .ptr a)
 #guard ub (nested fun m p sub _ => do
   let loc ← m.member sub owned.id
   (m.endRecord p).load loc)
@@ -272,7 +281,8 @@ private def nested (op : Memory → Value → Value → Value → Except Fault �
   let x ← m.lookup "x"
   let (m, root) ← m.enter.record [grandchild] (some (.record "Root")) classes
   let (m, mid) ← m.enter.record middle.fields (some (.record "Middle")) classes
-  let (m, sub) ← buildLeaf m.enter x
+    (slot := some (← slot m root grandchild))
+  let (m, sub) ← buildLeaf m.enter x (← slot m mid child)
   let m ← m.initField mid child sub
   let m ← (m.leave.onExit "" mid).initField root grandchild mid
   let loc ← m.member sub owned.id
@@ -392,6 +402,7 @@ private def makeBase (m : Memory) (parent : Value) (owner : Record)
 private def attachBase (m : Memory) (parent : Value) (owner : Record)
     (records : List Record) (shared : Bool := false) : Except Fault (Memory × Value) := do
   let (m, subobject) ← makeBase m parent owner records
+  let m ← m.defaultMember (← slot m subobject owned) owned.ty
   let m := m.onExit owner.name subobject
   return (← m.initField parent (edge owner.name shared) subobject, subobject)
 
@@ -456,7 +467,7 @@ private def diamond (leftVirtual rightVirtual : Bool)
 #guard expect true (do
   let (m, outer) ← base.record [child] (some (.record "Outer")) classes
   let m ← m.bind "x" false (.num 1)
-  let (m, inner) ← buildLeaf m (← m.lookup "x")
+  let (m, inner) ← buildLeaf m (← m.lookup "x") (← slot m outer child)
   let m ← m.initField outer child inner
   return (← m.mostDerived inner) == inner && !(← m.isBaseSubobject inner))
 #guard ub (do
@@ -485,6 +496,7 @@ private def scalarMember (check : Memory → Value → Addr → Except Fault α)
   let stop := { a with index := 3 }
   return m.relative stop b == some (12,12) && ub (m.diff (.ptr stop) (.ptr b)))
 #guard expect true (scalarMember fun m owner a => do
+  let m ← m.defaultMember a numbers.ty
   let m ← m.write (.loc a) (.num 42)
   let last := {a with index := 2}
   let m ← m.write (.loc last) (.num 5)
@@ -505,6 +517,7 @@ private def scalarMember (check : Memory → Value → Addr → Except Fault α)
 private def memberPrefix (check : Memory → Value → Value → Value → Except Fault α) :
     Except Fault α := do
   let (m, parent) ← base.enter.record [owned, children, second] (some (.record "P")) classes
+  let m ← m.defaultMember (← slot m parent owned) owned.ty
   let arr := Value.loc (← m.arrayMember parent children)
   let (m, a) ← attach m.enter arr 17
   check m parent arr a
@@ -547,6 +560,9 @@ private def zeroOwner (pre : Bool)
   let fields := [owned, linked, numbers, children, ⟨"p", .ptr .int, false⟩,
     ⟨"single", .float32, false⟩, ⟨"double", .float64, false⟩]
   let (m, obj) ← base.record fields (some (.record "O")) classes none none pre
+  let m ← fields.foldlM (fun mem f => do
+    if f.isRef || f.id == children.id then return mem
+    mem.defaultMember (← slot mem obj f) f.ty) m
   check m obj
 
 #guard expect true (zeroOwner true fun m obj => m.preZeroed obj)
@@ -701,5 +717,83 @@ private def pendingScalars (check : Memory → Addr → Except Fault α) : Excep
   let (m, _) ← m.finishArray arr
   return early && (← m.address saved) == ptr && (← m.deref ptr) == cell &&
     (← m.load (← m.member saved owned.id)) == .num 42)
+
+end MemoryTests
+
+namespace MemoryTests
+
+-- A name and its pointer already designate the reserved slot. Neither
+-- binding a reference nor integer round-tripping changes the phase.
+private def localSlot (check : Memory → Addr → Except Fault α) : Except Fault α := do
+  let (m, a) ← base.enter.reserveLocal ⟨"i", .int, false⟩
+  check m a
+
+#guard expect true (localSlot fun m a => do
+  let alias ← m.bind "r" true (← m.lookup "i")
+  let p ← alias.address (← alias.lookup "r")
+  let q ← alias.toPointer (← alias.toInteger p) (some .int)
+  return q == .ptr a && alias.phaseAt a.block == some .reserved &&
+    ub (alias.load (← alias.designate q)) && ub (alias.write (← alias.lookup "r") (.num 5)))
+#guard expect true (localSlot fun m a => do
+  let m ← m.initScalar a (.num 42)
+  return m.phaseAt a.block == some .live && (← m.load (← m.lookup "i")) == .num 42 &&
+    unsupported (m.initScalar a (.num 1)) && m.leave.phaseAt a.block == some .ended)
+#guard expect true (localSlot fun m a => do
+  let (next, b) ← m.leave.reserveLocal ⟨"i", .int, false⟩
+  return a != b && next.phaseAt a.block == some .ended && next.phaseAt b.block == some .reserved &&
+    ub (next.deref (.ptr a)) && next.phaseAt 0 == none && next.phaseAt next.blocks.size == none)
+#guard ub (localSlot fun m a => m.beginDestruction (.loc a))
+#guard unsupported (localSlot fun m a => m.record [] (some (.record "C")) (slot := some a))
+
+private def phaseRecord (check : Memory → Addr → Except Fault α) : Except Fault α := do
+  let ty := Ty.record "C"
+  let (m, a) ← base.enter.reserveLocal ⟨"c", ty, false⟩
+  check m a
+
+#guard ub (phaseRecord fun m a => m.checkCall (.ptr a))
+#guard ub (phaseRecord fun m a => m.member (.loc a) owned.id)
+#guard expect true (phaseRecord fun m a => do
+  let p ← m.address (← m.lookup "c")
+  let (m, obj) ← m.record [owned] (some (.record "C")) (zeroed := true) (slot := some a)
+  let cell ← m.member obj owned.id
+  let pending := m.phaseAt a.block == some .constructing && ub (m.load cell) &&
+    ub (m.write cell (.num 7)) && m.actions.isEmpty
+  let m ← m.defaultMember (← slot m obj owned) owned.ty
+  let m := m.onExit "C::~C" obj
+  let during ← m.beginDestruction obj
+  let after := during.endRecord obj
+  return pending && obj == .loc a && (← during.address obj) == p &&
+    m.phaseAt a.block == some .live && m.actions == [("C::~C", obj)] &&
+    during.phaseAt a.block == some .destroying && (← during.load cell) == .num 0 &&
+    ub (during.beginDestruction obj) && after.phaseAt a.block == some .ended &&
+    ub (after.load cell) && ub (after.deref p))
+#guard expect true (phaseRecord fun m a => do
+  let (m, obj) ← m.record [] (some (.record "C")) (slot := some a)
+  let (m, inner) ← m.record []
+  let m := (m.onExit "inner" inner).onExit "outer" obj
+  return m.actions == [("outer", obj), ("inner", inner)])
+#guard expect true (phaseRecord fun m a => do
+  let (m, obj) ← m.record [owned] (some (.record "C")) (slot := some a)
+  let m ← m.initField obj owned (.num 42)
+  let live := m.onExit "" obj
+  let retiring ← live.implicitDestruction obj
+  return retiring.phaseAt a.block == some .destroying &&
+    (← retiring.load (← retiring.member obj owned.id)) == .num 42)
+
+-- The array's complete-object phase differs from the phases of its cells.
+#guard expect true (pendingScalars fun m a => do
+  let m ← m.initItem a (.num 42)
+  let some (some b) := m.blocks[a.block]? | throw (.unsupported "missing array")
+  let m' ← m.fillScalarTail a 1 (.num 0)
+  return b.phase == .constructing && Memory.cellPhase b 0 == .live &&
+    Memory.cellPhase b 1 == .reserved && m'.phaseAt a.block == some .live)
+#guard expect true (do
+  let (m, arr) ← base.reserveArray leafTy 1 false classes
+  let .loc a := arr | throw (.unsupported "missing array")
+  let (m, x) ← attach m arr 42
+  let .loc b := x | throw (.unsupported "missing element")
+  let (m', _) ← m.finishArray arr
+  return m.phaseAt a.block == some .constructing && m.phaseAt b.block == some .live &&
+    m'.phaseAt a.block == some .live && m'.leave.phaseAt b.block == some .ended)
 
 end MemoryTests

@@ -14,6 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
+    "local_identity": 42, "self_reference": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -103,6 +104,22 @@ def main():
     prefix = check("tests/local_array_throw.cpp", 0, "ok 42", "--trace")
     assert prefix.stderr.count("rule attachElement\n") == 3
     assert prefix.stderr.count("rule catchException\n") == 1
+    check("tests/inplace_paths.cpp", 0, "ok 42")
+    reentry = check("tests/inplace_reentry.cpp", 0, "ok 42", "--trace")
+    # Seven pending declarations in each of the two recursive functions.
+    assert reentry.stderr.count("rule initLocal\n") == 7 + 7
+    check("tests/inplace_loop.cpp", 0, "ok 42")
+    check("tests/inplace_aggregate.cpp", 0, "ok 42")
+    check("tests/inplace_temporary.cpp", 0, "ok 42")
+    # The scalar is initialized before full-expression cleanup (D26).
+    cleanup = check("tests/inplace_scalar_cleanup.cpp", 0, "ok 42", "--trace")
+    assert cleanup.stderr.index("rule initLocal\n") < cleanup.stderr.index("rule destroy\n")
+    for source, started in [("tests/inplace_argument_throw.cpp", 0), ("tests/inplace_throw.cpp", 2)]:
+        failed = check(source, 0, "ok 42", "--trace")
+        assert failed.stderr.count("rule beginCtor\n") == started
+        assert failed.stderr.count("rule initLocal\n") == 1  # only the counter
+        assert failed.stderr.count("rule throwValue\n") == 1
+        assert failed.stderr.count("rule catchException\n") == 1
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -234,9 +251,105 @@ def main():
         ("struct X{int n;};int main(){X a[2]{{a[1].n},{42}};return a[0].n;}",
          3, "outside its lifetime"),
         ("int main(){int a[2]{1,a[2]};return a[1];}", 3, "out-of-bounds"),
-        ("int main(){int x=x;return x;}", 2, "self-reference in local initializer"),
+        # The name designates fresh storage even while its initializer runs.
+        ("int main(){int x=false?x:42;return x;}", 0, "ok 42"),
+        ("int main(){int x=40;int* p=&x;{int x=&x==p?1:*p+2;return x;}}", 0, "ok 42"),
+        ("int main(){int n=42;int** slot;int* p=(slot=&p,&n);return *slot==p?**slot:1;}",
+         0, "ok 42"),
+        ("struct C{int n;C(C* p):n(p==this?42:1){}};C* addr(C& x){return &x;}"
+         "int main(){C c(addr(c));return c.n;}", 0, "ok 42"),
+        ("struct B{int n;B(int v):n(v){}};struct C:B{int m;int add(){return n+2;}"
+         "C(C* p):B(40),m(p==this?add():1){}};int main(){C c(&c);return c.m;}",
+         0, "ok 42"),
+        ("int main(){int x=x;return x;}", 3, "outside its lifetime"),
+        ("int main(){int x=42;{int x=x;return x;}}", 3, "outside its lifetime"),
+        ("int main(){int x=(x=42);return x;}", 3, "outside its lifetime"),
+        ("int read(int* p){return *p;}int main(){int x=read(&x);return x;}",
+         3, "outside its lifetime"),
+        ("int set(int& x){x=42;return 1;}int main(){int x=set(x);return x;}",
+         3, "outside its lifetime"),
+        ("int main(){int* p=p;return p==nullptr;}", 3, "outside its lifetime"),
+        ("int* set(int*& p,int* q){p=q;return q;}int main(){int n=42;int* p=set(p,&n);"
+         "return *p;}", 3, "outside its lifetime"),
+        ("int main(){int* p;{int n=(p=&n,42);}return *p;}", 3, "outside its lifetime"),
+        ("int fail(int*& out,int& x){out=&x;throw 2;}int main(){int* p;"
+         "try{int x=fail(p,x);}catch(int n){return *p;}return 1;}", 3, "outside its lifetime"),
+        ("struct C{int n;C(C*& out,C* p):n(42){out=p;throw 0;}};int main(){C* p;"
+         "try{C x(p,&x);}catch(int n){return p->n;}return 1;}", 3, "outside its lifetime"),
+        ("int main(){int& x=x;return x;}", 2, "self-reference"),
+        # In a trivial aggregate, designating a later field is legal. Its lifetime
+        # starts only when its own initialization completes.
+        ("struct X{int* p;int n;};int main(){X x{&x.n,42};return x.p==&x.n?*x.p:1;}",
+         0, "ok 42"),
+        ("struct A{int n;};struct X{A* p;A a;};"
+         "int main(){X x{&x.a,{42}};return x.p->n;}", 0, "ok 42"),
+        ("struct X{int a,b;};int main(){X x{20,++x.a};return x.a+x.b;}", 0, "ok 42"),
+        ("struct X{X* p;int n;};int main(){X x=X{&x,42};return x.p==&x?x.p->n:1;}",
+         0, "ok 42"),
+        ("struct X{X* a[2];int n;};int main(){X x{{&x,&x},42};"
+         "return x.a[0]==&x?x.a[1]->n:1;}", 0, "ok 42"),
         ("struct X{int n;};int main(){X x{x.n};return x.n;}",
-         2, "self-reference in local initializer"),
+         3, "outside its lifetime"),
+        ("struct X{int a,b;};int main(){X x{x.b,42};return x.a;}",
+         3, "outside its lifetime"),
+        ("struct X{int a;};int main(){X x{x.a=42};return x.a;}",
+         3, "outside its lifetime"),
+        ("struct X{int* p;int a,b;};int main(){X x{&x.b,*x.p=42,1};return x.a;}",
+         3, "outside its lifetime"),
+        ("struct A{int n;};struct X{int b;A a;};"
+         "int main(){X x{x.a.n,{1}};return x.b;}", 3, "outside its lifetime"),
+        ("struct A{int n;};struct X{int b;A a;};"
+         "int main(){X x{x.a.n=1,{1}};return x.b;}", 3, "outside its lifetime"),
+        ("struct X{X* p;int n;};int main(){X* out;{X x{&x,42};out=x.p;}return out->n;}",
+         3, "outside its lifetime"),
+        # Before a non-trivial constructor starts, even taking a member's
+        # address or converting to a base is too early ([class.cdtor]).
+        ("struct C{int n;C(int*) : n(42){}};int main(){C c(&c.n);return c.n;}",
+         3, "outside its lifetime"),
+        ("struct C{int n;C(int&) : n(42){}};int main(){C c(c.n);return c.n;}",
+         3, "outside its lifetime"),
+        ("struct C{int n;C(int x):n(x){}int f(){return 42;}};"
+         "int main(){C c(c.f());return c.n;}", 3, "outside its lifetime"),
+        ("struct C{int n;C(int x):n(x){}int f(){return 42;}};int call(C* p){return p->f();}"
+         "int main(){C c(call(&c));return c.n;}", 3, "outside its lifetime"),
+        ("struct B{int n;};struct D:B{D(B*){n=42;}};int main(){D d(&d);return d.n;}",
+         3, "outside its lifetime"),
+        ("struct B{int n;};struct D:virtual B{D(B*){n=42;}};int main(){D d(&d);return d.n;}",
+         3, "outside its lifetime"),
+        # D27. Neither a helper nor an already completed first base permits
+        # a call on the derived receiver before all its bases have finished.
+        ("struct B{B(int){}};struct D:B{int f(){return 0;}D():B(f()){}};int main(){D d;}",
+         3, "member call before base initialization"),
+        ("struct B{B(int){}};struct D;int call(D*);"
+         "struct D:B{int f(){return 0;}D():B(call(this)){}};"
+         "int call(D* p){return p->f();}int main(){D d;}",
+         3, "member call before base initialization"),
+        ("struct A{A(int){}};struct B{B(int){}};"
+         "struct D:A,B{int f(){return 0;}D():A(1),B(f()){}};int main(){D d;}",
+         3, "member call before base initialization"),
+        ("struct B{int f(){return 0;}};struct C{C(int){}};"
+         "struct D:B,C{D():C(f()){}};int main(){D d;}",
+         3, "member call before base initialization"),
+        ("struct B{B(int){}};struct D:B{int n;int f(){return 42;}D():B(0),n(f()){}};"
+         "int main(){D d;return d.n;}", 0, "ok 42"),
+        # D29. The omitted gap member has already been default-initialized
+        # when a is initialized. The later member b is still pending.
+        ("struct C{int a,b;C():a(b=42),b(1){}};int main(){C c;return c.a;}",
+         3, "outside its lifetime"),
+        ("struct C{int a,b[1];C():a(b[0]=42),b{1}{}};int main(){C c;return c.a;}",
+         3, "outside its lifetime"),
+        ("struct C{int* p;int gap;int a,b;C():p(&b),a(*p=42),b(1){}};"
+         "int main(){C c;return c.a;}", 3, "outside its lifetime"),
+        ("struct C{int* p;int gap;int a;int b[2];C():p(&b[1]),a(*p=42),b{0,1}{}};"
+         "int main(){C c;return c.a;}", 3, "outside its lifetime"),
+        ("struct C{int* p;int gap;int a,b;C():p(&b),a(*p=42){}};"
+         "int main(){C c;return c.a;}", 3, "outside its lifetime"),
+        ("struct C{int* p;int gap;int a;int b[2];C():p(&b[1]),a(*p=42){}};"
+         "int main(){C c;return c.a;}", 3, "outside its lifetime"),
+        ("struct C{int* p;int gap;int a;int b[2];C():p(&b[1]),a(gap),b{0,1}{}};"
+         "int main(){C c;return c.a;}", 3, "indeterminate"),
+        ("struct C{int* p;int gap;int a;int b[2];C():p(&b[1]),a(gap=40),b{0,2}{}};"
+         "int main(){C c;return c.a+*c.p;}", 0, "ok 42"),
         ("int main(){int a[2][2];a[1][1]=1;return a[0][1];}", 3, "indeterminate"),
         ("int main(){int a[2][2]{};return a[0][2];}", 3, "out-of-bounds"),
         ("int main(){int a[2][2]{};return a[1]-(a[0]+2);}", 3, "across objects"),
@@ -364,7 +477,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 37 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 45 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

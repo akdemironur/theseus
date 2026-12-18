@@ -771,3 +771,283 @@ fix. A glvalue may now name an in-bounds slot before construction.
 Member access and non-static calls require the object at the time of use.
 All reduced variants now return 42 and early calls are diagnosed. The
 change does not model placement construction or storage reuse.
+
+## D26 · Clang destroys a temporary before initializing the scalar
+
+A fixed sweep of 128 local initializer programs gave 14 disagreements
+in 512 native executions. All 14 were Clang runs of shape 6 in the
+original generator. Seven tuples gave the temporary destructor a
+nonzero increment. The other tuple used zero and could not distinguish
+the two orders. The sweep used no random seed. The strict property
+retains the original shape. The first corresponding input at seed
+20261218 is iteration 8, `(6,41,8,true)`. The function returns 41
+and its argument temporary adds 9 to the destination. Ephyra shrank
+the replay to `(6,0,0,true)`. There the function returns 0 and the
+destructor adds 1. Theseus and GCC returned 1, Clang returned 0.
+
+A reduction removes the function, the reference parameter and the read
+of the previous value. It leaves a single store in the destructor.
+
+```cpp
+struct Last { int* p; ~Last() { *p = 42; } };
+int main() { int x = (Last{&x}, 1); return x; }
+```
+
+| Case | GCC 15.2.0 -O0 | GCC -O2 | Clang 22.1.2 -O0 | Clang -O2 | Theseus | Required |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seed 20261218, iteration 8 | 50 | 50 | 41 | 41 | 50 | 50 |
+| Reduced pointer case | 42 | 42 | 1 | 1 | 42 | 42 |
+| Reference member, `int x=(Last{x},0)` | 42 | 42 | 0 | 0 | 42 | 42 |
+| Separate declaration and assignment | 42 | 42 | 42 | 42 | 42 | 42 |
+
+Each native result above repeated 30 times with `-std=c++20 -pedantic-errors`
+on the target at the top of this log. The ordinary harness uses
+`-std=c++20` and the same optimization levels. The reference variant
+replaces `int* p` with `int& p` and writes `p=42`. In the last row
+the reduced program declares `int x;` and then executes
+`x=(Last{&x},1);`.
+
+N4861 [[basic.scope.pdecl]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl#1)
+and [[basic.life]/6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#6)
+permit saving the address without accessing the scalar. Its initialization
+belongs to the full-expression under
+[[intro.execution]/5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#5).
+Temporary destruction is the last step under
+[[class.temporary]/4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4).
+The original temporary bound to a function parameter survives through the
+call under [[class.temporary]/6.9](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.9).
+The destructor therefore writes after the scalar has received its initial value.
+
+The strict test first ran on `a52c18a`, where Theseus rejected the
+self-reference. The same test now reports 42. The
+[CLI regression](tests/inplace_scalar_cleanup.cpp) also expects 42
+when the function returns 40 and the destructor adds 2.
+
+This appears to be a Clang code generation defect. Clang's AST retains
+the declaration identity, the bound temporary and `ExprWithCleanups`
+around the initializer. On the reduction,
+`clang++-22 -std=c++20 -O0 -S -emit-llvm` emits the destructor call
+before the store of 1 to the same destination. The GCC dump from
+`g++ -std=c++20 -O0 -fdump-tree-gimple -c` assigns 1 first and calls the
+destructor in the following cleanup. The scope of the compiler defect
+beyond these local scalars remains open.
+
+The [ordinary generator](fuzz/tests/differential/inplace.rs) still exercises
+a temporary that saves the local's pointer and one that updates a completed
+aggregate. Both variants agree on all four native configurations. The
+two strict checks keep the required scalar answers. Reproduce them separately.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_inplace_cleanup_minimal -- --ignored --exact --nocapture
+EPHYRA_REPLAY=20261218:8 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_inplace_cleanup_campaign -- --ignored --exact --nocapture
+```
+
+## D27 · Calling a member before the bases are initialized
+
+A hand-written lifetime probe on `a52c18a` reduced to this case.
+No seed was involved.
+
+```cpp
+struct B { B(int) {} };
+struct D : B {
+    int f() { return 0; }
+    D() : B(f()) {}
+};
+int main() { D d; }
+```
+
+Theseus with `--trace` reported `ok 0`. The trace invoked `f` while
+evaluating the argument to `B`, before entering the base constructor.
+Calling through a helper or from the initializer for a second base
+produced the same result. The reduced case has no self-reference
+in the local declaration and no uninitialized data read.
+
+This is a missing interpreter check. N4861
+[[class.base.init]/16](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#16)
+makes a member call on the object under construction undefined at this
+point, even if it returns a constant. The check must follow the receiver
+through helper calls until all base initializers complete. A call in a
+later data member initializer is legal. The CLI regressions in
+[tests/cli.py](tests/cli.py) require `member call before base initialization`
+for the early calls and 42 for the later one. Only the latter ran
+natively. Both compilers named above returned 42 at both optimization
+levels with `-std=c++20 -pedantic-errors -ffp-contract=off`.
+
+The corrected check uses the current construction phase. All four
+early calls now fail, including an inherited member of an already
+initialized first base called while evaluating the second base's
+argument. The later call still returns 42.
+
+## D28 · A default member initializer destroyed a temporary too early
+
+A hand-written probe on `a52c18a` used a temporary in an aggregate's
+default member initializer. Removing the helper call left this reduction.
+No random seed was involved.
+
+```cpp
+struct T { int& n; ~T() { n = 42; } };
+struct E { int& n; int x = T{n}.n; int y = n; };
+int main() { int n = 0; E e{n}; return n - e.y; }
+```
+
+With `-std=c++20 -pedantic-errors -ffp-contract=off`, GCC 15.2.0 returned
+42 and Clang 22.1.2 returned 0 at both `-O0` and `-O2`. Theseus also
+returned 0 before the fix. Clang's unoptimized LLVM IR calls the
+destructor before storing `x` and loading the value for `y`.
+
+N4861 [[intro.execution]/3–5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#3)
+includes the default member initializers in the aggregate's enclosing
+full-expression. Under
+[[class.temporary]/4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4)
+the temporary survives until that expression finishes. Thus `y` receives
+0 and the destructor then sets `n` to 42. In a constructor such as
+`E(int& k) : n(k) {}`, the member initializations have separate boundaries
+under [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init).
+Both compilers then agree that `y` receives 42.
+
+This was a Theseus translation and lifetime error and appears to be a
+Clang 22 defect. The saved [frontend regression](tests/frontend.lean)
+first failed because the aggregate had no caller-scoped default expressions.
+The reader now stores the omitted elements on the record. The machine
+changes the receiver while evaluating them and preserves the enclosing
+cleanup boundary. Theseus now returns 42 for the reduction, the analogous
+array of two aggregates and the constructor control that returns `e.y`.
+Other Clang versions remain untested.
+
+The [strict comparisons](fuzz/tests/differential.rs) preserve the
+disagreement with Clang. The first command runs the reduction. The second
+replays array input `(11,4,7,true)` at seed and index `20261218:5`. It
+expects 8 and shrinks to `(11,0,0,true)`, where Theseus and GCC return
+1 and Clang returns 0. All nine strict cases showed this pattern at both
+optimization levels.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_default_member_cleanup_minimal -- --ignored --exact --nocapture
+EPHYRA_REPLAY=20261218:5 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_default_member_cleanup_array -- --ignored --exact --nocapture
+```
+
+## D29 · Writing to a later member during initialization
+
+A second hand-written probe on `a52c18a` reduced to this example.
+No seed was involved.
+
+```cpp
+struct C { int a, b; C() : a(b = 42), b(1) {} };
+int main() { C c; return c.a; }
+```
+
+Theseus with `--trace` returned `ok 42`. The assignment ran before the
+first member initializer completed. Making `b` an array and assigning
+to `b[0]` had the same effect. Both versions also succeeded through
+a pointer saved in an earlier member, even with a default-initialized
+scalar between the pointer and the assignment.
+
+This is an interpreter lifetime bug. Under N4861
+[[class.base.init]/9,13](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#9),
+members are initialized in declaration order. Even an omitted scalar
+has a position in this order. Under
+[[basic.life]/1,7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1),
+a store through a glvalue before the target's initialization completes
+has undefined behavior. Allocating storage and saving its address must
+leave the later member inaccessible for both reads and writes.
+
+The [CLI probes](tests/cli.py) require `outside its lifetime` for the
+premature stores. The positive control writes to an omitted scalar
+whose turn has passed and reads the saved pointer only after the target
+array is initialized. GCC and Clang at both levels returned 42 for
+this control with `-std=c++20 -pedantic-errors -ffp-contract=off`. The
+undefined programs were checked only in Theseus.
+
+All six early stores now fail. The legal store still returns 42. A
+read of the omitted scalar before the store reports an indeterminate
+value, which distinguishes an uninitialized live member from a later
+member whose lifetime has yet to start.
+
+## D30 · A nested aggregate was invisible until completion
+
+Two hand-written probes for the declaration-time lifetime extension
+on top of `a52c18a` exposed the same missing identity. No seed was
+involved. One saves the address of a later member. The other reads a
+completed field of a member which is still being initialized.
+
+```cpp
+struct A { int n; };
+struct X { A* p; A a; };
+int main() { X x{&x.a, {42}}; return x.p->n; }
+```
+
+```cpp
+struct A { int a, b; };
+struct X { A x; };
+int main() { X r{{40, r.x.a + 2}}; return r.x.b; }
+```
+
+GCC and Clang at the versions above returned 42 for both reductions
+at `-O0` and `-O2` with `-std=c++20 -pedantic-errors -ffp-contract=off`.
+The first CLI supporting self-reference reported `use of uninitialized
+member` on the pointer case and the longer
+[nested aggregate regression](tests/inplace_aggregate.cpp).
+The front end preserved the member selections. The interpreter
+attached the inner object to its enclosing record only on completion.
+
+Under N4861 [[class.cdtor]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3),
+construction of the enclosing `x` has started when the first example
+forms the address of its direct member `a`. The pointer is used to
+read a value only after initialization. In the second,
+[[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6)
+sequences initialization of `a` before that of `b`. The fix reserves
+the inner record's identity up front and starts construction in that
+slot. Both reductions and the saved regression now return 42.
+Premature reads and writes still fail in [tests/cli.py](tests/cli.py).
+
+The tests leave a narrower distinction open. Writing `&x.a.n` in
+the first initializer would form a pointer to a direct member of
+`a` before construction of `a` itself has started. The trivial
+class example in [[class.cdtor]/1](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#1)
+uses static storage, where [[basic.start.static]/2](https://timsong-cpp.github.io/cppwp/n4861/basic.start.static#2)
+can provide earlier zero-initialization. A direct reference binding
+to `x.a.n` need not form a pointer or read a value, a distinction
+relevant to [[basic.life]/7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#7)
+and [CWG 453](https://cplusplus.github.io/CWG/issues/453.html).
+Theseus currently rejects both deeper designations. Neither serves
+as an exact native oracle.
+
+## D31 · Nested aggregate temporaries finished in a different order from allocation
+
+A hand-written variant of D28 passed an aggregate temporary to a reference
+parameter. Removing the call, the reference and all default member
+initializers reduced the failure to a single class. This occurred in the
+development tree based on `a52c18a` after enabling direct initialization
+of flat aggregates. No seed was involved.
+
+```cpp
+struct E { int x; ~E() {} };
+int main() { return E{E{42}.x}.x; }
+```
+
+GCC 15.2.0 and Clang 22.1.2 each returned 42 at `-O0` and `-O2` with
+`-std=c++20 -pedantic-errors -ffp-contract=off`. The saved
+[frontend test](tests/frontend.lean) first failed with
+`object outside its lifetime`. The CLI trace showed both registrations,
+then a cleanup that retired the inner object before its destructor ran.
+
+This is an interpreter error. The outer object needs storage first,
+but its initialization finishes last. Under N4861
+[[class.temporary]/4,7](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#7)
+both temporaries survive until the end of the full-expression. The outer
+one is destroyed first. A second test makes that order observable.
+
+```cpp
+struct E { int& log; int n; ~E() { log = 10 * log + n; } };
+int main() { int log = 0; E{log, E{log, 2}.n + 2}; return log; }
+```
+
+Both compilers returned 42 in all four configurations. Theseus reported
+the same lifetime violation as in the reduction. The cleanup algorithm
+had used the order of storage reservations to retire objects between
+registered destructors, even when those objects had their own pending
+destructors. Registration now moves the completed object to the front
+of the scope's cleanup order. Both reductions and the original call
+through a reference parameter now return 42 in Theseus. The lifetime
+issue in these cases is resolved. The compiler disagreement for the
+default member initializer in the original call remains covered by D28.

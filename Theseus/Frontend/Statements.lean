@@ -45,20 +45,22 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
     if let .record _ := p.ty.arrayShape.1 then s.reject j "missing class initializer"
     if let .array (.array ..) _ := p.ty then
       -- The automatic array and its rows exist, but no scalar stores occur.
-      return .decl p (.recordArray i [] none)
+      return .arrayDecl p (.recordArray i [] none)
     return .uninit i p
   let [init] := children j | s.reject j "expected one initializer for a local variable"
-  if usesDecl p.id 513 init then
-    -- Install this activation's whole array before evaluating any element.
-    -- The initializer retains its own end-of-full-expression cleanup.
-    if let .array .. := p.ty then
-      if ordinary then
-        return .arrayDecl p (← fullExpr s {idx with initializingArray := some p} init false)
-    s.reject j "self-reference in local initializer"
+  let selfRef := usesDecl p.id 513 init
   let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
+  let numeric := !p.isRef && (integral || p.ty == .float32 || p.ty == .float64)
+  if selfRef && !ordinary && !numeric then s.reject j "self-reference in local initializer"
+  if let .array .. := p.ty then
+    if ordinary then
+      -- All built-in arrays are initialized element by element in their
+      -- destination. Only a use of this array can need its completed bound.
+      let idx := if selfRef then {idx with initializingArray := some p} else idx
+      return .arrayDecl p (← fullExpr s idx init false)
   let constInt := integral && (qual j).contains "const" && !p.isRef
   if flag j "constexpr" || (constInt && idx.constantUses.contains p.id) then
-    unless !p.isRef && (integral || p.ty == .float32 || p.ty == .float64) do
+    unless numeric do
       s.reject j "constexpr local requires a numeric scalar"
     return .constDecl p (← expr s idx init)
   -- A reference or const integral local can undergo trial constant evaluation.
@@ -70,7 +72,12 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
     let inner := match e with | .cleanup _ x => x | x => x
     return .decl p (.cast e.info "ExtendTemporary" inner)
   let direct := match p.ty with | .record _ => !p.isRef | _ => false
-  return .decl p (← fullExpr s idx init direct)
+  let e ← fullExpr s idx init direct
+  if direct && selfRef then
+    let result := match e with | .cleanup _ x => x | x => x
+    unless result.info.ty == p.ty && directConstruction result do
+      s.reject init "expected direct construction of the named local"
+  return .decl p e
 
 /-- C++ gives each controlled substatement an implicit block scope. -/
 private def withScope : Stmt → Stmt

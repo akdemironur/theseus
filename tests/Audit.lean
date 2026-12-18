@@ -98,3 +98,17 @@ open Theseus
 #print axioms Memory.load_initItem
 #print axioms Examples.localArray42
 #print axioms Examples.localArrayEarly
+#print axioms declaration_iff
+#print axioms initialization_iff
+#print axioms Memory.reserveLocal_spec
+#print axioms Memory.reserveLocal_preserves
+#print axioms Memory.initScalar_spec
+#print axioms Memory.registration_spec
+#print axioms Memory.beginDestruction_spec
+#print axioms Memory.retire_preserves_tombstone
+#print axioms Memory.endRecord_preserves_tombstone
+#print axioms Memory.endRecord_tombstone
+#print axioms Memory.endRecord_ended
+#print axioms Examples.shadowedInitializerUB
+#print axioms Examples.scalarCleanup42
+#print axioms Examples.nestedDestination42

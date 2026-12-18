@@ -57,6 +57,7 @@ def nextUnwind (ex : ExceptionObject) : Code → UnwindTarget
     | some (x, body) => .handle x body k saved
     | none => nextUnwind ex k
   | .leave :: k | .endCall .. :: k => .cleanup [.leave] k
+  | .endReceiver :: k => .cleanup [.endReceiver] k
   | .expire :: k => .cleanup [.expire] k
   | .register _ obj :: k | .destroyMembers obj :: k => .cleanup [.destroyMembers obj] k
   | .destroy d obj :: k => .cleanup [.destroy d obj] k

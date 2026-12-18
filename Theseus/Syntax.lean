@@ -72,6 +72,7 @@ inductive Stmt where
   | arrayDecl (param : Param) (init : Expr)
   | constDecl (param : Param) (init : Expr)
   | fieldInit (field : Param) (init : Expr)
+  | fieldDefault (i : Info) (field : Param)
   | arrayCopy (i : Info) (field : Param) (source : Expr) (ctor : Option String)
   | eval (e : Expr)
   | ret (e : Option Expr)
@@ -98,6 +99,9 @@ structure Record where
   /-- (method name and overload signature, mangled declaration), local entries only. -/
   virtuals : List (String × String) := []
   virtualDtor : Bool := false
+  /-- Omitted aggregate fields and their expressions, indexed by prefix length.
+      They run with the destination as receiver in the caller's full-expression. -/
+  aggregateTails : List (Nat × List (Param × Expr)) := []
   deriving Repr, Inhabited
 
 structure Global where

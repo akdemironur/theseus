@@ -33,13 +33,12 @@ def execStmt (program : Program) (s : Stmt) (k : Code) (vs : Stack) (m : Memory)
   | .skip => ("skip", .live k vs m)
   | .seq ss => ("seq", .live (ss.map Instr.exec ++ k) vs m)
   | .block ss => ("block", .live (ss.map Instr.exec ++ .leave :: k) vs m.enter)
-  | .decl p e =>
-    let scope := if needsTempScope p e then m.enter else m
-    ("decl", .live (declareCode p e ++ k) vs scope)
+  | .decl p e => ("decl", startLocal p e k vs m)
   | .uninit i x => ("uninit", uninitialized i x k vs m)
   | .arrayDecl x e => ("arrayDecl", declareArray program x e k vs m)
   | .constDecl x e =>
-    ("constDecl", .live (.eval e :: .restoreConstant e.info x m :: k) vs m.constantContext)
+    ("constDecl", .live (.exec (.decl x e) :: .restoreConstant e.info x m :: k) vs m.constantContext)
+  | .fieldDefault i x => ("fieldDefault", .live (.defaultField i none x :: k) vs m)
   | .fieldInit p e => ("fieldInit", .live (setupField p e :: k) vs m)
   | .arrayCopy i x src ctor =>
     ("arrayCopy", .live (.eval src :: .copyBegin i x ctor :: k) vs m)
@@ -111,6 +110,10 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .push v => ("push", .live k (v :: vs) m)
   | .drop => ("drop", .live k vs.tail m)
   | .bind i x => ("bind", declare i x k vs m)
+  | .initLocal i x a => ("initLocal", finishLocal i x a k vs m)
+  | .defaultField i obj x => ("defaultField", defaultField i obj x k vs m)
+  | .defaults i obj fields => ("defaults", aggregateDefaults i obj fields k vs m)
+  | .endReceiver => ("endReceiver", .live k vs m.endReceiver)
   | .restoreConstant i x outer => ("restoreConstant", restoreConstant i x outer k vs m)
   | .bindOuter i x => ("bindOuter", declareOuter i x k vs m)
   | .choose i yes no => ("choose", selectCode i yes no k vs m)
@@ -149,14 +152,14 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .buildRows _ _ _ 0 => ("rowsReady", .live k vs m)
   | .rowNext i a j (n+1) xs fill =>
     ("initRow", initRow i a j xs fill (.rowNext i a (j+1) n xs.tail fill :: k) vs m)
-  | .rowNext _ _ _ 0 _ _ => ("rowsDone", .live k vs m)
+  | .rowNext _ a _ 0 _ _ => ("rowsDone", .live k vs (m.finishRows a))
   | .copyRows i dst src j (n+1) ctor =>
     ("copyRow", copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
-  | .copyRows _ _ _ _ 0 _ => ("copyRowsDone", .live k vs m)
+  | .copyRows _ dst _ _ 0 _ => ("copyRowsDone", .live k vs (m.finishRows dst))
   | .storeItem i a => ("storeItem", storeItem i a k vs m)
   | .fillTail i a n ty => ("fillTail", fillTail i a n ty k vs m)
   | .copyBegin i x ctor => ("copyBegin", copyBegin i x ctor k vs m)
-  | .copyNext _ _ _ _ 0 none => ("copyScalarDone", .live k vs m)
+  | .copyNext _ dst _ _ 0 none => ("copyScalarDone", .live k vs (m.markLive dst))
   | .copyNext i dst _ _ 0 (some _) =>
     ("copyClassDone", .live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
   | .copyNext i dst src j (n+1) none =>
@@ -254,11 +257,66 @@ theorem memberPlan_iff :
     · exact .error
     · exact .ready
 
+theorem declaration_iff :
+    Declaration x k vs m e t ↔ startLocal x e k vs m = t := by
+  constructor
+  · intro h
+    cases h with
+    | reference hr => simp [startLocal, hr]
+    | array hr ha => simp [startLocal, hr, ha]
+    | temporary hr ha h | tempFailure hr ha h => simp [startLocal, hr, ha, h]
+    | direct hr ha hn h | failure hr ha hn h =>
+      cases e <;> first | exact False.elim (hn _ _ rfl) | simp [startLocal, hr, ha, h]
+  · rintro rfl
+    cases hr : x.isRef
+    case true => simp only [startLocal, hr, ite_true]; exact .reference hr
+    cases ha : arrayType x.ty
+    case true => simp only [startLocal, hr, ha, Bool.false_eq_true, ite_false, ite_true]; exact .array hr ha
+    simp only [startLocal, hr, ha, Bool.false_eq_true, ite_false]
+    by_cases hc : ∃ i init, e = .cleanup i init
+    · obtain ⟨i, init, rfl⟩ := hc
+      cases h : m.enter.reserveLocal x with
+      | error => exact .tempFailure hr ha h
+      | ok result => cases result; exact .temporary hr ha h
+    · have hn : ∀ i a, e ≠ .cleanup i a := fun i a he => hc ⟨i, a, he⟩
+      split
+      · exact False.elim (hn _ _ rfl)
+      cases h : m.reserveLocal x with
+      | error => exact .failure hr ha hn h
+      | ok result => cases result; exact .direct hr ha hn h
+
+theorem initialization_iff :
+    Initialization i x a k m vs t ↔ finishLocal i x a k vs m = t := by
+  constructor
+  · intro h
+    cases h with
+    | empty => rfl
+    | constructed ht hv | wrongObject ht hv =>
+      simp only [finishLocal, pop, Bind.bind, Except.bind, ht, hv] <;> rfl
+    | scalar hn h | failure hn h =>
+      cases ht : x.ty <;> first | exact False.elim (hn _ ht) |
+        simp only [finishLocal, pop, Bind.bind, Except.bind, ht, h] <;> rfl
+  · rintro rfl
+    cases vs with
+    | nil => exact .empty
+    | cons v rest =>
+      simp only [finishLocal, pop, Bind.bind, Except.bind]
+      split
+      · rename_i name ht
+        cases hv : (v == .loc a && m.phaseAt a.block == some .live)
+        · exact .wrongObject ht hv
+        · exact .constructed ht hv
+      · rename_i ht
+        cases h : m.initScalar a v with
+        | error => exact .failure ht h
+        | ok => exact .scalar ht h
+
 private theorem dispatch_sound :
     Step p mode (.live (cmd :: k) vs m) (dispatch p cmd k vs m).2 := by
   cases cmd
   case exec s =>
     cases s
+    case decl => exact .decl (declaration_iff.mpr rfl)
     case publish => exact .publish (MP.eval_sound _ true)
     case ret e => cases e <;> constructor!
     all_goals constructor
@@ -290,6 +348,7 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case initLocal => exact .initLocal (initialization_iff.mpr rfl)
   case evalField => exact .evalField (fieldPlan_iff.mpr rfl)
   case recordMember => exact .recordMember (memberPlan_iff.mpr rfl)
   case scalarMember => exact .scalarMember (memberPlan_iff.mpr rfl)
@@ -310,6 +369,8 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
+  case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
+  case initLocal hi => cases initialization_iff.mp hi; exact ⟨_, rfl⟩
   case binary hp => cases plan_iff.mp hp; exact ⟨_, rfl⟩
   case publish h => cases MP.eval_complete h; exact ⟨_, rfl⟩
   case invoke h => exact ⟨"invoke", by simp [step, dispatch, h]⟩

@@ -55,14 +55,18 @@ inductive Fault where
 inductive Storage where
   | auto
   | member
-  | destroying
   | exception
-  | buildingArray (dynamic : Bool)
   | dynamic (isArray : Bool)
-  deriving Repr, BEq, Inhabited
+  deriving Repr, BEq, DecidableEq, Inhabited
 
-/-- Empty bindings distinguish a pending class or reference initializer from
-    a scalar member whose storage is present but whose value is indeterminate. -/
+/-- [basic.life]/1, [class.cdtor]. Ownership and construction are independent.
+    An ended allocation is represented by a tombstone in the store. -/
+inductive Phase where
+  | reserved | constructing | live | destroying | ended
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- Data members have a stable destination from the outset. A reference
+    binds a separate referent and a base binds its adjusted subobject. -/
 structure Member where
   id : String
   isRef : Bool
@@ -73,6 +77,7 @@ structure Member where
 /-- Sparse default values avoid allocating host memory for every element of new T[n]. -/
 structure Block where
   storage : Storage
+  phase : Phase := .live
   ty : Option Ty := none
   size : Nat
   fill : Value
@@ -165,22 +170,50 @@ def leave (m : Memory) : Memory :=
   | [] => m
   | s :: rest => s.owned.foldl expire { m with scopes := rest }
 
+/-- End the synthetic receiver binding, retaining caller-owned temporaries. -/
+def endReceiver (m : Memory) : Memory :=
+  match m.scopes with
+  | s :: rest =>
+    match s.names with
+    | ("this", a) :: names =>
+      let s := {s with names, owned := s.owned.erase a.block}
+      expire {m with scopes := s :: rest} a.block
+    | _ => m
+  | _ => m
+
 def lookup (m : Memory) (id : String) : Except Fault Value := do
   let some a := m.scopes.findSome? (fun s => s.names.lookup id)
     | throw (.unsupported s!"no active declaration for {id}")
   return .loc a
 
-private def live (m : Memory) (a : Addr) : Except Fault Block :=
+private def storageAt (m : Memory) (a : Addr) : Except Fault Block :=
   if a.block = 0 then .error (.ub "null pointer")
   else match m.blocks[a.block]? with
   | some (some b) => .ok b
   | _ => .error (.ub "object outside its lifetime")
 
 private def element (m : Memory) (a : Addr) : Except Fault Block :=
-  match m.live a with
+  match m.storageAt a with
   | .error f => .error f
   | .ok b =>
     if a.index < b.size then .ok b else .error (.ub "out-of-bounds access")
+
+/-- A scalar array has one storage block and distinct cell lifetimes. A
+    completed prefix can already be used while the array is constructing. -/
+def cellPhase (b : Block) (index : Nat) : Phase :=
+  match b.scalarPrefix with
+  | some n => if index < n then .live else .reserved
+  | none => b.phase
+
+def accessFault (b : Block) (index : Nat) : Option Fault :=
+  if cellPhase b index = .live then none
+  else if b.scalarPrefix.isSome then some (.ub "array element outside its lifetime")
+  else some (.ub "object outside its lifetime")
+
+/-- Inspect the lifetime of an allocation independently of its contents.
+    Null and unallocated identities have no phase. A retired block stays ended. -/
+def phaseAt (m : Memory) (id : Nat) : Option Phase :=
+  if id = 0 then none else (m.blocks[id]?).map fun b => (b.map Block.phase).getD .ended
 
 def load (m : Memory) (v : Value) : Except Fault Value :=
   match v with
@@ -188,7 +221,7 @@ def load (m : Memory) (v : Value) : Except Fault Value :=
     match m.element a with
     | .error f => .error f
     | .ok b =>
-      if b.scalarPrefix.any (· ≤ a.index) then .error (.ub "array element outside its lifetime")
+      if let some f := accessFault b a.index then .error f
       else
         match b.cells.getD a.index b.fill with
         | .uninit => .error (.ub "read of indeterminate value")
@@ -206,7 +239,7 @@ def write (m : Memory) (loc val : Value) : Except Fault Memory :=
     match m.element a with
     | .error f => .error f
     | .ok b =>
-      if b.scalarPrefix.any (· ≤ a.index) then .error (.ub "array element outside its lifetime")
+      if let some f := accessFault b a.index then .error f
       else
         let b' := { b with cells := b.cells.insert a.index val }
         .ok { m with blocks := m.blocks.setIfInBounds a.block (some b') }
@@ -223,13 +256,28 @@ private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
 /-- The upper bounds leave enough room for a reversible signed LP64 integer token. -/
 private def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
     (fill : Value) (ty : Option Ty := none)
-    (position : Option (Nat × Nat) := none) : Except Fault (Memory × Addr) := do
+    (position : Option (Nat × Nat) := none) (phase : Phase := .live) : Except Fault (Memory × Addr) := do
   if size >= 2^32 || m.blocks.size >= 2^31 then
     throw (.unsupported "abstract allocation limit")
   if vs.length > size then throw (.unsupported "initializer exceeds allocation")
   let cells := Std.TreeMap.ofList (vs.zipIdx.map Prod.swap)
-  let b := { storage := kind, ty, size, fill, cells, position : Block }
+  let b := { storage := kind, ty, size, fill, cells, position, phase : Block }
   return ({ m with blocks := m.blocks.push (some b) }, ⟨m.blocks.size, 0⟩)
+
+/-- [basic.scope.pdecl]/1. Install the name before evaluating any clause
+    or constructor argument. No destructor is registered at reservation. -/
+def reserveLocal (m : Memory) (x : Param) : Except Fault (Memory × Addr) := do
+  let (m, a) ← m.reserve .auto 1 [] .uninit (some x.ty) (phase := .reserved)
+  return (← m.name x.id a true, a)
+
+/-- A store in the initializing continuation starts this scalar's lifetime.
+    An ordinary assignment has no such authority. -/
+def initScalar (m : Memory) (a : Addr) (v : Value) : Except Fault Memory := do
+  let b ← m.element a
+  unless a.index = 0 ∧ b.size = 1 ∧ b.phase = .reserved ∧ b.scalarPrefix = none do
+    throw (.unsupported "invalid scalar initialization")
+  let b := { b with phase := .live, cells := b.cells.insert a.index v }
+  return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
 
 def bind (m : Memory) (id : String) (isRef : Bool) (v : Value)
     (ty : Option Ty := none) : Except Fault Memory := do
@@ -393,8 +441,8 @@ def reserveArray (m : Memory) (ty : Ty) (size : Nat) (dynamic : Bool)
       pure row.size
     | _ => throw (.unsupported "expected a class or array element type")
   let s :: rest := m.scopes | throw (.unsupported "array outside scope")
-  let (m', a) ← m.reserve (.buildingArray dynamic) size [] .uninit (some ty)
-  let b ← m'.live a
+  let (m', a) ← m.reserve (if dynamic then .dynamic true else .auto) size [] .uninit (some ty) (phase := .constructing)
+  let b ← m'.storageAt a
   let arrayBlock := { b with elements := some #[], destructor := some "", recordBytes := stride }
   let s' := { s with owned := a.block :: s.owned, exits := ("", .loc a) :: s.exits }
   return ({ blocks := m'.blocks.setIfInBounds a.block (some arrayBlock), scopes := s' :: rest }, .loc a)
@@ -402,8 +450,9 @@ def reserveArray (m : Memory) (ty : Ty) (size : Nat) (dynamic : Bool)
 private def building (m : Memory) (arr : Value) :
     Except Fault (Addr × Block × Bool × Array Addr) := do
   let .loc a := arr | throw (.unsupported "expected an array object")
-  let b ← m.live a
-  let .buildingArray dyn := b.storage | throw (.unsupported "array is not under construction")
+  let b ← m.storageAt a
+  unless b.phase == .constructing do throw (.unsupported "array is not under construction")
+  let dyn := b.storage == .dynamic true
   let some xs := b.elements | throw (.unsupported "expected a record array")
   return (a, b, dyn, xs)
 
@@ -428,26 +477,28 @@ private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (bytes : Nat
     Except Fault (Memory × Addr) := do
   match ty with
   | .array elem@(.record _) n | .array elem@(.array ..) n =>
-    let kind := match elem with | .record _ => Storage.buildingArray false | _ => .member
-    let (m, a) ← m.reserve kind n [] .uninit (some elem) (some pos)
-    let b ← m.live a
+    let phase := match elem.arrayShape.1 with | .record _ => Phase.constructing | _ => .reserved
+    let (m, a) ← m.reserve .member n [] .uninit (some elem) (some pos) phase
+    let b ← m.storageAt a
     let b := { b with elements := some #[], destructor := some "", zeroed, recordBytes := bytes / n }
     return ({ m with blocks := m.blocks.setIfInBounds a.block (some b) }, a)
   | .array elem n =>
-    m.reserve .member n [] (if zeroed then zero elem else .uninit) (some elem) (some pos)
-  | _ => m.reserve .member 1 [] (if zeroed then zero ty else .uninit) (some ty) (some pos)
+    m.reserve .member n [] (if zeroed then zero elem else .uninit) (some elem) (some pos) .reserved
+  | _ => m.reserve .member 1 [] (if zeroed then zero ty else .uninit) (some ty) (some pos) .reserved
 
 /-- Install one subarray. A structural row is owned from the outset, while
     each class leaf array tracks its own independently completed prefix. -/
 def addRow (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Memory × Addr × Ty) := do
-  let b ← m.live parent
+  let b ← m.storageAt parent
   let some (.array t n) := b.ty | throw (.unsupported "expected subarray type")
   let some rows := b.elements | throw (.unsupported "missing subarray storage")
   unless parent.index == 0 && index == rows.size && index < b.size && n > 0 do
     throw (.unsupported "invalid subarray position")
   let (m, a) ← m.reserveMember (.array t n) (parent.block, index * b.recordBytes) b.recordBytes b.zeroed
-  let child ← m.live a
-  let child := { child with rowSite := some ⟨parent.block, index⟩, scalarPrefix := b.scalarPrefix }
+  let child ← m.storageAt a
+  let phase := if b.phase == .reserved then Phase.reserved
+    else if child.phase == .constructing || b.scalarPrefix.isSome then .constructing else .live
+  let child := { child with rowSite := some ⟨parent.block, index⟩, scalarPrefix := b.scalarPrefix, phase }
   let blocks := m.blocks.setIfInBounds a.block (some child)
   let outer := { b with elements := some (rows.push a) }
   return ({ m with blocks := blocks.setIfInBounds parent.block (some outer) }, a, .array t n)
@@ -456,11 +507,11 @@ def preZeroed (m : Memory) (obj : Value) : Except Fault Bool := do
   let .loc a := obj | throw (.unsupported "expected construction destination")
   return (← m.element a).zeroed
 
-/-- Reserve scalar and array storage and leave individual class slots pending.
-    A completed nested constructor supplies its own stable identity. -/
+/-- Reserve data member storage in declaration order. A named local or
+    nested member starts construction in its previously reserved slot. -/
 def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
     (records : List Record := []) (destination : Option Value := none)
-    (baseOwner : Option Value := none) (zeroed : Bool := false) :
+    (baseOwner : Option Value := none) (zeroed : Bool := false) (slot : Option Addr := none) :
     Except Fault (Memory × Value) := do
   let s :: rest := m.scopes | throw (.unsupported "object outside scope")
   let root ← match baseOwner with
@@ -471,16 +522,24 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
     | _ => throw (.unsupported "expected a glvalue for the derived object")
   let fields := if root.isSome then baseFields fields else fields
   let shape ← layout records (records.length + 1) fields
-  let (m', a) ← m.reserve .auto 1 [] .uninit ty
-  let b ← m'.live a
+  let (m', a) ← match slot with
+    | none => m.reserve .auto 1 [] .uninit ty
+    | some a => do
+      let b ← m.element a
+      unless a.index == 0 && b.phase == .reserved && b.ty == ty &&
+          (b.storage == .member || s.owned.contains a.block) do
+        throw (.unsupported "invalid class destination")
+      pure (m, a)
+  let b ← m'.storageAt a
   let (mem, slots) ← (fields.zip shape.slots).foldlM (fun (mem, slots) (f, start, bytes) => do
     if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
-    if let .record _ := f.ty then return (mem, ⟨f.id, false, none, start⟩ :: slots)
+    if isBaseSlot f then return (mem, ⟨f.id, false, none, start⟩ :: slots)
     let (mem', field) ← mem.reserveMember f.ty (a.block, start) bytes zeroed
     return (mem', ⟨f.id, false, some field, start⟩ :: slots))
     (m', ([] : List Member))
-  let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root, zeroed }
-  let s' := { s with owned := a.block :: s.owned }
+  let owner := { b with
+    phase := .constructing, fields := slots.reverse, recordBytes := shape.size, derivedRoot := root, zeroed }
+  let s' := if slot.isSome && b.storage == .auto then s else { s with owned := a.block :: s.owned }
   let mem := { blocks := mem.blocks.setIfInBounds a.block (some owner), scopes := s' :: rest : Memory }
   match destination with
   | none => return (mem, .loc a)
@@ -501,7 +560,7 @@ def deref (m : Memory) (p : Value) : Except Fault Value := do
 def designate (m : Memory) (p : Value) : Except Fault Value := do
   let .ptr a := p | throw (.unsupported "indirection requires a pointer")
   let b ← m.element a
-  if let .buildingArray _ := b.storage then
+  if b.phase == .constructing then
     if let some (.record _) := b.ty then
       if let some xs := b.elements then
         if a.index > xs.size || (a.index == xs.size && b.pending.isNone) then
@@ -512,6 +571,7 @@ def designate (m : Memory) (p : Value) : Except Fault Value := do
     A saved reference may outlive the initialization of the entire array. -/
 private def recordAt (m : Memory) (a : Addr) : Except Fault (Addr × Block) := do
   let b ← m.element a
+  if b.phase == .reserved then throw (.ub "object outside its lifetime")
   if b.elements.isSome then
     if let some (.record _) := b.ty then
       let .loc child ← m.deref (.ptr a) | throw (.unsupported "missing class element")
@@ -530,9 +590,9 @@ def member (m : Memory) (obj : Value) (id : String) : Except Fault Value := do
 def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr := do
   let .array t n := field.ty | throw (.unsupported "expected an array field")
   let .loc a ← m.member obj field.id | throw (.unsupported "missing array field")
-  let b ← m.live a
+  let b ← m.storageAt a
   unless !field.isRef && b.ty == some t && b.size == n && a.index == 0 &&
-      b.position.isSome && (b.storage == .member || b.storage == .buildingArray false) do
+      b.position.isSome && b.storage == .member do
     throw (.unsupported "invalid array field destination")
   return a
 
@@ -542,10 +602,10 @@ def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr :
 def beginArray (m : Memory) (a : Addr) : Ty → Except Fault Memory
   | .array t n => do
     if let .record _ := t.arrayShape.1 then return m
-    let b ← m.live a
+    let b ← m.storageAt a
     unless a.index == 0 && b.size == n && b.ty == some t do
       throw (.unsupported "array initialization type mismatch")
-    let b := { b with scalarPrefix := some 0 }
+    let b := { b with scalarPrefix := some 0, phase := .constructing }
     let m := { m with blocks := m.blocks.setIfInBounds a.block (some b) }
     (b.elements.getD #[]).foldlM (fun mem child => beginArray mem child t) m
   | _ => .error (.unsupported "expected array initialization")
@@ -569,12 +629,12 @@ def initItem (m : Memory) (a : Addr) (v : Value) : Except Fault Memory :=
     The fill value covers even a large bound without a list of zeros. -/
 def fillScalarTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
     Except Fault Memory := do
-  let b ← m.live a
+  let b ← m.storageAt a
   unless a.index == 0 && (b.storage == .member || b.storage == .auto) &&
       b.elements.isNone && b.fields.isEmpty && start ≤ b.size &&
       b.scalarPrefix.getD start == start do
     throw (.unsupported "invalid scalar array suffix")
-  let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v, scalarPrefix := none }
+  let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v, scalarPrefix := none, phase := .live }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
 
 /-- Remove a completed object's lexical cleanup. A synthetic aggregate
@@ -607,17 +667,27 @@ def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
   let blocks := m.blocks.setIfInBounds a.block (some element)
   return { scopes, blocks := blocks.setIfInBounds parent.block (some container) }
 
+/-- [class.temporary]/4, [except.ctor]/2. An aggregate can reserve storage
+    before a nested temporary and finish *after* it. Align both cleanup lists
+    with completion order, including an array's earlier rollback entry. -/
+private def schedule (s : Scope) (a : Addr) (name : String) : Scope :=
+  { s with
+    owned := a.block :: s.owned.erase a.block
+    exits := (name, .loc a) :: s.exits.filter (·.2 != .loc a) }
+
 /-- Automatic arrays keep their lexical cleanup and members stay with their
     parent. A completed new[] transfers its identity into dynamic storage. -/
 def finishArray (m : Memory) (arr : Value) : Except Fault (Memory × Value) := do
   let (a, b, dynamic, xs) ← m.building arr
   unless b.pending.isNone && xs.size == b.size do
     throw (.unsupported "incomplete record array")
-  let kind := if dynamic then Storage.dynamic true else if b.position.isSome then .member else .auto
-  let blocks := m.blocks.setIfInBounds a.block (some { b with storage := kind })
+  let blocks := m.blocks.setIfInBounds a.block (some { b with phase := .live, scalarPrefix := none })
   if dynamic then
     let (_, scopes) ← detach a m.scopes
     return ({ blocks, scopes }, .ptr a)
+  if b.storage = .auto then
+    let s :: rest := m.scopes | throw (.unsupported "array outside scope")
+    return ({ blocks, scopes := schedule s a "" :: rest }, arr)
   return ({ m with blocks }, arr)
 
 private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
@@ -628,12 +698,15 @@ private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
   let member ← m.element child
   let some slot := owner.fields.find? (·.id == field.id)
     | throw (.unsupported "unknown class member")
-  if slot.isRef || slot.binding.isSome then throw (.unsupported "repeated member initialization")
+  let isBase := isBaseSlot field
+  if slot.isRef || slot.binding != (if isBase then none else some child) ||
+      member.destructor.isSome || member.phase != .live then
+    throw (.unsupported "invalid or repeated member initialization")
   let some (root, _) := m.rootPosition m.blocks.size parent.block
     | throw (.unsupported "invalid owner path")
-  unless child.index == 0 && child.block != root && member.storage == .auto &&
-      member.ty == some field.ty do throw (.unsupported "invalid class member initializer")
-  let expectedRoot := if isBaseSlot field then some (owner.derivedRoot.getD parent) else none
+  unless child.index == 0 && child.block != root &&
+      member.storage == (if isBase then .auto else .member) && member.ty == some field.ty do throw (.unsupported "invalid class member initializer")
+  let expectedRoot := if isBase then some (owner.derivedRoot.getD parent) else none
   if member.derivedRoot != expectedRoot then throw (.unsupported "inconsistent base ownership")
   let (fn, scopes) ← detach child m.scopes
   let nested := { member with
@@ -649,7 +722,8 @@ def initField (m : Memory) (obj : Value) (field : Param) (val : Value) : Except 
   if !field.isRef then
     if let .record _ := field.ty then return ← m.adopt obj field val
     if let .array .. := field.ty then throw (.unsupported "expected element-wise initialization")
-    return ← m.write (← m.member obj field.id) val
+    let .loc a ← m.member obj field.id | throw (.unsupported "missing scalar member")
+    return ← m.initScalar a val
   let .loc a := obj | throw (.unsupported "field initialization requires an object")
   let .loc ref := val | throw (.unsupported "reference member requires a glvalue")
   let _ ← m.element ref
@@ -670,12 +744,39 @@ def copyRecord (m : Memory) (fields : List Param) (dst src : Value) : Except Fau
     let val ← if f.isRef then pure loc else mem.load loc
     mem.initField dst f val) m
 
-/-- Register a completed object's destructor in reverse construction order. -/
+/-- Complete the lifetime transition without changing the owner or identity.
+    No scalar value is written by vacuous initialization. -/
+def markLive (m : Memory) (a : Addr) : Memory :=
+  match m.blocks[a.block]? with
+  | some (some b) =>
+    if b.phase == .reserved || b.phase == .constructing then
+      { m with blocks := m.blocks.setIfInBounds a.block (some { b with phase := .live, scalarPrefix := none }) }
+    else m
+  | _ => m
+
+/-- [dcl.init] Vacuous initialization preserves preliminary zeroes or
+    indeterminate contents, including in the leaves of a matrix. -/
+def defaultMember (m : Memory) (a : Addr) : Ty → Except Fault Memory
+  | .array t _ => do
+    let b ← m.storageAt a
+    let m ← (b.elements.getD #[]).foldlM (fun mem child => defaultMember mem child t) m
+    return m.markLive a
+  | .record _ | .void => .error (.unsupported "invalid default scalar member")
+  | _ => .ok (m.markLive a)
+
+/-- Embedded row arrays complete here. An outer allocation has a separate
+    finishArray step, including its potential transfer to dynamic storage. -/
+def finishRows (m : Memory) (a : Addr) : Memory :=
+  match m.blocks[a.block]? with
+  | some (some {storage := .member, ..}) => m.markLive a
+  | _ => m
+
+/-- Registration marks successful completion. A failed constructor
+    unwinds its children without ever reaching this transition. -/
 def onExit (m : Memory) (name : String) (obj : Value) : Memory :=
-  match m.scopes with
-  | [] => m
-  | s :: rest =>
-    { m with scopes := { s with exits := (name, obj) :: s.exits } :: rest }
+  match obj, m.scopes with
+  | .loc a, s :: rest => { m.markLive a with scopes := schedule s a name :: rest }
+  | _, _ => m
 
 /-- [stmt.jump]/2. Retire intervening scalars and arrays before invoking an
     older destructor. After the last destructor, leave can retire the rest. -/
@@ -706,6 +807,7 @@ def fieldActions (m : Memory) (fields : List Member) : List (String × Value) :=
     guard (!f.isRef)
     let a ← f.binding
     let some b ← m.blocks[a.block]? | none
+    guard (b.destructor.isSome || b.phase != .reserved)
     return (b.destructor.getD "", .loc a)
 
 def elementActions (m : Memory) (xs : Array Addr) : List (String × Value) :=
@@ -762,10 +864,10 @@ private def deleteTarget (m : Memory) (isArray : Bool) (p : Value) :
     Except Fault (Option (Addr × Block)) := do
   let .ptr a := p | throw (.unsupported "delete requires a pointer")
   if a == .null then return none
-  let b ← m.live a
+  let b ← m.storageAt a
   if a.index != 0 then throw (.ub "delete of interior pointer")
-  if b.storage == .destroying then throw (.ub "destructor already running")
-  if b.storage != .dynamic isArray then throw (.ub "mismatched or invalid delete")
+  if b.phase == .destroying then throw (.ub "destructor already running")
+  if b.phase != .live || b.storage != .dynamic isArray then throw (.ub "mismatched or invalid delete")
   return some (a, b)
 
 /-- Check single-object delete before invoking user code, while the members
@@ -784,11 +886,21 @@ def deletingArray (m : Memory) (ptr : Value) : Except Fault (Option Value) := do
     delete, while permitting member access until the body finishes. -/
 def beginDestruction (m : Memory) (obj : Value) : Except Fault Memory := do
   let .loc a := obj | throw (.unsupported "expected object for destruction")
-  let b ← m.live a
+  let b ← m.storageAt a
   if a.index != 0 then throw (.ub "destruction of interior pointer")
-  if b.storage == .destroying then throw (.ub "destructor already running")
-  let b' := { b with storage := .destroying }
+  if b.phase == .destroying then throw (.ub "destructor already running")
+  unless b.phase == .live do throw (.ub "destruction outside its lifetime")
+  let b' := { b with phase := .destroying }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b') }
+
+/-- A compiler-generated destructor still ends the class lifetime before
+    member destruction. A scalar or an array cleanup has no such call. -/
+def implicitDestruction (m : Memory) (obj : Value) : Except Fault Memory := do
+  let .loc a := obj | throw (.unsupported "expected implicit destruction target")
+  let b ← m.storageAt a
+  if let some (.record _) := b.ty then
+    if b.elements.isNone && b.phase == .live then return ← m.beginDestruction obj
+  return m
 
 def free (m : Memory) (isArray : Bool) (p : Value) : Except Fault Memory := do
   let some (a, b) ← m.deleteTarget isArray p | return m
@@ -812,7 +924,7 @@ def arrayAddress (m : Memory) (loc : Value) (elem : Ty) (n : Nat) :
   if let some parent := b.rowSite then return (m, .ptr parent)
   if let some view := b.whole then return (m, .ptr view)
   let (m, view) ← m.reserve .member 1 [] .uninit (some (.array elem n)) (some (a.block, 0))
-  let wrapper ← m.live view
+  let wrapper ← m.storageAt view
   let width := if b.recordBytes > 0 then b.recordBytes else scalarBytes elem
   let wrapper := { wrapper with elements := some #[a], recordBytes := n * width }
   let blocks := m.blocks.setIfInBounds view.block (some wrapper)
@@ -822,7 +934,7 @@ def arrayAddress (m : Memory) (loc : Value) (elem : Ty) (n : Nat) :
 def rowAt (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Addr × Ty × Nat) := do
   let site := {parent with index}
   let .loc a ← m.deref (.ptr site) | throw (.unsupported "missing array row")
-  let b ← m.live a
+  let b ← m.storageAt a
   let some t := b.ty | throw (.unsupported "missing row element type")
   unless b.rowSite == some site do throw (.unsupported "inconsistent array row")
   return (a, t, b.size)
@@ -833,6 +945,14 @@ private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := 
     | _ => pure v
   let .loc a := loc | throw (.unsupported "expected a class object")
   m.recordAt a
+
+/-- [class.base.init]/16. A call on the object from a base initializer
+    cannot bypass the construction of its required base subobjects. -/
+def checkCall (m : Memory) (v : Value) : Except Fault Unit := do
+  let (_, b) ← m.receiver v
+  if b.phase == .constructing && b.fields.any (fun f =>
+      (f.id.startsWith "base:" || f.id.startsWith "virtual:") && f.binding.isNone) then
+    throw (.ub "member call before base initialization")
 
 def isBaseSubobject (m : Memory) (v : Value) : Except Fault Bool := do
   let (_, b) ← m.receiver v
@@ -880,7 +1000,7 @@ theorem baseCast_shared (m : Memory) (x y : Addr) (name : String) (tail : List (
 def offset (m : Memory) (p : Value) (delta : Int) : Except Fault Value := do
   let .ptr a := p | throw (.unsupported "offset requires a pointer")
   if a == .null && delta == 0 then return p
-  let b ← m.live a
+  let b ← m.storageAt a
   let i := (a.index : Int) + delta
   if i < 0 || i > (b.size : Int) then throw (.ub "pointer arithmetic outside array")
   return .ptr { a with index := i.toNat }
@@ -889,7 +1009,7 @@ def diff (m : Memory) (p q : Value) : Except Fault Int := do
   let .ptr a := p | throw (.unsupported "difference requires pointers")
   let .ptr b := q | throw (.unsupported "difference requires pointers")
   if a == .null && b == .null then return 0
-  let _ ← m.live a
+  let _ ← m.storageAt a
   if a.block != b.block then throw (.ub "pointer subtraction across objects")
   return (a.index : Int) - (b.index : Int)
 
@@ -977,12 +1097,10 @@ theorem load_write {m m' : Memory} {loc val : Value}
     | error _ => simp [he] at h
     | ok b =>
       simp [he] at h
-      split at h
-      · contradiction
-      rename_i ready
-      injection h with h
+      cases ready : accessFault b a.index <;> simp [ready] at h
+      have ready' : accessFault {b with cells := b.cells.insert a.index val} a.index = none := ready
       subst m'
-      unfold element live at he
+      unfold element storageAt at he
       split at he
       · contradiction
       · rename_i hn
@@ -997,7 +1115,7 @@ theorem load_write {m m' : Memory} {loc val : Value}
             · rename_i b' hb'
               cases hn
               have hsize := (Array.getElem?_eq_some_iff.mp hb').choose
-              simp [load, element, live, hnz, hsize, hb, ready,
+              simp [load, element, storageAt, hnz, hsize, hb, ready',
                 Std.TreeMap.getD_insert_self]
             · contradiction
         · contradiction
@@ -1010,7 +1128,7 @@ theorem scalar_before_lifetime {m : Memory} {a : Addr} {b : Block} {n : Nat}
     (v : Value) :
     m.load (.loc a) = .error (.ub "array element outside its lifetime") ∧
     m.write (.loc a) v = .error (.ub "array element outside its lifetime") := by
-  simp [load, write, element, live, nonnull, liveBlock, within, progress, Option.any, future]
+  simp [load, write, element, storageAt, nonnull, liveBlock, within, accessFault, cellPhase, progress, Nat.not_lt.mpr future]
 
 /-- Each completed scalar initializer is visible to the following clause. -/
 theorem load_initItem {m m' : Memory} {a : Addr} {v : Value}
@@ -1103,30 +1221,30 @@ theorem row_cleanup {m : Memory} {outer row : Addr} {matrix inner : Block}
     responsibility to the current scope, even inside a temporary scope. -/
 theorem finishMemberArray {m m' : Memory} {a : Addr} {b : Block} {v : Value}
     (ha : m.blocks[a.block]? = some (some b))
-    (hb : b.storage = .buildingArray false) (pos : b.position.isSome)
+    (hb : b.storage = .member) (hc : b.phase = .constructing)
     (done : m.finishArray (.loc a) = .ok (m', v)) :
     v = .loc a ∧ m'.scopes = m.scopes ∧
-    m'.blocks[a.block]? = some (some { b with storage := .member }) := by
+    m'.blocks[a.block]? = some (some { b with phase := .live, scalarPrefix := none }) := by
   by_cases h : a.block = 0
-  · simp [finishArray, building, live, h] at done
+  · simp [finishArray, building, storageAt, h] at done
     cases done
   have bound := (Array.getElem?_eq_some_iff.mp ha).choose
-  have hl : m.live a = .ok b := by simp [live, h, ha]
+  have hl : m.storageAt a = .ok b := by simp [storageAt, h, ha]
   cases he : b.elements with
   | none =>
     have bad : m.building (.loc a) = .error (.unsupported "expected a record array") := by
-      simp [building, hl, Bind.bind, Except.bind, hb, he]
+      simp [building, hl, Bind.bind, Except.bind, he, hc]
       rfl
     rw [finishArray, bad] at done
     contradiction
   | some xs =>
     have good : m.building (.loc a) = .ok (a, b, false, xs) := by
-      simp [building, hl, Bind.bind, Except.bind, hb, he]
+      simp [building, hl, Bind.bind, Except.bind, hb, he, hc]
       rfl
     rw [finishArray, good] at done
-    simp [Bind.bind, Except.bind, pos] at done
+    simp [Bind.bind, Except.bind, hb] at done
     split at done <;> cases done
-    simp [bound, he]
+    simp [bound, he, hb]
 
 /-- Exception storage starts at a fresh block and belongs to no lexical
     scope, so popping an initiating handler cannot destroy it. -/
@@ -1138,6 +1256,182 @@ theorem newException_fresh {m m' : Memory} {ty : Ty} {v obj : Value}
   all_goals
     simp [reserve] at h
     split at h <;> cases h <;> simp
+
+/-- Fresh storage hides any previous declaration with this name. The
+    declaration is already addressable, but neither a read nor an assignment
+    to that same location can observe or start its lifetime. -/
+theorem reserveLocal_spec {m m' : Memory} {x : Param} {a : Addr}
+    (nonempty : 0 < m.blocks.size) (h : m.reserveLocal x = .ok (m', a)) (v : Value) :
+    a = ⟨m.blocks.size, 0⟩ ∧ m'.blocks.size = m.blocks.size + 1 ∧
+    m'.lookup x.id = .ok (.loc a) ∧ m'.phaseAt a.block = some .reserved ∧
+    m'.address (.loc a) = .ok (.ptr a) ∧
+    m'.load (.loc a) = .error (.ub "object outside its lifetime") ∧
+    m'.write (.loc a) v = .error (.ub "object outside its lifetime") := by
+  by_cases limit : 2147483648 ≤ m.blocks.size
+  · simp [reserveLocal, reserve, limit] at h
+    contradiction
+  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, name, hs] at h
+  · contradiction
+  cases h
+  simp [address, lookup, phaseAt, load, write, element, storageAt, Nat.ne_of_gt nonempty,
+    accessFault, cellPhase, List.lookup_cons_self]
+  exact ⟨rfl, rfl⟩
+
+/-- Allocation preserves *all* old storage, including tombstones. -/
+theorem reserveLocal_preserves {m m' : Memory} {x : Param} {a : Addr}
+    (h : m.reserveLocal x = .ok (m', a)) {j : Nat} (old : j < m.blocks.size) :
+    m'.blocks[j]? = m.blocks[j]? := by
+  by_cases limit : 2147483648 ≤ m.blocks.size
+  · simp [reserveLocal, reserve, limit] at h
+    contradiction
+  cases hs : m.scopes <;> simp [reserveLocal, reserve, limit, name, hs] at h
+  · contradiction
+  cases h
+  simp [Array.getElem?_push, old, Nat.ne_of_lt old]
+
+/-- A successful scalar initialization preserves names, ownership and
+    address identity. It changes only the targeted cell and cannot repeat. -/
+theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
+    (h : m.initScalar a v = .ok m') (determinate : v ≠ .uninit) :
+    m.phaseAt a.block = some .reserved ∧ m'.phaseAt a.block = some .live ∧
+    m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size ∧
+    m'.address (.loc a) = m.address (.loc a) ∧ m'.load (.loc a) = .ok v ∧
+    (∀ w, m'.initScalar a w = .error (.unsupported "invalid scalar initialization")) ∧
+    ∀ j, j ≠ a.block → m'.blocks[j]? = m.blocks[j]? := by
+  by_cases hz : a.block = 0
+  · simp [initScalar, element, storageAt, hz, Bind.bind, Except.bind] at h
+  cases hb : m.blocks[a.block]? with
+  | none => simp [initScalar, element, storageAt, hz, hb, Bind.bind, Except.bind] at h
+  | some entry =>
+    cases entry with
+    | none => simp [initScalar, element, storageAt, hz, hb, Bind.bind, Except.bind] at h
+    | some b =>
+      obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
+      by_cases within : a.index < b.size
+      · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
+        split at h <;> try contradiction
+        rename_i ready
+        cases h
+        simp [phaseAt, address, initScalar, load, element, storageAt, accessFault, cellPhase,
+          hz, get, bound, ready, Bind.bind, Except.bind, Std.TreeMap.getD_insert_self]
+        exact ⟨fun _ => rfl, fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩
+      · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
+
+/-- A destructor starts exactly once. Class lifetime ends at this boundary,
+    while the storage, fields and ownership remain available to its body. -/
+theorem beginDestruction_spec {m m' : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b))
+    (h : m.beginDestruction (.loc a) = .ok m') :
+    b.phase = .live ∧ m'.phaseAt a.block = some .destroying ∧ m'.scopes = m.scopes ∧
+    m'.blocks[a.block]? = some (some { b with phase := .destroying }) ∧
+    m'.beginDestruction (.loc a) = .error (.ub "destructor already running") := by
+  have bound := (Array.getElem?_eq_some_iff.mp hb).choose
+  by_cases hz : a.block = 0
+  · simp [beginDestruction, storageAt, hz, Bind.bind, Except.bind] at h
+  simp [beginDestruction, storageAt, hz, hb, Bind.bind, Except.bind] at h
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i live
+  have live' : b.phase = .live := by cases hp : b.phase <;> rw [hp] at live <;> first | contradiction | rfl
+  cases h
+  simp_all [beginDestruction, phaseAt, storageAt, Bind.bind, Except.bind]
+  rfl
+
+/-- The register continuation publishes the completed class at its original
+    address. Earlier completions follow it, even when they were allocated later. -/
+theorem registration_spec {m : Memory} {a : Addr} {b : Block} {s : Scope} {ss : List Scope}
+    (hs : m.scopes = s :: ss) (hb : m.blocks[a.block]? = some (some b))
+    (hc : b.phase = .constructing) (nz : a.block ≠ 0) (first : a.index = 0) (d : String) :
+    let out := m.onExit d (.loc a)
+    out.phaseAt a.block = some .live ∧
+    out.blocks[a.block]? = some (some { b with phase := .live, scalarPrefix := none }) ∧
+    out.actions.head? = some (d, .loc a) := by
+  obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
+  cases a with
+  | mk block index =>
+    change index = 0 at first
+    subst index
+    have yes : (Phase.constructing == Phase.constructing) = true := rfl
+    have self : (Value.loc ⟨block, 0⟩ == Value.loc ⟨block, 0⟩) = true := by
+      change (block == block && (0 : Nat) == 0) = true
+      simp
+    simp [onExit, hs, markLive, phaseAt, nz, actions, schedule, bound, get, hc,
+      yes, interleaveExits, self]
+
+private theorem clear_preserves_tombstone {bs : Array (Option Block)} {dead : Nat}
+    (id : Nat) (h : bs[dead]? = some none) :
+    (bs.setIfInBounds id none)[dead]? = some none := by
+  by_cases eq : id = dead
+  · subst id
+    obtain ⟨within, _⟩ := Array.getElem?_eq_some_iff.mp h
+    simp [within]
+  · rw [Array.getElem?_setIfInBounds_ne eq, h]
+
+/-- Retirement first clears its own slot and then visits the owned subobjects.
+    A descendant cannot revive a slot, even in a cyclic ownership graph. -/
+private theorem retire_clears (fuel : Nat) (bs : Array (Option Block)) (id dead : Nat)
+    (h : bs[dead]? = some none ∨ (0 < fuel ∧ id = dead ∧ dead < bs.size)) :
+    (retire fuel bs id)[dead]? = some none := by
+  induction fuel generalizing bs id with
+  | zero => simpa [retire] using h
+  | succ fuel ih =>
+    rw [retire]
+    cases he : bs[id]? with
+    | none =>
+      rcases h with h | ⟨_, rfl, within⟩
+      · exact h
+      · simp [within] at he
+    | some entry =>
+      cases entry with
+      | none =>
+        rcases h with h | ⟨_, rfl, _⟩
+        · exact h
+        · exact he
+      | some b =>
+        have cleared : (bs.setIfInBounds id none)[dead]? = some none := by
+          rcases h with h | ⟨_, rfl, within⟩
+          · exact clear_preserves_tombstone id h
+          · simp [within]
+        refine List.foldlRecOn (motive := fun xs : Array (Option Block) =>
+          xs[dead]? = some none) b.fields _ ?_ ?_
+        · refine Array.foldl_induction (fun _ xs : _ => xs[dead]? = some none) ?_ ?_
+          · cases b.whole with
+            | none => exact cleared
+            | some a => exact clear_preserves_tombstone a.block cleared
+          · intro i xs hx
+            exact ih xs _ (.inl hx)
+        · intro xs hx f _
+          cases f.binding with
+          | none => exact hx
+          | some a =>
+            by_cases ref : f.isRef
+            · simpa [ref] using hx
+            · simpa [ref] using ih xs a.block (.inl hx)
+
+theorem retire_preserves_tombstone (fuel : Nat) (bs : Array (Option Block))
+    (id dead : Nat) (h : bs[dead]? = some none) :
+    (retire fuel bs id)[dead]? = some none :=
+  retire_clears fuel bs id dead (.inl h)
+
+/-- Finishing destruction of another object cannot reopen an expired block. -/
+theorem endRecord_preserves_tombstone (m : Memory) (obj : Value) (dead : Nat)
+    (h : m.blocks[dead]? = some none) :
+    (m.endRecord obj).blocks[dead]? = some none := by
+  cases obj <;> try exact h
+  case loc a => exact retire_preserves_tombstone m.blocks.size m.blocks a.block dead h
+
+/-- Ending an allocated record marks the block as ended, including when
+    an earlier cleanup has already retired the same block. -/
+theorem endRecord_tombstone (m : Memory) (a : Addr) (within : a.block < m.blocks.size) :
+    (m.endRecord (.loc a)).blocks[a.block]? = some none :=
+  retire_clears m.blocks.size m.blocks a.block a.block
+    (.inr ⟨Nat.zero_lt_of_lt within, rfl, within⟩)
+
+theorem endRecord_ended (m : Memory) (a : Addr) (nonnull : a.block ≠ 0)
+    (within : a.block < m.blocks.size) :
+    (m.endRecord (.loc a)).phaseAt a.block = some .ended := by
+  simp [phaseAt, nonnull, endRecord_tombstone m a within]
 
 end Memory
 end Theseus

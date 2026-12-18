@@ -28,7 +28,9 @@ machine steps. Fuel counts administrative transitions as well as evaluations.
 The relation is defined before [the executable machine](Theseus/Machine.lean)
 in the import graph. Its rules do not call `step`, `dispatch` or `run`.
 `BinaryPlan`, `Select` and `BinaryResult` specify sequencing, branching and
-the application of a primitive through inductive premises. Other rules use
+the application of a primitive through inductive premises. `Declaration`
+and `Initialization` distinguish reference binding, destination reservation,
+class result identity, the final scalar store and their failure cases. Other rules use
 shared, total semantic operations, including numeric conversions, storage,
 binding, continuation manipulation and fault handling. A change to these
 operations changes the specification. The correspondence proofs alone
@@ -158,9 +160,9 @@ No code from that development enters this implementation.
 [Ramananandro, Dos Reis and Leroy](https://gallium.inria.fr/~tramanan/cxx/)
 connect resource management to the identity and construction order of
 subobjects. Theseus keeps an owned path for each non-reference member.
-Constructor completion transfers the existing identity into a declaration
-slot. This keeps a saved `this` valid. The transfer precedes cleanup of
-argument temporaries. Aggregate expressions run with the caller's receiver,
+The destination identity is available before a local's constructor
+arguments run. The constructor uses that same identity for `this`.
+Successful completion registers cleanup before argument temporaries die. Aggregate expressions run with the caller's receiver,
 then omitted default initializers run with the destination's receiver.
 See [class.base.init](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
 [dcl.init.aggr](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr) and
@@ -192,6 +194,53 @@ completion. For class elements, `classCopy_pending` places the selected
 constructor before the instruction that commits the element. This gives
 a throwing copy the same prefix cleanup as direct construction under
 [class.copy.ctor]/14 and [except.ctor]/3.
+
+## Why separate allocation from initialization?
+
+The sequencing in N4861 [[basic.scope.pdecl]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl#1)
+and [[basic.life]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1)
+gives the name, address and value of an object different availability.
+This also occurs inside a single aggregate. Following the distinction
+between construction progress and subobject identity in
+[Ramananandro, Dos Reis and Leroy, §3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf),
+we retain the allocation and its owner while changing its phase.
+A separate completed prefix avoids allocating one record per scalar cell.
+
+The [declaration rules](Theseus/Semantics.lean) reserve a location in
+the active lexical scope or the initializer's temporary scope. The same
+address flows to the `initLocal` continuation. `recordDestination` follows
+only result-preserving wrappers and works for both named and member
+destinations. Construction through a reference or materialization of
+an unrelated temporary leaves that destination untouched.
+`declaration_iff` and `initialization_iff` establish both directions
+of the match between these inductive plans and the interpreter.
+[Storage proofs](docs/Memory.md#local-checks) address properties that
+the correspondence theorems alone cannot establish.
+
+For aggregate default member initializers, changing the receiver must
+preserve the surrounding cleanup boundary under
+[[intro.execution]/3–5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#3).
+`defaults` installs the aggregate's `this`, then `endReceiver` removes
+only that binding on normal or exceptional exit. A constructor's
+mem-initializers remain separate full-expressions. Cleanup follows
+completion order, which can differ from allocation order. See
+[D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar),
+[D28](DISAGREEMENTS.md#d28--a-default-member-initializer-destroyed-a-temporary-too-early)
+and [D31](DISAGREEMENTS.md#d31--nested-aggregate-temporaries-finished-in-a-different-order-from-allocation).
+
+### Assessment before storage reuse
+
+The phase distinction handles an object with one lifetime per allocation
+and preserves stale-pointer diagnostics. It cannot yet distinguish two
+successive objects occupying the same bytes. In particular, retiring a block
+today also removes its storage. A placement model must retain storage extent,
+alignment, deallocation authority and cv-qualification across object deaths,
+and give successive objects distinct identities. It must also account for
+the effects on old names, references and pointer tokens of transparent
+replacement under [[basic.life]/8–10](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8).
+A failed replacement must leave the former object dead and account
+for any remaining implicit destructor obligation. The current proofs
+cover fresh allocation and retirement. They give no reuse theorem.
 
 ## When is an automatic array element usable?
 

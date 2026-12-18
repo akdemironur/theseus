@@ -47,7 +47,7 @@ private def lifetime : IO Unit := do
 
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
-  let [⟨"R", [a,b], some dtor, _, _⟩] := p.records | throw (IO.userError "missing record")
+  let [⟨"R", [a,b], some dtor, _, _, _⟩] := p.records | throw (IO.userError "missing record")
   let [_, .seq [.decl _ (.construct _ ctor _)], .eval (.cleanup _ (.cast _ "CXXBindTemporaryExpr" _)),
       .ret (some (.call _ meth [.unary _ "&" false (.var _ _)]))] ← body p
     | throw (IO.userError "bad constructor, cleanup or method call")
@@ -90,10 +90,10 @@ private def arrayFields : IO Unit := do
   let [_, owner] := p.records | throw (IO.userError "array owner missing")
   let [a,b,v] := owner.fields | throw (IO.userError "missing member array declarations")
   let some ctor := p.funcs.find? (·.name == "_ZN1OC1Ev") | throw (IO.userError "constructor missing")
-  let .seq [.fieldInit zero (.initList _ []), .fieldInit elems (.cleanup _
+  let .seq [.fieldDefault _ vacant, .fieldInit zero (.initList _ []), .fieldInit elems (.cleanup _
       (.recordArray _ [.construct _ named [.lit _ 4]] (some (.construct _ fill [])))), _] := ctor.body
-    | throw (IO.userError "expected omitted a, zero initialized b and partly filled v")
-  expect (a.ty == .array .int 2 && b.id == zero.id && v.id == elems.id &&
+    | throw (IO.userError "expected default-initialized a, zero initialized b and partly filled v")
+  expect (a.ty == .array .int 2 && a.id == vacant.id && b.id == zero.id && v.id == elems.id &&
     v.ty == .array (.record "E") 3 && named != fill) "array types or selected element constructors"
 
 private def copyOnly := "struct E{int n;E():n(1){}E(const E& e):n(e.n+1){}};" ++
@@ -118,6 +118,45 @@ private def localSource := "struct E{int n;E(int x):n(x){}};int main(){int x;int
   "int b[3]{40,b[0]+1,b[1]+1};E c[2]{40,c[0].n+2};int d[2][2]{{20},{d[0][0]+22}};" ++
   "p=&x;*p=b[2];a[2]=c[1].n;return x==42&&a[2]==42?d[1][0]:1;}"
 
+private def selfAddress := "int f(int* p,int*& q){q=p;return 42;}" ++
+  "int main(){int* q=nullptr;int x=f(&x,q);return q==&x?*q:1;}"
+
+private def selfRecord := "struct E{int n;E(E* x):n(x==this?42:1){}};int main(){E e(&e);return e.n;}"
+
+private def selfAggregate := "struct E{int n;int m;int k=m+1;};int main(){E e{40,e.n+1};return e.k;}"
+
+private def dmiTemporary := "struct T{int& n;~T(){n=42;}};struct E{int& n;int x=T{n}.n;int y=n;};"
+
+private def dmiAggregate := dmiTemporary ++ "int main(){int n=0;E e{n};return n-e.y;}"
+
+private def dmiPlans : IO Unit := do
+  let p ← IO.ofExcept (← read dmiAggregate)
+  let [_, r] := p.records | throw (IO.userError "D28 missing record")
+  let some [(_, x), (_, _)] := r.aggregateTails.lookup 1
+    | throw (IO.userError "D28 missing aggregate defaults in the caller")
+  if let .cleanup .. := x then throw (IO.userError "D28 shortened the initializer temporary lifetime")
+  let [_, .seq [.decl _ (.cleanup _ (.construct _ "{}@aggregate" _))], _] ← body p
+    | throw (IO.userError "D28 missing enclosing cleanup")
+
+private def destinationPlans : IO Unit := do
+  let p ← IO.ofExcept (← read selfAddress)
+  let [_, .seq [.decl x (.call _ _ [.unary _ "&" false (.var i id), _])], _] ← body p
+    | throw (IO.userError "lost address in the local's own initializer")
+  expect (x.id == id && i.ty == .int && i.cat == .lvalue) "incorrect scalar destination"
+  let p ← IO.ofExcept (← read selfRecord)
+  let [.seq [.decl x (.construct _ _ [.unary _ "&" false (.var _ id)])], _] ← body p
+    | throw (IO.userError "lost the destination passed to the constructor")
+  expect (x.id == id && x.ty == .record "E") "incorrect constructor destination"
+  let p ← IO.ofExcept (← read selfAggregate)
+  let [.seq [.decl _ (.construct _ "{}@aggregate" [_, _])], _] ← body p
+    | throw (IO.userError "aggregate fields must initialize in the destination")
+  let [r] := p.records | throw (IO.userError "missing aggregate record")
+  let some [(f, _)] := r.aggregateTails.lookup 2 | throw (IO.userError "missing default tail")
+  expect (r.fields.getLast?.map (·.id) == some f.id) "incorrect defaulted field"
+  let p ← IO.ofExcept (← read "int main(){int a[2]{1};int b[2][3]{{2}};return a[0]+b[0][0];}")
+  let [.seq [.arrayDecl _ (.initList ..)], .seq [.arrayDecl _ (.recordArray ..)], _] ← body p
+    | throw (IO.userError "ordinary array initializers must use destination storage")
+
 private def localPlans : IO Unit := do
   let p ← IO.ofExcept (← read localSource)
   let .seq [.uninit xi x] :: .seq [.uninit pi ptr] :: .seq [.uninit ai a] ::
@@ -141,7 +180,7 @@ private def localPlans : IO Unit := do
 
 private def standalonePlans : IO Unit := do
   let p ← IO.ofExcept (← read standaloneSource)
-  let _ :: .seq [.decl a (.recordArray ai [] none)] ::
+  let _ :: .seq [.arrayDecl a (.recordArray ai [] none)] ::
       .seq [.decl _ (.newObj ptr (some _) none)] ::
       .seq [.decl _ (.newObj _ (some _) (some (.recordArray blank [] (some (.initList _ [])))))] ::
       .seq [.decl _ (.newObj _ (some _) (some (.recordArray partialRows
@@ -206,13 +245,18 @@ private def flatValue :=
   "struct T{int n;int a[3];int k=n+a[2]+5;};int main(){T x=T();return x.n+x.k;}"
 
 private def zeroPlans : IO Unit := do
-  for (src, expected) in [(trivialValue, "zero"), (nestedValue, "zero:_ZN1OC1Ev"), (flatValue, "value.T")] do
+  for (src, expected) in [(trivialValue, "zero"), (nestedValue, "zero:_ZN1OC1Ev"), (flatValue, "zero:default.T")] do
     let p ← IO.ofExcept (← read src)
     let [.seq [.decl _ (.construct _ ctor [])], _] ← body p
       | throw (IO.userError s!"expected a zero-initialization plan in {src}")
     expect (ctor == expected) s!"expected {expected}, got {ctor}"
     if ctor.startsWith "zero:" then
       expect (p.funcs.any (·.name == (ctor.drop 5).toString)) "missing generated default constructor"
+    if src == flatValue then
+      let some fn := p.funcs.find? (·.name == "default.T") | throw (IO.userError "no default constructor")
+      let .seq [.fieldDefault _ n, .fieldDefault _ a, .fieldInit k _] := fn.body
+        | throw (IO.userError "expected a single declaration-order pass after preliminary zeroing")
+      expect (n.ty == .int && a.ty == .array .int 3 && k.ty == .int) "wrong default field order"
 
 private def templatePhase := "template<class T,int K> constexpr int f(T n){" ++
   "if(__builtin_is_constant_evaluated())return n+K;return n-K;}" ++
@@ -381,6 +425,9 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "int main(){int x=x;return x;}",
+  "int main(){int* p=p;return p==nullptr;}",
+  "struct E{int n;};int main(){E e{e.n};return e.n;}",
   "int main(){int a[2]={a[1],42};return a[0];}",
   "int main(){int a[2][2]{{a[1][0],42}};return a[0][0];}",
   "int main(){int a[2]{(a[1]=41),42};return a[0];}",
@@ -401,6 +448,37 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  ("struct E{int x;~E(){}};int main(){return E{E{42}.x}.x;}", 42),
+  ("struct E{int& log;int n;~E(){log=10*log+n;}};" ++
+    "int main(){int log=0;E{log,E{log,2}.n+2};return log;}", 42),
+  (dmiTemporary ++ "int f(const E& e,int& n){return e.y+n;}" ++
+    "int main(){int n=0;int v=f(E{n},n);return n-v;}", 42),
+  (dmiAggregate, 42),
+  (dmiTemporary ++ "int main(){int n=0;E e[2]{{n},{n}};return n-e[1].y;}", 42),
+  ("struct T{int& n;~T(){n=42;}};struct E{int& n;int x=T{n}.n;int y=n;E(int& k):n(k){}};" ++
+    "int main(){int n=0;E e(n);return e.y;}", 42),
+  (selfAddress, 42), (selfRecord, 42), (selfAggregate, 42),
+  ("constexpr int f(const int* p){return p!=nullptr?42:1;}" ++
+    "int main(){constexpr int n=f(&n);return n;}", 42),
+  ("int main(){const int x=&x==&x?42:0;return x;}", 42),
+  ("int* own(int** p,int**& q,int* x){q=p;return x;}" ++
+    "int main(){int n=42;int** q=nullptr;int* p=own(&p,q,&n);return q==&p?**q:1;}", 42),
+  ("int f(int n,int* parent){int x=n==0?6:f(n-1,&x)+6;return &x==parent?99:x;}" ++
+    "int main(){return f(6,nullptr);}", 42),
+  ("struct E{E* p;int n;E(E* p):p(p),n(42){}~E(){}};" ++
+    "int main(){bool b=true;E e=b?E(&e):E(nullptr);return e.p==&e?e.n:1;}", 42),
+  ("struct E{E* p;E(E* a):p(a){}~E(){}};int main(){bool b=true;" ++
+    "try{E e=b?E(&e):throw 13;return e.p==&e?42:1;}catch(int x){return x;}}", 42),
+  ("struct E{E* p;E(E* a):p(a){}~E(){}};int main(){bool b=true;" ++
+    "try{E e=b?throw 42:E(&e);return e.p==&e?13:1;}catch(int x){return x;}}", 42),
+  ("struct E{E* p;int n;E(E* p):p(p),n(42){}~E(){}};" ++
+    "int main(){E e=(E(nullptr),E(&e));return e.p==&e?e.n:1;}", 42),
+  ("struct E{int* n;E(E* p,int& x):n(&x){if(p==this)throw 42;}~E(){++*n;}};" ++
+    "int main(){int n=0;try{E e(&e,n);}catch(int x){return x+n;}return 1;}", 42),
+  ("struct S{int* p;int n;};int main(){S s{&s.n,42};return *s.p;}", 42),
+  ("struct E{int n;int m;};int main(){E e{41,e.n+1};return e.m;}", 42),
+  ("struct T{int* p;int* q;~T(){*q=*p;}};int main(){int n=0;int x=(T{&x,&n},42);return n;}", 42),
+  ("struct T{int* p;~T(){*p=42;}};int main(){int n=(T{&n},1);return n;}", 42),
   (localSource, 42),
   ("int main(){int a[]{42,a[0]};return a[1];}", 42),
   ("int main(){int a[][2]{{42},{a[0][0]}};return a[1][0];}", 42),
@@ -614,7 +692,7 @@ private def failures := [
   ("constexpr int f(){return __builtin_is_constant_evaluated()?1:2;}" ++
     "int main(){const int x=f();return *&x;}", "ambiguous trial constant evaluation"),
   ("template<class...T>int f(T...){return 1;} int main(){return f(2);}", "template parameter pack"),
-  ("int main(){int x=x;return x;}", "self-reference"),
+  ("int main(){int& x=x;return x;}", "self-reference"),
   ("int main(){int x=0;return x++ + x;}", "unsequenced"),
   ("int main(){static int x=0;return x;}", "non-automatic"),
   ("int f(); int main(){return f();}", "no definition"),
@@ -625,7 +703,6 @@ private def failures := [
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
   ("int main(){int (&a)[2]=a;return 0;}", "self-reference in local initializer"),
-  ("struct E{int n;E(E* x):n(x==this?42:1){}};int main(){E e(&e);return e.n;}", "self-reference"),
   ("int main(){constexpr int a[2]{42,a[0]};return a[1];}", "self-reference"),
   ("int main(){static int a[2]{42,a[0]};return a[1];}", "non-automatic local"),
   (arrayHeader ++ "int main(){std::array<int,2> a{42,a[0]};return a[1];}", "self-reference"),
@@ -659,6 +736,8 @@ def main : IO Unit := do
   matrixPlans
   standalonePlans
   localPlans
+  dmiPlans
+  destinationPlans
   zeroPlans
   specialization
   floating
@@ -672,4 +751,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + 1
-  IO.println s!"frontend: 19 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 21 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

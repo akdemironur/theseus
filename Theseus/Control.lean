@@ -41,6 +41,10 @@ inductive Instr where
   | push (v : Value)
   | drop
   | bind (i : Info) (x : Param)
+  | initLocal (i : Info) (x : Param) (a : Addr)
+  | defaultField (i : Info) (obj : Option Value) (x : Param)
+  | defaults (i : Info) (obj : Value) (fields : List (Param × Expr))
+  | endReceiver
   | restoreConstant (i : Info) (x : Param) (outer : Memory)
   | bindOuter (i : Info) (x : Param)
   | choose (i : Info) (yes no : List Instr)
@@ -285,7 +289,7 @@ def applyCast (i : Info) (kind : String) (k : Code) (vs : Stack) (m : Memory) : 
 def restoreConstant (i : Info) (x : Param) (outer : Memory) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   checked i do
-    let (v, rest) ← pop vs
+    let v ← m.load (← m.lookup x.id)
     match v with
     | .num _ | .fp .. => pure ()
     | _ => throw (.unsupported "non-scalar constant result")
@@ -297,7 +301,7 @@ def restoreConstant (i : Info) (x : Param) (outer : Memory) (k : Code)
     let outer ← bindParam outer x v
     let s :: scopes := outer.scopes | throw (.unsupported "missing constant scope")
     let s := {s with constants := x.id :: s.constants}
-    return .live k rest {outer with scopes := s :: scopes}
+    return .live k vs {outer with scopes := s :: scopes}
 
 def readFloat (i : Info) (decimal : String) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -318,19 +322,45 @@ def declareOuter (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : S
     let m ← bindParam { m with scopes } p v
     return .live k rest { m with scopes := tmp :: m.scopes }
 
-def declareCode (p : Param) (e : Expr) : Code :=
-  match e, p.ty, p.isRef with
-  | .cast i "ExtendTemporary" x, _, true
-  | .cleanup i x, .array (.array ..) _, false
-  | .cleanup i x, .array (.record _) _, false
-  | .cleanup i x, .record _, false => [.eval x, .promote i, .bindOuter i p, .leave]
-  | .cleanup i x, _, _ => [.eval x, .bindOuter i p, .leave]
-  | _, _, _ => [.eval e, .bind e.info p]
+/-- References bind after evaluation. An object declaration instead reserves
+    a destination before entering its initializer. Built-in arrays carry
+    their element loop in a separate instruction. -/
+def referenceCode (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  match e with
+  | .cast i "ExtendTemporary" a =>
+    .live (.eval a :: .promote i :: .bindOuter i x :: .leave :: k) vs m.enter
+  | .cleanup i a => .live (.eval a :: .bindOuter i x :: .leave :: k) vs m.enter
+  | _ => .live (.eval e :: .bind e.info x :: k) vs m
 
-def needsTempScope (p : Param) (e : Expr) : Bool :=
-  match e, p.isRef with
-  | .cast _ "ExtendTemporary" _, true | .cleanup .., _ => true
-  | _, _ => false
+def arrayType : Ty → Bool
+  | .array .. => true
+  | _ => false
+
+def startLocal (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  if x.isRef then referenceCode x e k vs m
+  else if arrayType x.ty then .live (.exec (.arrayDecl x e) :: k) vs m
+  else match e with
+    | .cleanup i init =>
+      match m.enter.reserveLocal x with
+      | .error f => checked i (.error f)
+      | .ok (m', a) =>
+        .live (.eval init :: .initLocal i x a :: .push (.loc a) :: .promote i ::
+          .bindOuter i {x with isRef := true} :: .leave :: k) vs m'
+    | _ =>
+      match m.reserveLocal x with
+      | .error f => checked e.info (.error f)
+      | .ok (m', a) => .live (.eval e :: .initLocal e.info x a :: k) vs m'
+
+/-- A class initializer returns its already constructed result object. A
+    scalar initializer supplies the value that starts the object's lifetime. -/
+def finishLocal (i : Info) (x : Param) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (v, rest) ← pop vs
+    if let .record _ := x.ty then
+      unless v == .loc a && m.phaseAt a.block == some .live do
+        throw (.unsupported "initializer did not construct the named result object")
+      return .live k rest m
+    return .live k rest (← m.initScalar a v)
 
 def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   args.map (fun a => .eval a.1) ++ [.invoke i name (args.map Prod.snd)]
@@ -364,7 +394,7 @@ def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
   -- reads a field. Merely taking the receiver's address does not.
   if let (param :: _, ptr :: _) := (f.params, args) then
     if param.id == "this" then
-      let _ ← m.deref ptr
+      let _ ← m.recordName ptr
   let m ← (f.params.zip args).foldlM (fun m (param, v) => bindParam m param v) m.enter
   let exit := if f.nonThrowing then Instr.barrier :: k else k
   return .live (setup ++ .exec f.body :: .endCall name f.result :: exit) vs m
@@ -383,7 +413,11 @@ def dispatchPhase (m : Memory) (root : Value) (k : Code) : Value :=
 def invoke (p : Program) (i : Info) (name : String) (order : List Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   let (args, rest) := gather order vs
-  checked i (enterFunction p name args k rest m)
+  checked i do
+    if isMethod p name then
+      let (ptr, _) ← pop args
+      m.checkCall (dispatchPhase m (← m.mostDerived ptr) k)
+    enterFunction p name args k rest m
 
 def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -392,6 +426,7 @@ def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)
     let (ptr, xs) ← pop args
     let obj ← m.deref ptr
     let phase := dispatchPhase m (← m.mostDerived obj) k
+    m.checkCall phase
     let key ← virtualKey p (String.ofList (name.toList.drop 8))
     let (fn, receiver) ← resolveVirtual p m phase obj key
     enterFunction p fn ((← m.address receiver) :: xs) k rest m
@@ -480,8 +515,14 @@ def fieldOwner (m : Memory) : Option Value → Checked Value
   | some obj => pure obj
   | none => do m.deref (← m.load (← m.lookup "this"))
 
-/-- The member's own initializer determines whether its scalar elements
-    start their lifetimes one by one or have vacuous initialization. -/
+/-- Start an omitted scalar member's lifetime in declaration order. -/
+def defaultField (i : Info) (dest : Option Value) (field : Param)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .loc a ← m.member (← fieldOwner m dest) field.id
+      | throw (.unsupported "expected default member destination")
+    return .live k vs (← m.defaultMember a field.ty)
+
 def startField (i : Info) (dest : Option Value) (field : Param) (e : Expr) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -546,10 +587,12 @@ def declareArray (p : Program) (x : Param) (e : Expr) (k : Code)
       let (m, arr) ← m.reserveArray t n false p.records
       let .loc a := arr | throw (.unsupported "missing local array")
       let m ← m.bind x.id true arr
-      let next := match t with
-        | .array .. => Instr.startRows info a n (some (xs, fill))
-        | _ => .arrayNext info arr n xs fill
-      return .live (next :: tail) vs (← m.beginArray a x.ty)
+      if let .array .. := t then
+        if xs.isEmpty && fill.isNone then
+          if let .record _ := t.arrayShape.1 then throw (.unsupported "missing class initializer")
+          return .live (.startRows info a n none :: tail) vs m
+        return .live (.startRows info a n (some (xs, fill)) :: tail) vs (← m.beginArray a x.ty)
+      return .live (.arrayNext info arr n xs fill :: tail) vs m
     | _ => throw (.unsupported "expected local array initializers")
 
 def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -620,7 +663,7 @@ def copyBegin (i : Info) (field : Param) (ctor : Option String)
     unless ty.arrayShape.1 == i.ty && classLeaf == ctor.isSome do
       throw (.unsupported "inconsistent array copy element type")
     let ptr ← m.address source
-    return .live (copyLoop i dst ptr ty n ctor :: k) rest m
+    return .live (copyLoop i dst ptr ty n ctor :: k) rest (← m.beginArray dst field.ty)
 
 def copySource (m : Memory) (src : Value) (index : Nat) : Checked Value := do
   m.deref (← m.offset src index)
@@ -636,7 +679,7 @@ def copyScalar (i : Info) (dst : Addr) (src : Value) (index : Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let v ← m.load (← copySource m src index)
-    return .live k vs (← m.write (.loc {dst with index}) v)
+    return .live k vs (← m.initItem {dst with index} v)
 
 def copyClass (i : Info) (dst : Addr) (src : Value) (index : Nat) (ctor : String)
     (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -662,6 +705,7 @@ def startArray (p : Program) (i : Info) (dynamic : Bool) (xs : List Expr) (fill 
         if let .record _ := ty.arrayShape.1 then throw (.unsupported "missing class initializer")
         pure none
       else pure (some (xs, fill))
+      let m ← if init.isSome then m.beginArray a (.array ty length.toNat) else pure m
       return .live (.startRows i a length.toNat init :: k) rest m
     return .live (.arrayNext i arr length.toNat xs fill :: k) rest m
 
@@ -687,6 +731,19 @@ def constructionSite : Code → Code
 theorem bound_result_site (i : Info) (k : Code) :
     constructionSite (.cast i "CXXBindTemporaryExpr" :: k) = constructionSite k := by
   simp [constructionSite]
+
+/-- Local and class-member initializers consume a previously reserved
+    destination. A temporary or a reference initializer needs a fresh one. -/
+def recordDestination (m : Memory) : Code → Checked (Option Addr)
+  | .initLocal _ ⟨_, .record _, false⟩ a :: _ => .ok (some a)
+  | .initField _ obj x :: _ => do
+    if x.isRef || (baseKind x).isSome then return none
+    if let .record _ := x.ty then
+      let .loc a ← m.member (← fieldOwner m obj) x.id
+        | throw (.unsupported "missing class member destination")
+      return some a
+    return none
+  | _ => .ok none
 
 def arrayDestination : Code → Option Value
   | .attachElement _ a :: _ => some a
@@ -727,7 +784,9 @@ def trivialClassInit (i : Info) : Ty → Option Expr
 def trivialFields (i : Info) (obj : Value) (fields : List Param) : Code :=
   fields.filterMap fun f => do
     guard (!f.isRef)
-    return .evalField (some obj) f (← trivialClassInit i f.ty)
+    match trivialClassInit i f.ty with
+    | some e => return .evalField (some obj) f e
+    | none => return .defaultField i (some obj) f
 
 theorem trivialFields_bound (i : Info) (obj : Value) (fields : List Param) :
     (trivialFields i obj fields).length ≤ fields.length := by
@@ -741,7 +800,7 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     let (args, rest) := gather order vs
     let site := constructionSite k
     let pre := valueInit || (← inheritedZero m site)
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)
     let setup ← rowSetup i obj r.fields m
     let next := Instr.register (r.dtor.getD "") obj :: k
     let fn := match ctor.toList with
@@ -764,21 +823,35 @@ def aggregateObject (p : Program) (i : Info) (xs : List Expr)
     if xs.length > r.fields.length then throw (.unsupported "excess aggregate initializers")
     let site := constructionSite k
     let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
-      (← inheritedZero m site)
+      (← inheritedZero m site) (← recordDestination m site)
     let setup ← rowSetup i obj r.fields m
     let fields := (r.fields.zip xs).map fun (f, e) => Instr.evalField (some obj) f e
     let defaults ← if xs.length < r.fields.length then do
-      let fn := s!"aggregate.{xs.length}.{name}"
-      pure [Instr.push (← m.address obj), .invoke i fn [0], .drop]
+      let some tail := r.aggregateTails.lookup xs.length
+        | throw (.unsupported "missing aggregate default initializers")
+      pure [Instr.defaults i obj tail]
     else pure []
     return .live (setup ++ fields ++ defaults ++ .register (r.dtor.getD "") obj :: k) vs m
+
+/-- [intro.execution]/3.5. A default member initializer used in an
+    aggregate shares the caller's full-expression. Shadow only the receiver,
+    without introducing a new boundary for destruction of temporaries. -/
+def aggregateDefaults (i : Info) (obj : Value) (fields : List (Param × Expr))
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let m ← m.bind "this" false (← m.address obj) (some (.ptr i.ty))
+    let code := fields.map fun (f, e) => Instr.evalField (some obj) f e
+    return .live (code ++ .endReceiver :: k) vs m
 
 def cleanupCode (m : Memory) : Code :=
   m.actions.map (fun (name, obj) => .destroy name obj) ++ [.expire]
 
 def destroyObject (p : Program) (name : String) (obj : Value) (k : Code)
     (vs : Stack) (m : Memory) : State :=
-  if name.isEmpty then .live (.destroyMembers obj :: k) vs m
+  if name.isEmpty then
+    match m.implicitDestruction obj with
+    | .ok during => .live (.destroyMembers obj :: k) vs during
+    | .error f => .final (.fault f)
   else
     let action : Checked State := do
       let during ← m.beginDestruction obj

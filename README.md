@@ -18,6 +18,8 @@ lake build
 .lake/build/bin/theseus examples/reference.cpp    # ok 82
 .lake/build/bin/theseus examples/value.cpp        # ok 81
 .lake/build/bin/theseus examples/late_write.cpp   # ok 42
+.lake/build/bin/theseus examples/local_identity.cpp # ok 42
+.lake/build/bin/theseus examples/self_reference.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
@@ -95,15 +97,18 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
 the allowed sets and the separate **strict compiler checks**. They cover
 GCC prefix increments, lifetime optimization and duplicate row cleanup,
-plus Clang module linkage.
+plus Clang module linkage and temporary destruction during initialization.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all seven checks with
+and a fixed reproducer keep the original flags. Run all eleven checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup --ignored --nocapture --test-threads=1
 ```
 
+[D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
+and [D28](DISAGREEMENTS.md#d28--a-default-member-initializer-destroyed-a-temporary-too-early)
+give deterministic replay commands for the two cleanup discrepancies.
 The passing suite lists these checks as ignored. Strict tests keep the
 language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.
