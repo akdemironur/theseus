@@ -383,6 +383,14 @@ on that storage. A distinct checked class cannot share any ordinary
 field with the selected owner. Each field's parent coordinate identifies
 just one complete block. Reference members can still alias shared data.
 
+[Every checked descendant](../Theseus/TreeSeparation.lean) has a
+parent inside the same tree. Following that chain recovers its unique
+complete owner. Two distinct trees can share a reference target while
+keeping disjoint owned blocks. [The path proofs](../Theseus/TreeLocal.lean)
+preserve the other tree's member actions in the same order as well as
+its keys and storage. User code can still change shared data, as the
+[order example](../examples/tree_order.cpp) illustrates.
+
 A completed declaration has one lexical exit. An explicit destructor
 or unsuccessful placement leaves an obligation at that position for
 a nontrivial destructor. The source location is recorded in `owedAt`.

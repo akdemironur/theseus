@@ -31,6 +31,7 @@ lake build
 .lake/build/bin/theseus examples/deleted_default.cpp  # ok 42
 .lake/build/bin/theseus --all examples/class_reference.cpp    # complete, ok 42
 .lake/build/bin/theseus --all examples/class_order.cpp        # complete, ok 34 and ok 65
+.lake/build/bin/theseus --all examples/tree_order.cpp         # complete, ok 34 and ok 65
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/paren_array.cpp  # ok 42

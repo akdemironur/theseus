@@ -56,8 +56,8 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,568 generated programs and 58 fixed cases,
-for 2,626 defined cases and 10,504 native executions. It also checks 204 separate
+A clean default run checks 2,568 generated programs and 66 fixed cases,
+for 2,634 defined cases and 10,536 native executions. It also checks 204 separate
 undefined-behavior diagnostics, twelve termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
 and the explicitly invoked compiler reproductions. There are 138 ordinary Rust
@@ -70,7 +70,7 @@ tests and 75 ignored tests, including the 43 macro checks above.
 | `scalars` | 64 | Value/reference parameters, shadowing, recursion, loops, comparisons, assignments, integer operations, conversions and short circuits |
 | `scalar_sweep` | 19 fixed | One case per scalar template, including the while loop missed by the first 64 random draws |
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
-| `class_argument_orders` | 32 + 1 fixed | Independent placements, cross-reads, braced sequencing and two possible constructor orders |
+| `class_argument_orders` | 32 + 9 fixed | Independent placements, cross-reads, braced sequencing and two possible constructor orders |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `paren_lifetimes` | 64 + 6 fixed | Ordered aggregate and array initialization, defaults, narrowing, constructor choice, temporary lifetimes and rollback |
@@ -432,6 +432,14 @@ against the permitted set and requires the complete Lean set.
 [The full sweep](../DISAGREEMENTS.md#d62--two-permitted-orders-of-replacement-arguments)
 also covers every input outside the seeded sample.
 
+Eight [nested controls](tests/differential/tree_order.rs) cross two
+initial pairs with two syntaxes and either copying or adding one.
+Each starts with a pair of independent replacements. The next pair
+reads through an earlier pointer and reference into the other tree.
+For increment `d` equal to 0 or 1, the scores are `11*y + 12*d` and
+`11*x + 21*d`. The second is available only with parentheses. These
+cases run even when `EPHYRA_TESTS=0`. See [D67](../DISAGREEMENTS.md#d67--argument-order-through-a-deep-member).
+
 ### Exact sets of outcomes
 
 The [argument-order](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
@@ -567,14 +575,14 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 The `Lean exact outcome sets` lines count successful comparisons. With
 the default seed and an empty regression directory, the twenty-three tests
-check 8 argument orders, 33 class replacement orders, 5 one-past comparisons, 1 four-call case,
+check 8 argument orders, 41 class replacement orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 70 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations
-and 64 first writes. The 1,169 exact
+and 64 first writes. The 1,177 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage

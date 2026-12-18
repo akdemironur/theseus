@@ -2274,3 +2274,58 @@ syntax checks. See also [D50](#d50--an-invalid-length-precedes-the-initializer).
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact termination class_exception_lifetimes --test-threads=1 --nocapture
 ```
+
+## D67 · Argument order through a deep member
+
+The [example](examples/tree_order.cpp) saves an integer reference into
+one tree and a pointer into the other. Independent replacements must
+first give 42. A second pair of replacements adds one to the value read
+from the other tree. The [eight controls](fuzz/tests/differential/tree_order.rs)
+also vary the initial values, remove the addition or use braces.
+All destructors are trivial. These differences are permitted choices.
+
+| Initial pair | Operation | Parentheses, complete set | GCC | Clang | Braces, all three |
+| --- | --- | --- | ---: | ---: | ---: |
+| 4, 2 | Copy | 22, 44 | 44 | 22 | 22 |
+| 4, 2 | Add one | 34, 65 | 65 | 34 | 34 |
+| 1, 7 | Copy | 11, 77 | 11 | 77 | 77 |
+| 1, 7 | Add one | 32, 89 | 32 | 89 | 89 |
+
+The direct sweep used GCC 15.2.0 and Clang 22.1.2 with
+`-std=c++20 -pedantic-errors` at `-O0` and `-O2`. Fixed Lean chose the
+left initializer first. Default and larger-budget searches produced the
+same complete sets. Both native configurations of each compiler agreed.
+These eight cases are deterministic. The seed controls the other 32
+draws of `class_argument_orders`.
+
+A further reduction keeps the deep field but removes the saved aliases,
+addition, initial replacement pair and score calculation.
+
+```cpp
+#include <new>
+struct Leaf { int n; };
+struct Branch { Leaf leaf; };
+struct Root { Branch branch; Root(int v) : branch{{v}} {} };
+struct Pair { Pair(Root*, Root*) {} };
+int main() {
+  Root x(42);
+  Root y(7);
+  Pair p(::new (&x) Root(y.branch.leaf.n), ::new (&y) Root(x.branch.leaf.n));
+  return x.branch.leaf.n;
+}
+```
+
+GCC returned 42 and Clang returned 7. Changing just the outer `Pair`
+initializer to braces forced 7. The corresponding [kernel examples](Theseus/Examples.lean)
+give exactly {7, 42} and {7} under N4861
+[[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+and [[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4).
+The saved aliases in the larger case rely on recursive transparent
+replacement under [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8).
+The [exchange theorem](Theseus/TreeExchange.lean) covers lifetime
+operations on separate trees. Reads of the other tree lie outside its
+hypotheses.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
+```

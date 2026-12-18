@@ -689,8 +689,8 @@ any use that selects it. See [the overload control](examples/deleted_default.cpp
 covers reservation, publication, retirement and retry at all admitted
 depths. [Step theorems](Theseus/NestedLifetime.lean) establish entry into
 cleanup and resumption after it. These are local results with explicit
-phase and ownership hypotheses. The distinct-owner commutation theorem
-below remains specific to the scalar and reference layout. Direct member
+phase and ownership hypotheses. The exchange result below requires distinct
+checked complete owners. Direct member
 placement, arrays inside replaced objects, bases, overlapping members,
 and general pointer provenance remain separate problems.
 
@@ -776,6 +776,44 @@ the bounded explorer's completeness certificate to prove that the
 corresponding typed program has precisely the relational outcomes
 7 and 42. The theorem concerns the handwritten AST. The comparison
 to the source and to the two compilers is a separate test.
+
+### What changes for a tree of class members?
+
+The [nested order example](examples/tree_order.cpp) saves a pointer and
+a reference three fields below two roots. We need to know whether changing
+either lifetime can change storage or pending cleanup belonging to the
+other. Following the containment paths in [Ramananandro's object model](https://gallium.inria.fr/~tramanan/cxx/),
+[the separation proof](Theseus/TreeSeparation.lean) recovers the parent
+of every owned member from its stored position. Moving to a parent
+strictly decreases the allocation index. A common descendant therefore
+implies a common automatic root, even if the owners were allocated in
+interleaved order. A reference binding alone contributes no owned block.
+
+[LocalEdit](Theseus/LocalEdit.lean) specifies how to replay a change on a
+store with the same scopes and the same blocks in the chosen region. A
+successful replay agrees inside and preserves every block outside.
+A rejected replay produces the same diagnostic. Sequencing preserves this
+property if the second edit is local at every successful intermediate
+store. Both [scalar-field paths](Theseus/FlatEdit.lean) and [nested paths](Theseus/TreeLocal.lean)
+satisfy the specification. [The instruction proofs](Theseus/TreeSteps.lean)
+connect reservation and publication to a one-action path. They also
+preserve aliases into a distinct tree.
+
+[The exchange law](Theseus/TreeExchange.lean) identifies the precise
+exception to equality. Success in either order implies the same final
+store in the other order. One independently failing path determines
+the error in both orders. If both independently fail, each ordering
+reports its own first error. For example, publishing an uninitialized
+tree can fail its descendant check while publishing a live peer fails
+the phase check. [The memory tests](tests/memory.lean) exercise this
+distinction. It concerns primitive diagnostics before attaching source
+locations. These artificial failing paths make no claim about the
+behavior of a well-formed C++ program.
+
+The source-level [nested copy controls](DISAGREEMENTS.md#d67--argument-order-through-a-deep-member)
+exercise reads outside the lifetime operation. The explorer proves the
+exact relational outcomes of the two reduced ASTs, with both orders
+for parentheses and only the first for braces.
 
 ## What starts the lifetime of a union member?
 

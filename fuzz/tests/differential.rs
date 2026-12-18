@@ -574,6 +574,9 @@ int main() {{ int i = {i}; return pair(i++, i++); }}"
     ));
 }
 
+#[path = "differential/tree_order.rs"]
+mod tree_order;
+
 // N4861 [expr.call]/8 and [dcl.init.list]/4. Different owners have
 // disjoint storage, but argument evaluation may read the other object.
 #[test]
@@ -584,6 +587,14 @@ fn class_argument_orders() {
         include_str!("../../examples/class_order.cpp"),
         &[34, 65],
     );
+    for bits in 0..tree_order::CASES {
+        let (source, expected) = tree_order::replacement(bits);
+        runner.compare_all(
+            &format!("nested placement order {bits}"),
+            &source,
+            &expected,
+        );
+    }
     runner.report(check(
         &config("class_argument_orders", 32),
         gens::int(0u8..=127),

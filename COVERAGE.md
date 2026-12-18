@@ -11,13 +11,13 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 462 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 496 audited results use only standard Lean axioms or none. |
 | Frontend | 576 checks passed, including 175 located rejections. |
-| Storage and numeric properties | 350 memory guards and 110 floating-point guards passed. |
+| Storage and numeric properties | 354 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
-| CLI | 60 single-file examples, a two-unit module example, 126 saved regressions, 16 fuel or trace checks and 207 additional probes passed. |
-| Bounded exploration | 47 Lean guards, 126 CLI checks, 1,169 differential exact sets and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases passed. The 10 incomplete node searches are counted separately. All seven non-fixed rules have executable alternatives. |
-| Differential suite | 2,568 generated draws across 56 properties plus 58 fixed cases. Each of 2,626 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 10,504 native executions. GCC used the D20 workaround for 64 optimized runs. |
+| CLI | 61 single-file examples, a two-unit module example, 126 saved regressions, 16 fuel or trace checks and 207 additional probes passed. |
+| Bounded exploration | 47 Lean guards, 127 CLI checks, 1,177 differential exact sets and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases passed. The 10 incomplete node searches are counted separately. All seven non-fixed rules have executable alternatives. |
+| Differential suite | 2,568 generated draws across 56 properties plus 66 fixed cases. Each of 2,634 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 10,536 native executions. GCC used the D20 workaround for 64 optimized runs. |
 | Diagnostics | 204 UB and 12 termination checks ran only in Lean. Fourteen ill-formed programs were checked by the frontend and both native compilers without executing them. |
 | Generator validation | 43 macro checks at 10,000 draws each. 41 regular tests cover all 43 generators at 4,096 generation and 4,096 shrink checks each. Some finite domains have repeated draws. |
 | Replays | Saved examples and seeded cases for D7, D10, D11, D13, D14, D16, D23 and D32 pass. [Commands](fuzz/README.md#seeding-and-replay) use seed 20261218 and zero-based indices. |
@@ -89,6 +89,7 @@ of the ISO text.
 | Argument temporary throws | [Local](tests/local_temporary_throw.cpp), [member](tests/member_temporary_throw.cpp), [retry](tests/replacement_temporary_throw.cpp) | `adopted_before_leave`, `adopted_rollback`, `PendingMember.replacement_rollback`, `MemberRollback.member_result` and `local_result`. Model interpretation under review in D65. |
 | Second exception in cleanup | [Stop before sibling](tests/class_cleanup_sibling.cpp), [caught inside cleanup](tests/class_cleanup_caught.cpp), `termination` | `escapesCleanup_iff`, `exceptionEntry_iff`, `ExceptionEntry.handler`, `Step.throw_during_unwind`, `Step.rethrow_during_unwind`, `Step.bad_length_during_unwind`. Exact-type or catch-all handlers. |
 | Lifetime changes and argument order | [Two initializers](examples/class_order.cpp), [peer copies](tests/class_copy_order.cpp), `class_argument_orders` | `runClassPath_commute` proves identical store or primitive fault for checked paths on distinct slots. `classCopyOrder_iff` proves the exact set {7, 42} when initializers read the other field. |
+| Disjoint nested and mixed owners | [Deep aliases](examples/tree_order.cpp), [eight controls](fuzz/tests/differential/tree_order.rs), `class_argument_orders` | `NestedSlot.unique_root`, `LocalEdit.exchange_iff`, `TreePath.swap`, `runTreePath_commute_iff`, `runTreePath_flat_commute_iff`, `Step.placeClass_tree_iff` and `Step.commitClass_tree_iff`. Different initial faults need not commute. |
 | Class replacement through references | [Selected destination](examples/class_reference.cpp), [nested replacement](tests/class_reference_nested.cpp), `class_reference_placement`, `class_reference_diagnostics` | Equal bindings give the same successors. Different complete slots have disjoint ordinary fields. A second reservation of the same pending slot is unsupported. |
 | Selecting the replacement through a reference | [Conditional selection and retry](examples/placement_reference.cpp), [early read](tests/placement_reference_read.cpp), `reference_placement`, `reference_placement_diagnostics` | `scalarTarget_iff`, `selectedTransition_iff`, `selected_success_iff`, `Step.place_alias_iff`, `Step.endInt_alias_iff`, `cancelPlacement_selected`, `leave_reference_replacement` and `referencePlacement_result`. [Eligible bindings](docs/Frontend.md#what-reaches-lean-from-standard-headers) only. |
 | Evaluating a placement initializer | [Retry](examples/placement_retry.cpp), [nested propagation](tests/placement_nested.cpp), [invalid read](tests/placement_read.cpp), [failed attempt](tests/placement_failed.cpp) | `placement_iff`, `placementAbort_iff`, `placement_gap`, `placement_publish`, `placement_unwind`, `cancelPlacement_reuse`, `PendingPlacements.unwind`. Distinct reserved slots up to the next intervening cleanup. |
@@ -135,7 +136,7 @@ complete UB detection.
 ## Measured Step rules
 
 The default passing harness run exercised **136 of 138 fixed-policy rules**
-in **788,023 transitions**. The new `finishClass` guard ran 77 times.
+in **792,575 transitions**. The new `finishClass` guard ran 77 times.
 Escaping cleanup exceptions end in their originating rule, so counting
 `terminate` steps alone would miss some termination outcomes. The `arrayMissing` guard covers a malformed
 array AST that the frontend cannot produce. It has a direct Lean derivation
@@ -157,8 +158,8 @@ again | 2019
 aggregate | 1063
 alloc | 7
 allocateArray | 167
-applyBinary | 29947
-applyUnary | 25364
+applyBinary | 29995
+applyUnary | 25444
 arrayAt | 46
 arrayCopy | 125
 arrayDecl | 254
@@ -173,29 +174,29 @@ attempt | 681
 barrier | 8878
 baseCast | 864
 baseInit | 624
-beginCtor | 7613
-binary | 30568
-bind | 806
-bindOuter | 737
-block | 22504
-branch | 7417
+beginCtor | 7773
+binary | 30616
+bind | 830
+bindOuter | 753
+block | 22672
+branch | 7425
 brk | 31
 buildRow | 623
 call | 1456
 callOrder | 0
-cast | 64051
+cast | 64331
 catchException | 642
-choose | 10818
+choose | 10826
 cleanup | 352
-commitClass | 348
+commitClass | 380
 commitPlacement | 143
 commitReference | 149
 commitUnion | 158
 cond | 587
 constDecl | 80
-construct | 6038
+construct | 6198
 cont | 22
-convert | 64145
+convert | 64425
 convertBase | 864
 copyBegin | 125
 copyClass | 1757
@@ -205,51 +206,51 @@ copyRowsDone | 28
 copyScalar | 874
 copyScalarDone | 57
 ctorOrder | 0
-decl | 6897
+decl | 6961
 defaultArray | 112
 defaultField | 369
 defaultRows | 38
 defaults | 41
 deleteObj | 260
-destroy | 23248
-destroyMembers | 23686
-discard | 13009
-drop | 24035
+destroy | 23352
+destroyMembers | 23790
+discard | 13041
+drop | 24227
 endCatch | 567
 endClass | 109
 endInt | 90
-endObject | 23676
+endObject | 23780
 endReceiver | 41
-evalField | 17039
-expire | 40040
+evalField | 17199
+expire | 40392
 extended | 224
-fall | 11387
-field | 26681
+fall | 11547
+field | 26873
 fieldDefault | 168
-fieldInit | 15243
+fieldInit | 15403
 fillTail | 367
-finish | 2626
+finish | 2634
 finishClass | 77
 fpLit | 149
 free | 260
 handler | 20
 heapObject | 122
-initField | 16544
+initField | 16704
 initList | 13
-initLocal | 5956
+initLocal | 5996
 initModule | 24
 initRow | 388
 initUnit | 48
 interleave | 0
 invoke | 1316
 isConstant | 58
-jump | 8824
-leave | 40064
+jump | 8840
+leave | 40416
 listRows | 80
-lit | 29315
+lit | 29379
 loop | 226
 markExtension | 224
-member | 26690
+member | 26882
 missPublication | 0
 nestedOrder | 0
 newArray | 167
@@ -257,22 +258,22 @@ newObj | 152
 onePastEq | 0
 pack | 13
 place | 186
-placeClass | 442
+placeClass | 474
 placeDefault | 40
-promote | 588
+promote | 604
 publish | 11
 publishArray | 33
-push | 1202
+push | 1218
 raise | 600
 rangeBegin | 11
 rangeDone | 10
 rangeItem | 30
 recordArray | 27
 recordMember | 323
-register | 8006
+register | 8134
 replayCalls | 134
 restoreConstant | 80
-ret | 3968
+ret | 3976
 retVoid | 13
 rethrow | 69
 retireClass | 193
@@ -281,19 +282,19 @@ rowsDone | 158
 rowsReady | 266
 saveCall | 0
 scalarMember | 79
-seq | 19549
-skip | 5033
+seq | 19773
+skip | 5041
 specialization | 161
 startArray | 155
 storeItem | 451
 terminate | 5
 throwValue | 592
-unary | 25378
+unary | 25458
 uninit | 213
 unionAssign | 82
 unionDecl | 97
 unionRead | 139
 unwindCleanup | 2756
 valueConstruct | 142
-var | 54072
+var | 54344
 virtualCall | 135
