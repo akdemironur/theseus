@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 14 tests covering 16 named generators. Each
+The first Rust command runs 15 tests covering 17 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 16 macro-generated tests used by
+`check_shrinker`. The second runs the 17 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 808 generated programs and 19 fixed scalar cases,
-for 827 defined cases and 3,308 native executions. It also checks 41 separate
+A clean default run checks 872 generated programs and 19 fixed scalar cases,
+for 891 defined cases and 3,564 native executions. It also checks 45 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 57 ordinary Rust
-tests and 19 ignored tests, including the 16 macro checks above.
+and the explicitly invoked compiler reproductions. There are 60 ordinary Rust
+tests and 20 ignored tests, including the 17 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -85,6 +85,8 @@ tests and 19 ignored tests, including the 16 macro checks above.
 | `expired_members` | 3 fixed | Lean-only reads of a member or its scalar after owner cleanup |
 | `record_arrays` | 64 | Automatic and heap arrays, array decay and pointer identity, default and partial lists, construction and destruction order |
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
+| `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
+| `member_array_diagnostics` | 4 fixed | Lean-only bounds, expired scalar and class elements, and an escaped pointer into an unwound prefix |
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
 | `throwing_destructors` | 8 | A destructor throws during a return or break, reaching the handler around that jump |
 | `exception_diagnostics` | 3 fixed | Lean-only reads through pointers to an unwound local, an expired exception object and a destroyed member |
@@ -137,6 +139,14 @@ distinguish initialization in increasing index order from cleanup in reverse.
 Only the final observation is reduced modulo 251. All intermediate counters
 fit in signed `int`. At seed 20261218 the first 48 draws missed the alias
 and array identity templates. Each 64-draw lifetime run reaches all twelve shapes.
+
+The [member-array cases](tests/differential/member_arrays.rs) also check
+a later initializer reading an earlier array slot, copies that own separate
+storage, and the selected element copy and move constructors. The owner
+may live on the stack or on the heap. Five throwing shapes vary the failure
+point across the first element, an omitted suffix, an explicit element, a
+following member and an element with its own completed child. The longest
+base-five log fits in a signed integer. Seed 20261218 reaches all 12 shapes.
 
 When construction throws, only completed subobjects are destroyed, in reverse
 order [except.ctor]. The counter records entry to the failing constructor and
@@ -247,6 +257,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_mo
 ```sh
 EPHYRA_TESTS=64 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential member_array_lifetimes -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture

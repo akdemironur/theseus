@@ -84,7 +84,8 @@ private def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : C
     s.reject j "unsupported construction kind"
   if flag j "zeroing" && idx.nested.contains owner then
     s.reject j "recursive zero-initialization before default construction"
-  if name.isEmpty && idx.nested.contains owner then
+  if name.isEmpty && (idx.nested.contains owner ||
+      (idx.arrayOwners.contains owner && !(children j).isEmpty)) then
     s.reject j "missing implicit constructor body for nested object"
   if name.isEmpty && (children j).isEmpty && idx.withDefaults.contains owner then
     return defaultName owner (flag j "zeroing")
@@ -140,6 +141,10 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
   | 0, j => s.reject j "expression nesting limit"
   | depth + 1, j => do
     unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
+    if let some (id, source, k) := idx.arrayCopy then
+      if kind j == "ArrayInitIndexExpr" then
+        return .lit ⟨.ulong, .prvalue, s.loc j⟩ k
+      if kind j == "OpaqueValueExpr" && str j "id" == id then return source
     let i ← info s idx j
     let sub := exprAt s idx depth
     match kind j, children j with
@@ -250,7 +255,7 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
         let tail := xs.drop args.length
         unless tail.all (omitted j) do
           s.reject j "explicit aggregate element after a default member initializer"
-        if idx.nested.contains name then
+        if idx.directAggregate name then
           if !tail.isEmpty && (idx.tails.lookup (name, args.length)).isNone then
             s.reject j "missing default aggregate suffix"
           return .construct i "{}@aggregate" (← args.mapM sub)

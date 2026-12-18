@@ -76,3 +76,6 @@ open Theseus
 #print axioms jump_preserves_handlers
 #print axioms Memory.memberArray_cleanup
 #print axioms Memory.finishMemberArray
+#print axioms memberPlan_iff
+#print axioms Examples.scalarMemberArray42
+#print axioms Examples.failedMemberArray42

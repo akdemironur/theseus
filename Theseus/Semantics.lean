@@ -43,9 +43,16 @@ inductive BinaryResult (i : Info) (op : String) (rev : Bool) (k : Code) (m : Mem
 inductive FieldPlan (dest : Option Value) (x : Param) :
     Expr → Code → Stack → Memory → State → Prop where
   | direct : (∀ i a, e ≠ .cleanup i a) → FieldPlan dest x e k vs m
-      (.live (.eval e :: .initField e.info dest x :: k) vs m)
+      (.live (fieldCode e.info dest x e k) vs m)
   | temporary : FieldPlan dest x (.cleanup i a) k vs m
-      (.live (.eval a :: .initField i dest x :: .leave :: k) vs m.enter)
+      (.live (fieldCode i dest x a (.leave :: k)) vs m.enter)
+
+/-- A bad field destination aborts before any initializer is evaluated.
+    A valid one supplies the address, element type and extent to the rule. -/
+inductive MemberPlan (i : Info) (start : Addr → Ty → Nat → State) :
+    Checked (Addr × Ty × Nat) → State → Prop where
+  | ready : MemberPlan i start (.ok (a, ty, n)) (start a ty n)
+  | error : MemberPlan i start (.error f) (checked i (.error f))
 
 /-- The leftmost instruction is active. The remaining instructions are its
     continuation. The final rules add permitted alternatives. -/
@@ -177,6 +184,17 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.evalField dest x e :: k) vs m) t
   | initField : Step p mode (.live (.initField i dest x :: k) vs m)
       (initializeField i dest x k vs m)
+  | recordMember : MemberPlan i (fun a _ n =>
+        .live (.arrayNext i (.loc a) n xs fill :: .drop :: k) vs m)
+        (memberDestination m dest x xs.length true) t →
+      Step p mode (.live (.recordMember i dest x xs fill :: k) vs m) t
+  | scalarMember : MemberPlan i (fun a ty _ => .live (scalarItems i a ty 0 xs k) vs m)
+        (memberDestination m dest x xs.length false) t →
+      Step p mode (.live (.scalarMember i dest x xs :: k) vs m) t
+  | storeItem : Step p mode (.live (.storeItem i a :: k) vs m)
+      (Theseus.storeItem i a k vs m)
+  | fillTail : Step p mode (.live (.fillTail i a n ty :: k) vs m)
+      (Theseus.fillTail i a n ty k vs m)
   | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
   | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
       (Theseus.startArray i dyn xs fill k vs m)

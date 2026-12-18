@@ -84,6 +84,18 @@ private def inheritance : IO Unit := do
     | throw (IO.userError "missing virtual or nonvirtual upcast")
   expect (a.cat == .lvalue && b.ty == .ptr (.record "L")) "wrong base conversion category or type"
 
+private def arrayFields : IO Unit := do
+  let p ← IO.ofExcept (← read ("struct E{int n;E():n(0){}E(int x):n(x){}};" ++
+    "struct O{int a[2];int b[2];E v[3];O():b{},v{{4}}{}};int main(){O x;return x.b[0]+x.v[0].n;}"))
+  let [_, owner] := p.records | throw (IO.userError "array owner missing")
+  let [a,b,v] := owner.fields | throw (IO.userError "missing member array declarations")
+  let some ctor := p.funcs.find? (·.name == "_ZN1OC1Ev") | throw (IO.userError "constructor missing")
+  let .seq [.fieldInit zero (.initList _ []), .fieldInit elems (.cleanup _
+      (.recordArray _ [.construct _ named [.lit _ 4]] (some (.construct _ fill [])))), _] := ctor.body
+    | throw (IO.userError "expected omitted a, zero initialized b and partly filled v")
+  expect (a.ty == .array .int 2 && b.id == zero.id && v.id == elems.id &&
+    v.ty == .array (.record "E") 3 && named != fill) "array types or selected element constructors"
+
 private def templatePhase := "template<class T,int K> constexpr int f(T n){" ++
   "if(__builtin_is_constant_evaluated())return n+K;return n-K;}" ++
   "int main(){constexpr int i=f<int,3>(8);const int j=f<int,3>(8);int k=f<int,3>(8);return i+j+k;}"
@@ -206,6 +218,35 @@ private def baseCases : List (String × Int) := [
   ("struct A{int& n;A(int& x):n(x){++n;}~A(){n+=3;}};struct B{B(){throw 5;}};" ++
     "struct D:A,B{D(int& n):A(n),B(){}~D(){n+=8;}};int main(){int x=0;try{D d(x);}catch(int n){x+=n;}return x;}", 9)]
 
+private def memberArrayCases : List (String × Int) := [
+  ("struct A{int a[3];A():a{5,a[0]+4}{}};int main(){A x;return x.a[0]+x.a[1]+x.a[2];}", 14),
+  ("struct A{int a[2];int i;A(){a[0]=6;a[1]=5;i=3;}};int main(){A x;int *p=x.a;return *(p+1)+x.i;}", 8),
+  ("struct A{int a[3];A()=default;};int main(){A x{};return x.a[1];}", 0),
+  ("struct A{int a[2]={3};int i;A()=default;};int main(){A x{};return x.a[0]+x.a[1]+x.i;}", 3),
+  ("struct A{int a[3]={2,4};int i=a[0]+a[1];};int main(){A x{};A y{{4}};return x.i+x.a[2]+y.i+y.a[1];}", 10),
+  ("struct A{float a[2];bool b[2];int* p[2];};int main(){A x{{1.5f},{true},{nullptr}};" ++
+    "return int(x.a[0]+x.a[1])+x.b[0]+x.b[1]+!x.p[1];}", 3),
+  ("struct A{int a[2];};int main(){A x{{3,7}};A y=x;A z=static_cast<A&&>(y);" ++
+    "++z.a[0];return x.a[0]+y.a[0]+z.a[0];}", 10),
+  ("struct E{int n;E():n(7){}E(int x):n(x){}};struct A{E a[2]{{3}};};" ++
+    "int main(){A x;A y{{{6}}};return x.a[0].n+x.a[1].n+y.a[0].n+y.a[1].n;}", 23),
+  ("struct E{int n;E(int x):n(x){} E(const E& o):n(o.n+1){} E(E&& o):n(o.n+2){o.n=0;}};" ++
+    "struct A{E a[2];};int main(){A x{{{3},{7}}};A y=x;A z=static_cast<A&&>(y);" ++
+    "return x.a[0].n+y.a[1].n+z.a[0].n+z.a[1].n;}", 19),
+  ("struct E{int& n;int d;E(int& x,int y):n(x),d(y){if(y==3)throw y;}~E(){n=10*n+d;}};" ++
+    "struct A{E a[3];A(int& n):a{{n,1},{n,2},{n,3}}{}~A(){a[0].n+=90;}};" ++
+    "int main(){int n=0;try{A x(n);}catch(int d){n+=d;}return n;}", 24),
+  ("struct E{int* p;E():p(nullptr){throw 4;}E(int& n):p(&n){}~E(){++*p;}};" ++
+    "struct A{E a[3];A(int& n):a{{n},{n}}{}};" ++
+    "int main(){int n=0;try{A* x=new A(n);delete x;}catch(int d){n+=d;}return n;}", 6),
+  ("struct E{int n;E(int x):n(x){}};struct A{E a[2];A():a{{2},{a[0].n+3}}{}};" ++
+    "int main(){A x;return x.a[1].n;}", 5),
+  ("struct A{int a[3];A():a(){}};int main(){A x;return x.a[1];}", 0),
+  ("struct A{int a[2]={2};int b[2];};int main(){A x{};return x.a[0]+x.b[1];}", 2),
+  ("struct S{int a[2];~S(){}};int main(){const int& ref=S{{0,42}}.a[1];return ref;}", 42),
+  ("struct Elem{int n;~Elem(){}};struct S{Elem a[2];};" ++
+    "int main(){const Elem& ref=S{{{0},{42}}}.a[1];return ref.n;}", 42)]
+
 private def languageCases : List (String × Int) := [
   (templatePhase, 27),
   ("template<class T> int bump(T x){return ++x;}" ++
@@ -242,13 +283,16 @@ private def exceptionSpecs : IO Unit := do
   expect f.nonThrowing "lost defaulted constructor noexcept specification"
 
 private def objects : IO Unit := do
-  for (src, expected) in objectCases ++ extendedCases ++ baseCases ++ languageCases do
+  for (src, expected) in objectCases ++ extendedCases ++ baseCases ++ languageCases ++ memberArrayCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
   let out ← probe "struct A{int x=4;};int main(){A* a=new A;int* p=&a->x;delete a;return *p;}"
   let .fault (.ub msg) := out | throw (IO.userError s!"expired field: {repr out}")
   expect (msg.contains "outside its lifetime") msg
+  let out ← probe "struct A{int a[3];};int main(){A x;x.a[0]=1;return x.a[1];}"
+  let .fault (.ub msg) := out | throw (IO.userError s!"uninitialized array member: {repr out}")
+  expect (msg.contains "indeterminate") msg
 
 private def failures := [
   (arrayHeader ++ "int global=9; int main(){return 0;}", "expected only <array>"),
@@ -280,7 +324,8 @@ private def failures := [
   ("#define F(x) x.f()\nstruct B{virtual int f(){return 1;}};int g(B& b){return F(b);}int main(){}",
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
-  ("struct L{int x;};struct O{L a[2];};int main(){}", "array or void field"),
+  ("struct L{int x;};struct O{L a[2][3];};int main(){}", "unsupported type"),
+  ("struct A{int a[33];};int main(){A x{};A y(x);}", "implicit copy or move of more than 32"),
   ("struct L{int x;};struct O{L a;O()=default;};int main(){O o{};}", "zero-initialization"),
   ("int main(){try{throw 1u;}catch(...){}}", "only int exceptions"),
   ("int main(){try{throw 1;}catch(long){}}", "int& catch parameter"),
@@ -303,6 +348,7 @@ def main : IO Unit := do
   lifetime
   recordMethods
   inheritance
+  arrayFields
   specialization
   floating
   standardHeaders
@@ -312,4 +358,4 @@ def main : IO Unit := do
   for (src, msg) in failures do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
-  IO.println s!"frontend: 10 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + 1} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 11 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + memberArrayCases.length + 2} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

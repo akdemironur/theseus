@@ -80,6 +80,11 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .raise _ none => ("rethrow", rethrow k vs m)
   | .cleanup _ a => ("cleanup", .live (.eval a :: .leave :: k) vs m.enter)
 
+def resolveMember (i : Info) (start : Addr → Ty → Nat → State) :
+    Checked (Addr × Ty × Nat) → State
+  | .error f => checked i (.error f)
+  | .ok (a, ty, n) => start a ty n
+
 def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match cmd with
   | .initModule link => ("initModule", .live (moduleCode link ++ k) vs m)
@@ -128,6 +133,15 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .field i f => ("field", readField i f k vs m)
   | .evalField dest x e => ("evalField", evalField dest x e k vs m)
   | .initField i dest x => ("initField", initializeField i dest x k vs m)
+  | .recordMember i dest x xs fill =>
+    ("recordMember", resolveMember i (fun a _ n =>
+      .live (.arrayNext i (.loc a) n xs fill :: .drop :: k) vs m)
+        (memberDestination m dest x xs.length true))
+  | .scalarMember i dest x xs =>
+    ("scalarMember", resolveMember i (fun a ty _ => .live (scalarItems i a ty 0 xs k) vs m)
+      (memberDestination m dest x xs.length false))
+  | .storeItem i a => ("storeItem", storeItem i a k vs m)
+  | .fillTail i a n ty => ("fillTail", fillTail i a n ty k vs m)
   | .aggregate i xs => ("aggregate", aggregateObject p i xs k vs m)
   | .startArray i dyn xs fill => ("startArray", startArray i dyn xs fill k vs m)
   | .arrayNext i arr 0 _ _ => ("arrayDone", finishArray i arr k vs m)
@@ -204,6 +218,15 @@ theorem fieldPlan_iff :
   · rintro rfl
     cases e <;> first | exact .temporary | apply FieldPlan.direct; intro _ _ h; cases h
 
+theorem memberPlan_iff :
+    MemberPlan i start result t ↔ resolveMember i start result = t := by
+  constructor
+  · intro h; cases h <;> rfl
+  · rintro rfl
+    rcases result with f | ⟨a, ty, n⟩
+    · exact .error
+    · exact .ready
+
 private theorem dispatch_sound :
     Step p mode (.live (cmd :: k) vs m) (dispatch p cmd k vs m).2 := by
   cases cmd
@@ -236,6 +259,8 @@ private theorem dispatch_sound :
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
   case evalField => exact .evalField (fieldPlan_iff.mpr rfl)
+  case recordMember => exact .recordMember (memberPlan_iff.mpr rfl)
+  case scalarMember => exact .scalarMember (memberPlan_iff.mpr rfl)
   case destroyMembers => simp only [dispatch, memberCode, List.append_assoc, List.cons_append, List.nil_append]; exact .destroyMembers
   case choose => exact .choose (select_iff.mpr rfl)
   case binary => exact .applyBinary (binary_iff.mpr rfl)
@@ -261,6 +286,8 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case catchException h => exact ⟨"catchException", by simp [step, dispatch, h]⟩
   case terminate h => exact ⟨"terminate", by simp [step, dispatch, h]⟩
   case evalField hf => cases fieldPlan_iff.mp hf; exact ⟨_, rfl⟩
+  case recordMember h => cases memberPlan_iff.mp h; exact ⟨_, rfl⟩
+  case scalarMember h => cases memberPlan_iff.mp h; exact ⟨_, rfl⟩
   case destroyMembers => refine ⟨"destroyMembers", ?_⟩; simp [step, dispatch, memberCode]
   case choose hs => cases select_iff.mp hs; exact ⟨_, rfl⟩
   case applyBinary hb => cases binary_iff.mp hb; exact ⟨_, rfl⟩

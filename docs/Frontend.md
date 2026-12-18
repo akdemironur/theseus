@@ -77,6 +77,38 @@ See N4861 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.ba
 [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr)
 and [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 
+## What changes when an array is a member?
+
+One-dimensional member arrays retain their element type, extent and field
+ID. Clang omits the initializer for a default-initialized scalar array.
+That leaves its storage indeterminate. An empty initializer list requests
+zeroes. A partial list supplies a prefix and the machine zero-initializes
+the remaining scalar slots. This distinction also applies to in-class
+initializers and to the zero-initialization phase of a defaulted constructor
+whose members are scalars or scalar arrays.
+
+An array of class objects carries the selected element constructors,
+including a separate expression for a repeated default initializer. The
+machine constructs each element in its destination in index order, so a
+later initializer may read an earlier element. If construction throws,
+only completed elements require destruction. The containing aggregate
+uses the same direct initialization path as other nested objects. Binding
+a reference to an element of a temporary's member array can extend the
+complete object's lifetime when Clang identifies the extending declaration.
+
+For an implicitly generated copy or move, Clang uses `ArrayInitLoopExpr`.
+The reader checks that the shared source is the same member of a constructor
+parameter. It can then reuse the side-effect-free address expression for
+each index without evaluating any user code twice. The element body retains
+the selected copy or move constructor and its argument category. This
+translation expands at most 32 elements per implicit array copy or move.
+Multidimensional members and array assignment operators remain outside the
+fragment. See N4861
+[[class.copy.ctor]](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor),
+[[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
+[[class.temporary]](https://timsong-cpp.github.io/cppwp/n4861/class.temporary)
+and [[except.ctor]](https://timsong-cpp.github.io/cppwp/n4861/except.ctor).
+
 ## How are base paths and virtual calls represented?
 
 Each class records its virtual bases once, in depth-first construction
@@ -216,7 +248,7 @@ remove const and pointer-to-integer conversion of a pointer to const are
 restricted. Volatile types, unrestricted inclusion of other files,
 self-referential local initializers and promoted compound assignments are
 outside the current fragment. Other exclusions include class-valued
-parameters and results by value, member arrays, placement allocation,
+parameters and results by value, placement allocation,
 delegating constructors and out-of-class method definitions. Clang checks
 `override` and `final`. The frontend rejects unsupported declaration attributes,
 including custom alignment, packed records,

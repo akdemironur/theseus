@@ -1220,3 +1220,21 @@ fn clang_module_linkage() {
         &[1],
     );
 }
+
+#[path = "differential/member_arrays.rs"]
+mod member_arrays;
+
+program_property!(
+    member_array_domain,
+    member_array_inputs,
+    member_array_generator,
+    member_array_lifetimes,
+    member_arrays::SHAPES,
+    member_arrays::member_array,
+    "member array"
+);
+
+#[test]
+fn member_array_diagnostics() {
+    check_ub_sources(member_arrays::invalid());
+}

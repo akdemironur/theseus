@@ -152,4 +152,58 @@ theorem standardArray42 : OutcomeOf standardArray (.normal 42) :=
 theorem publication42 : OutcomeOf publication (.normal 42) :=
   initial_sound (fuel := 32) (by decide +kernel)
 
+/-- The second explicit initializer observes the first store. The third
+    element is omitted and therefore receives a zero. -/
+def scalarMemberArray : Program :=
+  let owner := objInfo "Owner"
+  let arr := {locInfo with ty := Ty.array .int 3}
+  let field : Param := ⟨"a", arr.ty, false⟩
+  let ptr := {intInfo with ty := Ty.ptr owner.ty}
+  let self := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "this")
+  let atIndex := fun (obj : Expr) (n : Int) =>
+    Expr.cast intInfo "LValueToRValue" (.arrayAt locInfo (.member arr obj "a") (literal n))
+  let earlier := atIndex (.unary {owner with cat := .lvalue} "*" false self) 0
+  let ctor : Func := ⟨"C", [⟨"this", ptr.ty, false⟩], .void,
+    .fieldInit field (.initList arr [literal 41, add earlier (literal 1)]), false⟩
+  let obj := Expr.var {owner with cat := .lvalue} "obj"
+  let prog := programWith [
+    .decl ⟨"obj", owner.ty, false⟩ (.construct owner "C" []),
+    .ret (some (add (atIndex obj 1) (atIndex obj 2)))] [
+      { name := "Owner", fields := [field] }]
+  { prog with funcs := ctor :: prog.funcs }
+
+/-- The second element throws after binding its reference. Only the
+    completed first element increments the counter during unwinding. -/
+def failedMemberArray : Program :=
+  let leaf := objInfo "Leaf"
+  let owner := objInfo "Owner"
+  let arr := {intInfo with ty := Ty.array leaf.ty 2}
+  let ref : Param := ⟨"ref", .int, true⟩
+  let ptr := {intInfo with ty := Ty.ptr leaf.ty}
+  let recv : Param := ⟨"this", ptr.ty, false⟩
+  let self := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "this")
+  let target := Expr.member locInfo (.unary {leaf with cat := .lvalue} "*" false self) "ref"
+  let dtor : Func := ⟨"D", [recv], .void, .eval (.unary locInfo "++" false target), true⟩
+  let ctor : Func := ⟨"C", [recv, ⟨"x", .int, true⟩], .void, .seq [
+    .fieldInit ref (var "x"), .eval (.raise {intInfo with ty := .void} (some (literal 1)))], false⟩
+  let list := Expr.recordArray arr [
+    .construct leaf "{}@aggregate" [var "count"], .construct leaf "C" [var "count"]] none
+  let build := Expr.construct owner "{}@aggregate" [list]
+  let prog := programWith [
+    .decl ⟨"count", .int, false⟩ (literal 41),
+    .attempt (.block [.decl ⟨"obj", owner.ty, false⟩ build])
+      [(none, .block [.ret (some (read "count"))])],
+    .ret (some (literal 0))] [
+      { name := "Leaf", fields := [ref], dtor := some "D" },
+      { name := "Owner", fields := [⟨"a", arr.ty, false⟩] }]
+  { prog with funcs := ctor :: dtor :: prog.funcs }
+
+set_option maxRecDepth 16384 in
+theorem scalarMemberArray42 : OutcomeOf scalarMemberArray (.normal 42) :=
+  initial_sound (fuel := 96) (by decide +kernel)
+
+set_option maxRecDepth 16384 in
+theorem failedMemberArray42 : OutcomeOf failedMemberArray (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
 end Theseus.Examples

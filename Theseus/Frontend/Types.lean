@@ -98,11 +98,24 @@ structure Index where
   classes : List (String × ClassInfo)
   withDefaults : List String
   nested : List String
+  arrayOwners : List String
   tails : List ((String × Nat) × List Json)
   constructors : List ((String × String) × String)
   methods : List (String × String)
   standardHeaders : Bool := false
   extending : Option String := none
+  /-- Opaque source, checked member access and index of a generated array copy. -/
+  arrayCopy : Option (String × Expr × Nat) := none
+
+def Index.directAggregate (idx : Index) (name : String) : Bool :=
+  idx.nested.contains name || idx.arrayOwners.contains name
+
+/-- Scalar arrays follow the ordinary scalar default/zero initialization
+    rules. Their generated copy and move bodies must still run elementwise. -/
+def generatedBody (nested arrays : List String) (owner : String) (m : Json) : Bool :=
+  (nested.contains owner || (arrays.contains owner &&
+    (children m).any (fun x => kind x == "ParmVarDecl"))) &&
+    (children m).any (fun x => kind x == "CompoundStmt")
 
 /-- A constant, non-ODR read identifies a local whose initializer Clang
     established was constant. The optional value folded by Clang is ignored. -/
@@ -151,15 +164,18 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     classes := (str r "name", ← classInfo s classes r) :: classes
   let nested := records.filterMap fun r =>
     if !(field r "bases").isNull ||
-        (children r).any (fun f => kind f == "FieldDecl" && names.contains (unqualify (qual f)))
+        (children r).any (fun f => kind f == "FieldDecl" &&
+          names.contains (unqualify (((qual f).splitOn "[").headD "")))
     then some (str r "name") else none
+  let arrayOwners := records.filterMap fun r =>
+    if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]") then
+      some (str r "name") else none
   let constructors := records.flatMap fun r =>
     (children r).filterMap fun m =>
       if kind m != "CXXConstructorDecl" then none
       else
         let generated := flag m "isImplicit" || str m "explicitlyDefaulted" == "default"
-        let translated := nested.contains (str r "name") &&
-          (children m).any (fun x => kind x == "CompoundStmt")
+        let translated := generatedBody nested arrayOwners (str r "name") m
         let impl := if generated && !translated then "" else str m "mangledName"
         some ((str r "name", qual m), impl)
   let methods := records.flatMap fun r =>
@@ -178,8 +194,9 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     testsConstant := decls.any (observesConstant 1024)
     records := names
     classes
-    nested
-    tails := if nested.isEmpty then [] else decls.flatMap (aggregateTails nested 1024)
+    nested, arrayOwners
+    tails := if nested.isEmpty && arrayOwners.isEmpty then []
+      else decls.flatMap (aggregateTails (nested ++ arrayOwners) 1024)
     withDefaults := records.filterMap fun j =>
       if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
     constructors, methods }

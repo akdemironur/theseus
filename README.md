@@ -20,6 +20,7 @@ lake build
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
 .lake/build/bin/theseus examples/record_array.cpp # ok 42
+.lake/build/bin/theseus examples/member_array_cleanup.cpp # ok 42
 .lake/build/bin/theseus examples/unwind.cpp       # ok 42
 .lake/build/bin/theseus examples/inheritance.cpp  # ok 42
 .lake/build/bin/theseus examples/dispatch.cpp     # ok 42
@@ -52,7 +53,8 @@ The default input is one translation unit with parameterless `int main()`.
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, classes, temporaries, copy and move constructors, RAII, record
-arrays, exceptions, repeated and virtual bases, and virtual dispatch.
+arrays, [array-valued members](examples/member_array.cpp), exceptions,
+repeated and virtual bases, and virtual dispatch.
 The subset also includes [floating arithmetic](docs/Float.md), selected
 function template specializations, constant evaluation, fixed-size library
 arrays and [two-thread message passing](docs/Concurrency.md).

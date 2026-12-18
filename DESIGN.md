@@ -174,6 +174,15 @@ on success. No list of expressions proportional to a runtime bound is built.
 See [expr.new](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and
 [except.ctor](https://timsong-cpp.github.io/cppwp/n4861/except.ctor).
 
+For [a member array](examples/member_array_cleanup.cpp), the array itself
+belongs to the enclosing object even while an element is being initialized.
+Reserving that identity before evaluating any initializer allows later
+expressions to read earlier elements. Attaching only completed elements
+keeps failed construction separate from destruction of the completed prefix.
+An implicit copy or move follows Clang's selected element constructor under
+[class.copy.ctor](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor).
+The [memory notes](docs/Memory.md) explain the two ownership lemmas.
+
 ## What survives a throw?
 
 An exception object has independent storage. Typed handlers bind a copy or
@@ -289,7 +298,7 @@ UB checks use the Lean diagnostic alone. The investigation log preserves
 minimized sources independently of local Ephyra caches.
 
 The [concrete Lean examples](Theseus/Examples.lean) use kernel reduction
-and `initial_sound` to check literal, alias, nested member, array, rethrow
+and `initial_sound` to check literal, alias, nested member, array, member-array initialization and failure, rethrow
 virtual call, float, constant, module, array-iteration and message-passing
 outcomes on hand-built ASTs. The
 [choice tests](tests/Choices.lean) derive both postfix argument outcomes

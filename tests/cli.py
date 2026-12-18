@@ -11,6 +11,7 @@ EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
+    "member_array": 42, "member_array_cleanup": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -45,6 +46,10 @@ def main():
     check("tests/member_layout.cpp", 0, "ok 1")
     check("tests/array_alias.cpp", 0, "ok 0")
     check("tests/throwing_exit.cpp", 0, "ok 42")
+    check("tests/member_array_copy.cpp", 0, "ok 42")
+    check("tests/member_array_progress.cpp", 0, "ok 42")
+    check("tests/member_array_lifetime.cpp", 3, "object outside its lifetime")
+    check("tests/member_array_throwing_destructor.cpp", 0, "ok 42")
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -53,6 +58,27 @@ def main():
     check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
     check(literal, 0, "ok 42", "--fuel", str(len(trace)))
     samples = [
+        ("struct S{int a[3]; int tail;}; int main(){S s{{1},7}; return s.a[3];}",
+         3, "out-of-bounds"),
+        ("struct S{int a[2]; S(){}}; int main(){S s; s.a[0]=1; return s.a[1];}",
+         3, "indeterminate"),
+        ("struct S{int a[2],b[2];}; int main(){S s{{1},{2}};return s.b-s.a;}",
+         3, "pointer subtraction across objects"),
+        ("struct S{int a[2];}; int main(){int* p=nullptr;{S s{{1,42}}; p=s.a+1;}return *p;}",
+         3, "object outside its lifetime"),
+        ("struct S{int a[2];};int main(){S s{{1,41}};"
+         "unsigned long t=reinterpret_cast<unsigned long>(s.a+1);"
+         "int* p=reinterpret_cast<int*>(t);++*p;return s.a[1];}", 0, "ok 42"),
+        ("struct S{int a[3];int tail;};int main(){S s{{1},42};"
+         "return s.a+3==&s.tail?s.tail:0;}", 0, "ok 42"),
+        ("struct S{int* p[2];};int main(){int n=42;S s{{&n}};"
+         "return s.p[1]==nullptr?*s.p[0]:0;}", 0, "ok 42"),
+        ("struct S{int a[2];};int main(){const S& s=S{{41,1}};return s.a[0]+s.a[1];}",
+         0, "ok 42"),
+        ("struct X{int n=21;};struct S{X a[2];};"
+         "int main(){S s;return s.a[0].n+s.a[1].n;}", 0, "ok 42"),
+        ("struct X{int n=40;};struct S{X a[2];};"
+         "int main(){S s{{{2}}};return s.a[0].n+s.a[1].n;}", 0, "ok 42"),
         ("#include <array>\nint main(){int* p=nullptr;{std::array<int,2> arr{1,2};"
          "p=&arr[1];}return *p;}", 3, "object outside its lifetime"),
         ("struct X{~X() noexcept(false){throw 42;}};int main(){int n=0;"
@@ -113,7 +139,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 10 saved regressions, 4 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 14 saved regressions, 4 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

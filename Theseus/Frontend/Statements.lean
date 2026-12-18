@@ -3,8 +3,9 @@ import Theseus.Frontend.Publication
 namespace Theseus.Frontend
 open Lean (Json)
 
-/-- Clang determines whether the materialized object strictly outlives its
-    full-expression. Follow direct binding and non-static member access only. -/
+/-- Follow direct binding, non-static member access and built-in subscripting
+    of an array. Clang must identify the exact declaration extending the
+    lifetime of the complete temporary, even through those subobject paths. -/
 private def extendsTemporary (id : String) : Nat → Json → Bool
   | 0, _ => false
   | n + 1, j =>
@@ -13,6 +14,12 @@ private def extendsTemporary (id : String) : Nat → Json → Bool
       str j "storageDuration" == "automatic" && str (field j "extendingDecl") "id" == id
     | "ExprWithCleanups", [x] | "ParenExpr", [x] => extendsTemporary id n x
     | "MemberExpr", [x] => !flag j "isArrow" && extendsTemporary id n x
+    | "ArraySubscriptExpr", [a,b] =>
+      [a,b].any fun operand =>
+        match kind operand, children operand with
+        | "ImplicitCastExpr", [x] =>
+          str operand "castKind" == "ArrayToPointerDecay" && extendsTemporary id n x
+        | _, _ => false
     | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] =>
       str j "castKind" == "NoOp" && extendsTemporary id n x
     | _, _ => false

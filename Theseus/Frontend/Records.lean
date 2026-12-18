@@ -7,7 +7,35 @@ private def receiver (owner : String) : Param := ⟨"this", .ptr (.record owner)
 
 private abbrev Defaults := List (String × Expr)
 
+/-- ArrayInitLoopExpr shares a source with all iterations. Accept only the
+    compiler-generated access to the same field of a constructor parameter.
+    This lets us reuse a pure address expression without repeating any
+    user effects. The loop body retains Clang's selected element constructor. -/
+private def copyArray (s : Source) (idx : Index) (f : Param) (x : Json) : Check Expr := do
+  let .array elem n := f.ty | s.reject x "expected an array member"
+  if n > 32 then s.reject x "implicit copy or move of more than 32 array elements"
+  let [shared, body] := children x | s.reject x "expected an array copy source and body"
+  let [source] := children shared | s.reject x "missing shared array copy source"
+  let [object] := children source | s.reject x "expected array member access"
+  let param ← if kind object == "CXXStaticCastExpr" && str object "castKind" == "NoOp" then do
+      let [p] := children object | s.reject x "invalid array move source"
+      pure p
+    else pure object
+  unless kind shared == "OpaqueValueExpr" && !(str shared "id").isEmpty &&
+      kind source == "MemberExpr" && !flag source "isArrow" &&
+      str source "referencedMemberDecl" == f.id && kind param == "DeclRefExpr" &&
+      kind (field param "referencedDecl") == "ParmVarDecl" do
+    s.reject x "expected array member of a copy or move constructor parameter"
+  let base ← exprAt s idx 512 source
+  let i ← info s idx x
+  unless base.info.ty == f.ty && i.ty == f.ty do s.reject x "inconsistent array copy types"
+  let values ← (List.range n).mapM fun k =>
+    exprAt s {idx with arrayCopy := some (str shared "id", base, k)} 512 body
+  if let .record _ := elem then return .recordArray i values none
+  return .initList i values
+
 private def fieldValue (s : Source) (idx : Index) (f : Param) (x : Json) : Check Expr := do
+  if kind x == "ArrayInitLoopExpr" then return ← copyArray s idx f x
   let direct := match f.ty with | .record _ => !f.isRef | _ => false
   fullExpr s idx x direct
 
@@ -57,7 +85,10 @@ private def method (s : Source) (idx : Index) (owner : String) (fields : List Pa
   return ⟨name, receiver owner :: params, result, .seq (pre ++ [code]), ← nonThrowing s j⟩
 
 private def zeroField (f : Param) (loc : String) : Stmt :=
-  .fieldInit f (.lit ⟨f.ty, .prvalue, loc⟩ 0)
+  let i : Info := ⟨f.ty, .prvalue, loc⟩
+  match f.ty with
+  | .array .. => .fieldInit f (.initList i [])
+  | _ => .fieldInit f (.lit i 0)
 
 /-- For a non-user-provided default constructor, value initialization first
     zero-initializes the non-reference fields. Plain default initialization
@@ -114,7 +145,7 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       s.reject m "bit-field, attribute or unnamed field"
     let f ← binding s idx m
     match f.ty with
-    | .array .. | .void => s.reject m "array or void field"
+    | .array _ 0 | .array (.array ..) _ | .void => s.reject m "unsupported array or void field"
     | _ => pure f
   let mut defaults : Defaults := []
   for (f, m) in fields.zip fieldDecls do
@@ -138,15 +169,15 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       funcs := f :: funcs
     | _ => s.reject m "unsupported class member"
   let nested := idx.nested.contains name
-  if nested then
+  if idx.directAggregate name then
     -- Even a defaulted outer copy or move can call a user-defined inner
     -- constructor. Clang's generated body records the selected overload.
     for m in children r do
       if kind m == "CXXConstructorDecl" &&
           (flag m "isImplicit" || str m "explicitlyDefaulted" == "default") &&
-          (children m).any (fun x => kind x == "CompoundStmt") then
+          generatedBody idx.nested idx.arrayOwners name m then
         funcs := (← method s idx name fields defaults m) :: funcs
-  else if !defaults.isEmpty then
+  if !nested && !defaults.isEmpty then
     let selected := (children r).find? fun m =>
       kind m == "CXXConstructorDecl" && str m "explicitlyDefaulted" == "default" &&
         !(children m).any (fun x => kind x == "ParmVarDecl")
@@ -157,10 +188,10 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       let f := defaultCtor name fields defaults (s.loc r) zero
       funcs := {f with nonThrowing := spec} :: funcs
   if flag (field r "definitionData") "isAggregate" then
-    unless nested do funcs := aggregate name fields defaults (s.loc r) none :: funcs
+    unless idx.directAggregate name do funcs := aggregate name fields defaults (s.loc r) none :: funcs
     for (f, n) in fields.zipIdx do
       if (defaults.lookup f.id).isSome then
-        if nested then
+        if idx.directAggregate name then
           if let some xs := idx.tails.lookup (name, n) then
             funcs := (← aggregateTail s idx name fields defaults n xs) :: funcs
         else funcs := aggregate name fields defaults (s.loc r) (some n) :: funcs

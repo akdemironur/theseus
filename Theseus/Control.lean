@@ -68,6 +68,10 @@ inductive Instr where
   | baseInit (x : Param) (e : Expr)
   | evalField (obj : Option Value) (p : Param) (e : Expr)
   | initField (i : Info) (obj : Option Value) (p : Param)
+  | recordMember (i : Info) (obj : Option Value) (p : Param) (xs : List Expr) (fill : Option Expr)
+  | scalarMember (i : Info) (obj : Option Value) (p : Param) (xs : List Expr)
+  | storeItem (i : Info) (a : Addr)
+  | fillTail (i : Info) (a : Addr) (start : Nat) (elem : Ty)
   | aggregate (i : Info) (args : List Expr)
   | startArray (i : Info) (dynamic : Bool) (items : List Expr) (fill : Option Expr)
   | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
@@ -438,22 +442,57 @@ def initializeBase (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) :
     if baseKind x == some true && (← m.isBaseSubobject owner) then return .live k vs m
     return .live (.evalField (some owner) x e :: k) vs m
 
+/-- Array initialization targets storage that already belongs to the owner.
+    Other initializers deliver one value or completed class object. -/
+def fieldCode (i : Info) (dest : Option Value) (field : Param) (e : Expr) (k : Code) : Code :=
+  match e with
+  | .recordArray _ xs fill => .recordMember i dest field xs fill :: k
+  | .initList _ xs => .scalarMember i dest field xs :: k
+  | _ => .eval e :: .initField i dest field :: k
+
 /-- A mem-initializer is a full-expression. Transfer ownership of its result
     before destroying argument temporaries, even for an elided construction. -/
 def evalField (dest : Option Value) (field : Param) (e : Expr) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   match e with
-  | .cleanup i a => .live (.eval a :: .initField i dest field :: .leave :: k) vs m.enter
-  | _ => .live (.eval e :: .initField e.info dest field :: k) vs m
+  | .cleanup i a => .live (fieldCode i dest field a (.leave :: k)) vs m.enter
+  | _ => .live (fieldCode e.info dest field e k) vs m
+
+def fieldOwner (m : Memory) : Option Value → Checked Value
+  | some obj => pure obj
+  | none => do m.deref (← m.load (← m.lookup "this"))
 
 def initializeField (i : Info) (dest : Option Value) (field : Param) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   checked i do
     let (v, vs) ← pop vs
-    let obj ← match dest with
-      | some obj => pure obj
-      | none => do m.deref (← m.load (← m.lookup "this"))
-    return .live k vs (← m.initField obj field v)
+    return .live k vs (← m.initField (← fieldOwner m dest) field v)
+
+def memberDestination (m : Memory) (dest : Option Value) (field : Param)
+    (count : Nat) (records : Bool) : Checked (Addr × Ty × Nat) := do
+  let .array ty n := field.ty | throw (.unsupported "expected array field")
+  let classElem := match ty with | .record _ => true | _ => false
+  unless count ≤ n && records == classElem do
+    throw (.unsupported "inconsistent member array initializer")
+  let a ← m.arrayMember (← fieldOwner m dest) field
+  return (a, ty, n)
+
+/-- [dcl.init.aggr] Each element's initialization is sequenced before the
+    next. The sparse suffix update happens only after the last expression. -/
+def scalarItems (i : Info) (a : Addr) (ty : Ty) : Nat → List Expr → Code → Code
+  | n, [], k => .fillTail i a n ty :: k
+  | n, x :: xs, k => .eval x :: .storeItem x.info {a with index := n} ::
+      scalarItems i a ty (n+1) xs k
+
+def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (v, rest) ← pop vs
+    return .live k rest (← m.write (.loc a) v)
+
+def fillTail (i : Info) (a : Addr) (n : Nat) (ty : Ty)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    return .live k vs (← m.fillMemberTail a n (zero ty))
 
 /-- Reserve one array identity and evaluate each initializer separately. No
     code or storage proportional to a dynamic bound is built in this step. -/
@@ -502,7 +541,10 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
       | [src] => return .live next rest (← m.copyRecord r.fields obj src)
       | _ => throw (.unsupported "implicit constructor arguments")
     if fn == "zero" then
-      let m ← r.fields.foldlM (fun mem f => mem.initField obj f (zero f.ty)) m
+      let m ← r.fields.foldlM (fun mem f => do
+        if let .array elem _ := f.ty then
+          return ← mem.fillMemberTail (← mem.arrayMember obj f) 0 (zero elem)
+        mem.initField obj f (zero f.ty)) m
       return .live next rest m
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m
 
