@@ -1,3 +1,9 @@
+import Theseus.AdoptionTrace
+import Theseus.RollbackResults
+import Theseus.RollbackExample
+import Theseus.RollbackCheck
+import Theseus.RunTrace
+import Theseus.RollbackTrace
 import Theseus.TraceCheck
 import Theseus.Comparison
 import Theseus.ScalarResults
@@ -18,6 +24,39 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms RollbackTrace.adoption_frame
+#print axioms RollbackTrace.Attached.frame
+#print axioms RollbackTrace.Attached.cleanup
+#print axioms RollbackTrace.Snapshot.frame
+#print axioms RollbackTrace.Building.invariant
+#print axioms RollbackTrace.FailureGuard.scan
+#print axioms RollbackTrace.Snapshot.plan
+#print axioms RollbackTrace.Snapshot.descent
+#print axioms RollbackTrace.Building.leaves
+#print axioms RollbackTrace.Building.rollback
+#print axioms RollbackExample.atStep_reachable
+#print axioms RollbackExample.checked
+#print axioms RollbackExample.exact
+#print axioms RollbackExample.outcome_iff
+#print axioms RollbackExample.every_prefix
+#print axioms RollbackExample.caught
+#print axioms RollbackExample.escaped
+#print axioms RollbackTrace.certify_sound
+#print axioms RollbackTrace.certify_complete
+#print axioms RollbackTrace.Bounded.after
+#print axioms RollbackTrace.Bounded.extend
+#print axioms RollbackTrace.Bounded.prefix
+#print axioms RollbackTrace.Bounded.exact
+#print axioms RollbackTrace.reaches_iff
+#print axioms RollbackTrace.Walk.weaken
+#print axioms RollbackTrace.Walk.cut
+#print axioms RollbackTrace.Walk.unique
+#print axioms RollbackTrace.record_sound
+#print axioms RollbackTrace.Walk.record_complete
+#print axioms RollbackTrace.record_iff
+#print axioms RollbackTrace.Walk.reaches
+#print axioms RollbackTrace.Walk.trans
+#print axioms RollbackTrace.Walk.single
 #print axioms TraceCheck.Kind.code_iff
 #print axioms TraceCheck.feed_append
 #print axioms TraceCheck.feed_bound
