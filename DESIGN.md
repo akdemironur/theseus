@@ -44,11 +44,11 @@ enumerates candidate transitions. Its soundness theorem accounts for a
 possible world failure, and completeness requires a trace possible in the
 world. Theseus is closed to external calls, volatile accesses and program I/O.
 There is no external world parameter. It has explicit fault outcomes and a
-single executable schedule.
+fixed executable schedule as well as a bounded search of its unrestricted rules.
 
 * `Step p .all` permits either whole-operand order for ordinary binary
   arithmetic and comparisons. It also permits permutations of indexed
-  arguments, keeping a member call's receiver first. The interpreter takes
+  arguments, keeping a member call's receiver first. The fixed run takes
   source order and restores parameter positions by index. Parenthesized
   constructor arguments follow the call rule. Braced initializers keep list
   order. See [expr.call](https://timsong-cpp.github.io/cppwp/n4861/expr.call),
@@ -61,7 +61,7 @@ single executable schedule.
   the conditional operator schedule only the selected operand.
 * For [expr.eq](https://timsong-cpp.github.io/cppwp/n4861/expr.eq), the
   complete-object versus unrelated one-past case has an additional equality
-  rule. The CLI chooses unequal. Sibling members have a separate comparison
+  rule. The fixed run chooses unequal. Sibling members have a separate comparison
   model below.
 * `Step p .fixed` retains the same rules with the discretionary choices
   fixed. For unsequenced arithmetic and comparison trees made entirely
@@ -78,6 +78,35 @@ single executable schedule.
   relation adds a missed load. A single trace cannot certify freedom from
   UB on every path.
 
+## How does bounded exploration work?
+
+[`successors`](Theseus/Explore.lean) starts with the ordinary machine step
+and adds the six alternatives of `Step p .all`. [Permutation generation](Theseus/Permutations.lean)
+inserts each indexed argument at every possible cut. It keeps the receiver
+first for methods and skips the already executed source schedule. Braced
+constructor arguments stay in list order. A call tree replays operators in
+the original grouping. The remaining choices reverse ordinary operands,
+compare unrelated one-past addresses or miss a publication.
+
+[Depth-first traversal](Theseus/Traversal.lean) tracks remaining transition
+fuel separately for each branch. A shared node budget pays for each state
+removed from the work list, including finals. Before generating permutations
+the interpreter compares the number of movable arguments or call leaves
+with the arity bound. Above it, the interpreter follows just the fixed step
+and records a cutoff. The CLI restricts this option to seven to bound the
+factorial work of an individual expansion. One or zero movable arguments
+never require a permutation choice. Neither budget measures host time
+or memory within shared primitives.
+
+Each reached final state contributes an observation, including faults
+and termination. The CLI prints distinct lines in discovery order.
+`complete` means every job finished and every expansion was covered.
+A cutoff leaves the positive membership theorem intact. It gives no
+evidence that a particular result was missed or that any path diverges.
+These guarantees concern the Lean relation's choices. They exclude
+arbitrary interleavings within a call leaf, general concurrent execution
+and unspecified values for non-`this` accesses during construction.
+
 ## What exactly did Lean check?
 
 | Result | Meaning |
@@ -88,6 +117,11 @@ single executable schedule.
 | `run_sound`, `run_complete` | A successful run reaches a final state. Each finite terminating fixed derivation is reproduced for every sufficiently large fuel bound. |
 | `reachable_complete`, `deterministic_complete` | If every unrestricted reachable state has at most one successor, the converse holds there and every unrestricted terminating result is reproduced. |
 | `terminates`, `unique_complete` | A weaker uniqueness condition suffices if all schedules terminate. Accessibility of the unrestricted successor relation plus one common final outcome implies eventual reproduction. |
+| `mem_permutations_iff`, `mem_orders_iff` | List membership characterizes precisely the permutations and the receiver constraint, without equality tests on expressions. |
+| `successors_sound`, `successors_complete` | Each successor is permitted. Every unrestricted step appears when the expansion was complete. |
+| `traverse_sound`, `traverse_complete` | A work list with sound expansions yields reachable results. Complete traversal with covering expansions finds every reachable final result. |
+| `explore_sound`, `explore_complete`, `explore_iff` | Results of complete searches coincide with `OutcomeOf`. Soundness also holds when the search is truncated. |
+| `Examples.argumentChoice_iff` | Kernel evaluation and completeness prove the two possible outcomes of a call with two postfix increments, excluding every other result. |
 | `exhausted` | Running out of fuel means exactly that many fixed transitions lead to a live state. There is no inference about divergence. |
 
 Successor uniqueness is stronger than outcome uniqueness. Even swapping the
@@ -445,6 +479,9 @@ operation lists, then renders them as well-typed programs. Shrinking the
 parameters preserves loop bounds, arithmetic bounds and valid lifetimes.
 Independent Rust calculations predict a small result or an allowed set.
 An unexpected Lean result can therefore fail even if the compilers agree.
+For [selected finite choices](fuzz/README.md#exact-sets-of-outcomes) the
+harness also requires complete exploration and exact equality of sets.
+Each native result only needs to belong to the independent allowed set.
 The harness uses failure signatures to keep different templates separate.
 UB checks use the Lean diagnostic alone. The investigation log preserves
 minimized sources independently of local Ephyra caches.

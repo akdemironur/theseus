@@ -103,3 +103,34 @@ example : ∃ t, Reaches marksProgram .all marksBefore t ∧ Final t (.normal 13
   have h : run marksProgram 192 mixed = some (.normal 1324) := by decide +kernel
   obtain ⟨t, hr, hf⟩ := run_sound (mode := .all) h
   exact ⟨t, .cons interleaved hr, hf⟩
+
+-- Observations and cutoffs are independent. Exhaustion on one path
+-- cannot erase a result already obtained on another.
+#guard (permutations [0, 1, 2, 3]).length == 24
+#guard (orders true [0, 1, 2, 3]).length == 6
+#guard (orders true [0, 1, 2, 3]).all (·.head? == some 0)
+#guard permutations ([] : List Nat) == [[]]
+#guard permutations [1, 1] == [[1, 1], [1, 1]]
+
+private def search (s : State) (nodes fuel arity : Nat) :=
+  traverse (successors program arity) nodes fuel s
+
+#guard (search before 500 100 2).complete
+#guard (search before 500 100 1).choiceCut
+#guard (search before 500 100 1).outcomes.all (fun o => decide (o = .normal 1))
+#guard (search before 0 100 2).nodeCut
+#guard (search before 30 100 2).nodeCut
+#guard !(search before 30 100 2).outcomes.isEmpty
+#guard (search before 500 0 2).depthCut
+#guard (search before 500 0 2).outcomes.isEmpty
+#guard (search (.final (.normal 42)) 1 0 0).complete
+#guard (search (.final (.normal 42)) 0 0 0).nodeCut
+#guard (search eqState 5 2 0).complete
+#guard (search eqState 4 2 0).nodeCut
+#guard (search eqState 5 1 0).depthCut
+#guard (search eqState 5 2 0).outcomes.length == 2
+#guard (successors marksProgram 4 marksBefore).1.length == 25
+#guard !(successors marksProgram 3 marksBefore).2
+-- The arity check must precede building permutations of a large list.
+#guard !(successors program 6
+  (.live [.eval (.call intInfo "wide" (List.replicate 100 post))] [] mem)).2

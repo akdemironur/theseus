@@ -27,9 +27,9 @@ including a zero-length dynamic array's initial pointer. Dereference and
 reference binding require allocated, in-bounds storage. Access to a value
 also requires a live element. The null-plus-zero and null-minus-null
 exceptions are explicit. Separate storage identities cannot be subtracted.
-The model chooses unequal when comparing a complete object's start address
-to the one-past address of a different complete object. The relation can also
-allow equality under [`[expr.eq]`](https://timsong-cpp.github.io/cppwp/n4861/expr.eq)/3.1.
+The fixed schedule chooses unequal when comparing a complete object's start address
+to the one-past address of a different complete object. The `--all` search also explores
+equality under [`[expr.eq]`](https://timsong-cpp.github.io/cppwp/n4861/expr.eq)/3.1.
 An array element is a subobject, but its first element represents the array's
 start address. See [`[basic.compound]`](https://timsong-cpp.github.io/cppwp/n4861/basic.compound),
 [`[intro.object]`](https://timsong-cpp.github.io/cppwp/n4861/intro.object) and

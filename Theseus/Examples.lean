@@ -1,4 +1,4 @@
-import Theseus.Run
+import Theseus.Explore
 
 namespace Theseus.Examples
 deriving instance DecidableEq for Outcome
@@ -433,5 +433,24 @@ def baseSelf : Program :=
 set_option maxRecDepth 16384 in
 theorem baseSelf42 : OutcomeOf baseSelf (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
+
+/-- The first formal parameter supplies the result. Either post-increment can run first. -/
+def argumentChoice : Program :=
+  let first : Func := ⟨"first", [⟨"a", .int, false⟩, ⟨"b", .int, false⟩],
+    .int, .ret (some (read "a")), false⟩
+  let post := Expr.unary intInfo "++" true (var "i")
+  let p := programWith [.decl ⟨"i", .int, false⟩ (literal 0),
+    .ret (some (.call intInfo "first" [post, post]))]
+  {p with funcs := first :: p.funcs}
+
+set_option maxRecDepth 32768 in
+/-- An exact statement over *all* relational executions of this AST.
+    The finite search supplies evidence that no branch was cut off. -/
+theorem argumentChoice_iff (o : Outcome) :
+    OutcomeOf argumentChoice o ↔ o = .normal 0 ∨ o = .normal 1 := by
+  have hc : (explore argumentChoice 128 64 2).complete = true := by decide +kernel
+  have hs : (explore argumentChoice 128 64 2).outcomes = [.normal 0, .normal 1] := by decide +kernel
+  rw [← explore_iff hc, hs]
+  simp
 
 end Theseus.Examples

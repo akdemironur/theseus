@@ -68,6 +68,39 @@ arrays and [two-thread message passing](docs/Concurrency.md).
 [Coverage and exclusions](COVERAGE.md) describe the exact scope. A normal
 result does not certify that the source is free of undefined behavior.
 
+## Explore permitted results
+
+The default command follows one specified order. Use `--all` to explore
+every modeled order within a budget. For example, the two arguments in
+[`pair(i++, i++)`](examples/argument_order.cpp) can be evaluated in either order.
+
+```console
+$ .lake/build/bin/theseus --all examples/argument_order.cpp
+complete
+ok 1
+ok 10
+$ .lake/build/bin/theseus --all --arity 1 examples/argument_order.cpp
+incomplete arity
+ok 1
+```
+
+A complete report (exit 0) lists each distinct result, including any
+`ub`, `terminate` or `unsupported` reached by the core. Look at every line
+before interpreting the result. A frontend rejection still exits 2.
+An incomplete report (exit 6) lists the limits encountered and the
+observations reached so far. An absent result then proves nothing.
+
+| Option | Default | What it limits |
+| --- | ---: | --- |
+| `--fuel N` | 100000 | Transitions per path. A final state at exactly this depth counts. |
+| `--nodes N` | 500000 | States visited across the search, including initial and final states |
+| `--arity N` | 6 | Movable arguments or call leaves in a permutation. The CLI accepts 0 through 7. |
+
+The last two options require `--all`. A call beyond the arity limit
+keeps its fixed schedule and marks the search incomplete. `--trace`
+is for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
+It does not establish coverage of every order permitted by the C++ standard.
+
 ## Verify and reproduce
 
 The Lean implementation has no external Lake packages, Rocq, extraction step
@@ -122,7 +155,9 @@ Every successful `step` implements a rule of the independently defined
 [inductive relation](Theseus/Semantics.lean). Every result from
 [`run`](Theseus/Run.lean) follows by finitely many such steps. The converse
 holds for the fixed evaluation order, with additional theorems for deterministic
-and uniquely terminating programs. [DESIGN.md](DESIGN.md) explains the exact
+and uniquely terminating programs. For [bounded exploration](Theseus/Explore.lean),
+every reported result is reachable. A complete search accounts for all
+finite outcomes of the unrestricted relation. [DESIGN.md](DESIGN.md) explains the exact
 hypotheses, C++20 choices, shared primitives, and trusted frontend and native
 build boundary. These are proofs about the specified fragment. They do not
 establish full C++ conformance.

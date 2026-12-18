@@ -56,11 +56,11 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,448 generated programs and 20 fixed cases,
-for 1,468 defined cases and 5,872 native executions. It also checks 99 separate
+A clean default run checks 1,448 generated programs and 21 fixed cases,
+for 1,469 defined cases and 5,876 native executions. It also checks 99 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 86 ordinary Rust
+and the explicitly invoked compiler reproductions. There are 87 ordinary Rust
 tests and 37 ignored tests, including the 26 macro checks above.
 
 | Test | Default draws | Scope |
@@ -70,8 +70,8 @@ tests and 37 ignored tests, including the 26 macro checks above.
 | `scalars` | 64 | Value/reference parameters, shadowing, recursion, loops, comparisons, assignments, integer operations, conversions and short circuits |
 | `scalar_sweep` | 19 fixed | One case per scalar template, including the while loop missed by the first 64 random draws |
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
-| `argument_order` | 8 | Each result checked against both legal argument orders |
-| `call_schedules` | 8 | Four calls across two addition subexpressions, checked against all 24 permutations |
+| `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
+| `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
@@ -282,11 +282,28 @@ The rejected sources attempt to modify an earlier local, throw, divide by
 zero or call a runtime-only function. GCC and Clang check these inputs with
 `-std=c++20 -pedantic-errors -fsyntax-only` and no executable is built.
 
+### Exact sets of outcomes
+
+The [argument-order](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+and [publication](../docs/Concurrency.md) properties, the
+[one-past comparisons](https://timsong-cpp.github.io/cppwp/n4861/expr.eq#3)
+in `combinations` and a [fixed four-call case](tests/differential/four_calls.cpp)
+also run `theseus --all --nodes 500000 --fuel 2000`. The search must
+report `complete` and exactly the independently calculated normal results
+in any order. A cutoff fails this check even when every expected result
+has already appeared. The parser also rejects missing, repeated or
+unexpected results, including a diagnostic on a defined source.
+Each fixed-policy run and native execution still checks membership
+separately. These exact sets are specific to the generated programs.
+
 The four-call test appends one distinct decimal digit to a shared integer in
 each function body [intro.execution]. It generates all 24 complete orders,
 including orders alternating between the operands of the outer addition.
 Reducing the integer modulo 251 leaves 24 distinct exit codes for each set
-of digits. Observations check membership in that set independently.
+of digits. The fixed case passes only a reference to each helper and
+uses compound assignments to append the digit. This avoids extra choices
+inside the helpers while leaving all 24 call schedules observable.
+The eight generated draws retain two-argument helpers and check membership.
 
 The [library cases](tests/differential/library.rs) bound array lengths by four
 [array.overview], [stmt.ranged]. The publication test joins both workers
@@ -295,6 +312,19 @@ that sees the release store synchronizes with it [atomics.order]. If it sees
 the initial zero, the consumer skips the payload read. Relaxing either side
 allows an execution with a data race [intro.races]. Only Theseus sees those
 inputs, using the policy that observes publication.
+
+Run just the four properties that exercise exact sets with
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication --test-threads=1 --nocapture
+```
+
+The `Lean exact outcome sets` lines count successful comparisons. With
+the default seed and an empty regression directory, the four properties
+check 8 argument orders, 5 one-past comparisons, 1 four-call case and
+8 publication cases. These 22 searches reuse the defined sources above.
+
+### Traces and coverage
 
 Each run prints counts from the child's Lean `--trace` output. Counts include
 replays and shrink attempts. Measure a clean passing run when comparing
@@ -350,6 +380,7 @@ EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.t
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential large_array_copies -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential member_array_lifetimes -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential local_initialization -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential base_initialization_phases -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture
 EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential module_internal_linkage -- --exact --nocapture
@@ -372,8 +403,9 @@ suite and have their own reproduction command there.
 ## Trace coverage
 
 Capture both streams from a passing run, then compare the aggregated trace
-labels with the constructors of `Step`. The script reports the alternative
-rules separately because the CLI executes the fixed policy.
+labels with the constructors of `Step`. Only the fixed runs emit trace
+labels. The script reports alternative rules separately and excludes
+their executions during outcome enumeration from the counts.
 
 ```sh
 log=$(mktemp)

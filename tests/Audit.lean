@@ -118,3 +118,15 @@ open Theseus
 #print axioms BaseConversion.null
 #print axioms baseConversion_iff
 #print axioms Examples.baseSelf42
+#print axioms mem_permutations_iff
+#print axioms mem_orders_iff
+#print axioms permutations_eq_cons
+#print axioms orders_eq_cons
+#print axioms successors_sound
+#print axioms successors_complete
+#print axioms traverse_sound
+#print axioms traverse_complete
+#print axioms explore_sound
+#print axioms explore_complete
+#print axioms explore_iff
+#print axioms Examples.argumentChoice_iff

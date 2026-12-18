@@ -1,0 +1,83 @@
+"""Black-box checks of the search protocol. Never execute faulting inputs natively."""
+
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
+
+
+def main():
+    checks = 0
+
+    def run(status, *args):
+        nonlocal checks
+        result = subprocess.run([CLI, *args], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        assert result.returncode == status, (args, result)
+        checks += 1
+        return result.stdout.splitlines()
+
+    def report(src, expected, *flags, cutoff=None):
+        lines = run(6 if cutoff else 0, "--all", *flags, src)
+        assert lines[0] == (f"incomplete {cutoff}" if cutoff else "complete"), lines
+        assert len(set(lines[1:])) == len(lines) - 1, lines
+        assert set(lines[1:]) == {f"ok {n}" for n in expected}, lines
+
+    tiny = "examples/return.cpp"
+    args = "examples/argument_order.cpp"
+    report(args, {1, 10})
+    report(args, {1}, "--arity", "1", cutoff="arity")
+    report(args, {1}, "--nodes", "50", cutoff="nodes")
+    report(args, set(), "--nodes", "0", cutoff="nodes")
+    report(args, set(), "--fuel", "0", cutoff="fuel")
+    report(tiny, {42}, "--fuel", "10", "--nodes", "11", "--arity", "0")
+    report(tiny, set(), "--fuel", "9", cutoff="fuel")
+    report(tiny, set(), "--nodes", "10", cutoff="nodes")
+    report("examples/modules/main.cpp", {42}, "--module", "examples/modules/counter.cppm")
+    report("examples/publication.cpp", {0, 42})
+    for flags in [("--trace", "--all"), ("--nodes", "7"), ("--arity", "1"),
+                  ("--all", "--arity", "8"), ("--all", "--nodes", "-1"), ("--all",)]:
+        run(1, *flags, *([] if flags == ("--all",) else [tiny]))
+
+    with tempfile.TemporaryDirectory() as directory:
+        src = Path(directory) / "search.cpp"
+        cls = "struct C{int n;C(int a,int b):n(a*10+b){}};"
+        src.write_text(cls + "int main(){int i=0;C c(i++,i++);return c.n;}")
+        report(src, {1, 10})
+        src.write_text(cls + "int main(){int i=0;C c{i++,i++};return c.n;}")
+        report(src, {1}, "--arity", "0")
+        # Receiver evaluation increments i before either explicit argument.
+        src.write_text("struct C{int f(int a,int b){return a*10+b;}};"
+                       "C& get(C& c,int& i){++i;return c;}"
+                       "int main(){C c;int i=0;return get(c,i).f(i++,i++);}")
+        report(src, {12, 21}, "--arity", "2")
+        # The left and right calls can throw before the other is entered.
+        src.write_text("int f(){throw 1;} int g(){throw 2;}"
+                       "int main(){try{return f()+g();}catch(int i){return i;}}")
+        report(src, {1, 2})
+        src.write_text("int main(){int i=0;return (i++,i++);}")
+        report(src, {1})
+        src.write_text("int main(){int a=1,b=2;return &a+1!=&b;}")
+        report(src, {0, 1})
+        src.write_text("int f(int a,int b){return 42/a;}"
+                       "int main(){int i=0;return f(i++,i++);}")
+        lines = run(0, "--all", src)
+        assert lines[0] == "complete" and len(lines) == 3 and "ok 42" in lines, lines
+        assert any(s.startswith("ub ") and "division or remainder by zero" in s for s in lines), lines
+        src.write_text("int main(){throw 1;}")
+        lines = run(0, "--all", src)
+        assert lines[0] == "complete" and lines[1].startswith("terminate "), lines
+        src.write_text("int main(){int* p=reinterpret_cast<int*>(1UL);return 42;}")
+        lines = run(0, "--all", src)
+        assert lines[0] == "complete" and lines[1].startswith("unsupported "), lines
+        src.write_text("int main(){return missing;}")
+        assert run(2, "--all", src)[0].startswith("unsupported ")
+        # A truncated result can include several independent cutoff reasons.
+        report(args, set(), "--arity", "0", "--fuel", "10", cutoff="fuel arity")
+    print(f"Exploration passed {checks} CLI checks")
+
+
+if __name__ == "__main__":
+    main()

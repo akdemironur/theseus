@@ -1,6 +1,6 @@
 use ephyra::{Config, Gen, check, check_generator, check_shrinker, gens};
-use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,6 +26,7 @@ struct Runner {
     gcc: String,
     clang: String,
     hits: RefCell<BTreeMap<String, usize>>,
+    exact_sets: Cell<usize>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
 }
@@ -76,6 +77,37 @@ fn native_exit(binary: PathBuf) -> Result<u8, String> {
     Ok(run.status.code().unwrap() as u8)
 }
 
+// These families have only normal outcomes. A cutoff cannot certify equality,
+// even if the search already found every expected value.
+fn exact_outcomes(stdout: &[u8], allowed: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(stdout) else {
+        return false;
+    };
+    let mut lines = text.lines();
+    let mut missing: BTreeSet<_> = allowed.iter().map(|n| format!("ok {n}")).collect();
+    !missing.is_empty()
+        && lines.next() == Some("complete")
+        && lines.all(|line| missing.remove(line))
+        && missing.is_empty()
+}
+
+#[test]
+fn exact_outcome_reports() {
+    assert!(exact_outcomes(b"complete\nok 10\nok 1\n", &[1, 10]));
+    for report in [
+        "incomplete nodes\nok 1\nok 10\n",
+        "complete\nok 1\n",
+        "complete\nok 1\nok 10\nok 11\n",
+        "complete\nok 1\nok 10\nok 1\n",
+        "complete\nok 1\nok 10\nub overflow\n",
+        "complete\nok 1\nok 10\nunsupported feature\n",
+        "complete\nok 1\nok 10\nterminate uncaught\n",
+        "complete\nok 1\nok 266\n",
+    ] {
+        assert!(!exact_outcomes(report.as_bytes(), &[1, 10]), "{report}");
+    }
+}
+
 impl Runner {
     fn new() -> Self {
         let lean = env::var_os("THESEUS")
@@ -105,6 +137,7 @@ impl Runner {
             gcc,
             clang,
             hits: RefCell::default(),
+            exact_sets: Cell::default(),
             extra: &[],
             gcc_o2_extra: &[],
         }
@@ -137,6 +170,26 @@ impl Runner {
 
     fn compare(&self, family: &str, source: &str, allowed: &[u8]) {
         self.compare_files(family, source, None, allowed);
+    }
+
+    // Preserve the fixed-policy trace and four independent native checks.
+    // Then ask whether every permitted result appears in the full search.
+    fn compare_all(&self, family: &str, source: &str, allowed: &[u8]) {
+        self.compare(family, source, allowed);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cpp");
+        fs::write(&path, source).unwrap();
+        let output = invoke(
+            timed(&self.lean)
+                .env("CLANGXX", &self.clang)
+                .args(["--all", "--nodes", "500000", "--fuel", "2000"])
+                .arg(path),
+        );
+        if !output.status.success() || !exact_outcomes(&output.stdout, allowed) {
+            ephyra::signature(format!("{family} Lean outcome set"));
+            panic!("{source}\nexpected complete set {allowed:?}, Theseus --all {output:?}");
+        }
+        self.exact_sets.set(self.exact_sets.get() + 1);
     }
 
     fn compare_files(&self, family: &str, source: &str, interface: Option<&str>, allowed: &[u8]) {
@@ -223,6 +276,9 @@ impl Runner {
 
     fn report(&self, report: ephyra::Report) {
         eprintln!("{report}");
+        if self.exact_sets.get() > 0 {
+            eprintln!("Lean exact outcome sets {}", self.exact_sets.get());
+        }
         eprintln!("Lean rule hits {:?}", self.hits.borrow());
         report.assert_passed();
         assert!(
@@ -458,7 +514,7 @@ fn argument_order() {
                 "int pair(int a, int b) {{ return a * 10 + b; }}
 int main() {{ int i = {i}; return pair(i++, i++); }}"
             );
-            runner.compare("postfix arguments", &source, &[11 * i + 1, 11 * i + 10]);
+            runner.compare_all("postfix arguments", &source, &[11 * i + 1, 11 * i + 10]);
         },
     ));
 }
@@ -639,7 +695,11 @@ fn combinations() {
         mixed_inputs(),
         |(i, a, n, flag)| {
             let (source, allowed) = programs::mixed(i, a, n, flag);
-            runner.compare(&format!("mixed {i}"), &source, &allowed);
+            if allowed.len() > 1 {
+                runner.compare_all(&format!("mixed {i}"), &source, &allowed);
+            } else {
+                runner.compare(&format!("mixed {i}"), &source, &allowed);
+            }
         },
     ));
 }
@@ -1087,6 +1147,15 @@ fn hidden_module_names() {
 #[test]
 fn call_schedules() {
     let runner = Runner::new();
+    // Keep all four effects and the grouping of the additions. The helpers
+    // have no internal operand or argument choices to multiply the search.
+    let (_, expected) = programs::scheduled_calls(0);
+    assert_eq!(expected.len(), 24);
+    runner.compare_all(
+        "four single-argument calls",
+        include_str!("differential/four_calls.cpp"),
+        &expected,
+    );
     runner.report(check(
         &config("call_schedules", 8),
         gens::int(0u8..=5),
@@ -1135,7 +1204,7 @@ fn publication() {
         gens::int(1u8..=255),
         |payload| {
             let source = library::publication(payload, "release", "acquire");
-            runner.compare("publication", &source, &[0, payload]);
+            runner.compare_all("publication", &source, &[0, payload]);
         },
     ));
 }
