@@ -111,6 +111,29 @@ theorem check_iff (expected actual : List Event) :
     check expected actual = true ↔ actual = expected := by
   simpa [check] using finish_feed_iff (expected := expected) (s := {}) (Nat.zero_le _) actual
 
+/-- While the event source is still running, an error-free state only
+guarantees a prefix. In particular, a missing destructor is conclusive
+only once the observation has ended. -/
+def clean (s : State) : Bool := !s.mismatch && !s.overflow
+
+theorem clean_iff (expected actual : List Event) :
+    clean (feed expected {} actual) = true ↔ actual <+: expected := by
+  have bound : (feed expected {} actual).index ≤ expected.length := by
+    rw [(feed_bound (s := {}) (expected := expected) (Nat.zero_le _) actual).1]
+    exact Nat.min_le_left _ _
+  have suffix (ys : List Event) : actual ++ ys = expected ↔
+      clean (feed expected {} actual) = true ∧
+      ys = expected.drop (feed expected {} actual).index := by
+    rw [← check_iff, check, feed_append, finish_feed_iff bound]
+    simp [clean, and_assoc]
+  exact ⟨fun h => ⟨_, (suffix _).mpr ⟨h, rfl⟩⟩,
+    fun ⟨ys, hy⟩ => ((suffix ys).mp hy).1⟩
+
+theorem permanent_rejection_iff (expected actual : List Event) :
+    (∀ rest, check expected (actual ++ rest) = false) ↔
+      clean (feed expected {} actual) = false := by
+  simp only [Bool.eq_false_iff, ne_eq, check_iff, clean_iff, List.IsPrefix, not_exists]
+
 /-- Scalar form of the instrumentation, with separate columns for
 kind, object slot and generation. The guard also handles an empty table.
 The trusted emitter checks that the logical length fits a signed int. -/

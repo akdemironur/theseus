@@ -24,6 +24,8 @@ open Theseus
 #print axioms TraceCheck.mismatch_sticky
 #print axioms TraceCheck.finish_feed_iff
 #print axioms TraceCheck.check_iff
+#print axioms TraceCheck.clean_iff
+#print axioms TraceCheck.permanent_rejection_iff
 #print axioms TraceCheck.columnStep_eq
 #print axioms TraceCheck.columns_iff
 #print axioms TraceCheck.reject_iff
