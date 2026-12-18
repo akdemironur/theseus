@@ -37,6 +37,7 @@ def main():
         assert status == "complete" and sorted(outcomes) == [
             "ok 42", f"ub {source}:8:{column}: division or remainder by zero"
         ], (status, outcomes)
+    report("examples/order_load.cpp", {1}, "--nodes", "100", cutoff="nodes")
     tiny = "examples/return.cpp"
     args = "examples/argument_order.cpp"
     report(args, {1, 10})
@@ -146,6 +147,22 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         src = Path(directory) / "search.cpp"
+        # The left operand of && must finish first. An outside body can
+        # still run between that operand and the selected right-hand load.
+        src.write_text("int g(int& x){x=1;return 1;} int h(int& x){x=2;return 0;}"
+                       "int main(){int x=0;return 10*(g(x) && x==2)+h(x);}")
+        report(src, {0, 10})
+        # Skipped operands never throw, even under an unsequenced parent.
+        for expr, result in [("no() && bad()", 1), ("yes() || bad()", 2),
+                             ("yes() && bad()", 42), ("no() || bad()", 42)]:
+            src.write_text("int no(){return 0;} int yes(){return 1;} int bad(){throw 1;}"
+                           f"int main(){{try{{return ({expr}) + yes();}}catch(int){{return 42;}}}}")
+            report(src, {result})
+        # Both reads may see the final write. They cannot simultaneously
+        # see one another's write, which would require a cycle.
+        src.write_text("int& g(int& x){x=1;return x;} int& h(int& x){x=2;return x;}"
+                       "int main(){int x=0;return g(x)+10*h(x);}")
+        report(src, {11, 21, 22})
         # Two parameters of the same function must be initialized as whole units.
         defs = (ROOT / nested).read_text().split("int main")[0]
         src.write_text(defs + "int pair(int x,int y){return x+y;}"

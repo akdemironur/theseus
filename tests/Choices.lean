@@ -211,3 +211,34 @@ private def wrongSuffix (form : AggregateForm) : Bool :=
   | _ => false
 #guard wrongSuffix .braces
 #guard wrongSuffix .parens
+
+-- A sibling is ready before the read, after the designator has returned.
+private def scalarRight := Expr.call intInfo "h" []
+private def readLater : Scalar.Context :=
+  .left (.free intInfo "+") (.under (.cast intInfo "LValueToRValue") .top) (.atom scalarRight)
+private def readPending (v : Value) : Scalar.Term :=
+  .one (.cast intInfo "LValueToRValue") (.done v)
+
+example : Step program .all (.live [.eval (sum loadChild scalarRight)] [] mem)
+    (.live [.eval (.var refInfo "i"), .resumeScalar
+      (.left (.free intInfo "+") (.under (.cast intInfo "LValueToRValue")
+        (.under (.invoke refInfo "g") .top)) (.atom scalarRight))] [] mem) := by
+  apply Step.scalarOrder (t := (Scalar.lower? program (sum loadChild scalarRight)).getD (.done .unit))
+    (a := .eval (.var refInfo "i")) rfl (Scalar.region_iff.mp rfl)
+  exact .left (.under (.under .atom))
+
+example (v : Value) : Step program .all (.live [.resumeScalar readLater] [v] mem)
+    (.live [.eval scalarRight, .resumeScalar
+      (.right (.free intInfo "+") (readPending v) .top)] [] mem) :=
+  Step.scalarNext (a := .eval scalarRight) rfl (.right (.free rfl) .atom)
+
+example (v : Value) : Step program .fixed (.live [.resumeScalar readLater] [v] mem)
+    (.live [.cast intInfo "LValueToRValue", .resumeScalar
+      (.left (.free intInfo "+") .top (.atom scalarRight))] [v] mem) :=
+  .resumeScalar (.next (a := .apply (.cast intInfo "LValueToRValue") v) (.left .apply))
+
+#guard (successors program 0 (.live [.resumeScalar readLater] [.num 0] mem)).1.length == 2
+#guard (Scalar.lower? program (sum post (load "i"))).isNone
+#guard (Scalar.lower? program (.call intInfo "pair" [inner, inner])).isNone
+#guard (Scalar.lower? program (.cast refInfo "MaterializeTemporaryExpr" inner)).isNone
+#guard (Scalar.lower? program (.call refInfo "virtual:g" [])).isNone

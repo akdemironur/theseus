@@ -1,3 +1,5 @@
+import Theseus.ScalarResults
+import Theseus.ScalarEffects
 import Theseus.ScalarExecution
 import Theseus.OrderExamples
 import Theseus.TreeSteps
@@ -42,6 +44,20 @@ open Theseus
 #print axioms Scalar.Trace.realize
 #print axioms Scalar.Trace.returned
 #print axioms Scalar.Trace.stopped
+#print axioms Scalar.Form.closed
+#print axioms Scalar.Closed.ready
+#print axioms Scalar.Move.effects
+#print axioms Scalar.Trace.effects
+#print axioms Scalar.Form.effects
+#print axioms Scalar.Primitive.segment_memory
+#print axioms Scalar.Primitive.no_raise
+#print axioms Scalar.Primitive.preserves
+#print axioms Scalar.Move.memory
+#print axioms Scalar.Trace.memory
+#print axioms Scalar.Performs.load_iff
+#print axioms Scalar.numerical_fault_iff
+#print axioms Scalar.Performs.numerical_fault
+#print axioms Scalar.finish_iff
 #print axioms Examples.exactSet
 #print axioms Examples.orderLoad_iff
 #print axioms Examples.orderLoadId_iff
