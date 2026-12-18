@@ -1,3 +1,4 @@
+import Theseus.TreeSteps
 import Theseus.UnwindBoundary
 import Theseus.MemberRollback
 import Theseus.NestedLifetime
@@ -473,3 +474,37 @@ open Theseus
 #print axioms Step.bad_length_during_unwind
 #print axioms MemberRollback.member_result
 #print axioms MemberRollback.local_result
+#print axioms Memory.SameBlocks.refl
+#print axioms Memory.SameBlocks.trans
+#print axioms Memory.SameBlocks.restrict
+#print axioms Memory.LocalEdit.pure
+#print axioms Memory.LocalEdit.bind
+#print axioms Memory.LocalEdit.frame
+#print axioms Memory.LocalEdit.diamond
+#print axioms Memory.LocalEdit.exchange_iff
+#print axioms Memory.LocalEdit.swap
+#print axioms Memory.NestedSlot.parent
+#print axioms Memory.NestedSlot.not_auto
+#print axioms Memory.NestedSlot.unique_root
+#print axioms Memory.NestedSlot.disjoint
+#print axioms Memory.NestedSlot.disjoint_flat
+#print axioms Memory.NestedSlot.root
+#print axioms Memory.NestedSlot.congr
+#print axioms Memory.NestedSlot.exits
+#print axioms Memory.treePath_iff
+#print axioms Memory.TreeTransition.slot
+#print axioms Memory.TreeReady.congr
+#print axioms Memory.treeStep_local
+#print axioms Memory.treePath_local
+#print axioms Memory.TreePath.other_owner
+#print axioms Memory.ClassSlot.congr
+#print axioms Memory.classPath_local
+#print axioms Memory.TreePath.swap
+#print axioms Memory.runTreePath_commute_iff
+#print axioms Memory.runTreePath_flat_commute_iff
+#print axioms Memory.TreePath.other_target
+#print axioms Memory.NestedSlot.update_live_iff
+#print axioms Step.commitClass_tree_iff
+#print axioms Step.placeClass_tree_iff
+#print axioms Examples.treeCopyOrder_iff
+#print axioms Examples.treeCopyBraced_iff

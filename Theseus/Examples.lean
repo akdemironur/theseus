@@ -1075,4 +1075,53 @@ theorem rebuildTreeGap : OutcomeOf (rebuildTree false)
     (.fault (.ub "example: object outside its lifetime")) :=
   initial_sound (fuel := 192) (by decide +kernel)
 
+/-- A reduction of examples/tree_order.cpp. Initialize the two trees
+    directly, copy only the peer's deepest scalar and observe x alone.
+    Both copies then see 7 if x is replaced first, or 42 if y is first.
+    Braces fix the former order ([dcl.init.list]/4, [expr.call]/8). -/
+def treeCopyOrder (braced : Bool) : Program :=
+  let root := objInfo "Root"
+  let branch := objInfo "Branch"
+  let leaf := objInfo "Leaf"
+  let pair := objInfo "Pair"
+  let ptr := {intInfo with ty := Ty.ptr root.ty}
+  let part : Param := ⟨"branch", branch.ty, false⟩
+  let value := fun id =>
+    let obj := Expr.var {root with cat := .lvalue} id
+    let mid := Expr.member {branch with cat := .lvalue} obj "branch"
+    let sub := Expr.member {leaf with cat := .lvalue} mid "leaf"
+    Expr.cast intInfo "LValueToRValue" (.member locInfo sub "n")
+  let init := fun v => Expr.construct root "Root.ctor" [v]
+  let make := fun dst src => Expr.placeClass ptr dst "Root" (init (value src))
+  let build : Func := ⟨"Root.ctor", [⟨"this", ptr.ty, false⟩, ⟨"v", .int, false⟩], .void,
+    .fieldInit part (.aggregate branch .braces [.aggregate leaf .braces [read "v"]]), false⟩
+  let ctor : Func := ⟨"Pair.ctor", [⟨"this", .ptr pair.ty, false⟩,
+    ⟨"a", ptr.ty, false⟩, ⟨"b", ptr.ty, false⟩], .void, .block [], false⟩
+  let name := if braced then "{}Pair.ctor" else "Pair.ctor"
+  let p := programWith [
+    .decl ⟨"x", root.ty, false⟩ (init (literal 42)),
+    .decl ⟨"y", root.ty, false⟩ (init (literal 7)),
+    .decl ⟨"p", pair.ty, false⟩ (.construct pair name [make "x" "y", make "y" "x"]),
+    .ret (some (value "x"))]
+    [{name := "Root", fields := [part]}, {name := "Branch", fields := [⟨"leaf", leaf.ty, false⟩]},
+     {name := "Leaf", fields := [⟨"n", .int, false⟩]}, {name := "Pair", fields := []}]
+  {p with funcs := build :: ctor :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem treeCopyOrder_iff (o : Outcome) :
+    OutcomeOf (treeCopyOrder false) o ↔ o = .normal 7 ∨ o = .normal 42 := by
+  have hc : (explore (treeCopyOrder false) 1024 384 2).complete = true := by decide +kernel
+  have hs : (explore (treeCopyOrder false) 1024 384 2).outcomes = [.normal 7, .normal 42] := by
+    decide +kernel
+  rw [← explore_iff hc, hs]
+  simp
+
+set_option maxRecDepth 32768 in
+theorem treeCopyBraced_iff (o : Outcome) :
+    OutcomeOf (treeCopyOrder true) o ↔ o = .normal 7 := by
+  have hc : (explore (treeCopyOrder true) 1024 384 2).complete = true := by decide +kernel
+  have hs : (explore (treeCopyOrder true) 1024 384 2).outcomes = [.normal 7] := by decide +kernel
+  rw [← explore_iff hc, hs]
+  simp
+
 end Theseus.Examples

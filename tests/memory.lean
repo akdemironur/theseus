@@ -1,4 +1,5 @@
 import Theseus.ClassIndependence
+import Theseus.TreePath
 import Theseus.ScalarTarget
 import Theseus.DefaultDeclaration
 import Theseus.ArrayDeclaration
@@ -1820,17 +1821,20 @@ private def fillTree (m : Memory) (root external : Value) (n : Option Int) : Exc
   let m ← (m.onExit "" mid).initField root grandchild mid
   return m.leave
 
+private def addTree (m : Memory) (id alias : String) (n : Int) : Except Fault (Memory × Addr) := do
+  let (m, a) ← m.reserveLocal ⟨id, .record "Root", false⟩
+  let (m, root) ← m.beginRecord treeRoot.fields (some (.record "Root")) treeProgram.records
+    (slot := some a)
+  let m ← fillTree m root (← m.lookup "old") (some n)
+  return (← (m.onExit "Root.dtor" root).bind alias true root, a)
+
 private def withTree
     (test : Memory → ClassKey → List Nat → Addr → Addr → Addr → Except Fault Bool) : Bool :=
   expect true (do
     let m ← base.bind "old" false (.num 7)
     let m ← m.bind "new" false (.num 8)
-    let (m, a) ← m.enter.reserveLocal ⟨"x", .record "Root", false⟩
-    let (m, root) ← m.beginRecord treeRoot.fields (some (.record "Root")) treeProgram.records
-      (slot := some a)
-    let m ← fillTree m root (← m.lookup "old") (some 19)
-    let m ← (m.onExit "Root.dtor" root).bind "alias" true root
-    let mid ← slot m root grandchild
+    let (m, a) ← addTree m.enter "x" "alias" 19
+    let mid ← slot m (.loc a) grandchild
     let sub ← slot m (.loc mid) child
     let field ← slot m (.loc sub) owned
     let sibling ← slot m (.loc mid) owned
@@ -1902,6 +1906,93 @@ private def withTree
     (← out.member (.loc sub) owned.id) == .loc field &&
     (← out.load (← out.deref p)) == .num 42 && (← out.member (.loc sub) linked.id) == next &&
     (← out.load old) == .num 7 && (← out.load next) == .num 8 && ub (out.leave.deref p)
+
+private def treeLeaf (m : Memory) (key : ClassKey) : Except Fault Value := do
+  m.member (← m.member (.loc key.addr) grandchild.id) child.id
+
+-- The two Leaf::link references deliberately share a referent outside
+-- both ownership trees. Neither replacement may claim its storage.
+private def withTrees (test : Memory → ClassKey → ClassKey → Value → Except Fault Bool) :=
+  withTree fun m x _ _ _ _ => do
+    let (m, a) ← addTree m "y" "peer" 23
+    let some (y, _) := m.nestedSlot? treeProgram "y" "Root" | return false
+    let shared ← m.lookup "old"
+    unless x.addr.block != a.block && y.addr == a &&
+        (← m.member (← treeLeaf m x) linked.id) == shared &&
+        (← m.member (← treeLeaf m y) linked.id) == shared &&
+        m.actions == [("Root.dtor", .loc y.addr), ("Root.dtor", .loc x.addr)] do return false
+    test m x y shared
+
+private def treeState (before after : Memory) (key : ClassKey) (generation : Nat)
+    (root descendants : Phase) : Bool :=
+  let check := fun (j : Nat) phase => after.blocks[j]?.join.any fun b =>
+    b.generation == generation && b.phase == phase
+  (before.treeAt? treeProgram key).any fun ids =>
+    after.treeAt? treeProgram key == some ids && check key.addr.block root &&
+      ids.all (fun j => check j descendants)
+
+-- X begins a second generation. Y still owes its implicit destructor.
+-- Both orders preserve the aliases, the external cell and the exit order.
+#guard withTrees fun m x y shared => do
+  let left := fun s => Memory.runTreePath treeProgram x s
+    [.reserve, .start false, .retire "attempt", .reserve, .start true]
+  let right := fun s => Memory.runTreePath treeProgram y s [.reserve, .retire "failed"]
+  let xy ← left m >>= right
+  let yx ← right m >>= left
+  return [xy, yx].all fun out =>
+    treeState m out x 2 .constructing .reserved && treeState m out y 1 .ended .ended &&
+    out.actions == m.actions && expect (.num 7) (out.load shared) &&
+    (missingReplacement out (.loc x.addr)).isNone &&
+    missingReplacement out (.loc y.addr) == some "failed" &&
+    out.nestedTarget? treeProgram "alias" "Root" == some x &&
+    out.nestedTarget? treeProgram "peer" "Root" == some y
+
+-- Publication succeeds in either order once both trees are initialized.
+-- Read through the original leaf coordinates after both commits.
+#guard withTrees fun m x y shared => do
+  let a ← treeLeaf m x
+  let b ← treeLeaf m y
+  let rebuild := fun s k n => do
+    let start ← Memory.runTreePath treeProgram k s [.reserve, .start false]
+    fillTree start (.loc k.addr) shared (some n)
+  let ready ← rebuild (← rebuild m x 21) y 42
+  let publish := fun k s => Memory.runTreePath treeProgram k s [.publish]
+  let xy ← publish x ready >>= publish y
+  let yx ← publish y ready >>= publish x
+  return [xy, yx].all fun out =>
+    treeState m out x 1 .live .live && treeState m out y 1 .live .live &&
+    out.actions == m.actions && expect (.num 7) (out.load shared) &&
+    expect shared (out.member a linked.id) && expect shared (out.member b linked.id) &&
+    expect (.num 21) (out.member a owned.id >>= out.load) &&
+    expect (.num 42) (out.member b owned.id >>= out.load)
+
+-- Unlike flat lifetime paths, two checked trees can fail for different
+-- reasons. Sequencing reports only the first failing path.
+#guard withTrees fun m x y _ => do
+  let left := fun s => Memory.runTreePath treeProgram x s [.reserve, .start false, .publish]
+  let right := fun s => Memory.runTreePath treeProgram y s [.publish]
+  let .error (.unsupported xy) := left m >>= right | return false
+  let .error (.unsupported yx) := right m >>= left | return false
+  return xy == "incomplete class member initialization" && yx == "invalid class lifetime transition"
+
+-- The same Leaf type can also be a separate, flat automatic owner.
+#guard withTree fun m x _ _ sub _ => do
+  let shared ← m.member (.loc sub) linked.id
+  let (m, a) ← m.reserveLocal ⟨"other", leafTy, false⟩
+  let (m, obj) ← buildLeaf m shared a
+  let m ← m.bind "flat" true obj
+  let some y := m.classSlot? treeProgram "other" "Leaf" | return false
+  let field ← slot m obj owned
+  let left := fun s => Memory.runTreePath treeProgram x s [.reserve, .retire "tree"]
+  let right := fun s => Memory.runClassPath treeProgram y s [.reserve, .start true]
+  let xy ← left m >>= right
+  let yx ← right m >>= left
+  return [xy, yx].all fun out =>
+    treeState m out x 1 .ended .ended && out.phaseAt y.addr.block == some .constructing &&
+    out.blocks[field.block]?.join.any (fun b => b.phase == .reserved && b.generation == 1 && b.zeroed) &&
+    out.classTarget? treeProgram "flat" "Leaf" == some y &&
+    out.nestedTarget? treeProgram "alias" "Root" == some x &&
+    out.actions == m.actions && expect (.num 7) (out.load shared)
 
 end MemoryTests
 
