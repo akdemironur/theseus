@@ -1,3 +1,6 @@
+import Theseus.RollbackIntegration
+import Theseus.EpisodeExample
+import Theseus.AdoptionExample
 import Theseus.RollbackPrefix
 import Theseus.RollbackOwner
 import Theseus.RollbackExecution
@@ -30,6 +33,18 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms RollbackExample.from_initial
+#print axioms RollbackExample.same_owner
+#print axioms RollbackExample.exact_entries
+#print axioms RollbackExample.episode
+#print axioms RollbackExample.episode_endpoint
+#print axioms RollbackExample.body_writes
+#print axioms RollbackExample.initial_walk
+#print axioms RollbackExample.guard_present
+#print axioms RollbackExample.failed
+#print axioms RollbackExample.constructed
+#print axioms RollbackExample.scheduled
+#print axioms RollbackExample.construction
 #print axioms RollbackTrace.Walk.compare
 #print axioms RollbackTrace.Episode.any_fixed_path
 #print axioms RollbackTrace.Entries.provenance
