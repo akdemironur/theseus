@@ -58,6 +58,25 @@ private theorem leaf_exit {b : Block} {a : Addr}
   · exact .cons stop .refl
   · exact .cons stop (.cons .barrier .refl)
 
+/-- Only the current slot may change while the protected tail waits. -/
+theorem Queue.pending (q : Queue held m (x :: xs))
+    (frame : ∀ j, held j → j ≠ x.addr.block → ∀ c, m.blocks[j]? = some (some c) →
+      out.blocks[j]? = some (some c)) :
+    Queue held out xs := by
+  have sep := List.nodup_cons.mp q.separate
+  have keep : ∀ t ∈ xs, ∀ c, m.blocks[t.addr.block]? = some (some c) →
+      out.blocks[t.addr.block]? = some (some c) := by
+    intro t mem
+    apply frame _ (q.locked t (.tail _ mem))
+    exact fun e => sep.1 (List.mem_map.mpr ⟨t, mem, e⟩)
+  refine ⟨?_, ?_, fun t mem => q.locked t (.tail _ mem), sep.2⟩
+  · intro t mem
+    obtain ⟨c, present, rest⟩ := q.active t (.tail _ mem)
+    exact ⟨c, keep t mem _ present, rest⟩
+  · intro t mem
+    obtain ⟨ix, c, present, leaf⟩ := q.leaves t (.tail _ mem)
+    exact ⟨ix, c, keep t mem _ present, leaf⟩
+
 /-- A normal body retires exactly this generation. Pending sibling blocks
 survive receiver binding, the entire intervening execution and retirement. -/
 theorem Queue.returned (q : Queue held m (x :: xs))
@@ -78,24 +97,11 @@ theorem Queue.returned (q : Queue held m (x :: xs))
   have still := edit.keep guarded hb
   obtain ⟨_, _, _, _, _, _, _, nz⟩ := active
   have retire := finish_member_spec still shape.1 nz .uninit
-  have sep := List.nodup_cons.mp q.separate
-  have keep : ∀ t ∈ xs, ∀ c, m.blocks[t.addr.block]? = some (some c) →
-      (out.finishDestruction (.loc x.addr)).blocks[t.addr.block]? = some (some c) := by
-    intro t mem c present
-    have hold := q.locked t (.tail _ mem)
-    have ne : t.addr.block ≠ x.addr.block := by
-      intro e
-      exact sep.1 (List.mem_map.mpr ⟨t, mem, e⟩)
-    rw [retire.2.2.1 _ ne]
-    exact edit.keep hold (other _ hold ne _ present)
   refine ⟨dispatch, run.trans (leaf_exit still shape p mode barrier k vs),
-    ⟨_, retire.2.1, rfl, gen, rfl⟩, ?_, ?_, fun t mem => q.locked t (.tail _ mem), sep.2⟩
-  · intro t mem
-    obtain ⟨c, present, rest⟩ := q.active t (.tail _ mem)
-    exact ⟨c, keep t mem _ present, rest⟩
-  · intro t mem
-    obtain ⟨ix, c, present, leaf⟩ := q.leaves t (.tail _ mem)
-    exact ⟨ix, c, keep t mem _ present, leaf⟩
+    ⟨_, retire.2.1, rfl, gen, rfl⟩, q.pending ?_⟩
+  intro j hold ne c present
+  rw [retire.2.2.1 _ ne]
+  exact edit.keep hold (other _ hold ne _ present)
 
 /-- Entry of the throwing destructor counts. A second throw can escape
 even on the last member, so its prefix need not be proper. -/

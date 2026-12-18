@@ -35,6 +35,11 @@ import Theseus.Binding
 open Theseus
 #print axioms RollbackExample.early_checked
 #print axioms RollbackExample.early_iff
+#print axioms RollbackTrace.Queue.pending
+#print axioms RollbackTrace.Interrupted.execute
+#print axioms RollbackTrace.Building.interrupted
+#print axioms RollbackExample.paused
+#print axioms RollbackExample.pending_at_write
 #print axioms RollbackExample.dispatch
 #print axioms RollbackExample.from_initial
 #print axioms RollbackExample.same_owner

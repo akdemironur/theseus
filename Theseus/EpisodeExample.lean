@@ -1,4 +1,4 @@
-import Theseus.RollbackEpisode
+import Theseus.RollbackCut
 import Theseus.AdoptionExample
 
 /-! Concrete executions of the two leaf destructors in the rollback
@@ -137,6 +137,21 @@ def afterEpisode (escape : Bool) : Option Memory :=
 
 private def cleanup (escape : Bool) : Code :=
   [last.instr, first.instr, .endObject (.loc parent), .propagate thrown] ++ continuation escape
+
+/-- Stop just after Last changes n. This witness needs no reasoning
+about a future return, throw or retirement. -/
+theorem paused (escape : Bool) (mode : Policy) :
+    ∃ c us out, atStep (program escape) 78 = .live c us out ∧
+      Interrupted (program escape) mode held 1
+        ([last.instr, first.instr, .endObject (.loc parent), .propagate thrown] ++
+          continuation escape) [] (atFailure escape) c us out := by
+  have fragment : Segment (program escape) mode 65 78 :=
+    segment (i := 65) 13 (by cases escape <;> checkpoint_rfl)
+  let t := cursor (program escape) 78
+  refine ⟨t.code, t.vs, t.mem, ?_, .active
+    (launch last (cursor (program escape) 65) ?_ ?_ ?_) fragment⟩
+  · unfold t; cases escape <;> checkpoint_rfl
+  all_goals cases escape <;> checkpoint_rfl
 
 private theorem normalEpisode (mode : Policy) :
     Episode (program false) mode held parent thrown (continuation false)

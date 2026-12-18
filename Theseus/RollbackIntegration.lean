@@ -26,6 +26,23 @@ theorem dispatch (escape : Bool) (mode : Policy) :
   rw [actions]
   exact .refl
 
+/-- In both programs the first member is still eligible in the store
+reached immediately after Last writes 40. No extension of that run
+is needed to know the outstanding obligation. -/
+theorem pending_at_write (escape : Bool) (mode : Policy) :
+    let p := program escape
+    ∃ c us out, atStep p 78 = .live c us out ∧ counterAt (atStep p 78) = some (.num 40) ∧
+      Walk p mode (initial p) [.adopted first, .adopted last, .entered last] (.live c us out) ∧
+      Entries p mode (atStep p 64) [last] (.live c us out) ∧ first.Eligible out := by
+  obtain ⟨c, us, out, stop, cut⟩ := paused escape mode
+  obtain ⟨_, walk, entries, queue, _⟩ :=
+    (constructed escape mode).interrupted (guard_present escape) (by simp)
+      protected_leaves (dispatch escape mode) cut
+  dsimp only
+  rw [scheduled]
+  exact ⟨c, us, out, stop, (by cases escape <;> checkpoint_rfl),
+    (initial_walk escape mode).trans walk, entries, queue.active first (.head _)⟩
+
 /-- The general invariant instantiated on the executable checkpoints.
 It supplies a reachable live prestate for each actual entry. -/
 theorem from_initial (escape : Bool) (mode : Policy) :
