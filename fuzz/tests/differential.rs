@@ -197,13 +197,17 @@ impl Runner {
     }
 
     fn explore(&self, source: &str) -> Output {
+        self.explore_with_nodes(source, 500_000)
+    }
+
+    fn explore_with_nodes(&self, source: &str, nodes: usize) -> Output {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("test.cpp");
         fs::write(&path, source).unwrap();
         invoke(
             timed(&self.lean)
                 .env("CLANGXX", &self.clang)
-                .args(["--all", "--nodes", "500000", "--fuel", "2000"])
+                .args(["--all", "--nodes", &nodes.to_string(), "--fuel", "2000"])
                 .arg(path),
         )
     }
@@ -222,6 +226,10 @@ impl Runner {
     }
 
     fn require_complete(&self, family: &str, source: &str, allowed: &[u8], output: Output) {
+        if output.status.code() == Some(6) {
+            ephyra::signature(format!("{family} Lean exploration cutoff"));
+            panic!("{source}\ninconclusive search, Theseus --all {output:?}");
+        }
         if !output.status.success() || !exact_outcomes(&output.stdout, allowed) {
             ephyra::signature(format!("{family} Lean outcome set"));
             panic!("{source}\nexpected complete set {allowed:?}, Theseus --all {output:?}");
@@ -1286,10 +1294,16 @@ fn call_schedules() {
     // have no internal operand or argument choices to multiply the search.
     let (_, expected) = programs::scheduled_calls(0);
     assert_eq!(expected.len(), 24);
-    runner.compare_all(
-        "four single-argument calls",
-        include_str!("differential/four_calls.cpp"),
+    let source = include_str!("differential/four_calls.cpp");
+    let family = "four single-argument calls";
+    runner.compare(family, source, &expected);
+    // Distinct variable designations and additions now interleave too.
+    // Even finding all 24 results under the old budget is inconclusive.
+    runner.require_complete(
+        family,
+        source,
         &expected,
+        runner.explore_with_nodes(source, 1_000_000),
     );
     runner.report(check(
         &config("call_schedules", 8),
@@ -2238,6 +2252,116 @@ fn union_diagnostics() {
         ));
     }
     check_ub_sources(cases);
+}
+
+#[path = "differential/evaluation_order.rs"]
+mod evaluation_order;
+
+checked_inputs!(
+    evaluation_order_domain,
+    evaluation_order_inputs,
+    evaluation_order_generator,
+    evaluation_order::SHAPES,
+    "evaluation order"
+);
+
+#[test]
+fn evaluation_orders() {
+    let runner = Runner::new();
+    for (label, source) in [
+        (
+            "delayed conversion",
+            include_str!("../../examples/order_load.cpp"),
+        ),
+        (
+            "by-value capture",
+            include_str!("../../examples/order_load_id.cpp"),
+        ),
+    ] {
+        runner.compare_all(label, source, &[1, 2]);
+    }
+    runner.report(check(
+        &config("evaluation_orders", 64),
+        evaluation_order_inputs(),
+        |(kind, a, k, reverse)| {
+            let (source, results) = evaluation_order::defined(kind, a, k, reverse);
+            runner.compare_all(&format!("evaluation order {kind}"), &source, &results);
+        },
+    ));
+}
+
+// Never send these sources to a native compiler for execution. Only the
+// modeled traces are checked. UB is a distinct observation, not an exit code.
+#[test]
+fn evaluation_order_faults() {
+    let runner = Runner::new();
+    let zero = "division or remainder by zero";
+    let overflow = "signed integer overflow";
+    let mut count = 0;
+    let mut check = |source: &str, caught: bool, fault: Option<&str>| {
+        let output = runner.explore(source);
+        assert_ne!(
+            output.status.code(),
+            Some(6),
+            "{source}\ninconclusive search {output:?}"
+        );
+        assert!(output.status.success(), "{source}\n{output:?}");
+        let mut expected = Vec::new();
+        if caught {
+            expected.push("ok 42".to_owned());
+        }
+        if let Some(kind) = fault {
+            // The faulting operator's source range starts at the call f().
+            let before = &source[..source.rfind("f()").unwrap()];
+            let line = before.lines().count();
+            let col = before.lines().last().unwrap().len() + 1;
+            expected.push(format!("ub {line}:{col}: {kind}"));
+        }
+        let mut lines = std::str::from_utf8(&output.stdout).unwrap().lines();
+        assert_eq!(lines.next(), Some("complete"), "{source}\n{output:?}");
+        let mut actual: Vec<_> = lines
+            .map(|line| {
+                if let Some(path) = line.strip_prefix("ub ") {
+                    let (_, location) = path.rsplit_once("/test.cpp:").unwrap();
+                    format!("ub {location}")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect();
+        actual.sort_unstable();
+        assert_eq!(actual, expected, "{source}");
+        count += 1;
+    };
+    check(
+        include_str!("../../examples/order_fault_left.cpp"),
+        true,
+        Some(zero),
+    );
+    check(
+        include_str!("../../examples/order_fault_right.cpp"),
+        true,
+        Some(zero),
+    );
+    for (expr, caught, fault) in [
+        ("f() % g() + h()", true, Some(zero)),
+        ("h() + f() % g()", true, Some(zero)),
+        ("(f() + 1) + h()", true, Some(overflow)),
+        ("h() + (f() + 1)", true, Some(overflow)),
+        ("(h(), f() / g())", true, None),
+        ("(f() / g(), h())", false, Some(zero)),
+        ("h() && f() / g()", true, None),
+        ("f() / g() && h()", false, Some(zero)),
+    ] {
+        let source = format!(
+            "int f() {{ return 2147483647; }}
+int g() {{ return 0; }}
+int h() {{ throw 1; }}
+int main() {{ try {{ return {expr}; }} catch (int) {{ return 42; }} }}"
+        );
+        check(&source, caught, fault);
+    }
+    eprintln!("Lean-only evaluation order sets {count}");
 }
 
 #[path = "differential/converted_calls.rs"]

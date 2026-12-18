@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 41 tests covering 43 named generators. Each
+The first Rust command runs 42 tests covering 44 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 43 macro-generated tests used by
+`check_shrinker`. The second runs the 44 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,568 generated programs and 66 fixed cases,
-for 2,634 defined cases and 10,536 native executions. It also checks 204 separate
+A clean default run checks 2,632 generated programs and 68 fixed cases,
+for 2,700 defined cases and 10,800 native executions. It also checks 204 separate
 undefined-behavior diagnostics, twelve termination outcomes, 14 translation errors,
-and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 138 ordinary Rust
-tests and 75 ignored tests, including the 43 macro checks above.
+and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
+and the explicitly invoked compiler reproductions. There are 141 ordinary Rust
+tests and 76 ignored tests, including the 44 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -72,6 +72,8 @@ tests and 75 ignored tests, including the 43 macro checks above.
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
 | `class_argument_orders` | 32 + 9 fixed | Independent placements, cross-reads, braced sequencing and two possible constructor orders |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
+| `evaluation_orders` | 64 + 2 fixed | Delayed reference loads, two writes, argument grouping, comma, shifts and logical gates |
+| `evaluation_order_faults` | 10 fixed, Lean only | A throw competing with division, remainder or overflow, plus sequenced controls |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
 | `paren_lifetimes` | 64 + 6 fixed | Ordered aggregate and array initialization, defaults, narrowing, constructor choice, temporary lifetimes and rollback |
 | `paren_diagnostics` | 2 fixed | Lean-only reads of expired direct reference elements |
@@ -445,14 +447,23 @@ cases run even when `EPHYRA_TESTS=0`. See [D67](../DISAGREEMENTS.md#d67--argumen
 The [argument-order](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
 and [publication](../docs/Concurrency.md) properties, the
 [one-past comparisons](https://timsong-cpp.github.io/cppwp/n4861/expr.eq#3)
-in `combinations` and a [fixed four-call case](tests/differential/four_calls.cpp)
-also run `theseus --all --nodes 500000 --fuel 2000`. The search must
+in `combinations` and the [scalar cases](tests/differential/evaluation_order.rs)
+also run `theseus --all --nodes 500000 --fuel 2000`. The [fixed four-call
+case](tests/differential/four_calls.cpp) uses one million nodes. The search must
 report `complete` and exactly the independently calculated normal results
 in any order. A cutoff fails this check even when every expected result
 has already appeared. The parser also rejects missing, repeated or
 unexpected results, including a diagnostic on a defined source.
 Each fixed-policy run and native execution still checks membership
 separately. These exact sets are specific to the generated programs.
+
+The scalar oracle computes allowed returns from distinct markers and
+forced ordering. For two returned references, both loads can see the
+final write or each can see its own. Seeing only the other write in both
+loads would require a cycle. An independent read can also see the middle
+state of two increments, including when those calls are comma-sequenced.
+The ten separate Lean-only cases check the entire set of located faults
+and catches. They never pass through the native comparison function.
 
 The four-call test appends one distinct decimal digit to a shared integer in
 each function body [intro.execution]. It generates all 24 complete orders,
@@ -461,6 +472,9 @@ Reducing the integer modulo 251 leaves 24 distinct exit codes for each set
 of digits. The fixed case passes only a reference to each helper and
 uses compound assignments to append the digit. This avoids extra choices
 inside the helpers while leaving all 24 call schedules observable.
+With scalar contexts, the four designations and three additions also
+have positions in the evaluation. At 500,000 nodes all 24 results were
+visible but jobs remained. One million nodes suffice for a complete search.
 The eight generated draws retain two-argument helpers and check membership.
 
 The [library cases](tests/differential/library.rs) bound array lengths by four
@@ -567,22 +581,22 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the twenty-three tests that exercise exact sets with
+Run just the twenty-four tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the twenty-three tests
-check 8 argument orders, 41 class replacement orders, 5 one-past comparisons, 1 four-call case,
+the default seed and an empty regression directory, the twenty-four tests
+check 66 evaluation-order cases, 8 argument orders, 41 class replacement orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 70 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations
-and 64 first writes. The 1,177 exact
+and 64 first writes. The 1,243 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage
