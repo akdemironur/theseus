@@ -608,37 +608,64 @@ def scalarItems (i : Info) (a : Addr) (ty : Ty) : Nat → List Expr → Code →
   | n, x :: xs, k => .eval x :: .storeItem x.info {a with index := n} ::
       scalarItems i a ty (n+1) xs k
 
-/-- [basic.scope.pdecl], [dcl.init.aggr] Bind an array before evaluating
-    the first clause. The name and the loop share one object. A surrounding
-    initializer scope promotes that object before destroying temporaries. -/
+def scalarReservation (m : Memory) (x : Param) : Checked (Memory × Addr) := do
+  let m ← defaultLocal m x
+  let .loc a ← m.lookup x.id | throw (.unsupported "missing local array")
+  return (← m.beginArray a x.ty, a)
+
+def aggregateReservation (p : Program) (m : Memory) (x : Param) (t : Ty) (n : Nat) :
+    Checked (Memory × Addr) := do
+  let (m, arr) ← m.reserveArray t n false p.records
+  let .loc a := arr | throw (.unsupported "missing local array")
+  return (← m.bind x.id true arr, a)
+
+/-- An array of rows needs a structural pass before any initializer.
+    Vacuous default initialization of scalar rows performs no stores. -/
+def routeArray (loc i : Info) (x : Param) (t : Ty) (n : Nat) (a : Addr)
+    (xs : List Expr) (fill : Option Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  if arrayType t then
+    if xs.isEmpty && fill.isNone then
+      match t.arrayShape.1 with
+      | .record _ => checked loc (.error (.unsupported "missing class initializer"))
+      | _ => .live (.startRows i a n none :: k) vs m
+    else
+      match m.beginArray a x.ty with
+      | .error f => checked loc (.error f)
+      | .ok m' => .live (.startRows i a n (some (xs, fill)) :: k) vs m'
+  else .live (.arrayNext i (.loc a) n xs fill :: k) vs m
+
+def prepareArray (p : Program) (x : Param) (loc : Info) (t : Ty) (n : Nat)
+    (k : Code) (vs : Stack) (m : Memory) : Expr → State
+  | .initList i xs =>
+    if xs.length > n then checked loc (.error (.unsupported "excess local array initializers"))
+    else match scalarReservation m x with
+    | .error f => checked loc (.error f)
+    | .ok (m', a) => .live (scalarItems i a t 0 xs (.push (.loc a) :: k)) vs m'
+  | .recordArray i xs fill =>
+    if xs.length > n then checked loc (.error (.unsupported "excess local array initializers"))
+    else match aggregateReservation p m x t n with
+    | .error f => checked loc (.error f)
+    | .ok (m', a) => routeArray loc i x t n a xs fill k vs m'
+  | _ => checked loc (.error (.unsupported "expected local array initializers"))
+
+def localArray (p : Program) (x : Param) (loc : Info) (init : Expr)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  match x.ty with
+  | .array t n =>
+    if !x.isRef && n > 0 && init.info.ty == x.ty then
+      prepareArray p x loc t n k vs m init
+    else checked loc (.error (.unsupported "invalid local array initializer"))
+  | _ => checked loc (.error (.unsupported "expected array declaration"))
+
+/-- [basic.scope.pdecl], [dcl.init]/17.5 and [dcl.init.aggr]. Bind the
+    array before evaluating any clause. An initializer scope transfers
+    the result to the enclosing scope before destroying temporaries. -/
 def declareArray (p : Program) (x : Param) (e : Expr) (k : Code)
     (vs : Stack) (m : Memory) : State :=
-  checked e.info do
-    let .array t n := x.ty | throw (.unsupported "expected array declaration")
-    let (m, init, tail) := match e with
-      | .cleanup i a =>
-        (m.enter, a, Instr.promote i :: .bindOuter i { x with isRef := true } :: .leave :: k)
-      | _ => (m, e, Instr.drop :: k)
-    unless !x.isRef && n > 0 && init.info.ty == x.ty do
-      throw (.unsupported "invalid local array initializer")
-    match init with
-    | .initList info xs =>
-      if xs.length > n then throw (.unsupported "excess local array initializers")
-      let m ← defaultLocal m x
-      let .loc a ← m.lookup x.id | throw (.unsupported "missing local array")
-      return .live (scalarItems info a t 0 xs (.push (.loc a) :: tail)) vs (← m.beginArray a x.ty)
-    | .recordArray info xs fill =>
-      if xs.length > n then throw (.unsupported "excess local array initializers")
-      let (m, arr) ← m.reserveArray t n false p.records
-      let .loc a := arr | throw (.unsupported "missing local array")
-      let m ← m.bind x.id true arr
-      if let .array .. := t then
-        if xs.isEmpty && fill.isNone then
-          if let .record _ := t.arrayShape.1 then throw (.unsupported "missing class initializer")
-          return .live (.startRows info a n none :: tail) vs m
-        return .live (.startRows info a n (some (xs, fill)) :: tail) vs (← m.beginArray a x.ty)
-      return .live (.arrayNext info arr n xs fill :: tail) vs m
-    | _ => throw (.unsupported "expected local array initializers")
+  match e with
+  | .cleanup i init => localArray p x i init
+      (.promote i :: .bindOuter i { x with isRef := true } :: .leave :: k) vs m.enter
+  | _ => localArray p x e.info e (.drop :: k) vs m
 
 def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do

@@ -1,3 +1,4 @@
+import Theseus.ArrayDeclaration
 import Theseus.Exceptions
 import Theseus.CallChains
 import Theseus.Unions
@@ -142,8 +143,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | decl : Declaration x k vs m e t → Step p mode (.live (.exec (.decl x e) :: k) vs m) t
   | uninit : Step p mode (.live (.exec (.uninit i x) :: k) vs m)
       (uninitialized i x k vs m)
-  | arrayDecl : Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m)
-      (declareArray p x e k vs m)
+  | arrayDecl : ArrayDeclaration p x e k vs m t →
+      Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m) t
   | unionDecl : UnionDeclaration i x fields init k vs m t →
       Step p mode (.live (.exec (.unionDecl i x fields init) :: k) vs m) t
   | unionAssign : UnionPlan i (.named owner) k vs m (some (field, rhs)) t →

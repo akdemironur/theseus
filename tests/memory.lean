@@ -1,3 +1,4 @@
+import Theseus.ArrayDeclaration
 import Theseus.Unions
 
 open Theseus
@@ -1180,3 +1181,60 @@ namespace MemoryTests
 #guard unsupported ({base with scopes := []} : Memory).commitMarked
 
 end MemoryTests
+
+namespace ArrayTests
+
+private def entry (t : Ty) : Info := ⟨t, .prvalue, "local.cpp:3:2"⟩
+private def int := entry .int
+private def arr := entry (.array .int 3)
+private def program : Program := {funcs := [], records := [{name := "C", fields := []}]}
+private def decl (e : Expr) (t : Ty := arr.ty) :=
+  declareArray program ⟨"x", t, false⟩ e [] [] {}
+
+private def error (s : State) (msg : String) : Bool :=
+  match s with
+  | .final (.fault (.unsupported m)) => m == "local.cpp:3:2: " ++ msg
+  | _ => false
+
+private def v := Expr.lit int 41
+
+-- Both scopes bind the same reserved array and schedule exactly the
+-- explicit prefix. The second element cannot yet be read.
+private def prefixReady (temp : Bool) : Bool :=
+  let init := Expr.initList arr [v, v]
+  let s := decl (if temp then .cleanup arr init else init)
+  match s with
+  | .live (.eval _ :: .storeItem _ a :: .eval _ :: .storeItem _ b ::
+      .fillTail _ c n _ :: .push (.loc d) :: k) [] m =>
+    a == c && b == {c with index := 1} && c == d && n == 2 &&
+    m.phaseAt a.block == some .constructing &&
+    (m.lookup "x").toOption == some (.loc a) && (m.load (.loc b)).toOption.isNone &&
+    if temp then k.length == 3 && m.scopes.length == 2 else k.length == 1 && m.scopes.length == 1
+  | _ => false
+
+#guard prefixReady false
+#guard prefixReady true
+#guard error (decl v .int) "expected array declaration"
+#guard error (decl v) "invalid local array initializer"
+#guard error (decl (.lit arr 1)) "expected local array initializers"
+#guard error (decl (.initList arr [v, v, v, v])) "excess local array initializers"
+
+private def rows (t : Ty) (fill : Option Expr) :=
+  let ty := Ty.array (.array t 2) 2
+  decl (.recordArray (entry ty) [] fill) ty
+
+#guard error (rows (.record "C") none) "missing class initializer"
+#guard match rows .int none with
+  | .live [.startRows _ a 2 none, .drop] [] m => (m.lookup "x").toOption == some (.loc a)
+  | _ => false
+#guard match rows .int (some (.initList (entry (.array .int 2)) [])) with
+  | .live [.startRows _ a 2 (some ([], some _)), .drop] [] m => (m.lookup "x").toOption == some (.loc a)
+  | _ => false
+
+private def classArray := Ty.array (.record "C") 2
+private def make := Expr.construct (entry (.record "C")) "" []
+#guard match decl (.recordArray (entry classArray) [make] (some make)) classArray with
+  | .live [.arrayNext _ a 2 [_] (some _), .drop] [] m => (m.lookup "x").toOption == some a
+  | _ => false
+
+end ArrayTests

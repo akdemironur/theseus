@@ -11,9 +11,9 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 232 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 242 audited results use only standard Lean axioms or none. |
 | Frontend | 385 checks passed, including 115 located rejections. |
-| Storage and numeric properties | 230 memory guards and 110 floating-point guards passed. |
+| Storage and numeric properties | 240 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
 | CLI | 46 single-file examples, a two-unit module example, 82 saved regressions, 7 fuel or trace checks and 200 additional probes passed. |
 | Bounded exploration | 42 Lean guards, 67 CLI checks, 554 differential exact sets and 36 Lean-only prvalue sets passed. All seven non-fixed rules have executable alternatives. |
@@ -69,6 +69,7 @@ of the ISO text.
 | Nested class members | [members](examples/members.cpp), `nested_members`, `default_member_initializers` | `fieldPlan_iff`, `fieldActions_append`, `fieldActions_reference` and kernel-checked nested access. Return, break and continue preserve teardown order. |
 | Array-valued members | [Scalar array](examples/member_array.cpp), [failed construction](examples/member_array_cleanup.cpp), `member_array_lifetimes` | `memberArray_cleanup`, `finishMemberArray`, `memberPlan_iff`, two kernel-checked outcomes. In-order stores, reverse cleanup, element-wise copy and move, expired element diagnostics. |
 | Whole-array address comparison | [Two arrays](examples/whole_array_equality.cpp), `whole_array_comparisons` | `completeExtent_iff`, `arrayAddress_extent`, `unspecifiedEq_iff`, `same_owner_fixed` and `wholeArrayComparison_iff`. Separate complete identity and arithmetic extent. |
+| Local array declarations | [Completed prefix](examples/array_progress.cpp), `local_initialization`, [direct core guards](tests/memory.lean) | `arrayDeclaration_iff`, `ArrayDeclaration.bound`, `ScalarItems.ordered`, scalar and record reservation lookup, default and initialized row routes. |
 | Multidimensional locals, temporaries and dynamic arrays | [Automatic](examples/local_matrix.cpp), [heap](examples/heap_matrix.cpp), `standalone_arrays` | `defaultRows_steps`, `heapMatrix42`, `arrayTemporary42`, dynamic and zero first extents, completed-prefix teardown, D21 and D22 |
 | Multidimensional members | [Row addresses](examples/matrix.cpp), [cleanup](examples/matrix_cleanup.cpp), `multidimensional_members` | `buildRows_steps`, `Memory.row_cleanup`, `matrix42`, `failedMatrix42`, whole-array and row references, 250,000-row fuel test, scalar and class cubes. |
 | Recursive zero-initialization | [Nested array](examples/zero_init.cpp), `recursive_zero_initialization` | `recursiveZero42`, destination forwarding and isolation, trivial constructor size bound, typed zero and explicit overrides. D18–D20 cover wrappers, list initialization and GCC. |

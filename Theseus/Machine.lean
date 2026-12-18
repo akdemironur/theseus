@@ -393,6 +393,7 @@ private theorem dispatch_sound :
     cases s
     case unionDecl => exact .unionDecl (unionDeclaration_iff.mpr rfl)
     case unionAssign => exact .unionAssign (unionPlan_iff.mpr rfl)
+    case arrayDecl => exact .arrayDecl (arrayDeclaration_iff.mpr rfl)
     case decl => exact .decl (declaration_iff.mpr rfl)
     case publish => exact .publish (MP.eval_sound _ true)
     case ret e => cases e <;> constructor!
@@ -465,6 +466,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case commitReference h => cases commitReference_iff.mp h; exact ⟨_, rfl⟩
   case promote h => cases promoteObject_iff.mp h; exact ⟨_, rfl⟩
   case commitUnion h => cases unionCommit_iff.mp h; exact ⟨_, rfl⟩
+  case arrayDecl h => cases arrayDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩

@@ -461,12 +461,15 @@ qualification.
 
 ## Local checks
 
-Run `lake build Theseus.Replacement` and `lake env lean tests/memory.lean`.
-The latter checks 199 concrete cases. The full axiom audit in
+Run `lake build Theseus.Unions Theseus.ArrayDeclaration` and `lake env lean tests/memory.lean`.
+The latter checks 240 concrete cases. The full axiom audit in
 [`tests/Audit.lean`](../tests/Audit.lean) includes the following results.
 
 | Theorem | Guarantee |
 | --- | --- |
+| `arrayDeclaration_iff`, `arrayPreparation_iff`, `arrayRoute_iff` | Direct and temporary scopes, bounds checks and row selection match the executable setup in both directions. |
+| `ArrayDeclaration.bound`, `Memory.beginArray_scopes` | A successful start binds the array before element evaluation. Preparing nested rows preserves the lexical scopes. |
+| `ScalarItems.ordered` | Each explicit clause precedes the store to its own index. The suffix fill starts at the next index and preserves the continuation. |
 | `Memory.reserveLocal_spec` | A new non-null slot is named and addressable, and rejects reads and assignments. |
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |

@@ -233,3 +233,13 @@ open Theseus
 #print axioms referencePlan_iff
 #print axioms Examples.selectedReference_live
 #print axioms Examples.selectedReference_expired
+#print axioms scalarItems_iff
+#print axioms ScalarItems.ordered
+#print axioms arrayRoute_iff
+#print axioms arrayPreparation_iff
+#print axioms localArray_iff
+#print axioms arrayDeclaration_iff
+#print axioms Memory.beginArray_scopes
+#print axioms scalarReservation_lookup
+#print axioms aggregateReservation_lookup
+#print axioms ArrayDeclaration.bound

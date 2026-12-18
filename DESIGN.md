@@ -488,6 +488,21 @@ For a class element the slot can therefore be named before its constructor
 runs. Member selection and calls still require the receiver. See
 [D23–D25](DISAGREEMENTS.md#d23--an-inferred-array-bound-was-lost-inside-its-initializer).
 
+What should the transition proof establish before the first clause?
+Following the distinction between rules and executable choices in
+[CompCert Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+[the local array rules](Theseus/ArrayDeclaration.lean) distinguish setup
+in the current scope from a full-expression scope, then select scalar
+stores, a class element loop or a row pass. The proofs cover both
+directions, including failed reservations and rejected bounds.
+`ArrayDeclaration.bound` establishes a name-to-location binding on
+every live successor. `ScalarItems.ordered` gives the index of each
+store and of the suffix fill. Storage reservation and the individual
+stores remain memory primitives. These results assume the frontend
+selected the correct array type and do not imply successful completion
+of an element initializer.
+
 ## Where does a row end?
 
 For [multidimensional fields](examples/matrix.cpp), the selection paths
