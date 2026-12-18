@@ -105,7 +105,7 @@ identity. Dereferencing or deleting it is diagnosed as UB.
 In [the delayed write example](../examples/late_write.cpp), binding
 references to the output, pointer and array does not read any value.
 The default-initialized cells are live. Reading one before the first
-write yields an indeterminate-value fault. In [the list example](../examples/array_progress.cpp),
+write yields an indeterminate-value fault. In [the braced](../examples/array_progress.cpp) and [parenthesized](../examples/paren_array.cpp) examples,
 the local name denotes the new array throughout its initialization.
 Each scalar initializer extends the row's completed prefix by one.
 A later clause can modify an earlier cell. The current and later cells
@@ -161,6 +161,14 @@ to the front of the cleanup sequence. A nested temporary can complete
 before the enclosing aggregate even though the aggregate reserved its
 storage first. [D31](../DISAGREEMENTS.md#d31--nested-aggregate-temporaries-finished-in-a-different-order-from-allocation)
 checks this order with two observable destructor effects.
+
+In [the parenthesized example](../examples/paren_aggregate.cpp), the
+`Guard` temporary is bound to a direct reference element. It appends 4
+to the log at the end of the declaration. The holder appends 2 on block
+exit. Extending the holder itself cannot lengthen this binding, as
+[the expired read](../tests/paren_dangling.cpp) demonstrates in Lean.
+A braced by-value subobject has its own binding rule. See N4861
+[[class.temporary]/6.10](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.10).
 
 An initializer can retain several complete objects. In
 [the reference-member example](../examples/recursive_lifetime.cpp),

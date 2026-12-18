@@ -16,20 +16,28 @@ private def unqualify (name : String) : String :=
 
 def filler (j : Json) := ((field j "array_filler").getArr?.toOption.getD #[]).toList
 
+def aggregateForm? (j : Json) : Option AggregateForm :=
+  match kind j with
+  | "InitListExpr" => some .braces
+  | "CXXParenListInitExpr" => some .parens
+  | _ => none
+
 /-- Remember the semantic suffix after the first omitted defaulted field.
-    For a nested aggregate Clang may supply an implicit constructor call here.
-    That call must run with the new aggregate as receiver. -/
+    With the same explicit prefix, braces can supply an empty initializer
+    list where parentheses instead value-initialize a nested class. -/
 private def aggregateTails (names : List String) : Nat → Json →
-    List ((String × Nat) × List Json)
+    List ((String × AggregateForm × Nat) × List Json)
   | 0, _ => []
   | n + 1, j =>
     let xs := children j
     let tails := (xs ++ filler j).flatMap (aggregateTails names n)
     let owner := unqualify (qual j)
-    if kind j == "InitListExpr" && names.contains owner then
-      let count := (xs.takeWhile fun x => kind x != "CXXDefaultInitExpr").length
-      if count < xs.length then ((owner, count), xs.drop count) :: tails else tails
-    else tails
+    match aggregateForm? j with
+    | none => tails
+    | some form =>
+      if !names.contains owner then tails else
+        let count := (xs.takeWhile fun x => kind x != "CXXDefaultInitExpr").length
+        if count < xs.length then ((owner, form, count), xs.drop count) :: tails else tails
 
 /-- Recognize both the parenthesized declarator in an explicit array
     reference and the unparenthesized form in a deduced `auto&` binding.
@@ -160,7 +168,7 @@ structure Index where
   withDefaults : List String
   nested : List String
   arrayOwners : List String
-  tails : List ((String × Nat) × List Json)
+  tails : List ((String × AggregateForm × Nat) × List Json)
   constructors : List ((String × String) × Constructor)
   methods : List (String × String)
   /-- Union names stay out of ordinary record type lookup. Only a checked

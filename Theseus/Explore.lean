@@ -54,6 +54,14 @@ def successors (p : Program) (arity : Nat) (s : State) : List State × Bool :=
     (fixedNext p s ++ alternatives p s, true)
   else (fixedNext p s, false)
 
+/-- Neither aggregate form introduces a choice of argument order. Choices
+    inside a particular element remain available when that element runs. -/
+theorem aggregate_successors (p : Program) (arity : Nat) (i : Info) (form : AggregateForm)
+    (xs : List Expr) (k : Code) (vs : Stack) (m : Memory) :
+    successors p arity (.live (.eval (.aggregate i form xs) :: k) vs m) =
+      ([assembleAggregate i form xs k vs (aggregateSite p i k m)], true) := by
+  simp [successors, choiceArity, fixedNext, alternatives, step, dispatch, evalExpr]
+
 private theorem fixedNext_iff : t ∈ fixedNext p s ↔ Step p .fixed s t := by
   unfold fixedNext
   constructor

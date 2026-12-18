@@ -147,7 +147,7 @@ private def defaultCtor (owner : String) (fields : List Param) (defaults : Defau
     full-expression. A function call here would retire temporaries early. -/
 private def aggregateTail (s : Source) (idx : Index) (owner : String)
     (fields : List Param) (defaults : Defaults) (n : Nat) (xs : List Json) :
-    Check (Nat × List (Param × Expr)) := do
+    Check (List (Param × Expr)) := do
   let mut code := []
   unless (fields.drop n).length == xs.length do
     throw s!"{s.path}:1:1: unexpected aggregate suffix for {owner}"
@@ -157,7 +157,7 @@ private def aggregateTail (s : Source) (idx : Index) (owner : String)
         pure e
       else fieldValue s idx f x
     code := (f, aggregateElement value) :: code
-  return (n, code.reverse)
+  return code.reverse
 
 def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Func) := do
   let name := str r "name"
@@ -218,8 +218,10 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
   if flag (field r "definitionData") "isAggregate" then
     for (f, n) in fields.zipIdx do
       if (defaults.lookup f.id).isSome then
-        if let some xs := idx.tails.lookup (name, n) then
-          aggregateTails := (← aggregateTail s idx name fields defaults n xs) :: aggregateTails
+        for form in [AggregateForm.braces, .parens] do
+          if let some xs := idx.tails.lookup (name, form, n) then
+            let tail ← aggregateTail s idx name fields defaults n xs
+            aggregateTails := ((form, n), tail) :: aggregateTails
   return ({name, fields, dtor, virtuals := cls.virtuals, virtualDtor := cls.virtualDtor, aggregateTails}, funcs)
 
 end Theseus.Frontend

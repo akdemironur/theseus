@@ -146,7 +146,8 @@ def stdArrayBase (s : Source) (idx : Index) (j : Json) : Check Expr := do
 /-- Follow only the result-preserving wrappers recognized by the machine
     when routing a constructor to the named local or heap destination. -/
 def directConstruction : Expr → Bool
-  | .construct ⟨.record _, .prvalue, _⟩ .. => true
+  | .construct ⟨.record _, .prvalue, _⟩ ..
+  | .aggregate ⟨.record _, .prvalue, _⟩ .. => true
   | .cast ⟨.record _, .prvalue, _⟩ "NoOp" x
   | .cast ⟨.record _, .prvalue, _⟩ "CXXBindTemporaryExpr" x => directConstruction x
   | .binary ⟨.record _, .prvalue, _⟩ "," _ x => directConstruction x
@@ -179,6 +180,7 @@ private def explicitException (name : String) : Nat → Json → Bool
     the implicit copy/move uses the unnamed constructor with one argument. -/
 private def exceptionConstruction : Expr → Bool
   | .cast _ "NoOp" x | .cast _ "CXXBindTemporaryExpr" x => exceptionConstruction x
+  | .aggregate ⟨.record _, .prvalue, _⟩ .. => true
   | .construct ⟨.record _, .prvalue, _⟩ ctor args => !ctor.isEmpty || args.isEmpty
   | _ => false
 
@@ -310,7 +312,9 @@ private def readExpr (s : Source) (idx : Index) :
         if (qual x).startsWith "const " && !(qual j).startsWith "const " then
           s.reject j "base conversion discards const"
         return .baseCast i (← basePath s idx j) (← along .project x)
-      if k == "ConstructorConversion" then return ← sub x
+      -- The conversion wrapper preserves the destination. The selected
+      -- constructor's arguments, if any, remain separate operands.
+      if k == "ConstructorConversion" then return ← along .value x
       if k == "PointerToIntegral" && (qual x).contains "const" then
         s.reject j "integer token for pointer to const"
       if kind j == "CStyleCastExpr" && k == "NoOp" && (qual x).contains "const" &&
@@ -391,10 +395,10 @@ private def readExpr (s : Source) (idx : Index) :
     | "MaterializeTemporaryExpr", [x] =>
       let duration := str j "storageDuration"
       let owner := str (field j "extendingDecl") "id"
+      let result := Binding.advance site .materialize
       unless duration == "full expression" ||
           (duration == "automatic" && idx.extending == some owner) do
         s.reject j "unsupported extension of temporary lifetime"
-      let result := Binding.advance site .materialize
       -- [dcl.init]/17.6.1. An explicit same-type prvalue initializes the
       -- destination itself. Clang can omit its reference-member extensions.
       if result.isSome && duration == "full expression" then
@@ -412,8 +416,10 @@ private def readExpr (s : Source) (idx : Index) :
       unless str (field ref "referencedDecl") "name" == "operator[]" && i.ty == .int do
         s.reject j "unsupported overloaded operator"
       return .arrayAt i (← stdArrayBase s idx a) (← sub b)
-    | "InitListExpr", xs =>
+    | "InitListExpr", xs | "CXXParenListInitExpr", xs =>
+      let some form := aggregateForm? j | s.reject j "expected an aggregate initializer"
       if let some n := stdArraySize idx (qual j) then
+        unless form == .braces do s.reject j "parenthesized std::array initialization"
         let [elements] := xs | s.reject j "expected scalar std::array storage"
         let result ← sub elements
         unless result.info.ty == .array .int n do s.reject j "unexpected std::array layout"
@@ -422,7 +428,7 @@ private def readExpr (s : Source) (idx : Index) :
         -- [dcl.init.list]/3.2 relays the sole same-type aggregate prvalue.
         -- A glvalue copy/move has its own CXXConstructExpr from Clang.
         if let [x] := xs then
-          if str x "valueCategory" == "prvalue" && kind x != "CXXDefaultInitExpr" &&
+          if form == .braces && str x "valueCategory" == "prvalue" && kind x != "CXXDefaultInitExpr" &&
               (← info s idx x).ty == i.ty then
             unless idx.aggregates.contains name do
               s.reject j "single same-type prvalue in a non-aggregate list (CWG 2311)"
@@ -431,10 +437,12 @@ private def readExpr (s : Source) (idx : Index) :
         -- remaining part of the caller's full-expression.
         let args := xs.takeWhile fun x => kind x != "CXXDefaultInitExpr"
         let tail := xs.drop args.length
-        unless tail.all (omitted j) do
+        -- Parentheses have no designators. A synthesized value-init
+        -- constructor can be located at the declarator rather than ')'.
+        unless form == .parens || tail.all (omitted j) do
           s.reject j "explicit aggregate element after a default member initializer"
         unless idx.aggregates.contains name do s.reject j "missing selected constructor"
-        if !tail.isEmpty && (idx.tails.lookup (name, args.length)).isNone then
+        if !tail.isEmpty && (idx.tails.lookup (name, form, args.length)).isNone then
           s.reject j "missing default aggregate suffix"
         -- Even a flat aggregate may use a completed earlier member in a
         -- later initializer. Evaluating all fields as call arguments loses it.
@@ -442,8 +450,8 @@ private def readExpr (s : Source) (idx : Index) :
         let refs := cls.slots.map (·.isRef) ++ cls.members.map Prod.snd
         unless args.length ≤ refs.length do s.reject j "excess aggregate initializers"
         let values ← (args.zip refs).mapM fun (x, ref) =>
-          along (if ref then .refField else .value) x
-        return .construct i "{}@aggregate" (values.map aggregateElement)
+          along (Binding.element form ref) x
+        return .aggregate i form (values.map aggregateElement)
       if let .array elem _ := i.ty then
         match elem with
         | .record .. | .array .. => pure ()
@@ -454,6 +462,7 @@ private def readExpr (s : Source) (idx : Index) :
         | fill :: items =>
           unless xs.isEmpty do s.reject j "unexpected record array filler"
           return .recordArray i ((← items.mapM sub).map aggregateElement) (some (aggregateElement (← sub fill)))
+      unless form == .braces do s.reject j "expected an aggregate or array type"
       match xs with
       | [] => return .lit i 0
       | [x] => sub x
@@ -477,6 +486,7 @@ private def readExpr (s : Source) (idx : Index) :
             if let .record _ := base.arrayShape.1 then s.reject j "missing class array initializer"
             pure none
           | [x] => do
+            if kind x == "CXXParenListInitExpr" then s.reject x "parenthesized new[] initializer"
             let e ← readExpr s idx depth true none x
             let .array item _ := e.info.ty | s.reject x "expected an array initializer"
             unless item == base do s.reject x "new[] initializer element type mismatch"
@@ -513,7 +523,7 @@ private def mayMaterialize (idx : Index) : Nat → Json → Bool
   | n + 1, j =>
     ["CXXConstructExpr", "CXXTemporaryObjectExpr", "MaterializeTemporaryExpr", "ExprWithCleanups"].contains (kind j) ||
     (kind j == "CXXDefaultInitExpr" && (children j).isEmpty) ||
-    (kind j == "InitListExpr" && idx.records.contains (qual j)) ||
+    ((aggregateForm? j).isSome && idx.records.contains (qual j)) ||
     (children j ++ filler j).any (mayMaterialize idx n)
 
 def fullExpr (s : Source) (idx : Index) (j : Json) (directResult : Bool)
@@ -521,7 +531,7 @@ def fullExpr (s : Source) (idx : Index) (j : Json) (directResult : Bool)
   let e ← readExpr s idx 512 false site j
   if let .cleanup .. := e then return e
   let direct := directResult &&
-    ["CXXConstructExpr", "CXXTemporaryObjectExpr", "InitListExpr"].contains (kind j)
+    (["CXXConstructExpr", "CXXTemporaryObjectExpr"].contains (kind j) || (aggregateForm? j).isSome)
   let roots := if direct then children j ++ filler j else [j]
   if roots.any (mayMaterialize idx 512) then return .cleanup e.info e
   return e

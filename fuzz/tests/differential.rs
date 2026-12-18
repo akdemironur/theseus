@@ -2155,3 +2155,147 @@ fn gcc_zero_offset_temporary() {
 fn glvalue_diagnostics() {
     check_ub_sources(glvalues::invalid());
 }
+
+#[path = "differential/parens.rs"]
+mod parens;
+
+checked_inputs!(
+    paren_domain,
+    paren_inputs,
+    paren_generator,
+    parens::SHAPES,
+    "parenthesized aggregate"
+);
+
+#[test]
+fn paren_lifetimes() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "temporary bound to a reference element",
+        include_str!("../../examples/paren_aggregate.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "array prefix and inferred bound",
+        include_str!("../../examples/paren_array.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "default and value-initialized suffix",
+        include_str!("../../tests/paren_defaults.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "completed member before throwing initializer",
+        include_str!("../../tests/paren_failure.cpp"),
+        &[42],
+    );
+    // [dcl.init]/17.6.2.2 sequences aggregate elements. An ordinary
+    // constructor call still has both parameter orders under [expr.call].
+    runner.compare_all(
+        "aggregate element order",
+        include_str!("../../tests/paren_order.cpp"),
+        &[1],
+    );
+    runner.compare_all(
+        "constructor argument orders",
+        include_str!("../../tests/paren_ctor.cpp"),
+        &[1, 10],
+    );
+    runner.report(check(
+        &config("paren_lifetimes", 64),
+        paren_inputs(),
+        |(kind, a, k, toggle)| {
+            let (source, result) = parens::parens(kind, a, k, toggle);
+            runner.compare_all(
+                &format!("parenthesized aggregate {kind}"),
+                &source,
+                &[result],
+            );
+        },
+    ));
+}
+
+#[test]
+fn paren_diagnostics() {
+    check_ub_sources(parens::invalid());
+}
+
+// Check constraints before evaluating any initializer. Neither compiler
+// executes these sources. Clang's rejection must also stop the Lean CLI.
+#[test]
+fn rejected_aggregate_forms() {
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("aggregate.cpp");
+    for source in [
+        "struct S{int x;}; int main(){S s(1,2);}",
+        "int main(){int a[1](1,2);}",
+        "struct S{int a[2];}; int main(){S s(1,2);}",
+        "struct S{int n;}; int main(){S s{1.75};}",
+        "struct S{int n;int& ref;}; int main(){S s(1);}",
+    ] {
+        fs::write(&path, source).unwrap();
+        for compiler in [&runner.gcc, &runner.clang] {
+            let result = invoke(
+                timed(compiler)
+                    .args(["-std=c++20", "-pedantic-errors", "-fsyntax-only"])
+                    .arg(&path),
+            );
+            assert!(
+                result.status.code() == Some(1)
+                    && String::from_utf8_lossy(&result.stderr).contains("aggregate.cpp:1:"),
+                "{compiler}\n{source}\n{result:?}"
+            );
+        }
+        let result = runner.interpret(&path);
+        let text = String::from_utf8_lossy(&result.stdout);
+        assert!(
+            result.status.code() == Some(2)
+                && text.starts_with("unsupported Clang rejected input:")
+                && text.contains("aggregate.cpp:1:"),
+            "{source}\n{result:?}"
+        );
+    }
+    assert!(runner.hits.borrow().is_empty());
+}
+
+#[test]
+#[ignore = "strict Clang cleanup inside a parenthesized aggregate, see D28"]
+fn paren_default_cleanup() {
+    Runner::new().compare_all(
+        "full-expression shared by default member initializers",
+        include_str!("../../tests/paren_dmi.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC omitted class member value-initialization, see D46"]
+fn paren_omitted_class() {
+    Runner::new().compare_all(
+        "omitted member uses its default constructor",
+        include_str!("../../tests/paren_value.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict nested braced reference member, see D47"]
+fn paren_nested_binding() {
+    Runner::new().compare_all(
+        "outer by-value element containing a reference",
+        include_str!("../../tests/paren_nested.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC nested braced array element, see D48"]
+fn paren_array_binding() {
+    Runner::new().compare_all(
+        "parenthesized array containing a braced reference element",
+        include_str!("../../tests/paren_nested_array.cpp"),
+        &[42],
+    );
+}

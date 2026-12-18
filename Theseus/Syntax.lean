@@ -6,7 +6,7 @@ inductive Ty where
   | ptr (base : Ty)
   | array (base : Ty) (size : Nat)
   | record (name : String)
-  deriving Repr, BEq, Inhabited
+  deriving Repr, BEq, Inhabited, DecidableEq
 
 /-- Flatten extents only for layout. Execution keeps each subarray distinct. -/
 def Ty.arrayShape : Ty → Ty × Nat
@@ -31,7 +31,13 @@ structure Param where
   id : String
   ty : Ty
   isRef : Bool := false
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq
+
+/-- Both forms initialize aggregate elements in declaration order. They
+    differ in the initialization of omissions and of reference elements. -/
+inductive AggregateForm where
+  | braces | parens
+  deriving Repr, Inhabited, BEq, DecidableEq
 
 inductive Expr where
   | lit (info : Info) (n : Int)
@@ -55,6 +61,7 @@ inductive Expr where
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
   | member (info : Info) (base : Expr) (field : String)
+  | aggregate (info : Info) (form : AggregateForm) (args : List Expr)
   | construct (info : Info) (name : String) (args : List Expr)
   /-- A materialization whose lifetime is extended by the enclosing declaration. -/
   | extended (info : Info) (e : Expr)
@@ -67,7 +74,7 @@ def Expr.info : Expr → Info
   | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
   | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
   | .unionRead i .. | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
-  | .member i .. | .construct i .. | .extended i _ | .cleanup i _ | .raise i _ => i
+  | .member i .. | .aggregate i .. | .construct i .. | .extended i _ | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where
   | skip
@@ -108,9 +115,9 @@ structure Record where
   /-- (method name and overload signature, mangled declaration), local entries only. -/
   virtuals : List (String × String) := []
   virtualDtor : Bool := false
-  /-- Omitted aggregate fields and their expressions, indexed by prefix length.
+  /-- Omitted aggregate fields and their expressions, indexed by form and prefix length.
       They run with the destination as receiver in the caller's full-expression. -/
-  aggregateTails : List (Nat × List (Param × Expr)) := []
+  aggregateTails : List ((AggregateForm × Nat) × List (Param × Expr)) := []
   deriving Repr, Inhabited
 
 structure Global where

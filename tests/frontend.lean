@@ -48,16 +48,35 @@ private def lifetime : IO Unit := do
 private def extensionPlans : IO Unit := do
   let p ← IO.ofExcept (← read ("int get(const int& x){return x;} struct R{const int& a; int b;};" ++
     "int main(){R r{1,get(41)};return r.a+r.b;}"))
-  let [.seq [.decl owner (.cleanup _ (.construct _ "{}@aggregate"
+  let [.seq [.decl owner (.cleanup _ (.aggregate _ .braces
         [.extended a _, .call _ _ [.cast b "MaterializeTemporaryExpr" _]]))], _] ← body p
     | throw (IO.userError "reference member and ordinary call argument need different lifetimes")
   expect (!owner.isRef && a.cat == .lvalue && b.cat == .lvalue && a.ty == b.ty)
     "materialized scalar categories"
 
+private def parenPlans : IO Unit := do
+  let p ← IO.ofExcept (← read "struct R{const int& a;};int main(){R x(42);return 0;}")
+  let [.seq [.decl _ (.cleanup _ (.aggregate _ .parens
+        [.cast _ "MaterializeTemporaryExpr" _]))], _] ← body p
+    | throw (IO.userError "parenthesized reference element acquired an extension")
+  let p ← IO.ofExcept (← read "int main(){int x[](40,2);int y[4](42);return x[1]+y[3];}")
+  let [.seq [.arrayDecl a (.initList _ [_, _])], .seq [.arrayDecl b (.initList _ [_])], _] ← body p
+    | throw (IO.userError "missing array prefix or wrong filler")
+  expect (a.ty == .array .int 2 && b.ty == .array .int 4) "wrong parenthesized bounds"
+  for order in ["S a(1); S b{1};", "S b{1}; S a(1);"] do
+    let p ← IO.ofExcept (← read ("struct E{int x=42;int z;};struct S{int k;int j=1;E e;};" ++
+      "int main(){" ++ order ++ "return a.e.x+b.e.z;}"))
+    let [_, s] := p.records | throw (IO.userError "missing aggregate declarations")
+    let some [_, (_, .construct _ name [])] := s.aggregateTails.lookup (.parens, 1)
+      | throw (IO.userError "lost the value-initializing default constructor")
+    expect (name.startsWith "zero:") "wrong value initialization"
+    let some [_, (_, .aggregate _ .braces [])] := s.aggregateTails.lookup (.braces, 1)
+      | throw (IO.userError "lost the empty-list initializer")
+
 private def resultPlans : IO Unit := do
   let p ← IO.ofExcept (← read "struct R{const int& a;};int main(){R x=R{42};return x.a;}")
   let [.seq [.decl owner (.cleanup _ (.cast cast "NoOp"
-      (.construct i "{}@aggregate" [.extended ref _])))], _] ← body p
+      (.aggregate i .braces [.extended ref _])))], _] ← body p
     | throw (IO.userError "missing reference binding in same-type aggregate result")
   expect (!owner.isRef && owner.ty == i.ty && cast.ty == i.ty && ref.cat == .lvalue)
     "incorrect aggregate result path"
@@ -157,10 +176,10 @@ private def dmiAggregate := dmiTemporary ++ "int main(){int n=0;E e{n};return n-
 private def dmiPlans : IO Unit := do
   let p ← IO.ofExcept (← read dmiAggregate)
   let [_, r] := p.records | throw (IO.userError "D28 missing record")
-  let some [(_, x), (_, _)] := r.aggregateTails.lookup 1
+  let some [(_, x), (_, _)] := r.aggregateTails.lookup (.braces, 1)
     | throw (IO.userError "D28 missing aggregate defaults in the caller")
   if let .cleanup .. := x then throw (IO.userError "D28 shortened the initializer temporary lifetime")
-  let [_, .seq [.decl _ (.cleanup _ (.construct _ "{}@aggregate" _))], _] ← body p
+  let [_, .seq [.decl _ (.cleanup _ (.aggregate _ .braces _))], _] ← body p
     | throw (IO.userError "D28 missing enclosing cleanup")
 
 private def destinationPlans : IO Unit := do
@@ -173,10 +192,10 @@ private def destinationPlans : IO Unit := do
     | throw (IO.userError "lost the destination passed to the constructor")
   expect (x.id == id && x.ty == .record "E") "incorrect constructor destination"
   let p ← IO.ofExcept (← read selfAggregate)
-  let [.seq [.decl _ (.construct _ "{}@aggregate" [_, _])], _] ← body p
+  let [.seq [.decl _ (.aggregate _ .braces [_, _])], _] ← body p
     | throw (IO.userError "aggregate fields must initialize in the destination")
   let [r] := p.records | throw (IO.userError "missing aggregate record")
-  let some [(f, _)] := r.aggregateTails.lookup 2 | throw (IO.userError "missing default tail")
+  let some [(f, _)] := r.aggregateTails.lookup (.braces, 2) | throw (IO.userError "missing default tail")
   expect (r.fields.getLast?.map (·.id) == some f.id) "incorrect defaulted field"
   let p ← IO.ofExcept (← read "int main(){int a[2]{1};int b[2][3]{{2}};return a[0]+b[0][0];}")
   let [.seq [.arrayDecl _ (.initList ..)], .seq [.arrayDecl _ (.recordArray ..)], _] ← body p
@@ -369,6 +388,18 @@ private def temporaryBoundaries : IO Unit := do
   let .normal 42 := out | throw (IO.userError s!"premature cleanup: {repr out}")
 
 private def objectCases : List (String × Int) := [
+  ("struct P{int x;bool b;};int main(){double v=41.75;P p(v,2);return p.x+p.b;}", 42),
+  ("struct E{int x;};struct S:E{int y;};int main(){S s(E{40},2);return s.x+s.y;}", 42),
+  ("struct P{int x;int y;};int main(){P p(40,p.x+2);return p.y;}", 42),
+  ("struct S{int x;int y;};int main(){try{throw S(40,2);}catch(const S& s){return s.x+s.y;}}", 42),
+  ("struct E{int a[3];E(int x):a(x,2){}};int main(){E e(40);return e.a[0]+e.a[1]+e.a[2];}", 42),
+  ("int main(){int x[2][2]({40,1},{1});return x[0][0]+x[0][1]+x[1][0]+x[1][1];}", 42),
+  ("struct E{int x;E(int n):x(n){} E():x(1){}};int main(){E a[2](41);return a[0].x+a[1].x;}", 42),
+  ("struct R{const int& n;};int f(const R& r){return r.n;}int main(){return f(R(42));}", 42),
+  ("struct R{const int& n;};struct W{R r;};int main(){int x=42;W w(R{x});return w.r.n;}", 42),
+  ("struct R{int& n;};int main(){int n=40;R r(n);r.n+=2;return n;}", 42),
+  ("struct E{int n;};int main(){int n=40;E a[](E(n++),E(n++));return a[1].n+1;}", 42),
+  ("struct R{int a;int b=a+2;};int main(){R* r=new R(40);int k=r->b;delete r;return k;}", 42),
   ("struct A{int& x;int count=++x;A(int& n):x(n){} A(int& n,int v):x(n),count(v){}};" ++
     "int main(){int i=0;A a(i);A b(i,6);return i*10+a.count+b.count;}", 17),
   ("struct A{int x;int y=7;A()=default;};int main(){A z{};return z.x+z.y;}", 7),
@@ -500,6 +531,9 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "int main(){int a[2](a[1],42);return a[0];}",
+  "struct R{int x,y;};int main(){R r(r.y,42);return r.x;}",
+  "struct R{const int& n;};int main(){R r(42);return r.n;}",
   "union U{int x;int y;};int main(){U u{.y=u.y};return 0;}",
   "int main(){using I=int;int x=3;int* p=&x;x.~I();return *p;}",
   "int main(){using I=int;int x=3;int& r=x;x.~I();r=42;return 1;}",
@@ -724,7 +758,7 @@ private def aggregateException : IO Unit := do
   let [record] := p.records | throw (IO.userError "missing aggregate exception")
   let [field] := record.fields | throw (IO.userError "missing exception field")
   let [.attempt (.block [.eval (.cleanup _ (.raise i (some (.cast c "NoOp"
-          (.construct t "{}@aggregate" [.lit _ 42])))))])
+          (.aggregate t .braces [.lit _ 42])))))])
         [(some x, _), (some e, .block [.ret (some (.cast _ "LValueToRValue"
           (.member _ (.var receiver id) member)))]), (none, _)]] ← body p
     | throw (IO.userError "exception aggregate, cleanup boundary or handler order")
@@ -807,6 +841,9 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("int main(){int n=2;int* a=new int[n](1,2);delete[] a;}", "parenthesized new[] initializer"),
+  ("struct D{int n;};struct E{int n;const D& d=D{n};};int main(){E e(42);}",
+    "unsupported extension of temporary lifetime"),
   (resultHolder ++ "int main(){int n=42;R x=(0,R{D{&n}});return n;}",
     "ambiguous lifetime extension of aggregate result"),
   ("union U{int x=1;};int main(){}", "union requires named int"),
@@ -957,6 +994,7 @@ def main : IO Unit := do
   conversions
   lifetime
   extensionPlans
+  parenPlans
   resultPlans
   selectionPlans
   recordMethods
@@ -985,4 +1023,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 29 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 30 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

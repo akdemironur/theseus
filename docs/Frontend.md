@@ -56,7 +56,7 @@ branch can register a cleanup. See the [mixed argument test](../tests/extended_m
 
 For an automatic aggregate result or a local reference the frontend follows
 [typed initialization paths](../Theseus/Binding.lean). A by-value slot
-continues the result path. A reference slot starts a glvalue path.
+continues the result path. A braced reference slot starts a glvalue path.
 The latter can reach a materialization through a non-reference member
 or built-in array subscript. The field's declaration identity matters
 because looking only at the expression type erases reference qualification.
@@ -65,8 +65,31 @@ an ordinary call and a reference field access stop the search. If Clang
 gave no owner and a full-expression duration, the path can supply the
 missing extension. See [D41](../DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime).
 A conflicting owner or ambiguous class prvalue comma receives a diagnostic.
-Reference-bearing defaults and parenthesized aggregate initialization
-are outside this rule.
+A reference member initialized from a temporary by a default member
+initializer remains excluded. See [CWG 2669](https://cplusplus.github.io/CWG/issues/2669.html).
+
+## When are parentheses aggregate initialization?
+
+Clang supplies `CXXParenListInitExpr` when aggregate initialization
+applies. `CXXConstructExpr` still names a selected constructor.
+For class aggregates, `Expr.aggregate` distinguishes braces from
+parentheses. Explicit elements include Clang's conversions, so a
+narrowing conversion allowed with parentheses survives translation.
+The same-type list shortcut applies only to braces. A direct reference
+element of a parenthesized class keeps its argument temporary only
+through the full-expression, even if a reference extends the outer
+result. A by-value element can itself be braced and extend a separate
+temporary. [The binding rules](../Theseus/Binding.lean) follow the
+actual sequence of fields.
+
+For local arrays the compiler supplies the completed extent, including
+for `int a[](40, 2)`. `array_filler` contains the implicit initializer
+first, followed by the explicit prefix. A complete list can instead
+use ordinary children. Both spellings lower to the existing ordered
+array nodes. We use the [CWG 2708 correction](https://cplusplus.github.io/CWG/issues/2708.html)
+to N4861 [dcl.init]/14. A nonempty parenthesized initializer on
+`new[]` is excluded here. Its runtime bound needs a separate check
+before any initializer effects.
 
 A local reference starts in the glvalue context. The two value operands
 of a glvalue conditional can both have a qualifying path. The machine
@@ -109,7 +132,11 @@ these wrappers and the right operand of a comma expression. Independent
 temporaries and constructor locals retain their own initialization rules.
 
 For an aggregate, explicit elements run in the caller's scope. The
-record stores the remaining member initializers by prefix length. They
+record stores the remaining member initializers by form and prefix
+length. After the first defaulted member, Clang can place an implicit
+value-initializing constructor at the declarator's source location.
+Parentheses cannot contain designators. Braces still require evidence
+that every later element was omitted. They
 run with the new object as `this`, sharing the caller's full-expression.
 This preserves earlier member values in `E e{41, e.n + 1}` and keeps
 temporaries in a default member initializer alive through the last

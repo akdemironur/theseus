@@ -105,7 +105,6 @@ inductive Instr where
   | fillTail (i : Info) (a : Addr) (start : Nat) (elem : Ty)
   | copyBegin (i : Info) (p : Param) (ctor : Option String)
   | copyNext (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
-  | aggregate (i : Info) (args : List Expr)
   | startRows (i : Info) (a : Addr) (n : Nat) (init : Option (List Expr × Option Expr))
   | startArray (i : Info) (dynamic : Bool) (items : List Expr) (fill : Option Expr)
   | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
@@ -406,8 +405,7 @@ def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   args.map (fun a => .eval a.1) ++ [.invoke i name (args.map Prod.snd)]
 
 def ctorCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
-  if name == "{}@aggregate" then [.aggregate i (args.map Prod.fst)]
-  else if args.isEmpty && name == "zero" then [.valueConstruct i ""]
+  if args.isEmpty && name == "zero" then [.valueConstruct i ""]
   else if args.isEmpty && name.startsWith "zero:" then [.valueConstruct i (name.drop 5).toString]
   else args.map (fun a => .eval a.1) ++ [.construct i name (args.map Prod.snd)]
 
@@ -608,6 +606,9 @@ def scalarItems (i : Info) (a : Addr) (ty : Ty) : Nat → List Expr → Code →
   | n, x :: xs, k => .eval x :: .storeItem x.info {a with index := n} ::
       scalarItems i a ty (n+1) xs k
 
+/-- The name and the initializing loop use the same storage. For a scalar
+    array no cell is live yet. Rows and class arrays start with an empty
+    completion prefix and are bound to their reserved block. -/
 def scalarReservation (m : Memory) (x : Param) : Checked (Memory × Addr) := do
   let m ← defaultLocal m x
   let .loc a ← m.lookup x.id | throw (.unsupported "missing local array")
@@ -884,26 +885,6 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
       | [src] => return .live next rest (← m.copyRecord r.fields obj src)
       | _ => throw (.unsupported "implicit constructor arguments")
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m setup
-
-/-- Explicit aggregate initializers refer to the caller's implicit object.
-    Default member initializers instead run with the new receiver. -/
-def aggregateObject (p : Program) (i : Info) (xs : List Expr)
-    (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let .record name := i.ty | throw (.unsupported "aggregate result type")
-    let some r := p.records.find? (·.name == name) | throw (.unsupported "missing aggregate")
-    if xs.length > r.fields.length then throw (.unsupported "excess aggregate initializers")
-    let site := constructionSite k
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
-      (← inheritedZero m site) (← recordDestination m site)
-    let setup ← rowSetup i obj r.fields m
-    let fields := (r.fields.zip xs).map fun (f, e) => Instr.evalField (some obj) f e
-    let defaults ← if xs.length < r.fields.length then do
-      let some tail := r.aggregateTails.lookup xs.length
-        | throw (.unsupported "missing aggregate default initializers")
-      pure [Instr.defaults i obj tail]
-    else pure []
-    return .live (setup ++ fields ++ defaults ++ .register (r.dtor.getD "") obj :: k) vs m
 
 /-- [intro.execution]/3.5. A default member initializer used in an
     aggregate shares the caller's full-expression. Shadow only the receiver,

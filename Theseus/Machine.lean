@@ -61,7 +61,7 @@ def execStmt (program : Program) (s : Stmt) (k : Code) (vs : Stack) (m : Memory)
   | .brk => ("brk", .live (unwind .brk k) vs m)
   | .cont => ("cont", .live (unwind .cont k) vs m)
 
-def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
+def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match e with
   | .lit i n => ("lit", .live k (literal i n :: vs) m)
   | .fpLit i decimal => ("fpLit", readFloat i decimal k vs m)
@@ -84,6 +84,7 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
   | .member i a f => ("member", .live (.eval a :: .field i f :: k) vs m)
+  | .aggregate i form xs => ("aggregate", assembleAggregate i form xs k vs (aggregateSite p i k m))
   | .construct i f args => ("construct", .live (ctorCode i f args.zipIdx ++ k) vs m)
   | .raise i (some e) => ("raise", .live (.eval e :: .throwValue i e.info.ty :: k) vs m)
   | .raise _ none => ("rethrow", rethrow k vs m)
@@ -105,7 +106,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .rangeNext _ _ _ _ _ 0 => ("rangeDone", .live k vs m)
   | .rangeNext i x b arr index (n+1) => ("rangeItem", rangeItem i x b arr index n k vs m)
   | .exec s => execStmt p s k vs m
-  | .eval e => evalExpr e k vs m
+  | .eval e => evalExpr p e k vs m
   | .barrier => ("barrier", .live k vs m)
   | .throwValue i ty => ("throwValue", throwException i ty k vs m)
   | .propagate ex =>
@@ -176,7 +177,6 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     ("copyScalar", copyScalar i dst src j (.copyNext i dst src (j+1) n none :: k) vs m)
   | .copyNext i dst src j (n+1) (some ctor) =>
     ("copyClass", copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
-  | .aggregate i xs => ("aggregate", aggregateObject p i xs k vs m)
   | .startArray i dyn xs fill => ("startArray", startArray p i dyn xs fill k vs m)
   | .startRows i a n none =>
     ("defaultRows", .live (.buildRows i a 0 n :: .arrayNext i (.loc a) 0 [] none :: k) vs m)
@@ -401,6 +401,7 @@ private theorem dispatch_sound :
   case eval e =>
     cases e
     case raise val => cases val <;> constructor!
+    case aggregate => exact .aggregate (aggregateInit_iff.mpr rfl)
     case unionRead => exact .unionRead (unionLoad_iff.mpr rfl)
     case place => exact .place (Memory.scalarTransition_iff.mpr rfl)
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
@@ -461,6 +462,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   cases h
   case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
+  case aggregate h => cases aggregateInit_iff.mp h; exact ⟨_, rfl⟩
   case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
   case markExtension h => cases markExtension_iff.mp h; exact ⟨_, rfl⟩
   case commitReference h => cases commitReference_iff.mp h; exact ⟨_, rfl⟩

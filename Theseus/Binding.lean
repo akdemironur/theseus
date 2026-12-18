@@ -1,3 +1,5 @@
+import Theseus.Syntax
+
 namespace Theseus.Binding
 
 /-- At a class or array destination we follow the result object. At a
@@ -12,6 +14,14 @@ inductive Site where
 inductive Edge where
   | value | refField | project | indexBase | decay | materialize | barrier
   deriving DecidableEq
+
+/-- N4861 [class.temporary]/6.10 excludes the direct reference element
+    of an aggregate initialized by a parenthesized expression-list. -/
+def element (form : AggregateForm) (isRef : Bool) : Edge :=
+  if isRef then match form with
+    | .braces => .refField
+    | .parens => .barrier
+  else .value
 
 /-- N4861 [dcl.init]/17.6.1, [dcl.init.aggr] and [class.temporary]/6.
     There is no rule crossing a reference field *access*. Initializing a
@@ -58,6 +68,23 @@ theorem barrier (s t : Site) (pre post : List Edge) :
   cases pre.foldl advance (some s) with
   | none => simp [advance, stopped]
   | some x => cases x <;> simp [advance, stopped]
+
+theorem paren_reference (s t : Site) (pre post : List Edge) :
+    ¬Path s (pre ++ element .parens true :: post) t :=
+  barrier s t pre post
+
+theorem brace_reference :
+    Path .result (element .braces true :: es) t ↔ Path .reference es t := by
+  rw [path_iff, path_iff]
+  rfl
+
+/-- The exception applies to the reference element of the class being
+    initialized. It does not propagate into a braced by-value subobject. -/
+theorem nested_braces (outer : AggregateForm) :
+    Path .result (element outer false :: element .braces true :: es) t ↔
+      Path .reference es t := by
+  rw [path_iff, path_iff]
+  rfl
 
 /-- Exactly the paths reaching a reference may upgrade a materialization.
     The object's own initializer then starts another result path. -/

@@ -190,3 +190,24 @@ example (v : Value) : Step program .fixed
     (.live [.saveCall nestedTree 0 [.parent 0 intInfo (.convert "LValueToRValue")] []] [v] mem)
     (.live [.cast intInfo "LValueToRValue", .saveCall nestedTree 0 [] [(0, v)]] [v] mem) :=
   .saveCall (.result (.convert rfl))
+
+-- Parenthesized aggregates admit no permutation, even with side effects.
+private def orderedPair := State.live [.eval (.aggregate recordInfo .parens [post, post])] [] mem
+#guard choiceArity program orderedPair == 0
+#guard (successors program 0 orderedPair).2
+#guard (successors program 0 orderedPair).1.length == 1
+
+-- Malformed typed inputs must not silently skip an omitted field or run
+-- a default from a different form. The ordinary frontend supplies both.
+private def wrongSuffix (form : AggregateForm) : Bool :=
+  let a : Param := ⟨"x", .int, false⟩
+  let b : Param := ⟨"y", .int, false⟩
+  let r : Record := { name := "C", fields := [a, b], aggregateTails := [((.braces, 1), [(a, post)])] }
+  let site : AggregateSite := ⟨r, .unit, [], mem⟩
+  match assembleAggregate recordInfo form [post] [] [] (.ok site) with
+  | .final (.fault (.unsupported msg)) =>
+    msg.endsWith (if form == .braces then "incorrect aggregate default fields"
+      else "missing aggregate default initializers")
+  | _ => false
+#guard wrongSuffix .braces
+#guard wrongSuffix .parens

@@ -24,6 +24,8 @@ lake build
 .lake/build/bin/theseus examples/replacement.cpp  # ok 42
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
+.lake/build/bin/theseus examples/paren_array.cpp  # ok 42
+.lake/build/bin/theseus examples/paren_aggregate.cpp # ok 42
 .lake/build/bin/theseus examples/recursive_lifetime.cpp # ok 42
 .lake/build/bin/theseus examples/selected_lifetime.cpp  # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
@@ -121,6 +123,11 @@ observations reached so far. An absent result then proves nothing.
 | `--nodes N` | 500000 | States visited across the search, including initial and final states |
 | `--arity N` | 6 | Movable arguments or stages across call chains. The CLI accepts 0 through 7. |
 
+The [parenthesized aggregate](tests/paren_order.cpp) uses the same
+increments in declaration order. Its complete set is just `1` even
+at `--arity 0`. The [constructor control](tests/paren_ctor.cpp)
+admits both argument orders. See the [C++20 rules and the array defect resolution](DESIGN.md#does-a-parenthesized-aggregate-use-constructor-argument-order).
+
 The last two options require `--all`. A call beyond the arity limit
 keeps its fixed schedule and marks the search incomplete. `--trace`
 is for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
@@ -160,10 +167,10 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all eighteen checks with
+and a fixed reproducer keep the original flags. Run all twenty-two checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
@@ -174,7 +181,9 @@ more strict controls for [named destruction order and array failure](DISAGREEMEN
 [Explicit and conditional aggregate results](DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime)
 give opposite compiler disagreements. [D44 and D45](DISAGREEMENTS.md#d44--a-reversed-array-subscript-followed-by-member-access)
 compare subscripting a temporary array with pointer arithmetic and
-indirection. The passing suite lists the strict checks as ignored.
+indirection. The [parenthesized aggregate reductions](DISAGREEMENTS.md#d46--an-omitted-class-element-in-a-parenthesized-aggregate)
+cover omitted class elements, cleanup boundaries and braced subobjects.
+The passing suite lists the strict checks as ignored.
 Strict tests keep the language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.
 The row cleanup campaign can expose an abnormal exit in GCC's optimized

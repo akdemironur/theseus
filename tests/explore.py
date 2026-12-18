@@ -50,6 +50,15 @@ def main():
     report("examples/prvalue_argument.cpp", {42})
     report("tests/prvalue_result.cpp", {42})
     report("tests/prvalue_conditional.cpp", {42})
+    report("examples/paren_aggregate.cpp", {42}, "--arity", "0")
+    report("examples/paren_array.cpp", {42}, "--arity", "0")
+    report("tests/paren_order.cpp", {1}, "--arity", "0")
+    report("tests/paren_ctor.cpp", {1, 10})
+    report("tests/paren_ctor.cpp", {1}, "--arity", "0", cutoff="arity")
+    for name in ["defaults", "failure", "dmi", "value", "nested", "nested_array"]:
+        report(f"tests/paren_{name}.cpp", {42}, "--arity", "0")
+    assert run(0, "--all", "tests/paren_dangling.cpp") == [
+        "complete", "ub tests/paren_dangling.cpp:5:12: object outside its lifetime"]
     report("examples/recursive_lifetime.cpp", {42})
     report("tests/extended_array.cpp", {42})
     report("tests/extended_members.cpp", {42})

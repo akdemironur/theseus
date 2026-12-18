@@ -1550,3 +1550,120 @@ extension and the latter requires immediate cleanup.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact gcc_reversed_subscript gcc_zero_offset_temporary --nocapture
 ```
+
+## D46 · An omitted class element in a parenthesized aggregate
+
+In [the reduction](tests/paren_value.cpp), `Box` has an integer and a
+`Leaf`. A temporary created while initializing `Leaf::y` sets the earlier
+member `x` to 42 on destruction. The next member `z` reads `x`.
+The return expression reads `box.leaf.z` while the box is alive.
+
+| Initializer | Theseus | GCC 15.2.0 | Clang 22.1.2 |
+| --- | ---: | ---: | ---: |
+| `Box box(1)` | 42 | 0 | 42 |
+| `Box box(1, Leaf())` | 42 | 42 | 42 |
+| `Box box(1)` with `Leaf() = default` in the class | 42 | 42 | 42 |
+| `Box box{1}` | 0 | 0 | 42 |
+
+D46–D48 are hand reductions on x86-64 Linux, with no random seed.
+The flags were `-std=c++20 -pedantic-errors -ffp-contract=off` at
+`-O0` and `-O2`. Both optimization levels gave the same results.
+The pre-extension interpreter at `39ad049` rejected the parenthesized
+initializers. The fixed and complete Lean results now agree in each case.
+
+The omitted member has no default member initializer. N4861
+[[dcl.init]/17.6.2.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.2.2)
+requires value-initialization. Under
+[[dcl.init]/8.1.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#8.1.2)
+the nontrivial implicit default constructor runs after zero-initialization.
+It performs the same initializations as an empty user-written constructor
+under [[class.default.ctor]](https://timsong-cpp.github.io/cppwp/n4861/class.default.ctor).
+Each member initialization has its own full-expression in that constructor
+under [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init)
+and [[intro.execution]/5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#5).
+The destructor therefore runs before `z` is initialized. GCC's original
+tree shows a single cleanup point enclosing both assignments. This
+appears to be a GCC conformance defect. The explicit spelling and
+defaulted-constructor controls narrow it to the implicit case.
+
+In the braced control [[dcl.init.aggr]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#5)
+copy-initializes the omitted aggregate from an empty list. Its defaults
+share a full-expression. This reproduces [D28](#d28--a-default-member-initializer-destroyed-a-temporary-too-early)
+in Clang. [A direct parenthesized default](tests/paren_dmi.cpp) also
+reproduces D28. There the defaults belong directly to the outer aggregate.
+GCC and Theseus return 42 and Clang returns 0 for `n - box.y`.
+These cases test different placements of the full-expression boundary.
+
+## D47 · A braced subobject inside a parenthesized aggregate
+
+In [the class reduction](tests/paren_nested.cpp), `Outer o(Inner{D{n}})`
+initializes the sole by-value member of `Outer`. The only reference is
+a member of `Inner`. The destructor of `D` changes the counter from 42
+to 0. The program never reads the reference. Both compilers return 0.
+Their intermediate code destroys `D` before reading the counter. The
+same happens with `Inner a[1](Inner{D{n}})`. The model returns 42 for
+both. With direct braces `Outer o{{D{n}}}` all three return 42.
+
+The elements in [[dcl.init.aggr]/2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#2)
+are direct bases and direct non-static data members. The exception in
+[[class.temporary]/6.10](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.10)
+applies to reference elements of a class initialized with parentheses.
+Here the outer element is an object. Its own braced initialization
+directly binds the reference, including when a same-type prvalue supplies
+that object under [[dcl.init]/17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1).
+There is no intervening function parameter. The model continues the
+result path through the by-value element and extends `D`. Changing
+`Inner{D{n}}` to `Inner(D{n})` gives 0 everywhere.
+
+This suggests conformance defects in both compilers on this reading.
+The general note about reference binding in [dcl.init] does not spell
+out the nested case. An explicit clarification of the reach of /6.10
+would help. The strict test keeps the direct-element reading.
+
+## D48 · A braced clause in a parenthesized array
+
+[The array reduction](tests/paren_nested_array.cpp) uses
+`Inner a[1]({D{n}})`. Clang and Theseus return 42. GCC returns 0.
+Replacing the bare braced clause with an explicit `Inner` prvalue
+reproduces D47 in both compilers. Direct array braces give 42 everywhere.
+
+This syntax needs a qualification. N4861
+[[dcl.init]/14](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#14)
+requires a single expression for a non-class type. A braced clause is
+not an expression. The specific array rule in
+[[dcl.init]/17.5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.5)
+describes a list of elements. We apply [CWG 2708](https://cplusplus.github.io/CWG/issues/2708.html),
+accepted as a defect resolution in June 2023, to this C++20 case.
+The array has no direct reference member. The element is initialized
+with braces and the materialization lasts for the lifetime of its
+reference member. GCC's result appears inconsistent with that reading.
+This classification assumes the defect resolution.
+
+Run all four strict reductions with the original flags. A mismatch
+remains a test failure and stays outside the passing differential totals.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding --nocapture --test-threads=1
+```
+
+## D49 · A reference bound by an omitted default member initializer
+
+This unseeded control uses the D46 flags, target and versions.
+
+```cpp
+struct D { int* p; ~D() { *p = 0; } };
+struct E { int* p; const D& d = D{p}; };
+int main() { int n = 42; E x(&n); return n; }
+```
+
+Clang returned 42 and GCC returned 0 at both optimization levels.
+Clang attached the extension to the field declaration. The open
+[CWG issue 2669](https://cplusplus.github.io/CWG/issues/2669.html)
+discusses this specific distinction between a supplied reference element
+and a default member initializer. See N4861
+[[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init)
+and [[class.temporary]/6.10](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.10).
+We classify this as a wording question. The [frontend test](tests/frontend.lean)
+requires a located exclusion for a default that binds such a temporary.
+A reference default that aliases an earlier live field has no such
+materialization and remains covered.

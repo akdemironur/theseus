@@ -1,4 +1,5 @@
 import Theseus.ArrayDeclaration
+import Theseus.Aggregate
 import Theseus.Exceptions
 import Theseus.CallChains
 import Theseus.Unions
@@ -219,6 +220,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval e :: .free i arr :: k) vs m)
   | member : Step p mode (.live (.eval (.member i e f) :: k) vs m)
       (.live (.eval e :: .field i f :: k) vs m)
+  | aggregate : AggregateInit i form xs k vs (aggregateSite p i k m) t →
+      Step p mode (.live (.eval (.aggregate i form xs) :: k) vs m) t
   | construct : Step p mode (.live (.eval (.construct i f args) :: k) vs m)
       (.live (ctorCode i f args.zipIdx ++ k) vs m)
   | extended : Step p mode (.live (.eval (.extended i e) :: k) vs m)
@@ -318,7 +321,6 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live k vs (m.markLive dst))
   | copyClassDone : Step p mode (.live (.copyNext i dst src j 0 (some ctor) :: k) vs m)
       (.live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
-  | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
   | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
       (Theseus.startArray p i dyn xs fill k vs m)
   | defaultRows : Step p mode (.live (.startRows i a n none :: k) vs m)

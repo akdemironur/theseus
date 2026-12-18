@@ -467,6 +467,52 @@ on translation. The proof covers neither reinterpretation of bytes nor
 old pointers across a member change. [Memory invariants](docs/Memory.md#which-union-member-can-be-read)
 give the precise statements.
 
+## Does a parenthesized aggregate use constructor argument order?
+
+No. N4861 [[dcl.init]/17.6.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.2)
+first tries constructors. When no constructor is viable and the
+aggregate rule applies, each element's initialization is sequenced
+before the next one. The [aggregate](tests/paren_order.cpp) therefore
+has one result. The [constructor](tests/paren_ctor.cpp) permits two.
+Following [BRiCk](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-brick/README.md)
+and [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md),
+the translator retains the typed conversions and selected constructor.
+A separate aggregate node preserves its source form. Both kinds of
+aggregate have an ordered prefix. Their implicit tails can differ even
+for the same class and prefix length. [D46](DISAGREEMENTS.md#d46--an-omitted-class-element-in-a-parenthesized-aggregate)
+makes that difference observable.
+
+As in the [construction model](https://gallium.inria.fr/~tramanan/cxx/),
+each direct base or field has a destination before its initializer
+runs. [Elements](Theseus/Aggregate.lean) consumes a field and a clause
+together. The executable code instead zips the two lists. `elements_iff`
+proves equivalence including the bound, and `Elements.count` rules out
+loss or duplication in the scheduled prefix. `AggregateInit` requires the
+suffix to name exactly the remaining fields in order. `aggregateInit_iff`
+also covers malformed plans and errors from the shared reservation
+primitive. `aggregate_successors` proves there is a single successor
+at this point for every arity budget. Calls inside each element retain
+their own choices. As with [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+the execution proof depends on the abstract operations. It cannot
+verify Clang's overload resolution or the origin of a default expression.
+
+Under [[class.temporary]/6.10](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.10)
+a directly supplied parenthesized reference element stops extension.
+The exception is local to that class. `Binding.paren_reference` excludes
+every suffix after this edge. `Binding.nested_braces` retains a path
+through a by-value field to a braced reference in the next object.
+See [D47–D49](DISAGREEMENTS.md#d47--a-braced-subobject-inside-a-parenthesized-aggregate)
+for the interpretation and an unresolved default-member case.
+
+The array rule in [[dcl.init]/17.5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.5)
+specifies a copy-initialized prefix and value-initialized remainder.
+We explicitly apply [CWG 2708](https://cplusplus.github.io/CWG/issues/2708.html)
+as a C++20 defect resolution. It removes the conflicting single-expression
+restriction on arrays in N4861 /14. The reader still requires a typed
+array initializer and uses the same independent local declaration rules
+for both forms.
+
 ## When is an automatic array element usable?
 
 [Ramananandro, Dos Reis and Leroy, §3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)

@@ -16,6 +16,7 @@ EXAMPLES = {
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
+    "paren_aggregate": 42, "paren_array": 42,
     "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
     "argument_conversion": 6, "standard_array": 42, "publication": 42,
     "whole_array_equality": 0, "argument_order": 1, "nested_calls": 27, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -152,6 +153,15 @@ def main():
     # Seven pending declarations in each of the two recursive functions.
     assert reentry.stderr.count("rule initLocal\n") == 7 + 7
     check("tests/inplace_loop.cpp", 0, "ok 42")
+    for name in ["paren_order", "paren_ctor"]:
+        check(f"tests/{name}.cpp", 0, "ok 1")
+    for name in ["paren_defaults", "paren_failure", "paren_dmi", "paren_value"]:
+        check(f"tests/{name}.cpp", 0, "ok 42")
+    for name in ["paren_nested", "paren_nested_array"]:
+        ref = check(f"tests/{name}.cpp", 0, "ok 42", "--trace")
+        assert ref.stderr.count("rule markExtension\n") == 1
+    short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
+    assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
     check("tests/inplace_aggregate.cpp", 0, "ok 42")
     check("tests/inplace_temporary.cpp", 0, "ok 42")
     # The scalar is initialized before full-expression cleanup (D26).

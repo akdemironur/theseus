@@ -45,8 +45,8 @@ private def programWith (stmts : List Stmt) (records : List Record := []) : Prog
 def nestedMember : Program :=
   let leaf := objInfo "Leaf"
   let owner := objInfo "Owner"
-  let inner := Expr.construct leaf "{}@aggregate" [literal 42]
-  let outer := Expr.construct owner "{}@aggregate" [inner]
+  let inner := Expr.aggregate leaf .braces [literal 42]
+  let outer := Expr.aggregate owner .braces [inner]
   let part := Expr.member {leaf with cat := .lvalue} (.var {owner with cat := .lvalue} "o") "part"
   programWith [
     .decl ⟨"o", owner.ty, false⟩ outer,
@@ -87,7 +87,7 @@ def virtualProgram : Program :=
   let b := objInfo "Base"
   let d := objInfo "Derived"
   let recv : Param := ⟨"this", .ptr d.ty, false⟩
-  let make := Expr.construct d "{}@aggregate" [.construct b "" []]
+  let make := Expr.aggregate d .braces [.construct b "" []]
   let loc := Expr.var {d with cat := .lvalue} "obj"
   let base := Expr.baseCast {b with cat := .lvalue} [("Base", false)] loc
   let ptr := Expr.unary {b with ty := .ptr b.ty} "&" false base
@@ -186,11 +186,11 @@ private def failedArrayProgram (matrix : Bool) : Program :=
   let dtor : Func := ⟨"D", [recv], .void, .eval (.unary locInfo "++" false target), true⟩
   let ctor : Func := ⟨"C", [recv, ⟨"x", .int, true⟩], .void, .seq [
     .fieldInit ref (var "x"), .eval (.raise {intInfo with ty := .void} (some (literal 1)))], false⟩
-  let good := Expr.construct leaf "{}@aggregate" [var "count"]
+  let good := Expr.aggregate leaf .braces [var "count"]
   let last := Expr.recordArray arr [good, .construct leaf "C" [var "count"]] none
   let list := if matrix then Expr.recordArray {arr with ty := .array arr.ty 2}
       [.recordArray arr [good, good] none, last] none else last
-  let build := Expr.construct owner "{}@aggregate" [list]
+  let build := Expr.aggregate owner .braces [list]
   let prog := programWith [
     .decl ⟨"count", .int, false⟩ (literal (if matrix then 39 else 41)),
     .attempt (.block [.decl ⟨"obj", owner.ty, false⟩ build])
@@ -227,7 +227,7 @@ def copiedArray : Program :=
   let fetch := fun (id : String) => Expr.cast intInfo "LValueToRValue" (item id)
   let copy : Func := ⟨"copy", [⟨"this", .ptr owner.ty, false⟩, ⟨"src", owner.ty, true⟩],
     .void, .arrayCopy intInfo field (access "src") none, false⟩
-  let make := Expr.construct owner "{}@aggregate" [.initList arr [literal 0, literal 20]]
+  let make := Expr.aggregate owner .braces [.initList arr [literal 0, literal 20]]
   let prog := programWith [
     .decl ⟨"x", owner.ty, false⟩ make,
     .decl ⟨"y", owner.ty, false⟩ (.construct owner "copy" [.var {owner with cat := .lvalue} "x"]),
@@ -282,7 +282,7 @@ def matrix : Program :=
   let get := fun (r : Int) (j : Int) => Expr.cast intInfo "LValueToRValue" (atCell (atRow r) j)
   let init := Expr.recordArray arr [.initList row [literal 20], .initList row [literal 21]] none
   programWith [
-    .decl ⟨"m", owner.ty, false⟩ (.construct owner "{}@aggregate" [init]),
+    .decl ⟨"m", owner.ty, false⟩ (.aggregate owner .braces [init]),
     .decl ⟨"r", row.ty, true⟩ (atRow 1),
     .eval (.unary locInfo "++" false (atCell (.var row "r") 0)),
     .ret (some (add (get 0 0) (add (get 1 0) (get 0 1))))] [{ name := "M", fields := [field] }]
@@ -374,7 +374,7 @@ def scalarCleanup : Program :=
   let target := Expr.unary locInfo "*" false (.cast ptr "LValueToRValue" field)
   let dtor : Func := ⟨"D", [⟨"this", recv.ty, false⟩], .void,
     .eval (.binary locInfo "+=" target (literal 2)), true⟩
-  let tmp := Expr.construct guard "{}@aggregate" [.unary ptr "&" false (var "x")]
+  let tmp := Expr.aggregate guard .braces [.unary ptr "&" false (var "x")]
   let init := Expr.cleanup intInfo (.binary intInfo "," tmp (literal 40))
   let p := programWith [.decl ⟨"x", .int, false⟩ init, .ret (some (read "x"))]
     [{ name := "Guard", fields := [⟨"p", ptr.ty, false⟩], dtor := some "D" }]
@@ -395,8 +395,8 @@ def nestedDestination : Program :=
   let saved := Expr.cast ptr "LValueToRValue" (.member {ptr with cat := .lvalue} obj "saved")
   let through := Expr.unary {pair with cat := .lvalue} "*" false saved
   let first := Expr.cast intInfo "LValueToRValue" (.member locInfo cell "a")
-  let inner := Expr.construct pair "{}@aggregate" [literal 40, add first (literal 2)]
-  let outer := Expr.construct box "{}@aggregate" [.unary ptr "&" false cell, inner]
+  let inner := Expr.aggregate pair .braces [literal 40, add first (literal 2)]
+  let outer := Expr.aggregate box .braces [.unary ptr "&" false cell, inner]
   programWith [.decl ⟨"x", box.ty, false⟩ outer,
     .ret (some (.cast intInfo "LValueToRValue" (.member locInfo through "b")))] [
       { name := "Pair", fields := [⟨"a", .int, false⟩, ⟨"b", .int, false⟩] },
@@ -471,8 +471,8 @@ def retainedAddress : Program :=
       (.cond intInfo equal (literal 42) (literal 1))), true⟩
   let d := Expr.var {owner with cat := .lvalue} "d"
   let b := Expr.member {buffer with cat := .lvalue} d "b"
-  let first := Expr.construct observer "{}@aggregate" [.unary ptr "&" false b, var "n"]
-  let init := Expr.construct owner "{}@aggregate" [first, .construct buffer "" []]
+  let first := Expr.aggregate observer .braces [.unary ptr "&" false b, var "n"]
+  let init := Expr.aggregate owner .braces [first, .construct buffer "" []]
   let p := programWith [.decl ⟨"n", .int, false⟩ (literal 0),
     .block [.decl ⟨"d", owner.ty, false⟩ init], .ret (some (read "n"))] [
       { name := "B", fields := [] },
@@ -531,7 +531,7 @@ def classRethrow : Program :=
   let unit := {intInfo with ty := Ty.void}
   let field := fun id => Expr.member locInfo (.var {e with cat := .lvalue} id) "n"
   let readField := fun id => Expr.cast intInfo "LValueToRValue" (field id)
-  let make := Expr.construct e "{}@aggregate" [literal 41]
+  let make := Expr.aggregate e .braces [literal 41]
   let inner := Stmt.attempt (.block [.eval (.cleanup unit (.raise unit (some make)))])
     [(some ⟨"x", e.ty, true⟩, .block [
       .eval (.binary locInfo "=" (field "x") (add (readField "x") (literal 1))),
@@ -549,7 +549,7 @@ theorem classRethrow42 : OutcomeOf classRethrow (.normal 42) :=
 def exceptionReturn : Program :=
   let e := objInfo "E"
   let unit := {intInfo with ty := Ty.void}
-  let make := Expr.construct e "{}@aggregate" []
+  let make := Expr.aggregate e .braces []
   let inner := Stmt.attempt (.block [.eval (.cleanup unit (.raise unit (some make)))])
     [(none, .block [.ret (some (literal 1))])]
   let p := programWith [.attempt (.block [inner])
@@ -660,7 +660,7 @@ def recursiveBinding (direct : Bool) : Program :=
   let id : Func := ⟨"id", [⟨"x", .int, true⟩], .int, .ret (some (var "x")), false⟩
   let field := if direct then Expr.extended locInfo (literal 42)
     else .call locInfo "id" [.cast locInfo "MaterializeTemporaryExpr" (literal 42)]
-  let make := Expr.construct r "{}@aggregate" [field]
+  let make := Expr.aggregate r .braces [field]
   let p := programWith [
     .decl ⟨"r", r.ty, true⟩ (.cleanup ref (.extended ref make)),
     .ret (some (.cast intInfo "LValueToRValue" (.member locInfo (.var ref "r") "value")))]
@@ -681,7 +681,7 @@ theorem expiredArgument : OutcomeOf (recursiveBinding false)
 def prvalueResult (test : Int) : Program :=
   let r := objInfo "R"
   let make := fun n => Expr.cast r "NoOp"
-    (.construct r "{}@aggregate" [.extended locInfo (literal n)])
+    (.aggregate r .braces [.extended locInfo (literal n)])
   let name := Expr.var {r with cat := .lvalue} "x"
   programWith [
     .decl ⟨"x", r.ty, false⟩ (.cleanup r (.cond r (literal test) (make 42) (make 7))),
@@ -719,6 +719,43 @@ theorem selectedReference_live :
 set_option maxRecDepth 16384 in
 theorem selectedReference_expired : OutcomeOf (selectedReference 0)
     (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
+/-- A direct parenthesized reference element has a shorter lifetime
+    than its enclosing result even when the outer reference extends it. -/
+def parenReference : Program :=
+  let r := objInfo "R"
+  let ref := {r with cat := .lvalue}
+  let field := Expr.cast locInfo "MaterializeTemporaryExpr" (literal 42)
+  let make := Expr.aggregate r .parens [field]
+  programWith [
+    .decl ⟨"r", r.ty, true⟩ (.cleanup ref (.extended ref make)),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo (.var ref "r") "value")))]
+    [{ name := "R", fields := [⟨"value", .int, true⟩] }]
+
+set_option maxRecDepth 16384 in
+theorem parenReference_expired : OutcomeOf parenReference
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
+/-- The second initializer reads a completed first field. The form
+    selects the value-initialized suffix even with a braced entry present. -/
+def parenFields : Program :=
+  let i := objInfo "R"
+  let loc := {i with cat := .lvalue}
+  let field := fun name => Expr.cast intInfo "LValueToRValue" (.member locInfo (.var loc "r") name)
+  let x : Param := ⟨"x", .int, false⟩
+  let y : Param := ⟨"y", .int, false⟩
+  let z : Param := ⟨"z", .int, false⟩
+  let init := Expr.aggregate i .parens [literal 40, add (field "x") (literal 2)]
+  programWith [
+    .decl ⟨"r", i.ty, false⟩ init,
+    .ret (some (add (field "y") (field "z")))]
+    [{ name := "R", fields := [x, y, z], aggregateTails :=
+       [((.braces, 2), [(z, literal 0)]), ((.parens, 2), [(z, literal 0)])] }]
+
+set_option maxRecDepth 16384 in
+theorem parenFields42 : OutcomeOf parenFields (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
 end Theseus.Examples
