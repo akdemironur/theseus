@@ -145,6 +145,12 @@ throwing sum, the division can fault before the handler runs. UB is
 reachable, so neither division example is a native oracle. See the
 [fragment, proofs and limits](docs/Evaluation.md).
 
+[Lifetime tracing](examples/lifetime_trace.cpp) checks the exact sequence
+of five events when the second constructor throws. The fixed run returns
+42. At 500,000 nodes the search still has pending branches. This is a
+witness for the trace, with no exclusion claim. The [generated tests](fuzz/README.md#lifetime-observations)
+also distinguish successive generations at one slot.
+
 A complete report (exit 0) lists each distinct result, including any
 `ub`, `terminate` or `unsupported` reached by the core. Look at every line
 before interpreting the result. A frontend rejection still exits 2.
@@ -225,10 +231,10 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all thirty-two checks with
+and a fixed reproducer keep the original flags. Run all thirty-five checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order local_temporary_throw member_temporary_throw replacement_temporary_throw --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup gcc_row_exact heap_braced_failure clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order local_temporary_throw member_temporary_throw replacement_temporary_throw --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)

@@ -694,6 +694,30 @@ destructor tags and a different constructor. Its second-row failures
 pass. The strict `heap_failed_row` test retains the fixed reduction.
 The same prefix rule applies on both storage durations.
 
+The [braced reduction](tests/heap_braced_failure.cpp) initializes three
+elements and throws from the omitted fourth. N4861
+[except.ctor]/2–3 requires three destructor calls. Both model searches
+completed with just 3. With `-std=c++20`, GCC 15.2 returned 5 at `-O0`
+and 3 at `-O2`. Clang 22.1.2 returned 3 at both levels. Changing only
+the [outer bound to a local variable](tests/heap_runtime_failure.cpp)
+gave 3 in all four configurations. The fixed-bound result at `-O0`
+is consistent with the earlier extra row cleanup. This is a synthetic
+unseeded control for D21, independent of the arithmetic in D70.
+
+For both explicit and omitted local failures at slot four, the new
+[exact check](fuzz/tests/differential/local_arrays.rs) expects three
+entry/completion pairs, entry and failure of slot four, then destruction
+of slots three, two and one. The fixed model and Clang accepted the
+eleven events. GCC rejected the history at both levels. Separate
+counting probes gave 13 events for GCC and 11 for the model and Clang.
+A count alone cannot identify the extra events. These are raw strict
+mismatches. Incomplete model searches cannot exclude other runs.
+Preserve the earlier reports and replay these three additional checks with
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact gcc_row_exact_explicit gcc_row_exact_default heap_braced_failure --nocapture --test-threads=1
+```
+
 ## D22 · Materialization packed an array into one cell
 
 A hand-written reference-binding probe, independent of the random seed,
@@ -2379,3 +2403,26 @@ The [context and result proofs](docs/Evaluation.md) now cover D68 and D69.
 Both load programs have exactly the modeled normal set {1, 2}. Each sum
 with division has exactly the ordinary result 42 and one located UB
 diagnostic. The frontend tests check the grouping and the conversion sites.
+
+## D70 · A checksum could hide a missing destructor
+
+**Validation defect.** The old standalone array log started at 34,
+appended event digits by multiplying by five and adding the next digit,
+then took the remainder modulo 251 with offset zero. The expected word
+`12344321`, the shorter `1234432` and the longer `123443211` all give
+188. An exit byte could therefore hide a missing or repeated final
+destruction. This arithmetic counterexample requires no compiler.
+
+The [new cases](fuzz/tests/differential/trace_check.rs) retain all three
+histories, assert the collision and inject the corresponding event words
+into the same bounded checker as the array fixtures. They also change
+order, kind, slot, generation and events past saturation. The four valid
+controls return 1 and all nine mutations return 0 in Theseus, GCC 15.2
+and Clang 22.1.2 at both levels. These are mutations of data, so the
+native checks never execute a deliberately invalid destructor call.
+[The proof](Theseus/TraceCheck.lean) characterizes acceptance by exact
+word equality. The old generator survives only as an archived D21 replay.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exact_lifetime_histories exact_local_rollback_model --nocapture --test-threads=1
+```

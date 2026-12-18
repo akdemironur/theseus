@@ -64,8 +64,10 @@ for each successfully observed byte and compares the complete model set
 with the independent answers separately. A missing sample, incomplete or
 malformed report, non-byte value, inconsistent fixed run, UB, unsupported
 execution or termination prevents a negative compiler comparison.
-Successful model witnesses survive cutoffs. A timeout or compilation
-failure is not a native exit.
+A valid incomplete report preserves its model witnesses. When only
+the separate fixed execution reached a byte, the diagnostic says so
+explicitly. It never inserts that byte into the exploration report.
+A timeout or compilation failure supplies no native exit.
 
 The runner does not certify C++ coverage. Review the source and its
 callees, translation, target, flags, standard interpretation and
@@ -76,12 +78,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,632 generated programs and 68 fixed cases,
-for 2,700 defined cases and 10,800 native executions. It also checks 204 separate
+A clean default run checks 2,632 generated programs and 90 fixed cases,
+for 2,722 defined cases and 10,888 native executions. It also checks 204 separate
 undefined-behavior diagnostics, twelve termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 141 ordinary Rust
-tests and 76 ignored tests, including the 44 macro checks above.
+and the explicitly invoked compiler reproductions. There are 143 ordinary Rust
+tests and 79 ignored tests, including the 44 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -125,6 +127,8 @@ tests and 76 ignored tests, including the 44 macro checks above.
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
 | `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
 | `standalone_arrays` | 64 | Automatic arrays, temporary references, variable and zero first bounds, default initialization and cleanup after exceptions |
+| `exact_lifetime_histories` | 22 fixed | Thirteen word controls and mutations, six row cases, lifetime repair, a trace example and a runtime-bound control |
+| `exact_local_rollback_model` | 2 fixed, Lean only | Cross-row failure in an explicit or omitted initializer, also checked in strict D21 tests |
 | `standalone_array_diagnostics` | 7 fixed | Lean-only checks for indeterminate cells, bounds, expired rows and invalid deletion |
 | `local_initialization` | 64 | First writes, scalar and pointer aliases, earlier-element reads, inferred bounds, class construction and cleanup |
 | `first_writes` | 64 | First writes and untouched neighbors in scalar and array declarations, empty lists, aliases and shadowing during unwinding |
@@ -202,24 +206,52 @@ The object examples use explicit special
 members and observable destruction on block exit or at the end of a full
 expression [class.copy.ctor], [class.dtor], [class.temporary].
 
-The [lifetime cases](tests/differential/lifetimes.rs) encode construction and
-destruction order in a bounded counter. A member initialized earlier in its
-declaration list must run first even when its constructor appears last in the
-initializer list [class.base.init]. The containing destructor runs before its
-members, which are destroyed in reverse order [class.dtor]. A reference member
-does not own its referent. The array cases use at most three elements and
-distinguish initialization in increasing index order from cleanup in reverse.
-Only the final observation is reduced modulo 251. All intermediate counters
-fit in signed `int`. At seed 20261218 the first 48 draws missed the alias
-and array identity templates. Each 64-draw lifetime run reaches all twelve shapes.
+### Lifetime observations
 
-The [member-array cases](tests/differential/member_arrays.rs) also check
-a later initializer reading an earlier array slot, copies that own separate
-storage, and the selected element copy and move constructors. The owner
-may live on the stack or on the heap. Five throwing shapes vary the failure
-point across the first element, an omitted suffix, an explicit element, a
-following member and an element with its own completed child. The longest
-base-five log fits in a signed integer. Seed 20261218 reaches all 12 shapes.
+The [bounded checker](tests/differential/trace_check.rs) compares every
+recorded event with an expected kind, slot and generation. Fixtures give
+the expected words or construct them from their own declared completion
+prefixes, independently of Lean and compiler output. Entry, completion,
+failure and destruction use codes 0 to 3. A slot is a test label, distinct
+from the generation of a particular attempt. A mismatch is sticky. Extra
+events set overflow without touching the table and a short history fails
+the final length check. See the [acceptance proof](../Theseus/TraceCheck.lean)
+and [instrumentation assumptions](../DESIGN.md#how-can-a-bounded-result-certify-a-lifetime-history).
+
+The [lifetime cases](tests/differential/lifetimes.rs) apply this check
+to ordered arrays (0–2) and failed construction (0–4). Each also checks
+the full arithmetic payload, with no final modulus. In a successful
+two-by-two standalone array, the completion order is 1, 2, 3, 4 and
+the destructor order is 4, 3, 2, 1. When slot four throws, the failed
+attempt follows three completions. Cleanup then visits 3, 2, 1.
+The four-element local initialization case and ordered and failing
+matrix cases use the same checker. A failed matrix copy has distinct
+source and destination slots. The source survives the handler.
+
+The [member-array cases](tests/differential/member_arrays.rs) include
+a later initializer reading an earlier array slot, copies with separate
+storage and selected element copy and move constructors. Shapes 4–11
+observe owner, sibling and nested lifetimes where instrumented. In
+shape 6, default elements have no log argument. The owner checks both
+initialized states and assigns labels, so only destruction order is
+recorded. In 7 and 8, a distinct exception code checks default failure
+separately. The word covers the other elements and their rollback.
+It cannot identify the throwing default element or its entry order.
+A failure inside a nested item instead records the failure directly
+and requires destruction of its completed child before earlier items.
+
+The repair test reuses one slot. Generation one is explicitly destroyed,
+generation two fails, and automatic cleanup sees generation three.
+This records which object the destructor observes. It cannot distinguish
+a stale obligation routed to the new object from legitimate transparent
+replacement if both produce the same events. The obsolete-generation
+mutation checks the recorded tag. Mutations inject event data only.
+No test deliberately calls a destructor on a failed or dead object.
+
+Separate member, base, exception, large-copy and other arithmetic tests
+still check bounded scalar results. An agreement on a scalar alone makes
+no claim of exact history equality. At seed 20261218 the 64-draw member,
+record array and member-array properties reach all twelve shapes each.
 
 The six larger copy shapes include pointer aliases, user-provided copy
 and move constructors, and xvalues that select a const copy. A constructor
@@ -228,8 +260,8 @@ the test counts completed elements and checks their reverse order. The
 source and all stored pointers remain live through each observation.
 
 When construction throws, only completed subobjects are destroyed, in reverse
-order [except.ctor]. The counter records entry to the failing constructor and
-the destruction of each completed sibling. The same rule applies to local
+order [except.ctor]. The partial-construction trace records entry to the
+failing constructor and the destruction of each completed sibling. The same rule applies to local
 objects and dynamic allocations. Rethrowing preserves the exception object
 [expr.throw]. A handler taking `int&` can modify it, while changes to a by-value
 copy leave the original unchanged [except.handle]. The tests also cover a
@@ -244,9 +276,11 @@ run a native executable.
 The [standalone array generator](tests/differential/local_arrays.rs)
 uses two to four rows and covers the special empty dynamic case separately.
 In the passing suite, a local constructor can throw in the first row and
-a heap constructor in the second. The two `gcc_row_cleanup` tests preserve
-the cross-row automatic failures and the destructor-count oracle. D21 in
-[the log](../DISAGREEMENTS.md) gives both replay indices. A separate
+a heap constructor in the second. The [D21 archive](tests/differential/d21.rs)
+preserves the original strict campaign and its historical checksum
+solely for reproducing the discrepancy. The strict `gcc_row_exact` tests
+use event tables on cross-row automatic failures. [D21](../DISAGREEMENTS.md)
+also records the constant and runtime new-expression controls. A separate
 temporary-array shape covers D22.
 
 The [local initialization generator](tests/differential/local_init.rs)
@@ -259,7 +293,9 @@ run only in Lean.
 
 For the original property every case still checks the fixed interpreter
 and all four native results. The two loop shapes (4 and 7) and repeated
-class destruction (15) can exceed 500,000 search nodes. For these shapes,
+class destruction (15) can exceed 500,000 search nodes. They receive
+3,000 fuel because the instrumented shape 15 needs over 2,400 steps
+even on the fixed path. The node budget stays unchanged. For these shapes,
 a partial report must have status 6, the exact `incomplete nodes` header
 and just the expected witness. Any other interruption, missing witness or
 additional outcome fails the check. The harness reports node cutoffs
@@ -601,22 +637,22 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the twenty-four tests that exercise exact sets with
+Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the twenty-four tests
+the default seed and an empty regression directory, these tests
 check 66 evaluation-order cases, 8 argument orders, 41 class replacement orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 70 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
-64 class replacements through references, 65 nested replacements, 54 local initializations
-and 64 first writes. The 1,243 exact
+64 class replacements through references, 65 nested replacements, 54 local initializations,
+64 first writes and one runtime row-bound control. The 1,244 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage

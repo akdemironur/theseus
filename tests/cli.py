@@ -295,6 +295,17 @@ def main():
         assert reject.count("rule catchException") == (2 if name == "array_bound_rethrow" else 1)
     for name in ["heap_omitted_row", "heap_explicit_default", "heap_failed_row"]:
         check(f"tests/{name}.cpp", 0, "ok 42")
+    # Only calls to Trace::push are present. The successful element is
+    # attached before the next attempt. The fifth call occurs during
+    # unwind, before entering the handler, and no arrayDone can occur.
+    history = check("examples/lifetime_trace.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    visible = {"arrayDecl", "arrayItem", "arrayDone", "beginCtor", "attachElement",
+               "call", "throwValue", "catchException", "finish"}
+    assert [name for line in history if (name := line.removeprefix("rule ")) in visible] == [
+        "arrayDecl", "arrayItem", "beginCtor", "call", "call", "attachElement",
+        "arrayItem", "beginCtor", "call", "call", "throwValue", "call",
+        "catchException", "finish",
+    ]
     for name in ["heap_braced_failure", "heap_runtime_failure"]:
         check(f"tests/{name}.cpp", 0, "ok 3")
     suffix = check("tests/heap_suffix_throw.cpp", 0, "ok 42", "--trace").stderr.splitlines()

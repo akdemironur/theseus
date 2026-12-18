@@ -519,6 +519,14 @@ obligation on completion. Only a matching `delete[]` at its start can
 release it. A zero-length dynamic array has no
 dereferenceable elements.
 
+[Exact event tests](../fuzz/README.md#lifetime-observations) check
+instrumented array histories independently of the cleanup plan. The
+[checker proofs](../Theseus/TraceCheck.lean) characterize the word
+emitted so far and the word accepted at the end. These proofs say
+nothing about which cleanup actions the machine actually executes.
+In particular a recorded generation is a test label. The object key
+that authorizes a cleanup request is a separate question.
+
 For an initialized scalar `new[]`, `reserveScalarArray_spec` gives a
 fresh dynamic block under construction with completed prefix zero.
 Each explicit clause writes one cell. `fillScalarTail_dynamic` completes

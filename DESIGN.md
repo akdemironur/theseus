@@ -1366,3 +1366,73 @@ outcomes on hand-built ASTs. The
 [choice tests](tests/Choices.lean) derive both postfix argument outcomes
 from the same call state. The full CLI examples exercise Clang translation
 separately. No theorem asserts equality of a hand-built AST and Clang's output.
+
+### How can a bounded result certify a lifetime history?
+
+The [collision in D70](DISAGREEMENTS.md#d70--a-checksum-could-hide-a-missing-destructor)
+makes equality of final counters inadequate even for four objects. The
+[oracle](fuzz/tests/differential/trace_check.rs) puts an independent
+expected word in the synthetic program. Each emitted event checks one
+row of three integer columns. A mismatch or an event beyond the end
+permanently rejects the history. Acceptance requires the exact length.
+This permits a single bit of output without compressing the event word
+into an integer. Storage is bounded by the fixture, including an unused
+physical row for a logical length of zero.
+
+[TraceCheck](Theseus/TraceCheck.lean) specifies acceptance by equality
+of lists. `finish_feed_iff` characterizes **any** continuation from a
+bounded cursor, including one with an earlier error. `feed_bound` proves
+saturation and exactly when overflow is set. For a source still producing
+events, `clean_iff` gives precisely prefix membership.
+`permanent_rejection_iff` shows that exactly the prefixes with an error
+have no accepting continuation. This distinguishes a pending destructor
+from one missing at the end of observation. `columns_iff` establishes
+the same specification for comparison of kind codes, slots and
+generations separately. The mutation theorems quantify over arbitrary
+surrounding events. An obsolete generation fails even when the storage
+slot, kind and length all match.
+
+The fixture author supplies the word. For an array, use element order
+under [dcl.init.aggr](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr),
+reverse completed construction under
+[except.ctor](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3),
+and [class.dtor](https://timsong-cpp.github.io/cppwp/n4861/class.dtor)
+and [expr.delete](https://timsong-cpp.github.io/cppwp/n4861/expr.delete)
+for normal destruction. In the omitted-element local test the throwing
+constructor recovers the log from the already live preceding element.
+The two elements share an inner array, the failure is always at column
+one, and the computation never crosses a row boundary
+([expr.add](https://timsong-cpp.github.io/cppwp/n4861/expr.add#4),
+[class.cdtor](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor)).
+The repair fixture explicitly destroys generation one. Generation two
+throws, and a fresh same-type complete object occupies exactly the
+non-const automatic object's storage before scope exit
+([basic.life](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)).
+The expected final destructor belongs to generation three.
+
+An entry marks constructor body entry, after member initialization.
+Completion normally marks the final nonthrowing action, failure the
+point before throwing, and destruction the start of the destructor body.
+The fixtures have no later throwing work between a completion marker and
+constructor return. For default member-array elements lacking a log
+argument the [documented observations](fuzz/README.md#lifetime-observations)
+are coarser. Slot and generation are test labels. Neither a physical
+address nor the semantic object key is inferred from them.
+
+These are exact checks of the **recorded** events. They rely on the
+instrumentation, Rust emission, bounded arithmetic, translation and
+execution. A shared omission from the instrumentation and the expected
+word could escape them. They give no general theorem about when the
+machine requests a destructor. That question needs a separate invariant
+over reachable executions, including the code between cleanup requests.
+
+In particular, [adoption and rollback](Theseus/MemberRollback.lean)
+link successful adoption to a pending member and, under explicit block
+and prefix hypotheses, reach the first scheduled destruction. The
+[nested endpoints](Theseus/NestedLifetime.lean) cover entry and
+retirement separately. [Exception boundaries](Theseus/UnwindBoundary.lean)
+handle an escaping throw once the cleanup barrier is present. These
+facts leave open what happens during intervening destructor code.
+Cleanup instructions retain an address. A generation-preservation or
+transparent-replacement argument is required before identifying the
+object at dispatch with the one observed at construction.
