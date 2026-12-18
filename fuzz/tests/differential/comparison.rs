@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 #[derive(Default)]
 pub struct Evidence {
     exits: BTreeSet<u8>,
+    fixed_witness: Option<u8>,
     barrier: Option<&'static str>,
 }
 
@@ -28,7 +29,13 @@ impl Evidence {
         let mut info = match (status, lines.next()) {
             (Some(0), Some("complete")) => Self::default(),
             (Some(6), Some(line)) if line.starts_with("incomplete ") => {
-                Self::unavailable("search cutoff")
+                // initial_sound supplies a separate witness, even if the
+                // search cannot finish its first branch. Do not add it
+                // to the search results or use it to infer completeness.
+                Self {
+                    fixed_witness: fixed,
+                    ..Self::unavailable("search cutoff")
+                }
             }
             (Some(2), Some(line)) if line.starts_with("unsupported ") => {
                 return Self::unavailable("unsupported translation");
@@ -77,6 +84,9 @@ impl Evidence {
             (false, None) => format!("{n} excluded by the complete modeled set"),
             (true, Some(reason)) => {
                 format!("{n} witnessed in the model, comparison inconclusive ({reason})")
+            }
+            (false, Some(reason)) if self.fixed_witness == Some(n) => {
+                format!("{n} witnessed by fixed model run, comparison inconclusive ({reason})")
             }
             (false, Some(reason)) => format!("{n} inconclusive ({reason})"),
         }

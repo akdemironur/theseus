@@ -116,6 +116,22 @@ fn exact_outcome_reports() {
     assert!(clean.oracle_check(&[255]).contains("disagrees"));
     assert!(clean.oracle_check(&[0, 1, 255]).contains("disagrees"));
     assert!(clean.oracle_check(&[]).contains("inconclusive"));
+    // D21 instrumented rollback needs more steps than the diagnostic
+    // search budget. Preserve both independent sources of positive evidence.
+    for report in [
+        &b"incomplete fuel nodes\n"[..],
+        b"incomplete fuel nodes\nok 2\n",
+        b"incomplete nodes\nub overflow\n",
+    ] {
+        let cut = Evidence::parse(Some(6), report, Some(1));
+        assert!(cut.describe(Some(1)).contains("witnessed by fixed"));
+        assert!(cut.describe(Some(1)).contains("inconclusive"));
+        assert!(cut.describe(Some(3)).contains("inconclusive"));
+        assert!(cut.oracle_check(&[1]).contains("inconclusive"));
+        if report.ends_with(b"ok 2\n") {
+            assert!(cut.describe(Some(2)).contains("witnessed in the model"));
+        }
+    }
     for (status, report, fixed) in [
         (Some(0), &complete[..], None),
         (Some(0), complete, Some(42)),
