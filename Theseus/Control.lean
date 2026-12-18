@@ -1,4 +1,5 @@
 import Theseus.Dispatch
+import Theseus.Replacement
 import Theseus.Concurrency
 
 namespace Theseus
@@ -162,6 +163,9 @@ def defaultLocal (m : Memory) (x : Param) : Checked Memory := do
   | .record .. | .array (.record ..) _ | .array (.array ..) _ | .void =>
     throw (.unsupported "expected scalar storage")
   | .array t n => m.array x.id n [] .uninit (some t)
+  | .int =>
+    let (m, a) ← m.reserveLocal x
+    m.initScalar a .uninit
   | t => m.bind x.id false .uninit (some t)
 
 def uninitialized (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -361,6 +365,18 @@ def finishLocal (i : Info) (x : Param) (a : Addr) (k : Code) (vs : Stack) (m : M
         throw (.unsupported "initializer did not construct the named result object")
       return .live k rest m
     return .live k rest (← m.initScalar a v)
+
+/-- [new.delete.placement] returns the original address. The ordinary
+    scalar initialization continuation must succeed before it escapes. -/
+def placementCode (i : Info) (id : String) (n : Int) (k : Code) (vs : Stack) :
+    Checked (Memory × Addr) → State
+  | .error f => checked i (.error f)
+  | .ok (m, a) =>
+    .live (.initLocal i ⟨id, .int, false⟩ a :: .push (.ptr a) :: k) (.num n :: vs) m
+
+def endIntCode (i : Info) (k : Code) (vs : Stack) : Checked (Memory × Addr) → State
+  | .error f => checked i (.error f)
+  | .ok (m, _) => .live k (.unit :: vs) m
 
 def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   args.map (fun a => .eval a.1) ++ [.invoke i name (args.map Prod.snd)]

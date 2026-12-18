@@ -14,7 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
-    "local_identity": 42, "self_reference": 42, "retained_address": 42,
+    "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "whole_array_equality": 0, "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -211,6 +211,16 @@ def main():
         ("struct C{int n;C(){n+=21;}};struct O{C c;};"
          "int main(){int n=2;auto p=new O[n][2]();int v=p[0][1].c.n+p[1][0].c.n;"
          "delete[] p;return v;}", 0, "ok 42"),
+        # Only direct, complete int locals can be transparently replaced.
+        ("#include <new>\nint main(){int x=1;int* p=&x;auto t=(unsigned long)p;"
+         "::new (&x) int{42};return *(int*)t;}", 0, "ok 42"),
+        ("#include <new>\nint main(){int x=1;int& r=x;{::new (&x) int{42};}return r;}", 0, "ok 42"),
+        ("#include <new>\nint main(){int x=42;::new (&x) int(x);return x;}", 2, "int literal"),
+        ("#include <new>\nint main(){int x=(::new (&x) int(42),0);return x;}", 2,
+         "invalid scalar lifetime transition"),
+        ("int main(){using I=int;int x=1;x.~I();x.~I();}", 2, "invalid scalar lifetime transition"),
+        ("int main(){using I=int;int x=1;int* p=&x;x.~I();return *p;}", 3, "outside its lifetime"),
+        ("int main(){using I=int;int x=1;int& r=x;x.~I();r=42;}", 3, "outside its lifetime"),
         # Taking an address or binding a reference does not read the value.
         ("int main(){int n;int& r=n;r=42;return n;}", 0, "ok 42"),
         ("int main(){bool b;unsigned n;double d;float f;b=true;n=40;d=1.0;f=1.0f;"

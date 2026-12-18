@@ -67,7 +67,8 @@ record and its owned members afterward. A record whose destructor has
 started rejects a second delete even while its member storage remains live.
 Reference members still refer to their original objects. Allocation models
 successful allocation within the documented limits. Allocation failure,
-custom allocators, placement new and storage reuse are outside the model.
+custom allocators and general storage reuse remain outside the model.
+The reserved non-allocating form below uses existing automatic storage.
 
 These choices follow N4861
 [`[basic.stc]`](https://timsong-cpp.github.io/cppwp/n4861/basic.stc),
@@ -177,8 +178,40 @@ can still designate its slot during rollback. Only the completed prefix
 contributes destructors. Final release also visits the pending block.
 When an [argument throws](../tests/retained_argument.cpp) before the first
 element constructor starts, an in-bounds array index can still designate
-the unbuilt storage until the owner releases it. These rules do not yet
-provide placement construction or reuse.
+the unbuilt storage until the owner releases it. Replacing array elements
+or class subobjects remains outside the model.
+
+## What survives a scalar replacement?
+
+In [this example](../examples/replacement.cpp), `p` and `r` denote the
+original `x`. The call `x.~I()` ends its lifetime. `&r` still compares
+equal to `p`, while reading or assigning through either alias would be
+undefined. The next `::new (&x) int{40}` reserves a new object and then
+initializes it. A second placement replaces that live object directly.
+The original name, pointer, reference and both placement results now
+designate the final object. Its storage still expires at the original
+scope exit. See N4861 [[expr.prim.id.dtor]/2](https://timsong-cpp.github.io/cppwp/n4861/expr.prim.id.dtor#2),
+[[expr.call]/5](https://timsong-cpp.github.io/cppwp/n4861/expr.call#5)
+and [[basic.life]/5–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#5).
+
+| Operation | Phase after the operation | Generation | Value access |
+| --- | --- | --- | --- |
+| Declare `int x = 7` | live | 0 | 7 |
+| Call `x.~I()` | ended | 0 | UB |
+| Reserve the first replacement | reserved | 1 | UB |
+| Complete `int{40}` | live | 1 | 40 |
+| Reserve a second replacement | reserved | 2 | UB |
+| Complete `int(41)` | live | 2 | 41 |
+| Leave the declaring scope | released slot | absent | UB |
+
+A complete automatic `int` has the same size, alignment and exact
+location as its replacement. Neither object is a potentially overlapping
+subobject. The frontend checks mutability on the original declaration.
+The memory model checks the owner ID and the complete scalar slot,
+including the distinction from `int[1]`. Scope exit retains its original
+cleanup registration throughout. This does not establish correctness
+for changes of type, const objects, subobjects, class destructor
+obligations, user-defined placement forms or `std::launder`.
 
 ## How are member construction and destruction ordered?
 
@@ -380,6 +413,9 @@ The latter checks 179 concrete cases. The full axiom audit in
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
+| `intSlot_iff`, `scalarTransition_iff` | Slot recognition and both executable lifetime operations agree with their independent rules, including refusals. |
+| `changeScalar_spec`, `changeScalar_gap` | The slot remains allocated. Its old payload is cleared and access is forbidden until initialization. |
+| `transparent_replacement`, `generation_succ`, `no_revival` | A literal initializes the next generation at the same address. Bindings and other slots are preserved. A released slot cannot be reused. |
 | `arrayAddress_extent` | First successful address-of for a non-row complete array installs an extent-one view and preserves its original element extent. |
 | `completeExtent_iff`, `unspecifiedEq_iff`, `same_owner_fixed` | The executable predicates match the inductive witnesses for both orientations. The extra choice requires different complete owners. |
 | `objectEnd_iff` | The inductive rules for retained and released storage match the executable transition in both directions. |

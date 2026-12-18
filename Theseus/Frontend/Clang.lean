@@ -76,10 +76,17 @@ private def includeLine (line : String) : Bool :=
   let d := directive line
   d.startsWith "include"
 
+private def header (line : String) : String :=
+  if includeLine line then ((directive line).drop 7).trimAscii.toString else ""
+
+/-- Require an explicit <new> in the checked preamble, even when another
+    allowed header happens to include the placement declarations. -/
+def Source.includesNew (s : Source) : Bool :=
+  (((String.fromUTF8? s.bytes).getD "").splitOn "\n").any (fun line => header line == "<new>")
+
 private def validHeaderLine (line : String) : Bool :=
   if ((line.splitOn "//").headD "").trimAscii.isEmpty then true
-  else includeLine line && ["<array>", "<atomic>", "<thread>"].contains
-    ((directive line).drop 7).trimAscii.toString
+  else ["<array>", "<atomic>", "<thread>", "<new>"].contains (header line)
 
 /-- A filtered dump is a sequence of top-level JSON objects. The filter
     matches substrings, even in standard headers. Select exactly the user's
@@ -102,7 +109,7 @@ private def libraryUnit (s : Source) (absolute output : String) : Check Json := 
   let some body := String.fromUTF8? (s.bytes.extract a (b+1)) | s.reject main "invalid function"
   for (line, n) in (before.splitOn "\n").zipIdx do
     unless validHeaderLine line do
-      throw s!"{s.path}:{n+1}:1: expected only <array>, <atomic> or <thread> includes before main"
+      throw s!"{s.path}:{n+1}:1: expected only <array>, <atomic>, <thread> or <new> includes before main"
   unless (after.splitOn "\n").all (fun line => ((line.splitOn "//").headD "").trimAscii.isEmpty) &&
       !(body.splitOn "\n").any (fun line => !(directive line).isEmpty) do
     s.reject main "extra declarations or directives in standard-header input"

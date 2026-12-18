@@ -201,6 +201,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | arrayIndex : Step p mode (.live (.arrayAt i ty :: k) vs m) (Theseus.arrayAt i ty k vs m)
   | recordArray : Step p mode (.live (.eval (.recordArray i xs fill) :: k) vs m)
       (.live (.startArray i false xs fill :: k) vs m)
+  | place : Memory.ScalarTransition m x .reuse result →
+      Step p mode (.live (.eval (.place i x n) :: k) vs m) (placementCode i x n k vs result)
+  | endInt : Memory.ScalarTransition m x .destroy result →
+      Step p mode (.live (.eval (.endInt i x) :: k) vs m) (endIntCode i k vs result)
   | newObj : Step p mode (.live (.eval (.newObj i n e) :: k) vs m)
       (.live (newCode i n e ++ k) vs m)
   | deleteObj : Step p mode (.live (.eval (.deleteObj i arr e) :: k) vs m)

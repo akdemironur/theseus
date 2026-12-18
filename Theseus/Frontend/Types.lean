@@ -130,6 +130,9 @@ structure Index where
   standardHeaders : Bool := false
   extending : Option String := none
   initializingArray : Option Param := none
+  /-- Declaration IDs of complete mutable automatic int objects in main.
+      The ordinary translated type erases top-level cv-qualification. -/
+  reusableInts : List String := []
 
 /-- Scalar arrays follow the ordinary scalar default/zero initialization
     rules. Their generated copy and move bodies must still run elementwise. -/

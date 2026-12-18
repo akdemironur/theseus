@@ -506,4 +506,22 @@ theorem wholeArrayComparison_iff (o : Outcome) :
   rw [← explore_iff hc, hs]
   simp [or_left_comm, or_comm]
 
+/-- Reusing the same slot twice preserves a reference bound before
+    either replacement. An intervening pseudo-destructor ends access. -/
+def replacedInt (restore : Bool) : Program :=
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let unit := {intInfo with ty := Ty.void}
+  let before := [Stmt.decl ⟨"x", .int, false⟩ (literal 7),
+    .decl ⟨"alias", .int, true⟩ (var "x"), .eval (.endInt unit "x")]
+  let replacements := if restore then
+    [Stmt.eval (.place ptr "x" 40), .eval (.place ptr "x" 42)] else []
+  programWith (before ++ replacements ++ [.ret (some (read "alias"))])
+
+theorem replacement42 : OutcomeOf (replacedInt true) (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem endedAlias : OutcomeOf (replacedInt false)
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
 end Theseus.Examples

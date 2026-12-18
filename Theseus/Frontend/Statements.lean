@@ -202,6 +202,24 @@ def nonThrowing (s : Source) (j : Json) : Check Bool := do
     s.reject j "computed exception specification"
   return false
 
+/-- Only ordinary declaration statements introduce reuse destinations.
+    Skip handler parameters, range bindings and declarations inside expressions.
+    Check the spelling before Clang's alias desugaring and our cv erasure. -/
+private def reusableInts : Nat → Json → List String
+  | 0, _ => []
+  | n + 1, j =>
+    let xs := children j
+    match kind j with
+    | "DeclStmt" => xs.filterMap fun d =>
+      if kind d == "VarDecl" && str (field d "type") "qualType" == "int" &&
+          (str d "storageClass").isEmpty && (str d "tls").isEmpty &&
+          !flag d "constexpr" && !flag d "isImplicit" then some (str d "id")
+      else none
+    | "CXXForRangeStmt" => (xs.getLast?.toList).flatMap (reusableInts n)
+    | "CompoundStmt" | "IfStmt" | "ForStmt" | "WhileStmt" | "DoStmt"
+    | "CXXTryStmt" | "CXXCatchStmt" => xs.flatMap (reusableInts n)
+    | _ => []
+
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
   let name := str j "mangledName"
   if flag j "immediate" then s.reject j "consteval function"
@@ -214,6 +232,7 @@ def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := 
   | [] => return none
   | [body] =>
     unless kind body == "CompoundStmt" do s.reject body "unsupported function body"
+    let idx := if name == "main" then {idx with reusableInts := reusableInts 512 body} else idx
     return some ⟨name, params, result, ← stmt s idx 512 body, spec⟩
   | _ => s.reject j "unsupported function definition"
 

@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 26 tests covering 28 named generators. Each
+The first Rust command runs 27 tests covering 29 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 28 macro-generated tests used by
+`check_shrinker`. The second runs the 29 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,576 generated programs and 21 fixed cases,
-for 1,597 defined cases and 6,388 native executions. It also checks 108 separate
+A clean default run checks 1,640 generated programs and 21 fixed cases,
+for 1,661 defined cases and 6,644 native executions. It also checks 115 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 92 ordinary Rust
-tests and 39 ignored tests, including the 28 macro checks above.
+and the explicitly invoked compiler reproductions. There are 95 ordinary Rust
+tests and 40 ignored tests, including the 29 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -108,6 +108,8 @@ tests and 39 ignored tests, including the 28 macro checks above.
 | `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
+| `scalar_replacement` | 64 | Direct and repeated placement, explicit pseudo-destruction, aliases, shadowing and empty initializers |
+| `placement_diagnostics` | 7 fixed | Lean-only reads and writes after scalar lifetime end or storage release |
 | `whole_array_comparisons` | 64 | Exact outcome sets for whole-array addresses, ordinary and heap rows, references and member layout |
 | `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
 | `retained_diagnostics` | 9 fixed | Lean-only value access, calls, nested member selection, conversions via ended bases and use after storage release |
@@ -264,6 +266,17 @@ selected branch needs only that branch's path. The test keeps a saved
 address, checks its identity and observes a later mutation. D32 in
 [the log](../DISAGREEMENTS.md) includes reduced examples for both
 the legal and premature conversions.
+
+The [scalar replacement generator](tests/differential/placement.rs) uses
+a direct mutable local `int` with a literal or zero initializer. Its
+oracle selects the value from the latest completed generation or a
+saved copy. Address comparisons check only identity. A separate set
+of seven Lean-only programs attempts access between lifetimes or after
+the declaring scope ends. Reproduce both checks with
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture
+```
 
 The [retained storage property](tests/differential/retained.rs) separates
 address designation under [basic.life]/6–7 from access to a former object.

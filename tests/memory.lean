@@ -1,4 +1,4 @@
-import Theseus.Memory
+import Theseus.Replacement
 
 open Theseus
 
@@ -902,5 +902,51 @@ private def wholeViews (check : Memory → Addr → Addr → Addr → Addr → E
 #guard expect true (matrix fun m _ a x y => do
   let (m, .ptr p) ← m.arrayAddress (.loc a) (.array .int 3) 2 | throw (.unsupported "missing view")
   return [a, p, x, y].all fun w => (m.completeExtent w.block).isNone)
+
+end MemoryTests
+
+namespace MemoryTests
+
+private def withInt (check : Memory → Addr → Except Fault α) : Except Fault α := do
+  let (m, a) ← base.enter.reserveLocal ⟨"x", .int, false⟩
+  let m ← m.initScalar a (.num 7)
+  check m a
+
+#guard expect true (withInt fun m a => do
+  let (ended, p) ← m.changeScalar "x" .destroy
+  let (reserved, q) ← ended.changeScalar "x" .reuse
+  let live ← reserved.initScalar a (.num 40)
+  let (again, r) ← live.changeScalar "x" .reuse
+  let final ← again.initScalar a (.num 42)
+  return p == a && q == a && r == a && m.liveScalar? "x" == some (a, 0) &&
+    ended.liveScalar? "x" == none && reserved.liveScalar? "x" == none &&
+    live.liveScalar? "x" == some (a, 1) && final.liveScalar? "x" == some (a, 2) &&
+    m.blocks.size == final.blocks.size && ub (final.leave.deref (.ptr a)))
+#guard expect true (withInt fun m a => do
+  let (dead, _) ← m.changeScalar "x" .destroy
+  let (reserved, _) ← dead.changeScalar "x" .reuse
+  return [dead, reserved].all fun s =>
+    expect (.ptr a) (s.address (.loc a)) && expect (.loc a) (s.deref (.ptr a)) &&
+    ub (s.load (.loc a)) && ub (s.write (.loc a) (.num 1)) &&
+    unsupported (s.changeScalar "x" .destroy))
+#guard expect true (withInt fun m a => do
+  let m ← m.bind "ref" true (.loc a)
+  let token ← m.toInteger (.ptr a)
+  let (reserved, _) ← m.enter.changeScalar "x" .reuse
+  let live ← reserved.initScalar a (.num 42)
+  let ptr ← live.leave.toPointer token (some .int)
+  return ptr == .ptr a && (← live.leave.load (← live.leave.lookup "ref")) == .num 42 &&
+    unsupported (live.changeScalar "ref" .reuse) && ub (live.leave.leave.deref ptr))
+#guard unsupported (withInt fun m _ => m.constantContext.changeScalar "x" .reuse)
+#guard unsupported (withInt fun m _ => m.leave.changeScalar "x" .reuse)
+#guard unsupported (do
+  let m ← base.array "x" 1 [.num 1] .uninit (some .int)
+  m.changeScalar "x" .reuse)
+#guard unsupported (do
+  let (m, _) ← base.reserveLocal ⟨"x", .int, false⟩
+  m.changeScalar "x" .reuse)
+#guard unsupported (do
+  let (m, a) ← base.reserveLocal ⟨"x", .uint, false⟩
+  (← m.initScalar a (.num 7)).changeScalar "x" .reuse)
 
 end MemoryTests

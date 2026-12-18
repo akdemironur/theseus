@@ -290,6 +290,22 @@ private def probe (src : String) : IO Outcome := do
 
 private def arrayHeader := "#include <array>\n"
 
+private def placed (body : String) := "#include <new>\nint main(){" ++ body ++ "}"
+
+private def placementPlans : IO Unit := do
+  let p ← IO.ofExcept (← read (placed "using I=int;int x=1;x.~I();::new (&x) int{42};return x;"))
+  let [_, .seq [.decl x _], .eval (.endInt d a), .eval (.place n b 42), .ret _] ← body p
+    | throw (IO.userError "expected scalar destruction and placement construction")
+  expect (x.id == a && a == b && d.ty == .void && n.ty == .ptr .int &&
+    d.cat == .prvalue && n.cat == .prvalue && n.atLoc.contains ":2:")
+    "placement destination, location or result type"
+  for src in [placed "int x=*::new (&x) int(42);return x;",
+              "int main(){using I=int;int x=3;x.~I();x.~I();}"] do
+    let .fault (.unsupported msg) ← probe src
+      | throw (IO.userError s!"expected an inactive destination in {src}")
+    expect (msg.contains "invalid scalar lifetime transition" && msg.contains "input unit.cpp:")
+      "expected a located scalar lifetime exclusion"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -425,6 +441,9 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "int main(){using I=int;int x=3;int* p=&x;x.~I();return *p;}",
+  "int main(){using I=int;int x=3;int& r=x;x.~I();r=42;return 1;}",
+  placed "int* p=nullptr;{int x=2;p=::new (&x) int(42);}return *p;",
   "int main(){int x=x;return x;}",
   "int main(){int* p=p;return p==nullptr;}",
   "struct E{int n;};int main(){E e{e.n};return e.n;}",
@@ -448,6 +467,14 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  ("int main(){using I=int;int x=3;int* p=&x;x.~I();return p==&x?42:0;}", 42),
+  (placed ("using I=int;int x=1;int* p=&x;int& r=x;x.~I();if(&r!=p)return 0;" ++
+    "int* q=::new (&x) int{42};return q==p && x==*q?r:0;"), 42),
+  (placed "int x;int* p=::new (&x) int(42);return *p;", 42),
+  (placed "int x=3;int& r=x;{::new (&x) int();}return r+42;", 42),
+  (placed "using I=int;int x=3;return (x.~I(),::new (&x) int{},x+42);", 42),
+  (placed "int x=1;int& r=x;{int x=5;::new (&x) int(41);r+=x;}return x;", 42),
+  (placed "int x=2;int* p=&x;for(int i=0;i<3;i++){::new (&x) int(41);++x;}return *p;", 42),
   ("struct E{int x;~E(){}};int main(){return E{E{42}.x}.x;}", 42),
   ("struct E{int& log;int n;~E(){log=10*log+n;}};" ++
     "int main(){int log=0;E{log,E{log,2}.n+2};return log;}", 42),
@@ -662,6 +689,35 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  (placed "int x=3;new (&x) int(42);", "global ::new"),
+  (placed "int* p=::new (std::nothrow) int(42);", "global ::new"),
+  (placed "int x=3;::new (&x) const int(42);", "global ::new"),
+  (placed "int x=3;::new (&x) int[1]{42};", "global ::new"),
+  (placed "int x=3;::new (&x) int;", "placement argument and initializer"),
+  (placed "int x=3;::new (&x) int(x);", "int literal"),
+  (placed "int x=3;::new (&x) int{++x};", "int literal"),
+  (placed "int x=3;::new (&x) int(42u);", "int literal"),
+  (placed "int x=3;int* p=&x;::new (p) int(42);", "address of a direct int"),
+  (placed "int x=3;::new ((++x,&x)) int(42);", "address of a direct int"),
+  (placed "int x=3;int& r=x;::new (&r) int(42);", "direct mutable automatic int"),
+  (placed "int x[1]{};::new (&x[0]) int(42);", "direct mutable automatic int"),
+  (placed "const int x=3;::new (const_cast<int*>(&x)) int(42);", "address of a direct int"),
+  (placed "static int x=3;::new (&x) int(42);", "non-automatic local"),
+  (placed "thread_local int x=3;::new (&x) int(42);", "non-automatic local"),
+  (placed "int x=3;return x+(::new (&x) int(42),1);", "unsequenced"),
+  (placed "int x=3;int* p=&x;return *p+*(::new (&x) int(42));", "unsequenced"),
+  (placed "int x=3;return ::new (&x) int(41)==::new (&x) int(42);", "unsequenced"),
+  ("int main(){using I=int;int x=3;return (x.~I(),1)+x;}", "unsequenced"),
+  ("int main(){using I=int;int x=3;int* p=&x;p->~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;int x=3;int& r=x;r.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;I x=3;x.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;const int x=3;x.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;constexpr int x=3;x.~I();}", "direct mutable automatic int"),
+  ("int main(){using I=int;try{throw 1;}catch(int x){x.~I();}}", "direct mutable automatic int"),
+  ("void f(int x){using I=int;x.~I();}int main(){}", "direct mutable automatic int"),
+  ("void f(){using I=int;int x=3;x.~I();}int main(){}", "direct mutable automatic int"),
+  ("#include <new>\nint x=3;int main(){::new (&x) int(42);}", "expected only <array>"),
+  ("#include <new>\nvoid f(){} int main(){int x=1;::new (&x) int(42);}", "expected only <array>"),
   ("struct R{int x;R():x(42){}};int main(){R r{R()};return r.x;}", "CWG 2311"),
   ("struct B{int n;};struct D:B{};int main(){const D d{{1}};((B*)&d)->n=2;return d.n;}",
     "base conversion discards const"),
@@ -741,6 +797,7 @@ def main : IO Unit := do
   zeroPlans
   specialization
   floating
+  placementPlans
   standardHeaders
   exceptionSpecs
   temporaryBoundaries
@@ -751,4 +808,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + 1
-  IO.println s!"frontend: 21 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 22 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

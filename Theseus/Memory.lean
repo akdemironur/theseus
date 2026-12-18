@@ -78,6 +78,11 @@ structure Member where
 structure Block where
   storage : Storage
   phase : Phase := .live
+  /-- Only a complete automatic scalar declaration gives this authority.
+      Array elements, parameters, references and temporaries do not. -/
+  scalarDecl : Option String := none
+  /-- Successive objects in one storage slot have distinct identities. -/
+  generation : Nat := 0
   ty : Option Ty := none
   size : Nat
   fill : Value
@@ -268,18 +273,21 @@ private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
 /-- The upper bounds leave enough room for a reversible signed LP64 integer token. -/
 private def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
     (fill : Value) (ty : Option Ty := none)
-    (position : Option (Nat × Nat) := none) (phase : Phase := .live) : Except Fault (Memory × Addr) := do
+    (position : Option (Nat × Nat) := none) (phase : Phase := .live)
+    (scalarDecl : Option String := none) : Except Fault (Memory × Addr) := do
   if size >= 2^32 || m.blocks.size >= 2^31 then
     throw (.unsupported "abstract allocation limit")
   if vs.length > size then throw (.unsupported "initializer exceeds allocation")
   let cells := Std.TreeMap.ofList (vs.zipIdx.map Prod.swap)
-  let b := { storage := kind, ty, size, fill, cells, position, phase : Block }
+  let b := { storage := kind, ty, size, fill, cells, position, phase, scalarDecl : Block }
   return ({ m with blocks := m.blocks.push (some b) }, ⟨m.blocks.size, 0⟩)
 
 /-- [basic.scope.pdecl]/1. Install the name before evaluating any clause
     or constructor argument. No destructor is registered at reservation. -/
 def reserveLocal (m : Memory) (x : Param) : Except Fault (Memory × Addr) := do
+  let owner := if !x.isRef && x.ty == .int then some x.id else none
   let (m, a) ← m.reserve .auto 1 [] .uninit (some x.ty) (phase := .reserved)
+    (scalarDecl := owner)
   return (← m.name x.id a true, a)
 
 /-- A store in the initializing continuation starts this scalar's lifetime.
@@ -1446,6 +1454,31 @@ theorem initScalar_spec {m m' : Memory} {a : Addr} {v : Value}
           hz, get, bound, ready, Bind.bind, Except.bind, Std.TreeMap.getD_insert_self]
         exact ⟨fun _ => rfl, fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩
       · simp [initScalar, element, storageAt, hz, hb, within, Bind.bind, Except.bind] at h
+
+/-- The gap before initialization, including a reuse interval, permits
+    address formation but no load or store of this scalar. -/
+theorem inactive_scalar {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (nz : a.block ≠ 0)
+    (start : a.index = 0) (size : b.size = 1) (single : b.scalarPrefix = none)
+    (direct : b.arraySite = none) (inactive : b.phase ≠ .live) (v : Value) :
+    m.address (.loc a) = .ok (.ptr a) ∧
+    m.load (.loc a) = .error (.ub "object outside its lifetime") ∧
+    m.write (.loc a) v = .error (.ub "object outside its lifetime") := by
+  simp [address, load, write, element, storageAt, accessFault, cellPhase, hb, nz, start,
+    size, single, direct, inactive, Bind.bind, Except.bind]
+  rfl
+
+/-- The initialized object keeps the exact slot and generation selected
+    at reservation. No new allocation or second generation is needed. -/
+theorem initScalar_ready {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (nz : a.block ≠ 0)
+    (start : a.index = 0) (size : b.size = 1) (single : b.scalarPrefix = none)
+    (ready : b.phase = .reserved) (v : Value) :
+    ∃ out, m.initScalar a v = .ok out ∧
+      out.blocks[a.block]? = some (some {b with phase := .live, cells := b.cells.insert 0 v}) := by
+  obtain ⟨bound, get⟩ := Array.getElem?_eq_some_iff.mp hb
+  simp [initScalar, element, storageAt, get, nz, start, size, single, ready,
+    Bind.bind, Except.bind, pure, Except.pure, bound]
 
 /-- A destructor starts exactly once. Class lifetime ends at this boundary,
     while the storage, fields and ownership remain available to its body. -/

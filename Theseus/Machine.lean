@@ -75,6 +75,8 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .initList _ xs => ("initList", .live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
   | .arrayAt i a ix => ("arrayAt", .live (.eval a :: .eval ix :: .arrayAt i a.info.ty :: k) vs m)
   | .recordArray i xs fill => ("recordArray", .live (.startArray i false xs fill :: k) vs m)
+  | .place i id n => ("place", placementCode i id n k vs (m.changeScalar id .reuse))
+  | .endInt i id => ("endInt", endIntCode i k vs (m.changeScalar id .destroy))
   | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
   | .member i a f => ("member", .live (.eval a :: .field i f :: k) vs m)
@@ -386,6 +388,8 @@ private theorem dispatch_sound :
   case eval e =>
     cases e
     case raise val => cases val <;> constructor!
+    case place => exact .place (Memory.scalarTransition_iff.mpr rfl)
+    case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
   case rangeNext i x b arr index n => cases n <;> constructor!
@@ -435,6 +439,8 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
+  case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
+  case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case endObject hi => cases objectEnd_iff.mp hi; exact ⟨_, rfl⟩
   case convertBase hi => cases baseConversion_iff.mp hi; exact ⟨_, rfl⟩
   case initLocal hi => cases initialization_iff.mp hi; exact ⟨_, rfl⟩

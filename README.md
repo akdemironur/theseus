@@ -21,6 +21,7 @@ lake build
 .lake/build/bin/theseus examples/local_identity.cpp # ok 42
 .lake/build/bin/theseus examples/self_reference.cpp # ok 42
 .lake/build/bin/theseus examples/retained_address.cpp # ok 42
+.lake/build/bin/theseus examples/replacement.cpp  # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
@@ -58,7 +59,7 @@ The default input is one translation unit with parameterless `int main()`.
 `--module` accepts [one interface plus an importer](docs/Modules.md).
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
-pointers, classes, temporaries, copy and move constructors, RAII, record
+pointers, [transparent scalar replacement](examples/replacement.cpp), classes, temporaries, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
 [dynamic rows](examples/heap_matrix.cpp), [array-valued members](examples/member_array.cpp),
 [row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp), exceptions,

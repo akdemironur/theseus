@@ -1641,3 +1641,21 @@ fn whole_array_comparisons() {
         },
     ));
 }
+
+#[path = "differential/placement.rs"]
+mod placement;
+
+program_property!(
+    placement_domain,
+    placement_inputs,
+    placement_generator,
+    scalar_replacement,
+    placement::SHAPES,
+    placement::placement,
+    "scalar replacement"
+);
+
+#[test]
+fn placement_diagnostics() {
+    check_ub_sources(placement::invalid());
+}

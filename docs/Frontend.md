@@ -321,7 +321,7 @@ and [[meta.const.eval]](https://timsong-cpp.github.io/cppwp/n4861/meta.const.eva
 
 ## What reaches Lean from standard headers?
 
-The library fragment allows `<array>`, `<atomic>` and `<thread>` includes,
+The library fragment allows `<array>`, `<atomic>`, `<thread>` and `<new>` includes,
 a single `main` and line comments. Clang still checks the program against
 the installed C++20 headers. It runs in syntax-only mode with `-pthread`
 and `-ast-dump-filter=main`. The filter can match unrelated header names
@@ -332,6 +332,23 @@ global definition or initializer cannot disappear silently. Other
 declarations outside `main`, additional preprocessor directives and
 unrecognized headers are rejected. This path trusts Clang and the selected
 standard headers. It never invokes a native copy of the input program.
+
+For [scalar placement](../examples/replacement.cpp) the reader requires
+an explicit `<new>` include and `::new (&x) int(42)`, `int{42}`, `int()` or
+`int{}`. A nonempty initializer must be a single Clang `IntegerLiteral`
+of type `int`. The Clang JSON contains the initializer first. The reader
+checks the selected global non-allocating new and delete signatures and
+the implicit conversion of `&x` to `void*`. It keeps the destination's
+declaration ID, result type, category and source location in `Expr.place`.
+
+The pseudo-destructor call `x.~I()` for a local alias `using I = int`
+needs no header. It becomes `Expr.endInt`. Both operations require a
+direct reference to a mutable automatic variable declared as `int` in
+`main`. This check runs before cv erasure. A typedef spelling for the
+variable, a reference, pointer indirection, parameter, array element,
+handler binding or range binding is outside the subset. The conflict
+check treats both operations as writes, including when the other
+operand reads through a pointer. See [storage and aliasing](Memory.md#what-survives-a-scalar-replacement).
 
 For a list-initialized local `std::array<int, N>` with positive `N`, the
 reader checks that Clang's nested storage initializer has type `int[N]`.
@@ -380,7 +397,7 @@ and [[expr.cast]](https://timsong-cpp.github.io/cppwp/n4861/expr.cast).
 
 Volatile types, unrestricted inclusion of other files and promoted compound assignments are
 outside the current fragment. Other exclusions include class-valued
-parameters and results by value, placement allocation,
+parameters and results by value, general placement allocation,
 delegating constructors and out-of-class method definitions. Clang checks
 `override` and `final`. The frontend rejects unsupported declaration attributes,
 including custom alignment, packed records,

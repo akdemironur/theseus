@@ -281,16 +281,46 @@ of the owner's own address. Full ownership graph well-formedness and
 release of all descendants have regression coverage, without a general
 preservation theorem.
 
-The model still assigns only one lifetime to each identity. It cannot
-distinguish successive objects occupying the same bytes. A placement
-model must retain storage extent,
+The declaration model originally assigned one lifetime to each storage
+identity. To distinguish successive objects occupying the same bytes,
+a placement model must retain storage extent,
 alignment, deallocation authority and cv-qualification across object deaths,
 and give successive objects distinct identities. It must also account for
 the effects on old names, references and pointer tokens of transparent
 replacement under [[basic.life]/8–10](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8).
 A failed replacement must leave the former object dead and account
-for any remaining implicit destructor obligation. The current proofs
-cover fresh allocation and retirement. They give no reuse theorem.
+for any remaining implicit destructor obligation.
+
+### When can an old pointer name a new object?
+
+The first [replacement rules](Theseus/Replacement.lean) separate the
+coordinate used by a pointer from the generation of the live object.
+[Ramananandro and collaborators](https://gallium.inria.fr/~tramanan/cxx/)
+motivate tracking construction state separately from the path selecting
+an object. Their class construction model does not decide which aliases
+follow a new C++20 object. Here [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
+allows each old alias to follow a new, complete, mutable `int` occupying
+exactly the same storage. Restricting the first case to that type proves
+the size and alignment requirements by construction on this target.
+
+Following the [cpp2v translation boundary](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md),
+the [frontend](docs/Frontend.md#what-reaches-lean-from-standard-headers)
+checks the source type, lvalue and selected overloads before discarding
+qualifiers. `IntSlot` separately requires a complete, named runtime
+destination. `ScalarTransition` either ends the lifetime, reserves the
+next generation or returns a located exclusion through the machine.
+`initLocal` completes the replacement before the result pointer is pushed.
+The proof preserves every scope and unrelated block across both steps.
+No allocation, promotion or extra cleanup occurs.
+
+N4861 [[new.delete.placement]/1–3](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement)
+returns the supplied storage. [[expr.new]/23](https://timsong-cpp.github.io/cppwp/n4861/expr.new#23)
+sequences allocation before initialization. The exact reuse point was
+clarified later in [CWG 2721](https://cplusplus.github.io/CWG/issues/2721.html).
+A literal or empty value-initializer cannot observe that interval.
+The frontend excludes `::new (&x) int(x)` and throwing initializers.
+No later defect resolution is assumed. A separate model of stale
+aliases would be necessary before admitting nontransparent replacement.
 
 ## When is an automatic array element usable?
 

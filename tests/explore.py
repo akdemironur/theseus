@@ -29,6 +29,7 @@ def main():
     args = "examples/argument_order.cpp"
     report(args, {1, 10})
     report("examples/whole_array_equality.cpp", {0, 1})
+    report("examples/replacement.cpp", {42})
     report(args, {1}, "--arity", "1", cutoff="arity")
     report(args, {1}, "--nodes", "50", cutoff="nodes")
     report(args, set(), "--nodes", "0", cutoff="nodes")

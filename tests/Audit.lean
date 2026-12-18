@@ -140,3 +140,16 @@ open Theseus
 #print axioms Memory.unspecifiedEq_iff
 #print axioms Memory.same_owner_fixed
 #print axioms Examples.wholeArrayComparison_iff
+#print axioms Memory.inactive_scalar
+#print axioms Memory.initScalar_ready
+#print axioms Memory.intSlot_iff
+#print axioms Memory.scalarTransition_iff
+#print axioms Memory.SlotFrame.lookup
+#print axioms Memory.SlotFrame.trans
+#print axioms Memory.changeScalar_spec
+#print axioms Memory.changeScalar_gap
+#print axioms Memory.transparent_replacement
+#print axioms Memory.generation_succ
+#print axioms Memory.no_revival
+#print axioms Examples.replacement42
+#print axioms Examples.endedAlias

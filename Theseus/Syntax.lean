@@ -48,6 +48,8 @@ inductive Expr where
   | initList (info : Info) (items : List Expr)
   | arrayAt (info : Info) (base index : Expr)
   | recordArray (info : Info) (items : List Expr) (fill : Option Expr)
+  | place (info : Info) (id : String) (value : Int)
+  | endInt (info : Info) (id : String)
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
   | member (info : Info) (base : Expr) (field : String)
@@ -60,7 +62,7 @@ def Expr.info : Expr → Info
   | .lit i _ | .fpLit i _ | .isConstant i | .specialization i .. | .var i _
   | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
   | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
-  | .newObj i .. | .deleteObj i ..
+  | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
   | .member i .. | .construct i .. | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where

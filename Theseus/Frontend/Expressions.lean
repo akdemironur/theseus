@@ -16,7 +16,8 @@ private def accesses : Nat → Json → Bool × Bool
     let op := str j "opcode"
     let reads := str j "castKind" == "LValueToRValue" || kind j == "BuiltinBitCastExpr"
     let writes := assignmentOps.contains op || op == "++" || op == "--" ||
-      kind j == "CXXDeleteExpr"
+      kind j == "CXXDeleteExpr" || kind j == "CXXPseudoDestructorExpr" ||
+      (kind j == "CXXNewExpr" && flag j "isPlacement")
     (children j ++ filler j).foldl (fun (r,w) c =>
       let (cr,cw) := accesses n c
       (r || cr, w || cw)) (reads, writes)
@@ -161,6 +162,51 @@ def aggregateElement : Expr → Expr
   | .cleanup _ x => aggregateElement x
   | e => e
 
+private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
+  let d := field j "referencedDecl"
+  let id := str d "id"
+  unless kind j == "DeclRefExpr" && (children j).isEmpty && kind d == "VarDecl" &&
+      str j "valueCategory" == "lvalue" && qual j == "int" &&
+      !id.isEmpty && idx.reusableInts.contains id do
+    s.reject j "expected a direct mutable automatic int local in main"
+  return id
+
+/-- N4861 [expr.new]/23 sequences allocation before initialization, but
+    does not pinpoint storage reuse within that interval (CWG 2721).
+    These literal and zero initializers cannot observe the interval. -/
+private def placementValue (s : Source) (init : Json) : Check Int := do
+  let error := "placement new requires an int literal or empty value-initializer"
+  unless qual init == "int" do s.reject init error
+  let x ← match kind init, children init with
+    | "ImplicitValueInitExpr", [] | "InitListExpr", [] => return 0
+    | "InitListExpr", [x] => pure x
+    | _, _ => pure init
+  unless kind x == "IntegerLiteral" && qual x == "int" && (children x).isEmpty do
+    s.reject x error
+  let some n := (str x "value").toNat? | s.reject x error
+  return n
+
+/-- Clang lists the initializer before the placement argument. Both are
+    checked structurally. Only the reserved global non-allocating signatures
+    from <new> and an implicit conversion of &x to void* are admitted. -/
+private def placement (s : Source) (idx : Index) (j : Json) (i : Info) : Check Expr := do
+  let alloc := field j "operatorNewDecl"
+  let free := field j "operatorDeleteDecl"
+  unless idx.standardHeaders && s.includesNew && flag j "isGlobal" && !flag j "isArray" &&
+      qual j == "int *" && kind alloc == "FunctionDecl" && str alloc "name" == "operator new" &&
+      qual alloc == "void *(std::size_t, void *) noexcept" &&
+      kind free == "FunctionDecl" && str free "name" == "operator delete" &&
+      qual free == "void (void *, void *) noexcept" do
+    s.reject j "expected global ::new from <new> for one mutable int"
+  let [init, cast] := children j | s.reject j "expected a placement argument and initializer"
+  let targetError := "expected the address of a direct int local in placement new"
+  let [addr] := children cast | s.reject cast targetError
+  let [x] := children addr | s.reject addr targetError
+  unless kind cast == "ImplicitCastExpr" && str cast "castKind" == "BitCast" &&
+      qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
+      qual addr == "int *" do s.reject cast targetError
+  return .place i (← intTarget s idx x) (← placementValue s init)
+
 private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Check Expr
   | 0, _, j => s.reject j "expression nesting limit"
   | depth + 1, newArray, j => do
@@ -218,6 +264,10 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
       return .binary i (← checkBinary s idx i j x y) (← sub x) (← sub y)
     | "ConditionalOperator", [c, x, y] => return .cond i (← sub c) (← sub x) (← sub y)
     | "CallExpr", f :: args =>
+      if kind f == "CXXPseudoDestructorExpr" then
+        let [x] := children f | s.reject f "expected scalar pseudo-destructor receiver"
+        unless args.isEmpty && i.ty == .void do s.reject j "invalid scalar pseudo-destructor call"
+        return .endInt i (← intTarget s idx x)
       if str f "castKind" == "BuiltinFnToFnPtr" then
         if let [decl] := children f then
           if constantBuiltin decl && args.isEmpty then return .isConstant i
@@ -313,7 +363,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
         return arrayFill i.atLoc none i.ty
       return .lit i 0
     | "CXXNewExpr", xs =>
-      if flag j "isPlacement" then s.reject j "placement new"
+      if flag j "isPlacement" then return ← placement s idx j i
       let .ptr base := i.ty | s.reject j "expected a pointer result"
       if flag j "isArray" then
         let size :: rest := xs | s.reject j "missing new[] size"
