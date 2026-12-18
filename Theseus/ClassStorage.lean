@@ -13,6 +13,19 @@ structure ClassKey where
 
 namespace Memory
 
+/-- Follow only ordinary non-overlapping member bindings. References to
+    scalars never confer ownership, even when they refer into this tree. -/
+def ordinaryChild (m : Memory) (a : Addr) (f : Member) (t : Param) :
+    Option (Addr × Block) := do
+  let x ← f.binding
+  let some c ← m.blocks[x.block]? | none
+  guard (x.index == 0 && a.block < x.block && decide (c.storage = .member) &&
+    c.position == some (a.block, f.offset) && c.size == 1 && decide (c.ty = some t.ty) &&
+    c.localDecl.isNone && c.scalarPrefix.isNone && c.elements.isNone &&
+    c.arraySite.isNone && c.rowSite.isNone && c.pending.isNone && c.whole.isNone &&
+    c.derivedRoot.isNone && c.variants.isNone)
+  return (x, c)
+
 /-- Only ordinary non-overlapping scalar members own storage here. A
     reference member may be rebound but its referent is never reset. -/
 def flatFields (m : Memory) (a : Addr) (b : Block) (r : Record) : Bool :=
@@ -33,6 +46,47 @@ def scheduled (m : Memory) (a : Addr) (d : String) : Bool :=
   m.scopes.any fun s => s.owned.contains a.block &&
     s.exits.any fun (fn, obj) => fn == d && obj == .loc a
 
+/-- Declaration identity and lexical responsibility are independent
+    of the shape of a complete object or its current lifetime phase. -/
+inductive ClassOwner (p : Program) (m : Memory) (id name : String) : ClassKey → Block → Record → Prop where
+  | localSlot {a b r} : m.lookup id = .ok (.loc a) →
+      m.blocks[a.block]? = some (some b) → p.records.find? (·.name == name) = some r →
+      m.inConstant = false → a.block ≠ 0 → a.index = 0 → b.storage = .auto →
+      b.localDecl = some id → b.ty = some (.record name) → b.size = 1 →
+      b.elements = none → b.position = none → b.arraySite = none → b.scalarPrefix = none →
+      m.scheduled a (r.dtor.getD "") = true →
+      ClassOwner p m id name ⟨a, id, name, r.dtor.getD ""⟩ b r
+
+def classOwner? (m : Memory) (p : Program) (id name : String) : Option (ClassKey × Block × Record) := do
+  let .ok (.loc a) := m.lookup id | none
+  let some b ← m.blocks[a.block]? | none
+  let r ← p.records.find? (·.name == name)
+  if m.inConstant = false ∧ a.block ≠ 0 ∧ a.index = 0 ∧ b.storage = .auto ∧
+      b.localDecl = some id ∧ b.ty = some (.record name) ∧ b.size = 1 ∧
+      b.elements.isNone = true ∧ b.position = none ∧ b.arraySite = none ∧ b.scalarPrefix = none ∧
+      m.scheduled a (r.dtor.getD "") then
+    some (⟨a, id, name, r.dtor.getD ""⟩, b, r)
+  else none
+
+theorem classOwner_iff {id name : String} :
+    ClassOwner p m id name key b r ↔ m.classOwner? p id name = some (key, b, r) := by
+  constructor
+  · intro h
+    cases h with
+    | localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due =>
+      simp [classOwner?, hx, hb, hr, rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, due]
+  · intro h
+    unfold classOwner? at h
+    split at h <;> try contradiction
+    rename_i a hx
+    rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [hb] at h
+    cases hr : p.records.find? (·.name == name) with
+    | none => simp [hr] at h
+    | some r =>
+      simp [hr] at h
+      obtain ⟨⟨rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, due⟩, rfl, rfl, rfl⟩ := h
+      exact .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due
+
 inductive ClassSlot (p : Program) (m : Memory) (id name : String) : ClassKey → Prop where
   | localSlot {a b r} : m.lookup id = .ok (.loc a) →
       m.blocks[a.block]? = some (some b) → p.records.find? (·.name == name) = some r →
@@ -43,33 +97,24 @@ inductive ClassSlot (p : Program) (m : Memory) (id name : String) : ClassKey →
       ClassSlot p m id name ⟨a, id, name, r.dtor.getD ""⟩
 
 def classSlot? (m : Memory) (p : Program) (id name : String) : Option ClassKey := do
-  let .ok (.loc a) := m.lookup id | none
-  let some b ← m.blocks[a.block]? | none
-  let r ← p.records.find? (·.name == name)
-  if m.inConstant = false ∧ a.block ≠ 0 ∧ a.index = 0 ∧ b.storage = .auto ∧
-      b.localDecl = some id ∧ b.ty = some (.record name) ∧ b.size = 1 ∧
-      b.elements.isNone = true ∧ b.position = none ∧ b.arraySite = none ∧ b.scalarPrefix = none ∧
-      m.flatFields a b r ∧ m.scheduled a (r.dtor.getD "") then
-    some ⟨a, id, name, r.dtor.getD ""⟩
-  else none
+  let (key, b, r) ← m.classOwner? p id name
+  if m.flatFields key.addr b r then some key else none
 
 theorem classSlot_iff {id name : String} :
     ClassSlot p m id name key ↔ m.classSlot? p id name = some key := by
   constructor
   · intro h
     cases h with
-    | localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref flat due =>
-      simp [classSlot?, hx, hb, hr, rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, flat, due]
+    | @localSlot a b r hx hb hr rt nz ix kind own ty len elems pos arr pref flat due =>
+      have owner : ClassOwner p m id name ⟨a, id, name, r.dtor.getD ""⟩ b r :=
+        .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due
+      simp [classSlot?, classOwner_iff.mp owner, flat]
   · intro h
     unfold classSlot? at h
-    split at h <;> try contradiction
-    rename_i a hx
-    rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [hb] at h
-    cases hr : p.records.find? (·.name == name) with
-    | none => simp [hr] at h
-    | some r =>
-      simp [hr] at h
-      obtain ⟨⟨rt, nz, ix, kind, own, ty, len, elems, pos, arr, pref, flat, due⟩, rfl⟩ := h
+    rcases he : m.classOwner? p id name with _ | ⟨key', b, r⟩ <;> simp [he] at h
+    obtain ⟨flat, rfl⟩ := h
+    cases classOwner_iff.mpr he with
+    | localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref due =>
       exact .localSlot hx hb hr rt nz ix kind own ty len elems pos arr pref flat due
 
 inductive ClassAction where

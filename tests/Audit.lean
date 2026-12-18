@@ -1,3 +1,5 @@
+import Theseus.NestedSlot
+import Theseus.MemberReentry
 import Theseus.ClassIndependence
 import Theseus.ClassLifetime
 import Theseus.ScalarPrefix
@@ -404,3 +406,24 @@ open Theseus
 #print axioms Memory.runClassPath_error
 #print axioms Memory.runClassPath_commute
 #print axioms Examples.classCopyOrder_iff
+#print axioms Memory.classOwner_iff
+#print axioms Memory.ordinaryChild_iff
+#print axioms Memory.nestedFields_iff
+#print axioms Memory.NestedFields.nodup
+#print axioms Memory.NestedFields.descendant
+#print axioms Memory.NestedFields.later
+#print axioms Memory.NestedFields.not_mem
+#print axioms Memory.NestedFields.covers
+#print axioms Memory.NestedFields.not_flat
+#print axioms Memory.treeImage_iff
+#print axioms Memory.treeReady_iff
+#print axioms Memory.treeTransition_iff
+#print axioms Memory.nestedSlot_iff
+#print axioms Memory.nestedTarget_iff
+#print axioms Memory.treeAt_iff
+#print axioms Memory.NestedSlot.not_flat
+#print axioms Memory.NestedTarget.not_flat
+#print axioms Memory.retainedMember_iff
+#print axioms Memory.memberSite_iff
+#print axioms Memory.beginRecord_iff
+#print axioms Memory.BeginRecord.retained_frame
