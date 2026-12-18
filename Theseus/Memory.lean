@@ -293,14 +293,18 @@ private def layout (records : List Record) : Nat → List Param → Except Fault
     let mut offsets := []
     for f in fields do
       let (size, align) ← if f.isRef then pure (8, 8) else do
-        match f.ty with
+        let (elem, count) := match f.ty with
+          | .array elem n => (elem, n)
+          | ty => (ty, 1)
+        if count == 0 then throw (.unsupported "empty member array")
+        match elem with
         | .record name =>
           let some r := records.find? (·.name == name)
             | throw (.unsupported s!"missing layout for {name}")
           let nested ← layout records fuel (if isBaseSlot f then baseFields r.fields else r.fields)
-          pure (nested.size, nested.alignment)
+          pure (count * nested.size, nested.alignment)
         | .array .. | .void => throw (.unsupported "unsupported member layout")
-        | t => pure (scalarBytes t, scalarBytes t)
+        | t => pure (count * scalarBytes t, scalarBytes t)
       let start := roundUp cursor align
       offsets := start :: offsets
       alignment := max alignment align
@@ -382,7 +386,21 @@ private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault 
   let blocks := m.blocks.setIfInBounds a.block (some element)
   return { m with blocks := blocks.setIfInBounds parent.block (some owner) }
 
-/-- Reserve independent scalar member objects and leave class slots pending.
+/-- An array belongs to its enclosing object from the outset. Its elements
+    can refer to the same array while initialization is still in progress.
+    There is no separate lexical cleanup for the array or its prefix. -/
+private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) :
+    Except Fault (Memory × Addr) := do
+  match ty with
+  | .array (.record name) n =>
+    let (m, a) ← m.reserve (.buildingArray false) n [] .uninit (some (.record name)) (some pos)
+    let b ← m.live a
+    let b := { b with elements := some #[], destructor := some "" }
+    return ({ m with blocks := m.blocks.setIfInBounds a.block (some b) }, a)
+  | .array elem n => m.reserve .member n [] .uninit (some elem) (some pos)
+  | _ => m.reserve .member 1 [] .uninit (some ty) (some pos)
+
+/-- Reserve scalar and array storage and leave individual class slots pending.
     A completed nested constructor supplies its own stable identity. -/
 def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
     (records : List Record := []) (destination : Option Value := none)
@@ -402,7 +420,7 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
   let (mem, slots) ← (fields.zip shape.offsets).foldlM (fun (mem, slots) (f, start) => do
     if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
     if let .record _ := f.ty then return (mem, ⟨f.id, false, none, start⟩ :: slots)
-    let (mem', field) ← mem.reserve .member 1 [] .uninit (some f.ty) (some (a.block, start))
+    let (mem', field) ← mem.reserveMember f.ty (a.block, start)
     return (mem', ⟨f.id, false, some field, start⟩ :: slots))
     (m', ([] : List Member))
   let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root }
@@ -418,6 +436,28 @@ def member (m : Memory) (obj : Value) (id : String) : Except Fault Value := do
   let some f := b.fields.find? (·.id == id) | throw (.unsupported s!"unknown field {id}")
   let some field := f.binding | throw (.ub "use of uninitialized member")
   return .loc field
+
+/-- The array block carries the element type for pointer operations and the
+    declared extent for bounds checks. An initializer must match both. -/
+def arrayMember (m : Memory) (obj : Value) (field : Param) : Except Fault Addr := do
+  let .array t n := field.ty | throw (.unsupported "expected an array field")
+  let .loc a ← m.member obj field.id | throw (.unsupported "missing array field")
+  let b ← m.live a
+  unless !field.isRef && b.ty == some t && b.size == n && a.index == 0 &&
+      b.position.isSome && (b.storage == .member || b.storage == .buildingArray false) do
+    throw (.unsupported "invalid array field destination")
+  return a
+
+/-- Value-initialize the omitted suffix *after* the explicit initializers.
+    A large bound needs no list of zeros. Writes to later slots by an earlier
+    expression cannot override the subsequent initialization of those slots. -/
+def fillMemberTail (m : Memory) (a : Addr) (start : Nat) (v : Value) :
+    Except Fault Memory := do
+  let b ← m.live a
+  unless a.index == 0 && b.storage == .member && b.elements.isNone && start ≤ b.size do
+    throw (.unsupported "invalid scalar array suffix")
+  let b := { b with cells := b.cells.filter (fun i _ => i < start), fill := v }
+  return { m with blocks := m.blocks.setIfInBounds a.block (some b) }
 
 /-- Remove a completed object's lexical cleanup. A synthetic aggregate
     constructor may receive it from the surrounding initializer scope. -/
@@ -449,13 +489,13 @@ def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
   let blocks := m.blocks.setIfInBounds a.block (some element)
   return { scopes, blocks := blocks.setIfInBounds parent.block (some container) }
 
-/-- Automatic arrays keep their lexical cleanup. A completed new[] transfers
-    the same identity into dynamic storage and yields an element pointer. -/
+/-- Automatic arrays keep their lexical cleanup and members stay with their
+    parent. A completed new[] transfers its identity into dynamic storage. -/
 def finishArray (m : Memory) (arr : Value) : Except Fault (Memory × Value) := do
   let (a, b, dynamic, xs) ← m.building arr
   unless b.pending.isNone && xs.size == b.size do
     throw (.unsupported "incomplete record array")
-  let kind := if dynamic then Storage.dynamic true else .auto
+  let kind := if dynamic then Storage.dynamic true else if b.position.isSome then .member else .auto
   let blocks := m.blocks.setIfInBounds a.block (some { b with storage := kind })
   if dynamic then
     let (_, scopes) ← detach a m.scopes
@@ -490,6 +530,7 @@ private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
 def initField (m : Memory) (obj : Value) (field : Param) (val : Value) : Except Fault Memory := do
   if !field.isRef then
     if let .record _ := field.ty then return ← m.adopt obj field val
+    if let .array .. := field.ty then throw (.unsupported "expected element-wise initialization")
     return ← m.write (← m.member obj field.id) val
   let .loc a := obj | throw (.unsupported "field initialization requires an object")
   let .loc ref := val | throw (.unsupported "reference member requires a glvalue")
@@ -506,6 +547,7 @@ def copyRecord (m : Memory) (fields : List Param) (dst src : Value) : Except Fau
   fields.foldlM (fun mem f => do
     if !f.isRef then
       if let .record _ := f.ty then throw (.unsupported "copy requires a member constructor")
+      if let .array .. := f.ty then throw (.unsupported "copy requires element initializers")
     let loc ← mem.member src f.id
     let val ← if f.isRef then pure loc else mem.load loc
     mem.initField dst f val) m
@@ -861,6 +903,50 @@ theorem memberActions_last {m : Memory} {arr elem : Addr} {owner child : Block}
     m.memberActions (.loc arr) =
       (child.destructor.getD "", .loc elem) :: m.elementActions xs := by
   simp [memberActions, h₁, h₂, elementActions, h₃]
+
+/-- Even if construction stops inside a member array, its cleanup is
+    situated between the later and earlier fields. The array's own cleanup
+    sees exactly the completed prefix, independently of any pending child. -/
+theorem memberArray_cleanup {m : Memory} {parent arr : Addr} {owner b : Block}
+    {before after : List Member} {name : String} {off : Nat} {xs : Array Addr}
+    (ho : m.blocks[parent.block]? = some (some owner))
+    (hr : owner.elements = none)
+    (hf : owner.fields = before ++ ⟨name, false, some arr, off⟩ :: after)
+    (ha : m.blocks[arr.block]? = some (some b))
+    (hp : b.elements = some xs) (hd : b.destructor = some "") :
+    m.memberActions (.loc parent) =
+      m.fieldActions after ++ ("", .loc arr) :: m.fieldActions before ∧
+    m.memberActions (.loc arr) = m.elementActions xs := by
+  simp [memberActions, ho, hr, hf, ha, hp, hd, fieldActions, List.filterMap_append, guard]
+
+/-- Finishing a record array embedded in another object transfers no
+    responsibility to the current scope, even inside a temporary scope. -/
+theorem finishMemberArray {m m' : Memory} {a : Addr} {b : Block} {v : Value}
+    (ha : m.blocks[a.block]? = some (some b))
+    (hb : b.storage = .buildingArray false) (pos : b.position.isSome)
+    (done : m.finishArray (.loc a) = .ok (m', v)) :
+    v = .loc a ∧ m'.scopes = m.scopes ∧
+    m'.blocks[a.block]? = some (some { b with storage := .member }) := by
+  by_cases h : a.block = 0
+  · simp [finishArray, building, live, h] at done
+    cases done
+  have bound := (Array.getElem?_eq_some_iff.mp ha).choose
+  have hl : m.live a = .ok b := by simp [live, h, ha]
+  cases he : b.elements with
+  | none =>
+    have bad : m.building (.loc a) = .error (.unsupported "expected a record array") := by
+      simp [building, hl, Bind.bind, Except.bind, hb, he]
+      rfl
+    rw [finishArray, bad] at done
+    contradiction
+  | some xs =>
+    have good : m.building (.loc a) = .ok (a, b, false, xs) := by
+      simp [building, hl, Bind.bind, Except.bind, hb, he]
+      rfl
+    rw [finishArray, good] at done
+    simp [Bind.bind, Except.bind, pos] at done
+    split at done <;> cases done
+    simp [bound, he]
 
 /-- Exception storage starts at a fresh block and belongs to no lexical
     scope, so popping an initiating handler cannot destroy it. -/

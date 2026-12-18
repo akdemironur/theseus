@@ -74,3 +74,5 @@ open Theseus
 #print axioms MP.relaxed_outcomes
 #print axioms MP.permitted_race_iff
 #print axioms jump_preserves_handlers
+#print axioms Memory.memberArray_cleanup
+#print axioms Memory.finishMemberArray

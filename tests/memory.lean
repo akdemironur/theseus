@@ -462,3 +462,78 @@ private def diamond (leftVirtual rightVirtual : Bool)
   m.baseCast [("Leaf", false)] d)
 
 end MemoryTests
+
+namespace MemoryTests
+
+#print axioms Memory.memberArray_cleanup
+#print axioms Memory.finishMemberArray
+
+private def numbers : Param := ⟨"nums", .array .int 3, false⟩
+private def children : Param := ⟨"items", .array leafTy 2, false⟩
+
+private def scalarMember (check : Memory → Value → Addr → Except Fault α) : Except Fault α := do
+  let (m, owner) ← base.enter.record [numbers, owned]
+  let a ← m.arrayMember owner numbers
+  check m owner a
+
+#guard ub (scalarMember fun m _ a => m.load (.loc a))
+#guard ub (scalarMember fun m _ a => m.deref (.ptr {a with index := 3}))
+#guard expect true (scalarMember fun m owner a => do
+  let .loc b ← m.member owner owned.id | throw (.unsupported "missing sibling")
+  let stop := { a with index := 3 }
+  return m.relative stop b == some (12,12) && ub (m.diff (.ptr stop) (.ptr b)))
+#guard expect true (scalarMember fun m owner a => do
+  let m ← m.write (.loc a) (.num 42)
+  let last := {a with index := 2}
+  let m ← m.write (.loc last) (.num 5)
+  let m ← m.fillMemberTail a 1 (.num 0)
+  return (← m.load (.loc a)) == .num 42 && (← m.load (.loc last)) == .num 0 &&
+    ub ((m.endRecord owner).deref (.ptr last)))
+#guard unsupported (scalarMember fun m _ a => m.fillMemberTail a 4 (.num 0))
+#guard unsupported (scalarMember fun m owner _ =>
+  m.arrayMember owner {numbers with ty := .array .int 4})
+#guard unsupported (base.record [⟨"bad", .array .int 0, false⟩])
+#guard expect (.num 0) (do
+  let big : Param := ⟨"big", .array .int 1000000000, false⟩
+  let (m, obj) ← base.record [big]
+  let a ← m.arrayMember obj big
+  let m ← m.fillMemberTail a 0 (.num 0)
+  m.load (.loc {a with index := 999999999}))
+
+private def memberPrefix (check : Memory → Value → Value → Value → Except Fault α) :
+    Except Fault α := do
+  let (m, parent) ← base.enter.record [owned, children, second] (some (.record "P")) classes
+  let arr := Value.loc (← m.arrayMember parent children)
+  let (m, a) ← attach m.enter arr 17
+  check m parent arr a
+
+#guard expect true (memberPrefix fun m parent arr a => do
+  let (m, b) ← startElement m arr 18
+  let self ← m.address b
+  let m := m.endRecord b
+  let sibling ← m.member parent owned.id
+  return m.actions.isEmpty && m.memberActions parent == [("", arr), ("", sibling)] &&
+    m.memberActions arr == [("Leaf.dtor", a)] && ub (m.deref self) &&
+    unsupported (m.finishArray arr))
+#guard expect true (memberPrefix fun m parent arr a => do
+  let (m, b) ← attach m arr 18
+  let (m, same) ← m.finishArray arr
+  let p ← m.address a
+  let q ← m.address b
+  let m := m.leave
+  return same == arr && (← m.member parent children.id) == arr && m.actions.isEmpty &&
+    (← m.diff q p) == 1 && (← m.deref q) == b &&
+    m.memberActions arr == [("Leaf.dtor", b), ("Leaf.dtor", a)] &&
+    ub (m.deletingArray p) && ub ((m.endRecord parent).deref q))
+#guard expect true (memberPrefix fun m parent arr _ => do
+  let (m, b) ← attach m arr 18
+  let (m, _) ← m.finishArray arr
+  let n ← m.member b owned.id
+  let m ← (m.leave.onExit "P.dtor" parent).promote n
+  return m.actions.isEmpty && m.leave.actions == [("P.dtor", parent)] &&
+    (← m.leave.load n) == .num 18)
+#guard unsupported (memberPrefix fun m _ arr _ => m.finishArray arr)
+#guard ub (memberPrefix fun m _ arr _ => do
+  m.deref (← m.offset (← m.address arr) 1))
+
+end MemoryTests

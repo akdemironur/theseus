@@ -161,6 +161,24 @@ ownership. A completed dynamic array moves to the heap, where only a matching
 `delete[]` at its start can release it. A zero-length dynamic array has no
 dereferenceable elements.
 
+An array-valued field has its own block linked to its parent at a fixed byte
+offset. Layout uses the alignment of one element and the count times its
+padded size. The array's address is available before its first initializer.
+Each scalar initializer writes to its destination before the next expression
+runs. An omitted scalar member without an initializer stays indeterminate.
+A braced list instead zero-initializes its missing suffix after the explicit
+expressions. The store uses a sparse fill for that suffix.
+
+For a class array the enclosing object owns the prefix from the start.
+No temporary or constructor scope acquires an extra array cleanup. If
+element `i` throws, its completed children unwind first, then elements
+`i-1` through `0`, then earlier members. The incomplete element and
+enclosing object have no destructor body to run. A completed member array
+remains at the same address when the enclosing object moves to the heap.
+See N4861 [`[class.base.init]`/7](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#7),
+[`[dcl.init.aggr]`/4–5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#4)
+and [`[except.ctor]`/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3).
+
 ## Which object survives a rethrow?
 
 N4861 [`[except.throw]`/3–4](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3)
@@ -190,7 +208,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 107 concrete cases and prints the axioms of these theorems.
+The latter checks 120 concrete cases and prints the axioms of these theorems.
 
 | Theorem | Guarantee |
 | --- | --- |
@@ -203,6 +221,8 @@ The latter checks 107 concrete cases and prints the axioms of these theorems.
 | `Memory.fieldActions_append` | Cleanup of later fields precedes cleanup of earlier fields. |
 | `Memory.fieldActions_reference` | A reference member has no owned cleanup action. |
 | `Memory.memberActions_last` | The last completed live element is scheduled first, even with an additional pending element. |
+| `Memory.memberArray_cleanup` | The member array is scheduled between its later and earlier siblings. Its cleanup uses exactly its completed prefix. |
+| `Memory.finishMemberArray` | A completed embedded array retains its identity, belongs to its parent and leaves all scopes unchanged. |
 | `Memory.newException_fresh` | Exception allocation appends a new block and leaves all lexical scopes unchanged. |
 | `Memory.baseCast_null` | Any base path preserves a null pointer. |
 | `Memory.baseCast_shared` | From a common most-derived record, a virtual edge and any remaining path give the same result through either branch. |
