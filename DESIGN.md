@@ -193,6 +193,27 @@ constructor before the instruction that commits the element. This gives
 a throwing copy the same prefix cleanup as direct construction under
 [class.copy.ctor]/14 and [except.ctor]/3.
 
+## When is a nested object already zero?
+
+For [value-initialization](examples/zero_init.cpp), N4861
+[[dcl.init]/6–8](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#6)
+requires a preliminary zero when the selected default constructor is
+neither user-provided nor deleted. That zero belongs to the destination,
+including its owned subobjects. It can be observed even in a user-provided
+inner constructor. The store records this fact on class and array blocks,
+installs typed zeros when it reserves their scalar storage and leaves
+reference slots unbound. It does not write zeros after a constructor runs.
+The model has no byte-level padding representation.
+
+A class member, base or element inherits its destination's initial state.
+Constructor locals, independent temporaries and reference targets do not.
+When Clang omits a trivial constructor body, the machine schedules only
+the class subobjects required for a live object hierarchy. Repeating an
+array element still consumes fuel. The result-object search looks through
+transparent wrappers while leaving them in the continuation. The proofs
+and regressions check both propagation and isolation. See D18–D20 in
+[the investigation log](DISAGREEMENTS.md).
+
 ## What survives a throw?
 
 An exception object has independent storage. Typed handlers bind a copy or

@@ -53,17 +53,42 @@ A member default runs in the context of the new object, so it can read an
 earlier initialized field through `this`. The translator follows Clang's
 `CXXCtorInitializer` selection, including `CXXDefaultInitExpr`. An explicit
 member initializer suppresses the default and any side effects it would have
-had. For a defaulted constructor of a class with scalar fields, the frontend
-distinguishes prior zero-initialization from plain default initialization.
-For classes with member or base subobjects, Clang's generated constructor
+had. For classes with member or base subobjects, Clang's generated constructor
 body supplies the selected default, copy or move constructor of each subobject.
-Cases requiring a recursive zero-initialization phase are rejected.
+
+Clang marks a value-initialization that first zero-initializes the object
+with `zeroing`. The reader requires an unambiguous implicit or defaulted
+default constructor with no arguments. When Clang omits the generated
+body, the `zero` operation requires its `defaultCtor.trivial` evidence.
+When Clang supplies a generated body for a nested object, `zero:` followed
+by the mangled name requests zero-initialization before that body runs.
+For a class with only scalar and reference fields or scalar arrays,
+`value.Owner` performs the zero phase followed by any in-class initializers.
+
+The zero phase covers member objects, array elements and base subobjects,
+including shared virtual bases. A member's own user-provided constructor
+can observe the resulting zeroes. Plain default initialization has no
+such preliminary phase. The reader preserves temporary bindings, no-op
+casts and comma expressions. The machine forwards the destination through
+these wrappers and the right operand of a comma expression. Independent
+temporaries and constructor locals retain their own initialization rules.
 
 For a nested aggregate, each explicit element initializes its destination
 in list order. A separate helper evaluates the remaining default initializers
 on the new object. This keeps expressions in the explicit prefix in the
 caller's scope and avoids a synthetic copy of each class-valued element.
 A later explicit element after a defaulted one is rejected.
+
+Under N4861
+[[dcl.init.list]/3.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#3.2),
+an aggregate initialized from one prvalue of its own type takes that
+prvalue as the initializer of the whole object. The reader keeps the
+child expression directly. A different member type still initializes
+the aggregate's first field. Glvalue copies and moves keep the constructor
+selected by Clang. The corresponding single-prvalue list form for a
+non-aggregate is excluded when Clang supplies no selected constructor.
+The wording in [dcl.init.list]/3.7 and the elision performed by compilers
+are the subject of [CWG issue 2311](https://cplusplus.github.io/CWG/issues/2311.html).
 
 For `new T(args)` with a class type, the constructor subtree stays inside
 the allocation expression. For local and heap arrays of class objects,

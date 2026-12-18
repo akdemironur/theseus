@@ -40,6 +40,13 @@ end
 
 instance : BEq Value := ⟨Value.same⟩
 
+/-- [dcl.init] Zero-initializing a scalar uses its own type's zero value. -/
+def zero : Ty → Value
+  | .ptr _ => .ptr .null
+  | .float32 => .fp .binary32 0
+  | .float64 => .fp .binary64 0
+  | _ => .num 0
+
 inductive Fault where
   | ub (msg : String)
   | unsupported (msg : String)
@@ -84,6 +91,9 @@ structure Block where
   /-- Base subobjects share the class root. A member object or array element
       starts its own inheritance hierarchy, even though it has an owner. -/
   derivedRoot : Option Addr := none
+  /-- Preliminary zero-initialization of this storage applies also to
+      as-yet-unconstructed class subobjects, including array elements. -/
+  zeroed : Bool := false
   deriving Repr, Inhabited
 
 structure Scope where
@@ -389,22 +399,27 @@ private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault 
 /-- An array belongs to its enclosing object from the outset. Its elements
     can refer to the same array while initialization is still in progress.
     There is no separate lexical cleanup for the array or its prefix. -/
-private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) :
+private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (zeroed : Bool) :
     Except Fault (Memory × Addr) := do
   match ty with
   | .array (.record name) n =>
     let (m, a) ← m.reserve (.buildingArray false) n [] .uninit (some (.record name)) (some pos)
     let b ← m.live a
-    let b := { b with elements := some #[], destructor := some "" }
+    let b := { b with elements := some #[], destructor := some "", zeroed }
     return ({ m with blocks := m.blocks.setIfInBounds a.block (some b) }, a)
-  | .array elem n => m.reserve .member n [] .uninit (some elem) (some pos)
-  | _ => m.reserve .member 1 [] .uninit (some ty) (some pos)
+  | .array elem n =>
+    m.reserve .member n [] (if zeroed then zero elem else .uninit) (some elem) (some pos)
+  | _ => m.reserve .member 1 [] (if zeroed then zero ty else .uninit) (some ty) (some pos)
+
+def preZeroed (m : Memory) (obj : Value) : Except Fault Bool := do
+  let .loc a := obj | throw (.unsupported "expected construction destination")
+  return (← m.element a).zeroed
 
 /-- Reserve scalar and array storage and leave individual class slots pending.
     A completed nested constructor supplies its own stable identity. -/
 def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
     (records : List Record := []) (destination : Option Value := none)
-    (baseOwner : Option Value := none) :
+    (baseOwner : Option Value := none) (zeroed : Bool := false) :
     Except Fault (Memory × Value) := do
   let s :: rest := m.scopes | throw (.unsupported "object outside scope")
   let root ← match baseOwner with
@@ -420,10 +435,10 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
   let (mem, slots) ← (fields.zip shape.offsets).foldlM (fun (mem, slots) (f, start) => do
     if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
     if let .record _ := f.ty then return (mem, ⟨f.id, false, none, start⟩ :: slots)
-    let (mem', field) ← mem.reserveMember f.ty (a.block, start)
+    let (mem', field) ← mem.reserveMember f.ty (a.block, start) zeroed
     return (mem', ⟨f.id, false, some field, start⟩ :: slots))
     (m', ([] : List Member))
-  let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root }
+  let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root, zeroed }
   let s' := { s with owned := a.block :: s.owned }
   let mem := { blocks := mem.blocks.setIfInBounds a.block (some owner), scopes := s' :: rest : Memory }
   match destination with

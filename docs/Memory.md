@@ -208,7 +208,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 120 concrete cases and prints the axioms of these theorems.
+The latter checks 131 concrete cases and prints the axioms of these theorems.
 
 | Theorem | Guarantee |
 | --- | --- |

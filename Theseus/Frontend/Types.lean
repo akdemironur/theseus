@@ -88,6 +88,13 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
                   signatures := ((key, result) :: c.signatures).eraseDups }
   return c
 
+/-- A value-initialization may omit the generated constructor body. Keep the
+    class's triviality evidence separate from the absence of a definition. -/
+structure Constructor where
+  name : String
+  generatedDefault : Bool
+  trivialDefault : Bool
+
 /-- Resolve the exact declaration selected at each call, including a forward
     declaration followed by a definition and overloaded functions. -/
 structure Index where
@@ -98,12 +105,13 @@ structure Index where
   constantUses : List String
   testsConstant : Bool
   records : List String
+  aggregates : List String
   classes : List (String × ClassInfo)
   withDefaults : List String
   nested : List String
   arrayOwners : List String
   tails : List ((String × Nat) × List Json)
-  constructors : List ((String × String) × String)
+  constructors : List ((String × String) × Constructor)
   methods : List (String × String)
   standardHeaders : Bool := false
   extending : Option String := none
@@ -172,13 +180,18 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]") then
       some (str r "name") else none
   let constructors := records.flatMap fun r =>
+    let dc := field (field r "definitionData") "defaultCtor"
     (children r).filterMap fun m =>
       if kind m != "CXXConstructorDecl" then none
       else
         let generated := flag m "isImplicit" || str m "explicitlyDefaulted" == "default"
+        let generatedDefault := generated && !flag m "explicitlyDeleted" &&
+          str m "explicitlyDefaulted" != "deleted" && !flag dc "userProvided" &&
+          !(children m).any (fun x => kind x == "ParmVarDecl")
         let translated := generatedBody nested arrayOwners (str r "name") m
         let impl := if generated && !translated then "" else str m "mangledName"
-        some ((str r "name", qual m), impl)
+        let target : Constructor := ⟨impl, generatedDefault, flag dc "trivial"⟩
+        some ((str r "name", qual m), target)
   let methods := records.flatMap fun r =>
     (children r).filterMap fun m =>
       if kind m == "CXXMethodDecl" && !flag m "isImplicit" then
@@ -194,6 +207,8 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     constantUses := decls.flatMap (constantReads 1024)
     testsConstant := decls.any (observesConstant 1024)
     records := names
+    aggregates := records.filterMap fun r =>
+      if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
     classes
     nested, arrayOwners
     tails := if nested.isEmpty && arrayOwners.isEmpty then []

@@ -82,3 +82,8 @@ open Theseus
 #print axioms scalarCopy_steps
 #print axioms classCopy_pending
 #print axioms Examples.copiedArray42
+#print axioms bound_result_site
+#print axioms zero_array_destination
+#print axioms zero_reference_independent
+#print axioms trivialFields_bound
+#print axioms Examples.recursiveZero42

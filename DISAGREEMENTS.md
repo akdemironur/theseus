@@ -496,3 +496,99 @@ and [[conv.ptr]](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr).
 Until the store distinguishes const objects, the frontend conservatively
 rejects such a conversion with a location. A cast alone does not imply a
 write to a const object. The regression checks rejection at the conversion.
+
+## D18 · A cleanup wrapper hid the result object
+
+```cpp
+struct R { int x; R() { x += 42; } ~R() {} };
+struct O { R r = R(); };
+int main() { O o = O(); return o.r.x; }
+```
+
+This directed case and its `R r[1]{R()}` variant have no random seed.
+The four native builds returned 42. The first implementation of recursive
+zero-initialization reported a read of an indeterminate value. Clang's
+`CXXBindTemporaryExpr` inserted a marker between construction and the
+destination. The same issue affected a comma expression's right operand.
+
+Under [[dcl.init]/6,8,17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1)
+the initial zero belongs to the final subobject. A same-type prvalue
+initializes that subobject directly. The machine now follows these
+transparent wrappers when finding the destination and still executes
+their continuations. An independent temporary or constructor local does
+not inherit the zero. [The reduced case](tests/zero_init_elision.cpp)
+and both generated forms now pass.
+
+## D19 · The only initializer is a prvalue of the aggregate's own type
+
+```cpp
+struct R { int x; };
+int main() { R r{R{42}}; return r.x; }
+```
+
+Directed reduction of [a nested member](tests/zero_init_list.cpp), without
+a seed. Both compilers returned 42 at both levels. The CLI instead reported
+`main must return an integer`. It treated the inner aggregate object as
+the value of the first scalar field.
+
+For an aggregate target, [[dcl.init.list]/3.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#3.2)
+directs initialization from the single element. Translation now forwards
+the same-class prvalue to its destination. The reduced source, nested
+member and heap cases pass. The related non-aggregate spelling without
+a selected constructor has a separate located diagnostic because of
+[CWG 2311](https://cplusplus.github.io/CWG/issues/2311.html). Clang's
+explicitly selected copy and move constructors retain their normal path.
+
+## D20 · GCC discards a required zero before an element constructor
+
+```cpp
+struct R { int v; int& alias; R() : alias(v) {} };
+struct O { R r[2]; };
+int main() { O x = O(); return x.r[0].alias; }
+```
+
+The original `recursive_zero_initialization` run at seed 20261218,
+iteration 43, shrank `(6,35,0,false)` to `(6,0,0,false)`. The shrunk
+source adds zero through the references and returns the two integers'
+sum. Theseus, GCC at `-O0` and Clang at both levels returned zero.
+GCC 15.2 at `-O2` returned 24 in the harness. On other invocations the
+same erroneous stack load can return zero by chance.
+
+The smaller source above removes both additions. GCC's initial GIMPLE
+contains a zero store before construction. Optimized GIMPLE marks the
+storage clobbered at the beginning of the inlined constructor, then
+reads the integer without that store. The [strict fixture](fuzz/tests/differential/zero_lifetime.cpp)
+first writes 24 to a separate array in an earlier scope. Its lifetime ends
+before `x` is initialized. This makes the discrepancy repeatable on the test
+machine. GCC at `-O2` returned 24, the other three native builds and
+Theseus returned zero. Inspect it with
+
+```sh
+g++ -std=c++20 -O2 -Wall -fdump-tree-original -fdump-tree-optimized \
+    fuzz/tests/differential/zero_lifetime.cpp -o /tmp/theseus-zero
+/tmp/theseus-zero
+echo "$?"
+```
+
+The default constructor of `O` is implicit. Its value-initialization first
+zero-initializes both `R::v` members. The reference gets no preliminary
+value and then binds to its own element's integer. Default-initializing
+the scalar does not overwrite its zero. See N4861
+[[dcl.init]/6–8](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#6),
+[[class.base.init]/9](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#9)
+and [[dcl.ref]](https://timsong-cpp.github.io/cppwp/n4861/dcl.ref).
+
+This appears to be a GCC lifetime optimization defect. Its status on
+other versions is unknown. The [GCC option description](https://gcc.gnu.org/onlinedocs/gcc-15.2.0/gcc/Optimize-Options.html#index-flifetime-dse)
+explains why changing lifetime-based dead-store elimination affects
+pre-constructor writes. Either `-flifetime-dse=1` or `-fno-lifetime-dse`
+restores zero here. Only the GCC `-O2` comparison in this one passing
+property adds `-fno-lifetime-dse`. Both strict tests keep the original
+flags and the same expected values. The campaign reuses the original
+seed, input domain and shrinking. The reduced fixture is independent
+of the random sequence.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_zero_lifetime -- --ignored --nocapture --test-threads=1
+EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential recursive_zero_initialization -- --exact --nocapture
+```

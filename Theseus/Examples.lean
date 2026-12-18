@@ -230,4 +230,33 @@ set_option maxRecDepth 16384 in
 theorem copiedArray42 : OutcomeOf copiedArray (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
+/-- A user-provided element constructor reads its scalar field *before*
+    storing anything to it. Value-initializing the enclosing object has
+    already set that field to zero. -/
+def recursiveZero : Program :=
+  let r := objInfo "R"
+  let o := objInfo "O"
+  let arr := {locInfo with ty := Ty.array r.ty 2}
+  let field : Param := ⟨"rows", arr.ty, false⟩
+  let ptr := {intInfo with ty := Ty.ptr r.ty}
+  let self := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "this")
+  let x := Expr.member locInfo (.unary {r with cat := .lvalue} "*" false self) "x"
+  let elem : Func := ⟨"elem", [⟨"this", ptr.ty, false⟩], .void,
+    .eval (.binary locInfo "+=" x (literal 42)), false⟩
+  let init := Expr.cast r "CXXBindTemporaryExpr" (.construct r "elem" [])
+  let parent : Func := ⟨"parent", [⟨"this", .ptr o.ty, false⟩], .void,
+    .fieldInit field (.recordArray arr [init] (some init)), false⟩
+  let rows := Expr.member arr (.var {o with cat := .lvalue} "obj") field.id
+  let last := Expr.arrayAt {r with cat := .lvalue} rows (literal 1)
+  let prog := programWith [
+    .decl ⟨"obj", o.ty, false⟩ (.construct o "zero:parent" []),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo last "x")))] [
+      { name := "R", fields := [⟨"x", .int, false⟩] },
+      { name := "O", fields := [field] }]
+  { prog with funcs := parent :: elem :: prog.funcs }
+
+set_option maxRecDepth 16384 in
+theorem recursiveZero42 : OutcomeOf recursiveZero (.normal 42) :=
+  initial_sound (fuel := 160) (by decide +kernel)
+
 end Theseus.Examples

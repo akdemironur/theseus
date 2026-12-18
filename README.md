@@ -21,6 +21,7 @@ lake build
 .lake/build/bin/theseus examples/members.cpp      # ok 42
 .lake/build/bin/theseus examples/record_array.cpp # ok 42
 .lake/build/bin/theseus examples/member_array_cleanup.cpp # ok 42
+.lake/build/bin/theseus examples/zero_init.cpp # ok 42
 .lake/build/bin/theseus examples/unwind.cpp       # ok 42
 .lake/build/bin/theseus examples/inheritance.cpp  # ok 42
 .lake/build/bin/theseus examples/dispatch.cpp     # ok 42
@@ -88,16 +89,19 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz
 
 [Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
-the allowed sets and the separate **expected failing** GCC prefix-increment
-and Clang module reproducers. Run all three strict checks with
+the allowed sets and the separate **strict compiler checks**. They cover
+GCC prefix increments, GCC lifetime optimization and Clang module linkage.
+For the recursive initialization property alone, the passing suite adds
+`-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
+and a fixed reproducer keep the original flags. Run all five checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 clang_module_linkage --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime clang_module_linkage --ignored --nocapture --test-threads=1
 ```
 
-The passing suite keeps the three checks visible as ignored. The strict
-tests preserve the expected language results, so they fail on the affected
-compiler versions.
+The passing suite lists these checks as ignored. Strict tests keep the
+language-required results. The GCC lifetime campaign can agree by chance
+depending on stack contents. The fixed reproducer is repeatable here.
 
 ## What the proofs establish
 

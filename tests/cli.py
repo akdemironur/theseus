@@ -12,6 +12,7 @@ EXAMPLES = {
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
+    "zero_init": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -56,6 +57,14 @@ def main():
     throwing = check("tests/large_array_throw.cpp", 0, "ok 42", "--trace")
     assert throwing.stderr.count("rule copyClass\n") == 36
     assert "rule copyClassDone\n" not in throwing.stderr
+    check("tests/zero_init_default.cpp", 0, "ok 42")
+    check("tests/zero_init_bases.cpp", 0, "ok 42")
+    check("tests/zero_init_elision.cpp", 0, "ok 42")
+    check("tests/zero_init_list.cpp", 0, "ok 42")
+    failed = check("tests/zero_init_throw.cpp", 0, "ok 42", "--trace")
+    assert failed.stderr.count("rule valueConstruct\n") == 2
+    assert failed.stderr.count("rule throwValue\n") == 1
+    assert failed.stderr.count("rule catchException\n") == 1
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -67,7 +76,34 @@ def main():
     steps = copying.stderr.splitlines()
     assert len(steps) == 200 and steps.count("rule copyScalar") > 1
     assert "rule copyScalarDone" not in steps and "rule finish" not in steps
+    aggregate = "struct R{int n;R(){}};struct O{R r[2];};"
     samples = [
+        # O() first zero-initializes the owner. O{} instead aggregate-initializes
+        # its elements, whose user-provided constructors leave n indeterminate.
+        (aggregate + "int main(){O o=O();return o.r[1].n+42;}", 0, "ok 42"),
+        (aggregate + "int main(){O o{};return o.r[1].n;}", 3, "indeterminate"),
+        (aggregate + "int main(){O o;return o.r[1].n;}", 3, "indeterminate"),
+        (aggregate + "int main(){O* o=new O[2];return o[1].r[1].n;}", 3, "indeterminate"),
+        ("struct R{int n;};struct O{R r;O(){}};int main(){O o=O();return o.r.n;}",
+         3, "indeterminate"),
+        ("struct R{int n;};struct O{R r;O()=default;};int main(){O o{};return o.r.n+42;}",
+         0, "ok 42"),
+        ("struct R{int n;};struct B{R r;};struct O:B{int k=42;};"
+         "int main(){O* p=new O();int n=p->r.n+p->k;delete p;return n;}", 0, "ok 42"),
+        ("struct R{int n;R(int x):n(x){}};struct O{R r[2]{{18},{24}};};"
+         "int main(){O o=O();return o.r[0].n+o.r[1].n;}", 0, "ok 42"),
+        ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};"
+         "int main(){O o=O();return o.r[0].x;}", 0, "ok 42"),
+        ("struct X{int n;};struct R{int n;R(){X local;n=local.n;}};struct O{R r;};"
+         "int main(){O o=O();return o.r.n;}", 3, "indeterminate"),
+        ("struct R{int x;};int main(){R r{R{42}};return r.x;}", 0, "ok 42"),
+        ("struct R{int x;R():x(42){}};int main(){R r{R()};return r.x;}", 2, "CWG 2311"),
+        ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r=(0,R());};"
+         "int main(){O o=O();return o.r.x;}", 0, "ok 42"),
+        ("struct R{int x;R(){++x;}~R(){}};struct O{R r=(R(),R());};"
+         "int main(){O o=O();return o.r.x;}", 3, "indeterminate"),
+        ("struct R{int x;R(){++x;}~R(){}};struct B{int x;B(const R& r):x(r.x){}};"
+         "struct O{B b{R()};};int main(){O o=O();return o.b.x;}", 3, "indeterminate"),
         ("struct S{int a[3]; int tail;}; int main(){S s{{1},7}; return s.a[3];}",
          3, "out-of-bounds"),
         ("struct S{int a[2]; S(){}}; int main(){S s; s.a[0]=1; return s.a[1];}",
@@ -149,7 +185,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 16 saved regressions, 5 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 21 saved regressions, 5 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

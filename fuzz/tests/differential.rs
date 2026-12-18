@@ -27,6 +27,7 @@ struct Runner {
     clang: String,
     hits: RefCell<BTreeMap<String, usize>>,
     extra: &'static [&'static str],
+    gcc_o2_extra: &'static [&'static str],
 }
 
 fn timed(exe: impl AsRef<Path>) -> Command {
@@ -105,6 +106,7 @@ impl Runner {
             clang,
             hits: RefCell::default(),
             extra: &[],
+            gcc_o2_extra: &[],
         }
     }
 
@@ -164,11 +166,14 @@ impl Runner {
                 .map(|(i, &(compiler, opt))| {
                     let binary = dir.path().join(format!("run{i}"));
                     let source = &path;
-                    let flags = self.extra;
+                    let mut flags = self.extra.to_vec();
+                    if i == 1 {
+                        flags.extend_from_slice(self.gcc_o2_extra);
+                    }
                     let interface = module.as_deref();
                     scope.spawn(move || match interface {
                         Some(unit) => modules::native(compiler, i >= 2, opt, unit, source, None),
-                        None => native(compiler, opt, flags, source, binary),
+                        None => native(compiler, opt, &flags, source, binary),
                     })
                 })
                 .collect::<Vec<_>>();
@@ -207,9 +212,10 @@ impl Runner {
             ephyra::signature(format!("{family} {reason}"));
             let prefix = interface.unwrap_or("");
             panic!(
-                "{prefix}{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?} extra={:?}\n{}",
+                "{prefix}{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?} extra={:?} gcc_o2_extra={:?}\n{}",
                 lean.status,
                 self.extra,
+                self.gcc_o2_extra,
                 String::from_utf8_lossy(&lean.stderr)
             );
         }
@@ -1248,3 +1254,67 @@ program_property!(
     member_arrays::copy_array,
     "array copy"
 );
+
+#[path = "differential/zero_init.rs"]
+mod zero_init;
+
+checked_inputs!(
+    zero_domain,
+    zero_inputs,
+    zero_generator,
+    zero_init::SHAPES,
+    "value initialization"
+);
+
+fn check_zero_initialization(runner: Runner) {
+    runner.report(check(
+        &config("recursive_zero_initialization", 64),
+        zero_inputs(),
+        |(i, a, n, heap)| {
+            let (source, expected) = zero_init::value_initialization(i, a, n, heap);
+            runner.compare(&format!("value initialization {i}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn recursive_zero_initialization() {
+    // GCC 15.2 discards the owner's initial zero in some inlined subobject
+    // constructors. Keep the four comparisons and the original oracle.
+    let mut runner = Runner::new();
+    runner.gcc_o2_extra = &["-fno-lifetime-dse"];
+    eprintln!("Recursive zero-initialization only: GCC -O2 also uses -fno-lifetime-dse");
+    check_zero_initialization(runner);
+}
+
+#[test]
+#[ignore = "strict unmodified GCC -O2 campaign for the recursive zero-initialization discrepancy"]
+fn gcc_zero_lifetime_campaign() {
+    check_zero_initialization(Runner::new());
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 zero-initialization reproducer, see DISAGREEMENTS.md"]
+fn gcc_zero_lifetime_minimal() {
+    Runner::new().compare(
+        "value initialization of an array with reference members",
+        include_str!("differential/zero_lifetime.cpp"),
+        &[0],
+    );
+}
+
+#[test]
+fn default_init_diagnostics() {
+    check_ub_sources(zero_init::invalid());
+}
+
+#[test]
+fn aggregate_result_object() {
+    let runner = Runner::new();
+    runner.compare(
+        "single same-type aggregate initializer",
+        "struct R{int x;};int main(){R r{R{42}};return r.x;}",
+        &[42],
+    );
+    eprintln!("Lean rule hits {:?}", runner.hits.borrow());
+}

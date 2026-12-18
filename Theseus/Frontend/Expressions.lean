@@ -78,21 +78,25 @@ private def memberBase (s : Source) (j : Json) (base : Expr) : Check Expr := do
 def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check String := do
   let .record owner := i.ty | s.reject j "expected record construction"
   let sig := str (field j "ctorType") "qualType"
-  let some name := idx.constructors.lookup (owner, sig)
+  let [(_, target)] := idx.constructors.filter (·.1 == (owner, sig))
     | s.reject j s!"cannot resolve constructor '{owner}' of type '{sig}'"
+  let name := target.name
   unless ["complete", "virtual base", "non-virtual base"].contains (str j "constructionKind") do
     s.reject j "unsupported construction kind"
-  if flag j "zeroing" && idx.nested.contains owner then
-    s.reject j "recursive zero-initialization before default construction"
+  if flag j "zeroing" then
+    unless target.generatedDefault && (children j).isEmpty do
+      s.reject j "zero-initialization requires an implicit or defaulted default constructor"
+    if !name.isEmpty then return "zero:" ++ name
+    if !idx.nested.contains owner && idx.withDefaults.contains owner then
+      return defaultName owner true
+    unless target.trivialDefault do
+      s.reject j "missing nontrivial default constructor body for value-initialization"
+    return "zero"
   if name.isEmpty && (idx.nested.contains owner ||
       (idx.arrayOwners.contains owner && !(children j).isEmpty)) then
     s.reject j "missing implicit constructor body for nested object"
   if name.isEmpty && (children j).isEmpty && idx.withDefaults.contains owner then
-    return defaultName owner (flag j "zeroing")
-  if flag j "zeroing" then
-    unless name.isEmpty && (children j).isEmpty do
-      s.reject j "zero-initialization before nontrivial construction"
-    return "zero"
+    return defaultName owner false
   return if flag j "list" && !name.isEmpty then "{}" ++ name else name
 
 /-- A synthesized omitted class member has its entire range at the closing
@@ -136,6 +140,16 @@ def stdArrayBase (s : Source) (idx : Index) (j : Json) : Check Expr := do
   unless kind j == "DeclRefExpr" && kind d == "VarDecl" && (stdArraySize idx (qual j)).isSome do
     s.reject j "expected a direct reference to a local std::array<int, N>"
   return .var (← info s idx j) (str d "id")
+
+/-- An elided aggregate initializer in a new-expression can retain a
+    temporary binding and a class-valued functional cast around its result. -/
+private def directConstruction : Expr → Bool
+  | .construct .. => true
+  | .cast ⟨.record _, .prvalue, _⟩ "NoOp" x
+  | .cast ⟨.record _, .prvalue, _⟩ "CXXBindTemporaryExpr" x => directConstruction x
+  | .binary ⟨.record _, .prvalue, _⟩ "," _ x => directConstruction x
+  | .cond ⟨.record _, .prvalue, _⟩ _ a b => directConstruction a && directConstruction b
+  | _ => false
 
 def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
   | 0, j => s.reject j "expression nesting limit"
@@ -249,6 +263,14 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
         unless result.info.ty == .array .int n do s.reject j "unexpected std::array layout"
         return result
       if let .record name := i.ty then
+        -- [dcl.init.list]/3.2 relays the sole same-type aggregate prvalue.
+        -- A glvalue copy/move has its own CXXConstructExpr from Clang.
+        if let [x] := xs then
+          if str x "valueCategory" == "prvalue" && kind x != "CXXDefaultInitExpr" &&
+              (← info s idx x).ty == i.ty then
+            unless idx.aggregates.contains name do
+              s.reject j "single same-type prvalue in a non-aggregate list (CWG 2311)"
+            return ← sub x
         -- Omitted members can refer to an earlier field of the new object,
         -- so evaluate the defaulted suffix inside the generated constructor.
         let args := xs.takeWhile fun x => kind x != "CXXDefaultInitExpr"
@@ -286,7 +308,7 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
           return .newObj i (some (← sub size)) (some elems)
         let [init] := xs | s.reject j "expected a record initializer"
         let e ← sub init
-        let .construct .. := e | s.reject j "expected direct record construction"
+        unless directConstruction e do s.reject j "expected direct record construction"
         return .newObj i none (some e)
       let (size, rest) ← if flag j "isArray" then do
           let n :: rest := xs | s.reject j "missing new[] size"

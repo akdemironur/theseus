@@ -79,6 +79,7 @@ inductive Instr where
   | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
   | attachElement (i : Info) (arr : Value)
   | construct (i : Info) (name : String) (order : List Nat)
+  | valueConstruct (i : Info) (name : String)
   | register (dtor : String) (obj : Value)
   | destroy (name : String) (obj : Value)
   | destroyMembers (obj : Value)
@@ -134,12 +135,6 @@ def checked (i : Info) (result : Checked State) : State :=
 def pop : Stack → Checked (Value × Stack)
   | [] => .error (.unsupported "empty operand stack")
   | v :: vs => .ok (v, vs)
-
-def zero : Ty → Value
-  | .ptr _ => .ptr .null
-  | .float32 => .fp .binary32 0
-  | .float64 => .fp .binary64 0
-  | _ => .num 0
 
 def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   match x.ty with
@@ -323,6 +318,8 @@ def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
 
 def ctorCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   if name == "{}@aggregate" then [.aggregate i (args.map Prod.fst)]
+  else if args.isEmpty && name == "zero" then [.valueConstruct i ""]
+  else if args.isEmpty && name.startsWith "zero:" then [.valueConstruct i (name.drop 5).toString]
   else args.map (fun a => .eval a.1) ++ [.construct i name (args.map Prod.snd)]
 
 def isVirtual (name : String) : Bool :=
@@ -544,6 +541,19 @@ def attachElement (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) 
     let (v, rest) ← pop vs
     return .live k rest (← m.attachElement arr v)
 
+/-- These wrappers preserve a class prvalue's result object. Look through
+    them for the destination only. They remain on the actual continuation.
+    Materializing an independent temporary ends this search. -/
+def constructionSite : Code → Code
+  | .cast _ "CXXBindTemporaryExpr" :: k
+  | .cast ⟨.record _, .prvalue, _⟩ "NoOp" :: k
+  | .binary ⟨.record _, .prvalue, _⟩ "," false :: k => constructionSite k
+  | k => k
+
+theorem bound_result_site (i : Info) (k : Code) :
+    constructionSite (.cast i "CXXBindTemporaryExpr" :: k) = constructionSite k := by
+  simp [constructionSite]
+
 def arrayDestination : Code → Option Value
   | .attachElement _ a :: _ => some a
   | _ => none
@@ -552,28 +562,60 @@ def baseDestination : Code → Option Value
   | .initField _ obj x :: _ => if (baseKind x).isSome then obj else none
   | _ => none
 
+/-- Only a destination edge propagates zero-initialization. A constructor's
+    local declarations and argument temporaries start independently. -/
+def inheritedZero (m : Memory) : Code → Checked Bool
+  | .attachElement _ arr :: _ => m.preZeroed arr
+  | .initField _ obj x :: _ => do
+    if x.isRef then return false
+    m.preZeroed (← fieldOwner m obj)
+  | _ => .ok false
+
+theorem zero_array_destination (m : Memory) (i : Info) (arr : Value) (k : Code) :
+    inheritedZero m (.attachElement i arr :: k) = m.preZeroed arr := rfl
+
+theorem zero_reference_independent (m : Memory) (i : Info) (owner : Option Value)
+    (x : Param) (k : Code) (ref : x.isRef = true) :
+    inheritedZero m (.initField i owner x :: k) = .ok false := by
+  simp [inheritedZero, ref]
+  rfl
+
+/-- Clang need not emit a body for trivial default construction. Supply
+    only its class subobjects. The scalar storage already has its correct
+    initial contents. An array bound never expands into a list of calls. -/
+def trivialFields (i : Info) (obj : Value) (fields : List Param) : Code :=
+  fields.filterMap fun f => do
+    guard (!f.isRef)
+    let info := {i with ty := f.ty}
+    match f.ty with
+    | .record _ => return .evalField (some obj) f (.construct info "" [])
+    | .array (.record name) _ =>
+      let each := Expr.construct {i with ty := .record name} "" []
+      return .evalField (some obj) f (.recordArray info [] (some each))
+    | _ => none
+
+theorem trivialFields_bound (i : Info) (obj : Value) (fields : List Param) :
+    (trivialFields i obj fields).length ≤ fields.length := by
+  exact List.length_filterMap_le _ _
+
 def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
-    (k : Code) (vs : Stack) (m : Memory) : State :=
+    (k : Code) (vs : Stack) (m : Memory) (valueInit : Bool := false) : State :=
   checked i do
     let .record name := i.ty | throw (.unsupported "constructor result type")
     let some r := p.records.find? (·.name == name) | throw (.unsupported "missing class definition")
     let (args, rest) := gather order vs
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination k) (baseDestination k)
+    let site := constructionSite k
+    let pre := valueInit || (← inheritedZero m site)
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre
     let next := Instr.register (r.dtor.getD "") obj :: k
     let fn := match ctor.toList with
       | '{' :: '}' :: cs => String.ofList cs
       | _ => ctor
     if fn.isEmpty then
       match args with
-      | [] => return .live next rest m
+      | [] => return .live (trivialFields i obj r.fields ++ next) rest m
       | [src] => return .live next rest (← m.copyRecord r.fields obj src)
       | _ => throw (.unsupported "implicit constructor arguments")
-    if fn == "zero" then
-      let m ← r.fields.foldlM (fun mem f => do
-        if let .array elem _ := f.ty then
-          return ← mem.fillMemberTail (← mem.arrayMember obj f) 0 (zero elem)
-        mem.initField obj f (zero f.ty)) m
-      return .live next rest m
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m
 
 /-- Explicit aggregate initializers refer to the caller's implicit object.
@@ -584,7 +626,9 @@ def aggregateObject (p : Program) (i : Info) (xs : List Expr)
     let .record name := i.ty | throw (.unsupported "aggregate result type")
     let some r := p.records.find? (·.name == name) | throw (.unsupported "missing aggregate")
     if xs.length > r.fields.length then throw (.unsupported "excess aggregate initializers")
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination k) (baseDestination k)
+    let site := constructionSite k
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
+      (← inheritedZero m site)
     let fields := (r.fields.zip xs).map fun (f, e) => Instr.evalField (some obj) f e
     let defaults ← if xs.length < r.fields.length then do
       let fn := s!"aggregate.{xs.length}.{name}"

@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 16 tests covering 18 named generators. Each
+The first Rust command runs 17 tests covering 19 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 18 macro-generated tests used by
+`check_shrinker`. The second runs the 19 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 936 generated programs and 19 fixed scalar cases,
-for 955 defined cases and 3,820 native executions. It also checks 45 separate
+A clean default run checks 1,000 generated programs and 20 fixed cases,
+for 1,020 defined cases and 4,080 native executions. It also checks 51 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 62 ordinary Rust
-tests and 21 ignored tests, including the 18 macro checks above.
+and the explicitly invoked compiler reproductions. There are 66 ordinary Rust
+tests and 24 ignored tests, including the 19 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -86,6 +86,9 @@ tests and 21 ignored tests, including the 18 macro checks above.
 | `record_arrays` | 64 | Automatic and heap arrays, array decay and pointer identity, default and partial lists, construction and destruction order |
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
 | `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
+| `recursive_zero_initialization` | 64 | Typed zeros, implicit and defaulted constructors, arrays, virtual bases, references, prvalue wrappers and overrides |
+| `aggregate_result_object` | 1 fixed | Single same-type aggregate prvalue initializes the destination directly |
+| `default_init_diagnostics` | 6 fixed | Lean-only indeterminate reads without preliminary zeroing |
 | `large_array_copies` | 64 | Copy and move 33–41 elements, test source mutation, pointer fields and cleanup of a failed copy |
 | `member_array_diagnostics` | 4 fixed | Lean-only bounds, expired scalar and class elements, and an escaped pointer into an unwound prefix |
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
@@ -168,6 +171,15 @@ destroying the block's objects [stmt.jump], [except.handle]. The five
 `termination` tests check exit status 5 and
 the CLI's reason for calling `std::terminate` [except.terminate]. They never
 run a native executable.
+
+For [recursive initialization](tests/differential/zero_init.rs), the
+passing run uses `-fno-lifetime-dse` only on GCC at `-O2`. This keeps the
+zero store that must precede the automatic default constructor under
+[dcl.init]/6–8. The other three configurations have no extra flag. The
+strict `gcc_zero_lifetime_campaign` runs identical inputs through all
+four unmodified configurations. The [fixed reproducer](tests/differential/zero_lifetime.cpp)
+avoids the accidental zeros that can mask the compiler discrepancy in
+a standalone invocation. See D20 in [the log](../DISAGREEMENTS.md).
 
 The [inheritance cases](tests/differential/bases.rs) distinguish separate
 nonvirtual bases from a single shared virtual base [class.mi] using pointer
@@ -264,6 +276,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_mo
 ```sh
 EPHYRA_TESTS=64 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential returns -- --exact --nocapture
+EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential recursive_zero_initialization -- --exact --nocapture
 EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential large_array_copies -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential member_array_lifetimes -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential standard_arrays -- --exact --nocapture

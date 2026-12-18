@@ -163,6 +163,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     ("arrayMissing", checked i (.error (.unsupported "missing record array initializer")))
   | .attachElement i arr => ("attachElement", attachElement i arr k vs m)
   | .construct i f order => ("beginCtor", constructObject p i f order k vs m)
+  | .valueConstruct i f => ("valueConstruct", constructObject p i f [] k vs m true)
   | .register d obj => ("register", .live k (obj :: vs) (m.onExit d obj))
   | .destroy d obj => ("destroy", destroyObject p d obj k vs m)
   | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)

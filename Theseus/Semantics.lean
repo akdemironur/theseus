@@ -222,6 +222,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (Theseus.attachElement i arr k vs m)
   | beginCtor : Step p mode (.live (.construct i f order :: k) vs m)
       (constructObject p i f order k vs m)
+  | valueConstruct : Step p mode (.live (.valueConstruct i f :: k) vs m)
+      (constructObject p i f [] k vs m true)
   | register : Step p mode (.live (.register d obj :: k) vs m)
       (.live k (obj :: vs) (m.onExit d obj))
   | destroy : Step p mode (.live (.destroy d obj :: k) vs m) (destroyObject p d obj k vs m)

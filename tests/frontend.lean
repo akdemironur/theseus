@@ -115,6 +115,24 @@ private def memberArrayCopy : IO Unit := do
   expect (i.ty == .record "E" && f.id == id && src.cat == .xvalue &&
     selected == "_ZN1EC1ERKS_") "move of owner did not select the element copy constructor"
 
+private def trivialValue :=
+  "struct R{int n;};struct O{R a[2];O()=default;};int main(){O x{};return x.a[0].n+x.a[1].n+42;}"
+
+private def nestedValue := "struct R{int n;R(){n+=3;}};struct I{R a[2];};struct O{I x;int m;};" ++
+  "int main(){O o=O();return o.x.a[0].n+o.x.a[1].n+o.m;}"
+
+private def flatValue :=
+  "struct T{int n;int a[3];int k=n+a[2]+5;};int main(){T x=T();return x.n+x.k;}"
+
+private def zeroPlans : IO Unit := do
+  for (src, expected) in [(trivialValue, "zero"), (nestedValue, "zero:_ZN1OC1Ev"), (flatValue, "value.T")] do
+    let p ← IO.ofExcept (← read src)
+    let [.seq [.decl _ (.construct _ ctor [])], _] ← body p
+      | throw (IO.userError s!"expected a zero-initialization plan in {src}")
+    expect (ctor == expected) s!"expected {expected}, got {ctor}"
+    if ctor.startsWith "zero:" then
+      expect (p.funcs.any (·.name == (ctor.drop 5).toString)) "missing generated default constructor"
+
 private def templatePhase := "template<class T,int K> constexpr int f(T n){" ++
   "if(__builtin_is_constant_evaluated())return n+K;return n-K;}" ++
   "int main(){constexpr int i=f<int,3>(8);const int j=f<int,3>(8);int k=f<int,3>(8);return i+j+k;}"
@@ -246,6 +264,47 @@ private def pointerQualifierCases : List (String × Int) := [
     "int main(){T t{3};const A a{&t,&t};T*const x=a.p;T*const& r=a.q;T* const *pp=&x;" ++
     "++(*pp)->n;return copy(r)->n;}", 4)]
 
+private def zeroCases : List (String × Int) := [
+  ("struct R{int x;};int main(){R r{R{42}};return r.x;}", 42),
+  ("struct R{int x;~R(){}};int main(){R* r=new R{R{42}};int x=r->x;delete r;return x;}", 42),
+  ("struct E{int x;E(){x+=42;}};struct A{E e;};struct O{A a={A()};};int main(){O o=O();return o.a.e.x;}", 42),
+  ("struct A{int n;};struct B{A a;};int main(){B b{A{42}};return b.a.n;}", 42),
+  ("struct R{int x;R():x(19){}R(const R& y):x(y.x+1){}R(R&& y):x(y.x+3){}};" ++
+    "int main(){R x;R y{x};R z{static_cast<R&&>(x)};return y.x+z.x;}", 42),
+  (trivialValue, 42), (nestedValue, 6), (flatValue, 5),
+  ("struct R{int n;R(){n+=3;}};struct O{R a[2];int b=a[0].n+a[1].n;};" ++
+    "int main(){O* p=new O[2]();int k=p[0].b+p[1].b;delete[] p;return k;}", 12),
+  ("struct R{int n;int y=7;};struct O{R r;int m;};int main(){O x=O();x.r.n+=x.r.y;return x.r.n+x.m;}", 7),
+  ("struct B{int n;};struct D:B{int m;};int main(){D* p=new D();int n=p->n+p->m;delete p;return 42+n;}", 42),
+  ("struct V{int n;V(){++n;}};struct L:virtual V{L(){n+=2;}};struct R:virtual V{R(){n+=4;}};" ++
+    "struct D:L,R{int m;};int main(){D d{};return d.n+d.m;}", 7),
+  ("struct Q{int n;Q(){if(n==0)throw 17;}};struct O{Q a[2];};" ++
+    "int main(){try{O x=O();}catch(int e){return e;}return 0;}", 17),
+  ("struct R{int n;};struct O{R a;O()=default;};int main(){O y;O x{};return x.a.n;}", 0),
+  ("struct E{int* p;bool b;float f;double d;E(){}};struct O{E e;};" ++
+    "int main(){O x=O();return !x.e.p+!x.e.b+!x.e.f+!x.e.d;}", 4),
+  ("struct R{int n;int y=n+42;};struct O{R r;};int main(){O x=O();return x.r.y;}", 42),
+  ("struct R{int* p;~R(){if(p)++*p;}};struct O{R a[2];};int main(){int n=0;" ++
+    "{O o=O();o.a[0].p=&n;}return n;}", 1),
+  ("struct E{int n;};struct I{E a[2];};struct O{I first;I rest[2];O():first(),rest(){}};" ++
+    "int main(){O x;return x.first.a[0].n+x.rest[1].a[1].n+42;}", 42),
+  ("struct R{int n;R(){n+=4;}};struct O{R v;int n;};" ++
+    "int main(){O v[2]={O(),O()};return v[0].v.n+v[1].v.n+v[0].n;}", 8),
+  ("struct T{int n;int& r;T():r(n){r+=4;}};struct D{T x[2];};" ++
+    "int main(){D d=D();d.x[0].r+=1;return d.x[1].n+d.x[0].n;}", 9),
+  ("struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=R(38);R a[1]{R(4)};};" ++
+    "int main(){O o=O();return o.r.n+o.a[0].n;}", 42),
+  ("struct R{int n;R(int x){n+=x;}~R(){}};struct O{int x;R r=(++x,R(9));R a[1]{(++x,R(4))};};" ++
+    "int main(){O o=O();return o.r.n+o.a[0].n+o.x;}", 15),
+  ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r=R();};int main(){O o=O();return o.r.x;}", 42),
+  ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
+
+private def indeterminateCases := [
+  "struct A{int a[3];};int main(){A x;x.a[0]=1;return x.a[1];}",
+  "struct Q{int n;};struct O{Q q;};int main(){O o;return o.q.n;}",
+  "struct T{int n;};struct R{int y;R(){T t;y=t.n;}};struct O{R r;};int main(){O x=O();return x.r.y;}",
+  "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
+
 private def memberArrayCases : List (String × Int) := [
   ("struct A{int a[128];};int main(){A x{{3,4}};x.a[127]=5;A y=x;A z=static_cast<A&&>(y);" ++
     "++z.a[127];return x.a[127]+y.a[1]+z.a[127];}", 15),
@@ -322,18 +381,20 @@ private def exceptionSpecs : IO Unit := do
 
 private def objects : IO Unit := do
   for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
-      languageCases ++ memberArrayCases do
+      languageCases ++ memberArrayCases ++ zeroCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
   let out ← probe "struct A{int x=4;};int main(){A* a=new A;int* p=&a->x;delete a;return *p;}"
   let .fault (.ub msg) := out | throw (IO.userError s!"expired field: {repr out}")
   expect (msg.contains "outside its lifetime") msg
-  let out ← probe "struct A{int a[3];};int main(){A x;x.a[0]=1;return x.a[1];}"
-  let .fault (.ub msg) := out | throw (IO.userError s!"uninitialized array member: {repr out}")
-  expect (msg.contains "indeterminate") msg
+  for src in indeterminateCases do
+    let out ← probe src
+    let .fault (.ub msg) := out | throw (IO.userError s!"expected indeterminate read: {repr out} in {src}")
+    expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("struct R{int x;R():x(42){}};int main(){R r{R()};return r.x;}", "CWG 2311"),
   ("struct B{int n;};struct D:B{};int main(){const D d{{1}};((B*)&d)->n=2;return d.n;}",
     "base conversion discards const"),
   ("int main(){const int x=1;const int* const p=&x;const int* const& r=p;return *(int*)r;}",
@@ -374,7 +435,7 @@ private def failures := [
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
   ("struct L{int x;};struct O{L a[2][3];};int main(){}", "unsupported type"),
-  ("struct L{int x;};struct O{L a;O()=default;};int main(){O o{};}", "zero-initialization"),
+  ("struct L{L()=delete;};struct O{L a;O()=default;};int main(){O o{};}", "Clang rejected input"),
   ("int main(){try{throw 1u;}catch(...){}}", "only int exceptions"),
   ("int main(){try{throw 1;}catch(long){}}", "int& catch parameter"),
   ("void f()noexcept(1+1==2){} int main(){}", "computed exception specification"),
@@ -398,6 +459,7 @@ def main : IO Unit := do
   inheritance
   arrayFields
   memberArrayCopy
+  zeroPlans
   specialization
   floating
   standardHeaders
@@ -407,4 +469,6 @@ def main : IO Unit := do
   for (src, msg) in failures do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
-  IO.println s!"frontend: 13 translation checks, 1 low-fuel check, 5 lifetime executions, {pointerQualifierCases.length + objectCases.length + extendedCases.length + baseCases.length + memberArrayCases.length + 2} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
+    baseCases.length + memberArrayCases.length + zeroCases.length + indeterminateCases.length + 1
+  IO.println s!"frontend: 16 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

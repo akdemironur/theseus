@@ -537,3 +537,31 @@ private def memberPrefix (check : Memory → Value → Value → Value → Excep
   m.deref (← m.offset (← m.address arr) 1))
 
 end MemoryTests
+
+namespace MemoryTests
+
+private def zeroOwner (pre : Bool)
+    (check : Memory → Value → Except Fault α) : Except Fault α := do
+  let fields := [owned, linked, numbers, children, ⟨"p", .ptr .int, false⟩,
+    ⟨"single", .float32, false⟩, ⟨"double", .float64, false⟩]
+  let (m, obj) ← base.record fields (some (.record "O")) classes none none pre
+  check m obj
+
+#guard expect true (zeroOwner true fun m obj => m.preZeroed obj)
+#guard expect false (zeroOwner false fun m obj => m.preZeroed obj)
+#guard expect (.num 0) (zeroOwner true fun m obj => do m.load (← m.member obj owned.id))
+#guard ub (zeroOwner false fun m obj => do m.load (← m.member obj owned.id))
+#guard ub (zeroOwner true fun m obj => m.member obj linked.id)
+#guard expect (.ptr .null) (zeroOwner true fun m obj => do m.load (← m.member obj "p"))
+#guard expect (.fp .binary32 0) (zeroOwner true fun m obj => do m.load (← m.member obj "single"))
+#guard expect (.fp .binary64 0) (zeroOwner true fun m obj => do m.load (← m.member obj "double"))
+#guard expect (.num 0) (zeroOwner true fun m obj => do
+  let a ← m.arrayMember obj numbers
+  m.load (.loc {a with index := 2}))
+#guard expect true (zeroOwner true fun m obj => do
+  let arr ← m.member obj children.id
+  return (← m.preZeroed arr) && m.memberActions arr == [] && ub (m.deref (← m.address arr)))
+#guard expect false (zeroOwner false fun m obj => do
+  m.preZeroed (← m.member obj children.id))
+
+end MemoryTests
