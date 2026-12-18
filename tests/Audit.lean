@@ -1,3 +1,7 @@
+import Theseus.RollbackPrefix
+import Theseus.RollbackOwner
+import Theseus.RollbackExecution
+import Theseus.RollbackBody
 import Theseus.LexicalExample
 import Theseus.LexicalCleanup
 import Theseus.AdoptionTrace
@@ -26,6 +30,23 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms RollbackTrace.Walk.compare
+#print axioms RollbackTrace.Episode.any_fixed_path
+#print axioms RollbackTrace.Entries.provenance
+#print axioms RollbackTrace.Ticket.no_stale_entry
+#print axioms RollbackTrace.Building.children
+#print axioms RollbackTrace.Episode.before_release
+#print axioms RollbackTrace.Building.owner_preserved
+#print axioms RollbackTrace.Entries.walk
+#print axioms RollbackTrace.Queue.returned
+#print axioms RollbackTrace.Consumed.initial
+#print axioms RollbackTrace.Consumed.more
+#print axioms RollbackTrace.Episode.execute
+#print axioms RollbackTrace.Building.execution
+#print axioms RollbackTrace.Edit.keep
+#print axioms RollbackTrace.Body.run
+#print axioms RollbackTrace.Call.enter
+#print axioms RollbackTrace.ordinaryConstruction_silent
 #print axioms Lexical.Witness.before
 #print axioms Lexical.Witness.success
 #print axioms Lexical.Witness.replacement_target

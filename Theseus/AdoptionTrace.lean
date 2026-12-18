@@ -32,6 +32,27 @@ def ticketAt (m : Memory) (x : Addr) : Ticket :=
   let b := m.blocks[x.block]?.join
   ⟨x, (b.map Block.generation).getD 0, (b.bind Block.destructor).getD ""⟩
 
+/-- Inspect just the current instruction. A reference binding cannot
+    transfer ownership. Account for every other field initialization
+    explicitly, and exclude automatic destruction during this prefix. -/
+def ordinaryConstruction : Code → Bool
+  | [] | .destroy .. :: _ => false
+  | .initField _ _ field :: _ => field.isRef
+  | _ :: _ => true
+
+theorem ordinaryConstruction_silent {code next : Code} {vs ws : Stack} {m out : Memory}
+    (ordinary : ordinaryConstruction code = true) :
+    observe (.live code vs m) (.live next ws out) = [] := by
+  cases code with
+  | nil => contradiction
+  | cons cmd rest =>
+    cases cmd <;> first | rfl | contradiction | skip
+    rename_i i dest field
+    change field.isRef = true at ordinary
+    cases vs with
+    | nil => rfl
+    | cons v _ => cases v <;> simp [observe, ordinary]
+
 /-- A construction prefix in the real machine. Each ordinary step is
     silent for this projection and frames the owner and already adopted
     member slots. It can change the active child's storage, local scopes,
@@ -48,7 +69,7 @@ inductive Building (p : Program) (mode : Policy) (parent : Addr) (owner : Block)
   | quiet :
       Building p mode parent owner start later done code vs m →
       Step p mode (.live code vs m) (.live next ws out) →
-      observe (.live code vs m) (.live next ws out) = [] →
+      ordinaryConstruction code = true →
       out.blocks[parent.block]? = m.blocks[parent.block]? →
       (∀ t ∈ done, out.blocks[t.addr.block]? = m.blocks[t.addr.block]?) →
       Building p mode parent owner start later done next ws out
@@ -149,9 +170,9 @@ theorem Building.invariant
   | beginOwner eq root phase single _ =>
     subst start
     exact ⟨.refl, root, phase, single, .nil, by simp [Ready], by simp, by simp⟩
-  | quiet _ step silent root same ih =>
+  | quiet _ step ordinary root same ih =>
     refine ⟨?_, ih.2.frame root same⟩
-    simpa only [silent, List.append_nil] using ih.1.trans (.single step)
+    simpa only [ordinaryConstruction_silent ordinary, List.append_nil] using ih.1.trans (.single step)
   | @adopt f later done i dest field k x vs m name b out _ ty ref selected lt ix
       present leaf site init named ih =>
     obtain ⟨walk, hist⟩ := ih
