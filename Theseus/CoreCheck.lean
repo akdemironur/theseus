@@ -1,6 +1,6 @@
 import Theseus.CoreProfile
 import Theseus.CoreRules
-import Theseus.Owned
+import Theseus.OwnedRoster
 
 namespace Theseus.CoreLife
 open Ledger
@@ -10,8 +10,19 @@ def permitted : Outcome → Bool
   | .terminated msg => msg == "exception escaped cleanup during unwinding"
   | .fault _ => false
 
-def site : State → Bool
-  | .live k _ m => Owned.forest m &&
+/-- The pending register instruction marks the boundary between a
+constructor and its caller, on both normal and exceptional paths. -/
+def atRegister (m : Memory) (d : String) : Value → Bool
+  | .loc a => !m.scopes.isEmpty && !d.isEmpty && a.index == 0 &&
+    m.blocks[a.block]?.join.any fun x => Owned.record x && decide (x.phase = .constructing)
+  | _ => false
+
+def guardCode (m : Memory) : Code → Bool
+  | .register d obj :: _ | .propagate _ :: .register d obj :: _ => atRegister m d obj
+  | _ => true
+
+def site (b : Ledger.Book) : State → Bool
+  | .live k _ m => Owned.forest m && guardCode m k && Owned.rosters m b &&
       (!k.isEmpty || m.blocks.all (·.all fun b => !Owned.tracked b))
   | .final o => permitted o
 

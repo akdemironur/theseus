@@ -10,7 +10,7 @@ namespace Theseus.CoreLife
 open Ledger
 
 structure Checks where
-  site : State → Bool
+  site : Book → State → Bool
   edit : State → State → Bool
 
 structure Point where
@@ -20,7 +20,7 @@ structure Point where
 def start (p : Program) : Point := ⟨initial p, empty⟩
 
 def Point.ok (c : Checks) (x : Point) : Bool :=
-  c.site x.state && valid x.book x.state
+  c.site x.book x.state && valid x.book x.state
 
 def Point.next (c : Checks) (x : Point) (t : State) : Option Point := do
   guard (c.edit x.state t)

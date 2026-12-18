@@ -45,7 +45,7 @@ private theorem retiredAfter (g : Nat) :
 private theorem event {p : Program} {s : State} {b d : Book} {e : Event}
     {w : List Event} {y : Point} (next : replay b [e] = some d)
     (live : (match s with | .live .. => true | _ => false) = true)
-    (ok : site s = true) (present : valid b s = true)
+    (ok : site b s = true) (present : valid b s = true)
     (only : outgoing p s = [target p s]) (frame : edit s (target p s) = true)
     (obs : observe s (target p s) = [e])
     (tail : Straight p ⟨target p s,d⟩ w y) :

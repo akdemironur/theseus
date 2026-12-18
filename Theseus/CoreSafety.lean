@@ -18,6 +18,7 @@ def Permitted : Outcome → Prop
 
 def LocalState (b : Book) : State → Prop
   | .live k _ m => Owned.Forest m ∧ Present b m ∧
+      guardCode m k = true ∧ Owned.Rosters m b ∧
       (k = [] → ∀ (i : Nat) x, m.blocks[i]? = some (some x) → ¬Owned.Tracked x)
   | .final o => Permitted o ∧ ∀ z, o = .normal z →
       b.roots = [] ∧ b.members = [] ∧ b.pending = none
@@ -43,12 +44,15 @@ structure Transition (s t : State) (b d : Book) : Prop where
   frame : Frame s t
   update : Ledger.update b s t = some d
 
-private theorem state_sound (ok : site s = true) (valid : Ledger.valid b s = true) :
+private theorem state_sound (ok : site b s = true) (valid : Ledger.valid b s = true) :
     LocalState b s := by
   cases s with
   | live k vs m =>
     obtain ⟨heap,last⟩ := Bool.and_eq_true_iff.mp ok
-    refine ⟨Owned.forest_sound heap,valid_live valid,?_⟩
+    obtain ⟨heap,lists⟩ := Bool.and_eq_true_iff.mp heap
+    obtain ⟨heap,code⟩ := Bool.and_eq_true_iff.mp heap
+    have fm := Owned.forest_sound heap
+    refine ⟨fm,valid_live valid,code,Owned.rosters_sound fm lists,?_⟩
     rintro rfl i x e
     change (false || m.blocks.all _) = true at last
     simp only [Bool.false_or,Array.all_eq_true] at last
