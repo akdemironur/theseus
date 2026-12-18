@@ -54,6 +54,26 @@ cp .lake/build/bin/theseus "$bin/theseus"
 THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- scalars assignments objects pointers --test-threads=4 --nocapture
 ```
 
+## Interpreting a mismatch
+
+The harness checks independently calculated expectations for defined
+programs. If a native sample fails that comparison, the shared runner
+also queries Lean on the same input paths, including any module interface,
+with 500,000 nodes and fuel 2,000. It prints [diagnostic evidence](tests/differential/comparison.rs)
+for each successfully observed byte and compares the complete model set
+with the independent answers separately. A missing sample, incomplete or
+malformed report, non-byte value, inconsistent fixed run, UB, unsupported
+execution or termination prevents a negative compiler comparison.
+Successful model witnesses survive cutoffs. A timeout or compilation
+failure is not a native exit.
+
+The runner does not certify C++ coverage. Review the source and its
+callees, translation, target, flags, standard interpretation and
+definedness before treating a mismatch as a potential conformance issue.
+The [Lean gate](../Theseus/Comparison.lean) specifies that distinction.
+The Rust parser and native execution remain outside its proof. Never
+use the absence of modeled UB as permission to run an unreviewed source.
+
 ## Properties and limits
 
 A clean default run checks 2,632 generated programs and 68 fixed cases,

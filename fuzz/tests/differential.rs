@@ -7,6 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::thread;
 
+#[path = "differential/comparison.rs"]
+mod comparison;
+use comparison::Evidence;
+
 fn clang() -> String {
     env::var("CLANGXX").unwrap_or_else(|_| {
         std::iter::once("clang++".to_owned())
@@ -75,7 +79,7 @@ fn native_exit(binary: PathBuf) -> Result<u8, String> {
     if !run.stderr.is_empty() || !run.stdout.is_empty() || run.status.code().is_none() {
         return Err(format!("run {run:?}"));
     }
-    Ok(run.status.code().unwrap() as u8)
+    u8::try_from(run.status.code().unwrap()).map_err(|_| format!("invalid exit status {run:?}"))
 }
 
 // These families have only normal outcomes. A cutoff cannot certify equality,
@@ -98,6 +102,55 @@ fn singleton_cutoff(stdout: &[u8], expected: u8) -> bool {
 
 #[test]
 fn exact_outcome_reports() {
+    let complete = b"complete\nok 0\nok 255\n";
+    let clean = Evidence::parse(Some(0), complete, Some(0));
+    assert!(clean.describe(Some(0)).contains("witnessed"));
+    assert!(clean.describe(Some(255)).contains("witnessed"));
+    assert!(
+        clean
+            .describe(Some(1))
+            .contains("excluded by the complete modeled set")
+    );
+    assert!(clean.describe(None).contains("inconclusive"));
+    assert!(clean.oracle_check(&[255, 0]).contains(" agrees "));
+    assert!(clean.oracle_check(&[255]).contains("disagrees"));
+    assert!(clean.oracle_check(&[0, 1, 255]).contains("disagrees"));
+    assert!(clean.oracle_check(&[]).contains("inconclusive"));
+    for (status, report, fixed) in [
+        (Some(0), &complete[..], None),
+        (Some(0), complete, Some(42)),
+        (None, complete, Some(0)),
+        (Some(6), complete, Some(0)),
+        (Some(0), b"complete\n", Some(0)),
+        (Some(0), b"complete\nok 0\nok 0\n", Some(0)),
+        (Some(0), b"complete\nok 0\nok +2\n", Some(0)),
+        (Some(0), b"complete\nok 0\nx\n", Some(0)),
+        (Some(0), b"complete\nok 0\n\xff\n", Some(0)),
+        (Some(0), b"complete\nok 0", Some(0)),
+        (Some(2), b"unsupported input\n", Some(0)),
+    ] {
+        let msg = Evidence::parse(status, report, fixed).describe(Some(1));
+        assert!(msg.contains("inconclusive"), "{msg}");
+    }
+    for (code, report, reason) in [
+        (6, "incomplete nodes\nok 0\n", "cutoff"),
+        (6, "incomplete fuel arity\nok 0\n", "cutoff"),
+        (6, "incomplete fuel\nok 0\nub overflow\n", "UB reachable"),
+        (0, "complete\nok 0\nok 256\n", "non-byte"),
+        (0, "complete\nok -1\nok 0\n", "non-byte"),
+        (0, "complete\nok 0\nub overflow\n", "UB reachable"),
+        (0, "complete\nok 0\nunsupported feature\n", "unsupported"),
+        (0, "complete\nok 0\nterminate uncaught\n", "termination"),
+    ] {
+        let info = Evidence::parse(Some(code), report.as_bytes(), Some(0));
+        assert!(info.oracle_check(&[0]).contains("inconclusive"), "{report}");
+        assert!(info.describe(Some(0)).contains("witnessed"), "{report}");
+        let missing = info.describe(Some(1));
+        assert!(
+            missing.contains("inconclusive") && missing.contains(reason),
+            "{missing}"
+        );
+    }
     assert!(singleton_cutoff(b"incomplete nodes\nok 42\n", 42));
     for report in [
         "complete\nok 42\n",
@@ -204,12 +257,23 @@ impl Runner {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("test.cpp");
         fs::write(&path, source).unwrap();
-        invoke(
-            timed(&self.lean)
-                .env("CLANGXX", &self.clang)
-                .args(["--all", "--nodes", &nodes.to_string(), "--fuel", "2000"])
-                .arg(path),
-        )
+        invoke(&mut self.explore_command(&path, None, nodes))
+    }
+
+    fn explore_command(&self, path: &Path, interface: Option<&Path>, nodes: usize) -> Command {
+        let mut cmd = timed(&self.lean);
+        cmd.env("CLANGXX", &self.clang).args([
+            "--all",
+            "--nodes",
+            &nodes.to_string(),
+            "--fuel",
+            "2000",
+        ]);
+        if let Some(module) = interface {
+            cmd.arg("--module").arg(module);
+        }
+        cmd.arg(path);
+        cmd
     }
 
     // Loops and row destruction can exhaust the node budget
@@ -309,8 +373,33 @@ impl Runner {
             };
             ephyra::signature(format!("{family} {reason}"));
             let prefix = interface.unwrap_or("");
+            let mut detail = String::new();
+            if bad_native.is_some() {
+                // Reuse the exact input paths, including any module interface.
+                // Never compile or execute another native sample while diagnosing.
+                let fixed =
+                    value.filter(|n| lean.status.success() && answer == format!("ok {n}\n"));
+                let search = self
+                    .explore_command(&path, module.as_deref(), 500_000)
+                    .output();
+                let evidence = match search {
+                    Ok(ref out) if out.stderr.is_empty() => {
+                        Evidence::parse(out.status.code(), &out.stdout, fixed)
+                    }
+                    _ => Evidence::unavailable("search failed or wrote diagnostics"),
+                };
+                detail.push_str("Raw native oracle mismatch. C++ conformance requires review of semantic coverage, translation, definedness, standard interpretation and target assumptions.\n");
+                detail.push_str(&format!("  {}\n", evidence.oracle_check(allowed)));
+                for ((compiler, opt), sample) in variants.iter().zip(&native_results) {
+                    let verdict = evidence.describe(sample.as_ref().ok().copied());
+                    detail.push_str(&format!("  {compiler} {opt} {verdict}\n"));
+                }
+                detail.push_str(&format!(
+                    "Theseus --all --nodes 500000 --fuel 2000 {search:?}\n"
+                ));
+            }
             panic!(
-                "{prefix}{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?} extra={:?} gcc_o2_extra={:?}\n{}",
+                "{prefix}{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?} extra={:?} gcc_o2_extra={:?}\n{detail}{}",
                 lean.status,
                 self.extra,
                 self.gcc_o2_extra,

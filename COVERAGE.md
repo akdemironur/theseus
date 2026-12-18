@@ -11,12 +11,12 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 545 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 561 audited results use only standard Lean axioms or none. |
 | Frontend | 583 checks passed, including 177 located rejections. |
 | Storage and numeric properties | 354 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
 | CLI | 65 single-file examples, a two-unit module example, 126 saved regressions, 16 fuel or trace checks and 207 additional probes passed. |
-| Bounded exploration | 52 Lean guards, 138 CLI checks, 1,243 differential exact sets and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases passed. The 10 incomplete node searches are counted separately. All nine non-fixed rules have executable alternatives. |
+| Bounded exploration | 75 Lean guards, 165 CLI checks, 1,243 differential exact sets and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases passed. The 10 incomplete node searches are counted separately. All nine non-fixed rules have executable alternatives. |
 | Differential suite | 2,632 generated draws across 57 properties plus 68 fixed cases. Each of 2,700 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 10,800 native executions. GCC used the D20 workaround for 64 optimized runs. |
 | Diagnostics | 204 UB and 12 termination checks ran only in Lean. Fourteen ill-formed programs were checked by the frontend and both native compilers without executing them. |
 | Generator validation | 44 macro checks at 10,000 draws each. 42 regular tests cover all 44 generators at 4,096 generation and 4,096 shrink checks each. Some finite domains have repeated draws. |
@@ -107,6 +107,7 @@ of the ISO text.
 | Interleaved calls in opposing operands | [interleaving](examples/interleaving.cpp), `call_schedules` | [Kernel examples](tests/Choices.lean) derive 1234 and 1324. The native oracle checks membership in 24 permutations. |
 | Conversions between unary calls | [Pointer copy](examples/argument_conversion.cpp), [reference](tests/converted_reference.cpp), [throw](tests/converted_throw.cpp), `converted_call_orders` | `conversion_projection` and `capture_load` give the order and the value read. `capturedArgument_iff` proves the exact four results of a throwing call. |
 | Unary calls across opposing operands | [Nested calls](examples/nested_calls.cpp), `nested_call_orders` | `chain_projection` proves child-before-parent order for every indexed leaf. `nestedCalls_iff` proves the exact three outcomes of a reference example. The Rust oracle checks chains with 3, 4, 6 or 12 allowed orders. |
+| [Excluded behaviors](Theseus/Observation.lean) | `--query`, [comparison review](Theseus/Comparison.lean) | `evidence_iff`, `evidence_persists`, `assess_excluded_iff`, `potential_iff`. The review and native samples are external inputs. No automatic C++ verdict. |
 | Bounded exploration | [Two argument orders](examples/argument_order.cpp), [24 call orders](fuzz/tests/differential/four_calls.cpp), [cutoffs](tests/explore.py) | `explore_sound` and `explore_iff` for the unrestricted relation. `argumentChoice_iff` proves the exact set for a concrete AST. Separate node, depth and arity limits. |
 | Two-thread message passing | [publication](examples/publication.cpp) | [HB, visibility and result-set proofs](docs/Concurrency.md). The fixed run observes publication. A missed load is an alternative. |
 | Primary module interface and importer | [counter](examples/modules), `module_imports`, `module_internal_linkage` | `module_init_order`, kernel-checked startup, shared field identity, internal linkage and visibility regressions. |
