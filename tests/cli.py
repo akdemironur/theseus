@@ -14,6 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
+    "placement_retry": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "rollback_reference": 42,
@@ -163,6 +164,23 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    retry = check("examples/placement_retry.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert retry.count("rule place") == 2
+    assert retry.count("rule commitPlacement") == retry.count("rule abortPlacement") == 1
+    abort = retry.index("rule abortPlacement")
+    assert retry.index("rule place") < retry.index("rule throwValue") < abort
+    assert abort < retry.index("rule catchException") < retry.index("rule place", abort)
+    commit = retry.index("rule commitPlacement")
+    assert retry[commit+1:commit+3] == ["rule initLocal", "rule push"]
+    nested = check("tests/placement_nested.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    split = nested.index("rule catchException")
+    assert nested[:split].count("rule place") == nested[:split].count("rule abortPlacement") == 2
+    assert "rule commitPlacement" not in nested[:split] and "rule abortPlacement" not in nested[split:]
+    assert nested[split:].count("rule place") == nested[split:].count("rule commitPlacement") == 2
+    for name in ["placement_read", "placement_failed"]:
+        bad = check(f"tests/{name}.cpp", 3, "outside its lifetime", "--trace").stderr.splitlines()
+        assert bad.count("rule place") == 1 and "rule commitPlacement" not in bad
+        assert bad.count("rule abortPlacement") == (1 if name == "placement_failed" else 0)
     rollback = check("tests/rollback_order.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rollback.count("rule attachElement") == rollback.count("rule markExtension") == 1
     assert rollback.index("rule attachElement") < rollback.index("rule throwValue")
@@ -313,7 +331,7 @@ def main():
         ("#include <new>\nint main(){int x=1;int* p=&x;auto t=(unsigned long)p;"
          "::new (&x) int{42};return *(int*)t;}", 0, "ok 42"),
         ("#include <new>\nint main(){int x=1;int& r=x;{::new (&x) int{42};}return r;}", 0, "ok 42"),
-        ("#include <new>\nint main(){int x=42;::new (&x) int(x);return x;}", 2, "int literal"),
+        ("#include <new>\nint main(){int x=42;::new (&x) int(x);return x;}", 3, "outside its lifetime"),
         ("#include <new>\nint main(){int x=(::new (&x) int(42),0);return x;}", 2,
          "invalid scalar lifetime transition"),
         ("int main(){using I=int;int x=1;x.~I();x.~I();}", 2, "invalid scalar lifetime transition"),

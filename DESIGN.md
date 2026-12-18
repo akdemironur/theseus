@@ -467,17 +467,43 @@ qualifiers. `IntSlot` separately requires a complete, named runtime
 destination. `ScalarTransition` either ends the lifetime, reserves the
 next generation or returns a located exclusion through the machine.
 `initLocal` completes the replacement before the result pointer is pushed.
-The proof preserves every scope and unrelated block across both steps.
-No allocation, promotion or extra cleanup occurs.
+The two storage transitions preserve scopes and unrelated blocks.
+The initializer between them can have effects of its own. The slot stays
+under the original lexical cleanup throughout.
 
 N4861 [[new.delete.placement]/1–3](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement)
 returns the supplied storage. [[expr.new]/23](https://timsong-cpp.github.io/cppwp/n4861/expr.new#23)
 sequences allocation before initialization. The exact reuse point was
 clarified later in [CWG 2721](https://cplusplus.github.io/CWG/issues/2721.html).
-A literal or empty value-initializer cannot observe that interval.
-The frontend excludes `::new (&x) int(x)` and throwing initializers.
-No later defect resolution is assumed. A separate model of stale
-aliases would be necessary before admitting nontransparent replacement.
+We apply that defect resolution to the C++20 profile. Reuse occurs after
+the allocator returns and before any part of the initializer runs.
+Thus `::new (&x) int(x)` reads outside the old lifetime. A copy saved
+before the expression remains usable.
+
+### What if the placement initializer throws?
+
+The [cpp2v reader](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+and [BRiCk](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-brick/README.md)
+motivate preserving the typed initializer, including implicit casts.
+Clang's child order does not specify execution order. The [placement
+rules](Theseus/Placement.lean) reserve the new generation before
+evaluation, then use a pending commit instruction to distinguish success
+from propagation. The success path stores the initializer value before
+returning the pointer. On failure [[expr.new]/25,28](https://timsong-cpp.github.io/cppwp/n4861/expr.new#25)
+requires the matching deallocation operation and continued propagation.
+The reserved global [placement delete](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement#7)
+has no effect. Cancellation records an empty slot without restoring its
+old object or undoing other initializer effects.
+
+As in the separation of rules and computation in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+the inductive reservation and cancellation rules have separate executable
+counterparts and equivalences. C++ requires an exceptional continuation
+as well. [The nested proof](Theseus/PlacementUnwind.lean) handles a
+prefix of distinct, reserved slots selected by the cleanup search. It
+does not infer those hypotheses for every reachable state. A separate
+model of stale aliases would be necessary before admitting nontransparent
+replacement.
 
 ## What starts the lifetime of a union member?
 

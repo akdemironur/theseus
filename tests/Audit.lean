@@ -1,3 +1,4 @@
+import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
@@ -284,3 +285,20 @@ open Theseus
 #print axioms GuardOrder.filterMap
 #print axioms orderGuard_filterMap
 #print axioms Rollback.aligned
+#print axioms Memory.cancelPlacement_iff
+#print axioms Memory.cancelPlacement_spec
+#print axioms Memory.cancelPlacement_alias
+#print axioms Memory.cancelPlacement_gap
+#print axioms Memory.reuse_cancelPlacement
+#print axioms Memory.cancelPlacement_reuse
+#print axioms placement_iff
+#print axioms placementAbort_iff
+#print axioms placement_gap
+#print axioms placement_publish
+#print axioms placement_unwind
+#print axioms Examples.placementRetry42
+#print axioms Examples.failedPlacement
+#print axioms Examples.placementReadUB
+#print axioms PlacementSlot.keep
+#print axioms PendingPlacements.unwind
+#print axioms PendingPlacements.nested

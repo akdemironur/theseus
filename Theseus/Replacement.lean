@@ -161,7 +161,7 @@ theorem changeScalar_gap {m out : Memory} {id : String} (h : m.changeScalar id a
   exact ⟨by simp [liveScalar?, intSlot_iff.mpr t, dead],
     inactive_scalar t.block t.nonnull t.start t.size t.scalar t.direct dead v⟩
 
-/-- A successful reservation always admits initialization with the literal.
+/-- A successful reservation admits initialization with any supplied integer.
     The new live object has the old address and a strictly later generation.
     All existing names continue to resolve as before, and a read through
     the old coordinate observes the value of the replacement. -/
@@ -204,5 +204,105 @@ theorem no_revival {m out : Memory} {id : String}
   obtain ⟨_, _, slot, _⟩ := changeScalar_spec h
   have live := slot.block
   simp [released] at live
+
+/-- [expr.new]/25, [new.delete.placement]/7–9, CWG 2721. Reuse preceded
+    the throwing initializer. The old object cannot revive and the new
+    one never became live. Matching placement delete retains the storage. -/
+inductive CancelPlacement (m : Memory) (id : String) (a : Addr) : Except Fault Memory → Prop where
+  | cancel {b} : IntSlot m id a b → b.phase = .reserved →
+      CancelPlacement m id a (.ok {m with
+        blocks := m.blocks.setIfInBounds a.block
+          (some {b with phase := .ended, cells := ∅, fill := .uninit})})
+  | absent : (∀ b, ¬IntSlot m id a b) →
+      CancelPlacement m id a (.error (.unsupported "invalid placement destination"))
+  | inactive {b} : IntSlot m id a b → b.phase ≠ .reserved →
+      CancelPlacement m id a (.error (.unsupported "placement destination is not reserved"))
+
+def cancelPlacement (m : Memory) (id : String) (a : Addr) : Except Fault Memory :=
+  match m.intSlot? id with
+  | none => .error (.unsupported "invalid placement destination")
+  | some (dest, b) =>
+    if dest ≠ a then .error (.unsupported "invalid placement destination")
+    else if b.phase ≠ .reserved then .error (.unsupported "placement destination is not reserved")
+    else .ok {m with
+      blocks := m.blocks.setIfInBounds a.block
+        (some {b with phase := .ended, cells := ∅, fill := .uninit})}
+
+theorem cancelPlacement_iff {id : String} :
+    CancelPlacement m id a result ↔ m.cancelPlacement id a = result := by
+  constructor
+  · intro h
+    cases h with
+    | cancel slot phase | inactive slot phase =>
+      simp [cancelPlacement, intSlot_iff.mpr slot, phase]
+    | absent missing =>
+      rcases h : m.intSlot? id with _ | ⟨dest, b⟩
+      · simp [cancelPlacement, h]
+      have ne : dest ≠ a := fun eq => missing b (eq ▸ intSlot_iff.mp h)
+      simp [cancelPlacement, h, ne]
+  · rintro rfl
+    rcases h : m.intSlot? id with _ | ⟨dest, b⟩
+    · simp only [cancelPlacement, h]
+      exact .absent (by intro b slot; simpa [h] using intSlot_iff.mpr slot)
+    by_cases eq : dest = a
+    · subst dest
+      by_cases phase : b.phase = .reserved
+      · simp [cancelPlacement, h, phase]
+        exact .cancel (intSlot_iff.mp h) phase
+      · simp [cancelPlacement, h, phase]
+        exact .inactive (intSlot_iff.mp h) phase
+    · simp [cancelPlacement, h, eq]
+      exact .absent (by intro b slot; simpa [h, eq] using intSlot_iff.mpr slot)
+
+/-- Cancellation clears only the reserved slot. It neither releases its
+    block nor advances the generation allocated by the failed attempt. -/
+theorem cancelPlacement_spec {m out : Memory} {id : String}
+    (h : m.cancelPlacement id a = .ok out) :
+    ∃ b next, IntSlot m id a b ∧ IntSlot out id a next ∧ SlotFrame m out a ∧
+      b.phase = .reserved ∧ next.phase = .ended ∧ next.generation = b.generation ∧
+      next.cells = ∅ ∧ next.fill = .uninit := by
+  cases cancelPlacement_iff.mpr h with
+  | cancel slot phase =>
+    obtain ⟨after, frame⟩ := clear_slot slot .ended _
+    exact ⟨_, _, slot, after, frame, phase, rfl, rfl, rfl, rfl⟩
+
+/-- Designating the storage remains possible. An ordinary access cannot
+    start the lifetime of a replacement. -/
+theorem cancelPlacement_gap {m out : Memory} {id : String}
+    (h : m.cancelPlacement id a = .ok out) (v : Value) :
+    out.liveScalar? id = none ∧ out.address (.loc a) = .ok (.ptr a) ∧
+    out.load (.loc a) = .error (.ub "object outside its lifetime") ∧
+    out.write (.loc a) v = .error (.ub "object outside its lifetime") := by
+  obtain ⟨_, next, _, slot, _, _, phase, _⟩ := cancelPlacement_spec h
+  have dead : next.phase ≠ .live := by simp [phase]
+  exact ⟨by simp [liveScalar?, intSlot_iff.mpr slot, dead],
+    inactive_scalar slot.block slot.nonnull slot.start slot.size slot.scalar slot.direct dead v⟩
+
+/-- A reference bound before the throw still designates the same storage. -/
+theorem cancelPlacement_alias {m out : Memory} {id alias : String}
+    (h : m.cancelPlacement id a = .ok out) (binding : m.lookup alias = .ok (.loc a)) :
+    out.lookup alias = .ok (.loc a) ∧ out.address (.loc a) = .ok (.ptr a) := by
+  obtain ⟨_, _, _, _, frame, _⟩ := cancelPlacement_spec h
+  exact ⟨(frame.lookup alias).trans binding, (cancelPlacement_gap h .unit).2.1⟩
+
+/-- A throw immediately after the placement allocation can always cancel
+    the reservation at the address returned by that allocation. -/
+theorem reuse_cancelPlacement {m mid : Memory} {id : String}
+    (h : m.changeScalar id .reuse = .ok (mid, a)) :
+    ∃ out, mid.cancelPlacement id a = .ok out := by
+  obtain ⟨_, _, _, slot, _, phase, _⟩ := changeScalar_spec h
+  exact ⟨_, cancelPlacement_iff.mp (.cancel slot phase)⟩
+
+/-- Retrying after a throw reserves a fresh generation at exactly the
+    failed coordinates, preserving every intervening alias and other slot. -/
+theorem cancelPlacement_reuse {m out : Memory} {id : String}
+    (h : m.cancelPlacement id a = .ok out) :
+    ∃ b again next, IntSlot m id a b ∧ out.changeScalar id .reuse = .ok (again, a) ∧
+      IntSlot again id a next ∧ next.phase = .reserved ∧
+      next.generation = b.generation + 1 ∧ SlotFrame m again a := by
+  obtain ⟨b, ended, before, slot, frame, _, phase, gen, _⟩ := cancelPlacement_spec h
+  obtain ⟨after, nextFrame⟩ := clear_slot slot .reserved (ended.generation + 1)
+  exact ⟨b, _, _, before, scalarTransition_iff.mp (.reuse slot (.inr phase)),
+    after, rfl, congrArg Nat.succ gen, frame.trans nextFrame⟩
 
 end Theseus.Memory

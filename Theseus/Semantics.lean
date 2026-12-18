@@ -1,3 +1,4 @@
+import Theseus.Placement
 import Theseus.Rollback
 import Theseus.NewArray
 import Theseus.ArrayDeclaration
@@ -212,8 +213,11 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | arrayIndex : Step p mode (.live (.arrayAt i ty :: k) vs m) (Theseus.arrayAt i ty k vs m)
   | recordArray : Step p mode (.live (.eval (.recordArray i xs fill) :: k) vs m)
       (.live (.startArray i false xs fill :: k) vs m)
-  | place : Memory.ScalarTransition m x .reuse result →
-      Step p mode (.live (.eval (.place i x n) :: k) vs m) (placementCode i x n k vs result)
+  | place : Placement i x e k vs m t → Step p mode (.live (.eval (.place i x e) :: k) vs m) t
+  | commitPlacement : Step p mode (.live (.commitPlacement i x a :: k) vs m)
+      (.live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) vs m)
+  | abortPlacement : PlacementAbort i x a k vs m t →
+      Step p mode (.live (.abortPlacement i x a :: k) vs m) t
   | endInt : Memory.ScalarTransition m x .destroy result →
       Step p mode (.live (.eval (.endInt i x) :: k) vs m) (endIntCode i k vs result)
   | newObj : Step p mode (.live (.eval (.newObj i none e) :: k) vs m)
@@ -395,6 +399,35 @@ inductive Reaches (p : Program) (mode : Policy) : State → State → Prop where
 inductive Steps (p : Program) (mode : Policy) : Nat → State → State → Prop where
   | refl : Steps p mode 0 s s
   | cons : Step p mode s t → Steps p mode n t u → Steps p mode (n+1) s u
+
+/-- CWG 2721. Every expression, including a load through the old
+    address, starts in the gap between the two object lifetimes. -/
+theorem placement_gap {m mid : Memory} {x : String}
+    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
+    (mode : Policy) (i : Info) (e : Expr) (k : Code) (vs : Stack) :
+    Step p mode (.live (.eval (.place i x e) :: k) vs m)
+      (.live (.eval e :: .commitPlacement i x a :: k) vs mid) ∧
+    mid.liveScalar? x = none ∧ mid.load (.loc a) = .error (.ub "object outside its lifetime") := by
+  have gap := Memory.changeScalar_gap reserve .unit
+  exact ⟨.place (.reserve (Memory.scalarTransition_iff.mpr reserve)), gap.1, gap.2.2.1⟩
+
+/-- [expr.new]/23. Only a successful store supplies the result pointer.
+    No hypothesis constrains how the initializer produced its value. -/
+theorem placement_publish {m out : Memory} (init : m.initScalar a v = .ok out)
+    (p : Program) (mode : Policy) (i : Info) (x : String) (k : Code) (vs : Stack) :
+    Steps p mode 3 (.live (.commitPlacement i x a :: k) (v :: vs) m)
+      (.live k (.ptr a :: vs) out) :=
+  .cons .commitPlacement (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl))
+
+/-- [expr.new]/25. No initializing store or result pointer on the
+    exceptional path. Propagation resumes with the original exception. -/
+theorem placement_unwind {m out : Memory} {x : String}
+    (cancel : m.cancelPlacement x a = .ok out) (p : Program) (mode : Policy)
+    (i : Info) (ex : ExceptionObject) (k : Code) (vs : Stack) :
+    Steps p mode 2 (.live (.propagate ex :: .commitPlacement i x a :: k) vs m)
+      (.live (.propagate ex :: k) vs out) :=
+  .cons (.unwindCleanup (code := [.abortPlacement i x a]) (rest := k) rfl)
+    (.cons (.abortPlacement (.cancel (Memory.cancelPlacement_iff.mpr cancel))) .refl)
 
 /-- Row reservation for a matrix with a scalar or record leaf type.
     Relate successive stores independently of the instruction machine. -/

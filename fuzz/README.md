@@ -56,8 +56,8 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,216 generated programs and 52 fixed cases,
-for 2,268 defined cases and 9,072 native executions. It also checks 138 separate
+A clean default run checks 2,216 generated programs and 53 fixed cases,
+for 2,269 defined cases and 9,076 native executions. It also checks 144 separate
 undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
 and the explicitly invoked compiler reproductions. There are 123 ordinary Rust
@@ -125,10 +125,10 @@ tests and 66 ignored tests, including the 38 macro checks above.
 | `termination` | 8 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
-| `scalar_replacement` | 64 | Direct and repeated placement, explicit pseudo-destruction, aliases, shadowing and empty initializers |
+| `scalar_replacement` | 64 + 1 fixed | Repeated placement, pseudo-destruction, aliases, shadowing, evaluated initializers, failure and retry |
 | `union_lifetimes` | 64 + 3 fixed | Default, empty, positional and designated lists, same and different active members, exceptions before and after assignment |
 | `union_diagnostics` | 10 fixed | Lean-only premature and inactive reads, including a failed switch |
-| `placement_diagnostics` | 7 fixed | Lean-only reads and writes after scalar lifetime end or storage release |
+| `placement_diagnostics` | 13 fixed | Lean-only access during placement, after failure, lifetime end or storage release |
 | `whole_array_comparisons` | 64 | Exact outcome sets for whole-array addresses, ordinary and heap rows, references and member layout |
 | `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
 | `retained_diagnostics` | 9 fixed | Lean-only value access, calls, nested member selection, conversions via ended bases and use after storage release |
@@ -287,11 +287,15 @@ address, checks its identity and observes a later mutation. D32 in
 the legal and premature conversions.
 
 The [scalar replacement generator](tests/differential/placement.rs) uses
-a direct mutable local `int` with a literal or zero initializer. Its
-oracle selects the value from the latest completed generation or a
-saved copy. Address comparisons check only identity. A separate set
-of seven Lean-only programs attempts access between lifetimes or after
-the declaring scope ends. Reproduce both checks with
+a direct mutable local `int`. Its 26 shapes vary aliases, lifetime end,
+conversions, side effects, conditional evaluation and throwing
+initializers. Defined programs read only independent objects during
+the gap. The oracle uses the last completed generation, a saved value
+or a separate counter. Address comparisons check only identity. Every
+draw and the [retry control](../examples/placement_retry.cpp) also
+require an exact singleton in `--all`. Thirteen separate Lean-only
+programs check invalid access, including during initialization and in
+a handler after failure. Reproduce both checks with
 
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture
@@ -452,19 +456,20 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the fifteen tests that exercise exact sets with
+Run just the sixteen tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the fifteen tests
+the default seed and an empty regression directory, the sixteen tests
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
-initializations, 66 dynamic arrays and three rollback controls. These 693 searches reuse the defined sources above.
+initializations, 66 dynamic arrays, three rollback controls and 65 scalar
+placements. These 758 searches reuse the defined sources above.
 
 ### Traces and coverage
 

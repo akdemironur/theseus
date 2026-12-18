@@ -1657,15 +1657,31 @@ fn whole_array_comparisons() {
 #[path = "differential/placement.rs"]
 mod placement;
 
-program_property!(
+checked_inputs!(
     placement_domain,
     placement_inputs,
     placement_generator,
-    scalar_replacement,
     placement::SHAPES,
-    placement::placement,
     "scalar replacement"
 );
+
+#[test]
+fn scalar_replacement() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "effect before throwing placement initializer and retry",
+        include_str!("../../examples/placement_retry.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("scalar_replacement", 64),
+        placement_inputs(),
+        |(kind, a, k, explicit)| {
+            let (source, expected) = placement::placement(kind, a, k, explicit);
+            runner.compare_all(&format!("scalar replacement {kind}"), &source, &[expected]);
+        },
+    ));
+}
 
 #[test]
 fn placement_diagnostics() {

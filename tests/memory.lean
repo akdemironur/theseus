@@ -987,6 +987,31 @@ private def withInt (check : Memory → Addr → Except Fault α) : Except Fault
   let ptr ← live.leave.toPointer token (some .int)
   return ptr == .ptr a && (← live.leave.load (← live.leave.lookup "ref")) == .num 42 &&
     unsupported (live.changeScalar "ref" .reuse) && ub (live.leave.leave.deref ptr))
+-- Cancellation never revives the old generation or substitutes an alias
+-- for the declaration that owns the slot. A retry has its own generation.
+#guard expect true (withInt fun m a => do
+  let m ← m.bind "ref" true (.loc a)
+  let m ← m.bind "other" false (.num 10)
+  let (pending, _) ← m.changeScalar "x" .reuse
+  let gap ← pending.cancelPlacement "x" a
+  let (again, p) ← gap.changeScalar "x" .reuse
+  let live ← again.initScalar p (.num 42)
+  return p == a && gap.phaseAt a.block == some .ended && gap.liveScalar? "x" == none &&
+    (← gap.address (← gap.lookup "ref")) == .ptr a && ub (gap.load (.loc a)) &&
+    ub (gap.write (.loc a) (.num 8)) && unsupported (gap.cancelPlacement "x" a) &&
+    live.liveScalar? "x" == some (a, 2) && (← live.load (.loc p)) == .num 42 &&
+    (← live.load (← live.lookup "other")) == .num 10)
+#guard unsupported (withInt fun m a => m.cancelPlacement "x" a)
+#guard unsupported (withInt fun m a => do
+  let (mid, _) ← m.changeScalar "x" .reuse
+  mid.cancelPlacement "x" {a with index := 1})
+#guard unsupported (withInt fun m a => do
+  let (mid, _) ← m.changeScalar "x" .reuse
+  mid.leave.cancelPlacement "x" a)
+#guard unsupported (withInt fun m a => do
+  let m ← m.bind "ref" true (.loc a)
+  let (mid, _) ← m.changeScalar "x" .reuse
+  mid.cancelPlacement "ref" a)
 #guard unsupported (withInt fun m _ => m.constantContext.changeScalar "x" .reuse)
 #guard unsupported (withInt fun m _ => m.leave.changeScalar "x" .reuse)
 #guard unsupported (do

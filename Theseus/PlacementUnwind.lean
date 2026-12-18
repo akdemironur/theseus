@@ -1,0 +1,91 @@
+import Theseus.Semantics
+
+namespace Theseus
+
+/-- A reserved generation at a fixed automatic storage coordinate. -/
+structure PlacementSlot where
+  name : String
+  addr : Addr
+  generation : Nat
+
+def PlacementSlot.atPhase (slot : PlacementSlot) (m : Memory) (phase : Phase) : Prop :=
+  ∃ b, Memory.IntSlot m slot.name slot.addr b ∧ b.phase = phase ∧ b.generation = slot.generation
+
+theorem PlacementSlot.keep {slot : PlacementSlot} {m out : Memory}
+    (h : slot.atPhase m phase) (scopes : out.scopes = m.scopes)
+    (same : out.blocks[slot.addr.block]? = m.blocks[slot.addr.block]?) :
+    slot.atPhase out phase := by
+  obtain ⟨b, s, state, gen⟩ := h
+  refine ⟨b, ⟨?_, ?_, s.nonnull, s.start, same.trans s.block, s.owner, s.kind,
+    s.whole, s.scalar, s.direct, s.size, s.type⟩, state, gen⟩
+  · simpa [Memory.inConstant, Memory.constantFloor, scopes] using s.runtime
+  · simpa [Memory.lookup, scopes] using s.name
+
+/-- A prefix of pending placements in exception search order. Intervening
+    operand instructions are irrelevant. An intervening handler, destructor
+    or scope exit that needs to run ends this prefix. -/
+inductive PendingPlacements (ex : ExceptionObject) : Code → List PlacementSlot → Code → Prop where
+  | done : PendingPlacements ex k [] k
+  | next {slot : PlacementSlot} :
+      nextUnwind ex k = .cleanup [.abortPlacement i slot.name slot.addr] rest →
+      PendingPlacements ex rest slots tail →
+      PendingPlacements ex k (slot :: slots) tail
+
+/-- In the source shape `::new (&x) int(*::new (&y) int(e))`, a
+    throw from e skips the pending indirection and its load. The
+    cancellation order is y, then x. The suffix can contain a handler. -/
+theorem PendingPlacements.nested (ex : ExceptionObject) (x y : PlacementSlot)
+    (outer inner deref load : Info) (tail : Code) :
+    PendingPlacements ex
+      (.commitPlacement inner y.name y.addr :: .unary deref "*" false ::
+       .cast load "LValueToRValue" :: .commitPlacement outer x.name x.addr :: tail)
+      [y, x] tail :=
+  .next (i := inner) (rest := .unary deref "*" false :: .cast load "LValueToRValue" ::
+    .commitPlacement outer x.name x.addr :: tail) rfl
+    (.next (i := outer) (rest := tail) rfl .done)
+
+/-- [expr.new]/25. Each distinct pending slot requires two transitions.
+    Cancellation ends exactly the reserved generations. It preserves the
+    exception, stack, surrounding scopes and all storage outside the prefix. -/
+theorem PendingPlacements.unwind {m : Memory} {slots : List PlacementSlot}
+    (chain : PendingPlacements ex k slots tail)
+    (unique : (slots.map (·.addr.block)).Nodup)
+    (ready : ∀ s ∈ slots, s.atPhase m .reserved)
+    (p : Program) (mode : Policy) (vs : Stack) :
+    ∃ out, Steps p mode (2 * slots.length)
+      (.live (.propagate ex :: k) vs m) (.live (.propagate ex :: tail) vs out) ∧
+      out.scopes = m.scopes ∧
+      (∀ s ∈ slots, s.atPhase out .ended) ∧
+      ∀ j, j ∉ slots.map (·.addr.block) → out.blocks[j]? = m.blocks[j]? := by
+  induction chain generalizing m with
+  | done => exact ⟨m, .refl, rfl, by simp, fun _ _ => rfl⟩
+  | @next k i rest slots tail slot scan _ ih =>
+    simp only [List.map_cons, List.nodup_cons] at unique
+    obtain ⟨b, slotInfo, state, gen⟩ := ready slot List.mem_cons_self
+    obtain ⟨mid, cancel⟩ : ∃ mid, m.cancelPlacement slot.name slot.addr = .ok mid :=
+      ⟨_, Memory.cancelPlacement_iff.mp (.cancel slotInfo state)⟩
+    obtain ⟨before, after, old, newSlot, frame, _, ended, sameGen, _⟩ :=
+      Memory.cancelPlacement_spec cancel
+    have eq : b = before := by
+      have h := slotInfo.block.symm.trans old.block
+      exact Option.some.inj (Option.some.inj h)
+    subst before
+    have head : slot.atPhase mid .ended := ⟨after, newSlot, ended, sameGen.trans gen⟩
+    have others : ∀ s ∈ slots, s.atPhase mid .reserved := by
+      intro s hs
+      apply PlacementSlot.keep (ready s (List.mem_cons_of_mem _ hs)) frame.scopes
+      exact frame.other _ fun same => unique.1 (List.mem_map.mpr ⟨s, hs, same⟩)
+    obtain ⟨out, steps, scopes, retired, keep⟩ := ih unique.2 others
+    refine ⟨out, ?_, scopes.trans frame.scopes, ?_, ?_⟩
+    · rw [List.length_cons, Nat.mul_succ]
+      exact .cons (.unwindCleanup scan)
+        (.cons (.abortPlacement (.cancel (Memory.cancelPlacement_iff.mpr cancel))) steps)
+    · intro s hs
+      rcases List.mem_cons.mp hs with rfl | hs
+      · exact PlacementSlot.keep head scopes (keep _ unique.1)
+      · exact retired s hs
+    · intro j hj
+      simp only [List.map_cons, List.mem_cons, not_or] at hj
+      exact (keep _ hj.2).trans (frame.other _ hj.1)
+
+end Theseus

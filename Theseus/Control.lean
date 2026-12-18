@@ -64,6 +64,8 @@ inductive Instr where
   | drop
   | bind (i : Info) (x : Param)
   | initLocal (i : Info) (x : Param) (a : Addr)
+  | commitPlacement (i : Info) (x : String) (a : Addr)
+  | abortPlacement (i : Info) (x : String) (a : Addr)
   | defaultField (i : Info) (obj : Option Value) (x : Param)
   | defaults (i : Info) (obj : Value) (fields : List (Param × Expr))
   | endReceiver
@@ -390,14 +392,6 @@ def finishLocal (i : Info) (x : Param) (a : Addr) (k : Code) (vs : Stack) (m : M
         throw (.unsupported "initializer did not construct the named result object")
       return .live k rest m
     return .live k rest (← m.initScalar a v)
-
-/-- [new.delete.placement] returns the original address. The ordinary
-    scalar initialization continuation must succeed before it escapes. -/
-def placementCode (i : Info) (id : String) (n : Int) (k : Code) (vs : Stack) :
-    Checked (Memory × Addr) → State
-  | .error f => checked i (.error f)
-  | .ok (m, a) =>
-    .live (.initLocal i ⟨id, .int, false⟩ a :: .push (.ptr a) :: k) (.num n :: vs) m
 
 def endIntCode (i : Info) (k : Code) (vs : Stack) : Checked (Memory × Addr) → State
   | .error f => checked i (.error f)

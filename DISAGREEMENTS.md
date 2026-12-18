@@ -1781,6 +1781,13 @@ A sweep over two to four dimensions found nine such exclusions in
 36 cases. All now give the predicted results in both Lean modes and
 all 144 native executions.
 
+A separate constant-evaluation probe asked for the implicit zero
+suffix of a parenthesized `new int[n](42)` with `n == 2`. Clang 22
+did not complete AST production for this input. This leaves the
+constant-evaluation comparison for that case unresolved. The exact-fit
+control is covered separately. We draw no runtime conclusion from
+the frontend failure.
+
 ## D54 · An element outlives its referent during rollback
 
 In [the independent-counter reduction](tests/rollback_order.cpp), the
@@ -1834,4 +1841,37 @@ remaining disagreement.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact array_rollback_controls array_rollback_lean_only --nocapture
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact array_rollback_order --nocapture
+```
+
+## D55 · Evaluating a placement initializer
+
+This unseeded [retry](examples/placement_retry.cpp) saves 7, increments
+a separate counter and throws 34 from the initializer. The handler
+reuses the same storage and returns 42. In the [nested reduction](tests/placement_nested.cpp)
+a throw interrupts both pending placements. The handler must be able
+to reuse both slots. At `8210f32` the frontend required a literal or
+empty initializer. Both examples now return 42 in fixed and exhaustive
+bounded execution. GCC 15.2.0 and Clang 22.1.2 agree at `-O0` and `-O2`
+on x86-64 Linux with `-std=c++20 -pedantic-errors -ffp-contract=off`.
+
+Under N4861 [[expr.new]/23,25,28](https://timsong-cpp.github.io/cppwp/n4861/expr.new#23)
+and [[new.delete.placement]/1–3,7–9](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement),
+the placement operator supplies the address and its matching delete
+does nothing on failure. We apply [CWG 2721](https://cplusplus.github.io/CWG/issues/2721.html)
+to [[basic.life]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.life#1).
+The old lifetime ends before evaluation of the new-initializer.
+Neither a [load through the old pointer](tests/placement_read.cpp)
+nor a [load after failure](tests/placement_failed.cpp) can recover
+the former value. These cases run only in Lean.
+
+This was a coverage exclusion. A separate unseeded sweep used four
+value pairs and both choices of prior explicit destruction across 26
+shapes. Both Lean modes previously rejected 80 of 208 defined cases.
+All now pass. Both native compilers agreed on all 832 runs using
+`-std=c++20 -pedantic-errors` at both optimization levels. No compiler
+disagreement was observed. The same pending slot cannot be recursively
+reserved in this model. Reproduce the seeded property and diagnostics with
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact scalar_replacement placement_diagnostics --test-threads=1 --nocapture
 ```

@@ -1,7 +1,8 @@
-// N4861 [basic.life]/5–8, [expr.call]/5, [expr.new], [new.delete.placement].
+// N4861 [basic.life]/5–8, [expr.call]/5, [expr.new]/23,25, [new.delete.placement].
 // Each placement exactly overlays a complete mutable int with another int.
-// A replacement initializer is always independent of the previous object.
-pub const SHAPES: u8 = 16;
+// CWG 2721 places storage reuse before evaluation of the initializer.
+// Defined cases read only independent objects during that interval.
+pub const SHAPES: u8 = 26;
 
 fn main_body(body: &str) -> String {
     format!("#include <new>\nint main() {{\n  using I = int;\n  {body}\n}}")
@@ -93,6 +94,107 @@ pub fn placement(kind: u8, a: u8, k: u8, explicit: bool) -> (String, u8) {
             ),
             b + step,
         ),
+        16 => (
+            format!(
+                "int y = {b}; int* p = &x; {end}int* q = ::new (&x) int(y + {step});
+  return q == p ? *p + 1 : 0;"
+            ),
+            b + step + 1,
+        ),
+        // Capture the old value before allocation. The initializer can
+        // still use the copy even when the old lifetime ended explicitly.
+        17 => (
+            format!(
+                "int& r = x; unsigned saved = r; {end}::new (&x) int(saved + {step});
+  return r + 1;"
+            ),
+            a + step + 1,
+        ),
+        18 => (
+            format!(
+                "int i = {b}; {end}int* q = ::new (&x) int{{i++}};
+  return i == {} ? *q + 1 : 0;",
+                b + 1
+            ),
+            b + 1,
+        ),
+        19 => {
+            let left = a.is_multiple_of(2);
+            let (i, j, value) = if left {
+                (b + 1, c, b)
+            } else {
+                (b, c + 1, c + 1)
+            };
+            (
+                format!(
+                    "int i = {b}; int j = {c}; bool left = {left}; {end}
+  ::new (&x) int(left ? i++ : ++j);
+  return i == {i} && j == {j} ? x + 1 : 0;"
+                ),
+                value + 1,
+            )
+        }
+        20 => (
+            format!("double y = {b}.75; {end}::new (&x) int(y); return x + 1;"),
+            b + 1,
+        ),
+        21 => (
+            format!(
+                "int i = {b}; {end}int* q = ::new (&x) int((i += {step}, i + {c}));
+  return i == {} ? *q + 1 : 0;",
+                b + step
+            ),
+            b + step + c + 1,
+        ),
+        // Placement delete leaves the storage available after a throw.
+        // Only its address is used until another placement succeeds.
+        22 => (
+            format!(
+                "int* p = &x; int y = {b}; {end}
+  try {{ ::new (&x) int((throw {c}, {a})); return 0; }}
+  catch (int code) {{
+    if (code != {c} || &x != p) return 0;
+    int* q = ::new (&x) int(y + {step}); return *q + 1;
+  }}"
+            ),
+            b + step + 1,
+        ),
+        23 => {
+            let fail = a.is_multiple_of(2);
+            (
+                format!(
+                    "bool fail = {fail}; int i = {b}; {end}
+  try {{
+    int* q = ::new (&x) int(fail ? throw {c} : ++i);
+    return !fail && i == {} ? *q + 1 : 0;
+  }} catch (int code) {{
+    if (!fail || code != {c} || i != {b}) return 0;
+    int* q = ::new (&x) int(i); return *q + 1;
+  }}",
+                    b + 1
+                ),
+                b + 1 + u8::from(!fail),
+            )
+        }
+        24 => (
+            format!(
+                "int saved = x; int i = 0; {end}
+  try {{ ::new (&x) int((++i, throw {b}, {c})); return 0; }}
+  catch (int code) {{
+    if (code != {b} || i != 1) return 0;
+    int* q = ::new (&x) int(saved + {step}); return *q + 1;
+  }}"
+            ),
+            a + step + 1,
+        ),
+        25 => (
+            format!(
+                "int i = {b}; {end}int* p = ::new (&x) int(i++);
+  int saved = *p; int* q = ::new (&x) int(i + {step});
+  return saved == {b} && *p == *q ? *q + 1 : 0;"
+            ),
+            b + step + 2,
+        ),
         _ => unreachable!(),
     };
     let decl = if kind == 12 {
@@ -114,6 +216,15 @@ pub fn invalid() -> Vec<(String, &'static str)> {
         "int x = 1; int& r = x; ::new (&x) int{2}; x.~I(); return r;",
         "int x = 1; int* p = ::new (&x) int{2}; x.~I(); *p = 3; return 0;",
         "int* p = nullptr; { int x = 1; p = ::new (&x) int{2}; } return *p;",
+        // Reuse has ended x before any of these initializer reads.
+        "int x = 1; ::new (&x) int(x); return 0;",
+        "int x = 1; int& r = x; ::new (&x) int(r + 1); return 0;",
+        "int x = 1; int* p = &x; ::new (&x) int(*p); return 0;",
+        // A failed initialization neither starts a new lifetime nor
+        // restores the old one.
+        "int x = 1; try { ::new (&x) int((throw 7, 2)); } catch (int) {} return x;",
+        "int x = 1; int& r = x; try { ::new (&x) int((throw 7, 2)); } catch (int) { return r; } return 0;",
+        "int x = 1; int* p = &x; try { ::new (&x) int((throw 7, 2)); } catch (int) {} return *p;",
     ]
     .into_iter()
     .map(|body| (main_body(body), "outside its lifetime"))

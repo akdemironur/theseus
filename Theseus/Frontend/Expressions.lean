@@ -223,25 +223,12 @@ private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
     s.reject j "expected a direct mutable automatic int local in main"
   return id
 
-/-- N4861 [expr.new]/23 sequences allocation before initialization, but
-    does not pinpoint storage reuse within that interval (CWG 2721).
-    These literal and zero initializers cannot observe the interval. -/
-private def placementValue (s : Source) (init : Json) : Check Int := do
-  let error := "placement new requires an int literal or empty value-initializer"
-  unless qual init == "int" do s.reject init error
-  let x ← match kind init, children init with
-    | "ImplicitValueInitExpr", [] | "InitListExpr", [] => return 0
-    | "InitListExpr", [x] => pure x
-    | _, _ => pure init
-  unless kind x == "IntegerLiteral" && qual x == "int" && (children x).isEmpty do
-    s.reject x error
-  let some n := (str x "value").toNat? | s.reject x error
-  return n
-
-/-- Clang lists the initializer before the placement argument. Both are
-    checked structurally. Only the reserved global non-allocating signatures
-    from <new> and an implicit conversion of &x to void* are admitted. -/
-private def placement (s : Source) (idx : Index) (j : Json) (i : Info) : Check Expr := do
+/-- Clang lists the initializer before the placement argument. Check the
+    [new.delete.placement] signatures and the direct address first. Keep
+    the initializer as a separate operand so the machine can reuse storage
+    before any initializer effect ([expr.new]/23,25 and CWG 2721). -/
+private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
+    (sub : Json → Check Expr) : Check Expr := do
   let alloc := field j "operatorNewDecl"
   let free := field j "operatorDeleteDecl"
   unless idx.standardHeaders && s.includesNew && flag j "isGlobal" && !flag j "isArray" &&
@@ -257,7 +244,11 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info) : Check E
   unless kind cast == "ImplicitCastExpr" && str cast "castKind" == "BitCast" &&
       qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
       qual addr == "int *" do s.reject cast targetError
-  return .place i (← intTarget s idx x) (← placementValue s init)
+  let id ← intTarget s idx x
+  let value ← sub init
+  unless qual init == "int" && value.info.ty == .int && value.info.cat == .prvalue do
+    s.reject init "placement new requires an int prvalue initializer"
+  return .place i id value
 
 structure UnionAccess where
   owner : String
@@ -503,7 +494,7 @@ private def readExpr (s : Source) (idx : Index) :
         return arrayFill i.atLoc none i.ty
       return .lit i 0
     | "CXXNewExpr", xs =>
-      if flag j "isPlacement" then return ← placement s idx j i
+      if flag j "isPlacement" then return ← placement s idx j i sub
       let .ptr base := i.ty | s.reject j "expected a pointer result"
       if flag j "isArray" then
         let size :: rest := xs | s.reject j "missing new[] size"

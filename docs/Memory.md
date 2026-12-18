@@ -270,6 +270,23 @@ and [[basic.life]/5–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#5)
 | Complete `int(41)` | live | 2 | 41 |
 | Leave the declaring scope | released slot | absent | UB |
 
+In [the retry example](../examples/placement_retry.cpp) generation 1
+fails after incrementing a counter. The old value is already gone.
+The pending commit becomes a cancellation, leaving the slot in the
+ended phase at generation 1. The failed attempt never became live.
+The handler still sees the increment and a copy saved before reuse.
+It reserves generation 2 and reads 42 through the new pointer.
+An [alias load during initialization](../tests/placement_read.cpp) or
+[after failure](../tests/placement_failed.cpp) instead reports UB.
+
+For [nested initializers](../tests/placement_nested.cpp), unwinding
+visits the inner reservation first. Given distinct matching reservations,
+[`PendingPlacements.unwind`](../Theseus/PlacementUnwind.lean) proves
+two steps per slot up to the next intervening cleanup or handler. The
+exception, operand stack, scopes and blocks outside those slots are
+unchanged during cancellation. This describes a segment of propagation,
+excluding effects before the throw and work done by subsequent handlers.
+
 A complete automatic `int` has the same size, alignment and exact
 location as its replacement. Neither object is a potentially overlapping
 subobject. The frontend checks mutability on the original declaration.
@@ -519,7 +536,10 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `exception_transfer`, `outer_handler_retains`, `last_handler_cleanup` | Transfer preserves the live phase and destructor. The last handler schedules that destructor. |
 | `intSlot_iff`, `scalarTransition_iff` | Slot recognition and both executable lifetime operations agree with their independent rules, including refusals. |
 | `changeScalar_spec`, `changeScalar_gap` | The slot remains allocated. Its old payload is cleared and access is forbidden until initialization. |
-| `transparent_replacement`, `generation_succ`, `no_revival` | A literal initializes the next generation at the same address. Bindings and other slots are preserved. A released slot cannot be reused. |
+| `transparent_replacement`, `generation_succ`, `no_revival` | Successful initialization retains the same address. Bindings and other slots are preserved. A released slot cannot be reused. |
+| `placement_iff`, `placementAbort_iff`, `cancelPlacement_iff` | Starting and cancelling placement agree with the independent rules in both directions. |
+| `placement_gap`, `placement_publish`, `placement_unwind` | Evaluation starts in the lifetime gap. A successful store precedes the result pointer. Exceptional cleanup propagates the same exception. |
+| `cancelPlacement_spec`, `cancelPlacement_gap`, `cancelPlacement_alias`, `reuse_cancelPlacement`, `cancelPlacement_reuse` | Cancellation preserves the address, retires the attempt and permits retry with a fresh generation. |
 | `arrayAddress_extent` | First successful address-of for a non-row complete array installs an extent-one view and preserves its original element extent. |
 | `completeExtent_iff`, `unspecifiedEq_iff`, `same_owner_fixed` | The executable predicates match the inductive witnesses for both orientations. The extra choice requires different complete owners. |
 | `objectEnd_iff` | The inductive rules for retained and released storage match the executable transition in both directions. |

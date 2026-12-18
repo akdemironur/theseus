@@ -514,7 +514,7 @@ def replacedInt (restore : Bool) : Program :=
   let before := [Stmt.decl ⟨"x", .int, false⟩ (literal 7),
     .decl ⟨"alias", .int, true⟩ (var "x"), .eval (.endInt unit "x")]
   let replacements := if restore then
-    [Stmt.eval (.place ptr "x" 40), .eval (.place ptr "x" 42)] else []
+    [Stmt.eval (.place ptr "x" (literal 40)), .eval (.place ptr "x" (literal 42))] else []
   programWith (before ++ replacements ++ [.ret (some (read "alias"))])
 
 theorem replacement42 : OutcomeOf (replacedInt true) (.normal 42) :=
@@ -523,6 +523,44 @@ theorem replacement42 : OutcomeOf (replacedInt true) (.normal 42) :=
 theorem endedAlias : OutcomeOf (replacedInt false)
     (.fault (.ub "example: object outside its lifetime")) :=
   initial_sound (fuel := 64) (by decide +kernel)
+
+/-- The initializer changes another local, then throws before the
+    placement store. The handler can retry at the same coordinate
+    using that side effect, the exception and a previously saved copy. -/
+def placementRetry (retry : Bool) : Program :=
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let fail := Expr.raise {intInfo with ty := .void} (some (literal 34))
+  let init := Expr.binary intInfo "," (.unary locInfo "++" false (var "n"))
+    (.binary intInfo "," fail (literal 0))
+  let replacement := Expr.place ptr "x" (add (add (read "saved") (read "i")) (read "n"))
+  let result := if retry then
+      Expr.cast intInfo "LValueToRValue" (.unary locInfo "*" false replacement)
+    else read "x"
+  programWith [
+    .decl ⟨"x", .int, false⟩ (literal 7),
+    .decl ⟨"saved", .int, false⟩ (read "x"),
+    .decl ⟨"n", .int, false⟩ (literal 0),
+    .attempt (.block [.eval (.place ptr "x" init)])
+      [(some ⟨"i", .int, false⟩, .block [.ret (some result)])],
+    .ret (some (literal 1))]
+
+set_option maxRecDepth 16384 in
+theorem placementRetry42 : OutcomeOf (placementRetry true) (.normal 42) :=
+  initial_sound (fuel := 160) (by decide +kernel)
+
+set_option maxRecDepth 16384 in
+theorem failedPlacement : OutcomeOf (placementRetry false)
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 112) (by decide +kernel)
+
+def placementRead : Program :=
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  programWith [.decl ⟨"x", .int, false⟩ (literal 42),
+    .decl ⟨"ref", .int, true⟩ (var "x"), .eval (.place ptr "x" (read "ref"))]
+
+theorem placementReadUB : OutcomeOf placementRead
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 48) (by decide +kernel)
 
 /-- Change a field through the first handler. Rethrowing into an outer
     reference handler must expose the same live exception object. -/

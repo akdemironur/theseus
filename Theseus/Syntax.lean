@@ -56,7 +56,7 @@ inductive Expr where
   | recordArray (info : Info) (items : List Expr) (fill : Option Expr)
   /-- Direct lvalue-to-rvalue conversion of a named variant member. -/
   | unionRead (info : Info) (owner field : String)
-  | place (info : Info) (id : String) (value : Int)
+  | place (info : Info) (id : String) (init : Expr)
   | endInt (info : Info) (id : String)
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
