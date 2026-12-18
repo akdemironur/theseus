@@ -644,6 +644,56 @@ selection and uses in `main` for the [restricted header route](docs/Frontend.md#
 Clang, source recognition, overload selection, qualification checks and
 AST translation remain outside the proof.
 
+### Which subobjects survive a replacement?
+
+The [nested example](examples/class_member_replacement.cpp) keeps a pointer
+to an integer three members below its owner. Allocating fresh blocks as
+each constructor runs would strand that pointer. Following the subobject
+paths in [Ramananandro's object model](https://gallium.inria.fr/~tramanan/cxx/),
+we distinguish containment from reference binding. N4861
+[[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
+applies transparent replacement recursively to corresponding ordinary
+subobjects. Keep the whole checked tree of storage and advance each
+generation on reservation. The [tree rules](Theseus/ClassShape.lean) check
+an ordered, duplicate-free list of descendants independently of phase.
+[Reentry](Theseus/MemberReentry.lean) reuses existing fields. References
+start unbound. Their former targets receive no update through that edge.
+
+**Who owns cleanup after a throw?** Under
+[[class.base.init]/13](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#13),
+[[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
+and [[except.ctor]/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3),
+completion transfers a child's cleanup to the enclosing object. A failed
+nondelegating constructor leaves the completed prefix to be destroyed.
+A failed explicit destructor body still leaves the members to be destroyed.
+Following [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+[the inductive plan](Theseus/MemberCleanup.lean) pushes one action per
+eligible field while the interpreter filters a reversed list. Their
+equivalence includes skipped references, reserved slots and ended members.
+A retaining guard follows the list exactly once. Its separate unwind
+continuation prevents repeating a destructor when a child throws.
+
+**What does Clang need to preserve?** The typed translation boundary in
+[BRiCk](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-brick/README.md)
+and [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+motivates retaining the selected destructor and exception specification
+even for an empty implicit body. A nontrivial child can make its owner
+nontrivial and its destructor potentially throwing
+[[except.spec]/8](https://timsong-cpp.github.io/cppwp/n4861/except.spec#8).
+A deleted defaulted function has no callable body. The [reader](docs/Frontend.md)
+excludes it from executable definitions and still relies on Clang to reject
+any use that selects it. See [the overload control](examples/deleted_default.cpp).
+
+**Proof boundary.** [Tree preservation](Theseus/TreeInvariants.lean)
+covers reservation, publication, retirement and retry at all admitted
+depths. [Step theorems](Theseus/NestedLifetime.lean) establish entry into
+cleanup and resumption after it. These are local results with explicit
+phase and ownership hypotheses. The distinct-owner commutation theorem
+below remains specific to the scalar and reference layout. Direct member
+placement, arrays inside replaced objects, bases, overlapping members,
+and general pointer provenance remain separate problems.
+
 ### Which scope owns a class selected through a reference?
 
 In [the reference example](examples/class_reference.cpp), `chosen` binds
@@ -1043,11 +1093,38 @@ Pending construction markers unwind completed children without invoking the
 unfinished owner's destructor. Cleanup can execute user code and handle a
 nested exception. An exception that escapes such cleanup during unwinding,
 crosses a non-throwing function boundary, or has no matching handler produces
-a separate termination outcome. We unwind up to the boundary, without modeling
-custom termination handlers, exception pointers, or a platform unwinder.
+a separate termination outcome. For a missing handler or a non-throwing
+boundary we choose to unwind to that boundary. A second exception escaping
+destruction during unwinding has a stricter rule. N4861 [except.terminate]/2
+requires stopping before further unwinding. A late stop could run an
+[earlier sibling](tests/class_cleanup_sibling.cpp) and mask termination with
+a spurious fault. The [search](Theseus/ExceptionSearch.lean) therefore
+checks the continuation when an exception object is ready, before the
+next cleanup. The relation traverses frames inductively. The executable
+finds the first suspended exception, matching handler or non-throwing
+boundary. [Theorems](Theseus/UnwindBoundary.lean) cover a clear prefix,
+handler interception, a fresh throw, rethrow and invalid array length.
+Custom termination handlers, exception pointers and the platform unwinder
+are outside the model.
 See [except.throw](https://timsong-cpp.github.io/cppwp/n4861/except.throw),
 [except.handle](https://timsong-cpp.github.io/cppwp/n4861/except.handle) and
 [except.terminate](https://timsong-cpp.github.io/cppwp/n4861/except.terminate).
+
+### When can an argument temporary interrupt construction?
+
+A member constructor may have returned before a temporary at the end of
+its initializer throws. Under our reading of N4861
+[[intro.execution]/5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#5),
+[[class.base.init]/7](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#7)
+and [[class.temporary]/4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4),
+the member is already constructed when that final cleanup starts.
+[The adoption proofs](Theseus/MemberRollback.lean) place its cleanup
+ahead of earlier completed members in ordinary and replacement construction.
+They require that intervening code preserve the relevant blocks. Two
+kernel-checked witnesses establish the model's answer to the
+[reduced cases](DISAGREEMENTS.md#d65--a-temporary-throws-after-construction).
+The disagreement about completion remains open. The proofs establish
+the consequences of this interpretation inside Theseus.
 
 ## Which class supplies a virtual call?
 

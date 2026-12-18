@@ -2143,3 +2143,134 @@ This does not predict the choices of another build or compiler.
 .lake/build/bin/theseus --all tests/class_copy_order.cpp
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 ```
+
+## D63 · Replacing an owner with class members
+
+```cpp
+#include <new>
+struct E { int n; };
+struct X { E e; X(int n) : e{n} {} };
+int main() { X x(0); int* p = &x.e.n; ::new (&x) X(42); return *p; }
+```
+
+At `5909cfe` the frontend rejected this destination at `x` with
+`class lifetime target requires scalar fields`. This was a coverage gap.
+Under N4861 [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
+the ordinary subobjects correspond recursively. Both Lean modes and
+GCC 15.2.0 and Clang 22.1.2 at `-std=c++20 -pedantic-errors`, `-O0` and
+`-O2` now return 42. The [longer case](examples/class_member_replacement.cpp)
+adds a throwing intermediate constructor and retry. The failed attempt
+destroys the entry that appended 4. The successful one appends 2 on exit.
+
+The [generator](fuzz/tests/differential/class_member_placement.rs) has 12
+shapes. We crossed both explicit-destruction settings with argument pairs
+(0,0), (39,5), (58,6) and (63,8). The old CLI rejected all 96 replacements.
+Ten controls with a fresh owner passed in both modes. The updated CLI
+passed 192 defined checks and 24 checks for twelve invalid sources.
+All 384 native executions of the defined set agreed. The seeded 64 draws
+reached every shape. Iteration 56 selects (8,45,4,false), which fails in
+the last member and retries after the first member has unwound. The oracle
+excludes programs depending on effects of an omitted destructor under
+N4861 [basic.life]/5. Direct placement into a member remains unsupported.
+
+```sh
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_member_replacement -- --exact --nocapture
+```
+
+## D64 · An unused deleted default constructor
+
+```cpp
+struct D { int n; D(int i) : n(i) {} };
+struct X { D d; X() = default; X(int i) : d(i) {} };
+int main() { X x(42); return x.d.n; }
+```
+
+The handwritten reduction removes even the placement operation from
+[the saved example](examples/deleted_default.cpp). At `ff69e60`, Theseus
+expected an inline body for the unused default constructor. Clang marks
+the defaulted declaration as deleted because `D` lacks a default
+constructor. Its presence does not invalidate the selected overload
+under N4861 [[class.default.ctor]/2](https://timsong-cpp.github.io/cppwp/n4861/class.default.ctor#2)
+and [[dcl.fct.def.delete]/2](https://timsong-cpp.github.io/cppwp/n4861/dcl.fct.def.delete#2).
+
+This was a frontend defect. Commit `2c1962c` excludes both encodings of
+deleted functions from callable definitions. It also avoids generating a
+default constructor from field defaults alone. The reduction and example
+return 42 in both modes and with GCC 15.2.0 and Clang 22.1.2 at `-O0`
+and `-O2` in C++20 mode. Clang warns about the defaulted declaration.
+Four positive controls also returned 42 in all 16 native runs. Three
+selections of a deleted function failed translation on both compilers.
+The D63 replay includes the saved example as a fixed check.
+
+## D65 · A temporary throws after construction
+
+A temporary bound to a constructor parameter has a throwing destructor.
+The constructor of `E` has returned before that temporary is destroyed.
+Only the destructor of `E` increments a separate live counter. The first
+two handwritten reductions remove placement, flags and the retry. The
+local version also removes the enclosing class. All compiler columns
+show the common result of `-O0` and `-O2` with `-std=c++20`.
+
+| Source | Theseus fixed and complete set | GCC 15.2.0 | Clang 22.1.2 |
+| --- | ---: | ---: | ---: |
+| [Local](tests/local_temporary_throw.cpp) | 1 | 1 | 0 |
+| [Direct member](tests/member_temporary_throw.cpp) | 1 | 0 | 0 |
+| [Replacement and retry](tests/replacement_temporary_throw.cpp) | 23 | 12 | 12 |
+
+The replacement case explicitly destroys the original object and repairs
+the owner before its implicit destruction. Its tens digit records the
+counter on entering the handler. Its units digit includes the successful
+replacement's final cleanup. No observation reads a disputed object.
+
+N4861 [[intro.execution]/5](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#5)
+includes initialization in the full-expression.
+[[class.base.init]/7](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#7)
+treats each member initializer as a full-expression.
+[[class.temporary]/4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4)
+places temporary destruction last. Theseus therefore considers the object
+constructed under [[dcl.init]/21](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#21)
+and applies [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2).
+The [adoption and rollback proofs](Theseus/MemberRollback.lean) show why
+the child is already pending when its argument temporary throws.
+
+**Open conformance disagreement.** The question is whether completion
+for this purpose includes all end-of-full-expression cleanup. The draft
+does not explicitly settle that timing here. The strict checks retain
+the earlier completion interpretation. Compiler agreement on the member
+case does not resolve the local split. These cases have no generator
+seed. The command fixes the harness seed for reproducibility.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential temporary_throw -- --ignored --nocapture --test-threads=1
+```
+
+## D66 · A second exception escapes cleanup
+
+At `2c1962c`, a completed member threw during constructor rollback.
+The [Lean-only reduction](tests/class_cleanup_sibling.cpp) reached an
+invalid sibling store and reported a null pointer at line 5 instead of
+terminating. A trace of the [replacement case](tests/class_member_terminate.cpp)
+showed that `finishClass` still ran after the second throw. The same late
+stop affected [rethrow](tests/class_cleanup_rethrow.cpp), a
+[class exception](tests/class_cleanup_object.cpp) and an
+[invalid array bound](tests/class_cleanup_bound.cpp).
+
+This was a model defect. Under N4861
+[[except.terminate]/1–2](https://timsong-cpp.github.io/cppwp/n4861/except.terminate#2)
+a destructor escaping during unwinding requires immediate termination.
+The new [search](Theseus/ExceptionSearch.lean) checks for a matching
+handler before the suspended exception. All four escaping cases now
+stop in the throwing step with exactly one destruction action. A
+[locally caught throw](tests/class_cleanup_caught.cpp) still permits
+the earlier member to run and the outer handler to receive the original
+exception. That control returns 42 in both modes and all four native runs.
+
+These are handwritten cases. GCC 15.2.0 and Clang 22.1.2 in C++20 mode
+at both optimization levels aborted on the object and rethrow controls.
+The test excludes native termination text and signal details from its
+oracle. The sentinel and invalid bound ran only in Lean, with native
+syntax checks. See also [D50](#d50--an-invalid-length-precedes-the-initializer).
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact termination class_exception_lifetimes --test-threads=1 --nocapture
+```

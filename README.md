@@ -27,6 +27,8 @@ lake build
 .lake/build/bin/theseus examples/placement_default.cpp # ok 42
 .lake/build/bin/theseus --all examples/placement_reference.cpp # complete, ok 42
 .lake/build/bin/theseus --all examples/class_replacement.cpp  # complete, ok 42
+.lake/build/bin/theseus --all examples/class_member_replacement.cpp # complete, ok 42
+.lake/build/bin/theseus examples/deleted_default.cpp  # ok 42
 .lake/build/bin/theseus --all examples/class_reference.cpp    # complete, ok 42
 .lake/build/bin/theseus --all examples/class_order.cpp        # complete, ok 34 and ok 65
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
@@ -79,6 +81,7 @@ pointers, [transparent scalar replacement](examples/replacement.cpp),
 [placement through a selected reference](examples/placement_reference.cpp),
 [explicit destruction and same-type class reconstruction](examples/class_replacement.cpp),
 [retry through a surviving class reference](examples/class_reference.cpp),
+[recursive member replacement and rollback](examples/class_member_replacement.cpp),
 [union member changes](examples/union.cpp), [temporary lifetime extension](examples/selected_lifetime.cpp),
 classes, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
@@ -181,10 +184,10 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all twenty-nine checks with
+and a fixed reproducer keep the original flags. Run all thirty-two checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order local_temporary_throw member_temporary_throw replacement_temporary_throw --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
@@ -202,7 +205,13 @@ check skipped initializers, omitted elements and rollback across rows.
 [D54](DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 checks the lifetime of an earlier element's referent during unwinding.
 The passing suite lists the strict checks as ignored.
-Strict tests keep the language-required results. The GCC lifetime campaign can agree by chance
+[A throwing argument temporary](DISAGREEMENTS.md#d65--a-temporary-throws-after-construction)
+exposes a further disagreement. Theseus destroys a completed member when
+the temporary's destructor throws. Both compilers skip that cleanup in the
+member case. The local control splits the compilers. The three strict checks
+retain the documented C++20 interpretation.
+
+Strict tests keep their independent expected results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.
 The row cleanup campaign can expose an abnormal exit in GCC's optimized
 binary. The [minimal example](tests/standalone_unwind.cpp) isolates the

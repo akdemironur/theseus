@@ -324,7 +324,8 @@ for changes of type, const objects, user-defined placement forms or
 ## What survives replacement of a complete class object?
 
 The [storage rules](../Theseus/ClassStorage.lean) cover a mutable automatic
-class with ordinary scalar fields and scalar references. The store checks
+class with ordinary scalar fields, scalar references and nested class
+members. The store checks
 the original declaration, record shape, field coordinates, containing
 scope and its pending destructor. This check also runs when a continuation
 resumes. The frontend separately establishes the source type and qualifiers.
@@ -334,11 +335,12 @@ and [[class.cdtor]](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
 | Event | Complete object | Ordinary members |
 | --- | --- | --- |
 | Explicit destructor entry | Destroying | Still usable by the body |
-| Destructor returns or throws | Ended | Ended, storage retained |
+| Destructor body exits | Destroying | Pending members run in reverse order |
+| Member cleanup finishes | Ended | Ended, storage retained |
 | Reuse before argument evaluation | Reserved, generation advances | Reserved, generations advance and values clear |
 | Constructor starts | Constructing | Initialized individually in declaration order |
 | Constructor returns | Live | Existing initialized state preserved |
-| Argument or constructor throws | Ended | Ended, storage retained |
+| Argument or constructor throws | Ended after rollback | Completed members run, then all slots are ended |
 
 The address of each ordinary field stays fixed. Under transparent
 replacement a saved pointer can use its new value once the new member
@@ -347,6 +349,33 @@ the referents. The [identity proofs](../Theseus/ClassIdentity.lean) show
 that these operations preserve all other blocks and the list of exits.
 They presume the checked slot shape and successful transitions. They
 do not establish that every possible input store is well formed.
+
+In [the nested example](../examples/class_member_replacement.cpp), the
+object owns a row, which owns an entry. The entry refers to a separate
+log. [The shape check](../Theseus/ClassShape.lean) follows only owned
+fields. It checks parent, offset, type, declaration order, destructor
+markers and distinct block identities. Every child was allocated after
+its parent. The recursion bound is the number of record definitions plus
+one. It suffices for an acyclic chain of by-value members. References can
+point back into the tree without introducing ownership cycles.
+
+[Reservation](../Theseus/TreeTransition.lean) resets every descendant
+before the first argument. [Reentry](../Theseus/MemberReentry.lean) starts
+each member at its retained coordinate. A started member has rollback
+responsibility in the current scope. On completion, the owner acquires
+its destructor, including an empty marker for a trivial member. Publication
+requires every descendant to be live and every class member adopted.
+[The invariants](../Theseus/TreeInvariants.lean) preserve the checked
+tree, field coordinates, unrelated blocks and original lexical exit.
+
+[Cleanup](../Theseus/MemberCleanup.lean) pushes actions in declaration
+order so the last completed member executes first. Ordinary destruction
+releases complete storage. Explicit destruction and failed replacement
+instead schedule `finishClass` after the actions. If a child throws, the
+remaining actions stay ahead of that guard. The guard retires the tree
+without rescanning it. The [step proofs](../Theseus/NestedLifetime.lean)
+cover scheduling and resumption given the checked phase and shape at each
+guard. Arbitrary user code between guards may fail to terminate.
 
 An [eligible local reference](../examples/class_reference.cpp) selects the
 complete slot through its existing binding. Its own scope has no claim
@@ -569,6 +598,15 @@ next outer handler. An empty destructor name still runs field cleanup.
 A fresh throw of the same type creates a different object. Unwinding
 then cleans up the older exception before activating the new handler
 unless another active handler still holds it.
+
+[Exception search](../Theseus/ExceptionSearch.lean) checks a fresh
+exception before any more stack cleanup. A matching handler inside a
+destructor can [finish normally](../tests/class_cleanup_caught.cpp).
+Crossing a suspended exception instead causes immediate termination
+under N4861 [[except.terminate]/2](https://timsong-cpp.github.io/cppwp/n4861/except.terminate#2).
+The [boundary proofs](../Theseus/UnwindBoundary.lean) include rethrows
+and invalid runtime array bounds. They assume the model's existing
+exact-type and catch-all handler matching.
 
 ## How does a wide integer preserve a pointer?
 

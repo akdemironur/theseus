@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 40 tests covering 42 named generators. Each
+The first Rust command runs 41 tests covering 43 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 42 macro-generated tests used by
+`check_shrinker`. The second runs the 43 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,504 generated programs and 56 fixed cases,
-for 2,560 defined cases and 10,240 native executions. It also checks 192 separate
-undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
+A clean default run checks 2,568 generated programs and 58 fixed cases,
+for 2,626 defined cases and 10,504 native executions. It also checks 204 separate
+undefined-behavior diagnostics, twelve termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 135 ordinary Rust
-tests and 71 ignored tests, including the 42 macro checks above.
+and the explicitly invoked compiler reproductions. There are 138 ordinary Rust
+tests and 75 ignored tests, including the 43 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -122,9 +122,9 @@ tests and 71 ignored tests, including the 42 macro checks above.
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
 | `throwing_destructors` | 8 | A destructor throws during a return or break, reaching the handler around that jump |
 | `exception_diagnostics` | 3 fixed | Lean-only reads through pointers to an unwound local, an expired exception object and a destroyed member |
-| `class_exception_lifetimes` | 64 + 5 fixed | Exact outcomes of direct throws, constructor failure, reference catches, rethrows, handler jumps and exception destructors |
+| `class_exception_lifetimes` | 64 + 6 fixed | Exact outcomes of direct throws, constructor failure, reference catches, rethrows, handler jumps and exception destructors |
 | `class_exception_diagnostics` | 4 fixed | Lean-only expired exception and field aliases, including rethrow, and invalid deletion |
-| `termination` | 8 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
+| `termination` | 12 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
 | `scalar_replacement` | 64 + 1 fixed | Repeated placement, pseudo-destruction, aliases, shadowing, evaluated initializers, failure and retry |
@@ -133,6 +133,8 @@ tests and 71 ignored tests, including the 42 macro checks above.
 | `reference_placement` | 64 | Named reference targets, conditional lvalues, shadowing, scope exit and retry |
 | `class_replacement` | 64 + 2 fixed | Transparent aliases, explicit destruction, preserved exit order, failure, retry, and braced constructor sequencing |
 | `class_reference_placement` | 64 | Class references bound to either complete owner, inner scopes, mixed-name retries and disjoint nested replacements |
+| `class_member_replacement` | 64 + 1 fixed | Nested aliases, implicit destructors, failed argument or member, rollback and retry, unused deleted default constructor |
+| `class_member_diagnostics` | 12 fixed | Lean-only gaps, repeated destruction and missing replacements in nested records |
 | `class_reference_diagnostics` | 10 fixed | Lean-only alias access during lifetime gaps, repeated calls and missed replacements |
 | `class_placement_diagnostics` | 12 fixed | Lean-only lifetime access, repeated destruction and missing implicit destructor targets |
 | `reference_placement_diagnostics` | 9 fixed | Lean-only alias access after lifetime end, during reuse and before a first write |
@@ -212,8 +214,8 @@ copy leave the original unchanged [except.handle]. The tests also cover a
 rethrow from a called function and restoration of the active exception after
 a nested handler returns. A destructor declared `noexcept(false)` can throw
 while leaving a protected block normally. The handler still applies while
-destroying the block's objects [stmt.jump], [except.handle]. The five
-`termination` tests check exit status 5 and
+destroying the block's objects [stmt.jump], [except.handle]. The twelve
+`termination` cases check exit status 5 and
 the CLI's reason for calling `std::terminate` [except.terminate]. They never
 run a native executable.
 
@@ -402,6 +404,22 @@ invalid accesses and four destruction violations run only in Lean.
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_reference_placement class_reference_diagnostics --test-threads=1 --nocapture
 ```
 
+The [nested property](tests/differential/class_member_placement.rs)
+uses 12 shapes, two destructor settings, 64 biases and nine tag offsets.
+Its 13,824 tuples have expected scores in 23–192. A trace records the
+owner, the last member and the first member in order. Throwing shapes
+test the completed prefix independently of the final score. Braces keep
+the arguments sequenced. Each failed placement has a successful retry.
+An omitted original destructor would have no observable effects. The
+four bias and tag-offset pairs for each shape are listed in [D63](../DISAGREEMENTS.md#d63--replacing-an-owner-with-class-members).
+The 12 separate invalid sources check seven accesses and five destruction
+obligations. The fixed [deleted constructor](../examples/deleted_default.cpp)
+must leave the selected overload available.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_member_replacement class_member_diagnostics --test-threads=1 --nocapture
+```
+
 The [order property](../examples/class_order.cpp) uses the built-in
 integer generator on 0–127. Two three-bit fields set the initial values
 `x` and `y`. One bit selects parentheses or braces for the second pair.
@@ -541,22 +559,22 @@ then the extended referents in reverse order. Only the three uncontroversial
 controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
 compares a completed element and its referent when the next clause throws.
 
-Run just the twenty-two tests that exercise exact sets with
+Run just the twenty-three tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the twenty-two tests
+the default seed and an empty regression directory, the twenty-three tests
 check 8 argument orders, 33 class replacement orders, 5 one-past comparisons, 1 four-call case,
-8 publication cases, 64 whole-array comparisons, 69 class exception
+8 publication cases, 64 whole-array comparisons, 70 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
-64 class replacements through references, 54 local initializations
-and 64 first writes. The 1,103 exact
+64 class replacements through references, 65 nested replacements, 54 local initializations
+and 64 first writes. The 1,169 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage
@@ -606,6 +624,19 @@ levels. Run this test separately to detect when the compiler behavior changes.
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential clang_module_linkage -- --ignored --exact --nocapture
 ```
 
+[D65](../DISAGREEMENTS.md#d65--a-temporary-throws-after-construction)
+keeps three strict reductions of a throwing argument temporary. The
+regular CLI and exploration tests require 1 for the local and member
+cases and 23 after replacement and retry. The strict native checks keep
+those values and currently fail. A [second exception](../DISAGREEMENTS.md#d66--a-second-exception-escapes-cleanup)
+escaping during unwinding is a separate termination outcome. The harness
+checks four such sources only in Lean. It compares the locally caught
+control on all four native configurations.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential temporary_throw -- --ignored --test-threads=1 --nocapture
+```
+
 ## Seeding and replay
 
 ```sh
@@ -618,6 +649,7 @@ EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.t
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reference_placement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_replacement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_reference_placement -- --exact --nocapture
+EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_member_replacement -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 EPHYRA_REPLAY=20261218:31 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential base_initialization_phases -- --exact --nocapture
@@ -632,6 +664,8 @@ Both reference placement replays select `(8, 45, 4, false)`. The scalar
 case retries through a second reference. The class case throws during
 argument evaluation and retries through the original owner. The direct
 class replay selects `(10, 45, 4, false)` and rebinds a reference member.
+The nested member replay selects `(8, 45, 4, false)`. The last member
+throws, so only the first member runs before the handler retries.
 Use the failing property name and the reported seed and iteration for
 a new failure. Setting the random draw count to zero still runs the replay.
 The report lists the replay separately from the count of new random tests.
