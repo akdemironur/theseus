@@ -1,3 +1,4 @@
+import Theseus.NestedLifetime
 import Theseus.NestedSlot
 import Theseus.MemberReentry
 import Theseus.ClassIndependence
@@ -430,3 +431,26 @@ open Theseus
 #print axioms Memory.MemberSite.start
 #print axioms nestedUpdate_iff
 #print axioms classRetirement_iff
+#print axioms PendingMember.action
+#print axioms no_pending_action
+#print axioms memberCleanup_iff
+#print axioms retainedCleanup_iff
+#print axioms Memory.readyMember_iff
+#print axioms Memory.TreeTransition.image
+#print axioms Memory.TreeTransition.frame
+#print axioms Memory.TreeTransition.owner
+#print axioms Memory.TreeTransition.generations
+#print axioms Memory.TreeTransition.shape
+#print axioms Memory.TreeTransition.reset
+#print axioms Memory.TreeTransition.gap
+#print axioms Memory.TreeTransition.publish
+#print axioms Memory.TreeTransition.unadopted
+#print axioms Memory.TreeTransition.retire
+#print axioms Memory.TreeTransition.retry
+#print axioms Memory.TreeTransition.no_actions
+#print axioms nested_reserve
+#print axioms nested_publish
+#print axioms nested_unwind
+#print axioms nested_finish_unwind
+#print axioms Examples.rebuildTree42
+#print axioms Examples.rebuildTreeGap

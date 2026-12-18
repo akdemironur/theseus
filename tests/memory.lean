@@ -1795,3 +1795,112 @@ private def withPair (test : Memory → ClassKey → Addr → ClassKey → Addr 
     unsupported (Memory.runClassPath p x m [.retire "failed", .reserve])
 
 end ClassStorageTests
+
+namespace MemoryTests
+
+private def treeRoot : Record :=
+  {name := "Root", fields := [grandchild], dtor := some "Root.dtor"}
+
+private def treeProgram : Program := {funcs := [], records := treeRoot :: classes}
+
+-- Enter each subobject through its actual destination. On the first pass
+-- this allocates fields. A retry must reuse all their storage.
+-- Omitting the innermost scalar models a premature commit continuation.
+private def fillTree (m : Memory) (root external : Value) (n : Option Int) : Except Fault Memory := do
+  let (m, mid) ← m.enter.beginRecord middle.fields (some grandchild.ty) treeProgram.records
+    (slot := some (← slot m root grandchild))
+  let (m, sub) ← m.enter.beginRecord leaf.fields (some leafTy) treeProgram.records
+    (slot := some (← slot m mid child))
+  let m ← m.initField sub linked external
+  let m ← match n with
+    | some v => m.initField sub owned (.num v)
+    | none => pure m
+  let m ← (m.onExit "Leaf.dtor" sub).initField mid child sub
+  let m ← m.leave.initField mid owned (.num 5)
+  let m ← (m.onExit "" mid).initField root grandchild mid
+  return m.leave
+
+private def withTree
+    (test : Memory → ClassKey → List Nat → Addr → Addr → Addr → Except Fault Bool) : Bool :=
+  expect true (do
+    let m ← base.bind "old" false (.num 7)
+    let m ← m.bind "new" false (.num 8)
+    let (m, a) ← m.enter.reserveLocal ⟨"x", .record "Root", false⟩
+    let (m, root) ← m.beginRecord treeRoot.fields (some (.record "Root")) treeProgram.records
+      (slot := some a)
+    let m ← fillTree m root (← m.lookup "old") (some 19)
+    let m ← (m.onExit "Root.dtor" root).bind "alias" true root
+    let mid ← slot m root grandchild
+    let sub ← slot m (.loc mid) child
+    let field ← slot m (.loc sub) owned
+    let sibling ← slot m (.loc mid) owned
+    let some (key, ids) := m.nestedSlot? treeProgram "x" "Root" | return false
+    unless key == ⟨a, "x", "Root", "Root.dtor"⟩ &&
+        ids == [mid.block, sub.block, field.block, sibling.block] do return false
+    test m key ids mid sub field)
+
+-- A saved address still designates storage in the gap, but neither the
+-- scalar nor its containing objects permit reads or writes.
+#guard withTree fun m key ids mid sub field => do
+  let p ← m.address (.loc field)
+  let .live [.eval _, .commitClass _ saved] [] gap :=
+    classPlacement treeProgram ⟨.ptr (.record "Root"), .prvalue, "tree"⟩ m "alias" "Root"
+      (.construct ⟨.record "Root", .prvalue, "tree"⟩ "" []) [] [] | return false
+  return saved == key && gap.treeAt? treeProgram key == some ids &&
+    (key.addr.block :: ids).all (fun j => gap.blocks[j]?.join.any fun b =>
+      b.phase == .reserved && b.generation == 1 && b.destructor.isNone) &&
+    (← gap.address (.loc field)) == p && ub (gap.load (← gap.deref p)) &&
+    ub (gap.write (.loc field) (.num 4)) && ub (gap.member (.loc mid) child.id) &&
+    ub (gap.member (.loc sub) owned.id) && (← gap.load (← gap.lookup "old")) == .num 7
+
+-- A reference to an owned subobject is not a complete placement
+-- destination. Reentry from the enclosing constructor is typed and unique.
+#guard withTree fun m key ids mid _ _ => do
+  let alias ← m.bind "part" true (.loc mid)
+  let gap ← alias.changeTree key ids .reserve
+  let start ← gap.changeTree key ids (.start false)
+  let begin := fun (m : Memory) =>
+    m.beginRecord middle.fields (some grandchild.ty) treeProgram.records (slot := some mid)
+  let (during, obj) ← begin start.enter
+  return (alias.nestedTarget? treeProgram "part" "Middle").isNone && obj == .loc mid &&
+    unsupported (start.enter.beginRecord leaf.fields (some leafTy) treeProgram.records
+      (slot := some mid)) && unsupported (begin during)
+
+-- Both class members can be attached and live while a deeper scalar is
+-- still reserved. Checking only the direct children would accept this.
+#guard withTree fun m key ids mid sub field => do
+  let gap ← m.changeTree key ids .reserve
+  let start ← gap.changeTree key ids (.start false)
+  let incomplete ← fillTree start (.loc key.addr) (← start.lookup "new") none
+  let .error (.unsupported msg) := incomplete.changeTree key ids .publish | return false
+  return msg == "incomplete class member initialization" &&
+    incomplete.phaseAt mid.block == some .live && incomplete.phaseAt sub.block == some .live &&
+    incomplete.phaseAt field.block == some .reserved && ub (incomplete.load (.loc field))
+
+-- Retire an interrupted attempt and reconstruct in a second generation.
+-- Only the new reference binding changes. The old referent stays live.
+#guard withTree fun m key ids mid sub field => do
+  let p ← m.address (.loc field)
+  let old ← m.member (.loc sub) linked.id
+  let next ← m.lookup "new"
+  let gap ← m.changeTree key ids .reserve
+  let first ← gap.changeTree key ids (.start false)
+  let dead ← first.changeTree key ids (.retire "tree")
+  unless missingReplacement dead (.loc key.addr) == some "tree" &&
+      ids.all (fun j => dead.phaseAt j == some .ended) && ub (dead.load (.loc field)) do
+    return false
+  let retry ← dead.changeTree key ids .reserve
+  let start ← retry.changeTree key ids (.start false)
+  let ready ← fillTree start (.loc key.addr) next (some 42)
+  let out ← ready.changeTree key ids .publish
+  return out.blocks.size == m.blocks.size && out.actions == m.actions &&
+    out.treeAt? treeProgram key == some ids && (missingReplacement out (.loc key.addr)).isNone &&
+    (key.addr.block :: ids).all (fun j => out.blocks[j]?.join.any fun b =>
+      b.phase == .live && b.generation == 2) &&
+    (← out.member (← out.lookup "alias") grandchild.id) == .loc mid &&
+    (← out.member (.loc mid) child.id) == .loc sub &&
+    (← out.member (.loc sub) owned.id) == .loc field &&
+    (← out.load (← out.deref p)) == .num 42 && (← out.member (.loc sub) linked.id) == next &&
+    (← out.load old) == .num 7 && (← out.load next) == .num 8 && ub (out.leave.deref p)
+
+end MemoryTests

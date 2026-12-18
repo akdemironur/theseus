@@ -1,5 +1,5 @@
 import Theseus.NestedSlot
-import Theseus.Control
+import Theseus.MemberCleanup
 
 namespace Theseus
 
@@ -133,11 +133,25 @@ theorem classUpdate_iff :
       | error _ => exact .failed (Memory.classSlot_iff.mpr slot) (Memory.classTransition_iff.mpr h)
     · exact .tree (mt Memory.classSlot_iff.mp (by assumption)) (nestedUpdate_iff.mpr rfl)
 
-/-- [class.dtor]/15, [except.ctor]/2–3. Take one snapshot of the
+/-- [class.dtor]/14, [except.ctor]/2–3. Take one snapshot of the
     completed actions in reverse order. The final guard retains the
     automatic storage even when a child destructor exits by exception. -/
 def retainedCleanup (m : Memory) (i : Info) (key : ClassKey) (k : Code) : Code :=
   (m.memberActions (.loc key.addr)).map (fun (d, obj) => .destroy d obj) ++ .finishClass i key :: k
+
+theorem retainedCleanup_iff {m : Memory} {key : ClassKey}
+    (slot : Memory.NestedSlot p m key.id key.name key ids)
+    (root : m.blocks[key.addr.block]? = some (some b)) :
+    MemberCleanup m b.fields (.finishClass i key :: k) code ↔ retainedCleanup m i key k = code := by
+  have single : b.elements = none := by
+    generalize key.id = id, key.name = name at slot
+    cases slot with
+    | owned owner _ =>
+      cases owner with
+      | localSlot _ hb _ _ _ _ _ _ _ _ elems =>
+        change m.blocks[_]? = some (some b) at root
+        rw [hb] at root; cases root; exact elems
+  simp only [memberCleanup_iff, retainedCleanup, Memory.memberActions, root, single]
 
 inductive ClassRetirement (p : Program) (i : Info) (m : Memory) (key : ClassKey)
     (k : Code) (vs : Stack) : State → Prop where
@@ -147,7 +161,8 @@ inductive ClassRetirement (p : Program) (i : Info) (m : Memory) (key : ClassKey)
   | nested : Memory.NestedSlot p m key.id key.name key ids →
       m.blocks[key.addr.block]? = some (some b) →
       Memory.AllowedClassAction b.phase (.retire i.atLoc) →
-      ClassRetirement p i m key k vs (.live (retainedCleanup m i key k) vs m)
+      MemberCleanup m b.fields (.finishClass i key :: k) code →
+      ClassRetirement p i m key k vs (.live code vs m)
   | invalid : Memory.NestedSlot p m key.id key.name key ids →
       (∀ b, m.blocks[key.addr.block]? = some (some b) →
         ¬Memory.AllowedClassAction b.phase (.retire i.atLoc)) →
@@ -172,9 +187,9 @@ theorem classRetirement_iff :
   · intro h
     cases h with
     | flat slot step => simp [retireClass, Memory.classSlot_iff.mp slot, classUpdate_iff.mp step]
-    | nested slot hb allowed =>
+    | nested slot hb allowed plan =>
       simp [retireClass, mt Memory.classSlot_iff.mpr (slot.not_flat key), Memory.treeAt_iff.mp slot,
-        hb, Memory.classAllowed_iff.mp allowed]
+        hb, Memory.classAllowed_iff.mp allowed, (retainedCleanup_iff slot hb).mp plan]
     | invalid slot bad =>
       simp [retireClass, mt Memory.classSlot_iff.mpr (slot.not_flat key), Memory.treeAt_iff.mp slot,
         Option.any_eq_true, Option.join_eq_some_iff, ← Memory.classAllowed_iff]
@@ -198,7 +213,8 @@ theorem classRetirement_iff :
         · rename_i h
           simp only [Option.any_eq_true, Option.join_eq_some_iff, ← Memory.classAllowed_iff] at h
           obtain ⟨b,hb,allowed⟩ := h
-          exact .nested (Memory.treeAt_iff.mpr slot) hb allowed
+          have valid := Memory.treeAt_iff.mpr slot
+          exact .nested valid hb allowed ((retainedCleanup_iff valid hb).mpr rfl)
         · rename_i h
           refine .invalid (Memory.treeAt_iff.mpr slot) ?_
           intro b hb ok; exact h (by simp [hb, Memory.classAllowed_iff.mp ok])
@@ -221,7 +237,7 @@ theorem classPlacement_iff {id : String} :
     ClassPlacement p i m id name e k vs t ↔ classPlacement p i m id name e k vs = t :=
   classSelection_iff fun _ _ => classUpdate_iff
 
-/-- [class.dtor]/15,19, [basic.life]/1. Use the existing destructor body
+/-- [class.dtor]/14–15,19, [basic.life]/1. Use the existing destructor body
     with a retaining continuation. A flat class has no member destructors
     to invoke between the end of the body and retirement of its fields. -/
 def explicitBody (p : Program) (i : Info) (key : ClassKey) (k : Code)

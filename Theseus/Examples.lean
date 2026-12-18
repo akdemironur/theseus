@@ -1037,4 +1037,42 @@ theorem classCopyOrder_iff (o : Outcome) :
   rw [← explore_iff hc, hs]
   simp
 
+/-- [basic.life]/6–8. A pointer to x.mid.leaf.n survives explicit
+    destruction as a storage coordinate. Value-initializing the replacement
+    zeros the old 7. A write through the new member is visible through the
+    original pointer, which cannot be read before the replacement. -/
+def rebuildTree (repair : Bool) : Program :=
+  let root := objInfo "Root"
+  let mid := objInfo "Mid"
+  let leaf := objInfo "Leaf"
+  let child := Expr.member {mid with cat := .lvalue} (.var {root with cat := .lvalue} "x") "mid"
+  let part := Expr.member {leaf with cat := .lvalue} child "leaf"
+  let n := Expr.member locInfo part "n"
+  let ptr := {intInfo with ty := Ty.ptr .int}
+  let saved := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "saved")
+  let value := Expr.cast intInfo "LValueToRValue" (.unary locInfo "*" false saved)
+  let after := if repair then [
+      Stmt.eval (.placeClass {ptr with ty := .ptr root.ty} "x" "Root" (.construct root "zero" [])),
+      .eval (.binary locInfo "+=" n (literal 42))] else []
+  let dtor := fun name (i : Info) =>
+    Func.mk name [⟨"this", .ptr i.ty, false⟩] .void (.block []) true
+  let p := programWith ([
+    .decl ⟨"x", root.ty, false⟩ (.construct root "" []),
+    .eval (.binary locInfo "=" n (literal 7)),
+    .decl ⟨"saved", ptr.ty, false⟩ (.unary ptr "&" false n),
+    .eval (.endClass {intInfo with ty := .void} "x" "Root")] ++ after ++ [.ret (some value)])
+    [{name := "Root", fields := [⟨"mid", mid.ty, false⟩], dtor := some "~Root"},
+     {name := "Mid", fields := [⟨"leaf", leaf.ty, false⟩], dtor := some "~Mid"},
+     {name := "Leaf", fields := [⟨"n", .int, false⟩], dtor := some "~Leaf"}]
+  {p with funcs := [dtor "~Root" root, dtor "~Mid" mid, dtor "~Leaf" leaf] ++ p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem rebuildTree42 : OutcomeOf (rebuildTree true) (.normal 42) :=
+  initial_sound (fuel := 320) (by decide +kernel)
+
+set_option maxRecDepth 32768 in
+theorem rebuildTreeGap : OutcomeOf (rebuildTree false)
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 192) (by decide +kernel)
+
 end Theseus.Examples
