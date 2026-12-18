@@ -1318,3 +1318,16 @@ fn aggregate_result_object() {
     );
     eprintln!("Lean rule hits {:?}", runner.hits.borrow());
 }
+
+#[path = "differential/default_members.rs"]
+mod default_members;
+
+program_property!(
+    defaults_domain,
+    defaults_inputs,
+    defaults_generator,
+    default_member_initializers,
+    default_members::SHAPES,
+    default_members::defaults,
+    "default member initializer"
+);

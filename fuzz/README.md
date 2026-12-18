@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 17 tests covering 19 named generators. Each
+The first Rust command runs 18 tests covering 20 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 19 macro-generated tests used by
+`check_shrinker`. The second runs the 20 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,000 generated programs and 20 fixed cases,
-for 1,020 defined cases and 4,080 native executions. It also checks 51 separate
+A clean default run checks 1,064 generated programs and 20 fixed cases,
+for 1,084 defined cases and 4,336 native executions. It also checks 51 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 66 ordinary Rust
-tests and 24 ignored tests, including the 19 macro checks above.
+and the explicitly invoked compiler reproductions. There are 68 ordinary Rust
+tests and 25 ignored tests, including the 20 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -86,6 +86,7 @@ tests and 24 ignored tests, including the 19 macro checks above.
 | `record_arrays` | 64 | Automatic and heap arrays, array decay and pointer identity, default and partial lists, construction and destruction order |
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
 | `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
+| `default_member_initializers` | 64 | Earlier subobjects, inherited storage, references, suppressed side effects, array copies and failed initialization |
 | `recursive_zero_initialization` | 64 | Typed zeros, implicit and defaulted constructors, arrays, virtual bases, references, prvalue wrappers and overrides |
 | `aggregate_result_object` | 1 fixed | Single same-type aggregate prvalue initializes the destination directly |
 | `default_init_diagnostics` | 6 fixed | Lean-only indeterminate reads without preliminary zeroing |
