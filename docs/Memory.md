@@ -403,6 +403,12 @@ a placement destination here.
 
 ## How are member construction and destruction ordered?
 
+For the [checked record fragment](Lifetime.md#storage-and-phases),
+every reachable record has a path to the unique automatic owner.
+[Release](../Theseus/LifetimeRelease.lean) follows actual owned bindings
+through increasing block numbers. It reaches failed and unstarted slots
+even though those slots issue no destructor actions.
+
 The [object-model study](https://gallium.inria.fr/~tramanan/cxx/) motivates
 keeping object storage, initialized contents and pending cleanup separate.
 The store reserves data member slots in declaration order. A reference

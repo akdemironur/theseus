@@ -1458,9 +1458,29 @@ replaced complete object follows the latest published lifetime, with a
 diagnostic for an unrepaired gap. Neither permits use of an arbitrary
 replacement at the same address.
 
-The general results require classified construction and body segments.
+These leaf results require classified construction and body segments.
 [All-path certificates](Theseus/RollbackCheck.lean) separately quantify
 over every unrestricted successor of four concrete core programs. This
 gives exact observations without assuming that every path has a structural
 derivation. Frontend checks and compiler comparisons have their own
 [validation boundary](docs/Rollback.md#trust-and-reproduction).
+
+## Can the program itself justify the cleanup history?
+
+For [a checked class table](docs/Lifetime.md), yes. We prove each
+constructor against two continuations. Success exposes a registration
+with a completed forest of members. Failure exposes the end of the
+unpublished object after its internal rollback. The induction produces
+both the initial storage facts and the frames needed to use those
+continuations. It applies recursively to an unfinished child even when
+that child already owns a completed subtree.
+
+The [prefix invariant](Theseus/LifetimeResults.lean) joins prior events
+and a derivation of the remaining steps at the same pending list. A
+debt retains its entire live block. The proof permits writes to a
+separate shared integer, calls and local exception handling. At each
+supported instruction the unrestricted relation has the same successor
+as the fixed one. The [checker](Theseus/LifetimeChecker.lean) uses static
+layout, declarations and a conservative storage calculation. Its
+soundness and the [execution proof](Theseus/LifetimeSafety.lean) are
+independent of the example traces and exploration limits.

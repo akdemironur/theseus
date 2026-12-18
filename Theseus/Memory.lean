@@ -164,7 +164,7 @@ def enter (m : Memory) : Memory := { m with scopes := {} :: m.scopes }
 
 /-- In a well-formed store a path of owned subobjects cannot repeat a block.
     The size bound also makes cleanup total on arbitrary malformed states. -/
-private def retire : Nat → Array (Option Block) → Nat → Array (Option Block)
+def retire : Nat → Array (Option Block) → Nat → Array (Option Block)
   | 0, blocks, _ => blocks
   | fuel + 1, blocks, id =>
     match blocks[id]? with
@@ -186,7 +186,7 @@ private def retire : Nat → Array (Option Block) → Nat → Array (Option Bloc
         | some a => if f.isRef then bs else retire fuel bs a.block
         | none => bs) bs
 
-private def expire (m : Memory) (id : Nat) : Memory :=
+def expire (m : Memory) (id : Nat) : Memory :=
   { m with blocks := retire m.blocks.size m.blocks id }
 
 /-- Only complete storage owned by the scope expires. A failed member
@@ -217,13 +217,13 @@ def lookup (m : Memory) (id : String) : Except Fault Value := do
     | throw (.unsupported s!"no active declaration for {id}")
   return .loc a
 
-private def storageAt (m : Memory) (a : Addr) : Except Fault Block :=
+def storageAt (m : Memory) (a : Addr) : Except Fault Block :=
   if a.block = 0 then .error (.ub "null pointer")
   else match m.blocks[a.block]? with
   | some (some b) => .ok b
   | _ => .error (.ub "object outside its lifetime")
 
-private def element (m : Memory) (a : Addr) : Except Fault Block :=
+def element (m : Memory) (a : Addr) : Except Fault Block :=
   match m.storageAt a with
   | .error f => .error f
   | .ok b =>
@@ -285,7 +285,7 @@ private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
   return { m with scopes := s' :: rest }
 
 /-- The upper bounds leave enough room for a reversible signed LP64 integer token. -/
-private def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
+def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
     (fill : Value) (ty : Option Ty := none)
     (position : Option (Nat × Nat) := none) (phase : Phase := .live)
     (localDecl : Option String := none) (scalarPrefix : Option Nat := none) :
@@ -370,7 +370,7 @@ def materialize (m : Memory) (ty : Ty) (val : Value) : Except Fault (Memory × V
 
 /-- Follow the owner path rather than reference bindings. The byte offset is
     used only for relative comparisons, never for deciding identity. -/
-private def rootPosition (m : Memory) : Nat → Nat → Option (Nat × Nat)
+def rootPosition (m : Memory) : Nat → Nat → Option (Nat × Nat)
   | 0, _ => none
   | fuel + 1, id => do
     let some b ← m.blocks[id]? | none
@@ -440,21 +440,21 @@ private def scalarBytes : Ty → Nat
 
 private def roundUp (n alignment : Nat) := ((n + alignment - 1) / alignment) * alignment
 
-private structure Layout where
+structure Layout where
   size : Nat
   alignment : Nat
   slots : List (Nat × Nat)
 
 private def isVirtualSlot (field : Param) : Bool := field.id.startsWith "virtual:"
 
-private def isBaseSlot (field : Param) : Bool :=
+def isBaseSlot (field : Param) : Bool :=
   field.id.startsWith "base:" || isVirtualSlot field
 
 private def baseFields (fields : List Param) : List Param := fields.filter (!isVirtualSlot ·)
 
 /-- Follow by-value field types only. Clang rejects cyclic by-value containment.
     References take one pointer slot and never determine the referent's layout. -/
-private def layout (records : List Record) : Nat → List Param → Except Fault Layout
+def layout (records : List Record) : Nat → List Param → Except Fault Layout
   | 0, _ => .error (.unsupported "cyclic record layout")
   | fuel + 1, fields => do
     let mut cursor := 0
@@ -563,7 +563,7 @@ private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault 
 /-- An array belongs to its enclosing object from the outset. Its elements
     can refer to the same array while initialization is still in progress.
     There is no separate lexical cleanup for the array or its prefix. -/
-private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (bytes : Nat) (zeroed : Bool) :
+def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (bytes : Nat) (zeroed : Bool) :
     Except Fault (Memory × Addr) := do
   match ty with
   | .array elem@(.record _) n | .array elem@(.array ..) n =>
@@ -664,7 +664,7 @@ def designate (m : Memory) (p : Value) : Except Fault Value := do
 
 /-- Resolve a deferred slot when an operation needs the class object.
     A saved reference may outlive the initialization of the entire array. -/
-private def recordAt (m : Memory) (a : Addr) : Except Fault (Addr × Block) := do
+def recordAt (m : Memory) (a : Addr) : Except Fault (Addr × Block) := do
   let b ← m.element a
   if b.phase == .reserved || b.phase == .ended then throw (.ub "object outside its lifetime")
   if b.elements.isSome then
@@ -767,7 +767,7 @@ def releaseScalarArray (m : Memory) (a : Addr) : Except Fault Memory := do
 
 /-- Remove a completed object's lexical cleanup. A synthetic aggregate
     constructor may receive it from the surrounding initializer scope. -/
-private def detach (a : Addr) : List Scope → Except Fault (String × List Scope)
+def detach (a : Addr) : List Scope → Except Fault (String × List Scope)
   | [] => .error (.unsupported "no lexical owner for constructed object")
   | s :: rest => do
     if s.owned.contains a.block then
@@ -832,7 +832,7 @@ def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
 /-- [class.temporary]/4, [except.ctor]/2. An aggregate can reserve storage
     before a nested temporary and finish *after* it. Align both cleanup lists
     with completion order, including an array's earlier rollback entry. -/
-private def schedule (s : Scope) (a : Addr) (name : String) : Scope :=
+def schedule (s : Scope) (a : Addr) (name : String) : Scope :=
   { s with
     owned := a.block :: s.owned.erase a.block
     exits := (name, .loc a) :: s.exits.filter (·.2 != .loc a) }
@@ -852,7 +852,7 @@ def finishArray (m : Memory) (arr : Value) : Except Fault (Memory × Value) := d
     return ({ blocks, scopes := schedule s a "" :: rest }, arr)
   return ({ m with blocks }, arr)
 
-private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
+def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
     Except Fault Memory := do
   let .loc parent := obj | throw (.unsupported "field owner is not an object")
   let .loc child := val | throw (.unsupported "expected a constructed member")
@@ -938,7 +938,7 @@ def onExit (m : Memory) (name : String) (obj : Value) : Memory :=
 
 /-- [stmt.jump]/2. Retire intervening scalars and arrays before invoking an
     older destructor. After the last destructor, leave can retire the rest. -/
-private def interleaveExits : List Nat → List (String × Value) → List (String × Value)
+def interleaveExits : List Nat → List (String × Value) → List (String × Value)
   | _, [] => []
   | [], pending => pending
   | id :: ids, (fn, obj) :: pending =>
@@ -1217,7 +1217,7 @@ def rowAt (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Addr × Ty 
   unless b.rowSite == some site do throw (.unsupported "inconsistent array row")
   return (a, t, b.size)
 
-private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := do
+def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := do
   let loc ← match v with
     | .ptr _ => m.deref v
     | _ => pure v

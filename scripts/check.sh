@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 lake build
 lake env lean tests/Audit.lean | python3 scripts/audit.py
 lake env lean tests/Choices.lean
+lake env lean tests/lifetime.lean
 lake env lean tests/memory.lean
 lake env lean tests/float.lean
 lake env lean tests/concurrency.lean

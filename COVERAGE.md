@@ -11,7 +11,8 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 673 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 829 audited results use only standard Lean axioms or none. |
+| Checked nested lifetimes | 19 [deterministic guards](tests/lifetime.lean), an application of `check_normal` and four [kernel-checked history examples](Theseus/LifetimeExamples.lean). |
 | Frontend | 587 checks passed, including 177 located rejections. |
 | Storage and numeric properties | 354 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
@@ -88,6 +89,7 @@ of the ISO text.
 | Deleted special members | [Usable overload](examples/deleted_default.cpp), `deletedSpecialPlans` | Clang resolves overloads and rejects deleted calls. Frontend tests check that deleted declarations receive no body. |
 | Argument temporary throws | [Local](tests/local_temporary_throw.cpp), [member](tests/member_temporary_throw.cpp), [retry](tests/replacement_temporary_throw.cpp) | `adopted_before_leave`, `adopted_rollback`, `PendingMember.replacement_rollback`, `MemberRollback.member_result` and `local_result`. Model interpretation under review in D65. |
 | Reachable rollback histories | [Shared referent](examples/nested_rollback.cpp), [escaping destructor](tests/nested_rollback_escape.cpp), `nested_rollback_orders` | [Structural derivations](docs/Rollback.md) give reverse eligible entry, execution through user bodies, normal consumption, live suffix at interruption and termination. `Bounded.exact` covers all modeled outcomes and projected words of four core programs. |
+| Checked recursive rollback | [Class tables and effects](docs/Lifetime.md), [nested failure](Theseus/LifetimeExamples.lean) | `check_sound`, `lifetime_safety`, `Verified.rollback` and `Verified.terminates` cover every accepted table. `LifetimeInvariant.dispatch` and `registration` identify the actual instructions. Placement has separate conditional results. |
 | Retained lexical cleanup | [Initial-state witnesses](Theseus/LexicalExample.lean) | `Owner.registration`, `History.current`, `History.implicit_target` and `History.gap` for a mutable complete automatic record under [controlled reuse](Theseus/LexicalCleanup.lean). |
 | Second exception in cleanup | [Stop before sibling](tests/class_cleanup_sibling.cpp), [caught inside cleanup](tests/class_cleanup_caught.cpp), `termination` | `escapesCleanup_iff`, `exceptionEntry_iff`, `ExceptionEntry.handler`, `Step.throw_during_unwind`, `Step.rethrow_during_unwind`, `Step.bad_length_during_unwind`. Exact-type or catch-all handlers. |
 | Lifetime changes and argument order | [Two initializers](examples/class_order.cpp), [peer copies](tests/class_copy_order.cpp), `class_argument_orders` | `runClassPath_commute` proves identical store or primitive fault for checked paths on distinct slots. `classCopyOrder_iff` proves the exact set {7, 42} when initializers read the other field. |

@@ -274,6 +274,17 @@ same extra destructor calls with a simple counter.
 
 ## What the proofs establish
 
+For [checked nested records](docs/Lifetime.md), a static class table
+is enough to prove lifetime safety at every execution prefix. The
+[checker](Theseus/LifetimeChecker.lean) and
+[main theorem](Theseus/LifetimeSafety.lean) cover arbitrary finite
+by-value member trees that pass the layout and storage checks. If
+`Owner` constructs `A`, then `B` constructs `X` and fails on `Y`,
+[the proof](Theseus/LifetimeExamples.lean) gives destructor entries
+`X, A`. If `X` throws out of unwinding, execution terminates before
+`A`. The result covers both policies. The admitted grammar has no
+competing argument schedules.
+
 Every successful `step` implements a rule of the independently defined
 [inductive relation](Theseus/Semantics.lean). Every result from
 [`run`](Theseus/Run.lean) follows by finitely many such steps. The converse

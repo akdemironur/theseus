@@ -5,6 +5,12 @@ destructor writes through a reference, the first can observe the write.
 If the second throws out of unwinding, the first must never run. A list
 of cleanup commands by itself answers neither question.
 
+This page describes the conditional leaf proofs and the four earlier
+execution certificates. [Checked nested construction](Lifetime.md)
+derives the structural obligations from class declarations in a
+separate core fragment. It covers recursive ownership, including a
+child whose own constructor fails after adopting some members.
+
 ## Language argument and fragment
 
 Use the C++20 draft N4861 and the Linux x86-64 LP64 assumptions of
