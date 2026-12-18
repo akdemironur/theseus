@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 42 tests covering 44 named generators. Each
+The first Rust command runs 43 tests covering 45 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 44 macro-generated tests used by
+`check_shrinker`. The second runs the 45 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -78,12 +78,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,632 generated programs and 90 fixed cases,
-for 2,722 defined cases and 10,888 native executions. It also checks 204 separate
-undefined-behavior diagnostics, twelve termination outcomes, 14 translation errors,
+A clean default run checks 2,656 generated draws and 93 fixed cases,
+for 2,749 defined cases and 10,996 native executions. It also checks 204 separate
+undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 143 ordinary Rust
-tests and 79 ignored tests, including the 44 macro checks above.
+and the explicitly invoked compiler reproductions. There are 145 ordinary Rust
+tests and 80 ignored tests, including the 45 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -146,11 +146,12 @@ tests and 79 ignored tests, including the 44 macro checks above.
 | `large_array_copies` | 64 | Copy and move 33–41 elements, test source mutation, pointer fields and cleanup of a failed copy |
 | `member_array_diagnostics` | 4 fixed | Lean-only bounds, expired scalar and class elements, and an escaped pointer into an unwound prefix |
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
+| `nested_rollback_orders` | 24 + 3 fixed | Shared writes in two member destructors, declaration order, failure after zero, one or two adoptions |
 | `throwing_destructors` | 8 | A destructor throws during a return or break, reaching the handler around that jump |
 | `exception_diagnostics` | 3 fixed | Lean-only reads through pointers to an unwound local, an expired exception object and a destroyed member |
 | `class_exception_lifetimes` | 64 + 6 fixed | Exact outcomes of direct throws, constructor failure, reference catches, rethrows, handler jumps and exception destructors |
 | `class_exception_diagnostics` | 4 fixed | Lean-only expired exception and field aliases, including rethrow, and invalid deletion |
-| `termination` | 12 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
+| `termination` | 13 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
 | `scalar_replacement` | 64 + 1 fixed | Repeated placement, pseudo-destruction, aliases, shadowing, evaluated initializers, failure and retry |
@@ -268,10 +269,20 @@ copy leave the original unchanged [except.handle]. The tests also cover a
 rethrow from a called function and restoration of the active exception after
 a nested handler returns. A destructor declared `noexcept(false)` can throw
 while leaving a protected block normally. The handler still applies while
-destroying the block's objects [stmt.jump], [except.handle]. The twelve
+destroying the block's objects [stmt.jump], [except.handle]. The thirteen
 `termination` cases check exit status 5 and
 the CLI's reason for calling `std::terminate` [except.terminate]. They never
 run a native executable.
+
+The [nested rollback generator](tests/differential/nested_rollback.rs)
+varies field order independently of written initializer order. The two
+bodies add a positive delta and assign twice the old value plus a bias.
+Composing the operations in the other order changes the answer by the
+delta. A wrong catch payload, fallthrough and the failed owner's destructor
+have separate sentinel results. The three fixed controls fail before
+First, before Last and after both members. The terminating variant runs
+only in Lean. Native results check the final integer. The [machine
+proofs](../docs/Rollback.md) separately check adoption and entry sequences.
 
 The [standalone array generator](tests/differential/local_arrays.rs)
 uses two to four rows and covers the special empty dynamic case separately.
@@ -652,7 +663,7 @@ programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations,
-64 first writes and one runtime row-bound control. The 1,244 exact
+64 first writes, 27 nested rollbacks and one runtime row-bound control. The 1,271 exact
 sets and 10 incomplete node searches reuse the defined sources above.
 
 ### Traces and coverage

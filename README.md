@@ -42,6 +42,7 @@ lake build
 .lake/build/bin/theseus examples/members.cpp      # ok 42
 .lake/build/bin/theseus examples/record_array.cpp # ok 42
 .lake/build/bin/theseus examples/member_array_cleanup.cpp # ok 42
+.lake/build/bin/theseus --all examples/nested_rollback.cpp # complete, ok 42
 .lake/build/bin/theseus examples/zero_init.cpp # ok 42
 .lake/build/bin/theseus examples/unwind.cpp       # ok 42
 .lake/build/bin/theseus examples/inheritance.cpp  # ok 42
@@ -150,6 +151,13 @@ of five events when the second constructor throws. The fixed run returns
 42. At 500,000 nodes the search still has pending branches. This is a
 witness for the trace, with no exclusion claim. The [generated tests](fuzz/README.md#lifetime-observations)
 also distinguish successive generations at one slot.
+
+In [nested rollback](examples/nested_rollback.cpp), the last member
+sets a shared integer to 40 and the first adds 2. If the last destructor
+[throws during unwinding](tests/nested_rollback_escape.cpp), the machine
+terminates before the addition. The [execution proofs](docs/Rollback.md)
+identify which lifetime is eligible at each entry and check the exact
+history and outcome of four core programs.
 
 A complete report (exit 0) lists each distinct result, including any
 `ub`, `terminate` or `unsupported` reached by the core. Look at every line

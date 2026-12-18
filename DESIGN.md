@@ -1426,13 +1426,41 @@ word could escape them. They give no general theorem about when the
 machine requests a destructor. That question needs a separate invariant
 over reachable executions, including the code between cleanup requests.
 
-In particular, [adoption and rollback](Theseus/MemberRollback.lean)
-link successful adoption to a pending member and, under explicit block
-and prefix hypotheses, reach the first scheduled destruction. The
-[nested endpoints](Theseus/NestedLifetime.lean) cover entry and
-retirement separately. [Exception boundaries](Theseus/UnwindBoundary.lean)
-handle an escaping throw once the cleanup barrier is present. These
-facts leave open what happens during intervening destructor code.
-Cleanup instructions retain an address. A generation-preservation or
-transparent-replacement argument is required before identifying the
-object at dispatch with the one observed at construction.
+## Which obligations survive the user code in a rollback?
+
+The [adoption proof](Theseus/MemberRollback.lean) reaches a cleanup
+queue. [Nested endpoints](Theseus/NestedLifetime.lean) characterize
+individual transitions. A destructor can change shared data or throw
+between those endpoints. We need the store reached by executing it to
+identify the target of the next call.
+
+[Ramananandro, Dos Reis and Leroy, POPL 2012, §§3.3 and 4.4–4.5](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
+use continuations and induction on execution sequences to reason about
+subobject lifetimes (Lemma 6, Corollary 7 and Theorem 13). We follow
+that approach for the owner and active member. Their §8 leaves exceptions
+and placement to extensions. Here the N4861 failure guard, suspended
+exception and replacement generations are explicit.
+
+[Rollback histories](docs/Rollback.md) project successful adoption and
+named automatic destructor entry from real steps. The construction
+invariant determines the unique queue issued at failure. An induction
+through receiver binding, user instructions, retirement and barriers
+proves reverse consumption and preserves the eligible suffix, even
+at a cut inside a destructor. Disjoint edits justify individual frame
+steps. In [the example](examples/nested_rollback.cpp) both destructors
+write through a reference to the same scalar, and reversing them
+would change the result. A second escaping throw instead terminates
+in the throwing step.
+
+There are two distinct identity arguments. A waiting member retains its
+generation across protected edits. A lexical action on a transparently
+replaced complete object follows the latest published lifetime, with a
+diagnostic for an unrepaired gap. Neither permits use of an arbitrary
+replacement at the same address.
+
+The general results require classified construction and body segments.
+[All-path certificates](Theseus/RollbackCheck.lean) separately quantify
+over every unrestricted successor of four concrete core programs. This
+gives exact observations without assuming that every path has a structural
+derivation. Frontend checks and compiler comparisons have their own
+[validation boundary](docs/Rollback.md#trust-and-reproduction).

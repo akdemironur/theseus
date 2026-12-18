@@ -436,6 +436,24 @@ guards against a recursive delete. The conversion check below covers
 derived-to-base pointers and references. General construction-phase
 access checking remains outside this model.
 
+### Which lifetime does a pending destructor target?
+
+For a [failed constructor with direct class members](Rollback.md), each
+transfer records an address, generation and destructor. The two failure
+steps issue the reverse list. Across an actual destructor body the
+protected sibling blocks retain their generations, even if a shared
+referent changes. A [cut inside the body](../Theseus/RollbackCut.lean)
+has a suffix of still-live obligations. The command itself holds no
+generation, so this argument requires the frame proof.
+
+For [retained lexical cleanup](../Theseus/LexicalCleanup.lean), the
+declaration persists across reuse of a complete automatic object.
+Every reservation advances the generation. Only a live original or a
+published replacement can enter its implicit destructor. Reaching the
+command with an unrepaired retired object yields UB. These arguments do
+not cover arbitrary overlapping storage or replacement of an active
+sibling during rollback.
+
 ## When do two inheritance paths identify the same base?
 
 The distinction between repeated and shared paths in

@@ -2299,6 +2299,13 @@ syntax checks. See also [D50](#d50--an-invalid-length-precedes-the-initializer).
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact termination class_exception_lifetimes --test-threads=1 --nocapture
 ```
 
+A later [paired reduction](docs/Rollback.md#independent-executable-checks)
+makes the earlier member's action a defined addition. The model proves
+the exact entry words with and without the escaping throw. In both
+programs the earlier member is still live when the later one writes
+40. Only the returning path enters the earlier destructor. The new
+termination case is checked in Lean only.
+
 ## D67 · Argument order through a deep member
 
 The [example](examples/tree_order.cpp) saves an integer reference into
