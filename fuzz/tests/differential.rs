@@ -1,0 +1,700 @@
+use ephyra::{Config, Gen, check, check_generator, check_shrinker, gens};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::thread;
+
+fn clang() -> String {
+    env::var("CLANGXX").unwrap_or_else(|_| {
+        std::iter::once("clang++".to_owned())
+            .chain((14..=30).rev().map(|v| format!("clang++-{v}")))
+            .find(|exe| {
+                Command::new(exe)
+                    .arg("--version")
+                    .output()
+                    .is_ok_and(|o| o.status.success())
+            })
+            .expect("set CLANGXX to a working clang++")
+    })
+}
+
+struct Runner {
+    lean: PathBuf,
+    gcc: String,
+    clang: String,
+    hits: RefCell<BTreeMap<String, usize>>,
+}
+
+fn timed(exe: impl AsRef<Path>) -> Command {
+    let mut c = Command::new("timeout");
+    c.args(["--verbose", "-k", "2s", "20s"]).arg(exe.as_ref());
+    c
+}
+
+fn invoke(command: &mut Command) -> Output {
+    command
+        .output()
+        .unwrap_or_else(|e| panic!("{command:?}: {e}"))
+}
+
+fn native(compiler: &str, opt: &str, source: &Path, binary: PathBuf) -> Result<u8, String> {
+    let build = invoke(
+        timed(compiler)
+            .args(["-std=c++20", opt])
+            .arg(source)
+            .arg("-o")
+            .arg(&binary),
+    );
+    if !build.status.success() {
+        return Err(format!(
+            "compile {} {}",
+            build.status,
+            String::from_utf8_lossy(&build.stderr)
+        ));
+    }
+    let run = invoke(&mut timed(binary));
+    // A normal return of 124 is legal. GNU timeout --verbose writes to stderr on expiry.
+    if !run.stderr.is_empty() || !run.stdout.is_empty() || run.status.code().is_none() {
+        return Err(format!("run {run:?}"));
+    }
+    Ok(run.status.code().unwrap() as u8)
+}
+
+impl Runner {
+    fn new() -> Self {
+        let lean = env::var_os("THESEUS")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../.lake/build/bin/theseus")
+            });
+        assert!(
+            lean.is_file(),
+            "build the CLI with lake build first ({lean:?})"
+        );
+        let gcc = env::var("CXX").unwrap_or_else(|_| "g++".into());
+        let clang = clang();
+        for compiler in [&gcc, &clang] {
+            let version = invoke(Command::new(compiler).arg("--version"));
+            assert!(version.status.success(), "{compiler} --version failed");
+            eprintln!(
+                "{compiler}: {}",
+                String::from_utf8_lossy(&version.stdout)
+                    .lines()
+                    .next()
+                    .unwrap()
+            );
+        }
+        Self {
+            lean,
+            gcc,
+            clang,
+            hits: RefCell::default(),
+        }
+    }
+
+    fn interpret(&self, source: &Path) -> Output {
+        let output = invoke(
+            timed(&self.lean)
+                .env("CLANGXX", &self.clang)
+                .arg("--trace")
+                .arg(source),
+        );
+        let mut hits = self.hits.borrow_mut();
+        for line in String::from_utf8_lossy(&output.stderr).lines() {
+            if let Some(name) = line.strip_prefix("rule ") {
+                *hits.entry(name.to_owned()).or_default() += 1;
+            }
+        }
+        output
+    }
+
+    fn compare(&self, family: &str, source: &str, allowed: &[u8]) {
+        ephyra::classify(true, family);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cpp");
+        fs::write(&path, source).unwrap();
+        let variants = [
+            (&self.gcc, "-O0"),
+            (&self.gcc, "-O2"),
+            (&self.clang, "-O0"),
+            (&self.clang, "-O2"),
+        ];
+        let (lean, native_results) = thread::scope(|scope| {
+            let jobs = variants
+                .iter()
+                .enumerate()
+                .map(|(i, &(compiler, opt))| {
+                    let binary = dir.path().join(format!("run{i}"));
+                    let source = &path;
+                    scope.spawn(move || native(compiler, opt, source, binary))
+                })
+                .collect::<Vec<_>>();
+            (
+                self.interpret(&path),
+                jobs.into_iter()
+                    .map(|j| j.join().unwrap())
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let answer = String::from_utf8_lossy(&lean.stdout);
+        let value = answer
+            .trim()
+            .strip_prefix("ok ")
+            .and_then(|v| v.parse::<u8>().ok());
+        if allowed.len() > 1 {
+            ephyra::classify(
+                true,
+                format!("Lean {:?} | native {native_results:?}", value),
+            );
+        }
+        let bad_native = native_results
+            .iter()
+            .position(|r| !r.as_ref().is_ok_and(|n| allowed.contains(n)));
+        if bad_native.is_some()
+            || !lean.status.success()
+            || !value.is_some_and(|n| allowed.contains(&n))
+        {
+            let reason = match bad_native {
+                Some(i) => format!("native {:?}", variants[i]),
+                None => format!(
+                    "Lean {}",
+                    answer.split_whitespace().next().unwrap_or("crash")
+                ),
+            };
+            ephyra::signature(format!("{family} {reason}"));
+            panic!(
+                "{source}\nallowed {allowed:?}, Theseus {answer:?} ({})\n{variants:?} {native_results:?}\n{}",
+                lean.status,
+                String::from_utf8_lossy(&lean.stderr)
+            );
+        }
+    }
+
+    fn report(&self, report: ephyra::Report) {
+        eprintln!("{report}");
+        eprintln!("Lean rule hits {:?}", self.hits.borrow());
+        report.assert_passed();
+        assert!(
+            !self.hits.borrow().is_empty(),
+            "no --trace rule lines received"
+        );
+    }
+}
+
+fn config(name: &str, tests: u64) -> Config {
+    Config::default()
+        .name(name)
+        .tests(tests)
+        .seed(20261218)
+        // Repeated failures do not advance Ephyra's count of successful draws.
+        .timeout(std::time::Duration::from_secs(180))
+        .failures(8)
+}
+
+#[ephyra::generator]
+fn byte_result(n: &u16) -> bool {
+    *n <= 255
+}
+
+#[ephyra::generator(byte_result)]
+fn literals() -> impl Gen<Value = u16> {
+    gens::int(0..=255)
+}
+
+#[test]
+fn literal_generator() {
+    check_generator(&config("literals", 4096), literals(), byte_result).assert_passed();
+    check_shrinker(
+        &config("literal_shrinker", 4096),
+        literals(),
+        byte_result,
+        |n| u64::from(*n),
+    )
+    .assert_passed();
+}
+
+#[test]
+fn returns() {
+    let runner = Runner::new();
+    let report = check(&config("returns", 16), literals(), |n| {
+        runner.compare(
+            "return",
+            &format!("int main() {{ return {n}; }}"),
+            &[n as u8],
+        );
+    });
+    runner.report(report);
+}
+
+// Literal returns never reach the implicit return or normal block exits.
+#[test]
+fn fallthrough() {
+    let runner = Runner::new();
+    runner.report(check(&config("fallthrough", 8), gens::int(0u8..=8), |n| {
+        let nested = format!("{}{}", "{".repeat(n.into()), "}".repeat(n.into()));
+        runner.compare("fallthrough", &main_body(&nested), &[0]);
+    }));
+}
+
+#[path = "differential/programs.rs"]
+mod programs;
+use programs::{MEMORY, OBJECTS, SCALARS, main_body, memory, object, scalar};
+
+// Tuple shrinkers reduce one field at a time. The family is part of a failure's
+// signature so a different template cannot replace the failing operation.
+type Input = (u8, u8, u8, bool);
+
+fn inputs(count: u8) -> impl Gen<Value = Input> {
+    (
+        gens::int(0..count),
+        gens::int(0..=63),
+        gens::int(0..=8),
+        gens::bool(),
+    )
+}
+
+fn weight(&(kind, a, n, flag): &Input) -> u64 {
+    u64::from(kind) + u64::from(a) + u64::from(n) + u64::from(flag)
+}
+
+#[ephyra::generator]
+fn scalar_domain(p: &Input) -> bool {
+    p.0 < SCALARS && p.1 < 64 && p.2 <= 8
+}
+
+#[ephyra::generator(scalar_domain)]
+fn scalar_inputs() -> impl Gen<Value = Input> {
+    inputs(SCALARS)
+}
+
+#[ephyra::generator]
+fn memory_domain(p: &Input) -> bool {
+    p.0 < MEMORY && p.1 < 64 && p.2 <= 8
+}
+
+#[ephyra::generator(memory_domain)]
+fn memory_inputs() -> impl Gen<Value = Input> {
+    inputs(MEMORY)
+}
+
+#[ephyra::generator]
+fn object_domain(p: &Input) -> bool {
+    p.0 < OBJECTS && p.1 < 64 && p.2 <= 8
+}
+
+#[ephyra::generator(object_domain)]
+fn object_inputs() -> impl Gen<Value = Input> {
+    inputs(OBJECTS)
+}
+
+#[test]
+fn program_generators() {
+    check_generator(
+        &config("object_generator", 4096),
+        object_inputs(),
+        object_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("object_shrinker", 4096),
+        object_inputs(),
+        object_domain,
+        weight,
+    )
+    .assert_passed();
+    check_generator(
+        &config("scalar_generator", 4096),
+        scalar_inputs(),
+        scalar_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("scalar_shrinker", 4096),
+        scalar_inputs(),
+        scalar_domain,
+        weight,
+    )
+    .assert_passed();
+    check_generator(
+        &config("memory_generator", 4096),
+        memory_inputs(),
+        memory_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("memory_shrinker", 4096),
+        memory_inputs(),
+        memory_domain,
+        weight,
+    )
+    .assert_passed();
+}
+
+#[test]
+fn scalars() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("scalars", 64),
+        scalar_inputs(),
+        |(i, a, n, f)| {
+            let (source, expected) = scalar(i, a, n, f);
+            runner.compare(&format!("scalar {i}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn pointers() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("pointers", 24),
+        memory_inputs(),
+        |(i, a, n, f)| {
+            let (source, expected) = memory(i, a, n, f);
+            runner.compare(&format!("memory {i}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn objects() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("objects", 24),
+        object_inputs(),
+        |(i, a, n, f)| {
+            let (source, expected) = object(i, a, n, f);
+            runner.compare(&format!("object {i}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+#[ignore = "strict reproducer for GCC PR c++/78734, see DISAGREEMENTS.md"]
+fn gcc_pr78734() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("gcc_pr78734", 8).failures(1),
+        gens::int(0u8..=7),
+        |i| {
+            let source = format!(
+                "int pair(int a, int b) {{ return a * 10 + b; }}
+int main() {{ int i = {i}; return pair(++i, ++i); }}"
+            );
+            runner.compare("order", &source, &[11 * i + 12, 11 * i + 21]);
+        },
+    ));
+}
+
+#[test]
+#[ignore = "strict minimized reproducer for GCC PR c++/78734"]
+fn gcc_pr78734_minimal() {
+    Runner::new().compare(
+        "prefix comparison",
+        include_str!("differential/argument.cpp"),
+        &[0],
+    );
+}
+
+#[test]
+fn argument_order() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("argument_order", 8),
+        gens::int(0u8..=7),
+        |i| {
+            let source = format!(
+                "int pair(int a, int b) {{ return a * 10 + b; }}
+int main() {{ int i = {i}; return pair(i++, i++); }}"
+            );
+            runner.compare("postfix arguments", &source, &[11 * i + 1, 11 * i + 10]);
+        },
+    ));
+}
+
+#[test]
+fn memory_diagnostics() {
+    check_ub(&[
+        ("int* p = nullptr; return *p;", "null pointer"),
+        ("int x[2] = {1, 2}; return x[2];", "out-of-bounds access"),
+        (
+            "int x[2] = {1, 2}; int* p = x + 3; return 0;",
+            "pointer arithmetic outside array",
+        ),
+        (
+            "int* p = new int(3); delete p; return *p;",
+            "object outside its lifetime",
+        ),
+        (
+            "int* p = new int(3); delete p; delete p; return 0;",
+            "object outside its lifetime",
+        ),
+        (
+            "int* p = new int[2]; delete p; return 0;",
+            "mismatched or invalid delete",
+        ),
+        (
+            "int* p = nullptr; { int x = 2; p = &x; } return *p;",
+            "object outside its lifetime",
+        ),
+    ]);
+}
+
+#[test]
+fn diagnostics() {
+    check_ub(&[
+        ("int x = 0; return 1 / x;", "division or remainder by zero"),
+        ("int x = 0; return 1 % x;", "division or remainder by zero"),
+        (
+            "int x = 2147483647; return x + 1;",
+            "signed integer overflow",
+        ),
+        (
+            "int x = -2147483647 - 1; return x / -1;",
+            "signed integer overflow",
+        ),
+        (
+            "int x = -2147483647 - 1; return x % -1;",
+            "signed integer overflow",
+        ),
+        ("int x = 32; return 1 << x;", "invalid shift count"),
+        ("int x = -1; return 1 >> x;", "invalid shift count"),
+    ]);
+}
+
+fn check_ub(cases: &[(&str, &str)]) {
+    let runner = Runner::new();
+    for &(body, expected) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ub.cpp");
+        fs::write(&path, main_body(body)).unwrap();
+        let result = runner.interpret(&path);
+        assert!(
+            result.status.code() == Some(3)
+                && result.stdout.starts_with(b"ub ")
+                && String::from_utf8_lossy(&result.stdout).contains("ub.cpp:1:")
+                && String::from_utf8_lossy(&result.stdout).contains(expected),
+            "{body}\n{result:?}"
+        );
+    }
+    eprintln!(
+        "{} UB cases, Lean rule hits {:?}",
+        cases.len(),
+        runner.hits.borrow()
+    );
+}
+
+#[ephyra::generator]
+fn trace_domain(t: &programs::Trace) -> bool {
+    t.1.len() <= 10 && t.1.iter().all(|&(op, n)| op < 11 && n < 32)
+}
+
+#[ephyra::generator(trace_domain)]
+fn traces() -> impl Gen<Value = programs::Trace> {
+    (
+        gens::int(0..=u32::MAX),
+        gens::vec((gens::int(0..=10), gens::int(0..=31))).len(0..=10),
+    )
+}
+
+#[test]
+fn trace_generator() {
+    check_generator(&config("trace_generator", 4096), traces(), trace_domain).assert_passed();
+    check_shrinker(
+        &config("trace_shrinker", 4096),
+        traces(),
+        trace_domain,
+        |(x, ops)| {
+            u64::from(*x)
+                + ops
+                    .iter()
+                    .map(|&(a, b)| 1 + u64::from(a) + u64::from(b))
+                    .sum::<u64>()
+        },
+    )
+    .assert_passed();
+}
+
+#[test]
+fn assignments() {
+    let runner = Runner::new();
+    runner.report(check(&config("assignments", 16), traces(), |t| {
+        let (source, expected) = programs::trace(t);
+        runner.compare("assignments", &source, &[expected]);
+    }));
+}
+
+// The initial scalar and object generators missed brk and promote. Distinguish
+// early destruction (2a + 2), missed cleanup (2a), and correct cleanup (2a + 1).
+#[test]
+fn exit_cleanup() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("exit_cleanup", 8),
+        gens::int(0u8..=63),
+        |a| {
+            let source = format!(
+                "struct G {{ int& x; G(int& y) : x(y) {{}} ~G() {{ ++x; }} }};
+int main() {{ int x = {a}; while (x < 64) {{ G g = G(x); x *= 2; break; }} return x; }}"
+            );
+            runner.compare("break and cleanup", &source, &[2 * a + 1]);
+        },
+    ));
+}
+
+#[ephyra::generator]
+fn mixed_domain(p: &Input) -> bool {
+    p.0 < programs::MIXED && p.1 < 64 && p.2 <= 8
+}
+
+#[ephyra::generator(mixed_domain)]
+fn mixed_inputs() -> impl Gen<Value = Input> {
+    inputs(programs::MIXED)
+}
+
+#[test]
+fn mixed_generator() {
+    check_generator(
+        &config("mixed_generator", 4096),
+        mixed_inputs(),
+        mixed_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("mixed_shrinker", 4096),
+        mixed_inputs(),
+        mixed_domain,
+        weight,
+    )
+    .assert_passed();
+}
+
+#[test]
+fn combinations() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("combinations", 24),
+        mixed_inputs(),
+        |(i, a, n, flag)| {
+            let (source, allowed) = programs::mixed(i, a, n, flag);
+            runner.compare(&format!("mixed {i}"), &source, &allowed);
+        },
+    ));
+}
+
+// Random selection can miss an entire family. Test all templates once at
+// fixed bounds in addition to the independent random draws and shrinking.
+#[test]
+fn scalar_sweep() {
+    let runner = Runner::new();
+    for i in 0..SCALARS {
+        let (source, expected) = scalar(i, 40, 8, true);
+        runner.compare(&format!("scalar {i}"), &source, &[expected]);
+    }
+    eprintln!(
+        "{SCALARS} fixed cases, Lean rule hits {:?}",
+        runner.hits.borrow()
+    );
+}
+
+#[test]
+fn heap_cleanup() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("heap_cleanup", 8),
+        gens::int(0u8..=63),
+        |a| {
+            let source = format!(
+                "struct Guard {{
+  int& x;
+  Guard(int& n) : x(n) {{ ++x; }}
+  ~Guard() {{ x += 2; }}
+}};
+int main() {{ int n = {a}; Guard* p = new Guard(n); delete p; return n; }}"
+            );
+            runner.compare("heap cleanup", &source, &[a + 3]);
+        },
+    ));
+}
+
+#[test]
+fn member_initializers() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("member_initializers", 8),
+        gens::int(0u8..=63),
+        |a| {
+            let source = format!(
+                "struct A {{ int x = {a}; int y = x + 1; A() {{}} }};
+int main() {{ A a; return a.y; }}"
+            );
+            runner.compare("member initializers", &source, &[a + 1]);
+        },
+    ));
+}
+
+// LP64 offsets in bytes are 0, 4, 8, 16, 24, 25, 28, 32, 40. No raw address
+// is observable. Test equality separately from order, which compares actual
+// member pointers, never a one-past pointer to an unrelated object.
+#[test]
+fn member_layout() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("member_layout", 8),
+        gens::int(0u8..=63),
+        |mask| {
+            let mut source = String::from(
+                "struct S { int a, b; unsigned long c, d; bool e, f;
+  int g; unsigned long h; bool i; };
+int main() { S s{};
+",
+            );
+            let pairs = [
+                ('a', 'b', true),
+                ('c', 'd', true),
+                ('e', 'f', true),
+                ('b', 'g', false),
+                ('d', 'h', false),
+                ('f', 'i', false),
+            ];
+            for (bit, (x, y, adjacent)) in pairs.into_iter().enumerate() {
+                let equality = mask & (1 << bit) == 0;
+                let op = if equality { "==" } else { "!=" };
+                let expected = equality == adjacent;
+                source.push_str(&format!(
+                    "  if ((&s.{x} + 1 {op} &s.{y}) != {expected}) return {};\n",
+                    bit + 1
+                ));
+            }
+            source.push_str(
+                "  if (!(&s.a < &s.b && &s.g > &s.b)) return 7;
+  if (!(&s.c < &s.d && &s.h > &s.d)) return 8;
+  if (!(&s.e < &s.f && &s.i > &s.f)) return 9;
+  return 0;
+}",
+            );
+            runner.compare("member layout", &source, &[0]);
+        },
+    ));
+}
+
+// The parameter's temporary survives initialization of r. Its lifetime
+// is not extended by the returned reference, so never read r afterward.
+#[test]
+fn indirect_reference() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("indirect_reference", 8),
+        gens::int(0u8..=63),
+        |n| {
+            let source = format!(
+                "const int& id(const int& x) {{ return x; }}
+int main() {{ const int& r = id({n}); return {n}; }}"
+            );
+            runner.compare("indirect reference", &source, &[n]);
+        },
+    ));
+}

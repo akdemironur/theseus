@@ -1,0 +1,11 @@
+name = "theseus"
+version = "0.1.0"
+defaultTargets = ["theseus", "Theseus"]
+
+[[lean_lib]]
+name = "Theseus"
+globs = ["Theseus", "Theseus.+"]
+
+[[lean_exe]]
+name = "theseus"
+root = "Main"

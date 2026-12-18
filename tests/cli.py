@@ -1,0 +1,89 @@
+"""Black-box protocol, fuel, lifetime and source-location checks. No native UB oracle."""
+
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
+EXAMPLES = {
+    "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
+    "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
+    "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
+}
+
+
+def check(src, status, message, *flags):
+    result = subprocess.run([CLI, *flags, src], cwd=ROOT, timeout=10,
+                            text=True, capture_output=True)
+    output = result.stdout.strip()
+    if result.returncode != status or message not in output:
+        raise AssertionError(f"{src} {flags}: wanted {status}, {message!r}, got {result}")
+    if status in (0, 4) and output != message:
+        raise AssertionError(result)
+    return result
+
+
+def main():
+    for name, value in EXAMPLES.items():
+        check(f"examples/{name}.cpp", 0, f"ok {value}")
+    check("tests/memory_destroy_order.cpp", 3, "object outside its lifetime")
+    check("tests/memory_const_token.cpp", 2, "integer token for pointer to const")
+    check("fuzz/tests/differential/argument.cpp", 0, "ok 0")
+    check("tests/indirect_reference.cpp", 0, "ok 0")
+    check("tests/repeated_destruction.cpp", 3, "destructor already running")
+    check("tests/member_layout.cpp", 0, "ok 1")
+    literal = "examples/return.cpp"
+    trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
+    if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
+        raise AssertionError(trace)
+    check(literal, 4, "fuel", "--fuel", "0")
+    check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
+    check(literal, 0, "ok 42", "--fuel", str(len(trace)))
+    samples = [
+        ("const int& id(const int& x){return x;} int main(){const int& r=id(42); return r;}",
+         3, "object outside its lifetime"),
+        ("struct S{int a,b;}; int main(){S s{}; return *(&s.a+1);}", 3, "out-of-bounds"),
+        ("struct S{int a,b;}; int main(){S s{}; return &s.b-&s.a;}", 3, "across objects"),
+        ("int main(){ for(;;) {} }", 4, "fuel"),
+        ("int main(){ return -1234; }", 0, "ok -1234"),
+        ("int main(){ return 4294967295u; }", 0, "ok -1"),
+        ("int main(){ return (-3 >> 1) + 44; }", 0, "ok 42"),
+        ("int main(){ return (1 << 31) == (-2147483647-1); }", 0, "ok 1"),
+        ("int main(){ int x=0; return 1 / x; }", 3, "division or remainder by zero"),
+        ("int main(){\n    double d = 0; return 0; }", 2, "probe case.cpp:2:12:"),
+        ("int main(){ return nope; }", 2, "Clang rejected input"),
+        ("int main(){ int x=0; return x++ + x; }", 2, "unsequenced"),
+        ("int main(){ int* p=nullptr; delete p; return !p; }", 0, "ok 1"),
+        ("int main(){ int* p=new int; return *p; }", 3, "indeterminate"),
+        ("int main(){ int* p=new int[0]; delete[] p; return 6; }", 0, "ok 6"),
+        ("int main(){ int x=0; int y=0; return &x+1==&y; }", 0, "ok 0"),
+        ("int main(){ int* p=new int[2](); int n=p[1]; delete[] p; return n; }", 0, "ok 0"),
+        ("int main(){ int a[3]={1,2}; return (a+3)-a; }", 0, "ok 3"),
+        ("int main(){ int a[3]={1,2}; return a[3]; }", 3, "out-of-bounds"),
+        ("int f(){ } int main(){return f();}", 3, "control reached end"),
+        ("struct S{int x;}; int main(){S* s=new S{1}; delete s; return s->x;}",
+         3, "object outside its lifetime"),
+        ("struct S{int x;}; int main(){S* s=new S{1}; delete s; delete s;}",
+         3, "object outside its lifetime"),
+        ("struct S{int x;}; int main(){S s{1}; delete &s;}", 3, "invalid delete"),
+        ("int& f(int& a){return a;} int main(){int x=3; f(x)=42; return x;}", 0, "ok 42"),
+        ("int main(){ int i=0; int a[3]={i++,i++,i++}; return a[2]*10+a[1]; }", 0, "ok 21"),
+        ("int main(){int x=0; do { ++x; if (x<3) continue; }while(x<4); return x;}",
+         0, "ok 4"),
+    ]
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "probe case.cpp"
+        for source, status, message in samples:
+            path.write_text(source)
+            try:
+                check(path, status, message, "--fuel", "2000")
+            except AssertionError as exc:
+                raise AssertionError(source) from exc
+    print(f"CLI passed {len(EXAMPLES)} examples, 6 saved regressions, 4 trace/fuel checks "
+          f"and {len(samples)} other probes")
+
+
+if __name__ == "__main__":
+    main()

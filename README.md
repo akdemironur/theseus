@@ -1,0 +1,82 @@
+# Theseus
+
+Theseus evaluates a growing subset of **C++20 on x86-64 Linux (LP64)**.
+Clang resolves names and types. Lean translates the elaborated AST and executes
+it using a small-step machine. The CLI never compiles or runs a native version
+of your input. Differential tests separately build generated, defined programs.
+
+## Try it
+
+Install Lean through Elan and put Clang's C++ driver on PATH. The repository
+pins Lean 4.37.1. Clang 22.1.2 was used for the recorded checks. The frontend
+looks for `clang++` and versioned names. Set `CLANGXX` to select a driver.
+
+```sh
+lake build
+.lake/build/bin/theseus examples/return.cpp       # ok 42
+.lake/build/bin/theseus examples/reference.cpp    # ok 82
+.lake/build/bin/theseus examples/value.cpp        # ok 81
+.lake/build/bin/theseus examples/raii.cpp         # ok 42
+.lake/build/bin/theseus --trace examples/heap_object.cpp
+.lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
+```
+
+The default limit is 100,000 transitions. Each `--trace` line on stderr names
+one executed rule. Standard output reports the program result independently
+of the CLI's process status.
+
+| Output | Status | Meaning |
+| --- | ---: | --- |
+| `ok N` | 0 | Full signed result of `main`, including implicit zero on fallthrough |
+| `unsupported …` | 2 | Input, target choice or resource bound outside the fragment, including a Clang rejection |
+| `ub …` | 3 | Undefined behavior detected on the chosen path |
+| `fuel` | 4 | The last state is still live. More fuel may suffice. |
+| Usage error on stderr | 1 | Malformed CLI arguments |
+
+The interpreter models one translation unit with parameterless `int main()`.
+Try [examples](examples/) for references, recursion, loops, conversions,
+pointers, classes, temporaries, copy and move constructors and RAII.
+[Coverage and exclusions](COVERAGE.md) describe the exact scope. A normal
+result does not certify that the source is free of undefined behavior.
+
+## Verify and reproduce
+
+The Lean implementation has no external Lake packages, Rocq, extraction step
+or OCaml dependency. The check script also uses Bash and Python 3.10+.
+Fuzzing adds a Rust 1.88+ toolchain, the locked dependencies in [fuzz/](fuzz/),
+GNU `timeout`, GCC and Clang. The recorded GCC version was 15.2.0. Set `CXX`
+for GCC and `CLANGXX` for Clang.
+
+```sh
+scripts/check.sh                             # build, audit and run regressions
+lake env lean tests/Audit.lean               # just the theorem dependencies
+lake env lean tests/Choices.lean             # alternative derivations
+EPHYRA_SEED=20261218 scripts/check.sh --fuzz # include generator checks and rule counts
+```
+
+For a short new campaign or a single replay, use the property name with the
+seed and zero-based iteration. A replay can run with zero fresh draws.
+
+```sh
+EPHYRA_SEED=8731209 EPHYRA_TESTS=32 cargo test --locked --manifest-path fuzz/Cargo.toml --test differential scalars -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz/Cargo.toml --test differential member_layout -- --exact --nocapture
+```
+
+[Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
+traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
+the allowed sets and the separate **expected failing** GCC prefix-increment
+reproducers. The ordinary suite keeps this compiler discrepancy visible in
+the test list and runs the Lean regression independently.
+
+## What the proofs establish
+
+Every successful `step` implements a rule of the independently defined
+[inductive relation](Theseus/Semantics.lean). Every result from
+[`run`](Theseus/Run.lean) follows by finitely many such steps. The converse
+holds for the fixed evaluation order, with additional theorems for deterministic
+and uniquely terminating programs. [DESIGN.md](DESIGN.md) explains the exact
+hypotheses, C++20 choices, shared primitives, and trusted frontend and native
+build boundary. These are proofs about the specified fragment. They do not
+establish full C++ conformance.
+
+See [the roadmap](ROADMAP.md) for the next independent milestones.

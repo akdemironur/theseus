@@ -1,0 +1,14 @@
+[package]
+name = "theseus-differential"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dev-dependencies]
+ephyra = "=0.0.1"
+tempfile = "3"
+
+[profile.release]
+debug-assertions = true
+overflow-checks = true
