@@ -169,7 +169,9 @@ def unaryOp (m : Memory) (t : Ty) (op : String) (post : Bool) (v : Value) :
   match op with
   | "!" => return (m, boolean (!(← truth v)))
   | "+" => return (m, v)
-  | "&" => return (m, ← m.address v)
+  | "&" =>
+    if let .ptr (.array elem n) := t then return ← m.arrayAddress v elem n
+    return (m, ← m.address v)
   | "*" => return (m, ← m.deref v)
   | "++" | "--" =>
     m.modifiable v

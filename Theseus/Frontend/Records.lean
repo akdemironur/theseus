@@ -21,6 +21,33 @@ private def checkCopyIndex (s : Source) (shared arg : Json) : Check Unit := do
       kind alias == "OpaqueValueExpr" && str alias "id" == str shared "id" do
     s.reject item "expected the shared array source at the current copy index"
 
+/-- The shared source of each inner loop is the row selected by the
+    enclosing loop's index. Check every such edge before extracting the
+    leaf load or constructor. Each dimension contributes one loop node. -/
+private def copyLeaf (s : Source) (idx : Index) (shared body : Json) :
+    Ty → Check (Info × Option String)
+  | .array t n => do
+    let [row, next] := children body | s.reject body "expected a nested array copy loop"
+    let [item] := children row | s.reject row "missing shared row source"
+    unless kind body == "ArrayInitLoopExpr" && kind row == "OpaqueValueExpr" &&
+        !(str row "id").isEmpty && (← info s idx body).ty == .array t n do
+      s.reject body "inconsistent nested array copy"
+    checkCopyIndex s shared item
+    copyLeaf s idx row next t
+  | elem => do
+    let i ← info s idx body
+    unless i.ty == elem && i.cat == .prvalue do s.reject body "inconsistent array copy element type"
+    let [arg] := children body | s.reject body "expected one array element copy operand"
+    checkCopyIndex s shared arg
+    match elem with
+    | .record _ =>
+      unless kind body == "CXXConstructExpr" do s.reject body "expected an element constructor"
+      return (i, some (← constructorName s idx i body))
+    | _ =>
+      unless kind body == "ImplicitCastExpr" && str body "castKind" == "LValueToRValue" do
+        s.reject body "expected a scalar array element load"
+      return (i, none)
+
 /-- Check the two forms of Clang's generated ArrayInitLoopExpr. The shared
     source is evaluated once. The machine loads one scalar or invokes the
     selected element constructor at each index, consuming fuel as it goes. -/
@@ -43,19 +70,9 @@ private def copyArray (s : Source) (idx : Index) (f : Param) (x : Json) : Check 
     | "xvalue" => pure Cat.xvalue
     | _ => s.reject source "expected a glvalue array source"
   let base := Expr.member ⟨f.ty, cat, s.loc source⟩ (← exprAt s idx 512 object) f.id
-  let i ← info s idx body
-  unless (← info s idx x).ty == f.ty && i.ty == elem && i.cat == .prvalue do
-    s.reject x "inconsistent array copy types"
-  let [arg] := children body | s.reject body "expected one array element copy operand"
-  checkCopyIndex s shared arg
-  match elem with
-  | .record _ =>
-    unless kind body == "CXXConstructExpr" do s.reject body "expected an element constructor"
-    return .arrayCopy i f base (some (← constructorName s idx i body))
-  | _ =>
-    unless kind body == "ImplicitCastExpr" && str body "castKind" == "LValueToRValue" do
-      s.reject body "expected a scalar array element load"
-    return .arrayCopy i f base none
+  unless (← info s idx x).ty == f.ty do s.reject x "inconsistent array copy types"
+  let (i, ctor) ← copyLeaf s idx shared body elem
+  return .arrayCopy i f base ctor
 
 private def fieldValue (s : Source) (idx : Index) (f : Param) (x : Json) : Check Expr := do
   let direct := match f.ty with | .record _ => !f.isRef | _ => false
@@ -110,7 +127,7 @@ private def method (s : Source) (idx : Index) (owner : String) (fields : List Pa
 private def zeroField (f : Param) (loc : String) : Stmt :=
   let i : Info := ⟨f.ty, .prvalue, loc⟩
   match f.ty with
-  | .array .. => .fieldInit f (.initList i [])
+  | .array .. => .fieldInit f (arrayFill loc none f.ty)
   | _ => .fieldInit f (.lit i 0)
 
 /-- For a non-user-provided default constructor, value initialization first
@@ -168,7 +185,7 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       s.reject m "bit-field, attribute or unnamed field"
     let f ← binding s idx m
     match f.ty with
-    | .array _ 0 | .array (.array ..) _ | .void => s.reject m "unsupported array or void field"
+    | .array _ 0 | .void => s.reject m "unsupported array or void field"
     | _ => pure f
   let mut defaults : Defaults := []
   for (f, m) in fields.zip fieldDecls do

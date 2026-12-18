@@ -54,7 +54,8 @@ The default input is one translation unit with parameterless `int main()`.
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, classes, temporaries, copy and move constructors, RAII, record
-arrays, [array-valued members](examples/member_array.cpp), exceptions,
+arrays, [array-valued members](examples/member_array.cpp),
+[row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp), exceptions,
 repeated and virtual bases, and virtual dispatch.
 The subset also includes [floating arithmetic](docs/Float.md), selected
 function template specializations, constant evaluation, fixed-size library

@@ -179,6 +179,23 @@ See N4861 [`[class.base.init]`/7](https://timsong-cpp.github.io/cppwp/n4861/clas
 [`[dcl.init.aggr]`/4–5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#4)
 and [`[except.ctor]`/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3).
 
+## Which array bounds apply to a pointer?
+
+In `int a[2][3]`, each row has its own three-element block. The block
+for `a` has two slots at a stride of 12 bytes. The one-past pointer
+`a[0] + 3` compares equal to `a[1]` but cannot be dereferenced or
+subtracted from `a[1]`. A pointer to a row instead belongs to the
+two-slot array, so `&a[1] - &a[0]` yields one. A reference aliases
+the exact array block, retaining its bounds and owner.
+
+Unary `&a` needs an extent of one whole array. The first such expression
+creates a cached view with a single entry pointing to the original
+array and a stride of 24 bytes. Its lifetime ends with the backing
+array. A row already has an enclosing array, so `&a[0]` needs no view.
+Only the backing array owns its elements and runs their destructors.
+See the [layout decision](../DESIGN.md#where-does-a-row-end) and
+[pointer regressions](../tests/matrix_pointers.cpp).
+
 ## Which object survives a rethrow?
 
 N4861 [`[except.throw]`/3–4](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3)
@@ -208,7 +225,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 131 concrete cases and prints the axioms of these theorems.
+The latter checks 142 concrete cases and prints the axioms of these theorems.
 
 | Theorem | Guarantee |
 | --- | --- |
@@ -222,6 +239,7 @@ The latter checks 131 concrete cases and prints the axioms of these theorems.
 | `Memory.fieldActions_reference` | A reference member has no owned cleanup action. |
 | `Memory.memberActions_last` | The last completed live element is scheduled first, even with an additional pending element. |
 | `Memory.memberArray_cleanup` | The member array is scheduled between its later and earlier siblings. Its cleanup uses exactly its completed prefix. |
+| `Memory.row_cleanup` | Later rows precede the interrupted row and its completed prefix. Earlier rows follow. |
 | `Memory.finishMemberArray` | A completed embedded array retains its identity, belongs to its parent and leaves all scopes unchanged. |
 | `Memory.newException_fresh` | Exception allocation appends a new block and leaves all lexical scopes unchanged. |
 | `Memory.baseCast_null` | Any base path preserves a null pointer. |

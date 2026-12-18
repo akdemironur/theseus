@@ -136,12 +136,21 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .evalField dest x e => ("evalField", evalField dest x e k vs m)
   | .initField i dest x => ("initField", initializeField i dest x k vs m)
   | .recordMember i dest x xs fill =>
-    ("recordMember", resolveMember i (fun a _ n =>
-      .live (.arrayNext i (.loc a) n xs fill :: .drop :: k) vs m)
+    ("recordMember", resolveMember i (fun a ty n =>
+      .live (arrayItems i a ty n xs fill k) vs m)
         (memberDestination m dest x xs.length true))
   | .scalarMember i dest x xs =>
     ("scalarMember", resolveMember i (fun a ty _ => .live (scalarItems i a ty 0 xs k) vs m)
       (memberDestination m dest x xs.length false))
+  | .buildRows i a j (n+1) =>
+    ("buildRow", buildRow i a j (.buildRows i a (j+1) n :: k) vs m)
+  | .buildRows _ _ _ 0 => ("rowsReady", .live k vs m)
+  | .rowNext i a j (n+1) xs fill =>
+    ("initRow", initRow i a j xs fill (.rowNext i a (j+1) n xs.tail fill :: k) vs m)
+  | .rowNext _ _ _ 0 _ _ => ("rowsDone", .live k vs m)
+  | .copyRows i dst src j (n+1) ctor =>
+    ("copyRow", copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
+  | .copyRows _ _ _ _ 0 _ => ("copyRowsDone", .live k vs m)
   | .storeItem i a => ("storeItem", storeItem i a k vs m)
   | .fillTail i a n ty => ("fillTail", fillTail i a n ty k vs m)
   | .copyBegin i x ctor => ("copyBegin", copyBegin i x ctor k vs m)
@@ -252,6 +261,9 @@ private theorem dispatch_sound :
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case buildRows i a j n => cases n <;> constructor!
+  case rowNext i a j n xs fill => cases n <;> constructor!
+  case copyRows i dst src j n ctor => cases n <;> constructor!
   case copyNext i dst src index n ctor => cases n <;> cases ctor <;> constructor!
   case invoke i f order =>
     cases h : isVirtual f <;> simp only [dispatch, h, Bool.false_eq_true, ite_true, ite_false]

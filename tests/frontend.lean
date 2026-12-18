@@ -100,6 +100,42 @@ private def copyOnly := "struct E{int n;E():n(1){}E(const E& e):n(e.n+1){}};" ++
   "struct A{E a[36];};int main(){A x{};x.a[35].n=7;A y=static_cast<A&&>(x);" ++
   "return y.a[0].n+y.a[35].n+x.a[35].n;}"
 
+private def matrixSource := "struct E{int n;E():n(3){}E(int x):n(x){}};" ++
+  "struct M{int a[2][3];E e[3][2];M():a{{1}}{}};" ++
+  "int main(){M m;M n=m;int (*p)[3]=m.a;return p[0][0]+n.e[1][1].n;}"
+
+private def matrixRefs := "struct M{int a[2][3];};int (&first(M& m))[3]{return m.a[0];}" ++
+  "int& at(int (&r)[3]){return r[2];}int read(const int (&a)[2][3]){return a[1][2];}" ++
+  "int main(){M m{};int(&row)[3]=m.a[1];auto &b=m.a;const int(&c)[3]=m.a[1];" ++
+  "int(*p)[3]=&row;int(*&ref)[3]=p;at(row)=40;first(m)[0]=2;return read(b)+c[0]+ref[-1][0];}"
+
+private def matrixPlans : IO Unit := do
+  let p ← IO.ofExcept (← read matrixSource)
+  let some ctor := p.funcs.find? (·.name == "_ZN1MC1Ev") | throw (IO.userError "missing matrix constructor")
+  let .seq [
+      .fieldInit a (.recordArray _ [.initList _ [.lit _ 1]] (some (.initList _ []))),
+      .fieldInit b (.cleanup _ (.recordArray _ [] (some
+        (.recordArray _ [] (some (.construct i _ [])))))), _] := ctor.body
+    | throw (IO.userError "missing scalar row or repeated class initializer")
+  expect (a.ty == .array (.array .int 3) 2 && b.ty == .array (.array (.record "E") 2) 3 &&
+    i.ty == .record "E") "matrix extents or class leaf type"
+  let some copy := p.funcs.find? (·.name == "_ZN1MC1ERKS_") | throw (IO.userError "missing matrix copy")
+  let .seq [.arrayCopy s _ _ none, .arrayCopy e _ _ (some _), _] := copy.body
+    | throw (IO.userError "expected one copy operation for each matrix field")
+  expect (s.ty == .int && e.ty == .record "E") "wrong leaf type in a nested array copy"
+  let [_, _, .seq [.decl param (.cast ptr "ArrayToPointerDecay" (.member arr _ _))], _] ← body p
+    | throw (IO.userError "missing row pointer decay")
+  expect (param.ty == .ptr (.array .int 3) && ptr.ty == param.ty && arr.ty == a.ty)
+    "array decay lost a row extent"
+  let p ← IO.ofExcept (← read matrixRefs)
+  let some first := p.funcs.find? (·.name == "_Z5firstR1M") | throw (IO.userError "missing row accessor")
+  let some readAll := p.funcs.find? (·.name == "_Z4readRA2_A3_Ki") | throw (IO.userError "missing reader")
+  let [whole] := readAll.params | throw (IO.userError "missing reference parameter")
+  let _ :: .seq [.decl row _] :: .seq [.decl deduced _] :: _ ← body p
+    | throw (IO.userError "missing explicit or deduced array reference")
+  expect (whole.isRef && row.isRef && deduced.isRef && row.ty == .array .int 3 &&
+    first.result == row.ty && whole.ty == a.ty && deduced.ty == whole.ty) "array reference lost its bounds"
+
 private def memberArrayCopy : IO Unit := do
   let p ← IO.ofExcept (← read "struct A{int a[100000];};int main(){A x{};A y=x;return y.a[99999];}")
   let some ctor := p.funcs.find? (·.name == "_ZN1AC1ERKS_") | throw (IO.userError "missing array copy")
@@ -301,9 +337,44 @@ private def zeroCases : List (String × Int) := [
 
 private def indeterminateCases := [
   "struct A{int a[3];};int main(){A x;x.a[0]=1;return x.a[1];}",
+  "struct A{int a[2][3];};int main(){A x;x.a[0][0]=1;return x.a[1][0];}",
   "struct Q{int n;};struct O{Q q;};int main(){O o;return o.q.n;}",
   "struct T{int n;};struct R{int y;R(){T t;y=t.n;}};struct O{R r;};int main(){O x=O();return x.r.y;}",
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
+
+private def matrixCases : List (String × Int) := [
+  (matrixSource, 4),
+  (matrixRefs, 42),
+  ("struct M{int a[2][3];int(&row(int i))[3]{return a[i];}};struct V{int(&r)[3];};" ++
+    "int main(){M m{};V x{m.row(1)};V y=x;y.r[2]=42;return m.a[1][2];}", 42),
+  ("struct M{int a[2][3];~M(){}};int main(){const int(&r)[3]=M{{{1},{42}}}.a[1];return r[0];}", 42),
+  ("struct M{int a[2][3];};int main(){M m{};int(&&r)[3]=static_cast<int(&&)[3]>(m.a[1]);" ++
+    "r[0]=42;return m.a[1][0];}", 42),
+  ("int main(){int a[2]={1,42};int(*p)[2]=&a;return (*p)[1];}", 42),
+  ("struct E{int n;E(int n):n(n){}};int main(){E e[2]={1,42};E(*p)[2]=&e;return (*p)[1].n;}", 42),
+  ("struct E{int n;E():n(7){}E(int i):n(i){}};struct M{E m[2][3]{{1,2}};};" ++
+    "int main(){M a;E(*p)[3]=a.m;return p[0][0].n+p[0][2].n+p[1][1].n;}", 15),
+  ("struct M{int m[2][3];};int main(){M x{};int(*p)[2][3]=&x.m;(*p)[1][2]=42;return x.m[1][2];}", 42),
+  ("struct M{int a[2][3];};int main(){const int& r=M{{{1},{42}}}.a[1][0];return r;}", 42),
+  ("struct E{int n;E(int i):n(i){}E(const E& x):n(x.n+1){}E(E&& x):n(x.n+2){x.n=0;}};" ++
+    "struct M{E a[2][2];};int main(){M x{{{{1},{2}},{{3},{4}}}};M y=x;M z=static_cast<M&&>(y);" ++
+    "return y.a[1][0].n+z.a[1][1].n+x.a[0][1].n;}", 9),
+  ("struct E{int& n;int d;E(int& x,int i):n(x),d(i){if(i==4)throw 4;}~E(){n=5*n+d;}};" ++
+    "struct M{E a[2][2];M(int& n):a{{{n,1},{n,2}},{{n,3},{n,4}}}{}};" ++
+    "int main(){int n=0;try{M m(n);}catch(int d){return n+d;}return 0;}", 90),
+  ("struct R{int n;R(){n+=2;}};struct M{R a[2][3];};" ++
+    "int main(){M x=M();return x.a[0][1].n+x.a[1][2].n;}", 4),
+  ("struct M{int a[2][3];};int main(){M x{};int(*p)[3]=x.a;" ++
+    "unsigned long i=reinterpret_cast<unsigned long>(p+1);int(*q)[3]=reinterpret_cast<int(*)[3]>(i);" ++
+    "(*q)[1]=42;return x.a[1][1];}", 42),
+  ("struct M{int a[2][3];int n;M():a{{4,a[0][0]+1},{a[0][1]+2}},n(a[1][0]+a[1][2]){}};" ++
+    "int main(){M x;return x.n;}", 7),
+  ("struct A{int a[2][3];int(*row())[3]{return a;}};int(*pass(int(*p)[3]))[3]{return p+1;}" ++
+    "int val(int(*p)[3]){return p[0][1];}int main(){A a{{{1,2},{3,4}}};return val(pass(a.row()));}", 4),
+  ("struct A{int t[2][3][4];};int main(){A a{{{{1,2}},{{3,4}}}};int(*p)[3][4]=a.t;" ++
+    "int(*q)[4]=p[1];A b=a;return q[0][0]+q[0][1]+b.t[0][0][0];}", 8),
+  ("struct A{int a[2][3]={{5}};int n=a[1][0]+a[0][0];};" ++
+    "int main(){A* p=new A();int k=p->n;delete p;return k;}", 5)]
 
 private def memberArrayCases : List (String × Int) := [
   ("struct A{int a[128];};int main(){A x{{3,4}};x.a[127]=5;A y=x;A z=static_cast<A&&>(y);" ++
@@ -381,7 +452,7 @@ private def exceptionSpecs : IO Unit := do
 
 private def objects : IO Unit := do
   for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
-      languageCases ++ memberArrayCases ++ zeroCases do
+      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -434,7 +505,10 @@ private def failures := [
   ("#define F(x) x.f()\nstruct B{virtual int f(){return 1;}};int g(B& b){return F(b);}int main(){}",
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
-  ("struct L{int x;};struct O{L a[2][3];};int main(){}", "unsupported type"),
+  ("int main(){int a[2][3]{};return a[1][2];}", "standalone multidimensional local array"),
+  ("int main(){int(*p)[3]=new int[2][3]{};delete[] p;}", "standalone multidimensional heap array"),
+  ("struct M{int a[2][3];};int main(){M m{};const int(*p)[3]=m.a;return reinterpret_cast<long>(p);}",
+    "integer token for pointer to const"),
   ("struct L{L()=delete;};struct O{L a;O()=default;};int main(){O o{};}", "Clang rejected input"),
   ("int main(){try{throw 1u;}catch(...){}}", "only int exceptions"),
   ("int main(){try{throw 1;}catch(long){}}", "int& catch parameter"),
@@ -459,6 +533,7 @@ def main : IO Unit := do
   inheritance
   arrayFields
   memberArrayCopy
+  matrixPlans
   zeroPlans
   specialization
   floating
@@ -470,5 +545,6 @@ def main : IO Unit := do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
-    baseCases.length + memberArrayCases.length + zeroCases.length + indeterminateCases.length + 1
-  IO.println s!"frontend: 16 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+    baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
+    indeterminateCases.length + 1
+  IO.println s!"frontend: 17 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

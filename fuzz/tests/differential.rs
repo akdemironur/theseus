@@ -1331,3 +1331,21 @@ program_property!(
     default_members::defaults,
     "default member initializer"
 );
+
+#[path = "differential/matrices.rs"]
+mod matrices;
+
+program_property!(
+    matrix_domain,
+    matrix_inputs,
+    matrix_generator,
+    multidimensional_members,
+    matrices::SHAPES,
+    matrices::matrix,
+    "multidimensional member"
+);
+
+#[test]
+fn matrix_diagnostics() {
+    check_ub_sources(matrices::invalid());
+}

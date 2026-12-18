@@ -8,6 +8,13 @@ inductive Ty where
   | record (name : String)
   deriving Repr, BEq, Inhabited
 
+/-- Flatten extents only for layout. Execution keeps each subarray distinct. -/
+def Ty.arrayShape : Ty → Ty × Nat
+  | .array inner n =>
+    let (leaf, count) := inner.arrayShape
+    (leaf, n * count)
+  | ty => (ty, 1)
+
 inductive Cat where
   | lvalue | prvalue | xvalue
   deriving Repr, BEq, Inhabited

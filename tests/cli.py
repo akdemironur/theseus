@@ -12,7 +12,7 @@ EXAMPLES = {
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
-    "zero_init": 42,
+    "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -65,6 +65,21 @@ def main():
     assert failed.stderr.count("rule valueConstruct\n") == 2
     assert failed.stderr.count("rule throwValue\n") == 1
     assert failed.stderr.count("rule catchException\n") == 1
+    check("tests/matrix_defaults.cpp", 0, "ok 42")
+    check("tests/matrix_pointers.cpp", 0, "ok 42")
+    check("tests/matrix_references.cpp", 0, "ok 42")
+    check("tests/matrix_progress.cpp", 0, "ok 42")
+    cube = check("tests/matrix_cube.cpp", 0, "ok 42", "--trace")
+    # Each owner has two planes with two rows each.
+    assert cube.stderr.count("rule buildRow\n") == 2 * (2 + 2 * 2)
+    assert cube.stderr.count("rule initRow\n") == 6
+    assert cube.stderr.count("rule copyRow\n") == 6
+    assert cube.stderr.count("rule copyScalar\n") == 12
+    moved = check("tests/matrix_copy.cpp", 0, "ok 42", "--trace")
+    assert moved.stderr.count("rule copyClass\n") == 16
+    interrupted = check("tests/matrix_copy_throw.cpp", 0, "ok 42", "--trace")
+    assert interrupted.stderr.count("rule copyClass\n") == 6
+    assert interrupted.stderr.count("rule catchException\n") == 1
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -76,8 +91,54 @@ def main():
     steps = copying.stderr.splitlines()
     assert len(steps) == 200 and steps.count("rule copyScalar") > 1
     assert "rule copyScalarDone" not in steps and "rule finish" not in steps
+    building = check("tests/matrix_fuel.cpp", 4, "fuel", "--trace", "--fuel", "100")
+    steps = building.stderr.splitlines()
+    assert len(steps) == 100 and steps.count("rule buildRow") > 1
+    assert "rule rowsReady" not in steps and "rule finish" not in steps
     aggregate = "struct R{int n;R(){}};struct O{R r[2];};"
+    matrix = "struct M{int a[2][3];};"
+    records = "struct C{int n;};struct M{C a[2][2];};"
     samples = [
+        (matrix + "int main(){M m{18,2,1,21};"
+         "return m.a[0][0]+m.a[0][1]+m.a[0][2]+m.a[1][0]+m.a[1][2];}", 0, "ok 42"),
+        (matrix + "int main(){M m;m.a[1][2]=42;return m.a[1][2];}", 0, "ok 42"),
+        (matrix + "int main(){M m{};int (*p)[3]=m.a;++p;(*p)[1]=42;"
+         "return p==&m.a[1]?m.a[1][1]:1;}", 0, "ok 42"),
+        (matrix + "int main(){M m{};int (*p)[3]=m.a;"
+         "unsigned long t=reinterpret_cast<unsigned long>(p+1);"
+         "int (*q)[3]=reinterpret_cast<int (*)[3]>(t);(*q)[2]=42;return m.a[1][2];}",
+         0, "ok 42"),
+        (matrix + "int main(){const M& m=M{{{42}}};return m.a[0][0]+m.a[1][2];}",
+         0, "ok 42"),
+        ("struct M{int* a[2][3];};int main(){int n=41;M m{{{&n}}};"
+         "M c=m;++*c.a[0][0];return !c.a[1][1]?n:1;}", 0, "ok 42"),
+        ("struct M{int a[2][3],b[3];};int main(){M m{};"
+         "return m.a+2==&m.b && m.a[1]+3==m.b?42:1;}", 0, "ok 42"),
+        (records + "int main(){M m{};return m.a[0]+2==m.a[1]?42:1;}", 0, "ok 42"),
+        # One-past a row can compare equal to the start of the next row.
+        # Dereferencing it or subtracting pointers from different rows is UB.
+        (matrix + "int main(){M m{};return m.a[0][3];}", 3, "out-of-bounds"),
+        (matrix + "int main(){M m{};return m.a[2][0];}", 3, "out-of-bounds"),
+        (matrix + "int main(){M m{};return m.a[1][-1];}", 3, "pointer arithmetic outside array"),
+        (matrix + "int main(){M m{};return m.a[1]-m.a[0];}", 3, "across objects"),
+        (matrix + "int main(){M m{};return m.a[1]-(m.a[0]+3);}", 3, "across objects"),
+        (matrix + "int main(){M m{};int (*p)[2][3]=&m.a;return p[1][0][0];}",
+         3, "out-of-bounds"),
+        ("struct M{int a[2][2][3];};int main(){M m{};return m.a[1]-m.a[0];}",
+         3, "across objects"),
+        (matrix + "int main(){int (*p)[3]=nullptr;{M m{};p=m.a;}return p[0][0];}",
+         3, "outside its lifetime"),
+        (matrix + "int main(){M* m=new M{};int* p=m->a[1]+2;delete m;return *p;}",
+         3, "outside its lifetime"),
+        ("struct M{int a[2][3];~M(){}};const int* data(const int (&row)[3]){return row;}"
+         "int main(){const int* p=data(M{{{42}}}.a[0]);return *p;}", 3, "outside its lifetime"),
+        (matrix + "int main(){M m;m.a[1][0]=42;return m.a[0][0];}", 3, "indeterminate"),
+        (records + "int main(){C* p=nullptr;{M m{};p=&m.a[1][0];}return p->n;}",
+         3, "outside its lifetime"),
+        (records + "int main(){M m{};return m.a[0][2].n;}", 3, "out-of-bounds"),
+        ("int main(){int a[2][3]{};return a[1][2];}", 2, "standalone multidimensional local"),
+        ("int main(){int (*p)[3]=new int[2][3]();delete[] p;return 0;}",
+         2, "standalone multidimensional heap"),
         # O() first zero-initializes the owner. O{} instead aggregate-initializes
         # its elements, whose user-provided constructors leave n indeterminate.
         (aggregate + "int main(){O o=O();return o.r[1].n+42;}", 0, "ok 42"),
@@ -185,7 +246,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 21 saved regressions, 5 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 28 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

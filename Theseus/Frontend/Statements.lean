@@ -39,6 +39,8 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   unless (str j "storageClass").isEmpty && (str j "tls").isEmpty do
     s.reject j "non-automatic local"
   let p ← binding s idx j
+  unless p.isRef do
+    if let .array (.array ..) _ := p.ty then s.reject j "standalone multidimensional local array"
   let [init] := children j | s.reject j "expected one initializer for a local variable"
   if usesDecl p.id 513 init then s.reject j "self-reference in local initializer"
   let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
@@ -160,17 +162,20 @@ def parameters (s : Source) (idx : Index) (j : Json) :
   return (params, xs.drop ps.length)
 
 def resultType (s : Source) (idx : Index) (j : Json) : Check Ty := do
-  let ret := ((qual j).splitOn "(").headD ""
-  let ty ← readTy s idx j 32 (removeRef ret)
+  let (ret, args) := functionParts j
+  if args.startsWith "(*" || args.startsWith "(&" then
+    s.reject j "unsupported function result declarator"
+  let (name, isRef) := splitReference ret
+  let ty ← readTy s idx j 32 name
   if let .record _ := ty then
-    unless ret.endsWith "&" do s.reject j "record return by value"
+    unless isRef do s.reject j "record return by value"
   return ty
 
 /-- Clang writes simple exception specifications, including the implicit
     specification of a destructor, in the function type. Do not guess when
     only an unevaluated expression is available. -/
 def nonThrowing (s : Source) (j : Json) : Check Bool := do
-  let sig := qual j
+  let sig := (functionParts j).2
   if sig.endsWith " noexcept" || sig.endsWith " noexcept(true)" ||
       sig.endsWith " noexcept(1)" || sig.endsWith " throw()" then return true
   if sig.endsWith " noexcept(false)" || sig.endsWith " noexcept(0)" then return false

@@ -88,6 +88,12 @@ structure Block where
   pending : Option Addr := none
   /-- Canonical pointer to this element within its enclosing array. -/
   arraySite : Option Addr := none
+  /-- Taking the address of a row selects its slot in the outer array.
+      Decaying that same row selects its first element instead. -/
+  rowSite : Option Addr := none
+  /-- A non-row array has a singleton enclosing extent for unary address-of.
+      The view is created on demand and expires with its backing array. -/
+  whole : Option Addr := none
   /-- Base subobjects share the class root. A member object or array element
       starts its own inheritance hierarchy, even though it has an owner. -/
   derivedRoot : Option Addr := none
@@ -137,8 +143,11 @@ private def retire : Nat → Array (Option Block) → Nat → Array (Option Bloc
     match blocks[id]? with
     | none | some none => blocks
     | some (some b) =>
-      let bs := (b.elements.getD #[]).foldl (fun bs a => retire fuel bs a.block)
-        (blocks.setIfInBounds id none)
+      let bs := blocks.setIfInBounds id none
+      let bs := match b.whole with
+        | none => bs
+        | some view => bs.setIfInBounds view.block none
+      let bs := (b.elements.getD #[]).foldl (fun bs a => retire fuel bs a.block) bs
       b.fields.foldl (fun bs f =>
         match f.binding with
         | some a => if f.isRef then bs else retire fuel bs a.block
@@ -284,7 +293,7 @@ private def roundUp (n alignment : Nat) := ((n + alignment - 1) / alignment) * a
 private structure Layout where
   size : Nat
   alignment : Nat
-  offsets : List Nat
+  slots : List (Nat × Nat)
 
 private def isVirtualSlot (field : Param) : Bool := field.id.startsWith "virtual:"
 
@@ -300,12 +309,10 @@ private def layout (records : List Record) : Nat → List Param → Except Fault
   | fuel + 1, fields => do
     let mut cursor := 0
     let mut alignment := 1
-    let mut offsets := []
+    let mut slots := []
     for f in fields do
       let (size, align) ← if f.isRef then pure (8, 8) else do
-        let (elem, count) := match f.ty with
-          | .array elem n => (elem, n)
-          | ty => (ty, 1)
+        let (elem, count) := f.ty.arrayShape
         if count == 0 then throw (.unsupported "empty member array")
         match elem with
         | .record name =>
@@ -316,10 +323,10 @@ private def layout (records : List Record) : Nat → List Param → Except Fault
         | .array .. | .void => throw (.unsupported "unsupported member layout")
         | t => pure (count * scalarBytes t, scalarBytes t)
       let start := roundUp cursor align
-      offsets := start :: offsets
+      slots := (start, size) :: slots
       alignment := max alignment align
       cursor := start + size
-    return ⟨roundUp (max 1 cursor) alignment, alignment, offsets.reverse⟩
+    return ⟨roundUp (max 1 cursor) alignment, alignment, slots.reverse⟩
 
 /-- Byte offsets describe a non-inherited record's fields. Stop at any
     inheritance boundary. No ABI base offsets or tail-padding reuse are assumed. -/
@@ -399,17 +406,33 @@ private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault 
 /-- An array belongs to its enclosing object from the outset. Its elements
     can refer to the same array while initialization is still in progress.
     There is no separate lexical cleanup for the array or its prefix. -/
-private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (zeroed : Bool) :
+private def reserveMember (m : Memory) (ty : Ty) (pos : Nat × Nat) (bytes : Nat) (zeroed : Bool) :
     Except Fault (Memory × Addr) := do
   match ty with
-  | .array (.record name) n =>
-    let (m, a) ← m.reserve (.buildingArray false) n [] .uninit (some (.record name)) (some pos)
+  | .array elem@(.record _) n | .array elem@(.array ..) n =>
+    let kind := match elem with | .record _ => Storage.buildingArray false | _ => .member
+    let (m, a) ← m.reserve kind n [] .uninit (some elem) (some pos)
     let b ← m.live a
-    let b := { b with elements := some #[], destructor := some "", zeroed }
+    let b := { b with elements := some #[], destructor := some "", zeroed, recordBytes := bytes / n }
     return ({ m with blocks := m.blocks.setIfInBounds a.block (some b) }, a)
   | .array elem n =>
     m.reserve .member n [] (if zeroed then zero elem else .uninit) (some elem) (some pos)
   | _ => m.reserve .member 1 [] (if zeroed then zero ty else .uninit) (some ty) (some pos)
+
+/-- Install one subarray. A structural row is owned from the outset, while
+    each class leaf array tracks its own independently completed prefix. -/
+def addRow (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Memory × Addr × Ty) := do
+  let b ← m.live parent
+  let some (.array t n) := b.ty | throw (.unsupported "expected subarray type")
+  let some rows := b.elements | throw (.unsupported "missing subarray storage")
+  unless parent.index == 0 && index == rows.size && index < b.size && n > 0 do
+    throw (.unsupported "invalid subarray position")
+  let (m, a) ← m.reserveMember (.array t n) (parent.block, index * b.recordBytes) b.recordBytes b.zeroed
+  let child ← m.live a
+  let child := { child with rowSite := some ⟨parent.block, index⟩ }
+  let blocks := m.blocks.setIfInBounds a.block (some child)
+  let outer := { b with elements := some (rows.push a) }
+  return ({ m with blocks := blocks.setIfInBounds parent.block (some outer) }, a, .array t n)
 
 def preZeroed (m : Memory) (obj : Value) : Except Fault Bool := do
   let .loc a := obj | throw (.unsupported "expected construction destination")
@@ -432,10 +455,10 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
   let shape ← layout records (records.length + 1) fields
   let (m', a) ← m.reserve .auto 1 [] .uninit ty
   let b ← m'.live a
-  let (mem, slots) ← (fields.zip shape.offsets).foldlM (fun (mem, slots) (f, start) => do
+  let (mem, slots) ← (fields.zip shape.slots).foldlM (fun (mem, slots) (f, start, bytes) => do
     if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
     if let .record _ := f.ty then return (mem, ⟨f.id, false, none, start⟩ :: slots)
-    let (mem', field) ← mem.reserveMember f.ty (a.block, start) zeroed
+    let (mem', field) ← mem.reserveMember f.ty (a.block, start) bytes zeroed
     return (mem', ⟨f.id, false, some field, start⟩ :: slots))
     (m', ([] : List Member))
   let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root, zeroed }
@@ -697,6 +720,25 @@ def address (m : Memory) (loc : Value) : Except Fault Value := do
   let b ← m.element a
   return .ptr (b.arraySite.getD a)
 
+/-- [expr.add] A pointer to an array object advances in whole arrays.
+    For a row, reuse its enclosing array. For an outermost array create a
+    single cached view whose one entry denotes the entire original array. -/
+def arrayAddress (m : Memory) (loc : Value) (elem : Ty) (n : Nat) :
+    Except Fault (Memory × Value) := do
+  let .loc a := loc | throw (.unsupported "array address requires a glvalue")
+  let b ← m.element a
+  unless a.index == 0 && b.ty == some elem && b.size == n do
+    throw (.unsupported "array address type mismatch")
+  if let some parent := b.rowSite then return (m, .ptr parent)
+  if let some view := b.whole then return (m, .ptr view)
+  let (m, view) ← m.reserve .member 1 [] .uninit (some (.array elem n)) (some (a.block, 0))
+  let wrapper ← m.live view
+  let width := if b.recordBytes > 0 then b.recordBytes else scalarBytes elem
+  let wrapper := { wrapper with elements := some #[a], recordBytes := n * width }
+  let blocks := m.blocks.setIfInBounds view.block (some wrapper)
+  let blocks := blocks.setIfInBounds a.block (some { b with whole := some view })
+  return ({ m with blocks }, .ptr view)
+
 def deref (m : Memory) (p : Value) : Except Fault Value := do
   let .ptr a := p | throw (.unsupported "indirection requires a pointer")
   let b ← m.element a
@@ -705,6 +747,14 @@ def deref (m : Memory) (p : Value) : Except Fault Value := do
     | throw (.ub "array element outside its lifetime")
   let _ ← m.element elem
   return .loc elem
+
+def rowAt (m : Memory) (parent : Addr) (index : Nat) : Except Fault (Addr × Ty × Nat) := do
+  let site := {parent with index}
+  let .loc a ← m.deref (.ptr site) | throw (.unsupported "missing array row")
+  let b ← m.live a
+  let some t := b.ty | throw (.unsupported "missing row element type")
+  unless b.rowSite == some site do throw (.unsupported "inconsistent array row")
+  return (a, t, b.size)
 
 private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := do
   let loc ← match v with
@@ -933,6 +983,20 @@ theorem memberArray_cleanup {m : Memory} {parent arr : Addr} {owner b : Block}
       m.fieldActions after ++ ("", .loc arr) :: m.fieldActions before ∧
     m.memberActions (.loc arr) = m.elementActions xs := by
   simp [memberActions, ho, hr, hf, ha, hp, hd, fieldActions, List.filterMap_append, guard]
+
+/-- During unwinding, later rows are visited before the interrupted row.
+    Only completed elements of that row precede cleanup of earlier rows.
+    Empty later rows have no element actions. -/
+theorem row_cleanup {m : Memory} {outer row : Addr} {matrix inner : Block}
+    {before after completed : Array Addr}
+    (ho : m.blocks[outer.block]? = some (some matrix))
+    (hs : matrix.elements = some (before.push row ++ after))
+    (hr : m.blocks[row.block]? = some (some inner))
+    (hd : inner.destructor = some "") (hp : inner.elements = some completed) :
+    m.memberActions (.loc outer) =
+      m.elementActions after ++ ("", .loc row) :: m.elementActions before ∧
+    m.memberActions (.loc row) = m.elementActions completed := by
+  simp [memberActions, ho, hs, hr, hd, hp, elementActions, List.filterMap_append]
 
 /-- Finishing a record array embedded in another object transfers no
     responsibility to the current scope, even inside a temporary scope. -/

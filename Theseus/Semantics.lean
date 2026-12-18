@@ -186,13 +186,22 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.evalField dest x e :: k) vs m) t
   | initField : Step p mode (.live (.initField i dest x :: k) vs m)
       (initializeField i dest x k vs m)
-  | recordMember : MemberPlan i (fun a _ n =>
-        .live (.arrayNext i (.loc a) n xs fill :: .drop :: k) vs m)
+  | recordMember : MemberPlan i (fun a ty n =>
+        .live (arrayItems i a ty n xs fill k) vs m)
         (memberDestination m dest x xs.length true) t →
       Step p mode (.live (.recordMember i dest x xs fill :: k) vs m) t
   | scalarMember : MemberPlan i (fun a ty _ => .live (scalarItems i a ty 0 xs k) vs m)
         (memberDestination m dest x xs.length false) t →
       Step p mode (.live (.scalarMember i dest x xs :: k) vs m) t
+  | buildRow : Step p mode (.live (.buildRows i a j (n+1) :: k) vs m)
+      (Theseus.buildRow i a j (.buildRows i a (j+1) n :: k) vs m)
+  | rowsReady : Step p mode (.live (.buildRows i a j 0 :: k) vs m) (.live k vs m)
+  | initRow : Step p mode (.live (.rowNext i a j (n+1) xs fill :: k) vs m)
+      (Theseus.initRow i a j xs fill (.rowNext i a (j+1) n xs.tail fill :: k) vs m)
+  | rowsDone : Step p mode (.live (.rowNext i a j 0 xs fill :: k) vs m) (.live k vs m)
+  | copyRow : Step p mode (.live (.copyRows i dst src j (n+1) ctor :: k) vs m)
+      (Theseus.copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
+  | copyRowsDone : Step p mode (.live (.copyRows i dst src j 0 ctor :: k) vs m) (.live k vs m)
   | storeItem : Step p mode (.live (.storeItem i a :: k) vs m)
       (Theseus.storeItem i a k vs m)
   | fillTail : Step p mode (.live (.fillTail i a n ty :: k) vs m)
@@ -259,6 +268,28 @@ inductive Reaches (p : Program) (mode : Policy) : State → State → Prop where
 inductive Steps (p : Program) (mode : Policy) : Nat → State → State → Prop where
   | refl : Steps p mode 0 s s
   | cons : Step p mode s t → Steps p mode n t u → Steps p mode (n+1) s u
+
+/-- Row reservation for a matrix with a scalar or record leaf type.
+    Relate successive stores independently of the instruction machine. -/
+inductive BuiltRows (outer : Addr) : Nat → Nat → Memory → Memory → Prop where
+  | done : BuiltRows outer j 0 m m
+  | row : m.addRow outer j = .ok (m', child, .array t cols) →
+      (∀ sub n, t ≠ .array sub n) →
+      BuiltRows outer (j+1) n m' out → BuiltRows outer j (n+1) m out
+
+/-- A rank-two object with n remaining rows needs exactly n row reservations
+    and one completion step before its initializer can run. -/
+theorem buildRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
+    (h : BuiltRows outer j n m out) :
+    Steps p mode (n+1) (.live (.buildRows i outer j n :: k) vs m) (.live k vs out) := by
+  induction h with
+  | done => exact .cons .rowsReady .refl
+  | @row t _ _ _ _ _ _ _ ha ht _ ih =>
+    apply Steps.cons .buildRow
+    cases t <;> try exact (ht _ _ rfl).elim
+    all_goals
+      simp only [buildRow, ha, Bind.bind, Except.bind]
+      exact ih
 
 /-- Elementwise scalar copy on memory alone. Each read observes the state
     left by the previous element. No control stack or execution fuel occurs

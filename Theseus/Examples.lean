@@ -172,9 +172,9 @@ def scalarMemberArray : Program :=
       { name := "Owner", fields := [field] }]
   { prog with funcs := ctor :: prog.funcs }
 
-/-- The second element throws after binding its reference. Only the
-    completed first element increments the counter during unwinding. -/
-def failedMemberArray : Program :=
+/-- The second element of the last row throws after binding its reference.
+    Only completed elements increment the counter during unwinding. -/
+private def failedArrayProgram (matrix : Bool) : Program :=
   let leaf := objInfo "Leaf"
   let owner := objInfo "Owner"
   let arr := {intInfo with ty := Ty.array leaf.ty 2}
@@ -186,17 +186,26 @@ def failedMemberArray : Program :=
   let dtor : Func := ⟨"D", [recv], .void, .eval (.unary locInfo "++" false target), true⟩
   let ctor : Func := ⟨"C", [recv, ⟨"x", .int, true⟩], .void, .seq [
     .fieldInit ref (var "x"), .eval (.raise {intInfo with ty := .void} (some (literal 1)))], false⟩
-  let list := Expr.recordArray arr [
-    .construct leaf "{}@aggregate" [var "count"], .construct leaf "C" [var "count"]] none
+  let good := Expr.construct leaf "{}@aggregate" [var "count"]
+  let last := Expr.recordArray arr [good, .construct leaf "C" [var "count"]] none
+  let list := if matrix then Expr.recordArray {arr with ty := .array arr.ty 2}
+      [.recordArray arr [good, good] none, last] none else last
   let build := Expr.construct owner "{}@aggregate" [list]
   let prog := programWith [
-    .decl ⟨"count", .int, false⟩ (literal 41),
+    .decl ⟨"count", .int, false⟩ (literal (if matrix then 39 else 41)),
     .attempt (.block [.decl ⟨"obj", owner.ty, false⟩ build])
       [(none, .block [.ret (some (read "count"))])],
     .ret (some (literal 0))] [
       { name := "Leaf", fields := [ref], dtor := some "D" },
-      { name := "Owner", fields := [⟨"a", arr.ty, false⟩] }]
+      { name := "Owner", fields := [⟨"a", list.info.ty, false⟩] }]
   { prog with funcs := ctor :: dtor :: prog.funcs }
+
+def failedMemberArray := failedArrayProgram false
+def failedMatrix := failedArrayProgram true
+
+set_option maxRecDepth 32768 in
+theorem failedMatrix42 : OutcomeOf failedMatrix (.normal 42) :=
+  initial_sound (fuel := 256) (by decide +kernel)
 
 set_option maxRecDepth 16384 in
 theorem scalarMemberArray42 : OutcomeOf scalarMemberArray (.normal 42) :=
@@ -257,6 +266,28 @@ def recursiveZero : Program :=
 
 set_option maxRecDepth 16384 in
 theorem recursiveZero42 : OutcomeOf recursiveZero (.normal 42) :=
+  initial_sound (fuel := 160) (by decide +kernel)
+
+/-- A reference to a row aliases the existing elements. The omitted
+    suffix of the other row is zero, independently of that alias. -/
+def matrix : Program :=
+  let owner := objInfo "M"
+  let row := {locInfo with ty := Ty.array .int 2}
+  let field : Param := ⟨"v", .array row.ty 2, false⟩
+  let arr := {locInfo with ty := field.ty}
+  let table := Expr.member arr (.var {owner with cat := .lvalue} "m") field.id
+  let atRow := fun (j : Int) => Expr.arrayAt row table (literal j)
+  let atCell := fun (r : Expr) (j : Int) => Expr.arrayAt locInfo r (literal j)
+  let get := fun (r : Int) (j : Int) => Expr.cast intInfo "LValueToRValue" (atCell (atRow r) j)
+  let init := Expr.recordArray arr [.initList row [literal 20], .initList row [literal 21]] none
+  programWith [
+    .decl ⟨"m", owner.ty, false⟩ (.construct owner "{}@aggregate" [init]),
+    .decl ⟨"r", row.ty, true⟩ (atRow 1),
+    .eval (.unary locInfo "++" false (atCell (.var row "r") 0)),
+    .ret (some (add (get 0 0) (add (get 1 0) (get 0 1))))] [{ name := "M", fields := [field] }]
+
+set_option maxRecDepth 16384 in
+theorem matrix42 : OutcomeOf matrix (.normal 42) :=
   initial_sound (fuel := 160) (by decide +kernel)
 
 end Theseus.Examples

@@ -87,3 +87,7 @@ open Theseus
 #print axioms zero_reference_independent
 #print axioms trivialFields_bound
 #print axioms Examples.recursiveZero42
+#print axioms Memory.row_cleanup
+#print axioms buildRows_steps
+#print axioms Examples.matrix42
+#print axioms Examples.failedMatrix42

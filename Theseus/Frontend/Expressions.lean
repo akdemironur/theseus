@@ -233,16 +233,18 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
       return .call i (← callTarget s idx f fn) (ptr :: (← args.mapM sub))
     | "CXXConstructExpr", args | "CXXTemporaryObjectExpr", args =>
-      if let .array (.record name) _ := i.ty then
-        -- Clang stamps the selected element constructor with the whole
-        -- array type. The evaluator repeats the *expression* for each slot.
+      if let .array item _ := i.ty then
+        -- Clang stamps the selected leaf constructor with the whole array
+        -- type. One repeated initializer per dimension preserves row order.
+        let .record name := item.arrayShape.1 | s.reject j "expected an array of class objects"
         unless args.isEmpty do s.reject j "array constructor arguments"
         let elem := {i with ty := .record name}
         let ctor ← constructorName s idx elem j
-        return .recordArray i [] (some (.construct elem ctor []))
+        return arrayFill i.atLoc (some (.construct elem ctor [])) i.ty
       return .construct i (← constructorName s idx i j) (← args.mapM sub)
     | "ExprWithCleanups", [x] => return .cleanup i (← sub x)
     | "MaterializeTemporaryExpr", [x] =>
+      if let .array (.array ..) _ := i.ty then s.reject j "standalone multidimensional array temporary"
       let duration := str j "storageDuration"
       let owner := str (field j "extendingDecl") "id"
       unless duration == "full expression" ||
@@ -283,23 +285,27 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
           return .construct i "{}@aggregate" (← args.mapM sub)
         let count := if tail.isEmpty then none else some args.length
         return .construct i ("{}" ++ aggregateName name count) (← args.mapM sub)
-      if let .array (.record _) _ := i.ty then
+      if let .array elem _ := i.ty then
+        match elem with
+        | .record .. | .array .. => pure ()
+        | _ => return .initList i (← (← arrayItems s j).mapM sub)
         match filler j with
         | [] => return .recordArray i (← xs.mapM sub) none
         | fill :: items =>
           unless xs.isEmpty do s.reject j "unexpected record array filler"
           return .recordArray i (← items.mapM sub) (some (← sub fill))
-      if let .array .. := i.ty then
-        return .initList i (← (← arrayItems s j).mapM sub)
       match xs with
       | [] => return .lit i 0
       | [x] => sub x
       | _ => s.reject j "unsupported initializer list"
     | "ImplicitValueInitExpr", [] | "CXXScalarValueInitExpr", [] =>
-      if let .array .. := i.ty then return .initList i []
+      if let .array .. := i.ty then
+        if let .record _ := i.ty.arrayShape.1 then s.reject j "missing class array initializer"
+        return arrayFill i.atLoc none i.ty
       return .lit i 0
     | "CXXNewExpr", xs =>
       if flag j "isPlacement" then s.reject j "placement new"
+      if let .ptr (.array ..) := i.ty then s.reject j "standalone multidimensional heap array"
       if let .ptr (.record _) := i.ty then
         if flag j "isArray" then
           let [size, init] := xs | s.reject j "expected a class array initializer"

@@ -565,3 +565,67 @@ private def zeroOwner (pre : Bool)
   m.preZeroed (← m.member obj children.id))
 
 end MemoryTests
+
+namespace MemoryTests
+
+#print axioms Memory.row_cleanup
+
+private def grid : Param := ⟨"a", .array (.array .int 3) 2, false⟩
+
+private def matrix (check : Memory → Value → Addr → Addr → Addr → Except Fault α) :
+    Except Fault α := do
+  let (m, obj) ← base.enter.record [grid, owned]
+  let a ← m.arrayMember obj grid
+  let (m, x, _) ← m.addRow a 0
+  let (m, y, _) ← m.addRow a 1
+  check m obj a x y
+
+#guard unsupported (base.record [⟨"a", .array (.array .int 0) 2, false⟩])
+#guard unsupported (matrix fun m _ a _ _ => m.addRow a 2)
+#guard unsupported (matrix fun m _ a _ _ => m.addRow a 0)
+#guard ub (matrix fun m _ a _ _ => m.rowAt a 2)
+#guard ub (matrix fun m _ _ x _ => m.load (.loc x))
+#guard expect true (matrix fun m _ a x y => do
+  let (b, t, n) ← m.rowAt a 1
+  return (← m.deref (.ptr a)) == .loc x && b == y && t == .int && n == 3)
+#guard expect true (matrix fun m _ a _ y => do
+  let (m, p) ← m.arrayAddress (.loc y) .int 3
+  return (← m.diff p (.ptr a)) == 1 && (← m.deref p) == .loc y &&
+    (← m.address (.loc y)) == .ptr y)
+#guard expect true (matrix fun m _ _ x y => do
+  let stop := {x with index := 3}
+  return m.relative stop y == some (12,12) && ub (m.deref (.ptr stop)) &&
+    ub (m.diff (.ptr y) (.ptr stop)))
+#guard expect true (matrix fun m obj a x y => do
+  let .loc sibling ← m.member obj owned.id | throw (.unsupported "missing sibling")
+  let (m, whole) ← m.arrayAddress (.loc a) (.array .int 3) 2
+  let (m, again) ← m.arrayAddress (.loc a) (.array .int 3) 2
+  let .ptr stop ← m.offset whole 1 | throw (.unsupported "missing whole-array end")
+  return (← m.deref whole) == .loc a && whole == again &&
+    m.relative stop sibling == some (24,24) && ub (m.deref (.ptr stop)) &&
+    ub (m.offset whole 2) && ub (m.leave.deref whole) &&
+    ub (m.leave.deref (.ptr x)) && ub (m.leave.deref (.ptr y)))
+#guard expect true (matrix fun m _ a _ _ => do
+  let token ← m.toInteger (.ptr {a with index := 1})
+  return (← m.toPointer token (some (.array .int 3))) == .ptr {a with index := 1} &&
+    unsupported (m.toPointer token (some (.array .int 4))))
+#guard expect true (do
+  let field : Param := ⟨"a", .array (.array leafTy 2) 3, false⟩
+  let (m, obj) ← base.enter.record [field] (some (.record "O")) classes none none true
+  let a ← m.arrayMember obj field
+  let (m, x, _) ← m.addRow a 0
+  let (m, y, _) ← m.addRow a 1
+  let (m, z, _) ← m.addRow a 2
+  let (m, first) ← attach m (.loc x) 1
+  let (m, second) ← attach m (.loc x) 2
+  let (m, _) ← m.finishArray (.loc x)
+  let (m, third) ← attach m (.loc y) 3
+  let (m, pending) ← startElement m (.loc y) 4
+  let m := m.endRecord pending
+  return (← m.preZeroed (.loc y)) && m.memberActions (.loc a) ==
+    [("", .loc z), ("", .loc y), ("", .loc x)] && m.memberActions (.loc z) == [] &&
+    m.memberActions (.loc y) == [("Leaf.dtor", third)] &&
+    m.memberActions (.loc x) == [("Leaf.dtor", second), ("Leaf.dtor", first)] &&
+    ub ((m.endRecord obj).deref (.ptr y)))
+
+end MemoryTests

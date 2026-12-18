@@ -48,6 +48,20 @@ def ClassInfo.slots (c : ClassInfo) : List Param :=
   let slot := fun (v : Bool) (n : String) => (⟨baseId n v, .record n, false⟩ : Param)
   c.virtualBases.map (slot true) ++ c.direct.map (slot false)
 
+/-- Clang puts the extents of a returned pointer or reference to an array
+    *after* the function declarator.
+    In `int (*(int (*)[3]))[3]`, the final ")[3]" belongs to the result.
+    Preserve the parameter list and trailing qualifiers for method matching. -/
+def functionParts (m : Json) : String × String :=
+  let sig := qual m
+  let head := (sig.splitOn "(").headD ""
+  let rest := (sig.drop head.length).toString
+  let marker := ["(*", "(&", "(&&"].find? fun op => rest.startsWith (op ++ "(")
+  if let some marker := marker.filter (fun _ => rest.endsWith "]") then
+    let dims := (rest.splitOn ")[").getLast?.getD ""
+    (head ++ marker ++ ")[" ++ dims, ((rest.drop marker.length).dropEnd (dims.length + 2)).toString)
+  else (head, rest)
+
 /-- Parameter types and the method's cv/ref qualifiers identify an overload.
     Top-level const of a by-value parameter is absent from the function type. -/
 private def methodKey (m : Json) : String :=
@@ -56,7 +70,7 @@ private def methodKey (m : Json) : String :=
     let t := qual p
     if t.endsWith "*const" then (t.dropEnd 5).toString
     else if t.contains "*" || t.contains "&" then t else unqualify t
-  let sig := ((qual m).splitOn " noexcept").headD ""
+  let sig := ((functionParts m).2.splitOn " noexcept").headD ""
   let cvref := (sig.splitOn ")").getLast?.getD ""
   str m "name" ++ "(" ++ String.intercalate "," args ++ ")" ++ cvref
 
@@ -80,7 +94,7 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
     if kind m == "CXXDestructorDecl" && flag m "virtual" then c := {c with virtualDtor := true}
     if kind m != "CXXMethodDecl" || flag m "isImplicit" then continue
     let key := methodKey m
-    let result := ((qual m).splitOn "(").headD ""
+    let result := (functionParts m).1
     let matching := c.signatures.filter (·.1 == key)
     if !flag m "virtual" && matching.isEmpty then continue
     if matching.any (·.2 != result) then s.reject m "covariant virtual return"
@@ -177,7 +191,8 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
           names.contains (unqualify (((qual f).splitOn "[").headD "")))
     then some (str r "name") else none
   let arrayOwners := records.filterMap fun r =>
-    if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]") then
+    if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]" &&
+        !(qual f).contains "(" && !(qual f).contains "&") then
       some (str r "name") else none
   let constructors := records.flatMap fun r =>
     let dc := field (field r "definitionData") "defaultCtor"
@@ -217,10 +232,22 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
       if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
     constructors, methods }
 
-def removeRef (name : String) : String :=
-  if name.endsWith "&&" then (name.dropEnd 2).toString
-  else if name.endsWith "&" then (name.dropEnd 1).toString
-  else name
+/-- Recognize both the parenthesized declarator in an explicit array
+    reference and the unparenthesized form in a deduced `auto&` binding.
+    A reference to a row pointer still has pointer type after this step. -/
+def splitReference (name : String) : String × Bool :=
+  let head := (name.splitOn "[").headD ""
+  let suffix := (name.drop head.length).toString
+  let target :=
+    if head.endsWith "(&&)" then (head.dropEnd 4).toString
+    else if head.endsWith "(&)" then (head.dropEnd 3).toString
+    else if head.endsWith "(*&&)" then (head.dropEnd 5).toString ++ "(*)"
+    else if head.endsWith "(*&)" then (head.dropEnd 4).toString ++ "(*)"
+    else if head.endsWith "(*const &)" then (head.dropEnd 10).toString ++ "(*const)"
+    else if head.endsWith "&&" then (head.dropEnd 2).toString
+    else if head.endsWith "&" then (head.dropEnd 1).toString
+    else head
+  (target ++ suffix, target != head)
 
 def aggregateName (name : String) (count : Option Nat := none) :=
   "aggregate." ++ (count.map (fun n => s!"{n}.")).getD "" ++ name
@@ -258,20 +285,39 @@ def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
       if name.endsWith "*" then
         return .ptr (← readTy s idx j depth (name.dropEnd 1).toString)
       if name.endsWith "]" then
-        if let [base, len] := (name.dropEnd 1).toString.splitOn "[" then
-          if let some n := len.toNat? then
-            let elem ← readTy s idx j depth base
-            return .array elem n
-          if len.isEmpty && kind j == "CXXConstructExpr" then
-            let elem ← readTy s idx j depth base
-            if let .record _ := elem then return .array elem 0
+        let base :: dims := name.splitOn "[" | s.reject j "missing array element type"
+        let ptr := base.endsWith "(*)" || base.endsWith "(*const)"
+        let leaf := if ptr then (base.dropEnd (if base.endsWith "(*)" then 3 else 8)).toString else base
+        if dims.isEmpty || dims.length + ptr.toNat > depth then s.reject j "array type nesting limit"
+        let elem ← readTy s idx j depth leaf
+        -- Clang can give a heap array constructor an omitted bound. Its
+        -- dynamic count remains in the surrounding new-expression.
+        if !ptr && dims == ["]"] && kind j == "CXXConstructExpr" then
+          if let .record _ := elem then return .array elem 0
+        let mut ty := elem
+        for dim in dims.reverse do
+          unless dim.endsWith "]" do s.reject j s!"unsupported type '{name}'"
+          let some n := (dim.dropEnd 1).toString.toNat? | s.reject j s!"unsupported type '{name}'"
+          if n == 0 && (ptr || dims.length > 1) then s.reject j "expected positive array extents"
+          ty := .array ty n
+        return if ptr then .ptr ty else ty
       if idx.records.contains name then return .record name
       s.reject j s!"unsupported type '{name}'"
 
+/-- A repeated initializer is a tree of row fillers, independent of the
+    numerical extents. At a scalar row the empty list requests zeroes. -/
+def arrayFill (loc : String) (ctor : Option Expr) : Ty → Expr
+  | .array t n =>
+    let i : Info := ⟨.array t n, .prvalue, loc⟩
+    match t, ctor with
+    | .array .., _ => .recordArray i [] (some (arrayFill loc ctor t))
+    | _, some e => .recordArray i [] (some e)
+    | _, none => .initList i []
+  | t => .lit ⟨t, .prvalue, loc⟩ 0
+
 def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
-  let name := qual j
-  let isRef := name.endsWith "&"
-  let ty ← readTy s idx j 32 (removeRef name)
+  let (name, isRef) := splitReference (qual j)
+  let ty ← readTy s idx j 32 name
   return ⟨str j "id", ty, isRef⟩
 
 def info (s : Source) (idx : Index) (j : Json) : Check Info := do

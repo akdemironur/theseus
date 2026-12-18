@@ -193,6 +193,29 @@ constructor before the instruction that commits the element. This gives
 a throwing copy the same prefix cleanup as direct construction under
 [class.copy.ctor]/14 and [except.ctor]/3.
 
+## Where does a row end?
+
+For [multidimensional fields](examples/matrix.cpp), the selection paths
+in [Ramananandro, Dos Reis and Leroy, §3.2](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
+give each array subobject a stable identity. N4861
+[[dcl.array]/6–9](https://timsong-cpp.github.io/cppwp/n4861/dcl.array#6)
+makes the rows contiguous. Flattening every index into a single scalar
+offset would let a pointer step beyond its own row. Instead, the store
+multiplies extents for layout, then gives each row its own bounds and
+position. A row address selects the enclosing array slot. Decay selects
+the row's first element. Equality uses represented positions under
+[[expr.eq]/3](https://timsong-cpp.github.io/cppwp/n4861/expr.eq#3), while
+[[expr.add]/4–5](https://timsong-cpp.github.io/cppwp/n4861/expr.add#4)
+keeps subtraction and pointer arithmetic within one array.
+
+Row reservation runs before user initializers and consumes fuel. For
+rank two, `buildRows_steps` derives one step per row and a final transition.
+Each row of class objects tracks its own completed prefix. The parent
+visits rows in reverse order, including empty rows without destructor
+calls. `Memory.row_cleanup` locates the interrupted row between the
+later and earlier rows. [The failing example](examples/matrix_cleanup.cpp)
+tests the resulting order independently of the normal destructor path.
+
 ## When is a nested object already zero?
 
 For [value-initialization](examples/zero_init.cpp), N4861

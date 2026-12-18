@@ -70,6 +70,9 @@ inductive Instr where
   | initField (i : Info) (obj : Option Value) (p : Param)
   | recordMember (i : Info) (obj : Option Value) (p : Param) (xs : List Expr) (fill : Option Expr)
   | scalarMember (i : Info) (obj : Option Value) (p : Param) (xs : List Expr)
+  | buildRows (i : Info) (parent : Addr) (index remaining : Nat)
+  | rowNext (i : Info) (parent : Addr) (index remaining : Nat) (items : List Expr) (fill : Option Expr)
+  | copyRows (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
   | storeItem (i : Info) (a : Addr)
   | fillTail (i : Info) (a : Addr) (start : Nat) (elem : Ty)
   | copyBegin (i : Info) (p : Param) (ctor : Option String)
@@ -137,13 +140,14 @@ def pop : Stack → Checked (Value × Stack)
   | v :: vs => .ok (v, vs)
 
 def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
+  if x.isRef then return ← m.bind x.id true v
   match x.ty with
   | .array (.record _) _ => m.bind x.id true v
   | .array t size =>
     let .list vs := v | throw (.unsupported "expected array initializer")
     m.array x.id size vs (zero t) (some t)
   | .record _ => m.bind x.id true v
-  | _ => m.bind x.id x.isRef v (some x.ty)
+  | _ => m.bind x.id false v (some x.ty)
 
 /-- Stop at the first scope exit and resume the jump only after cleanup.
     A throwing destructor can still transfer control to an enclosing handler
@@ -336,14 +340,14 @@ def gather (order : List Nat) (vs : Stack) : Stack × Stack :=
   ((List.range order.length).filterMap (fun i => args.lookup i), vs.drop order.length)
 
 def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
-    (vs : Stack) (m : Memory) : Checked State := do
+    (vs : Stack) (m : Memory) (setup : Code := []) : Checked State := do
   let some f := p.funcs.find? (·.name == name) | throw (.unsupported s!"missing function {name}")
   if m.inConstant && !p.constantFns.contains name then
     throw (.unsupported "non-constexpr call in constant evaluation")
   unless f.params.length == args.length do throw (.unsupported "wrong argument count")
   let m ← (f.params.zip args).foldlM (fun m (param, v) => bindParam m param v) m.enter
   let exit := if f.nonThrowing then Instr.barrier :: k else k
-  return .live (.exec f.body :: .endCall name f.result :: exit) vs m
+  return .live (setup ++ .exec f.body :: .endCall name f.result :: exit) vs m
 
 /-- The nearest unfinished constructor or destructor for the same complete
     object determines the active class, even through calls to other helpers. -/
@@ -470,8 +474,8 @@ def initializeField (i : Info) (dest : Option Value) (field : Param) (k : Code)
 def memberDestination (m : Memory) (dest : Option Value) (field : Param)
     (count : Nat) (records : Bool) : Checked (Addr × Ty × Nat) := do
   let .array ty n := field.ty | throw (.unsupported "expected array field")
-  let classElem := match ty with | .record _ => true | _ => false
-  unless count ≤ n && records == classElem do
+  let nested := match ty with | .record _ | .array .. => true | _ => false
+  unless count ≤ n && records == nested do
     throw (.unsupported "inconsistent member array initializer")
   let a ← m.arrayMember (← fieldOwner m dest) field
   return (a, ty, n)
@@ -493,19 +497,75 @@ def fillTail (i : Info) (a : Addr) (n : Nat) (ty : Ty)
   checked i do
     return .live k vs (← m.fillMemberTail a n (zero ty))
 
+/-- Build the array tree before any user initializer, including when
+    default initialization of scalar elements performs no stores. -/
+def rowSetup (i : Info) (obj : Value) (fields : List Param) (m : Memory) : Checked Code := do
+  let mut code := []
+  for field in fields do
+    if !field.isRef then
+      if let .array (.array ..) n := field.ty then
+        code := Instr.buildRows i (← m.arrayMember obj field) 0 n :: code
+  return code.reverse
+
+def buildRow (i : Info) (parent : Addr) (j : Nat) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (m, child, ty) ← m.addRow parent j
+    if let .array (.array ..) n := ty then
+      return .live (.buildRows i child 0 n :: k) vs m
+    return .live k vs m
+
+def arrayItems (i : Info) (a : Addr) (ty : Ty) (n : Nat)
+    (xs : List Expr) (fill : Option Expr) (k : Code) : Code :=
+  match ty with
+  | .array .. => .rowNext i a 0 n xs fill :: k
+  | _ => .arrayNext i (.loc a) n xs fill :: .drop :: k
+
+/-- Each row consumes one explicit initializer or reevaluates the filler.
+    The row's own bounds control its sparse suffix or class construction. -/
+def initRow (i : Info) (a : Addr) (j : Nat) (xs : List Expr) (fill : Option Expr)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let some e := xs.head? <|> fill | throw (.unsupported "missing row initializer")
+    let (row, ty, n) ← m.rowAt a j
+    unless e.info.ty == .array ty n do throw (.unsupported "row initializer type mismatch")
+    match e with
+    | .initList _ items =>
+      if items.length > n then throw (.unsupported "excess row initializers")
+      return .live (scalarItems e.info row ty 0 items k) vs m
+    | .recordArray info items rest =>
+      if items.length > n then throw (.unsupported "excess row initializers")
+      return .live (arrayItems info row ty n items rest k) vs m
+    | _ => throw (.unsupported "expected an array initializer for a row")
+
+def copyLoop (i : Info) (dst : Addr) (src : Value) (ty : Ty) (n : Nat)
+    (ctor : Option String) : Instr :=
+  match ty with
+  | .array .. => .copyRows i dst src 0 n ctor
+  | _ => .copyNext i dst src 0 n ctor
+
 /-- [class.copy.ctor] Evaluate the source array only once, even if the
     element constructor has side effects on later source elements. -/
 def copyBegin (i : Info) (field : Param) (ctor : Option String)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let (source, rest) ← pop vs
-    let (dst, ty, n) ← memberDestination m none field 0 ctor.isSome
-    unless ty == i.ty do throw (.unsupported "inconsistent array copy element type")
+    let .array ty n := field.ty | throw (.unsupported "expected array copy destination")
+    let dst ← m.arrayMember (← fieldOwner m none) field
+    let classLeaf := match i.ty with | .record _ => true | _ => false
+    unless ty.arrayShape.1 == i.ty && classLeaf == ctor.isSome do
+      throw (.unsupported "inconsistent array copy element type")
     let ptr ← m.address source
-    return .live (.copyNext i dst ptr 0 n ctor :: k) rest m
+    return .live (copyLoop i dst ptr ty n ctor :: k) rest m
 
 def copySource (m : Memory) (src : Value) (index : Nat) : Checked Value := do
   m.deref (← m.offset src index)
+
+def copyRow (i : Info) (dst : Addr) (src : Value) (j : Nat) (ctor : Option String)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (row, ty, n) ← m.rowAt dst j
+    let ptr ← m.address (← copySource m src j)
+    return .live (copyLoop i row ptr ty n ctor :: k) vs m
 
 def copyScalar (i : Info) (dst : Addr) (src : Value) (index : Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -583,16 +643,17 @@ theorem zero_reference_independent (m : Memory) (i : Info) (owner : Option Value
 /-- Clang need not emit a body for trivial default construction. Supply
     only its class subobjects. The scalar storage already has its correct
     initial contents. An array bound never expands into a list of calls. -/
+def trivialClassInit (i : Info) : Ty → Option Expr
+  | .record name => some (.construct {i with ty := .record name} "" [])
+  | .array t n => do
+    let each ← trivialClassInit i t
+    return .recordArray {i with ty := .array t n} [] (some each)
+  | _ => none
+
 def trivialFields (i : Info) (obj : Value) (fields : List Param) : Code :=
   fields.filterMap fun f => do
     guard (!f.isRef)
-    let info := {i with ty := f.ty}
-    match f.ty with
-    | .record _ => return .evalField (some obj) f (.construct info "" [])
-    | .array (.record name) _ =>
-      let each := Expr.construct {i with ty := .record name} "" []
-      return .evalField (some obj) f (.recordArray info [] (some each))
-    | _ => none
+    return .evalField (some obj) f (← trivialClassInit i f.ty)
 
 theorem trivialFields_bound (i : Info) (obj : Value) (fields : List Param) :
     (trivialFields i obj fields).length ≤ fields.length := by
@@ -607,16 +668,17 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     let site := constructionSite k
     let pre := valueInit || (← inheritedZero m site)
     let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre
+    let setup ← rowSetup i obj r.fields m
     let next := Instr.register (r.dtor.getD "") obj :: k
     let fn := match ctor.toList with
       | '{' :: '}' :: cs => String.ofList cs
       | _ => ctor
     if fn.isEmpty then
       match args with
-      | [] => return .live (trivialFields i obj r.fields ++ next) rest m
+      | [] => return .live (setup ++ trivialFields i obj r.fields ++ next) rest m
       | [src] => return .live next rest (← m.copyRecord r.fields obj src)
       | _ => throw (.unsupported "implicit constructor arguments")
-    enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m
+    enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m setup
 
 /-- Explicit aggregate initializers refer to the caller's implicit object.
     Default member initializers instead run with the new receiver. -/
@@ -629,12 +691,13 @@ def aggregateObject (p : Program) (i : Info) (xs : List Expr)
     let site := constructionSite k
     let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
       (← inheritedZero m site)
+    let setup ← rowSetup i obj r.fields m
     let fields := (r.fields.zip xs).map fun (f, e) => Instr.evalField (some obj) f e
     let defaults ← if xs.length < r.fields.length then do
       let fn := s!"aggregate.{xs.length}.{name}"
       pure [Instr.push (← m.address obj), .invoke i fn [0], .drop]
     else pure []
-    return .live (fields ++ defaults ++ .register (r.dtor.getD "") obj :: k) vs m
+    return .live (setup ++ fields ++ defaults ++ .register (r.dtor.getD "") obj :: k) vs m
 
 def cleanupCode (m : Memory) : Code :=
   m.actions.map (fun (name, obj) => .destroy name obj) ++ [.expire]
