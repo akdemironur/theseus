@@ -1271,3 +1271,54 @@ multi-argument parents still bound this extension.
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact nested_call_orders --nocapture
 ```
+
+## D37 · The load between two function bodies
+
+The [pointer example](examples/argument_conversion.cpp) failed the fixed
+case of `converted_call_orders` on `12ecea6` before the first random draw.
+
+```cpp
+int*& g(int*& p) { ++p; return p; }
+int f(int* p) { *p = 1; return 0; }
+int h(int*& p) { *p = 2; ++p; return 0; }
+int main() {
+    int a[3] = {};
+    int* p = &a[0];
+    int n = f(g(p)) + h(p);
+    return 9*a[0] + 3*a[1] + a[2] + n;
+}
+```
+
+Under N4861 [[intro.execution]/10–11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#10)
+and [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+`h` may execute before or after the
+[[conv.lval]/3](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3)
+load of the pointer returned by reference. Both increments keep the
+pointer in the three-element array. With an
+[`int* const&` parameter](tests/converted_reference.cpp), the actual
+read moves into `f` under [[dcl.init.ref]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#5).
+
+| Order including argument conversion | Pointer copy | Reference binding | [Throwing integer parent](tests/converted_throw.cpp) |
+| --- | ---: | ---: | ---: |
+| `g`, conversion, `f`, then `h` if still evaluating | 6 | 6 | 11 |
+| `g`, conversion, `h`, `f` | 3 | 7 | 51 |
+| `g`, `h`, conversion, `f` | 7 | 7 | 55 |
+| `h`, `g`, conversion, `f` | 19 | 19 | 77 |
+
+GCC 15.2.0 and Clang 22.1.2 chose the first row in all three programs
+with `-std=c++20 -pedantic-errors -ffp-contract=off` at both `-O0` and `-O2`.
+The old fixed policy agreed. Its complete search found only the first
+and last rows. The typed AST retained the load or qualification conversion,
+but the scheduler stopped at the conversion. This was a model defect.
+
+[Call chains](Theseus/CallChains.lean) now retain intervening scalar
+conversions as ordered stages. All 75 supplemental sets matched, including
+24 same-call controls that already passed. All 300 native executions chose
+permitted values. Twelve explicitly sequenced witnesses also produced the
+predicted singletons in Lean and all 48 native runs. Those witnesses check
+the arithmetic. The standard supplies the ordering constraints. Temporary
+materialization and general multi-argument parents remain outside the rule.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact converted_call_orders --nocapture
+```

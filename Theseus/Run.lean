@@ -7,6 +7,23 @@ def run (p : Program) : Nat → State → Option Outcome
   | 0, .live .. => none
   | fuel + 1, s => (step p s).bind fun (_, t) => run p fuel t
 
+/-- An argument load reads the object exactly when this stage runs.
+    The next stage receives the captured value, even if it will invoke a
+    sibling which changes the operand's storage. -/
+theorem capture_load {m : Memory} (read : m.load v = .ok value)
+    (i : Info) (tree : CallTree) (slot : Nat) (todo : List CallStage) (saved : CallResults)
+    (k : Code) (vs : Stack) :
+    Steps p mode 2
+      (.live (.cast i "LValueToRValue" :: .saveCall tree slot todo saved :: k) (v :: vs) m)
+      (nextStage tree ((slot, value) :: saved) k vs m todo) := by
+  refine .cons .convert ?_
+  have converted : applyCast i "LValueToRValue" (.saveCall tree slot todo saved :: k)
+      (v :: vs) m = .live (.saveCall tree slot todo saved :: k) (value :: vs) m := by
+    simp [applyCast, checked, pop, castValue, read, Bind.bind, Except.bind]
+    rfl
+  rw [converted]
+  exact .cons (.saveCall (.result (callPlan_iff.mpr rfl))) .refl
+
 theorem run_sound (h : run p fuel s = some o) :
     ∃ t, Reaches p mode s t ∧ Final t o := by
   induction fuel generalizing s with

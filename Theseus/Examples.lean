@@ -621,4 +621,34 @@ set_option maxRecDepth 8192 in
 theorem unionThrow42 : OutcomeOf unionThrow (.normal 42) :=
   initial_sound (fuel := 96) (by decide +kernel)
 
+/-- The first call increments i and returns it by reference. A sibling
+    writes 5. The throwing parent receives a snapshot. The tens digit
+    records i at the catch and the units digit records that snapshot. -/
+def capturedArgument : Program :=
+  let g : Func := ⟨"g", [⟨"a", .int, true⟩], .int, .block [
+    .eval (.unary locInfo "++" false (var "a")), .ret (some (var "a"))], false⟩
+  let f : Func := ⟨"f", [⟨"b", .int, false⟩], .int,
+    .eval (.raise {intInfo with ty := .void} (some (read "b"))), false⟩
+  let h : Func := ⟨"h", [⟨"c", .int, true⟩], .int, .block [
+    .eval (.binary locInfo "=" (var "c") (literal 5)), .ret (some (literal 0))], false⟩
+  let load := Expr.cast intInfo "LValueToRValue" (.call locInfo "g" [var "i"])
+  let sum := add (.call intInfo "f" [load]) (.call intInfo "h" [var "i"])
+  let handler := Stmt.block [
+    .eval (.binary locInfo "*=" (var "i") (literal 10)),
+    .eval (.binary locInfo "+=" (var "i") (read "n")), .ret (some (read "i"))]
+  let p := programWith [.decl ⟨"i", .int, false⟩ (literal 0),
+    .attempt (.block [.ret (some sum)]) [(some ⟨"n", .int, false⟩, handler)]]
+  {p with funcs := g :: f :: h :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem capturedArgument_iff (o : Outcome) :
+    OutcomeOf capturedArgument o ↔
+      o = .normal 11 ∨ o = .normal 51 ∨ o = .normal 55 ∨ o = .normal 66 := by
+  have hc : (explore capturedArgument 2048 180 4).complete = true := by decide +kernel
+  have hs : (explore capturedArgument 2048 180 4).outcomes =
+      [.normal 11, .normal 66, .normal 66, .normal 11, .normal 51, .normal 55, .normal 66] := by
+    decide +kernel
+  rw [← explore_iff hc, hs]
+  simp [or_left_comm, or_comm]
+
 end Theseus.Examples

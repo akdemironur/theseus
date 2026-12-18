@@ -202,3 +202,6 @@ open Theseus
 #print axioms Examples.unionSwitch42
 #print axioms Examples.unionInactive
 #print axioms Examples.unionThrow42
+#print axioms conversion_projection
+#print axioms capture_load
+#print axioms Examples.capturedArgument_iff

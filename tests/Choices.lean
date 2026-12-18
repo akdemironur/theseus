@@ -146,7 +146,7 @@ private def inner := Expr.call refInfo "g" [.var refInfo "i"]
 private def outer := Expr.call intInfo "f" [inner]
 private def nestedTree := CallTree.fork intInfo "+" (.leaf outer) (.leaf (mark 3))
 private def nestedBefore := State.live [.eval (sum outer (mark 3))] [] mem
-private def plan : List CallStage := [.start 0 inner, .start 1 (mark 3), .parent 0 intInfo "f"]
+private def plan : List CallStage := [.start 0 inner, .start 1 (mark 3), .parent 0 intInfo (.invoke "f")]
 
 example : Step program .all nestedBefore
     (.live [.eval inner, .saveCall nestedTree 0 plan.tail []] [] mem) :=
@@ -155,7 +155,7 @@ example : Step program .all nestedBefore
     (.cons (.cons .nil (.left .nil)) (.left (.right (.left .nil)))) .start
 
 example (v w : Value) : Step program .fixed
-    (.live [.saveCall nestedTree 1 [.parent 0 intInfo "f"] [(0, v)]] [w] mem)
+    (.live [.saveCall nestedTree 1 [.parent 0 intInfo (.invoke "f")] [(0, v)]] [w] mem)
     (.live [.invoke intInfo "f" [0], .saveCall nestedTree 0 [] [(1, w), (0, v)]] [v] mem) :=
   .saveCall (.result (.parent rfl))
 
@@ -167,5 +167,26 @@ example : Step program .fixed (.live [.saveCall nestedTree 0 [] []] [] mem)
 #guard (successors program 3 nestedBefore).1.length == 6
 #guard (callChain program 0 (.specialization intInfo "f" [inner]) []).length == 2
 #guard (callChain program 0 (.call intInfo "virtual:f" [inner]) []).length == 1
-#guard (callChain program 0 (.call intInfo "f" [.cast intInfo "LValueToRValue" inner]) []).length == 1
+#guard (callChain program 0 (.call intInfo "f" [.cast intInfo "LValueToRValue" inner]) []).length == 3
 #guard (callChain program 0 (.call intInfo "pair" [inner, inner]) []).length == 1
+
+-- An implicit load is scheduled between returning the reference and
+-- invoking the parent. It must not be hoisted past a materialization.
+private def loadChild := Expr.cast intInfo "LValueToRValue" inner
+private def castParent (x : Expr) := Expr.call intInfo "f" [x]
+private def asUnsigned := Expr.cast {intInfo with ty := .uint} "IntegralCast" loadChild
+private def castBefore := State.live [.eval (sum (castParent asUnsigned) (mark 3))] [] mem
+#guard choiceArity program castBefore == 5
+#guard !(successors program 4 castBefore).2
+#guard (successors program 5 castBefore).1.length == 8
+#guard (callChain program 0 (castParent (load "i")) []).length == 1
+#guard (callChain program 0 (castParent (.cast refInfo "NoOp" inner)) []).length == 3
+#guard (callChain program 0 (castParent (.cast refInfo "MaterializeTemporaryExpr" inner)) []).length == 1
+#guard (callChain program 0 (castParent (.cast recordInfo "NoOp" inner)) []).length == 1
+#guard (callChain program 0 (castParent (.cast intInfo "LValueToRValue"
+  (.call refInfo "virtual:g" []))) []).length == 1
+
+example (v : Value) : Step program .fixed
+    (.live [.saveCall nestedTree 0 [.parent 0 intInfo (.convert "LValueToRValue")] []] [v] mem)
+    (.live [.cast intInfo "LValueToRValue", .saveCall nestedTree 0 [] [(0, v)]] [v] mem) :=
+  .saveCall (.result (.convert rfl))

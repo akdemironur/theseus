@@ -41,6 +41,11 @@ def main():
     report("tests/exception_choice.cpp", {1, 2})
     report("tests/exception_return.cpp", {42})
     report("tests/exception_dtor_rethrow.cpp", {42})
+    converted = "examples/argument_conversion.cpp"
+    report(converted, {3, 6, 7, 19}, "--arity", "4")
+    report(converted, {6}, "--arity", "3", cutoff="arity")
+    report("tests/converted_reference.cpp", {6, 7, 19})
+    report("tests/converted_throw.cpp", {11, 51, 55, 77})
     report(args, {1}, "--arity", "1", cutoff="arity")
     report(args, {1}, "--nodes", "50", cutoff="nodes")
     report(args, set(), "--nodes", "0", cutoff="nodes")
@@ -73,6 +78,14 @@ def main():
                        "int h(int& i){i=5;return 0;}"
                        "int main(){int i=0;return f(g(i))+h(i);}")
         report(src, {1, 6})
+        # Capturing the argument before or after the sibling changes the result.
+        defs = (ROOT / converted).read_text().split("int main")[0]
+        body = "int main(){int a[3]={}; int* p=a; int*& r=g(p);"
+        result = "return 9*a[0]+3*a[1]+a[2];}"
+        src.write_text(defs + body + "int* q=r; h(p); f(q);" + result)
+        report(src, {3})
+        src.write_text(defs + body + "h(p); int* q=r; f(q);" + result)
+        report(src, {7})
         cls = "struct C{int n;C(int a,int b):n(a*10+b){}};"
         src.write_text(cls + "int main(){int i=0;C c(i++,i++);return c.n;}")
         report(src, {1, 10})

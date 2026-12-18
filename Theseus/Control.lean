@@ -30,11 +30,17 @@ def CallTree.leaves : CallTree → List Expr
   | .leaf e => [e]
   | .fork _ _ l r => l.leaves ++ r.leaves
 
+/-- A parent either invokes its function or applies the next conversion
+    recorded in the typed argument. -/
+inductive CallOp where
+  | invoke (fn : String)
+  | convert (kind : String)
+
 /-- Each result slot is one occurrence in the original operator tree.
     A parent consumes its child's saved result from that same slot. -/
 inductive CallStage where
   | start (slot : Nat) (e : Expr)
-  | parent (slot : Nat) (i : Info) (fn : String)
+  | parent (slot : Nat) (i : Info) (op : CallOp)
 
 abbrev CallResults := List (Nat × Value)
 

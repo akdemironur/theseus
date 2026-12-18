@@ -100,7 +100,11 @@ ok 30
 
 In [the last example](examples/nested_calls.cpp), `g` must finish before
 `f` in `f(g(i)) + h(i)`. The result 30 records `h` running between them.
-Three call stages count toward the arity limit.
+Three call stages count toward the arity limit. A conversion between
+calls can add a stage. In [the pointer example](examples/argument_conversion.cpp),
+`g` returns a reference to a pointer and `f` takes a copy. Running
+`h` before or after the copy changes which array element `f` writes.
+Use `--all --arity 4` to see all four results.
 
 A complete report (exit 0) lists each distinct result, including any
 `ub`, `terminate` or `unsupported` reached by the core. Look at every line

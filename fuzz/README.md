@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 30 tests covering 32 named generators. Each
+The first Rust command runs 31 tests covering 33 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 32 macro-generated tests used by
+`check_shrinker`. The second runs the 33 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,832 generated programs and 30 fixed cases,
-for 1,862 defined cases and 7,448 native executions. It also checks 129 separate
+A clean default run checks 1,896 generated programs and 33 fixed cases,
+for 1,929 defined cases and 7,716 native executions. It also checks 129 separate
 undefined-behavior diagnostics, eight termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 103 ordinary Rust
-tests and 44 ignored tests, including the 32 macro checks above.
+and the explicitly invoked compiler reproductions. There are 105 ordinary Rust
+tests and 45 ignored tests, including the 33 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -72,6 +72,7 @@ tests and 44 ignored tests, including the 32 macro checks above.
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
+| `converted_call_orders` | 64 + 3 fixed | Argument loads, reference binding, signed-to-unsigned conversions and throwing parents |
 | `nested_call_orders` | 64 + 1 fixed | Unary chains under addition and subtraction, returned references and pointers, independent exact sets |
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
@@ -378,18 +379,27 @@ exception during RHS evaluation preserves the old field. An exception
 during temporary destruction follows the store. The negative tests
 run exclusively in Lean.
 
-Run just the eight properties that exercise exact sets with
+The [conversion cases](tests/differential/converted_calls.rs) independently
+predict a captured pointer's destination from the final array, or encode
+an integer argument and the final variable in different decimal digits.
+Both helpers advance a pointer at most twice in total in a three-element
+array. The integral conversion uses small negative integers and recovers
+their magnitudes with unsigned subtraction. Controls put the calls in
+different parameters of one outer call. Only two orders are legal there.
+See [D37](../DISAGREEMENTS.md#d37--the-load-between-two-function-bodies).
+
+Run just the nine properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the eight properties
+the default seed and an empty regression directory, the nine properties
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
-programs, 65 nested call cases and 67 union cases. These 287 searches
-reuse the defined sources above.
+programs, 65 nested call cases, 67 union cases and 67 conversion cases.
+These 354 searches reuse the defined sources above.
 
 ### Traces and coverage
 

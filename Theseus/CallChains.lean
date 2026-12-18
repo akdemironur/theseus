@@ -3,18 +3,33 @@ import Theseus.Shuffles
 
 namespace Theseus
 
-/-- N4861 [intro.execution]/10–11 and [expr.call]/8. A direct argument
-    call finishes before its caller can run. An independent call in
-    another operand may run between the two bodies. Keep conversions,
-    receiver evaluation and multi-argument calls inside a single stage. -/
-private def directCall (p : Program) : Expr → Bool
-  | .call _ f _ | .specialization _ f _ => !isMethod p f
+/-- N4861 [conv.lval]/3, [dcl.init.ref]/5 and [conv.integral]. A load
+    captures a value at a specific point. A qualification conversion can
+    preserve the location. Neither creates a temporary or a scope. -/
+def chainCast (i : Info) (kind : String) : Bool :=
+  match i.ty with
+  | .int | .uint | .long | .ulong | .bool | .ptr _ =>
+    ["NoOp", "LValueToRValue", "IntegralCast", "IntegralToBoolean", "PointerToBoolean"].contains kind
   | _ => false
 
+/-- Split only chains originating in a direct free call. In particular
+    a load from a plain variable is not itself a nested call. -/
+def argumentCall (p : Program) : Expr → Bool
+  | .call _ f _ | .specialization _ f _ => !isMethod p f
+  | .cast i kind child => chainCast i kind && argumentCall p child
+  | _ => false
+
+/-- [intro.execution]/10–11 and [expr.call]/8. Each argument and all its
+    conversions must finish before the caller can run. Receiver evaluation,
+    temporary materialization and multi-argument calls stay together. -/
 def callChain (p : Program) (slot : Nat) : Expr → List CallStage → List CallStage
   | e@(.call i f [child]), tail | e@(.specialization i f [child]), tail =>
-    if !isMethod p f && directCall p child then
-      callChain p slot child (.parent slot i f :: tail)
+    if !isMethod p f && argumentCall p child then
+      callChain p slot child (.parent slot i (.invoke f) :: tail)
+    else .start slot e :: tail
+  | e@(.cast i kind child), tail =>
+    if chainCast i kind && argumentCall p child then
+      callChain p slot child (.parent slot i (.convert kind) :: tail)
     else .start slot e :: tail
   | e, tail => .start slot e :: tail
 
@@ -29,8 +44,8 @@ def nestedChains (p : Program) (tree : CallTree) : Option (List (List CallStage)
 def CallStage.slot : CallStage → Nat
   | .start n _ | .parent n _ _ => n
 
-/-- Each chain has one initial evaluation. Every later stage calls a
-    parent with the result from that chain's own slot. -/
+/-- Each chain has one initial evaluation. Every later stage consumes
+    the result from that chain's own slot. -/
 theorem callChain_shape (p : Program) (slot : Nat) (e : Expr) (tail : List CallStage) :
     ∃ first parents, callChain p slot e tail = .start slot first :: (parents ++ tail) ∧
       ∀ s ∈ parents, ∃ i f, s = CallStage.parent slot i f := by
@@ -39,8 +54,9 @@ theorem callChain_shape (p : Program) (slot : Nat) (e : Expr) (tail : List CallS
   all_goals
     rename_i i f child rest eligible ih
     obtain ⟨first, ps, eq, parent⟩ := ih
-    refine ⟨first, ps ++ [.parent slot i f], ?_, ?_⟩
-    · simpa using eq
+    first
+    | refine ⟨first, ps ++ [.parent slot i (.invoke f)], ?_, ?_⟩; · simpa using eq
+    | refine ⟨first, ps ++ [.parent slot i (.convert f)], ?_, ?_⟩; · simpa using eq
     · intro s hs
       rcases List.mem_append.mp hs with hp | he
       · exact parent s hp
@@ -82,6 +98,18 @@ theorem chain_projection (order : Shuffled (callChains p tree) schedule)
     obtain ⟨_, chain, entry⟩ := List.mem_flatten.mp mem
     obtain ⟨⟨x, j⟩, member, rfl⟩ := List.mem_map.mp chain
     exact absent (List.mem_map.mpr ⟨(x, j), member, (stage_slot entry).symm.trans (beq_iff_eq.mp he)⟩)
+
+/-- An eligible argument conversion appears exactly at the end of its
+    child's chain and before invocation. Other slots may run on either
+    side of the conversion. -/
+theorem conversion_projection (order : Shuffled (callChains p tree) schedule)
+    (leaf : (Expr.call i f [.cast j kind child], n) ∈ tree.leaves.zipIdx)
+    (free : isMethod p f = false) (cast : chainCast j kind = true)
+    (source : argumentCall p child = true) :
+    schedule.filter (fun s => s.slot == n) =
+      callChain p n child [.parent n j (.convert kind), .parent n i (.invoke f)] := by
+  rw [chain_projection order leaf]
+  simp [callChain, argumentCall, free, cast, source]
 
 /-- In particular, a parent can never be the first stage in its slot. -/
 theorem parent_after_child
@@ -169,8 +197,11 @@ inductive CallPlan (tree : CallTree) (saved : CallResults) (k : Code) (vs : Stac
   | start : CallPlan tree saved k vs m (.start slot e :: todo)
       (.live (.eval e :: .saveCall tree slot todo saved :: k) vs m)
   | parent : saved.lookup slot = some v →
-      CallPlan tree saved k vs m (.parent slot i f :: todo)
+      CallPlan tree saved k vs m (.parent slot i (.invoke f) :: todo)
         (.live (.invoke i f [0] :: .saveCall tree slot todo saved :: k) (v :: vs) m)
+  | convert : saved.lookup slot = some v →
+      CallPlan tree saved k vs m (.parent slot i (.convert kind) :: todo)
+        (.live (.cast i kind :: .saveCall tree slot todo saved :: k) (v :: vs) m)
   | replay : (List.range tree.leaves.length).mapM (fun slot => saved.lookup slot) = some vals →
       CallPlan tree saved k vs m [] (.live (tree.replay vals ++ k) vs m)
   | missing : saved.lookup slot = none →
@@ -187,7 +218,11 @@ def nextStage (tree : CallTree) (saved : CallResults) (k : Code) (vs : Stack) (m
   | .start slot e :: todo => .live (.eval e :: .saveCall tree slot todo saved :: k) vs m
   | .parent slot i f :: todo =>
     match saved.lookup slot with
-    | some v => .live (.invoke i f [0] :: .saveCall tree slot todo saved :: k) (v :: vs) m
+    | some v =>
+      let cmd := match f with
+        | .invoke fn => Instr.invoke i fn [0]
+        | .convert kind => .cast i kind
+      .live (cmd :: .saveCall tree slot todo saved :: k) (v :: vs) m
     | none => invalid "missing argument result"
 
 theorem callPlan_iff :
@@ -196,7 +231,7 @@ theorem callPlan_iff :
   · intro h
     cases h with
     | start => rfl
-    | parent h | replay h | missing h | incomplete h => simp [nextStage, h]
+    | parent h | convert h | replay h | missing h | incomplete h => simp [nextStage, h]
   · rintro rfl
     rcases todo with _ | ⟨(⟨slot, e⟩ | ⟨slot, i, f⟩), todo⟩
     · cases h : (List.range tree.leaves.length).mapM (fun slot => saved.lookup slot) <;>
@@ -206,7 +241,9 @@ theorem callPlan_iff :
     · exact .start
     · cases h : saved.lookup slot <;> simp only [nextStage, h]
       · exact .missing h
-      · exact .parent h
+      · cases f
+        · exact .parent h
+        · exact .convert h
 
 inductive SaveCall (tree : CallTree) (slot : Nat) (todo : List CallStage)
     (saved : CallResults) (k : Code) (m : Memory) : Stack → State → Prop where

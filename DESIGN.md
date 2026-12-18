@@ -87,15 +87,30 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
   and Cexec, `nestedOrder` uses an inductive [shuffle](Theseus/Shuffles.lean)
   of [call chains](Theseus/CallChains.lean). Each direct unary free call
   around another free call adds a parent stage. A stage runs to completion
-  before the next starts. Multiple arguments, receivers and conversions
-  between calls stay inside a stage. No schedule can split the two
+  before the next starts. Calls with multiple arguments, receivers and
+  temporary materialization stay together. No schedule can split the two
   parameters of `pair(f(g(i)), h(i))` in this way.
 * A result slot belongs to a leaf occurrence. A returned reference remains
   an alias and a scalar result keeps its value. `saveCall` passes the latest
   result to the next parent in the same slot. An exception discards pending
   stages through normal unwinding. On success the original tree consumes
   the final values. See [D36](DISAGREEMENTS.md#d36--an-independent-call-between-a-child-and-its-parent)
-  for the regression and remaining boundaries.
+  for the initial regression.
+* When is a returned reference read? The answer can change an array
+  write. Following [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md),
+  the frontend retains Clang's conversion nodes. Each supported scalar
+  conversion between a free call and its unary caller gets its own stage.
+  The ordinary `cast` instruction applies at that point. Under
+  [[conv.lval]/3](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3)
+  the load captures the value of the designated object. Direct reference
+  binding under [[dcl.init.ref]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#5)
+  preserves its location. An independent call can run on either side of
+  the load. Staging the existing `NoOp`, integral, Boolean and pointer-to-Boolean
+  conversions also preserves a later [[conv.integral]](https://timsong-cpp.github.io/cppwp/n4861/conv.integral)
+  conversion of the captured value. Each stage counts toward the search
+  bound even if it adds no distinct observable outcome. A plain variable
+  argument, an intervening record operation or an unsupported conversion
+  cannot start a chain. See [D37](DISAGREEMENTS.md#d37--the-load-between-two-function-bodies).
 * For the [two-worker example](examples/publication.cpp), the fixed
   policy chooses a load that observes the release store. The unrestricted
   relation adds a missed load. A single trace cannot certify freedom from
@@ -144,6 +159,8 @@ and unspecified values for non-`this` accesses during construction.
 | `mem_shuffles_iff`, `chain_projection` | The enumerator gives exactly the inductive shuffles. Projecting to any leaf index gives its input chain in order with all occurrences preserved. |
 | `Recorded.push`, `parent_ready`, `replay_ready` | Saving a result extends the prefix invariant. A parent has an argument and a completed schedule has one current result per leaf, assuming each completed stage supplied a value. |
 | `callPlan_iff`, `saveCall_iff`, `Examples.nestedCalls_iff` | Stage dispatch and result saving agree with the respective inductive rules. The reference example has exactly three outcomes, 1, 5 and 6. |
+| `conversion_projection`, `capture_load` | Every permitted schedule of the eligible leaf retains the child, conversion and invocation in order. Two fixed or unrestricted steps load and record the value from the current memory. |
+| `Examples.capturedArgument_iff` | The throwing parent example has exactly four observable results, separating the value passed into the call from the state at handler entry. |
 | `successors_sound`, `successors_complete` | Each successor is permitted. Every unrestricted step appears when the expansion was complete. |
 | `traverse_sound`, `traverse_complete` | A work list with sound expansions yields reachable results. Complete traversal with covering expansions finds every reachable final result. |
 | `explore_sound`, `explore_complete`, `explore_iff` | Results of complete searches coincide with `OutcomeOf`. Soundness also holds when the search is truncated. |

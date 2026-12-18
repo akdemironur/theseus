@@ -1896,3 +1896,42 @@ fn union_diagnostics() {
     }
     check_ub_sources(cases);
 }
+
+#[path = "differential/converted_calls.rs"]
+mod converted_calls;
+
+checked_inputs!(
+    converted_call_domain,
+    converted_call_inputs,
+    converted_call_generator,
+    converted_calls::SHAPES,
+    "converted call"
+);
+
+#[test]
+fn converted_call_orders() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "pointer value",
+        include_str!("../../examples/argument_conversion.cpp"),
+        &[3, 6, 7, 19],
+    );
+    runner.compare_all(
+        "reference to pointer",
+        include_str!("../../tests/converted_reference.cpp"),
+        &[6, 7, 19],
+    );
+    runner.compare_all(
+        "throw the captured value",
+        include_str!("../../tests/converted_throw.cpp"),
+        &[11, 51, 55, 77],
+    );
+    runner.report(check(
+        &config("converted_call_orders", 64),
+        converted_call_inputs(),
+        |(kind, a, k, reverse)| {
+            let (source, results) = converted_calls::converted_calls(kind, a, k, reverse);
+            runner.compare_all(&format!("converted call {kind}"), &source, &results);
+        },
+    ));
+}
