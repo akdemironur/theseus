@@ -52,7 +52,7 @@ cat "$out/dump"
 ### Regression policy
 
 Keep the C++20 oracle and the [minimized regression](fuzz/tests/differential/argument.cpp).
-Run the two strict checks explicitly. They are expected to fail with this GCC.
+Run the three strict checks explicitly. They are expected to fail with this GCC.
 At seed 20261218, iteration zero, Ephyra shrank the initial counter from 1
 to 0 in one step.
 
@@ -63,6 +63,30 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 
 The remaining question is which GCC releases produce the expected result.
 The project makes no claim about other releases.
+
+### Does the same discrepancy occur in placement construction?
+
+Yes. The [constructor control](tests/class_argument_order.cpp) uses
+`::new (&x) X(++i, ++i)`. N4861
+[[expr.new]/22](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22)
+and [[dcl.init]/17.6.2.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.2.1)
+call the selected constructor with those arguments. The same
+[[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+rule applies. Theseus reports 12 and enumerates exactly {12, 21}.
+GCC 15.2.0 returned 22 at both levels and Clang 22.1.2 returned 12.
+The GCC `-O0` GIMPLE dump executes both increments before passing the
+same variable for both arguments. This is another instance of the
+potential GCC conformance defect in D1. With `X{++i, ++i}`,
+[[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4)
+fixes left-to-right evaluation. Both compilers and the exhaustive search
+then agree on 12 alone. The passing class property includes that control.
+
+```sh
+out=$(mktemp -d)
+g++ -std=c++20 -pedantic-errors -O0 -fdump-tree-gimple="$out/dump" tests/class_argument_order.cpp -o "$out/run"
+cat "$out/dump"
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_pr78734_placement -- --ignored --exact --nocapture
+```
 
 ## D2 · Two allowed argument orders
 
@@ -1975,3 +1999,49 @@ and references to subobjects remain outside the subset.
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact reference_placement reference_placement_diagnostics --test-threads=1 --nocapture
 ```
+
+## D59 · Replacing an automatic class
+
+The previous CLI at `c462570` rejected the record definition following
+`#include <new>` in [the example](examples/class_replacement.cpp).
+It also rejected the [headerless destructor call](tests/class_owed.cpp).
+These were coverage exclusions. The declaration and placement now
+identify the same complete object and ordinary fields. An explicit call
+ends the lifetime while retaining storage. An exception before publication
+permits a retry. See [the rules and limits](DESIGN.md#which-destructor-runs-after-class-replacement).
+
+An unseeded sweep used all 14 [class shapes](fuzz/tests/differential/class_placement.rs),
+both settings for explicit destruction and pairs (0,0), (39,2), (58,6)
+and (63,8). The old CLI rejected all 112 defined sources. Both Lean modes
+now agree with the expected result and all 448 runs of GCC 15.2.0 and
+Clang 22.1.2 with `-std=c++20 -pedantic-errors` at `-O0` and `-O2`.
+The separate [throwing destructor](tests/class_destructor_retry.cpp)
+and the example each return 42 on the same four configurations.
+The 12 invalid cases run only in Lean. The saved
+[unwinding case](tests/class_owed_unwind.cpp) checks that the later
+variable is destroyed before the missing implicit call is diagnosed.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_replacement class_placement_diagnostics --test-threads=1 --nocapture
+```
+
+## D60 · A directive hidden by the source filter
+
+The former header route accepted both of the following directives in
+`main` after `#include <new>`. In each case `N n = 42; return n;` ran as
+if a plain local declaration had appeared.
+
+```cpp
+/* // */ #define N int
+/* // */ %:define N int
+```
+
+This is a frontend admission defect. The source filter treated the
+`//` inside a block comment as the start of a line comment. Under N4861
+[[lex.phases]/1](https://timsong-cpp.github.io/cppwp/n4861/lex.phases#1)
+and [[lex.digraph]](https://timsong-cpp.github.io/cppwp/n4861/lex.digraph)
+both directives are visible to preprocessing. The
+[reader](Theseus/Frontend/Clang.lean) now conservatively rejects directives
+and splices in that route, including class definitions. The
+[frontend checks](tests/frontend.lean) cover both spellings in the original
+main-only route. This does not provide a general preprocessor.

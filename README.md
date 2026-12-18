@@ -26,6 +26,7 @@ lake build
 .lake/build/bin/theseus examples/placement_retry.cpp # ok 42
 .lake/build/bin/theseus examples/placement_default.cpp # ok 42
 .lake/build/bin/theseus --all examples/placement_reference.cpp # complete, ok 42
+.lake/build/bin/theseus --all examples/class_replacement.cpp  # complete, ok 42
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/paren_array.cpp  # ok 42
@@ -74,6 +75,7 @@ Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, [transparent scalar replacement](examples/replacement.cpp),
 [retry after a throwing initializer](examples/placement_retry.cpp),
 [placement through a selected reference](examples/placement_reference.cpp),
+[explicit destruction and same-type class reconstruction](examples/class_replacement.cpp),
 [union member changes](examples/union.cpp), [temporary lifetime extension](examples/selected_lifetime.cpp),
 classes, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
@@ -176,7 +178,7 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all twenty-eight checks with
+and a fixed reproducer keep the original flags. Run all twenty-nine checks with
 
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order --ignored --nocapture --test-threads=1

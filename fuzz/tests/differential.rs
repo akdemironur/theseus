@@ -544,6 +544,21 @@ fn gcc_pr78734_minimal() {
 }
 
 #[test]
+#[ignore = "strict placement constructor control for GCC PR c++/78734"]
+fn gcc_pr78734_placement() {
+    let runner = Runner::new();
+    let source = include_str!("../../tests/class_argument_order.cpp");
+    let allowed = &[12, 21];
+    runner.require_complete(
+        "placement arguments",
+        source,
+        allowed,
+        runner.explore(source),
+    );
+    runner.compare("placement arguments", source, allowed);
+}
+
+#[test]
 fn argument_order() {
     let runner = Runner::new();
     runner.report(check(
@@ -1790,6 +1805,44 @@ fn reference_placement() {
 #[test]
 fn reference_placement_diagnostics() {
     check_ub_sources(placement::reference_invalid());
+}
+
+#[path = "differential/class_placement.rs"]
+mod class_placement;
+
+checked_inputs!(
+    class_placement_domain,
+    class_placement_inputs,
+    class_placement_generator,
+    class_placement::SHAPES,
+    "class placement"
+);
+
+#[test]
+fn class_replacement() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "reconstruction after a throwing destructor",
+        include_str!("../../tests/class_destructor_retry.cpp"),
+        &[42],
+    );
+    // [dcl.init.list]/4 fixes the order even for a constructor.
+    let braced =
+        include_str!("../../tests/class_argument_order.cpp").replace("X(++i, ++i)", "X{++i, ++i}");
+    runner.compare_all("braced replacement arguments", &braced, &[12]);
+    runner.report(check(
+        &config("class_replacement", 64),
+        class_placement_inputs(),
+        |(kind, a, k, explicit)| {
+            let (source, expected) = class_placement::replacement(kind, a, k, explicit);
+            runner.compare_all(&format!("class placement {kind}"), &source, &[expected]);
+        },
+    ));
+}
+
+#[test]
+fn class_placement_diagnostics() {
+    check_ub_sources(class_placement::invalid());
 }
 
 #[path = "differential/class_exceptions.rs"]
