@@ -46,6 +46,13 @@ lexical slots to occur in order in the actual scopes. It allows a
 consumed action to remain physically present until scope expiration.
 `valid_live` yields these facts, the phase and generation in the store,
 and `RollbackTrace.Ready` for the active and saved member stacks.
+The separate [roster check](../Theseus/OwnedRoster.lean) links each
+waiting ticket to an actual automatic record and its exact scheduled
+action. For a live root, every saved member is owned and every owned
+record descendant has a matching ticket. The scalar descendants must
+also be live, and reference fields must be bound to external integers.
+This check prevents suspending one tree's unfinished cleanup under an
+unrelated constructor-local declaration.
 
 [Move](../Theseus/LedgerProof.lean) specifies a single update.
 `post_sound` proves that every successful event update follows those
@@ -136,5 +143,14 @@ tree. This is a statement about transparent same-type replacement
 in the modeled layout. Shared references carry no ownership, and these
 results imply no independence of writes through them.
 
-Run `lake build Theseus.LedgerExit` to check these results and their
+[Accepted.repaired_exit](../Theseus/CoreExit.lean) starts at the
+explicit destruction instruction. It derives strict generation growth,
+a publication between the two entries and the exact reservation count
+at final dispatch on every normal continuation.
+[Accepted.saved](../Theseus/CoreAccess.lean) follows an old by-value
+field path across the intervening steps to a new publication. It
+recovers the same address through the same field IDs and proves
+dereference and loading of the current initialized integer.
+
+Run `lake build Theseus.CoreAccess` to check these results and their
 dependencies.
