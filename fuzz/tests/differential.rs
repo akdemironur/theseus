@@ -1845,6 +1845,36 @@ fn class_placement_diagnostics() {
     check_ub_sources(class_placement::invalid());
 }
 
+checked_inputs!(
+    class_reference_domain,
+    class_reference_inputs,
+    class_reference_generator,
+    class_placement::REFERENCE_SHAPES,
+    "class reference placement"
+);
+
+#[test]
+fn class_reference_placement() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("class_reference_placement", 64),
+        class_reference_inputs(),
+        |(kind, a, k, explicit)| {
+            let (source, expected) = class_placement::reference(kind, a, k, explicit);
+            runner.compare_all(
+                &format!("class reference placement {kind}"),
+                &source,
+                &[expected],
+            );
+        },
+    ));
+}
+
+#[test]
+fn class_reference_diagnostics() {
+    check_ub_sources(class_placement::reference_invalid());
+}
+
 #[path = "differential/class_exceptions.rs"]
 mod class_exceptions;
 

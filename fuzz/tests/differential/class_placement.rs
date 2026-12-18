@@ -216,3 +216,178 @@ pub fn invalid() -> Vec<(String, &'static str)> {
     )])
     .collect()
 }
+
+// [dcl.init.ref]/2,5, [expr.cond]/1,5 and [basic.life]/7–9. A reference
+// selects an owner once. Only that owner's original scope owes cleanup.
+// Keep these shapes separate so the direct-target replay stream is stable.
+pub const REFERENCE_SHAPES: u8 = 12;
+
+pub fn reference(kind: u8, a: u8, k: u8, explicit: bool) -> (String, u8) {
+    let old = if explicit { k + 1 } else { 0 };
+    let new = k + 10;
+    let guard = k + 20;
+    let end = if explicit { "r.~X(); " } else { "" };
+    let direct = if explicit { "x.~X(); " } else { "" };
+    let decl = format!("X x{{&n, {old}}}; X& r = x;");
+    let block = |body: &str| format!("{{ {decl} {body} }}");
+    let done = 2 * old + new;
+    // Only the selected object's old tag can be zero. The other object
+    // always appends its own event. y leaves first, independently of which
+    // object was reconstructed and which reference selected it.
+    let left = a.is_multiple_of(2);
+    let (x, y, pair) = if left {
+        (old, guard, 4 * old + 2 * guard + new)
+    } else {
+        (guard, old, 4 * old + 2 * new + guard)
+    };
+    let owners = format!("X x{{&n, {x}}}; X y{{&n, {y}}}; bool left = {left};");
+    let (record, body, score) = match kind {
+        0 => (
+            ORDINARY,
+            block(&format!(
+                "X* p = &x; {end}X* q = ::new (&r) X{{&n, {new}}};
+    if (p != q) return 255;
+    ++x.tag;"
+            )),
+            done + 1,
+        ),
+        1 => (
+            ORDINARY,
+            block(&format!(
+                "X& s = r; int* field = &s.tag;
+    {direct}::new (&s) X(&n, {new}); *field += 2;"
+            )),
+            done + 2,
+        ),
+        2 => (
+            ORDINARY,
+            block(&format!(
+                "{direct}::new (&r) X{{&n, {new}}};
+    r.~X(); ::new (&x) X(&n, {guard}); r.tag += 3;"
+            )),
+            2 * done + guard + 3,
+        ),
+        // The reference scope can end before the owning scope, and an
+        // intervening object still has its original position at cleanup.
+        3 => (
+            ORDINARY,
+            block(&format!(
+                "X y{{&n, {guard}}};
+    {{ X& s = r; {end}::new (&s) X(&n, {new}); }}
+    if (n != {old}) return 255;"
+            )),
+            4 * old + 2 * guard + new,
+        ),
+        4 => (
+            ORDINARY,
+            block(&format!(
+                "{{ X x{{&n, {new}}}; X& s = r; {end}::new (&s) X(&n, x.tag + 1); }}"
+            )),
+            4 * old + 3 * new + 1,
+        ),
+        5 => (
+            ORDINARY,
+            format!(
+                "{{ {owners} X& r = left ? x : y; left = !left;
+    {end}::new (&r) X(&n, {new}); }}"
+            ),
+            pair,
+        ),
+        6 => (
+            ORDINARY,
+            block(&format!(
+                "X y{{&n, {guard}}}; int calls = 0;
+    X& s = ++calls == 1 ? r : y;
+    {end}::new (&s) X{{&n, {new}}}; ++s.tag;
+    if (calls != 1) return 255;"
+            )),
+            4 * old + 2 * guard + new + 1,
+        ),
+        7 => (
+            ORDINARY,
+            format!(
+                "{{ {owners} X& u = x; X& v = y;
+    X& r = (left ? u : v); X& peer = (left ? v : u);
+    {end}::new (&r) X{{&n, peer.tag - 10}}; }}"
+            ),
+            pair,
+        ),
+        // Successful repair may name the owner, a surviving reference or a
+        // different reference after the failed operation's alias has died.
+        8 => (
+            ORDINARY,
+            block(&format!(
+                "{end}try {{ ::new (&r) X(&n, (++n, throw {new}, 0)); }}
+    catch (int code) {{ ::new (&x) X(&n, code); }}"
+            )),
+            done + 2,
+        ),
+        9 => (
+            THROWING,
+            block(&format!(
+                "try {{ X& s = r; {end}::new (&s) X(&n, -{new}); }}
+    catch (int code) {{ ::new (&r) X(&n, code); }}"
+            )),
+            4 * old + 2 + new,
+        ),
+        10 => (
+            THROWING,
+            format!(
+                "try {{ {decl} {direct}try {{ ::new (&x) X(&n, -{new}); }}
+    catch (int code) {{ ::new (&r) X(&n, code); throw; }}
+  }} catch (int) {{}}"
+            ),
+            4 * old + 2 + new,
+        ),
+        // The inner placement replaces a distinct object. Its result
+        // supplies the outer tag before either implicit destructor runs.
+        11 => (
+            ORDINARY,
+            block(&format!(
+                "X y{{&n, 0}}; X& s = y; {end}
+    ::new (&r) X{{&n, (::new (&s) X{{&n, {new}}})->tag + 1}};"
+            )),
+            4 * old + 3 * new + 1,
+        ),
+        _ => unreachable!(),
+    };
+    (program(record, &body, a), score + a)
+}
+
+pub fn reference_invalid() -> Vec<(String, &'static str)> {
+    let access = "object outside its lifetime";
+    let destroy = "destruction outside its lifetime";
+    [
+        ("r.~X(); return x.tag;", access),
+        ("int* p = &x.tag; X& s = r; s.~X(); return *p;", access),
+        ("::new (&r) X(&n, x.tag);", access),
+        ("X& s = r; ::new (&r) X(&n, s.tag);", access),
+        (
+            "X y{&n, 1}; X& s = false ? r : y; s.~X(); return y.tag;",
+            access,
+        ),
+        (
+            "try { ::new (&r) X(&n, -7); } catch (int) { return x.tag; }",
+            access,
+        ),
+        ("r.~X(); x.~X();", destroy),
+        ("x.~X(); r.~X();", destroy),
+        ("{ X& s = r; s.~X(); }", destroy),
+        (
+            "try { X& s = r; ::new (&s) X(&n, (throw 7, 0)); } catch (int) {}",
+            destroy,
+        ),
+    ]
+    .into_iter()
+    .map(|(body, msg)| {
+        (
+            program(
+                THROWING,
+                &format!("{{ X x{{&n, 0}}; X& r = x; {body} }}"),
+                0,
+            ),
+            msg,
+        )
+    })
+    .collect()
+}

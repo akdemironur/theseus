@@ -2045,3 +2045,27 @@ both directives are visible to preprocessing. The
 and splices in that route, including class definitions. The
 [frontend checks](tests/frontend.lean) cover both spellings in the original
 main-only route. This does not provide a general preprocessor.
+
+## D61 · Class replacement through a reference
+
+At `180e205` a named `X&` could observe a replacement but could not
+select its destination. The [reference example](examples/class_reference.cpp)
+was rejected at the placement address. This was a coverage exclusion.
+Under N4861 [expr.type]/1 and [dcl.init.ref]/2,5, the expression denotes
+the selected object. Its original declaration retains the implicit call
+under [basic.life]/9. See the [owner and alias rules](DESIGN.md#which-scope-owns-a-class-selected-through-a-reference).
+
+The sweep used all 12 [reference shapes](fuzz/tests/differential/class_placement.rs),
+both settings for explicit destruction and pairs (0,0), (39,2), (58,6)
+and (63,8). The previous CLI rejected all 96 defined cases. Rewriting
+only the targets to name their owners gave the expected results on the
+previous CLI. The actual sources now agree in both Lean modes and all
+384 runs of GCC 15.2.0 and Clang 22.1.2 with `-std=c++20 -pedantic-errors`
+at `-O0` and `-O2`. Both compilers and both Lean modes also returned 42
+on the example and the [nested control](tests/class_reference_nested.cpp).
+The ten invalid inputs ran only in Lean. No new compiler disagreement
+appeared.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact class_reference_placement class_reference_diagnostics --test-threads=1 --nocapture
+```
