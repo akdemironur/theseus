@@ -35,6 +35,7 @@ import Theseus.Binding
 open Theseus
 #print axioms RollbackExample.early_checked
 #print axioms RollbackExample.early_iff
+#print axioms RollbackExample.dispatch
 #print axioms RollbackExample.from_initial
 #print axioms RollbackExample.same_owner
 #print axioms RollbackExample.exact_entries
@@ -95,6 +96,7 @@ open Theseus
 #print axioms RollbackTrace.FailureGuard.scan
 #print axioms RollbackTrace.Snapshot.plan
 #print axioms RollbackTrace.Snapshot.descent
+#print axioms RollbackTrace.Snapshot.descent_iff
 #print axioms RollbackTrace.Building.leaves
 #print axioms RollbackTrace.Building.rollback
 #print axioms atStep_reachable

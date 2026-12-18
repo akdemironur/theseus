@@ -11,6 +11,21 @@ open RollbackTrace
 private theorem protected_leaves : ∀ t ∈ [first, last], held t.addr.block := by
   simp [held, first, last]
 
+/-- Check the two concrete machine transitions independently of the
+construction invariant, which will force the order of their output. -/
+theorem dispatch (escape : Bool) (mode : Policy) :
+    Steps (program escape) mode 2
+      (.live (.propagate thrown :: guardCode escape) [] (atFailure escape))
+      (.live ([last.instr, first.instr, .endObject (.loc parent), .propagate thrown] ++
+        continuation escape) [] (atFailure escape)) := by
+  refine .cons (.unwindCleanup ((guard_present escape).scan thrown))
+    (.cons .destroyMembers ?_)
+  have actions : (atFailure escape).memberActions (.loc parent) =
+      [(last.dtor, .loc last.addr), (first.dtor, .loc first.addr)] := by
+    cases escape <;> checkpoint_rfl
+  rw [actions]
+  exact .refl
+
 /-- The general invariant instantiated on the executable checkpoints.
 It supplies a reachable live prestate for each actual entry. -/
 theorem from_initial (escape : Bool) (mode : Policy) :
@@ -23,7 +38,7 @@ theorem from_initial (escape : Bool) (mode : Policy) :
         (seen.map (fun t => t.addr.block)).Nodup ∧ ∀ t ∈ seen, t ∈ [first, last] := by
   obtain ⟨seen, walk, entries, consumed, unique, subset⟩ :=
     (constructed escape mode).execution (guard_present escape) (by simp)
-      protected_leaves (episode escape mode)
+      protected_leaves (dispatch escape mode) (episode escape mode)
   have whole := (initial_walk escape mode).trans walk
   rw [episode_endpoint] at whole entries
   dsimp only
@@ -45,7 +60,7 @@ theorem same_owner (mode : Policy) :
   rw [value] at run
   obtain ⟨before, root, walk, eq⟩ :=
     (constructed false mode).owner_preserved (guard_present false) (by simp)
-      (held := held) (by simp [held, parent]) protected_leaves run
+      (held := held) (by simp [held, parent]) protected_leaves (dispatch false mode) run
   exact ⟨before, dead, root, (initial_walk false mode).trans walk, eq, value⟩
 
 /-- The terminal prefix contains the first dispatch only. Even a prefix

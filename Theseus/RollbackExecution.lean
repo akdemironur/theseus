@@ -162,16 +162,16 @@ theorem Building.execution {guard : Code}
     (built : Building p mode parent owner start later done (.propagate old :: guard) vs m)
     (g : FailureGuard parent guard tail) (waiting : ∀ f ∈ later, Reserved m f)
     (protectedSlots : ∀ t ∈ done, held t.addr.block)
-    (exec : Episode p mode held parent old tail
-      (done.reverse.map Ticket.instr ++ .endObject (.loc parent) :: .propagate old :: tail)
-      vs m result) :
-    let middle := State.live (done.reverse.map Ticket.instr ++
-      .endObject (.loc parent) :: .propagate old :: tail) vs m
+    {issued : Code} {stack : Stack} {store : Memory}
+    (descent : Steps p mode 2 (.live (.propagate old :: guard) vs m) (.live issued stack store))
+    (exec : Episode p mode held parent old tail issued stack store result) :
     ∃ seen, Walk p mode start (done.map Event.adopted ++ seen.map Event.entered)
         (endpoint old tail vs result) ∧
-      Entries p mode middle seen (endpoint old tail vs result) ∧
+      Entries p mode (.live issued stack store) seen (endpoint old tail vs result) ∧
       Consumed done.reverse seen result ∧
       (seen.map (fun t => t.addr.block)).Nodup ∧ ∀ t ∈ seen, t ∈ done := by
+  have checkpoint := (built.invariant.2.descent_iff waiting g).mp descent
+  cases checkpoint
   obtain ⟨before, ready, unique⟩ := built.rollback g waiting
   have q : Queue held m done.reverse :=
     ⟨ready, built.leaves, fun t mem => protectedSlots t (List.mem_reverse.mp mem), unique⟩

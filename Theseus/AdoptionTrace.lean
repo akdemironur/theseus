@@ -282,6 +282,32 @@ theorem Snapshot.descent (h : Snapshot parent owner later done m)
     .unwindCleanup (code := [.destroyMembers (.loc parent)]) (rest := k) (g.scan ex)
   exact ⟨.cons first (.cons .destroyMembers .refl), .cons first (.cons .destroyMembers .refl)⟩
 
+/-- Invert both propagation and member expansion. Even with unrestricted
+choices there is exactly one checkpoint at which an episode can begin. -/
+theorem Snapshot.descent_iff (h : Snapshot parent owner later done m)
+    (waiting : ∀ f ∈ later, Reserved m f) (g : FailureGuard parent guard k)
+    {p : Program} {mode : Policy} {vs : Stack} {target : State} :
+    Steps p mode 2 (.live (.propagate ex :: guard) vs m) target ↔
+      target = .live (done.reverse.map Ticket.instr ++
+        .endObject (.loc parent) :: .propagate ex :: k) vs m := by
+  constructor
+  · intro path
+    cases path with
+    | cons first rest =>
+      cases first with
+      | unwindCleanup scan =>
+        rw [g.scan ex] at scan
+        cases scan
+        cases rest with
+        | cons second stop =>
+          cases second
+          cases stop
+          rw [← h.plan waiting]
+          rfl
+      | catchException scan | terminate scan => rw [g.scan ex] at scan; contradiction
+  · rintro rfl
+    exact (h.descent waiting g p mode ex vs).1
+
 theorem Building.leaves (h : Building p mode parent owner start later done code vs m) :
     ∀ t ∈ done.reverse, LeafAt m t :=
   fun t mem => h.invariant.2.leaves t (List.mem_reverse.mp mem)

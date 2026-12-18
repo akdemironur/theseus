@@ -68,13 +68,15 @@ theorem Building.owner_preserved
     (built : Building p mode parent owner start later done (.propagate old :: guard) vs m)
     (g : FailureGuard parent guard tail) (waiting : ∀ f ∈ later, Reserved m f)
     (lock : held parent.block) (members : ∀ t ∈ done, held t.addr.block)
-    (exec : Episode p mode held parent old tail
-      (done.reverse.map Ticket.instr ++ .endObject (.loc parent) :: .propagate old :: tail)
-      vs m (some dead)) :
+    {issued : Code} {stack : Stack} {store : Memory}
+    (descent : Steps p mode 2 (.live (.propagate old :: guard) vs m) (.live issued stack store))
+    (exec : Episode p mode held parent old tail issued stack store (some dead)) :
     ∃ before : Memory, before.blocks[parent.block]? = some (some owner) ∧
       Walk p mode start (done.map Event.adopted ++ done.reverse.map Event.entered)
         (.live (.endObject (.loc parent) :: .propagate old :: tail) vs before) ∧
       before.finishDestruction (.loc parent) = dead := by
+  have checkpoint := (built.invariant.2.descent_iff waiting g).mp descent
+  cases checkpoint
   obtain ⟨walk, ready, unique⟩ := built.rollback g waiting
   have q : Queue held m done.reverse :=
     ⟨ready, built.leaves, fun t mem => members t (List.mem_reverse.mp mem), unique⟩
