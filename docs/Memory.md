@@ -191,6 +191,12 @@ before attachment leaves any new marks in their original order.
 unchanged. It covers both object ownership and destructor entries,
 including the case where the array guard is absent.
 
+Storage-only owners, such as a materialized integer, have no destructor
+entry. `Rollback.aligned` proves that deriving the destructor list from
+the owners before or after reordering agrees if the projection retains
+the array guard. The [mixed scalar and class check](../tests/memory.lean)
+also tests the resulting interleaving of retirement and destructor calls.
+
 A reference declaration has no result storage of its own. Its
 `commitReference` instruction uses only the marks left by evaluation.
 If a [conditional selects a local](../examples/selected_lifetime.cpp),
@@ -380,8 +386,10 @@ the element's record block. Its fields stay in independent storage. Each
 successful constructor extends the prefix by one. A failed constructor's own
 completed members require cleanup, while the array itself schedules only its
 completed elements, last to first. This avoids calling a complete-object
-destructor for the failed element. The completed prefix specifies the
-initial reverse cleanup plan. The continuation stores the unexecuted tail,
+destructor for the failed element. For a prefix whose elements occupy
+separate storage from the incoming child and parent, `attachElement_cleanup`
+proves that the new cleanup plan consists of the child's action followed
+by exactly the old plan. The continuation stores the unexecuted tail,
 including if an element destructor throws. Querying the prefix again during
 teardown would include already visited elements. A completed automatic array
 retains lexical ownership. A dynamic array sheds its lexical rollback

@@ -335,6 +335,23 @@ private def rollbackOrder (dynamic marked : Bool) : Except Fault Bool := do
 #guard orderGuard (· == 3) (· == 1) [1, 2, 3, 1, 3] == [2, 3, 1, 1, 3]
 #guard orderGuard (· == 3) (· == 1) [1, 2, 1] == [1, 2, 1]
 
+-- Storage-only marks and objects with destructors share one ordering.
+-- The pending argument is unmarked. Only the array and the marked
+-- class have explicit actions. The scalar still has to outlive the array.
+#guard expect true (do
+  let (m, .loc root) ← base.enter.reserveArray leafTy 2 false
+    | throw (.unsupported "missing array")
+  let (m, .loc ref) ← m.record [] | throw (.unsupported "missing referent")
+  let m ← (m.onExit "ref" (.loc ref)).markExtension (.loc ref)
+  let (m, .loc cell) ← m.materialize .int (.num 42) | throw (.unsupported "missing cell")
+  let (m, .loc arg) ← (← m.markExtension (.loc cell)).materialize .int (.num 0)
+    | throw (.unsupported "missing argument")
+  let (m, _) ← attach m (.loc root) 1
+  let s :: _ := m.scopes | return false
+  return s.owned == [arg.block, root.block, cell.block, ref.block] &&
+    s.exits == [("", .loc root), ("ref", .loc ref)] &&
+    m.actions == [("", .loc arg), ("", .loc root), ("", .loc cell), ("ref", .loc ref)])
+
 private def recordArray (dynamic : Bool)
     (op : Memory → Value → Value → Value → Value → Except Fault α) : Except Fault α := do
   let (m, arr) ← base.enter.reserveArray leafTy 2 dynamic

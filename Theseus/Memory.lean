@@ -1514,6 +1514,99 @@ theorem memberActions_last {m : Memory} {arr elem : Addr} {owner child : Block}
       (child.destructor.getD "", .loc elem) :: m.elementActions xs := by
   simp [memberActions, h₁, h₂, elementActions, h₃]
 
+/-- Attaching an element changes only its entry and the parent. The
+    parent remains under construction with precisely one more completed
+    element, even when a lifetime extension changes the rollback order. -/
+theorem attachElement_commit {m out : Memory} {parent a : Addr} {b child : Block}
+    {xs : Array Addr} (owner : m.blocks[parent.block]? = some (some b))
+    (buildingPhase : b.phase = .constructing) (prefixItems : b.elements = some xs)
+    (present : m.blocks[a.block]? = some (some child))
+    (done : m.attachElement (.loc parent) (.loc a) = .ok out) :
+    child.phase = .live ∧ parent.block ≠ a.block ∧ xs.size < b.size ∧
+    out.blocks[parent.block]? = some (some {b with elements := some (xs.push a), pending := none}) ∧
+    (∀ j, j ≠ a.block → j ≠ parent.block → out.blocks[j]? = m.blocks[j]?) ∧
+    ∃ fn, out.blocks[a.block]? = some (some {child with destructor := some fn}) ∧
+      out.memberActions (.loc parent) = (fn, .loc a) :: out.elementActions xs := by
+  by_cases null : parent.block = 0
+  · simp [attachElement, recordElement, building, storageAt, null, Bind.bind, Except.bind] at done
+  have start : m.building (.loc parent) = .ok (parent, b, b.storage == .dynamic true, xs) := by
+    simp [building, storageAt, null, owner, prefixItems, buildingPhase, Bind.bind, Except.bind]
+    rfl
+  cases hrec : m.recordElement (.loc parent) (.loc a) with
+  | error => simp [attachElement, hrec] at done; contradiction
+  | ok mid =>
+    have same : out.blocks = mid.blocks := by
+      simp [attachElement, hrec, Bind.bind, Except.bind] at done
+      cases done
+      unfold orderRollback
+      split <;> rfl
+    simp only [recordElement, start, Bind.bind, Except.bind] at hrec
+    have get : m.element a = .ok child := by
+      cases h : m.element a with
+      | error => rw [h] at hrec; contradiction
+      | ok c =>
+        by_cases hn : a.block = 0
+        · simp [element, storageAt, hn] at h
+        simp [element, storageAt, hn, present] at h
+        split at h <;> cases h
+        rfl
+    simp [get] at hrec
+    rcases hd : detach a m.scopes with f | ⟨fn, scopes⟩ <;> simp [hd] at hrec
+    all_goals split at hrec <;> try contradiction
+    rename_i valid
+    have live : child.phase = .live := by
+      have h := valid.1.2
+      cases he : child.phase <;> simp [he] at h ⊢ <;> contradiction
+    have distinct : parent.block ≠ a.block := by
+      intro eq
+      rw [eq, present] at owner
+      cases owner
+      rw [buildingPhase] at live
+      contradiction
+    have pb := (Array.getElem?_eq_some_iff.mp owner).choose
+    have ab := (Array.getElem?_eq_some_iff.mp present).choose
+    cases hrec
+    have parentAfter : out.blocks[parent.block]? =
+        some (some {b with elements := some (xs.push a), pending := none}) := by
+      simp [same, pb]
+    have childAfter : out.blocks[a.block]? =
+        some (some {child with destructor := some fn}) := by
+      rw [same, Array.getElem?_setIfInBounds_ne distinct]
+      simp [ab]
+    refine ⟨live, distinct, valid.2, parentAfter, ?_, fn, childAfter, ?_⟩
+    · intro j other outside
+      rw [same, Array.getElem?_setIfInBounds_ne (Ne.symm outside),
+        Array.getElem?_setIfInBounds_ne (Ne.symm other)]
+    · exact memberActions_last parentAfter rfl childAfter
+
+private theorem elementActions_agree {m out : Memory} {xs : Array Addr}
+    (same : ∀ x ∈ xs.toList, out.blocks[x.block]? = m.blocks[x.block]?) :
+    out.elementActions xs = m.elementActions xs := by
+  have keep (x : Addr) (hx : x ∈ xs.toList.reverse) :=
+    same x (List.mem_reverse.mp hx)
+  unfold elementActions
+  generalize xs.toList.reverse = items at keep ⊢
+  induction items with
+  | nil => rfl
+  | cons a rest ih =>
+    rw [List.filterMap_cons, List.filterMap_cons, keep a List.mem_cons_self,
+      ih (fun x hx => keep x (List.mem_cons_of_mem _ hx))]
+
+/-- [except.ctor]/3. With distinct storage for the prior elements,
+    attachment adds exactly one cleanup ahead of the old ones. -/
+theorem attachElement_cleanup {m out : Memory} {parent a : Addr} {b child : Block}
+    {xs : Array Addr} (owner : m.blocks[parent.block]? = some (some b))
+    (buildingPhase : b.phase = .constructing) (prefixItems : b.elements = some xs)
+    (present : m.blocks[a.block]? = some (some child))
+    (apart : ∀ x ∈ xs.toList, x.block ≠ a.block ∧ x.block ≠ parent.block)
+    (done : m.attachElement (.loc parent) (.loc a) = .ok out) :
+    ∃ fn, out.memberActions (.loc parent) = (fn, .loc a) :: m.memberActions (.loc parent) := by
+  obtain ⟨_, _, _, _, stable, fn, _, first⟩ :=
+    attachElement_commit owner buildingPhase prefixItems present done
+  have same : out.elementActions xs = m.elementActions xs :=
+    elementActions_agree fun x hx => stable _ (apart x hx).1 (apart x hx).2
+  exact ⟨fn, by rw [first, same]; simp [memberActions, owner, prefixItems]⟩
+
 /-- Even if construction stops inside a member array, its cleanup is
     situated between the later and earlier fields. The array's own cleanup
     sees exactly the completed prefix, independently of any pending child. -/

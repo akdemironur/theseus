@@ -277,3 +277,10 @@ open Theseus
 #print axioms Rollback.preserves
 #print axioms elementAttachment_iff
 #print axioms Examples.rollbackReference42
+#print axioms Memory.attachElement_commit
+#print axioms Memory.attachElement_cleanup
+#print axioms ElementAttachment.cleanup
+#print axioms Separated.filterMap
+#print axioms GuardOrder.filterMap
+#print axioms orderGuard_filterMap
+#print axioms Rollback.aligned

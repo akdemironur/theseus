@@ -289,8 +289,23 @@ operation for recording the child, followed by independent order premises.
 Following the Csem and Cexec separation above, the correspondence covers
 faults as well as live states. `Rollback.preserves` proves both lists are
 permutations with no change to blocks, bindings, marks or outer scopes.
-The translated binding path and the identification of the lexical array
-owner remain assumptions of this local proof.
+Two more checks connect the cleanup lists to the store. A scalar can
+own storage without a destructor. If the exit list is an order-preserving
+projection of owners onto their cleanup actions and includes the array,
+`Rollback.aligned` proves the reordered lists have the same relationship.
+`orderGuard_filterMap` proves the general projection property, including
+entries skipped by the projection. If the projection drops the guard
+itself, it loses the boundary and this argument no longer applies.
+
+`Memory.attachElement_commit` shows that the parent is still constructing
+with its pending slot cleared and its prefix longer by one. The child
+must be live in a distinct block. Only the two blocks can change.
+Given a prior prefix disjoint from both blocks,
+`ElementAttachment.cleanup` derives precisely one new cleanup at the
+front of the old list from the inductive step premise. These are local
+preservation statements. They assume the incoming store and list
+properties described above. They do not prove global reachability
+invariants or validate Clang's lifetime annotations.
 
 ## Can a full-expression annotation miss a binding?
 
