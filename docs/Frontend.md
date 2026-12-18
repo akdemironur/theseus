@@ -159,6 +159,32 @@ in the restricted `std::array` model remain excluded.
 See N4861 [[basic.scope.pdecl]](https://timsong-cpp.github.io/cppwp/n4861/basic.scope.pdecl)
 and [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr).
 
+## How are union members selected?
+
+The index stores named union declarations separately from ordinary
+records. Each field must be a named, unqualified `int` or `unsigned int`.
+A direct automatic declaration accepts default construction or one
+aggregate list. The selected `field.id` on Clang's `InitListExpr` matters
+for positional, designated and empty lists. In `U u{};` Clang can supply
+that ID with no child, in which case the frontend supplies the first
+field's zero. In `U u;` the trivial default constructor leaves no active
+member. The [translation tests](../tests/frontend.lean) check field IDs,
+separate owners and cleanup wrappers.
+
+The reader translates an lvalue-to-rvalue conversion of `u.x` and a
+discarded direct built-in `u.x = rhs;` statement. It preserves the
+declaration ID of the owner and the selected field. Parentheses around
+the read are allowed. Other designators, references, address-taking,
+compound assignments, assignment results, copies, arrays of unions,
+nested unions, explicit special members, default member initializers
+and cv-qualified owners remain unsupported. A mixed-type union rejects
+any assignment whose RHS mentions that owner. This conservative check
+also rejects some legal self-reads. It avoids inferring compatible
+overlap under [[expr.ass]/7](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#7).
+Read into a separate scalar first to avoid the overlap question.
+The [runtime checks](Memory.md#which-union-member-can-be-read) enforce
+the lifetime of the selected field.
+
 ## How are multidimensional arrays represented?
 
 Built-in local and member arrays retain their element type and every

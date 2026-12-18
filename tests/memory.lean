@@ -1,4 +1,4 @@
-import Theseus.Replacement
+import Theseus.Unions
 
 open Theseus
 
@@ -982,5 +982,52 @@ namespace MemoryTests
 #guard expect true (fixture fun m obj _ => do
   let m := m.onExit "E" obj
   return (m.completed? (← m.member obj "own")).isNone && (m.completed? (← m.address obj)).isNone)
+
+private def variants : UnionData := {fields := [⟨"x", .int, false⟩, ⟨"y", .int, false⟩]}
+private def firstVariant := variants.store "x" 41
+private def otherVariant := firstVariant.store "y" 42
+#guard (variants.read "x").isNone
+#guard firstVariant.generation == 1
+#guard (firstVariant.store "x" 42).generation == 1
+#guard (firstVariant.store "x" 42).read "x" == some 42
+#guard otherVariant.generation == 2
+#guard (otherVariant.read "x").isNone
+#guard otherVariant.read "y" == some 42
+#guard (otherVariant.store "x" 41).generation == 3
+#guard ((otherVariant.store "x" 41).read "y").isNone
+
+private def unionFixture (test : Memory → Addr → Checked Bool) : Checked Bool := do
+  let (m, a) ← base.enter.reserveLocal ⟨"u", .record "U", false⟩
+  test m a
+
+#guard expect true (unionFixture fun m a => do
+  let initial ← m.unionSlot (.initial a variants.fields) none
+  let empty := initial.publish m initial.data
+  let current ← empty.unionSlot (.named "u") (some "x")
+  return m.phaseAt a.block == some .reserved && ub (m.unionSlot (.named "u") (some "x")) &&
+    empty.phaseAt a.block == some .live && current.data.active.isNone &&
+    unsupported (empty.unionSlot (.initial a variants.fields) none) &&
+    unsupported (empty.unionSlot (.named "u") (some "missing")) &&
+    unsupported (empty.unionSlot (.named "u") none))
+
+#guard expect true (unionFixture fun m a => do
+  let initial ← m.unionSlot (.initial a variants.fields) (some "x")
+  let m := initial.publish m firstVariant
+  let slot ← m.unionSlot (.named "u") (some "y")
+  let out := slot.publish m (slot.data.store "y" 42)
+  let selected ← out.unionSlot (.named "u") (some "y")
+  return selected.addr == a && selected.data.read "y" == some 42 &&
+    (selected.data.read "x").isNone && selected.data.generation == 2 &&
+    selected.block.generation == initial.block.generation && out.blocks.size == m.blocks.size &&
+    out.actions.isEmpty && out.leave.phaseAt a.block == some .ended &&
+    (out.leave.blocks[a.block]?.join).isNone)
+
+-- A plain memory store has no direct-member syntax and cannot select y.
+#guard expect true (unionFixture fun m a => do
+  let initial ← m.unionSlot (.initial a variants.fields) (some "x")
+  let m := initial.publish m firstVariant
+  let out ← m.write (.loc a) (.num 7)
+  let current ← out.unionSlot (.named "u") (some "x")
+  return current.data.read "x" == some 41 && (current.data.read "y").isNone)
 
 end MemoryTests

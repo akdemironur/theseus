@@ -585,4 +585,40 @@ theorem nestedCalls_iff (o : Outcome) :
   rw [← explore_iff hc, hs]
   simp [or_left_comm, or_comm]
 
+/-- Both fields have type int. After two changes only the most recent
+    member is readable, including through the original owner name. -/
+def unionProgram (last : String) : Program :=
+  let i := objInfo "U"
+  let fields : List Param := [⟨"x", .int, false⟩, ⟨"y", .int, false⟩]
+  let get := Expr.unionRead intInfo "u"
+  programWith [
+    .unionDecl i ⟨"u", i.ty, false⟩ fields (some ("y", literal 39)),
+    .unionAssign locInfo "u" "x" (add (get "y") (literal 1)),
+    .unionAssign locInfo "u" "y" (add (get "x") (literal 2)),
+    .ret (some (get last))]
+
+theorem unionSwitch42 : OutcomeOf (unionProgram "y") (.normal 42) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+theorem unionInactive : OutcomeOf (unionProgram "x")
+    (.fault (.ub "example: read of inactive union member")) :=
+  initial_sound (fuel := 64) (by decide +kernel)
+
+/-- A failed RHS cannot activate its destination. -/
+def unionThrow : Program :=
+  let i := objInfo "U"
+  let fields : List Param := [⟨"x", .int, false⟩, ⟨"y", .int, false⟩]
+  let fail : Func := ⟨"fail", [], .int, .block [
+    .eval (.raise {intInfo with ty := .void} (some (literal 2)))], false⟩
+  let p := programWith [
+    .unionDecl i ⟨"u", i.ty, false⟩ fields (some ("x", literal 40)),
+    .attempt (.block [.unionAssign locInfo "u" "y" (.call intInfo "fail" [])])
+      [(some ⟨"n", .int, false⟩, .block [
+        .ret (some (add (.unionRead intInfo "u" "x") (read "n")))])]]
+  {p with funcs := fail :: p.funcs}
+
+set_option maxRecDepth 8192 in
+theorem unionThrow42 : OutcomeOf unionThrow (.normal 42) :=
+  initial_sound (fuel := 96) (by decide +kernel)
+
 end Theseus.Examples

@@ -142,6 +142,9 @@ structure Index where
   tails : List ((String × Nat) × List Json)
   constructors : List ((String × String) × Constructor)
   methods : List (String × String)
+  /-- Union names stay out of ordinary record type lookup. Only a checked
+      local declaration and direct member operations can use them. -/
+  unions : List (String × List Param) := []
   standardHeaders : Bool := false
   extending : Option String := none
   initializingArray : Option Param := none
@@ -193,10 +196,27 @@ def concreteDecls (s : Source) (decls : List Json) : Check (List Json) := do
       | _ => s.reject child "unsupported function template parameter or constraint"
   return out.reverse
 
+private def unionFields (s : Source) (r : Json) : Check (List Param) := do
+  let error := "union requires named int or unsigned int fields without initializers"
+  let members := (children r).filter fun m => !flag m "isImplicit"
+  if (str r "name").isEmpty || members.isEmpty then s.reject r error
+  members.mapM fun m => do
+    checkAttributes s m
+    unless kind m == "FieldDecl" && !(str m "name").isEmpty && !(str m "id").isEmpty &&
+        !flag m "isBitfield" && !flag m "mutable" && !flag m "hasInClassInitializer" &&
+        (children m).isEmpty do s.reject m error
+    let ty ← match str (field m "type") "qualType" with
+      | "int" => pure Ty.int
+      | "unsigned int" => pure Ty.uint
+      | _ => s.reject m error
+    return ⟨str m "id", ty, false⟩
+
 def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let fs := decls.filter fun j => kind j == "FunctionDecl"
   let defs := fs.filter fun j => (children j).any fun x => kind x == "CompoundStmt"
-  let records := decls.filter fun j => kind j == "CXXRecordDecl" && flag j "completeDefinition"
+  let defsOfClasses := decls.filter fun j => kind j == "CXXRecordDecl" && flag j "completeDefinition"
+  let (unionDecls, records) := defsOfClasses.partition (fun j => str j "tagUsed" == "union")
+  let unions ← unionDecls.mapM fun r => do pure (str r "name", ← unionFields s r)
   let names := records.map (str · "name")
   let aggregates := records.filterMap fun r =>
     if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
@@ -246,7 +266,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     tails := if aggregates.isEmpty then [] else decls.flatMap (aggregateTails aggregates 1024)
     withDefaults := records.filterMap fun j =>
       if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
-    constructors, methods }
+    constructors, methods, unions }
 
 /-- Recognize both the parenthesized declarator in an explicit array
     reference and the unparenthesized form in a deduced `auto&` binding.

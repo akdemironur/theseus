@@ -441,6 +441,7 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "union U{int x;int y;};int main(){U u{.y=u.y};return 0;}",
   "int main(){using I=int;int x=3;int* p=&x;x.~I();return *p;}",
   "int main(){using I=int;int x=3;int& r=x;x.~I();r=42;return 1;}",
   placed "int* p=nullptr;{int x=2;p=::new (&x) int(42);}return *p;",
@@ -701,9 +702,36 @@ private def exceptionSpecs : IO Unit := do
   let some f := p.funcs.find? (·.name == "default.A") | throw (IO.userError "missing default ctor")
   expect f.nonThrowing "lost defaulted constructor noexcept specification"
 
+private def unionPlans : IO Unit := do
+  let p ← IO.ofExcept (← read ("union U{int x;int y;};int main(){" ++
+    "U a; U b{}; U c{.y=5}; a.x=c.y; return a.x;}"))
+  let [.seq [.unionDecl _ a _ none], .seq [.unionDecl _ _ [x, y] (some (first, .lit _ 0))],
+       .seq [.unionDecl _ c _ (some (designated, .lit _ 5))],
+       .unionAssign _ dst f (.unionRead _ src g), .ret (some (.unionRead i owner id))] ← body p
+    | throw (IO.userError "missing union initialization or direct member access")
+  expect (p.records.isEmpty && x.id != y.id && x.id == first && y.id == designated &&
+    f == x.id && g == y.id && a.id == dst && c.id == src && owner == a.id && id == f &&
+    i.ty == .int && i.cat == .prvalue) "lost union field, owner or load"
+  let q ← IO.ofExcept (← read ("struct B{int n;~B(){}};union U{int x;int y;};" ++
+    "int main(){U u{B{40}.n};u.y=B{2}.n+u.x;return u.y;}"))
+  let [.seq [.unionDecl _ _ _ (some (_, .cleanup ..))], .unionAssign _ _ _ (.cleanup ..), _] ← body q
+    | throw (IO.userError "union full-expression cleanup boundary")
+
+private def unionCases : List (String × Int) := [
+  ("union U{int x;unsigned y;};int main(){U u{};return u.x;}", 0),
+  ("union U{int x;int y;};int main(){U u{.y={}};return u.y;}", 0),
+  ("union U{int x;int y;};int main(){union U a;a.y=42;return ((a.y));}", 42),
+  ("union U{int x;int y;};int main(){U u{40};u.y=u.x+1;u.x=u.y+1;return u.x;}", 42),
+  ("union U{int x;unsigned y;};int main(){U u{42},v{};v.y=u.x;return v.y;}", 42),
+  ("union U{int x;int y;};int main(){U u{42};{U u{};u.y=1;}return u.x;}", 42),
+  ("union U{int x;int y;};int fail(){throw 2;}" ++
+    "int main(){U u{40};try{u.y=fail();}catch(int n){return u.x+n;}return 0;}", 42),
+  ("struct B{int n;~B(){}};union U{int x;int y;};" ++
+    "int main(){U u{B{40}.n};u.y=B{2}.n+u.x;return u.y;}", 42)]
+
 private def objects : IO Unit := do
   for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
-      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases ++ standaloneCases ++ localCases do
+      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases ++ standaloneCases ++ localCases ++ unionCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -720,6 +748,24 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("union U{int x=1;};int main(){}", "union requires named int"),
+  ("union U{int x:3;};int main(){}", "union requires named int"),
+  ("union U{int x[2];};int main(){}", "union requires named int"),
+  ("union U{long x;};int main(){}", "union requires named int"),
+  ("union U{volatile int x;};int main(){}", "union requires named int"),
+  ("union U{int x;~U(){}};int main(){}", "union requires named int"),
+  ("union U{int x;};int main(){U u{42};U v=u;}", "union requires default or single-field"),
+  ("union U{int x;};int main(){U u{42};U& v=u;}", "unsupported type 'U'"),
+  ("union U{int x;};struct S{U u;};int main(){}", "unsupported type 'U'"),
+  ("union U{int x;};int main(){U a[2]{};}", "unsupported type 'U'"),
+  ("union U{int x;};int main(){U u{42};return (&u)->x;}", "direct automatic union local"),
+  ("union U{int x;};int main(){U u{42};int* p=&u.x;}", "direct read or discarded assignment"),
+  ("union U{int x;};int main(){U u{42};int& r=u.x;}", "direct read or discarded assignment"),
+  ("union U{int x;};int main(){U u{42};++u.x;}", "direct read or discarded assignment"),
+  ("union U{int x;};int main(){U u{42};u.x+=1;}", "direct read or discarded assignment"),
+  ("union U{int x;};int main(){U u{};return u.x=42;}", "direct read or discarded assignment"),
+  ("union U{int x;unsigned y;};int main(){U u{42};u.y=u.x;}", "possible overlapping assignment"),
+  ("union U{int x;unsigned y;};int main(){U u{42};u.x=u.x;}", "possible overlapping assignment"),
   ("struct E{int n;};int main(){E e{7};try{\nthrow e;}catch(...){}}",
     ":2:7: expected a directly constructed exception prvalue"),
   ("struct E{int n;};int main(){E e{1};try{throw static_cast<E&&>(e);}catch(...){}}",
@@ -866,6 +912,7 @@ def main : IO Unit := do
   aggregateException
   constructedException
   exceptionSpecs
+  unionPlans
   temporaryBoundaries
   objects
   for (src, msg) in failures do
@@ -873,5 +920,5 @@ def main : IO Unit := do
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
-    standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + 1
-  IO.println s!"frontend: 24 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+    standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
+  IO.println s!"frontend: 26 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

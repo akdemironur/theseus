@@ -10,7 +10,7 @@ CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
 EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
-    "members": 42, "record_array": 42, "class_exception": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
+    "members": 42, "record_array": 42, "class_exception": 42, "union": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
@@ -41,6 +41,12 @@ def main():
     assert mod.stderr.count("rule initUnit\n") == 2
     check("tests/module_linkage/main.cpp", 0, "ok 42", "--module", "tests/module_linkage/m.cppm")
     check("tests/module_array/main.cpp", 0, "ok 42", "--module", "tests/module_array/m.cppm")
+    early = check("tests/union_throw.cpp", 0, "ok 42", "--trace")
+    late = check("tests/union_cleanup.cpp", 0, "ok 42", "--trace")
+    assert early.stderr.count("rule commitUnion\n") == 1
+    assert late.stderr.count("rule commitUnion\n") == 2
+    assert late.stderr.rindex("rule commitUnion\n") < late.stderr.index("rule throwValue\n")
+    check("tests/union_inactive.cpp", 3, "read of inactive union member")
     check("tests/memory_destroy_order.cpp", 3, "object outside its lifetime")
     check("tests/memory_const_token.cpp", 2, "integer token for pointer to const")
     check("fuzz/tests/differential/argument.cpp", 0, "ok 0")
@@ -533,7 +539,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 66 saved regressions, 7 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 69 saved regressions, 7 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

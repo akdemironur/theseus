@@ -38,6 +38,13 @@ inductive CallStage where
 
 abbrev CallResults := List (Nat × Value)
 
+/-- Only a declaration or a syntactically direct assignment can start a
+    variant lifetime. A declaration uses its reserved address. Assignment
+    resolves the left operand after the right operand has returned. -/
+inductive UnionTarget where
+  | initial (a : Addr) (fields : List Param)
+  | named (owner : String)
+
 /-- Suspended evaluations. The endCall and again markers delimit nonlocal jumps. -/
 inductive Instr where
   | exec (s : Stmt)
@@ -70,6 +77,7 @@ inductive Instr where
   | unary (i : Info) (op : String) (post : Bool)
   | binary (i : Info) (op : String) (rightFirst : Bool)
   | replayCalls (tree : CallTree) (order : List Nat)
+  | commitUnion (i : Info) (target : UnionTarget) (field : Option String)
   | saveCall (tree : CallTree) (slot : Nat) (todo : List CallStage) (saved : CallResults)
   | invoke (i : Info) (name : String) (order : List Nat)
   | pack (n : Nat)

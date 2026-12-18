@@ -60,7 +60,8 @@ The default input is one translation unit with parameterless `int main()`.
 `--module` accepts [one interface plus an importer](docs/Modules.md).
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
-pointers, [transparent scalar replacement](examples/replacement.cpp), classes, temporaries, copy and move constructors, RAII, record
+pointers, [transparent scalar replacement](examples/replacement.cpp),
+[union member changes](examples/union.cpp), classes, temporaries, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
 [dynamic rows](examples/heap_matrix.cpp), [array-valued members](examples/member_array.cpp),
 [row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp),

@@ -36,6 +36,9 @@ def execStmt (program : Program) (s : Stmt) (k : Code) (vs : Stack) (m : Memory)
   | .decl p e => ("decl", startLocal p e k vs m)
   | .uninit i x => ("uninit", uninitialized i x k vs m)
   | .arrayDecl x e => ("arrayDecl", declareArray program x e k vs m)
+  | .unionDecl i x fields init => ("unionDecl", declareUnion i x fields init k vs m)
+  | .unionAssign i owner field rhs =>
+    ("unionAssign", planUnion i (.named owner) k vs m (some (field, rhs)))
   | .constDecl x e =>
     ("constDecl", .live (.exec (.decl x e) :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | .fieldDefault i x => ("fieldDefault", .live (.defaultField i none x :: k) vs m)
@@ -75,6 +78,7 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .initList _ xs => ("initList", .live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
   | .arrayAt i a ix => ("arrayAt", .live (.eval a :: .eval ix :: .arrayAt i a.info.ty :: k) vs m)
   | .recordArray i xs fill => ("recordArray", .live (.startArray i false xs fill :: k) vs m)
+  | .unionRead i owner field => ("unionRead", loadUnion i owner field k vs m)
   | .place i id n => ("place", placementCode i id n k vs (m.changeScalar id .reuse))
   | .endInt i id => ("endInt", endIntCode i k vs (m.changeScalar id .destroy))
   | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
@@ -125,6 +129,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .cast i c => ("convert", applyCast i c k vs m)
   | .unary i op post => ("applyUnary", applyUnary i op post k vs m)
   | .binary i op rev => ("applyBinary", applyBinary i op rev k vs m)
+  | .commitUnion i target field => ("commitUnion", commitUnion i target k m field vs)
   | .saveCall tree slot todo saved => ("saveCall", saveCall tree slot todo saved k m vs)
   | .replayCalls tree order =>
     let (values, rest) := gather order vs
@@ -382,6 +387,8 @@ private theorem dispatch_sound :
   cases cmd
   case exec s =>
     cases s
+    case unionDecl => exact .unionDecl (unionDeclaration_iff.mpr rfl)
+    case unionAssign => exact .unionAssign (unionPlan_iff.mpr rfl)
     case decl => exact .decl (declaration_iff.mpr rfl)
     case publish => exact .publish (MP.eval_sound _ true)
     case ret e => cases e <;> constructor!
@@ -389,6 +396,7 @@ private theorem dispatch_sound :
   case eval e =>
     cases e
     case raise val => cases val <;> constructor!
+    case unionRead => exact .unionRead (unionLoad_iff.mpr rfl)
     case place => exact .place (Memory.scalarTransition_iff.mpr rfl)
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
@@ -416,6 +424,7 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case commitUnion => exact .commitUnion (unionCommit_iff.mpr rfl)
   case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
   case throwValue => exact .throwValue (throwValue_iff.mpr rfl)
   case endCatch => exact .endCatch (handlerExit_iff.mpr rfl)
@@ -442,6 +451,10 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
+  case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
+  case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
+  case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
+  case commitUnion h => cases unionCommit_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩

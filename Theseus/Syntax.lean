@@ -48,6 +48,8 @@ inductive Expr where
   | initList (info : Info) (items : List Expr)
   | arrayAt (info : Info) (base index : Expr)
   | recordArray (info : Info) (items : List Expr) (fill : Option Expr)
+  /-- Direct lvalue-to-rvalue conversion of a named variant member. -/
+  | unionRead (info : Info) (owner field : String)
   | place (info : Info) (id : String) (value : Int)
   | endInt (info : Info) (id : String)
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
@@ -62,7 +64,7 @@ def Expr.info : Expr → Info
   | .lit i _ | .fpLit i _ | .isConstant i | .specialization i .. | .var i _
   | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
   | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
-  | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
+  | .unionRead i .. | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
   | .member i .. | .construct i .. | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where
@@ -72,6 +74,9 @@ inductive Stmt where
   | decl (param : Param) (init : Expr)
   | uninit (i : Info) (param : Param)
   | arrayDecl (param : Param) (init : Expr)
+  | unionDecl (i : Info) (p : Param) (fields : List Param) (init : Option (String × Expr))
+  /-- A discarded built-in assignment with direct member syntax. -/
+  | unionAssign (i : Info) (owner field : String) (rhs : Expr)
   | constDecl (param : Param) (init : Expr)
   | fieldInit (field : Param) (init : Expr)
   | fieldDefault (i : Info) (field : Param)

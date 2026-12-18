@@ -50,8 +50,30 @@ size rounded up to that alignment and a minimum size of one byte. Comparisons
 within a non-inherited object use the accumulated offsets. See
 [the ABI layout rule](https://itanium-cxx-abi.github.io/cxx-abi/abi.html#class-types)
 and [D7](../DISAGREEMENTS.md#d7--adjacent-scalar-members). No complete
-byte-level object representation is exposed. Non-default alignment, unions,
-bit-fields and overlapping fields are outside this model.
+byte-level object representation is exposed. Non-default alignment, bit-fields and general
+overlapping-field layout are outside this model. Scalar union members
+use a separate shared slot.
+
+## Which union member can be read?
+
+A live automatic union can have no active member, as in `U u;`. The
+[union state](../Theseus/UnionData.lean) records one active declaration at
+most, as required by [[class.union]/2](https://timsong-cpp.github.io/cppwp/n4861/class.union#2).
+A direct read requires that field's lifetime to have started and still
+be current under [[basic.life]/7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#7).
+This excludes reading another `int` at exactly the same location.
+There are no struct variants with a common initial sequence here.
+
+| Checked result | Scope |
+| --- | --- |
+| `defaultUnion_empty`, `UnionData.exclusive` | The initial state of a default-initialized union has no active field. Two successful reads from one state identify the same field and value. |
+| `UnionData.overwrite`, `activate`, `reactivate` | A write to the current member preserves its generation. Starting a new member advances it. Switching away and back advances it twice, even for equal payloads. |
+| `Memory.unionSlot_block`, `UnionSlot.publish_spec`, `commitUnion_spec` | The resolved slot refers to an existing block. The result of a scalar store has the same owner, scope bindings and neighboring blocks. Only the selected field returns a value. |
+| `Examples.unionSwitch42`, `unionInactive`, `unionThrow42` | The kernel derives a successful switch back, a fault for the former member and a read of the surviving member after failed assignment. |
+
+The block owns its variant. Ordinary scope retirement removes both at once.
+There is no extra destructor or allocation for the member. The generic
+store operation has no authority to select a field. See the [regressions](../tests/memory.lean).
 
 ## When does access stop being valid?
 

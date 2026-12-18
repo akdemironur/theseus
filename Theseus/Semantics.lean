@@ -1,5 +1,6 @@
 import Theseus.Exceptions
 import Theseus.CallChains
+import Theseus.Unions
 
 namespace Theseus
 
@@ -142,6 +143,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (uninitialized i x k vs m)
   | arrayDecl : Step p mode (.live (.exec (.arrayDecl x e) :: k) vs m)
       (declareArray p x e k vs m)
+  | unionDecl : UnionDeclaration i x fields init k vs m t →
+      Step p mode (.live (.exec (.unionDecl i x fields init) :: k) vs m) t
+  | unionAssign : UnionPlan i (.named owner) k vs m (some (field, rhs)) t →
+      Step p mode (.live (.exec (.unionAssign i owner field rhs) :: k) vs m) t
   | constDecl : Step p mode (.live (.exec (.constDecl x e) :: k) vs m)
       (.live (.exec (.decl x e) :: .restoreConstant e.info x m :: k) vs m.constantContext)
   | fieldDefault : Step p mode (.live (.exec (.fieldDefault i x) :: k) vs m)
@@ -252,6 +257,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | applyUnary : Step p mode (.live (.unary i op post :: k) vs m)
       (Theseus.applyUnary i op post k vs m)
   | applyBinary : BinaryResult i op rev k m vs t → Step p mode (.live (.binary i op rev :: k) vs m) t
+  | unionRead : UnionLoad i owner field k vs m t →
+      Step p mode (.live (.eval (.unionRead i owner field) :: k) vs m) t
+  | commitUnion : UnionCommit i target k m field vs t →
+      Step p mode (.live (.commitUnion i target field :: k) vs m) t
   | saveCall : SaveCall tree slot todo saved k m vs out →
       Step p mode (.live (.saveCall tree slot todo saved :: k) vs m) out
   | replayCalls : Step p mode (.live (.replayCalls tree order :: k) vs m)

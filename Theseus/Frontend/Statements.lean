@@ -30,6 +30,60 @@ private def hasCall : Nat → Json → Bool
     ["CallExpr", "CXXMemberCallExpr", "CXXConstructExpr", "CXXTemporaryObjectExpr"].contains
       (kind j) || (children j ++ filler j).any (hasCall n)
 
+private def splitCleanup (j : Json) : Json × Bool :=
+  match kind j, children j with
+  | "ExprWithCleanups", [x] => (x, true)
+  | _, _ => (j, false)
+
+/-- The store precedes destruction of full-expression temporaries. Clang
+    can attach that cleanup to the whole assignment or initializer list. -/
+private def unionValue (s : Source) (idx : Index) (f : Param) (x : Json)
+    (cleanup : Bool) : Check Expr := do
+  let e ← fullExpr s idx x false
+  unless e.info.ty == f.ty do s.reject x "union initializer type mismatch"
+  if let .cleanup .. := e then return e
+  return if cleanup then .cleanup e.info e else e
+
+/-- [dcl.init.aggr]/5. Without a default member initializer, empty braces
+    select the first field. Default initialization selects no field at all. -/
+private def unionLocal (s : Source) (idx : Index) (j : Json) (fields : List Param) :
+    Check Stmt := do
+  let p : Param := ⟨str j "id", .record (unionSpelling j), false⟩
+  let i : Info := ⟨p.ty, .prvalue, s.loc j⟩
+  let error := "union requires default or single-field list initialization"
+  let [outer] := children j | s.reject j error
+  let (init, cleanup) := splitCleanup outer
+  match kind init, children init with
+  | "CXXConstructExpr", [] =>
+    unless str j "init" == "call" && !flag init "zeroing" && !cleanup &&
+        str init "constructionKind" == "complete" do s.reject init error
+    return .unionDecl i p fields none
+  | "InitListExpr", xs =>
+    let selected := field init "field"
+    let some f := fields.find? (·.id == str selected "id") | s.reject init error
+    let value ← match xs with
+      | [] => do
+        unless fields.head?.any (·.id == f.id) && !cleanup do s.reject init error
+        pure (Expr.lit ⟨f.ty, .prvalue, s.loc init⟩ 0)
+      | [x] => unionValue s idx f x cleanup
+      | _ => s.reject init error
+    return .unionDecl i p fields (some (f.id, value))
+  | _, _ => s.reject init error
+
+/-- [class.union]/6. Only a direct assignment in discarded statement
+    position may activate a variant. Never give an alias that authority. -/
+private def unionAssignment? (s : Source) (idx : Index) (j : Json) : Check (Option Stmt) := do
+  let (assign, cleanup) := splitCleanup j
+  unless kind assign == "BinaryOperator" && str assign "opcode" == "=" do return none
+  let [lhs, rhs] := children assign | return none
+  let some u ← unionAccess? s idx lhs | return none
+  -- [expr.ass]/7. For a mixed union we cannot establish that an
+  -- overlapping source uses the destination type. Decline all self-uses.
+  if u.mixed && usesDecl u.owner 513 rhs then
+    s.reject rhs "possible overlapping assignment between union members of different types"
+  let e ← unionValue s idx u.member rhs cleanup
+  return some (.unionAssign (← info s idx assign) u.owner u.member.id e)
+
 private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   checkAttributes s j
   if kind j == "TypeAliasDecl" || kind j == "TypedefDecl" then
@@ -38,6 +92,8 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   unless kind j == "VarDecl" do s.reject j "unsupported declaration"
   unless (str j "storageClass").isEmpty && (str j "tls").isEmpty do
     s.reject j "non-automatic local"
+  if let some fields := idx.unions.lookup (unionSpelling j) then
+    return ← unionLocal s idx j fields
   let p ← binding s idx j
   let ordinary := !p.isRef && !flag j "constexpr" && (stdArraySize idx (qual j)).isNone
   if ordinary && (children j).isEmpty then
@@ -172,6 +228,8 @@ def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
       return .block [pre, .loop cond (withScope (← sub body)) next true]
     | _, _ =>
       if (str j "valueCategory").isEmpty then s.reject j "unsupported statement"
+      if !idx.unions.isEmpty then
+        if let some assign ← unionAssignment? s idx j then return assign
       return .eval (← read j)
 
 def parameters (s : Source) (idx : Index) (j : Json) :

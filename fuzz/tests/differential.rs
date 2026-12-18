@@ -1826,3 +1826,73 @@ fn nested_call_orders() {
         },
     ));
 }
+
+#[path = "differential/unions.rs"]
+mod unions;
+
+checked_inputs!(
+    union_domain,
+    union_inputs,
+    union_generator,
+    unions::SHAPES,
+    "union"
+);
+
+#[test]
+fn union_lifetimes() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "reactivate a field",
+        include_str!("../../examples/union.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "throw before activation",
+        include_str!("../../tests/union_throw.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "throw after activation",
+        include_str!("../../tests/union_cleanup.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("union_lifetimes", 64),
+        union_inputs(),
+        |(kind, a, k, flag)| {
+            let (source, result) = unions::unions(kind, a, k, flag);
+            runner.compare_all(&format!("union {kind}"), &source, &[result]);
+        },
+    ));
+}
+
+#[test]
+fn union_diagnostics() {
+    let inactive = "read of inactive union member";
+    let mut cases = vec![
+        (
+            include_str!("../../tests/union_inactive.cpp").to_owned(),
+            inactive,
+        ),
+        (
+            "union U{int x;}; int main(){U u{u.x};return u.x;}".to_owned(),
+            "outside its lifetime",
+        ),
+    ];
+    for body in [
+        "U u; return u.x;",
+        "U u{}; return u.y;",
+        "U u{.y=1}; return u.x;",
+        "U u{1}; u.y=2; u.x=3; return u.y;",
+        "U u{1}; u.y=u.y+1; return u.y;",
+        "U u{1}; U v; v.y=2; return u.y;",
+        "U u{1}; {U u; return u.x;}",
+        "U u{1}; try{u.y=fail();}catch(int n){return u.y;} return 0;",
+    ] {
+        cases.push((
+            format!("union U{{int x;int y;}}; int fail(){{throw 3;}} int main(){{{body}}}"),
+            inactive,
+        ));
+    }
+    check_ub_sources(cases);
+}

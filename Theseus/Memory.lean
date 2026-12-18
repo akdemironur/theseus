@@ -1,4 +1,4 @@
-import Theseus.Syntax
+import Theseus.UnionData
 import Theseus.Float
 import Std.Data.TreeMap
 
@@ -90,6 +90,9 @@ structure Block where
   /-- During explicit scalar array initialization only the first n cells
       have begun their lifetimes. Rows inherit this state when allocated. -/
   scalarPrefix : Option Nat := none
+  /-- A union's overlapping variants share one scalar payload. They have
+      no independently addressable blocks in this fragment. -/
+  variants : Option UnionData := none
   fields : List Member := []
   /-- Parent identity and LP64 byte offset inside that parent. -/
   position : Option (Nat × Nat) := none

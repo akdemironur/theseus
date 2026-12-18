@@ -226,6 +226,38 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info) : Check E
       qual addr == "int *" do s.reject cast targetError
   return .place i (← intTarget s idx x) (← placementValue s init)
 
+structure UnionAccess where
+  owner : String
+  member : Param
+  mixed : Bool
+
+def unionSpelling (j : Json) : String :=
+  let t := qual j
+  if t.startsWith "union " then (t.drop 6).toString else t
+
+/-- A member ID identifies its variant even when two fields have the
+    same type. Restrict the object expression to a direct local name so
+    that looking it up cannot discard a conversion or another effect. -/
+def unionAccess? (s : Source) (idx : Index) (j : Json) : Check (Option UnionAccess) := do
+  unless kind j == "MemberExpr" do return none
+  let id := str j "referencedMemberDecl"
+  let some (name, fields, f) := idx.unions.findSome? (fun (name, fields) =>
+      (fields.find? (·.id == id)).map (fun f => (name, fields, f))) | return none
+  let [base] := children j | s.reject j "missing union member base"
+  let decl := field base "referencedDecl"
+  unless !flag j "isArrow" && kind base == "DeclRefExpr" && kind decl == "VarDecl" &&
+      unionSpelling base == name && unionSpelling decl == name && !(str decl "id").isEmpty &&
+      str j "valueCategory" == "lvalue" do
+    s.reject j "union member requires a direct automatic union local"
+  return some ⟨str decl "id", f, fields.any (·.ty != f.ty)⟩
+
+private def unparen : Nat → Json → Json
+  | 0, j => j
+  | n + 1, j =>
+    match kind j, children j with
+    | "ParenExpr", [x] => unparen n x
+    | _, _ => j
+
 private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Check Expr
   | 0, _, j => s.reject j "expression nesting limit"
   | depth + 1, newArray, j => do
@@ -260,6 +292,10 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
     | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] | "CStyleCastExpr", [x]
     | "CXXReinterpretCastExpr", [x] | "CXXFunctionalCastExpr", [x] =>
       let k := str j "castKind"
+      if k == "LValueToRValue" && !idx.unions.isEmpty then
+        if let some u ← unionAccess? s idx (unparen depth x) then
+          unless i.ty == u.member.ty do s.reject j "union member read type mismatch"
+          return .unionRead i u.owner u.member.id
       if k == "DerivedToBase" || k == "UncheckedDerivedToBase" then
         -- A C-style cast can drop the pointee's const in this implicit
         -- conversion. The enclosing NoOp then sees an unqualified source.
@@ -309,6 +345,8 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
     | "CXXThisExpr", [] =>
       return .cast i "LValueToRValue" (.var {i with cat := .lvalue} "this")
     | "MemberExpr", [x] =>
+      if (← unionAccess? s idx j).isSome then
+        s.reject j "union member requires a direct read or discarded assignment"
       return .member i (← memberBase s j (← sub x)) (str j "referencedMemberDecl")
     | "CXXMemberCallExpr", f :: args =>
       let [x] := children f | s.reject j "expected a direct method call"

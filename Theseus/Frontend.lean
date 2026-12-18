@@ -23,7 +23,9 @@ def translate (s : Source) (ast : Json) : Check Program := do
     | "FunctionDecl" =>
       if let some fn ← readFunction s idx j then funcs := fn :: funcs
     | "CXXRecordDecl" =>
-      if flag j "completeDefinition" then
+      -- makeIndex already checked unions. They never use record layout,
+      -- aggregate tails or the automatically generated special members.
+      if flag j "completeDefinition" && str j "tagUsed" != "union" then
         let (record, methods) ← readRecord s idx j
         records := record :: records
         funcs := methods ++ funcs

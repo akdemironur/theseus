@@ -343,6 +343,43 @@ The frontend excludes `::new (&x) int(x)` and throwing initializers.
 No later defect resolution is assumed. A separate model of stale
 aliases would be necessary before admitting nontransparent replacement.
 
+## What starts the lifetime of a union member?
+
+How can the same storage keep its owner and acquire a different scalar
+member? [BRiCk's union layout discussion](https://skylabsai.github.io/BRiCk/object_layout.html#reasoning-about-the-layout-of-a-union-in-memory)
+separates the selected variant from the storage for the union.
+[Ramananandro's construction model](https://gallium.inria.fr/~tramanan/cxx/)
+also motivates keeping lifetime transitions separate from ownership.
+For the [supported scalar unions](docs/Frontend.md#how-are-union-members-selected)
+the observable state fits in one block. Its owner identity stays fixed.
+[UnionData](Theseus/UnionData.lean) holds at most one field declaration
+ID and integer value, plus a generation for successive member lifetimes.
+Even two fields of identical type have distinct IDs. The machine never
+assigns them adjacent addresses or exposes the underlying bytes.
+
+The owner name is installed before evaluating a list initializer.
+Ordinary default initialization starts no member. With no default member
+initializer, empty braces initialize the first field from an empty list
+under N4861 [[dcl.init.aggr]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#5).
+[UnionPlan](Theseus/Unions.lean) places the commit after the operand and
+before temporary destruction. A direct scalar assignment computes its
+right operand first, resolves the left owner and only then starts a new
+member if necessary. The implicit lifetime start immediately precedes
+the store under [[class.union]/6](https://timsong-cpp.github.io/cppwp/n4861/class.union#6)
+and [[expr.ass]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1).
+The two actions share a transition because no expression can observe a
+point between them in this subset. A [throw before the commit](tests/union_throw.cpp)
+leaves the previous member active. A [throw from cleanup](tests/union_cleanup.cpp)
+observes the completed change.
+
+`UnionData.Read` and `Store` give independent rules for selection and
+replacement. `unionDeclaration_iff`, `unionPlan_iff`, `unionLoad_iff` and
+`unionCommit_iff` connect them to the machine. The lookup primitive is
+shared. Typed scalar operands and absence of escaping designators depend
+on translation. The proof covers neither reinterpretation of bytes nor
+old pointers across a member change. [Memory invariants](docs/Memory.md#which-union-member-can-be-read)
+give the precise statements.
+
 ## When is an automatic array element usable?
 
 [Ramananandro, Dos Reis and Leroy, §3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
