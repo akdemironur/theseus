@@ -41,7 +41,7 @@ private def conversions : IO Unit := do
 
 private def lifetime : IO Unit := do
   let p ← IO.ofExcept (← read "int main(){const int& x=42;return x;}")
-  let [.seq [.decl param (.cast _ "ExtendTemporary" (.extended _ _))], _] ← body p
+  let [.seq [.decl param (.cleanup _ (.extended _ _))], _] ← body p
     | throw (IO.userError "missing materialization and extension")
   expect param.isRef "missing reference binding"
 
@@ -61,6 +61,14 @@ private def resultPlans : IO Unit := do
     | throw (IO.userError "missing reference binding in same-type aggregate result")
   expect (!owner.isRef && owner.ty == i.ty && cast.ty == i.ty && ref.cat == .lvalue)
     "incorrect aggregate result path"
+
+private def selectionPlans : IO Unit := do
+  let p ← IO.ofExcept (← read ("int main(){int x=7;const int& r=" ++
+    "x?static_cast<const int&>(42):x;return r;}"))
+  let [.seq [.decl x _], .seq [.decl r (.cleanup _ (.cond i _ (.cast _ "NoOp" (.extended _ _))
+      (.cast _ "NoOp" (.var _ id))))], _] ← body p
+    | throw (IO.userError "missing branch-local extension")
+  expect (x.id == id && r.isRef && i.cat == .lvalue) "conditional must retain the existing alias"
 
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
@@ -374,6 +382,18 @@ private def objectCases : List (String × Int) := [
 private def resultHolder := "struct D{int* p;~D(){*p=0;}};struct R{const D& d;};"
 
 private def extendedCases : List (String × Int) := [
+  ("int main(){int n=7;const int& x=false?static_cast<const int&>(42):n;n=42;return x;}", 42),
+  ("int main(){int n=7;const int& x=true?static_cast<const int&>(42):n;n=1;return x;}", 42),
+  ("struct B{int* p;~B(){*p=10**p+2;}};struct V:virtual B{V(int* p):B{p}{}~V(){*p=10**p+4;}};" ++
+    "int main(){int n=0;{const B& x=V{&n};if(n)return 1;}return n;}", 42),
+  ("struct D{int* p;~D(){*p=0;}};using A=D[1][1];" ++
+    "int main(){int n=42;const D& x=0[0[A{{{&n}}}]];return n;}", 42),
+  ("struct D{int* p;~D(){++*p;}};using A=D[2];" ++
+    "int main(){int n=0;const D& x=*(A{{&n},{&n}}+1);return n;}", 2),
+  ("struct D{int* p;int i;~D(){*p=42;}};int main(){int n=0;int i=7;" ++
+    "const int& r=true?D{&n,2}.i:i;return n;}", 42),
+  ("struct D{int* p;int i;~D(){*p=42;}};int main(){int n=0;int i=7;" ++
+    "const int& r=true?D{&n,2}.i:static_cast<int&&>(i);return n;}", 0),
   ("struct R{const int& a;};int main(){R x=R{42};return x.a;}", 42),
   ("struct R{const int& a;};struct E{R r;};int main(){E x[1]{{R{42}}};return x[0].r.a;}", 42),
   ("struct R{const int& a;};struct T{const R& r;};int main(){T x=T{R{42}};return x.r.a;}", 42),
@@ -938,6 +958,7 @@ def main : IO Unit := do
   lifetime
   extensionPlans
   resultPlans
+  selectionPlans
   recordMethods
   inheritance
   arrayFields
@@ -964,4 +985,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 28 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 29 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

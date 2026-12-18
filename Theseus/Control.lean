@@ -117,6 +117,7 @@ inductive Instr where
   | destroyMembers (obj : Value)
   | endObject (obj : Value)
   | markExtension (i : Info)
+  | commitReference (i : Info)
   | promote (i : Info)
 
 inductive State where
@@ -355,9 +356,8 @@ def declareOuter (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : S
     their element loop in a separate instruction. -/
 def referenceCode (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
   match e with
-  | .cast i "ExtendTemporary" a =>
-    .live (.eval a :: .promote i :: .bindOuter i x :: .leave :: k) vs m.enter
-  | .cleanup i a => .live (.eval a :: .bindOuter i x :: .leave :: k) vs m.enter
+  | .cleanup i a =>
+    .live (.eval a :: .commitReference i :: .bindOuter i x :: .leave :: k) vs m.enter
   | _ => .live (.eval e :: .bind e.info x :: k) vs m
 
 def arrayType : Ty → Bool

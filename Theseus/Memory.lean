@@ -376,20 +376,36 @@ def markExtension (m : Memory) (obj : Value) : Except Fault Memory := do
 def movesWith (inner : Scope) (root id : Nat) : Bool :=
   id == root || inner.extended.contains id
 
-def cleanupMoves (inner : Scope) (root : Nat) : String × Value → Bool
-  | (_, .loc ⟨id, 0⟩) => movesWith inner root id
+def selectedCleanup (selected : Nat → Bool) : String × Value → Bool
+  | (_, .loc ⟨id, 0⟩) => selected id
   | _ => false
 
-/-- [class.temporary]/6. Commit all completed materializations selected
-    by the declaration together. Partition ownership and destructor
-    obligations separately in their existing reverse completion order. -/
-def promote (m : Memory) (obj : Value) : Except Fault Memory := do
-  let (id, inner, outer, rest) ← m.extensionTarget obj
-  let (owned, localIds) := inner.owned.partition (movesWith inner id)
-  let (moves, stays) := inner.exits.partition (cleanupMoves inner id)
+def cleanupMoves (inner : Scope) (root : Nat) :=
+  selectedCleanup (movesWith inner root)
+
+/-- Stable separation by complete object identity. Ownership and actions
+    each have their own order, which may differ from reservation order. -/
+def moveSelected (m : Memory) (inner outer : Scope) (rest : List Scope)
+    (selected : Nat → Bool) : Memory :=
+  let (owned, localIds) := inner.owned.partition selected
+  let (moves, stays) := inner.exits.partition (selectedCleanup selected)
   let inner' := {inner with owned := localIds, exits := stays, extended := []}
   let outer' := {outer with owned := owned ++ outer.owned, exits := moves ++ outer.exits}
-  return { m with scopes := inner' :: outer' :: rest }
+  {m with scopes := inner' :: outer' :: rest}
+
+/-- A named object always brings its own result storage. -/
+def promote (m : Memory) (obj : Value) : Except Fault Memory := do
+  let (id, inner, outer, rest) ← m.extensionTarget obj
+  return m.moveSelected inner outer rest (movesWith inner id)
+
+/-- A reference can select an existing object or even a call result.
+    Only executed qualifying materializations move, never the borrowed
+    address just because it happens to be the value of the initializer. -/
+def commitMarked (m : Memory) : Except Fault Memory :=
+  match m.scopes with
+  | inner :: outer :: rest =>
+    .ok (m.moveSelected inner outer rest inner.extended.contains)
+  | _ => .error (.unsupported "no enclosing scope")
 
 /-- LP64 sizes and natural alignments for supported scalar fields.
     A reference occupies a pointer slot without creating a referent. -/

@@ -2086,3 +2086,72 @@ fn gcc_prvalue_conditional() {
         &[42],
     );
 }
+
+#[path = "differential/glvalues.rs"]
+mod glvalues;
+
+checked_inputs!(
+    glvalue_domain,
+    glvalue_inputs,
+    glvalue_generator,
+    glvalues::SHAPES,
+    "glvalue"
+);
+
+#[test]
+fn glvalue_lifetimes() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "selected glvalue and existing local",
+        include_str!("../../examples/selected_lifetime.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "discarded and selected comma operands",
+        include_str!("../../tests/glvalue_comma.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "reference to a temporary's base",
+        include_str!("../../tests/glvalue_base.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "reference returned by a call",
+        include_str!("../../tests/glvalue_call.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("glvalue_lifetimes", 64),
+        glvalue_inputs(),
+        |(kind, a, k, pick)| {
+            let (source, result) = glvalues::glvalues(kind, a, k, pick);
+            runner.compare_all(&format!("glvalue {kind}"), &source, &[result]);
+        },
+    ));
+}
+
+#[test]
+#[ignore = "strict GCC reversed subscript lifetime, see D44"]
+fn gcc_reversed_subscript() {
+    Runner::new().compare_all(
+        "reversed subscript of a temporary array",
+        include_str!("../../tests/glvalue_reversed.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC zero offset temporary lifetime, see D45"]
+fn gcc_zero_offset_temporary() {
+    Runner::new().compare_all(
+        "indirection after adding zero to a pointer",
+        include_str!("../../tests/glvalue_zero_offset.cpp"),
+        &[2],
+    );
+}
+
+#[test]
+fn glvalue_diagnostics() {
+    check_ub_sources(glvalues::invalid());
+}

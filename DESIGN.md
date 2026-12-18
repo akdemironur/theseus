@@ -279,6 +279,30 @@ and Clang's type information remain trusted. The annotated expression
 uses the existing marking and promotion rules. A kernel proof runs both
 arms of a conditional in separate inputs.
 
+## What if a reference chooses a local instead of a temporary?
+
+The [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+distinction between a glvalue and an implicit load matters here.
+N4861 [[class.temporary]/6.3–6.8](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.3)
+includes built-in subscripting, non-reference member access, qualifying
+casts, glvalue conditionals and the glvalue right operand of a comma.
+A [selected base](tests/glvalue_base.cpp) keeps the complete derived
+object. A [pointer expression](tests/glvalue_zero_offset.cpp) can yield
+the same address with no extension.
+
+[ReferencePlan](Theseus/Extension.lean) gives separate rules for a
+simple binding and a full-expression scope. The executable
+`referenceCode` schedules evaluation, then commitment of the marks,
+binding and cleanup. The returned glvalue never selects a root for
+transfer. Named object initialization still transfers its destination.
+Both use `moveSelected`. The independent `MarkedPromotion` relation
+classifies each owner and cleanup occurrence. `marked_owners` fixes the
+two resulting subsequences, and `unmarked_unchanged` proves the identity
+case for a valid scope pair. [Kernel examples](Theseus/Examples.lean)
+check a selected temporary, an ordinary alias and a call returning a
+dangling reference. The mapping from Clang nodes to eligible edges
+remains a frontend obligation. See [D43–D45](DISAGREEMENTS.md#d43--a-reference-can-select-an-existing-object).
+
 ## Which subobjects exist at a given point in construction?
 
 [Ramananandro, Dos Reis and Leroy](https://gallium.inria.fr/~tramanan/cxx/)

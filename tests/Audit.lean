@@ -226,3 +226,10 @@ open Theseus
 #print axioms Binding.barrier
 #print axioms Binding.extends_iff
 #print axioms Examples.prvalueSelected
+#print axioms Memory.markedPromotion_iff
+#print axioms Memory.unmarked_unchanged
+#print axioms Memory.marked_owners
+#print axioms commitReference_iff
+#print axioms referencePlan_iff
+#print axioms Examples.selectedReference_live
+#print axioms Examples.selectedReference_expired

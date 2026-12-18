@@ -1468,3 +1468,85 @@ recovering missing lifetime metadata. No native outcome is adopted for it.
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact prvalue_lifetimes prvalue_results_lean_only --nocapture
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact clang_prvalue_result gcc_prvalue_conditional --nocapture
 ```
+
+## D43 · A reference can select an existing object
+
+[The conditional](examples/selected_lifetime.cpp) selects either a local
+object or a temporary through a cast. In the latter case a destructor
+appends 2 after the block has written 4. In the former case the local
+must survive the inner block, so the log is still 4. The example checks
+both branches and returns 42. Theseus at `ab4d3d9` rejected the declaration
+even when the local was selected. GCC 15.2.0 and Clang 22.1.2 returned
+42 on x86-64 Linux. The hand reductions in D43–D45 use no random seed.
+All native observations below repeated at `-O0` and `-O2` with
+`-std=c++20 -pedantic-errors -ffp-contract=off`.
+
+[[expr.cond]/5](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#5)
+preserves a common glvalue category. N4861
+[[class.temporary]/6.6–6.8](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.6)
+permits the qualifying casts, glvalue conditional and right operand of a
+glvalue comma. For a [base reference](tests/glvalue_base.cpp) the
+most-derived object persists under
+[[dcl.init.ref]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#5).
+In a [call returning a reference](tests/glvalue_call.cpp), the argument
+expires at the declaration even though the other branch could extend
+a temporary. Unconditionally promoting the final glvalue would either
+reject the local or keep the call argument alive.
+
+This was missing coverage in translation and the reference rule.
+The machine now transfers only roots marked on the executed path. A
+separate sweep of all 18 generator shapes, two choices and three input
+pairs went from 9 successful programs and 99 exclusions to 108 successful
+programs in both modes. All 432 native observations agreed. The ordinary
+suite includes [a comma control](tests/glvalue_comma.cpp) and keeps
+four expired-alias checks Lean-only.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact glvalue_lifetimes glvalue_diagnostics --nocapture
+```
+
+## D44 · A reversed array subscript followed by member access
+
+In the [one-element reduction](tests/glvalue_reversed.cpp),
+`const int& x = 0[A{{&n, 1}}].i` binds a subobject of a temporary array.
+An element destructor sets `n` to zero. GCC 15.2.0 returned 0. Clang 22.1.2
+and Theseus returned 42. Neither the reference nor its referent is read
+after initialization. The forward form `A{{&n, 1}}[0].i` and a direct
+binding to `0[A{{&n, 1}}]` give 42 everywhere. A two-dimensional
+`D[1][1]` with two reversed subscripts reproduces the split without
+member access.
+
+Either operand can be the array under
+[[expr.sub]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.sub#1).
+The subscript and non-reference member both preserve the path under
+[[class.temporary]/6.3–6.4](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.3).
+The index is constant, so operand sequencing cannot explain the result.
+GCC's intermediate representation runs the destructor before loading
+the counter. This appears to be a GCC conformance defect. The strict
+result stays 42. Across 96 hand probes of reference paths, 39 previous
+exclusions now execute and 13 reversed-subscript variants disagree
+with GCC. All 96 fixed and complete Lean results agree with Clang.
+
+## D45 · Adding zero to an array pointer before indirection
+
+The [two-element reduction](tests/glvalue_zero_offset.cpp) uses
+`const D& x = *(A{{&n}, {&n}} + 0)`. Each destructor increments the
+counter. GCC 15.2.0 returned 0, Clang 22.1.2 and Theseus returned 2.
+Changing only the offset to 1 gives 2 everywhere. The initial unseeded
+boundary sweep found the difference at shape 11, inputs `(0,0,false)`.
+The conventional generator uses the nonzero control. A separate strict
+reproducer keeps the original zero offset.
+
+The result address is in bounds for either offset. Array decay,
+[[expr.add]](https://timsong-cpp.github.io/cppwp/n4861/expr.add)
+and [[expr.unary.op]](https://timsong-cpp.github.io/cppwp/n4861/expr.unary.op)
+do not supply a qualifying path under
+[[class.temporary]/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6).
+Both elements are destroyed at the end of the full-expression.
+The program reads only the counter. This appears to be a GCC conformance
+defect. D44 and D45 keep separate oracles because the former requires
+extension and the latter requires immediate cleanup.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact gcc_reversed_subscript gcc_zero_offset_temporary --nocapture
+```

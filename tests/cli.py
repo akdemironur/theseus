@@ -16,7 +16,8 @@ EXAMPLES = {
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
-    "recursive_lifetime": 42, "prvalue_argument": 42, "argument_conversion": 6, "standard_array": 42, "publication": 42,
+    "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
+    "argument_conversion": 6, "standard_array": 42, "publication": 42,
     "whole_array_equality": 0, "argument_order": 1, "nested_calls": 27, "heap_object": 41, "defaults": 42, "member_addresses": 42,
 }
 
@@ -41,6 +42,14 @@ def main():
     assert mod.stderr.count("rule initUnit\n") == 2
     check("tests/module_linkage/main.cpp", 0, "ok 42", "--module", "tests/module_linkage/m.cppm")
     check("tests/module_array/main.cpp", 0, "ok 42", "--module", "tests/module_array/m.cppm")
+    for name in ["glvalue_base", "glvalue_comma", "glvalue_reversed"]:
+        ref = check(f"tests/{name}.cpp", 0, "ok 42", "--trace")
+        assert ref.stderr.count("rule markExtension\n") == 1
+        assert ref.stderr.count("rule commitReference\n") == 1
+    for name, value in [("glvalue_call", 42), ("glvalue_zero_offset", 2)]:
+        ref = check(f"tests/{name}.cpp", 0, f"ok {value}", "--trace")
+        assert "rule markExtension\n" not in ref.stderr
+        assert ref.stderr.count("rule commitReference\n") == 1
     direct = check("tests/prvalue_result.cpp", 0, "ok 42", "--trace")
     selected = check("tests/prvalue_conditional.cpp", 0, "ok 42", "--trace")
     for trace in (direct.stderr, selected.stderr):
@@ -553,7 +562,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 77 saved regressions, 7 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 82 saved regressions, 7 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

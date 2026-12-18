@@ -41,8 +41,8 @@ constructing and destroying it. The C++20 checks here use N4861
 [[expr.call]](https://timsong-cpp.github.io/cppwp/n4861/expr.call).
 
 The translator keeps full-expression cleanup, materialization and direct
-lifetime extension separate. It accepts a direct extended reference only when
-Clang identifies the owning declaration. Constructor results bound to a local
+lifetime extension separate. An automatic annotation must name the local
+being initialized. Constructor results bound to a local
 and directly extended temporaries transfer to the destination scope. A
 temporary used as an ordinary argument expires after the enclosing full-expression.
 The frontend can insert that boundary even when Clang omits cleanup metadata.
@@ -54,7 +54,7 @@ elements. The same spelling in another scope has a different declaration
 ID. Ordinary materializations remain explicit casts. Only an evaluated
 branch can register a cleanup. See the [mixed argument test](../tests/extended_members.cpp).
 
-For an automatic aggregate result the frontend also follows
+For an automatic aggregate result or a local reference the frontend follows
 [typed initialization paths](../Theseus/Binding.lean). A by-value slot
 continues the result path. A reference slot starts a glvalue path.
 The latter can reach a materialization through a non-reference member
@@ -67,6 +67,15 @@ missing extension. See [D41](../DISAGREEMENTS.md#d41--same-type-aggregate-prvalu
 A conflicting owner or ambiguous class prvalue comma receives a diagnostic.
 Reference-bearing defaults and parenthesized aggregate initialization
 are outside this rule.
+
+A local reference starts in the glvalue context. The two value operands
+of a glvalue conditional can both have a qualifying path. The machine
+executes just one. The left operand of a comma, a condition and a call
+argument receive no such path. A prvalue scalar conditional may require
+a new materialization of the result even when one operand names a member.
+The intervening load ends the path to the member's containing object.
+A derived-to-base conversion preserves a qualifying glvalue. See
+[the examples and reductions](../DISAGREEMENTS.md#d43--a-reference-can-select-an-existing-object).
 
 ## How do member defaults and heap construction change initialization?
 

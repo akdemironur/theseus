@@ -61,7 +61,7 @@ inductive MemberPlan (i : Info) (start : Addr → Ty → Nat → State) :
     before any argument runs. The temporary scope transfers that same
     allocation out before the argument destructors run. -/
 inductive Declaration (x : Param) (k : Code) (vs : Stack) (m : Memory) : Expr → State → Prop where
-  | reference : x.isRef = true → Declaration x k vs m e (referenceCode x e k vs m)
+  | reference : x.isRef = true → ReferencePlan x k vs m e t → Declaration x k vs m e t
   | array : x.isRef = false → arrayType x.ty = true →
       Declaration x k vs m e (.live (.exec (.arrayDecl x e) :: k) vs m)
   | direct : x.isRef = false → arrayType x.ty = false → (∀ i a, e ≠ .cleanup i a) →
@@ -348,6 +348,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.endObject obj :: k) vs m) (.live k vs out)
   | markExtension : Extension i k (Memory.Mark m) vs t →
       Step p mode (.live (.markExtension i :: k) vs m) t
+  | commitReference : Extension i k (fun _ => Memory.MarkedPromotion m) vs t →
+      Step p mode (.live (.commitReference i :: k) vs m) t
   | promote : Extension i k (Memory.Promotion m) vs t →
       Step p mode (.live (.promote i :: k) vs m) t
   | missPublication : mode = .all → MP.Permitted ⟨payload, rel, acq⟩ false out →

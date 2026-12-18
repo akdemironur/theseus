@@ -316,10 +316,10 @@ theorem heapMatrix42 : OutcomeOf heapMatrix (.normal 42) :=
     reference binding keeps both alive beyond the initializer scope. -/
 def arrayTemporary : Program :=
   let arr := {locInfo with ty := Ty.array .int 2}
-  let tmp := Expr.cast arr "MaterializeTemporaryExpr"
+  let tmp := Expr.extended arr
     (.initList {arr with cat := .prvalue} [literal 0, literal 42])
   programWith [
-    .decl ⟨"a", arr.ty, true⟩ (.cast arr "ExtendTemporary" tmp),
+    .decl ⟨"a", arr.ty, true⟩ (.cleanup arr tmp),
     .ret (some (.cast intInfo "LValueToRValue" (.arrayAt locInfo (.var arr "a") (literal 1))))]
 
 set_option maxRecDepth 16384 in
@@ -662,7 +662,7 @@ def recursiveBinding (direct : Bool) : Program :=
     else .call locInfo "id" [.cast locInfo "MaterializeTemporaryExpr" (literal 42)]
   let make := Expr.construct r "{}@aggregate" [field]
   let p := programWith [
-    .decl ⟨"r", r.ty, true⟩ (.cast ref "ExtendTemporary" (.extended ref make)),
+    .decl ⟨"r", r.ty, true⟩ (.cleanup ref (.extended ref make)),
     .ret (some (.cast intInfo "LValueToRValue" (.member locInfo (.var ref "r") "value")))]
     [{ name := "R", fields := [⟨"value", .int, true⟩] }]
   {p with funcs := id :: p.funcs}
@@ -693,5 +693,32 @@ theorem prvalueSelected :
     OutcomeOf (prvalueResult 1) (.normal 42) ∧ OutcomeOf (prvalueResult 0) (.normal 7) :=
   ⟨initial_sound (fuel := 128) (by decide +kernel),
    initial_sound (fuel := 128) (by decide +kernel)⟩
+
+/-- The same reference declarator may select an existing lvalue, a
+    lifetime-extended temporary or an ordinary argument returned by alias.
+    The last path has no marks even though the initializer owns storage. -/
+def selectedReference (choice : Int) : Program :=
+  let id : Func := ⟨"id", [⟨"x", .int, true⟩], .int, .ret (some (var "x")), false⟩
+  let argument := Expr.cast locInfo "MaterializeTemporaryExpr" (literal 9)
+  let existing := Expr.cond locInfo (literal choice) (var "local")
+    (.call locInfo "id" [argument])
+  let select := Expr.cond locInfo (.binary intInfo "==" (literal choice) (literal 2))
+    (.extended locInfo (literal 42)) existing
+  let p := programWith [
+    .decl ⟨"local", .int, false⟩ (literal 7),
+    .decl ⟨"ref", .int, true⟩ (.cleanup locInfo select),
+    .ret (some (read "ref"))]
+  {p with funcs := id :: p.funcs}
+
+set_option maxRecDepth 16384 in
+theorem selectedReference_live :
+    OutcomeOf (selectedReference 2) (.normal 42) ∧ OutcomeOf (selectedReference 1) (.normal 7) :=
+  ⟨initial_sound (fuel := 128) (by decide +kernel),
+   initial_sound (fuel := 128) (by decide +kernel)⟩
+
+set_option maxRecDepth 16384 in
+theorem selectedReference_expired : OutcomeOf (selectedReference 0)
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 128) (by decide +kernel)
 
 end Theseus.Examples

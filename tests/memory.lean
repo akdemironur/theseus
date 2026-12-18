@@ -1126,3 +1126,57 @@ namespace MemoryTests
   m.promote (.loc {a with index := 1}))
 
 end MemoryTests
+
+namespace MemoryTests
+
+-- The final glvalue can be a pre-existing object. With no selected
+-- materialization, even a completed object stays in the initializer.
+#guard expect true (fixture fun m obj external => do
+  let m := m.onExit "local" obj
+  let out ← m.commitMarked
+  return out.actions == [("local", obj)] && out.leave.actions.isEmpty &&
+    ub (out.leave.address obj) && (← out.leave.load external) == .num 7)
+
+-- Selection order and duplicate marks cannot reorder or duplicate
+-- cleanup. The caller already owns a live object and its destructor.
+#guard expect true (do
+  let (m, .loc old) ← base.record [] | throw (.unsupported "missing old object")
+  let (m, .loc first) ← (m.onExit "old" (.loc old)).enter.record []
+    | throw (.unsupported "missing first object")
+  let (m, .loc localObj) ← (m.onExit "first" (.loc first)).record []
+    | throw (.unsupported "missing local object")
+  let (m, .loc last) ← (m.onExit "local" (.loc localObj)).record []
+    | throw (.unsupported "missing last object")
+  let m ← (m.onExit "last" (.loc last)).markExtension (.loc last)
+  let m ← (← m.markExtension (.loc last)).markExtension (.loc first)
+  let out ← m.commitMarked
+  let [inner, outer] := out.scopes | throw (.unsupported "wrong scope count")
+  let again ← out.commitMarked
+  return inner.owned == [localObj.block] && inner.extended.isEmpty &&
+    outer.owned == [last.block, first.block, old.block] &&
+    again.actions == [("local", .loc localObj)] &&
+    again.leave.actions == [("last", .loc last), ("first", .loc first), ("old", .loc old)] &&
+    ub (again.leave.address (.loc localObj)) && ub (again.leave.leave.address (.loc first)))
+
+-- A nested commit adds ownership to the enclosing scope but never
+-- joins the list of marks already waiting there for a later commit.
+#guard expect true (do
+  let (m, outer) ← base.enter.materialize .int (.num 40)
+  let (m, inner) ← (← m.markExtension outer).enter.materialize .int (.num 2)
+  let m := (← (← m.markExtension inner).commitMarked).leave
+  let out := (← m.commitMarked).leave
+  return (← m.load inner) == .num 2 && (← out.load outer) == .num 40 &&
+    ub (out.load inner) && ub (out.leave.load outer))
+
+-- A subobject mark selects the whole object. No result location is
+-- required by the commit, including when a different glvalue escapes.
+#guard expect true (fixture fun m obj external => do
+  let cell ← m.member obj owned.id
+  let out := (← (← (m.onExit "owner" obj).markExtension cell).commitMarked).leave
+  return out.actions == [("owner", obj)] && (← out.load cell) == .num 9 &&
+    (← out.load external) == .num 7 && ub (out.leave.load cell))
+
+#guard unsupported base.commitMarked
+#guard unsupported ({base with scopes := []} : Memory).commitMarked
+
+end MemoryTests

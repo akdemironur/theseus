@@ -24,6 +24,8 @@ lake build
 .lake/build/bin/theseus examples/replacement.cpp  # ok 42
 .lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
+.lake/build/bin/theseus examples/recursive_lifetime.cpp # ok 42
+.lake/build/bin/theseus examples/selected_lifetime.cpp  # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
 .lake/build/bin/theseus examples/record_array.cpp # ok 42
@@ -61,7 +63,8 @@ The default input is one translation unit with parameterless `int main()`.
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, [transparent scalar replacement](examples/replacement.cpp),
-[union member changes](examples/union.cpp), classes, temporaries, copy and move constructors, RAII, record
+[union member changes](examples/union.cpp), [temporary lifetime extension](examples/selected_lifetime.cpp),
+classes, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
 [dynamic rows](examples/heap_matrix.cpp), [array-valued members](examples/member_array.cpp),
 [row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp),
@@ -157,10 +160,10 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all sixteen checks with
+and a fixed reproducer keep the original flags. Run all eighteen checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
@@ -169,8 +172,10 @@ give deterministic replay commands for the two cleanup discrepancies.
 [Recursive lifetime extension](examples/recursive_lifetime.cpp) has two
 more strict controls for [named destruction order and array failure](DISAGREEMENTS.md#d39--destruction-order-of-a-named-aggregate-and-its-referent).
 [Explicit and conditional aggregate results](DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime)
-give opposite compiler disagreements. The passing suite lists the strict checks as ignored. Strict tests keep the
-language-required results. The GCC lifetime campaign can agree by chance
+give opposite compiler disagreements. [D44 and D45](DISAGREEMENTS.md#d44--a-reversed-array-subscript-followed-by-member-access)
+compare subscripting a temporary array with pointer arithmetic and
+indirection. The passing suite lists the strict checks as ignored.
+Strict tests keep the language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.
 The row cleanup campaign can expose an abnormal exit in GCC's optimized
 binary. The [minimal example](tests/standalone_unwind.cpp) isolates the

@@ -172,6 +172,15 @@ the destination in a single pass over each list. Repeated marks cannot
 duplicate an action. Unmarked argument temporaries remain behind.
 The [proofs](../Theseus/Extension.lean) describe both lists exactly.
 
+A reference declaration has no result storage of its own. Its
+`commitReference` instruction uses only the marks left by evaluation.
+If a [conditional selects a local](../examples/selected_lifetime.cpp),
+the returned address already belongs to a different scope. If a
+[call returns an argument](../tests/glvalue_call.cpp), the address can
+belong to the initializer itself. Neither address grants ownership.
+With no marks the memory is unchanged. A later `bindOuter` records the
+alias, then `leave` ends the remaining full-expression temporaries.
+
 The model tracks the active construction branch for method calls.
 [[class.base.init]/16](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#16)
 requires the base initializers to have completed before a member call
@@ -476,6 +485,8 @@ The latter checks 199 concrete cases. The full axiom audit in
 | `Memory.finish_owner_released` | Releasing the owner leaves a tombstone at the owner's identity and rejects indirection. |
 | `Memory.endRecord_ended` | Retiring a non-null, in-bounds object leaves its block in the ended phase. |
 | `Memory.retire_preserves_tombstone` | Recursive retirement preserves all existing tombstones, even for arbitrary graphs. |
+| `Memory.mark_preserves_cleanup`, `Memory.promote_spec` | Marking preserves pending cleanup. Named promotion moves the result and the selected temporaries without changing the blocks. |
+| `Memory.unmarked_unchanged`, `Memory.marked_owners` | A reference initializer with no marks changes no storage or scope during transfer. Otherwise exactly the marked owners and actions move in order. |
 | `Memory.reference_alias` | A successful reference binding leaves all blocks unchanged and lookup recovers the same location. |
 | `Memory.load_write` | A successful write of an initialized value can be read back at that location. |
 | `Memory.pointer_roundtrip` | After a successful pointer-to-integer conversion, decoding in the same memory recovers the pointer. |

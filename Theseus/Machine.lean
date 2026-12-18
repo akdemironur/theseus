@@ -198,6 +198,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)
   | .endObject obj => ("endObject", .live k vs (m.finishDestruction obj))
   | .markExtension i => ("markExtension", extendScope i k m.markExtension vs)
+  | .commitReference i => ("commitReference", extendScope i k (fun _ => m.commitMarked) vs)
   | .promote i => ("promote", promoteObject i k vs m)
 
 def step (p : Program) : State → Option Transition
@@ -273,14 +274,14 @@ theorem declaration_iff :
   constructor
   · intro h
     cases h with
-    | reference hr => simp [startLocal, hr]
+    | reference hr h => simpa [startLocal, hr] using referencePlan_iff.mp h
     | array hr ha => simp [startLocal, hr, ha]
     | temporary hr ha h | tempFailure hr ha h => simp [startLocal, hr, ha, h]
     | direct hr ha hn h | failure hr ha hn h =>
       cases e <;> first | exact False.elim (hn _ _ rfl) | simp [startLocal, hr, ha, h]
   · rintro rfl
     cases hr : x.isRef
-    case true => simp only [startLocal, hr, ite_true]; exact .reference hr
+    case true => simp only [startLocal, hr, ite_true]; exact .reference hr (referencePlan_iff.mpr rfl)
     cases ha : arrayType x.ty
     case true => simp only [startLocal, hr, ha, Bool.false_eq_true, ite_false, ite_true]; exact .array hr ha
     simp only [startLocal, hr, ha, Bool.false_eq_true, ite_false]
@@ -428,6 +429,7 @@ private theorem dispatch_sound :
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
   case markExtension => exact .markExtension (markExtension_iff.mpr rfl)
+  case commitReference => exact .commitReference (commitReference_iff.mpr rfl)
   case promote => exact .promote (promoteObject_iff.mpr rfl)
   case commitUnion => exact .commitUnion (unionCommit_iff.mpr rfl)
   case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
@@ -460,6 +462,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
   case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
   case markExtension h => cases markExtension_iff.mp h; exact ⟨_, rfl⟩
+  case commitReference h => cases commitReference_iff.mp h; exact ⟨_, rfl⟩
   case promote h => cases promoteObject_iff.mp h; exact ⟨_, rfl⟩
   case commitUnion h => cases unionCommit_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩

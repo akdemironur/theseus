@@ -3,27 +3,6 @@ import Theseus.Frontend.Publication
 namespace Theseus.Frontend
 open Lean (Json)
 
-/-- Follow direct binding, non-static member access and built-in subscripting
-    of an array. Clang must identify the exact declaration extending the
-    lifetime of the complete temporary, even through those subobject paths. -/
-private def extendsTemporary (id : String) : Nat → Json → Bool
-  | 0, _ => false
-  | n + 1, j =>
-    match kind j, children j with
-    | "MaterializeTemporaryExpr", [_] =>
-      str j "storageDuration" == "automatic" && str (field j "extendingDecl") "id" == id
-    | "ExprWithCleanups", [x] | "ParenExpr", [x] => extendsTemporary id n x
-    | "MemberExpr", [x] => !flag j "isArrow" && extendsTemporary id n x
-    | "ArraySubscriptExpr", [a,b] =>
-      [a,b].any fun operand =>
-        match kind operand, children operand with
-        | "ImplicitCastExpr", [x] =>
-          str operand "castKind" == "ArrayToPointerDecay" && extendsTemporary id n x
-        | _, _ => false
-    | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] =>
-      str j "castKind" == "NoOp" && extendsTemporary id n x
-    | _, _ => false
-
 private def hasCall : Nat → Json → Bool
   | 0, _ => true
   | n + 1, j =>
@@ -130,10 +109,10 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   -- The JSON does not label the result of a trial on the VarDecl itself.
   if (constInt || p.isRef) && idx.testsConstant && hasCall 512 init then
     s.reject j "ambiguous trial constant evaluation of local initializer"
-  if p.isRef && extendsTemporary p.id 512 init then
-    let e ← fullExpr s {idx with extending := some p.id} init false (some .reference)
-    let inner := match e with | .cleanup _ x => x | x => x
-    return .decl p (.cast e.info "ExtendTemporary" inner)
+  if p.isRef then
+    -- [class.temporary]/6.7–8. One arm may be an existing glvalue.
+    -- Only an evaluated materialization can mark storage for transfer.
+    return .decl p (← fullExpr s {idx with extending := some p.id} init false (some .reference))
   let direct := match p.ty with | .record _ => !p.isRef | _ => false
   let e ← fullExpr s idx init direct site
   if direct && selfRef then
