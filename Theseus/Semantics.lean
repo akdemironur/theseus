@@ -90,6 +90,29 @@ inductive Initialization (i : Info) (x : Param) (a : Addr) (k : Code) (m : Memor
         (checked i (.error (.unsupported "initializer did not construct the named result object")))
   | empty : Initialization i x a k m [] (checked i (.error (.unsupported "empty operand stack")))
 
+/-- [class.cdtor]/3. The shape of an upcast and its legality at this
+    particular time are separate. The final target need not have started. -/
+inductive BaseConversion (p : Program) (i : Info) (path : BasePath) (k : Code) (m : Memory) :
+    Stack → State → Prop where
+  | ok : m.baseCast path v = .ok target →
+      (∀ route, RequiredBase p m v path route → ActiveBase m v route) →
+      BaseConversion p i path k m (v :: vs) (.live k (target :: vs) m)
+  | inactive : m.baseCast path v = .ok target →
+      RequiredBase p m v path route → ¬ ActiveBase m v route →
+      BaseConversion p i path k m (v :: vs)
+        (checked i (.error (.ub "base conversion through an object outside its lifetime")))
+  | failure : m.baseCast path v = .error f →
+      BaseConversion p i path k m (v :: vs) (checked i (.error f))
+  | empty : BaseConversion p i path k m [] (checked i (.error (.unsupported "empty operand stack")))
+
+theorem BaseConversion.null (p : Program) (i : Info) (path : BasePath) (k : Code)
+    (m : Memory) (vs : Stack) :
+    BaseConversion p i path k m (.ptr .null :: vs) (.live k (.ptr .null :: vs) m) := by
+  refine .ok (Memory.baseCast_null m path) ?_
+  intro route hr
+  cases hr with
+  | via _ hc _ => contradiction
+
 /-- The leftmost instruction is active. The remaining instructions are its
     continuation. The final rules add permitted alternatives. -/
 inductive Step (p : Program) (mode : Policy) : State → State → Prop where
@@ -214,8 +237,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | applyBinary : BinaryResult i op rev k m vs t → Step p mode (.live (.binary i op rev :: k) vs m) t
   | replayCalls : Step p mode (.live (.replayCalls tree order :: k) vs m)
       (.live (tree.replay (gather order vs).1 ++ k) (gather order vs).2 m)
-  | convertBase : Step p mode (.live (.baseCast i path :: k) vs m)
-      (Theseus.convertBase i path k vs m)
+  | convertBase : BaseConversion p i path k m vs t →
+      Step p mode (.live (.baseCast i path :: k) vs m) t
   | baseInit : Step p mode (.live (.baseInit x e :: k) vs m) (initializeBase x e k vs m)
   | virtualCall : isVirtual f = true → Step p mode (.live (.invoke i f order :: k) vs m)
       (invokeVirtual p i f order k vs m)

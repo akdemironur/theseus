@@ -112,3 +112,9 @@ open Theseus
 #print axioms Examples.shadowedInitializerUB
 #print axioms Examples.scalarCleanup42
 #print axioms Examples.nestedDestination42
+#print axioms supportingRoutes_iff
+#print axioms baseRequirements_iff
+#print axioms activeBase_iff
+#print axioms BaseConversion.null
+#print axioms baseConversion_iff
+#print axioms Examples.baseSelf42

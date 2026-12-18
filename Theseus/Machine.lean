@@ -126,7 +126,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .replayCalls tree order =>
     let (values, rest) := gather order vs
     ("replayCalls", .live (tree.replay values ++ k) rest m)
-  | .baseCast i path => ("convertBase", convertBase i path k vs m)
+  | .baseCast i path => ("convertBase", convertBase p i path k vs m)
   | .baseInit x e => ("baseInit", initializeBase x e k vs m)
   | .invoke i name order =>
     if isVirtual name then ("virtualCall", invokeVirtual p i name order k vs m)
@@ -311,6 +311,41 @@ theorem initialization_iff :
         | error => exact .failure ht h
         | ok => exact .scalar ht h
 
+theorem baseConversion_iff :
+    BaseConversion p i path k m vs t ↔ convertBase p i path k vs m = t := by
+  constructor
+  · intro h
+    cases h with
+    | empty => rfl
+    | failure he => simp [convertBase, he]
+    | ok he ha =>
+      simp only [convertBase, he]
+      split
+      · rfl
+      · rename_i hn
+        exact (hn (List.all_eq_true.mpr fun route hr => activeBase_iff.mpr (ha route (baseRequirements_iff.mp hr)))).elim
+    | inactive he hr hn =>
+      simp only [convertBase, he]
+      split
+      · rename_i ha
+        exact (hn (activeBase_iff.mp (List.all_eq_true.mp ha _ (baseRequirements_iff.mpr hr)))).elim
+      · rfl
+  · rintro rfl
+    cases vs with
+    | nil => exact .empty
+    | cons v vs =>
+      cases he : m.baseCast path v with
+      | error => simp only [convertBase, he]; exact .failure he
+      | ok target =>
+        simp only [convertBase, he]
+        split
+        · rename_i ha
+          exact .ok he fun route hr => activeBase_iff.mp (List.all_eq_true.mp ha route (baseRequirements_iff.mpr hr))
+        · rename_i hn
+          simp only [List.all_eq_true, activeBase_iff, Classical.not_forall] at hn
+          obtain ⟨_, hr, hf⟩ := hn
+          exact .inactive he (baseRequirements_iff.mp hr) hf
+
 private theorem dispatch_sound :
     Step p mode (.live (cmd :: k) vs m) (dispatch p cmd k vs m).2 := by
   cases cmd
@@ -348,6 +383,7 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case baseCast => exact .convertBase (baseConversion_iff.mpr rfl)
   case initLocal => exact .initLocal (initialization_iff.mpr rfl)
   case evalField => exact .evalField (fieldPlan_iff.mpr rfl)
   case recordMember => exact .recordMember (memberPlan_iff.mpr rfl)
@@ -370,6 +406,7 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
+  case convertBase hi => cases baseConversion_iff.mp hi; exact ⟨_, rfl⟩
   case initLocal hi => cases initialization_iff.mp hi; exact ⟨_, rfl⟩
   case binary hp => cases plan_iff.mp hp; exact ⟨_, rfl⟩
   case publish h => cases MP.eval_complete h; exact ⟨_, rfl⟩

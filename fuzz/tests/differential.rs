@@ -1512,3 +1512,21 @@ fn clang_default_member_cleanup_array() {
         },
     ));
 }
+
+#[path = "differential/base_phases.rs"]
+mod base_phases;
+
+program_property!(
+    base_phase_domain,
+    base_phase_inputs,
+    base_phase_generator,
+    base_initialization_phases,
+    base_phases::SHAPES,
+    base_phases::base_phase,
+    "base initialization phase"
+);
+
+#[test]
+fn base_phase_diagnostics() {
+    check_ub_sources(base_phases::invalid());
+}

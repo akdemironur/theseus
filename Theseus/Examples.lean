@@ -406,4 +406,32 @@ set_option maxRecDepth 16384 in
 theorem nestedDestination42 : OutcomeOf nestedDestination (.normal 42) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
+/-- A derived-to-base conversion supplies the address of the destination
+    as an argument to that base's own constructor. -/
+def baseSelf : Program :=
+  let b := objInfo "B"
+  let d := objInfo "D"
+  let ptr := fun (c : Info) => {c with ty := Ty.ptr c.ty}
+  let pointer := fun (c : Info) (x : String) =>
+    Expr.cast (ptr c) "LValueToRValue" (.var {ptr c with cat := .lvalue} x)
+  let field : Param := ⟨"base:B", b.ty, false⟩
+  let n : Param := ⟨"n", .int, false⟩
+  let eq := Expr.binary {intInfo with ty := .bool} "==" (pointer b "p") (pointer b "this")
+  let base : Func := ⟨"B", [⟨"this", (ptr b).ty, false⟩, ⟨"p", (ptr b).ty, false⟩],
+    .void, .fieldInit n (.cond intInfo eq (literal 42) (literal 1)), false⟩
+  let arg := Expr.baseCast (ptr b) [("B", false)] (pointer d "this")
+  let derived : Func := ⟨"D", [⟨"this", (ptr d).ty, false⟩], .void,
+    .fieldInit field (.construct b "B" [arg]), false⟩
+  let obj := Expr.var {d with cat := .lvalue} "obj"
+  let sub := Expr.baseCast {b with cat := .lvalue} [("B", false)] obj
+  let body := programWith [
+    .decl ⟨"obj", d.ty, false⟩ (.construct d "D" []),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo sub "n")))] [
+      { name := "B", fields := [n] }, { name := "D", fields := [field] }]
+  { body with funcs := base :: derived :: body.funcs }
+
+set_option maxRecDepth 16384 in
+theorem baseSelf42 : OutcomeOf baseSelf (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
 end Theseus.Examples

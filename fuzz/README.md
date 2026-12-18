@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 23 tests covering 25 named generators. Each
+The first Rust command runs 24 tests covering 26 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 25 macro-generated tests used by
+`check_shrinker`. The second runs the 26 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,384 generated programs and 20 fixed cases,
-for 1,404 defined cases and 5,616 native executions. It also checks 91 separate
+A clean default run checks 1,448 generated programs and 20 fixed cases,
+for 1,468 defined cases and 5,872 native executions. It also checks 99 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 83 ordinary Rust
-tests and 36 ignored tests, including the 25 macro checks above.
+and the explicitly invoked compiler reproductions. There are 86 ordinary Rust
+tests and 37 ignored tests, including the 26 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -108,6 +108,8 @@ tests and 36 ignored tests, including the 25 macro checks above.
 | `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
+| `base_initialization_phases` | 64 | Pointer and reference conversions to direct, indirect and shared bases during construction, unwinding and destruction |
+| `base_phase_diagnostics` | 8 fixed | Lean-only conversions before the owner or a required base starts construction, or after a sibling finishes destruction |
 | `virtual_dispatch` | 64 | Final overriders, hidden and qualified calls, construction and destruction phases, virtual deletion |
 | `dispatch_diagnostics` | 2 fixed | Lean-only calls through expired base pointers and references |
 | `floating_point` | 64 | Binary32 and binary64 arithmetic, exact representations, conversions, signed zero and quiet NaN comparisons |
@@ -248,6 +250,17 @@ qualification [class.virtual]. Each constructor and destructor in a chain of
 three classes makes a virtual call, either directly or through an inherited
 helper [class.cdtor]. A separate test deletes a derived object through a
 virtual base-class destructor [expr.delete].
+
+The [base conversion cases](tests/differential/base_phases.rs) check
+[N4861 \[class.cdtor\]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3).
+A derived constructor can pass a direct base's address to that base's own
+constructor. For a shared virtual base, a conversion from the complete
+object requires every intervening branch to have started construction and
+none to have finished destruction. A conversion through an explicitly
+selected branch needs only that branch's path. The test keeps a saved
+address, checks its identity and observes a later mutation. D32 in
+[the log](../DISAGREEMENTS.md) includes reduced examples for both
+the legal and premature conversions.
 
 The [floating-point cases](tests/differential/language.rs) assume the target's
 IEEE 754 binary32 and binary64 formats with round-to-nearest, ties-to-even

@@ -1051,3 +1051,72 @@ of the scope's cleanup order. Both reductions and the original call
 through a reference parameter now return 42 in Theseus. The lifetime
 issue in these cases is resolved. The compiler disagreement for the
 default member initializer in the original call remains covered by D28.
+
+## D32 · A base conversion needs both storage identity and a valid path
+
+These two hand-written reductions used the declaration-time lifetime
+extension recorded in `1d139eb`. The initial probes had no seed.
+
+```cpp
+struct B { int n; B(B* p) : n(p == this ? 42 : 1) {} };
+struct D : B { D() : B(this) {} };
+int main() { D d; return d.n; }
+```
+
+Theseus reported `use of uninitialized member` while converting
+`D*` to `B*`. GCC 15.2.0 and Clang 22.1.2 returned 42 at both
+`-O0` and `-O2` with `-std=c++20 -pedantic-errors -ffp-contract=off`.
+A reference conversion, a second direct base and a direct virtual
+base gave the same disagreement. The constructor of `D` has started.
+The conversion designates storage for `B` without reading a field or
+calling a member function. The comparison uses only pointer identity.
+
+The [generated property](fuzz/tests/differential/base_phases.rs)
+reproduced the first failure at `EPHYRA_REPLAY=20261218:0`.
+It shrank the direct virtual case `(2, 55, 0, false)` to
+`(0, 0, 0, false)`. This version saves the pointer, checks it after
+construction and adds one to a field set to zero. All four native
+runs returned 1. Theseus rejected the conversion again.
+
+```cpp
+struct V {};
+struct Left : virtual V {};
+struct Right : virtual V { Right(V*) {} };
+struct D : Left, Right { D() : Right(this) {} };
+int main() { D d; }
+```
+
+Here Theseus returned `ok 0`. The conversion to the shared `V` takes
+place before `Right` begins construction. A second regression performs
+the same conversion in the destructor of `Left`, after the destructor
+of `Right` finishes. It also returned `ok 0`. These are undefined
+behavior probes. Neither ran natively.
+
+N4861 [[class.cdtor]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3)
+requires construction to have started, and destruction still to be
+incomplete, for the source and every base on the way to the target
+that derives from that target. For the first reduction only `D` must
+have started. For the second that set includes both `Left` and
+`Right`. Selecting the completed `Left` branch first makes a
+[different conversion](tests/inplace_base_branch.cpp) legal. The
+[constructor](tests/inplace_base_joint.cpp) and
+[destructor](tests/inplace_base_teardown.cpp) of `Right` also test
+the period when both branches qualify.
+
+Both failures are interpreter defects. The trace shows the intended
+base cast. The old store provided a direct base's identity only after
+its successful initialization and followed a virtual edge straight
+to the shared object without checking the other paths. The
+[CLI regressions](tests/cli.py) separate conversion from member
+access, include a [throwing derived constructor](tests/inplace_base_throw.cpp)
+and check the [early](tests/inplace_base_cross.cpp) and
+[late](tests/inplace_base_expired.cpp) virtual conversions independently.
+
+The store now reserves each base with its parent. The
+[conversion rule](Theseus/Semantics.lean) also checks the intermediate
+subobjects of the static source on every path to a shared target.
+The [kernel example](Theseus/Examples.lean) proves the first result is
+42. The early and late shared conversions now both produce lifetime
+diagnostics, and the generated replay agrees with the four native runs.
+This leaves a separate question about storage left behind by an already
+destroyed target, as opposed to a destroyed intermediate.

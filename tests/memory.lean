@@ -396,12 +396,13 @@ private def edge (name : String) (shared : Bool := false) : Param :=
   ⟨(if shared then "virtual:" else "base:") ++ name, .record name, false⟩
 
 private def makeBase (m : Memory) (parent : Value) (owner : Record)
-    (records : List Record) : Except Fault (Memory × Value) :=
-  m.record owner.fields (some (.record owner.name)) records none (some parent)
+    (records : List Record) (shared : Bool := false) : Except Fault (Memory × Value) := do
+  let a ← slot m parent (edge owner.name shared)
+  m.record owner.fields (some (.record owner.name)) records none (some parent) (slot := some a)
 
 private def attachBase (m : Memory) (parent : Value) (owner : Record)
     (records : List Record) (shared : Bool := false) : Except Fault (Memory × Value) := do
-  let (m, subobject) ← makeBase m parent owner records
+  let (m, subobject) ← makeBase m parent owner records shared
   let m ← m.defaultMember (← slot m subobject owned) owned.ty
   let m := m.onExit owner.name subobject
   return (← m.initField parent (edge owner.name shared) subobject, subobject)
@@ -472,7 +473,20 @@ private def diamond (leftVirtual rightVirtual : Bool)
   return (← m.mostDerived inner) == inner && !(← m.isBaseSubobject inner))
 #guard ub (do
   let (m, d) ← base.record [edge "Leaf"] (some (.record "D")) classes
-  m.baseCast [("Leaf", false)] d)
+  m.member (← m.baseCast [("Leaf", false)] d) owned.id)
+#guard expect true (do
+  let (m, d) ← base.record [edge "Leaf"] (some (.record "D")) classes
+  let before ← m.baseCast [("Leaf", false)] (← m.address d)
+  let (m, b) ← attachBase m d leaf classes
+  return before == (← m.address b) && (← m.deref before) == b)
+#guard expect true (do
+  let (m, d) ← base.record [edge "Leaf" true] (some (.record "D")) classes
+  let .loc a ← m.baseCast [("Leaf", true)] d | throw (.unsupported "expected a base")
+  return m.phaseAt a.block == some .reserved && m.memberActions d == [] &&
+    (m.endRecord d).phaseAt a.block == some .ended)
+#guard ub (do
+  let (m, d) ← base.record [edge "Leaf"] (some (.record "D")) classes
+  m.checkCall d)
 
 end MemoryTests
 

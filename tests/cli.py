@@ -120,6 +120,16 @@ def main():
         assert failed.stderr.count("rule initLocal\n") == 1  # only the counter
         assert failed.stderr.count("rule throwValue\n") == 1
         assert failed.stderr.count("rule catchException\n") == 1
+    check("tests/inplace_base_active.cpp", 0, "ok 42")
+    check("tests/inplace_base_branch.cpp", 0, "ok 42")
+    check("tests/inplace_base_joint.cpp", 0, "ok 42")
+    check("tests/inplace_base_teardown.cpp", 0, "ok 42")
+    check("tests/inplace_base_cross.cpp", 3, "outside its lifetime")
+    check("tests/inplace_base_expired.cpp", 3, "outside its lifetime")
+    base = check("tests/inplace_base_throw.cpp", 0, "ok 42", "--trace")
+    # Only the base completes, so only its destructor adds to the counter.
+    assert base.stderr.count("rule register\n") == 1
+    assert base.stderr.count("rule catchException\n") == 1
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -332,6 +342,23 @@ def main():
          3, "member call before base initialization"),
         ("struct B{B(int){}};struct D:B{int n;int f(){return 42;}D():B(0),n(f()){}};"
          "int main(){D d;return d.n;}", 0, "ok 42"),
+        # D32. The source's constructor has started. A direct base's address
+        # is available before its initializer, but its fields cannot be read.
+        ("struct B{int n;B(B* p):n(p==this?42:1){}};"
+         "struct D:B{D():B(this){}};int main(){D d;return d.n;}", 0, "ok 42"),
+        ("struct B{int n;B(B& p,int v):n(&p==this?v:1){}};"
+         "struct D:B{D():B(*this,42){}};int main(){D d;return d.n;}", 0, "ok 42"),
+        ("struct B{int n;B(B* p):n(p==this?42:1){}};"
+         "struct D:virtual B{D():B(this){}};int main(){D d;return d.n;}", 0, "ok 42"),
+        ("struct A{int a;A():a(0){}};struct B{int n;B(B* p):n(p==this?42:1){}};"
+         "struct D:A,B{D():A(),B(this){}};int main(){D d;return d.n;}", 0, "ok 42"),
+        ("struct B;struct A{B* p;A(B* q):p(q){}};struct B{int n;B():n(42){}};"
+         "struct D:A,B{D():A(this),B(){}};int main(){D d;return d.p->n;}", 0, "ok 42"),
+        ("struct B{int n;B(int v):n(v){}};int read(B* p){return p->n;}"
+         "struct D:B{D():B(read(this)){}};int main(){D d;return d.n;}",
+         3, "outside its lifetime"),
+        ("struct V{};struct B:V{B(V*){}};struct D:B{D():B(this){}};int main(){D d;}",
+         3, "outside its lifetime"),
         # D29. The omitted gap member has already been default-initialized
         # when a is initialized. The later member b is still pending.
         ("struct C{int a,b;C():a(b=42),b(1){}};int main(){C c;return c.a;}",
@@ -477,7 +504,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 45 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 52 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

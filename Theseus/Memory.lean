@@ -507,8 +507,9 @@ def preZeroed (m : Memory) (obj : Value) : Except Fault Bool := do
   let .loc a := obj | throw (.unsupported "expected construction destination")
   return (← m.element a).zeroed
 
-/-- Reserve data member storage in declaration order. A named local or
-    nested member starts construction in its previously reserved slot. -/
+/-- Reserve bases and data members in initialization order. A conversion
+    can designate a pending base before its constructor arguments run.
+    The inheritance boundary already applies to address comparisons. -/
 def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
     (records : List Record := []) (destination : Option Value := none)
     (baseOwner : Option Value := none) (zeroed : Bool := false) (slot : Option Addr := none) :
@@ -533,9 +534,13 @@ def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
   let b ← m'.storageAt a
   let (mem, slots) ← (fields.zip shape.slots).foldlM (fun (mem, slots) (f, start, bytes) => do
     if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
-    if isBaseSlot f then return (mem, ⟨f.id, false, none, start⟩ :: slots)
-    let (mem', field) ← mem.reserveMember f.ty (a.block, start) bytes zeroed
-    return (mem', ⟨f.id, false, some field, start⟩ :: slots))
+    let (mem, field) ← mem.reserveMember f.ty (a.block, start) bytes zeroed
+    let mem ← if isBaseSlot f then do
+      let base ← mem.element field
+      let base := { base with derivedRoot := some (root.getD a) }
+      pure { mem with blocks := mem.blocks.setIfInBounds field.block (some base) }
+    else pure mem
+    return (mem, ⟨f.id, false, some field, start⟩ :: slots))
     (m', ([] : List Member))
   let owner := { b with
     phase := .constructing, fields := slots.reverse, recordBytes := shape.size, derivedRoot := root, zeroed }
@@ -699,24 +704,20 @@ private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
   let some slot := owner.fields.find? (·.id == field.id)
     | throw (.unsupported "unknown class member")
   let isBase := isBaseSlot field
-  if slot.isRef || slot.binding != (if isBase then none else some child) ||
+  if slot.isRef || slot.binding != some child ||
       member.destructor.isSome || member.phase != .live then
     throw (.unsupported "invalid or repeated member initialization")
   let some (root, _) := m.rootPosition m.blocks.size parent.block
     | throw (.unsupported "invalid owner path")
   unless child.index == 0 && child.block != root &&
-      member.storage == (if isBase then .auto else .member) && member.ty == some field.ty do throw (.unsupported "invalid class member initializer")
+      member.storage == .member && member.ty == some field.ty &&
+      member.position == some (parent.block, slot.offset) do
+    throw (.unsupported "invalid class member initializer")
   let expectedRoot := if isBase then some (owner.derivedRoot.getD parent) else none
   if member.derivedRoot != expectedRoot then throw (.unsupported "inconsistent base ownership")
   let (fn, scopes) ← detach child m.scopes
-  let nested := { member with
-    storage := .member
-    position := some (parent.block, slot.offset)
-    destructor := some fn }
-  let fields := owner.fields.map fun f =>
-    if f.id == field.id then { f with binding := some child } else f
-  let blocks := m.blocks.setIfInBounds child.block (some nested)
-  return { scopes, blocks := blocks.setIfInBounds parent.block (some { owner with fields }) }
+  let nested := { member with destructor := some fn }
+  return { scopes, blocks := m.blocks.setIfInBounds child.block (some nested) }
 
 def initField (m : Memory) (obj : Value) (field : Param) (val : Value) : Except Fault Memory := do
   if !field.isRef then
@@ -951,7 +952,8 @@ private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := 
 def checkCall (m : Memory) (v : Value) : Except Fault Unit := do
   let (_, b) ← m.receiver v
   if b.phase == .constructing && b.fields.any (fun f =>
-      (f.id.startsWith "base:" || f.id.startsWith "virtual:") && f.binding.isNone) then
+      (f.id.startsWith "base:" || f.id.startsWith "virtual:") &&
+      (f.binding.bind fun a => m.phaseAt a.block) != some .live) then
     throw (.ub "member call before base initialization")
 
 def isBaseSubobject (m : Memory) (v : Value) : Except Fault Bool := do
@@ -975,9 +977,11 @@ private def baseStep (m : Memory) (loc : Value) (edge : String × Bool) : Except
   let (name, shared) := edge
   let owner ← if shared then m.mostDerived loc else pure loc
   let id := (if shared then "virtual:" else "base:") ++ name
-  let target ← m.member owner id
-  let _ ← m.receiver target
-  return target
+  let .loc a ← m.member owner id | throw (.unsupported "missing base subobject")
+  -- [class.cdtor]/3 requires the source to have started. The target
+  -- merely needs storage unless it is itself the next edge's source.
+  let _ ← m.element a
+  return .loc a
 
 def baseCast (m : Memory) (path : List (String × Bool)) (v : Value) : Except Fault Value :=
   match v with

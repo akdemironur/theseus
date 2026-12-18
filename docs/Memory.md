@@ -174,8 +174,9 @@ The lifetime and storage of a class object are distinct. Its lifetime ends
 when its destructor starts. Access during the body is governed by
 [`[class.cdtor]`](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
 The store keeps members available to the destructor body and separately
-guards against a recursive delete. Full construction-phase access checking,
-including all cross-branch conversions, remains outside this model.
+guards against a recursive delete. The conversion check below covers
+derived-to-base pointers and references. General construction-phase
+access checking remains outside this model.
 
 ## When do two inheritance paths identify the same base?
 
@@ -197,6 +198,24 @@ current record supplies the next slot. On a virtual step, the most-derived
 record supplies it. Clang's selected path determines which step to use.
 Both pointer and glvalue conversions preserve subobject identity, and null
 converts to null under [`[conv.ptr]`/3](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr#3).
+
+N4861 [[class.cdtor]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3)
+constrains when the conversion may occur. The source and each intervening
+base derived from the target must have started construction and must
+still be undergoing construction, alive or undergoing destruction.
+The target itself can be pending. The store reserves its identity when
+the parent starts construction. A constructor can receive the address
+of its own destination. Reading its members before it starts still fails.
+A failed initializer leaves no completed base destructor to invoke.
+
+In a virtual diamond, checking only the selected shared slot would miss
+a pending sibling. [D32](../DISAGREEMENTS.md#d32--a-base-conversion-needs-both-storage-identity-and-a-valid-path)
+compares a conversion from the whole object with one from a completed
+branch. The narrower conversion examines only that branch. Construction
+and destruction have [separate](../tests/inplace_base_cross.cpp)
+[regressions](../tests/inplace_base_expired.cpp). A remaining limitation
+is designation of a completed destructor's former target while its
+enclosing storage still exists. Retirement currently removes that slot.
 
 Only the most-derived record owns the virtual slots. They precede direct
 non-virtual bases in depth-first left-to-right initialization order, with
@@ -310,7 +329,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 169 concrete cases. The full axiom audit in
+The latter checks 172 concrete cases. The full axiom audit in
 [`tests/Audit.lean`](../tests/Audit.lean) includes the following results.
 
 | Theorem | Guarantee |
@@ -338,7 +357,10 @@ The latter checks 169 concrete cases. The full axiom audit in
 | `Memory.finishMemberArray` | A completed embedded array retains its identity, belongs to its parent and leaves all scopes unchanged. |
 | `Memory.newException_fresh` | Exception allocation appends a new block and leaves all lexical scopes unchanged. |
 | `Memory.baseCast_null` | Any base path preserves a null pointer. |
-| `Memory.baseCast_shared` | From a common most-derived record, a virtual edge and any remaining path give the same result through either branch. |
+| `Memory.baseCast_shared` | With the same root, both raw virtual projections agree. The branches can differ in whether conversion is permitted. |
+| `supportingRoutes_iff`, `baseRequirements_iff` | The enumerated intermediate paths coincide with the inductive `Supports` and `RequiredBase` relations. |
+| `activeBase_iff` | The executable path check succeeds exactly when the projected subobject has an accessible class identity. |
+| `BaseConversion.null`, `baseConversion_iff` | Null is preserved. The executable conversion matches the inductive result in both directions, including faults. |
 
 These proofs concern the Lean operations. They assume the caller supplies the
 right types, initialization mode and scope boundaries. They do not prove

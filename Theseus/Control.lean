@@ -431,11 +431,16 @@ def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)
     let (fn, receiver) ← resolveVirtual p m phase obj key
     enterFunction p fn ((← m.address receiver) :: xs) k rest m
 
-def convertBase (i : Info) (path : List (String × Bool)) (k : Code)
+def convertBase (p : Program) (i : Info) (path : List (String × Bool)) (k : Code)
     (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let (v, rest) ← pop vs
-    return .live k ((← m.baseCast path v) :: rest) m
+  match vs with
+  | [] => checked i (.error (.unsupported "empty operand stack"))
+  | v :: rest =>
+    match m.baseCast path v with
+    | .error f => checked i (.error f)
+    | .ok target =>
+      if (baseRequirements p m v path).all (activeBase m v) then .live k (target :: rest) m
+      else checked i (.error (.ub "base conversion through an object outside its lifetime"))
 
 def newCode (i : Info) (size init : Option Expr) : Code :=
   match i.ty, size, init with
@@ -737,7 +742,7 @@ theorem bound_result_site (i : Info) (k : Code) :
 def recordDestination (m : Memory) : Code → Checked (Option Addr)
   | .initLocal _ ⟨_, .record _, false⟩ a :: _ => .ok (some a)
   | .initField _ obj x :: _ => do
-    if x.isRef || (baseKind x).isSome then return none
+    if x.isRef then return none
     if let .record _ := x.ty then
       let .loc a ← m.member (← fieldOwner m obj) x.id
         | throw (.unsupported "missing class member destination")

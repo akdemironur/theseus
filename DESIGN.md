@@ -350,6 +350,19 @@ a concrete vtable representation are needed for this choice.
 See [class.mi](https://timsong-cpp.github.io/cppwp/n4861/class.mi) and
 [conv.ptr](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr).
 
+An upcast needs a separate lifetime check under
+[[class.cdtor]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3).
+`Memory.baseCast` projects an address, including the address of a pending
+direct base. For a virtual step, `RequiredBase` specifies which other
+paths must already be active. The [inductive conversion](Theseus/Semantics.lean)
+requires evidence for each such path or a witness to failure.
+`baseRequirements_iff` and `baseConversion_iff` connect these judgments
+to the [executable checks](Theseus/Dispatch.lean). The proofs assume
+Clang's unambiguous path selection, a complete transitive list of virtual
+bases, and an acyclic class hierarchy. The number of record definitions
+bounds the length of each static path. General ABI layout and the
+correctness of Clang's hierarchy extraction are outside these results.
+
 For an unqualified call, the nearest unfinished constructor or destructor
 of that root supplies the active class. Outside those phases the complete
 object supplies it. [Dispatch.lean](Theseus/Dispatch.lean) finds paths from
