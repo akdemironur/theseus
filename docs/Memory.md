@@ -318,8 +318,45 @@ subobject. The frontend checks mutability on the original declaration.
 The memory model checks the owner ID and the complete scalar slot,
 including the distinction from `int[1]`. Scope exit retains its original
 cleanup registration throughout. This does not establish correctness
-for changes of type, const objects, subobjects, class destructor
-obligations, user-defined placement forms or `std::launder`.
+for changes of type, const objects, user-defined placement forms or
+`std::launder`.
+
+## What survives replacement of a complete class object?
+
+The [storage rules](../Theseus/ClassStorage.lean) cover a mutable automatic
+class with ordinary scalar fields and scalar references. The store checks
+the original declaration, record shape, field coordinates, containing
+scope and its pending destructor. This check also runs when a continuation
+resumes. The frontend separately establishes the source type and qualifiers.
+See N4861 [[basic.life]/1,5–9](https://timsong-cpp.github.io/cppwp/n4861/basic.life)
+and [[class.cdtor]](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
+
+| Event | Complete object | Ordinary members |
+| --- | --- | --- |
+| Explicit destructor entry | Destroying | Still usable by the body |
+| Destructor returns or throws | Ended | Ended, storage retained |
+| Reuse before argument evaluation | Reserved, generation advances | Reserved, generations advance and values clear |
+| Constructor starts | Constructing | Initialized individually in declaration order |
+| Constructor returns | Live | Existing initialized state preserved |
+| Argument or constructor throws | Ended | Ended, storage retained |
+
+The address of each ordinary field stays fixed. Under transparent
+replacement a saved pointer can use its new value once the new member
+is live. Reserving the owner clears reference bindings without changing
+the referents. The [identity proofs](../Theseus/ClassIdentity.lean) show
+that these operations preserve all other blocks and the list of exits.
+They presume the checked slot shape and successful transitions. They
+do not establish that every possible input store is well formed.
+
+A completed declaration has one lexical exit. An explicit destructor
+or unsuccessful placement leaves an obligation at that position for
+a nontrivial destructor. The source location is recorded in `owedAt`.
+A retry clears it when reserving a new generation and installs it again
+if construction fails. A missing replacement is diagnosed when cleanup
+reaches that implicit call, so a handler inside the scope can repair
+the object. A trivial destructor leaves no such obligation. No other
+type, nested object, array element, base or overlapping member can be
+a placement destination here.
 
 ## How are member construction and destruction ordered?
 
@@ -562,6 +599,10 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.initScalar_effect`, `Memory.initScalar_uninit`, `Memory.writeScalar_ready` | Vacuous completion makes a scalar live and writable. A read still requires a determinate value. |
+| `Memory.classSlot_iff`, `Memory.classTransition_iff` | Destination selection and all five phases agree with the executable checks and pointwise block update. |
+| `Memory.ClassTransition.gap`, `.generations`, `.clear_reference` | The lifetime gap retains addresses and rejects access. Reuse advances identities and drops old bindings. |
+| `Memory.ClassTransition.retry`, `.publish` | Every permitted retirement allows another reservation. Publication requires construction and preserves all fields. |
+| `Memory.active_exits`, `Memory.owed_actions` | Surviving registrations stay in order, including calls due on ended objects. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
 | `completed_iff`, `transfer_spec` | A completed result has a scoped cleanup. Transfer removes that registration and preserves every other block. |

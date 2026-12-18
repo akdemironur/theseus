@@ -79,9 +79,12 @@ structure Member where
 structure Block where
   storage : Storage
   phase : Phase := .live
-  /-- Only a complete automatic scalar declaration gives this authority.
+  /-- Only a complete automatic declaration gives this authority.
       Array elements, parameters, references and temporaries do not. -/
-  scalarDecl : Option String := none
+  localDecl : Option String := none
+  /-- Source of a missing nontrivial automatic object. Check the obligation
+      only when its scheduled destructor would actually run ([basic.life]/9). -/
+  owedAt : Option String := none
   /-- Successive objects in one storage slot have distinct identities. -/
   generation : Nat := 0
   ty : Option Ty := none
@@ -285,21 +288,21 @@ private def name (m : Memory) (id : String) (a : Addr) (owns : Bool) :
 private def reserve (m : Memory) (kind : Storage) (size : Nat) (vs : List Value)
     (fill : Value) (ty : Option Ty := none)
     (position : Option (Nat × Nat) := none) (phase : Phase := .live)
-    (scalarDecl : Option String := none) (scalarPrefix : Option Nat := none) :
+    (localDecl : Option String := none) (scalarPrefix : Option Nat := none) :
     Except Fault (Memory × Addr) := do
   if size >= 2^32 || m.blocks.size >= 2^31 then
     throw (.unsupported "abstract allocation limit")
   if vs.length > size then throw (.unsupported "initializer exceeds allocation")
   let cells := Std.TreeMap.ofList (vs.zipIdx.map Prod.swap)
-  let b := { storage := kind, ty, size, fill, cells, position, phase, scalarDecl, scalarPrefix : Block }
+  let b := { storage := kind, ty, size, fill, cells, position, phase, localDecl, scalarPrefix : Block }
   return ({ m with blocks := m.blocks.push (some b) }, ⟨m.blocks.size, 0⟩)
 
 /-- [basic.scope.pdecl]/1. Install the name before evaluating any clause
     or constructor argument. No destructor is registered at reservation. -/
 def reserveLocal (m : Memory) (x : Param) : Except Fault (Memory × Addr) := do
-  let owner := if !x.isRef && x.ty == .int then some x.id else none
+  let owner := if x.isRef then none else some x.id
   let (m, a) ← m.reserve .auto 1 [] .uninit (some x.ty) (phase := .reserved)
-    (scalarDecl := owner)
+    (localDecl := owner)
   return (← m.name x.id a true, a)
 
 /-- [basic.scope.pdecl]/1, [basic.life]/1. Bind the array name before
@@ -948,12 +951,45 @@ def actions (m : Memory) : List (String × Value) :=
   | [] => []
   | s :: _ =>
     -- A constructor that did not finish can already have retired its subobjects.
-    let active := fun id : Nat => m.blocks[id]?.join.any (·.phase != .ended)
+    let active := fun id : Nat => m.blocks[id]?.join.any fun b =>
+      b.phase != .ended || b.owedAt.isSome
     let exits := s.exits.filter fun (_, v) =>
       match v with
       | .loc a => active a.block
       | _ => false
     interleaveExits (s.owned.filter active) exits
+
+private theorem exits_sublist (ids : List Nat) (pending : List (String × Value)) :
+    pending.Sublist (interleaveExits ids pending) := by
+  induction ids generalizing pending with
+  | nil => cases pending <;> exact List.Sublist.refl _
+  | cons id ids ih =>
+    cases pending with
+    | nil => exact .slnil
+    | cons e es =>
+      obtain ⟨fn, obj⟩ := e
+      simp only [interleaveExits]
+      split
+      · exact .cons_cons _ (ih es)
+      · exact .cons _ (ih _)
+
+/-- [basic.life]/9. A missing nontrivial object must still reach its
+    implicit destructor check. Its registration remains between the same
+    surviving exits, including when scalar retirements are interleaved. -/
+theorem active_exits {m : Memory} {s : Scope} {ss : List Scope}
+    (scopes : m.scopes = s :: ss) :
+    (s.exits.filter fun (_, v) => match v with
+      | .loc a => m.blocks[a.block]?.join.any fun b => b.phase != .ended || b.owedAt.isSome
+      | _ => false).Sublist m.actions := by
+  rw [actions, scopes]
+  exact exits_sublist _ _
+
+theorem owed_actions {m : Memory} {s : Scope} {ss : List Scope} {a : Addr} {d : String}
+    (scopes : m.scopes = s :: ss) (pending : (d, Value.loc a) ∈ s.exits)
+    (present : m.blocks[a.block]? = some (some b)) (due : b.owedAt = some atLoc) :
+    (d, Value.loc a) ∈ m.actions := by
+  apply (active_exits scopes).subset
+  exact List.mem_filter.mpr ⟨pending, by simp [present, due]⟩
 
 /-- Only completed, owned subobjects contribute cleanup actions. The owner
     body runs before these actions. Nested field bodies get their own list. -/
@@ -2136,6 +2172,17 @@ theorem finish_member_spec {m : Memory} {a : Addr} {b : Block}
     destruction target, even when its storage is still allocated. -/
 theorem ended_inaccessible {m : Memory} {a : Addr} {b : Block}
     (hb : m.blocks[a.block]? = some (some b)) (he : b.phase = .ended)
+    (nz : a.block ≠ 0) (first : a.index = 0) (within : 0 < b.size) (id : String) :
+    m.member (.loc a) id = .error (.ub "object outside its lifetime") ∧
+    m.beginDestruction (.loc a) = .error (.ub "destruction outside its lifetime") := by
+  simp [member, recordAt, beginDestruction, element, storageAt, hb, he, nz, first,
+    within, Bind.bind, Except.bind]
+  exact ⟨rfl, rfl⟩
+
+/-- In the gap before a replacement constructor begins, an address can
+    still designate storage. It cannot select members or begin destruction. -/
+theorem reserved_inaccessible {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (he : b.phase = .reserved)
     (nz : a.block ≠ 0) (first : a.index = 0) (within : 0 < b.size) (id : String) :
     m.member (.loc a) id = .error (.ub "object outside its lifetime") ∧
     m.beginDestruction (.loc a) = .error (.ub "destruction outside its lifetime") := by

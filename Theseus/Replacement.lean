@@ -11,7 +11,7 @@ structure IntSlot (m : Memory) (id : String) (a : Addr) (b : Block) : Prop where
   nonnull : a.block ≠ 0
   start : a.index = 0
   block : m.blocks[a.block]? = some (some b)
-  owner : b.scalarDecl = some id
+  owner : b.localDecl = some id
   kind : b.storage = .auto
   whole : b.position = none
   scalar : b.scalarPrefix = none
@@ -47,7 +47,7 @@ def intSlot? (m : Memory) (id : String) : Option (Addr × Block) := do
   let .ok (.loc a) := m.lookup id | none
   let some b ← m.blocks[a.block]? | none
   let some .int := b.ty | none
-  if m.inConstant = false ∧ a.block ≠ 0 ∧ a.index = 0 ∧ b.scalarDecl = some id ∧
+  if m.inConstant = false ∧ a.block ≠ 0 ∧ a.index = 0 ∧ b.localDecl = some id ∧
       b.storage = .auto ∧ b.position = none ∧ b.scalarPrefix = none ∧ b.arraySite = none ∧ b.size = 1 then
     some (a, b)
   else none

@@ -8,12 +8,12 @@ namespace Theseus.Memory
     lvalue-to-rvalue conversion is required, even in the lifetime gap. -/
 inductive ScalarTarget (m : Memory) (name : String) : String → Prop where
   | named {a b} : m.lookup name = .ok (.loc a) → m.blocks[a.block]? = some (some b) →
-      b.scalarDecl = some owner → m.lookup owner = .ok (.loc a) → ScalarTarget m name owner
+      b.localDecl = some owner → m.lookup owner = .ok (.loc a) → ScalarTarget m name owner
 
 def scalarOwner? (m : Memory) (name : String) : Option String := do
   let .ok (.loc a) := m.lookup name | none
   let some b ← m.blocks[a.block]? | none
-  let owner ← b.scalarDecl
+  let owner ← b.localDecl
   let .ok (.loc p) := m.lookup owner | none
   if p = a then some owner else none
 
@@ -27,7 +27,7 @@ theorem scalarTarget_iff {name owner : String} :
     split at h <;> try contradiction
     rename_i a hx
     rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [hb] at h
-    cases ho : b.scalarDecl with
+    cases ho : b.localDecl with
     | none => simp [ho] at h
     | some id =>
       simp [ho] at h
