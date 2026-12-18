@@ -1,3 +1,4 @@
+import Theseus.Scalar
 import Theseus.Dispatch
 import Theseus.MemberReentry
 import Theseus.Replacement
@@ -88,6 +89,7 @@ inductive Instr where
   | cast (i : Info) (kind : String)
   | unary (i : Info) (op : String) (post : Bool)
   | binary (i : Info) (op : String) (rightFirst : Bool)
+  | resumeScalar (c : Scalar.Context)
   | replayCalls (tree : CallTree) (order : List Nat)
   | commitUnion (i : Info) (target : UnionTarget) (field : Option String)
   | saveCall (tree : CallTree) (slot : Nat) (todo : List CallStage) (saved : CallResults)

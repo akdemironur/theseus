@@ -3,6 +3,16 @@ import Theseus.Explore
 namespace Theseus.Examples
 deriving instance DecidableEq for Outcome
 
+/-- Compare by membership in both directions. A different exploration
+    order or a different number of witnesses leaves the result unchanged. -/
+theorem exactSet (p : Program) (nodes fuel arity : Nat) (expected : List Outcome)
+    (hc : (explore p nodes fuel arity).complete = true)
+    (hs : (∀ x ∈ expected, x ∈ (explore p nodes fuel arity).outcomes) ∧
+      ∀ x ∈ (explore p nodes fuel arity).outcomes, x ∈ expected) (o : Outcome) :
+    OutcomeOf p o ↔ o ∈ expected := by
+  rw [← explore_iff hc]
+  exact ⟨hs.2 o, hs.1 o⟩
+
 private def intInfo : Info := ⟨.int, .prvalue, "example"⟩
 private def locInfo : Info := {intInfo with cat := .lvalue}
 private def literal (n : Int) := Expr.lit intInfo n
@@ -466,10 +476,8 @@ set_option maxRecDepth 32768 in
     The finite search supplies evidence that no branch was cut off. -/
 theorem argumentChoice_iff (o : Outcome) :
     OutcomeOf argumentChoice o ↔ o = .normal 0 ∨ o = .normal 1 := by
-  have hc : (explore argumentChoice 128 64 2).complete = true := by decide +kernel
-  have hs : (explore argumentChoice 128 64 2).outcomes = [.normal 0, .normal 1] := by decide +kernel
-  rw [← explore_iff hc, hs]
-  simp
+  simpa using exactSet argumentChoice 128 64 2 [.normal 0, .normal 1]
+    (by decide +kernel) (by decide +kernel) o
 
 /-- The buffer finishes destruction before the observer. Re-forming the
     address through the saved pointer does not read the former object. -/
@@ -517,12 +525,8 @@ def wholeArrayComparison : Program :=
 set_option maxRecDepth 32768 in
 theorem wholeArrayComparison_iff (o : Outcome) :
     OutcomeOf wholeArrayComparison o ↔ o = .normal 0 ∨ o = .normal 1 := by
-  have hc : (explore wholeArrayComparison 512 96 2).complete = true := by decide +kernel
-  have hs : (explore wholeArrayComparison 512 96 2).outcomes =
-      [.normal 0, .normal 1, .normal 0, .normal 1,
-       .normal 0, .normal 1, .normal 0, .normal 1] := by decide +kernel
-  rw [← explore_iff hc, hs]
-  simp [or_left_comm, or_comm]
+  simpa using exactSet wholeArrayComparison 512 96 2 [.normal 0, .normal 1]
+    (by decide +kernel) (by decide +kernel) o
 
 /-- Reusing the same slot twice preserves a reference bound before
     either replacement. An intervening pseudo-destructor ends access. -/
@@ -679,11 +683,8 @@ def nestedCalls : Program :=
 set_option maxRecDepth 32768 in
 theorem nestedCalls_iff (o : Outcome) :
     OutcomeOf nestedCalls o ↔ o = .normal 1 ∨ o = .normal 5 ∨ o = .normal 6 := by
-  have hc : (explore nestedCalls 1024 128 3).complete = true := by decide +kernel
-  have hs : (explore nestedCalls 1024 128 3).outcomes =
-      [.normal 1, .normal 6, .normal 6, .normal 1, .normal 5, .normal 6] := by decide +kernel
-  rw [← explore_iff hc, hs]
-  simp [or_left_comm, or_comm]
+  simpa using exactSet nestedCalls 1024 128 3 [.normal 1, .normal 5, .normal 6]
+    (by decide +kernel) (by decide +kernel) o
 
 /-- Both fields have type int. After two changes only the most recent
     member is readable, including through the original owner name. -/
@@ -744,12 +745,8 @@ set_option maxRecDepth 32768 in
 theorem capturedArgument_iff (o : Outcome) :
     OutcomeOf capturedArgument o ↔
       o = .normal 11 ∨ o = .normal 51 ∨ o = .normal 55 ∨ o = .normal 66 := by
-  have hc : (explore capturedArgument 2048 180 4).complete = true := by decide +kernel
-  have hs : (explore capturedArgument 2048 180 4).outcomes =
-      [.normal 11, .normal 66, .normal 66, .normal 11, .normal 51, .normal 55, .normal 66] := by
-    decide +kernel
-  rw [← explore_iff hc, hs]
-  simp [or_left_comm, or_comm]
+  simpa using exactSet capturedArgument 2048 180 4 [.normal 11, .normal 51, .normal 55, .normal 66]
+    (by decide +kernel) (by decide +kernel) o
 
 /-- A braced reference member binds either directly to 42 or to a
     reference returned by a function. Only the direct binding extends
@@ -1031,11 +1028,8 @@ def classCopyOrder : Program :=
 set_option maxRecDepth 32768 in
 theorem classCopyOrder_iff (o : Outcome) :
     OutcomeOf classCopyOrder o ↔ o = .normal 7 ∨ o = .normal 42 := by
-  have hc : (explore classCopyOrder 512 128 2).complete = true := by decide +kernel
-  have hs : (explore classCopyOrder 512 128 2).outcomes = [.normal 7, .normal 42] := by
-    decide +kernel
-  rw [← explore_iff hc, hs]
-  simp
+  simpa using exactSet classCopyOrder 512 128 2 [.normal 7, .normal 42]
+    (by decide +kernel) (by decide +kernel) o
 
 /-- [basic.life]/6–8. A pointer to x.mid.leaf.n survives explicit
     destruction as a storage coordinate. Value-initializing the replacement
@@ -1110,18 +1104,13 @@ def treeCopyOrder (braced : Bool) : Program :=
 set_option maxRecDepth 32768 in
 theorem treeCopyOrder_iff (o : Outcome) :
     OutcomeOf (treeCopyOrder false) o ↔ o = .normal 7 ∨ o = .normal 42 := by
-  have hc : (explore (treeCopyOrder false) 1024 384 2).complete = true := by decide +kernel
-  have hs : (explore (treeCopyOrder false) 1024 384 2).outcomes = [.normal 7, .normal 42] := by
-    decide +kernel
-  rw [← explore_iff hc, hs]
-  simp
+  simpa using exactSet (treeCopyOrder false) 1024 384 2 [.normal 7, .normal 42]
+    (by decide +kernel) (by decide +kernel) o
 
 set_option maxRecDepth 32768 in
 theorem treeCopyBraced_iff (o : Outcome) :
     OutcomeOf (treeCopyOrder true) o ↔ o = .normal 7 := by
-  have hc : (explore (treeCopyOrder true) 1024 384 2).complete = true := by decide +kernel
-  have hs : (explore (treeCopyOrder true) 1024 384 2).outcomes = [.normal 7] := by decide +kernel
-  rw [← explore_iff hc, hs]
-  simp
+  simpa using exactSet (treeCopyOrder true) 1024 384 2 [.normal 7]
+    (by decide +kernel) (by decide +kernel) o
 
 end Theseus.Examples

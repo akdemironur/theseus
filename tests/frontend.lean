@@ -39,6 +39,50 @@ private def conversions : IO Unit := do
     | throw (IO.userError "missing implicit conversions")
   expect (b.ty == .bool && v.ty == .int && x.cat == .lvalue && r.ty == .int) "conversion types"
 
+private def orderConversions : IO Unit := do
+  -- Both writes are inside functions. The caller sees two reference
+  -- bindings and a separate read of the glvalue returned by g.
+  for (source, wrapped, pos) in [
+      (include_str "../examples/order_load.cpp", false, ":6:12"),
+      (include_str "../examples/order_load_id.cpp", true, ":7:15")] do
+    let p ← IO.ofExcept (← read source)
+    let [.seq [.decl x _], .ret (some (.binary _ "+" lhs (.call h "_Z1hRi" [.var _ y])))] ← body p
+      | throw (IO.userError "missing local or call operands")
+    let load ← if wrapped then do
+        let .call _ "_Z2idi" [arg] := lhs | throw (IO.userError "missing by-value capture")
+        pure arg
+      else pure lhs
+    let .cast v "LValueToRValue" (.call g "_Z1gRi" [.var _ z]) := load
+      | throw (IO.userError "missing caller-side conversion of the reference result")
+    expect (x.id == y && x.id == z && g.cat == .lvalue && h.cat == .prvalue &&
+      g.ty == .int && v.ty == .int && v.cat == .prvalue && g.atLoc.endsWith pos &&
+      v.atLoc == g.atLoc) "wrong reference binding, value category or conversion location"
+  -- [expr.call] keeps the two initializations grouped. A read and a write
+  -- in arguments of separate unsequenced sibling calls are rejected below.
+  let p ← IO.ofExcept (← read ("int pair(int a,int b){return a+b;}" ++
+    "int main(){int x=0;return pair(++x,x);}"))
+  let [.seq [.decl x _], .ret (some (.call _ _ [
+      .cast _ "LValueToRValue" (.unary _ "++" false (.var _ a)),
+      .cast _ "LValueToRValue" (.var _ b)]))] ← body p
+    | throw (IO.userError "lost the parameter initialization boundaries")
+  expect (a == x.id && b == x.id) "wrong argument object"
+
+private def orderFaults : IO Unit := do
+  for (source, left, pos) in [
+      (include_str "../examples/order_fault_left.cpp", true, ":8:16"),
+      (include_str "../examples/order_fault_right.cpp", false, ":8:22")] do
+    let p ← IO.ofExcept (← read source)
+    let [.attempt (.block [.ret (some (.binary sum "+" a b))])
+        [(some caught, .block [.ret (some (.lit _ 42))])]] ← body p
+      | throw (IO.userError "missing the sum or its enclosing handler")
+    let (div, abrupt) := if left then (a, b) else (b, a)
+    let .binary d "/" (.call f "_Z1fv" []) (.call _ "_Z1gv" []) := div
+      | throw (IO.userError "division lost its grouping")
+    let .call h "_Z1hv" [] := abrupt | throw (IO.userError "misplaced throwing call")
+    expect (sum.atLoc.endsWith ":8:16" && d.atLoc.endsWith pos && d.atLoc == f.atLoc &&
+      h.atLoc.endsWith (if left then ":8:28" else ":8:16") && caught.ty == .int)
+      "wrong fault location, sibling call position or catch type"
+
 private def lifetime : IO Unit := do
   let p ← IO.ofExcept (← read "int main(){const int& x=42;return x;}")
   let [.seq [.decl param (.cleanup _ (.extended _ _))], _] ← body p
@@ -1342,6 +1386,9 @@ private def failures := [
   ("template<class...T>int f(T...){return 1;} int main(){return f(2);}", "template parameter pack"),
   ("int main(){int& x=x;return x;}", "self-reference"),
   ("int main(){int x=0;return x++ + x;}", "unsequenced"),
+  ("int main(){int x=0;return (x=1)+(x=2);}", "potentially conflicting unsequenced accesses"),
+  ("int id(int x){return x;}int main(){int x=0;return id(++x)+id(x);}",
+    "potentially conflicting unsequenced accesses"),
   ("int main(){static int x=0;return x;}", "non-automatic"),
   ("int f(); int main(){return f();}", "no definition"),
   ("struct B{virtual B* f(){return this;}};struct D:B{D* f(){return this;}};int main(){}",
@@ -1376,6 +1423,8 @@ def main : IO Unit := do
   literal
   aliases
   conversions
+  orderConversions
+  orderFaults
   lifetime
   extensionPlans
   parenPlans
@@ -1414,4 +1463,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 41 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 46 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

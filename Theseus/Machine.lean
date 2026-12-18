@@ -143,6 +143,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .unary i op post => ("applyUnary", applyUnary i op post k vs m)
   | .binary i op rev => ("applyBinary", applyBinary i op rev k vs m)
   | .commitUnion i target field => ("commitUnion", commitUnion i target k m field vs)
+  | .resumeScalar c => ("resumeScalar", Scalar.resume c k m vs)
   | .saveCall tree slot todo saved => ("saveCall", saveCall tree slot todo saved k m vs)
   | .replayCalls tree order =>
     let (values, rest) := gather order vs
@@ -472,6 +473,7 @@ private theorem dispatch_sound :
   case commitReference => exact .commitReference (commitReference_iff.mpr rfl)
   case promote => exact .promote (promoteObject_iff.mpr rfl)
   case commitUnion => exact .commitUnion (unionCommit_iff.mpr rfl)
+  case resumeScalar => exact .resumeScalar (Scalar.resume_iff.mpr rfl)
   case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
   case throwValue => exact .throwValue (throwValue_iff.mpr rfl) (exceptionEntry_iff.mpr rfl)
   case endCatch => exact .endCatch (handlerExit_iff.mpr rfl)
@@ -531,6 +533,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case destroy h => cases autoDestroy_iff.mp h; exact ⟨_, rfl⟩
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.selectedTransition_iff.mp h; exact ⟨_, rfl⟩
+  case resumeScalar h => cases Scalar.resume_iff.mp h; exact ⟨_, rfl⟩
   case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩
   case rethrow entry => cases exceptionEntry_iff.mp entry; exact ⟨_, rfl⟩
   case throwValue h entry =>

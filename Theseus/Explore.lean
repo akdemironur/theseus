@@ -17,6 +17,7 @@ private def alternatives (p : Program) : State → List State
   | .live (.eval (.binary i op a b) :: k) vs m =>
     let right := if reversible op then
       [State.live (.eval b :: .eval a :: .binary i op true :: k) vs m] else []
+    Scalar.entries p i op a b k vs m ++
     match callTree? (.binary i op a b) with
     | none => right
     | some tree =>
@@ -26,6 +27,7 @@ private def alternatives (p : Program) : State → List State
         | none => []
         | some chains => (shuffles chains).map (nextStage tree [] k vs m)
       right ++ (flat ++ nested)
+  | .live (.resumeScalar c :: k) (v :: vs) m => Scalar.more c v k vs m
   | .live (.binary _ op _ :: k) (.ptr x :: .ptr y :: vs) m =>
     if (op == "==" || op == "!=") && m.unspecifiedEq x y then
       [.live k (boolean (op == "==") :: vs) m]
@@ -89,6 +91,9 @@ private theorem alternatives_sound (h : t ∈ alternatives p s) : Step p .all s 
       obtain ⟨xs, hx, rfl⟩ := List.mem_map.mp h
       exact .ctorOrder rfl (Bool.eq_false_iff.mpr hn) (mem_permutations_iff.mp (List.mem_of_mem_tail hx))
   · dsimp only at h
+    rcases List.mem_append.mp h with entry | h
+    · obtain ⟨_, _, _, region, ready, rfl⟩ := Scalar.entries_iff.mp entry
+      exact .scalarOrder rfl region ready
     split at h
     · split at h
       · obtain rfl := List.mem_singleton.mp h
@@ -108,6 +113,8 @@ private theorem alternatives_sound (h : t ∈ alternatives p s) : Step p .all s 
           · rename_i chains hc
             obtain ⟨schedule, hs, rfl⟩ := List.mem_map.mp hn
             exact .nestedOrder rfl ht hc (mem_shuffles_iff.mp hs) (callPlan_iff.mpr rfl)
+  · obtain ⟨_, _, ready, rfl⟩ := Scalar.more_sound h
+    exact .scalarNext rfl ready
   · split at h
     · rename_i ok
       obtain rfl := List.mem_singleton.mp h
@@ -162,14 +169,27 @@ private theorem fixed_or_alternative (h : Step p .all s t) :
     · right
       simp only [alternatives, hn, Bool.false_eq_true, ite_false]
       exact List.mem_map.mpr ⟨_, ht, rfl⟩
+  case scalarOrder region ready =>
+    right
+    rw [alternatives]
+    exact List.mem_append.mpr (.inl (Scalar.entries_iff.mpr ⟨_,_,_,region,ready,rfl⟩))
+  case scalarNext ready =>
+    rcases Scalar.more_complete (k := _) (vs := _) (m := _) ready with fixed | more
+    · exact .inl (.resumeScalar fixed)
+    · exact .inr more
   case rightFirst hr =>
     right
     rw [alternatives]
+    apply List.mem_append.mpr
+    right
     simp only [hr, ite_true]
     split <;> simp
   case nestedOrder ht hc hs plan =>
     right
-    simp only [alternatives, ht, hc]
+    rw [alternatives]
+    apply List.mem_append.mpr
+    right
+    simp only [ht, hc]
     exact List.mem_append.mpr (.inr (List.mem_append.mpr (.inr (List.mem_map.mpr
       ⟨_, mem_shuffles_iff.mpr hs, callPlan_iff.mp plan⟩))))
   case interleave ht hp =>
@@ -178,7 +198,10 @@ private theorem fixed_or_alternative (h : Step p .all s t) :
     rcases List.mem_cons.mp hx with rfl | hm
     · exact .inl (.binary (plan_iff.mpr (tree_plan ht)))
     · right
-      simp only [alternatives, ht]
+      rw [alternatives]
+      apply List.mem_append.mpr
+      right
+      simp only [ht]
       exact List.mem_append.mpr (.inr (List.mem_append.mpr (.inl (List.mem_map.mpr ⟨_, hm, rfl⟩))))
   all_goals left; constructor! <;> assumption
 

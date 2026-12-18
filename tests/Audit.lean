@@ -1,3 +1,5 @@
+import Theseus.ScalarExecution
+import Theseus.OrderExamples
 import Theseus.TreeSteps
 import Theseus.UnwindBoundary
 import Theseus.MemberRollback
@@ -12,6 +14,41 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms Scalar.lower_iff
+#print axioms Scalar.region_iff
+#print axioms Scalar.mem_choices_iff
+#print axioms Scalar.choices_sound
+#print axioms Scalar.choices_complete
+#print axioms Scalar.fixed_first
+#print axioms Scalar.trace_choices_iff
+#print axioms Scalar.Ready.fill_pending
+#print axioms Scalar.Ready.right_gate
+#print axioms Scalar.Trace.pending
+#print axioms Scalar.Trace.residual
+#print axioms Scalar.Trace.consumed
+#print axioms Scalar.Trace.ordered
+#print axioms Scalar.Trace.nodup
+#print axioms Scalar.Trace.abrupt_last
+#print axioms Scalar.Trace.left_before_right
+#print axioms Scalar.Trace.short_circuit
+#print axioms Scalar.resume_iff
+#print axioms Scalar.entries_iff
+#print axioms Scalar.more_sound
+#print axioms Scalar.more_complete
+#print axioms Scalar.Segment.at_return
+#print axioms Scalar.raised_iff
+#print axioms Scalar.resume_step_iff
+#print axioms Scalar.resume_successors_iff
+#print axioms Scalar.Trace.realize
+#print axioms Scalar.Trace.returned
+#print axioms Scalar.Trace.stopped
+#print axioms Examples.exactSet
+#print axioms Examples.orderLoad_iff
+#print axioms Examples.orderLoadId_iff
+#print axioms Examples.orderFaultLeft_iff
+#print axioms Examples.orderFaultRight_iff
+#print axioms Examples.orderShift_iff
+#print axioms Examples.orderShort_iff
 #print axioms step_sound
 #print axioms step_complete
 #print axioms run_sound

@@ -1,3 +1,4 @@
+import Theseus.ScalarMachine
 import Theseus.ExceptionSearch
 import Theseus.ClassPlacement
 import Theseus.Placement
@@ -293,6 +294,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.eval (.unionRead i owner field) :: k) vs m) t
   | commitUnion : UnionCommit i target k m field vs t →
       Step p mode (.live (.commitUnion i target field :: k) vs m) t
+  | resumeScalar : Scalar.Resume c k m vs out →
+      Step p mode (.live (.resumeScalar c :: k) vs m) out
   | saveCall : SaveCall tree slot todo saved k m vs out →
       Step p mode (.live (.saveCall tree slot todo saved :: k) vs m) out
   | replayCalls : Step p mode (.live (.replayCalls tree order :: k) vs m)
@@ -390,6 +393,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | missPublication : mode = .all → MP.Permitted ⟨payload, rel, acq⟩ false out →
       Step p mode (.live (.exec (.publish i data result payload rel acq) :: k) vs m)
         (finishPublication i data result payload out k vs m)
+  | scalarOrder : mode = .all → Scalar.Region p i op l r t → Scalar.Ready true t a c →
+      Step p mode (.live (.eval (.binary i op l r) :: k) vs m) (Scalar.launch k vs m (a,c))
+  | scalarNext : mode = .all → Scalar.Ready true (c.fill v) a d →
+      Step p mode (.live (.resumeScalar c :: k) (v :: vs) m) (Scalar.launch k vs m (a,d))
   | interleave : mode = .all → callTree? (.binary i op a b) = some tree →
       xs.Perm tree.leaves.zipIdx →
       Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
