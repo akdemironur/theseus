@@ -421,6 +421,7 @@ private theorem dispatch_sound :
     case endInt => exact .endInt (Memory.scalarTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
+  case storeItem => exact .storeItem (scalarStore_iff.mpr rfl)
   case fillTail => exact .fillTail (scalarTail_iff.mpr rfl)
   case defaultArray => exact .defaultArray (scalarTail_iff.mpr rfl)
   case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
@@ -496,6 +497,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case arrayDecl h => cases arrayDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case uninit h => cases defaultDeclaration_iff.mp h; exact ⟨_, rfl⟩
+  case storeItem h => cases scalarStore_iff.mp h; exact ⟨_, rfl⟩
   case fillTail h => cases scalarTail_iff.mp h; exact ⟨_, rfl⟩
   case defaultArray h => cases scalarTail_iff.mp h; exact ⟨_, rfl⟩
   case place h => cases placement_iff.mp h; exact ⟨_, rfl⟩

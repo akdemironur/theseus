@@ -11,9 +11,9 @@ Check these measurements against a saved run with
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 323 audited results use only standard Lean axioms or none. |
+| Native build and Lean kernel checks | Build passed. All 330 audited results use only standard Lean axioms or none. |
 | Frontend | 454 checks passed, including 122 located rejections. |
-| Storage and numeric properties | 283 memory guards and 110 floating-point guards passed. |
+| Storage and numeric properties | 286 memory guards and 110 floating-point guards passed. |
 | Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
 | CLI | 54 single-file examples, a two-unit module example, 104 saved regressions, 12 fuel or trace checks and 207 additional probes passed. |
 | Bounded exploration | 47 Lean guards, 98 CLI checks, 876 differential exact sets and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases passed. The 10 incomplete node searches are counted separately. All seven non-fixed rules have executable alternatives. |
@@ -54,6 +54,7 @@ of the ISO text.
 | Initialized locals, shadowing, assignment, references | [reference](examples/reference.cpp), [value](examples/value.cpp) | `reference_alias` and `load_write`. Kernel-checked ASTs and end-to-end CLI regressions produce 82 and 81. |
 | Default-initialized locals and array initialization order | [First writes](examples/late_write.cpp), [earlier elements](examples/array_progress.cpp), `local_initialization` | `scalar_before_lifetime`, `load_initItem`, `localArray42` and `localArrayEarly`. Pointer and reference aliases, rank-one and rank-two arrays, recursion, inferred bounds and prefix cleanup. |
 | Vacuous scalar and array completion | [LP64 cells and zeros](examples/default_cells.cpp), [unwritten neighbor](tests/default_neighbor.cpp), `first_writes` | `defaultDeclaration_iff`, `scalarTail_iff`, `DefaultDeclaration.completes`, `Memory.reserveLocalArray_default`, `Memory.vacuousLocal`, `Memory.fillScalarTail_auto`, `vacuousCells42`, `vacuousNeighbor`. Positive rank-one scalar arrays and scalar locals. |
+| Ordered scalar array stores | [Reading an earlier element](examples/array_progress.cpp), [changing a completed prefix](tests/memory.lean) | `scalarStore_iff`, `storeItem_live_iff`, `storeItem_progress_iff`, `Memory.initItem_advance`. Assumes in-bounds storage with a tracked prefix at the point of the store. |
 | Named scalar and class destinations | [Saving a local address](examples/local_identity.cpp), [self-reference](examples/self_reference.cpp), `inplace_initialization` | `declaration_iff`, `initialization_iff`, `reserveLocal_spec`, `initScalar_spec`, `shadowedInitializerUB` and `scalarCleanup42`. Includes cleanup before unwinding and aliases through reference parameters. |
 | Class and member phases | [Nested destination](tests/inplace_aggregate.cpp), `member_initialization_phases` | `registration_spec`, `beginDestruction_spec`, `endRecord_ended`, `nestedDestination42`. Lifetime and stored contents are separate. Retirement and fresh reservation preserve tombstones. |
 | `int`, `unsigned int`, `long`, `unsigned long`, `bool`, conversions | [integers](examples/integers.cpp), `assignments` | Conversions, wrap, signed division and remainder, bit operations, comparisons, shift errors and signed overflow |

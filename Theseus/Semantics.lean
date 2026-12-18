@@ -323,8 +323,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | copyRow : Step p mode (.live (.copyRows i dst src j (n+1) ctor :: k) vs m)
       (Theseus.copyRow i dst src j ctor (.copyRows i dst src (j+1) n ctor :: k) vs m)
   | copyRowsDone : Step p mode (.live (.copyRows i dst src j 0 ctor :: k) vs m) (.live k vs (m.finishRows dst))
-  | storeItem : Step p mode (.live (.storeItem i a :: k) vs m)
-      (Theseus.storeItem i a k vs m)
+  | storeItem : ScalarStore i a k m vs t →
+      Step p mode (.live (.storeItem i a :: k) vs m) t
   | fillTail : ScalarTail i a n (zero ty) k vs m t →
       Step p mode (.live (.fillTail i a n ty :: k) vs m) t
   | defaultArray : ScalarTail i a 0 .uninit k vs m t →

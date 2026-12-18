@@ -35,6 +35,30 @@ theorem ScalarItems.ordered (h : ScalarItems i a t n xs k code) :
       ← Nat.add_assoc, Nat.add_right_comm _ 1]
     rfl
 
+/-- [dcl.init.aggr]/6. A completed clause supplies exactly one operand.
+    Propagation from the clause itself never reaches this instruction.
+    Store failures are reported at the clause location. -/
+inductive ScalarStore (i : Info) (a : Addr) (k : Code) (m : Memory) : Stack → State → Prop where
+  | done : m.initItem a v = .ok out → ScalarStore i a k m (v :: vs) (.live k vs out)
+  | error : m.initItem a v = .error f → ScalarStore i a k m (v :: vs) (checked i (.error f))
+  | empty : ScalarStore i a k m [] (checked i (.error (.unsupported "empty operand stack")))
+
+theorem scalarStore_iff : ScalarStore i a k m vs t ↔ storeItem i a k vs m = t := by
+  constructor
+  · intro h
+    cases h with
+    | done h => simp [storeItem, pop, h, Bind.bind, Except.bind]; rfl
+    | error h => simp [storeItem, pop, h, Bind.bind, Except.bind]
+    | empty => rfl
+  · rintro rfl
+    cases vs with
+    | nil => exact .empty
+    | cons v vs =>
+      simp only [storeItem, pop, Bind.bind, Except.bind]
+      cases h : m.initItem a v with
+      | ok => exact .done h
+      | error => exact .error h
+
 /-- After reservation, record construction and row setup share
     the same complete array identity. Default scalar rows are distinct
     from a list with an implicit value-initialized tail. -/

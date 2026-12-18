@@ -1,3 +1,4 @@
+import Theseus.ScalarPrefix
 import Theseus.DefaultLifetime
 import Theseus.PlacementUnwind
 import Theseus.Examples
@@ -326,3 +327,10 @@ open Theseus
 #print axioms DefaultDeclaration.completes
 #print axioms Examples.vacuousCells42
 #print axioms Examples.vacuousNeighbor
+#print axioms scalarStore_iff
+#print axioms Memory.initItem_prefix
+#print axioms Memory.initItem_prefix_iff
+#print axioms Memory.load_prefix
+#print axioms Memory.initItem_advance
+#print axioms storeItem_live_iff
+#print axioms storeItem_progress_iff

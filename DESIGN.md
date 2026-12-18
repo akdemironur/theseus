@@ -638,8 +638,8 @@ successful first step. It derives completion, including the existence of
 the second step, in either policy. Any in-bounds cell admits a first
 ordinary write. The proof treats one scalar as one cell for this property.
 Array and scalar storage remain distinct for pointer and reuse checks.
-The result describes two adjacent transitions, with no intervening
-evaluation. Arrays of rows and class construction have their own rules.
+The proof exposes both the step from the reserved state and the
+two-step execution from the declaration. No evaluation intervenes. Arrays of rows and class construction have their own rules.
 
 ## When is an automatic array element usable?
 
@@ -676,6 +676,19 @@ store and of the suffix fill. Storage reservation and the individual
 stores remain memory primitives. These results assume the frontend
 selected the correct array type and do not imply successful completion
 of an element initializer.
+
+How much of this order is guaranteed at the actual store? The
+`ScalarStore` rule consumes the value supplied by the clause and keeps
+the continuation on success. An empty operand stack or a failed store
+produces a located diagnostic. [The prefix proofs](Theseus/ScalarPrefix.lean)
+show that an in-bounds store in a block with a tracked prefix can
+continue precisely at the first unfinished index. On a constructing
+block, it changes that cell and increments the prefix. All earlier
+reads are preserved, including any indeterminate-value faults.
+Every later in-bounds cell still rejects access. The premises concern
+memory **after** evaluating the clause, which can itself assign to
+an earlier element. This distinction avoids assuming initializer purity.
+Default declarations use the separate vacuous completion rule.
 
 ## Where does a row end?
 

@@ -547,6 +547,8 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `DefaultDeclaration.completes`, `Memory.vacuousLocal` | From a successful reservation and a nonempty initial block table, two steps give a fresh, named live object. Prior storage is preserved. Every cell permits a first write. |
 | `Memory.reserveLocalArray_before`, `Memory.reserveLocalArray_default` | A future cell rejects access, a completed cell rejects indeterminate reads, and its first write leaves neighboring cells unchanged. |
 | `Memory.fillScalarTail_auto` | The prefix must match the requested start. Completion of an automatic array consumes that permission. |
+| `scalarStore_iff`, `storeItem_live_iff`, `storeItem_progress_iff` | A store consumes the top operand and continues at precisely the next pending index, given a present non-null block, an in-bounds index and a tracked prefix. |
+| `Memory.initItem_prefix`, `Memory.initItem_advance` | For a constructing block the prefix advances by one, preserving earlier reads, all other cell contents, lexical bindings and unrelated storage. Later cells reject access. |
 | `Memory.reserveLocal_spec` | A new non-null slot is named and addressable, and rejects reads and assignments. |
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |

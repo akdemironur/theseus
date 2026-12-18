@@ -1484,6 +1484,49 @@ theorem load_initItem {m m' : Memory} {a : Addr} {v : Value}
         exact load_write h init
       · simp [initItem, he, hp, hn] at h
 
+section ScalarPrefix
+
+variable {m : Memory} {a : Addr} {b : Block} {k : Nat} {v : Value}
+
+/-- [dcl.init.aggr], [basic.life]/1. For an in-bounds scalar array slot
+    with a tracked prefix, only the next initializer can start a lifetime.
+    It changes just one cell and the length of the completed prefix. -/
+theorem initItem_prefix (nz : a.block ≠ 0) (present : m.blocks[a.block]? = some (some b))
+    (within : a.index < b.size) (progress : b.scalarPrefix = some k) (v : Value) :
+    m.initItem a v =
+      if a.index = k then
+        .ok {m with
+          blocks := m.blocks.setIfInBounds a.block
+            (some {b with scalarPrefix := some (k+1), cells := b.cells.insert k v})}
+      else .error (.unsupported "out-of-order array initialization") := by
+  unfold initItem
+  simp [element, storageAt, nz, present, within, progress]
+  split
+  · rename_i eq
+    have bound := (Array.getElem?_eq_some_iff.mp present).choose
+    rw [eq] at within
+    rw [write]
+    simp [element, storageAt, nz, bound, within, accessFault, cellPhase, eq,
+      Array.setIfInBounds_setIfInBounds]
+  · rfl
+
+theorem initItem_prefix_iff (nz : a.block ≠ 0) (present : m.blocks[a.block]? = some (some b))
+    (within : a.index < b.size) (progress : b.scalarPrefix = some k) (v : Value) :
+    (∃ out, m.initItem a v = .ok out) ↔ a.index = k := by
+  rw [initItem_prefix nz present within progress]
+  split <;> simp_all
+
+theorem load_prefix {i : Nat} (nz : a.block ≠ 0)
+    (present : m.blocks[a.block]? = some (some b)) (progress : b.scalarPrefix = some k)
+    (within : i < b.size) (earlier : i < k) :
+    m.load (.loc ⟨a.block, i⟩) = (match b.cells.getD i b.fill with
+      | .uninit => .error (.ub "read of indeterminate value")
+      | x => .ok x) := by
+  rw [load]
+  simp [element, storageAt, nz, present, within, accessFault, cellPhase, progress, earlier]
+
+end ScalarPrefix
+
 /-- Binding a reference does not allocate storage or change object identity. -/
 theorem reference_alias {m m' : Memory} {id : String} {v : Value} {ty : Option Ty}
     (h : m.bind id true v ty = .ok m') :

@@ -16,7 +16,8 @@ def defaultExtent : Ty → Nat
 theorem DefaultDeclaration.completes {m mid : Memory}
     (nonempty : 0 < m.blocks.size) (h : DefaultDeclaration i x k vs m s)
     (active : s = .live code stack mid) (p : Program) (mode : Policy) :
-    ∃ a out, Steps p mode 2 (.live (.exec (.uninit i x) :: k) vs m) (.live k vs out) ∧
+    ∃ a out, Step p mode s (.live k vs out) ∧
+      Steps p mode 2 (.live (.exec (.uninit i x) :: k) vs m) (.live k vs out) ∧
       a = (⟨m.blocks.size, 0⟩ : Addr) ∧ out.lookup x.id = .ok (.loc a) ∧
       out.phaseAt a.block = some .live ∧ (∀ j, j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) ∧
       ∀ j, j < defaultExtent x.ty →
@@ -35,7 +36,8 @@ theorem DefaultDeclaration.completes {m mid : Memory}
       contradiction
     have extent : defaultExtent x.ty = 1 := by
       cases ht : x.ty <;> first | rfl | (rw [ht] at scalar; contradiction)
-    refine ⟨a, out, .cons start (.cons (.initLocal (.scalar ordinary init)) .refl),
+    refine ⟨a, out, .initLocal (.scalar ordinary init),
+      .cons start (.cons (.initLocal (.scalar ordinary init)) .refl),
       fresh, named, live, old, ?_⟩
     intro j hj
     have hj0 : j = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (extent ▸ hj : j < 1))
@@ -49,7 +51,8 @@ theorem DefaultDeclaration.completes {m mid : Memory}
     obtain ⟨_, before, _⟩ := Memory.reserveLocalArray_before nonempty reserve
     obtain ⟨out, fill, named, live, _, _, keep, cells⟩ :=
       Memory.reserveLocalArray_default nonempty reserve
-    refine ⟨a, out, .cons start (.cons (.defaultArray (.done fill)) .refl),
+    refine ⟨a, out, .defaultArray (.done fill),
+      .cons start (.cons (.defaultArray (.done fill)) .refl),
       fresh, named, live, ?_, ?_⟩
     · intro j hj
       exact (keep j (by rw [fresh]; exact Nat.ne_of_lt hj)).trans (before j hj)

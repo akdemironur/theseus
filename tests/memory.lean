@@ -761,6 +761,25 @@ private def pendingScalars (check : Memory → Addr → Except Fault α) : Excep
 #guard unsupported (pendingScalars fun m a => m.initItem {a with index := 1} (.num 42))
 #guard unsupported (pendingScalars fun m a => m.fillScalarTail a 1 (.num 0))
 #guard expect true (pendingScalars fun m a => do
+  let second := {a with index := 1}
+  let third := {a with index := 2}
+  let first ← m.initItem a (.num 7)
+  unless unsupported (first.initItem a (.num 99)) && unsupported (first.initItem third (.num 99))
+    do return false
+  let changed ← first.write (.loc a) (.num 40)
+  let next ← changed.initItem second (.num 2)
+  return (← next.load (.loc a)) == .num 40 && (← next.load (.loc second)) == .num 2 &&
+    ub (next.load (.loc third)) && ub (next.write (.loc third) (.num 1)) &&
+    unsupported (next.initItem second (.num 3)))
+#guard expect true (pendingScalars fun m a => do
+  let first ← m.initItem a .uninit
+  let next ← first.initItem {a with index := 1} (.num 42)
+  let .error (.ub "read of indeterminate value") := next.load (.loc a) | return false
+  return (← next.load (.loc {a with index := 1})) == .num 42)
+#guard match storeItem ⟨.int, .prvalue, "clause"⟩ ⟨1, 0⟩ [.drop] [] base with
+  | .final (.fault (.unsupported "clause: empty operand stack")) => true
+  | _ => false
+#guard expect true (pendingScalars fun m a => do
   let saved ← m.offset (.ptr a) 2
   let alias ← m.designate saved
   let m ← m.initItem a (.num 1)
