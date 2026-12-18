@@ -50,6 +50,8 @@ def main():
     report("examples/prvalue_argument.cpp", {42})
     report("tests/prvalue_result.cpp", {42})
     report("tests/prvalue_conditional.cpp", {42})
+    report("examples/rollback_reference.cpp", {42})
+    report("tests/rollback_order.cpp", {42})
     report("examples/empty_rows.cpp", {42})
     report("examples/heap_prefix.cpp", {42}, "--arity", "0")
     for name in ["array_bound_throw", "array_bound_rethrow", "array_negative", "heap_explicit_default",

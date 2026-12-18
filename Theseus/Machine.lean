@@ -415,6 +415,7 @@ private theorem dispatch_sound :
   case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case attachElement => exact .attachElement (elementAttachment_iff.mpr rfl)
   case startArray => exact .startArray (compositeStart_iff.mpr rfl)
   case startRows i a n init => rcases init with _ | ⟨xs, fill⟩ <;> constructor!
   case buildRows i a j n => cases n <;> constructor!
@@ -470,6 +471,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   cases h
   case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
+  case attachElement h => cases elementAttachment_iff.mp h; exact ⟨_, rfl⟩
   case startArray h => cases compositeStart_iff.mp h; exact ⟨_, rfl⟩
   case allocateArray h => cases arrayBound_iff.mp h; exact ⟨_, rfl⟩
   case publishArray h => cases publishArray_iff.mp h; exact ⟨_, rfl⟩

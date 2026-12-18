@@ -44,6 +44,7 @@ lake build
 .lake/build/bin/theseus examples/interleaving.cpp  # source order, ok 230
 .lake/build/bin/theseus --module examples/modules/counter.cppm examples/modules/main.cpp
 .lake/build/bin/theseus --trace examples/heap_object.cpp
+.lake/build/bin/theseus --trace examples/rollback_reference.cpp  # first destructor uses its reference
 .lake/build/bin/theseus --trace examples/empty_rows.cpp   # allocation and deletion, no constructor
 .lake/build/bin/theseus --trace examples/heap_prefix.cpp  # n++ precedes both initializers
 .lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
@@ -169,10 +170,10 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all twenty-seven checks with
+and a fixed reproducer keep the original flags. Run all twenty-eight checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure clang_prvalue_result gcc_prvalue_conditional gcc_reversed_subscript gcc_zero_offset_temporary paren_default_cleanup paren_omitted_class paren_nested_binding paren_array_binding short_array_before_initializer short_array_rethrow heap_explicit_default heap_omitted_row heap_failed_row array_rollback_order --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
@@ -187,6 +188,8 @@ indirection. The [parenthesized aggregate reductions](DISAGREEMENTS.md#d46--an-o
 cover omitted class elements, cleanup boundaries and braced subobjects.
 The [dynamic array reductions](DISAGREEMENTS.md#d50--an-invalid-length-precedes-the-initializer)
 check skipped initializers, omitted elements and rollback across rows.
+[D54](DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
+checks the lifetime of an earlier element's referent during unwinding.
 The passing suite lists the strict checks as ignored.
 Strict tests keep the language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.

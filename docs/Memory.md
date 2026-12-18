@@ -180,6 +180,17 @@ the destination in a single pass over each list. Repeated marks cannot
 duplicate an action. Unmarked argument temporaries remain behind.
 The [proofs](../Theseus/Extension.lean) describe both lists exactly.
 
+The [array rollback example](../examples/rollback_reference.cpp)
+needs a finer distinction before promotion. The second element fails.
+The first destructor must still be able to use its reference. On each
+successful attachment, the current scope orders the array's cleanup
+before the marked referents from the completed prefix. An unmarked
+argument stays ahead of that cleanup. A later initializer that throws
+before attachment leaves any new marks in their original order.
+[The ordering proof](../Theseus/GuardOrder.lean) keeps the older suffix
+unchanged. It covers both object ownership and destructor entries,
+including the case where the array guard is absent.
+
 A reference declaration has no result storage of its own. Its
 `commitReference` instruction uses only the marks left by evaluation.
 If a [conditional selects a local](../examples/selected_lifetime.cpp),

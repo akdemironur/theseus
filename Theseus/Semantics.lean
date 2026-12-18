@@ -1,3 +1,4 @@
+import Theseus.Rollback
 import Theseus.NewArray
 import Theseus.ArrayDeclaration
 import Theseus.Aggregate
@@ -343,8 +344,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval e :: .attachElement i arr :: .arrayNext i arr n [] (some e) :: k) vs m)
   | arrayMissing : Step p mode (.live (.arrayNext i arr (n+1) [] none :: k) vs m)
       (checked i (.error (.unsupported "missing record array initializer")))
-  | attachElement : Step p mode (.live (.attachElement i arr :: k) vs m)
-      (Theseus.attachElement i arr k vs m)
+  | attachElement : ElementAttachment i arr k m vs out →
+      Step p mode (.live (.attachElement i arr :: k) vs m) out
   | beginCtor : Step p mode (.live (.construct i f order :: k) vs m)
       (constructObject p i f order k vs m)
   | valueConstruct : Step p mode (.live (.valueConstruct i f :: k) vs m)

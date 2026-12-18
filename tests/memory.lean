@@ -303,6 +303,38 @@ private def attach (m : Memory) (arr : Value) (n : Int) : Except Fault (Memory �
   let (m, obj) ← startElement m arr n
   return (← (m.onExit "Leaf.dtor" obj).attachElement arr obj, obj)
 
+-- A complete first element needs its referent, even if a later
+-- initializer throws. A pending referent has no completed element yet.
+private def rollbackOrder (dynamic marked : Bool) : Except Fault Bool := do
+  let (m, older) ← base.enter.record []
+  let (m, arr) ← (m.onExit "older" older).reserveArray leafTy 3 dynamic
+  let (m, ref) ← m.record []
+  let m := m.onExit "ref" ref
+  let m ← if marked then m.markExtension ref else pure m
+  let (m, arg) ← m.record []
+  let m := m.onExit "arg" arg
+  let before := [("arg", arg), ("ref", ref), ("", arr), ("older", older)]
+  unless m.actions == before do return false
+  let (m, first) ← attach m arr 1
+  let order := if marked && !dynamic then
+    [("arg", arg), ("", arr), ("ref", ref), ("older", older)] else before
+  unless m.actions == order && m.memberActions arr == [("Leaf.dtor", first)] do return false
+  let (m, pending) ← m.record []
+  let m ← (m.onExit "pending" pending).markExtension pending
+  unless m.actions == ("pending", pending) :: order do return false
+  let (m, second) ← attach m arr 2
+  let next := if dynamic then ("pending", pending) :: before else
+    if marked then [("arg", arg), ("", arr), ("pending", pending), ("ref", ref), ("older", older)]
+    else [("arg", arg), ("ref", ref), ("", arr), ("pending", pending), ("older", older)]
+  return m.actions == next && m.memberActions arr == [("Leaf.dtor", second), ("Leaf.dtor", first)]
+
+#guard expect true (rollbackOrder false false)
+#guard expect true (rollbackOrder false true)
+#guard expect true (rollbackOrder true false)
+#guard expect true (rollbackOrder true true)
+#guard orderGuard (· == 3) (· == 1) [1, 2, 3, 1, 3] == [2, 3, 1, 1, 3]
+#guard orderGuard (· == 3) (· == 1) [1, 2, 1] == [1, 2, 1]
+
 private def recordArray (dynamic : Bool)
     (op : Memory → Value → Value → Value → Value → Except Fault α) : Except Fault α := do
   let (m, arr) ← base.enter.reserveArray leafTy 2 dynamic

@@ -1780,3 +1780,58 @@ See [CWG 2102](https://cplusplus.github.io/CWG/issues/2102.html).
 A sweep over two to four dimensions found nine such exclusions in
 36 cases. All now give the predicted results in both Lean modes and
 all 144 native executions.
+
+## D54 · An element outlives its referent during rollback
+
+In [the independent-counter reduction](tests/rollback_order.cpp), the
+first element of `R a[2]{{D{&n}, &n}, {bad(), &n}}` completes and the
+second initializer throws. The element destructor appends 4 and the
+temporary destructor appends 2. Each uses its own pointer to a live
+counter. No native test relies on reading through a disputed reference.
+
+| Case | Theseus before | Theseus now | GCC 15.2.0 | Clang 22.1.2 |
+| --- | ---: | ---: | ---: | ---: |
+| Throw in the next element | 24 | 42 | 24 | 4 |
+| Same failure with a reference-bound array | 24 | 42 | 24 | 4 |
+| Completed named array, normal exit | 42 | 42 | 24 | 42 |
+| Ordinary temporary passed through a call | 24 | 24 | 24 | 24 |
+| First element fails after binding | 2 | 2 | 2 | 2 |
+
+These are unseeded reductions on x86-64 Linux with
+`-std=c++20 -pedantic-errors -ffp-contract=off`. Each compiler gave
+the same result at `-O0` and `-O2`. A 27-source sweep compared both
+Lean modes and 108 native runs. It included a wrapper, failure in the
+same or the next row and mixtures with unrelated arguments. The latter
+probe relative order and do not establish a universal native oracle.
+
+Under N4861 [[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6)
+the first element completes before the next clause. The reference
+inside it persists through the destructor body by
+[[class.temporary]/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6),
+[[basic.life]/2](https://timsong-cpp.github.io/cppwp/n4861/basic.life#2)
+and [[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14).
+The note in [[except.ctor]/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3)
+about an unfinished object's reference member applies to the pending
+element. The completed first element still has to be destroyed.
+
+This exposed a Theseus model defect. At `e106d08`, the array rollback
+entry retained its reservation order until the entire array succeeded.
+[Reading the reference in Lean](examples/rollback_reference.cpp) then
+produced a spurious lifetime fault. On successful attachment, Theseus
+now orders the array action before the already extended referents.
+An unattached second initializer can still contribute its own temporary
+ahead of that action. A two-element base-four log changes from 54 to
+57 when the second binding completes but the second element fails.
+
+The GCC order resembles D39 and the missing Clang effect resembles
+D40. Both are potential conformance defects under that lifetime reading.
+The broader storage-duration question in D39 remains open. The
+[finite domain](fuzz/tests/differential/rollback.rs) has 28 cases in
+both Lean modes. Twenty failed before this fix. Three controls run
+against both compilers. The last command deliberately reproduces the
+remaining disagreement.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact array_rollback_controls array_rollback_lean_only --nocapture
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact array_rollback_order --nocapture
+```

@@ -1,3 +1,4 @@
+import Theseus.GuardOrder
 import Theseus.UnionData
 import Theseus.Float
 import Std.Data.TreeMap
@@ -766,7 +767,7 @@ private def detach (a : Addr) : List Scope → Except Fault (String × List Scop
 
 /-- An element is attached only after its constructor has returned. No
     cleanup is queued for elements that have not started or not finished. -/
-def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
+def recordElement (m : Memory) (arr element : Value) : Except Fault Memory := do
   let .loc a := element | throw (.unsupported "array requires a constructed element")
   let (parent, b, _, xs) ← m.building arr
   let child ← m.element a
@@ -778,6 +779,40 @@ def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
   let container := { b with elements := some (xs.push a), pending := none }
   let blocks := m.blocks.setIfInBounds a.block (some element)
   return { scopes, blocks := blocks.setIfInBounds parent.block (some container) }
+
+/-- Follow structural rows only. A member array unwinds with its
+    enclosing class, even when that class is itself an array element. -/
+private def rowOwner (m : Memory) : Nat → Nat → Option Nat
+  | 0, _ => none
+  | fuel + 1, id => do
+    let some b ← m.blocks[id]? | none
+    if let some site := b.rowSite then m.rowOwner fuel site.block
+    else if b.storage == .auto then some id else none
+
+/-- Only an automatic array whose current initializer has extended
+    temporaries can have a guard to adjust. Dynamic new-initializers
+    give their reference arguments full-expression lifetime. -/
+def rollbackTarget (m : Memory) (arr : Value) : Option Nat := do
+  let .loc parent := arr | none
+  let s :: _ := m.scopes | none
+  guard (!s.extended.isEmpty)
+  m.rowOwner m.blocks.size parent.block
+
+/-- On failure, a completed element still needs its extended referents
+    throughout destruction. Leave ordinary temporaries ahead of the array
+    and older objects in place. No scope acquires any new cleanup. -/
+def orderRollback (m : Memory) (root : Option Nat) : Memory :=
+  match root, m.scopes with
+  | some id, s :: rest =>
+    let owned := orderGuard (· == id) s.extended.contains s.owned
+    let exits := orderGuard (selectedCleanup (· == id))
+      (selectedCleanup s.extended.contains) s.exits
+    { m with scopes := {s with owned, exits} :: rest }
+  | _, _ => m
+
+def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
+  let out ← m.recordElement arr element
+  return out.orderRollback (out.rollbackTarget arr)
 
 /-- [class.temporary]/4, [except.ctor]/2. An aggregate can reserve storage
     before a nested temporary and finish *after* it. Align both cleanup lists

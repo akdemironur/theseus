@@ -246,7 +246,8 @@ reference is an alias and contributes no such ownership edge.
 For N4861 [[class.temporary]/6–7](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6),
 `extended` marks a completed materialization. The initializer owns all
 cleanup until it succeeds. [Under unwinding](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3)
-a failed initializer needs the same cleanup as before marking. After
+a pending mark alone does not reorder cleanup. Completion of an
+array element can change which destructor must run first. After
 success, [the relation](Theseus/Extension.lean) selects the result root
 and all marked roots. [Separated](Theseus/Partition.lean) classifies
 each occurrence in order. Its correspondence with list partition,
@@ -257,6 +258,39 @@ lists and preserves every block. The proof assumes the translated
 lifetime annotations. Two [kernel examples](Theseus/Examples.lean)
 distinguish direct binding from the expired result of passing a temporary
 through an identity function. See [D38–D40](DISAGREEMENTS.md#d38--extending-a-temporary-through-a-reference-member).
+
+### Can rollback invalidate a completed element's reference?
+
+In [this example](examples/rollback_reference.cpp), the second element
+throws and the first destructor uses its reference. Registering the
+array's rollback action at reservation put that action behind the
+referent's destructor. Waiting until the whole array succeeds to correct
+the order is too late. Moving the action before every temporary at every
+attachment would also change the ordinary argument control in
+[D54](DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback).
+
+The construction order in [Ramananandro et al.](https://gallium.inria.fr/~tramanan/cxx/)
+suggests using completion of a subobject as the decision point.
+N4861 [[except.ctor]/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3)
+requires reverse cleanup of completed elements. The pending element
+has no complete-object destructor. For each completed element,
+[[class.temporary]/6–7](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6)
+and [[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
+require the extended referent through the destructor body.
+
+[GuardOrder](Theseus/GuardOrder.lean) splits the list at the first
+array cleanup. Its newer prefix becomes the ordinary entries, the
+array cleanup and then the marked entries, retaining order within each
+group. The older suffix is unchanged. Structural rows share their root
+array's action. A member array unwinds through its class. A dynamic
+array uses the full-expression exception for new-initializers.
+[ElementAttachment](Theseus/Rollback.lean) uses a shared checked store
+operation for recording the child, followed by independent order premises.
+Following the Csem and Cexec separation above, the correspondence covers
+faults as well as live states. `Rollback.preserves` proves both lists are
+permutations with no change to blocks, bindings, marks or outer scopes.
+The translated binding path and the identification of the lexical array
+owner remain assumptions of this local proof.
 
 ## Can a full-expression annotation miss a binding?
 

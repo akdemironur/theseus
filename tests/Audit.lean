@@ -268,3 +268,12 @@ open Theseus
 #print axioms Examples.heapPrefix42
 #print axioms compositeStart_iff
 #print axioms Examples.emptyRows42
+#print axioms guardOrder_iff
+#print axioms GuardOrder.perm
+#print axioms orderGuard_split
+#print axioms orderGuard_noMarks
+#print axioms orderGuard_noGuard
+#print axioms rollback_iff
+#print axioms Rollback.preserves
+#print axioms elementAttachment_iff
+#print axioms Examples.rollbackReference42

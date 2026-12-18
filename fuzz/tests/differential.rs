@@ -2428,3 +2428,65 @@ fn heap_failed_row() {
         &[42],
     );
 }
+
+#[path = "differential/rollback.rs"]
+mod rollback;
+
+#[test]
+fn array_rollback_controls() {
+    let runner = Runner::new();
+    for (name, source, expected) in rollback::controls() {
+        runner.compare_all(name, &source, &[expected]);
+    }
+    eprintln!("Lean exact outcome sets {}", runner.exact_sets.get());
+    eprintln!("Lean rule hits {:?}", runner.hits.borrow());
+    assert!(!runner.hits.borrow().is_empty());
+}
+
+// D54. Check both execution modes against the independent cleanup order.
+// These cases stay outside compiler and rule coverage totals.
+#[test]
+fn array_rollback_lean_only() {
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("rollback.cpp");
+    let run = |args: &[&str]| {
+        invoke(
+            timed(&runner.lean)
+                .env("CLANGXX", &runner.clang)
+                .args(args)
+                .arg(&path),
+        )
+    };
+    let mut failures = Vec::new();
+    for (i, (source, expected)) in rollback::lean_only().into_iter().enumerate() {
+        fs::write(&path, &source).unwrap();
+        let fixed = run(&[]);
+        let all = run(&["--all", "--nodes", "500000", "--fuel", "2000"]);
+        if !fixed.status.success()
+            || fixed.stdout != format!("ok {expected}\n").as_bytes()
+            || !all.status.success()
+            || !exact_outcomes(&all.stdout, &[expected])
+        {
+            failures.push(format!(
+                "case {i} expected {expected}\n{source}\n{fixed:?}\n{all:?}"
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} array rollback cases failed\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+#[ignore = "strict array rollback and extended temporary cleanup order, see D54"]
+fn array_rollback_order() {
+    Runner::new().compare_all(
+        "completed element before its extended referent",
+        include_str!("../../tests/rollback_order.cpp"),
+        &[42],
+    );
+}

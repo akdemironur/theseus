@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 2,216 generated programs and 49 fixed cases,
-for 2,265 defined cases and 9,060 native executions. It also checks 138 separate
-undefined-behavior diagnostics, eight termination outcomes, 12 Lean-only bound checks
-and 14 translation errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 121 ordinary Rust
-tests and 65 ignored tests, including the 38 macro checks above.
+A clean default run checks 2,216 generated programs and 52 fixed cases,
+for 2,268 defined cases and 9,072 native executions. It also checks 138 separate
+undefined-behavior diagnostics, eight termination outcomes, 14 translation errors,
+and Lean-only sets for 36 prvalue, 12 bound and 28 rollback cases. These totals exclude generator self-checks, remembered regressions
+and the explicitly invoked compiler reproductions. There are 123 ordinary Rust
+tests and 66 ignored tests, including the 38 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -75,6 +75,8 @@ tests and 65 ignored tests, including the 38 macro checks above.
 | `paren_lifetimes` | 64 + 6 fixed | Ordered aggregate and array initialization, defaults, narrowing, constructor choice, temporary lifetimes and rollback |
 | `paren_diagnostics` | 2 fixed | Lean-only reads of expired direct reference elements |
 | `rejected_aggregate_forms` | 8 fixed | Syntax-only checks for excess clauses, brace elision, narrowing, a missing reference initializer and a deleted default constructor |
+| `array_rollback_controls` | 3 fixed | Ordinary call argument, throwing first initializer and an existing referent |
+| `array_rollback_lean_only` | 28 fixed | Completed prefixes, pending bindings, structural rows and normal destruction in both modes |
 | `dynamic_arrays` | 64 + 2 fixed | Bounds, ordered scalar and class prefixes, zero-filled suffixes, multidimensional rows, rollback and deletion |
 | `array_bound_lean_only` | 12 fixed | Negative, short and exact-fit bounds in both Lean modes |
 | `glvalue_lifetimes` | 64 + 4 fixed | Conditional, comma, array and base reference paths, existing objects and call results |
@@ -443,19 +445,26 @@ four. The native property uses small valid
 bounds. [Five strict reductions](../DISAGREEMENTS.md#d50--an-invalid-length-precedes-the-initializer)
 cover the compiler disagreements separately. Negative bounds stay in Lean.
 
-Run just the fourteen properties that exercise exact sets with
+The [rollback cases](tests/differential/rollback.rs) append independent
+destructor tags in base ten or base four. The expected sequence puts
+a pending temporary first, completed elements in reverse order next,
+then the extended referents in reverse order. Only the three uncontroversial
+controls count toward the differential total. The [strict reduction](../DISAGREEMENTS.md#d54--an-element-outlives-its-referent-during-rollback)
+compares a completed element and its referent when the next clause throws.
+
+Run just the fifteen tests that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the fourteen properties
+the default seed and an empty regression directory, the fifteen tests
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
 programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 67 recursive lifetime cases, 65 prvalue cases, 68 glvalue cases, 70 parenthesized
-initializations and 66 dynamic arrays. These 690 searches reuse the defined sources above.
+initializations, 66 dynamic arrays and three rollback controls. These 693 searches reuse the defined sources above.
 
 ### Traces and coverage
 

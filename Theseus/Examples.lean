@@ -817,4 +817,37 @@ def emptyRows : Program :=
 theorem emptyRows42 : OutcomeOf emptyRows (.normal 42) :=
   initial_sound (fuel := 48) (by decide +kernel)
 
+/-- The first element's destructor must still be able to use its
+    reference when initialization of the next element fails. -/
+def rollbackReference : Program :=
+  let log := objInfo "Log"
+  let entry := objInfo "Entry"
+  let lref := {log with cat := .lvalue}
+  let arr := {intInfo with ty := Ty.array entry.ty 2}
+  let receiver := fun (i : Info) =>
+    let ptr := {intInfo with ty := Ty.ptr i.ty}
+    let self := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "this")
+    Expr.unary {i with cat := .lvalue} "*" false self
+  let update := fun name (i : Info) obj op n =>
+    Func.mk name [⟨"this", .ptr i.ty, false⟩] .void
+      (.eval (.binary locInfo op (.member locInfo obj "n") (literal n))) true
+  let finish := update "~Entry" entry (.member lref (receiver entry) "log") "=" 40
+  let addTwo := update "~Log" log (receiver log) "+=" 2
+  let good := Expr.aggregate entry .braces [.extended lref (.aggregate log .braces [var "n"])]
+  let bad := Expr.aggregate entry .braces [.call lref "fail" []]
+  let fail : Func := ⟨"fail", [], log.ty,
+    .eval (.raise {intInfo with ty := .void} (some (literal 7))), false⟩
+  let init := Expr.cleanup arr (.recordArray arr [good, bad] none)
+  let p := programWith [
+    .decl ⟨"n", .int, false⟩ (literal 0),
+    .attempt (.block [.arrayDecl ⟨"entries", arr.ty, false⟩ init]) [(none, .block [])],
+    .ret (some (read "n"))] [
+      { name := "Log", fields := [⟨"n", .int, true⟩], dtor := some "~Log" },
+      { name := "Entry", fields := [⟨"log", log.ty, true⟩], dtor := some "~Entry" }]
+  {p with funcs := fail :: finish :: addTwo :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem rollbackReference42 : OutcomeOf rollbackReference (.normal 42) :=
+  initial_sound (fuel := 224) (by decide +kernel)
+
 end Theseus.Examples
