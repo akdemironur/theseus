@@ -1,4 +1,5 @@
 import Theseus.Examples
+import Theseus.Binding
 open Theseus
 #print axioms step_sound
 #print axioms step_complete
@@ -220,3 +221,8 @@ open Theseus
 #print axioms promoteObject_iff
 #print axioms Examples.recursiveBinding42
 #print axioms Examples.expiredArgument
+#print axioms Binding.stopped
+#print axioms Binding.path_iff
+#print axioms Binding.barrier
+#print axioms Binding.extends_iff
+#print axioms Examples.prvalueSelected

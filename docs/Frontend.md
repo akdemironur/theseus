@@ -53,8 +53,18 @@ braced reference members of an aggregate, nested aggregates and array
 elements. The same spelling in another scope has a different declaration
 ID. Ordinary materializations remain explicit casts. Only an evaluated
 branch can register a cleanup. See the [mixed argument test](../tests/extended_members.cpp).
-The annotation is trusted. This leaves a known gap when an explicit
-same-type aggregate prvalue carries only full-expression metadata.
+
+For an automatic aggregate result the frontend also follows
+[typed initialization paths](../Theseus/Binding.lean). A by-value slot
+continues the result path. A reference slot starts a glvalue path.
+The latter can reach a materialization through a non-reference member
+or built-in array subscript. The field's declaration identity matters
+because looking only at the expression type erases reference qualification.
+Only a direct array decay can cross the subscript. The index, a pointer,
+an ordinary call and a reference field access stop the search. If Clang
+gave no owner and a full-expression duration, the path can supply the
+missing extension. See [D41](../DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime).
+A conflicting owner or ambiguous class prvalue comma receives a diagnostic.
 Reference-bearing defaults and parenthesized aggregate initialization
 are outside this rule.
 

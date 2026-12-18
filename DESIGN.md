@@ -258,6 +258,27 @@ lifetime annotations. Two [kernel examples](Theseus/Examples.lean)
 distinguish direct binding from the expired result of passing a temporary
 through an identity function. See [D38–D40](DISAGREEMENTS.md#d38--extending-a-temporary-through-a-reference-member).
 
+## Can a full-expression annotation miss a binding?
+
+Yes. [D41](DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime)
+shows why preserving Clang's materializations alone is insufficient.
+The [cpp2v frontend](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+also motivates keeping declaration identity and implicit conversions.
+N4861 [[dcl.init]/17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1)
+and [[expr.cond]/7.1](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#7.1)
+determine the result object. Its reference fields can extend a temporary
+even when a same-type cast intervenes.
+
+[Binding.Path](Theseus/Binding.lean) relates the start and end of an
+eligible sequence of operand edges. `path_iff` proves both directions
+for folding the executable transition. A barrier precludes a path through
+any suffix. `extends_iff` characterizes exactly which paths can end in
+materialization. Translation supplies the edges, including the
+reference qualification of a field by its declaration ID. This mapping
+and Clang's type information remain trusted. The annotated expression
+uses the existing marking and promotion rules. A kernel proof runs both
+arms of a conditional in separate inputs.
+
 ## Which subobjects exist at a given point in construction?
 
 [Ramananandro, Dos Reis and Leroy](https://gallium.inria.fr/~tramanan/cxx/)

@@ -1999,3 +1999,90 @@ fn extended_array_failure() {
         &[42],
     );
 }
+
+#[path = "differential/prvalues.rs"]
+mod prvalues;
+
+checked_inputs!(
+    prvalue_domain,
+    prvalue_inputs,
+    prvalue_generator,
+    prvalues::SHAPES,
+    "prvalue"
+);
+
+#[test]
+fn prvalue_lifetimes() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "ordinary argument beside extended temporary",
+        include_str!("../../examples/prvalue_argument.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("prvalue_lifetimes", 64),
+        prvalue_inputs(),
+        |(kind, a, k, toggle)| {
+            let (source, result) = prvalues::prvalues(kind, a, k, toggle);
+            runner.compare_all(&format!("prvalue {kind}"), &source, &[result]);
+        },
+    ));
+}
+
+// D41 and D42. Check both branches of each disputed shape against the
+// language oracle alone. Keep these runs outside native and trace totals.
+#[test]
+fn prvalue_results_lean_only() {
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prvalue.cpp");
+    let run = |args: &[&str]| {
+        invoke(
+            timed(&runner.lean)
+                .env("CLANGXX", &runner.clang)
+                .args(args)
+                .arg(&path),
+        )
+    };
+    let mut failures = Vec::new();
+    for kind in 0..prvalues::STRICT {
+        for toggle in [false, true] {
+            let (source, expected) = prvalues::strict(kind, 0, 0, toggle);
+            fs::write(&path, source).unwrap();
+            let fixed = run(&[]);
+            let all = run(&["--all", "--nodes", "500000", "--fuel", "2000"]);
+            if !fixed.status.success()
+                || fixed.stdout != format!("ok {expected}\n").as_bytes()
+                || !all.status.success()
+                || !exact_outcomes(&all.stdout, &[expected])
+            {
+                failures.push((kind, toggle, expected, fixed, all));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} prvalue cases failed: {failures:?}",
+        failures.len()
+    );
+}
+
+#[test]
+#[ignore = "strict Clang prvalue result lifetime, see D41"]
+fn clang_prvalue_result() {
+    Runner::new().compare_all(
+        "same-type aggregate prvalue",
+        include_str!("../../tests/prvalue_result.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC conditional prvalue lifetime, see D42"]
+fn gcc_prvalue_conditional() {
+    Runner::new().compare_all(
+        "conditional aggregate prvalue",
+        include_str!("../../tests/prvalue_conditional.cpp"),
+        &[42],
+    );
+}

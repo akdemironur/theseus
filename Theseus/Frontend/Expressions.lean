@@ -1,4 +1,5 @@
 import Theseus.Frontend.Types
+import Theseus.Binding
 
 namespace Theseus.Frontend
 open Lean (Json)
@@ -258,12 +259,19 @@ private def unparen : Nat → Json → Json
     | "ParenExpr", [x] => unparen n x
     | _, _ => j
 
-private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Check Expr
-  | 0, _, j => s.reject j "expression nesting limit"
-  | depth + 1, newArray, j => do
+/-- Pass the automatic destination only through syntax which initializes
+    that object or designates the corresponding temporary. The default
+    recursive call is a barrier, including arguments and new-initializers. -/
+private def readExpr (s : Source) (idx : Index) :
+    Nat → Bool → Option Binding.Site → Json → Check Expr
+  | 0, _, _, j => s.reject j "expression nesting limit"
+  | depth + 1, newArray, site, j => do
     unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
     let i ← info s idx j newArray
-    let sub := readExpr s idx depth false
+    let read := readExpr s idx depth false
+    let along := fun edge => read (Binding.advance site edge)
+    let sub := along .barrier
+    let selected := if i.cat == .prvalue then Binding.Edge.value else .project
     match kind j, children j with
     | "IntegerLiteral", [] =>
       let some n := (str j "value").toInt? | s.reject j "invalid integer literal"
@@ -288,7 +296,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
       unless ["VarDecl", "ParmVarDecl"].contains (kind decl) do
         s.reject j "unsupported declaration reference"
       return .var i (str decl "id")
-    | "ParenExpr", [x] => sub x
+    | "ParenExpr", [x] => read site x
     | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] | "CStyleCastExpr", [x]
     | "CXXReinterpretCastExpr", [x] | "CXXFunctionalCastExpr", [x] =>
       let k := str j "castKind"
@@ -301,7 +309,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
         -- conversion. The enclosing NoOp then sees an unqualified source.
         if (qual x).startsWith "const " && !(qual j).startsWith "const " then
           s.reject j "base conversion discards const"
-        return .baseCast i (← basePath s idx j) (← sub x)
+        return .baseCast i (← basePath s idx j) (← along .project x)
       if k == "ConstructorConversion" then return ← sub x
       if k == "PointerToIntegral" && (qual x).contains "const" then
         s.reject j "integer token for pointer to const"
@@ -309,15 +317,25 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
           (i.cat != .prvalue || (qual j).contains "*") then
         s.reject j "C-style cast of const object"
       unless allowedCasts.contains k do s.reject j s!"unsupported cast '{k}'"
-      return .cast i k (← sub x)
+      let route := match k with
+        | "NoOp" => selected
+        | "ArrayToPointerDecay" => .decay
+        | _ => .barrier
+      return .cast i k (← along route x)
     | "UnaryOperator", [x] =>
       let op := str j "opcode"
       unless ["+", "-", "!", "~", "++", "--", "&", "*"].contains op do
         s.reject j s!"unsupported unary operator '{op}'"
       return .unary i op (flag j "isPostfix") (← sub x)
     | "BinaryOperator", [x, y] | "CompoundAssignOperator", [x, y] =>
-      return .binary i (← checkBinary s idx i j x y) (← sub x) (← sub y)
-    | "ConditionalOperator", [c, x, y] => return .cond i (← sub c) (← sub x) (← sub y)
+      let op ← checkBinary s idx i j x y
+      let lhs ← sub x
+      if op != "," then return .binary i op lhs (← sub y)
+      let rhs := Binding.advance site selected
+      let idx := if rhs == some .result then {idx with commaResult := true} else idx
+      return .binary i op lhs (← readExpr s idx depth false rhs y)
+    | "ConditionalOperator", [c, x, y] =>
+      return .cond i (← sub c) (← along selected x) (← along selected y)
     | "CallExpr", f :: args =>
       if kind f == "CXXPseudoDestructorExpr" then
         let [x] := children f | s.reject f "expected scalar pseudo-destructor receiver"
@@ -347,7 +365,11 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
     | "MemberExpr", [x] =>
       if (← unionAccess? s idx j).isSome then
         s.reject j "union member requires a direct read or discarded assignment"
-      return .member i (← memberBase s j (← sub x)) (str j "referencedMemberDecl")
+      let id := str j "referencedMemberDecl"
+      let dot := !flag j "isArrow" && site == some .reference &&
+        idx.classes.any (fun (_, c) => c.members.lookup id == some false)
+      let base ← along (if dot then .project else .barrier) x
+      return .member i (← memberBase s j base) id
     | "CXXMemberCallExpr", f :: args =>
       let [x] := children f | s.reject j "expected a direct method call"
       let some fn := idx.methods.lookup (str f "referencedMemberDecl")
@@ -365,17 +387,26 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
         let ctor ← constructorName s idx elem j
         return arrayFill i.atLoc (some (.construct elem ctor [])) i.ty
       return .construct i (← constructorName s idx i j) (← args.mapM sub)
-    | "ExprWithCleanups", [x] => return .cleanup i (← sub x)
+    | "ExprWithCleanups", [x] => return .cleanup i (← read site x)
     | "MaterializeTemporaryExpr", [x] =>
       let duration := str j "storageDuration"
       let owner := str (field j "extendingDecl") "id"
       unless duration == "full expression" ||
           (duration == "automatic" && idx.extending == some owner) do
         s.reject j "unsupported extension of temporary lifetime"
-      let e ← sub x
-      return if duration == "automatic" then .extended i e else .cast i (kind j) e
-    | "CXXBindTemporaryExpr", [x] => return .cast i (kind j) (← sub x)
-    | "ArraySubscriptExpr", [a, b] => return .binary i "[]" (← sub a) (← sub b)
+      let result := Binding.advance site .materialize
+      -- [dcl.init]/17.6.1. An explicit same-type prvalue initializes the
+      -- destination itself. Clang can omit its reference-member extensions.
+      if result.isSome && duration == "full expression" then
+        unless owner.isEmpty && !idx.commaResult do
+          s.reject j "ambiguous lifetime extension of aggregate result"
+      let e ← read result x
+      return if duration == "automatic" || result.isSome then .extended i e else .cast i (kind j) e
+    | "CXXBindTemporaryExpr", [x] => return .cast i (kind j) (← along .value x)
+    | "ArraySubscriptExpr", [a, b] =>
+      -- Only a direct ArrayToPointerDecay can continue this path. Either
+      -- operand can be the array in built-in subscripting.
+      return .binary i "[]" (← along .indexBase a) (← along .indexBase b)
     | "CXXOperatorCallExpr", [f, a, b] =>
       let [ref] := children f | s.reject j "unsupported overloaded operator"
       unless str (field ref "referencedDecl") "name" == "operator[]" && i.ty == .int do
@@ -395,7 +426,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
               (← info s idx x).ty == i.ty then
             unless idx.aggregates.contains name do
               s.reject j "single same-type prvalue in a non-aggregate list (CWG 2311)"
-            return ← sub x
+            return ← along .value x
         -- The defaulted suffix uses the new object as its receiver while
         -- remaining part of the caller's full-expression.
         let args := xs.takeWhile fun x => kind x != "CXXDefaultInitExpr"
@@ -407,11 +438,17 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
           s.reject j "missing default aggregate suffix"
         -- Even a flat aggregate may use a completed earlier member in a
         -- later initializer. Evaluating all fields as call arguments loses it.
-        return .construct i "{}@aggregate" ((← args.mapM sub).map aggregateElement)
+        let some cls := idx.classes.lookup name | s.reject j "missing aggregate fields"
+        let refs := cls.slots.map (·.isRef) ++ cls.members.map Prod.snd
+        unless args.length ≤ refs.length do s.reject j "excess aggregate initializers"
+        let values ← (args.zip refs).mapM fun (x, ref) =>
+          along (if ref then .refField else .value) x
+        return .construct i "{}@aggregate" (values.map aggregateElement)
       if let .array elem _ := i.ty then
         match elem with
         | .record .. | .array .. => pure ()
         | _ => return .initList i ((← (← arrayItems s j).mapM sub).map aggregateElement)
+        let sub := along .value
         match filler j with
         | [] => return .recordArray i ((← xs.mapM sub).map aggregateElement) none
         | fill :: items =>
@@ -440,7 +477,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
             if let .record _ := base.arrayShape.1 then s.reject j "missing class array initializer"
             pure none
           | [x] => do
-            let e ← readExpr s idx depth true x
+            let e ← readExpr s idx depth true none x
             let .array item _ := e.info.ty | s.reject x "expected an array initializer"
             unless item == base do s.reject x "new[] initializer element type mismatch"
             match base, e with
@@ -466,7 +503,7 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
     | _, _ => s.reject j "unsupported expression"
 
 def exprAt (s : Source) (idx : Index) (depth : Nat) (j : Json) : Check Expr :=
-  readExpr s idx depth false j
+  readExpr s idx depth false none j
 
 /-- Clang can omit ExprWithCleanups for trivially destructible class objects.
     Their storage still expires at the end of the *enclosing* full-expression.
@@ -479,8 +516,9 @@ private def mayMaterialize (idx : Index) : Nat → Json → Bool
     (kind j == "InitListExpr" && idx.records.contains (qual j)) ||
     (children j ++ filler j).any (mayMaterialize idx n)
 
-def fullExpr (s : Source) (idx : Index) (j : Json) (directResult : Bool) : Check Expr := do
-  let e ← exprAt s idx 512 j
+def fullExpr (s : Source) (idx : Index) (j : Json) (directResult : Bool)
+    (site : Option Binding.Site := none) : Check Expr := do
+  let e ← readExpr s idx 512 false site j
   if let .cleanup .. := e then return e
   let direct := directResult &&
     ["CXXConstructExpr", "CXXTemporaryObjectExpr", "InitListExpr"].contains (kind j)

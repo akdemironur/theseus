@@ -676,4 +676,22 @@ theorem expiredArgument : OutcomeOf (recursiveBinding false)
     (.fault (.ub "example: object outside its lifetime")) :=
   initial_sound (fuel := 128) (by decide +kernel)
 
+/-- An explicit same-type prvalue and the selected conditional arm
+    initialize the same destination. Exactly one referent is evaluated. -/
+def prvalueResult (test : Int) : Program :=
+  let r := objInfo "R"
+  let make := fun n => Expr.cast r "NoOp"
+    (.construct r "{}@aggregate" [.extended locInfo (literal n)])
+  let name := Expr.var {r with cat := .lvalue} "x"
+  programWith [
+    .decl ⟨"x", r.ty, false⟩ (.cleanup r (.cond r (literal test) (make 42) (make 7))),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo name "a")))]
+    [{ name := "R", fields := [⟨"a", .int, true⟩] }]
+
+set_option maxRecDepth 16384 in
+theorem prvalueSelected :
+    OutcomeOf (prvalueResult 1) (.normal 42) ∧ OutcomeOf (prvalueResult 0) (.normal 7) :=
+  ⟨initial_sound (fuel := 128) (by decide +kernel),
+   initial_sound (fuel := 128) (by decide +kernel)⟩
+
 end Theseus.Examples

@@ -31,9 +31,29 @@ private def aggregateTails (names : List String) : Nat → Json →
       if count < xs.length then ((owner, count), xs.drop count) :: tails else tails
     else tails
 
+/-- Recognize both the parenthesized declarator in an explicit array
+    reference and the unparenthesized form in a deduced `auto&` binding.
+    A reference to a row pointer still has pointer type after this step. -/
+def splitReference (name : String) : String × Bool :=
+  let head := (name.splitOn "[").headD ""
+  let suffix := (name.drop head.length).toString
+  let target :=
+    if head.endsWith "(&&)" then (head.dropEnd 4).toString
+    else if head.endsWith "(&)" then (head.dropEnd 3).toString
+    else if head.endsWith "(*&&)" then (head.dropEnd 5).toString ++ "(*)"
+    else if head.endsWith "(*&)" then (head.dropEnd 4).toString ++ "(*)"
+    else if head.endsWith "(*const &)" then (head.dropEnd 10).toString ++ "(*const)"
+    else if head.endsWith "&&" then (head.dropEnd 2).toString
+    else if head.endsWith "&" then (head.dropEnd 1).toString
+    else head
+  (target ++ suffix, target != head)
+
 /-- Clang emits virtual flags on original declarations. An override need not
     spell either "virtual" or "override", so retain inherited signature keys. -/
 structure ClassInfo where
+  /-- Field identity and reference qualification in declaration order.
+      A member expression by itself has already lost the latter. -/
+  members : List (String × Bool) := []
   direct : List String := []
   virtualBases : List String := []
   virtuals : List (String × String) := []
@@ -82,7 +102,9 @@ private def methodKey (m : Json) : String :=
     virtual base after the bases needed to construct it. -/
 private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : Json) :
     Check ClassInfo := do
-  let mut c : ClassInfo := {}
+  let fields := (children r).filter (fun f => kind f == "FieldDecl")
+  let mut c : ClassInfo := {
+    members := fields.map fun f => (str f "id", (splitReference (qual f)).2) }
   for b in (field r "bases").getArr?.toOption.getD #[] do
     let target := qual b
     let some parent := previous.lookup target | s.reject r s!"unknown base class '{target}'"
@@ -113,7 +135,6 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
       flag copy "hasConstParam" && flag copy "trivial" && !flag copy "userDeclared" &&
       !flag copy "defaultedIsDeleted" && !flag copy "needsOverloadResolution" &&
       !flag (field data "moveCtor") "userDeclared" && !flag (field data "moveAssign") "userDeclared" then
-    let fields := (children r).filter (fun f => kind f == "FieldDecl")
     c := { c with exceptionFields := some fields }
   return c
 
@@ -147,6 +168,9 @@ structure Index where
   unions : List (String × List Param) := []
   standardHeaders : Bool := false
   extending : Option String := none
+  /-- Do not infer a missing lifetime annotation across a disputed
+      class prvalue comma expression. -/
+  commaResult : Bool := false
   initializingArray : Option Param := none
   /-- Declaration IDs of complete mutable automatic int objects in main.
       The ordinary translated type erases top-level cv-qualification. -/
@@ -267,23 +291,6 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     withDefaults := records.filterMap fun j =>
       if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
     constructors, methods, unions }
-
-/-- Recognize both the parenthesized declarator in an explicit array
-    reference and the unparenthesized form in a deduced `auto&` binding.
-    A reference to a row pointer still has pointer type after this step. -/
-def splitReference (name : String) : String × Bool :=
-  let head := (name.splitOn "[").headD ""
-  let suffix := (name.drop head.length).toString
-  let target :=
-    if head.endsWith "(&&)" then (head.dropEnd 4).toString
-    else if head.endsWith "(&)" then (head.dropEnd 3).toString
-    else if head.endsWith "(*&&)" then (head.dropEnd 5).toString ++ "(*)"
-    else if head.endsWith "(*&)" then (head.dropEnd 4).toString ++ "(*)"
-    else if head.endsWith "(*const &)" then (head.dropEnd 10).toString ++ "(*const)"
-    else if head.endsWith "&&" then (head.dropEnd 2).toString
-    else if head.endsWith "&" then (head.dropEnd 1).toString
-    else head
-  (target ++ suffix, target != head)
 
 def defaultName (name : String) := "default." ++ name
 

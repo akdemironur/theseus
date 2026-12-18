@@ -106,10 +106,11 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   let [init] := children j | s.reject j "expected one initializer for a local variable"
   -- A braced aggregate can extend a separate temporary for each
   -- reference member, including members of different array elements.
-  -- Only materializations naming this exact VarDecl qualify.
+  -- The result path can recover missing annotations for a braced prvalue.
   let idx := match p.ty.arrayShape.1 with
     | .record _ => if ordinary then {idx with extending := some p.id} else idx
     | _ => idx
+  let site := if idx.extending == some p.id then some Binding.Site.result else none
   let selfRef := usesDecl p.id 513 init
   let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
   let numeric := !p.isRef && (integral || p.ty == .float32 || p.ty == .float64)
@@ -119,7 +120,7 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
       -- All built-in arrays are initialized element by element in their
       -- destination. Only a use of this array can need its completed bound.
       let idx := if selfRef then {idx with initializingArray := some p} else idx
-      return .arrayDecl p (← fullExpr s idx init false)
+      return .arrayDecl p (← fullExpr s idx init false site)
   let constInt := integral && (qual j).contains "const" && !p.isRef
   if flag j "constexpr" || (constInt && idx.constantUses.contains p.id) then
     unless numeric do
@@ -130,11 +131,11 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   if (constInt || p.isRef) && idx.testsConstant && hasCall 512 init then
     s.reject j "ambiguous trial constant evaluation of local initializer"
   if p.isRef && extendsTemporary p.id 512 init then
-    let e ← expr s {idx with extending := some p.id} init
+    let e ← fullExpr s {idx with extending := some p.id} init false (some .reference)
     let inner := match e with | .cleanup _ x => x | x => x
     return .decl p (.cast e.info "ExtendTemporary" inner)
   let direct := match p.ty with | .record _ => !p.isRef | _ => false
-  let e ← fullExpr s idx init direct
+  let e ← fullExpr s idx init direct site
   if direct && selfRef then
     let result := match e with | .cleanup _ x => x | x => x
     unless result.info.ty == p.ty && directConstruction result do

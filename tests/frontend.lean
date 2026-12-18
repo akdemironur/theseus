@@ -54,6 +54,14 @@ private def extensionPlans : IO Unit := do
   expect (!owner.isRef && a.cat == .lvalue && b.cat == .lvalue && a.ty == b.ty)
     "materialized scalar categories"
 
+private def resultPlans : IO Unit := do
+  let p ← IO.ofExcept (← read "struct R{const int& a;};int main(){R x=R{42};return x.a;}")
+  let [.seq [.decl owner (.cleanup _ (.cast cast "NoOp"
+      (.construct i "{}@aggregate" [.extended ref _])))], _] ← body p
+    | throw (IO.userError "missing reference binding in same-type aggregate result")
+  expect (!owner.isRef && owner.ty == i.ty && cast.ty == i.ty && ref.cat == .lvalue)
+    "incorrect aggregate result path"
+
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
   let [⟨"R", [a,b], some dtor, _, _, _⟩] := p.records | throw (IO.userError "missing record")
@@ -363,7 +371,20 @@ private def objectCases : List (String × Int) := [
     "int main(){int n=1;G* p=new G(n);G* q=new G{n};delete p;delete q;return n;}", 7)]
 
 -- Class-valued members, repeated array fillers and integer unwinding.
+private def resultHolder := "struct D{int* p;~D(){*p=0;}};struct R{const D& d;};"
+
 private def extendedCases : List (String × Int) := [
+  ("struct R{const int& a;};int main(){R x=R{42};return x.a;}", 42),
+  ("struct R{const int& a;};struct E{R r;};int main(){E x[1]{{R{42}}};return x[0].r.a;}", 42),
+  ("struct R{const int& a;};struct T{const R& r;};int main(){T x=T{R{42}};return x.r.a;}", 42),
+  -- Only a non-reference member designates its containing temporary.
+  (resultHolder ++ "struct E{D d;};int main(){int n=42;R x=R{E{D{&n}}.d};return n;}", 42),
+  (resultHolder ++ "int main(){int n=42;R x=R{R{D{&n}}.d};return n;}", 0),
+  (resultHolder ++ "int main(){int n=42;R x=R{*(&static_cast<const D&>(D{&n}))};return n;}", 0),
+  (resultHolder ++ "using A=D[2];int main(){int n=42;R x=R{A{{&n},{&n}}[1]};return n;}", 42),
+  (resultHolder ++ "using A=D[2];int main(){int n=42;R x=R{1[A{{&n},{&n}}]};return n;}", 42),
+  (resultHolder ++ "int main(){int n=42;R x=R{n?static_cast<D&&>(D{&n}):static_cast<D&&>(D{&n})};return n;}", 42),
+  (resultHolder ++ "int main(){int n=42;R x=R{(0,static_cast<const D&>(D{&n}))};return n;}", 42),
   ("struct R{const int& a;};int main(){const R& r=R{42};return r.a;}", 42),
   ("struct R{const int (&a)[2];};int main(){const R& r=R{{1,42}};return r.a[1];}", 42),
   ("struct R{const int& a;};struct S{const R& r;};int main(){S s{R{42}};return s.r.a;}", 42),
@@ -766,6 +787,8 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  (resultHolder ++ "int main(){int n=42;R x=(0,R{D{&n}});return n;}",
+    "ambiguous lifetime extension of aggregate result"),
   ("union U{int x=1;};int main(){}", "union requires named int"),
   ("union U{int x:3;};int main(){}", "union requires named int"),
   ("union U{int x[2];};int main(){}", "union requires named int"),
@@ -914,6 +937,7 @@ def main : IO Unit := do
   conversions
   lifetime
   extensionPlans
+  resultPlans
   recordMethods
   inheritance
   arrayFields
@@ -940,4 +964,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 27 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 28 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

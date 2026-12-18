@@ -1402,3 +1402,69 @@ default member initializer or self-reference. Both strict tests retain
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact named_aggregate_cleanup extended_array_failure --nocapture
 ```
+
+## D41 · Same-type aggregate prvalues lost a reference-member lifetime
+
+[The reduction](tests/prvalue_result.cpp) starts with `n = 42` and uses
+`R x = R{D{&n}}`. The only field of `R` is `const D& d`. The destructor of
+`D` sets the counter to zero. The return statement reads it before leaving
+the scope. No operation reads the reference after the declaration.
+
+| Hand reduction | Theseus at `8ca67db` | GCC 15.2.0 | Clang 22.1.2 | Model now |
+| --- | ---: | ---: | ---: | ---: |
+| Direct braces `R x{D{&n}}` | 42 | 42 | 42 | 42 |
+| Explicit prvalue `R x = R{D{&n}}` | 0 | 42 | 0 | 42 |
+| Array element `R x[1]{R{D{&n}}}` | 0 | 42 | 0 | 42 |
+| [Conditional prvalue](tests/prvalue_conditional.cpp) | 42 | 0 | 42 | 42 |
+
+D41 and D42 used `-std=c++20 -pedantic-errors -ffp-contract=off` at
+`-O0` and `-O2` on x86-64 Linux. Each pair of optimizations agreed.
+The hand reductions have no random seed. A separate 152-program matrix
+used all shapes of [the generator](fuzz/tests/differential/prvalues.rs),
+both toggles and the numeric endpoints `(0,0)` and `(63,8)`.
+The 80 controls agreed in all four native configurations. Among the
+remaining 72 cases, 56 gave the D41 split and 16 the D42 split.
+The fixed policy and complete search now match each of the 152 predicted
+singletons. Before the fix, 28 of the 36 smaller Lean-only regressions
+failed in both modes.
+
+N4861 [[dcl.init]/17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1)
+and [[expr.type.conv]/2](https://timsong-cpp.github.io/cppwp/n4861/expr.type.conv#2)
+give the prvalue the named object as its result. The same-type list
+case also uses [[dcl.init.list]/3.2](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#3.2).
+There is one `R`. The reference binds directly to the materialized `D`
+under [[class.temporary]/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6).
+See [CWG 1697](https://cplusplus.github.io/CWG/issues/1697.html).
+
+Clang supplied full-expression metadata without an extending declaration
+for the explicit prvalue. Trusting that metadata was a Theseus translation
+defect. The result also suggests a Clang conformance defect. The translator
+now recovers the path through the actual aggregate destination, including
+array elements and nested fields. It stops at a reference field access,
+an ordinary argument, a constructor, a pointer indirection or a
+new-initializer. [The call control](examples/prvalue_argument.cpp) still
+destroys its argument at the end of the declaration.
+
+## D42 · Selecting an aggregate prvalue reverses the compiler split
+
+[Replace the initializer](tests/prvalue_conditional.cpp) by
+`n ? R{D{&n}} : R{D{&n}}`. Both possible temporaries carry Clang's
+automatic annotation. Only one branch runs. The selected operand
+initializes the result object under
+[[expr.cond]/7.1](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#7.1).
+As in D41 the referent survives through the return expression.
+GCC's zero appears to be a conformance defect. The strict oracle remains
+42, including when the two operands have identical source effects.
+
+A separate outer comma expression `R x = (0, R{D{&n}})` gave 0 on both
+compilers. [[expr.comma]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.comma#1)
+specifies the resulting type, value and category. Its wording about the
+result object is less explicit than [expr.cond]/7.1. The rule for a
+glvalue comma in [class.temporary]/6.8 does not settle this prvalue
+question. Theseus reports a located exclusion when that route requires
+recovering missing lifetime metadata. No native outcome is adopted for it.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact prvalue_lifetimes prvalue_results_lean_only --nocapture
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact clang_prvalue_result gcc_prvalue_conditional --nocapture
+```

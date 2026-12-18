@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 32 tests covering 34 named generators. Each
+The first Rust command runs 33 tests covering 35 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 34 macro-generated tests used by
+`check_shrinker`. The second runs the 35 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,960 generated programs and 36 fixed cases,
-for 1,996 defined cases and 7,984 native executions. It also checks 132 separate
+A clean default run checks 2,024 generated programs and 37 fixed cases,
+for 2,061 defined cases and 8,244 native executions. It also checks 132 separate
 undefined-behavior diagnostics, eight termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 108 ordinary Rust
-tests and 48 ignored tests, including the 34 macro checks above.
+and the explicitly invoked compiler reproductions. There are 111 ordinary Rust
+tests and 51 ignored tests, including the 35 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -72,6 +72,7 @@ tests and 48 ignored tests, including the 34 macro checks above.
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
+| `prvalue_lifetimes` | 64 + 1 fixed | Aggregate results, reference members, calls, discarded objects and new-initializers |
 | `extended_lifetimes` | 64 + 3 fixed | Recursive binding, separate argument cleanup, array referents and exceptions |
 | `converted_call_orders` | 64 + 3 fixed | Argument loads, reference binding, signed-to-unsigned conversions and throwing parents |
 | `nested_call_orders` | 64 + 1 fixed | Unary chains under addition and subtraction, returned references and pointers, independent exact sets |
@@ -397,18 +398,26 @@ leaves the completed owner. Three Lean-only checks use expired aliases.
 [D39 and D40](../DISAGREEMENTS.md#d39--destruction-order-of-a-named-aggregate-and-its-referent)
 retain the strict named and exceptional cleanup cases.
 
-Run just the ten properties that exercise exact sets with
+[Same-type prvalues](tests/differential/prvalues.rs) use a destructor log
+and record its value immediately after the declaration. They never read
+a possibly expired reference. Twenty ordinary shapes run against both
+compilers. The separate `prvalue_results_lean_only` check covers 18 disputed
+shapes with two selections in both Lean modes. These 36 programs stay
+outside the differential and trace totals. [D41 and D42](../DISAGREEMENTS.md#d41--same-type-aggregate-prvalues-lost-a-reference-member-lifetime)
+provide the two strict comparisons.
+
+Run just the eleven properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the ten properties
+the default seed and an empty regression directory, the eleven properties
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
 8 publication cases, 64 whole-array comparisons, 69 class exception
-programs, 65 nested call cases, 67 union cases, 67 conversion cases and
-67 recursive lifetime cases. These 421 searches reuse the defined sources above.
+programs, 65 nested call cases, 67 union cases, 67 conversion cases,
+67 recursive lifetime cases and 65 prvalue cases. These 486 searches reuse the defined sources above.
 
 ### Traces and coverage
 
