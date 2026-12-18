@@ -1322,3 +1322,83 @@ materialization and general multi-argument parents remain outside the rule.
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact converted_call_orders --nocapture
 ```
+
+## D38 · Extending a temporary through a reference member
+
+The [saved example](examples/recursive_lifetime.cpp) binds
+`const Holder& h = Holder{Log{&n}, &n}`. The two destructors append
+4 and 2 to an initially zero counter. Theseus at `b53d1db` gave 24.
+GCC 15.2.0 and Clang 22.1.2 at both optimization levels gave 42.
+The simpler `struct R{const int& a;}; int main(){const R& r=R{42};return r.a;}`
+produced a spurious lifetime fault. These were hand reductions. D38–D40
+use `-std=c++20 -pedantic-errors -ffp-contract=off` at `-O0` and `-O2`
+on x86-64 Linux.
+
+N4861 [[class.temporary]/6–7](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6)
+extends both temporaries recursively. The outer one finishes construction
+last and is destroyed first. This was a model defect. Clang identified
+the same extending declaration twice. Translation discarded the inner
+annotation, so promotion saved only the outer object. A named aggregate
+or array with the same member could instead be rejected.
+
+[Promotion](Theseus/Extension.lean) now moves every selected complete
+object in its original cleanup order. An [ordinary argument](tests/extended_members.cpp)
+still expires after the declaration. In a separate sweep of 22 shapes,
+two variants and three numeric inputs, only 15 of 132 programs previously
+passed the fixed run. Now all 132 pass in both modes and all 528 native
+executions agree. D39 keeps the named destructor disagreement separate.
+Deducing an extension from an explicit same-type prvalue when Clang
+omits the owner annotation needs an additional translation rule.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact extended_lifetimes --nocapture
+```
+
+## D39 · Destruction order of a named aggregate and its referent
+
+Changing only the declaration in D38 to `Holder h{Log{&n}, &n}` produced
+a [named reduction](tests/extended_order.cpp). The first unseeded boundary
+sweep found this in the named variant of shape 3. GCC 15.2.0 returned 24 at
+both levels. Clang 22.1.2 and Theseus returned 42. The two destructors
+use independent pointers to the counter. Neither reads the reference.
+
+The reference member extends the temporary under
+[[class.temporary]/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6).
+The reference ends as a scalar would under
+[[basic.life]/2](https://timsong-cpp.github.io/cppwp/n4861/basic.life#2).
+Its storage duration follows its owner under
+[[basic.stc.inherit]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.stc.inherit#1).
+The owner's destructor body precedes member teardown under
+[[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14).
+Theseus therefore requires 42. This is a potential GCC conformance defect.
+The mixed ordering rule in [class.temporary]/7 uses “created” and
+[CWG 1634](https://cplusplus.github.io/CWG/issues/1634.html) discusses
+the storage duration of temporaries. The decision rests on the lifetime
+of the reference member. Both compilers return 42 in D38.
+
+## D40 · A later array element throws after a reference binding
+
+The [hand reduction](tests/extended_failure.cpp) initializes
+`const R (&x)[2] = {{D{&n}}, {bad()}}`. The second call throws an integer.
+The first referent's destructor is the only writer of 42. GCC 15.2.0 and
+Theseus returned 42 after the handler. Clang 22.1.2 returned 0. All four
+native configurations repeated their answers twelve times. A single
+aggregate with two direct clauses and a discarded array control both
+returned 42 everywhere. Clang's emitted cleanup on the exceptional path
+omitted the first destructor in the nested case. GCC included it.
+
+The first binding is complete by
+[[dcl.init.aggr]/6](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6)
+and [[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4).
+Under [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2)
+and [[class.temporary]/4,6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#4),
+unwinding ends the binding and cleans up the completed temporary.
+See [CWG 2257](https://cplusplus.github.io/CWG/issues/2257.html).
+The incomplete enclosing array has no complete-object cleanup.
+This appears to be a Clang conformance defect. The reduction has no
+default member initializer or self-reference. Both strict tests retain
+42 and reproduce the disagreement on the recorded toolchains.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ignored --exact named_aggregate_cleanup extended_array_failure --nocapture
+```

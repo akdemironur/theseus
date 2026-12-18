@@ -651,4 +651,29 @@ theorem capturedArgument_iff (o : Outcome) :
   rw [← explore_iff hc, hs]
   simp [or_left_comm, or_comm]
 
+/-- A braced reference member binds either directly to 42 or to a
+    reference returned by a function. Only the direct binding extends
+    the argument's lifetime to that of the outer reference. -/
+def recursiveBinding (direct : Bool) : Program :=
+  let r := objInfo "R"
+  let ref := {r with cat := .lvalue}
+  let id : Func := ⟨"id", [⟨"x", .int, true⟩], .int, .ret (some (var "x")), false⟩
+  let field := if direct then Expr.extended locInfo (literal 42)
+    else .call locInfo "id" [.cast locInfo "MaterializeTemporaryExpr" (literal 42)]
+  let make := Expr.construct r "{}@aggregate" [field]
+  let p := programWith [
+    .decl ⟨"r", r.ty, true⟩ (.cast ref "ExtendTemporary" (.extended ref make)),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo (.var ref "r") "value")))]
+    [{ name := "R", fields := [⟨"value", .int, true⟩] }]
+  {p with funcs := id :: p.funcs}
+
+set_option maxRecDepth 16384 in
+theorem recursiveBinding42 : OutcomeOf (recursiveBinding true) (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
+set_option maxRecDepth 16384 in
+theorem expiredArgument : OutcomeOf (recursiveBinding false)
+    (.fault (.ub "example: object outside its lifetime")) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
 end Theseus.Examples

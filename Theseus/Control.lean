@@ -116,6 +116,7 @@ inductive Instr where
   | destroy (name : String) (obj : Value)
   | destroyMembers (obj : Value)
   | endObject (obj : Value)
+  | markExtension (i : Info)
   | promote (i : Info)
 
 inductive State where

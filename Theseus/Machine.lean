@@ -87,6 +87,8 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .construct i f args => ("construct", .live (ctorCode i f args.zipIdx ++ k) vs m)
   | .raise i (some e) => ("raise", .live (.eval e :: .throwValue i e.info.ty :: k) vs m)
   | .raise _ none => ("rethrow", rethrow k vs m)
+  | .extended i e =>
+    ("extended", .live (.eval e :: .cast i "MaterializeTemporaryExpr" :: .markExtension i :: k) vs m)
   | .cleanup _ a => ("cleanup", .live (.eval a :: .leave :: k) vs m.enter)
 
 def resolveMember (i : Info) (start : Addr → Ty → Nat → State) :
@@ -195,6 +197,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .destroy d obj => ("destroy", destroyObject p d obj k vs m)
   | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)
   | .endObject obj => ("endObject", .live k vs (m.finishDestruction obj))
+  | .markExtension i => ("markExtension", extendScope i k m.markExtension vs)
   | .promote i => ("promote", promoteObject i k vs m)
 
 def step (p : Program) : State → Option Transition
@@ -424,6 +427,8 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case markExtension => exact .markExtension (markExtension_iff.mpr rfl)
+  case promote => exact .promote (promoteObject_iff.mpr rfl)
   case commitUnion => exact .commitUnion (unionCommit_iff.mpr rfl)
   case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
   case throwValue => exact .throwValue (throwValue_iff.mpr rfl)
@@ -454,6 +459,8 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case unionDecl h => cases unionDeclaration_iff.mp h; exact ⟨_, rfl⟩
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
   case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
+  case markExtension h => cases markExtension_iff.mp h; exact ⟨_, rfl⟩
+  case promote h => cases promoteObject_iff.mp h; exact ⟨_, rfl⟩
   case commitUnion h => cases unionCommit_iff.mp h; exact ⟨_, rfl⟩
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩

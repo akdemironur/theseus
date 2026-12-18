@@ -123,6 +123,9 @@ structure Scope where
   constants : List String := []
   constantStart : Option Nat := none
   owned : List Nat := []
+  /-- Complete temporaries marked by the current declaration. Still
+      destroyed here on failure until the whole initializer succeeds. -/
+  extended : List Nat := []
   exits : List (String × Value) := []
   deriving Repr, Inhabited
 
@@ -351,18 +354,41 @@ private def rootPosition (m : Memory) : Nat → Nat → Option (Nat × Nat)
     let (root, start) ← m.rootPosition fuel parent
     return (root, start + offset)
 
-/-- Transfer a directly initialized result or lifetime-extended temporary to
-    its destination scope. A subobject keeps its complete object alive. -/
-def promote (m : Memory) (obj : Value) : Except Fault Memory := do
+/-- Validate the complete object whose storage belongs to the current
+    initializer. A subobject can designate its owner's root. The ownership
+    path never follows an arbitrary reference member or function result. -/
+def extensionTarget (m : Memory) (obj : Value) :
+    Except Fault (Nat × Scope × Scope × List Scope) := do
   let .loc a := obj | throw (.unsupported "lifetime extension requires a glvalue")
   let _ ← m.element a
   let inner :: outer :: rest := m.scopes | throw (.unsupported "no enclosing scope")
   let some (id, _) := m.rootPosition m.blocks.size a.block
     | throw (.unsupported "missing complete object")
   unless inner.owned.contains id do throw (.unsupported "temporary is not owned by this scope")
-  let (moves, stays) := inner.exits.partition (fun p => p.2 == .loc ⟨id, 0⟩)
-  let inner' := { inner with owned := inner.owned.erase id, exits := stays }
-  let outer' := { outer with owned := id :: outer.owned, exits := moves ++ outer.exits }
+  return (id, inner, outer, rest)
+
+/-- Materialization alone transfers no ownership. A failed initialization
+    must unwind its already constructed temporaries in their original order. -/
+def markExtension (m : Memory) (obj : Value) : Except Fault Memory := do
+  let (id, inner, outer, rest) ← m.extensionTarget obj
+  return { m with scopes := {inner with extended := id :: inner.extended} :: outer :: rest }
+
+def movesWith (inner : Scope) (root id : Nat) : Bool :=
+  id == root || inner.extended.contains id
+
+def cleanupMoves (inner : Scope) (root : Nat) : String × Value → Bool
+  | (_, .loc ⟨id, 0⟩) => movesWith inner root id
+  | _ => false
+
+/-- [class.temporary]/6. Commit all completed materializations selected
+    by the declaration together. Partition ownership and destructor
+    obligations separately in their existing reverse completion order. -/
+def promote (m : Memory) (obj : Value) : Except Fault Memory := do
+  let (id, inner, outer, rest) ← m.extensionTarget obj
+  let (owned, localIds) := inner.owned.partition (movesWith inner id)
+  let (moves, stays) := inner.exits.partition (cleanupMoves inner id)
+  let inner' := {inner with owned := localIds, exits := stays, extended := []}
+  let outer' := {outer with owned := owned ++ outer.owned, exits := moves ++ outer.exits}
   return { m with scopes := inner' :: outer' :: rest }
 
 /-- LP64 sizes and natural alignments for supported scalar fields.

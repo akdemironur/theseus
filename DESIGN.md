@@ -233,6 +233,31 @@ construction in many same-type initializations. We preserve one result object
 in those cases and use the compiler-selected copy or move constructor otherwise.
 No code from that development enters this implementation.
 
+## Which temporaries move with an initialized object?
+
+A reference member can extend an independent complete temporary. An
+ordinary argument may be evaluated between two such bindings. Following
+[cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md),
+translation preserves this distinction in the typed tree. Following
+[the object and construction work](https://gallium.inria.fr/~tramanan/cxx/),
+ownership follows the containing object for a genuine subobject. A
+reference is an alias and contributes no such ownership edge.
+
+For N4861 [[class.temporary]/6–7](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6),
+`extended` marks a completed materialization. The initializer owns all
+cleanup until it succeeds. [Under unwinding](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3)
+a failed initializer needs the same cleanup as before marking. After
+success, [the relation](Theseus/Extension.lean) selects the result root
+and all marked roots. [Separated](Theseus/Partition.lean) classifies
+each occurrence in order. Its correspondence with list partition,
+multiplicity and filter theorems apply to storage and destructor entries
+separately. `mark_preserves_cleanup` proves that the pending actions and
+exceptional leave are unchanged. `promote_spec` fixes both resulting
+lists and preserves every block. The proof assumes the translated
+lifetime annotations. Two [kernel examples](Theseus/Examples.lean)
+distinguish direct binding from the expired result of passing a temporary
+through an identity function. See [D38–D40](DISAGREEMENTS.md#d38--extending-a-temporary-through-a-reference-member).
+
 ## Which subobjects exist at a given point in construction?
 
 [Ramananandro, Dos Reis and Leroy](https://gallium.inria.fr/~tramanan/cxx/)

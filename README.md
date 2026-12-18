@@ -157,15 +157,17 @@ plus Clang module linkage and temporary destruction during initialization.
 compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all twelve checks with
+and a fixed reproducer keep the original flags. Run all fourteen checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement named_aggregate_cleanup extended_array_failure --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)
 and [D28](DISAGREEMENTS.md#d28--a-default-member-initializer-destroyed-a-temporary-too-early)
 give deterministic replay commands for the two cleanup discrepancies.
+[Recursive lifetime extension](examples/recursive_lifetime.cpp) has two
+more strict controls for [named destruction order and array failure](DISAGREEMENTS.md#d39--destruction-order-of-a-named-aggregate-and-its-referent).
 The passing suite lists these checks as ignored. Strict tests keep the
 language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.

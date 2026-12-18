@@ -1031,3 +1031,98 @@ private def unionFixture (test : Memory → Addr → Checked Bool) : Checked Boo
   return current.data.read "x" == some 41 && (current.data.read "y").isNone)
 
 end MemoryTests
+
+namespace MemoryTests
+
+-- [class.temporary]/6. The result is reserved first and completes last.
+-- Two unrelated temporaries stay behind in reverse completion order.
+#guard expect true (do
+  let (m, .loc old) ← base.record [] | throw (.unsupported "missing outer object")
+  let (m, .loc root) ← (m.onExit "old" (.loc old)).enter.record [linked]
+    | throw (.unsupported "missing root")
+  let (m, .loc a) ← m.record [] | throw (.unsupported "missing first temporary")
+  let (m, .loc ref) ← (m.onExit "a" (.loc a)).record [owned]
+    | throw (.unsupported "missing referent")
+  let m ← m.initField (.loc ref) owned (.num 42)
+  let cell ← m.member (.loc ref) owned.id
+  let m ← (m.onExit "ref" (.loc ref)).markExtension cell
+  let m ← m.initField (.loc root) linked cell
+  let (m, .loc b) ← m.record [] | throw (.unsupported "missing second temporary")
+  let m := (m.onExit "b" (.loc b)).onExit "root" (.loc root)
+  let out ← m.promote (.loc root)
+  let [inner, outer] := out.scopes | throw (.unsupported "wrong scope count")
+  let after := out.leave
+  return inner.owned == [b.block, a.block] && inner.extended.isEmpty &&
+    outer.owned == [root.block, ref.block, old.block] &&
+    out.actions == [("b", .loc b), ("a", .loc a)] &&
+    after.actions == [("root", .loc root), ("ref", .loc ref), ("old", .loc old)] &&
+    ub (after.address (.loc a)) && ub (after.address (.loc b)) &&
+    (← after.load (← after.member (.loc root) linked.id)) == .num 42 &&
+    ub (after.leave.load cell))
+
+-- Mark order is irrelevant. Independent lifetime extensions keep the
+-- reverse completion order, including a scalar between two destructors.
+#guard expect true (do
+  let (m, first) ← base.enter.record []
+  let (m, scalar) ← (m.onExit "first" first).materialize .int (.num 42)
+  let (m, last) ← m.record []
+  let m := m.onExit "last" last
+  let m ← (← m.markExtension scalar).markExtension first
+  let out ← m.promote last
+  return out.actions.isEmpty && out.leave.actions == [("last", last), ("", scalar), ("first", first)] &&
+    (← out.leave.load scalar) == .num 42 && ub (out.leave.leave.load scalar))
+
+-- Repeated marks of a member and its owner select a single obligation.
+#guard expect true (fixture fun m obj _ => do
+  let cell ← m.member obj owned.id
+  let m := m.onExit "owner" obj
+  let (id, _, _, _) ← m.extensionTarget cell
+  let m ← (← m.markExtension cell).markExtension obj
+  let out ← m.promote cell
+  let outer :: _ := out.leave.scopes | throw (.unsupported "missing outer scope")
+  return out.actions.isEmpty && outer.owned.count id == 1 &&
+    out.leave.actions == [("owner", obj)] && unsupported (out.promote cell))
+
+-- Exceptional exit bypasses promotion. Both marked and unmarked objects
+-- are still destroyed here, leaving the enclosing binding untouched.
+#guard expect true (fixture fun m obj external => do
+  let m := m.onExit "first" obj
+  let (m, other) ← (← m.markExtension obj).record []
+  let m := m.onExit "second" other
+  let unwound := m.leave
+  return m.actions == [("second", other), ("first", obj)] &&
+    unwound.actions.isEmpty && ub (unwound.address other) && ub (unwound.address obj) &&
+    (← unwound.load external) == .num 7)
+
+-- Committing a nested initializer must preserve the enclosing marks,
+-- without implicitly marking the inner result for another extension.
+#guard expect true (do
+  let (m, a) ← base.enter.materialize .int (.num 40)
+  let (m, root) ← (← m.markExtension a).materialize .int (.num 2)
+  let (m, inner) ← m.enter.materialize .int (.num 9)
+  let m := (← m.promote inner).leave
+  let out := (← m.promote root).leave
+  return (← m.load inner) == .num 9 && ub (out.load inner) &&
+    (← out.load a) == .num 40 && (← out.load root) == .num 2 &&
+    ub (out.leave.load a) && ub (out.leave.load root))
+
+-- A reference member designating an older object gives no ownership
+-- of that object to the current initializer.
+#guard unsupported (fixture fun m obj _ => do m.markExtension (← m.member obj linked.id))
+#guard unsupported (fixture fun m obj _ => m.enter.promote obj)
+#guard unsupported (fixture fun m obj _ => do m.markExtension (← m.address obj))
+#guard unsupported (do
+  let (m, obj) ← base.materialize .int (.num 1)
+  m.extensionTarget obj)
+#guard unsupported (do
+  let (m, obj) ← base.enter.newException .int (.num 1)
+  m.markExtension obj)
+#guard ub (base.enter.extensionTarget (.loc .null))
+#guard ub (do
+  let (m, obj) ← base.enter.materialize .int (.num 1)
+  m.leave.enter.markExtension obj)
+#guard ub (do
+  let (m, .loc a) ← base.enter.materialize .int (.num 1) | throw (.unsupported "missing scalar")
+  m.promote (.loc {a with index := 1}))
+
+end MemoryTests

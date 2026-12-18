@@ -1,6 +1,7 @@
 import Theseus.Exceptions
 import Theseus.CallChains
 import Theseus.Unions
+import Theseus.Extension
 
 namespace Theseus
 
@@ -219,6 +220,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval e :: .field i f :: k) vs m)
   | construct : Step p mode (.live (.eval (.construct i f args) :: k) vs m)
       (.live (ctorCode i f args.zipIdx ++ k) vs m)
+  | extended : Step p mode (.live (.eval (.extended i e) :: k) vs m)
+      (.live (.eval e :: .cast i "MaterializeTemporaryExpr" :: .markExtension i :: k) vs m)
   | cleanup : Step p mode (.live (.eval (.cleanup _i e) :: k) vs m)
       (.live (.eval e :: .leave :: k) vs m.enter)
   | raise : Step p mode (.live (.eval (.raise i (some e)) :: k) vs m)
@@ -343,7 +346,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (((m.memberActions obj).map fun (d, sub) => Instr.destroy d sub) ++ .endObject obj :: k) vs m)
   | endObject : ObjectEnd m obj out →
       Step p mode (.live (.endObject obj :: k) vs m) (.live k vs out)
-  | promote : Step p mode (.live (.promote i :: k) vs m) (promoteObject i k vs m)
+  | markExtension : Extension i k (Memory.Mark m) vs t →
+      Step p mode (.live (.markExtension i :: k) vs m) t
+  | promote : Extension i k (Memory.Promotion m) vs t →
+      Step p mode (.live (.promote i :: k) vs m) t
   | missPublication : mode = .all → MP.Permitted ⟨payload, rel, acq⟩ false out →
       Step p mode (.live (.exec (.publish i data result payload rel acq) :: k) vs m)
         (finishPublication i data result payload out k vs m)

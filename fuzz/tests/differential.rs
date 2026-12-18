@@ -1935,3 +1935,67 @@ fn converted_call_orders() {
         },
     ));
 }
+
+#[path = "differential/extended.rs"]
+mod extended;
+
+checked_inputs!(
+    extended_domain,
+    extended_inputs,
+    extended_generator,
+    extended::SHAPES,
+    "extended temporary"
+);
+
+#[test]
+fn extended_lifetimes() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "recursive lifetime extension",
+        include_str!("../../examples/recursive_lifetime.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "ordinary and extended temporaries",
+        include_str!("../../tests/extended_members.cpp"),
+        &[42],
+    );
+    runner.compare_all(
+        "array of reference holders",
+        include_str!("../../tests/extended_array.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("extended_lifetimes", 64),
+        extended_inputs(),
+        |(kind, a, k, toggle)| {
+            let (source, result) = extended::extended(kind, a, k, toggle);
+            runner.compare_all(&format!("extended temporary {kind}"), &source, &[result]);
+        },
+    ));
+}
+
+#[test]
+fn extended_diagnostics() {
+    check_ub_sources(extended::invalid());
+}
+
+#[test]
+#[ignore = "strict named aggregate and extended temporary cleanup order, see D39"]
+fn named_aggregate_cleanup() {
+    Runner::new().compare_all(
+        "named aggregate and reference member",
+        include_str!("../../tests/extended_order.cpp"),
+        &[42],
+    );
+}
+
+#[test]
+#[ignore = "strict array initialization failure and extended temporary cleanup, see D40"]
+fn extended_array_failure() {
+    Runner::new().compare_all(
+        "throw after the first reference member",
+        include_str!("../../tests/extended_failure.cpp"),
+        &[42],
+    );
+}

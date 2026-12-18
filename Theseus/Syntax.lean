@@ -56,6 +56,8 @@ inductive Expr where
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
   | member (info : Info) (base : Expr) (field : String)
   | construct (info : Info) (name : String) (args : List Expr)
+  /-- A materialization whose lifetime is extended by the enclosing declaration. -/
+  | extended (info : Info) (e : Expr)
   | cleanup (info : Info) (e : Expr)
   | raise (info : Info) (value : Option Expr)
   deriving Repr, Inhabited
@@ -65,7 +67,7 @@ def Expr.info : Expr → Info
   | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
   | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
   | .unionRead i .. | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
-  | .member i .. | .construct i .. | .cleanup i _ | .raise i _ => i
+  | .member i .. | .construct i .. | .extended i _ | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where
   | skip

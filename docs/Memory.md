@@ -162,6 +162,16 @@ before the enclosing aggregate even though the aggregate reserved its
 storage first. [D31](../DISAGREEMENTS.md#d31--nested-aggregate-temporaries-finished-in-a-different-order-from-allocation)
 checks this order with two observable destructor effects.
 
+An initializer can retain several complete objects. In
+[the reference-member example](../examples/recursive_lifetime.cpp),
+the inner log and its holder keep independent storage. A pending mark
+on a root changes neither its address nor the action list. If the next
+element [throws](../tests/extended_failure.cpp), ordinary scope unwinding
+still owns the log. After success, promotion moves all marked roots and
+the destination in a single pass over each list. Repeated marks cannot
+duplicate an action. Unmarked argument temporaries remain behind.
+The [proofs](../Theseus/Extension.lean) describe both lists exactly.
+
 The model tracks the active construction branch for method calls.
 [[class.base.init]/16](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#16)
 requires the base initializers to have completed before a member call

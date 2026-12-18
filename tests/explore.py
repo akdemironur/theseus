@@ -41,6 +41,11 @@ def main():
     report("tests/exception_choice.cpp", {1, 2})
     report("tests/exception_return.cpp", {42})
     report("tests/exception_dtor_rethrow.cpp", {42})
+    report("examples/recursive_lifetime.cpp", {42})
+    report("tests/extended_array.cpp", {42})
+    report("tests/extended_members.cpp", {42})
+    report("tests/extended_order.cpp", {42})
+    report("tests/extended_failure.cpp", {42})
     converted = "examples/argument_conversion.cpp"
     report(converted, {3, 6, 7, 19}, "--arity", "4")
     report(converted, {6}, "--arity", "3", cutoff="arity")

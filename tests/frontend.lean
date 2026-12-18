@@ -41,9 +41,18 @@ private def conversions : IO Unit := do
 
 private def lifetime : IO Unit := do
   let p ← IO.ofExcept (← read "int main(){const int& x=42;return x;}")
-  let [.seq [.decl param (.cast _ "ExtendTemporary" (.cast _ "MaterializeTemporaryExpr" _))], _] ← body p
+  let [.seq [.decl param (.cast _ "ExtendTemporary" (.extended _ _))], _] ← body p
     | throw (IO.userError "missing materialization and extension")
   expect param.isRef "missing reference binding"
+
+private def extensionPlans : IO Unit := do
+  let p ← IO.ofExcept (← read ("int get(const int& x){return x;} struct R{const int& a; int b;};" ++
+    "int main(){R r{1,get(41)};return r.a+r.b;}"))
+  let [.seq [.decl owner (.cleanup _ (.construct _ "{}@aggregate"
+        [.extended a _, .call _ _ [.cast b "MaterializeTemporaryExpr" _]]))], _] ← body p
+    | throw (IO.userError "reference member and ordinary call argument need different lifetimes")
+  expect (!owner.isRef && a.cat == .lvalue && b.cat == .lvalue && a.ty == b.ty)
+    "materialized scalar categories"
 
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
@@ -355,6 +364,15 @@ private def objectCases : List (String × Int) := [
 
 -- Class-valued members, repeated array fillers and integer unwinding.
 private def extendedCases : List (String × Int) := [
+  ("struct R{const int& a;};int main(){const R& r=R{42};return r.a;}", 42),
+  ("struct R{const int (&a)[2];};int main(){const R& r=R{{1,42}};return r.a[1];}", 42),
+  ("struct R{const int& a;};struct S{const R& r;};int main(){S s{R{42}};return s.r.a;}", 42),
+  ("struct D{int* p;~D(){*p=42;}};struct R{const D& d;int x;};int bad(){throw 1;}" ++
+    "int main(){int n=0;try{const R& x=R{D{&n},bad()};}catch(int){}return n;}", 42),
+  ("struct D{int* p;~D(){*p=42;}};struct R{const D& d;};" ++
+    "int main(){int n=0;R* r=new R{D{&n}};int before=n;delete r;return before;}", 42),
+  ("struct D{int* p;~D(){*p=42;}};struct R{const D& d;R(const D& x):d(x){}};" ++
+    "int main(){int n=0;const R& r=R(D{&n});return n;}", 42),
   ("struct L{int& x; int d; L(int& n,int v):x(n),d(v){x=2*x+d;}~L(){x=2*x+d;}};" ++
     "struct O{L a;L b;O(int& n):b(n,1),a(n,0){}~O(){a.x+=2;}};" ++
     "int main(){int n=0;{O o(n);}return n;}", 14),
@@ -895,6 +913,7 @@ def main : IO Unit := do
   aliases
   conversions
   lifetime
+  extensionPlans
   recordMethods
   inheritance
   arrayFields
@@ -921,4 +940,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 26 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 27 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

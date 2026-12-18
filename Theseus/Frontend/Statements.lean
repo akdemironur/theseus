@@ -104,6 +104,12 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
       return .arrayDecl p (.recordArray i [] none)
     return .uninit i p
   let [init] := children j | s.reject j "expected one initializer for a local variable"
+  -- A braced aggregate can extend a separate temporary for each
+  -- reference member, including members of different array elements.
+  -- Only materializations naming this exact VarDecl qualify.
+  let idx := match p.ty.arrayShape.1 with
+    | .record _ => if ordinary then {idx with extending := some p.id} else idx
+    | _ => idx
   let selfRef := usesDecl p.id 513 init
   let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
   let numeric := !p.isRef && (integral || p.ty == .float32 || p.ty == .float64)

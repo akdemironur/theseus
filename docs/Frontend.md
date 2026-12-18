@@ -47,6 +47,17 @@ and directly extended temporaries transfer to the destination scope. A
 temporary used as an ordinary argument expires after the enclosing full-expression.
 The frontend can insert that boundary even when Clang omits cleanup metadata.
 
+An automatic `MaterializeTemporaryExpr` whose `extendingDecl` matches
+this local becomes `Expr.extended`. This includes materializations in
+braced reference members of an aggregate, nested aggregates and array
+elements. The same spelling in another scope has a different declaration
+ID. Ordinary materializations remain explicit casts. Only an evaluated
+branch can register a cleanup. See the [mixed argument test](../tests/extended_members.cpp).
+The annotation is trusted. This leaves a known gap when an explicit
+same-type aggregate prvalue carries only full-expression metadata.
+Reference-bearing defaults and parenthesized aggregate initialization
+are outside this rule.
+
 ## How do member defaults and heap construction change initialization?
 
 A member default runs in the context of the new object, so it can read an

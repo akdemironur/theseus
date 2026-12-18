@@ -372,7 +372,8 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
       unless duration == "full expression" ||
           (duration == "automatic" && idx.extending == some owner) do
         s.reject j "unsupported extension of temporary lifetime"
-      return .cast i (kind j) (← sub x)
+      let e ← sub x
+      return if duration == "automatic" then .extended i e else .cast i (kind j) e
     | "CXXBindTemporaryExpr", [x] => return .cast i (kind j) (← sub x)
     | "ArraySubscriptExpr", [a, b] => return .binary i "[]" (← sub a) (← sub b)
     | "CXXOperatorCallExpr", [f, a, b] =>
