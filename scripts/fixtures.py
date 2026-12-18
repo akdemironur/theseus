@@ -1,7 +1,8 @@
 """Run from the repository root after building the frontend.
 
 Pass --write to regenerate the input constants. The default compares the
-file and checks definitional equality against a fresh translation in Lean.
+file, checks two independent translations after ID renaming and proves
+definitional equality against a fresh translation in Lean.
 No C++ code is compiled or run.
 """
 
@@ -97,5 +98,7 @@ if __name__ == "__main__":
             fromfile=str(TARGET), tofile="fresh translation")))
         raise SystemExit("Fixture translation changed")
     else:
+        if programs != translate():
+            raise SystemExit("Repeated translations differ after ID renaming")
         check_constants(programs)
         print("Fixture translations match (including Lean definitional equality)")

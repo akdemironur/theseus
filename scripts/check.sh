@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build
 lake env lean tests/Audit.lean | python3 scripts/audit.py
+lake env lean tests/LifetimeDependencies.lean
+lake env lean tests/LifetimeChecks.lean
 lake env lean tests/Choices.lean
 lake env lean tests/lifetime.lean
 lake env lean tests/owned.lean
