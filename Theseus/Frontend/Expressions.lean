@@ -7,8 +7,6 @@ private def assignmentOps := ["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "
 private def arithmeticOps := ["+", "-", "*", "/", "%", "&", "|", "^", "==", "!=", "<", ">", "<=", ">="]
 private def sequencedOps := [",", "&&", "||", "<<", ">>"]
 
-private def filler (j : Json) := ((field j "array_filler").getArr?.toOption.getD #[]).toList
-
 /-- Conservatively approximate memory accesses in an operand, including those
     in argument expressions. Function body execution is indeterminately sequenced
     with other evaluations under [intro.execution]. -/
@@ -71,7 +69,12 @@ private def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : C
   let sig := str (field j "ctorType") "qualType"
   let some name := idx.constructors.lookup (owner, sig)
     | s.reject j s!"cannot resolve constructor '{owner}' of type '{sig}'"
-  unless str j "constructionKind" == "complete" do s.reject j "subobject construction"
+  unless ["complete", "virtual base", "non-virtual base"].contains (str j "constructionKind") do
+    s.reject j "unsupported construction kind"
+  if flag j "zeroing" && idx.nested.contains owner then
+    s.reject j "recursive zero-initialization before default construction"
+  if name.isEmpty && idx.nested.contains owner then
+    s.reject j "missing implicit constructor body for nested object"
   if name.isEmpty && (children j).isEmpty && idx.withDefaults.contains owner then
     return defaultName owner (flag j "zeroing")
   if flag j "zeroing" then
@@ -79,6 +82,42 @@ private def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : C
       s.reject j "zero-initialization before nontrivial construction"
     return "zero"
   return if flag j "list" && !name.isEmpty then "{}" ++ name else name
+
+/-- A synthesized omitted class member has its entire range at the closing
+    brace. Reject a later explicit designator, including ambiguous macro ranges. -/
+private def omitted (j x : Json) : Bool :=
+  if ["CXXDefaultInitExpr", "ImplicitValueInitExpr"].contains (kind x) then true
+  else
+    let close := field (field (field j "range") "end") "offset"
+    !close.isNull && ["CXXConstructExpr", "InitListExpr"].contains (kind x) &&
+      field (field (field x "range") "begin") "offset" == close &&
+      field (field (field x "range") "end") "offset" == close
+
+/-- Clang's JSON does not encode the qualification flag of a MemberExpr.
+    For an ordinary token range the final token before the method name is
+    either a member access operator, a scope operator, or absent (implicit this).
+    Refuse uncertain ranges instead of accidentally dispatching a qualified call. -/
+private def callTarget (s : Source) (idx : Index) (j : Json) (fn : String) : Check String := do
+  unless idx.classes.any (fun (_, c) => c.virtuals.any (·.2 == fn)) do return fn
+  let range := field j "range"
+  let some start := (field (field range "begin") "offset").getNat?.toOption
+    | s.reject j "macro in virtual call"
+  let some stop := (field (field range "end") "offset").getNat?.toOption
+    | s.reject j "macro in virtual call"
+  let some pre := String.fromUTF8? (s.bytes.extract start stop)
+    | s.reject j "invalid virtual call range"
+  let pre := pre.trimAscii.toString
+  if pre.endsWith "::" then return fn
+  if pre.isEmpty || pre.endsWith "." || pre.endsWith "->" then return "virtual:" ++ fn
+  s.reject j "ambiguous virtual call qualification"
+
+private def basePath (s : Source) (idx : Index) (j : Json) : Check (List (String × Bool)) := do
+  let path := ((field j "path").getArr?.toOption.getD #[]).toList
+  if path.isEmpty then s.reject j "missing base path"
+  path.mapM fun item => do
+    let name := str item "name"
+    unless idx.records.contains name do s.reject j "unknown class on base path"
+    return (name, flag item "isVirtual")
 
 def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
   | 0, j => s.reject j "expression nesting limit"
@@ -100,6 +139,8 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
     | "ImplicitCastExpr", [x] | "CXXStaticCastExpr", [x] | "CStyleCastExpr", [x]
     | "CXXReinterpretCastExpr", [x] | "CXXFunctionalCastExpr", [x] =>
       let k := str j "castKind"
+      if k == "DerivedToBase" || k == "UncheckedDerivedToBase" then
+        return .baseCast i (← basePath s idx j) (← sub x)
       if k == "ConstructorConversion" then return ← sub x
       if k == "PointerToIntegral" && (qual x).contains "const" then
         s.reject j "integer token for pointer to const"
@@ -118,6 +159,11 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
     | "ConditionalOperator", [c, x, y] => return .cond i (← sub c) (← sub x) (← sub y)
     | "CallExpr", f :: args =>
       return .call i (← callee s idx depth f) (← args.mapM sub)
+    | "CXXThrowExpr", [] => return .raise i none
+    | "CXXThrowExpr", [x] =>
+      let v ← sub x
+      unless v.info.ty == .int do s.reject j "only int exceptions are supported"
+      return .raise i (some v)
     | "CXXThisExpr", [] =>
       return .cast i "LValueToRValue" (.var {i with cat := .lvalue} "this")
     | "MemberExpr", [x] =>
@@ -128,8 +174,15 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
         | s.reject j "unresolved member function"
       let base ← memberBase s f (← sub x)
       let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
-      return .call i fn (ptr :: (← args.mapM sub))
+      return .call i (← callTarget s idx f fn) (ptr :: (← args.mapM sub))
     | "CXXConstructExpr", args | "CXXTemporaryObjectExpr", args =>
+      if let .array (.record name) _ := i.ty then
+        -- Clang stamps the selected element constructor with the whole
+        -- array type. The evaluator repeats the *expression* for each slot.
+        unless args.isEmpty do s.reject j "array constructor arguments"
+        let elem := {i with ty := .record name}
+        let ctor ← constructorName s idx elem j
+        return .recordArray i [] (some (.construct elem ctor []))
       return .construct i (← constructorName s idx i j) (← args.mapM sub)
     | "ExprWithCleanups", [x] => return .cleanup i (← sub x)
     | "MaterializeTemporaryExpr", [x] =>
@@ -147,10 +200,20 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
         -- so evaluate the defaulted suffix inside the generated constructor.
         let args := xs.takeWhile fun x => kind x != "CXXDefaultInitExpr"
         let tail := xs.drop args.length
-        unless tail.all (fun x => ["CXXDefaultInitExpr", "ImplicitValueInitExpr"].contains (kind x)) do
+        unless tail.all (omitted j) do
           s.reject j "explicit aggregate element after a default member initializer"
+        if idx.nested.contains name then
+          if !tail.isEmpty && (idx.tails.lookup (name, args.length)).isNone then
+            s.reject j "missing default aggregate suffix"
+          return .construct i "{}@aggregate" (← args.mapM sub)
         let count := if tail.isEmpty then none else some args.length
         return .construct i ("{}" ++ aggregateName name count) (← args.mapM sub)
+      if let .array (.record _) _ := i.ty then
+        match filler j with
+        | [] => return .recordArray i (← xs.mapM sub) none
+        | fill :: items =>
+          unless xs.isEmpty do s.reject j "unexpected record array filler"
+          return .recordArray i (← items.mapM sub) (some (← sub fill))
       if let .array .. := i.ty then
         return .initList i (← (← arrayItems s j).mapM sub)
       match xs with
@@ -163,7 +226,11 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
     | "CXXNewExpr", xs =>
       if flag j "isPlacement" then s.reject j "placement new"
       if let .ptr (.record _) := i.ty then
-        if flag j "isArray" then s.reject j "dynamic arrays of records"
+        if flag j "isArray" then
+          let [size, init] := xs | s.reject j "expected a class array initializer"
+          let elems ← sub init
+          let .recordArray .. := elems | s.reject j "expected an array of class objects"
+          return .newObj i (some (← sub size)) (some elems)
         let [init] := xs | s.reject j "expected a record initializer"
         let e ← sub init
         let .construct .. := e | s.reject j "expected direct record construction"
@@ -183,8 +250,6 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       return .newObj i size init
     | "CXXDeleteExpr", [x] =>
       let obj ← sub x
-      if let .ptr (.record _) := obj.info.ty then
-        if flag j "isArray" then s.reject j "array deletion of records"
       return .deleteObj i (flag j "isArray") obj
     | _, _ => s.reject j "unsupported expression"
 

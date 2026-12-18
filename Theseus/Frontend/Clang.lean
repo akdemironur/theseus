@@ -17,7 +17,12 @@ def flag (j : Json) (key : String) : Bool :=
 def kind (j : Json) := str j "kind"
 
 def children (j : Json) : List Json :=
-  ((field j "inner").getArr?.toOption.getD #[]).toList
+  -- An inferred analysis result accompanies a throw-only function in Clang
+  -- 22. Its body supplies all effects. Clang checks override/final constraints.
+  -- The virtual slot map is computed from method signatures and base classes.
+  ((field j "inner").getArr?.toOption.getD #[]).toList.filter fun x =>
+    !(kind x == "InferredNoReturnAttr" && flag x "implicit") &&
+    kind x != "OverrideAttr" && kind x != "FinalAttr"
 
 def qual (j : Json) : String :=
   let t := field j "type"

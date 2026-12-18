@@ -18,6 +18,7 @@ def execute (path : String) (fuel : Nat) (trace : Bool) : IO UInt32 := do
   | .ok p =>
     if trace then traceRules p fuel (initial p)
     match run p fuel (initial p) with
+    | some (.terminated msg) => IO.println s!"terminate {msg}"; return 5
     | some (.normal n) => IO.println s!"ok {n}"; return 0
     | some (.fault (.ub msg)) => IO.println s!"ub {msg}"; return 3
     | some (.fault (.unsupported msg)) => IO.println s!"unsupported {msg}"; return 2

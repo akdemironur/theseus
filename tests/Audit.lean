@@ -24,3 +24,17 @@ open Theseus
 #print axioms Examples.returns42
 #print axioms Examples.byReference
 #print axioms Examples.byValue
+#print axioms fieldPlan_iff
+#print axioms Memory.fieldActions_append
+#print axioms Memory.fieldActions_reference
+#print axioms Memory.memberActions_last
+#print axioms Memory.newException_fresh
+#print axioms failed_constructor_cleanup
+#print axioms rethrow_identity
+#print axioms Memory.baseCast_null
+#print axioms Memory.baseCast_shared
+#print axioms pathsTo_self
+#print axioms Examples.nestedMember42
+#print axioms Examples.recordArray42
+#print axioms Examples.caught42
+#print axioms Examples.virtual42

@@ -10,7 +10,7 @@ private def post := Expr.unary intInfo "++" true (.var refInfo "i")
 private def pairFn : Func :=
   ⟨"pair", [⟨"a", .int, false⟩, ⟨"b", .int, false⟩], .int,
     .ret (some (.binary intInfo "+"
-      (.binary intInfo "*" (load "a") (.lit intInfo 10)) (load "b")))⟩
+      (.binary intInfo "*" (load "a") (.lit intInfo 10)) (load "b"))), false⟩
 private def program : Program := {funcs := [pairFn]}
 private def mem : Memory := (({} : Memory).bind "i" false (.num 0)).toOption.getD {}
 private def before : State := .live [.eval (.call intInfo "pair" [post, post])] [] mem
@@ -55,3 +55,10 @@ example : Step program .all eqState (.live [] [.num 1] pairMem) := by
 
 example : ∃ t, Reaches program .fixed eqState t ∧ Final t (.normal 0) :=
   run_sound (fuel := 3) (by decide +kernel)
+
+-- A malformed hand-built array AST can omit its required filler. Clang
+-- supplies a filler or rejects the source, so this is a core-only guard.
+example (i : Info) (arr : Value) (vs : Stack) (m : Memory) (k : Code) :
+    Step program .fixed (.live (.arrayNext i arr 1 [] none :: k) vs m)
+      (checked i (.error (.unsupported "missing record array initializer"))) :=
+  .arrayMissing

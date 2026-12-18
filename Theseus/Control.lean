@@ -1,15 +1,22 @@
-import Theseus.Operators
+import Theseus.Dispatch
 
 namespace Theseus
 
 inductive Outcome where
   | normal (n : Int)
   | fault (f : Fault)
+  | terminated (reason : String)
   deriving Repr
 
 inductive Jump where
   | ret | brk | cont
   deriving BEq
+
+structure ExceptionObject where
+  ty : Ty
+  loc : Value
+
+abbrev Handlers := List (Option Param × Stmt)
 
 /-- Suspended evaluations. The endCall and again markers delimit nonlocal jumps. -/
 inductive Instr where
@@ -23,6 +30,12 @@ inductive Instr where
   | again (test : Expr) (body incr : Stmt)
   | jump (kind : Jump)
   | endCall (name : String) (result : Ty)
+  | barrier
+  | handler (handlers : Handlers) (saved : List Value)
+  | throwValue (i : Info) (ty : Ty)
+  | propagate (ex : ExceptionObject)
+  | endCatch (ex : ExceptionObject)
+  | baseCast (i : Info) (path : List (String × Bool))
   | cast (i : Info) (kind : String)
   | unary (i : Info) (op : String) (post : Bool)
   | binary (i : Info) (op : String) (rightFirst : Bool)
@@ -34,10 +47,17 @@ inductive Instr where
   | leave
   | expire
   | field (i : Info) (name : String)
-  | initField (i : Info) (p : Param)
+  | baseInit (x : Param) (e : Expr)
+  | evalField (obj : Option Value) (p : Param) (e : Expr)
+  | initField (i : Info) (obj : Option Value) (p : Param)
+  | aggregate (i : Info) (args : List Expr)
+  | startArray (i : Info) (dynamic : Bool) (items : List Expr) (fill : Option Expr)
+  | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
+  | attachElement (i : Info) (arr : Value)
   | construct (i : Info) (name : String) (order : List Nat)
   | register (dtor : String) (obj : Value)
   | destroy (name : String) (obj : Value)
+  | destroyMembers (obj : Value)
   | endObject (obj : Value)
   | promote (i : Info)
 
@@ -78,6 +98,7 @@ def zero : Ty → Value
 
 def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   match x.ty with
+  | .array (.record _) _ => m.bind x.id true v
   | .array t size =>
     let .list vs := v | throw (.unsupported "expected array initializer")
     m.array x.id size vs (zero t) (some t)
@@ -88,6 +109,7 @@ def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
 def unwind (j : Jump) : Code → Code
   | [] => []
   | .leave :: k => .leave :: unwind j k
+  | .endCatch e :: k => .endCatch e :: unwind j k
   | .again t body incr :: k =>
     match j with
     | .ret => unwind j k
@@ -145,6 +167,7 @@ def declareOuter (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : S
 def declareCode (p : Param) (e : Expr) : Code :=
   match e, p.ty, p.isRef with
   | .cast i "ExtendTemporary" x, _, true
+  | .cleanup i x, .array (.record _) _, false
   | .cleanup i x, .record _, false => [.eval x, .promote i, .bindOuter i p, .leave]
   | .cleanup i x, _, _ => [.eval x, .bindOuter i p, .leave]
   | _, _, _ => [.eval e, .bind e.info p]
@@ -158,10 +181,14 @@ def callCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
   args.map (fun a => .eval a.1) ++ [.invoke i name (args.map Prod.snd)]
 
 def ctorCode (i : Info) (name : String) (args : List (Expr × Nat)) : Code :=
-  args.map (fun a => .eval a.1) ++ [.construct i name (args.map Prod.snd)]
+  if name == "{}@aggregate" then [.aggregate i (args.map Prod.fst)]
+  else args.map (fun a => .eval a.1) ++ [.construct i name (args.map Prod.snd)]
+
+def isVirtual (name : String) : Bool :=
+  name.toList.take 8 == "virtual:".toList
 
 def isMethod (p : Program) (name : String) : Bool :=
-  match p.funcs.find? (·.name == name) with
+  isVirtual name || match p.funcs.find? (·.name == name) with
   | some {params := x :: _, ..} => x.id == "this"
   | _ => false
 
@@ -175,15 +202,46 @@ def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
   let some f := p.funcs.find? (·.name == name) | throw (.unsupported s!"missing function {name}")
   unless f.params.length == args.length do throw (.unsupported "wrong argument count")
   let m ← (f.params.zip args).foldlM (fun m (param, v) => bindParam m param v) m.enter
-  return .live (.exec f.body :: .endCall name f.result :: k) vs m
+  let exit := if f.nonThrowing then Instr.barrier :: k else k
+  return .live (.exec f.body :: .endCall name f.result :: exit) vs m
+
+/-- The nearest unfinished constructor or destructor for the same complete
+    object determines the active class, even through calls to other helpers. -/
+def dispatchPhase (m : Memory) (root : Value) (k : Code) : Value :=
+  (k.findSome? fun cmd => do
+    let v ← match cmd with
+      | .register _ obj | .destroyMembers obj | .endObject obj => some obj
+      | _ => none
+    let whole ← (m.mostDerived v).toOption
+    guard (whole == root)
+    return v).getD root
 
 def invoke (p : Program) (i : Info) (name : String) (order : List Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   let (args, rest) := gather order vs
   checked i (enterFunction p name args k rest m)
 
+def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (args, rest) := gather order vs
+    let (ptr, xs) ← pop args
+    let obj ← m.deref ptr
+    let phase := dispatchPhase m (← m.mostDerived obj) k
+    let key ← virtualKey p (String.ofList (name.toList.drop 8))
+    let (fn, receiver) ← resolveVirtual p m phase obj key
+    enterFunction p fn ((← m.address receiver) :: xs) k rest m
+
+def convertBase (i : Info) (path : List (String × Bool)) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (v, rest) ← pop vs
+    return .live k ((← m.baseCast path v) :: rest) m
+
 def newCode (i : Info) (size init : Option Expr) : Code :=
   match i.ty, size, init with
+  | .ptr (.record _), some n, some (.recordArray ai xs fill) =>
+    [.eval n, .startArray ai true xs fill]
   | .ptr (.record _), none, some init => [.eval init, .heapObject i]
   | _, _, _ =>
     (size.toList.map Instr.eval) ++ (init.toList.map Instr.eval) ++
@@ -206,11 +264,14 @@ def allocate (i : Info) (isArray hasInit : Bool) (k : Code) (vs : Stack) (m : Me
     let (m, ptr) ← m.alloc isArray n.toNat xs (if hasInit then zero ty else .uninit) (some ty)
     return .live k (ptr :: vs) m
 
-def deallocate (i : Info) (isArray : Bool) (k : Code) (vs : Stack) (m : Memory) : State :=
+def deallocate (p : Program) (i : Info) (isArray : Bool) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let (ptr, vs) ← pop vs
-    if !isArray then
-      if let some (dtor, obj) ← m.deleting ptr then
+    if isArray then
+      if let some arr ← m.deletingArray ptr then
+        return .live (.destroyMembers arr :: k) (.unit :: vs) (← m.beginDestruction arr)
+    else
+      if let some (dtor, obj) ← m.deleting (← deletionPointer p m ptr) then
         return .live (.destroy dtor obj :: k) (.unit :: vs) m
     return .live k (.unit :: vs) (← m.free isArray ptr)
 
@@ -222,11 +283,70 @@ def readField (i : Info) (id : String) (k : Code) (vs : Stack) (m : Memory) : St
     let (obj, vs) ← pop vs
     return .live k ((← m.member obj id) :: vs) m
 
-def initializeField (i : Info) (field : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
+def baseKind (x : Param) : Option Bool :=
+  match x.ty with
+  | .record name =>
+    if x.id == "base:" ++ name then some false
+    else if x.id == "virtual:" ++ name then some true else none
+  | _ => none
+
+def setupField (x : Param) (e : Expr) : Instr :=
+  if (baseKind x).isSome then .baseInit x e else .evalField none x e
+
+/-- A virtual base initializer in an intermediate constructor is skipped
+    altogether, including all side effects in its argument expressions. -/
+def initializeBase (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked e.info do
+    let owner ← m.deref (← m.load (← m.lookup "this"))
+    if baseKind x == some true && (← m.isBaseSubobject owner) then return .live k vs m
+    return .live (.evalField (some owner) x e :: k) vs m
+
+/-- A mem-initializer is a full-expression. Transfer ownership of its result
+    before destroying argument temporaries, even for an elided construction. -/
+def evalField (dest : Option Value) (field : Param) (e : Expr) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
+  match e with
+  | .cleanup i a => .live (.eval a :: .initField i dest field :: .leave :: k) vs m.enter
+  | _ => .live (.eval e :: .initField e.info dest field :: k) vs m
+
+def initializeField (i : Info) (dest : Option Value) (field : Param) (k : Code)
+    (vs : Stack) (m : Memory) : State :=
   checked i do
     let (v, vs) ← pop vs
-    let obj ← m.deref (← m.load (← m.lookup "this"))
+    let obj ← match dest with
+      | some obj => pure obj
+      | none => do m.deref (← m.load (← m.lookup "this"))
     return .live k vs (← m.initField obj field v)
+
+/-- Reserve one array identity and evaluate each initializer separately. No
+    code or storage proportional to a dynamic bound is built in this step. -/
+def startArray (i : Info) (dynamic : Bool) (xs : List Expr) (fill : Option Expr)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .array ty n := i.ty | throw (.unsupported "expected an array type")
+    let (size, rest) ← if dynamic then pop vs else pure (.num n, vs)
+    let .num length := size | throw (.unsupported "expected an array bound")
+    if length < xs.length then throw (.unsupported "throwing array allocation")
+    let (m, arr) ← m.reserveArray ty length.toNat dynamic
+    return .live (.arrayNext i arr length.toNat xs fill :: k) rest m
+
+def finishArray (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (m, v) ← m.finishArray arr
+    return .live k (v :: vs) m
+
+def attachElement (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let (v, rest) ← pop vs
+    return .live k rest (← m.attachElement arr v)
+
+def arrayDestination : Code → Option Value
+  | .attachElement _ a :: _ => some a
+  | _ => none
+
+def baseDestination : Code → Option Value
+  | .initField _ obj x :: _ => if (baseKind x).isSome then obj else none
+  | _ => none
 
 def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     (k : Code) (vs : Stack) (m : Memory) : State :=
@@ -234,9 +354,11 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     let .record name := i.ty | throw (.unsupported "constructor result type")
     let some r := p.records.find? (·.name == name) | throw (.unsupported "missing class definition")
     let (args, rest) := gather order vs
-    let (m, obj) ← m.record r.fields (some i.ty)
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination k) (baseDestination k)
     let next := Instr.register (r.dtor.getD "") obj :: k
-    let fn := if ctor.startsWith "{}" then (ctor.drop 2).toString else ctor
+    let fn := match ctor.toList with
+      | '{' :: '}' :: cs => String.ofList cs
+      | _ => ctor
     if fn.isEmpty then
       match args with
       | [] => return .live next rest m
@@ -247,19 +369,40 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
       return .live next rest m
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m
 
+/-- Explicit aggregate initializers refer to the caller's implicit object.
+    Default member initializers instead run with the new receiver. -/
+def aggregateObject (p : Program) (i : Info) (xs : List Expr)
+    (k : Code) (vs : Stack) (m : Memory) : State :=
+  checked i do
+    let .record name := i.ty | throw (.unsupported "aggregate result type")
+    let some r := p.records.find? (·.name == name) | throw (.unsupported "missing aggregate")
+    if xs.length > r.fields.length then throw (.unsupported "excess aggregate initializers")
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination k) (baseDestination k)
+    let fields := (r.fields.zip xs).map fun (f, e) => Instr.evalField (some obj) f e
+    let defaults ← if xs.length < r.fields.length then do
+      let fn := s!"aggregate.{xs.length}.{name}"
+      pure [Instr.push (← m.address obj), .invoke i fn [0], .drop]
+    else pure []
+    return .live (fields ++ defaults ++ .register (r.dtor.getD "") obj :: k) vs m
+
 def cleanupCode (m : Memory) : Code :=
   m.actions.map (fun (name, obj) => .destroy name obj) ++ [.expire]
 
 def destroyObject (p : Program) (name : String) (obj : Value) (k : Code)
     (vs : Stack) (m : Memory) : State :=
-  if name.isEmpty then .live (.endObject obj :: k) vs m
+  if name.isEmpty then .live (.destroyMembers obj :: k) vs m
   else
     let action : Checked State := do
       let during ← m.beginDestruction obj
-      enterFunction p name [← during.address obj] (.drop :: .endObject obj :: k) vs during
+      let tail := if p.funcs.any (fun f => f.name == name && f.nonThrowing)
+        then Instr.barrier :: k else k
+      enterFunction p name [← during.address obj] (.drop :: .destroyMembers obj :: tail) vs during
     match action with
     | .ok s => s
     | .error f => .final (.fault f)
+
+def memberCode (obj : Value) (m : Memory) : Code :=
+  (m.memberActions obj).map (fun (d, sub) => .destroy d sub) ++ [.endObject obj]
 
 def promoteObject (i : Info) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do

@@ -7,6 +7,13 @@ open Theseus
 #print axioms Memory.pointer_roundtrip
 #print axioms Memory.pointer_roundtrip_as
 #print axioms Memory.unspecifiedEq_symm
+#print axioms Memory.relative_self
+#print axioms Memory.fieldActions_append
+#print axioms Memory.fieldActions_reference
+#print axioms Memory.memberActions_last
+#print axioms Memory.newException_fresh
+#print axioms Memory.baseCast_null
+#print axioms Memory.baseCast_shared
 
 namespace MemoryTests
 
@@ -197,5 +204,261 @@ private def neighbors (check : Memory → Addr → Addr → Except Fault α) : E
 #guard expect (.num 9) (heapRecord fun m _ obj _ => do
   let m ← m.beginDestruction obj
   m.load (← m.member obj "own"))
+
+end MemoryTests
+
+namespace MemoryTests
+
+private def leafTy := Ty.record "Leaf"
+private def leaf : Record := { name := "Leaf", fields := [linked, owned], dtor := some "Leaf.dtor" }
+private def child : Param := ⟨"child", leafTy, false⟩
+private def middle : Record := { name := "Middle", fields := [child, owned] }
+private def grandchild : Param := ⟨"mid", .record "Middle", false⟩
+private def second : Param := ⟨"other", leafTy, false⟩
+private def classes := [leaf, middle]
+
+private def buildLeaf (m : Memory) (x : Value) : Except Fault (Memory × Value) := do
+  let (m, o) ← m.record leaf.fields (some leafTy) classes
+  let m ← m.initField o linked x
+  let m ← m.initField o owned (.num 19)
+  return (m.onExit "Leaf.dtor" o, o)
+
+/-- Complete one nested member, leaving the second unconstructed. -/
+private def nested (op : Memory → Value → Value → Value → Except Fault α) : Except Fault α := do
+  let m ← base.bind "external" false (.num 3)
+  let x ← m.lookup "external"
+  let (m, parent) ← m.enter.record [child, owned, second] (some (.record "Parent")) classes
+  let (m, sub) ← buildLeaf m.enter x
+  let m ← m.initField parent child sub
+  op m.leave parent sub x
+
+#guard expect true (nested fun m p sub _ => do
+  return (← m.member p child.id) == sub && m.actions.isEmpty)
+#guard expect (.num 19) (nested fun m p _ _ => do
+  m.load (← m.member (← m.member p child.id) owned.id))
+#guard expect true (nested fun m p sub x => do
+  let (m, other) ← buildLeaf m x
+  let m ← m.initField p second other
+  let scalar ← m.member p owned.id
+  return m.memberActions p == [("Leaf.dtor", other), ("", scalar), ("Leaf.dtor", sub)])
+#guard expect true (nested fun m p sub _ => do
+  let scalar ← m.member p owned.id
+  return m.memberActions p == [("", scalar), ("Leaf.dtor", sub)])
+#guard ub (nested fun m p _ _ => m.member p second.id)
+#guard ub (nested fun m p sub _ => do
+  let loc ← m.member sub owned.id
+  (m.endRecord p).load loc)
+#guard expect (.num 3) (nested fun m p _ x => (m.endRecord p).load x)
+#guard unsupported (nested fun m p sub _ => m.initField p child sub)
+#guard ub (nested fun m _ sub _ => do m.deleting (← m.address sub))
+#guard expect true (nested fun m p sub _ => do
+  let m ← m.initField p owned (.num 5)
+  let m ← (m.onExit "Parent.dtor" p).promote (← m.member sub owned.id)
+  return (← m.leave.load (← m.leave.member p owned.id)) == .num 5 &&
+    m.leave.actions == [("Parent.dtor", p)])
+#guard expect true (nested fun m _ sub x => do
+  let ref : Param := ⟨"alias", leafTy, true⟩
+  let (m, alias) ← m.record [ref]
+  let m ← m.initField alias ref sub
+  return m.memberActions alias == [] && (← (m.endRecord alias).member sub linked.id) == x)
+#guard expect true (nested fun m p sub _ => do
+  let .loc a ← m.member sub owned.id | throw (.unsupported "missing leaf")
+  let .loc b ← m.member p owned.id | throw (.unsupported "missing sibling")
+  return m.relative a b == some (8,16))
+#guard expect true (do
+  let m ← base.bind "x" false (.num 1)
+  let x ← m.lookup "x"
+  let (m, root) ← m.enter.record [grandchild] (some (.record "Root")) classes
+  let (m, mid) ← m.enter.record middle.fields (some (.record "Middle")) classes
+  let (m, sub) ← buildLeaf m.enter x
+  let m ← m.initField mid child sub
+  let m ← (m.leave.onExit "" mid).initField root grandchild mid
+  let loc ← m.member sub owned.id
+  let m ← (m.leave.onExit "Root.dtor" root).promote loc
+  return (← m.leave.load loc) == .num 19 && ub ((m.leave.endRecord root).load loc))
+
+end MemoryTests
+
+namespace MemoryTests
+
+private def startElement (m : Memory) (arr : Value) (n : Int) : Except Fault (Memory × Value) := do
+  let (m, obj) ← m.record [owned] (some leafTy) classes (some arr)
+  let m ← m.initField obj owned (.num n)
+  return (m, obj)
+
+private def attach (m : Memory) (arr : Value) (n : Int) : Except Fault (Memory × Value) := do
+  let (m, obj) ← startElement m arr n
+  return (← (m.onExit "Leaf.dtor" obj).attachElement arr obj, obj)
+
+private def recordArray (dynamic : Bool)
+    (op : Memory → Value → Value → Value → Value → Except Fault α) : Except Fault α := do
+  let (m, arr) ← base.enter.reserveArray leafTy 2 dynamic
+  let (m, a) ← attach m arr 1
+  let (m, b) ← attach m arr 2
+  let (m, result) ← m.finishArray arr
+  op m arr a b result
+
+#guard expect true (recordArray false fun m arr a b result => do
+  return result == arr && m.actions == [("", arr)] &&
+    m.memberActions arr == [("Leaf.dtor", b), ("Leaf.dtor", a)])
+#guard expect true (recordArray false fun m _ a b loc => do
+  let p ← m.address loc
+  return (← m.deref p) == a && (← m.deref (← m.offset p 1)) == b)
+#guard expect 1 (recordArray false fun m _ a b _ => do
+  m.diff (← m.address b) (← m.address a))
+#guard expect (.num 2) (recordArray true fun m _ _ _ p => do
+  let m := m.leave
+  let second ← m.deref (← m.offset p 1)
+  m.load (← m.member second owned.id))
+#guard expect true (recordArray true fun m arr _ _ p => do
+  return m.actions.isEmpty && (← m.leave.deletingArray p) == some arr)
+#guard ub (recordArray true fun m _ _ _ p => m.deleting p)
+#guard ub (recordArray false fun m _ a _ _ => do m.deletingArray (← m.address a))
+#guard ub (recordArray true fun m _ _ _ p => do m.deletingArray (← m.offset p 1))
+#guard ub (recordArray true fun m arr _ _ p => (m.endRecord arr).deletingArray p)
+#guard ub (recordArray true fun m arr _ _ p => do (← m.beginDestruction arr).deletingArray p)
+#guard ub (recordArray true fun m _ _ _ p => do m.deref (← m.offset p 2))
+#guard ub (recordArray false fun m _ _ b _ => do
+  let p ← m.address b
+  (m.endRecord b).deref p)
+#guard expect true (recordArray false fun m arr _ b _ => do
+  let m ← m.promote (← m.member b owned.id)
+  return m.actions.isEmpty && m.leave.actions == [("", arr)])
+#guard expect true (do
+  let (m, arr) ← base.reserveArray leafTy 2 false
+  let (m, a) ← startElement m arr 1
+  let self ← m.address a
+  let next ← m.offset self 1
+  let tok ← m.toInteger self
+  let m ← (m.onExit "A" a).attachElement arr a
+  let (m, b) ← attach m arr 2
+  return (← m.toPointer tok (some leafTy)) == self && (← m.deref next) == b)
+#guard expect true (do
+  let (m, arr) ← base.reserveArray leafTy 1000000000 true
+  let (m, a) ← attach m arr 1
+  let (m, b) ← startElement m arr 2
+  let m := m.endRecord b
+  return m.memberActions arr == [("Leaf.dtor", a)] && m.actions == [("", arr)] &&
+    unsupported (m.finishArray arr))
+#guard expect true (do
+  let (m, arr) ← base.reserveArray leafTy 0 true
+  let (m, p) ← m.finishArray arr
+  return ub (m.deref p) && (← m.deletingArray p) == some arr && m.memberActions arr == [])
+#guard unsupported (do
+  let (m, arr) ← base.reserveArray leafTy 1 false
+  let (m, obj) ← startElement m arr 1
+  m.attachElement arr obj)
+#guard expect true (nested fun m p _ _ => do
+  let m := (m.onExit "Owner" p).endRecord p
+  return m.actions.isEmpty && m.memberActions p == [] && (m.leave.actions.isEmpty))
+
+private def exceptionTest (catchRef : Bool) : Except Fault Value := do
+  let m ← base.enter.bind "source" false (.num 5)
+  let (m, e) ← m.newException .int (← m.load (← m.lookup "source"))
+  let m := m.leave
+  let arg ← if catchRef then pure e else m.load e
+  let m ← m.enter.bind "handler" catchRef arg
+  let m ← m.write (← m.lookup "handler") (.num 9)
+  -- A rethrow in this handler keeps the original exception alive.
+  m.leave.load e
+
+#guard expect (.num 9) (exceptionTest true)
+#guard expect (.num 5) (exceptionTest false)
+#guard ub (do
+  let (m, ex) ← base.newException .int (.num 9)
+  (m.endException ex).load ex)
+#guard ub (do
+  let (m, ex) ← base.newException .int (.num 9)
+  m.free false (← m.address ex))
+#guard expect (.num 1) (do
+  let (m, first) ← base.newException .int (.num 1)
+  let (m, second) ← m.newException .uint (.num 2)
+  (m.endException second).load first)
+#guard unsupported (base.newException leafTy (.num 1))
+
+end MemoryTests
+
+namespace MemoryTests
+
+private def edge (name : String) (shared : Bool := false) : Param :=
+  ⟨(if shared then "virtual:" else "base:") ++ name, .record name, false⟩
+
+private def makeBase (m : Memory) (parent : Value) (owner : Record)
+    (records : List Record) : Except Fault (Memory × Value) :=
+  m.record owner.fields (some (.record owner.name)) records none (some parent)
+
+private def attachBase (m : Memory) (parent : Value) (owner : Record)
+    (records : List Record) (shared : Bool := false) : Except Fault (Memory × Value) := do
+  let (m, subobject) ← makeBase m parent owner records
+  let m := m.onExit owner.name subobject
+  return (← m.initField parent (edge owner.name shared) subobject, subobject)
+
+private def diamond (leftVirtual rightVirtual : Bool)
+    (op : Memory → Value → Value → Value → Except Fault α) : Except Fault α := do
+  let a : Record := { name := "A", fields := [owned] }
+  let b : Record := { name := "B", fields := [edge "A" leftVirtual] }
+  let c : Record := { name := "C", fields := [edge "A" rightVirtual] }
+  let virtuals := if leftVirtual || rightVirtual then [edge "A" true] else []
+  let classes := [a, b, c]
+  let (m, top) ← base.record (virtuals ++ [edge "B", edge "C"]) (some (.record "D")) classes
+  let m ← if virtuals.isEmpty then pure m else do
+    let (m, _) ← attachBase m top a classes true
+    pure m
+  let (m, left) ← makeBase m top b classes
+  let m ← if leftVirtual then pure m else do
+    let (m, _) ← attachBase m left a classes
+    pure m
+  let m ← (m.onExit "B" left).initField top (edge "B") left
+  let (m, right) ← makeBase m top c classes
+  let m ← if rightVirtual then pure m else do
+    let (m, _) ← attachBase m right a classes
+    pure m
+  let m ← (m.onExit "C" right).initField top (edge "C") right
+  op m top left right
+
+#guard expect true (diamond false false fun m d b c => do
+  let l ← m.baseCast [("B", false), ("A", false)] d
+  let r ← m.baseCast [("C", false), ("A", false)] d
+  return l != r && l == (← m.baseCast [("A", false)] b) && r == (← m.baseCast [("A", false)] c))
+#guard expect true (diamond false false fun m d b _ => do
+  let l ← m.baseCast [("A", false)] b
+  return (← m.isBaseSubobject l) && !(← m.isBaseSubobject d) &&
+    (← m.recordName l) == "A" && (← m.mostDerived l) == d)
+#guard expect true (diamond false false fun m d b c => do
+  let p ← m.address d
+  return (← m.baseCast [("B", false)] p) == (← m.address b) &&
+    (← m.baseCast [("C", false)] p) == (← m.address c))
+#guard expect true (diamond true true fun m d b c => do
+  let a ← m.baseCast [("A", true)] d
+  return (← m.baseCast [("A", true)] b) == a && (← m.baseCast [("A", true)] c) == a)
+#guard expect true (diamond true true fun m d b c => do
+  let a ← m.baseCast [("A", true)] d
+  return m.memberActions b == [] && m.memberActions c == [] &&
+    m.memberActions d == [("C", c), ("B", b), ("A", a)])
+#guard expect true (diamond true false fun m d b c => do
+  let a ← m.baseCast [("A", true)] d
+  return (← m.baseCast [("A", true)] b) == a && (← m.baseCast [("A", false)] c) != a)
+#guard expect (.num 5) (diamond true true fun m _ b c => do
+  let l ← m.baseCast [("A", true)] b
+  let r ← m.baseCast [("A", true)] c
+  let m ← m.write (← m.member l owned.id) (.num 5)
+  m.load (← m.member r owned.id))
+#guard expect true (diamond false false fun m _ b c => do
+  let .loc x ← m.baseCast [("A", false)] b | throw (.unsupported "expected B::A")
+  let .loc y ← m.baseCast [("A", false)] c | throw (.unsupported "expected C::A")
+  return (m.relative x y).isNone && m.uncertainBaseLayout {x with index := 1} y)
+#guard ub (diamond true true fun m d b _ => do
+  let p ← m.baseCast [("A", true)] (← m.address b)
+  (m.endRecord d).deref p)
+#guard expect (.ptr .null) (base.baseCast [("A", true)] (.ptr .null))
+#guard expect true (do
+  let (m, outer) ← base.record [child] (some (.record "Outer")) classes
+  let m ← m.bind "x" false (.num 1)
+  let (m, inner) ← buildLeaf m (← m.lookup "x")
+  let m ← m.initField outer child inner
+  return (← m.mostDerived inner) == inner && !(← m.isBaseSubobject inner))
+#guard ub (do
+  let (m, d) ← base.record [edge "Leaf"] (some (.record "D")) classes
+  m.baseCast [("Leaf", false)] d)
 
 end MemoryTests

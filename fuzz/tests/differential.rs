@@ -466,18 +466,27 @@ fn diagnostics() {
 }
 
 fn check_ub(cases: &[(&str, &str)]) {
+    check_ub_sources(
+        cases
+            .iter()
+            .map(|&(body, msg)| (main_body(body), msg))
+            .collect(),
+    );
+}
+
+fn check_ub_sources(cases: Vec<(String, &str)>) {
     let runner = Runner::new();
-    for &(body, expected) in cases {
+    for (source, expected) in &cases {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("ub.cpp");
-        fs::write(&path, main_body(body)).unwrap();
+        fs::write(&path, source).unwrap();
         let result = runner.interpret(&path);
         assert!(
             result.status.code() == Some(3)
                 && result.stdout.starts_with(b"ub ")
                 && String::from_utf8_lossy(&result.stdout).contains("ub.cpp:1:")
                 && String::from_utf8_lossy(&result.stdout).contains(expected),
-            "{body}\n{result:?}"
+            "{source}\n{result:?}"
         );
     }
     eprintln!(
@@ -697,4 +706,169 @@ int main() {{ const int& r = id({n}); return {n}; }}"
             runner.compare("indirect reference", &source, &[n]);
         },
     ));
+}
+
+#[path = "differential/lifetimes.rs"]
+mod lifetimes;
+
+#[path = "differential/bases.rs"]
+mod bases;
+
+// Give each family its own seed/replay name and generated Ephyra self-check.
+// All use the same bounded argument tuple, but have different source templates.
+macro_rules! lifetime_property {
+    ($domain:ident, $inputs:ident, $generator:ident, $property:ident,
+     $count:path, $render:path, $label:literal) => {
+        #[ephyra::generator]
+        fn $domain(p: &Input) -> bool {
+            p.0 < $count && p.1 < 64 && p.2 <= 8
+        }
+
+        #[ephyra::generator($domain)]
+        fn $inputs() -> impl Gen<Value = Input> {
+            inputs($count)
+        }
+
+        #[test]
+        fn $generator() {
+            check_generator(&config(stringify!($generator), 4096), $inputs(), $domain)
+                .assert_passed();
+            check_shrinker(
+                &config(concat!($label, "_shrinker"), 4096),
+                $inputs(),
+                $domain,
+                weight,
+            )
+            .assert_passed();
+        }
+
+        #[test]
+        fn $property() {
+            let runner = Runner::new();
+            runner.report(check(
+                &config(stringify!($property), 64),
+                $inputs(),
+                |(i, a, n, flag)| {
+                    let (source, expected) = $render(i, a, n, flag);
+                    runner.compare(&format!("{} {i}", $label), &source, &[expected]);
+                },
+            ));
+        }
+    };
+}
+
+lifetime_property!(
+    member_domain,
+    member_inputs,
+    member_generator,
+    nested_members,
+    lifetimes::MEMBERS,
+    lifetimes::member,
+    "member"
+);
+lifetime_property!(
+    array_domain,
+    array_inputs,
+    array_generator,
+    record_arrays,
+    lifetimes::ARRAYS,
+    lifetimes::record_array,
+    "array"
+);
+lifetime_property!(
+    exception_domain,
+    exception_inputs,
+    exception_generator,
+    partial_construction,
+    lifetimes::EXCEPTIONS,
+    lifetimes::exception,
+    "exception"
+);
+lifetime_property!(
+    base_domain,
+    base_inputs,
+    base_generator,
+    base_conversions,
+    bases::BASES,
+    bases::base,
+    "base"
+);
+lifetime_property!(
+    dispatch_domain,
+    dispatch_inputs,
+    dispatch_generator,
+    virtual_dispatch,
+    bases::DISPATCH,
+    bases::dispatch,
+    "dispatch"
+);
+
+#[test]
+fn expired_members() {
+    check_ub_sources(lifetimes::expired_members());
+}
+
+#[test]
+fn array_diagnostics() {
+    check_ub_sources(lifetimes::invalid_arrays());
+}
+
+#[test]
+fn exception_diagnostics() {
+    check_ub_sources(lifetimes::expired_exceptions());
+}
+
+#[test]
+fn base_diagnostics() {
+    let mut cases = bases::expired_bases();
+    cases.push((
+        "struct B { ~B() {} }; struct D : B {}; int main() { B* b = new D; delete b; return 0; }"
+            .into(),
+        "delete through a nonvirtual base",
+    ));
+    check_ub_sources(cases);
+}
+
+#[test]
+fn dispatch_diagnostics() {
+    check_ub_sources(bases::expired_dispatch());
+}
+
+// A call to std::terminate is a separate outcome. No native binary is built.
+#[test]
+fn termination() {
+    let cases = [
+        ("int main() { throw 1; }", "no matching handler"),
+        ("int main() { throw; }", "rethrow without an active handler"),
+        (
+            "void fail() noexcept { throw 1; } int main() { try { fail(); } catch (...) { return 1; } }",
+            "exception escaped a non-throwing function",
+        ),
+        (
+            "struct G { ~G() { throw 2; } }; int main() { try { G g; } catch (...) { return 1; } }",
+            "exception escaped a non-throwing function",
+        ),
+        (
+            "struct G { ~G() noexcept(false) { throw 2; } }; int main() { try { G g; throw 1; } catch (...) { return 1; } }",
+            "exception escaped cleanup during unwinding",
+        ),
+    ];
+    let runner = Runner::new();
+    for (source, reason) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("terminate.cpp");
+        fs::write(&path, source).unwrap();
+        let result = runner.interpret(&path);
+        assert_eq!(result.status.code(), Some(5), "{source}\n{result:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&result.stdout).trim(),
+            format!("terminate {reason}"),
+            "{source}\n{result:?}"
+        );
+    }
+    eprintln!(
+        "{} termination cases, Lean rule hits {:?}",
+        cases.len(),
+        runner.hits.borrow()
+    );
 }

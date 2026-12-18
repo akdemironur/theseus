@@ -40,6 +40,18 @@ private def withScope : Stmt → Stmt
   | .block xs => .block xs
   | x => .block [x]
 
+private def catchParam (s : Source) (idx : Index) (handler decl : Json) :
+    Check (Option Param) := do
+  if (kind decl).isEmpty then return none
+  unless kind decl == "VarDecl" do s.reject handler "invalid catch parameter"
+  checkAttributes s decl
+  let p ← binding s idx decl
+  unless p.ty == .int && !(qual decl).endsWith "&&" do
+    s.reject decl "expected an int or int& catch parameter"
+  -- Even catch(int) has a declaration identity in Clang's dump.
+  let id := if p.id.isEmpty then "catch." ++ str handler "id" else p.id
+  return some {p with id}
+
 def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
   | 0, j => s.reject j "statement nesting limit"
   | depth + 1, j => do
@@ -53,6 +65,15 @@ def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
     | "ReturnStmt", [] => return .ret none
     | "BreakStmt", [] => return .brk
     | "ContinueStmt", [] => return .cont
+    | "CXXTryStmt", body :: handlers =>
+      unless kind body == "CompoundStmt" && !handlers.isEmpty do
+        s.reject j "expected a try block and handlers"
+      let cases ← handlers.mapM fun h => do
+        let [decl, block] := children h | s.reject h "invalid catch clause"
+        unless kind h == "CXXCatchStmt" && kind block == "CompoundStmt" do
+          s.reject h "expected a catch clause"
+        pure (← catchParam s idx h decl, ← sub block)
+      return .attempt (← sub body) cases
     | "IfStmt", xs =>
       if flag j "isConstexpr" || flag j "isConsteval" then
         s.reject j "compile-time conditional"
@@ -100,17 +121,30 @@ def resultType (s : Source) (idx : Index) (j : Json) : Check Ty := do
     unless ret.endsWith "&" do s.reject j "record return by value"
   return ty
 
+/-- Clang writes simple exception specifications, including the implicit
+    specification of a destructor, in the function type. Do not guess when
+    only an unevaluated expression is available. -/
+def nonThrowing (s : Source) (j : Json) : Check Bool := do
+  let sig := qual j
+  if sig.endsWith " noexcept" || sig.endsWith " noexcept(true)" ||
+      sig.endsWith " noexcept(1)" || sig.endsWith " throw()" then return true
+  if sig.endsWith " noexcept(false)" || sig.endsWith " noexcept(0)" then return false
+  if sig.contains " noexcept(" || sig.contains " throw(" then
+    s.reject j "computed exception specification"
+  return false
+
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
   let name := str j "mangledName"
   if flag j "variadic" || name.isEmpty then s.reject j "unsupported function signature"
   let (params, rest) ← parameters s idx j
   if name == "main" && !params.isEmpty then s.reject j "main with parameters"
   let result ← resultType s idx j
+  let spec ← nonThrowing s j
   match rest with
   | [] => return none
   | [body] =>
     unless kind body == "CompoundStmt" do s.reject body "unsupported function body"
-    return some ⟨name, params, result, ← stmt s idx 512 body⟩
+    return some ⟨name, params, result, ← stmt s idx 512 body, spec⟩
   | _ => s.reject j "unsupported function definition"
 
 end Theseus.Frontend

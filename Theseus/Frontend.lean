@@ -6,7 +6,7 @@ open Lean (Json)
 
 def translate (s : Source) (ast : Json) : Check Program := do
   let decls := (children ast).filter fun j => !flag j "isImplicit"
-  let idx := makeIndex decls
+  let idx ← makeIndex s decls
   let mut funcs := []
   let mut records := []
   for j in decls do

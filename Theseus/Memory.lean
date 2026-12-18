@@ -19,7 +19,23 @@ inductive Value where
   | unit
   | uninit
   | list (items : List Value)
-  deriving Repr, BEq, Inhabited
+  deriving Repr, Inhabited
+
+/- Explicit nested recursion keeps equality reducible in kernel proofs. -/
+mutual
+  def Value.same : Value → Value → Bool
+    | .num a, .num b => a == b
+    | .loc a, .loc b | .ptr a, .ptr b => a == b
+    | .unit, .unit | .uninit, .uninit => true
+    | .list as, .list bs => Value.sameList as bs
+    | _, _ => false
+  def Value.sameList : List Value → List Value → Bool
+    | [], [] => true
+    | a :: as, b :: bs => a.same b && Value.sameList as bs
+    | _, _ => false
+end
+
+instance : BEq Value := ⟨Value.same⟩
 
 inductive Fault where
   | ub (msg : String)
@@ -30,15 +46,18 @@ inductive Storage where
   | auto
   | member
   | destroying
+  | exception
+  | buildingArray (dynamic : Bool)
   | dynamic (isArray : Bool)
   deriving Repr, BEq, Inhabited
 
-/-- Reference members name someone else's object. An empty binding is a reference
-    whose initializer has not yet completed. -/
+/-- Empty bindings distinguish a pending class or reference initializer from
+    a scalar member whose storage is present but whose value is indeterminate. -/
 structure Member where
   id : String
   isRef : Bool
   binding : Option Addr
+  offset : Nat
   deriving Repr, Inhabited
 
 /-- Sparse default values avoid allocating host memory for every element of new T[n]. -/
@@ -49,9 +68,19 @@ structure Block where
   fill : Value
   cells : Std.TreeMap Nat Value
   fields : List Member := []
-  /-- Owner identity and LP64 byte offset for a direct scalar member. -/
+  /-- Parent identity and LP64 byte offset inside that parent. -/
   position : Option (Nat × Nat) := none
   destructor : Option String := none
+  recordBytes : Nat := 0
+  /-- The completed array prefix, in construction order. -/
+  elements : Option (Array Addr) := none
+  /-- A constructor may use this before its element joins the completed prefix. -/
+  pending : Option Addr := none
+  /-- Canonical pointer to this element within its enclosing array. -/
+  arraySite : Option Addr := none
+  /-- Base subobjects share the class root. A member object or array element
+      starts its own inheritance hierarchy, even though it has an owner. -/
+  derivedRoot : Option Addr := none
   deriving Repr, Inhabited
 
 structure Scope where
@@ -70,15 +99,23 @@ namespace Memory
 
 def enter (m : Memory) : Memory := { m with scopes := {} :: m.scopes }
 
+/-- In a well-formed store a path of owned subobjects cannot repeat a block.
+    The size bound also makes cleanup total on arbitrary malformed states. -/
+private def retire : Nat → Array (Option Block) → Nat → Array (Option Block)
+  | 0, blocks, _ => blocks
+  | fuel + 1, blocks, id =>
+    match blocks[id]? with
+    | none | some none => blocks
+    | some (some b) =>
+      let bs := (b.elements.getD #[]).foldl (fun bs a => retire fuel bs a.block)
+        (blocks.setIfInBounds id none)
+      b.fields.foldl (fun bs f =>
+        match f.binding with
+        | some a => if f.isRef then bs else retire fuel bs a.block
+        | none => bs) bs
+
 private def expire (m : Memory) (id : Nat) : Memory :=
-  match m.blocks[id]? with
-  | none | some none => m
-  | some (some b) =>
-    let blocks := b.fields.foldl (fun bs f =>
-      match f.binding with
-      | some a => if f.isRef then bs else bs.setIfInBounds a.block none
-      | none => bs) m.blocks
-    { m with blocks := blocks.setIfInBounds id none }
+  { m with blocks := retire m.blocks.size m.blocks id }
 
 /-- Only storage owned by the scope expires. A reference does not own its referent. -/
 def leave (m : Memory) : Memory :=
@@ -153,11 +190,38 @@ def bind (m : Memory) (id : String) (isRef : Bool) (v : Value)
     let (m', a) ← m.reserve .auto 1 [v] .uninit ty
     m'.name id a true
 
+/-- [except.throw]. The exception object survives stack unwinding and rethrow,
+    independently of the source expression and each handler parameter. -/
+def newException (m : Memory) (ty : Ty) (value : Value) : Except Fault (Memory × Value) := do
+  match ty, value with
+  | .int, .num _ | .uint, .num _ | .bool, .num _ | .long, .num _ | .ulong, .num _ =>
+    let (m', a) ← m.reserve .exception 1 [value] .uninit (some ty)
+    return (m', .loc a)
+  | _, _ => throw (.unsupported "expected integral exception object")
+
+def endException (m : Memory) (obj : Value) : Memory :=
+  match obj with
+  | .loc a =>
+    match m.blocks[a.block]? with
+    | some (some b) => if b.storage == .exception then m.expire a.block else m
+    | _ => m
+  | _ => m
+
 /-- Materialize a scalar prvalue without introducing a name. -/
 def materialize (m : Memory) (ty : Ty) (val : Value) : Except Fault (Memory × Value) := do
   let s :: rest := m.scopes | throw (.unsupported "temporary outside scope")
   let (m', a) ← m.reserve .auto 1 [val] .uninit (some ty)
   return ({ m' with scopes := { s with owned := a.block :: s.owned } :: rest }, .loc a)
+
+/-- Follow the owner path rather than reference bindings. The byte offset is
+    used only for relative comparisons, never for deciding identity. -/
+private def rootPosition (m : Memory) : Nat → Nat → Option (Nat × Nat)
+  | 0, _ => none
+  | fuel + 1, id => do
+    let some b ← m.blocks[id]? | none
+    let some (parent, offset) := b.position | return (id, 0)
+    let (root, start) ← m.rootPosition fuel parent
+    return (root, start + offset)
 
 /-- Transfer a directly initialized result or lifetime-extended temporary to
     its destination scope. A subobject keeps its complete object alive. -/
@@ -165,11 +229,9 @@ def promote (m : Memory) (obj : Value) : Except Fault Memory := do
   let .loc a := obj | throw (.unsupported "lifetime extension requires a glvalue")
   let _ ← m.element a
   let inner :: outer :: rest := m.scopes | throw (.unsupported "no enclosing scope")
-  let some id := inner.owned.find? (fun id =>
-    id == a.block || match m.blocks[id]? with
-      | some (some b) => b.fields.any (fun f => !f.isRef && f.binding == some a)
-      | _ => false)
-    | throw (.unsupported "temporary is not owned by this scope")
+  let some (id, _) := m.rootPosition m.blocks.size a.block
+    | throw (.unsupported "missing complete object")
+  unless inner.owned.contains id do throw (.unsupported "temporary is not owned by this scope")
   let (moves, stays) := inner.exits.partition (fun p => p.2 == .loc ⟨id, 0⟩)
   let inner' := { inner with owned := inner.owned.erase id, exits := stays }
   let outer' := { outer with owned := id :: outer.owned, exits := moves ++ outer.exits }
@@ -182,13 +244,63 @@ private def scalarBytes : Ty → Nat
   | .int | .uint => 4
   | _ => 8
 
+private def roundUp (n alignment : Nat) := ((n + alignment - 1) / alignment) * alignment
+
+private structure Layout where
+  size : Nat
+  alignment : Nat
+  offsets : List Nat
+
+private def isVirtualSlot (field : Param) : Bool := field.id.startsWith "virtual:"
+
+private def isBaseSlot (field : Param) : Bool :=
+  field.id.startsWith "base:" || isVirtualSlot field
+
+private def baseFields (fields : List Param) : List Param := fields.filter (!isVirtualSlot ·)
+
+/-- Follow by-value field types only. Clang rejects cyclic by-value containment.
+    References take one pointer slot and never determine the referent's layout. -/
+private def layout (records : List Record) : Nat → List Param → Except Fault Layout
+  | 0, _ => .error (.unsupported "cyclic record layout")
+  | fuel + 1, fields => do
+    let mut cursor := 0
+    let mut alignment := 1
+    let mut offsets := []
+    for f in fields do
+      let (size, align) ← if f.isRef then pure (8, 8) else do
+        match f.ty with
+        | .record name =>
+          let some r := records.find? (·.name == name)
+            | throw (.unsupported s!"missing layout for {name}")
+          let nested ← layout records fuel (if isBaseSlot f then baseFields r.fields else r.fields)
+          pure (nested.size, nested.alignment)
+        | .array .. | .void => throw (.unsupported "unsupported member layout")
+        | t => pure (scalarBytes t, scalarBytes t)
+      let start := roundUp cursor align
+      offsets := start :: offsets
+      alignment := max alignment align
+      cursor := start + size
+    return ⟨roundUp (max 1 cursor) alignment, alignment, offsets.reverse⟩
+
+/-- Byte offsets describe a non-inherited record's fields. Stop at any
+    inheritance boundary. No ABI base offsets or tail-padding reuse are assumed. -/
+private def comparisonRoot (m : Memory) : Nat → Nat → Option (Nat × Nat)
+  | 0, _ => none
+  | fuel + 1, id => do
+    let some b ← m.blocks[id]? | none
+    if b.derivedRoot.isSome then return (id, 0)
+    let some (parent, offset) := b.position | return (id, 0)
+    let (root, start) ← m.comparisonRoot fuel parent
+    return (root, start + offset)
+
 /-- Only comparisons use byte positions. Arithmetic and access keep the
     original allocation identity, including for a one-past pointer. -/
 private def memberPosition (m : Memory) (a : Addr) : Option (Nat × Nat) := do
   let some b ← m.blocks[a.block]? | none
-  let (owner, start) ← b.position
+  let (owner, start) ← m.comparisonRoot m.blocks.size a.block
   let ty ← b.ty
-  return (owner, start + a.index * scalarBytes ty)
+  let width := if b.recordBytes > 0 then b.recordBytes else scalarBytes ty
+  return (owner, start + a.index * width)
 
 def relative (m : Memory) (a b : Addr) : Option (Nat × Nat) := do
   if a.block == b.block then return (a.index, b.index)
@@ -197,40 +309,163 @@ def relative (m : Memory) (a b : Addr) : Option (Nat × Nat) := do
   guard (owner == owner')
   return (x, y)
 
+/-- Pointers into different base branches can still represent the same
+    address at a one-past boundary. Do not guess in the absence of layout. -/
+def uncertainBaseLayout (m : Memory) (a b : Addr) : Bool :=
+  match m.blocks[a.block]?, m.blocks[b.block]? with
+  | some (some x), some (some y) =>
+    if a.index != x.size && b.index != y.size then false
+    else match m.rootPosition m.blocks.size a.block, m.rootPosition m.blocks.size b.block with
+      | some (root, _), some (root', _) => root == root' && (m.relative a b).isNone
+      | _, _ => false
+  | _, _ => false
+
 theorem relative_self (m : Memory) (a : Addr) :
     m.relative a a = some (a.index, a.index) := by simp [relative]
 
-/-- Reserve independent member objects in declaration order, without running any
-    initializer. The owner object keeps them alive across constructor calls. -/
-def record (m : Memory) (fields : List Param) (ty : Option Ty := none) :
+/-- Reserve an array without allocating a list proportional to its bound.
+    Even before completion, the owner knows the exact prefix to unwind. -/
+def reserveArray (m : Memory) (ty : Ty) (size : Nat) (dynamic : Bool) :
+    Except Fault (Memory × Value) := do
+  let .record _ := ty | throw (.unsupported "expected a record element type")
+  let s :: rest := m.scopes | throw (.unsupported "array outside scope")
+  let (m', a) ← m.reserve (.buildingArray dynamic) size [] .uninit (some ty)
+  let b ← m'.live a
+  let arrayBlock := { b with elements := some #[], destructor := some "" }
+  let s' := { s with owned := a.block :: s.owned, exits := ("", .loc a) :: s.exits }
+  return ({ blocks := m'.blocks.setIfInBounds a.block (some arrayBlock), scopes := s' :: rest }, .loc a)
+
+private def building (m : Memory) (arr : Value) :
+    Except Fault (Addr × Block × Bool × Array Addr) := do
+  let .loc a := arr | throw (.unsupported "expected an array object")
+  let b ← m.live a
+  let .buildingArray dyn := b.storage | throw (.unsupported "array is not under construction")
+  let some xs := b.elements | throw (.unsupported "expected a record array")
+  return (a, b, dyn, xs)
+
+/-- Make the destination visible during the element's constructor. Only its
+    eventual registration and attachment count as successful construction. -/
+private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault Memory := do
+  let (parent, b, _, xs) ← m.building arr
+  let child ← m.element a
+  unless b.pending.isNone && xs.size < b.size && child.ty == b.ty do
+    throw (.unsupported "invalid array element destination")
+  let element := { child with
+    position := some (parent.block, xs.size * child.recordBytes)
+    arraySite := some ⟨parent.block, xs.size⟩ }
+  let owner := { b with pending := some a, recordBytes := child.recordBytes }
+  let blocks := m.blocks.setIfInBounds a.block (some element)
+  return { m with blocks := blocks.setIfInBounds parent.block (some owner) }
+
+/-- Reserve independent scalar member objects and leave class slots pending.
+    A completed nested constructor supplies its own stable identity. -/
+def record (m : Memory) (fields : List Param) (ty : Option Ty := none)
+    (records : List Record := []) (destination : Option Value := none)
+    (baseOwner : Option Value := none) :
     Except Fault (Memory × Value) := do
   let s :: rest := m.scopes | throw (.unsupported "object outside scope")
+  let root ← match baseOwner with
+    | none => pure none
+    | some (.loc parent) => do
+      let owner ← m.element parent
+      pure (some (owner.derivedRoot.getD parent))
+    | _ => throw (.unsupported "expected a glvalue for the derived object")
+  let fields := if root.isSome then baseFields fields else fields
+  let shape ← layout records (records.length + 1) fields
   let (m', a) ← m.reserve .auto 1 [] .uninit ty
   let b ← m'.live a
-  let (mem, slots, _) ← fields.foldlM (fun (mem, slots, cursor) f => do
-    let width := if f.isRef then 8 else scalarBytes f.ty
-    let start := ((cursor + width - 1) / width) * width
-    if f.isRef then
-      return (mem, ⟨f.id, true, none⟩ :: slots, start + width)
-    match f.ty with
-    | .record _ | .array .. | .void => throw (.unsupported "non-scalar member")
-    | _ =>
-      let (mem', field) ← mem.reserve .member 1 [] .uninit (some f.ty) (some (a.block, start))
-      return (mem', ⟨f.id, false, some field⟩ :: slots, start + width))
-    (m', ([] : List Member), 0)
-  let owner := { b with fields := slots.reverse }
+  let (mem, slots) ← (fields.zip shape.offsets).foldlM (fun (mem, slots) (f, start) => do
+    if f.isRef then return (mem, ⟨f.id, true, none, start⟩ :: slots)
+    if let .record _ := f.ty then return (mem, ⟨f.id, false, none, start⟩ :: slots)
+    let (mem', field) ← mem.reserve .member 1 [] .uninit (some f.ty) (some (a.block, start))
+    return (mem', ⟨f.id, false, some field, start⟩ :: slots))
+    (m', ([] : List Member))
+  let owner := { b with fields := slots.reverse, recordBytes := shape.size, derivedRoot := root }
   let s' := { s with owned := a.block :: s.owned }
-  return ({ blocks := mem.blocks.setIfInBounds a.block (some owner), scopes := s' :: rest }, .loc a)
+  let mem := { blocks := mem.blocks.setIfInBounds a.block (some owner), scopes := s' :: rest : Memory }
+  match destination with
+  | none => return (mem, .loc a)
+  | some arr => return (← mem.prepareElement arr a, .loc a)
 
 def member (m : Memory) (obj : Value) (id : String) : Except Fault Value := do
   let .loc a := obj | throw (.unsupported "member access requires an object")
   let b ← m.element a
   let some f := b.fields.find? (·.id == id) | throw (.unsupported s!"unknown field {id}")
-  let some field := f.binding | throw (.ub "use of uninitialized reference member")
+  let some field := f.binding | throw (.ub "use of uninitialized member")
   return .loc field
 
+/-- Remove a completed object's lexical cleanup. A synthetic aggregate
+    constructor may receive it from the surrounding initializer scope. -/
+private def detach (a : Addr) : List Scope → Except Fault (String × List Scope)
+  | [] => .error (.unsupported "no lexical owner for constructed object")
+  | s :: rest => do
+    if s.owned.contains a.block then
+      let some (fn, _) := s.exits.find? (·.2 == .loc a)
+        | throw (.unsupported "construction has not completed")
+      let s' := { s with
+        owned := s.owned.erase a.block
+        exits := s.exits.filter (·.2 != .loc a) }
+      return (fn, s' :: rest)
+    let (fn, tail) ← detach a rest
+    return (fn, s :: tail)
+
+/-- An element is attached only after its constructor has returned. No
+    cleanup is queued for elements that have not started or not finished. -/
+def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
+  let .loc a := element | throw (.unsupported "array requires a constructed element")
+  let (parent, b, _, xs) ← m.building arr
+  let child ← m.element a
+  unless b.pending == some a && child.arraySite == some ⟨parent.block, xs.size⟩ &&
+      child.storage == .auto && xs.size < b.size do
+    throw (.unsupported "unexpected element in record array")
+  let (fn, scopes) ← detach a m.scopes
+  let element := { child with storage := .member, destructor := some fn }
+  let container := { b with elements := some (xs.push a), pending := none }
+  let blocks := m.blocks.setIfInBounds a.block (some element)
+  return { scopes, blocks := blocks.setIfInBounds parent.block (some container) }
+
+/-- Automatic arrays keep their lexical cleanup. A completed new[] transfers
+    the same identity into dynamic storage and yields an element pointer. -/
+def finishArray (m : Memory) (arr : Value) : Except Fault (Memory × Value) := do
+  let (a, b, dynamic, xs) ← m.building arr
+  unless b.pending.isNone && xs.size == b.size do
+    throw (.unsupported "incomplete record array")
+  let kind := if dynamic then Storage.dynamic true else .auto
+  let blocks := m.blocks.setIfInBounds a.block (some { b with storage := kind })
+  if dynamic then
+    let (_, scopes) ← detach a m.scopes
+    return ({ blocks, scopes }, .ptr a)
+  return ({ m with blocks }, arr)
+
+private def adopt (m : Memory) (obj : Value) (field : Param) (val : Value) :
+    Except Fault Memory := do
+  let .loc parent := obj | throw (.unsupported "field owner is not an object")
+  let .loc child := val | throw (.unsupported "expected a constructed member")
+  let owner ← m.element parent
+  let member ← m.element child
+  let some slot := owner.fields.find? (·.id == field.id)
+    | throw (.unsupported "unknown class member")
+  if slot.isRef || slot.binding.isSome then throw (.unsupported "repeated member initialization")
+  let some (root, _) := m.rootPosition m.blocks.size parent.block
+    | throw (.unsupported "invalid owner path")
+  unless child.index == 0 && child.block != root && member.storage == .auto &&
+      member.ty == some field.ty do throw (.unsupported "invalid class member initializer")
+  let expectedRoot := if isBaseSlot field then some (owner.derivedRoot.getD parent) else none
+  if member.derivedRoot != expectedRoot then throw (.unsupported "inconsistent base ownership")
+  let (fn, scopes) ← detach child m.scopes
+  let nested := { member with
+    storage := .member
+    position := some (parent.block, slot.offset)
+    destructor := some fn }
+  let fields := owner.fields.map fun f =>
+    if f.id == field.id then { f with binding := some child } else f
+  let blocks := m.blocks.setIfInBounds child.block (some nested)
+  return { scopes, blocks := blocks.setIfInBounds parent.block (some { owner with fields }) }
+
 def initField (m : Memory) (obj : Value) (field : Param) (val : Value) : Except Fault Memory := do
-  if !field.isRef then return ← m.write (← m.member obj field.id) val
+  if !field.isRef then
+    if let .record _ := field.ty then return ← m.adopt obj field val
+    return ← m.write (← m.member obj field.id) val
   let .loc a := obj | throw (.unsupported "field initialization requires an object")
   let .loc ref := val | throw (.unsupported "reference member requires a glvalue")
   let _ ← m.element ref
@@ -244,6 +479,8 @@ def initField (m : Memory) (obj : Value) (field : Param) (val : Value) : Except 
 /-- Implicit memberwise copy or move for scalar and reference members. -/
 def copyRecord (m : Memory) (fields : List Param) (dst src : Value) : Except Fault Memory :=
   fields.foldlM (fun mem f => do
+    if !f.isRef then
+      if let .record _ := f.ty then throw (.unsupported "copy requires a member constructor")
     let loc ← mem.member src f.id
     let val ← if f.isRef then pure loc else mem.load loc
     mem.initField dst f val) m
@@ -268,7 +505,39 @@ private def interleaveExits : List Nat → List (String × Value) → List (Stri
 def actions (m : Memory) : List (String × Value) :=
   match m.scopes with
   | [] => []
-  | s :: _ => interleaveExits s.owned s.exits
+  | s :: _ =>
+    -- A constructor that did not finish can already have retired its subobjects.
+    let active := fun id : Nat => m.blocks[id]?.join.isSome
+    let exits := s.exits.filter fun (_, v) =>
+      match v with
+      | .loc a => active a.block
+      | _ => false
+    interleaveExits (s.owned.filter active) exits
+
+/-- Only completed, owned subobjects contribute cleanup actions. The owner
+    body runs before these actions. Nested field bodies get their own list. -/
+def fieldActions (m : Memory) (fields : List Member) : List (String × Value) :=
+  fields.reverse.filterMap fun f => do
+    guard (!f.isRef)
+    let a ← f.binding
+    let some b ← m.blocks[a.block]? | none
+    return (b.destructor.getD "", .loc a)
+
+def elementActions (m : Memory) (xs : Array Addr) : List (String × Value) :=
+  xs.toList.reverse.filterMap fun elem => do
+    let some child ← m.blocks[elem.block]? | none
+    return (child.destructor.getD "", .loc elem)
+
+def memberActions (m : Memory) (obj : Value) : List (String × Value) :=
+  match obj with
+  | .loc a =>
+    match m.blocks[a.block]? with
+    | some (some b) =>
+      match b.elements with
+      | none => m.fieldActions b.fields
+      | some xs => m.elementActions xs
+    | _ => []
+  | _ => []
 
 /-- A destructor body can still access its members. Retire them after the body. -/
 def endRecord (m : Memory) (obj : Value) : Memory :=
@@ -320,11 +589,18 @@ def deleting (m : Memory) (ptr : Value) : Except Fault (Option (String × Value)
   let some (a, b) ← m.deleteTarget false ptr | return none
   return b.destructor.map (fun name => (name, .loc a))
 
+/-- For record arrays the control machine schedules the reverse prefix
+    before retiring the allocation. Scalar arrays and null need no dispatch. -/
+def deletingArray (m : Memory) (ptr : Value) : Except Fault (Option Value) := do
+  let some (a, b) ← m.deleteTarget true ptr | return none
+  return if b.elements.isSome then some (.loc a) else none
+
 /-- [class.dtor], [class.cdtor]. Entering a destructor prevents a second
     delete, while permitting member access until the body finishes. -/
 def beginDestruction (m : Memory) (obj : Value) : Except Fault Memory := do
   let .loc a := obj | throw (.unsupported "expected object for destruction")
-  let b ← m.element a
+  let b ← m.live a
+  if a.index != 0 then throw (.ub "destruction of interior pointer")
   if b.storage == .destroying then throw (.ub "destructor already running")
   let b' := { b with storage := .destroying }
   return { m with blocks := m.blocks.setIfInBounds a.block (some b') }
@@ -336,13 +612,66 @@ def free (m : Memory) (isArray : Bool) (p : Value) : Except Fault Memory := do
 
 def address (m : Memory) (loc : Value) : Except Fault Value := do
   let .loc a := loc | throw (.unsupported "address requires a glvalue")
-  let _ ← m.element a
-  return .ptr a
+  let b ← m.element a
+  return .ptr (b.arraySite.getD a)
 
 def deref (m : Memory) (p : Value) : Except Fault Value := do
   let .ptr a := p | throw (.unsupported "indirection requires a pointer")
-  let _ ← m.element a
-  return .loc a
+  let b ← m.element a
+  let some xs := b.elements | return .loc a
+  let some elem := if a.index == xs.size then b.pending else xs[a.index]?
+    | throw (.ub "array element outside its lifetime")
+  let _ ← m.element elem
+  return .loc elem
+
+private def receiver (m : Memory) (v : Value) : Except Fault (Addr × Block) := do
+  let loc ← match v with
+    | .ptr _ => m.deref v
+    | _ => pure v
+  let .loc a := loc | throw (.unsupported "expected a class object")
+  return (a, ← m.element a)
+
+def isBaseSubobject (m : Memory) (v : Value) : Except Fault Bool := do
+  let (_, b) ← m.receiver v
+  return b.derivedRoot.isSome
+
+def mostDerived (m : Memory) (v : Value) : Except Fault Value := do
+  let (a, b) ← m.receiver v
+  let root := b.derivedRoot.getD a
+  let _ ← m.element root
+  return .loc root
+
+def recordName (m : Memory) (v : Value) : Except Fault String := do
+  let (_, b) ← m.receiver v
+  let some (.record name) := b.ty | throw (.unsupported "expected a record type")
+  return name
+
+/-- [class.mi]. Each non-virtual edge selects a subobject in its own parent.
+    A virtual edge selects the one slot owned by the most-derived object. -/
+private def baseStep (m : Memory) (loc : Value) (edge : String × Bool) : Except Fault Value := do
+  let (name, shared) := edge
+  let owner ← if shared then m.mostDerived loc else pure loc
+  let id := (if shared then "virtual:" else "base:") ++ name
+  let target ← m.member owner id
+  let _ ← m.receiver target
+  return target
+
+def baseCast (m : Memory) (path : List (String × Bool)) (v : Value) : Except Fault Value :=
+  match v with
+  | .ptr ⟨0, 0⟩ => .ok v
+  | .ptr _ => do m.address (← path.foldlM m.baseStep (← m.deref v))
+  | .loc _ => path.foldlM m.baseStep v
+  | _ => .error (.unsupported "expected a class pointer or glvalue")
+
+theorem baseCast_null (m : Memory) (path : List (String × Bool)) :
+    m.baseCast path (.ptr .null) = .ok (.ptr .null) := by rfl
+
+/-- A shared edge forgets how we reached the most-derived object, including
+    when later projections select non-virtual bases inside the shared base. -/
+theorem baseCast_shared (m : Memory) (x y : Addr) (name : String) (tail : List (String × Bool))
+    (sameRoot : m.mostDerived (.loc x) = m.mostDerived (.loc y)) :
+    m.baseCast ((name, true) :: tail) (.loc x) = m.baseCast ((name, true) :: tail) (.loc y) := by
+  simp [baseCast, List.foldlM_cons, baseStep, sameRoot]
 
 /-- [expr.add] permits forming a one-past pointer, including for a scalar of extent one. -/
 def offset (m : Memory) (p : Value) (delta : Int) : Except Fault Value := do
@@ -367,7 +696,7 @@ def diff (m : Memory) (p q : Value) : Except Fault Int := do
 def unspecifiedEq (m : Memory) (a b : Addr) : Bool :=
   match m.blocks[a.block]?, m.blocks[b.block]? with
   | some (some x), some (some y) =>
-    a.block != b.block && x.storage != .member && y.storage != .member &&
+    a.block != b.block && x.position.isNone && y.position.isNone &&
       x.size != 0 && y.size != 0 &&
       ((a.index == 0 && b.index == y.size) || (b.index == 0 && a.index == x.size))
   | _, _ => false
@@ -487,6 +816,37 @@ theorem reference_alias {m m' : Memory} {id : String} {v : Value} {ty : Option T
         cases h
         simp [lookup, List.lookup_cons_self]
         rfl
+
+/-- Extending a declaration list prepends exactly the new cleanup actions. -/
+theorem fieldActions_append (m : Memory) (first last : List Member) :
+    m.fieldActions (first ++ last) = m.fieldActions last ++ m.fieldActions first := by
+  simp [fieldActions, List.filterMap_append]
+
+/-- A borrowed field never produces a destructor call for the referent. -/
+theorem fieldActions_reference (m : Memory) (f : Member) (h : f.isRef = true) :
+    m.fieldActions [f] = [] := by
+  simp [fieldActions, h, guard]
+
+/-- The last fully constructed element is the first one to be destroyed,
+    even if there is also a pending element. -/
+theorem memberActions_last {m : Memory} {arr elem : Addr} {owner child : Block}
+    {xs : Array Addr} (h₁ : m.blocks[arr.block]? = some (some owner))
+    (h₂ : owner.elements = some (xs.push elem))
+    (h₃ : m.blocks[elem.block]? = some (some child)) :
+    m.memberActions (.loc arr) =
+      (child.destructor.getD "", .loc elem) :: m.elementActions xs := by
+  simp [memberActions, h₁, h₂, elementActions, h₃]
+
+/-- Exception storage starts at a fresh block and belongs to no lexical
+    scope, so popping an initiating handler cannot destroy it. -/
+theorem newException_fresh {m m' : Memory} {ty : Ty} {v obj : Value}
+    (h : m.newException ty v = .ok (m', obj)) :
+    obj = .loc ⟨m.blocks.size, 0⟩ ∧ m'.scopes = m.scopes ∧ m'.blocks.size = m.blocks.size + 1 := by
+  unfold newException at h
+  split at h <;> try contradiction
+  all_goals
+    simp [reserve] at h
+    split at h <;> cases h <;> simp
 
 end Memory
 end Theseus

@@ -17,6 +17,11 @@ lake build
 .lake/build/bin/theseus examples/reference.cpp    # ok 82
 .lake/build/bin/theseus examples/value.cpp        # ok 81
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
+.lake/build/bin/theseus examples/members.cpp      # ok 42
+.lake/build/bin/theseus examples/record_array.cpp # ok 42
+.lake/build/bin/theseus examples/unwind.cpp       # ok 42
+.lake/build/bin/theseus examples/inheritance.cpp  # ok 42
+.lake/build/bin/theseus examples/dispatch.cpp     # ok 42
 .lake/build/bin/theseus --trace examples/heap_object.cpp
 .lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
 ```
@@ -31,11 +36,13 @@ of the CLI's process status.
 | `unsupported …` | 2 | Input, target choice or resource bound outside the fragment, including a Clang rejection |
 | `ub …` | 3 | Undefined behavior detected on the chosen path |
 | `fuel` | 4 | The last state is still live. More fuel may suffice. |
+| `terminate …` | 5 | An uncaught exception, invalid rethrow, or exception escaping a protected boundary calls for termination. |
 | Usage error on stderr | 1 | Malformed CLI arguments |
 
 The interpreter models one translation unit with parameterless `int main()`.
 Try [examples](examples/) for references, recursion, loops, conversions,
-pointers, classes, temporaries, copy and move constructors and RAII.
+pointers, classes, temporaries, copy and move constructors, RAII, record
+arrays, exceptions, repeated and virtual bases, and virtual dispatch.
 [Coverage and exclusions](COVERAGE.md) describe the exact scope. A normal
 result does not certify that the source is free of undefined behavior.
 

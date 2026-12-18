@@ -102,6 +102,7 @@ def binaryValue (m : Memory) (t : Ty) (op : String) (a b : Value) : Checked Valu
   | .ptr x, .ptr y =>
     if op == "-" then return .num (← m.diff a b)
     if let some (left, right) := m.relative x y then return ← comparison op left right
+    if m.uncertainBaseLayout x y then throw (.unsupported "layout-dependent base pointer comparison")
     if op == "==" || op == "!=" then return boolean (op == "!=")
     throw (.unsupported "ordering unrelated pointers")
   | _, _ => throw (.unsupported s!"invalid operand category for {op}")

@@ -36,7 +36,7 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .decl p e =>
     let scope := if needsTempScope p e then m.enter else m
     ("decl", .live (declareCode p e ++ k) vs scope)
-  | .fieldInit p e => ("fieldInit", .live (.eval e :: .initField e.info p :: k) vs m)
+  | .fieldInit p e => ("fieldInit", .live (setupField p e :: k) vs m)
   | .eval e => ("discard", .live (.eval e :: .drop :: k) vs m)
   | .ret none => ("retVoid", .live (.jump .ret :: k) (.unit :: vs) m)
   | .ret (some e) => ("ret", .live (.eval e :: .jump .ret :: k) vs m)
@@ -45,6 +45,7 @@ def execStmt (s : Stmt) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .loop t b inc first =>
     let code := if first then loopTest t b inc else loopBody t b inc
     ("loop", .live (code ++ k) vs m)
+  | .attempt b hs => ("attempt", .live (.exec b :: .handler hs vs :: k) vs m)
   | .brk => ("brk", .live (unwind .brk k) vs m)
   | .cont => ("cont", .live (unwind .cont k) vs m)
 
@@ -53,22 +54,35 @@ def evalExpr (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   | .lit i n => ("lit", .live k (literal i n :: vs) m)
   | .var i x => ("var", readVar i x k vs m)
   | .cast i c a => ("cast", .live (.eval a :: .cast i c :: k) vs m)
+  | .baseCast i path a => ("baseCast", .live (.eval a :: .baseCast i path :: k) vs m)
   | .unary i op post a => ("unary", .live (.eval a :: .unary i op post :: k) vs m)
   | .binary i op a b => ("binary", .live (binaryCode i op a b ++ k) vs m)
   | .cond i t a b =>
     ("cond", .live (.eval t :: .choose i [.eval a] [.eval b] :: k) vs m)
   | .call i f args => ("call", .live (callCode i f args.zipIdx ++ k) vs m)
   | .initList _ xs => ("initList", .live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
+  | .recordArray i xs fill => ("recordArray", .live (.startArray i false xs fill :: k) vs m)
   | .newObj i n x => ("newObj", .live (newCode i n x ++ k) vs m)
   | .deleteObj i arr a => ("deleteObj", .live (.eval a :: .free i arr :: k) vs m)
   | .member i a f => ("member", .live (.eval a :: .field i f :: k) vs m)
   | .construct i f args => ("construct", .live (ctorCode i f args.zipIdx ++ k) vs m)
+  | .raise i (some e) => ("raise", .live (.eval e :: .throwValue i e.info.ty :: k) vs m)
+  | .raise _ none => ("rethrow", rethrow k vs m)
   | .cleanup _ a => ("cleanup", .live (.eval a :: .leave :: k) vs m.enter)
 
 def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : Transition :=
   match cmd with
   | .exec s => execStmt s k vs m
   | .eval e => evalExpr e k vs m
+  | .barrier => ("barrier", .live k vs m)
+  | .throwValue i ty => ("throwValue", throwException i ty k vs m)
+  | .propagate ex =>
+    match nextUnwind ex k with
+    | .cleanup todo rest => ("unwindCleanup", .live (todo ++ .propagate ex :: rest) vs m)
+    | .handle x body rest saved => ("catchException", catchException ex x body rest saved m)
+    | .stop reason => ("terminate", .final (.terminated reason))
+  | .handler .. => ("handler", .live k vs m)
+  | .endCatch ex => ("endCatch", .live k vs (releaseException ex k m))
   | .push v => ("push", .live k (v :: vs) m)
   | .drop => ("drop", .live k vs.tail m)
   | .bind i x => ("bind", declare i x k vs m)
@@ -80,18 +94,34 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .cast i c => ("convert", applyCast i c k vs m)
   | .unary i op post => ("applyUnary", applyUnary i op post k vs m)
   | .binary i op rev => ("applyBinary", applyBinary i op rev k vs m)
-  | .invoke i name order => ("invoke", invoke p i name order k vs m)
+  | .baseCast i path => ("convertBase", convertBase i path k vs m)
+  | .baseInit x e => ("baseInit", initializeBase x e k vs m)
+  | .invoke i name order =>
+    if isVirtual name then ("virtualCall", invokeVirtual p i name order k vs m)
+    else ("invoke", invoke p i name order k vs m)
   | .pack n => ("pack", .live k (.list (vs.take n).reverse :: vs.drop n) m)
   | .alloc i arr init => ("alloc", allocate i arr init k vs m)
   | .heapObject i => ("heapObject", heapObject i k vs m)
-  | .free i arr => ("free", deallocate i arr k vs m)
+  | .free i arr => ("free", deallocate p i arr k vs m)
   | .leave => ("leave", .live (cleanupCode m ++ k) vs m)
   | .expire => ("expire", .live k vs m.leave)
   | .field i f => ("field", readField i f k vs m)
-  | .initField i x => ("initField", initializeField i x k vs m)
+  | .evalField dest x e => ("evalField", evalField dest x e k vs m)
+  | .initField i dest x => ("initField", initializeField i dest x k vs m)
+  | .aggregate i xs => ("aggregate", aggregateObject p i xs k vs m)
+  | .startArray i dyn xs fill => ("startArray", startArray i dyn xs fill k vs m)
+  | .arrayNext i arr 0 _ _ => ("arrayDone", finishArray i arr k vs m)
+  | .arrayNext i arr (n+1) (e :: es) fill =>
+    ("arrayItem", .live (.eval e :: .attachElement i arr :: .arrayNext i arr n es fill :: k) vs m)
+  | .arrayNext i arr (n+1) [] (some e) =>
+    ("arrayFill", .live (.eval e :: .attachElement i arr :: .arrayNext i arr n [] (some e) :: k) vs m)
+  | .arrayNext i _ (_+1) [] none =>
+    ("arrayMissing", checked i (.error (.unsupported "missing record array initializer")))
+  | .attachElement i arr => ("attachElement", attachElement i arr k vs m)
   | .construct i f order => ("beginCtor", constructObject p i f order k vs m)
   | .register d obj => ("register", .live k (obj :: vs) (m.onExit d obj))
   | .destroy d obj => ("destroy", destroyObject p d obj k vs m)
+  | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)
   | .endObject obj => ("endObject", .live k vs (m.endRecord obj))
   | .promote i => ("promote", promoteObject i k vs m)
 
@@ -144,6 +174,16 @@ theorem binary_iff :
       | error f => simp only [applyBinary, hab, h]; exact .error hab h
       | ok r => cases r; simp only [applyBinary, hab, h]; exact .ok hab h
 
+theorem fieldPlan_iff :
+    FieldPlan dest x e k vs m t ↔ evalField dest x e k vs m = t := by
+  constructor
+  · intro h
+    cases h with
+    | temporary => rfl
+    | direct h => cases e <;> first | rfl | exact False.elim (h _ _ rfl)
+  · rintro rfl
+    cases e <;> first | exact .temporary | apply FieldPlan.direct; intro _ _ h; cases h
+
 private theorem dispatch_sound :
     Step p mode (.live (cmd :: k) vs m) (dispatch p cmd k vs m).2 := by
   cases cmd
@@ -153,8 +193,28 @@ private theorem dispatch_sound :
     all_goals constructor
   case eval e =>
     cases e
+    case raise val => cases val <;> constructor!
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
+  case invoke i f order =>
+    cases h : isVirtual f <;> simp only [dispatch, h, Bool.false_eq_true, ite_true, ite_false]
+    · exact .invoke h
+    · exact .virtualCall h
+  case propagate ex =>
+    simp only [dispatch]
+    cases h : nextUnwind ex k with
+    | cleanup => exact .unwindCleanup h
+    | handle => exact .catchException h
+    | stop => exact .terminate h
+  case arrayNext i arr n xs fill =>
+    cases n with
+    | zero => exact .arrayDone
+    | succ n =>
+      cases xs with
+      | cons => exact .arrayItem
+      | nil => cases fill <;> constructor!
+  case evalField => exact .evalField (fieldPlan_iff.mpr rfl)
+  case destroyMembers => simp only [dispatch, memberCode, List.append_assoc, List.cons_append, List.nil_append]; exact .destroyMembers
   case choose => exact .choose (select_iff.mpr rfl)
   case binary => exact .applyBinary (binary_iff.mpr rfl)
   all_goals constructor
@@ -172,6 +232,13 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
   case binary hp => cases plan_iff.mp hp; exact ⟨_, rfl⟩
+  case invoke h => exact ⟨"invoke", by simp [step, dispatch, h]⟩
+  case virtualCall h => exact ⟨"virtualCall", by simp [step, dispatch, h]⟩
+  case unwindCleanup h => exact ⟨"unwindCleanup", by simp [step, dispatch, h]⟩
+  case catchException h => exact ⟨"catchException", by simp [step, dispatch, h]⟩
+  case terminate h => exact ⟨"terminate", by simp [step, dispatch, h]⟩
+  case evalField hf => cases fieldPlan_iff.mp hf; exact ⟨_, rfl⟩
+  case destroyMembers => refine ⟨"destroyMembers", ?_⟩; simp [step, dispatch, memberCode]
   case choose hs => cases select_iff.mp hs; exact ⟨_, rfl⟩
   case applyBinary hb => cases binary_iff.mp hb; exact ⟨_, rfl⟩
   all_goals first | contradiction | exact ⟨_, rfl⟩

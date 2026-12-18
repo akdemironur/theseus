@@ -1,7 +1,7 @@
 import Theseus.Frontend
 import Theseus.Run
 
-/-! Integration checks on the elaborated Lean AST, independent of evaluation.
+/-! Integration checks on the elaborated Lean AST and selected executions.
     Run with `lake env lean --run tests/frontend.lean`. -/
 open Theseus
 
@@ -47,7 +47,7 @@ private def lifetime : IO Unit := do
 
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
-  let [⟨"R", [a,b], some dtor⟩] := p.records | throw (IO.userError "missing record")
+  let [⟨"R", [a,b], some dtor, _, _⟩] := p.records | throw (IO.userError "missing record")
   let [_, .seq [.decl _ (.construct _ ctor _)], .eval (.cleanup _ (.cast _ "CXXBindTemporaryExpr" _)),
       .ret (some (.call _ meth [.unary _ "&" false (.var _ _)]))] ← body p
     | throw (IO.userError "bad constructor, cleanup or method call")
@@ -62,6 +62,27 @@ private def recordMethods : IO Unit := do
             (.member _ (.unary _ "*" false (.cast _ "LValueToRValue" (.var _ "this"))) ref)), _] := fn.body
         | throw (IO.userError "malformed field initializers")
       expect (a.isRef && f.id == a.id && g.id == b.id && ref == a.id) "field order or identity"
+
+private def inheritance : IO Unit := do
+  let p ← IO.ofExcept (← read ("struct V {virtual int f(int x) const {return 1;}" ++
+    "virtual int f() const {return 3;} virtual ~V(){}};" ++
+    "struct L:virtual V{};struct R:virtual V{};" ++
+    "struct D:L,R{int n;int f(int x) const {return x;}};" ++
+    "int call(V& b){return b.f(2)+b.V::f(5);}" ++
+    "int get(D& d){V& v=d;L* a=&d;return v.f();} int main(){return 0;}"))
+  let [v,l,r,d] := p.records | throw (IO.userError "expected four class definitions")
+  expect (d.fields.length == 4 &&
+    (d.fields.take 3).map (·.id) == ["virtual:V", "base:L", "base:R"]) "diamond base order"
+  expect (d.virtualDtor && l.virtuals.isEmpty && r.virtuals.isEmpty &&
+    d.virtuals.map (·.1) == ["f(int) const"] && v.virtuals.length == 2) "inherited virtuals"
+  let some name := v.virtuals.lookup "f(int) const" | throw (IO.userError "missing overload")
+  let [.ret (some (.binary _ "+" (.call _ dynamic _) (.call _ direct _)))] ← body p "_Z4callR1V"
+    | throw (IO.userError "expected dynamic and explicitly qualified calls")
+  expect (direct == name && dynamic == "virtual:" ++ name) "wrong dispatch or overload"
+  let [.seq [.decl _ (.baseCast a [("V",true)] _)],
+      .seq [.decl _ (.baseCast b [("L",false)] _)], _] ← body p "_Z3getR1D"
+    | throw (IO.userError "missing virtual or nonvirtual upcast")
+  expect (a.cat == .lvalue && b.ty == .ptr (.record "L")) "wrong base conversion category or type"
 
 private def probe (src : String) : IO Outcome := do
   let p ← IO.ofExcept (← read src)
@@ -92,8 +113,63 @@ private def objectCases : List (String × Int) := [
   ("struct G{int& x;G(int& n):x(n){++x;}~G(){x+=2;}};" ++
     "int main(){int n=1;G* p=new G(n);G* q=new G{n};delete p;delete q;return n;}", 7)]
 
+-- Class-valued members, repeated array fillers and integer unwinding.
+private def extendedCases : List (String × Int) := [
+  ("struct L{int& x; int d; L(int& n,int v):x(n),d(v){x=2*x+d;}~L(){x=2*x+d;}};" ++
+    "struct O{L a;L b;O(int& n):b(n,1),a(n,0){}~O(){a.x+=2;}};" ++
+    "int main(){int n=0;{O o(n);}return n;}", 14),
+  ("struct L{int& x; L(int& n):x(n){} L(const L& l):x(l.x){x+=2;} L(L&& l):x(l.x){x+=5;}~L(){++x;}};" ++
+    "struct O{L a;O(int& n):a(n){}};" ++
+    "int main(){int n=0;{O a(n); O b(a); O c(static_cast<O&&>(b));}return n;}", 10),
+  ("struct L{int x; L(int v):x(v){} ~L(){}};struct O{L a;int b=a.x+1;};" ++
+    "int main(){O o{{6}};return o.b;}", 7),
+  ("struct L{int x;L():x(3){}~L(){}};struct O{int b=5; L a;};int main(){ O o{};return o.b+o.a.x;}", 8),
+  ("struct L{int x;L():x(5){} L(int a):x(a){} ~L(){}};struct O{L a;L b=L{7};};" ++
+    "int main(){ O o;return o.a.x+o.b.x;}", 12),
+  ("struct L{int x;}; struct O{L& a;};int main(){L v{4};O o{v};++o.a.x;return v.x;}", 5),
+  ("struct L{int& x;int d;L(int& a,int b):x(a),d(b){}~L(){x=10*x+d;}};" ++
+    "int main(){int x=0;{L v[2]{{x,1},{x,2}};}return x;}", 21),
+  ("struct L{int x;L():x(4){}L(int a):x(a){}};int main(){L v[4]{{1},{2}};return v[2].x+v[3].x+v[0].x;}", 9),
+  ("struct L{int x=3;~L(){}};int main(){int n=3;L* v=new L[n]{{7}};int r=(v+2)->x+v[0].x;delete[] v;return r;}", 10),
+  ("struct L{int& n;L(int& x,int v):n(x){if(v==3)throw v;++n;}~L(){n+=10;}};" ++
+    "int main(){int n=0;try{L v[3]{{n,1},{n,2},{n,3}};}catch(int x){n+=x;}return n;}", 25),
+  ("struct L{int& n;L(int& x,int v):n(x){if(v==3)throw v;++n;}~L(){n+=10;}};" ++
+    "struct O{L a;L b; O(int& n):a(n,1),b(n,3){}~O(){a.n+=40;}};" ++
+    "int main(){int n=0;try{O o(n);}catch(int x){n+=x;}return n;}", 14),
+  ("void f(int x){throw x;}int main(){try{try{f(4);}catch(int& e){++e;throw;}}catch(const int& e){return e;}catch(...){return 7;}}", 5),
+  ("int main(){try{try{throw 4;}catch(int e){++e;throw;}}catch(int e){return e;}}", 4),
+  ("int main(){int n=0;for(int i=0;i<3;++i){try{throw i;}catch(...){++n;continue;}}return n;}", 3),
+  ("int f(int a,int b){return a+b;}int main(){try{return f(1,true?throw 6:2);}catch(int){return 7;}}", 7)]
+
+private def baseCases : List (String × Int) := [
+  ("struct V{int n;V(int x):n(x){}};struct L:virtual V{L():V(2){}};struct R:virtual V{R():V(3){}};" ++
+    "struct D:L,R{D():V(5){}};int main(){D d;L& l=d;R& r=d;V& a=l;V& b=r;++a.n;return b.n+10*(&a==&b);}", 16),
+  ("struct V{int n;};struct L:V{};struct R:V{};struct D:L,R{};" ++
+    "int main(){D d{{{2}},{{3}}};L* l=&d;R* r=&d;V* a=l;V* b=r;return 10*(a!=b)+a->n+b->n;}", 15),
+  ("struct V{virtual int f()const{return 2;}virtual int f(int x)const{return x;}};" ++
+    "struct D:V{int f()const{return 7;}};int main(){D d;V& v=d;return v.f()+v.V::f()+v.f(3);}", 12),
+  ("struct B{int& x;B(int& n):x(n){x=x*3+f();}virtual int f(){return 1;}virtual ~B(){x=x*3+f();}};" ++
+    "struct D:B{int f(){return 2;}D(int& n):B(n){x=x*3+f();}~D(){x=x*3+f();}};" ++
+    "int main(){int n=0;B* b=new D(n);delete b;return n;}", 52),
+  ("struct V{virtual int f(){return 1;}};struct L:virtual V{};struct R:virtual V{int f(){return 4;}};" ++
+    "struct D:L,R{};int main(){D d;L& l=d;return l.f();}", 4),
+  ("struct A{int& n;A(int& x):n(x){++n;}~A(){n+=3;}};struct B{B(){throw 5;}};" ++
+    "struct D:A,B{D(int& n):A(n),B(){}~D(){n+=8;}};int main(){int x=0;try{D d(x);}catch(int n){x+=n;}return x;}", 9)]
+
+private def exceptionSpecs : IO Unit := do
+  let p ← IO.ofExcept (← read ("struct L{~L() noexcept(false){throw 1;}};" ++
+    "struct O{L l;~O() noexcept=default;}; int fail(){throw 1;}" ++
+    "struct A{int n=fail();A() noexcept=default;};int main(){O o;A a;}"))
+  for (name, spec) in [("L",false), ("O",true)] do
+    let some r := p.records.find? (·.name == name) | throw (IO.userError "missing record")
+    let some d := r.dtor | throw (IO.userError "missing destructor")
+    let some fn := p.funcs.find? (·.name == d) | throw (IO.userError "missing destructor body")
+    expect (fn.nonThrowing == spec) s!"wrong destructor exception specification on {name}"
+  let some f := p.funcs.find? (·.name == "default.A") | throw (IO.userError "missing default ctor")
+  expect f.nonThrowing "lost defaulted constructor noexcept specification"
+
 private def objects : IO Unit := do
-  for (src, expected) in objectCases do
+  for (src, expected) in objectCases ++ extendedCases ++ baseCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -107,9 +183,18 @@ private def failures := [
   ("int main(){int x=0;return x++ + x;}", "unsequenced"),
   ("int main(){static int x=0;return x;}", "non-automatic"),
   ("int f(); int main(){return f();}", "no definition"),
-  ("struct B{}; struct D:B{}; int main(){}", "inheritance"),
+  ("struct B{virtual B* f(){return this;}};struct D:B{D* f(){return this;}};int main(){}",
+    "covariant virtual return"),
+  ("struct B{};struct D:B{};D* f(B* b){return static_cast<D*>(b);}int main(){}", "BaseToDerived"),
+  ("#define F(x) x.f()\nstruct B{virtual int f(){return 1;}};int g(B& b){return F(b);}int main(){}",
+    "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
-  ("struct A{int x;};int main(){A* p=new A[2];delete[] p;}", "dynamic arrays of records"),
+  ("struct L{int x;};struct O{L a[2];};int main(){}", "array or void field"),
+  ("struct L{int x;};struct O{L a;O()=default;};int main(){O o{};}", "zero-initialization"),
+  ("int main(){try{throw 1u;}catch(...){}}", "only int exceptions"),
+  ("int main(){try{throw 1;}catch(long){}}", "int& catch parameter"),
+  ("void f()noexcept(1+1==2){} int main(){}", "computed exception specification"),
+  ("int main()try{return 0;}catch(...){return 1;}", "unsupported function body"),
   ("struct A{int x=3;int y;};int main(){A a{.y=5};}", "explicit aggregate element"),
   ("struct alignas(32) A{int x;};int main(){}", "attribute AlignedAttr"),
   ("struct A{alignas(16) int x;};int main(){}", "attribute AlignedAttr"),
@@ -126,9 +211,11 @@ def main : IO Unit := do
   conversions
   lifetime
   recordMethods
+  inheritance
+  exceptionSpecs
   temporaryBoundaries
   objects
   for (src, msg) in failures do
     let .error err ← read src | throw (IO.userError s!"unexpected acceptance of {src}")
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
-  IO.println s!"frontend: 5 translation checks, 5 lifetime executions, {objectCases.length + 1} object executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 7 translation checks, 5 lifetime executions, {objectCases.length + extendedCases.length + baseCases.length + 1} object and exception executions, {failures.length} rejection checks passed"

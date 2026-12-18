@@ -5,13 +5,18 @@
 [Ramananandro, Dos Reis and Leroy, POPL 2012, §§3.2–3.3](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
 distinguish complete objects, their subobjects and the progress of construction.
 The Lean model uses fresh allocation identities with an element index, reserving
-identity zero for null. A record owns a separate allocation for each scalar
-member. A reference, including a reference member, borrows the original location.
-An array uses a single allocation with independently addressable elements. This
-allows two instances of the same class to share a field declaration ID while
-their members remain distinct. It also keeps pointer arithmetic within a single
-array. An optional owner and byte offset support comparisons of sibling
-members without allowing a pointer to walk across member boundaries.
+identity zero for null. A record owns its scalar and class subobjects. A reference,
+including a reference member, borrows the original location. Each owned subobject
+has a parent and a byte offset. Following these links gives a stable path to the
+complete object, even for a member of an array element's member. The same field
+declaration in two instances names distinct storage. Comparing byte positions
+does not allow pointer arithmetic across member boundaries.
+
+Ramananandro's treatment of selection paths in §3.2 motivated a separate array
+index and field ownership link. The current design uses the ownership links to
+extend a temporary's lifetime when a reference binds directly to a nested
+non-reference member. It never follows a reference into someone else's object.
+See N4861 [`[class.temporary]`/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6).
 
 The comparison point is C++20 working draft **N4861**,
 [`[basic.life]`](https://timsong-cpp.github.io/cppwp/n4861/basic.life),
@@ -32,7 +37,9 @@ The choice predicate covers distinct, live, nonempty complete storage blocks.
 For direct scalar members, lay out fields in declaration order, rounding each
 start to its natural alignment. Both size and alignment are 1 for bool, 4 for
 int and unsigned int, and 8 for long, unsigned long, pointers and reference
-slots. Equality and ordering within one record use these offsets. See
+slots. Nested records use the maximum alignment of their fields, with the
+size rounded up to that alignment and a minimum size of one byte. Comparisons
+within a non-inherited object use the accumulated offsets. See
 [the ABI layout rule](https://itanium-cxx-abi.github.io/cxx-abi/abi.html#class-types)
 and [D7](../DISAGREEMENTS.md#d7--adjacent-scalar-members). No complete
 byte-level object representation is exposed. Non-default alignment, unions,
@@ -49,10 +56,10 @@ transfers the construction result and destructor registration from its temporary
 scope to the heap without changing object or member identity. Single-object
 delete checks the allocation before running the destructor and retires the
 record and its owned members afterward. A record whose destructor has
-started rejects a second delete even while its member storage remains live. Reference members still refer to their
-original objects. Arrays of records are unsupported. Allocation models successful
-allocation within the documented limits. Allocation failure, exceptions, custom allocators,
-placement new and storage reuse are outside the model.
+started rejects a second delete even while its member storage remains live.
+Reference members still refer to their original objects. Allocation models
+successful allocation within the documented limits. Allocation failure,
+custom allocators, placement new and storage reuse are outside the model.
 
 These choices follow N4861
 [`[basic.stc]`](https://timsong-cpp.github.io/cppwp/n4861/basic.stc),
@@ -66,14 +73,23 @@ identity. Dereferencing or deleting it is diagnosed as UB.
 
 The [object-model study](https://gallium.inria.fr/~tramanan/cxx/) motivates
 keeping object storage, initialized contents and pending cleanup separate.
-For scalar and reference members, the store reserves slots in declaration
-order. A reference slot has no referent until initialization. Memberwise copy
-or move reuses reference bindings and copies the values of scalar members.
+The store reserves slots in declaration order. A reference or nested class
+slot starts unbound. A completed member constructor transfers its object
+identity and cleanup from the initializer scope to the parent slot. Its
+address remains stable. For scalar and reference fields, memberwise copy or
+move reuses reference bindings and copies scalar values. A nested class with
+a nontrivial copy or move must run the corresponding constructor.
 Constructor and destructor bodies execute in the control machine. Its
 successful construction path registers a destructor in the scope. Scope
-actions run newest first, with member storage available during the destructor
-body and retired afterward. Moving ownership of a temporary into the enclosing
-scope preserves its identity and moves the cleanup action with it.
+actions run newest first. The enclosing destructor body runs before direct
+member cleanup, which follows reverse declaration order. Each child repeats
+this procedure for its own members. Reference slots schedule no cleanup.
+Intervening scalar storage expires before an older destructor can observe it.
+Moving ownership of a temporary into the enclosing scope preserves its
+identity and moves the cleanup action with it.
+The destination binding is installed while argument temporaries are still
+alive. If a reference is returned through a function, the temporary can
+expire just after the binding completes. Later access is checked separately.
 
 The C++20 checks are N4861
 [`[class.base.init]`](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
@@ -83,12 +99,79 @@ and [`[stmt.return]`](https://timsong-cpp.github.io/cppwp/n4861/stmt.return).
 The lifetime and storage of a class object are distinct. Its lifetime ends
 when its destructor starts. Access during the body is governed by
 [`[class.cdtor]`](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
-The current scalar-member model does not implement the general C++ construction
-phase rules. Nested record and array members, multiple inheritance and virtual
-dispatch need separate extensions. In particular, repeated non-virtual bases
-need distinct identities, a shared virtual base needs one identity in the most
-derived object, and a virtual call during construction or destruction needs
-the active constructor's or destructor's final overrider.
+The store keeps members available to the destructor body and separately
+guards against a recursive delete. Full construction-phase access checking,
+including all cross-branch conversions, remains outside this model.
+
+## When do two inheritance paths identify the same base?
+
+The distinction between repeated and shared paths in
+[Ramananandro, Dos Reis and Leroy, §3.2](https://gallium.inria.fr/~tramanan/cxx/construction/2012popl.pdf)
+answers a question that field names alone cannot resolve. In a non-virtual
+diamond, each intermediate base owns its own copy of the common ancestor.
+In a virtual diamond, both paths reach the same ancestor. A class can even
+contain both kinds at once. N4861 [`[class.mi]`/4](https://timsong-cpp.github.io/cppwp/n4861/class.mi#4)
+requires a distinct subobject for every non-virtual occurrence and one for
+each distinct virtual base type in the most-derived class.
+
+The translator supplies typed synthetic slots for direct non-virtual bases
+and for the ordered virtual-base closure. A base receives the identity of
+the most-derived record before its constructor runs. A nested data member
+or array element starts its own hierarchy. This is why the inheritance link
+is separate from the storage owner. On a non-virtual conversion step, the
+current record supplies the next slot. On a virtual step, the most-derived
+record supplies it. Clang's selected path determines which step to use.
+Both pointer and glvalue conversions preserve subobject identity, and null
+converts to null under [`[conv.ptr]`/3](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr#3).
+
+Only the most-derived record owns the virtual slots. They precede direct
+non-virtual bases in depth-first left-to-right initialization order, with
+each virtual base appearing once. Ordinary members follow the direct bases.
+The reverse cleanup queue therefore visits each completed base once, even
+when several paths reach it. See [`[class.base.init]`/13](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#13)
+and [`[class.dtor]`/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14).
+
+The inheritance link answers which object owns a shared base. Virtual calls
+during construction or destruction must also account for the currently active
+constructor or destructor under [`[class.cdtor]`](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
+That selection belongs to the control machine. The store makes no promise
+about vtable pointers, empty-base optimization, tail-padding reuse or exact
+base offsets. Relative byte comparison stops at an inheritance boundary.
+The interpreter can reject a one-past comparison that would require these
+layout details.
+
+## How does an array acquire and release its elements?
+
+Following N4861 [`[class.init]`/3](https://timsong-cpp.github.io/cppwp/n4861/class.init#3),
+[`[class.dtor]`/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
+and [`[except.ctor]`/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3),
+the array records the element count, a prefix of completed objects and at
+most one pending constructor destination. This separates initialization in
+progress from the obligations of exceptional cleanup. Reserving an array does
+not immediately allocate a list as long as its bound.
+
+A pointer to an element uses the array identity and index, including when
+obtained from `this` during construction. Indirection resolves that location to
+the element's record block. Its fields stay in independent storage. Each
+successful constructor extends the prefix by one. A failed constructor's own
+completed members require cleanup, while the array itself schedules only its
+completed elements, last to first. This avoids calling a complete-object
+destructor for the failed element. A completed automatic array retains lexical
+ownership. A completed dynamic array moves to the heap, where only a matching
+`delete[]` at its start can release it. A zero-length dynamic array has no
+dereferenceable elements.
+
+## Which object survives a rethrow?
+
+N4861 [`[except.throw]`/3–4](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3)
+and [`[except.handle]`/15–16](https://timsong-cpp.github.io/cppwp/n4861/except.handle#15)
+distinguish the exception object from a handler's parameter. Throwing an
+integral value creates independent storage outside the lexical ownership
+stack. A by-value catch copies its value, while a reference catch aliases
+the exception. A rethrow preserves the same location and any changes made
+through the alias. The machine retires this storage after the last handler
+exits without rethrowing. User code cannot release it with `delete`. The
+model excludes `std::exception_ptr` and cross-thread propagation.
 
 ## How does a wide integer preserve a pointer?
 
@@ -107,7 +190,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 58 concrete cases and prints the axioms of these theorems.
+The latter checks 107 concrete cases and prints the axioms of these theorems.
 
 | Theorem | Guarantee |
 | --- | --- |
@@ -116,6 +199,13 @@ The latter checks 58 concrete cases and prints the axioms of these theorems.
 | `Memory.pointer_roundtrip` | After a successful pointer-to-integer conversion, decoding in the same memory recovers the pointer. |
 | `Memory.pointer_roundtrip_as` | The same result holds with a compatible target pointee type. |
 | `Memory.unspecifiedEq_symm` | The test for unspecified pointer equality is independent of operand order. |
+| `Memory.relative_self` | A location compares at equal indices with itself. |
+| `Memory.fieldActions_append` | Cleanup of later fields precedes cleanup of earlier fields. |
+| `Memory.fieldActions_reference` | A reference member has no owned cleanup action. |
+| `Memory.memberActions_last` | The last completed live element is scheduled first, even with an additional pending element. |
+| `Memory.newException_fresh` | Exception allocation appends a new block and leaves all lexical scopes unchanged. |
+| `Memory.baseCast_null` | Any base path preserves a null pointer. |
+| `Memory.baseCast_shared` | From a common most-derived record, a virtual edge and any remaining path give the same result through either branch. |
 
 These proofs concern the Lean operations. They assume the caller supplies the
 right types, initialization mode and scope boundaries. They do not prove

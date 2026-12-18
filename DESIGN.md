@@ -82,7 +82,7 @@ single executable schedule.
 Successor uniqueness is stronger than outcome uniqueness. Even swapping the
 two literals of a sum can change the continuation without changing the answer.
 The two completeness statements make the different hypotheses explicit.
-[The audit](tests/Audit.lean) also checks the equivalence lemmas for the three
+[The audit](tests/Audit.lean) also checks the equivalence lemmas for the
 auxiliary relations and [the storage lemmas](docs/Memory.md). It permits only
 Lean's standard `propext`, `Quot.sound` and `Classical.choice`.
 
@@ -129,7 +129,7 @@ down and left shifts use congruence. See
 [Ramananandro's object-model work](https://gallium.inria.fr/~tramanan/cxx/)
 raises two separate questions. Which subobject does a glvalue identify, and
 which operations are valid during construction and destruction? We use fresh
-allocation identifiers, element indices and owned scalar member objects.
+allocation identifiers, element indices and owned member objects.
 For the supported fields the implementation records natural LP64 offsets
 for comparison. An adjacent field does not extend an allocation's bounds.
 References borrow a location. Construction registers cleanup on success.
@@ -142,5 +142,85 @@ token, allocation limits, lifetime rules and remaining layout exclusions.
 The earlier object research predates C++20 prvalues and mandatory direct
 construction in many same-type initializations. We preserve one result object
 in those cases and use the compiler-selected copy or move constructor otherwise.
-No inheritance algorithm or construction-time dispatch rule has been imported.
-[The roadmap](ROADMAP.md) separates these future questions.
+No code from that development enters this implementation.
+
+## Which subobjects exist at a given point in construction?
+
+[Ramananandro, Dos Reis and Leroy](https://gallium.inria.fr/~tramanan/cxx/)
+connect resource management to the identity and construction order of
+subobjects. Theseus keeps an owned path for each non-reference member.
+Constructor completion transfers the existing identity into a declaration
+slot. This keeps a saved `this` valid. The transfer precedes cleanup of
+argument temporaries. Aggregate expressions run with the caller's receiver,
+then omitted default initializers run with the destination's receiver.
+See [class.base.init](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
+[dcl.init.aggr](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr) and
+[class.dtor](https://timsong-cpp.github.io/cppwp/n4861/class.dtor).
+
+For an array, a pending element already knows its canonical address.
+Only the completed prefix participates in reverse destruction. Each element
+initializer is evaluated separately, including a repeated initializer for
+the suffix. An array created with `new[]` transfers to dynamic storage only
+on success. No list of expressions proportional to a runtime bound is built.
+See [expr.new](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and
+[except.ctor](https://timsong-cpp.github.io/cppwp/n4861/except.ctor).
+
+## What survives a throw?
+
+An exception object has independent storage. Typed handlers bind a copy or
+an alias. A bare rethrow propagates the original location. The last active
+handler releases it. The handler marker saves the operand stack, so a throw
+from an argument cannot leak already-evaluated operands into the handler.
+Pending construction markers unwind completed children without invoking the
+unfinished owner's destructor. Cleanup can execute user code and handle a
+nested exception. An exception that escapes such cleanup during unwinding,
+crosses a non-throwing function boundary, or has no matching handler produces
+a separate termination outcome. We unwind up to the boundary, without modeling
+custom termination handlers, exception pointers, or a platform unwinder.
+See [except.throw](https://timsong-cpp.github.io/cppwp/n4861/except.throw),
+[except.handle](https://timsong-cpp.github.io/cppwp/n4861/except.handle) and
+[except.terminate](https://timsong-cpp.github.io/cppwp/n4861/except.terminate).
+
+## Which class supplies a virtual call?
+
+The construction study above distinguishes a subobject's identity from the
+class governing dispatch during construction. A nonvirtual edge chooses a
+slot in its immediate parent. A virtual edge goes to the single shared slot
+in the most-derived object. The most-derived constructor alone evaluates
+virtual base initializers, in depth-first left-to-right order. Each member
+object and array element has its own inheritance root. Neither offsets nor
+a concrete vtable representation are needed for this choice.
+See [class.mi](https://timsong-cpp.github.io/cppwp/n4861/class.mi) and
+[conv.ptr](https://timsong-cpp.github.io/cppwp/n4861/conv.ptr).
+
+For an unqualified call, the nearest unfinished constructor or destructor
+of that root supplies the active class. Outside those phases the complete
+object supplies it. [Dispatch.lean](Theseus/Dispatch.lean) finds paths from
+that receiver to the static subobject and chooses an overriding declaration
+that dominates the other candidates. This adjusts the receiver as well as
+the callee. Explicit qualification bypasses dispatch. A virtual destructor
+permits deletion via a base pointer. See
+[class.cdtor](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor),
+[class.virtual](https://timsong-cpp.github.io/cppwp/n4861/class.virtual) and
+[expr.delete](https://timsong-cpp.github.io/cppwp/n4861/expr.delete).
+
+## How can tests challenge the specification?
+
+The [Ephyra README](https://github.com/datadog-labs/ephyra) and
+[STARTUP guide](https://github.com/datadog-labs/ephyra/blob/main/STARTUP.md)
+describe checking generators and shrinkers separately and replaying a
+specific search point. The Rust crate generates small parameters and
+operation lists, then renders them as well-typed programs. Shrinking the
+parameters preserves loop bounds, arithmetic bounds and valid lifetimes.
+Independent Rust calculations predict a small result or an allowed set.
+An unexpected Lean result can therefore fail even if the compilers agree.
+The harness uses failure signatures to keep different templates separate.
+UB checks use the Lean diagnostic alone. The investigation log preserves
+minimized sources independently of local Ephyra caches.
+
+The [concrete Lean examples](Theseus/Examples.lean) use kernel reduction
+and `initial_sound` to check literal, alias, nested member, array, rethrow
+and virtual call outcomes on hand-built ASTs. The
+[choice tests](tests/Choices.lean) derive both postfix argument outcomes
+from the same call state. The full CLI examples exercise Clang translation
+separately. No theorem asserts equality of a hand-built AST and Clang's output.

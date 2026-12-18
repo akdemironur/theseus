@@ -10,6 +10,7 @@ CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
 EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
+    "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
 }
 
@@ -42,6 +43,19 @@ def main():
     check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
     check(literal, 0, "ok 42", "--fuel", str(len(trace)))
     samples = [
+        ("int main(){throw 4;}", 5, "no matching handler"),
+        ("int main(){throw;}", 5, "rethrow without an active handler"),
+        ("void fail() noexcept {throw 2;} int main(){try {fail();} catch(...) {return 3;}}",
+         5, "exception escaped a non-throwing function"),
+        ("int main(){int* p=nullptr;try{throw 2;}catch(int& x){p=&x;}return *p;}",
+         3, "object outside its lifetime"),
+        ("struct L{int v;~L(){}};struct O{L l;};int main(){int* p=nullptr;"
+         "{O o{{42}};p=&o.l.v;}return *p;}", 3, "object outside its lifetime"),
+        ("struct L{int v;~L(){}};int main(){L* a=new L[1]{{42}};"
+         "int* p=&a[0].v;delete[] a;return *p;}", 3, "object outside its lifetime"),
+        ("struct X{X(){}~X(){}};int main(){X* p=new X[0];delete[] p;return 42;}", 0, "ok 42"),
+        ("int main(){int k=0;try{throw 41;}catch(int& x){try{throw;}catch(int& y){++y;}"
+         "k=x;}return k;}", 0, "ok 42"),
         ("const int& id(const int& x){return x;} int main(){const int& r=id(42); return r;}",
          3, "object outside its lifetime"),
         ("struct S{int a,b;}; int main(){S s{}; return *(&s.a+1);}", 3, "out-of-bounds"),

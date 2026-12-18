@@ -4,46 +4,137 @@ import Theseus.Syntax
 namespace Theseus.Frontend
 open Lean (Json)
 
-/-- Resolve the exact declaration selected at each call, including a forward
-    declaration followed by a definition and overloaded functions. -/
-structure Index where
-  names : List (String × String)
-  definitions : List String
-  records : List String
-  withDefaults : List String
-  constructors : List ((String × String) × String)
-  methods : List (String × String)
-  extending : Option String := none
-
-def makeIndex (decls : List Json) : Index :=
-  let fs := decls.filter fun j => kind j == "FunctionDecl"
-  let defs := fs.filter fun j => (children j).any fun x => kind x == "CompoundStmt"
-  let records := decls.filter fun j => kind j == "CXXRecordDecl" && flag j "completeDefinition"
-  let constructors := records.flatMap fun r =>
-    (children r).filterMap fun m =>
-      if kind m != "CXXConstructorDecl" then none
-      else
-        let impl := if flag m "isImplicit" || str m "explicitlyDefaulted" == "default"
-          then "" else str m "mangledName"
-        some ((str r "name", qual m), impl)
-  let methods := records.flatMap fun r =>
-    (children r).filterMap fun m =>
-      if kind m == "CXXMethodDecl" && !flag m "isImplicit" then
-        some (str m "id", str m "mangledName")
-      else none
-  { names := fs.map fun j => (str j "id", str j "mangledName")
-    definitions := defs.map fun j => str j "mangledName"
-    records := records.map fun j => str j "name"
-    withDefaults := records.filterMap fun j =>
-      if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
-    constructors, methods }
-
 /-- Clang checks const access before translation. We reject casts that can
     remove const and never collapse volatile accesses into ordinary loads. -/
 private def unqualify (name : String) : String :=
   let n := name.trimAscii.toString
   let n := if n.startsWith "const " then (n.drop 6).toString else n
   if n.endsWith " const" then (n.dropEnd 6).toString else n
+
+def filler (j : Json) := ((field j "array_filler").getArr?.toOption.getD #[]).toList
+
+/-- Remember the semantic suffix after the first omitted defaulted field.
+    For a nested aggregate Clang may supply an implicit constructor call here.
+    That call must run with the new aggregate as receiver. -/
+private def aggregateTails (names : List String) : Nat → Json →
+    List ((String × Nat) × List Json)
+  | 0, _ => []
+  | n + 1, j =>
+    let xs := children j
+    let tails := (xs ++ filler j).flatMap (aggregateTails names n)
+    let owner := unqualify (qual j)
+    if kind j == "InitListExpr" && names.contains owner then
+      let count := (xs.takeWhile fun x => kind x != "CXXDefaultInitExpr").length
+      if count < xs.length then ((owner, count), xs.drop count) :: tails else tails
+    else tails
+
+/-- Clang emits virtual flags on original declarations. An override need not
+    spell either "virtual" or "override", so retain inherited signature keys. -/
+structure ClassInfo where
+  direct : List String := []
+  virtualBases : List String := []
+  virtuals : List (String × String) := []
+  signatures : List (String × String) := []
+  virtualDtor : Bool := false
+  deriving Inhabited
+
+def baseId (name : String) (isVirtual : Bool) : String :=
+  (if isVirtual then "virtual:" else "base:") ++ name
+
+def ClassInfo.slots (c : ClassInfo) : List Param :=
+  let slot := fun (v : Bool) (n : String) => (⟨baseId n v, .record n, false⟩ : Param)
+  c.virtualBases.map (slot true) ++ c.direct.map (slot false)
+
+/-- Parameter types and the method's cv/ref qualifiers identify an overload.
+    Top-level const of a by-value parameter is absent from the function type. -/
+private def methodKey (m : Json) : String :=
+  let params := (children m).filter (fun x => kind x == "ParmVarDecl")
+  let args := params.map fun p =>
+    let t := qual p
+    if t.endsWith " *const" then (t.dropEnd 5).toString
+    else if t.contains "*" || t.contains "&" then t else unqualify t
+  let sig := ((qual m).splitOn " noexcept").headD ""
+  let cvref := (sig.splitOn ")").getLast?.getD ""
+  str m "name" ++ "(" ++ String.intercalate "," args ++ ")" ++ cvref
+
+/-- Base definitions precede derived definitions in this single-unit fragment.
+    Merge the virtual closures of direct bases from left to right, placing each
+    virtual base after the bases needed to construct it. -/
+private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : Json) :
+    Check ClassInfo := do
+  let mut c : ClassInfo := {}
+  for b in (field r "bases").getArr?.toOption.getD #[] do
+    let target := qual b
+    let some parent := previous.lookup target | s.reject r s!"unknown base class '{target}'"
+    let virtual := flag b "isVirtual"
+    let additions := parent.virtualBases ++ (if virtual then [target] else [])
+    c := { c with
+      direct := if virtual then c.direct else c.direct ++ [target]
+      virtualBases := (c.virtualBases ++ additions).eraseDups
+      virtualDtor := c.virtualDtor || parent.virtualDtor
+      signatures := (c.signatures ++ parent.signatures).eraseDups }
+  for m in children r do
+    if kind m == "CXXDestructorDecl" && flag m "virtual" then c := {c with virtualDtor := true}
+    if kind m != "CXXMethodDecl" || flag m "isImplicit" then continue
+    let key := methodKey m
+    let result := ((qual m).splitOn "(").headD ""
+    let matching := c.signatures.filter (·.1 == key)
+    if !flag m "virtual" && matching.isEmpty then continue
+    if matching.any (·.2 != result) then s.reject m "covariant virtual return"
+    c := { c with virtuals := (key, str m "mangledName") :: c.virtuals,
+                  signatures := ((key, result) :: c.signatures).eraseDups }
+  return c
+
+/-- Resolve the exact declaration selected at each call, including a forward
+    declaration followed by a definition and overloaded functions. -/
+structure Index where
+  names : List (String × String)
+  definitions : List String
+  records : List String
+  classes : List (String × ClassInfo)
+  withDefaults : List String
+  nested : List String
+  tails : List ((String × Nat) × List Json)
+  constructors : List ((String × String) × String)
+  methods : List (String × String)
+  extending : Option String := none
+
+def makeIndex (s : Source) (decls : List Json) : Check Index := do
+  let fs := decls.filter fun j => kind j == "FunctionDecl"
+  let defs := fs.filter fun j => (children j).any fun x => kind x == "CompoundStmt"
+  let records := decls.filter fun j => kind j == "CXXRecordDecl" && flag j "completeDefinition"
+  let names := records.map (str · "name")
+  let mut classes := []
+  for r in records do
+    classes := (str r "name", ← classInfo s classes r) :: classes
+  let nested := records.filterMap fun r =>
+    if !(field r "bases").isNull ||
+        (children r).any (fun f => kind f == "FieldDecl" && names.contains (unqualify (qual f)))
+    then some (str r "name") else none
+  let constructors := records.flatMap fun r =>
+    (children r).filterMap fun m =>
+      if kind m != "CXXConstructorDecl" then none
+      else
+        let generated := flag m "isImplicit" || str m "explicitlyDefaulted" == "default"
+        let translated := nested.contains (str r "name") &&
+          (children m).any (fun x => kind x == "CompoundStmt")
+        let impl := if generated && !translated then "" else str m "mangledName"
+        some ((str r "name", qual m), impl)
+  let methods := records.flatMap fun r =>
+    (children r).filterMap fun m =>
+      if kind m == "CXXMethodDecl" && !flag m "isImplicit" then
+        some (str m "id", str m "mangledName")
+      else none
+  return {
+    names := fs.map fun j => (str j "id", str j "mangledName")
+    definitions := defs.map fun j => str j "mangledName"
+    records := names
+    classes
+    nested
+    tails := if nested.isEmpty then [] else decls.flatMap (aggregateTails nested 1024)
+    withDefaults := records.filterMap fun j =>
+      if (children j).any (flag · "hasInClassInitializer") then some (str j "name") else none
+    constructors, methods }
 
 def removeRef (name : String) : String :=
   if name.endsWith "&&" then (name.dropEnd 2).toString
@@ -74,8 +165,10 @@ def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
         if let [base, len] := (name.dropEnd 1).toString.splitOn "[" then
           if let some n := len.toNat? then
             let elem ← readTy s idx j depth base
-            if let .record _ := elem then s.reject j "arrays of records"
             return .array elem n
+          if len.isEmpty && kind j == "CXXConstructExpr" then
+            let elem ← readTy s idx j depth base
+            if let .record _ := elem then return .array elem 0
       if idx.records.contains name then return .record name
       s.reject j s!"unsupported type '{name}'"
 

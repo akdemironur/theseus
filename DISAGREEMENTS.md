@@ -229,3 +229,28 @@ invoking destruction again is undefined. The store now marks the object as
 under destruction before entering its body. The CLI reports
 `ub … destructor already running`. This fixes the modeled case. Explicit
 destructor calls, storage reuse and placement construction remain excluded.
+
+## D9 · A reference was bound after its argument temporary had expired
+
+```cpp
+const int& id(const int& x) { return x; }
+int main() { const int& r = id(42); return 0; }
+```
+
+This was a hand-written lifetime probe. All four native builds returned 0,
+and Theseus reported an expired object at the declaration of `r`. The
+[CLI regression](tests/indirect_reference.cpp) failed before the change.
+Clang emitted an `ExprWithCleanups` around the call with a materialized
+integer argument, which the translator retained. The old machine put
+cleanup before the binding. In N4861
+[intro.execution](https://timsong-cpp.github.io/cppwp/n4861/intro.execution),
+initialization itself belongs to the full-expression.
+[class.temporary](https://timsong-cpp.github.io/cppwp/n4861/class.temporary)
+keeps the argument alive through that full-expression. Returning a reference
+through `id` does not extend the argument's lifetime further.
+
+This was a control-flow bug. The new `bindOuter` rule completes initialization
+in the destination scope before the temporary scope exits. The minimized
+program now returns 0. The `indirect_reference` property passed eight draws
+at seed 20261218. A separate Lean-only probe reads `r` in the next statement
+and reports UB. No open question remains for this binding pattern.

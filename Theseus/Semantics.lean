@@ -1,4 +1,4 @@
-import Theseus.Control
+import Theseus.Exceptions
 
 namespace Theseus
 
@@ -40,6 +40,13 @@ inductive BinaryResult (i : Info) (op : String) (rev : Bool) (k : Code) (m : Mem
   | empty : BinaryResult i op rev k m [] (invalid "missing operands")
   | single : BinaryResult i op rev k m [x] (invalid "missing operands")
 
+inductive FieldPlan (dest : Option Value) (x : Param) :
+    Expr → Code → Stack → Memory → State → Prop where
+  | direct : (∀ i a, e ≠ .cleanup i a) → FieldPlan dest x e k vs m
+      (.live (.eval e :: .initField e.info dest x :: k) vs m)
+  | temporary : FieldPlan dest x (.cleanup i a) k vs m
+      (.live (.eval a :: .initField i dest x :: .leave :: k) vs m.enter)
+
 /-- The leftmost instruction is active. The remaining instructions are its
     continuation. The last four rules add permitted alternatives. -/
 inductive Step (p : Program) (mode : Policy) : State → State → Prop where
@@ -52,7 +59,7 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | decl : Step p mode (.live (.exec (.decl x e) :: k) vs m)
       (.live (declareCode x e ++ k) vs (if needsTempScope x e then m.enter else m))
   | fieldInit : Step p mode (.live (.exec (.fieldInit x e) :: k) vs m)
-      (.live (.eval e :: .initField e.info x :: k) vs m)
+      (.live (setupField x e :: k) vs m)
   | discard : Step p mode (.live (.exec (.eval e) :: k) vs m)
       (.live (.eval e :: .drop :: k) vs m)
   | ret : Step p mode (.live (.exec (.ret (some e)) :: k) vs m)
@@ -63,6 +70,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval t :: .choose t.info [.exec a] [.exec b] :: k) vs m)
   | loop : Step p mode (.live (.exec (.loop t b inc first) :: k) vs m)
       (.live ((if first then loopTest t b inc else loopBody t b inc) ++ k) vs m)
+  | attempt : Step p mode (.live (.exec (.attempt b hs) :: k) vs m)
+      (.live (.exec b :: .handler hs vs :: k) vs m)
   | brk : Step p mode (.live (.exec .brk :: k) vs m) (.live (unwind .brk k) vs m)
   | cont : Step p mode (.live (.exec .cont :: k) vs m) (.live (unwind .cont k) vs m)
   | lit : Step p mode (.live (.eval (.lit i n) :: k) vs m)
@@ -70,6 +79,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | var : Step p mode (.live (.eval (.var i x) :: k) vs m) (readVar i x k vs m)
   | cast : Step p mode (.live (.eval (.cast i c e) :: k) vs m)
       (.live (.eval e :: .cast i c :: k) vs m)
+  | baseCast : Step p mode (.live (.eval (.baseCast i path e) :: k) vs m)
+      (.live (.eval e :: .baseCast i path :: k) vs m)
   | unary : Step p mode (.live (.eval (.unary i op post e) :: k) vs m)
       (.live (.eval e :: .unary i op post :: k) vs m)
   | binary : BinaryPlan i a b op plan → Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
@@ -80,6 +91,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (callCode i f args.zipIdx ++ k) vs m)
   | initList : Step p mode (.live (.eval (.initList i xs) :: k) vs m)
       (.live (xs.map Instr.eval ++ .pack xs.length :: k) vs m)
+  | recordArray : Step p mode (.live (.eval (.recordArray i xs fill) :: k) vs m)
+      (.live (.startArray i false xs fill :: k) vs m)
   | newObj : Step p mode (.live (.eval (.newObj i n e) :: k) vs m)
       (.live (newCode i n e ++ k) vs m)
   | deleteObj : Step p mode (.live (.eval (.deleteObj i arr e) :: k) vs m)
@@ -90,6 +103,19 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (ctorCode i f args.zipIdx ++ k) vs m)
   | cleanup : Step p mode (.live (.eval (.cleanup _i e) :: k) vs m)
       (.live (.eval e :: .leave :: k) vs m.enter)
+  | raise : Step p mode (.live (.eval (.raise i (some e)) :: k) vs m)
+      (.live (.eval e :: .throwValue i e.info.ty :: k) vs m)
+  | rethrow : Step p mode (.live (.eval (.raise i none) :: k) vs m) (rethrow k vs m)
+  | throwValue : Step p mode (.live (.throwValue i ty :: k) vs m) (throwException i ty k vs m)
+  | unwindCleanup : nextUnwind ex k = .cleanup code rest →
+      Step p mode (.live (.propagate ex :: k) vs m) (.live (code ++ .propagate ex :: rest) vs m)
+  | catchException : nextUnwind ex k = .handle x body rest saved →
+      Step p mode (.live (.propagate ex :: k) vs m) (Theseus.catchException ex x body rest saved m)
+  | terminate : nextUnwind ex k = .stop reason →
+      Step p mode (.live (.propagate ex :: k) vs m) (.final (.terminated reason))
+  | handler : Step p mode (.live (.handler hs saved :: k) vs m) (.live k vs m)
+  | endCatch : Step p mode (.live (.endCatch ex :: k) vs m) (.live k vs (releaseException ex k m))
+  | barrier : Step p mode (.live (.barrier :: k) vs m) (.live k vs m)
   | push : Step p mode (.live (.push v :: k) vs m) (.live k (v :: vs) m)
   | drop : Step p mode (.live (.drop :: k) vs m) (.live k vs.tail m)
   | bind : Step p mode (.live (.bind i x :: k) vs m) (declare i x k vs m)
@@ -103,22 +129,45 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | applyUnary : Step p mode (.live (.unary i op post :: k) vs m)
       (Theseus.applyUnary i op post k vs m)
   | applyBinary : BinaryResult i op rev k m vs t → Step p mode (.live (.binary i op rev :: k) vs m) t
-  | invoke : Step p mode (.live (.invoke i f order :: k) vs m)
+  | convertBase : Step p mode (.live (.baseCast i path :: k) vs m)
+      (Theseus.convertBase i path k vs m)
+  | baseInit : Step p mode (.live (.baseInit x e :: k) vs m) (initializeBase x e k vs m)
+  | virtualCall : isVirtual f = true → Step p mode (.live (.invoke i f order :: k) vs m)
+      (invokeVirtual p i f order k vs m)
+  | invoke : isVirtual f = false → Step p mode (.live (.invoke i f order :: k) vs m)
       (Theseus.invoke p i f order k vs m)
   | pack : Step p mode (.live (.pack n :: k) vs m)
       (.live k (.list (vs.take n).reverse :: vs.drop n) m)
   | alloc : Step p mode (.live (.alloc i arr init :: k) vs m) (allocate i arr init k vs m)
   | heapObject : Step p mode (.live (.heapObject i :: k) vs m) (Theseus.heapObject i k vs m)
-  | free : Step p mode (.live (.free i arr :: k) vs m) (deallocate i arr k vs m)
+  | free : Step p mode (.live (.free i arr :: k) vs m) (deallocate p i arr k vs m)
   | leave : Step p mode (.live (.leave :: k) vs m) (.live (cleanupCode m ++ k) vs m)
   | expire : Step p mode (.live (.expire :: k) vs m) (.live k vs m.leave)
   | field : Step p mode (.live (.field i f :: k) vs m) (readField i f k vs m)
-  | initField : Step p mode (.live (.initField i x :: k) vs m) (initializeField i x k vs m)
+  | evalField : FieldPlan dest x e k vs m t →
+      Step p mode (.live (.evalField dest x e :: k) vs m) t
+  | initField : Step p mode (.live (.initField i dest x :: k) vs m)
+      (initializeField i dest x k vs m)
+  | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
+  | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
+      (Theseus.startArray i dyn xs fill k vs m)
+  | arrayDone : Step p mode (.live (.arrayNext i arr 0 xs fill :: k) vs m)
+      (finishArray i arr k vs m)
+  | arrayItem : Step p mode (.live (.arrayNext i arr (n+1) (e :: es) fill :: k) vs m)
+      (.live (.eval e :: .attachElement i arr :: .arrayNext i arr n es fill :: k) vs m)
+  | arrayFill : Step p mode (.live (.arrayNext i arr (n+1) [] (some e) :: k) vs m)
+      (.live (.eval e :: .attachElement i arr :: .arrayNext i arr n [] (some e) :: k) vs m)
+  | arrayMissing : Step p mode (.live (.arrayNext i arr (n+1) [] none :: k) vs m)
+      (checked i (.error (.unsupported "missing record array initializer")))
+  | attachElement : Step p mode (.live (.attachElement i arr :: k) vs m)
+      (Theseus.attachElement i arr k vs m)
   | beginCtor : Step p mode (.live (.construct i f order :: k) vs m)
       (constructObject p i f order k vs m)
   | register : Step p mode (.live (.register d obj :: k) vs m)
       (.live k (obj :: vs) (m.onExit d obj))
   | destroy : Step p mode (.live (.destroy d obj :: k) vs m) (destroyObject p d obj k vs m)
+  | destroyMembers : Step p mode (.live (.destroyMembers obj :: k) vs m)
+      (.live (((m.memberActions obj).map fun (d, sub) => Instr.destroy d sub) ++ .endObject obj :: k) vs m)
   | endObject : Step p mode (.live (.endObject obj :: k) vs m) (.live k vs (m.endRecord obj))
   | promote : Step p mode (.live (.promote i :: k) vs m) (promoteObject i k vs m)
   | rightFirst : mode = .all → reversible op = true →
