@@ -25,13 +25,15 @@ def steps : List Bool → Stmt
 
 def locals : Env := counter :: env
 
-def mainBody (xs : List Bool) : Stmt :=
+def withBody (handler : Stmt) : Stmt :=
   .block [
     .decl ⟨"x",ty,false⟩ init,
     .decl ⟨"alias",ty,true⟩ (.var ⟨ty,.lvalue,"x"⟩ "x"),
     .decl counter (.lit num 0),
     .eval (.endClass voidInfo "alias" "X"),
-    .attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,steps xs)]]
+    .attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,handler)]]
+
+def mainBody (xs : List Bool) := withBody (steps xs)
 
 def ctor : Func :=
   ⟨name,[receiver "X",⟨"a",.int,false⟩,⟨"b",.int,false⟩],.void,
@@ -39,9 +41,11 @@ def ctor : Func :=
       (.eval (.raise voidInfo (some (.lit num 9)))) .skip,
     false⟩
 
-def input (xs : List Bool) : Program :=
-  { records := (program xs).records
-    funcs := [⟨"main",[],.int,mainBody xs,false⟩, ctor] ++ (program xs).funcs.tail }
+def withHandler (handler : Stmt) : Program :=
+  { records := (program []).records
+    funcs := [⟨"main",[],.int,withBody handler,false⟩, ctor] ++ (program []).funcs.tail }
+
+def input (xs : List Bool) := withHandler (steps xs)
 
 theorem flow_steps (xs bs : List Bool) :
     flow (input xs) locals gap (steps bs) = some none := by
@@ -61,26 +65,30 @@ theorem flow_steps (xs bs : List Bool) :
       rw [ih]
       rfl
 
-theorem syntax_ok (xs : List Bool) : screen (input xs) = true := by
-  have h := flow_steps xs xs
-  have handler : flow (input xs) locals gap
-      (.attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,steps xs)]) =
+theorem screen_handler (body : Stmt)
+    (h : flow (withHandler body) locals gap body = some none) :
+    screen (withHandler body) = true := by
+  have handler : flow (withHandler body) locals gap
+      (.attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,body)]) =
       some none := by
     change (do
-      let b ← flow (input xs) locals gap (steps xs)
+      let b ← flow (withHandler body) locals gap (body)
       guard (gap == b || true)
       return b) = some none
     rw [h]
     rfl
-  have main : flow (input xs) [] none (mainBody xs) = some none := by
+  have main : flow (withHandler body) [] none (withBody body) = some none := by
     change (do
-      let b ← flow (input xs) locals gap
-        (.attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,steps xs)])
-      sequenceFlow (input xs) locals b []) = some none
+      let b ← flow (withHandler body) locals gap
+        (.attempt (.eval (.raise voidInfo (some (.lit num 7)))) [(none,body)])
+      sequenceFlow (withHandler body) locals b []) = some none
     rw [handler]
     rfl
-  change ((flow (input xs) [] none (mainBody xs) == some none) && true) = true
+  change ((flow (withHandler body) [] none (withBody body) == some none) && true) = true
   rw [main]
   rfl
+
+theorem syntax_ok (xs : List Bool) : screen (input xs) = true :=
+  screen_handler _ (flow_steps xs xs)
 
 end Theseus.CoreLife.Repair.Choice

@@ -64,18 +64,27 @@ local macro "fire" e:term : tactic =>
 
 /-- The stack has 1 over 0 in either case. The order vector determines
 which parameter receives 1. Both increments have changed i before entry. -/
-theorem arguments (xs : List Bool) (g : Nat) (left : Bool) :
-    Straight (input xs) (arm g left) [] (invokePoint g left) := by
+theorem arguments_handler (body : Stmt) (g : Nat) (left : Bool) :
+    Straight (withHandler body) (arm g left) [] (invokePoint g left) := by
   unfold arm
   repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent
 
-theorem failCtor (xs : List Bool) (g : Nat) :
-    Straight (input xs) (invokePoint (g+1) false)
+theorem arguments (xs : List Bool) (g : Nat) (left : Bool) :
+    Straight (input xs) (arm g left) [] (invokePoint g left) :=
+  arguments_handler (steps xs) g left
+
+theorem failCtor_handler (body : Stmt) (g : Nat) :
+    Straight (withHandler body) (invokePoint (g+1) false)
       [.started address (g+1),.retired address (g+1)] (atRepair (g+1)) := by
   unfold invokePoint
   fire (beginReplacement _)
   fire (retire _ _ (.inr rfl))
   repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent
+
+theorem failCtor (xs : List Bool) (g : Nat) :
+    Straight (input xs) (invokePoint (g+1) false)
+      [.started address (g+1),.retired address (g+1)] (atRepair (g+1)) :=
+  failCtor_handler (steps xs) g
 
 def successEvents (g : Nat) : List Event :=
   [.started address (g+1),.published address (g+1),
@@ -83,8 +92,8 @@ def successEvents (g : Nat) : List Event :=
 
 def repaired (g : Nat) : Point := ⟨.final (.normal 1), after (g+2)⟩
 
-theorem succeed (xs : List Bool) (g : Nat) :
-    Straight (input xs) (invokePoint (g+1) true) (successEvents g) (done g) := by
+theorem succeed_handler (body : Stmt) (g : Nat) :
+    Straight (withHandler body) (invokePoint (g+1) true) (successEvents g) (done g) := by
   unfold invokePoint successEvents
   fire (beginReplacement _)
   fire (publication _)
@@ -92,8 +101,12 @@ theorem succeed (xs : List Bool) (g : Nat) :
   fire (retiredAfter _)
   repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent
 
-theorem repaired_success (xs : List Bool) (g : Nat) :
-    Straight (input xs) (atRepair (g+1)) (finalEvents (g+1)) (repaired g) := by
+theorem succeed (xs : List Bool) (g : Nat) :
+    Straight (input xs) (invokePoint (g+1) true) (successEvents g) (done g) :=
+  succeed_handler (steps xs) g
+
+theorem repaired_success_handler (body : Stmt) (g : Nat) :
+    Straight (withHandler body) (atRepair (g+1)) (finalEvents (g+1)) (repaired g) := by
   unfold atRepair finalEvents
   fire (reserve _)
   fire (beginReplacement _)
@@ -101,5 +114,9 @@ theorem repaired_success (xs : List Bool) (g : Nat) :
   fire (implicitEntry _)
   fire (retiredAfter _)
   repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent
+
+theorem repaired_success (xs : List Bool) (g : Nat) :
+    Straight (input xs) (atRepair (g+1)) (finalEvents (g+1)) (repaired g) :=
+  repaired_success_handler (steps xs) g
 
 end Theseus.CoreLife.Repair.Choice

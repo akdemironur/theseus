@@ -5,9 +5,13 @@ namespace Theseus.CoreLife.Repair.Choice
 open Ledger
 open scoped Theseus.CoreLife.Repair
 
-theorem arms (xs : List Bool) (g : Nat) :
-    outgoing (input xs) (fork g).state = [(arm g true).state,(arm g false).state] := by
+theorem arms_handler (body : Stmt) (g : Nat) :
+    outgoing (withHandler body) (fork g).state = [(arm g true).state,(arm g false).state] := by
   local_eq
+
+theorem arms (xs : List Bool) (g : Nat) :
+    outgoing (input xs) (fork g).state = [(arm g true).state,(arm g false).state] :=
+  arms_handler (steps xs) g
 
 theorem arms_ne (g : Nat) : (arm g true).state ≠ (arm g false).state := by
   simp [arm]
@@ -19,19 +23,23 @@ theorem fork_step (g : Nat) (b : Bool) :
 theorem fork_ok (g : Nat) : (fork g).ok checks = true :=
   Bool.and_eq_true_iff.mpr ⟨by local_eq, atRoot (by local_eq)⟩
 
-theorem fork_edge (xs : List Bool) (g : Nat) (b : Bool) :
-    Step (input xs) .all (fork g).state (arm g b).state := by
+theorem fork_edge_handler (body : Stmt) (g : Nat) (b : Bool) :
+    Step (withHandler body) .all (fork g).state (arm g b).state := by
   apply mem_outgoing.mp
-  rw [arms]
+  rw [arms_handler]
   cases b <;> simp
 
-theorem fork_cases (xs : List Bool) (g : Nat) {w : List Event} {o : Outcome}
-    (path : Walk (input xs) .all (fork g).state w (.final o)) :
-    ∃ b, Walk (input xs) .all (arm g b).state w (.final o) := by
-  have split : ∀ t, Step (input xs) .all (fork g).state t → ∃ b, t = (arm g b).state := by
+theorem fork_edge (xs : List Bool) (g : Nat) (b : Bool) :
+    Step (input xs) .all (fork g).state (arm g b).state :=
+  fork_edge_handler (steps xs) g b
+
+theorem fork_cases_handler (body : Stmt) (g : Nat) {w : List Event} {o : Outcome}
+    (path : Walk (withHandler body) .all (fork g).state w (.final o)) :
+    ∃ b, Walk (withHandler body) .all (arm g b).state w (.final o) := by
+  have split : ∀ t, Step (withHandler body) .all (fork g).state t → ∃ b, t = (arm g b).state := by
     intro t st
     have mem := mem_outgoing.mpr st
-    rw [arms] at mem
+    rw [arms_handler] at mem
     rcases List.mem_cons.mp mem with h | h
     · exact ⟨true,h⟩
     · exact ⟨false,List.mem_singleton.mp h⟩
@@ -42,6 +50,11 @@ theorem fork_cases (xs : List Bool) (g : Nat) {w : List Event} {o : Outcome}
     subst s
     obtain ⟨b,rfl⟩ := split _ st
     exact ⟨b,tail⟩
+
+theorem fork_cases (xs : List Bool) (g : Nat) {w : List Event} {o : Outcome}
+    (path : Walk (input xs) .all (fork g).state w (.final o)) :
+    ∃ b, Walk (input xs) .all (arm g b).state w (.final o) :=
+  fork_cases_handler (steps xs) g path
 
 def failedCtorEvents (g : Nat) : List Event :=
   [.started address (g+1),.retired address (g+1)] ++ finalEvents (g+1)
@@ -55,28 +68,35 @@ def endpoint (g : Nat) (left : Bool) : Point :=
 def result (left : Bool) : Outcome := .normal (if left then 0 else 1)
 def trace (xs : List Bool) (left : Bool) := shared xs ++ remaining xs.length left
 
-theorem branch (xs : List Bool) (g : Nat) (left : Bool) :
-    Straight (input xs) (arm (g+1) left) (remaining g left) (endpoint g left) := by
+theorem branch_handler (body : Stmt) (g : Nat) (left : Bool) :
+    Straight (withHandler body) (arm (g+1) left) (remaining g left) (endpoint g left) := by
   cases left with
   | false =>
-    exact (arguments xs (g+1) false).trans ((failCtor xs g).trans (repaired_success xs g))
-  | true => exact (arguments xs (g+1) true).trans (succeed xs g)
+    exact (arguments_handler body (g+1) false).trans ((failCtor_handler body g).trans (repaired_success_handler body g))
+  | true => exact (arguments_handler body (g+1) true).trans (succeed_handler body g)
+
+theorem branch (xs : List Bool) (g : Nat) (left : Bool) :
+    Straight (input xs) (arm (g+1) left) (remaining g left) (endpoint g left) :=
+  branch_handler (steps xs) g left
 
 theorem finished (g : Nat) (b : Bool) :
     (endpoint g b).state = .final (result b) := by cases b <;> rfl
 
-theorem accepted (xs : List Bool) : Accepted (input xs) := by
-  refine ⟨syntax_ok xs,(common xs).chart.thenRegion ?_⟩
+theorem closed_fork (body : Stmt) (g : Nat) :
+    Closed checks (withHandler body) (fork (g+1)) := by
   refine Region.fork (fork_ok _) ?_
   intro t mem
-  rw [arms] at mem
-  have useArm (b : Bool) : Closed checks (input xs) (arm (xs.length+1) b) :=
-    (branch xs xs.length b).closed (by cases b <;> rfl) (finished _ b)
+  rw [arms_handler] at mem
+  have useArm (b : Bool) : Closed checks (withHandler body) (arm (g+1) b) :=
+    (branch_handler body g b).closed (by cases b <;> rfl) (finished _ b)
   rcases List.mem_cons.mp mem with eq | eq
   · subst t
     exact ⟨_, fork_step _ true, useArm true⟩
   · obtain rfl := List.mem_singleton.mp eq
     exact ⟨_, fork_step _ false, useArm false⟩
+
+theorem accepted (xs : List Bool) : Accepted (input xs) :=
+  ⟨syntax_ok xs,(common xs).chart.thenRegion (closed_fork _ _)⟩
 
 theorem witness (xs : List Bool) (b : Bool) :
     Walk (input xs) .all (initial (input xs)) (trace xs b) (.final (result b)) := by

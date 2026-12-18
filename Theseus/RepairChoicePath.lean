@@ -25,8 +25,10 @@ def heap (g : Nat) (ph : Phase) : Memory :=
 def continuation : Code :=
   [.leave,.endCatch ⟨.int,.loc outerEx⟩,.leave,.endCall "main" .int]
 
-def cut (g : Nat) (bs : List Bool) : Point :=
-  ⟨.live (.exec (steps bs) :: continuation) [] (heap g .ended),root g .ended⟩
+def enter (g : Nat) (body : Stmt) : Point :=
+  ⟨.live (.exec body :: continuation) [] (heap g .ended),root g .ended⟩
+
+def cut (g : Nat) (bs : List Bool) := enter g (steps bs)
 
 def waiting : Code :=
   [.commitClass ptr ⟨address,"x","X","~X"⟩, .drop, .handler [(none,repair)] []] ++ continuation
@@ -71,8 +73,8 @@ scoped macro "choiceSilent" : tactic =>
              · local_eq
              · local_eq))
 
-theorem setup (xs : List Bool) :
-    Straight (input xs) (start (input xs)) initialEvents (cut 0 xs) := by
+theorem setup_handler (body : Stmt) :
+    Straight (withHandler body) (start (withHandler body)) initialEvents (enter 0 body) := by
   unfold start
   repeat choiceSilent
   refine Straight.front (u := [.registered (ticket 0) false])
@@ -86,10 +88,14 @@ theorem setup (xs : List Bool) :
     (w := []) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;> try local_eq
   repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent
 
+theorem setup (xs : List Bool) :
+    Straight (input xs) (start (input xs)) initialEvents (cut 0 xs) :=
+  setup_handler _
+
 theorem failure (xs : List Bool) (g : Nat) (form : Bool) (bs : List Bool) :
     Straight (input xs) (cut g (form :: bs))
       [.reserved address (g+1),.retired address (g+1)] (cut (g+1) bs) := by
-  unfold cut
+  unfold cut enter
   repeat choiceSilent
   refine Straight.front (u := [.reserved address (g+1)]) (d := root (g+1) .reserved)
     (w := [.retired address (g+1)]) (by local_eq) (by local_eq)
@@ -103,18 +109,23 @@ theorem failure (xs : List Bool) (g : Nat) (form : Bool) (bs : List Bool) :
       (by local_eq) (retire _ _ (.inl rfl)) ?_
     repeat first | (refine arrived ?_ ?_ <;> local_eq) | choiceSilent)
 
+theorem last_attempt (body : Stmt) (g : Nat) :
+    Straight (withHandler body) (enter g choose)
+      [.reserved address (g+1)] (fork (g+1)) := by
+  unfold enter
+  repeat choiceSilent
+  refine Straight.front (u := [.reserved address (g+1)]) (d := root (g+1) .reserved)
+    (w := []) (by local_eq) (by local_eq) (atRoot (by local_eq))
+    (by local_eq) (by local_eq) (by local_eq) (reserve _) ?_
+  exact arrived (by local_eq) (by local_eq)
+
 theorem approach (xs bs : List Bool) (g : Nat) :
     Straight (input xs) (cut g bs)
       (failedEvents g bs ++ [.reserved address (g + bs.length + 1)])
       (fork (g + bs.length + 1)) := by
   induction bs generalizing g with
   | nil =>
-    unfold cut
-    repeat choiceSilent
-    refine Straight.front (u := [.reserved address (g+1)]) (d := root (g+1) .reserved)
-      (w := []) (by local_eq) (by local_eq) (atRoot (by local_eq))
-      (by local_eq) (by local_eq) (by local_eq) (reserve _) ?_
-    exact arrived (by local_eq) (by local_eq)
+    exact last_attempt _ g
   | cons f bs ih =>
     rw [List.length_cons,show g + (bs.length + 1) = g+1 + bs.length by omega]
     exact (failure xs g f bs).trans (ih (g+1))
