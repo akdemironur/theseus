@@ -448,6 +448,52 @@ private def classReferencePlan : IO Unit := do
   expect (msg.contains "invalid class lifetime transition" && msg.contains "input unit.cpp:")
     "expected a located pending class replacement exclusion"
 
+private def nestedEntry :=
+  "struct D{int* p;int n;D(int* q,int i):p(q),n(i){}~D(){*p+=n;}};" ++
+  "struct X{D d;X(int* p,int i):d(p,i){}};"
+
+private def nestedValueClass :=
+  "struct D{int n;D(int i):n(i){}};struct M{D d;M(int i):d(i){}};" ++
+  "struct X{M m;X(int i):m(i){}};"
+
+private def nestedTrivial := "struct D{int n;};struct X{D d;X()=default;};"
+
+private def nestedThrowDtor :=
+  "struct D{int n;D(int i):n(i){}~D() noexcept(false){if(n)throw n;}};"
+
+private def nestedThrowBody :=
+  "X x(42);try{x.~X();}catch(int i){::new (&x) X(0);return i;}return 0;"
+
+private def nestedClassPlans : IO Unit := do
+  let p ← IO.ofExcept (← read (classInput nestedEntry
+    "int n=0;X x(&n,2);X& r=x;r.~X();::new (&r) X(&n,40);"))
+  let [leaf, outer] := p.records | throw (IO.userError "expected two nested replacement records")
+  let [d] := outer.fields | throw (IO.userError "missing owned field")
+  let some dt := outer.dtor | throw (IO.userError "implicit member teardown was marked trivial")
+  let some fn := p.funcs.find? (·.name == dt) | throw (IO.userError "missing generated destructor")
+  let [_, .seq [.decl x (.construct _ ctor _)], .seq [.decl r (.var _ src)],
+       .eval (.endClass _ a "X"), .eval (.cleanup _ (.placeClass _ b "X" (.construct _ c _)))] ← body p
+    | throw (IO.userError "lost nested placement constructor or destructor")
+  expect (leaf.dtor.isSome && fn.nonThrowing && d.ty == .record leaf.name && !d.isRef &&
+    src == x.id && a == r.id && b == r.id && c == ctor)
+    "wrong member ownership, destructor specification or nested placement destination"
+
+/-- Clang can omit the empty body of a defaulted destructor. Remove just
+    that body from a selected declaration, retaining its resolved type. -/
+private def bodylessDestructor : IO Unit := IO.FS.withTempDir fun dir => do
+  let path := dir / "input unit.cpp"
+  IO.FS.writeFile path (nestedThrowDtor ++ "struct X{D d;};int main(){X x{D(0)};}")
+  let (s, ast) ← IO.ofExcept (← Frontend.readUnit path.toString)
+  let decls := (Frontend.children ast).map fun j =>
+    if Frontend.kind j != "CXXRecordDecl" || Frontend.str j "name" != "X" then j
+    else j.setObjVal! "inner" (.arr ((Frontend.children j).map fun m =>
+      if Frontend.kind m == "CXXDestructorDecl" then m.setObjVal! "inner" (.arr #[]) else m).toArray)
+  let p ← IO.ofExcept (Frontend.translate s (ast.setObjVal! "inner" (.arr decls.toArray)))
+  let [_, outer] := p.records | throw (IO.userError "expected two destructor records")
+  let some dt := outer.dtor | throw (IO.userError "missing nontrivial destructor without a body")
+  let some fn := p.funcs.find? (·.name == dt) | throw (IO.userError "missing destructor receiver")
+  expect (!fn.nonThrowing && fn.params.length == 1) "lost implicit throwing destructor specification"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -629,6 +675,10 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "struct D{~D(){}};struct X{D d;};int main(){X x;x.~X();return 0;}",
+  classInput nestedValueClass "X x(42);int* p=&x.m.d.n;x.~X();return *p;",
+  classInput nestedValueClass "X x(42);D* p=&x.m.d;::new (&x) X(p->n);return 0;",
+  classInput nestedEntry "int n=0;X x(&n,1);::new (&x) X(&n,x.d.n);return 0;",
   classValue ++ "int main(){X x(42);X& r=x;r.~X();return x.n;}",
   "struct X{~X(){}};int main(){X x;X& r=x;r.~X();return 0;}",
   "struct X{};int main(){X x;X& r=x,&s=r;r.~X();s.~X();return 0;}",
@@ -669,6 +719,7 @@ private def beforeLifetimeCases := [
   "struct E{int n;E(int i):n(i){}};int main(){E a[2]{a[1].n,42};return a[0].n;}"]
 
 private def indeterminateCases := [
+  classInput nestedTrivial "X x;x.d.n=42;::new (&x) X;return x.d.n;",
   classInput "struct X{int n;X()=default;};" "X x;x.n=42;::new (&x) X;return x.n;",
   placed "int x=3;int& r=x;::new (&r) int;return x;",
   -- A bare placement has completed, so the first read fails for its
@@ -692,6 +743,33 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  (classInput nestedEntry "int n=0;{X x(&n,2);x.~X();::new (&x) X(&n,40);}return n;", 42),
+  (classInput nestedEntry "int n=0;{X x(&n,7);::new (&x) X(&n,42);}return n;", 42),
+  (classInput nestedValueClass ("X x(1);X& r=x;D& d=x.m.d;M* m=&x.m;int* p=&d.n;" ++
+    "r.~X();::new (&r) X(40);++*p;++d.n;return m->d.n;"), 42),
+  (classInput nestedTrivial "X x;x.d.n=7;::new (&x) X();return x.d.n+42;", 42),
+  (classInput "struct D{int& r;D(int& a):r(a){}};struct X{D d;X(int& a):d(a){}};"
+    "int a=40,b=2;X x(a);int& r=x.d.r;::new (&x) X(b);return r+x.d.r;", 42),
+  (classInput ("struct D{int n;D(int i):n(i){}D(const D& d):n(d.n+1){}};" ++
+    "struct X{D d;X(int i):d(i){}};")
+    "X x(1),y(41);D* p=&x.d;::new (&x) X(y);return p->n;", 42),
+  (classInput ("struct D{int* p;int n;D(int* q,int i):p(q),n(i){}~D(){if(n)*p=10*(*p)+n;}};" ++
+    "struct X{D a,b;X(int* p,int i,int j):a(p,i),b(p,j){}};")
+    "int c=0;{X x(&c,2,4);x.~X();::new (&x) X(&c,0,0);}return c;", 42),
+  (classInput ("struct D{int* p;int n;D(int* q,int i):p(q),n(i){if(i<0)throw -i;}~D(){*p+=n;}};" ++
+    "struct X{D a,b;X(int* p,int i,int j):a(p,i),b(p,j){}};")
+    ("int c=0;{X x(&c,5,7);try{::new (&x) X(&c,2,-40);}" ++
+     "catch(int n){::new (&x) X(&c,0,n);}}return c;"), 42),
+  (classInput (nestedThrowDtor ++ "struct X{D d;X(int i):d(i){}};") nestedThrowBody, 42),
+  (classInput (nestedThrowDtor ++ "struct X{D d;X(int i):d(i){}~X()=default;};") nestedThrowBody, 42),
+  (classInput "struct D{int n;};struct X{D d;X(int i):d{i}{}};"
+    "X x(7);int* p=&x.d.n;::new (&x) X(42);return *p;", 42),
+  (classInput ("struct D{int* p;int n;D(int* q,int i):p(q),n(i){}~D(){*p+=n;}};" ++
+    "struct X{D d;X(int* q,int i):d(q,i){if(i==2)throw 40;}};")
+    ("int c=0;{X x(&c,5);try{::new (&x) X(&c,2);}" ++
+     "catch(int i){::new (&x) X(&c,i);}}return c;"), 42),
+  (classInput "struct D{int n=42;~D(){}};struct X{D d;};"
+    "X x;int* p=&x.d.n;x.d.n=1;x.~X();::new (&x) X;return *p;", 42),
   (classReferenceSource, 42),
   ("struct X{};int main(){X x;X& r=x;r.~X();return 42;}", 42),
   (classInput classValue "X x(0);X& r=x;::new (&r) X(42);return x.n;", 42),
@@ -1043,6 +1121,28 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  (classInput "struct D{int a[2];};struct M{D d;};struct X{M m;};"
+    "X x;::new (&x) X();", "requires scalar fields"),
+  (classInput "struct D{const int n=0;};struct X{D d;};"
+    "X x;::new (&x) X();", "requires unqualified fields"),
+  (classInput "struct D{};struct X{const D d;X():d(){}};"
+    "X x;::new (&x) X();", "requires unqualified fields"),
+  ("using I=const int;struct D{I n;};struct X{D d;};int main(){X x{{1}};x.~X();}",
+    "requires unqualified fields"),
+  ("struct D{volatile int n;};struct X{D d;};int main(){X x;x.~X();}", "volatile"),
+  (classInput "struct B{};struct D:B{};struct X{D d;};" "X x;::new (&x) X();",
+    "no bases or virtual functions"),
+  (classInput "struct D{virtual ~D(){}};struct X{D d;};" "X x;::new (&x) X();",
+    "no bases or virtual functions"),
+  (classInput "struct D{[[no_unique_address]] int n;};struct X{D d;};" "X x;::new (&x) X();",
+    "NoUniqueAddressAttr"),
+  (classInput "struct D{};struct X{[[no_unique_address]] D d;};" "X x;::new (&x) X();",
+    "NoUniqueAddressAttr"),
+  ("union U{int n;};struct D{U u;};struct X{D d;};int main(){X x;x.~X();}", "unsupported type 'U'"),
+  (classInput "struct A{};struct D{A& a;};struct X{D d;};"
+    "A a;X x{{a}};x.~X();", "requires scalar fields"),
+  (classInput nestedEntry "int n=0;X x(&n,2);D& r=x.d;::new (&r) D(&n,40);",
+    "direct mutable automatic local"),
   ("#include <new>\nint main(){\n/* // */ #define N int\nN n=42;return n;}",
     "directives in standard-header input"),
   ("#include <new>\nint main(){\n/* // */ %:define N int\nN n=42;return n;}",
@@ -1268,6 +1368,8 @@ def main : IO Unit := do
   referencePlacementPlan
   classPlacementPlans
   classReferencePlan
+  nestedClassPlans
+  bodylessDestructor
   standardHeaders
   aggregateException
   constructedException
@@ -1281,4 +1383,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 38 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 40 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

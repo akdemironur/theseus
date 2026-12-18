@@ -128,11 +128,19 @@ private def method (s : Source) (idx : Index) (owner : String) (fields : List Pa
   let (params, rest) ← parameters s idx j
   let result ← resultType s idx j
   let inits := rest.takeWhile fun x => kind x == "CXXCtorInitializer"
-  let [body] := rest.drop inits.length | s.reject j "expected an inline member definition"
-  unless kind body == "CompoundStmt" do s.reject body "unsupported member body"
   let pre ← if kind j == "CXXConstructorDecl" then initializers s idx j fields defaults inits
     else pure []
-  let code ← stmt s idx 512 body
+  let code ← match rest.drop inits.length with
+    | [body] => do
+      unless kind body == "CompoundStmt" do s.reject body "unsupported member body"
+      stmt s idx 512 body
+    | [] =>
+      -- A used defaulted destructor has an empty body even when the dump
+      -- omits it. The machine separately destroys its member subobjects.
+      if kind j == "CXXDestructorDecl" && str j "explicitlyDefaulted" == "default" &&
+          flag j "isUsed" then pure (.block [])
+      else s.reject j "expected an inline member definition"
+    | _ => s.reject j "expected an inline member definition"
   return ⟨name, receiver owner :: params, result, .seq (pre ++ [code]), ← nonThrowing s j⟩
 
 /-- Value initialization can request preliminary zeroing at the call site.
@@ -164,7 +172,11 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
   if name.isEmpty || str r "tagUsed" == "union" then
     s.reject r "anonymous record or union"
   let some cls := idx.classes.lookup name | s.reject r "missing class information"
-  let members := (children r).filter fun m => !flag m "isImplicit"
+  -- [class.dtor]/8. A non-trivial member gives its owner a non-trivial
+  -- destructor even if the source never spells one. Keep Clang's name
+  -- and resolved exception specification for the implicit call.
+  let members := (children r).filter fun m => !flag m "isImplicit" ||
+    (kind m == "CXXDestructorDecl" && flag m "isUsed" && str m "explicitlyDefaulted" == "default")
   for m in members do checkAttributes s m
   let fieldDecls := members.filter fun m => kind m == "FieldDecl"
   let fields ← fieldDecls.mapM fun m => do
@@ -192,8 +204,8 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
         -- around teardown of a potentially throwing member.
         -- A trivial defaulted destructor has no implicit replacement
         -- obligation under [basic.life]/9, even if Clang emits a body.
-        unless kind m == "CXXDestructorDecl" && !flag (field (field r "definitionData") "dtor") "trivial" &&
-            (children m).any (fun x => kind x == "CompoundStmt") do continue
+        unless kind m == "CXXDestructorDecl" && flag (field (field r "definitionData") "dtor") "nonTrivial" &&
+            (flag m "isUsed" || (children m).any (fun x => kind x == "CompoundStmt")) do continue
       let f ← method s idx name fields defaults m
       if kind m == "CXXDestructorDecl" then dtor := some f.name
       funcs := f :: funcs

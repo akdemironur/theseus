@@ -236,25 +236,43 @@ private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
     | s.reject j "expected a direct mutable automatic int local in main or an eligible int& alias"
   return id
 
+/-- [basic.life]/8. Each owned class member must itself have ordinary,
+    non-overlapping subobjects. Check each distinct class once, before
+    type erasure. Pointers and scalar references do not own their targets. -/
+private def checkClassFields (s : Source) (idx : Index) (site : Json) :
+    Nat → List String → ClassInfo → Check (List String)
+  | 0, _, _ => s.reject site "cyclic class lifetime target"
+  | depth + 1, seen, cls => do
+    unless cls.direct.isEmpty && cls.virtualBases.isEmpty && cls.virtuals.isEmpty &&
+        !cls.virtualDtor do s.reject site "class lifetime target requires no bases or virtual functions"
+    let mut checked := seen
+    for f in cls.fields do
+      let ty := str (field f "type") "qualType" ++ " " ++ qual f
+      let tokens := ((ty.replace "*" " ").replace "&" " ").splitOn " "
+      if tokens.contains "const" || tokens.contains "volatile" then
+        s.reject site "class lifetime target requires unqualified fields"
+      let member ← binding s idx f
+      match member.ty with
+      | .record child =>
+        if member.isRef then s.reject site "class lifetime target requires scalar fields for references"
+        unless checked.contains child do
+          let some nested := idx.classes.lookup child | s.reject site "missing class member definition"
+          let done ← checkClassFields s idx site depth checked nested
+          checked := child :: done
+      | .array .. | .void =>
+        s.reject site "class lifetime target requires scalar fields or ordinary class members"
+      | _ => pure ()
+    return checked
+
 /-- [basic.life]/8–9. Require a complete mutable object of the exact
-    class being replaced. Check field types before dropping qualifiers.
-    A reference member does not own the storage to which it binds. -/
+    class being replaced, even when selected through a local reference. -/
 private def classTarget (s : Source) (idx : Index) (j : Json) (name : String) :
     Check (String × ClassInfo) := do
   let x := unparen 512 j
   let some id := localTargetId? idx.reusableLocals name x
     | s.reject x "expected a direct mutable automatic local of the same class in main or an eligible class reference"
   let some cls := idx.classes.lookup name | s.reject x "missing class lifetime target"
-  unless cls.direct.isEmpty && cls.virtualBases.isEmpty && cls.virtuals.isEmpty &&
-      !cls.virtualDtor do s.reject x "class lifetime target requires no bases or virtual functions"
-  for f in cls.fields do
-    let member ← binding s idx f
-    let tokens := ((qual f).replace "*" " ").splitOn " "
-    unless !tokens.contains "const" && !tokens.contains "volatile" do
-      s.reject x "class lifetime target requires unqualified fields"
-    match member.ty with
-    | .array .. | .record _ | .void => s.reject x "class lifetime target requires scalar fields"
-    | _ => pure ()
+  let _ ← checkClassFields s idx x idx.classes.length [] cls
   return (id, cls)
 
 /-- The reserved non-allocating overload takes void*. Inspect its implicit

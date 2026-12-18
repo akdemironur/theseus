@@ -501,11 +501,19 @@ of `r` and use the selected object's storage and scope-exit registration.
 Only parentheses may intervene between the operation and the name.
 A conditional directly under `&`, a pointer dereference, a temporary,
 a base or member subobject, an array element or a handler binding cannot
-supply a target, even through another reference. The class must have
-no bases or virtual functions. Fields can be scalars, pointers or
-references to scalars. The reader excludes arrays, class subobjects,
-cv-qualified field types and `[[no_unique_address]]`. Rebinding a
-reference member does not end the lifetime of its original referent.
+supply a target, even through another reference.
+
+Replacing a complete object also replaces its ordinary class members.
+For example, if `x` owns `m` and `m` owns `d`, a pointer to `x.m.d`
+can designate the corresponding member after successful construction.
+The reader follows fields held by value, checking each distinct class
+once. Each level can contain scalars, pointers, references to scalars
+and further class members. Bases, virtual functions, arrays, unions,
+references to classes, cv-qualified field types and
+`[[no_unique_address]]` are excluded at every level. The check uses
+both the written and desugared field type before qualification erasure.
+It does not follow pointer or reference targets. Rebinding a reference
+member leaves its original referent's lifetime unchanged.
 
 `Expr.placeClass` retains the declaration ID, class name and a direct
 `Expr.construct` for the complete object. The constructor keeps argument
@@ -522,9 +530,20 @@ destructor ID and the same local and reference restrictions, then emits
 unsequenced-access check. A trivial defaulted destructor creates no
 scope-exit obligation even when Clang supplies its body. After an
 explicit call to an empty user-provided destructor, the program still
-needs a [live replacement at scope exit](../tests/class_owed.cpp). See N4861
+needs a [live replacement at scope exit](../tests/class_owed.cpp).
+
+An implicit or defaulted destructor is also nontrivial when any owned
+member has a nontrivial destructor. The reader checks
+`definitionData.dtor.nonTrivial` and retains the selected destructor's
+mangled name and exception specification. When a used defaulted
+declaration has no body in the dump, the reader supplies its empty body.
+The machine separately destroys completed members in reverse order.
+This keeps the owner's scope-exit obligation and allows a throwing
+member destructor to propagate through an implicit `noexcept(false)`
+destructor. See N4861
 [[basic.life]](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8),
-[[class.dtor]](https://timsong-cpp.github.io/cppwp/n4861/class.dtor) and
+[[class.dtor]](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#8),
+[[except.spec]](https://timsong-cpp.github.io/cppwp/n4861/except.spec) and
 [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 
 For a list-initialized local `std::array<int, N>` with positive `N`, the
