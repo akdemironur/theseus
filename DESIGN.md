@@ -21,7 +21,8 @@ The first instruction is active. The rest is its continuation. For instance,
 a block enters a scope, schedules its body, then schedules cleanup. A return
 evaluates its operand before unwinding to the current call delimiter. The
 unwinder preserves intervening scope exits, including those crossed by
-`break` and `continue`. User calls, recursion and destructors take ordinary
+`break` and `continue`. Each jump pauses at cleanup so a destructor
+can throw to a still-active handler and cancel the jump. User calls, recursion and destructors take ordinary
 machine steps. Fuel counts administrative transitions as well as evaluations.
 
 The relation is defined before [the executable machine](Theseus/Machine.lean)
@@ -61,11 +62,19 @@ single executable schedule.
   rule. The CLI chooses unequal. Sibling members have a separate comparison
   model below.
 * `Step p .fixed` retains the same rules with the discretionary choices
-  fixed. The unrestricted model does not enumerate arbitrary interleavings
-  inside two unsequenced operand evaluations. For example, two calls on each
-  side of a sum can admit more schedules than the two whole-operand orders.
-  A diagnostic describes the chosen path. The tool neither searches all
-  schedules nor certifies absence of UB on other paths.
+  fixed. For unsequenced arithmetic and comparison trees made entirely
+  of call leaves, `interleave` permits a permutation of those leaves across
+  either operand. `replayCalls` places results back at their original leaf
+  indices and evaluates operators in the original grouping. This permits
+  1324 as well as 1234 in a four-call sum. The fixed policy visits leaves
+  from left to right. The [proof tests](tests/Choices.lean) derive both
+  schedules. Each leaf is a complete call evaluation. This fragment does
+  not enumerate arbitrary interleavings inside a leaf or all orders for a
+  mix of calls and other side effects.
+* For the [two-worker example](examples/publication.cpp), the fixed
+  policy chooses a load that observes the release store. The unrestricted
+  relation adds a missed load. A single trace cannot certify freedom from
+  UB on every path.
 
 ## What exactly did Lean check?
 
@@ -204,6 +213,67 @@ permits deletion via a base pointer. See
 [class.virtual](https://timsong-cpp.github.io/cppwp/n4861/class.virtual) and
 [expr.delete](https://timsong-cpp.github.io/cppwp/n4861/expr.delete).
 
+## Which floating-point facts are target choices?
+
+[Float.lean](Theseus/Float.lean) represents binary32 and binary64 values by
+their exact bits. Integer ratios avoid silently using a host floating-point
+mode. The target rounds to nearest, with ties to even, retains subnormals
+and uses no contraction. Native floating tests pass `-ffp-contract=off`.
+`roundEven_error`, `roundEven_tie` and `ofRatio_exact` establish the
+rounding bound, tie parity and reconstruction of finite bit patterns.
+The [format notes](docs/Float.md) explain the handling of signed zero,
+NaNs, out-of-range conversion and unsupported arithmetic.
+
+## What happens at translation time?
+
+Clang selects concrete function template specializations. The frontend
+retains the mangled declaration identity and the substituted parameter
+types. A `specialization` transition enters the ordinary call rules, so
+the distinction between `T` and `T&` remains visible to binding. Template
+deduction and dependent lookup belong to the frontend under
+[temp.inst](https://timsong-cpp.github.io/cppwp/n4861/temp.inst).
+
+A scalar constant initializer executes as a separate Lean evaluation in
+a private store. It can read earlier constant objects and mutate objects
+created within that evaluation. A stored allocation boundary rejects
+writes through aliases to earlier objects. Calls require a listed
+`constexpr` definition. A throw or surviving dynamic allocation prevents
+a constant result. Only the scalar result returns to the surrounding
+store. The phase query and runtime call share one function body.
+This models evaluation on demand at the declaration. Clang checks
+ill-formed programs, including required constant expressions in unexecuted
+branches. This fragment covers selected rules of
+[expr.const](https://timsong-cpp.github.io/cppwp/n4861/expr.const).
+See [the supported constant contexts](docs/Frontend.md).
+
+## Which multi-unit and library effects are modeled?
+
+[Module linking](docs/Modules.md) resolves names across one interface and
+one importer. Dump IDs are distinct per unit, including function identities
+with internal linkage. Clang checks reachability. Lean installs globals
+before running ordered dynamic initializers and verifies that the interface
+initializes before the importer.
+
+For [std::array](examples/standard_array.cpp), each supported live
+`std::array<int,N>` owns exactly N contiguous integers with positive N.
+Subscript returns the selected element's glvalue and diagnoses an index
+outside the range. A range loop evaluates the array once and visits each
+element in ascending order. A by-value iteration variable owns a copy and
+a reference binds the same element. Scope exit, break, continue and return
+reuse the ordinary cleanup rules. An escaped pointer has the lifetime of
+the owning array. This contract is based on
+[array.overview](https://timsong-cpp.github.io/cppwp/n4861/array.overview),
+[sequence.reqmts](https://timsong-cpp.github.io/cppwp/n4861/sequence.reqmts) and
+[stmt.ranged](https://timsong-cpp.github.io/cppwp/n4861/stmt.ranged).
+
+For [message passing](docs/Concurrency.md), the frontend recognizes a checked
+pair of thread bodies, flag operations and joins. `MP.Permitted` specifies
+possible observations through an event graph. `MP.eval_iff` relates the
+executable choice to that predicate. `MP.release_acquire_outcomes` and
+`MP.relaxed_outcomes` check the complete result sets for this one pattern.
+The machine applies the joined results in a single transition. Successful
+thread creation and the library contracts are assumptions.
+
 ## How can tests challenge the specification?
 
 The [Ephyra README](https://github.com/datadog-labs/ephyra) and
@@ -220,7 +290,8 @@ minimized sources independently of local Ephyra caches.
 
 The [concrete Lean examples](Theseus/Examples.lean) use kernel reduction
 and `initial_sound` to check literal, alias, nested member, array, rethrow
-and virtual call outcomes on hand-built ASTs. The
+virtual call, float, constant, module, array-iteration and message-passing
+outcomes on hand-built ASTs. The
 [choice tests](tests/Choices.lean) derive both postfix argument outcomes
 from the same call state. The full CLI examples exercise Clang translation
 separately. No theorem asserts equality of a hand-built AST and Clang's output.

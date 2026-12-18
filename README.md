@@ -2,8 +2,9 @@
 
 Theseus evaluates a growing subset of **C++20 on x86-64 Linux (LP64)**.
 Clang resolves names and types. Lean translates the elaborated AST and executes
-it using a small-step machine. The CLI never compiles or runs a native version
-of your input. Differential tests separately build generated, defined programs.
+it using a small-step machine. The CLI never generates or runs native object
+code for your input. Differential tests separately build generated, defined
+programs.
 
 ## Try it
 
@@ -22,6 +23,13 @@ lake build
 .lake/build/bin/theseus examples/unwind.cpp       # ok 42
 .lake/build/bin/theseus examples/inheritance.cpp  # ok 42
 .lake/build/bin/theseus examples/dispatch.cpp     # ok 42
+.lake/build/bin/theseus examples/floating.cpp     # ok 42
+.lake/build/bin/theseus examples/specialization.cpp
+.lake/build/bin/theseus examples/constant.cpp
+.lake/build/bin/theseus examples/standard_array.cpp
+.lake/build/bin/theseus examples/publication.cpp   # fixed observed load, ok 42
+.lake/build/bin/theseus examples/interleaving.cpp  # source order, ok 230
+.lake/build/bin/theseus --module examples/modules/counter.cppm examples/modules/main.cpp
 .lake/build/bin/theseus --trace examples/heap_object.cpp
 .lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
 ```
@@ -39,10 +47,15 @@ of the CLI's process status.
 | `terminate …` | 5 | An uncaught exception, invalid rethrow, or exception escaping a protected boundary calls for termination. |
 | Usage error on stderr | 1 | Malformed CLI arguments |
 
-The interpreter models one translation unit with parameterless `int main()`.
+The default input is one translation unit with parameterless `int main()`.
+`--module` accepts [one interface plus an importer](docs/Modules.md).
+Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, classes, temporaries, copy and move constructors, RAII, record
 arrays, exceptions, repeated and virtual bases, and virtual dispatch.
+The subset also includes [floating arithmetic](docs/Float.md), selected
+function template specializations, constant evaluation, fixed-size library
+arrays and [two-thread message passing](docs/Concurrency.md).
 [Coverage and exclusions](COVERAGE.md) describe the exact scope. A normal
 result does not certify that the source is free of undefined behavior.
 
@@ -52,7 +65,9 @@ The Lean implementation has no external Lake packages, Rocq, extraction step
 or OCaml dependency. The check script also uses Bash and Python 3.10+.
 Fuzzing adds a Rust 1.88+ toolchain, the locked dependencies in [fuzz/](fuzz/),
 GNU `timeout`, GCC and Clang. The recorded GCC version was 15.2.0. Set `CXX`
-for GCC and `CLANGXX` for Clang.
+for GCC and `CLANGXX` for Clang. The module and library cases require
+matching C++20 headers, thread support and a compiler with C++20 modules.
+For floating arithmetic use `-ffp-contract=off` in native comparisons.
 
 ```sh
 scripts/check.sh                             # build, audit and run regressions
@@ -72,8 +87,15 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz
 [Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
 the allowed sets and the separate **expected failing** GCC prefix-increment
-reproducers. The ordinary suite keeps this compiler discrepancy visible in
-the test list and runs the Lean regression independently.
+and Clang module reproducers. Run all three strict checks with
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 clang_module_linkage --ignored --nocapture --test-threads=1
+```
+
+The passing suite keeps the three checks visible as ignored. The strict
+tests preserve the expected language results, so they fail on the affected
+compiler versions.
 
 ## What the proofs establish
 
