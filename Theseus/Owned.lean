@@ -98,14 +98,14 @@ private def parent (m : Memory) (i : Nat) : Option Nat := do
   guard (c.fields.any fun f => !f.isRef && f.binding.any (·.block == i))
   return j
 
-private def anchor (m : Memory) : Nat → Nat → Nat
+def anchor (m : Memory) : Nat → Nat → Nat
   | 0, i => i
   | n + 1, i =>
     match parent m i with
     | none => i
     | some j => anchor m n j
 
-private theorem anchored (m : Memory) (fuel i : Nat) : Contained m (anchor m fuel i) i := by
+theorem anchored (m : Memory) (fuel i : Nat) : Contained m (anchor m fuel i) i := by
   induction fuel generalizing i with
   | zero => exact .self
   | succ n ih =>
