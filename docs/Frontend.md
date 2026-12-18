@@ -102,15 +102,18 @@ See N4861 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.ba
 [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr)
 and [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 
-## What changes when an array is a member?
+## How are multidimensional arrays represented?
 
-Built-in member arrays retain their field ID, element type and every
+Built-in local and member arrays retain their element type and every
 positive static extent. For example, `int a[2][3]` has two elements,
 each an array of three integers. A list of rows carries the explicit
 prefix and a repeated initializer for any remaining rows. At the final
 dimension the reader distinguishes scalar lists from class constructors.
 Clang omits the initializer for a default-initialized scalar array.
-That leaves its storage indeterminate. An empty initializer list requests
+For a member this leaves the declared field without an initializer
+statement. For a multidimensional local the reader emits an empty row
+sequence without a filler. In both cases the rows exist and their
+scalar slots remain indeterminate. An empty initializer list requests
 zeroes. A partial list supplies a prefix and the machine zero-initializes
 the remaining scalar slots. This distinction also applies to in-class
 initializers and to the zero-initialization phase of a defaulted constructor
@@ -123,14 +126,24 @@ Clang's grouping into rows, including when source braces are elided. The
 machine constructs each element in its destination in index order, so a
 later initializer may read an earlier element. If construction throws,
 only completed elements require destruction. The containing aggregate
-uses the same direct initialization path as other nested objects. Binding
-a reference to a row or element of a temporary's member array can extend the
-complete object's lifetime when Clang identifies the extending declaration.
+uses the same direct initialization path as other nested objects.
+
+In `new int[n][3]{{2}}`, the outer allocation count is the expression
+`n`. Clang may give the initializer type `int[1][3]` because there is
+one explicit row. Other forms can have an empty or zero outer extent.
+Only the immediate initializer of `new[]` accepts those bounds. Each
+inner bound must agree with the result pointer's row type. The reader
+keeps the runtime count, explicit rows and repeated initializer separate.
+The count is evaluated once, before the row initializers. Plain
+`new int[n][3]` leaves the scalar elements indeterminate, while a
+trailing `()` or `{}` requests zero-initialization. An omitted source
+bound in `new int[][3]{{2}}` uses the count inferred by Clang.
+See N4861 [[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new)
+and [[dcl.init.aggr]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr).
 
 An array-to-pointer conversion removes exactly one extent. In the example
 above, `a` decays to `int (*)[3]`, `a[0]` decays to `int *`, and `&a`
-has type `int (*)[2][3]`. Taking the address of an entire one-dimensional
-local array is also supported. References preserve every bound and the
+has type `int (*)[2][3]`. References preserve every bound and the
 identity of the array, including in parameter, field and result types.
 The reader separates the result bounds after a function declarator from
 any bounds in its parameter list. See N4861
@@ -139,18 +152,26 @@ any bounds in its parameter list. See N4861
 [[expr.sub]](https://timsong-cpp.github.io/cppwp/n4861/expr.sub)
 and [[dcl.init.ref]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref).
 
+When binding a reference to a temporary array, a row or a scalar element,
+the reader checks which declaration Clang identifies as extending its
+lifetime. For example, `const int (&a)[2] = {0, 42}` materializes a
+two-element array that lives as long as `a`. The same rule applies
+through built-in subscripting and member access on a temporary owner.
+See N4861 [[dcl.init.list]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list),
+[[conv.rval]](https://timsong-cpp.github.io/cppwp/n4861/conv.rval)
+and [[class.temporary]](https://timsong-cpp.github.io/cppwp/n4861/class.temporary).
+
 For an implicitly generated copy or move, Clang uses `ArrayInitLoopExpr`.
 The reader checks that the source is the same member of a constructor
 parameter and that each nested loop indexes the row selected by its
-parent. A single Lean
-statement records that source, its argument category and the selected
-element operation. A move of the owner can select a copy constructor for
+parent. A single Lean statement records that source, its category and the
+selected element operation. A move of the owner can select a copy constructor for
 an element that has no move constructor. The machine evaluates the source
 once and consumes fuel as it visits each element in order. The translated
 tree has the same number of nodes for an array of two or 100,000 elements.
-Standalone multidimensional local arrays, array temporaries of multiple
-dimensions, multidimensional `new[]` and array assignment operators remain
-outside the fragment. See N4861
+Local initializers referring to the variable under construction,
+one-dimensional local scalar arrays declared without an initializer and
+array assignment operators remain outside the fragment. See N4861
 [[class.copy.ctor]](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor),
 [[class.base.init]](https://timsong-cpp.github.io/cppwp/n4861/class.base.init),
 [[class.temporary]](https://timsong-cpp.github.io/cppwp/n4861/class.temporary)

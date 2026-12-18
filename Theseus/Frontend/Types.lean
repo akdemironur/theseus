@@ -262,9 +262,9 @@ def stdArraySize (idx : Index) (t : String) : Option Nat := do
   guard (n > 0)
   return n
 
-def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
-  | 0, _ => s.reject j "type nesting limit"
-  | depth + 1, name => do
+private def readType (s : Source) (idx : Index) (j : Json) : Nat → Bool → String → Check Ty
+  | 0, _, _ => s.reject j "type nesting limit"
+  | depth + 1, newArray, name => do
     let name := unqualify name
     match name with
     | "int" => return .int
@@ -283,26 +283,30 @@ def readTy (s : Source) (idx : Index) (j : Json) : Nat → String → Check Ty
           str j "opcode" == "&" && (children j).any (fun x =>
             kind x == "CXXOperatorCallExpr" && unqualify (qual x) == "int") then return .int
       if name.endsWith "*" then
-        return .ptr (← readTy s idx j depth (name.dropEnd 1).toString)
+        return .ptr (← readType s idx j depth false (name.dropEnd 1).toString)
       if name.endsWith "]" then
         let base :: dims := name.splitOn "[" | s.reject j "missing array element type"
         let ptr := base.endsWith "(*)" || base.endsWith "(*const)"
         let leaf := if ptr then (base.dropEnd (if base.endsWith "(*)" then 3 else 8)).toString else base
         if dims.isEmpty || dims.length + ptr.toNat > depth then s.reject j "array type nesting limit"
-        let elem ← readTy s idx j depth leaf
-        -- Clang can give a heap array constructor an omitted bound. Its
-        -- dynamic count remains in the surrounding new-expression.
-        if !ptr && dims == ["]"] && kind j == "CXXConstructExpr" then
-          if let .record _ := elem then return .array elem 0
+        let elem ← readType s idx j depth false leaf
+        -- Only the immediate initializer of new[] can have an omitted
+        -- or zero outer extent. The allocation count is a separate Expr.
         let mut ty := elem
-        for dim in dims.reverse do
+        for (dim, axis) in dims.zipIdx.reverse do
           unless dim.endsWith "]" do s.reject j s!"unsupported type '{name}'"
-          let some n := (dim.dropEnd 1).toString.toNat? | s.reject j s!"unsupported type '{name}'"
-          if n == 0 && (ptr || dims.length > 1) then s.reject j "expected positive array extents"
+          let dynamic := newArray && !ptr && axis == 0
+          let len := (dim.dropEnd 1).toString
+          let some n := if dynamic && len.isEmpty then some 0 else len.toNat?
+            | s.reject j s!"unsupported type '{name}'"
+          if n == 0 && !dynamic then s.reject j "expected positive array extents"
           ty := .array ty n
         return if ptr then .ptr ty else ty
       if idx.records.contains name then return .record name
       s.reject j s!"unsupported type '{name}'"
+
+def readTy (s : Source) (idx : Index) (j : Json) (depth : Nat) (name : String) : Check Ty :=
+  readType s idx j depth false name
 
 /-- A repeated initializer is a tree of row fillers, independent of the
     numerical extents. At a scalar row the empty list requests zeroes. -/
@@ -320,14 +324,14 @@ def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
   let ty ← readTy s idx j 32 name
   return ⟨str j "id", ty, isRef⟩
 
-def info (s : Source) (idx : Index) (j : Json) : Check Info := do
+def info (s : Source) (idx : Index) (j : Json) (newArray : Bool := false) : Check Info := do
   let cat ← match str j "valueCategory" with
     | "lvalue" => pure Cat.lvalue
     | "prvalue" => pure Cat.prvalue
     | "xvalue" => pure Cat.xvalue
     | _ => s.reject j "expected an expression with a value category"
   let ty ← if kind j == "CXXNullPtrLiteralExpr" then pure (.ptr .void)
-    else readTy s idx j 32 (qual j)
+    else readType s idx j 32 newArray (qual j)
   return ⟨ty, cat, s.loc j⟩
 
 def callee (s : Source) (idx : Index) : Nat → Json → Check String

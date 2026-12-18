@@ -216,6 +216,21 @@ calls. `Memory.row_cleanup` locates the interrupted row between the
 later and earlier rows. [The failing example](examples/matrix_cleanup.cpp)
 tests the resulting order independently of the normal destructor path.
 
+## Which bound controls a dynamic array?
+
+For `new int[n][3]{{2}}`, Clang can describe the one explicit row
+as an array of extent one. Under N4861
+[[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new) the
+separately evaluated bound controls allocation. Theseus checks the
+row type and consumes the bound once, then builds the same row tree as
+for a [local matrix](examples/local_matrix.cpp). `defaultRows_steps`
+proves that plain scalar default initialization performs no additional
+stores between row setup and the completion instruction. A list or
+value initializer runs each row's initializer before ownership transfer.
+The kernel checks both [dynamic suffix initialization](Theseus/Examples.lean)
+and lifetime extension of a materialized scalar array. See D21 and D22
+in [the investigation log](DISAGREEMENTS.md).
+
 ## When is a nested object already zero?
 
 For [value-initialization](examples/zero_init.cpp), N4861

@@ -629,3 +629,43 @@ private def matrix (check : Memory → Value → Addr → Addr → Addr → Exce
     ub ((m.endRecord obj).deref (.ptr y)))
 
 end MemoryTests
+
+namespace MemoryTests
+
+private def rows (heap : Bool) (check : Memory → Value → Value → Addr → Addr → Except Fault α) :
+    Except Fault α := do
+  let (m, arr) ← base.enter.reserveArray (.array .int 3) 2 heap
+  let .loc a := arr | throw (.unsupported "expected outer array")
+  let (m, x, _) ← m.addRow a 0
+  let (m, y, _) ← m.addRow a 1
+  let (m, result) ← m.finishArray arr
+  check m arr result x y
+
+#guard expect true (rows false fun m arr result x y => do
+  return result == arr && m.actions == [("", arr)] && ub (m.leave.deref (.ptr x)) &&
+    ub (m.leave.deref (.ptr y)))
+#guard expect true (rows true fun m arr result x y => do
+  let m := m.leave
+  let .ptr a := result | throw (.unsupported "expected dynamic storage")
+  return m.actions == [] && (← m.deref result) == .loc x &&
+    (← m.deref (← m.offset result 1)) == .loc y && (← m.deletingArray result) == some arr &&
+    ub (m.deletingArray (.ptr x)) && ub (m.deletingArray (.ptr {a with index := 1})) &&
+    ub ((m.endRecord arr).deref result) && ub ((m.endRecord arr).deref (.ptr x)))
+#guard expect true (do
+  let (m, arr) ← base.reserveArray (.array .int 3) 0 true
+  let (m, ptr) ← m.finishArray arr
+  return ub (m.deref ptr) && (← m.deletingArray ptr) == some arr)
+#guard expect true (do
+  let (m, arr) ← base.reserveArray (.array .int 3) 250000 true
+  return m.blocks.size == 2 && m.actions == [("", arr)] && unsupported (m.finishArray arr))
+#guard expect true (do
+  let (m, arr) ← base.enter.materialize (.array .int 3) (.list [.num 7, .num 42])
+  let item ← m.deref (← m.offset (← m.address arr) 1)
+  let m ← m.promote item
+  let m := m.leave
+  let tail ← m.deref (← m.offset (← m.address arr) 2)
+  return (← m.load item) == .num 42 && (← m.load tail) == .num 0 && ub (m.leave.load item))
+#guard unsupported (base.materialize (.array .int 1) (.list [.num 1,.num 2]))
+#guard unsupported (base.materialize (.array leafTy 1) (.list []))
+
+end MemoryTests

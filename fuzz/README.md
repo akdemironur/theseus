@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 19 tests covering 21 named generators. Each
+The first Rust command runs 20 tests covering 22 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 21 macro-generated tests used by
+`check_shrinker`. The second runs the 22 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,128 generated programs and 20 fixed cases,
-for 1,148 defined cases and 4,592 native executions. It also checks 58 separate
+A clean default run checks 1,192 generated programs and 20 fixed cases,
+for 1,212 defined cases and 4,848 native executions. It also checks 65 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 71 ordinary Rust
-tests and 26 ignored tests, including the 21 macro checks above.
+and the explicitly invoked compiler reproductions. There are 74 ordinary Rust
+tests and 29 ignored tests, including the 22 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -86,6 +86,8 @@ tests and 26 ignored tests, including the 21 macro checks above.
 | `record_arrays` | 64 | Automatic and heap arrays, array decay and pointer identity, default and partial lists, construction and destruction order |
 | `array_diagnostics` | 5 fixed | Lean-only checks for expired elements, bounds violations and incorrect delete |
 | `member_array_lifetimes` | 64 | Scalar and class array fields, dependent initializers, copy, move, lifetime and throwing construction |
+| `standalone_arrays` | 64 | Automatic arrays, temporary references, variable and zero first bounds, default initialization and cleanup after exceptions |
+| `standalone_array_diagnostics` | 7 fixed | Lean-only checks for indeterminate cells, bounds, expired rows and invalid deletion |
 | `multidimensional_members` | 64 | Row identities, references, nested fillers, copy and move, construction order and failed cleanup across row boundaries |
 | `matrix_diagnostics` | 7 fixed | Lean-only row bounds, one-past subtraction, stale rows and indeterminate reads |
 | `default_member_initializers` | 64 | Earlier subobjects, inherited storage, references, suppressed side effects, array copies and failed initialization |
@@ -174,6 +176,14 @@ destroying the block's objects [stmt.jump], [except.handle]. The five
 `termination` tests check exit status 5 and
 the CLI's reason for calling `std::terminate` [except.terminate]. They never
 run a native executable.
+
+The [standalone array generator](tests/differential/local_arrays.rs)
+uses two to four rows and covers the special empty dynamic case separately.
+In the passing suite, a local constructor can throw in the first row and
+a heap constructor in the second. The two `gcc_row_cleanup` tests preserve
+the cross-row automatic failures and the destructor-count oracle. D21 in
+[the log](../DISAGREEMENTS.md) gives both replay indices. A separate
+temporary-array shape covers D22.
 
 For [recursive initialization](tests/differential/zero_init.rs), the
 passing run uses `-fno-lifetime-dse` only on GCC at `-O2`. This keeps the

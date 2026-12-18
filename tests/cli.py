@@ -13,6 +13,7 @@ EXAMPLES = {
     "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
+    "local_matrix": 42, "heap_matrix": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -80,6 +81,19 @@ def main():
     interrupted = check("tests/matrix_copy_throw.cpp", 0, "ok 42", "--trace")
     assert interrupted.stderr.count("rule copyClass\n") == 6
     assert interrupted.stderr.count("rule catchException\n") == 1
+    check("tests/standalone_early.cpp", 0, "ok 42")
+    check("tests/standalone_dtor.cpp", 0, "ok 42")
+    planes = check("tests/standalone_cube.cpp", 0, "ok 42", "--trace")
+    assert planes.stderr.count("rule listRows\n") == 1
+    assert planes.stderr.count("rule buildRow\n") == 6
+    assert planes.stderr.count("rule initRow\n") == 6
+    assert planes.stderr.count("rule free\n") == 1
+    local = check("tests/standalone_unwind.cpp", 0, "ok 3", "--trace")
+    heap = check("tests/standalone_heap_unwind.cpp", 0, "ok 42", "--trace")
+    for run, completed in [(local, 3), (heap, 4)]:
+        assert run.stderr.count("rule attachElement\n") == completed
+        assert run.stderr.count("rule catchException\n") == 1
+        assert "rule rowsDone\n" not in run.stderr
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -136,9 +150,46 @@ def main():
         (records + "int main(){C* p=nullptr;{M m{};p=&m.a[1][0];}return p->n;}",
          3, "outside its lifetime"),
         (records + "int main(){M m{};return m.a[0][2].n;}", 3, "out-of-bounds"),
-        ("int main(){int a[2][3]{};return a[1][2];}", 2, "standalone multidimensional local"),
-        ("int main(){int (*p)[3]=new int[2][3]();delete[] p;return 0;}",
-         2, "standalone multidimensional heap"),
+        ("int main(){int a[2][3]{};return a[1][2];}", 0, "ok 0"),
+        ("int main(){int (*p)[3]=new int[2][3]();int v=p[1][2];delete[] p;return v;}",
+         0, "ok 0"),
+        ("int main(){int a[2][3];a[1][2]=42;return a[1][2];}", 0, "ok 42"),
+        ("int main(){int a[][3]={18,1,2,21};return a[0][0]+a[0][1]+a[0][2]+a[1][0]+a[1][2];}",
+         0, "ok 42"),
+        ("int main(){const int (&a)[2][3]={{18,1},{2,21}};"
+         "return a[0][0]+a[0][1]+a[1][0]+a[1][1]+a[1][2];}", 0, "ok 42"),
+        ("int main(){int n=2;auto p=new int[n][3];p[1][2]=42;int v=p[1][2];"
+         "delete[] p;return v;}", 0, "ok 42"),
+        ("int main(){int n=4;auto p=new int[n][3]{{1},{2}};"
+         "int v=p[0][0]+p[0][1]+p[1][0]+p[3][2];delete[] p;return v+39;}", 0, "ok 42"),
+        ("int main(){auto p=new int[][2]{{42},{1}};int v=p[0][0]+p[1][1];"
+         "delete[] p;return v;}", 0, "ok 42"),
+        ("int main(){int n=0;auto p=new int[n][2]();delete[] p;return 42;}", 0, "ok 42"),
+        ("struct C{int n;C(){n+=21;}};struct O{C c;};"
+         "int main(){int n=2;auto p=new O[n][2]();int v=p[0][1].c.n+p[1][0].c.n;"
+         "delete[] p;return v;}", 0, "ok 42"),
+        ("int main(){int a[2][2]{{18,a[0][0]+1},{20,21}};return a[1][1];}",
+         2, "self-reference in local initializer"),
+        ("int main(){int a[2][2];a[1][1]=1;return a[0][1];}", 3, "indeterminate"),
+        ("int main(){int a[2][2]{};return a[0][2];}", 3, "out-of-bounds"),
+        ("int main(){int a[2][2]{};return a[1]-(a[0]+2);}", 3, "across objects"),
+        ("int main(){int (*p)[2]=nullptr;{int a[2][2]{};p=a;}return p[1][1];}",
+         3, "outside its lifetime"),
+        ("int main(){int n=2;auto p=new int[n][2];return p[1][1];}", 3, "indeterminate"),
+        ("struct C{int n;};int main(){int n=2;auto p=new C[n][2];return p[1][1].n;}",
+         3, "indeterminate"),
+        ("int main(){int n=0;auto p=new int[n][2]{};return p[0][0];}", 3, "out-of-bounds"),
+        ("int main(){int n=2;auto p=new int[n][2]{};return p[2][0];}", 3, "out-of-bounds"),
+        ("int main(){int n=2;auto p=new int[n][2]{};int* q=p[1];delete[] p;return q[0];}",
+         3, "outside its lifetime"),
+        ("struct C{int n=42;};int main(){int n=2;auto p=new C[n][2];C* q=&p[0][0];"
+         "delete[] p;return q->n;}", 3, "outside its lifetime"),
+        ("int main(){int n=2;auto p=new int[n][2]{};delete[] (p+1);return 0;}",
+         3, "delete of interior pointer"),
+        ("int main(){int n=2;auto p=new int[n][2]{};delete[] &p[0][0];return 0;}",
+         3, "mismatched or invalid delete"),
+        ("int main(){int n=2;auto p=new int[n][2]{};delete[] p;delete[] p;return 0;}",
+         3, "outside its lifetime"),
         # O() first zero-initializes the owner. O{} instead aggregate-initializes
         # its elements, whose user-provided constructors leave n indeterminate.
         (aggregate + "int main(){O o=O();return o.r[1].n+42;}", 0, "ok 42"),
@@ -246,7 +297,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 28 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 33 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

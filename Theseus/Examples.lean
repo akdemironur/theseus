@@ -290,4 +290,39 @@ set_option maxRecDepth 16384 in
 theorem matrix42 : OutcomeOf matrix (.normal 42) :=
   initial_sound (fuel := 160) (by decide +kernel)
 
+/-- A runtime first bound of three overrides the one explicit row.
+    The last row comes from the repeated zero initializer. -/
+def heapMatrix : Program :=
+  let row := {locInfo with ty := Ty.array .int 2}
+  let whole := {intInfo with ty := Ty.array row.ty 1}
+  let ptr := {intInfo with ty := Ty.ptr row.ty}
+  let p := Expr.cast ptr "LValueToRValue" (.var {ptr with cat := .lvalue} "p")
+  let get := fun (j : Int) =>
+    Expr.cast intInfo "LValueToRValue" (.arrayAt locInfo (.binary row "[]" p (literal j)) (literal 1))
+  let list := Expr.recordArray whole [.initList row [literal 1, literal 42]] (some (.initList row []))
+  programWith [
+    .decl ⟨"n", .int, false⟩ (literal 3),
+    .decl ⟨"p", ptr.ty, false⟩ (.newObj ptr (some (read "n")) (some list)),
+    .decl ⟨"sum", .int, false⟩ (add (get 0) (get 2)),
+    .eval (.deleteObj {intInfo with ty := .void} true p),
+    .ret (some (read "sum"))]
+
+set_option maxRecDepth 16384 in
+theorem heapMatrix42 : OutcomeOf heapMatrix (.normal 42) :=
+  initial_sound (fuel := 160) (by decide +kernel)
+
+/-- Materialization produces two distinct scalar cells, and direct
+    reference binding keeps both alive beyond the initializer scope. -/
+def arrayTemporary : Program :=
+  let arr := {locInfo with ty := Ty.array .int 2}
+  let tmp := Expr.cast arr "MaterializeTemporaryExpr"
+    (.initList {arr with cat := .prvalue} [literal 0, literal 42])
+  programWith [
+    .decl ⟨"a", arr.ty, true⟩ (.cast arr "ExtendTemporary" tmp),
+    .ret (some (.cast intInfo "LValueToRValue" (.arrayAt locInfo (.var arr "a") (literal 1))))]
+
+set_option maxRecDepth 16384 in
+theorem arrayTemporary42 : OutcomeOf arrayTemporary (.normal 42) :=
+  initial_sound (fuel := 48) (by decide +kernel)
+
 end Theseus.Examples

@@ -218,7 +218,12 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.arrayNext i (.loc dst) 0 [] none :: .drop :: k) vs m)
   | aggregate : Step p mode (.live (.aggregate i xs :: k) vs m) (aggregateObject p i xs k vs m)
   | startArray : Step p mode (.live (.startArray i dyn xs fill :: k) vs m)
-      (Theseus.startArray i dyn xs fill k vs m)
+      (Theseus.startArray p i dyn xs fill k vs m)
+  | defaultRows : Step p mode (.live (.startRows i a n none :: k) vs m)
+      (.live (.buildRows i a 0 n :: .arrayNext i (.loc a) 0 [] none :: k) vs m)
+  | listRows : Step p mode (.live (.startRows i a n (some (xs, fill)) :: k) vs m)
+      (.live (.buildRows i a 0 n :: .rowNext i a 0 n xs fill ::
+        .arrayNext i (.loc a) 0 [] none :: k) vs m)
   | arrayDone : Step p mode (.live (.arrayNext i arr 0 xs fill :: k) vs m)
       (finishArray i arr k vs m)
   | arrayItem : Step p mode (.live (.arrayNext i arr (n+1) (e :: es) fill :: k) vs m)
@@ -290,6 +295,14 @@ theorem buildRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs 
     all_goals
       simp only [buildRow, ha, Bind.bind, Except.bind]
       exact ih
+
+/-- Default initialization allocates the rows, performs no scalar stores,
+    and leaves completion of the owning array as the next instruction. -/
+theorem defaultRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
+    (h : BuiltRows a 0 n m out) :
+    Steps p mode (n+2) (.live (.startRows i a n none :: k) vs m)
+      (.live (.arrayNext i (.loc a) 0 [] none :: k) vs out) :=
+  .cons .defaultRows (buildRows_steps p mode i _ vs h)
 
 /-- Elementwise scalar copy on memory alone. Each read observes the state
     left by the previous element. No control stack or execution fuel occurs

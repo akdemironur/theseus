@@ -196,6 +196,17 @@ Only the backing array owns its elements and runs their destructors.
 See the [layout decision](../DESIGN.md#where-does-a-row-end) and
 [pointer regressions](../tests/matrix_pointers.cpp).
 
+An automatic matrix keeps its owner in the lexical cleanup stack. A
+dynamic one has the same protection during construction. Once all rows
+succeed, the outer allocation transfers to dynamic storage, preserving
+each existing row and element location. Only a matching `delete[]` of
+the original allocation can release it. A zero runtime bound creates
+a deletable pointer with no accessible rows. The ordinary successful
+allocation model excludes allocation failure and a bound smaller than
+the explicit prefix. See N4861
+[[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new) and
+[[expr.delete]](https://timsong-cpp.github.io/cppwp/n4861/expr.delete).
+
 ## Which object survives a rethrow?
 
 N4861 [`[except.throw]`/3–4](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3)
@@ -225,7 +236,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 142 concrete cases and prints the axioms of these theorems.
+The latter checks 149 concrete cases and prints the axioms of these theorems.
 
 | Theorem | Guarantee |
 | --- | --- |

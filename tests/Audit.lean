@@ -91,3 +91,6 @@ open Theseus
 #print axioms buildRows_steps
 #print axioms Examples.matrix42
 #print axioms Examples.failedMatrix42
+#print axioms defaultRows_steps
+#print axioms Examples.heapMatrix42
+#print axioms Examples.arrayTemporary42

@@ -251,10 +251,16 @@ def endException (m : Memory) (obj : Value) : Memory :=
     | _ => m
   | _ => m
 
-/-- Materialize a scalar prvalue without introducing a name. -/
+/-- A scalar temporary occupies one cell. A braced array temporary needs
+    the declared extent and the same implicit suffix as a named array. -/
 def materialize (m : Memory) (ty : Ty) (val : Value) : Except Fault (Memory × Value) := do
   let s :: rest := m.scopes | throw (.unsupported "temporary outside scope")
-  let (m', a) ← m.reserve .auto 1 [val] .uninit (some ty)
+  let (m', a) ← match ty, val with
+    | .array (.array ..) _, _ | .array (.record _) _, _ =>
+      throw (.unsupported "expected a constructed array object")
+    | .array t n, .list xs => m.reserve .auto n xs (zero t) (some t)
+    | .array .., _ => throw (.unsupported "expected a scalar array initializer")
+    | _, _ => m.reserve .auto 1 [val] .uninit (some ty)
   return ({ m' with scopes := { s with owned := a.block :: s.owned } :: rest }, .loc a)
 
 /-- Follow the owner path rather than reference bindings. The byte offset is
@@ -371,13 +377,18 @@ theorem relative_self (m : Memory) (a : Addr) :
 
 /-- Reserve an array without allocating a list proportional to its bound.
     Even before completion, the owner knows the exact prefix to unwind. -/
-def reserveArray (m : Memory) (ty : Ty) (size : Nat) (dynamic : Bool) :
-    Except Fault (Memory × Value) := do
-  let .record _ := ty | throw (.unsupported "expected a record element type")
+def reserveArray (m : Memory) (ty : Ty) (size : Nat) (dynamic : Bool)
+    (records : List Record := []) : Except Fault (Memory × Value) := do
+  let stride ← match ty with
+    | .record _ => pure 0  -- The first element supplies its own complete size.
+    | .array .. => do
+      let row ← layout records (records.length + 1) [⟨"row", ty, false⟩]
+      pure row.size
+    | _ => throw (.unsupported "expected a class or array element type")
   let s :: rest := m.scopes | throw (.unsupported "array outside scope")
   let (m', a) ← m.reserve (.buildingArray dynamic) size [] .uninit (some ty)
   let b ← m'.live a
-  let arrayBlock := { b with elements := some #[], destructor := some "" }
+  let arrayBlock := { b with elements := some #[], destructor := some "", recordBytes := stride }
   let s' := { s with owned := a.block :: s.owned, exits := ("", .loc a) :: s.exits }
   return ({ blocks := m'.blocks.setIfInBounds a.block (some arrayBlock), scopes := s' :: rest }, .loc a)
 

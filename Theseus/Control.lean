@@ -78,6 +78,7 @@ inductive Instr where
   | copyBegin (i : Info) (p : Param) (ctor : Option String)
   | copyNext (i : Info) (dst : Addr) (src : Value) (index remaining : Nat) (ctor : Option String)
   | aggregate (i : Info) (args : List Expr)
+  | startRows (i : Info) (a : Addr) (n : Nat) (init : Option (List Expr × Option Expr))
   | startArray (i : Info) (dynamic : Bool) (items : List Expr) (fill : Option Expr)
   | arrayNext (i : Info) (arr : Value) (remaining : Nat) (items : List Expr) (fill : Option Expr)
   | attachElement (i : Info) (arr : Value)
@@ -142,7 +143,7 @@ def pop : Stack → Checked (Value × Stack)
 def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   if x.isRef then return ← m.bind x.id true v
   match x.ty with
-  | .array (.record _) _ => m.bind x.id true v
+  | .array (.record _) _ | .array (.array ..) _ => m.bind x.id true v
   | .array t size =>
     let .list vs := v | throw (.unsupported "expected array initializer")
     m.array x.id size vs (zero t) (some t)
@@ -307,6 +308,7 @@ def declareOuter (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : S
 def declareCode (p : Param) (e : Expr) : Code :=
   match e, p.ty, p.isRef with
   | .cast i "ExtendTemporary" x, _, true
+  | .cleanup i x, .array (.array ..) _, false
   | .cleanup i x, .array (.record _) _, false
   | .cleanup i x, .record _, false => [.eval x, .promote i, .bindOuter i p, .leave]
   | .cleanup i x, _, _ => [.eval x, .bindOuter i p, .leave]
@@ -384,8 +386,11 @@ def convertBase (i : Info) (path : List (String × Bool)) (k : Code)
 
 def newCode (i : Info) (size init : Option Expr) : Code :=
   match i.ty, size, init with
+  | .ptr (.array ..), some n, some (.recordArray ai xs fill)
   | .ptr (.record _), some n, some (.recordArray ai xs fill) =>
     [.eval n, .startArray ai true xs fill]
+  | .ptr row@(.array ..), some n, none =>
+    [.eval n, .startArray {i with ty := .array row 0} true [] none]
   | .ptr (.record _), none, some init => [.eval init, .heapObject i]
   | _, _, _ =>
     (size.toList.map Instr.eval) ++ (init.toList.map Instr.eval) ++
@@ -581,14 +586,23 @@ def copyClass (i : Info) (dst : Addr) (src : Value) (index : Nat) (ctor : String
 
 /-- Reserve one array identity and evaluate each initializer separately. No
     code or storage proportional to a dynamic bound is built in this step. -/
-def startArray (i : Info) (dynamic : Bool) (xs : List Expr) (fill : Option Expr)
+def startArray (p : Program) (i : Info) (dynamic : Bool) (xs : List Expr) (fill : Option Expr)
     (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let .array ty n := i.ty | throw (.unsupported "expected an array type")
     let (size, rest) ← if dynamic then pop vs else pure (.num n, vs)
     let .num length := size | throw (.unsupported "expected an array bound")
     if length < xs.length then throw (.unsupported "throwing array allocation")
-    let (m, arr) ← m.reserveArray ty length.toNat dynamic
+    let (m, arr) ← m.reserveArray ty length.toNat dynamic p.records
+    if let .array .. := ty then
+      let .loc a := arr | throw (.unsupported "missing array destination")
+      -- The empty, filler-free form is scalar default initialization.
+      -- Even an empty braced list carries the value-initializing row filler.
+      let init ← if xs.isEmpty && fill.isNone then do
+        if let .record _ := ty.arrayShape.1 then throw (.unsupported "missing class initializer")
+        pure none
+      else pure (some (xs, fill))
+      return .live (.startRows i a length.toNat init :: k) rest m
     return .live (.arrayNext i arr length.toNat xs fill :: k) rest m
 
 def finishArray (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=

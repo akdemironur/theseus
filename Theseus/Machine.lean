@@ -162,7 +162,12 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .copyNext i dst src j (n+1) (some ctor) =>
     ("copyClass", copyClass i dst src j ctor (.copyNext i dst src (j+1) n (some ctor) :: k) vs m)
   | .aggregate i xs => ("aggregate", aggregateObject p i xs k vs m)
-  | .startArray i dyn xs fill => ("startArray", startArray i dyn xs fill k vs m)
+  | .startArray i dyn xs fill => ("startArray", startArray p i dyn xs fill k vs m)
+  | .startRows i a n none =>
+    ("defaultRows", .live (.buildRows i a 0 n :: .arrayNext i (.loc a) 0 [] none :: k) vs m)
+  | .startRows i a n (some (xs, fill)) =>
+    ("listRows", .live (.buildRows i a 0 n :: .rowNext i a 0 n xs fill ::
+      .arrayNext i (.loc a) 0 [] none :: k) vs m)
   | .arrayNext i arr 0 _ _ => ("arrayDone", finishArray i arr k vs m)
   | .arrayNext i arr (n+1) (e :: es) fill =>
     ("arrayItem", .live (.eval e :: .attachElement i arr :: .arrayNext i arr n es fill :: k) vs m)
@@ -261,6 +266,7 @@ private theorem dispatch_sound :
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case startRows i a n init => rcases init with _ | ⟨xs, fill⟩ <;> constructor!
   case buildRows i a j n => cases n <;> constructor!
   case rowNext i a j n xs fill => cases n <;> constructor!
   case copyRows i dst src j n ctor => cases n <;> constructor!

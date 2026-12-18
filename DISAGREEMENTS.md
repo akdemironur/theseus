@@ -592,3 +592,81 @@ of the random sequence.
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_zero_lifetime -- --ignored --nocapture --test-threads=1
 EPHYRA_REPLAY=20261218:43 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential recursive_zero_initialization -- --exact --nocapture
 ```
+
+## D21 · GCC repeats destruction of a completed local row
+
+[Reduced source](tests/standalone_unwind.cpp) for the C++20 flags and
+versions above, found by a fixed size sweep and reproduced with Ephyra
+seed 20261218 in `gcc_row_cleanup_campaign`.
+
+```cpp
+struct X {
+    int* p;
+    X(int& n, bool fail) : p(&n) { if (fail) throw 1; }
+    ~X() { ++*p; }
+};
+int main() {
+    int n = 0;
+    try {
+        X a[2][2]{{{n, false}, {n, false}}, {{n, false}, {n, true}}};
+    } catch (...) { return n; }
+    return 99;
+}
+```
+
+Theseus and Clang returned 3. GCC 15.2 returned 5 at both optimization
+levels. Three elements completed. The interrupted row contributes one
+destructor, then the earlier row contributes two. The failing element's
+destructor never starts. See N4861
+[[dcl.init.aggr]/6–8](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.aggr#6)
+and [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2).
+
+The generated explicit throw at iteration 2 shrank from
+`(10,12,8,false)` to `(10,0,0,false)`. The omitted element's default
+constructor at iteration 19 gave `(11,0,0,false)`. Both traces start
+with constructor events and append completed destructors in reverse.
+Theseus and Clang returned 240 and 67 respectively. GCC at `-O0`
+returned 238 and 180, exactly the results of appending 2 then 1 a
+second time. The GCC `-O2` binaries for those traces ended with signal 11.
+The compact counter above avoids the trace calculation. A separate
+two-row, one-column reduction using a global counter also gave two
+destructions instead of one on GCC. The GIMPLE dump has cleanup for
+the first row as well as cleanup for the completed outer prefix.
+
+This appears to be a GCC exception cleanup defect. Other releases
+remain untested. The ordinary generator tests automatic failures in the
+first row and heap failures in the second. The CLI regression and both
+strict checks retain the cross-row automatic case and the original
+expected results. The strict generator preserves the discovery domain
+of 14 shapes. Reproduce with
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_row_cleanup -- --ignored --nocapture --test-threads=1
+EPHYRA_REPLAY=20261218:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_row_cleanup_campaign -- --ignored --exact --nocapture
+EPHYRA_REPLAY=20261218:19 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_row_cleanup_campaign -- --ignored --exact --nocapture
+```
+
+## D22 · Materialization packed an array into one cell
+
+A hand-written reference-binding probe, independent of the random seed,
+reduced to
+
+```cpp
+int main() { const int (&a)[2] = {0, 42}; return a[1]; }
+```
+
+Both compilers returned 42 at both levels. Theseus reported an out-of-bounds
+access. A second probe, `using A=int[3]; const int& r=A{42,1,2}[0];`,
+returned a list from the first cell and failed the integer result check.
+Clang's tree already retained the array extent and the lifetime-extending
+declaration. The error was in the Lean storage operation.
+
+Under N4861 [[dcl.init.list]](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list),
+[[conv.rval]](https://timsong-cpp.github.io/cppwp/n4861/conv.rval) and
+[[class.temporary]/6](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6),
+the reference keeps the complete temporary array alive. A failing frontend
+regression preceded the fix. Materialization now reserves one cell per
+element with a typed zero for omitted slots. Both reductions yield 42.
+`Examples.arrayTemporary42` checks the first result in the kernel and
+shape 14 of `standalone_arrays` varies both forms. No question remains
+for these scalar temporaries.

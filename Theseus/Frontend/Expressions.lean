@@ -151,12 +151,12 @@ private def directConstruction : Expr → Bool
   | .cond ⟨.record _, .prvalue, _⟩ _ a b => directConstruction a && directConstruction b
   | _ => false
 
-def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
-  | 0, j => s.reject j "expression nesting limit"
-  | depth + 1, j => do
+private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Check Expr
+  | 0, _, j => s.reject j "expression nesting limit"
+  | depth + 1, newArray, j => do
     unless (field j "fpoptions").isNull do s.reject j "nondefault floating-point options"
-    let i ← info s idx j
-    let sub := exprAt s idx depth
+    let i ← info s idx j newArray
+    let sub := readExpr s idx depth false
     match kind j, children j with
     | "IntegerLiteral", [] =>
       let some n := (str j "value").toInt? | s.reject j "invalid integer literal"
@@ -244,7 +244,6 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       return .construct i (← constructorName s idx i j) (← args.mapM sub)
     | "ExprWithCleanups", [x] => return .cleanup i (← sub x)
     | "MaterializeTemporaryExpr", [x] =>
-      if let .array (.array ..) _ := i.ty then s.reject j "standalone multidimensional array temporary"
       let duration := str j "storageDuration"
       let owner := str (field j "extendingDecl") "id"
       unless duration == "full expression" ||
@@ -305,34 +304,45 @@ def exprAt (s : Source) (idx : Index) : Nat → Json → Check Expr
       return .lit i 0
     | "CXXNewExpr", xs =>
       if flag j "isPlacement" then s.reject j "placement new"
-      if let .ptr (.array ..) := i.ty then s.reject j "standalone multidimensional heap array"
-      if let .ptr (.record _) := i.ty then
-        if flag j "isArray" then
-          let [size, init] := xs | s.reject j "expected a class array initializer"
-          let elems ← sub init
-          let .recordArray .. := elems | s.reject j "expected an array of class objects"
-          return .newObj i (some (← sub size)) (some elems)
+      let .ptr base := i.ty | s.reject j "expected a pointer result"
+      if flag j "isArray" then
+        let size :: rest := xs | s.reject j "missing new[] size"
+        let bound ← sub size
+        -- For a runtime bound Clang types the initializer using the
+        -- explicit prefix length or an empty first extent. Only the
+        -- pointee type determines the shape of each allocated row.
+        let init ← match rest with
+          | [] => do
+            if let .record _ := base.arrayShape.1 then s.reject j "missing class array initializer"
+            pure none
+          | [x] => do
+            let e ← readExpr s idx depth true x
+            let .array item _ := e.info.ty | s.reject x "expected an array initializer"
+            unless item == base do s.reject x "new[] initializer element type mismatch"
+            match base, e with
+            | .record .., .recordArray .. | .array .., .recordArray .. => pure (some e)
+            | .record .., _ | .array .., _ => s.reject x "expected class or row initializers"
+            | _, .initList .. => pure (some e)
+            | _, _ => s.reject x "expected scalar array initializers"
+          | _ => s.reject j "unsupported new[] initializer"
+        return .newObj i (some bound) init
+      if let .record _ := base then
         let [init] := xs | s.reject j "expected a record initializer"
         let e ← sub init
         unless directConstruction e do s.reject j "expected direct record construction"
         return .newObj i none (some e)
-      let (size, rest) ← if flag j "isArray" then do
-          let n :: rest := xs | s.reject j "missing new[] size"
-          pure (some (← sub n), rest)
-        else pure (none, xs)
-      let init ← match rest with
+      let init ← match xs with
         | [] => pure none
-        | [x] => do
-          if size.isSome && kind x == "ImplicitValueInitExpr" && (qual x).endsWith "[]" then
-            let .ptr base := i.ty | s.reject j "expected a pointer result"
-            pure (some (.initList {i with ty := .array base 0} []))
-          else pure (some (← sub x))
+        | [x] => pure (some (← sub x))
         | _ => s.reject j "unsupported new initializer"
-      return .newObj i size init
+      return .newObj i none init
     | "CXXDeleteExpr", [x] =>
       let obj ← sub x
       return .deleteObj i (flag j "isArray") obj
     | _, _ => s.reject j "unsupported expression"
+
+def exprAt (s : Source) (idx : Index) (depth : Nat) (j : Json) : Check Expr :=
+  readExpr s idx depth false j
 
 /-- Clang can omit ExprWithCleanups for trivially destructible class objects.
     Their storage still expires at the end of the *enclosing* full-expression.

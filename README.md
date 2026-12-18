@@ -54,7 +54,8 @@ The default input is one translation unit with parameterless `int main()`.
 Clang writes a temporary precompiled interface for type checking.
 Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, classes, temporaries, copy and move constructors, RAII, record
-arrays, [array-valued members](examples/member_array.cpp),
+arrays, [local matrices](examples/local_matrix.cpp),
+[dynamic rows](examples/heap_matrix.cpp), [array-valued members](examples/member_array.cpp),
 [row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp), exceptions,
 repeated and virtual bases, and virtual dispatch.
 The subset also includes [floating arithmetic](docs/Float.md), selected
@@ -91,18 +92,22 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz
 [Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
 the allowed sets and the separate **strict compiler checks**. They cover
-GCC prefix increments, GCC lifetime optimization and Clang module linkage.
+GCC prefix increments, lifetime optimization and duplicate row cleanup,
+plus Clang module linkage.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all five checks with
+and a fixed reproducer keep the original flags. Run all seven checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime clang_module_linkage --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage --ignored --nocapture --test-threads=1
 ```
 
 The passing suite lists these checks as ignored. Strict tests keep the
 language-required results. The GCC lifetime campaign can agree by chance
 depending on stack contents. The fixed reproducer is repeatable here.
+The row cleanup campaign can expose an abnormal exit in GCC's optimized
+binary. The [minimal example](tests/standalone_unwind.cpp) isolates the
+same extra destructor calls with a simple counter.
 
 ## What the proofs establish
 

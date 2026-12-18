@@ -109,6 +109,26 @@ private def matrixRefs := "struct M{int a[2][3];};int (&first(M& m))[3]{return m
   "int main(){M m{};int(&row)[3]=m.a[1];auto &b=m.a;const int(&c)[3]=m.a[1];" ++
   "int(*p)[3]=&row;int(*&ref)[3]=p;at(row)=40;first(m)[0]=2;return read(b)+c[0]+ref[-1][0];}"
 
+private def standaloneSource := "struct E{int n;E():n(7){}};int main(){int n=3;int a[2][3];" ++
+  "auto p=new int[n][3];auto q=new int[n][3]();auto r=new int[n][3]{{2}};auto s=new E[n][3];" ++
+  "a[1][2]=13;p[2][1]=20;int v=a[1][2]+p[2][1]+q[2][0]+r[0][0]+r[2][1]+s[1][0].n;" ++
+  "delete[] s;delete[] r;delete[] q;delete[] p;return v;}"
+
+private def standalonePlans : IO Unit := do
+  let p ← IO.ofExcept (← read standaloneSource)
+  let _ :: .seq [.decl a (.recordArray ai [] none)] ::
+      .seq [.decl _ (.newObj ptr (some _) none)] ::
+      .seq [.decl _ (.newObj _ (some _) (some (.recordArray blank [] (some (.initList _ [])))))] ::
+      .seq [.decl _ (.newObj _ (some _) (some (.recordArray partialRows
+        [.initList _ [.lit _ 2]] (some (.initList _ [])))))] ::
+      .seq [.decl _ (.cleanup _ (.newObj _ (some _) (some (.recordArray _ []
+        (some (.recordArray row [] (some (.construct leaf _ []))))))))] :: _ ← body p
+    | throw (IO.userError "missing local or heap matrix initializer")
+  let ints := Ty.array .int 3
+  expect (a.ty == .array ints 2 && ai.ty == a.ty && ptr.ty == .ptr ints &&
+    blank.ty == .array ints 0 && partialRows.ty == .array ints 1 &&
+    leaf.ty == .record "E" && row.ty == .array leaf.ty 3) "lost static row type or dynamic array bound"
+
 private def matrixPlans : IO Unit := do
   let p ← IO.ofExcept (← read matrixSource)
   let some ctor := p.funcs.find? (·.name == "_ZN1MC1Ev") | throw (IO.userError "missing matrix constructor")
@@ -336,11 +356,38 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def indeterminateCases := [
+  "int main(){int a[2][3];a[1][0]=42;return a[0][0];}",
+  "int main(){int n=2;auto a=new int[n][3];a[0][0]=42;return a[1][0];}",
+  "struct C{int n;};int main(){int n=2;auto a=new C[n][3];return a[1][0].n;}",
   "struct A{int a[3];};int main(){A x;x.a[0]=1;return x.a[1];}",
   "struct A{int a[2][3];};int main(){A x;x.a[0][0]=1;return x.a[1][0];}",
   "struct Q{int n;};struct O{Q q;};int main(){O o;return o.q.n;}",
   "struct T{int n;};struct R{int y;R(){T t;y=t.n;}};struct O{R r;};int main(){O x=O();return x.r.y;}",
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
+
+private def standaloneCases : List (String × Int) := [
+  ("int main(){const int(&a)[2]={0,42};return a[1];}", 42),
+  ("int main(){using A=int[3];const int& r=A{42,1,2}[0];return r;}", 42),
+  (standaloneSource, 42),
+  ("int main(){int n=0;int a[2][2]{{++n,++n},{++n,++n}};return a[1][1]*10+a[0][1];}", 42),
+  ("int main(){int n=2;auto p=new int[n++][3]{{n},{39}};int v=p[0][0]+p[1][0];delete[] p;return v;}", 42),
+  ("int main(){auto p=new int[][2]{{42},{1}};int v=p[0][0]+p[1][1];delete[] p;return v;}", 42),
+  ("int main(){int n=2;auto p=new int[n][2][3]();int v=p[1][1][1];delete[] p;return 42+v;}", 42),
+  ("int main(){int n=0;auto p=new int[n][3]{};delete[] p;auto q=new int[0][2]{};delete[] q;return 42;}", 42),
+  ("struct C{int n;C(){n+=21;}};struct O{C c;};int main(){int n=2;auto p=new O[n][2]();" ++
+    "int v=p[0][1].c.n+p[1][0].c.n;delete[] p;return v;}", 42),
+  ("int main(){const int (&a)[2][3]={{18,1},{2,21}};return a[0][0]+a[0][1]+a[1][0]+a[1][1]+a[1][2];}", 42),
+  ("struct E{int& n;int d;E(int& n,int d):n(n),d(d){}~E(){n=10*n+d;}};" ++
+    "int main(){int n=0;{const E(&a)[2][2]={{{n,1},{n,2}},{{n,3},{n,4}}};" ++
+    "if(n!=0)return 1;}return n==4321?42:2;}", 42),
+  ("int main(){using A=int[2][3];const int(&r)[3]=A{{1},{42}}[1];return r[0];}", 42),
+  ("struct E{int n;E(int n):n(n){}~E(){}};int at(const E(&r)[2][2]){return r[1][1].n;}" ++
+    "int main(){return at({{1,2},{3,42}});}", 42),
+  ("int main(){int a[2][3][4]{};int(*p)[3][4]=a;int(*q)[4]=p[1];q[2][3]=42;return a[1][2][3];}", 42),
+  ("int main(){int* p[2][3]{};int n=42;p[0][1]=&n;int*(*q)[3]=p;return *q[0][1]+bool(q[1][1]);}", 42),
+  ("struct E{int d;int* n;E():d(0),n(nullptr){}~E(){if(n)*n=10**n+d;}};" ++
+    "int main(){int n=0;auto p=new E[2][2];for(int j=0;j<4;++j){E& e=p[j/2][j%2];" ++
+    "e.d=j+1;e.n=&n;}delete[] p;return n==4321?42:1;}", 42)]
 
 private def matrixCases : List (String × Int) := [
   (matrixSource, 4),
@@ -452,7 +499,7 @@ private def exceptionSpecs : IO Unit := do
 
 private def objects : IO Unit := do
   for (src, expected) in pointerQualifierCases ++ objectCases ++ extendedCases ++ baseCases ++
-      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases do
+      languageCases ++ memberArrayCases ++ zeroCases ++ matrixCases ++ standaloneCases do
     let out ← probe src
     let .normal n := out | throw (IO.userError s!"object probe: {repr out} in {src}")
     expect (n == expected) s!"object probe yielded {n}, expected {expected} in {src}"
@@ -505,8 +552,8 @@ private def failures := [
   ("#define F(x) x.f()\nstruct B{virtual int f(){return 1;}};int g(B& b){return F(b);}int main(){}",
     "macro in virtual call"),
   ("struct A{int x;}; int f(A a){return a.x;} int main(){}", "record parameter by value"),
-  ("int main(){int a[2][3]{};return a[1][2];}", "standalone multidimensional local array"),
-  ("int main(){int(*p)[3]=new int[2][3]{};delete[] p;}", "standalone multidimensional heap array"),
+  ("int main(){int a[2][3]{{42},{a[0][0]}};return a[1][0];}", "self-reference in local initializer"),
+  ("int main(){using A=int[][3];return 0;}", "unsupported type 'int[][3]'"),
   ("struct M{int a[2][3];};int main(){M m{};const int(*p)[3]=m.a;return reinterpret_cast<long>(p);}",
     "integer token for pointer to const"),
   ("struct L{L()=delete;};struct O{L a;O()=default;};int main(){O o{};}", "Clang rejected input"),
@@ -534,6 +581,7 @@ def main : IO Unit := do
   arrayFields
   memberArrayCopy
   matrixPlans
+  standalonePlans
   zeroPlans
   specialization
   floating
@@ -546,5 +594,5 @@ def main : IO Unit := do
     expect (err.contains msg && err.contains "input unit.cpp:") s!"expected {msg}, got {err}"
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
-    indeterminateCases.length + 1
-  IO.println s!"frontend: 17 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+    standaloneCases.length + indeterminateCases.length + 1
+  IO.println s!"frontend: 18 translation checks, 1 low-fuel check, 5 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

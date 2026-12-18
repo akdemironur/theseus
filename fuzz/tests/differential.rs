@@ -1349,3 +1349,48 @@ program_property!(
 fn matrix_diagnostics() {
     check_ub_sources(matrices::invalid());
 }
+
+#[path = "differential/local_arrays.rs"]
+mod local_arrays;
+
+program_property!(
+    local_array_domain,
+    local_array_inputs,
+    local_array_generator,
+    standalone_arrays,
+    local_arrays::SHAPES,
+    local_arrays::local_array,
+    "standalone array"
+);
+
+#[test]
+fn standalone_array_diagnostics() {
+    check_ub_sources(local_arrays::invalid());
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 local array unwind reproducer, see D21"]
+fn gcc_row_cleanup_minimal() {
+    Runner::new().compare(
+        "local array destructor count",
+        include_str!("../../tests/standalone_unwind.cpp"),
+        &[3],
+    );
+}
+
+#[test]
+#[ignore = "strict GCC 15.2 local array construction across rows, see D21"]
+fn gcc_row_cleanup_campaign() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("gcc_row_cleanup_campaign", 64),
+        inputs(14), // Preserve the discovery corpus before the temporary-array extension.
+        |(kind, a, k, heap)| {
+            let (source, expected) = match (kind, heap) {
+                (10 | 11, false) => local_arrays::strict_unwind(kind, a, k),
+                _ => local_arrays::local_array(kind, a, k, heap),
+            };
+            runner.compare(&format!("standalone array {kind}"), &source, &[expected]);
+        },
+    ));
+}
