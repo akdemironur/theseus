@@ -1959,6 +1959,36 @@ fn class_member_diagnostics() {
     check_ub_sources(class_member_placement::invalid());
 }
 
+#[test]
+#[ignore = "strict local cleanup after a temporary destructor throws, see D65"]
+fn local_temporary_throw() {
+    Runner::new().compare_all(
+        "local cleanup after a temporary destructor throws",
+        include_str!("../../tests/local_temporary_throw.cpp"),
+        &[1],
+    );
+}
+
+#[test]
+#[ignore = "strict member cleanup after a temporary destructor throws, see D65"]
+fn member_temporary_throw() {
+    Runner::new().compare_all(
+        "member cleanup after a temporary destructor throws",
+        include_str!("../../tests/member_temporary_throw.cpp"),
+        &[1],
+    );
+}
+
+#[test]
+#[ignore = "strict replacement cleanup after a temporary destructor throws, see D65"]
+fn replacement_temporary_throw() {
+    Runner::new().compare_all(
+        "replacement cleanup after a temporary destructor throws",
+        include_str!("../../tests/replacement_temporary_throw.cpp"),
+        &[23],
+    );
+}
+
 #[path = "differential/class_exceptions.rs"]
 mod class_exceptions;
 

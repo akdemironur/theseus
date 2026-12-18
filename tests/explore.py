@@ -39,6 +39,8 @@ def main():
     report("examples/class_member_replacement.cpp", {42})
     report("examples/deleted_default.cpp", {42})
     report("tests/class_member_throw.cpp", {42})
+    for context, expected in [("local", 1), ("member", 1), ("replacement", 23)]:
+        report(f"tests/{context}_temporary_throw.cpp", {expected})
     assert run(0, "--all", "tests/class_member_gap.cpp") == [
         "complete", "ub tests/class_member_gap.cpp:13:20: object outside its lifetime"]
     for name, reason in [("noexcept", "a non-throwing function"), ("terminate", "cleanup during unwinding")]:

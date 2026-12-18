@@ -1,3 +1,4 @@
+import Theseus.MemberRollback
 import Theseus.NestedLifetime
 import Theseus.NestedSlot
 import Theseus.MemberReentry
@@ -454,3 +455,11 @@ open Theseus
 #print axioms nested_finish_unwind
 #print axioms Examples.rebuildTree42
 #print axioms Examples.rebuildTreeGap
+#print axioms adopted_pending
+#print axioms adopted_before_leave
+#print axioms PendingMember.preserve
+#print axioms MemberCleanup.completed_prefix
+#print axioms adopted_rollback
+#print axioms PendingMember.replacement_rollback
+#print axioms MemberRollback.member_result
+#print axioms MemberRollback.local_result

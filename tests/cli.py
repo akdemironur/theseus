@@ -200,6 +200,12 @@ def main():
     for name, reason in [("noexcept", "a non-throwing function"), ("terminate", "cleanup during unwinding")]:
         trace = check(f"tests/class_member_{name}.cpp", 5, f"exception escaped {reason}", "--trace").stderr
         assert "rule finishClass" in trace and "rule catchException" not in trace
+    for context, expected in [("local", 1), ("member", 1), ("replacement", 23)]:
+        tmp = check(f"tests/{context}_temporary_throw.cpp", 0, f"ok {expected}", "--trace").stderr.splitlines()
+        start, end = tmp.index("rule throwValue"), tmp.index("rule catchException")
+        assert "rule destroy" in tmp[start:end]
+        if context == "replacement":
+            assert tmp[start:end].count("rule finishClass") == 1
     rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
     assert rebuilt.count("rule beginCtor") == 3
