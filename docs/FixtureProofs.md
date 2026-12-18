@@ -51,6 +51,17 @@ forces the outer constructors of the state before checking a successor.
 This helps the kernel share intermediate expressions. No expected word or
 outcome is supplied to prove acceptance.
 
+[FixtureSafety](../Theseus/FixtureSafety.lean) specializes
+`CoreLife.lifetime_safety` to all three positive cases through
+`retry_verified`, `ordered_verified` and `escape_verified`. The field
+`Verified.extend` retains the supplied observations, gives safety at that
+cut and all legal successors, and constructs an extension to one of the
+exact predictions. `admitted_choices` pairs admission with both distinct
+ledger histories. `retry_fork` identifies a common reachable state and
+two distinct legal successors on those histories, with continuations
+to different outcomes. Independently of the syntax screen, `gap_unsafe`
+uses the actual modeled UB witness to refute admission.
+
 The independent [exact-set proofs](../Theseus/FixtureResults.lean) compare
 observations of genuine transitions with the [predicted words](../Theseus/FixtureWords.lean).
 Each program has an `_exact` theorem over `Fixture.Walk`, a `_ledger` theorem
