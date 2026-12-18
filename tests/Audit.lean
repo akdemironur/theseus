@@ -1,3 +1,5 @@
+import Theseus.LexicalExample
+import Theseus.LexicalCleanup
 import Theseus.AdoptionTrace
 import Theseus.RollbackResults
 import Theseus.RollbackExample
@@ -24,6 +26,29 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms Lexical.Witness.before
+#print axioms Lexical.Witness.success
+#print axioms Lexical.Witness.replacement_target
+#print axioms Lexical.Witness.failed
+#print axioms Lexical.Witness.failed_ub
+#print axioms Lexical.Away.refl
+#print axioms Lexical.Away.present
+#print axioms Lexical.Away.retained
+#print axioms Lexical.Update.realize
+#print axioms Lexical.Update.image
+#print axioms Lexical.Update.scopes
+#print axioms Lexical.Edge.step
+#print axioms Lexical.Edge.image
+#print axioms Lexical.Edge.retained
+#print axioms Lexical.History.reaches
+#print axioms Lexical.History.current
+#print axioms Lexical.Owner.present
+#print axioms Lexical.History.retained
+#print axioms Lexical.History.scheduled
+#print axioms Lexical.Owner.registration
+#print axioms Lexical.Current.published
+#print axioms Lexical.History.implicit_target
+#print axioms Lexical.History.gap
 #print axioms RollbackTrace.adoption_frame
 #print axioms RollbackTrace.Attached.frame
 #print axioms RollbackTrace.Attached.cleanup
@@ -34,7 +59,7 @@ open Theseus
 #print axioms RollbackTrace.Snapshot.descent
 #print axioms RollbackTrace.Building.leaves
 #print axioms RollbackTrace.Building.rollback
-#print axioms RollbackExample.atStep_reachable
+#print axioms atStep_reachable
 #print axioms RollbackExample.checked
 #print axioms RollbackExample.exact
 #print axioms RollbackExample.outcome_iff
