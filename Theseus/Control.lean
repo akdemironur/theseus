@@ -1,4 +1,5 @@
 import Theseus.Dispatch
+import Theseus.ClassStorage
 import Theseus.Replacement
 import Theseus.Concurrency
 
@@ -66,6 +67,8 @@ inductive Instr where
   | initLocal (i : Info) (x : Param) (a : Addr)
   | commitPlacement (i : Info) (x : String) (a : Addr)
   | abortPlacement (i : Info) (x : String) (a : Addr)
+  | commitClass (i : Info) (key : ClassKey)
+  | retireClass (i : Info) (key : ClassKey)
   | defaultField (i : Info) (obj : Option Value) (x : Param)
   | defaults (i : Info) (obj : Value) (fields : List (Param × Expr))
   | endReceiver
@@ -860,17 +863,11 @@ theorem trivialFields_bound (i : Info) (obj : Value) (fields : List Param) :
     (trivialFields i obj fields).length ≤ fields.length := by
   exact List.length_filterMap_le _ _
 
-def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
-    (k : Code) (vs : Stack) (m : Memory) (valueInit : Bool := false) : State :=
-  checked i do
-    let .record name := i.ty | throw (.unsupported "constructor result type")
-    let some r := p.records.find? (·.name == name) | throw (.unsupported "missing class definition")
-    let (args, rest) := gather order vs
-    let site := constructionSite k
-    let pre := valueInit || (← inheritedZero m site)
-    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)
+/-- The constructor body is shared by fresh and replacement construction.
+    Its continuation determines how the completed object is published. -/
+def constructorBody (p : Program) (i : Info) (ctor : String) (r : Record) (obj : Value)
+    (args rest : Stack) (next : Code) (m : Memory) : Checked State := do
     let setup ← rowSetup i obj r.fields m
-    let next := Instr.register (r.dtor.getD "") obj :: k
     let fn := match ctor.toList with
       | '{' :: '}' :: cs => String.ofList cs
       | _ => ctor
@@ -880,6 +877,17 @@ def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
       | [src] => return .live next rest (← m.copyRecord r.fields obj src)
       | _ => throw (.unsupported "implicit constructor arguments")
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m setup
+
+def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
+    (k : Code) (vs : Stack) (m : Memory) (valueInit : Bool := false) : State :=
+  checked i do
+    let .record name := i.ty | throw (.unsupported "constructor result type")
+    let some r := p.records.find? (·.name == name) | throw (.unsupported "missing class definition")
+    let (args, rest) := gather order vs
+    let site := constructionSite k
+    let pre := valueInit || (← inheritedZero m site)
+    let (m, obj) ← m.record r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)
+    constructorBody p i ctor r obj args rest (.register (r.dtor.getD "") obj :: k) m
 
 /-- [intro.execution]/3.5. A default member initializer used in an
     aggregate shares the caller's full-expression. Shadow only the receiver,

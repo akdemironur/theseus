@@ -266,26 +266,35 @@ private def intReferent (ids : List String) : Nat → Json → Bool
         intReferent ids n yes && intReferent ids n no
     | _, _ => (intTargetId? ids j).isSome
 
-private def addIntTarget (ids : List String) (d : Json) : List String := Id.run do
-  unless kind d == "VarDecl" && (str d "storageClass").isEmpty && (str d "tls").isEmpty &&
-      !flag d "constexpr" && !flag d "isImplicit" do return ids
+private structure LocalTargets where
+  ints : List String := []
+  classes : List (String × String) := []
+
+private def addTarget (records : List String) (ids : LocalTargets) (d : Json) : LocalTargets := Id.run do
+  let id := str d "id"
+  unless kind d == "VarDecl" && !id.isEmpty && (str d "storageClass").isEmpty &&
+      (str d "tls").isEmpty && !flag d "constexpr" && !flag d "isImplicit" do return ids
   match str (field d "type") "qualType", children d with
-  | "int", _ => return str d "id" :: ids
-  | "int &", [init] => return if intReferent ids 512 init then str d "id" :: ids else ids
-  | _, _ => return ids
+  | "int", _ => return {ids with ints := id :: ids.ints}
+  | "int &", [init] =>
+    if intReferent ids.ints 512 init then return {ids with ints := id :: ids.ints}
+    return ids
+  | name, _ =>
+    if records.contains name then return {ids with classes := (id, name) :: ids.classes}
+    return ids
 
 /-- Visit ordinary declarations in order, including multiple declarators.
     Clang resolves each name to a unique declaration ID. Skip handler and
     range bindings, and check qualifications before type erasure. -/
-private def reusableInts : Nat → List String → Json → List String
+private def reusableLocals (records : List String) : Nat → LocalTargets → Json → LocalTargets
   | 0, ids, _ => ids
   | n + 1, ids, j =>
     let xs := children j
     match kind j with
-    | "DeclStmt" => xs.foldl addIntTarget ids
-    | "CXXForRangeStmt" => xs.getLast?.toList.foldl (reusableInts n) ids
+    | "DeclStmt" => xs.foldl (addTarget records) ids
+    | "CXXForRangeStmt" => xs.getLast?.toList.foldl (reusableLocals records n) ids
     | "CompoundStmt" | "IfStmt" | "ForStmt" | "WhileStmt" | "DoStmt"
-    | "CXXTryStmt" | "CXXCatchStmt" => xs.foldl (reusableInts n) ids
+    | "CXXTryStmt" | "CXXCatchStmt" => xs.foldl (reusableLocals records n) ids
     | _ => ids
 
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
@@ -300,7 +309,10 @@ def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := 
   | [] => return none
   | [body] =>
     unless kind body == "CompoundStmt" do s.reject body "unsupported function body"
-    let idx := if name == "main" then {idx with reusableInts := reusableInts 512 [] body} else idx
+    let idx := if name == "main" then
+        let targets := reusableLocals idx.records 512 {} body
+        {idx with reusableInts := targets.ints, reusableClasses := targets.classes}
+      else idx
     return some ⟨name, params, result, ← stmt s idx 512 body, spec⟩
   | _ => s.reject j "unsupported function definition"
 

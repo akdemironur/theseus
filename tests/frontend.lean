@@ -396,6 +396,39 @@ private def referencePlacementPlan : IO Unit := do
     c.cat == .lvalue && left == b.id && right == y.id && d == r.id && dst == r.id)
     "placement and destruction must retain the selected reference declaration"
 
+private def classInput (decls code : String) :=
+  "#include <new>\n" ++ decls ++ "\nint main(){" ++ code ++ "}"
+
+private def classEntry :=
+  "struct X{int* p;int n;X(int* q,int a):p(q),n(a){}~X(){*p+=n;}};"
+
+private def classValue := "struct X{int n;explicit X(int a):n(a){}};"
+
+private def classPlacementPlans : IO Unit := do
+  let p ← IO.ofExcept (← read (classInput classEntry
+    "int c=0;X x(&c,1);x.~X();::new (&x) X(&c,41u);::new (&x) X{&c,2};"))
+  let [r] := p.records | throw (IO.userError "expected one class from <new> input")
+  let [.seq [.decl c _], .seq [.decl x (.construct _ ctor _)], .eval (.endClass d a "X"),
+       .eval (.cleanup _ (.placeClass n b "X" (.construct ci fn [
+         .unary _ "&" false (.var _ q), .cast v "IntegralCast" (.lit u 41)]))),
+       .eval (.cleanup _ (.placeClass _ z "X" (.construct _ listCtor _)))] ← body p
+    | throw (IO.userError "missing destructor call, placement destination or constructor operands")
+  expect (r.name == "X" && r.dtor.isSome && x.id == a && a == b && b == z && c.id == q &&
+    d.ty == .void && d.cat == .prvalue && n.ty == .ptr (.record "X") && n.cat == .prvalue &&
+    n.atLoc.endsWith ":3:37" && ci.ty == x.ty && ci.cat == .prvalue && v.ty == .int &&
+    u.ty == .uint && fn == ctor && listCtor == "{}" ++ ctor && p.funcs.any (·.name == ctor))
+    "wrong class identity, overload, conversion, source location or braced order"
+  let p ← IO.ofExcept (← read (classInput
+    "struct A{}; struct X{int n=7;X()=default;~X()=default;};"
+    "X x; x.~X(); ::new (&x) X; ::new (&x) X(); ::new (&x) X{};"))
+  let [_, r] := p.records | throw (IO.userError "expected two user class definitions")
+  let [_, .eval (.endClass ..),
+       .eval (.cleanup _ (.placeClass _ _ "X" (.construct _ "default.X" []))),
+       .eval (.cleanup _ (.placeClass _ _ "X" (.construct _ "zero:default.X" []))),
+       .eval (.cleanup _ (.placeClass _ _ "X" (.construct _ "zero:default.X" [])))] ← body p
+    | throw (IO.userError "missing default placement or preliminary zero-initialization")
+  expect (r.dtor.isNone && r.name == "X") "trivial defaulted destructor acquired an obligation"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -577,6 +610,13 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  "struct X{int n;};int main(){X x{42};x.~X();return x.n;}",
+  "struct X{~X(){}};int main(){X x;x.~X();return 0;}",
+  "struct X{~X(){}};int main(){X x;x.~X();x.~X();return 0;}",
+  classInput classValue "X x(1);::new (&x) X(x.n);return 0;",
+  classInput classValue "X x(1);int* p=&x.n;::new (&x) X(*p);return 0;",
+  classInput "struct X{X(int t){if(t)throw 1;}~X(){}};"
+    "try{X x(0);::new (&x) X(1);}catch(int){}return 0;",
   "int main(){using I=int;int x=3;int& r=x;r.~I();return x;}",
   placed "int x=3;int& r=x;::new (&r) int(x);return 0;",
   placed "int x=3;int& r=x;try{::new (&r) int((throw 1,0));}catch(int){}return x;",
@@ -606,6 +646,7 @@ private def beforeLifetimeCases := [
   "struct E{int n;E(int i):n(i){}};int main(){E a[2]{a[1].n,42};return a[0].n;}"]
 
 private def indeterminateCases := [
+  classInput "struct X{int n;X()=default;};" "X x;x.n=42;::new (&x) X;return x.n;",
   placed "int x=3;int& r=x;::new (&r) int;return x;",
   -- A bare placement has completed, so the first read fails for its
   -- indeterminate value, independently of any value in the former object.
@@ -628,6 +669,19 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  ("struct X{int n;};int main(){X x{2};x.~X();return 42;}", 42),
+  ("struct X{~X()=default;};int main(){X x;x.~X();return 42;}", 42),
+  (classInput classEntry "int c=0;{X x(&c,1);x.~X();::new (&x) X(&c,41u);}return c;", 42),
+  (classInput classEntry "int c=0;{X x(&c,0);::new (&x) X{&c,42};}return c;", 42),
+  (classInput classValue "X x(0);int* p=&x.n;x.~X();X* q=::new (&x) X(41);++q->n;return *p;", 42),
+  (classInput "struct X{int& r;X(int& i):r(i){}};"
+    "int a=0,b=2;X x(a);int& r=x.r;::new (&x) X(b);r=40;return x.r+a;", 42),
+  (classInput "struct X{int n;X()=default;};" "X x;x.n=9;::new (&x) X();return x.n+42;", 42),
+  (classInput "struct X{int n=42;X()=default;};" "X x;x.n=9;::new (&x) X;return x.n;", 42),
+  (classInput "struct X{int n;X(int i):n(i){if(i<0)throw -i;}~X(){}};"
+    "X x(0);try{::new (&x) X(-42);}catch(int n){::new (&x) X(n);}return x.n;", 42),
+  (classInput classEntry ("int n=0;{X x(&n,2);x.~X();try{::new (&x) X(&n,(throw 40,0));}" ++
+    "catch(int t){::new (&x) X(&n,t);}}return n;"), 42),
   (placed "int x=3;int& r=x;::new (&r) int(42);return x;", 42),
   (placed "int x=3;int& r=x;::new (&r) int;x=42;return r;", 42),
   (placed "using I=int;int x=3;int& r=x,&s=r;r.~I();::new (&s) int{42};return x;", 42),
@@ -952,6 +1006,35 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("#include <new>\nint main(){\n/* // */ #define N int\nN n=42;return n;}",
+    "directives in standard-header input"),
+  ("#include <new>\nint main(){\n/* // */ %:define N int\nN n=42;return n;}",
+    "directives in standard-header input"),
+  ("#include <new>\nstruct C{}; int n=1; int main(){}", "expected a class definition or main"),
+  ("#include <new>\nstruct C{}; void f(){} int main(){}", "expected a class definition or main"),
+  ("#include <new>\nstruct C{\n#define N int\nN n;};int main(){}", "directives in standard-header input"),
+  ("#include <new>\nstruct C{\n/* // */ #define N int\nN n;};int main(){}",
+    "directives in standard-header input"),
+  (classInput classValue "X x(0);new (&x) X(42);", "global ::new"),
+  (classInput classValue "X x(0);::new (&x) const X(42);", "global ::new"),
+  (classInput classValue "X x(0);X* p=&x;::new (p) X(42);", "address of a direct same-class"),
+  (classInput classValue "X x(0);X& r=x;::new (&r) X(42);", "direct mutable automatic local"),
+  (classInput classValue "X xs[1]{X(0)};::new (&xs[0]) X(42);", "direct mutable automatic local"),
+  (classInput (classValue ++ "struct Y{int n;};") "Y y{2};::new (&y) X(42);",
+    "address of a direct same-class"),
+  (classInput "struct X{int n;};" "X x{0};::new (&x) X{42};", "direct complete class constructor"),
+  (classInput "struct X{int a[2];};" "X x;::new (&x) X();", "requires scalar fields"),
+  (classInput "struct X{const int n;X(int a):n(a){}};" "X x(0);::new (&x) X(42);",
+    "requires unqualified fields"),
+  (classInput "struct A{};struct X{A& a;X(A& q):a(q){}};" "A a;X x(a);::new (&x) X(a);",
+    "requires scalar fields"),
+  (classInput "struct A{};struct X:A{};" "X x;::new (&x) X();", "no bases or virtual functions"),
+  (classInput "struct X{virtual ~X(){}};" "X x;::new (&x) X();", "no bases or virtual functions"),
+  (classInput classValue "X x(0);return x.n+(x.~X(),1);", "unsequenced"),
+  ("struct X{};int main(){X x;X* p=&x;p->~X();}", "direct class destructor"),
+  ("struct X{};int main(){const X x{};x.~X();}", "direct mutable automatic local"),
+  ("struct X{};int main(){X x;X& r=x;r.~X();}", "direct mutable automatic local"),
+  ("struct X{};void f(){X x;x.~X();}int main(){}", "direct mutable automatic local"),
   ("struct D{int n;};struct E{int n;const D& d=D{n};};int main(){E e(42);}",
     "unsupported extension of temporary lifetime"),
   (resultHolder ++ "int main(){int n=42;R x=(0,R{D{&n}});return n;}",
@@ -1132,6 +1215,7 @@ def main : IO Unit := do
   floating
   placementPlans
   referencePlacementPlan
+  classPlacementPlans
   standardHeaders
   aggregateException
   constructedException
@@ -1145,4 +1229,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 35 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 37 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

@@ -190,7 +190,9 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
       if str m "explicitlyDefaulted" == "default" then
         -- A defaulted destructor can still explicitly require noexcept
         -- around teardown of a potentially throwing member.
-        unless kind m == "CXXDestructorDecl" &&
+        -- A trivial defaulted destructor has no implicit replacement
+        -- obligation under [basic.life]/9, even if Clang emits a body.
+        unless kind m == "CXXDestructorDecl" && !flag (field (field r "definitionData") "dtor") "trivial" &&
             (children m).any (fun x => kind x == "CompoundStmt") do continue
       let f ← method s idx name fields defaults m
       if kind m == "CXXDestructorDecl" then dtor := some f.name

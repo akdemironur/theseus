@@ -950,4 +950,30 @@ set_option maxRecDepth 32768 in
 theorem rollbackReference42 : OutcomeOf rollbackReference (.normal 42) :=
   initial_sound (fuel := 224) (by decide +kernel)
 
+/-- The original registration must survive explicit destruction. Successful
+    placement value-initializes the scalar member and discharges the obligation. -/
+def rebuildClass (retry : Bool) : Program :=
+  let obj := objInfo "X"
+  let self := Expr.var {obj with cat := .lvalue} "x"
+  let n := Expr.member locInfo self "n"
+  let value := Expr.cast intInfo "LValueToRValue" n
+  let endObj := Expr.endClass {intInfo with ty := .void} "x" "X"
+  let place := Expr.placeClass {intInfo with ty := .ptr obj.ty} "x" "X" (.construct obj "zero" [])
+  let destroy : Func := ⟨"~X", [⟨"this", .ptr obj.ty, false⟩], .void, .block [], true⟩
+  let p := programWith ([
+    .decl ⟨"x", obj.ty, false⟩ (.construct obj "" []),
+    .eval (.binary locInfo "=" n (literal 7)), .eval endObj] ++
+    (if retry then [.eval place, .ret (some (add value (literal 42)))] else [.ret (some (literal 0))]))
+    [{ name := "X", fields := [⟨"n", .int, false⟩], dtor := some "~X" }]
+  {p with funcs := destroy :: p.funcs}
+
+set_option maxRecDepth 16384 in
+theorem rebuildClass42 : OutcomeOf (rebuildClass true) (.normal 42) :=
+  initial_sound (fuel := 128) (by decide +kernel)
+
+set_option maxRecDepth 16384 in
+theorem rebuildClassOwed : OutcomeOf (rebuildClass false)
+    (.fault (.ub "example: destruction outside its lifetime")) :=
+  initial_sound (fuel := 96) (by decide +kernel)
+
 end Theseus.Examples

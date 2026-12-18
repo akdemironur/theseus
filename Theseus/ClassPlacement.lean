@@ -1,0 +1,205 @@
+import Theseus.Control
+
+namespace Theseus
+
+/-- Selection checks both the owning declaration and its lexical exit.
+    It does not require the old object to still be live. -/
+inductive ClassSelection (p : Program) (i : Info) (m : Memory) (id name : String)
+    (next : ClassKey → State → Prop) : State → Prop where
+  | found : Memory.ClassSlot p m id name key → next key t →
+      ClassSelection p i m id name next t
+  | missing : (∀ key, ¬Memory.ClassSlot p m id name key) →
+      ClassSelection p i m id name next
+        (checked i (.error (.unsupported "expected a complete automatic class object")))
+
+def selectClass (p : Program) (i : Info) (m : Memory) (id name : String)
+    (next : ClassKey → State) : State :=
+  match m.classSlot? p id name with
+  | some key => next key
+  | none => checked i (.error (.unsupported "expected a complete automatic class object"))
+
+theorem classSelection_iff {id : String} {next : ClassKey → State → Prop} {run : ClassKey → State}
+    (ok : ∀ key t, next key t ↔ run key = t) :
+    ClassSelection p i m id name next t ↔ selectClass p i m id name run = t := by
+  constructor
+  · intro h
+    cases h with
+    | found slot step => simp [selectClass, Memory.classSlot_iff.mp slot, (ok _ _).mp step]
+    | missing no =>
+      unfold selectClass
+      split
+      · exact (no _ (Memory.classSlot_iff.mpr (by assumption))).elim
+      · rfl
+  · rintro rfl
+    unfold selectClass
+    split
+    · exact .found (Memory.classSlot_iff.mpr (by assumption)) ((ok _ _).mpr rfl)
+    · rename_i h
+      exact .missing (by intro key target; simpa [h] using Memory.classSlot_iff.mp target)
+
+/-- A continuation always revalidates its destination. Constructor code
+    and cleanup of argument temporaries can change the surrounding store. -/
+inductive ClassUpdate (p : Program) (i : Info) (m : Memory) (key : ClassKey)
+    (op : Memory.ClassAction) (next : Memory → State) : State → Prop where
+  | changed : Memory.ClassSlot p m key.id key.name key →
+      Memory.ClassTransition m key op (.ok out) → ClassUpdate p i m key op next (next out)
+  | failed : Memory.ClassSlot p m key.id key.name key →
+      Memory.ClassTransition m key op (.error f) →
+      ClassUpdate p i m key op next (checked i (.error f))
+  | stale : ¬Memory.ClassSlot p m key.id key.name key →
+      ClassUpdate p i m key op next (checked i (.error (.unsupported "invalid class destination")))
+
+def applyClass (p : Program) (i : Info) (m : Memory) (key : ClassKey)
+    (op : Memory.ClassAction) (next : Memory → State) : State :=
+  if m.classSlot? p key.id key.name = some key then
+    match m.changeClass key op with
+    | .ok out => next out
+    | .error f => checked i (.error f)
+  else checked i (.error (.unsupported "invalid class destination"))
+
+theorem classUpdate_iff :
+    ClassUpdate p i m key op next t ↔ applyClass p i m key op next = t := by
+  constructor
+  · intro h
+    cases h with
+    | changed slot step | failed slot step =>
+      simp [applyClass, Memory.classSlot_iff.mp slot, Memory.classTransition_iff.mp step]
+    | stale no => simp [applyClass, mt Memory.classSlot_iff.mpr no]
+  · rintro rfl
+    unfold applyClass
+    split
+    · rename_i slot
+      cases h : m.changeClass key op with
+      | ok _ => exact .changed (Memory.classSlot_iff.mpr slot) (Memory.classTransition_iff.mpr h)
+      | error _ => exact .failed (Memory.classSlot_iff.mpr slot) (Memory.classTransition_iff.mpr h)
+    · exact .stale (mt Memory.classSlot_iff.mp (by assumption))
+
+/-- [expr.new]/23 and CWG 2721. The guard precedes every argument
+    evaluation, including all the alternative constructor schedules. -/
+def classPlacement (p : Program) (i : Info) (m : Memory) (id name : String)
+    (e : Expr) (k : Code) (vs : Stack) : State :=
+  selectClass p i m id name fun key =>
+    applyClass p i m key .reserve fun mid =>
+      .live (.eval e :: .commitClass i key :: k) vs mid
+
+abbrev ClassPlacement (p : Program) (i : Info) (m : Memory) (id name : String)
+    (e : Expr) (k : Code) (vs : Stack) :=
+  ClassSelection p i m id name fun key =>
+    ClassUpdate p i m key .reserve fun mid =>
+      .live (.eval e :: .commitClass i key :: k) vs mid
+
+theorem classPlacement_iff {id : String} :
+    ClassPlacement p i m id name e k vs t ↔ classPlacement p i m id name e k vs = t :=
+  classSelection_iff fun _ _ => classUpdate_iff
+
+/-- [class.dtor]/15,19, [basic.life]/1. Use the existing destructor body
+    with a retaining continuation. A flat class has no member destructors
+    to invoke between the end of the body and retirement of its fields. -/
+def explicitBody (p : Program) (i : Info) (key : ClassKey) (k : Code)
+    (vs : Stack) (during : Memory) : State :=
+  let next := Instr.retireClass i key :: .push .unit :: k
+  if key.dtor.isEmpty then .live next vs during
+  else checked i (enterFunction p key.dtor [.ptr key.addr] (.drop :: next) vs during)
+
+inductive ExplicitDestruction (p : Program) (i : Info) (m : Memory) (k : Code)
+    (vs : Stack) (key : ClassKey) : State → Prop where
+  | call : m.beginDestruction (.loc key.addr) = .ok during →
+      ExplicitDestruction p i m k vs key (explicitBody p i key k vs during)
+  | error : m.beginDestruction (.loc key.addr) = .error f →
+      ExplicitDestruction p i m k vs key (checked i (.error f))
+
+def explicitDestruction (p : Program) (i : Info) (m : Memory) (k : Code)
+    (vs : Stack) (key : ClassKey) : State :=
+  match m.beginDestruction (.loc key.addr) with
+  | .error f => checked i (.error f)
+  | .ok during => explicitBody p i key k vs during
+
+theorem explicitDestruction_iff :
+    ExplicitDestruction p i m k vs key t ↔ explicitDestruction p i m k vs key = t := by
+  constructor
+  · intro h; cases h with
+    | call h | error h => simp [explicitDestruction, h]
+  · rintro rfl
+    unfold explicitDestruction
+    cases h : m.beginDestruction (.loc key.addr) with
+    | ok _ => exact .call h
+    | error _ => exact .error h
+
+theorem endClass_iff {id : String} :
+    ClassSelection p i m id name (ExplicitDestruction p i m k vs) t ↔
+      selectClass p i m id name (explicitDestruction p i m k vs) = t :=
+  classSelection_iff fun _ _ => explicitDestruction_iff
+
+def replacementSite : Code → Option ClassKey
+  | .commitClass _ key :: _ => some key
+  | _ => none
+
+/-- A fresh constructor reserves its fields and registers its own exit.
+    A replacement reuses each field and returns to the existing commit
+    instruction. In particular it never registers a second destructor. -/
+def rebuildBody (p : Program) (i : Info) (ctor : String) (order : List Nat)
+    (k : Code) (vs : Stack) (key : ClassKey) (m : Memory) : State :=
+  checked i do
+    unless i.ty == .record key.name do throw (.unsupported "different placement class")
+    let some r := p.records.find? (·.name == key.name) | throw (.unsupported "missing class definition")
+    let (args, rest) := gather order vs
+    constructorBody p i ctor r (.loc key.addr) args rest k m
+
+inductive LaunchCtor (p : Program) (i : Info) (ctor : String) (order : List Nat)
+    (k : Code) (vs : Stack) (m : Memory) (z : Bool) : State → Prop where
+  | fresh : replacementSite k = none →
+      LaunchCtor p i ctor order k vs m z (constructObject p i ctor order k vs m z)
+  | replace : replacementSite k = some key →
+      ClassUpdate p i m key (.start z) (rebuildBody p i ctor order k vs key) t →
+      LaunchCtor p i ctor order k vs m z t
+
+def launchCtor (p : Program) (i : Info) (ctor : String) (order : List Nat)
+    (k : Code) (vs : Stack) (m : Memory) (z : Bool) : State :=
+  match replacementSite k with
+  | none => constructObject p i ctor order k vs m z
+  | some key => applyClass p i m key (.start z) (rebuildBody p i ctor order k vs key)
+
+theorem launchCtor_iff :
+    LaunchCtor p i ctor order k vs m z t ↔ launchCtor p i ctor order k vs m z = t := by
+  constructor
+  · intro h
+    cases h with
+    | fresh h => simp [launchCtor, h]
+    | replace h step => simp [launchCtor, h, classUpdate_iff.mp step]
+  · rintro rfl
+    unfold launchCtor
+    cases h : replacementSite k with
+    | none => exact .fresh h
+    | some key => exact .replace h (classUpdate_iff.mpr rfl)
+
+/-- [basic.life]/9. Missing replacement is diagnosed at the implicit
+    call, after more recently completed locals have finished cleanup. -/
+def missingReplacement (m : Memory) : Value → Option String
+  | .loc a => m.blocks[a.block]?.join.bind (·.owedAt)
+  | _ => none
+
+inductive AutomaticDestruction (p : Program) (d : String) (obj : Value)
+    (k : Code) (vs : Stack) (m : Memory) : State → Prop where
+  | ordinary : missingReplacement m obj = none →
+      AutomaticDestruction p d obj k vs m (destroyObject p d obj k vs m)
+  | missing : missingReplacement m obj = some loc →
+      AutomaticDestruction p d obj k vs m
+        (.final (.fault (.ub s!"{loc}: destruction outside its lifetime")))
+
+def autoDestroy (p : Program) (d : String) (obj : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
+  match missingReplacement m obj with
+  | none => destroyObject p d obj k vs m
+  | some loc => .final (.fault (.ub s!"{loc}: destruction outside its lifetime"))
+
+theorem autoDestroy_iff :
+    AutomaticDestruction p d obj k vs m t ↔ autoDestroy p d obj k vs m = t := by
+  constructor
+  · intro h; cases h with
+    | ordinary h | missing h => simp [autoDestroy, h]
+  · rintro rfl
+    unfold autoDestroy
+    cases h : missingReplacement m obj with
+    | none => exact .ordinary h
+    | some _ => exact .missing h
+
+end Theseus

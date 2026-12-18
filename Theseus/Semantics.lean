@@ -1,3 +1,4 @@
+import Theseus.ClassPlacement
 import Theseus.Placement
 import Theseus.DefaultDeclaration
 import Theseus.Rollback
@@ -224,6 +225,14 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       Step p mode (.live (.abortPlacement i x a :: k) vs m) t
   | endInt : Memory.SelectedTransition m x .destroy result →
       Step p mode (.live (.eval (.endInt i x) :: k) vs m) (endIntCode i k vs result)
+  | placeClass : ClassPlacement p i m x name e k vs t →
+      Step p mode (.live (.eval (.placeClass i x name e) :: k) vs m) t
+  | endClass : ClassSelection p i m x name (ExplicitDestruction p i m k vs) t →
+      Step p mode (.live (.eval (.endClass i x name) :: k) vs m) t
+  | commitClass : ClassUpdate p i m key .publish (fun out => .live k (.ptr key.addr :: vs) out) t →
+      Step p mode (.live (.commitClass i key :: k) vs m) t
+  | retireClass : ClassUpdate p i m key (.retire i.atLoc) (fun out => .live k vs out) t →
+      Step p mode (.live (.retireClass i key :: k) vs m) t
   | newObj : Step p mode (.live (.eval (.newObj i none e) :: k) vs m)
       (.live (newObjectCode i e ++ k) vs m)
   | newArray : Step p mode (.live (.eval (.newObj i (some n) e) :: k) vs m)
@@ -356,13 +365,14 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (checked i (.error (.unsupported "missing record array initializer")))
   | attachElement : ElementAttachment i arr k m vs out →
       Step p mode (.live (.attachElement i arr :: k) vs m) out
-  | beginCtor : Step p mode (.live (.construct i f order :: k) vs m)
-      (constructObject p i f order k vs m)
-  | valueConstruct : Step p mode (.live (.valueConstruct i f :: k) vs m)
-      (constructObject p i f [] k vs m true)
+  | beginCtor : LaunchCtor p i f order k vs m false t →
+      Step p mode (.live (.construct i f order :: k) vs m) t
+  | valueConstruct : LaunchCtor p i f [] k vs m true t →
+      Step p mode (.live (.valueConstruct i f :: k) vs m) t
   | register : Step p mode (.live (.register d obj :: k) vs m)
       (.live k (obj :: vs) (m.onExit d obj))
-  | destroy : Step p mode (.live (.destroy d obj :: k) vs m) (destroyObject p d obj k vs m)
+  | destroy : AutomaticDestruction p d obj k vs m t →
+      Step p mode (.live (.destroy d obj :: k) vs m) t
   | destroyMembers : Step p mode (.live (.destroyMembers obj :: k) vs m)
       (.live (((m.memberActions obj).map fun (d, sub) => Instr.destroy d sub) ++ .endObject obj :: k) vs m)
   | endObject : ObjectEnd m obj out →

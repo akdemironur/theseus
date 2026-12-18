@@ -1,6 +1,7 @@
 import Theseus.ScalarTarget
 import Theseus.DefaultDeclaration
 import Theseus.ArrayDeclaration
+import Theseus.ClassPlacement
 import Theseus.Unions
 
 open Theseus
@@ -1497,3 +1498,169 @@ private def rejected (s : State) : Bool :=
   | _ => false
 
 end DefaultStorageTests
+
+namespace ClassStorageTests
+
+open MemoryTests
+
+private def cls : Record := {name := "C", fields := [linked, owned], dtor := some "C.dtor"}
+private def prog (r : Record := cls) : Program := {funcs := [], records := [r]}
+private def info : Info := ⟨.record "C", .prvalue, "place.cpp:3:2"⟩
+
+-- Use declaration and constructor storage, including the original implicit
+-- destructor and a later local whose exit must stay ahead of that destructor.
+private def withClass (test : Memory → ClassKey → Addr → Except Fault Bool)
+    (dtor : Option String := cls.dtor) : Bool := expect true (do
+  let m ← base.bind "external" false (.num 7)
+  let (m, a) ← m.enter.reserveLocal ⟨"obj", .record "C", false⟩
+  let (m, obj) ← m.record cls.fields (some (.record "C")) (slot := some a)
+  let m ← m.initField obj linked (← m.lookup "external")
+  let m ← m.initField obj owned (.num 9)
+  let .loc field ← m.member obj "own" | return false
+  let m ← (m.onExit (dtor.getD "") obj).bind "alias" true obj
+  let m ← m.bind "later" false (.num 4)
+  let some key := m.classSlot? (prog {cls with dtor}) "obj" "C" | return false
+  unless key == ⟨a, "obj", "C", dtor.getD ""⟩ do return false
+  test m key field)
+
+private def generations (m : Memory) (k : ClassKey) (field : Addr) (n : Nat) : Bool :=
+  [k.addr, field].all fun a => m.blocks[a.block]?.join.any (·.generation == n)
+
+-- [basic.life]/6–8. Reuse changes identity immediately. An old ordinary
+-- member pointer follows its replacement, while the reference can rebind.
+#guard withClass fun m k f => do
+  let ptr ← m.address (.loc f)
+  let external ← m.member (.loc k.addr) "link"
+  let later ← m.lookup "later"
+  let gap ← m.changeClass k .reserve
+  unless generations m k f 0 && generations gap k f 1 &&
+      gap.phaseAt k.addr.block == some .reserved && gap.phaseAt f.block == some .reserved &&
+      (← gap.address (.loc f)) == ptr && ub (gap.load (.loc f)) &&
+      ub (gap.write (.loc f) (.num 1)) && ub (gap.member (.loc k.addr) "own") &&
+      ub (gap.beginDestruction (.loc k.addr)) do return false
+  let ctor ← gap.changeClass k (.start false)
+  unless ctor.phaseAt k.addr.block == some .constructing && ctor.phaseAt f.block == some .reserved &&
+      ub (ctor.member (.loc k.addr) "link") && ub (ctor.load (.loc f)) do return false
+  let ctor ← ctor.initField (.loc k.addr) linked later
+  let ctor ← ctor.initField (.loc k.addr) owned (.num 42)
+  let out ← ctor.changeClass k .publish
+  let alias ← out.lookup "alias"
+  return generations out k f 1 && out.blocks.size == m.blocks.size &&
+    out.phaseAt k.addr.block == some .live && out.phaseAt f.block == some .live &&
+    (← out.member alias "own") == .loc f && (← out.load (← out.deref ptr)) == .num 42 &&
+    (← out.member alias "link") == later && (← out.load external) == .num 7 &&
+    out.actions == [("", later), ("C.dtor", alias)] && ub (out.leave.deref ptr)
+
+private def defaulted (zeroed : Bool) := withClass fun m k f => do
+  let gap ← m.changeClass k .reserve
+  let ctor ← gap.changeClass k (.start zeroed)
+  let ctor ← ctor.initField (.loc k.addr) linked (← m.lookup "external")
+  let ctor ← ctor.defaultMember f .int
+  let live ← ctor.changeClass k .publish
+  match live.load (.loc f) with
+  | .ok (.num 0) => return zeroed
+  | .error (.ub "read of indeterminate value") => return !zeroed
+  | _ => return false
+
+#guard defaulted true
+#guard defaulted false
+
+-- Fail before the constructor, after initializing a scalar member, or
+-- retire at explicit destruction. Only a retry discharges the obligation.
+private def retire (fromPhase : Phase) := withClass fun m k f => do
+  let before ← match fromPhase with
+    | .destroying => m.beginDestruction (.loc k.addr)
+    | .constructing => do
+      let gap ← m.changeClass k .reserve
+      let ctor ← gap.changeClass k (.start false)
+      ctor.initField (.loc k.addr) owned (.num 17)
+    | _ => m.changeClass k .reserve
+  let n := if fromPhase == .destroying then 0 else 1
+  let dead ← before.changeClass k (.retire info.atLoc)
+  let retry ← dead.changeClass k .reserve
+  let .final (.fault (.ub msg)) := autoDestroy (prog cls) k.dtor (.loc k.addr) [] [] dead
+    | return false
+  return before.phaseAt k.addr.block == some fromPhase && generations dead k f n &&
+    dead.phaseAt f.block == some .ended && dead.phaseAt k.addr.block == some .ended &&
+    ub (dead.load (.loc f)) && ub (dead.member (.loc k.addr) "own") &&
+    (← dead.load (← m.lookup "external")) == .num 7 && dead.actions == m.actions &&
+    msg == "place.cpp:3:2: destruction outside its lifetime" &&
+    generations retry k f (n + 1) && (missingReplacement retry (.loc k.addr)).isNone &&
+    retry.classSlot? (prog cls) "obj" "C" == some k && retry.actions == m.actions
+
+#guard retire .reserved
+#guard retire .constructing
+#guard retire .destroying
+#guard withClass (fun m k f => do
+  let during ← m.beginDestruction (.loc k.addr)
+  let dead ← during.changeClass k (.retire info.atLoc)
+  return dead.actions.isEmpty && (missingReplacement dead (.loc k.addr)).isNone &&
+    ub (dead.load (.loc f)) && (← dead.changeClass k .reserve).actions == m.actions) none
+
+-- Every phase permits only its prescribed outgoing class edits.
+#guard withClass fun m k _ => do
+  let gap ← m.changeClass k .reserve
+  let ctor ← gap.changeClass k (.start false)
+  let during ← m.beginDestruction (.loc k.addr)
+  let endOp := Memory.ClassAction.retire info.atLoc
+  let dead ← during.changeClass k endOp
+  let permits := fun (a : Memory) (ops : List Memory.ClassAction) =>
+    [Memory.ClassAction.reserve, .start false, .start true, .publish, endOp].all fun op =>
+      if ops.contains op then (a.changeClass k op).toOption.isSome
+      else unsupported (a.changeClass k op)
+  return permits m [.reserve] && permits gap [.start false, .start true, endOp] &&
+    permits ctor [.publish, endOp] && permits during [endOp] && permits dead [.reserve] &&
+    unsupported (dead.leave.changeClass k .reserve)
+
+-- A continuation must revalidate the complete key, even if another
+-- declaration with the same ID is visible or the receiver has an alias.
+private def stale (m : Memory) (k : ClassKey) : Bool :=
+  match applyClass (prog cls) info m k .reserve (fun out => .live [] [] out) with
+  | .final (.fault (.unsupported "place.cpp:3:2: invalid class destination")) => true
+  | _ => false
+
+#guard withClass fun m k _ => return stale m {k with dtor := ""}
+#guard withClass fun m k _ => return stale m {k with id := "alias"}
+#guard withClass fun m k _ => return stale m {k with addr.index := 1}
+#guard withClass fun m k _ => return stale m.leave k
+#guard withClass fun m k _ =>
+  let interior := {k.addr with index := 1}
+  let s : Scope := {
+    names := [(k.id, interior)], owned := [interior.block], exits := [(k.dtor, .loc interior)] }
+  return (Memory.classSlot? {m with scopes := [s]} (prog cls) k.id k.name).isNone
+#guard withClass fun m k _ => do
+  let (shadow, _) ← m.enter.reserveLocal ⟨"obj", .record "C", false⟩
+  return stale shadow k && !stale shadow.leave k
+#guard withClass fun m k _ =>
+  return stale {m with scopes := {constantStart := some m.blocks.size} :: m.scopes} k
+#guard withClass fun m k _ =>
+  return stale {m with scopes := m.scopes.map fun s => {s with exits := []}} k
+#guard withClass fun m k _ =>
+  return stale {m with scopes := m.scopes.map fun s => {s with owned := []}} k
+
+-- Malformed storage must not gain authority from a valid name and exit.
+private def forged (member : Bool) (edit : Block → Block) := withClass fun m k f => do
+  let j := if member then f.block else k.addr.block
+  let some b := m.blocks[j]?.join | return false
+  return stale {m with blocks := m.blocks.setIfInBounds j (some (edit b))} k
+
+#guard forged false fun b => {b with localDecl := none}
+#guard forged false fun b => {b with ty := some (.record "Other")}
+#guard forged false fun b => {b with storage := .dynamic false}
+#guard forged false fun b => {b with position := some (7, 0)}
+#guard forged false fun b => {b with elements := some #[]}
+#guard forged false fun b => {b with arraySite := some ⟨1, 0⟩}
+#guard forged false fun b => {b with scalarPrefix := some 0}
+#guard forged false fun b => {b with fields := b.fields.reverse}
+#guard forged true fun b => {b with position := none}
+#guard forged true fun b => {b with storage := .auto}
+#guard forged true fun b => {b with ty := some .long}
+#guard forged true fun b => {b with scalarPrefix := some 0}
+#guard forged true fun b => {b with arraySite := some ⟨1, 0⟩}
+#guard forged true fun b => {b with destructor := some "member.dtor"}
+#guard withClass fun m _ _ =>
+  return [ {cls with virtualDtor := true}, {cls with virtuals := [("f", "C.f")]},
+    {cls with fields := [linked, {owned with ty := .array .int 1}]} ].all fun r =>
+      (m.classSlot? (prog r) "obj" "C").isNone
+
+end ClassStorageTests

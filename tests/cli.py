@@ -14,7 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
-    "default_cells": 42,
+    "default_cells": 42, "class_replacement": 42,
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
@@ -173,6 +173,25 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
+    assert rebuilt.count("rule beginCtor") == 3
+    assert [r for r in rebuilt if r.endswith("Class") or r == "rule catchException"] == [
+        "rule endClass", "rule retireClass", "rule placeClass", "rule retireClass",
+        "rule catchException", "rule placeClass", "rule commitClass"]
+    dtor = check("tests/class_destructor_retry.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert dtor.index("rule endClass") < dtor.index("rule throwValue") < dtor.index("rule retireClass")
+    assert dtor.index("rule retireClass") < dtor.index("rule catchException") < dtor.index("rule placeClass")
+    assert dtor.count("rule commitClass") == dtor.count("rule register") == 1
+    check("tests/class_argument_order.cpp", 0, "ok 12")
+    check("tests/class_owed.cpp", 3, "tests/class_owed.cpp:6:3: destruction outside its lifetime")
+    owed = check("tests/class_owed_unwind.cpp", 3,
+                 "tests/class_owed_unwind.cpp:16:5: destruction outside its lifetime",
+                 "--trace").stderr.splitlines()
+    assert owed.count("rule register") == owed.count("rule retireClass") == 2
+    assert "rule catchException" not in owed and "rule commitClass" not in owed
+    # The more recent local and its field finish before the missing call.
+    assert owed[-3:] == ["rule endObject", "rule barrier", "rule destroy"]
     bare = check("examples/placement_default.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert bare.count("rule placeDefault") == bare.count("rule place") == 1
     start = bare.index("rule placeDefault")

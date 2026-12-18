@@ -18,6 +18,7 @@ private def accesses : Nat → Json → Bool × Bool
     let reads := str j "castKind" == "LValueToRValue" || kind j == "BuiltinBitCastExpr"
     let writes := assignmentOps.contains op || op == "++" || op == "--" ||
       kind j == "CXXDeleteExpr" || kind j == "CXXPseudoDestructorExpr" ||
+      (kind j == "MemberExpr" && (str j "name").startsWith "~") ||
       (kind j == "CXXNewExpr" && flag j "isPlacement")
     (children j ++ filler j).foldl (fun (r,w) c =>
       let (cr,cw) := accesses n c
@@ -235,6 +236,42 @@ private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
     | s.reject j "expected a direct mutable automatic int local in main or an eligible int& alias"
   return id
 
+/-- [basic.life]/8–9. Require a complete mutable object of the exact
+    class being replaced. Check field types before dropping qualifiers.
+    A reference member does not own the storage to which it binds. -/
+private def classTarget (s : Source) (idx : Index) (j : Json) (name : String) :
+    Check (String × ClassInfo) := do
+  let x := unparen 512 j
+  let d := field x "referencedDecl"
+  let id := str d "id"
+  unless kind x == "DeclRefExpr" && (children x).isEmpty && kind d == "VarDecl" &&
+      str x "valueCategory" == "lvalue" && qual x == name &&
+      idx.reusableClasses.lookup id == some name do
+    s.reject x "expected a direct mutable automatic local of the same class in main"
+  let some cls := idx.classes.lookup name | s.reject x "missing class lifetime target"
+  unless cls.direct.isEmpty && cls.virtualBases.isEmpty && cls.virtuals.isEmpty &&
+      !cls.virtualDtor do s.reject x "class lifetime target requires no bases or virtual functions"
+  for f in cls.fields do
+    let member ← binding s idx f
+    let tokens := ((qual f).replace "*" " ").splitOn " "
+    unless !tokens.contains "const" && !tokens.contains "volatile" do
+      s.reject x "class lifetime target requires unqualified fields"
+    match member.ty with
+    | .array .. | .record _ | .void => s.reject x "class lifetime target requires scalar fields"
+    | _ => pure ()
+  return (id, cls)
+
+/-- The reserved non-allocating overload takes void*. Inspect its implicit
+    conversion so accepting a destination cannot drop any side effects. -/
+private def placementTarget (s : Source) (cast : Json) (pointer error : String) : Check Json := do
+  let [addr] := children cast | s.reject cast error
+  let addr := unparen 512 addr
+  let [x] := children addr | s.reject addr error
+  unless kind cast == "ImplicitCastExpr" && str cast "castKind" == "BitCast" &&
+      qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
+      qual addr == pointer do s.reject cast error
+  return x
+
 /-- Clang lists the initializer before the placement argument. Check the
     [new.delete.placement] signatures and the direct address first. Keep
     the initializer as a separate operand so the machine can reuse storage
@@ -243,12 +280,27 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
     (sub : Json → Check Expr) : Check Expr := do
   let alloc := field j "operatorNewDecl"
   let free := field j "operatorDeleteDecl"
+  let expected := "expected global ::new from <new> for one mutable int or class object"
   unless idx.standardHeaders && s.includesNew && flag j "isGlobal" && !flag j "isArray" &&
-      qual j == "int *" && kind alloc == "FunctionDecl" && str alloc "name" == "operator new" &&
+      i.cat == .prvalue && kind alloc == "FunctionDecl" && str alloc "name" == "operator new" &&
       qual alloc == "void *(std::size_t, void *) noexcept" &&
       kind free == "FunctionDecl" && str free "name" == "operator delete" &&
       qual free == "void (void *, void *) noexcept" do
-    s.reject j "expected global ::new from <new> for one mutable int"
+    s.reject j expected
+  if let .ptr (.record name) := i.ty then
+    unless qual j == name ++ " *" do s.reject j expected
+    -- Even bare X supplies a constructor. Clang encodes preliminary zeroing
+    -- and braced operand order on this child, independently of initStyle.
+    let [init, cast] := children j | s.reject j "expected one placement constructor and address"
+    let x ← placementTarget s cast (qual j) "expected the address of a direct same-class local"
+    let (id, _) ← classTarget s idx x name
+    unless kind init == "CXXConstructExpr" && str init "constructionKind" == "complete" &&
+        qual init == name && str init "valueCategory" == "prvalue" do
+      s.reject init "expected a direct complete class constructor in placement new"
+    let e ← sub init
+    let .construct .. := e | s.reject init "missing placement constructor"
+    return .placeClass i id name e
+  unless qual j == "int *" do s.reject j expected
   -- [expr.new]/22.1 and [dcl.init]/7.3. Bare int has no initializer
   -- and no initStyle key. Both int() and int{} supply a zero value.
   let (init, cast) ← match (j.getObjVal? "initStyle").toOption, children j with
@@ -260,13 +312,8 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
       if kind e != "InitListExpr" then s.reject e "expected a placement initializer list"
       else pure (some e, cast)
     | _, _ => s.reject j "unexpected placement arguments or initializer style"
-  let targetError := "expected the address of a direct int local or int& alias in placement new"
-  let [addr] := children cast | s.reject cast targetError
-  let addr := unparen 512 addr
-  let [x] := children addr | s.reject addr targetError
-  unless kind cast == "ImplicitCastExpr" && str cast "castKind" == "BitCast" &&
-      qual cast == "void *" && kind addr == "UnaryOperator" && str addr "opcode" == "&" &&
-      qual addr == "int *" do s.reject cast targetError
+  let x ← placementTarget s cast "int *"
+    "expected the address of a direct int local or int& alias in placement new"
   let id ← intTarget s idx x
   let some init := init | return .place i id none
   let value ← sub init
@@ -414,6 +461,15 @@ private def readExpr (s : Source) (idx : Index) :
       return .member i (← memberBase s j base) id
     | "CXXMemberCallExpr", f :: args =>
       let [x] := children f | s.reject j "expected a direct method call"
+      if (str f "name").startsWith "~" then
+        unless kind f == "MemberExpr" && !flag f "isArrow" && args.isEmpty &&
+            i.ty == .void && i.cat == .prvalue do
+          s.reject j "expected a direct class destructor call"
+        let name := (str f "name").drop 1 |>.toString
+        let (id, cls) ← classTarget s idx x name
+        unless cls.destructorId == some (str f "referencedMemberDecl") do
+          s.reject f "unresolved class destructor"
+        return .endClass i id name
       let some fn := idx.methods.lookup (str f "referencedMemberDecl")
         | s.reject j "unresolved member function"
       let base ← memberBase s f (← sub x)

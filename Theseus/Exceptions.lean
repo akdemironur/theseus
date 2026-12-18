@@ -190,6 +190,7 @@ def nextUnwind (ex : ExceptionObject) : Code → UnwindTarget
   | .leave :: k | .endCall .. :: k => .cleanup [.leave] k
   | .endReceiver :: k => .cleanup [.endReceiver] k
   | .commitPlacement i x a :: k => .cleanup [.abortPlacement i x a] k
+  | .commitClass i key :: k | .retireClass i key :: k => .cleanup [.retireClass i key] k
   | .expire :: k => .cleanup [.expire] k
   | .register _ obj :: k | .destroyMembers obj :: k => .cleanup [.destroyMembers obj] k
   | .destroy d obj :: k => .cleanup [.destroy d obj] k

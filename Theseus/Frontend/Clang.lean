@@ -88,6 +88,70 @@ private def validHeaderLine (line : String) : Bool :=
   if ((line.splitOn "//").headD "").trimAscii.isEmpty then true
   else ["<array>", "<atomic>", "<thread>", "<new>"].contains (header line)
 
+/-- A filter for main loses user class declarations, and two Clang runs
+    assign unrelated IDs to the fields and their uses. Only request a
+    full header dump for records following a <new>-only preamble. -/
+private def needsRecords (lines : List String) : Bool :=
+  let first := (lines.find? fun line => !validHeaderLine line).getD ""
+  let text := first.trimAscii.toString
+  (text.startsWith "struct" || text.startsWith "class") &&
+    lines.all (fun line => !includeLine line || header line == "<new>")
+
+private def uncomment (text : String) : String :=
+  String.intercalate "\n" ((text.splitOn "\n").map fun line => (line.splitOn "//").headD "")
+
+/-- A block comment can contain // before a real directive. In that
+    case check the original spelling conservatively. Exclude line splices
+    as well, since a splice can join the two characters of a %: token. -/
+private def hasDirective (body : String) : Bool :=
+  let stripped := uncomment body
+  let code := if stripped.contains "/*" then body else stripped
+  code.contains "#" || code.contains "%:" ||
+    (code.splitOn "\n").any (fun line => line.trimAsciiEnd.endsWith "\\")
+
+/-- Clang may omit the source filename after the first declaration.
+    Keep every explicit root from the input file and check the gaps between
+    source ranges. This excludes globals, extra functions, preprocessing
+    directives and declarations hidden by header filtering. -/
+private def recordUnit (s : Source) (absolute output : String) : Check Json := do
+  let ast ← Json.parse output
+  let decls := (children ast).filter fun j =>
+    !flag j "isImplicit" && (field (position j) "includedFrom").isNull
+  let mut cursor := 0
+  let mut foundMain := false
+  for j in decls do
+    let file := str (position j) "file"
+    unless file == absolute || (cursor > 0 && file.isEmpty) do
+      s.reject j "expected a declaration in the input file"
+    let main := kind j == "FunctionDecl" && str j "name" == "main"
+    let record := kind j == "CXXRecordDecl" && flag j "completeDefinition" &&
+      ["struct", "class"].contains (str j "tagUsed") && !(str j "name").isEmpty
+    unless !foundMain && (record || main) do s.reject j "expected a class definition or main"
+    let range := field j "range"
+    let some a := (field (field range "begin") "offset").getNat?.toOption
+      | s.reject j "missing declaration start"
+    let some b := (field (field range "end") "offset").getNat?.toOption
+      | s.reject j "missing declaration end"
+    unless cursor ≤ a && a ≤ b && s.bytes[b]? == some '}'.toUInt8 do
+      s.reject j "expected non-overlapping definitions ending in '}'"
+    let some gap := String.fromUTF8? (s.bytes.extract cursor a) | s.reject j "invalid source gap"
+    if cursor == 0 then
+      unless (gap.splitOn "\n").all validHeaderLine && s.includesNew do
+        s.reject j "expected only <new> before class definitions"
+    else unless (uncomment gap).trimAscii == ";" do
+      s.reject j "extra declarations or directives in standard-header input"
+    let some body := String.fromUTF8? (s.bytes.extract a (b+1)) | s.reject j "invalid definition"
+    if hasDirective body then s.reject j "extra declarations or directives in standard-header input"
+    cursor := b+1
+    foundMain := main
+  unless foundMain do throw s!"{s.path}:1:1: expected a definition of main after class definitions"
+  let some tail := String.fromUTF8? (s.bytes.extract cursor s.bytes.size)
+    | throw s!"{s.path}:1:1: invalid source suffix"
+  unless (uncomment tail).trimAscii.isEmpty do
+    throw s!"{s.path}:1:1: extra declarations or directives in standard-header input"
+  return Json.mkObj [("kind", .str "TranslationUnitDecl"), ("inner", .arr decls.toArray),
+    ("standardHeaders", .bool true)]
+
 /-- A filtered dump is a sequence of top-level JSON objects. The filter
     matches substrings, even in standard headers. Select exactly the user's
     main and check both sides of its source range so that filtering cannot
@@ -110,8 +174,7 @@ private def libraryUnit (s : Source) (absolute output : String) : Check Json := 
   for (line, n) in (before.splitOn "\n").zipIdx do
     unless validHeaderLine line do
       throw s!"{s.path}:{n+1}:1: expected only <array>, <atomic>, <thread> or <new> includes before main"
-  unless (after.splitOn "\n").all (fun line => ((line.splitOn "//").headD "").trimAscii.isEmpty) &&
-      !(body.splitOn "\n").any (fun line => !(directive line).isEmpty) do
+  unless (uncomment after).trimAscii.isEmpty && !hasDirective body do
     s.reject main "extra declarations or directives in standard-header input"
   return Json.mkObj [("kind", .str "TranslationUnitDecl"), ("inner", .arr #[main]),
     ("standardHeaders", .bool true)]
@@ -120,8 +183,11 @@ def readUnit (path : String) : IO (Check (Source × Json)) := do
   try
     let src : Source := ⟨path, ← IO.FS.readBinFile path⟩
     let absolute ← IO.FS.realPath path
-    let filtered := (((String.fromUTF8? src.bytes).getD "").splitOn "\n").any includeLine
-    let extra := if filtered then #["-pthread", "-Xclang", "-ast-dump-filter=main"] else #[]
+    let lines := ((String.fromUTF8? src.bytes).getD "").splitOn "\n"
+    let headers := lines.any includeLine
+    let records := headers && needsRecords lines
+    let extra := if records then #["-pthread"]
+      else if headers then #["-pthread", "-Xclang", "-ast-dump-filter=main"] else #[]
     let result ← IO.Process.output {
       cmd := ← findClang
       args := #["-x", "c++", "--target=x86_64-pc-linux-gnu", "-std=c++20",
@@ -131,7 +197,8 @@ def readUnit (path : String) : IO (Check (Source × Json)) := do
     if result.exitCode != 0 then
       return .error s!"Clang rejected input: {result.stderr.trimAscii}"
     return do
-      let ast ← if filtered then libraryUnit src absolute.toString result.stdout
+      let ast ← if records then recordUnit src absolute.toString result.stdout
+        else if headers then libraryUnit src absolute.toString result.stdout
         else Json.parse result.stdout
       unless kind ast == "TranslationUnitDecl" do
         throw s!"{path}:1:1: expected a Clang translation unit"

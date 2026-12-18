@@ -564,6 +564,86 @@ intervening expression effects.
 The frontend's check that all candidate owners
 are mutable, complete automatic integers remains outside the Lean proofs.
 
+### Which destructor runs after class replacement?
+
+In the [example](examples/class_replacement.cpp), the original destructor
+appends 4. The first placement throws after initializing both fields.
+The handler retries and the replacement destructor appends 2 at block
+exit. The saved pointers to the object and its ordinary member designate
+their replacements. The resulting log is 42.
+
+**How does the store distinguish identities?**
+[Ramananandro's object model](https://gallium.inria.fr/~tramanan/cxx/)
+distinguishes subobject paths and construction states. For C++20 we
+also need to distinguish successive objects at one path.
+N4861 [[basic.life]/1,6–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
+permits transparent replacement of this complete object and its ordinary
+corresponding fields. The [store](Theseus/ClassStorage.lean) advances
+their generations together and retains their addresses. Resetting a
+reference member only clears its binding. The old referent can outlive
+both generations. The [memory notes](docs/Memory.md#what-survives-replacement-of-a-complete-class-object)
+give the transition table and exclusions.
+
+**When does the new object become usable?**
+The standard placement allocation function returns the supplied address
+and its matching deallocation function leaves the storage intact
+[[new.delete.placement]](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement).
+We apply the [CWG 2721](https://cplusplus.github.io/CWG/issues/2721.html)
+clarification to N4861 [[expr.new]/22–25](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22).
+Reuse precedes evaluation of every constructor argument. Construction
+starts afterwards. Members become usable individually under the existing
+[[class.cdtor]](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor)
+rules. The constructor's normal return publishes the complete object.
+Explicit destruction enters the destroying phase before running the body.
+A second call on an ended object is UB under
+[[class.dtor]/19](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#19).
+
+**How does the original scope retain responsibility?**
+N4861 [[basic.life]/9](https://timsong-cpp.github.io/cppwp/n4861/basic.life#9)
+requires a suitable live object when the original nontrivial destructor
+would run. Re-registering on replacement could reorder two automatic
+variables. Keep the original exit and record the site of the most recent
+retirement. There is no corresponding obligation here for a trivial
+destructor. A placement that skips a live destructor runs no old body.
+N4861 [basic.life]/5 also addresses dependence on the omitted effects.
+The machine does not detect that dependence. Such programs are outside
+the validation claim. The generated cases skip only effect-free calls.
+[CWG 2523](https://cplusplus.github.io/CWG/issues/2523.html) has C++23
+status and does not supply the rule for this profile.
+
+Under [[except.ctor]/2–3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#2)
+a failed constructor never earns a complete-object destructor. This
+subset excludes members requiring separate destructor calls. An argument
+or constructor exception unwinds through the pending commit. A throwing
+explicit destructor unwinds through its own retirement instruction.
+Either way the machine retires the fields and resumes propagation. A
+handler inside the scope can reconstruct the object. One outside it
+cannot bypass the [earlier implicit call](tests/class_owed_unwind.cpp).
+
+**Which parts are checked?**
+Following the distinction in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+[inductive rules](Theseus/ClassPlacement.lean) select a checked target
+and distinguish a fresh constructor, a replacement, and failure.
+The interpreter searches the store and edits its block array by index.
+The equivalences cover invalid transitions and stale continuations.
+[Machine proofs](Theseus/ClassLifetime.lean) cover both execution policies.
+Given the corresponding phase and slot, they establish reservation,
+publication and two-step exceptional retirement at either guard.
+`class_retirement_due` derives a pending implicit call from the original
+registration. It assumes that the retained block and scope suffix survive
+until cleanup. This is a local theorem about the call if reached.
+It does not prove arbitrary constructor termination or global store validity.
+
+The [BRiCk](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-brick/README.md)
+and [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
+translation boundary raises a practical question about declaration identity.
+Separately filtered Clang dumps cannot share declaration IDs. One dump
+now supplies the record definitions, constructor arguments, destructor
+selection and uses in `main` for the [restricted header route](docs/Frontend.md#what-reaches-lean-from-standard-headers).
+Clang, source recognition, overload selection, qualification checks and
+AST translation remain outside the proof.
+
 ## What starts the lifetime of a union member?
 
 How can the same storage keep its owner and acquire a different scalar

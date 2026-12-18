@@ -1,3 +1,4 @@
+import Theseus.ClassLifetime
 import Theseus.ScalarPrefix
 import Theseus.DefaultLifetime
 import Theseus.PlacementUnwind
@@ -345,3 +346,34 @@ open Theseus
 #print axioms Step.endInt_alias_iff
 #print axioms Examples.referencePlacement_result
 #print axioms Memory.leave_reference_replacement
+#print axioms Memory.classSlot_iff
+#print axioms Memory.classAllowed_iff
+#print axioms Memory.classImage_iff
+#print axioms Memory.classTransition_iff
+#print axioms Memory.reserved_inaccessible
+#print axioms Memory.active_exits
+#print axioms Memory.owed_actions
+#print axioms Memory.ownsField_classRoot
+#print axioms Memory.ClassTransition.frame
+#print axioms Memory.ClassTransition.image
+#print axioms Memory.ClassTransition.generations
+#print axioms Memory.ClassTransition.clear_reference
+#print axioms Memory.ClassTransition.slot
+#print axioms Memory.ClassTransition.gap
+#print axioms Memory.ClassTransition.publish
+#print axioms Memory.ClassTransition.retry
+#print axioms classSelection_iff
+#print axioms classUpdate_iff
+#print axioms classPlacement_iff
+#print axioms explicitDestruction_iff
+#print axioms endClass_iff
+#print axioms launchCtor_iff
+#print axioms autoDestroy_iff
+#print axioms class_reserve
+#print axioms class_publish
+#print axioms class_unwind
+#print axioms class_owed_exit
+#print axioms Examples.rebuildClass42
+#print axioms Examples.rebuildClassOwed
+#print axioms Memory.ClassSlot.pending
+#print axioms class_retirement_due

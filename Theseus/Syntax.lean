@@ -59,6 +59,9 @@ inductive Expr where
   /-- Omission default-initializes. Empty parentheses or braces supply zero. -/
   | place (info : Info) (id : String) (init : Option Expr)
   | endInt (info : Info) (id : String)
+  /-- Reuse the complete class slot before evaluating the constructor arguments. -/
+  | placeClass (info : Info) (id name : String) (init : Expr)
+  | endClass (info : Info) (id name : String)
   | newObj (info : Info) (size : Option Expr) (init : Option Expr)
   | deleteObj (info : Info) (isArray : Bool) (e : Expr)
   | member (info : Info) (base : Expr) (field : String)
@@ -75,6 +78,7 @@ def Expr.info : Expr → Info
   | .cast i .. | .baseCast i .. | .unary i .. | .binary i ..
   | .cond i .. | .call i .. | .initList i _ | .arrayAt i .. | .recordArray i ..
   | .unionRead i .. | .place i .. | .endInt i _ | .newObj i .. | .deleteObj i ..
+  | .placeClass i .. | .endClass i ..
   | .member i .. | .aggregate i .. | .construct i .. | .extended i _ | .cleanup i _ | .raise i _ => i
 
 inductive Stmt where

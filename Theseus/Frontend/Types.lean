@@ -67,9 +67,12 @@ structure ClassInfo where
   virtuals : List (String × String) := []
   signatures : List (String × String) := []
   virtualDtor : Bool := false
-  /-- Field declarations to check with the completed type index, only for
-      base-free candidates with a known accessible implicit copy. -/
-  exceptionFields : Option (List Json) := none
+  /-- Check the original field qualifications and types before erasure,
+      after the complete record index is available. -/
+  fields : List Json := []
+  simpleExceptionCopy : Bool := false
+  /-- Includes an implicit destructor if a source call selected it. -/
+  destructorId : Option String := none
   deriving Inhabited
 
 def baseId (name : String) (isVirtual : Bool) : String :=
@@ -112,6 +115,8 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
     Check ClassInfo := do
   let fields := (children r).filter (fun f => kind f == "FieldDecl")
   let mut c : ClassInfo := {
+    fields
+    destructorId := ((children r).find? (fun m => kind m == "CXXDestructorDecl")).map (str · "id")
     members := fields.map fun f => (str f "id", (splitReference (qual f)).2) }
   for b in (field r "bases").getArr?.toOption.getD #[] do
     let target := qual b
@@ -143,7 +148,7 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
       flag copy "hasConstParam" && flag copy "trivial" && !flag copy "userDeclared" &&
       !flag copy "defaultedIsDeleted" && !flag copy "needsOverloadResolution" &&
       !flag (field data "moveCtor") "userDeclared" && !flag (field data "moveAssign") "userDeclared" then
-    c := { c with exceptionFields := some fields }
+    c := { c with simpleExceptionCopy := true }
   return c
 
 /-- A value-initialization may omit the generated constructor body. Keep the
@@ -184,6 +189,9 @@ structure Index where
       and local int& bindings known to select only such objects.
       The ordinary translated type erases top-level cv-qualification. -/
   reusableInts : List String := []
+  /-- Class storage is selected by the ID of an ordinary mutable local.
+      A reference binding to the same type cannot supply that authority. -/
+  reusableClasses : List (String × String) := []
 
 /-- Scalar arrays follow the ordinary scalar default/zero initialization
     rules. Their generated copy and move bodies must still run elementwise. -/
@@ -373,9 +381,9 @@ def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
   return ⟨str j "id", ty, isRef⟩
 
 def checkExceptionClass (s : Source) (idx : Index) (j : Json) (name : String) : Check Unit := do
-  let some fields := (idx.classes.lookup name).bind (·.exceptionFields)
+  let some cls := (idx.classes.lookup name).filter (·.simpleExceptionCopy)
     | s.reject j "expected a base-free exception class with a simple implicit trivial copy"
-  for f in fields do
+  for f in cls.fields do
     let p ← binding s idx f
     let scalar := match p.ty with
       | .record .. | .array .. | .void => false

@@ -81,6 +81,8 @@ def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Tra
   | .unionRead i owner field => ("unionRead", loadUnion i owner field k vs m)
   | .place i x none => ("placeDefault", placementCode i x none k vs m)
   | .place i x (some e) => ("place", placementCode i x (some e) k vs m)
+  | .placeClass i x name e => ("placeClass", classPlacement p i m x name e k vs)
+  | .endClass i x name => ("endClass", selectClass p i m x name (explicitDestruction p i m k vs))
   | .endInt i id => ("endInt", endIntCode i k vs (m.changeSelected id .destroy))
   | .newObj i none x => ("newObj", .live (newObjectCode i x ++ k) vs m)
   | .newObj i (some n) x => ("newArray", .live (.eval n :: .allocateArray i x :: k) vs m)
@@ -124,6 +126,8 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .initLocal i x a => ("initLocal", finishLocal i x a k vs m)
   | .commitPlacement i x a =>
     ("commitPlacement", .live (.initLocal i ⟨x, .int, false⟩ a :: .push (.ptr a) :: k) vs m)
+  | .commitClass i key => ("commitClass", applyClass p i m key .publish fun out => .live k (.ptr key.addr :: vs) out)
+  | .retireClass i key => ("retireClass", applyClass p i m key (.retire i.atLoc) fun out => .live k vs out)
   | .abortPlacement i x a => ("abortPlacement", abortPlacement i x a k vs m)
   | .defaultField i obj x => ("defaultField", defaultField i obj x k vs m)
   | .defaults i obj fields => ("defaults", aggregateDefaults i obj fields k vs m)
@@ -200,10 +204,10 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .arrayNext i _ (_+1) [] none =>
     ("arrayMissing", checked i (.error (.unsupported "missing record array initializer")))
   | .attachElement i arr => ("attachElement", attachElement i arr k vs m)
-  | .construct i f order => ("beginCtor", constructObject p i f order k vs m)
-  | .valueConstruct i f => ("valueConstruct", constructObject p i f [] k vs m true)
+  | .construct i f order => ("beginCtor", launchCtor p i f order k vs m false)
+  | .valueConstruct i f => ("valueConstruct", launchCtor p i f [] k vs m true)
   | .register d obj => ("register", .live k (obj :: vs) (m.onExit d obj))
-  | .destroy d obj => ("destroy", destroyObject p d obj k vs m)
+  | .destroy d obj => ("destroy", autoDestroy p d obj k vs m)
   | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)
   | .endObject obj => ("endObject", .live k vs (m.finishDestruction obj))
   | .markExtension i => ("markExtension", extendScope i k m.markExtension vs)
@@ -418,6 +422,8 @@ private theorem dispatch_sound :
       cases init with
       | none => exact .placeDefault (placement_iff.mpr rfl)
       | some => exact .place (placement_iff.mpr rfl)
+    case placeClass => exact .placeClass (classPlacement_iff.mpr rfl)
+    case endClass => exact .endClass (endClass_iff.mpr rfl)
     case endInt => exact .endInt (Memory.selectedTransition_iff.mpr rfl)
     case binary => exact .binary (plan_iff.mpr rfl)
     all_goals constructor!
@@ -427,6 +433,11 @@ private theorem dispatch_sound :
   case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
+  case commitClass => exact .commitClass (classUpdate_iff.mpr rfl)
+  case retireClass => exact .retireClass (classUpdate_iff.mpr rfl)
+  case construct => exact .beginCtor (launchCtor_iff.mpr rfl)
+  case valueConstruct => exact .valueConstruct (launchCtor_iff.mpr rfl)
+  case destroy => exact .destroy (autoDestroy_iff.mpr rfl)
   case abortPlacement => exact .abortPlacement (placementAbort_iff.mpr rfl)
   case attachElement => exact .attachElement (elementAttachment_iff.mpr rfl)
   case startArray => exact .startArray (compositeStart_iff.mpr rfl)
@@ -502,6 +513,13 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case defaultArray h => cases scalarTail_iff.mp h; exact ⟨_, rfl⟩
   case place h => cases placement_iff.mp h; exact ⟨_, rfl⟩
   case placeDefault h => cases placement_iff.mp h; exact ⟨_, rfl⟩
+  case placeClass h => cases classPlacement_iff.mp h; exact ⟨_, rfl⟩
+  case endClass h => cases endClass_iff.mp h; exact ⟨_, rfl⟩
+  case commitClass h => cases classUpdate_iff.mp h; exact ⟨_, rfl⟩
+  case retireClass h => cases classUpdate_iff.mp h; exact ⟨_, rfl⟩
+  case beginCtor h => cases launchCtor_iff.mp h; exact ⟨_, rfl⟩
+  case valueConstruct h => cases launchCtor_iff.mp h; exact ⟨_, rfl⟩
+  case destroy h => cases autoDestroy_iff.mp h; exact ⟨_, rfl⟩
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.selectedTransition_iff.mp h; exact ⟨_, rfl⟩
   case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩

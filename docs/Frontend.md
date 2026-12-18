@@ -437,16 +437,28 @@ and [[meta.const.eval]](https://timsong-cpp.github.io/cppwp/n4861/meta.const.eva
 ## What reaches Lean from standard headers?
 
 The library fragment allows `<array>`, `<atomic>`, `<thread>` and `<new>` includes,
-a single `main` and line comments. Clang still checks the program against
-the installed C++20 headers. It runs in syntax-only mode with `-pthread`
-and `-ast-dump-filter=main`. The filter can match unrelated header names
-that contain the substring `main`. The reader parses the resulting sequence
-of JSON objects and selects exactly one function named `main` in the input
-file. It checks the source before and after that function so an omitted
-global definition or initializer cannot disappear silently. Other
-declarations outside `main`, additional preprocessor directives and
-unrecognized headers are rejected. This path trusts Clang and the selected
-standard headers. It never invokes a native copy of the input program.
+a single `main` and line comments. Clang checks the program against the
+installed C++20 headers in syntax-only mode with `-pthread`. For a file
+with only `main` after the includes, the reader uses `-ast-dump-filter=main`.
+The filter also matches unrelated names containing the substring `main`.
+The reader selects exactly one function named `main` in the input file
+and checks the source on both sides for omitted declarations.
+
+A file including only `<new>` may also define named top-level classes
+or structs before `main`. The reader requests one unfiltered JSON dump
+so declarations and their uses share the same Clang IDs. It excludes
+header and implicit roots, checks each definition's byte range and
+requires just the terminating semicolon, whitespace and line comments
+between definitions. An extra global, helper function or declaration
+after `main` is rejected.
+
+Both paths check definition bodies for additional directives, including
+the `%:` spelling of `#`. They conservatively reject line splices in code.
+When a block comment could hide a directive from the line-comment check,
+as in `/* // */ #define N int`, the reader checks the original body.
+This can also reject harmless directive markers in comments. The frontend
+trusts Clang and the selected headers. It never executes a native copy
+of the input program.
 
 For [scalar placement](../examples/replacement.cpp) the reader requires
 an explicit `<new>` include and `::new (&x) int`, `int(expr)`, `int{expr}`,
@@ -475,6 +487,36 @@ the variable, casts, pointer indirection, parameters, array elements,
 handler bindings and range bindings are outside the subset. The conflict
 check treats both operations as writes, including when the other
 operand reads through a pointer. See [storage and aliasing](Memory.md#what-survives-a-scalar-replacement).
+
+For [class replacement](../examples/class_replacement.cpp), the reader
+checks the same global placement signatures and conversion to `void*`.
+The destination in `::new (&x) X(args)` must name a mutable automatic
+object of exactly class `X` in `main`. A reference alias, pointer,
+array element or member cannot select the destination. The class must
+have no bases or virtual functions. Fields can be scalars, pointers or
+references to scalars. The reader excludes arrays, class subobjects,
+cv-qualified field types and `[[no_unique_address]]`. Rebinding a
+reference member does not end the lifetime of its original referent.
+
+`Expr.placeClass` retains the declaration ID, class name and a direct
+`Expr.construct` for the complete object. The constructor keeps argument
+conversions, side effects and braced sequencing. Even bare `X` has a
+constructor child. Clang's zero-initialization flag distinguishes it
+from `X()` when value-initialization requires preliminary zeroing.
+Aggregate placement and constructors that require default arguments
+are outside this subset.
+
+An explicit `x.~X()` needs no header. Clang represents it as a member
+call even for an implicit destructor. The reader checks the selected
+destructor ID and the same direct local restrictions, then emits
+`Expr.endClass`. Both lifetime operations count as writes in the
+unsequenced-access check. A trivial defaulted destructor creates no
+scope-exit obligation even when Clang supplies its body. After an
+explicit call to an empty user-provided destructor, the program still
+needs a [live replacement at scope exit](../tests/class_owed.cpp). See N4861
+[[basic.life]](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8),
+[[class.dtor]](https://timsong-cpp.github.io/cppwp/n4861/class.dtor) and
+[[expr.new]](https://timsong-cpp.github.io/cppwp/n4861/expr.new).
 
 For a list-initialized local `std::array<int, N>` with positive `N`, the
 reader checks that Clang's nested storage initializer has type `int[N]`.
