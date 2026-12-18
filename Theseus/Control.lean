@@ -105,10 +105,12 @@ def bindParam (m : Memory) (x : Param) (v : Value) : Checked Memory := do
   | .record _ => m.bind x.id true v
   | _ => m.bind x.id x.isRef v (some x.ty)
 
-/-- Discard suspended work up to the delimiter, retaining every pending scope exit. -/
+/-- Stop at the first scope exit and resume the jump only after cleanup.
+    A throwing destructor can still transfer control to an enclosing handler
+    and cancel the jump, including a pending return value. -/
 def unwind (j : Jump) : Code → Code
   | [] => []
-  | .leave :: k => .leave :: unwind j k
+  | .leave :: k => .leave :: .jump j :: k
   | .endCatch e :: k => .endCatch e :: unwind j k
   | .again t body incr :: k =>
     match j with
@@ -117,6 +119,10 @@ def unwind (j : Jump) : Code → Code
     | .cont => .again t body incr :: k
   | .endCall .. :: k => .leave :: k
   | _ :: k => unwind j k
+
+theorem jump_preserves_handlers (j : Jump) (hs : Handlers) (saved : Stack) (k : Code) :
+    unwind j (.leave :: .handler hs saved :: k) =
+      .leave :: .jump j :: .handler hs saved :: k := rfl
 
 def fallthrough (name : String) (result : Ty) (k : Code) (vs : Stack) (m : Memory) : State :=
   if name == "main" then .live (.leave :: k) (.num 0 :: vs) m

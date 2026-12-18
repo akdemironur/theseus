@@ -27,7 +27,7 @@ def aliasProgram (ref : Bool) : Program :=
 
 
 theorem returns42 : OutcomeOf tiny (.normal 42) :=
-  initial_sound (fuel := 9) (by decide +kernel)
+  initial_sound (fuel := 10) (by decide +kernel)
 
 theorem byReference : OutcomeOf (aliasProgram true) (.normal 82) :=
   initial_sound (fuel := 64) (by decide +kernel)

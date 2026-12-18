@@ -872,3 +872,35 @@ fn termination() {
         runner.hits.borrow()
     );
 }
+
+// A throwing destructor can transfer control to the handler surrounding a
+// return or break. The pending jump must not bypass that handler.
+#[test]
+fn throwing_destructors() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("throwing_destructors", 8),
+        (gens::int(2u8..=254), gens::bool()),
+        |(code, returning)| {
+            let (exit, body) = if returning {
+                (
+                    "return",
+                    "try { X x; return 1; } catch (int n) { return n; }",
+                )
+            } else {
+                (
+                    "break",
+                    "for (int i=0; i<1; ++i) { try { X x; break; } catch (int n) { return n; } }",
+                )
+            };
+            let source = format!(
+                "struct X {{ ~X() noexcept(false) {{ throw {code}; }} }};
+int main() {{
+  {body}
+  return 0;
+}}"
+            );
+            runner.compare(&format!("throw on {exit}"), &source, &[code]);
+        },
+    ));
+}

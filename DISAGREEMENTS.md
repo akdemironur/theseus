@@ -254,3 +254,33 @@ in the destination scope before the temporary scope exits. The minimized
 program now returns 0. The `indirect_reference` property passed eight draws
 at seed 20261218. A separate Lean-only probe reads `r` in the next statement
 and reports UB. No open question remains for this binding pattern.
+
+## D11 · A throwing destructor canceled a jump
+
+```cpp
+struct X { ~X() noexcept(false) { throw 42; } };
+int main() { try { X x; return 1; } catch (int n) { return n; } }
+```
+
+A hand-written probe and [the saved failing case](tests/throwing_exit.cpp)
+returned 42 on all four native builds. Theseus reported `terminate no
+matching handler`. The generated `throwing_destructors` case at seed
+20261218, iteration 1, shrank from `(21,true)` to `(2,true)`. Both
+compilers returned 2 at both optimization levels and the old interpreter
+again terminated. The header gives the compiler versions and flags.
+
+The AST retained the try block, non-throwing specification set to false,
+and throw. The trace showed the destructor running after its handler was
+removed. Under [stmt.jump](https://timsong-cpp.github.io/cppwp/n4861/stmt.jump),
+[stmt.return](https://timsong-cpp.github.io/cppwp/n4861/stmt.return) and
+[except.throw](https://timsong-cpp.github.io/cppwp/n4861/except.throw), the
+scope exit can still transfer control to that handler. This was a control
+bug. A jump now pauses at each cleanup with its original continuation
+intact. Only successful cleanup resumes the jump. The saved case, replays
+at iterations 0 and 1, break, continue, and fallthrough from a handler now
+pass. An exception escaping cleanup during exception propagation remains
+a distinct termination case. No question remains for the reduced example.
+
+```sh
+EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential throwing_destructors -- --exact --nocapture
+```

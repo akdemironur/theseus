@@ -35,6 +35,7 @@ def main():
     check("tests/indirect_reference.cpp", 0, "ok 0")
     check("tests/repeated_destruction.cpp", 3, "destructor already running")
     check("tests/member_layout.cpp", 0, "ok 1")
+    check("tests/throwing_exit.cpp", 0, "ok 42")
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -43,6 +44,12 @@ def main():
     check(literal, 4, "fuel", "--fuel", str(len(trace) - 1))
     check(literal, 0, "ok 42", "--fuel", str(len(trace)))
     samples = [
+        ("struct X{~X() noexcept(false){throw 42;}};int main(){int n=0;"
+         "try{X x;return 1;}catch(int i){n=i;}return n;}", 0, "ok 42"),
+        ("struct X{~X() noexcept(false){throw 42;}};int main(){while(true){"
+         "try{X x;break;}catch(int n){return n;}}return 1;}", 0, "ok 42"),
+        ("struct X{~X() noexcept(false){throw 42;}};int main(){for(int i=0;i<1;++i){"
+         "try{X x;continue;}catch(int n){return n;}}return 1;}", 0, "ok 42"),
         ("int main(){throw 4;}", 5, "no matching handler"),
         ("int main(){throw;}", 5, "rethrow without an active handler"),
         ("void fail() noexcept {throw 2;} int main(){try {fail();} catch(...) {return 3;}}",
@@ -95,7 +102,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} examples, 6 saved regressions, 4 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} examples, 7 saved regressions, 4 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 
