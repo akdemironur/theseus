@@ -1,5 +1,6 @@
 import Theseus.Frontend
 import Theseus.Run
+import Theseus.RunTrace
 
 /-! Integration checks on the elaborated Lean AST and selected executions.
     Run with `lake env lean --run tests/frontend.lean`. -/
@@ -132,6 +133,42 @@ private def selectionPlans : IO Unit := do
       (.cast _ "NoOp" (.var _ id))))], _] ← body p
     | throw (IO.userError "missing branch-local extension")
   expect (x.id == id && r.isRef && i.cat == .lvalue) "conditional must retain the existing alias"
+
+-- Compare the independently translated declarations with the expected
+-- shape, then project the actual fixed execution. Clang's function IDs
+-- are resolved from the records rather than equated to the hand AST IDs.
+private def rollbackHistories : IO Unit := do
+  for (src, count, escape, expected) in [
+      (include_str "../tests/rollback_before_first.cpp", 0, false, 0),
+      (include_str "../tests/rollback_before_last.cpp", 1, false, 2),
+      (include_str "../examples/nested_rollback.cpp", 2, false, 42),
+      (include_str "../tests/nested_rollback_escape.cpp", 2, true, 0)] do
+    let p ← IO.ofExcept (← read src)
+    let [⟨"First", [x], some d1, _, _, _⟩, ⟨"Last", [y], some d2, _, _, _⟩,
+         ⟨"Owner", [a,b], some d3, _, _, _⟩] := p.records
+      | throw (IO.userError "rollback class, member or destructor missing")
+    expect (x.isRef && y.isRef && x.ty == .int && y.ty == .int &&
+      !a.isRef && !b.isRef && a.ty == .record "First" && b.ty == .record "Last" &&
+      d1 != d2 && d2 != d3 && d1 != d3) "rollback ownership, order or destructor identity"
+    let some last := p.funcs.find? (·.name == d2)
+      | throw (IO.userError "missing Last destructor")
+    expect (!last.nonThrowing) "noexcept(false) lost at rollback boundary"
+    let first : RollbackTrace.Ticket := ⟨⟨3,0⟩, 0, d1⟩
+    let second : RollbackTrace.Ticket := ⟨⟨4,0⟩, 0, d2⟩
+    let wanted : List RollbackTrace.Event := match count, escape with
+      | 0, _ => []
+      | 1, _ => [.adopted first, .entered first]
+      | _, true => [.adopted first, .adopted second, .entered second]
+      | _, false => [.adopted first, .adopted second, .entered second, .entered first]
+    let some (actual, outcome) := RollbackTrace.record p 137 (initial p)
+      | throw (IO.userError "rollback observation ran out of fuel")
+    expect (decide (actual = wanted)) s!"rollback word {repr actual}, expected {repr wanted}"
+    match outcome with
+    | .normal n => expect (!escape && n == expected) "wrong rollback value"
+    | .terminated why =>
+      expect (escape && why == "exception escaped cleanup during unwinding")
+        "wrong termination boundary"
+    | .fault f => throw (IO.userError s!"unexpected rollback fault {repr f}")
 
 private def recordMethods : IO Unit := do
   let p ← IO.ofExcept (← read "struct R { int& n; int y; R(int& i): y(n), n(i) {} ~R(){++n;} int get(){return y;} }; int main(){int x=4;R r{x};R{x};return r.get();}")
@@ -1431,6 +1468,7 @@ def main : IO Unit := do
   resultPlans
   selectionPlans
   recordMethods
+  rollbackHistories
   inheritance
   arrayFields
   memberArrayCopy
@@ -1463,4 +1501,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 46 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 46 translation checks, 1 low-fuel check, 9 lifetime executions, 4 rollback histories, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

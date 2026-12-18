@@ -236,6 +236,17 @@ def main():
     for trace, tail in [(rollback, done), (escape, ["throwValue"])]:
         assert [name for line in trace if (name := line.removeprefix("rule ")) in relevant] == common + tail
     assert escape[-1] == "rule throwValue"
+    # Throwing in the next argument leaves exactly the preceding members
+    # eligible for cleanup. The attempted leaf never enters its constructor.
+    adopt = ["beginCtor", "initField", "register", "initField"]
+    dispatch = ["destroy", "applyBinary", "destroyMembers", "endObject"]
+    for leaf, count in [("first", 0), ("last", 1)]:
+        trace = check(f"tests/rollback_before_{leaf}.cpp", 0, f"ok {2 * count}", "--trace")
+        projected = [name for line in trace.stderr.splitlines()
+                     if (name := line.removeprefix("rule ")) in relevant]
+        assert projected == (["initLocal", "beginCtor"] + count * adopt +
+                             ["throwValue", "destroyMembers"] + count * dispatch +
+                             ["endObject", "catchException", "ret", "endCatch", "finish"]), projected
     rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
     assert rebuilt.count("rule beginCtor") == 3

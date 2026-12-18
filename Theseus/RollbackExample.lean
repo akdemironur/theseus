@@ -23,12 +23,10 @@ private def update (obj : Expr) (field : Param) (op : String) (n : Int) : Stmt :
 private def raiseInt (n : Int) : Stmt :=
   .eval (.raise (value .void) (some (int n)))
 
-/-- The two controls in examples/nested_rollback.cpp and
-    tests/nested_rollback_escape.cpp, with symbolic declaration IDs and
-    source locations. Each leaf binds its own reference to the same local.
-    The owner fails after both member constructors return. Its destructor
-    must never run. In the escape variant Last throws after the store. -/
-def program (escape : Bool) : Program :=
+/-- Each leaf binds its own reference to the same local. Failure in a
+    constructor argument interrupts construction before the selected
+    leaf starts. Otherwise the owner throws after both initializations. -/
+private def ownerProgram (escape : Bool) (failAt : Option Bool) : Program :=
   let firstRef : Param := ⟨"First.n", .int, true⟩
   let lastRef : Param := ⟨"Last.n", .int, true⟩
   let first : Param := ⟨"first", .record "First", false⟩
@@ -38,9 +36,13 @@ def program (escape : Bool) : Program :=
   let lastBody := update (self "Last") lastRef "=" 40 :: (if escape then [raiseInt 2] else [])
   let lastDtor : Func := ⟨"~Last", [receiver "Last"], .void, .seq [.block lastBody], false⟩
   let arg := Expr.var (loc .int) "Owner.value"
+  let argument (second : Bool) :=
+    if failAt == some second then
+      Expr.binary (loc .int) "," (.raise (value .void) (some (int 1))) arg
+    else arg
   let ownerCtor : Func := ⟨"Owner", [receiver "Owner", ⟨"Owner.value", .int, true⟩], .void,
-    .seq [.fieldInit first (.construct (value first.ty) "First" [arg]),
-          .fieldInit last (.construct (value last.ty) "Last" [arg]),
+    .seq [.fieldInit first (.construct (value first.ty) "First" [argument false]),
+          .fieldInit last (.construct (value last.ty) "Last" [argument true]),
           .block [raiseInt 1]], false⟩
   let member := Expr.member (loc last.ty) (self "Owner") last.id
   let ownerDtor : Func := ⟨"~Owner", [receiver "Owner"], .void,
@@ -58,6 +60,13 @@ def program (escape : Bool) : Program :=
     records := [{name := "First", fields := [firstRef], dtor := some "~First"},
                 {name := "Last", fields := [lastRef], dtor := some "~Last"},
                 {name := "Owner", fields := [first, last], dtor := some "~Owner"}] }
+
+/-- The owner fails after both members complete. In the escape variant
+    Last throws after updating the shared scalar. -/
+def program (escape : Bool) := ownerProgram escape none
+
+/-- The two argument-failure controls have zero or one completed leaf. -/
+def early (second : Bool) := ownerProgram false (some second)
 
 set_option maxRecDepth 32768 in
 theorem caught : OutcomeOf (program false) (.normal 42) :=

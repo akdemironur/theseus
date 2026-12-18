@@ -94,6 +94,8 @@ def main():
         assert run(0, "--all", f"tests/class_member_{name}.cpp") == [
             "complete", f"terminate exception escaped {reason}"]
     report("tests/class_cleanup_caught.cpp", {42})
+    report("tests/rollback_before_first.cpp", {0})
+    report("tests/rollback_before_last.cpp", {2})
     normal = "examples/nested_rollback.cpp"
     escape = "tests/nested_rollback_escape.cpp"
     # Neither control has an argument-order choice. One transition less

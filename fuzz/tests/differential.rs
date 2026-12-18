@@ -2234,6 +2234,16 @@ checked_inputs!(
 fn nested_rollback_orders() {
     let runner = Runner::new();
     runner.compare_all(
+        "throw before any member is built",
+        include_str!("../../tests/rollback_before_first.cpp"),
+        &[0],
+    );
+    runner.compare_all(
+        "throw after one adopted leaf",
+        include_str!("../../tests/rollback_before_last.cpp"),
+        &[2],
+    );
+    runner.compare_all(
         "two adopted leaves",
         include_str!("../../examples/nested_rollback.cpp"),
         &[42],

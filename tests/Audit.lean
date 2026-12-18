@@ -33,6 +33,8 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms RollbackExample.early_checked
+#print axioms RollbackExample.early_iff
 #print axioms RollbackExample.from_initial
 #print axioms RollbackExample.same_owner
 #print axioms RollbackExample.exact_entries

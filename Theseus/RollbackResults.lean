@@ -46,4 +46,23 @@ theorem every_prefix (escape : Bool) {w : List Event} {t : State}
       Walk (program escape) .all t rest (.final (result escape)) :=
   (checked escape).prefix path
 
+def earlyWord (second : Bool) : List Event :=
+  if second then [.adopted first, .entered first] else []
+
+def earlyResult (second : Bool) : Outcome := .normal (if second then 2 else 0)
+
+set_option maxRecDepth 32768 in
+/-- No adoption or destructor entry is observed for the selected leaf,
+even with an outstanding declaration suffix. -/
+theorem early_checked (second : Bool) :
+    Bounded (early second) (exactWord (earlyWord second) (earlyResult second))
+      137 (initial (early second)) [] := by
+  apply certify_sound (arity := 2)
+  cases second <;> decide +kernel
+
+theorem early_iff (second : Bool) (w : List Event) (o : Outcome) :
+    Walk (early second) .all (initial (early second)) w (.final o) ↔
+      w = earlyWord second ∧ o = earlyResult second :=
+  (early_checked second).exact
+
 end Theseus.RollbackExample
