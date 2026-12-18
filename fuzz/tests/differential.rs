@@ -1107,7 +1107,18 @@ fn dispatch_diagnostics() {
 // A call to std::terminate is a separate outcome. No native binary is built.
 #[test]
 fn termination() {
+    const ESCAPE: &str = "exception escaped cleanup during unwinding";
     let cases = [
+        (
+            include_str!("../../tests/class_cleanup_sibling.cpp"),
+            ESCAPE,
+        ),
+        (include_str!("../../tests/class_cleanup_object.cpp"), ESCAPE),
+        (include_str!("../../tests/class_cleanup_bound.cpp"), ESCAPE),
+        (
+            include_str!("../../tests/class_cleanup_rethrow.cpp"),
+            ESCAPE,
+        ),
         ("int main() { throw 1; }", "no matching handler"),
         (
             "struct E{}; int main() { throw E{}; }",
@@ -2004,6 +2015,10 @@ checked_inputs!(
 fn class_exception_lifetimes() {
     let runner = Runner::new();
     for (label, source) in [
+        (
+            "exception caught inside a member destructor during rollback",
+            include_str!("../../tests/class_cleanup_caught.cpp"),
+        ),
         (
             "nested class rethrow",
             include_str!("../../examples/class_exception.cpp"),

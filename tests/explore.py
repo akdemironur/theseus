@@ -46,6 +46,10 @@ def main():
     for name, reason in [("noexcept", "a non-throwing function"), ("terminate", "cleanup during unwinding")]:
         assert run(0, "--all", f"tests/class_member_{name}.cpp") == [
             "complete", f"terminate exception escaped {reason}"]
+    report("tests/class_cleanup_caught.cpp", {42})
+    for case in ["sibling", "object", "rethrow", "bound"]:
+        assert run(0, "--all", f"tests/class_cleanup_{case}.cpp") == [
+            "complete", "terminate exception escaped cleanup during unwinding"]
     report("examples/class_order.cpp", {34, 65})
     report("tests/class_copy_order.cpp", {7, 42})
     report("tests/class_reference_nested.cpp", {42})

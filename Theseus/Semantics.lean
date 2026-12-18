@@ -1,3 +1,4 @@
+import Theseus.ExceptionSearch
 import Theseus.ClassPlacement
 import Theseus.Placement
 import Theseus.DefaultDeclaration
@@ -253,9 +254,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       (.live (.eval e :: .leave :: k) vs m.enter)
   | raise : Step p mode (.live (.eval (.raise i (some e)) :: k) vs m)
       (.live (.eval e :: .throwValue i e.info.ty :: k) vs m)
-  | rethrow : Step p mode (.live (.eval (.raise i none) :: k) vs m) (rethrow k vs m)
-  | throwValue : ThrowValue i k m ty vs out →
-      Step p mode (.live (.throwValue i ty :: k) vs m) out
+  | rethrow : ExceptionEntry (rethrow k vs m) t →
+      Step p mode (.live (.eval (.raise i none) :: k) vs m) t
+  | throwValue : ThrowValue i k m ty vs out → ExceptionEntry out t →
+      Step p mode (.live (.throwValue i ty :: k) vs m) t
   | unwindCleanup : nextUnwind ex k = .cleanup code rest →
       Step p mode (.live (.propagate ex :: k) vs m) (.live (code ++ .propagate ex :: rest) vs m)
   | catchException : nextUnwind ex k = .handle x body rest saved →
@@ -305,7 +307,7 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | pack : Step p mode (.live (.pack n :: k) vs m)
       (.live k (.list (vs.take n).reverse :: vs.drop n) m)
   | alloc : Step p mode (.live (.alloc i init :: k) vs m) (allocate i init k vs m)
-  | allocateArray : ArrayBound i k m (arrayRequest i init) vs t →
+  | allocateArray : ArrayBound i k m (arrayRequest i init) vs out → ExceptionEntry out t →
       Step p mode (.live (.allocateArray i init :: k) vs m) t
   | publishArray : PublishArray i a k vs m t →
       Step p mode (.live (.publishArray i a :: k) vs m) t

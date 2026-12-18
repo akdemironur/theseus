@@ -91,7 +91,7 @@ def evalExpr (p : Program) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : Tra
   | .aggregate i form xs => ("aggregate", assembleAggregate i form xs k vs (aggregateSite p i k m))
   | .construct i f args => ("construct", .live (ctorCode i f args.zipIdx ++ k) vs m)
   | .raise i (some e) => ("raise", .live (.eval e :: .throwValue i e.info.ty :: k) vs m)
-  | .raise _ none => ("rethrow", rethrow k vs m)
+  | .raise _ none => ("rethrow", enterUnwind (rethrow k vs m))
   | .extended i e =>
     ("extended", .live (.eval e :: .cast i "MaterializeTemporaryExpr" :: .markExtension i :: k) vs m)
   | .cleanup _ a => ("cleanup", .live (.eval a :: .leave :: k) vs m.enter)
@@ -112,7 +112,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .exec s => execStmt p s k vs m
   | .eval e => evalExpr p e k vs m
   | .barrier => ("barrier", .live k vs m)
-  | .throwValue i ty => ("throwValue", throwException i ty k vs m)
+  | .throwValue i ty => ("throwValue", enterUnwind (throwException i ty k vs m))
   | .propagate ex =>
     match nextUnwind ex k with
     | .cleanup todo rest => ("unwindCleanup", .live (todo ++ .propagate ex :: rest) vs m)
@@ -154,7 +154,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     else ("invoke", invoke p i name order k vs m)
   | .pack n => ("pack", .live k (.list (vs.take n).reverse :: vs.drop n) m)
   | .alloc i init => ("alloc", allocate i init k vs m)
-  | .allocateArray i init => ("allocateArray", allocateArray i k m (arrayRequest i init) vs)
+  | .allocateArray i init => ("allocateArray", enterUnwind (allocateArray i k m (arrayRequest i init) vs))
   | .publishArray i a => ("publishArray", publishArray i a k vs m)
   | .heapObject i => ("heapObject", heapObject i k vs m)
   | .free i arr => ("free", deallocate p i arr k vs m)
@@ -415,7 +415,10 @@ private theorem dispatch_sound :
     all_goals constructor
   case eval e =>
     cases e
-    case raise val => cases val <;> constructor!
+    case raise val =>
+      cases val with
+      | none => exact .rethrow (exceptionEntry_iff.mpr rfl)
+      | some => exact .raise
     case newObj _ n _ => cases n <;> constructor!
     case aggregate => exact .aggregate (aggregateInit_iff.mpr rfl)
     case unionRead => exact .unionRead (unionLoad_iff.mpr rfl)
@@ -431,7 +434,7 @@ private theorem dispatch_sound :
   case storeItem => exact .storeItem (scalarStore_iff.mpr rfl)
   case fillTail => exact .fillTail (scalarTail_iff.mpr rfl)
   case defaultArray => exact .defaultArray (scalarTail_iff.mpr rfl)
-  case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl)
+  case allocateArray => exact .allocateArray (arrayBound_iff.mpr rfl) (exceptionEntry_iff.mpr rfl)
   case publishArray => exact .publishArray (publishArray_iff.mpr rfl)
   case rangeNext i x b arr index n => cases n <;> constructor!
   case commitClass => exact .commitClass (classUpdate_iff.mpr rfl)
@@ -470,7 +473,7 @@ private theorem dispatch_sound :
   case promote => exact .promote (promoteObject_iff.mpr rfl)
   case commitUnion => exact .commitUnion (unionCommit_iff.mpr rfl)
   case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
-  case throwValue => exact .throwValue (throwValue_iff.mpr rfl)
+  case throwValue => exact .throwValue (throwValue_iff.mpr rfl) (exceptionEntry_iff.mpr rfl)
   case endCatch => exact .endCatch (handlerExit_iff.mpr rfl)
   case endObject => exact .endObject (objectEnd_iff.mpr rfl)
   case baseCast => exact .convertBase (baseConversion_iff.mpr rfl)
@@ -499,7 +502,10 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case unionAssign h => cases unionPlan_iff.mp h; exact ⟨_, rfl⟩
   case attachElement h => cases elementAttachment_iff.mp h; exact ⟨_, rfl⟩
   case startArray h => cases compositeStart_iff.mp h; exact ⟨_, rfl⟩
-  case allocateArray h => cases arrayBound_iff.mp h; exact ⟨_, rfl⟩
+  case allocateArray h entry =>
+    cases exceptionEntry_iff.mp entry
+    cases arrayBound_iff.mp h
+    exact ⟨_, rfl⟩
   case publishArray h => cases publishArray_iff.mp h; exact ⟨_, rfl⟩
   case aggregate h => cases aggregateInit_iff.mp h; exact ⟨_, rfl⟩
   case unionRead h => cases unionLoad_iff.mp h; exact ⟨_, rfl⟩
@@ -526,7 +532,11 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case abortPlacement h => cases placementAbort_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.selectedTransition_iff.mp h; exact ⟨_, rfl⟩
   case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩
-  case throwValue h => cases throwValue_iff.mp h; exact ⟨_, rfl⟩
+  case rethrow entry => cases exceptionEntry_iff.mp entry; exact ⟨_, rfl⟩
+  case throwValue h entry =>
+    cases exceptionEntry_iff.mp entry
+    cases throwValue_iff.mp h
+    exact ⟨_, rfl⟩
   case endCatch h => cases handlerExit_iff.mp h; exact ⟨_, rfl⟩
   case endObject hi => cases objectEnd_iff.mp hi; exact ⟨_, rfl⟩
   case convertBase hi => cases baseConversion_iff.mp hi; exact ⟨_, rfl⟩

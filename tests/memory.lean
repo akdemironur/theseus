@@ -1904,3 +1904,22 @@ private def withTree
     (← out.load old) == .num 7 && (← out.load next) == .num 8 && ub (out.leave.deref p)
 
 end MemoryTests
+
+-- [except.terminate]/2. Search starts at a fresh throw. Crossing a
+-- suspended exception would wrongly execute the trailing actions.
+private def innerThrow : ExceptionObject := ⟨.int, .num 2⟩
+private def outerThrow : ExceptionObject := ⟨.int, .num 1⟩
+private def suspendedCleanup : Code :=
+  [.leave, .destroy "earlier" (.num 0), .propagate outerThrow, .handler [(none, .block [])] []]
+
+#guard escapesCleanup innerThrow suspendedCleanup
+#guard !escapesCleanup innerThrow [.leave, .destroy "earlier" (.num 0)]
+#guard !escapesCleanup innerThrow (.barrier :: suspendedCleanup)
+#guard !escapesCleanup innerThrow (.handler [(none, .block [])] [] :: suspendedCleanup)
+#guard !escapesCleanup innerThrow
+  (.handler [(some ⟨"catch", .int, false⟩, .block [])] [] :: suspendedCleanup)
+#guard escapesCleanup innerThrow
+  (.handler [(some ⟨"miss", .bool, false⟩, .block [])] [] :: suspendedCleanup)
+#guard !escapesCleanup innerThrow (.handler [(some ⟨"miss", .bool, false⟩, .block []),
+  (some ⟨"catch", .int, true⟩, .block [])] [] :: suspendedCleanup)
+#guard escapesCleanup innerThrow (.endCatch innerThrow :: suspendedCleanup)

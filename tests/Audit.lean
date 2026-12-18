@@ -1,3 +1,4 @@
+import Theseus.UnwindBoundary
 import Theseus.MemberRollback
 import Theseus.NestedLifetime
 import Theseus.NestedSlot
@@ -461,5 +462,14 @@ open Theseus
 #print axioms MemberCleanup.completed_prefix
 #print axioms adopted_rollback
 #print axioms PendingMember.replacement_rollback
+#print axioms escapesCleanup_iff
+#print axioms escapingThrow_iff
+#print axioms exceptionEntry_iff
+#print axioms EscapesCleanup.prefix
+#print axioms EscapesCleanup.blocked
+#print axioms ExceptionEntry.handler
+#print axioms Step.throw_during_unwind
+#print axioms Step.rethrow_during_unwind
+#print axioms Step.bad_length_during_unwind
 #print axioms MemberRollback.member_result
 #print axioms MemberRollback.local_result
