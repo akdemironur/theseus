@@ -1050,24 +1050,117 @@ def diff (m : Memory) (p q : Value) : Except Fault Int := do
   if a.block != b.block then throw (.ub "pointer subtraction across objects")
   return (a.index : Int) - (b.index : Int)
 
-/-- [expr.eq]/3.1 compares represented addresses. The address of the first
-    element also represents the start of its enclosing array. For sibling
-    members the relative offsets determine equality separately. -/
+/-- [expr.eq]/3.1. A complete allocation supplies its arithmetic extent.
+    A pointer to the whole array has extent one and the *same* complete
+    owner. An ordinary row or member cannot stand in for this view. -/
+inductive CompleteExtent (m : Memory) (id : Nat) : Nat → Nat → Prop where
+  | direct {b : Block} : m.blocks[id]? = some (some b) → b.position = none →
+      0 < b.size → CompleteExtent m id id b.size
+  | whole {view array : Block} : m.blocks[id]? = some (some view) →
+      view.position = some (root, 0) → view.size = 1 →
+      m.blocks[root]? = some (some array) → array.whole = some ⟨id, 0⟩ →
+      array.position = none → 0 < array.size → CompleteExtent m id root 1
+
+/-- Matching the back-link prevents a first data member at offset zero
+    from being mistaken for the result of taking the array's address. -/
+def completeExtent (m : Memory) (id : Nat) : Option (Nat × Nat) := do
+  let some b ← m.blocks[id]? | none
+  match b.position with
+  | none => if 0 < b.size then some (id, b.size) else none
+  | some (root, offset) =>
+    let some owner ← m.blocks[root]? | none
+    if offset = 0 ∧ b.size = 1 ∧ owner.whole = some ⟨id, 0⟩ ∧
+        owner.position = none ∧ 0 < owner.size then some (root, 1)
+    else none
+
+theorem completeExtent_iff {m : Memory} {id root n : Nat} :
+    m.completeExtent id = some (root, n) ↔ CompleteExtent m id root n := by
+  constructor
+  · intro h
+    rcases hb : m.blocks[id]? with _ | (_ | b) <;> simp [completeExtent, hb] at h
+    cases hp : b.position with
+    | none =>
+      simp [hp] at h
+      obtain ⟨pos, rfl, rfl⟩ := h
+      exact .direct hb hp pos
+    | some pos =>
+      obtain ⟨parent, offset⟩ := pos
+      rcases ho : m.blocks[parent]? with _ | (_ | owner) <;> simp [hp, ho] at h
+      obtain ⟨⟨rfl, size, back, top, pos⟩, rfl, rfl⟩ := h
+      exact .whole hb hp size ho back top pos
+  · intro h
+    cases h with
+    | direct hb hp pos => simp [completeExtent, hb, hp, pos]
+    | whole hv hp size ho back top pos => simp [completeExtent, hv, hp, size, ho, back, top, pos]
+
+/-- The first successful address-of on a complete array installs an
+    extent-one view and leaves the original element extent intact. -/
+theorem arrayAddress_extent {m out : Memory} {a view : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (top : b.position = none)
+    (row : b.rowSite = none) (fresh : b.whole = none)
+    (h : m.arrayAddress (.loc a) elem n = .ok (out, .ptr view)) :
+    view = ⟨m.blocks.size, 0⟩ ∧ CompleteExtent out view.block a.block 1 ∧
+    CompleteExtent out a.block a.block b.size := by
+  obtain ⟨ha, get⟩ := Array.getElem?_eq_some_iff.mp hb
+  have nz : m.blocks.size ≠ 0 := by omega
+  by_cases zero : a.block = 0
+  · simp [arrayAddress, element, storageAt, zero, Bind.bind, Except.bind] at h
+  by_cases within : a.index < b.size
+  · by_cases bad : (a.index == 0 && b.ty == some elem && b.size == n) = false
+    · simp [arrayAddress, element, storageAt, zero, hb, within, bad, Bind.bind, Except.bind] at h
+    have good : (a.index == 0 && b.ty == some elem && b.size == n) = true := by simpa [and_assoc] using bad
+    by_cases full : 2^31 ≤ m.blocks.size
+    · simp [arrayAddress, element, storageAt, zero, hb, within, good, row, fresh,
+        reserve, Bind.bind, Except.bind, full] at h
+    simp [arrayAddress, element, storageAt, zero, hb, within, good, row, fresh,
+      reserve, Bind.bind, Except.bind, pure, Except.pure, full, nz] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have pos : 0 < b.size := by omega
+    simp [← completeExtent_iff, completeExtent, Nat.lt_succ_of_lt ha, top, pos, Nat.ne_of_lt ha]
+  · simp [arrayAddress, element, storageAt, zero, hb, within, Bind.bind, Except.bind] at h
+
+/-- Both orientations of the complete start versus unrelated end case
+    are permitted. The relation uses only the two storage witnesses. -/
+inductive UnspecifiedEquality (m : Memory) (a b : Addr) : Prop where
+  | startEnd : CompleteExtent m a.block x n → CompleteExtent m b.block y k →
+      x ≠ y → a.index = 0 → b.index = k → UnspecifiedEquality m a b
+  | endStart : CompleteExtent m a.block x n → CompleteExtent m b.block y k →
+      x ≠ y → a.index = n → b.index = 0 → UnspecifiedEquality m a b
+
 def unspecifiedEq (m : Memory) (a b : Addr) : Bool :=
-  match m.blocks[a.block]?, m.blocks[b.block]? with
-  | some (some x), some (some y) =>
-    a.block != b.block && x.position.isNone && y.position.isNone &&
-      x.size != 0 && y.size != 0 &&
-      ((a.index == 0 && b.index == y.size) || (b.index == 0 && a.index == x.size))
+  match m.completeExtent a.block, m.completeExtent b.block with
+  | some (x, n), some (y, k) =>
+    x != y && ((a.index == 0 && b.index == k) || (b.index == 0 && a.index == n))
   | _, _ => false
+
+theorem unspecifiedEq_iff {m : Memory} {a b : Addr} :
+    m.unspecifiedEq a b = true ↔ UnspecifiedEquality m a b := by
+  constructor
+  · intro h
+    unfold unspecifiedEq at h
+    split at h
+    · rename_i x n y k ha hb
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, bne_iff_ne] at h
+      rcases h with ⟨ne, ⟨l, r⟩ | ⟨r, l⟩⟩
+      · exact .startEnd (completeExtent_iff.mp ha) (completeExtent_iff.mp hb) ne l r
+      · exact .endStart (completeExtent_iff.mp ha) (completeExtent_iff.mp hb) ne l r
+    · contradiction
+  · intro h
+    cases h with
+    | startEnd ha hb ne l r | endStart ha hb ne l r =>
+      simp [unspecifiedEq, completeExtent_iff.mpr ha, completeExtent_iff.mpr hb, ne, l, r]
 
 theorem unspecifiedEq_symm (m : Memory) (a b : Addr) :
     m.unspecifiedEq a b = m.unspecifiedEq b a := by
   unfold unspecifiedEq
-  generalize m.blocks[a.block]? = x
-  generalize m.blocks[b.block]? = y
-  rcases x with _ | (_ | x) <;> rcases y with _ | (_ | y) <;>
-    simp [Bool.and_comm, Bool.and_assoc, Bool.and_left_comm, Bool.or_comm, bne_comm]
+  rcases m.completeExtent a.block with _ | ⟨x, n⟩ <;>
+    rcases m.completeExtent b.block with _ | ⟨y, k⟩ <;> simp [bne_comm, Bool.or_comm]
+
+/-- No two views of the same allocation introduce an extra alternative. -/
+theorem same_owner_fixed {m : Memory} {a b : Addr}
+    (ha : CompleteExtent m a.block owner n) (hb : CompleteExtent m b.block owner k) :
+    m.unspecifiedEq a b = false := by
+  simp [unspecifiedEq, completeExtent_iff.mpr ha, completeExtent_iff.mpr hb]
 
 private def token (a : Addr) : Nat := 2^32 * a.block + a.index
 

@@ -91,7 +91,7 @@ private theorem alternatives_sound (h : t ∈ alternatives p s) : Step p .all s 
     · rename_i ok
       obtain rfl := List.mem_singleton.mp h
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at ok
-      exact .onePastEq rfl ok.1 ok.2
+      exact .onePastEq rfl ok.1 (Memory.unspecifiedEq_iff.mp ok.2)
     · contradiction
   · contradiction
 
@@ -126,7 +126,7 @@ private theorem fixed_or_alternative (h : Step p .all s t) :
     exact .head _
   case onePastEq he hu =>
     right
-    simp [alternatives, hu, he]
+    simp [alternatives, Memory.unspecifiedEq_iff.mpr hu, he]
   case callOrder ho =>
     have hx := mem_orders_iff.mpr ho
     rw [orders_eq_cons] at hx

@@ -135,3 +135,8 @@ open Theseus
 #print axioms Memory.finish_owner_released
 #print axioms objectEnd_iff
 #print axioms Examples.retainedAddress42
+#print axioms Memory.completeExtent_iff
+#print axioms Memory.arrayAddress_extent
+#print axioms Memory.unspecifiedEq_iff
+#print axioms Memory.same_owner_fixed
+#print axioms Examples.wholeArrayComparison_iff

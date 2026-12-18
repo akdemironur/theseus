@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 25 tests covering 27 named generators. Each
+The first Rust command runs 26 tests covering 28 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 27 macro-generated tests used by
+`check_shrinker`. The second runs the 28 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,512 generated programs and 21 fixed cases,
-for 1,533 defined cases and 6,132 native executions. It also checks 108 separate
+A clean default run checks 1,576 generated programs and 21 fixed cases,
+for 1,597 defined cases and 6,388 native executions. It also checks 108 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 90 ordinary Rust
-tests and 38 ignored tests, including the 27 macro checks above.
+and the explicitly invoked compiler reproductions. There are 92 ordinary Rust
+tests and 39 ignored tests, including the 28 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -108,6 +108,7 @@ tests and 38 ignored tests, including the 27 macro checks above.
 | `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
+| `whole_array_comparisons` | 64 | Exact outcome sets for whole-array addresses, ordinary and heap rows, references and member layout |
 | `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
 | `retained_diagnostics` | 9 fixed | Lean-only value access, calls, nested member selection, conversions via ended bases and use after storage release |
 | `base_initialization_phases` | 64 | Pointer and reference conversions to direct, indirect and shared bases during construction, unwinding and destruction |
@@ -323,16 +324,25 @@ the initial zero, the consumer skips the payload read. Relaxing either side
 allows an execution with a data race [intro.races]. Only Theseus sees those
 inputs, using the policy that observes publication.
 
-Run just the four properties that exercise exact sets with
+The [whole-array generator](tests/differential/whole.rs) varies the
+orientation, operator and array bounds across 16 shapes. Six compare
+distinct complete start and end addresses. The other ten check fixed
+answers for aliases, the same array, interior positions and adjacent
+or separated siblings. A complete singleton would miss a permitted
+answer in the first group. An extra alternative would fail the second.
+The boundary cases discussed in [CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html)
+are excluded from this oracle.
+
+Run just the five properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the four properties
-check 8 argument orders, 5 one-past comparisons, 1 four-call case and
-8 publication cases. These 22 searches reuse the defined sources above.
+the default seed and an empty regression directory, the five properties
+check 8 argument orders, 5 one-past comparisons, 1 four-call case,
+8 publication cases and 64 whole-array comparisons. These 86 searches reuse the defined sources above.
 
 ### Traces and coverage
 

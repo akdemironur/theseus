@@ -1617,3 +1617,27 @@ program_property!(
 fn retained_diagnostics() {
     check_ub_sources(retained::invalid());
 }
+
+#[path = "differential/whole.rs"]
+mod whole;
+
+checked_inputs!(
+    whole_domain,
+    whole_inputs,
+    whole_generator,
+    whole::SHAPES,
+    "whole-array comparison"
+);
+
+#[test]
+fn whole_array_comparisons() {
+    let runner = Runner::new();
+    runner.report(check(
+        &config("whole_array_comparisons", 64),
+        whole_inputs(),
+        |(kind, a, k, reverse)| {
+            let (source, allowed) = whole::whole(kind, a, k, reverse);
+            runner.compare_all(&format!("whole-array comparison {kind}"), &source, &allowed);
+        },
+    ));
+}

@@ -342,7 +342,7 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | ctorOrder : mode = .all → f.startsWith "{}" = false → xs.Perm args.zipIdx →
       Step p mode (.live (.eval (.construct i f args) :: k) vs m)
         (.live (ctorCode i f xs ++ k) vs m)
-  | onePastEq : mode = .all → (op = "==" ∨ op = "!=") → Memory.unspecifiedEq m x y = true →
+  | onePastEq : mode = .all → (op = "==" ∨ op = "!=") → Memory.UnspecifiedEquality m x y →
       Step p mode (.live (.binary i op rev :: k) (.ptr x :: .ptr y :: vs) m)
         (.live k (boolean (op == "==") :: vs) m)
 

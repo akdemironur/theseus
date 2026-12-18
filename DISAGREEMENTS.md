@@ -1165,3 +1165,38 @@ to the completed prefix under
 The [member array](tests/retained_pending_member.cpp) and
 [throwing destructor](tests/retained_dtor_throw.cpp) test both forms
 of unwinding. This was a storage-lifetime defect in Theseus.
+
+## D34 · A whole-array view hid a permitted equality
+
+This hand-written reduction on `5c4e9d9` needed no random seed.
+The fixed command returned 0. The new `--all` command also listed only
+0 and reported the search complete.
+
+```cpp
+int main() { int a[1], b[1]; return &a + 1 == &b; }
+```
+
+With `-std=c++20 -pedantic-errors -ffp-contract=off`, GCC 15.2.0 returned
+1 at `-O0` and 0 at `-O2`. Clang 22.1.2 returned 0 at both levels.
+Reversing which array supplied the end address gave 1 only with Clang
+at `-O0`. Each binary gave the same answer in three runs.
+
+N4861 [[expr.eq]/3.1](https://timsong-cpp.github.io/cppwp/n4861/expr.eq#3)
+permits both results. The pointer in `&a + 1` has an arithmetic extent of
+one under [[basic.compound]/3–4](https://timsong-cpp.github.io/cppwp/n4861/basic.compound#3)
+and [[expr.add]/4](https://timsong-cpp.github.io/cppwp/n4861/expr.add#4).
+The AST preserved address-of, addition and comparison. The loss occurred
+in the choice predicate. Creating the view for `&a` gave it a parent
+link, so the predicate treated it like a proper subobject. This was a
+model defect. The native results were permitted language choices.
+
+[The example](examples/whole_array_equality.cpp) now gives 0 under the
+fixed policy and exactly 0 and 1 with `--all`. A separate 128-case sweep
+of the [generator](fuzz/tests/differential/whole.rs) initially missed 1
+in 48 cases. After the fix every predicted set matched and all 512 native
+results belonged to their sets. The regular campaign uses seed 20261218.
+[CWG 2302](https://cplusplus.github.io/CWG/issues/2302.html) discusses
+adjacent siblings. Their target layout still determines the result.
+[CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html) raises a
+wording question about subobject addresses at complete-object boundaries.
+The generator avoids relying on a proposed resolution of that issue.

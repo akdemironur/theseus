@@ -28,6 +28,7 @@ def main():
     tiny = "examples/return.cpp"
     args = "examples/argument_order.cpp"
     report(args, {1, 10})
+    report("examples/whole_array_equality.cpp", {0, 1})
     report(args, {1}, "--arity", "1", cutoff="arity")
     report(args, {1}, "--nodes", "50", cutoff="nodes")
     report(args, set(), "--nodes", "0", cutoff="nodes")
@@ -61,6 +62,14 @@ def main():
         report(src, {1})
         src.write_text("int main(){int a=1,b=2;return &a+1!=&b;}")
         report(src, {0, 1})
+        src.write_text("int main(){int a[2],b[2];int(&r)[2]=a;return &b!=&r+1;}")
+        report(src, {0, 1})
+        src.write_text("int main(){int a[2][1],b[1];return &b+1==a;}")
+        report(src, {0, 1})
+        src.write_text("int main(){int a[2][1],b[1];return &b+1==a+1;}")
+        report(src, {0})
+        src.write_text("struct S{int a[2];int b[2];};int main(){S x;return &x.a+1==&x.b;}")
+        report(src, {1})
         src.write_text("int f(int a,int b){return 42/a;}"
                        "int main(){int i=0;return f(i++,i++);}")
         lines = run(0, "--all", src)

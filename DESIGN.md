@@ -61,8 +61,13 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
   the conditional operator schedule only the selected operand.
 * For [expr.eq](https://timsong-cpp.github.io/cppwp/n4861/expr.eq), the
   complete-object versus unrelated one-past case has an additional equality
-  rule. The fixed run chooses unequal. Sibling members have a separate comparison
-  model below.
+  rule. The fixed run chooses unequal. `CompleteExtent` relates a pointer's
+  arithmetic block to its complete owner and extent. A cached view of
+  a complete array has extent one and names the same owner as the array.
+  `UnspecifiedEquality` requires different owners and opposite endpoints.
+  [D34](DISAGREEMENTS.md#d34--a-whole-array-view-hid-a-permitted-equality)
+  illustrates why a complete search can still expose a missing language
+  rule. Sibling members follow the layout model below.
 * `Step p .fixed` retains the same rules with the discretionary choices
   fixed. For unsequenced arithmetic and comparison trees made entirely
   of call leaves, `interleave` permits a permutation of those leaves across
@@ -122,6 +127,7 @@ and unspecified values for non-`this` accesses during construction.
 | `traverse_sound`, `traverse_complete` | A work list with sound expansions yields reachable results. Complete traversal with covering expansions finds every reachable final result. |
 | `explore_sound`, `explore_complete`, `explore_iff` | Results of complete searches coincide with `OutcomeOf`. Soundness also holds when the search is truncated. |
 | `Examples.argumentChoice_iff` | Kernel evaluation and completeness prove the two possible outcomes of a call with two postfix increments, excluding every other result. |
+| `Examples.wholeArrayComparison_iff` | The set of normal results for two distinct whole arrays is exactly 0 and 1, independent of view creation order. No fault is reachable in this example. |
 | `exhausted` | Running out of fuel means exactly that many fixed transitions lead to a live state. There is no inference about divergence. |
 
 Successor uniqueness is stronger than outcome uniqueness. Even swapping the

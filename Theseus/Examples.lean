@@ -484,4 +484,26 @@ set_option maxRecDepth 32768 in
 theorem retainedAddress42 : OutcomeOf retainedAddress (.normal 42) :=
   initial_sound (fuel := 160) (by decide +kernel)
 
+/-- Whole-array arithmetic has extent one. Evaluating either operand
+    first can allocate its cached view first without changing the set. -/
+def wholeArrayComparison : Program :=
+  let arr := {locInfo with ty := Ty.array .int 1}
+  let ptr := {intInfo with ty := Ty.ptr arr.ty}
+  let declare := fun id => Stmt.arrayDecl ⟨id, arr.ty, false⟩
+    (.initList {arr with cat := .prvalue} [])
+  let addr := fun id => Expr.unary ptr "&" false (.var arr id)
+  let past := Expr.binary ptr "+" (addr "a") (literal 1)
+  let cmp := Expr.binary {intInfo with ty := .bool} "==" past (addr "b")
+  programWith [declare "a", declare "b", .ret (some (.cast intInfo "IntegralCast" cmp))]
+
+set_option maxRecDepth 32768 in
+theorem wholeArrayComparison_iff (o : Outcome) :
+    OutcomeOf wholeArrayComparison o ↔ o = .normal 0 ∨ o = .normal 1 := by
+  have hc : (explore wholeArrayComparison 512 96 2).complete = true := by decide +kernel
+  have hs : (explore wholeArrayComparison 512 96 2).outcomes =
+      [.normal 0, .normal 1, .normal 0, .normal 1,
+       .normal 0, .normal 1, .normal 0, .normal 1] := by decide +kernel
+  rw [← explore_iff hc, hs]
+  simp [or_left_comm, or_comm]
+
 end Theseus.Examples

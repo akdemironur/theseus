@@ -51,7 +51,7 @@ private def eqState : State :=
 
 example : Step program .all eqState (.live [] [.num 1] pairMem) := by
   apply Step.onePastEq rfl (Or.inl rfl)
-  decide
+  exact Memory.unspecifiedEq_iff.mp (by decide)
 
 example : ∃ t, Reaches program .fixed eqState t ∧ Final t (.normal 0) :=
   run_sound (fuel := 3) (by decide +kernel)

@@ -868,3 +868,39 @@ private def phaseRecord (check : Memory → Addr → Except Fault α) : Except F
     ub ((held.finishDestruction owner).designate ptr))
 
 end MemoryTests
+
+namespace MemoryTests
+
+-- [expr.eq]/3.1. Arithmetic extent and complete identity have different
+-- roles. One owner may have both an element pointer and an array pointer.
+private def wholeViews (check : Memory → Addr → Addr → Addr → Addr → Except Fault α) :
+    Except Fault α := do
+  let m ← base.enter.array "a" 2 [] .uninit (some .int)
+  let m ← m.array "b" 2 [] .uninit (some .int)
+  let .loc a ← m.lookup "a" | throw (.unsupported "missing a")
+  let .loc b ← m.lookup "b" | throw (.unsupported "missing b")
+  let (m, .ptr x) ← m.arrayAddress (.loc a) .int 2 | throw (.unsupported "missing &a")
+  let (m, .ptr y) ← m.arrayAddress (.loc b) .int 2 | throw (.unsupported "missing &b")
+  check m a b x y
+
+#guard expect true (wholeViews fun m a _ x _ => do
+  let (m', again) ← m.arrayAddress (.loc a) .int 2
+  return m.completeExtent a.block == some (a.block, 2) &&
+    m.completeExtent x.block == some (a.block, 1) &&
+    again == .ptr x && m'.blocks.size == m.blocks.size)
+#guard expect true (wholeViews fun m _ b x y => do
+  let stop := {x with index := 1}
+  return m.unspecifiedEq stop y && m.unspecifiedEq y stop && m.unspecifiedEq stop b &&
+    m.unspecifiedEq x {b with index := 2})
+#guard expect false (wholeViews fun m a _ x _ => do
+  return m.unspecifiedEq {x with index := 1} a || m.unspecifiedEq x {a with index := 2})
+#guard expect false (wholeViews fun m _ b x _ => do
+  return m.unspecifiedEq {x with index := 1} {b with index := 1})
+#guard expect true (wholeViews fun m a _ x y => do
+  return m.leave.completeExtent x.block == none && m.leave.completeExtent a.block == none &&
+    !m.leave.unspecifiedEq {x with index := 1} y)
+#guard expect true (matrix fun m _ a x y => do
+  let (m, .ptr p) ← m.arrayAddress (.loc a) (.array .int 3) 2 | throw (.unsupported "missing view")
+  return [a, p, x, y].all fun w => (m.completeExtent w.block).isNone)
+
+end MemoryTests

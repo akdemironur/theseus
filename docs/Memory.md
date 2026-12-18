@@ -34,7 +34,14 @@ An array element is a subobject, but its first element represents the array's
 start address. See [`[basic.compound]`](https://timsong-cpp.github.io/cppwp/n4861/basic.compound),
 [`[intro.object]`](https://timsong-cpp.github.io/cppwp/n4861/intro.object) and
 the wording discussion in [CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html).
-The choice predicate covers distinct, live, nonempty complete storage blocks.
+The choice predicate requires distinct, allocated, nonempty complete
+owners. A complete array has its element extent and, after `&a`, a
+second extent of one for the whole array. Both refer to the same owner.
+A zero byte offset alone would also accept a first data member or a first
+row. Only the exact view linked from the complete array qualifies.
+Cases involving the outer boundary of an ordinary nested subobject
+remain outside this rule. See [D34](../DISAGREEMENTS.md#d34--a-whole-array-view-hid-a-permitted-equality).
+
 For direct scalar members, lay out fields in declaration order, rounding each
 start to its natural alignment. Both size and alignment are 1 for bool, 4 for
 int and unsigned int, and 8 for long, unsigned long, pointers and reference
@@ -373,6 +380,8 @@ The latter checks 179 concrete cases. The full axiom audit in
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
+| `arrayAddress_extent` | First successful address-of for a non-row complete array installs an extent-one view and preserves its original element extent. |
+| `completeExtent_iff`, `unspecifiedEq_iff`, `same_owner_fixed` | The executable predicates match the inductive witnesses for both orientations. The extra choice requires different complete owners. |
 | `objectEnd_iff` | The inductive rules for retained and released storage match the executable transition in both directions. |
 | `Memory.finish_member_spec` | Every in-bounds cell retains its address and rejects loads and stores, even for a previously initialized prefix. All other blocks are unchanged. |
 | `Memory.ended_inaccessible` | An ended record rejects field selection and a second destructor entry. |

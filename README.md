@@ -83,6 +83,10 @@ ok 10
 $ .lake/build/bin/theseus --all --arity 1 examples/argument_order.cpp
 incomplete arity
 ok 1
+$ .lake/build/bin/theseus --all examples/whole_array_equality.cpp
+complete
+ok 0
+ok 1
 ```
 
 A complete report (exit 0) lists each distinct result, including any
