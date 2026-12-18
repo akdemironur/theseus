@@ -153,6 +153,47 @@ the hole. Abrupt propagation discards the suspended region. The older
 alternatives still supply candidate paths in the formal machine. Their
 equivalence to a subset of the new traces is an open general proof obligation.
 
+## What does an exclusion mean?
+
+[EvidenceFor](Theseus/Observation.lean) specifies three judgments for
+a predicate on outcomes. A reachable judgment includes a witness and a
+semantic derivation. Exclusion requires complete exploration and the
+absence of any derivation satisfying the predicate. An inconclusive
+result requires a cutoff and no witness in this search. `evidence_iff`
+proves the executable check in both directions for the actual
+`explore p nodes fuel arity` report. A hand-constructed report cannot
+certify anything about a program. `evidence_persists` carries a positive
+result into any complete exploration, independently of traversal order.
+
+Normal return, UB and unsupported execution are independent predicates.
+A program can have witnesses for all three. A negative normal query
+excludes a derivation in the current Lean relation for the elaborated
+program. It gives no source-level guarantee by itself. In particular,
+a complete singleton produced by an inadequate relation can be wrong
+([D68](DISAGREEMENTS.md#d68--an-unwrapped-glvalue-was-read-too-early)).
+All CLI queries leave semantic coverage unassessed.
+
+[Comparison](Theseus/Comparison.lean) separates the review of a whole
+defined program from exploration. An unassessed or incomplete fragment,
+an unresolved interpretation, an open standard ambiguity or an
+implementation-defined choice without a recorded resolution blocks
+escalation. A positive review names the fragment and provides the target
+and flags, translation evidence and independent justification of
+definedness. The review contents are trusted inputs. Nonempty fields
+alone cannot verify their accuracy. For example, the open destruction
+question in [D65](DISAGREEMENTS.md#d65--a-temporary-throws-after-construction)
+remains ambiguous regardless of how many compilers agree.
+
+`potential_iff` checks the remaining conditions for a candidate discrepancy
+against a supplied successful native byte. The search must finish and
+the relation must have exactly the nonempty, independently expected set
+of ordinary results in 0 through 255. The observed byte must be absent.
+This excludes any modeled UB ([intro.abstract]/5), termination,
+unsupported execution or truncation such as mapping −1 to 255.
+`Candidate.excludes` and `Candidate.no_fault` are consequences about
+the model. Verifying the source, standard analysis, native build, exit
+protocol and review remains external. Even a candidate requires investigation.
+
 ## How does bounded exploration work?
 
 [`successors`](Theseus/Explore.lean) starts with the ordinary machine step

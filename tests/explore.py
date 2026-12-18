@@ -25,6 +25,17 @@ def main():
         assert len(set(lines[1:])) == len(lines) - 1, lines
         assert set(lines[1:]) == {f"ok {n}" for n in expected}, lines
 
+    def query(src, number, evidence, *flags, cutoff=None, ub=None, unsupported=None):
+        lines = run(6 if cutoff else 0, "--query", str(number), *flags, src)
+        absent = "inconclusive" if cutoff else "excluded"
+        assert lines == [
+            f"incomplete {cutoff}" if cutoff else "complete",
+            f"model normal {number} {evidence}",
+            f"model ub {ub or absent}",
+            f"model unsupported {unsupported or absent}",
+            "C++ coverage unassessed",
+        ], lines
+
     # A reference designator survives a sibling call. Both expressions
     # admit a load after that call, even without a by-value wrapper.
     for suffix in ["", "_id"]:
@@ -38,9 +49,32 @@ def main():
             "ok 42", f"ub {source}:8:{column}: division or remainder by zero"
         ], (status, outcomes)
     report("examples/order_load.cpp", {1}, "--nodes", "100", cutoff="nodes")
+    # Each query concerns only the machine model. An observation found
+    # before a cutoff remains reachable. Absence then proves nothing.
+    delayed = "examples/order_load.cpp"
+    query(delayed, 2, "reachable")
+    query(delayed, 3, "excluded", "--all")
+    assert run(0, "--all", "--query", "+2", delayed) == run(0, "--query", "2", delayed)
+    query(delayed, 1, "reachable", "--nodes", "100", cutoff="nodes")
+    query(delayed, 2, "inconclusive", "--nodes", "100", cutoff="nodes")
+    query(delayed, 1, "inconclusive", "--fuel", "0", cutoff="fuel")
+    query("examples/order_fault_left.cpp", 42, "reachable", ub="reachable")
+    query("examples/order_fault_left.cpp", 42, "reachable", "--nodes", "70", cutoff="nodes")
+    query("examples/order_fault_left.cpp", 42, "reachable", "--nodes", "100",
+          cutoff="nodes", ub="reachable")
+    query("examples/order_fault_right.cpp", 43, "excluded", ub="reachable")
+    query("tests/placement_reference_pending.cpp", 42, "excluded", unsupported="reachable")
     tiny = "examples/return.cpp"
     args = "examples/argument_order.cpp"
     report(args, {1, 10})
+    query(args, 1, "reachable", "--arity", "1", cutoff="arity")
+    query(args, 10, "inconclusive", "--arity", "0", "--fuel", "10", cutoff="fuel arity")
+    for flags in [("--trace", "--query", "1"), ("--query", "1", "--trace"),
+                  ("--query", "1", "--query", "1"), ("--query", "1.5"),
+                  ("--query", "+-1"), ("--query", "+"),
+                  ("--query", "--nodes", "7"), ("--query", "1", "--arity", "8")]:
+        run(1, *flags, tiny)
+    run(1, "--query")
     nested = "examples/nested_calls.cpp"
     report(nested, {27, 30, 54})
     report(nested, {27, 30, 54}, "--arity", "3")
@@ -147,6 +181,9 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         src = Path(directory) / "search.cpp"
+        src.write_text("int main(){return -1;}")
+        query(src, -1, "reachable")
+        query(src, 255, "excluded")
         # The left operand of && must finish first. An outside body can
         # still run between that operand and the selected right-hand load.
         src.write_text("int g(int& x){x=1;return 1;} int h(int& x){x=2;return 0;}"
@@ -225,8 +262,14 @@ def main():
         src.write_text("int main(){int* p=reinterpret_cast<int*>(1UL);return 42;}")
         lines = run(0, "--all", src)
         assert lines[0] == "complete" and lines[1].startswith("unsupported "), lines
+        src.write_text("int f(int x,int y){if(x)return 42; int* p=reinterpret_cast<int*>(1UL);return 0;}"
+                       "int main(){int i=0;return f(i++,i++);}")
+        query(src, 42, "reachable", unsupported="reachable")
         src.write_text("int main(){return missing;}")
         assert run(2, "--all", src)[0].startswith("unsupported ")
+        lines = run(2, "--query", "1", src)
+        assert lines[0].startswith("unsupported ") and lines[-1] == "C++ coverage unassessed", lines
+        assert not any(line.startswith("model ") for line in lines), lines
         # A truncated result can include several independent cutoff reasons.
         report(args, set(), "--arity", "0", "--fuel", "10", cutoff="fuel arity")
     print(f"Exploration passed {checks} CLI checks")

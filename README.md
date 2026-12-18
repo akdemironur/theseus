@@ -162,10 +162,34 @@ increments in declaration order. Its complete set is just `1` even
 at `--arity 0`. The [constructor control](tests/paren_ctor.cpp)
 admits both argument orders. See the [C++20 rules and the array defect resolution](DESIGN.md#does-a-parenthesized-aggregate-use-constructor-argument-order).
 
-The last two options require `--all`. A call beyond the arity limit
+The last two options require `--all` or `--query`. A call beyond the arity limit
 keeps its fixed schedule and marks the search incomplete. `--trace`
 is for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
 It does not establish coverage of every order permitted by the C++ standard.
+
+## Query a normal result
+
+`--query N` asks about the signed return value of main before any
+conversion to a process exit code. It implies `--all` and uses the same
+limits. For example, the following search has found a witness for 42
+but has not yet visited the division-by-zero path.
+
+```console
+$ .lake/build/bin/theseus --query 42 --nodes 70 examples/order_fault_left.cpp
+incomplete nodes
+model normal 42 reachable
+model ub inconclusive
+model unsupported inconclusive
+C++ coverage unassessed
+```
+
+At 100 nodes both the ordinary result and UB have witnesses. With the
+default limits the search finishes. Querying 43 then reports a model
+exclusion alongside reachable UB. No native exclusion follows. A reached
+unsupported operation likewise prevents a source-level exclusion. A
+frontend rejection gives no model answer. Use `--all` to inspect the
+outcomes, including termination and fault sites. See the
+[exclusion rules](DESIGN.md#what-does-an-exclusion-mean).
 
 ## Verify and reproduce
 

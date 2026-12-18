@@ -1,3 +1,5 @@
+import Theseus.Comparison
+import Theseus.OrderExamples
 import Theseus.Examples
 
 /-! Exercises the rules which are deliberately absent from the fixed CLI trace. -/
@@ -242,3 +244,40 @@ example (v : Value) : Step program .fixed (.live [.resumeScalar readLater] [v] m
 #guard (Scalar.lower? program (.call intInfo "pair" [inner, inner])).isNone
 #guard (Scalar.lower? program (.cast refInfo "MaterializeTemporaryExpr" inner)).isNone
 #guard (Scalar.lower? program (.call refInfo "virtual:g" [])).isNone
+
+-- A partial witness can coexist with a pending or witnessed fault.
+private def partialFault := explore (Examples.orderFault true) 70 160 5
+private def mixedFault := explore (Examples.orderFault true) 100 160 5
+#guard assess partialFault 42 == ⟨.reachable, .inconclusive, .inconclusive⟩
+#guard assess mixedFault 42 == ⟨.reachable, .reachable, .inconclusive⟩
+#guard (assess partialFault 17).normal == .inconclusive
+#guard assess (explore Examples.tiny 32 32 5) 17 == ⟨.excluded, .excluded, .excluded⟩
+
+-- The native byte is hypothetical. These records exercise the review
+-- gate without asserting that a compiler ever produced the wrong value.
+private def inspected : Comparison.Review :=
+  { scope := .fragment "constant return", reading := .specified,
+    target := "x86-64 Linux LP64, zero to 255", translation := "reviewed literal 42",
+    definedness := "hosted main returning 42" }
+private def flag (b : Comparison.Review) (r : Exploration) :=
+  Comparison.potential b r [42] 17
+private def clean := explore Examples.tiny 32 32 5
+#guard flag inspected clean
+#guard !flag {} clean
+#guard !flag {inspected with scope := .incomplete "unknown callee"} clean
+#guard !flag {inspected with reading := .ambiguous "open wording"} clean
+#guard !flag {inspected with reading := .implementationDefined ""} clean
+#guard flag {inspected with reading := .implementationDefined "reviewed LP64 choice"} clean
+#guard !flag {inspected with translation := ""} clean
+#guard !flag {inspected with target := ""} clean
+#guard !flag {inspected with definedness := ""} clean
+#guard !flag inspected {clean with depthCut := true}
+#guard !flag inspected {clean with nodeCut := true}
+#guard !flag inspected {clean with choiceCut := true}
+#guard !flag inspected {outcomes := [.normal 42, .fault (.ub "fault")]}
+#guard !flag inspected {outcomes := [.normal 42, .fault (.unsupported "gap")]}
+#guard !flag inspected {outcomes := [.normal 42, .terminated "uncaught"]}
+#guard !flag inspected {outcomes := [.normal 42, .normal 298]}
+#guard !Comparison.potential inspected clean [42, 43] 17
+#guard !Comparison.potential inspected clean [42] 42
+#guard !Comparison.potential inspected {} [] 17

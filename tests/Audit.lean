@@ -1,3 +1,4 @@
+import Theseus.Comparison
 import Theseus.ScalarResults
 import Theseus.ScalarEffects
 import Theseus.ScalarExecution
@@ -16,6 +17,22 @@ import Theseus.PlacementUnwind
 import Theseus.Examples
 import Theseus.Binding
 open Theseus
+#print axioms evidence_reachable_iff
+#print axioms evidence_inconclusive_iff
+#print axioms Found.sound
+#print axioms Observed.found
+#print axioms evidence_excluded_iff
+#print axioms evidence_iff
+#print axioms normal_observed_iff
+#print axioms ub_observed_iff
+#print axioms unsupported_observed_iff
+#print axioms assess_reachable
+#print axioms assess_excluded_iff
+#print axioms evidence_persists
+#print axioms Comparison.approved_iff
+#print axioms Comparison.potential_iff
+#print axioms Comparison.Candidate.excludes
+#print axioms Comparison.Candidate.no_fault
 #print axioms Scalar.lower_iff
 #print axioms Scalar.region_iff
 #print axioms Scalar.mem_choices_iff

@@ -1,4 +1,5 @@
 import Theseus.Frontend.Modules
+import Theseus.Observation
 import Theseus
 import Std.Data.HashSet
 
@@ -15,6 +16,7 @@ private structure Options where
   fuel : Nat := 100000
   trace : Bool := false
   all : Bool := false
+  query : Option Int := none
   nodes : Option Nat := none
   arity : Option Nat := none
 
@@ -24,21 +26,40 @@ private def formatOutcome : Outcome → String × UInt32
   | .fault (.ub msg) => (s!"ub {msg}", 3)
   | .fault (.unsupported msg) => (s!"unsupported {msg}", 2)
 
-private def report (r : Exploration) : IO UInt32 := do
+private def formatEvidence : Evidence → String
+  | .reachable => "reachable"
+  | .excluded => "excluded"
+  | .inconclusive => "inconclusive"
+
+private def coverage := "C++ coverage unassessed"
+
+private def parseQuery (n : String) : Option Int :=
+  if n.startsWith "+" then (n.drop 1).toString.toNat?.map Int.ofNat else n.toInt?
+
+private def report (r : Exploration) (query : Option Int) : IO UInt32 := do
   if r.complete then IO.println "complete"
   else
     let cuts := [(r.depthCut, "fuel"), (r.nodeCut, "nodes"), (r.choiceCut, "arity")]
     IO.println ("incomplete " ++ String.intercalate " " ((cuts.filter Prod.fst).map Prod.snd))
-  let mut seen : Std.HashSet String := {}
-  for o in r.outcomes do
-    let line := (formatOutcome o).1
-    unless seen.contains line do
-      IO.println line
-      seen := seen.insert line
+  match query with
+  | some n =>
+    let result := assess r n
+    IO.println s!"model normal {n} {formatEvidence result.normal}"
+    IO.println s!"model ub {formatEvidence result.ub}"
+    IO.println s!"model unsupported {formatEvidence result.unsupported}"
+    IO.println coverage
+  | none =>
+    let mut seen : Std.HashSet String := {}
+    for o in r.outcomes do
+      let line := (formatOutcome o).1
+      unless seen.contains line do
+        IO.println line
+        seen := seen.insert line
   return if r.complete then 0 else 6
 
 private def usage :=
-  "usage: theseus [--fuel N] [--trace | --all [--nodes N] [--arity 0..7]] [--module name.cppm] file.cpp"
+  "usage: theseus [--fuel N] [--trace | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
+    "[--module name.cppm] file.cpp\n--query N implies --all and checks a normal integer result in the model."
 
 private def execute (path : String) (opts : Options)
     (modulePath : Option String := none) : IO UInt32 := do
@@ -51,10 +72,11 @@ private def execute (path : String) (opts : Options)
   match program with
   | .error msg =>
     IO.println s!"unsupported {msg}"
+    if opts.query.isSome then IO.println coverage
     return 2
   | .ok p =>
     if opts.all then
-      return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6))
+      return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6)) opts.query
     if opts.trace then traceRules p opts.fuel (initial p)
     match run p opts.fuel (initial p) with
     | some o =>
@@ -67,6 +89,10 @@ private def parseArgs (opts : Options) : List String → IO UInt32
   | ["--help"] => do IO.println usage; return 0
   | "--trace" :: rest => parseArgs {opts with trace := true} rest
   | "--all" :: rest => parseArgs {opts with all := true} rest
+  | "--query" :: n :: rest => do
+    if opts.query.isSome then IO.eprintln "duplicate query"; return 1
+    let some value := parseQuery n | IO.eprintln "invalid query result"; return 1
+    parseArgs {opts with all := true, query := some value} rest
   | "--fuel" :: n :: rest => do
     let some f := n.toNat? | IO.eprintln "invalid fuel"; return 1
     parseArgs {opts with fuel := f} rest
