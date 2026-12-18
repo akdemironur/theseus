@@ -15,7 +15,7 @@ EXAMPLES = {
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "default_cells": 42, "class_replacement": 42, "class_reference": 42,
-    "class_order": 34, "class_member_replacement": 42,
+    "class_order": 34, "class_member_replacement": 42, "deleted_default": 42,
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,

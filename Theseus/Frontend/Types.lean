@@ -108,6 +108,11 @@ private def methodKey (m : Json) : String :=
   let cvref := (sig.splitOn ")").getLast?.getD ""
   str m "name" ++ "(" ++ String.intercalate "," args ++ ")" ++ cvref
 
+/-- Clang distinguishes an explicit `= delete` from a defaulted member
+    defined as deleted, e.g. for an uninitializable reference field. -/
+def deletedMember (m : Json) : Bool :=
+  flag m "explicitlyDeleted" || str m "explicitlyDefaulted" == "deleted"
+
 /-- Base definitions precede derived definitions in this single-unit fragment.
     Merge the virtual closures of direct bases from left to right, placing each
     virtual base after the bases needed to construct it. -/
@@ -116,7 +121,8 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
   let fields := (children r).filter (fun f => kind f == "FieldDecl")
   let mut c : ClassInfo := {
     fields
-    destructorId := ((children r).find? (fun m => kind m == "CXXDestructorDecl")).map (str · "id")
+    destructorId := ((children r).find? fun m =>
+      kind m == "CXXDestructorDecl" && !deletedMember m).map (str · "id")
     members := fields.map fun f => (str f "id", (splitReference (qual f)).2) }
   for b in (field r "bases").getArr?.toOption.getD #[] do
     let target := qual b
@@ -273,11 +279,10 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let constructors := records.flatMap fun r =>
     let dc := field (field r "definitionData") "defaultCtor"
     (children r).filterMap fun m =>
-      if kind m != "CXXConstructorDecl" then none
+      if kind m != "CXXConstructorDecl" || deletedMember m then none
       else
         let generated := flag m "isImplicit" || str m "explicitlyDefaulted" == "default"
-        let generatedDefault := generated && !flag m "explicitlyDeleted" &&
-          str m "explicitlyDefaulted" != "deleted" && !flag dc "userProvided" &&
+        let generatedDefault := generated && !flag dc "userProvided" &&
           !(children m).any (fun x => kind x == "ParmVarDecl")
         let translated := generatedBody nested arrayOwners (str r "name") m
         let impl := if generated && !translated then "" else str m "mangledName"
@@ -285,7 +290,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
         some ((str r "name", qual m), target)
   let methods := records.flatMap fun r =>
     (children r).filterMap fun m =>
-      if kind m == "CXXMethodDecl" && !flag m "isImplicit" then
+      if kind m == "CXXMethodDecl" && !flag m "isImplicit" && !deletedMember m then
         some (str m "id", str m "mangledName")
       else none
   return {

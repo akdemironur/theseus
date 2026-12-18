@@ -108,6 +108,25 @@ member initializer suppresses the default and any side effects it would have
 had. For classes with member or base subobjects, Clang's generated constructor
 body supplies the selected default, copy or move constructor of each subobject.
 
+Defaulting a special member can leave it deleted. For example, if `D`
+has only a constructor taking an `int`, a class `X` containing `D d;`
+can still define `X(int n) : d(n) {}` alongside a deleted `X() = default;`.
+Clang reports an explicit `= delete` with `explicitlyDeleted` and a
+defaulted member defined as deleted with `explicitlyDefaulted` set to
+`deleted`. The reader excludes both from callable definitions and
+lookup tables. A default member initializer alone cannot supply a
+body for a deleted constructor.
+
+Clang performs overload resolution before translation and rejects uses
+that select a deleted function. A defaulted move constructor defined as
+deleted is ignored during overload resolution, so an rvalue can still
+select a viable copy constructor. The reader keeps that selected copy.
+See N4861
+[[class.default.ctor]/2](https://timsong-cpp.github.io/cppwp/n4861/class.default.ctor#2),
+[[class.copy.ctor]/10](https://timsong-cpp.github.io/cppwp/n4861/class.copy.ctor#10),
+[[class.dtor]/7](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#7) and
+[[dcl.fct.def.delete]/2](https://timsong-cpp.github.io/cppwp/n4861/dcl.fct.def.delete#2).
+
 Clang marks a value-initialization that first zero-initializes the object
 with `zeroing`. The reader requires an unambiguous implicit or defaulted
 default constructor with no arguments. When Clang omits the generated

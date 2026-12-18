@@ -494,6 +494,25 @@ private def bodylessDestructor : IO Unit := IO.FS.withTempDir fun dir => do
   let some fn := p.funcs.find? (·.name == dt) | throw (IO.userError "missing destructor receiver")
   expect (!fn.nonThrowing && fn.params.length == 1) "lost implicit throwing destructor specification"
 
+private def deletedDefault :=
+  "struct D{int n;D(int i):n(i){}};struct X{D d;X()=default;X(int i):d(i){}};"
+
+private def deletedCopy :=
+  "struct D{int n;D(int i):n(i){}D(const D&)=delete;~D(){}};" ++
+  "struct X{D d;X(int i):d(i){}X(const X&)=default;};"
+
+private def deletedDestructor := "struct D{~D()=delete;};struct X{D d;~X()=default;};"
+
+private def deletedReferenceDefault :=
+  "struct Y{int& r;int n=40;Y()=default;Y(int& i):r(i){}};" ++
+  "int main(){int i=2;Y y(i);return y.n+y.r;}"
+
+private def deletedSpecialPlans : IO Unit := do
+  let p ← IO.ofExcept (← read (deletedDestructor ++ deletedReferenceDefault))
+  let [d, x, _] := p.records | throw (IO.userError "missing classes with deleted special members")
+  expect (d.dtor.isNone && x.dtor.isNone && !p.funcs.any (·.name == "default.Y"))
+    "a deleted special member acquired a callable definition"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -743,6 +762,14 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  (classInput deletedDefault "X x(1);::new (&x) X(42);return x.d.n;", 42),
+  (classInput deletedCopy "X x(1);::new (&x) X(42);return x.d.n;", 42),
+  (deletedReferenceDefault, 42),
+  -- [class.copy.ctor]/10. A deleted defaulted move constructor is
+  -- ignored in overload resolution. The selected copy increments n.
+  ("struct D{int n;D(int i):n(i){}D(const D& x):n(x.n+1){}D(D&&)=delete;};" ++
+   "struct X{D d;X(int i):d(i){}X(const X&)=default;X(X&&)=default;};" ++
+   "int main(){X x(41);X y(static_cast<X&&>(x));return y.d.n;}", 42),
   (classInput nestedEntry "int n=0;{X x(&n,2);x.~X();::new (&x) X(&n,40);}return n;", 42),
   (classInput nestedEntry "int n=0;{X x(&n,7);::new (&x) X(&n,42);}return n;", 42),
   (classInput nestedValueClass ("X x(1);X& r=x;D& d=x.m.d;M* m=&x.m;int* p=&d.n;" ++
@@ -1121,6 +1148,9 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  (classInput deletedDefault "X x(1);::new (&x) X();", "Clang rejected input"),
+  (classInput deletedCopy "X x(1),y(2);::new (&x) X(y);", "Clang rejected input"),
+  (deletedDestructor ++ "void f(X& x){x.~X();}int main(){}", "Clang rejected input"),
   (classInput "struct D{int a[2];};struct M{D d;};struct X{M m;};"
     "X x;::new (&x) X();", "requires scalar fields"),
   (classInput "struct D{const int n=0;};struct X{D d;};"
@@ -1370,6 +1400,7 @@ def main : IO Unit := do
   classReferencePlan
   nestedClassPlans
   bodylessDestructor
+  deletedSpecialPlans
   standardHeaders
   aggregateException
   constructedException
@@ -1383,4 +1414,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 40 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 41 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

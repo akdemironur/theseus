@@ -37,6 +37,7 @@ def main():
     report("examples/class_replacement.cpp", {42})
     report("examples/class_reference.cpp", {42})
     report("examples/class_member_replacement.cpp", {42})
+    report("examples/deleted_default.cpp", {42})
     report("tests/class_member_throw.cpp", {42})
     assert run(0, "--all", "tests/class_member_gap.cpp") == [
         "complete", "ub tests/class_member_gap.cpp:13:20: object outside its lifetime"]

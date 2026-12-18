@@ -1935,6 +1935,11 @@ checked_inputs!(
 #[test]
 fn class_member_replacement() {
     let runner = Runner::new();
+    runner.compare_all(
+        "unused deleted default constructor",
+        include_str!("../../examples/deleted_default.cpp"),
+        &[42],
+    );
     runner.report(check(
         &config("class_member_replacement", 64),
         class_member_inputs(),

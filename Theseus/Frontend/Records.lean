@@ -197,7 +197,7 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
     match kind m with
     | "FieldDecl" | "AccessSpecDecl" => continue
     | "CXXConstructorDecl" | "CXXDestructorDecl" | "CXXMethodDecl" =>
-      if flag m "explicitlyDeleted" then continue
+      if deletedMember m then continue
       if kind m == "CXXMethodDecl" && flag m "pure" then continue
       if str m "explicitlyDefaulted" == "default" then
         -- A defaulted destructor can still explicitly require noexcept
@@ -215,19 +215,20 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
     -- Even a defaulted outer copy or move can call a user-defined inner
     -- constructor. Clang's generated body records the selected overload.
     for m in children r do
-      if kind m == "CXXConstructorDecl" &&
+      if kind m == "CXXConstructorDecl" && !deletedMember m &&
           (flag m "isImplicit" || str m "explicitlyDefaulted" == "default") &&
           generatedBody idx.nested idx.arrayOwners name m then
         funcs := (← method s idx name fields defaults m) :: funcs
   if !nested && !defaults.isEmpty then
+    -- Member defaults can coexist with a deleted zero-argument constructor.
+    -- Only an available generated constructor needs a synthetic body.
     let selected := (children r).find? fun m =>
-      kind m == "CXXConstructorDecl" && str m "explicitlyDefaulted" == "default" &&
+      kind m == "CXXConstructorDecl" && !deletedMember m &&
+        (flag m "isImplicit" || str m "explicitlyDefaulted" == "default") &&
         !(children m).any (fun x => kind x == "ParmVarDecl")
-    let spec ← match selected with
-      | some m => nonThrowing s m
-      | none => pure false
-    let f := defaultCtor name fields defaults (s.loc r)
-    funcs := {f with nonThrowing := spec} :: funcs
+    if let some m := selected then
+      let f := defaultCtor name fields defaults (s.loc r)
+      funcs := {f with nonThrowing := ← nonThrowing s m} :: funcs
   let mut aggregateTails := []
   if flag (field r "definitionData") "isAggregate" then
     for (f, n) in fields.zipIdx do
