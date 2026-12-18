@@ -94,6 +94,16 @@ def main():
         assert run(0, "--all", f"tests/class_member_{name}.cpp") == [
             "complete", f"terminate exception escaped {reason}"]
     report("tests/class_cleanup_caught.cpp", {42})
+    normal = "examples/nested_rollback.cpp"
+    escape = "tests/nested_rollback_escape.cpp"
+    # Neither control has an argument-order choice. One transition less
+    # cannot certify a missing result, even at the escaping second throw.
+    report(normal, {42}, "--fuel", "137", "--arity", "0")
+    report(normal, set(), "--fuel", "136", cutoff="fuel")
+    assert run(0, "--all", "--fuel", "83", "--arity", "0", escape) == [
+        "complete", "terminate exception escaped cleanup during unwinding"]
+    query(escape, 42, "inconclusive", "--fuel", "82", cutoff="fuel")
+    query(escape, 42, "excluded", "--fuel", "83")
     for case in ["sibling", "object", "rethrow", "bound"]:
         assert run(0, "--all", f"tests/class_cleanup_{case}.cpp") == [
             "complete", "terminate exception escaped cleanup during unwinding"]

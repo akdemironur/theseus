@@ -20,7 +20,7 @@ EXAMPLES = {
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
-    "rollback_reference": 42, "lifetime_trace": 42,
+    "rollback_reference": 42, "lifetime_trace": 42, "nested_rollback": 42,
     "empty_rows": 42, "heap_prefix": 42, "paren_aggregate": 42, "paren_array": 42,
     "recursive_lifetime": 42, "prvalue_argument": 42, "selected_lifetime": 42,
     "argument_conversion": 6, "standard_array": 42, "publication": 42,
@@ -220,6 +220,22 @@ def main():
                                         "rule endCatch")] == [
         "rule throwValue", "rule destroy", "rule throwValue", "rule catchException",
         "rule endCatch", "rule destroy", "rule catchException", "rule endCatch"]
+    # Each reference binding precedes its leaf's registration and adoption.
+    # Only n is initialized as a complete local. Owner throws before registration.
+    rollback = check("examples/nested_rollback.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    escape = check("tests/nested_rollback_escape.cpp", 5,
+                   "exception escaped cleanup during unwinding", "--trace").stderr.splitlines()
+    common = ["initLocal", "beginCtor", "beginCtor", "initField", "register", "initField",
+              "beginCtor", "initField", "register", "initField", "throwValue",
+              "destroyMembers", "destroy", "applyBinary"]
+    # Both destructor bodies write through n. The original handler sees
+    # 40 followed by += 2. An escaping second throw ends at the first body.
+    done = ["destroyMembers", "endObject", "destroy", "applyBinary", "destroyMembers",
+            "endObject", "endObject", "catchException", "ret", "endCatch", "finish"]
+    relevant = set(common + done)
+    for trace, tail in [(rollback, done), (escape, ["throwValue"])]:
+        assert [name for line in trace if (name := line.removeprefix("rule ")) in relevant] == common + tail
+    assert escape[-1] == "rule throwValue"
     rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
     assert rebuilt.count("rule beginCtor") == 3

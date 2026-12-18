@@ -1241,6 +1241,10 @@ fn termination() {
     const ESCAPE: &str = "exception escaped cleanup during unwinding";
     let cases = [
         (
+            include_str!("../../tests/nested_rollback_escape.cpp"),
+            ESCAPE,
+        ),
+        (
             include_str!("../../tests/class_cleanup_sibling.cpp"),
             ESCAPE,
         ),
@@ -2213,6 +2217,39 @@ fn replacement_temporary_throw() {
         include_str!("../../tests/replacement_temporary_throw.cpp"),
         &[23],
     );
+}
+
+#[path = "differential/nested_rollback.rs"]
+mod nested_rollback;
+
+checked_inputs!(
+    nested_rollback_domain,
+    nested_rollback_inputs,
+    nested_rollback_generator,
+    nested_rollback::SHAPES,
+    "nested rollback"
+);
+
+#[test]
+fn nested_rollback_orders() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "two adopted leaves",
+        include_str!("../../examples/nested_rollback.cpp"),
+        &[42],
+    );
+    runner.report(check(
+        &config("nested_rollback_orders", 24),
+        nested_rollback_inputs(),
+        |(kind, a, k, reversed)| {
+            let (source, result) = nested_rollback::defined(kind, a, k, reversed);
+            runner.compare_all(
+                &format!("nested rollback {kind} reversed={reversed}"),
+                &source,
+                &[result],
+            );
+        },
+    ));
 }
 
 #[path = "differential/class_exceptions.rs"]
