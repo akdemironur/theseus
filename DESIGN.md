@@ -37,6 +37,34 @@ operations changes the specification. The correspondence proofs alone
 cannot expose an incorrect shared primitive. This is why memory lemmas,
 independent result oracles and differential examples all matter.
 
+## Why reduce one scalar occurrence at a time?
+
+A call-leaf permutation cannot place a conversion after an outside call
+unless it treats the conversion as a separate event. Replaying grouped
+operators after all calls can hide a fault. [D68 and D69](DISAGREEMENTS.md#d68--an-unwrapped-glvalue-was-read-too-early)
+give failures of both kinds. Static dependencies could order the events,
+but a list of linear extensions alone says nothing about a skipped operand,
+a throwing prefix or a pair of conflicting unsequenced accesses.
+
+Following the question addressed by [Csem's contexts](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and [Cexec's enumeration](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+[Ready](Theseus/Scalar.lean) specifies the next enabled reduction using a
+one-hole context. The [enumerator](Theseus/ScalarChoices.lean) walks the
+residual tree. A completed child retains its value in place. A parent can
+then act without moving or recomputing its children. Returning a glvalue
+does not read it. A call body runs with its caller's context suspended.
+This last constraint and the parameter grouping rule below come from
+C++20, independently of CompCert's C semantics.
+
+[Trace](Theseus/ScalarTrace.lean) quantifies over the effects of an action,
+including state changes and abrupt exits. For the same effect relation,
+`trace_choices_iff` gives identical finite event traces and endpoints for the
+enumerator and the inductive rules. Paths identify *occurrences* within
+one activation. Theorems cover consumption, no duplicate event paths,
+child-before-parent order, ordered siblings at arbitrary depth, skipped
+right operands and absence of events after an abrupt exit. These facts
+alone establish neither a translation theorem nor C++ language fidelity.
+
 ## Which evaluation orders and theorem assumptions apply?
 
 [CompCert Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html)
