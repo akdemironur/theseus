@@ -1,8 +1,8 @@
 import Theseus.CoreExamples
 
 /-! Two counterexamples to validating the ledger and the forest separately.
-Only a cut with a mismatched roster proves rejection here. Exhaustion of
-the reduction allowance, a failed replay or a fault cannot prove it. -/
+Only a cut with a mismatched roster proves the first two rejections. Exhaustion of
+the reduction allowance, a failed replay or a fault cannot prove those. -/
 namespace Theseus.CoreLife.Examples
 open Ledger Repair Validator
 
@@ -75,5 +75,37 @@ theorem wrong_rosters :
   all_goals
     refine ⟨by decide +kernel,initial_sound (fuel := 180) (by lifetime_eq),
       mismatch_rejects (n := 180) .refl (b := empty) rfl (by decide +kernel)⟩
+
+/-- The left parameter sees 0 or 1. Only 1 executes the out-of-range
+increment. Swapping braces for parentheses changes admission. -/
+def orderSensitive (braces : Bool) : Program :=
+  let high : Param := ⟨"high",.int,false⟩
+  let add := Expr.unary num "++" true (.var {num with cat := .lvalue} high.id)
+  let ctor : Func := ⟨"two",[receiver "X",⟨"a",.int,false⟩,⟨"b",.int,false⟩],.void,
+    .branch (.cast num "LValueToRValue" (.var {num with cat := .lvalue} "a"))
+      (.block [.decl high (.lit num 2147483647), .eval add]) .skip,false⟩
+  let name := if braces then "{}two" else "two"
+  let p := withBody [.decl i (.lit num 0),.decl localX (.construct obj name [inc,inc])]
+  {p with funcs := ctor :: p.funcs}
+
+theorem other_order :
+    screen (orderSensitive false) = true ∧
+    Reaches (orderSensitive false) .fixed (initial (orderSensitive false)) (.final (.normal 0)) ∧
+    OutcomeOf (orderSensitive false) (.fault (.ub "i: signed integer overflow")) ∧
+    ¬Accepted (orderSensitive false) ∧ Accepted (orderSensitive true) := by
+  have fixed : run (orderSensitive false) 120 (initial (orderSensitive false)) =
+      some (.normal 0) := by lifetime_eq
+  obtain ⟨_,path,fin⟩ := run_sound (mode := .fixed) fixed
+  cases fin
+  have predicted : (explore (orderSensitive false) 240 120 2).outcomes =
+      [.normal 0,.fault (.ub "i: signed integer overflow")] := by lifetime_eq
+  have bad : OutcomeOf (orderSensitive false) (.fault (.ub "i: signed integer overflow")) :=
+    explore_sound (nodes := 240) (fuel := 120) (arity := 2) (by rw [predicted]; exact .tail _ (.head _))
+  refine ⟨by decide +kernel,path,bad,?_,by decide +kernel,
+    ground_sound (n := 120) (by decide +kernel)⟩
+  intro ok
+  obtain ⟨_,actual,last⟩ := bad
+  cases last
+  exact ok.no_fault _ actual
 
 end Theseus.CoreLife.Examples

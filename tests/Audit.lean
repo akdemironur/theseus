@@ -1,3 +1,6 @@
+import Theseus.CoreLifetime
+import Theseus.RepairJoin
+import Theseus.FixtureLifetime
 import Theseus.CoreAccess
 import Theseus.CoreRejection
 import Theseus.CoreGrammar
@@ -940,19 +943,25 @@ open Theseus
 #print axioms OwnedExample.exact
 #print axioms OwnedExample.handler
 #print axioms OwnedExample.live_pair
+#print axioms OwnedExample.local_catches
 #print axioms OwnedExample.outer_frame
+#print axioms OwnedExample.outer_frame_at
 #print axioms OwnedExample.returnFirst
 #print axioms OwnedExample.rollback
 #print axioms OwnedExample.screened
 #print axioms OwnedExample.unaffected
 
+#print axioms CoreLife.Accepted.cleanup_order
 #print axioms CoreLife.Accepted.constructor_entry
 #print axioms CoreLife.Accepted.explicit
+#print axioms CoreLife.Accepted.explicit_protocol
 #print axioms CoreLife.Accepted.finish_retirement
 #print axioms CoreLife.Accepted.lexical_exit
+#print axioms CoreLife.Accepted.normal_cleanup
 #print axioms CoreLife.Accepted.publication
 #print axioms CoreLife.Accepted.reservation
 #print axioms CoreLife.Accepted.retirement
+#print axioms CoreLife.Accepted.root_protocol
 #print axioms CoreLife.SamePosition.phase
 #print axioms Ledger.Chronological.snoc
 #print axioms Ledger.Move.conservation
@@ -960,6 +969,10 @@ open Theseus
 #print axioms Ledger.Move.origin
 #print axioms Ledger.Move.persist
 #print axioms Ledger.Move.slots
+#print axioms Ledger.Protocol.count
+#print axioms Ledger.Protocol.finish
+#print axioms Ledger.Protocol.retry
+#print axioms Ledger.Protocol.trans
 #print axioms Ledger.Successor.refl
 #print axioms Ledger.Successor.trans
 #print axioms Ledger.Walk.erase
@@ -996,9 +1009,12 @@ open Theseus
 #print axioms Ledger.replay_latest
 #print axioms Ledger.replay_normal
 #print axioms Ledger.replay_order
+#print axioms Ledger.replay_ordered
 #print axioms Ledger.replay_reserve
 #print axioms Ledger.replay_root_cleanup
+#print axioms Ledger.replay_since_registration
 #print axioms Ledger.replay_snoc
+#print axioms Ledger.replay_to_exit
 #print axioms Ledger.replay_unique
 #print axioms Ledger.retireClass
 #print axioms Ledger.startClass
@@ -1012,8 +1028,10 @@ open Theseus
 #print axioms CoreLife.Accepted.failed_constructor
 #print axioms CoreLife.Accepted.fragment
 #print axioms CoreLife.Accepted.frame
+#print axioms CoreLife.Accepted.guarantees
 #print axioms CoreLife.Accepted.layout
 #print axioms CoreLife.Accepted.no_fault
+#print axioms CoreLife.Accepted.nonempty
 #print axioms CoreLife.Accepted.outcomes
 #print axioms CoreLife.Accepted.reachable
 #print axioms CoreLife.Accepted.read
@@ -1031,10 +1049,12 @@ open Theseus
 #print axioms CoreLife.Examples.forked_accepted
 #print axioms CoreLife.Examples.gap_access
 #print axioms CoreLife.Examples.member_target
+#print axioms CoreLife.Examples.other_order
 #print axioms CoreLife.Examples.rejected
 #print axioms CoreLife.Examples.wrong_rosters
 #print axioms CoreLife.Invariant.corresponding
 #print axioms CoreLife.Invariant.previously_issued
+#print axioms CoreLife.Invariant.unique_book
 #print axioms CoreLife.Region.cut
 #print axioms CoreLife.Region.fork
 #print axioms CoreLife.Region.stop
@@ -1057,6 +1077,7 @@ open Theseus
 #print axioms CoreLife.flow_declarative
 #print axioms CoreLife.ground_sound
 #print axioms CoreLife.initialization
+#print axioms CoreLife.lifetime_guarantees
 #print axioms CoreLife.lifetime_safety
 #print axioms CoreLife.mem_outgoing
 #print axioms CoreLife.next_iff
@@ -1073,30 +1094,56 @@ open Theseus
 #print axioms CoreLife.Repair.Choice.accepted
 #print axioms CoreLife.Repair.Choice.approach
 #print axioms CoreLife.Repair.Choice.arguments
+#print axioms CoreLife.Repair.Choice.arguments_handler
 #print axioms CoreLife.Repair.Choice.arms
+#print axioms CoreLife.Repair.Choice.arms_handler
 #print axioms CoreLife.Repair.Choice.arms_ne
 #print axioms CoreLife.Repair.Choice.atRoot
 #print axioms CoreLife.Repair.Choice.branch
+#print axioms CoreLife.Repair.Choice.branch_handler
+#print axioms CoreLife.Repair.Choice.closed_fork
 #print axioms CoreLife.Repair.Choice.common
 #print axioms CoreLife.Repair.Choice.competing_repairs
 #print axioms CoreLife.Repair.Choice.counted
 #print axioms CoreLife.Repair.Choice.distinct
 #print axioms CoreLife.Repair.Choice.exact
 #print axioms CoreLife.Repair.Choice.failCtor
+#print axioms CoreLife.Repair.Choice.failCtor_handler
 #print axioms CoreLife.Repair.Choice.failure
 #print axioms CoreLife.Repair.Choice.finished
 #print axioms CoreLife.Repair.Choice.flow_steps
 #print axioms CoreLife.Repair.Choice.fork_cases
+#print axioms CoreLife.Repair.Choice.fork_cases_handler
 #print axioms CoreLife.Repair.Choice.fork_edge
+#print axioms CoreLife.Repair.Choice.fork_edge_handler
 #print axioms CoreLife.Repair.Choice.fork_ok
 #print axioms CoreLife.Repair.Choice.fork_step
+#print axioms CoreLife.Repair.Choice.last_attempt
 #print axioms CoreLife.Repair.Choice.repaired_success
+#print axioms CoreLife.Repair.Choice.repaired_success_handler
 #print axioms CoreLife.Repair.Choice.reserve
 #print axioms CoreLife.Repair.Choice.retire
+#print axioms CoreLife.Repair.Choice.screen_handler
 #print axioms CoreLife.Repair.Choice.setup
+#print axioms CoreLife.Repair.Choice.setup_handler
 #print axioms CoreLife.Repair.Choice.succeed
+#print axioms CoreLife.Repair.Choice.succeed_handler
 #print axioms CoreLife.Repair.Choice.syntax_ok
 #print axioms CoreLife.Repair.Choice.witness
+#print axioms CoreLife.Repair.Join.Samples.reaches
+#print axioms CoreLife.Repair.Join.accepted
+#print axioms CoreLife.Repair.Join.begin_attempt
+#print axioms CoreLife.Repair.Join.exact
+#print axioms CoreLife.Repair.Join.failed_arg
+#print axioms CoreLife.Repair.Join.flow_chain
+#print axioms CoreLife.Repair.Join.joins
+#print axioms CoreLife.Repair.Join.one
+#print axioms CoreLife.Repair.Join.orders
+#print axioms CoreLife.Repair.Join.permitted_order
+#print axioms CoreLife.Repair.Join.repeated_choices
+#print axioms CoreLife.Repair.Join.restore
+#print axioms CoreLife.Repair.Join.schedules
+#print axioms CoreLife.Repair.Join.toFork
 #print axioms CoreLife.Repair.accepted
 #print axioms CoreLife.Repair.arrived
 #print axioms CoreLife.Repair.complete
@@ -1108,7 +1155,9 @@ open Theseus
 #print axioms CoreLife.Repair.setup
 #print axioms CoreLife.Repair.success
 #print axioms CoreLife.Repair.two_failures
+#print axioms CoreLife.Straight.join
 
+#print axioms Fixture.Walk.cut_probe
 #print axioms Fixture.Walk.erase
 #print axioms Fixture.Walk.escaping
 #print axioms Fixture.Walk.reads
@@ -1116,6 +1165,8 @@ open Theseus
 #print axioms Fixture.admitted_choices
 #print axioms Fixture.coverage
 #print axioms Fixture.escape_accepted
+#print axioms Fixture.escape_before_throw
+#print axioms Fixture.escape_both
 #print axioms Fixture.escape_check
 #print axioms Fixture.escape_exact
 #print axioms Fixture.escape_ledger
@@ -1125,6 +1176,7 @@ open Theseus
 #print axioms Fixture.escape_verified
 #print axioms Fixture.exact_of_checks
 #print axioms Fixture.fork_of_outcomes
+#print axioms Fixture.gap_before_throw
 #print axioms Fixture.gap_check
 #print axioms Fixture.gap_exact
 #print axioms Fixture.gap_ledger
@@ -1135,6 +1187,7 @@ open Theseus
 #print axioms Fixture.observe_erase
 #print axioms Fixture.of_ledger
 #print axioms Fixture.ordered_accepted
+#print axioms Fixture.ordered_both
 #print axioms Fixture.ordered_check
 #print axioms Fixture.ordered_exact
 #print axioms Fixture.ordered_ledger
@@ -1142,10 +1195,14 @@ open Theseus
 #print axioms Fixture.ordered_pointer
 #print axioms Fixture.ordered_verified
 #print axioms Fixture.outcomes_of_checks
+#print axioms Fixture.probe_installed
+#print axioms Fixture.probe_raised
 #print axioms Fixture.probe_read
 #print axioms Fixture.reduce_eq_ground
 #print axioms Fixture.reduce_sound
 #print axioms Fixture.retry_accepted
+#print axioms Fixture.retry_before_throw
+#print axioms Fixture.retry_both
 #print axioms Fixture.retry_check
 #print axioms Fixture.retry_choices
 #print axioms Fixture.retry_entries
@@ -1155,6 +1212,7 @@ open Theseus
 #print axioms Fixture.retry_outcomes
 #print axioms Fixture.retry_pointer
 #print axioms Fixture.retry_verified
+#print axioms Fixture.rollback_before_throw
 #print axioms Fixture.rootAlias_sound
 #print axioms Fixture.verified
 #print axioms Fixture.witness
