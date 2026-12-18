@@ -18,6 +18,14 @@ theorem lifetime_safety (accepted : Accepted p) :
     (∃ w o, Walk p .all (initial p) w (.final o) ∧ Permitted o)
 ```
 
+[CoreLifetime.lean](../Theseus/CoreLifetime.lean) strengthens that result.
+For every supplied prefix, `lifetime_guarantees` identifies one book for
+the current state, all legal successors, the history of each lexical
+slot and cleanup order over every subsequent interval. A separate
+conclusion gives an actual first step and a path to a permitted outcome.
+The [six-milestone audit](LifetimeAudit.md) records checks on the
+hypotheses and dependencies of these proofs.
+
 The [exact signatures](LifetimeSignatures.md) include the instruction,
 family and fixture theorems. The [ledger guide](Ledger.md) describes
 the observed events. The [fixture guide](FixtureProofs.md) explains the
@@ -46,6 +54,9 @@ choice policy, claimed result or cleanup history is supplied.
    and the next point must meet the exit assertion or have a smaller rank.
    An open region may stop at its interface. A closed one has exit
    assertion `False`. A label can cover arbitrarily many configurations.
+   The family is a Lean function, so admission still requires a proof of
+   the local conditions for every index. The checker accepts no predicate
+   about paths or results as a label.
 3. `To.thenRegion` composes interfaces. `Region.fork` combines alternative
    assertions by disjunction and takes a common upper rank. Neither rule
    needs a common final state. `mem_outgoing` proves that using the
@@ -105,6 +116,11 @@ evaluation, method bodies, cleanup, suspended propagation and handlers.
   holds in both cases. Neither UB nor unsupported operations are possible
   on accepted paths. The modeled termination outcome can interrupt cleanup.
 
+`Accepted.guarantees` uses `Invariant.unique_book` to relate the prefix
+and interval results. `Guarantees` is a theorem conclusion. Its
+quantification over continuations appears neither in the validator
+nor in the inductive invariant.
+
 ## Storage, effects and replacement
 
 [OwnedForest](../Theseus/OwnedForest.lean) follows non-reference fields
@@ -142,7 +158,11 @@ The later automatic entry is at the head of the queue. Its generation is
 strictly newer and equals the old generation plus **all** intervening
 reservations at that address. A real publication of that generation
 occurs in the interval. No classification of intervening attempts is
-required. [LedgerSafety](../Theseus/LedgerSafety.lean) treats reservation,
+required. [LedgerProtocol](../Theseus/LedgerProtocol.lean) also recovers
+the generation-zero registration, the sequence of repairs up to the
+explicit call, and every later attempt up to lexical dispatch. See
+`Accepted.explicit_protocol` and `Protocol.retry`.
+[LedgerSafety](../Theseus/LedgerSafety.lean) treats reservation,
 constructor entry, nested rollback, retirement and publication separately.
 
 [Accepted.saved](../Theseus/CoreAccess.lean) takes an earlier ordinary
@@ -174,6 +194,12 @@ the complete-object check. Incrementing the largest signed integer also
 passes syntax and reaches a fault. Reading a field during the gap gives
 an actual lifetime diagnostic. Removal of the read permits reconstruction.
 
+[Examples.other_order](../Theseus/CoreRejection.lean) has a successful
+fixed run and passes the syntax screen. With parentheses one legal order
+passes 1 to the first parameter and executes an overflowing increment.
+The real fault witness rules out acceptance. Braces force the first
+parameter to receive 0 and the validator accepts the program.
+
 A second distinction is easy to miss. Consider a class with one
 nontrivial member. In a handwritten core term, a constructor that skips
 the initializer can leave the member reserved when the root registers.
@@ -201,13 +227,23 @@ borrows, lifetime lists and shared effects.
   the length plus one or two. These open families use a flat class.
   The [translated programs](FixtureProofs.md) exercise nested failures
   under the same theorem.
+* [Repair.Join](../Theseus/RepairJoin.lean) lets the increment compete
+  with the rethrow on **every** parenthesized attempt. The catch sees
+  0 or 1, then resets the counter. `Straight.join` proves that both arms
+  reach the next statement with the same ledger projection. This rule
+  requires neither uniqueness of the path nor equality of intermediate
+  states. The proof checks the suffix once by induction on syntax.
+  `repeated_choices` realizes every selection of orders, enforces left
+  first with braces and gives the exact final histories for both outcomes.
 * [OwnedExample](../Theseus/OwnedExample.lean) builds an earlier Pair
   and fails a later Pair in an inner scope. Its two Leaf fields have
   distinct IDs. Their destructors throw and catch locally, even during
   rollback. An arbitrary list of reads in the handler selects surviving
   fields. The earlier tree and its registration are preserved. The
   sequence of calls is right then left, followed by the earlier Pair
-  and its right and left children.
+  and its right and left children. `outer_frame_at` covers every cut in
+  the rollback interval. `local_catches` witnesses both throws of 8,
+  their catches and the original suspended exception with value 7.
 
 The C++20 interpretation follows the [memory notes](Memory.md) and
 [fixture clauses](FixtureProofs.md#c20-interpretation). Member order
@@ -237,6 +273,7 @@ scripts/check.sh
 for f in tests/fixtures/lifetime/*.cpp; do echo "$f"; .lake/build/bin/theseus --all "$f"; done
 ```
 
-The standard check includes the axiom audit, the ownership tests, fresh
-translation comparison and the model-only CLI checks. Keep `gap.cpp`
+The standard check includes the axiom and dependency audits, ownership
+and witness tests, repeated translation, definitional equality against
+the imported terms, and model-only CLI checks. Keep `gap.cpp`
 model-only.

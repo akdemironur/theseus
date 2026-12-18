@@ -111,6 +111,17 @@ forms of the cleanup guarantee.
    conditions belong to these local equations. The prefix theorem
    does not require the caller to classify an execution.
 
+[LedgerCleanup](../Theseus/LedgerCleanup.lean) gives the relative order
+across **any** interval. `replay_ordered` proves three subsequence
+relations. The original lexical slots occur in order among automatic
+dispatches and remaining slots. The active obligations and each live
+tree's root and members occur in order among lifetime entries and the
+remaining queue. These are separate lists because explicit destruction
+can select an older root while a younger one remains alive. Other
+objects can be added, repaired and released in between. On normal return
+the remaining lists are empty. `Accepted.normal_cleanup` therefore gives
+subsequences of actual dispatches and entries alone.
+
 [Accepted.lexical_exit](../Theseus/LedgerExit.lean) takes a path to any
 cut and a continuation of that same path to normal return. It finds a
 later automatic entry for **every** outstanding lexical slot. At that
@@ -152,5 +163,24 @@ field path across the intervening steps to a new publication. It
 recovers the same address through the same field IDs and proves
 dereference and loading of the current initialized integer.
 
-Run `lake build Theseus.CoreAccess` to check these results and their
+[LedgerProtocol](../Theseus/LedgerProtocol.lean) projects the actual
+events for each retained root. `replay_since_registration` derives
+the original declaration and all subsequent changes up to a cut.
+`replay_to_exit` follows the same address and destructor name until the
+actual automatic call on normal return. The projection omits temporary
+member registrations and adoptions. Those remain in the full ledger.
+`Protocol.retry` derives the three possible starts of the projected
+history from a gap.
+
+| Observations starting with the next reservation | State before the remaining observations |
+| --- | --- |
+| Reserve, retire | Gap after argument failure |
+| Reserve, start, retire | Gap after constructor failure |
+| Reserve, start, publish | Live, with possible later explicit destruction |
+
+Each row advances the generation by one. `Accepted.explicit_protocol`
+connects this classification to the machine step and the original
+slot. No sequence of attempt outcomes is passed to the checker.
+
+Run `lake build Theseus.CoreLifetime` to check these results and their
 dependencies.

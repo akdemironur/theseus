@@ -22,7 +22,8 @@ alpha-renames opaque Clang declaration IDs consistently in order of first
 appearance in each program. It preserves field identity, constructor spelling,
 all implicit casts, receiver and parameter bindings, source locations and
 exception specifications. It also compacts the pretty-printer layout.
-The default command compares the generated file against a fresh translation.
+The default command compares the generated file against a fresh translation
+and checks that a second translation agrees after just ID renaming.
 It then passes four equality proofs to Lean through standard input. Each
 proof uses `rfl` to compare a built `Program` constant with the freshly
 printed program after just the ID substitution. This second check bypasses
@@ -66,6 +67,15 @@ ledger histories. `retry_fork` identifies a common reachable state and
 two distinct legal successors on those histories, with continuations
 to different outcomes. Independently of the syntax screen, `gap_unsafe`
 uses the actual modeled UB witness to refute admission.
+
+[FixtureLifetime](../Theseus/FixtureLifetime.lean) locates the step
+that computes the address of the tag for `saved`. At that cut the
+pointer is on the operand stack. `retry_both`, `ordered_both` and
+`escape_both` recover both live trees, their Branch, Gate and Marker
+obligations, and the y-before-x order in the actual scope stack.
+`Accepted.guarantees` transfers this order to dispatch on normal
+continuations and supplies the complete replacement protocol for x.
+The escaping path has the same initial obligations.
 
 The independent [exact-set proofs](../Theseus/FixtureResults.lean) compare
 observations of genuine transitions with the [predicted words](../Theseus/FixtureWords.lean).

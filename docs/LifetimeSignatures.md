@@ -47,6 +47,23 @@ Theseus.CoreLife.lifetime_safety {p : Program} (accepted : CoreLife.Accepted p) 
         Acc (fun t s => Step p Policy.all s t) (initial p) ∧
           ∃ w o, Ledger.Walk p Policy.all (initial p) w (State.final o) ∧ CoreLife.Permitted o
 
+Theseus.CoreLife.lifetime_guarantees {p : Program} (a : CoreLife.Accepted p) :
+  CoreLife.Declarative p ∧
+    (∀ {w : List Ledger.Event} {s : State},
+        Ledger.Walk p Policy.all (initial p) w s → ∃ b, CoreLife.Guarantees p w s b) ∧
+      (∀ (f : Fault), ¬Reaches p Policy.all (initial p) (State.final (Outcome.fault f))) ∧
+        Acc (fun t s => Step p Policy.all s t) (initial p) ∧
+          ∃ t v o, Step p Policy.all (initial p) t ∧ Ledger.Walk p Policy.all t v (State.final o) ∧ CoreLife.Permitted o
+
+Theseus.CoreLife.Accepted.guarantees {p : Program} {s : State} {w : List Ledger.Event} (a : CoreLife.Accepted p)
+  (path : Ledger.Walk p Policy.all (initial p) w s) : ∃ b, CoreLife.Guarantees p w s b
+
+Theseus.CoreLife.Invariant.unique_book {s : State} {w : List Ledger.Event} {b c : Ledger.Book}
+  (i : CoreLife.Invariant w s b) (j : CoreLife.Invariant w s c) : b = c
+
+Theseus.CoreLife.Accepted.nonempty {p : Program} (a : CoreLife.Accepted p) :
+  ∃ t v o, Step p Policy.all (initial p) t ∧ Ledger.Walk p Policy.all t v (State.final o) ∧ CoreLife.Permitted o
+
 Theseus.CoreLife.Accepted.reachable {p : Program} {s : State} (a : CoreLife.Accepted p)
   (path : Reaches p Policy.all (initial p) s) : ∃ w, Ledger.Walk p Policy.all (initial p) w s ∧ CoreLife.SafeCut p w s
 
@@ -111,6 +128,24 @@ Theseus.CoreLife.Accepted.lexical_order {m : Memory} {k : Code} {vs : Stack} {p 
       ∀ (slots : List (Addr × String)),
         slots.Sublist (List.map Ledger.Root.slot b.roots) →
           slots.Sublist (List.filterMap Ledger.Event.declaration w).reverse ∧ slots.Sublist (Ledger.exits m)
+
+Theseus.CoreLife.Accepted.cleanup_order {p : Program} {w v : List Ledger.Event} {s t : State} (a : CoreLife.Accepted p)
+  (path : Ledger.Walk p Policy.all (initial p) w s) (part : Ledger.Walk p Policy.all s v t) :
+  ∃ b c, CoreLife.Invariant w s b ∧ CoreLife.Invariant (w ++ v) t c ∧ Ledger.Ordered b v c
+
+Theseus.CoreLife.Accepted.normal_cleanup {p : Program} {w v : List Ledger.Event} {s : State} {n : Int}
+  (a : CoreLife.Accepted p) (path : Ledger.Walk p Policy.all (initial p) w s)
+  (part : Ledger.Walk p Policy.all s v (State.final (Outcome.normal n))) :
+  ∃ b,
+    CoreLife.Invariant w s b ∧
+      (List.map Ledger.Root.slot b.roots).Sublist
+          (List.map Ledger.ticketSlot (List.filterMap Ledger.Event.dispatch v)) ∧
+        (List.map Ledger.identityOf b.members).Sublist (List.filterMap Ledger.Event.entry v) ∧
+          ∀ (r : Ledger.Root),
+            r ∈ b.roots → (List.map Ledger.identityOf r.due).Sublist (List.filterMap Ledger.Event.entry v)
+
+Theseus.Ledger.replay_ordered {b c : Ledger.Book} {v : List Ledger.Event} (rest : Ledger.replay b v = some c) :
+  Ledger.Ordered b v c
 
 Theseus.Ledger.Walk.erase {p : Program} {mode : Policy} {s t : State} {v : List Ledger.Event}
   (h : Ledger.Walk p mode s v t) : RollbackTrace.Walk p mode s (List.filterMap Ledger.Event.project v) t
@@ -389,6 +424,78 @@ Theseus.CoreLife.Accepted.repaired_exit {p : Program} {t : State} {w v : List Le
                           Ledger.latest before a = some r.ticket.generation ∧
                             Ledger.Captured before r ∧ Ledger.Chronological before r.members
 
+Theseus.CoreLife.Accepted.explicit_protocol {p : Program} {t : State} {w v : List Ledger.Event} {n : Int}
+  {id name : String} {i : Info} {m : Memory} {k : Code} {vs : Stack} (h : CoreLife.Accepted p)
+  (path : Ledger.Walk p Policy.all (initial p) w (State.live (Instr.eval (Expr.endClass i id name) :: k) vs m))
+  (step : Step p Policy.all (State.live (Instr.eval (Expr.endClass i id name) :: k) vs m) t)
+  (suffix : Ledger.Walk p Policy.all t v (State.final (Outcome.normal n))) :
+  ∃ a g d pre mid u z last tail,
+    m.lookup id = Except.ok (Value.loc a) ∧
+      w = pre ++ Ledger.Event.registered { addr := a, generation := 0, dtor := d } false :: mid ∧
+        Ledger.Protocol a 0 Phase.live (List.filter (Ledger.rootEvent a) mid) g Phase.live ∧
+          CoreLife.SamePosition w (State.live (Instr.eval (Expr.endClass i id name) :: k) vs m) t
+              (Ledger.Event.explicit a g) a g Phase.live g Phase.destroying ∧
+            v = u ++ Ledger.Event.automatic { addr := a, generation := last, dtor := d } :: z ∧
+              List.filter (Ledger.rootEvent a) u = Ledger.Event.retired a g :: tail ∧
+                Ledger.Protocol a g Phase.ended tail last Phase.live ∧ g < last ∧ last = g + Ledger.reservations tail a
+
+Theseus.CoreLife.Accepted.root_protocol {p : Program} {s : State} {w : List Ledger.Event} (h : CoreLife.Accepted p)
+  (path : Ledger.Walk p Policy.all (initial p) w s) :
+  ∃ b,
+    CoreLife.Invariant w s b ∧
+      ∀ (r : Ledger.Root),
+        r ∈ b.roots →
+          (∃ pre mid,
+              w =
+                  pre ++
+                    Ledger.Event.registered { addr := r.ticket.addr, generation := 0, dtor := r.ticket.dtor } false ::
+                      mid ∧
+                Ledger.Protocol r.ticket.addr 0 Phase.live (List.filter (Ledger.rootEvent r.ticket.addr) mid)
+                  r.ticket.generation r.phase) ∧
+            ∀ {v : List Ledger.Event} {n : Int},
+              Ledger.Walk p Policy.all s v (State.final (Outcome.normal n)) →
+                ∃ mid post last,
+                  v =
+                      mid ++
+                        Ledger.Event.automatic { addr := r.ticket.addr, generation := last, dtor := r.ticket.dtor } ::
+                          post ∧
+                    Ledger.Protocol r.ticket.addr r.ticket.generation r.phase
+                      (List.filter (Ledger.rootEvent r.ticket.addr) mid) last Phase.live
+
+Theseus.Ledger.replay_since_registration {w : List Ledger.Event} {b : Ledger.Book} {r : Ledger.Root}
+  (past : Ledger.replay Ledger.empty w = some b) (mem : r ∈ b.roots) :
+  ∃ pre mid,
+    w = pre ++ Ledger.Event.registered { addr := r.ticket.addr, generation := 0, dtor := r.ticket.dtor } false :: mid ∧
+      Ledger.Protocol r.ticket.addr 0 Phase.live (List.filter (Ledger.rootEvent r.ticket.addr) mid) r.ticket.generation
+        r.phase
+
+Theseus.Ledger.replay_to_exit {w v : List Ledger.Event} {b c : Ledger.Book} {r : Ledger.Root} {n : Int}
+  (past : Ledger.replay Ledger.empty w = some b) (mem : r ∈ b.roots) (rest : Ledger.replay b v = some c)
+  (ok : Ledger.valid c (State.final (Outcome.normal n)) = true) :
+  ∃ mid post last,
+    v = mid ++ Ledger.Event.automatic { addr := r.ticket.addr, generation := last, dtor := r.ticket.dtor } :: post ∧
+      Ledger.Protocol r.ticket.addr r.ticket.generation r.phase (List.filter (Ledger.rootEvent r.ticket.addr) mid) last
+        Phase.live
+
+Theseus.Ledger.Protocol.retry {a : Addr} {g : Nat} {w : List Ledger.Event} {j : Nat}
+  (h : Ledger.Protocol a g Phase.ended w j Phase.live) :
+  ∃ tail,
+    w = Ledger.Event.reserved a (g + 1) :: Ledger.Event.retired a (g + 1) :: tail ∧
+        Ledger.Protocol a (g + 1) Phase.ended tail j Phase.live ∨
+      w = Ledger.Event.reserved a (g + 1) :: Ledger.Event.started a (g + 1) :: Ledger.Event.retired a (g + 1) :: tail ∧
+          Ledger.Protocol a (g + 1) Phase.ended tail j Phase.live ∨
+        w =
+            Ledger.Event.reserved a (g + 1) ::
+              Ledger.Event.started a (g + 1) :: Ledger.Event.published a (g + 1) :: tail ∧
+          Ledger.Protocol a (g + 1) Phase.live tail j Phase.live
+
+Theseus.Ledger.Protocol.finish {a : Addr} {g : Nat} {w : List Ledger.Event} {j : Nat}
+  (h : Ledger.Protocol a g Phase.destroying w j Phase.live) :
+  ∃ tail, w = Ledger.Event.retired a g :: tail ∧ Ledger.Protocol a g Phase.ended tail j Phase.live ∧ g < j
+
+Theseus.Ledger.Protocol.count {a : Addr} {g j : Nat} {ph q : Phase} {w : List Ledger.Event}
+  (h : Ledger.Protocol a g ph w j q) : j = g + Ledger.reservations w a
+
 Theseus.CoreLife.Accepted.layout {p : Program} {w v : List Ledger.Event} {m n : Memory} {k l : Code} {vs us : Stack}
   (h : CoreLife.Accepted p) (prior : Ledger.Walk p Policy.all (initial p) w (State.live k vs m))
   (part : Ledger.Walk p Policy.all (State.live k vs m) v (State.live l us n)) : Owned.Layout m n
@@ -476,6 +583,47 @@ Theseus.CoreLife.Repair.Choice.counted {xs : List Bool} {w : List Ledger.Event} 
         List.filterMap Ledger.Event.publication w = [(CoreLife.Repair.address, 0), (CoreLife.Repair.address, g)] ∧
           List.filterMap Ledger.Event.entry w = [(CoreLife.Repair.address, 0), (CoreLife.Repair.address, g)]
 
+Theseus.CoreLife.Straight.join {p : Program} {x y : CoreLife.Point} {w : List Ledger.Event}
+  (live : ∃ k vs m, x.state = State.live k vs m) (ok : CoreLife.Point.ok CoreLife.checks x = true)
+  (someEdge : (CoreLife.outgoing p x.state).isEmpty = false)
+  (arms :
+    ∀ (t : State),
+      t ∈ CoreLife.outgoing p x.state →
+        ∃ a,
+          CoreLife.Point.next CoreLife.checks x t = some a ∧
+            Ledger.observe x.state t = [] ∧ CoreLife.Straight p a w y) :
+  CoreLife.Straight p x w y
+
+Theseus.CoreLife.Repair.Join.permitted_order (body : Stmt) (g : Nat) (b : Bool) (tail : Stmt) (first : Bool) :
+  Step (CoreLife.Repair.Choice.withHandler body) Policy.all (CoreLife.Repair.Join.splitPoint g b tail).state
+      (CoreLife.Repair.Join.order g b tail first).state ↔
+    b = false ∨ first = true
+
+Theseus.CoreLife.Repair.Join.joins (body : Stmt) (g : Nat) (bs : List Bool) :
+  CoreLife.Straight (CoreLife.Repair.Choice.withHandler body)
+    (CoreLife.Repair.Choice.enter g (CoreLife.Repair.Join.chain bs)) (CoreLife.Repair.failedEvents g bs)
+    (CoreLife.Repair.Choice.enter (g + bs.length) CoreLife.Repair.Choice.choose)
+
+Theseus.CoreLife.Repair.Join.schedules (xs : List Bool) (pick : Nat → Bool) (last : Bool) :
+  CoreLife.Repair.Join.Samples (CoreLife.Repair.Join.exampleProgram xs) 0
+    (initial (CoreLife.Repair.Join.exampleProgram xs)) (CoreLife.Repair.Join.values pick 0 xs)
+    (State.final (CoreLife.Repair.Choice.result last))
+
+Theseus.CoreLife.Repair.Join.repeated_choices (xs : List Bool) :
+  CoreLife.Accepted (CoreLife.Repair.Join.exampleProgram xs) ∧
+    (∀ {w : List Ledger.Event} {s : State},
+        Ledger.Walk (CoreLife.Repair.Join.exampleProgram xs) Policy.all
+            (initial (CoreLife.Repair.Join.exampleProgram xs)) w s →
+          CoreLife.SafeCut (CoreLife.Repair.Join.exampleProgram xs) w s) ∧
+      (∀ (pick : Nat → Bool) (last : Bool),
+          CoreLife.Repair.Join.Samples (CoreLife.Repair.Join.exampleProgram xs) 0
+            (initial (CoreLife.Repair.Join.exampleProgram xs)) (CoreLife.Repair.Join.values pick 0 xs)
+            (State.final (CoreLife.Repair.Choice.result last))) ∧
+        ∀ (w : List Ledger.Event) (o : Outcome),
+          Ledger.Walk (CoreLife.Repair.Join.exampleProgram xs) Policy.all
+              (initial (CoreLife.Repair.Join.exampleProgram xs)) w (State.final o) ↔
+            ∃ b, w = CoreLife.Repair.Choice.trace xs b ∧ o = CoreLife.Repair.Choice.result b
+
 Theseus.OwnedExample.accepted (xs : List Bool) : CoreLife.Accepted (OwnedExample.program xs)
 
 Theseus.OwnedExample.outer_frame (xs : List Bool) :
@@ -488,6 +636,25 @@ Theseus.OwnedExample.outer_frame (xs : List Bool) :
           Owned.Root OwnedExample.built OwnedExample.rootId ∧
             Owned.Root OwnedExample.recovered OwnedExample.rootId ∧
               OwnedExample.recovered.scheduled { block := OwnedExample.rootId } "dropPair" = true
+
+Theseus.OwnedExample.outer_frame_at (xs : List Bool) {k : List Instr} {vs : List Value} {m : Memory}
+  (pre : Reaches (OwnedExample.program xs) Policy.all (OwnedExample.rollbackStart xs) (State.live k vs m))
+  (post : Reaches (OwnedExample.program xs) Policy.all (State.live k vs m) (OwnedExample.rollbackEnd xs)) :
+  Owned.Preserved OwnedExample.built m OwnedExample.rootId ∧
+    Owned.Root m OwnedExample.rootId ∧
+      m.scheduled { block := OwnedExample.rootId } "dropPair" = true ∧
+        m.memberActions (Value.loc { block := OwnedExample.rootId }) =
+          [("dropLeaf", Value.loc { block := OwnedExample.rootId + 2 }),
+            ("dropLeaf", Value.loc { block := OwnedExample.rootId + 1 })]
+
+Theseus.OwnedExample.local_catches (xs : List Bool) :
+  Reaches (OwnedExample.program xs) Policy.all (initial (OwnedExample.program xs)) (OwnedExample.rollbackStart xs) ∧
+    ∃ r l,
+      r.loc ≠ l.loc ∧
+        r.loc ≠ OwnedExample.original.loc ∧
+          l.loc ≠ OwnedExample.original.loc ∧
+            OwnedExample.Occurs (OwnedExample.program xs) (OwnedExample.rollbackStart xs) (OwnedExample.rollbackEnd xs)
+              (OwnedExample.localEvents r l)
 
 Theseus.OwnedExample.exact (xs : List Bool) :
   ∃ word,
@@ -521,6 +688,28 @@ Theseus.Fixture.retry_fork :
                 Ledger.Walk Fixture.retry Policy.all u wr (State.final (Outcome.normal 1425)) ∧
                   Fixture.ledger Fixture.straight = common ++ (Ledger.observe r t ++ vl) ∧
                     Fixture.ledger Fixture.repaired = common ++ (Ledger.observe r u ++ wr)
+
+Theseus.Fixture.retry_both {w : List Fixture.Fact} {o : Outcome}
+  (path : Fixture.Walk Fixture.retry (initial Fixture.retry) w (State.final o)) : Fixture.BothOwned Fixture.retry w o
+
+Theseus.Fixture.ordered_both {w : List Fixture.Fact} {o : Outcome}
+  (path : Fixture.Walk Fixture.ordered (initial Fixture.ordered) w (State.final o)) :
+  Fixture.BothOwned Fixture.ordered w o
+
+Theseus.Fixture.escape_both {w : List Fixture.Fact} {o : Outcome}
+  (path : Fixture.Walk Fixture.escape (initial Fixture.escape) w (State.final o)) : Fixture.BothOwned Fixture.escape w o
+
+Theseus.Fixture.retry_before_throw {w : List Fixture.Fact}
+  (h : Fixture.Walk Fixture.retry (initial Fixture.retry) w (State.final (Outcome.normal 1425))) :
+  Fixture.TagBeforeThrow Fixture.retry w (Outcome.normal 1425)
+
+Theseus.Fixture.escape_before_throw {w : List Fixture.Fact}
+  (h : Fixture.Walk Fixture.escape (initial Fixture.escape) w (State.final Fixture.termination)) :
+  Fixture.TagBeforeThrow Fixture.escape w Fixture.termination
+
+Theseus.Fixture.gap_before_throw {w : List Fixture.Fact}
+  (h : Fixture.Walk Fixture.gap (initial Fixture.gap) w (State.final Fixture.diagnostic)) :
+  Fixture.TagBeforeThrow Fixture.gap w Fixture.diagnostic
 
 Theseus.Fixture.retry_entries {v : List Ledger.Event} {o : Outcome}
   (h : Ledger.Walk Fixture.retry Policy.all (initial Fixture.retry) v (State.final o)) :
@@ -615,4 +804,12 @@ Theseus.CoreLife.Examples.wrong_rosters :
         OutcomeOf CoreLife.Examples.omitted (Outcome.normal 0) ∧ ¬CoreLife.Accepted CoreLife.Examples.omitted) ∧
       CoreLife.screen CoreLife.Examples.captured = true ∧
         OutcomeOf CoreLife.Examples.captured (Outcome.normal 0) ∧ ¬CoreLife.Accepted CoreLife.Examples.captured
+
+Theseus.CoreLife.Examples.other_order :
+  CoreLife.screen (CoreLife.Examples.orderSensitive false) = true ∧
+    Reaches (CoreLife.Examples.orderSensitive false) Policy.fixed (initial (CoreLife.Examples.orderSensitive false))
+        (State.final (Outcome.normal 0)) ∧
+      OutcomeOf (CoreLife.Examples.orderSensitive false) (Outcome.fault (Fault.ub "i: signed integer overflow")) ∧
+        ¬CoreLife.Accepted (CoreLife.Examples.orderSensitive false) ∧
+          CoreLife.Accepted (CoreLife.Examples.orderSensitive true)
 ```
