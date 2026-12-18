@@ -1,4 +1,4 @@
-import Theseus.CoreCheck
+import Theseus.CoreGrammar
 import Theseus.OwnedFrame
 import Theseus.LedgerOrder
 
@@ -42,6 +42,7 @@ def Frame : State → State → Prop
 
 structure Transition (s t : State) (b d : Book) : Prop where
   frame : Frame s t
+  layout : ∀ k vs m l us n, s = .live k vs m → t = .live l us n → Owned.Layout m n
   update : Ledger.update b s t = some d
 
 private theorem state_sound (ok : site b s = true) (valid : Ledger.valid b s = true) :
@@ -76,8 +77,10 @@ private theorem invariant (past : replay empty w = some b)
 private theorem transition (edge : Point.next checks ⟨s,b⟩ t = some ⟨t,d⟩) :
     Transition s t b d := by
   obtain ⟨ok,next,_⟩ := next_iff.mp edge
-  refine ⟨?_,next⟩
-  cases s <;> cases t <;> first | trivial | exact Owned.frame_sound ok
+  refine ⟨?_,?_,next⟩
+  · cases s <;> cases t <;> first | trivial | exact Owned.frame_sound (Bool.and_eq_true_iff.mp ok).1
+  · rintro k vs m l us n rfl rfl
+    exact Owned.layout_sound (Bool.and_eq_true_iff.mp ok).2
 
 variable {I : Point → Prop}
 
@@ -181,11 +184,11 @@ theorem Accepted.extend (a : Accepted p) (path : Walk p .all (initial p) w s) :
   exact ⟨v,o,run,h.current.1⟩
 
 theorem lifetime_safety (accepted : Accepted p) :
-    Fragment p ∧
+    Declarative p ∧
     (∀ {w s}, Walk p .all (initial p) w s → SafeCut p w s) ∧
     (∀ f, ¬Reaches p .all (initial p) (.final (.fault f))) ∧
     Acc (fun t s => Step p .all s t) (initial p) ∧
     (∃ w o, Walk p .all (initial p) w (.final o) ∧ Permitted o) :=
-  ⟨accepted.fragment,accepted.safety,accepted.no_fault,accepted.terminates,accepted.extend .refl⟩
+  ⟨accepted.declarative,accepted.safety,accepted.no_fault,accepted.terminates,accepted.extend .refl⟩
 
 end Theseus.CoreLife

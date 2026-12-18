@@ -136,7 +136,7 @@ local elab "local_eq" : tactic =>
 set_option maxHeartbeats 40000000
 set_option maxRecDepth 10000
 
-private def rootId := (default : Memory).blocks.size
+def rootId := (default : Memory).blocks.size
 private def pairBlock : Block :=
   {storage := .auto, localDecl := some first.id, size := 1, fill := .uninit, cells := ∅,
    ty := some pair, recordBytes := 8
@@ -156,7 +156,7 @@ def built : Memory :=
     [{names := [(first.id,⟨rootId,0⟩)],owned := [rootId],
       exits := [("dropPair",.loc ⟨rootId,0⟩)]},{}]⟩
 
-private def failedId := built.blocks.size
+def failedId := built.blocks.size
 private def thrownId := failedId + (built.blocks.size - 1) + 1
 def recovered : Memory :=
   ⟨built.blocks ++ Array.replicate (thrownId - failedId) none ++

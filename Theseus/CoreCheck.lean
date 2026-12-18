@@ -1,6 +1,7 @@
 import Theseus.CoreProfile
 import Theseus.CoreRules
 import Theseus.OwnedRoster
+import Theseus.OwnedLayout
 
 namespace Theseus.CoreLife
 open Ledger
@@ -27,7 +28,7 @@ def site (b : Ledger.Book) : State → Bool
   | .final o => permitted o
 
 def edit : State → State → Bool
-  | .live _ _ m, .live _ _ n => Owned.frame m n
+  | .live _ _ m, .live _ _ n => Owned.frame m n && Owned.layout m n
   | _, _ => true
 
 def checks : Checks := ⟨site,edit⟩
