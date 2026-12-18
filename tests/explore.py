@@ -36,6 +36,8 @@ def main():
     report("examples/replacement.cpp", {42})
     report("examples/class_replacement.cpp", {42})
     report("examples/class_reference.cpp", {42})
+    report("examples/class_order.cpp", {34, 65})
+    report("tests/class_copy_order.cpp", {7, 42})
     report("tests/class_reference_nested.cpp", {42})
     assert run(0, "--all", "tests/class_reference_gap.cpp") == [
         "complete", "ub tests/class_reference_gap.cpp:12:16: object outside its lifetime"]

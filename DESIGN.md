@@ -682,6 +682,51 @@ is UB. The frontend restricts all candidate referents before discarding
 source qualifiers. This check and Clang's binding resolution remain
 outside the machine proofs.
 
+### When can two replacements exchange order?
+
+The [order example](examples/class_order.cpp) first places independent
+values 4 and 2. Both orders give 42. It then replaces each object with
+one more than its peer's current value. The two orders now give 34 or
+65. Separate storage suffices for reordering the lifetime changes
+themselves. Reordering whole initializers also requires reasoning about
+their reads and writes.
+
+N4861 [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+sequences each parameter initialization as a unit relative to the
+others. [[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4)
+orders clauses in braces. Following the separation between possible
+steps in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+and execution in [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
+we ask whether independent memory updates agree, leaving both source
+orders available to the existing exploration rules.
+
+The [independence proof](Theseus/ClassIndependence.lean) starts from
+two checked, distinct complete objects. Each ordinary member identifies
+one parent by its stored coordinate. This gives disjoint sets of blocks
+to edit, even if both classes contain references to the same third object.
+One successful edit preserves the other object's phase and eligibility.
+Two enabled edits form a commuting square. Conversely, if the second
+edit succeeded after the first, it could not have been rejected for
+its phase beforehand. This gives the exchange law from success in just
+one order.
+
+`ClassPath` composes these edits on one checked slot. Its equivalence
+to the total `runClassPath` and the exchange law for finite paths
+yield `runClassPath_commute`. Starting from two valid slots, exchanging
+the paths preserves the exact final store or the same primitive phase
+error. Locations are attached separately at the instruction level.
+This proof harness never schedules arbitrary constructor code, writes
+to fields or evaluates operands. The CLI continues to use the normal
+small steps. The same-slot negative case in [the memory guards](tests/memory.lean)
+illustrates why the distinctness condition matters.
+
+In the [copy control](tests/class_copy_order.cpp) each initializer
+copies its peer's current field. `Examples.classCopyOrder_iff` uses
+the bounded explorer's completeness certificate to prove that the
+corresponding typed program has precisely the relational outcomes
+7 and 42. The theorem concerns the handwritten AST. The comparison
+to the source and to the two compilers is a separate test.
+
 ## What starts the lifetime of a union member?
 
 How can the same storage keep its owner and acquire a different scalar

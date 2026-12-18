@@ -1,7 +1,7 @@
+import Theseus.ClassIndependence
 import Theseus.ScalarTarget
 import Theseus.DefaultDeclaration
 import Theseus.ArrayDeclaration
-import Theseus.ClassPlacement
 import Theseus.Unions
 
 open Theseus
@@ -1734,5 +1734,64 @@ private def noOwner (m : Memory) (id : String) : Bool :=
   let stripped : Memory := {m with scopes := m.scopes.map fun s => {s with exits := []}}
   return stripped.localOwner? "alias" == some k.id &&
     (stripped.classTarget? (prog cls) "alias" "C").isNone
+
+-- These traces contain only lifetime edits. In particular no constructor
+-- runs between changing the phase and cancelling a pending construction.
+private def withPair (test : Memory → ClassKey → Addr → ClassKey → Addr → Except Fault Bool) :=
+  withClass fun m x xField => do
+    let (m, a) ← m.reserveLocal ⟨"peer", .record "C", false⟩
+    let (m, obj) ← m.record cls.fields (some (.record "C")) (slot := some a)
+    let m ← m.initField obj linked (← m.lookup "external")
+    let m ← m.initField obj owned (.num 5)
+    let .loc yField ← m.member obj "own" | return false
+    let m := m.onExit x.dtor obj
+    let some y := m.classSlot? (prog cls) "peer" "C" | return false
+    test m x xField y yField
+
+#guard withPair fun m x a y b => do
+  let p := prog cls
+  let left := Memory.runClassPath p x
+  let right := Memory.runClassPath p y
+  let xs := [Memory.ClassAction.reserve, .start false, .retire "x", .reserve]
+  let ys := [Memory.ClassAction.reserve, .retire "y"]
+  let xy ← right (← left m xs) ys
+  let yx ← left (← right m ys) xs
+  return [xy, yx].all fun out =>
+    generations out x a 2 && generations out y b 1 && out.actions == m.actions &&
+    out.phaseAt x.addr.block == some .reserved && out.phaseAt y.addr.block == some .ended &&
+    missingReplacement out (.loc x.addr) == none &&
+    missingReplacement out (.loc y.addr) == some "y" &&
+    out.classTarget? p "alias" "C" == some x && out.classTarget? p "peer" "C" == some y
+
+#guard withPair fun m x a y b => do
+  let p := prog cls
+  let out ← Memory.runClassPath p x m [.reserve, .retire "failed"]
+  let same ← Memory.runClassPath p y out []
+  return generations same x a 1 && generations same y b 0 &&
+    (← same.load (.loc b)) == .num 5 && (← same.load (← same.lookup "external")) == .num 7 &&
+    ub (same.load (.loc a)) && same.actions == m.actions
+
+#guard withPair fun m x _ y _ => do
+  let start ← Memory.runClassPath (prog cls) x m [.reserve]
+  let right ← Memory.runClassPath (prog cls) y start [.reserve, .start true]
+  return unsupported (Memory.runClassPath (prog cls) x right [.reserve]) &&
+    unsupported (Memory.runClassPath (prog cls) x right [.publish]) &&
+    unsupported (Memory.runClassPath (prog cls) y right [.start false])
+
+-- The slot check is mandatory for each nonempty path. An empty path
+-- touches no destination. Its identity behavior requires no valid key.
+#guard withClass fun m x _ => do
+  let stale := {x with id := "alias"}
+  let same ← Memory.runClassPath (prog cls) stale m []
+  let .error (.unsupported msg) := Memory.runClassPath (prog cls) stale same [.reserve] | return false
+  return msg == "invalid class destination"
+
+-- One slot does not commute with itself. Reserving and then cancelling
+-- a generation is valid. Starting by cancelling a live object is not.
+#guard withClass fun m x a => do
+  let p := prog cls
+  let dead ← Memory.runClassPath p x m [.reserve, .retire "failed"]
+  return generations dead x a 1 && missingReplacement dead (.loc x.addr) == some "failed" &&
+    unsupported (Memory.runClassPath p x m [.retire "failed", .reserve])
 
 end ClassStorageTests

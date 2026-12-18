@@ -1008,4 +1008,33 @@ theorem classAlias_result (left : Bool) :
     OutcomeOf (classAlias left) (.normal (if left then 42 else 47)) := by
   cases left <;> exact initial_sound (fuel := 192) (by decide +kernel)
 
+/-- Counterpart of tests/class_copy_order.cpp. If x is replaced first,
+    both copies see 7. In the other order both copies see 42. This
+    distinguishes lifetime updates from user-visible initializer reads. -/
+def classCopyOrder : Program :=
+  let x := objInfo "X"
+  let pair := objInfo "Pair"
+  let lv := {x with cat := .lvalue}
+  let ptr := {intInfo with ty := Ty.ptr x.ty}
+  let make := fun dst src => Expr.placeClass ptr dst "X"
+    (.construct x "" [.var lv src])
+  let ctor : Func := ⟨"Pair.ctor", [⟨"this", .ptr pair.ty, false⟩,
+    ⟨"a", ptr.ty, false⟩, ⟨"b", ptr.ty, false⟩], .void, .block [], false⟩
+  let p := programWith [
+    .decl ⟨"x", x.ty, false⟩ (.aggregate x .braces [literal 42]),
+    .decl ⟨"y", x.ty, false⟩ (.aggregate x .braces [literal 7]),
+    .decl ⟨"p", pair.ty, false⟩ (.construct pair "Pair.ctor" [make "x" "y", make "y" "x"]),
+    .ret (some (.cast intInfo "LValueToRValue" (.member locInfo (.var lv "x") "n")))]
+    [{name := "X", fields := [⟨"n", .int, false⟩]}, {name := "Pair", fields := []}]
+  {p with funcs := ctor :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem classCopyOrder_iff (o : Outcome) :
+    OutcomeOf classCopyOrder o ↔ o = .normal 7 ∨ o = .normal 42 := by
+  have hc : (explore classCopyOrder 512 128 2).complete = true := by decide +kernel
+  have hs : (explore classCopyOrder 512 128 2).outcomes = [.normal 7, .normal 42] := by
+    decide +kernel
+  rw [← explore_iff hc, hs]
+  simp
+
 end Theseus.Examples

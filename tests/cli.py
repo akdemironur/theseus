@@ -15,6 +15,7 @@ EXAMPLES = {
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
     "default_cells": 42, "class_replacement": 42, "class_reference": 42,
+    "class_order": 34,
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
@@ -198,6 +199,9 @@ def main():
     assert dtor.index("rule retireClass") < dtor.index("rule catchException") < dtor.index("rule placeClass")
     assert dtor.count("rule commitClass") == dtor.count("rule register") == 1
     check("tests/class_argument_order.cpp", 0, "ok 12")
+    copies = check("tests/class_copy_order.cpp", 0, "ok 7", "--trace").stderr.splitlines()
+    assert copies.count("rule register") == 3
+    assert [r for r in copies if r.endswith("Class")] == ["rule placeClass", "rule commitClass"] * 2
     check("tests/class_owed.cpp", 3, "tests/class_owed.cpp:6:3: destruction outside its lifetime")
     owed = check("tests/class_owed_unwind.cpp", 3,
                  "tests/class_owed_unwind.cpp:16:5: destruction outside its lifetime",

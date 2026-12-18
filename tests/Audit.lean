@@ -1,4 +1,4 @@
-import Theseus.ClassAlias
+import Theseus.ClassIndependence
 import Theseus.ClassLifetime
 import Theseus.ScalarPrefix
 import Theseus.DefaultLifetime
@@ -394,3 +394,13 @@ open Theseus
 #print axioms Memory.ClassTransition.other_class
 #print axioms Memory.ClassTransition.other_slot
 #print axioms Memory.ClassTransition.other_target
+#print axioms Memory.ClassTransition.commute
+#print axioms Memory.ClassTransition.other_failure
+#print axioms Memory.ClassTransition.swap
+#print axioms Memory.classPath_iff
+#print axioms Memory.ClassPath.swap
+#print axioms Memory.runClassPath_swap_iff
+#print axioms Memory.ClassPath.other_slot
+#print axioms Memory.runClassPath_error
+#print axioms Memory.runClassPath_commute
+#print axioms Examples.classCopyOrder_iff

@@ -608,6 +608,8 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `Memory.localTarget_iff`, `Memory.classTarget_iff` | A bound name selects a complete owner with the same storage coordinate, including the index. |
 | `Memory.ClassSlot.coordinate`, `Memory.ClassTransition.other_target` | Distinct checked class roots imply disjoint ordinary fields. A lifetime transition preserves the other destination. |
 | `Memory.ClassSlot.leave_reference`, `class_retry_alias` | Leaving a reference-only scope preserves the original slot. Any remaining alias can select it for retry. |
+| `Memory.ClassTransition.swap`, `Memory.ClassPath.swap` | A successful order of lifetime edits or finite paths on distinct checked slots can be reversed with exactly the same final store. |
+| `Memory.classPath_iff`, `Memory.runClassPath_commute` | The checked path evaluator implements the relation on success. Exchanging independent paths also preserves primitive faults. User code and fault locations are outside this equality. |
 | `Memory.classSlot_iff`, `Memory.classTransition_iff` | Destination selection and all five phases agree with the executable checks and pointwise block update. |
 | `Memory.ClassTransition.gap`, `.generations`, `.clear_reference` | The lifetime gap retains addresses and rejects access. Reuse advances identities and drops old bindings. |
 | `Memory.ClassTransition.retry`, `.publish` | Every permitted retirement allows another reservation. Publication requires construction and preserves all fields. |
