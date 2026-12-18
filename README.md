@@ -20,6 +20,7 @@ lake build
 .lake/build/bin/theseus examples/late_write.cpp   # ok 42
 .lake/build/bin/theseus examples/local_identity.cpp # ok 42
 .lake/build/bin/theseus examples/self_reference.cpp # ok 42
+.lake/build/bin/theseus examples/retained_address.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42

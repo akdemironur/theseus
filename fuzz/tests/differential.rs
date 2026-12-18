@@ -1599,3 +1599,21 @@ program_property!(
 fn base_phase_diagnostics() {
     check_ub_sources(base_phases::invalid());
 }
+
+#[path = "differential/retained.rs"]
+mod retained;
+
+program_property!(
+    retained_domain,
+    retained_inputs,
+    retained_generator,
+    retained_subobject_storage,
+    retained::SHAPES,
+    retained::retained,
+    "retained subobject storage"
+);
+
+#[test]
+fn retained_diagnostics() {
+    check_ub_sources(retained::invalid());
+}

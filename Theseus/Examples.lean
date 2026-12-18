@@ -453,4 +453,35 @@ theorem argumentChoice_iff (o : Outcome) :
   rw [← explore_iff hc, hs]
   simp
 
+/-- The buffer finishes destruction before the observer. Re-forming the
+    address through the saved pointer does not read the former object. -/
+def retainedAddress : Program :=
+  let buffer := objInfo "B"
+  let observer := objInfo "A"
+  let owner := objInfo "D"
+  let ptr := {intInfo with ty := Ty.ptr buffer.ty}
+  let recv := {intInfo with ty := Ty.ptr observer.ty}
+  let self := Expr.cast recv "LValueToRValue" (.var {recv with cat := .lvalue} "this")
+  let obj := Expr.unary {observer with cat := .lvalue} "*" false self
+  let saved := Expr.cast ptr "LValueToRValue" (.member {ptr with cat := .lvalue} obj "p")
+  let addr := Expr.unary ptr "&" false (.unary {buffer with cat := .lvalue} "*" false saved)
+  let equal := Expr.binary {intInfo with ty := .bool} "==" addr saved
+  let dtor : Func := ⟨"observe", [⟨"this", recv.ty, false⟩], .void,
+    .eval (.binary locInfo "=" (.member locInfo obj "out")
+      (.cond intInfo equal (literal 42) (literal 1))), true⟩
+  let d := Expr.var {owner with cat := .lvalue} "d"
+  let b := Expr.member {buffer with cat := .lvalue} d "b"
+  let first := Expr.construct observer "{}@aggregate" [.unary ptr "&" false b, var "n"]
+  let init := Expr.construct owner "{}@aggregate" [first, .construct buffer "" []]
+  let p := programWith [.decl ⟨"n", .int, false⟩ (literal 0),
+    .block [.decl ⟨"d", owner.ty, false⟩ init], .ret (some (read "n"))] [
+      { name := "B", fields := [] },
+      { name := "A", fields := [⟨"p", ptr.ty, false⟩, ⟨"out", .int, true⟩], dtor := some "observe" },
+      { name := "D", fields := [⟨"a", observer.ty, false⟩, ⟨"b", buffer.ty, false⟩] }]
+  {p with funcs := dtor :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem retainedAddress42 : OutcomeOf retainedAddress (.normal 42) :=
+  initial_sound (fuel := 160) (by decide +kernel)
+
 end Theseus.Examples

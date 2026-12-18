@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 24 tests covering 26 named generators. Each
+The first Rust command runs 25 tests covering 27 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 26 macro-generated tests used by
+`check_shrinker`. The second runs the 27 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,448 generated programs and 21 fixed cases,
-for 1,469 defined cases and 5,876 native executions. It also checks 99 separate
+A clean default run checks 1,512 generated programs and 21 fixed cases,
+for 1,533 defined cases and 6,132 native executions. It also checks 108 separate
 undefined-behavior diagnostics, five termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 87 ordinary Rust
-tests and 37 ignored tests, including the 26 macro checks above.
+and the explicitly invoked compiler reproductions. There are 90 ordinary Rust
+tests and 38 ignored tests, including the 27 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -108,6 +108,8 @@ tests and 37 ignored tests, including the 26 macro checks above.
 | `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
+| `retained_subobject_storage` | 64 | Addresses of destroyed members, bases, elements and failed destinations during sibling rollback or normal teardown |
+| `retained_diagnostics` | 9 fixed | Lean-only value access, calls, nested member selection, conversions via ended bases and use after storage release |
 | `base_initialization_phases` | 64 | Pointer and reference conversions to direct, indirect and shared bases during construction, unwinding and destruction |
 | `base_phase_diagnostics` | 8 fixed | Lean-only conversions before the owner or a required base starts construction, or after a sibling finishes destruction |
 | `virtual_dispatch` | 64 | Final overriders, hidden and qualified calls, construction and destruction phases, virtual deletion |
@@ -261,6 +263,14 @@ selected branch needs only that branch's path. The test keeps a saved
 address, checks its identity and observes a later mutation. D32 in
 [the log](../DISAGREEMENTS.md) includes reduced examples for both
 the legal and premature conversions.
+
+The [retained storage property](tests/differential/retained.rs) separates
+address designation under [basic.life]/6–7 from access to a former object.
+An earlier sibling's destructor checks identity and cleanup order.
+The expected counter also detects a second destructor call or a missing
+cleanup. In the two array failure shapes a throwing constructor records
+its address. Its predecessor must be able to compare that address
+during unwinding. See [D33](../DISAGREEMENTS.md#d33--an-address-remains-usable-during-sibling-teardown).
 
 The [floating-point cases](tests/differential/language.rs) assume the target's
 IEEE 754 binary32 and binary64 formats with round-to-nearest, ties-to-even

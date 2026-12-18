@@ -186,7 +186,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .register d obj => ("register", .live k (obj :: vs) (m.onExit d obj))
   | .destroy d obj => ("destroy", destroyObject p d obj k vs m)
   | .destroyMembers obj => ("destroyMembers", .live (memberCode obj m ++ k) vs m)
-  | .endObject obj => ("endObject", .live k vs (m.endRecord obj))
+  | .endObject obj => ("endObject", .live k vs (m.finishDestruction obj))
   | .promote i => ("promote", promoteObject i k vs m)
 
 def step (p : Program) : State → Option Transition
@@ -346,6 +346,34 @@ theorem baseConversion_iff :
           obtain ⟨_, hr, hf⟩ := hn
           exact .inactive he (baseRequirements_iff.mp hr) hf
 
+theorem objectEnd_iff : ObjectEnd m obj out ↔ m.finishDestruction obj = out := by
+  constructor
+  · intro h
+    cases h with
+    | nested hb hm => simp [Memory.finishDestruction, hb, hm]
+    | release hc =>
+      cases obj <;> try rfl
+      case loc a =>
+        rcases hb : m.blocks[a.block]? with _ | (_ | b)
+        · simp [Memory.finishDestruction, hb]
+        · simp [Memory.finishDestruction, hb]
+        · simp [Memory.finishDestruction, hb, hc a b rfl hb]
+  · rintro rfl
+    cases obj <;> try exact .release (by simp)
+    case loc a =>
+      rcases hb : m.blocks[a.block]? with _ | (_ | b)
+      · simp only [Memory.finishDestruction, hb]; exact .release (by rintro _ _ h; cases h; simp [hb])
+      · simp only [Memory.finishDestruction, hb]; exact .release (by rintro _ _ h; cases h; simp [hb])
+      · by_cases hm : b.storage = .member
+        · simp only [Memory.finishDestruction, hb]; rw [ite_eq_left hm]; exact .nested hb hm
+        · simp only [Memory.finishDestruction, hb, hm, ite_false]
+          refine .release ?_
+          rintro _ _ h h'
+          cases h
+          rw [hb] at h'
+          cases h'
+          exact hm
+
 private theorem dispatch_sound :
     Step p mode (.live (cmd :: k) vs m) (dispatch p cmd k vs m).2 := by
   cases cmd
@@ -383,6 +411,7 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case endObject => exact .endObject (objectEnd_iff.mpr rfl)
   case baseCast => exact .convertBase (baseConversion_iff.mpr rfl)
   case initLocal => exact .initLocal (initialization_iff.mpr rfl)
   case evalField => exact .evalField (fieldPlan_iff.mpr rfl)
@@ -406,6 +435,7 @@ theorem step_sound (h : step p s = some (label, t)) : Step p mode s t := by
 theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) := by
   cases h
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
+  case endObject hi => cases objectEnd_iff.mp hi; exact ⟨_, rfl⟩
   case convertBase hi => cases baseConversion_iff.mp hi; exact ⟨_, rfl⟩
   case initLocal hi => cases initialization_iff.mp hi; exact ⟨_, rfl⟩
   case binary hp => cases plan_iff.mp hp; exact ⟨_, rfl⟩

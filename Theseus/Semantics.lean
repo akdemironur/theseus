@@ -113,6 +113,16 @@ theorem BaseConversion.null (p : Program) (i : Info) (path : BasePath) (k : Code
   cases hr with
   | via _ hc _ => contradiction
 
+/-- [class.dtor]/14. Completion removes access to this subobject. Only
+    completion of the storage owner releases the entire allocation. -/
+inductive ObjectEnd (m : Memory) : Value → Memory → Prop where
+  | nested {a : Addr} {b : Block} : m.blocks[a.block]? = some (some b) → b.storage = .member →
+      ObjectEnd m (.loc a) {m with
+        blocks := m.blocks.setIfInBounds a.block (some {b with
+          phase := .ended, scalarPrefix := none, destructor := none})}
+  | release : (∀ a b, obj = .loc a → m.blocks[a.block]? = some (some b) → b.storage ≠ .member) →
+      ObjectEnd m obj (m.endRecord obj)
+
 /-- The leftmost instruction is active. The remaining instructions are its
     continuation. The final rules add permitted alternatives. -/
 inductive Step (p : Program) (mode : Policy) : State → State → Prop where
@@ -313,7 +323,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | destroy : Step p mode (.live (.destroy d obj :: k) vs m) (destroyObject p d obj k vs m)
   | destroyMembers : Step p mode (.live (.destroyMembers obj :: k) vs m)
       (.live (((m.memberActions obj).map fun (d, sub) => Instr.destroy d sub) ++ .endObject obj :: k) vs m)
-  | endObject : Step p mode (.live (.endObject obj :: k) vs m) (.live k vs (m.endRecord obj))
+  | endObject : ObjectEnd m obj out →
+      Step p mode (.live (.endObject obj :: k) vs m) (.live k vs out)
   | promote : Step p mode (.live (.promote i :: k) vs m) (promoteObject i k vs m)
   | missPublication : mode = .all → MP.Permitted ⟨payload, rel, acq⟩ false out →
       Step p mode (.live (.exec (.publish i data result payload rel acq) :: k) vs m)

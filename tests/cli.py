@@ -14,7 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
-    "local_identity": 42, "self_reference": 42,
+    "local_identity": 42, "self_reference": 42, "retained_address": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
     "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
@@ -130,6 +130,13 @@ def main():
     # Only the base completes, so only its destructor adds to the counter.
     assert base.stderr.count("rule register\n") == 1
     assert base.stderr.count("rule catchException\n") == 1
+    check("tests/retained_base.cpp", 0, "ok 42")
+    check("tests/retained_heap.cpp", 0, "ok 42")
+    check("tests/retained_intermediate.cpp", 3, "outside its lifetime")
+    check("tests/retained_inner.cpp", 3, "outside its lifetime")
+    for case in ("retained_pending", "retained_pending_member", "retained_argument", "retained_dtor_throw"):
+        check(f"tests/{case}.cpp", 0, "ok 42")
+    check("tests/retained_matrix.cpp", 0, "ok 47")
     literal = "examples/return.cpp"
     trace = check(literal, 0, "ok 42", "--trace").stderr.splitlines()
     if not trace or trace[-1] != "rule finish" or "rule lit" not in trace:
@@ -504,7 +511,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 52 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 61 saved regressions, 6 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

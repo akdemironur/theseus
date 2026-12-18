@@ -810,4 +810,61 @@ private def phaseRecord (check : Memory → Addr → Except Fault α) : Except F
   return m.phaseAt a.block == some .constructing && m.phaseAt b.block == some .live &&
     m'.phaseAt a.block == some .live && m'.leave.phaseAt b.block == some .ended)
 
+-- A surviving address is not evidence of a surviving object.
+#guard expect true (nested fun m parent sub x => do
+  let .loc a := sub | throw (.unsupported "expected child")
+  let ptr ← m.address sub
+  let during ← m.beginDestruction sub
+  let endCell := during.finishDestruction (← m.member sub owned.id)
+  let after := endCell.finishDestruction sub
+  let released := after.finishDestruction parent
+  return after.phaseAt a.block == some .ended && (← after.deref ptr) == sub &&
+    (← after.address sub) == ptr && (← after.member parent child.id) == sub &&
+    after.memberActions parent == [] && ub (after.member sub owned.id) &&
+    ub (after.beginDestruction sub) && ub (after.implicitDestruction sub) &&
+    ub (released.deref ptr) && (← released.load x) == .num 3)
+#guard expect true (scalarMember fun m parent a => do
+  let m ← m.beginArray a numbers.ty
+  let m ← m.initItem a (.num 42)
+  let m' := m.finishDestruction (.loc a)
+  return (← m.load (.loc a)) == .num 42 && ub (m'.load (.loc a)) &&
+    ub (m'.write (.loc a) (.num 1)) && (← m'.address (.loc a)) == .ptr a &&
+    ub ((m'.finishDestruction parent).deref (.ptr a)))
+#guard expect true (memberPrefix fun m parent arr elem => do
+  let ptr ← m.address elem
+  let m := (m.finishDestruction elem).finishDestruction arr
+  return (← m.deref ptr) == elem && (← m.address elem) == ptr &&
+    ub (m.member elem owned.id) && ub ((m.finishDestruction parent).deref ptr))
+#guard expect true (do
+  let (m, parent) ← base.record [child] (some (.record "Owner")) classes
+  let a ← slot m parent child
+  let (m, x) ← m.enter.record leaf.fields (some leafTy) classes (slot := some a)
+  -- A failed initializer's provisional lexical owner cannot release
+  -- the slot that belongs to the enclosing record.
+  let held := (m.finishDestruction x).leave
+  return (← held.address x) == .ptr a && held.memberActions parent == [] &&
+    ub ((held.finishDestruction parent).deref (.ptr a)))
+#guard expect true (diamond true true fun m top left right => do
+  let m := m.finishDestruction right
+  return (← m.baseCast [("C", false)] top) == right &&
+    ub (m.baseCast [("A", true)] right) &&
+    (← m.baseCast [("A", true)] left) == (← m.baseCast [("A", true)] top) &&
+    ub ((m.finishDestruction top).address right))
+
+#guard expect true (memberPrefix fun m owner arr first => do
+  let (m, failed) ← startElement m arr 33
+  let .loc a := failed | throw (.unsupported "missing pending element")
+  let ptr ← m.address failed
+  let held := m.finishDestruction failed
+  let released := held.finishDestruction owner
+  return held.memberActions arr == [("Leaf.dtor", first)] &&
+    (← held.designate ptr) == failed && ub (held.member failed owned.id) &&
+    unsupported (held.attachElement arr failed) && released.blocks[a.block]?.join.isNone)
+#guard expect true (memberPrefix fun m owner arr _ => do
+  let ptr ← m.offset (← m.address arr) 1
+  let held := m.finishDestruction arr
+  let slot ← held.designate ptr
+  return (← held.address slot) == ptr && ub (held.member slot owned.id) &&
+    ub ((held.finishDestruction owner).designate ptr))
+
 end MemoryTests

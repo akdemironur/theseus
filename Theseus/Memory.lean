@@ -60,7 +60,7 @@ inductive Storage where
   deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- [basic.life]/1, [class.cdtor]. Ownership and construction are independent.
-    An ended allocation is represented by a tombstone in the store. -/
+    An ended subobject can still occupy storage. A tombstone marks release. -/
 inductive Phase where
   | reserved | constructing | live | destroying | ended
   deriving Repr, BEq, DecidableEq, Inhabited
@@ -155,7 +155,13 @@ private def retire : Nat → Array (Option Block) → Nat → Array (Option Bloc
       let bs := match b.whole with
         | none => bs
         | some view => bs.setIfInBounds view.block none
-      let bs := (b.elements.getD #[]).foldl (fun bs a => retire fuel bs a.block) bs
+      -- The pending element owns storage even when its constructor
+      -- throws. It never joins the prefix of destructor obligations.
+      let elements := b.elements.getD #[]
+      let allocated := match b.pending with
+        | none => elements
+        | some a => elements.push a
+      let bs := allocated.foldl (fun bs a => retire fuel bs a.block) bs
       b.fields.foldl (fun bs f =>
         match f.binding with
         | some a => if f.isRef then bs else retire fuel bs a.block
@@ -164,11 +170,17 @@ private def retire : Nat → Array (Option Block) → Nat → Array (Option Bloc
 private def expire (m : Memory) (id : Nat) : Memory :=
   { m with blocks := retire m.blocks.size m.blocks id }
 
-/-- Only storage owned by the scope expires. A reference does not own its referent. -/
+/-- Only complete storage owned by the scope expires. A failed member
+    initializer may have a provisional cleanup entry in this scope, but
+    storage is released with its complete object [basic.stc.inherit]/1. -/
 def leave (m : Memory) : Memory :=
   match m.scopes with
   | [] => m
-  | s :: rest => s.owned.foldl expire { m with scopes := rest }
+  | s :: rest =>
+    s.owned.foldl (fun (mem : Memory) (id : Nat) =>
+      match mem.blocks[id]? with
+      | some (some {storage := .member, ..}) => mem
+      | _ => mem.expire id) { m with scopes := rest }
 
 /-- End the synthetic receiver binding, retaining caller-owned temporaries. -/
 def endReceiver (m : Memory) : Memory :=
@@ -464,6 +476,7 @@ private def prepareElement (m : Memory) (arr : Value) (a : Addr) : Except Fault 
   unless b.pending.isNone && xs.size < b.size && child.ty == b.ty do
     throw (.unsupported "invalid array element destination")
   let element := { child with
+    storage := .member
     position := some (parent.block, xs.size * child.recordBytes)
     arraySite := some ⟨parent.block, xs.size⟩ }
   let owner := { b with pending := some a, recordBytes := child.recordBytes }
@@ -565,7 +578,7 @@ def deref (m : Memory) (p : Value) : Except Fault Value := do
 def designate (m : Memory) (p : Value) : Except Fault Value := do
   let .ptr a := p | throw (.unsupported "indirection requires a pointer")
   let b ← m.element a
-  if b.phase == .constructing then
+  if b.phase == .constructing || b.phase == .ended then
     if let some (.record _) := b.ty then
       if let some xs := b.elements then
         if a.index > xs.size || (a.index == xs.size && b.pending.isNone) then
@@ -576,11 +589,13 @@ def designate (m : Memory) (p : Value) : Except Fault Value := do
     A saved reference may outlive the initialization of the entire array. -/
 private def recordAt (m : Memory) (a : Addr) : Except Fault (Addr × Block) := do
   let b ← m.element a
-  if b.phase == .reserved then throw (.ub "object outside its lifetime")
+  if b.phase == .reserved || b.phase == .ended then throw (.ub "object outside its lifetime")
   if b.elements.isSome then
     if let some (.record _) := b.ty then
       let .loc child ← m.deref (.ptr a) | throw (.unsupported "missing class element")
-      return (child, ← m.element child)
+      let elem ← m.element child
+      if elem.phase == .reserved || elem.phase == .ended then throw (.ub "object outside its lifetime")
+      return (child, elem)
   return (a, b)
 
 def member (m : Memory) (obj : Value) (id : String) : Except Fault Value := do
@@ -664,10 +679,10 @@ def attachElement (m : Memory) (arr element : Value) : Except Fault Memory := do
   let (parent, b, _, xs) ← m.building arr
   let child ← m.element a
   unless b.pending == some a && child.arraySite == some ⟨parent.block, xs.size⟩ &&
-      child.storage == .auto && xs.size < b.size do
+      child.storage == .member && child.phase == .live && xs.size < b.size do
     throw (.unsupported "unexpected element in record array")
   let (fn, scopes) ← detach a m.scopes
-  let element := { child with storage := .member, destructor := some fn }
+  let element := { child with destructor := some fn }
   let container := { b with elements := some (xs.push a), pending := none }
   let blocks := m.blocks.setIfInBounds a.block (some element)
   return { scopes, blocks := blocks.setIfInBounds parent.block (some container) }
@@ -794,7 +809,7 @@ def actions (m : Memory) : List (String × Value) :=
   | [] => []
   | s :: _ =>
     -- A constructor that did not finish can already have retired its subobjects.
-    let active := fun id : Nat => m.blocks[id]?.join.isSome
+    let active := fun id : Nat => m.blocks[id]?.join.any (·.phase != .ended)
     let exits := s.exits.filter fun (_, v) =>
       match v with
       | .loc a => active a.block
@@ -808,7 +823,7 @@ def fieldActions (m : Memory) (fields : List Member) : List (String × Value) :=
     guard (!f.isRef)
     let a ← f.binding
     let some b ← m.blocks[a.block]? | none
-    guard (b.destructor.isSome || b.phase != .reserved)
+    guard (b.destructor.isSome || (b.phase != .reserved && b.phase != .ended))
     return (b.destructor.getD "", .loc a)
 
 def elementActions (m : Memory) (xs : Array Addr) : List (String × Value) :=
@@ -827,11 +842,28 @@ def memberActions (m : Memory) (obj : Value) : List (String × Value) :=
     | _ => []
   | _ => []
 
-/-- A destructor body can still access its members. Retire them after the body. -/
+/-- Release a complete object's storage, including the former storage of
+    its recursively owned subobjects. References are never owners. -/
 def endRecord (m : Memory) (obj : Value) : Memory :=
   match obj with
   | .loc a => m.expire a.block
   | _ => m
+
+/-- [basic.life]/6–7, [basic.stc.inherit]/1. A finished subobject
+    retains its storage, location and bounds during sibling teardown.
+    Revoke the entire initialized prefix and the destructor obligation.
+    A complete object releases its storage at the end of cleanup. -/
+def finishDestruction (m : Memory) (obj : Value) : Memory :=
+  match obj with
+  | .loc a =>
+    match m.blocks[a.block]? with
+    | some (some b) =>
+      if b.storage = .member then
+        let ended := {b with phase := .ended, scalarPrefix := none, destructor := none}
+        {m with blocks := m.blocks.setIfInBounds a.block (some ended)}
+      else m.endRecord obj
+    | _ => m.endRecord obj
+  | _ => m.endRecord obj
 
 def array (m : Memory) (id : String) (size : Nat) (vs : List Value)
     (fill : Value := .num 0) (ty : Option Ty := none) : Except Fault Memory := do
@@ -899,6 +931,7 @@ def beginDestruction (m : Memory) (obj : Value) : Except Fault Memory := do
 def implicitDestruction (m : Memory) (obj : Value) : Except Fault Memory := do
   let .loc a := obj | throw (.unsupported "expected implicit destruction target")
   let b ← m.storageAt a
+  if b.phase == .ended then throw (.ub "destruction outside its lifetime")
   if let some (.record _) := b.ty then
     if b.elements.isNone && b.phase == .live then return ← m.beginDestruction obj
   return m
@@ -1361,7 +1394,7 @@ theorem registration_spec {m : Memory} {a : Addr} {b : Block} {s : Scope} {ss : 
       change (block == block && (0 : Nat) == 0) = true
       simp
     simp [onExit, hs, markLive, phaseAt, nz, actions, schedule, bound, get, hc,
-      yes, interleaveExits, self]
+      yes, show (Phase.live != Phase.ended) = true from rfl, interleaveExits, self]
 
 private theorem clear_preserves_tombstone {bs : Array (Option Block)} {dead : Nat}
     (id : Nat) (h : bs[dead]? = some none) :
@@ -1436,6 +1469,53 @@ theorem endRecord_ended (m : Memory) (a : Addr) (nonnull : a.block ≠ 0)
     (within : a.block < m.blocks.size) :
     (m.endRecord (.loc a)).phaseAt a.block = some .ended := by
   simp [phaseAt, nonnull, endRecord_tombstone m a within]
+
+/-- Finishing an embedded object retains its block and its previous
+    address. All cells, including a previously live array prefix, now
+    reject value access. All other storage identities are unchanged. -/
+theorem finish_member_spec {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (hm : b.storage = .member)
+    (nz : a.block ≠ 0) (v : Value) :
+    let out := m.finishDestruction (.loc a)
+    out.phaseAt a.block = some .ended ∧
+    out.blocks[a.block]? = some (some {b with phase := .ended, destructor := none, scalarPrefix := none}) ∧
+    (∀ j, j ≠ a.block → out.blocks[j]? = m.blocks[j]?) ∧
+    ∀ i, i < b.size →
+      out.address (.loc ⟨a.block, i⟩) = .ok (.ptr (b.arraySite.getD ⟨a.block, i⟩)) ∧
+      out.load (.loc ⟨a.block, i⟩) = .error (.ub "object outside its lifetime") ∧
+      out.write (.loc ⟨a.block, i⟩) v = .error (.ub "object outside its lifetime") := by
+  have bound := (Array.getElem?_eq_some_iff.mp hb).choose
+  dsimp only
+  simp only [finishDestruction, hb, ite_eq_left hm]
+  refine ⟨by simp [phaseAt, nz, bound], by simp [bound], ?_, ?_⟩
+  · exact fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)
+  · intro i hi
+    simp [address, load, write, accessFault, cellPhase, element, storageAt,
+      nz, bound, hi, Bind.bind, Except.bind]
+    rfl
+
+/-- An ended record cannot be a member access receiver or a new
+    destruction target, even when its storage is still allocated. -/
+theorem ended_inaccessible {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (he : b.phase = .ended)
+    (nz : a.block ≠ 0) (first : a.index = 0) (within : 0 < b.size) (id : String) :
+    m.member (.loc a) id = .error (.ub "object outside its lifetime") ∧
+    m.beginDestruction (.loc a) = .error (.ub "destruction outside its lifetime") := by
+  simp [member, recordAt, beginDestruction, element, storageAt, hb, he, nz, first,
+    within, Bind.bind, Except.bind]
+  exact ⟨rfl, rfl⟩
+
+/-- Finishing the complete owner releases its own address as well.
+    A later designation cannot succeed via retained storage. -/
+theorem finish_owner_released {m : Memory} {a : Addr} {b : Block}
+    (hb : m.blocks[a.block]? = some (some b)) (hm : b.storage ≠ .member)
+    (nz : a.block ≠ 0) :
+    let out := m.finishDestruction (.loc a)
+    out.blocks[a.block]? = some none ∧
+    out.deref (.ptr a) = .error (.ub "object outside its lifetime") := by
+  have bound := (Array.getElem?_eq_some_iff.mp hb).choose
+  have gone := m.endRecord_tombstone a bound
+  simp [finishDestruction, hb, hm, gone, deref, element, storageAt, nz, Bind.bind, Except.bind]
 
 end Memory
 end Theseus

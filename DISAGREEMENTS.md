@@ -1120,3 +1120,48 @@ The [kernel example](Theseus/Examples.lean) proves the first result is
 diagnostics, and the generated replay agrees with the four native runs.
 This leaves a separate question about storage left behind by an already
 destroyed target, as opposed to a destroyed intermediate.
+
+## D33 · An address remains usable during sibling teardown
+
+On `5c4e9d9`, the following hand-written case reported an object
+outside its lifetime while forming the address of a direct member.
+
+```cpp
+struct D;
+struct B { ~B() {} };
+B* address(D*);
+struct A { D* p; ~A() { address(p); } };
+struct D { A a; B b; };
+B* address(D* p) { return &p->b; }
+int main() { D d{{&d}, {}}; return 42; }
+```
+
+GCC 15.2.0 and Clang 22.1.2 returned 42 at both `-O0` and `-O2`
+with `-std=c++20 -pedantic-errors -ffp-contract=off`. The
+[observable example](examples/retained_address.cpp) also checks that
+the saved address is unchanged and that the destructor of `b` ran first.
+
+N4861 [[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
+puts both destructor calls inside the destruction of `D`.
+[[basic.stc.inherit]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.stc.inherit#1)
+gives both members the storage duration of `D`.
+[[class.cdtor]/3](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor#3)
+permits selecting a direct member from that still-active source.
+[[basic.life]/6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#6)
+allows limited uses of the remaining storage. Reading `b`, calling its
+methods or [selecting a field of it](tests/retained_inner.cpp) is invalid.
+The same distinction separates a [direct base](tests/retained_base.cpp)
+from a [path through a destroyed base](tests/retained_intermediate.cpp).
+The invalid cases were checked in Lean alone.
+
+A second reduction exposed the same defect in a failed array initializer.
+The [second element](tests/retained_pending.cpp) saves `this` and throws.
+Its predecessor compares `&*saved` with `saved` during cleanup. The
+four native runs returned 42. The interpreter initially released the
+pending block and rejected indirection. The array now owns that block
+from constructor entry. Only successful construction adds a destructor
+to the completed prefix under
+[[except.ctor]/3](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3).
+The [member array](tests/retained_pending_member.cpp) and
+[throwing destructor](tests/retained_dtor_throw.cpp) test both forms
+of unwinding. This was a storage-lifetime defect in Theseus.

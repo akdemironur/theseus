@@ -130,3 +130,8 @@ open Theseus
 #print axioms explore_complete
 #print axioms explore_iff
 #print axioms Examples.argumentChoice_iff
+#print axioms Memory.finish_member_spec
+#print axioms Memory.ended_inaccessible
+#print axioms Memory.finish_owner_released
+#print axioms objectEnd_iff
+#print axioms Examples.retainedAddress42

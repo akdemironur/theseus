@@ -119,7 +119,7 @@ elements have their own blocks and a stable array address.
 | `constructing` | A class or array is being initialized | Access completed subobjects. Use the active constructor for dispatch. |
 | `live` | Initialization has completed, possibly vacuously | Read a determinate value, write a modifiable cell, or start destruction |
 | `destroying` | The class destructor has started | Use surviving members and the active destructor. A second delete fails. |
-| `ended` | The block was retired | Reject indirection. Fresh declarations cannot revive old pointers. |
+| `ended` | Destruction completed, or storage was released | A retained slot permits limited address use. A tombstone rejects indirection. |
 
 The table describes a block and its own lifetime. Contents, including
 an indeterminate scalar or a preliminary zero, are a separate property.
@@ -142,6 +142,36 @@ unspecified result under [[class.cdtor]/2](https://timsong-cpp.github.io/cppwp/n
 Theseus uses the current contents and does not enumerate other such values.
 The restrictions on designating a member of a future subobject are
 discussed in [D30](../DISAGREEMENTS.md#d30--a-nested-aggregate-was-invisible-until-completion).
+
+## When does subobject storage disappear?
+
+N4861 [[basic.stc.inherit]/1](https://timsong-cpp.github.io/cppwp/n4861/basic.stc.inherit#1)
+gives a subobject the storage duration of its complete object.
+[[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
+places sibling cleanup inside the enclosing destructor. The
+[observer example](../examples/retained_address.cpp) computes `&d->b`
+after `b` has finished destruction. The enclosing `D` is still being
+destroyed. This address compares equal to the value saved before
+teardown. [[basic.life]/6–7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#6)
+also permits `&*saved`. Neither operation reads the former object.
+
+`ObjectEnd` distinguishes two cases. For a member, base, row or element,
+`finishDestruction` preserves the slot and its owner, clears the scalar
+prefix and destructor obligation and sets its phase to `ended`.
+Reads, stores, member selection on the destroyed object, calls and
+further destruction fail. For the complete object, `endRecord` releases
+the whole owned tree. The resulting tombstones also disallow indirection.
+The two states share a phase. The block's presence records whether
+storage still exists. Neither state permits revival by `markLive`.
+
+A pending class element already belongs to the array's storage. If
+the constructor throws, the earlier [completed elements](../tests/retained_pending.cpp)
+can still designate its slot during rollback. Only the completed prefix
+contributes destructors. Final release also visits the pending block.
+When an [argument throws](../tests/retained_argument.cpp) before the first
+element constructor starts, an in-bounds array index can still designate
+the unbuilt storage until the owner releases it. These rules do not yet
+provide placement construction or reuse.
 
 ## How are member construction and destruction ordered?
 
@@ -213,9 +243,10 @@ a pending sibling. [D32](../DISAGREEMENTS.md#d32--a-base-conversion-needs-both-s
 compares a conversion from the whole object with one from a completed
 branch. The narrower conversion examines only that branch. Construction
 and destruction have [separate](../tests/inplace_base_cross.cpp)
-[regressions](../tests/inplace_base_expired.cpp). A remaining limitation
-is designation of a completed destructor's former target while its
-enclosing storage still exists. Retirement currently removes that slot.
+[regressions](../tests/inplace_base_expired.cpp). An [ended direct
+target](../tests/retained_base.cpp) retains its address while an
+[ended intermediate](../tests/retained_intermediate.cpp) prevents
+conversion through that branch.
 
 Only the most-derived record owns the virtual slots. They precede direct
 non-virtual bases in depth-first left-to-right initialization order, with
@@ -249,8 +280,11 @@ the element's record block. Its fields stay in independent storage. Each
 successful constructor extends the prefix by one. A failed constructor's own
 completed members require cleanup, while the array itself schedules only its
 completed elements, last to first. This avoids calling a complete-object
-destructor for the failed element. A completed automatic array retains lexical
-ownership. A completed dynamic array moves to the heap, where only a matching
+destructor for the failed element. The completed prefix specifies the
+initial reverse cleanup plan. The continuation stores the unexecuted tail,
+including if an element destructor throws. Querying the prefix again during
+teardown would include already visited elements. A completed automatic array
+retains lexical ownership. A completed dynamic array moves to the heap, where only a matching
 `delete[]` at its start can release it. A zero-length dynamic array has no
 dereferenceable elements.
 
@@ -329,7 +363,7 @@ qualification.
 ## Local checks
 
 Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 172 concrete cases. The full axiom audit in
+The latter checks 179 concrete cases. The full axiom audit in
 [`tests/Audit.lean`](../tests/Audit.lean) includes the following results.
 
 | Theorem | Guarantee |
@@ -339,6 +373,10 @@ The latter checks 172 concrete cases. The full axiom audit in
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
+| `objectEnd_iff` | The inductive rules for retained and released storage match the executable transition in both directions. |
+| `Memory.finish_member_spec` | Every in-bounds cell retains its address and rejects loads and stores, even for a previously initialized prefix. All other blocks are unchanged. |
+| `Memory.ended_inaccessible` | An ended record rejects field selection and a second destructor entry. |
+| `Memory.finish_owner_released` | Releasing the owner leaves a tombstone at the owner's identity and rejects indirection. |
 | `Memory.endRecord_ended` | Retiring a non-null, in-bounds object leaves its block in the ended phase. |
 | `Memory.retire_preserves_tombstone` | Recursive retirement preserves all existing tombstones, even for arbitrary graphs. |
 | `Memory.reference_alias` | A successful reference binding leaves all blocks unchanged and lookup recovers the same location. |

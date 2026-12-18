@@ -264,10 +264,20 @@ and [D31](DISAGREEMENTS.md#d31--nested-aggregate-temporaries-finished-in-a-diffe
 
 ### Assessment before storage reuse
 
-The phase distinction handles an object with one lifetime per allocation
-and preserves stale-pointer diagnostics. It cannot yet distinguish two
-successive objects occupying the same bytes. In particular, retiring a block
-today also removes its storage. A placement model must retain storage extent,
+[Sibling teardown](docs/Memory.md#when-does-subobject-storage-disappear)
+now distinguishes an ended object with retained storage from a released
+allocation. A pending array element also belongs to its array before
+its constructor succeeds. [D33](DISAGREEMENTS.md#d33--an-address-remains-usable-during-sibling-teardown)
+shows why storage ownership and destructor obligations differ.
+The `ObjectEnd` relation and `objectEnd_iff` connect both transitions
+to execution. The lifetime lemmas cover individual entries and release
+of the owner's own address. Full ownership graph well-formedness and
+release of all descendants have regression coverage, without a general
+preservation theorem.
+
+The model still assigns only one lifetime to each identity. It cannot
+distinguish successive objects occupying the same bytes. A placement
+model must retain storage extent,
 alignment, deallocation authority and cv-qualification across object deaths,
 and give successive objects distinct identities. It must also account for
 the effects on old names, references and pointer tokens of transparent
