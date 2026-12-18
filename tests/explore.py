@@ -25,6 +25,18 @@ def main():
         assert len(set(lines[1:])) == len(lines) - 1, lines
         assert set(lines[1:]) == {f"ok {n}" for n in expected}, lines
 
+    # A reference designator survives a sibling call. Both expressions
+    # admit a load after that call, even without a by-value wrapper.
+    for suffix in ["", "_id"]:
+        report(f"examples/order_load{suffix}.cpp", {1, 2})
+    # A reached fault is distinct from a normal result. Never run these
+    # sources as native oracles, even on implementations which throw first.
+    for side, column in [("left", 16), ("right", 22)]:
+        source = f"examples/order_fault_{side}.cpp"
+        status, *outcomes = run(0, "--all", source)
+        assert status == "complete" and sorted(outcomes) == [
+            "ok 42", f"ub {source}:8:{column}: division or remainder by zero"
+        ], (status, outcomes)
     tiny = "examples/return.cpp"
     args = "examples/argument_order.cpp"
     report(args, {1, 10})

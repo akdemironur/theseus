@@ -2329,3 +2329,48 @@ hypotheses.
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential class_argument_orders -- --exact --nocapture
 ```
+
+## D68 · An unwrapped glvalue was read too early
+
+From the evaluation-order review, fixed reproducer, no random seed.
+At `07a4ddb`, `theseus --all examples/order_load.cpp` reported complete
+with just 1. Wrapping the left operand in a by-value identity function
+([source](examples/order_load_id.cpp)) already gave 1 and 2.
+
+```cpp
+int& g(int& x) { x = 1; return x; }
+int h(int& x) { x = 2; return 0; }
+int main() { int x = 0; return g(x) + h(x); }
+```
+
+Under N4861 [intro.execution]/10–11, [expr.call]/8,14 and [conv.lval]/3
+the returned glvalue precedes its read. The other body may run before
+both events, between them or after both. Only the middle case gives 2.
+Copying into an identity parameter preserves both possibilities.
+GCC 15.2.0 and Clang 22.1.2 on x86-64 Linux, each with `-std=c++20`
+at `-O0` and `-O2`, returned 1 for both files. This is a **model
+omission** even though all eight native results fall inside the old sets.
+The outer conversion blocked decomposition into call chains.
+
+## D69 · A throwing operand masked a ready operator
+
+From the same review and revision, fixed inputs, no seed. Neither source
+is a native oracle. [Division first](examples/order_fault_left.cpp) gave
+only 42 under `--all`. [Throw first](examples/order_fault_right.cpp)
+gave 42 and a division-by-zero fault. Both searches reported complete.
+
+```cpp
+int f() { return 1; }
+int g() { return 0; }
+int h() { throw 1; }
+int main() { try { return f() / g() + h(); } catch (int) { return 42; } }
+```
+
+N4861 [intro.execution]/10–11 requires both operand values before the
+division. An independent call need not precede it. Either the throw
+transfers control to the handler ([except.throw]/2) or the division
+first reaches UB ([expr.mul]/4). The same reasoning applies with the
+summands exchanged. Replaying every operator after all leaves hid the
+fault on one side, a **model omission**. Under [intro.abstract]/5 a
+possible undefined execution removes implementation obligations for
+this input. No claim excluding a native result follows.

@@ -8,6 +8,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
 EXAMPLES = {
+    "order_load": 1, "order_load_id": 1, "order_fault_left": 42, "order_fault_right": 42,
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
     "members": 42, "record_array": 42, "class_exception": 42, "union": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
