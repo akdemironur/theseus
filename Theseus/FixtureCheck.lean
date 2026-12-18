@@ -3,14 +3,16 @@ import Theseus.LedgerEvent
 
 /-! Closed application certificates. Each observed word includes the unmodified
 ledger. Additional probes watch the actual arguments of the placement
-constructor, the Marker tag at dispatch, throw operands, address formation
-and the conversion of *saved. No probe influences the machine. -/
+constructor, the Marker tag at adoption and dispatch, throw operands,
+address formation and the conversion of *saved. No probe influences the
+machine. -/
 
 namespace Theseus.Fixture
 
 inductive Fact where
   | life (e : Ledger.Event)
   | arguments (leftFirst : Bool) (a b : Int)
+  | installed (obj : Addr) (generation : Nat) (tag : Int)
   | marker (obj : Addr) (tag : Int)
   | raised (n : Int)
   | escaping (n : Int) (reason : String)
@@ -67,6 +69,11 @@ def probe : State → State → Option Fact
   | .live (.unary _ "&" _ :: _) _ _, .live _ (.ptr a :: _) _ => some (.address a)
   | .live (.cast i "LValueToRValue" :: _) (.loc a :: _) m, .live _ (.num n :: _) _ =>
     if i.atLoc.endsWith ":40:9" then savedRead m a n else none
+  | .live (.initField _ _ ⟨"d9", .record "Marker", false⟩ :: _) (.loc a :: _) _,
+      .live _ _ out =>
+    match out.blocks[a.block]?, out.member (.loc a) "d3" >>= out.load with
+    | some (some {phase := .live, generation := g, ..}), .ok (.num n) => some (.installed a g n)
+    | _, _ => none
   | _, _ => none
 
 def observe (s t : State) : List Fact :=

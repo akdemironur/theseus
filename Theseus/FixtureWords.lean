@@ -24,11 +24,14 @@ def Tree.gateTicket (t : Tree) (g : Nat) : Ticket := ⟨t.gate, g, "_ZN4GateD1Ev
 
 def adopt (t : Ticket) : List Fact := [.life (.registered t true), .life (.adopted t)]
 
-def members (t : Tree) (g : Nat) : List Fact :=
-  adopt (t.markerTicket g) ++ adopt (t.gateTicket g) ++ adopt (t.branchTicket g)
+def install (t : Tree) (g : Nat) (digit : Int) : List Fact :=
+  adopt (t.markerTicket g) ++ [.installed t.marker g digit]
 
-def fresh (t : Tree) : List Fact :=
-  members t 0 ++ [.life (.registered (t.rootTicket 0) false)]
+def members (t : Tree) (g : Nat) (digit : Int) : List Fact :=
+  install t g digit ++ adopt (t.gateTicket g) ++ adopt (t.branchTicket g)
+
+def fresh (t : Tree) (digit : Int) : List Fact :=
+  members t 0 digit ++ [.life (.registered (t.rootTicket 0) false)]
 
 def retire (t : Tree) (g : Nat) : List Fact :=
   [.life (.retired t.marker g), .life (.retired t.branch g), .life (.retired t.root g)]
@@ -45,10 +48,10 @@ def launch (g : Nat) (left : Bool) (a b : Int) : List Fact :=
   [.life (.reserved x.root g), .life (.started x.root g), .arguments left a b]
 
 def before : List Fact :=
-  fresh x ++ fresh y ++ [.address tag, .life (.explicit x.root 0)] ++ destruct x 0 1
+  fresh x 1 ++ fresh y 2 ++ [.address tag, .life (.explicit x.root 0)] ++ destruct x 0 1
 
 def success (g : Nat) (digit : Int) (checkPointer : Bool) : List Fact :=
-  members x g ++ [.life (.published x.root g)] ++
+  members x g digit ++ [.life (.published x.root g)] ++
     (if checkPointer then [.read tag g digit] else []) ++
     automatic y 0 2 ++ automatic x g digit
 
@@ -57,7 +60,7 @@ def straight (checkPointer : Bool := true) : List Fact :=
 
 /-- The interrupted word ends just after the tag-4 destructor dispatch. -/
 def rollback : List Fact :=
-  before ++ launch 1 false 4 3 ++ adopt (x.markerTicket 1) ++
+  before ++ launch 1 false 4 3 ++ install x 1 4 ++
     [.raised 7, .life (.retired x.gate 1), .life (.automatic (x.markerTicket 1)),
      .marker x.marker 4]
 

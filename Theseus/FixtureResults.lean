@@ -90,6 +90,50 @@ theorem escape_outcomes (o : Outcome) : OutcomeOf escape o ↔ o = .normal 123 �
 theorem gap_outcomes (o : Outcome) : OutcomeOf gap o ↔ o = .normal 123 ∨ o = diagnostic := by
   simp [outcomes_of_checks gap_check, gapSet, exists_or]
 
+/-- On the same walk, x's generation-1 Marker has already stored 4
+at adoption when the Gate constructor later throws 7. Neither observation
+uses the destructor or the eventual value of the log. -/
+def TagBeforeThrow (p : Program) (w : List Fact) (o : Outcome) : Prop :=
+  ∃ s t u v left mid right i ty k vs m,
+    Walk p (initial p) left s ∧ Step p .all s t ∧ InstalledAt s t x.marker 1 4 ∧
+    Walk p t mid u ∧ Step p .all u v ∧ u = .live (.throwValue i ty :: k) (.num 7 :: vs) m ∧
+    Walk p v right (.final o) ∧ w = left ++ (observe s t ++ (mid ++ (observe u v ++ right)))
+
+theorem rollback_before_throw {rest : List Fact} {o : Outcome}
+    (h : Walk p (initial p) (rollback ++ rest) (.final o)) :
+    TagBeforeThrow p (rollback ++ rest) o := by
+  let tail : List Fact :=
+    [.life (.retired x.gate 1), .life (.automatic (x.markerTicket 1)), .marker x.marker 4] ++ rest
+  obtain ⟨s, t, left, pre, st, tag4, suffix, word⟩ := h.cut_probe
+    (pre := before ++ launch 1 false 4 3 ++ adopt (x.markerTicket 1))
+    (f := .installed x.marker 1 4) (post := .raised 7 :: tail) rfl rfl
+  obtain ⟨u, v, mid, between, uv, raised7, final, word'⟩ :=
+    suffix.cut_probe (pre := []) (f := .raised 7) (post := tail) rfl rfl
+  obtain ⟨i, ty, k, vs, m, throwing⟩ := probe_raised raised7
+  exact ⟨s, t, u, v, left, mid, tail, i, ty, k, vs, m, pre, st, probe_installed tag4,
+    between, uv, throwing, final, by rw [word, word']⟩
+
+theorem retry_before_throw {w : List Fact}
+    (h : Walk retry (initial retry) w (.final (.normal 1425))) :
+    TagBeforeThrow retry w (.normal 1425) := by
+  rcases (retry_exact w _).mp h with ⟨_, bad⟩ | ⟨rfl, _⟩
+  · contradiction
+  exact rollback_before_throw (rest := retire x 1 ++ launch 2 true 5 0 ++ success 2 5 true) h
+
+theorem escape_before_throw {w : List Fact}
+    (h : Walk escape (initial escape) w (.final termination)) :
+    TagBeforeThrow escape w termination := by
+  rcases (escape_exact w _).mp h with ⟨_, bad⟩ | ⟨rfl, _⟩
+  · contradiction
+  exact rollback_before_throw (rest := [.escaping 8 reason]) h
+
+theorem gap_before_throw {w : List Fact}
+    (h : Walk gap (initial gap) w (.final diagnostic)) :
+    TagBeforeThrow gap w diagnostic := by
+  rcases (gap_exact w _).mp h with ⟨_, bad⟩ | ⟨rfl, _⟩
+  · contradiction
+  exact rollback_before_throw (rest := retire x 1 ++ automatic y 0 2) h
+
 /-- Two executions from the same initial state, distinct both in argument order
 and in ledger events. Within each order the log binding can occur at any
 of the three positions. -/

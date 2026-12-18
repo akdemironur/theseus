@@ -22,14 +22,19 @@ alpha-renames opaque Clang declaration IDs consistently in order of first
 appearance in each program. It preserves field identity, constructor spelling,
 all implicit casts, receiver and parameter bindings, source locations and
 exception specifications. It also compacts the pretty-printer layout.
-The default command compares against a fresh translation. Use
+The default command compares the generated file against a fresh translation.
+It then passes four equality proofs to Lean through standard input. Each
+proof uses `rfl` to compare a built `Program` constant with the freshly
+printed program after just the ID substitution. This second check bypasses
+the generator's layout and syntax rewrites. Use
 `python3 scripts/fixtures.py --write` only to refresh the generated file,
 then rebuild to check the certificates. Changing the Clang version or the
 source positions can change the translation. Review any such diff.
 
-Clang, the JSON frontend, the pretty printer and the normalization script
-are trusted for the link from source to Lean syntax. The Lean kernel checks
-the claims about the constants. The [CLI test](../tests/fixtures.py)
+Clang, the JSON frontend, the pretty printer and the script that substitutes
+declaration IDs are trusted for the link from source to Lean syntax. The
+Lean kernel checks equality after renaming and the claims about the constants.
+The [CLI test](../tests/fixtures.py)
 independently checks the modeled results with the original IDs.
 **Keep gap.cpp model-only.**
 
@@ -81,6 +86,13 @@ theorem retry_outcomes (o : Outcome) :
   histories. The observer uses the two argument indices in the constructor
   instruction and the values returned by `gather`. The position of the
   independent reference argument is immaterial to this observation.
+* `retry_before_throw`, `escape_before_throw` and `gap_before_throw` split
+  each failed branch at two actual steps. As Branch adopts its Marker
+  (field `d9`), the Marker is live in generation 1 and a load of its tag
+  (field `d3`) returns 4. A later step throws 7 from Gate. The
+  [access proof](../Theseus/FixtureAccess.lean) retains the intervening
+  steps and the full observation word. It reads the tag at adoption
+  independently of the later destructor dispatch and numeric log.
 * `retry_entries` projects only addresses and generations of destructor
   entries. Let `X(g)` denote Root, Branch, Gate and Marker of x in that
   order in generation g, and similarly for y. The sequences are
