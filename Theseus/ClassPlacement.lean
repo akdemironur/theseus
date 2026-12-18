@@ -1,3 +1,4 @@
+import Theseus.ClassTarget
 import Theseus.Control
 
 namespace Theseus
@@ -6,15 +7,15 @@ namespace Theseus
     It does not require the old object to still be live. -/
 inductive ClassSelection (p : Program) (i : Info) (m : Memory) (id name : String)
     (next : ClassKey → State → Prop) : State → Prop where
-  | found : Memory.ClassSlot p m id name key → next key t →
+  | found : Memory.ClassTarget p m id name key → next key t →
       ClassSelection p i m id name next t
-  | missing : (∀ key, ¬Memory.ClassSlot p m id name key) →
+  | missing : (∀ key, ¬Memory.ClassTarget p m id name key) →
       ClassSelection p i m id name next
         (checked i (.error (.unsupported "expected a complete automatic class object")))
 
 def selectClass (p : Program) (i : Info) (m : Memory) (id name : String)
     (next : ClassKey → State) : State :=
-  match m.classSlot? p id name with
+  match m.classTarget? p id name with
   | some key => next key
   | none => checked i (.error (.unsupported "expected a complete automatic class object"))
 
@@ -24,18 +25,18 @@ theorem classSelection_iff {id : String} {next : ClassKey → State → Prop} {r
   constructor
   · intro h
     cases h with
-    | found slot step => simp [selectClass, Memory.classSlot_iff.mp slot, (ok _ _).mp step]
+    | found slot step => simp [selectClass, Memory.classTarget_iff.mp slot, (ok _ _).mp step]
     | missing no =>
       unfold selectClass
       split
-      · exact (no _ (Memory.classSlot_iff.mpr (by assumption))).elim
+      · exact (no _ (Memory.classTarget_iff.mpr (by assumption))).elim
       · rfl
   · rintro rfl
     unfold selectClass
     split
-    · exact .found (Memory.classSlot_iff.mpr (by assumption)) ((ok _ _).mpr rfl)
+    · exact .found (Memory.classTarget_iff.mpr (by assumption)) ((ok _ _).mpr rfl)
     · rename_i h
-      exact .missing (by intro key target; simpa [h] using Memory.classSlot_iff.mp target)
+      exact .missing (by intro key target; simpa [h] using Memory.classTarget_iff.mp target)
 
 /-- A continuation always revalidates its destination. Constructor code
     and cleanup of argument temporaries can change the surrounding store. -/

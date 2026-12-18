@@ -1,3 +1,4 @@
+import Theseus.ClassAlias
 import Theseus.ClassLifetime
 import Theseus.ScalarPrefix
 import Theseus.DefaultLifetime
@@ -377,3 +378,19 @@ open Theseus
 #print axioms Examples.rebuildClassOwed
 #print axioms Memory.ClassSlot.pending
 #print axioms class_retirement_due
+#print axioms Memory.localTarget_iff
+#print axioms Memory.localOwner_alias
+#print axioms Memory.ClassSlot.target
+#print axioms Memory.classTarget_iff
+#print axioms Memory.classTarget_alias
+#print axioms Step.placeClass_alias_iff
+#print axioms Step.endClass_alias_iff
+#print axioms Memory.ClassTransition.target
+#print axioms class_retry_alias
+#print axioms class_pending_alias
+#print axioms Memory.ClassSlot.leave_reference
+#print axioms Examples.classAlias_result
+#print axioms Memory.ClassSlot.coordinate
+#print axioms Memory.ClassTransition.other_class
+#print axioms Memory.ClassTransition.other_slot
+#print axioms Memory.ClassTransition.other_target

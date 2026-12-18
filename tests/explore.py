@@ -35,6 +35,12 @@ def main():
     report("examples/whole_array_equality.cpp", {0, 1})
     report("examples/replacement.cpp", {42})
     report("examples/class_replacement.cpp", {42})
+    report("examples/class_reference.cpp", {42})
+    report("tests/class_reference_nested.cpp", {42})
+    assert run(0, "--all", "tests/class_reference_gap.cpp") == [
+        "complete", "ub tests/class_reference_gap.cpp:12:16: object outside its lifetime"]
+    assert run(0, "--all", "tests/class_reference_pending.cpp") == [
+        "complete", "unsupported tests/class_reference_pending.cpp:12:17: invalid class lifetime transition"]
     report("tests/class_destructor_retry.cpp", {42})
     report("tests/class_argument_order.cpp", {12, 21})
     for name, loc in [("class_owed", "6:3"), ("class_owed_unwind", "16:5")]:

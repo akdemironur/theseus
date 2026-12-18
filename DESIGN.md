@@ -644,6 +644,44 @@ selection and uses in `main` for the [restricted header route](docs/Frontend.md#
 Clang, source recognition, overload selection, qualification checks and
 AST translation remain outside the proof.
 
+### Which scope owns a class selected through a reference?
+
+In [the reference example](examples/class_reference.cpp), `chosen` binds
+to `x` once. Changing the condition cannot redirect it to `y`. A shorter
+lived reference selects `x` for destruction and a throwing constructor.
+Its scope disappears during unwinding. The handler uses `chosen` to
+reconstruct `x`. The original block still destroys `y` before `x`.
+
+The same binding decision applies to scalars and classes under N4861
+[[expr.type]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.type#1),
+[[dcl.init.ref]/2,5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#2)
+and [[expr.cond]/1,5](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#5).
+The [shared rule](Theseus/LocalTarget.lean) recovers the original
+declaration from the selected storage. Both names must designate exactly
+the same block and index. The [class rule](Theseus/ClassTarget.lean)
+independently requires a matching binding and an eligible owner slot.
+Only the owner enters a pending commit or retirement. Selection needs
+no value read during the lifetime gap. After transparent replacement,
+[[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
+permits the old names to designate the new object.
+
+[The alias theorems](Theseus/ClassAlias.lean) prove equal successor sets
+for equal bindings under either policy, retry through a second alias,
+and preservation of the owner when a reference-only scope ends.
+`ClassSlot.coordinate` recovers the parent of each ordinary member from
+its checked storage metadata. For distinct complete objects that gives
+disjoint fields. `ClassTransition.other_target` preserves the other
+target, its root and its ordinary fields through any one lifetime change.
+It makes no assumption that arbitrary constructor code leaves them alone.
+
+A [nested placement on another owner](tests/class_reference_nested.cpp)
+can therefore finish while the first is pending. A [second reservation
+on the same slot](tests/class_reference_pending.cpp) is outside the
+model. Reading through a [different alias during reuse](tests/class_reference_gap.cpp)
+is UB. The frontend restricts all candidate referents before discarding
+source qualifiers. This check and Clang's binding resolution remain
+outside the machine proofs.
+
 ## What starts the lifetime of a union member?
 
 How can the same storage keep its owner and acquire a different scalar

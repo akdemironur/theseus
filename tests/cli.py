@@ -14,7 +14,7 @@ EXAMPLES = {
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
-    "default_cells": 42, "class_replacement": 42,
+    "default_cells": 42, "class_replacement": 42, "class_reference": 42,
     "placement_retry": 42, "placement_default": 42, "placement_reference": 42,
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
@@ -173,6 +173,20 @@ def main():
         assert ref.stderr.count("rule markExtension\n") == 1
     short = check("tests/paren_dangling.cpp", 3, "outside its lifetime", "--trace")
     assert short.stderr.count("rule markExtension\n") == 1  # Outer only.
+    alias = check("examples/class_reference.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert alias.count("rule bind") == alias.count("rule register") == 2
+    assert [r for r in alias if r.endswith("Class") or r in ("rule catchException", "rule throwValue")] == [
+        "rule endClass", "rule retireClass", "rule placeClass", "rule throwValue",
+        "rule retireClass", "rule catchException", "rule placeClass", "rule commitClass"]
+    gap = check("tests/class_reference_gap.cpp", 3,
+                "tests/class_reference_gap.cpp:12:16: object outside its lifetime", "--trace")
+    assert "rule placeClass" in gap.stderr and "rule commitClass" not in gap.stderr
+    nested = check("tests/class_reference_nested.cpp", 0, "ok 42", "--trace").stderr.splitlines()
+    assert [r for r in nested if r.endswith("Class")] == [
+        "rule placeClass", "rule placeClass", "rule commitClass", "rule commitClass"]
+    pending = check("tests/class_reference_pending.cpp", 2,
+                    "tests/class_reference_pending.cpp:12:17: invalid class lifetime transition", "--trace")
+    assert pending.stderr.count("rule placeClass\n") == 2 and "rule commitClass" not in pending.stderr
     rebuilt = check("examples/class_replacement.cpp", 0, "ok 42", "--trace").stderr.splitlines()
     assert rebuilt.count("rule register") == rebuilt.count("rule commitClass") == 1
     assert rebuilt.count("rule beginCtor") == 3

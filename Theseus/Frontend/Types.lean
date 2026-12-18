@@ -185,13 +185,10 @@ structure Index where
       class prvalue comma expression. -/
   commaResult : Bool := false
   initializingArray : Option Param := none
-  /-- Declaration IDs of complete mutable automatic int objects in main
-      and local int& bindings known to select only such objects.
-      The ordinary translated type erases top-level cv-qualification. -/
-  reusableInts : List String := []
-  /-- Class storage is selected by the ID of an ordinary mutable local.
-      A reference binding to the same type cannot supply that authority. -/
-  reusableClasses : List (String × String) := []
+  /-- Exact type names indexed by declaration ID, before cv erasure.
+      In main, include mutable automatic int and class objects and local
+      lvalue references known to select only eligible objects of that type. -/
+  reusableLocals : List (String × String) := []
 
 /-- Scalar arrays follow the ordinary scalar default/zero initialization
     rules. Their generated copy and move bodies must still run elementwise. -/

@@ -348,6 +348,12 @@ that these operations preserve all other blocks and the list of exits.
 They presume the checked slot shape and successful transitions. They
 do not establish that every possible input store is well formed.
 
+An [eligible local reference](../examples/class_reference.cpp) selects the
+complete slot through its existing binding. Its own scope has no claim
+on that storage. A distinct checked class cannot share any ordinary
+field with the selected owner. Each field's parent coordinate identifies
+just one complete block. Reference members can still alias shared data.
+
 A completed declaration has one lexical exit. An explicit destructor
 or unsuccessful placement leaves an obligation at that position for
 a nontrivial destructor. The source location is recorded in `owedAt`.
@@ -599,6 +605,9 @@ The latter checks 240 concrete cases. The full axiom audit in
 | `Memory.reserveLocal_preserves` | Reservation leaves every older block unchanged, including tombstones. |
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.initScalar_effect`, `Memory.initScalar_uninit`, `Memory.writeScalar_ready` | Vacuous completion makes a scalar live and writable. A read still requires a determinate value. |
+| `Memory.localTarget_iff`, `Memory.classTarget_iff` | A bound name selects a complete owner with the same storage coordinate, including the index. |
+| `Memory.ClassSlot.coordinate`, `Memory.ClassTransition.other_target` | Distinct checked class roots imply disjoint ordinary fields. A lifetime transition preserves the other destination. |
+| `Memory.ClassSlot.leave_reference`, `class_retry_alias` | Leaving a reference-only scope preserves the original slot. Any remaining alias can select it for retry. |
 | `Memory.classSlot_iff`, `Memory.classTransition_iff` | Destination selection and all five phases agree with the executable checks and pointwise block update. |
 | `Memory.ClassTransition.gap`, `.generations`, `.clear_reference` | The lifetime gap retains addresses and rejects access. Reuse advances identities and drops old bindings. |
 | `Memory.ClassTransition.retry`, `.publish` | Every permitted retirement allows another reservation. Publication requires construction and preserves all fields. |

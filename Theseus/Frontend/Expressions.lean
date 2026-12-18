@@ -224,15 +224,15 @@ private def unparen : Nat → Json → Json
 
 /-- Preserve the selected declaration, including a reference's own ID.
     Only parentheses may intervene between the operation and that name. -/
-def intTargetId? (ids : List String) (j : Json) : Option String := do
+def localTargetId? (ids : List (String × String)) (name : String) (j : Json) : Option String := do
   let d := field j "referencedDecl"
   let id := str d "id"
   guard (kind j == "DeclRefExpr" && (children j).isEmpty && kind d == "VarDecl" &&
-    str j "valueCategory" == "lvalue" && qual j == "int" && !id.isEmpty && ids.contains id)
+    str j "valueCategory" == "lvalue" && qual j == name && !id.isEmpty && ids.lookup id == some name)
   return id
 
 private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
-  let some id := intTargetId? idx.reusableInts (unparen 512 j)
+  let some id := localTargetId? idx.reusableLocals "int" (unparen 512 j)
     | s.reject j "expected a direct mutable automatic int local in main or an eligible int& alias"
   return id
 
@@ -242,12 +242,8 @@ private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
 private def classTarget (s : Source) (idx : Index) (j : Json) (name : String) :
     Check (String × ClassInfo) := do
   let x := unparen 512 j
-  let d := field x "referencedDecl"
-  let id := str d "id"
-  unless kind x == "DeclRefExpr" && (children x).isEmpty && kind d == "VarDecl" &&
-      str x "valueCategory" == "lvalue" && qual x == name &&
-      idx.reusableClasses.lookup id == some name do
-    s.reject x "expected a direct mutable automatic local of the same class in main"
+  let some id := localTargetId? idx.reusableLocals name x
+    | s.reject x "expected a direct mutable automatic local of the same class in main or an eligible class reference"
   let some cls := idx.classes.lookup name | s.reject x "missing class lifetime target"
   unless cls.direct.isEmpty && cls.virtualBases.isEmpty && cls.virtuals.isEmpty &&
       !cls.virtualDtor do s.reject x "class lifetime target requires no bases or virtual functions"
@@ -292,7 +288,7 @@ private def placement (s : Source) (idx : Index) (j : Json) (i : Info)
     -- Even bare X supplies a constructor. Clang encodes preliminary zeroing
     -- and braced operand order on this child, independently of initStyle.
     let [init, cast] := children j | s.reject j "expected one placement constructor and address"
-    let x ← placementTarget s cast (qual j) "expected the address of a direct same-class local"
+    let x ← placementTarget s cast (qual j) "expected the address of a direct same-class local or reference"
     let (id, _) ← classTarget s idx x name
     unless kind init == "CXXConstructExpr" && str init "constructionKind" == "complete" &&
         qual init == name && str init "valueCategory" == "prvalue" do

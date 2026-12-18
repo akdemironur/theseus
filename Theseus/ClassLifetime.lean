@@ -18,7 +18,7 @@ theorem class_reserve {m : Memory} {key : ClassKey}
       mid.blocks[key.addr.block]? = some (some (classRoot key b .reserve)) := by
   have change : ClassTransition m key .reserve (.ok (m.editClass key b .reserve)) :=
     .change root ready ((classImage_iff root).mpr rfl)
-  exact ⟨_, .placeClass (.found slot (.changed slot change)), change.slot slot,
+  exact ⟨_, .placeClass (.found slot.target (.changed slot change)), change.slot slot,
     (change.image root).scopes, (change.image root).root⟩
 
 /-- The successful continuation returns the stable address, preserving

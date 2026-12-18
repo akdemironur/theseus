@@ -976,4 +976,36 @@ theorem rebuildClassOwed : OutcomeOf (rebuildClass false)
     (.fault (.ub "example: destruction outside its lifetime")) :=
   initial_sound (fuel := 96) (by decide +kernel)
 
+/-- Bind once, then change the condition. The reference used to destroy
+    the selected owner disappears before the outer reference rebuilds it.
+    A zeroed replacement leaves precisely the other owner's value. -/
+def classAlias (left : Bool) : Program :=
+  let obj := objInfo "X"
+  let lv := {obj with cat := .lvalue}
+  let field := fun id => Expr.member locInfo (.var lv id) "n"
+  let readN := fun id => Expr.cast intInfo "LValueToRValue" (field id)
+  let flag := {intInfo with ty := Ty.bool}
+  let flagLoc := Expr.var {flag with cat := .lvalue} "left"
+  let choice := Expr.cond lv (.cast flag "LValueToRValue" flagLoc) (.var lv "x") (.var lv "y")
+  let destroy : Func := ⟨"~X", [⟨"this", .ptr obj.ty, false⟩], .void, .block [], true⟩
+  let p := programWith [
+    .decl ⟨"x", obj.ty, false⟩ (.construct obj "" []),
+    .decl ⟨"y", obj.ty, false⟩ (.construct obj "" []),
+    .eval (.binary locInfo "=" (field "x") (literal 47)),
+    .eval (.binary locInfo "=" (field "y") (literal 42)),
+    .decl ⟨"left", .bool, false⟩ (.lit flag (if left then 1 else 0)),
+    .decl ⟨"chosen", obj.ty, true⟩ choice,
+    .eval (.binary {flag with cat := .lvalue} "=" flagLoc (.lit flag (if left then 0 else 1))),
+    .block [.decl ⟨"inner", obj.ty, true⟩ (.var lv "chosen"),
+      .eval (.endClass {intInfo with ty := .void} "inner" "X")],
+    .eval (.placeClass {intInfo with ty := .ptr obj.ty} "chosen" "X" (.construct obj "zero" [])),
+    .ret (some (add (readN "x") (readN "y")))]
+    [{ name := "X", fields := [⟨"n", .int, false⟩], dtor := some "~X" }]
+  {p with funcs := destroy :: p.funcs}
+
+set_option maxRecDepth 32768 in
+theorem classAlias_result (left : Bool) :
+    OutcomeOf (classAlias left) (.normal (if left then 42 else 47)) := by
+  cases left <;> exact initial_sound (fuel := 192) (by decide +kernel)
+
 end Theseus.Examples

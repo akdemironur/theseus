@@ -491,9 +491,18 @@ operand reads through a pointer. See [storage and aliasing](Memory.md#what-survi
 For [class replacement](../examples/class_replacement.cpp), the reader
 checks the same global placement signatures and conversion to `void*`.
 The destination in `::new (&x) X(args)` must name a mutable automatic
-object of exactly class `X` in `main`. A reference alias, pointer,
-array element or member cannot select the destination. The class must
-have no bases or virtual functions. Fields can be scalars, pointers or
+object of exactly class `X` in `main` or an eligible local `X&`. As for
+`int&`, the reader follows reference chains and checks both arms of a
+conditional lvalue. In `X& r = choose ? x : y;`, both names must lead
+to complete eligible objects of type `X`. The condition runs once, at
+binding. Later `r.~X()` and `::new (&r) X(args)` keep the declaration ID
+of `r` and use the selected object's storage and scope-exit registration.
+
+Only parentheses may intervene between the operation and the name.
+A conditional directly under `&`, a pointer dereference, a temporary,
+a base or member subobject, an array element or a handler binding cannot
+supply a target, even through another reference. The class must have
+no bases or virtual functions. Fields can be scalars, pointers or
 references to scalars. The reader excludes arrays, class subobjects,
 cv-qualified field types and `[[no_unique_address]]`. Rebinding a
 reference member does not end the lifetime of its original referent.
@@ -508,7 +517,7 @@ are outside this subset.
 
 An explicit `x.~X()` needs no header. Clang represents it as a member
 call even for an implicit destructor. The reader checks the selected
-destructor ID and the same direct local restrictions, then emits
+destructor ID and the same local and reference restrictions, then emits
 `Expr.endClass`. Both lifetime operations count as writes in the
 unsequenced-access check. A trivial defaulted destructor creates no
 scope-exit obligation even when Clang supplies its body. After an

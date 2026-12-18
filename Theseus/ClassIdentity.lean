@@ -129,7 +129,8 @@ theorem ClassTransition.slot {m out : Memory} {id name : String}
 private theorem ordinary_block {m : Memory} {a : Addr}
     (flat : flatFields m a b r = true) (owns : ownsField b j = true) :
     j ≠ 0 ∧ j ≠ a.block ∧ ∃ c, m.blocks[j]? = some (some c) ∧
-      c.size = 1 ∧ c.scalarPrefix = none ∧ c.arraySite = none := by
+      c.size = 1 ∧ c.scalarPrefix = none ∧ c.arraySite = none ∧
+      ∃ offset, c.position = some (a.block, offset) := by
   simp only [ownsField, List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true',
     Option.any_eq_true, beq_iff_eq] at owns
   obtain ⟨f, mem, ref, x, binding, rfl⟩ := owns
@@ -141,8 +142,76 @@ private theorem ordinary_block {m : Memory} {a : Addr}
   change g.binding = some x at binding
   have props := flat.2 (g, t) there
   simp [ref, binding, Option.any_eq_true, Option.join_eq_some_iff] at props
-  obtain ⟨_, ⟨⟨_, nz⟩, ne⟩, c, hb, ⟨⟨⟨⟨⟨⟨_, len⟩, _⟩, pref⟩, _⟩, arr⟩, _⟩⟩ := props
-  exact ⟨nz, ne, c, hb, len, pref, arr⟩
+  obtain ⟨_, ⟨⟨_, nz⟩, ne⟩, c, hb, ⟨⟨⟨⟨⟨⟨⟨_, pos⟩, len⟩, _⟩, pref⟩, _⟩, arr⟩, _⟩⟩ := props
+  exact ⟨nz, ne, c, hb, len, pref, arr, g.offset, pos⟩
+
+/-- Every ordinary member carries the coordinate of its unique owner.
+    A complete slot recovers its own coordinate without a parent link. -/
+theorem ClassSlot.coordinate {m : Memory} {key : ClassKey} {id name : String}
+    (slot : ClassSlot p m id name key)
+    (root : m.blocks[key.addr.block]? = some (some b))
+    (part : j = key.addr.block ∨ ownsField b j = true) :
+    ∃ c, m.blocks[j]? = some (some c) ∧
+      (c.position.map Prod.fst).getD j = key.addr.block := by
+  cases slot with
+  | localSlot _ present _ _ _ _ _ _ _ _ _ pos _ _ flat =>
+    rw [present] at root
+    cases root
+    rcases part with rfl | owned
+    · exact ⟨_, present, by simp [pos]⟩
+    · obtain ⟨_, _, c, hc, _, _, _, off, parent⟩ := ordinary_block flat owned
+      exact ⟨c, hc, by simp [parent]⟩
+
+/-- A lifetime transition on one checked complete local leaves a distinct
+    complete local and every ordinary member of that local untouched.
+    Disjointness of the fields follows from the slot checks alone. -/
+theorem ClassTransition.other_class {m out : Memory} {key other : ClassKey}
+    {id name id' name' : String}
+    (h : ClassTransition m key op (.ok out)) (slot : ClassSlot p m id name key)
+    (peer : ClassSlot p m id' name' other) (ne : other.addr.block ≠ key.addr.block)
+    (root : m.blocks[other.addr.block]? = some (some b))
+    (part : j = other.addr.block ∨ ownsField b j = true) :
+    out.blocks[j]? = m.blocks[j]? := by
+  obtain ⟨c, present, owner⟩ := peer.coordinate root part
+  cases h with
+  | @change old _ hb _ image =>
+    have disjoint : ¬(j = key.addr.block ∨ ownsField old j = true) := by
+      intro shared
+      obtain ⟨d, hd, owner'⟩ := slot.coordinate hb shared
+      rw [present] at hd
+      cases hd
+      exact ne (owner.symm.trans owner')
+    exact image.other j (fun eq => disjoint (.inl eq))
+      (Bool.eq_false_iff.mpr fun eq => disjoint (.inr eq))
+
+/-- A distinct destination remains available to an enclosing or nested
+    expression. Source accesses by constructor code are separate steps. -/
+theorem ClassTransition.other_slot {m out : Memory} {key other : ClassKey}
+    {id name id' name' : String}
+    (h : ClassTransition m key op (.ok out)) (slot : ClassSlot p m id name key)
+    (peer : ClassSlot p m id' name' other) (ne : other.addr.block ≠ key.addr.block) :
+    ClassSlot p out id' name' other := by
+  have prev := peer
+  cases peer with
+  | @localSlot a b r hx hb hr rt nz ix kind own ty len elems pos arr pref flat due =>
+    have keep (j : Nat) := h.other_class (j := j) slot prev ne hb
+    obtain ⟨_, scopes, lookup, scheduled⟩ := h.frame
+    refine .localSlot ((lookup id').trans hx) ((keep a.block (.inl rfl)).trans hb) hr ?_ nz ix
+      kind own ty len elems pos arr pref ?_ ((scheduled _ _).trans due)
+    · simpa [inConstant, constantFloor, scopes] using rt
+    simp only [flatFields, Bool.and_eq_true, List.all_eq_true] at flat ⊢
+    refine ⟨flat.1, ?_⟩
+    rintro ⟨f, param⟩ mem
+    have ok := flat.2 (f, param) mem
+    cases ref : f.isRef with
+    | true => simpa [ref] using ok
+    | false =>
+      cases binding : f.binding with
+      | none => simp [ref, binding] at ok
+      | some x =>
+        have owned : ownsField b x.block = true :=
+          List.any_eq_true.mpr ⟨f, (List.of_mem_zip mem).1, by simp [ref, binding]⟩
+        simpa [ref, binding, keep x.block (.inr owned)] using ok
 
 /-- [basic.life]/6–7. In retained storage the address can still be
     formed, but the former value cannot be read or assigned. -/
@@ -185,7 +254,7 @@ theorem ClassTransition.gap {m out : Memory} {key : ClassKey} {id name : String}
       change m.blocks[a.block]? = some (some c) at root
       rw [hb] at root
       cases root
-      obtain ⟨nonzero, ne, field, present, size, single, direct⟩ := ordinary_block flat owns
+      obtain ⟨nonzero, ne, field, present, size, single, direct, _⟩ := ordinary_block flat owns
       have next : out.blocks[j]? = some (some (classField op field)) := by
         simp [image.members j ne owns, present]
       rcases closed with rfl | ⟨_, rfl⟩ <;>

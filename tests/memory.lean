@@ -1663,4 +1663,76 @@ private def forged (member : Bool) (edit : Block → Block) := withClass fun m k
     {cls with fields := [linked, {owned with ty := .array .int 1}]} ].all fun r =>
       (m.classSlot? (prog r) "obj" "C").isNone
 
+-- [dcl.init.ref], [basic.life]/6–8. An X& can select a class destination,
+-- but only the original declaration can authorize the saved continuation.
+#guard withClass fun m k f => do
+  let inner ← m.enter.bind "second" true (← m.lookup "alias")
+  let names := ["obj", "alias", "second"]
+  return (names.all fun id => inner.localOwner? id == some k.id &&
+    inner.classTarget? (prog cls) id "C" == some k) &&
+    (inner.classSlot? (prog cls) "second" "C").isNone && generations inner k f 0
+
+#guard withClass fun m k f => do
+  let inner ← m.enter.bind "second" true (← m.lookup "alias")
+  let .live [.eval _, .commitClass _ saved] [] gap :=
+    classPlacement (prog cls) info inner "second" "C" (.construct info "" []) [] [] | return false
+  unless saved == k && generations gap k f 1 && (gap.leave.localOwner? "second").isNone &&
+      gap.leave.classTarget? (prog cls) "alias" "C" == some k do return false
+  let .live [] [] ctor := applyClass (prog cls) info gap.leave saved (.start false)
+    (fun out => .live [] [] out) | return false
+  let ctor ← ctor.initField (.loc k.addr) linked (← m.lookup "external")
+  let ctor ← ctor.initField (.loc k.addr) owned (.num 41)
+  let out ← ctor.changeClass saved .publish
+  return generations out k f 1 && out.actions == m.actions &&
+    (← out.load (← out.member (← out.lookup "alias") "own")) == .num 41
+
+-- Explicit destruction through one name leaves the retained slot selectable
+-- through either name without a read of the object whose lifetime ended.
+#guard withClass (fun m k f => do
+  let p := prog {cls with dtor := none}
+  let .live (.retireClass _ saved :: _) [] during :=
+    selectClass p info m "alias" "C" (explicitDestruction p info m [] []) | return false
+  let dead ← during.changeClass saved (.retire info.atLoc)
+  let .live [.eval _, .commitClass _ retry] [] gap :=
+    classPlacement p info dead "alias" "C" (.construct info "" []) [] [] | return false
+  return saved == k && retry == k && dead.localOwner? "alias" == some k.id &&
+    dead.classTarget? p "alias" "C" == some k && dead.classTarget? p "obj" "C" == some k &&
+    ub (dead.member (← dead.lookup "alias") "own") && generations dead k f 0 &&
+    generations gap k f 1 && gap.blocks.size == m.blocks.size) none
+
+-- A distinct, eligible object with the same owner ID cannot redirect an
+-- earlier reference. Popping that binding restores the old selection.
+#guard withClass fun m k _ => do
+  let (inner, a) ← m.enter.reserveLocal ⟨k.id, .record "C", false⟩
+  let (inner, obj) ← inner.record cls.fields (some (.record "C")) (slot := some a)
+  let inner ← inner.initField obj linked (← m.lookup "external")
+  let inner ← inner.initField obj owned (.num 3)
+  let inner := inner.onExit k.dtor obj
+  return inner.classTarget? (prog cls) k.id "C" == some {k with addr := a} &&
+    (inner.localOwner? "alias").isNone && (inner.classTarget? (prog cls) "alias" "C").isNone &&
+    inner.leave.classTarget? (prog cls) "alias" "C" == some k
+
+private def noOwner (m : Memory) (id : String) : Bool :=
+  (m.localOwner? id).isNone && (m.classTarget? (prog cls) id "C").isNone
+
+#guard withClass fun m k _ =>
+  let dead := m.leave
+  let names := [("dangling", k.addr), (k.id, k.addr)]
+  return noOwner {dead with scopes := {names} :: dead.scopes} "dangling"
+#guard withClass fun m k _ =>
+  let names := [("past", {k.addr with index := 1})]
+  return noOwner {m with scopes := {names} :: m.scopes} "past"
+#guard withClass fun m _ f => do
+  return noOwner (← m.bind "field" true (.loc f)) "field"
+#guard withClass fun m _ _ => do
+  let (m, tmp) ← m.record cls.fields (some (.record "C"))
+  return noOwner (← (m.onExit "C.dtor" tmp).bind "tmp" true tmp) "tmp"
+#guard withClass fun m k _ =>
+  let other := prog {cls with name := "Other"}
+  return m.localOwner? "alias" == some k.id && (m.classTarget? other "alias" "Other").isNone
+#guard withClass fun m k _ =>
+  let stripped : Memory := {m with scopes := m.scopes.map fun s => {s with exits := []}}
+  return stripped.localOwner? "alias" == some k.id &&
+    (stripped.classTarget? (prog cls) "alias" "C").isNone
+
 end ClassStorageTests

@@ -256,45 +256,45 @@ def nonThrowing (s : Source) (j : Json) : Check Bool := do
 /-- [dcl.init.ref]/5 and [expr.cond]/1,5. Check both possible referents.
     The translated initializer still evaluates the condition exactly once
     and binds the chosen address, which cannot be known in general here. -/
-private def intReferent (ids : List String) : Nat → Json → Bool
+private def eligibleReferent (ids : List (String × String)) (name : String) : Nat → Json → Bool
   | 0, _ => false
   | n + 1, j =>
     match kind j, children j with
-    | "ParenExpr", [x] => intReferent ids n x
+    | "ParenExpr", [x] => eligibleReferent ids name n x
     | "ConditionalOperator", [_, yes, no] =>
-      str j "valueCategory" == "lvalue" && qual j == "int" &&
-        intReferent ids n yes && intReferent ids n no
-    | _, _ => (intTargetId? ids j).isSome
+      str j "valueCategory" == "lvalue" && qual j == name &&
+        eligibleReferent ids name n yes && eligibleReferent ids name n no
+    | _, _ => (localTargetId? ids name j).isSome
 
-private structure LocalTargets where
-  ints : List String := []
-  classes : List (String × String) := []
-
-private def addTarget (records : List String) (ids : LocalTargets) (d : Json) : LocalTargets := Id.run do
+private def addTarget (records : List String) (ids : List (String × String)) (d : Json) :
+    List (String × String) := Id.run do
   let id := str d "id"
   unless kind d == "VarDecl" && !id.isEmpty && (str d "storageClass").isEmpty &&
       (str d "tls").isEmpty && !flag d "constexpr" && !flag d "isImplicit" do return ids
-  match str (field d "type") "qualType", children d with
-  | "int", _ => return {ids with ints := id :: ids.ints}
-  | "int &", [init] =>
-    if intReferent ids.ints 512 init then return {ids with ints := id :: ids.ints}
-    return ids
-  | name, _ =>
-    if records.contains name then return {ids with classes := (id, name) :: ids.classes}
-    return ids
+  -- Only an exact lvalue-reference spelling qualifies. In particular,
+  -- do not collapse T&& or an alias for const T to an unqualified T.
+  let ty := str (field d "type") "qualType"
+  let isRef := ty.endsWith " &"
+  let name := if isRef then (ty.dropEnd 2).toString else ty
+  unless name == "int" || records.contains name do return ids
+  if isRef then
+    let [init] := children d | return ids
+    unless eligibleReferent ids name 512 init do return ids
+  return (id, name) :: ids
 
 /-- Visit ordinary declarations in order, including multiple declarators.
     Clang resolves each name to a unique declaration ID. Skip handler and
     range bindings, and check qualifications before type erasure. -/
-private def reusableLocals (records : List String) : Nat → LocalTargets → Json → LocalTargets
+private def collectTargets (records : List String) :
+    Nat → List (String × String) → Json → List (String × String)
   | 0, ids, _ => ids
   | n + 1, ids, j =>
     let xs := children j
     match kind j with
     | "DeclStmt" => xs.foldl (addTarget records) ids
-    | "CXXForRangeStmt" => xs.getLast?.toList.foldl (reusableLocals records n) ids
+    | "CXXForRangeStmt" => xs.getLast?.toList.foldl (collectTargets records n) ids
     | "CompoundStmt" | "IfStmt" | "ForStmt" | "WhileStmt" | "DoStmt"
-    | "CXXTryStmt" | "CXXCatchStmt" => xs.foldl (reusableLocals records n) ids
+    | "CXXTryStmt" | "CXXCatchStmt" => xs.foldl (collectTargets records n) ids
     | _ => ids
 
 def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := do
@@ -310,8 +310,7 @@ def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := 
   | [body] =>
     unless kind body == "CompoundStmt" do s.reject body "unsupported function body"
     let idx := if name == "main" then
-        let targets := reusableLocals idx.records 512 {} body
-        {idx with reusableInts := targets.ints, reusableClasses := targets.classes}
+        {idx with reusableLocals := collectTargets idx.records 512 [] body}
       else idx
     return some ⟨name, params, result, ← stmt s idx 512 body, spec⟩
   | _ => s.reject j "unsupported function definition"

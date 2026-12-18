@@ -1,42 +1,16 @@
 import Theseus.Replacement
+import Theseus.LocalTarget
 
 namespace Theseus.Memory
 
-/-- [expr.type]/1, [dcl.init.ref] and [basic.life]/5–8. A reference selects
-    a storage coordinate. Its declaration and the owning
-    declaration must still designate that very same coordinate. No
-    lvalue-to-rvalue conversion is required, even in the lifetime gap. -/
-inductive ScalarTarget (m : Memory) (name : String) : String → Prop where
-  | named {a b} : m.lookup name = .ok (.loc a) → m.blocks[a.block]? = some (some b) →
-      b.localDecl = some owner → m.lookup owner = .ok (.loc a) → ScalarTarget m name owner
-
-def scalarOwner? (m : Memory) (name : String) : Option String := do
-  let .ok (.loc a) := m.lookup name | none
-  let some b ← m.blocks[a.block]? | none
-  let owner ← b.localDecl
-  let .ok (.loc p) := m.lookup owner | none
-  if p = a then some owner else none
+/-- Owner resolution is shared with classes. The scalar transition
+    separately checks that the complete destination is an integer. -/
+abbrev ScalarTarget := LocalTarget
+abbrev scalarOwner? := localOwner?
 
 theorem scalarTarget_iff {name owner : String} :
-    ScalarTarget m name owner ↔ m.scalarOwner? name = some owner := by
-  constructor
-  · rintro ⟨hx, hb, ho, hp⟩
-    simp [scalarOwner?, hx, hb, ho, hp]
-  · intro h
-    unfold scalarOwner? at h
-    split at h <;> try contradiction
-    rename_i a hx
-    rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [hb] at h
-    cases ho : b.localDecl with
-    | none => simp [ho] at h
-    | some id =>
-      simp [ho] at h
-      split at h <;> try contradiction
-      rename_i p hp
-      split at h <;> try contradiction
-      rename_i eq
-      cases h
-      exact .named hx hb ho (eq ▸ hp)
+    ScalarTarget m name owner ↔ m.scalarOwner? name = some owner :=
+  localTarget_iff
 
 /-- Preserve the owner ID for pending commits and exceptional cleanup.
     Only the owner has authority to operate on the complete int slot. -/
@@ -109,7 +83,7 @@ theorem select_direct {m out : Memory} {name : String}
 theorem changeSelected_alias {m : Memory} {name alias : String}
     (same : m.lookup name = m.lookup alias) (action : ScalarAction) :
     m.changeSelected name action = m.changeSelected alias action := by
-  simp only [changeSelected, scalarOwner?, same]
+  simp only [changeSelected, scalarOwner?, localOwner_alias same]
 
 /-- An alias cannot start a second reservation or end an unfinished
     lifetime. Reentrant operations on that same pending slot remain

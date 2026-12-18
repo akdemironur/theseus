@@ -429,6 +429,25 @@ private def classPlacementPlans : IO Unit := do
     | throw (IO.userError "missing default placement or preliminary zero-initialization")
   expect (r.dtor.isNone && r.name == "X") "trivial defaulted destructor acquired an obligation"
 
+private def classReferenceSource := classInput classValue
+  ("int n=0;X x(1),y(2);X& a=(x),&b=a;X& r=(++n?b:(y));" ++
+   "(r).~X();::new (&(r)) X{39};return x.n+y.n+n;")
+
+private def classReferencePlan : IO Unit := do
+  let p ← IO.ofExcept (← read classReferenceSource)
+  let [_, .seq [.decl x _, .decl y _], .seq [.decl a (.var _ u), .decl b (.var _ v)],
+       .seq [.decl r (.cond c _ (.var _ left) (.var _ right))], .eval (.endClass _ d "X"),
+       .eval (.cleanup _ (.placeClass _ dst "X" (.construct _ _ [.lit _ 39]))), .ret _] ← body p
+    | throw (IO.userError "missing class reference chain or conditional placement target")
+  expect (a.isRef && b.isRef && r.isRef && u == x.id && v == a.id &&
+    c.ty == .record "X" && c.cat == .lvalue && left == b.id && right == y.id &&
+    d == r.id && dst == r.id) "class lifetime operations must retain the selected reference ID"
+  let .fault (.unsupported msg) ← probe (classInput classValue
+    "X x(1);X& a=x,&b=a;::new (&a) X((::new (&b) X(42),1));")
+    | throw (IO.userError "nested aliases reused the same pending class storage")
+  expect (msg.contains "invalid class lifetime transition" && msg.contains "input unit.cpp:")
+    "expected a located pending class replacement exclusion"
+
 private def publication := "#include <atomic>\n#include <thread>\n" ++
   "int main(){int data=0;int result=0;std::atomic<int> flag{0};" ++
   "std::thread writer([&]{data=42;flag.store(1,std::memory_order_release);});" ++
@@ -610,6 +629,10 @@ private def zeroCases : List (String × Int) := [
   ("struct R{int x;R(){x+=42;}~R(){}};struct O{R r[1]{R()};};int main(){O o=O();return o.r[0].x;}", 42)]
 
 private def beforeLifetimeCases := [
+  classValue ++ "int main(){X x(42);X& r=x;r.~X();return x.n;}",
+  "struct X{~X(){}};int main(){X x;X& r=x;r.~X();return 0;}",
+  "struct X{};int main(){X x;X& r=x,&s=r;r.~X();s.~X();return 0;}",
+  classInput classValue "X x(1);X& r=x,&s=r;::new (&r) X(s.n);return 0;",
   "struct X{int n;};int main(){X x{42};x.~X();return x.n;}",
   "struct X{~X(){}};int main(){X x;x.~X();return 0;}",
   "struct X{~X(){}};int main(){X x;x.~X();x.~X();return 0;}",
@@ -669,6 +692,20 @@ private def indeterminateCases := [
   "struct R{int n;R(int x){n+=x;}~R(){}};struct O{R r=(R(9),R(8));};int main(){O o=O();return o.r.n;}"]
 
 private def localCases : List (String × Int) := [
+  (classReferenceSource, 42),
+  ("struct X{};int main(){X x;X& r=x;r.~X();return 42;}", 42),
+  (classInput classValue "X x(0);X& r=x;::new (&r) X(42);return x.n;", 42),
+  (classInput classValue ("X x(1),y(2);X& r=false?x:y;int* p=&r.n;" ++
+    "{X y(0);X* q=::new (&r) X(41);if(q!=&r||y.n)return 0;}return *p+x.n;"), 42),
+  (classInput classEntry ("int c=0;{X x(&c,2);X& a=x,&b=a;a.~X();" ++
+    "::new (&b) X(&c,40);}return c;"), 42),
+  (classInput classEntry ("int c=0;{X x(&c,5),y(&c,2);{X& r=false?x:y;" ++
+    "::new (&r) X(&c,37);}if(c)return 0;}return c;"), 42),
+  (classInput "struct X{int& r;X(int& i):r(i){}};"
+    "int a=40,b=2;X x(a);X& r=x;int& i=r.r;::new (&r) X(b);return i+x.r;", 42),
+  (classInput "struct X{int n;X(int i):n(i){if(i<0)throw -i;}~X(){}};"
+    ("X x(1);X& a=x,&b=a;try{::new (&a) X(-42);}" ++
+     "catch(int n){::new (&b) X(n);}return x.n;"), 42),
   ("struct X{int n;};int main(){X x{2};x.~X();return 42;}", 42),
   ("struct X{~X()=default;};int main(){X x;x.~X();return 42;}", 42),
   (classInput classEntry "int c=0;{X x(&c,1);x.~X();::new (&x) X(&c,41u);}return c;", 42),
@@ -1018,7 +1055,17 @@ private def failures := [
   (classInput classValue "X x(0);new (&x) X(42);", "global ::new"),
   (classInput classValue "X x(0);::new (&x) const X(42);", "global ::new"),
   (classInput classValue "X x(0);X* p=&x;::new (p) X(42);", "address of a direct same-class"),
-  (classInput classValue "X x(0);X& r=x;::new (&r) X(42);", "direct mutable automatic local"),
+  (classInput classValue "X x(0);X* p=&x;X& r=*p;::new (&r) X(42);", "direct mutable automatic local"),
+  (classInput classValue "X x(0);X& r=static_cast<X&>(x);::new (&r) X(42);", "direct mutable automatic local"),
+  (classInput classValue "X x(0),ys[1]{X(1)};X& r=true?x:ys[0];::new (&r) X(42);",
+    "direct mutable automatic local"),
+  (classInput classValue "X x(0),y(1);::new (&(true?x:y)) X(42);", "direct mutable automatic local"),
+  (classInput classValue "X&& t=X(0);X& r=t;::new (&r) X(42);", "direct mutable automatic local"),
+  (classInput (classValue ++ "struct Holder{X x;};")
+    "Holder h{X(0)};X& a=h.x,&b=a;::new (&b) X(42);", "direct mutable automatic local"),
+  (classInput "struct X{};struct Y:X{};" "Y y;X& r=y;::new (&r) X();", "direct mutable automatic local"),
+  (classInput (classValue ++ "struct Y{int n;};") "Y y{0};Y& r=y;::new (&r) X(42);",
+    "address of a direct same-class"),
   (classInput classValue "X xs[1]{X(0)};::new (&xs[0]) X(42);", "direct mutable automatic local"),
   (classInput (classValue ++ "struct Y{int n;};") "Y y{2};::new (&y) X(42);",
     "address of a direct same-class"),
@@ -1033,7 +1080,11 @@ private def failures := [
   (classInput classValue "X x(0);return x.n+(x.~X(),1);", "unsequenced"),
   ("struct X{};int main(){X x;X* p=&x;p->~X();}", "direct class destructor"),
   ("struct X{};int main(){const X x{};x.~X();}", "direct mutable automatic local"),
-  ("struct X{};int main(){X x;X& r=x;r.~X();}", "direct mutable automatic local"),
+  ("struct X{};int main(){X x;const X& r=x;r.~X();}", "direct mutable automatic local"),
+  ("struct X{};int main(){const X x{};const X& r=x;r.~X();}", "direct mutable automatic local"),
+  ("struct X{};int main(){X x[1]{};X& r=x[0];r.~X();}", "direct mutable automatic local"),
+  ("struct X{};int main(){try{throw X{};}catch(X& x){X& r=x;r.~X();}}", "direct mutable automatic local"),
+  ("struct X{};X& id(X& x){return x;}int main(){X x;X& r=id(x);r.~X();}", "direct mutable automatic local"),
   ("struct X{};void f(){X x;x.~X();}int main(){}", "direct mutable automatic local"),
   ("struct D{int n;};struct E{int n;const D& d=D{n};};int main(){E e(42);}",
     "unsupported extension of temporary lifetime"),
@@ -1216,6 +1267,7 @@ def main : IO Unit := do
   placementPlans
   referencePlacementPlan
   classPlacementPlans
+  classReferencePlan
   standardHeaders
   aggregateException
   constructedException
@@ -1229,4 +1281,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + unionCases.length + 1
-  IO.println s!"frontend: 37 translation checks, 1 low-fuel check, 8 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 38 translation checks, 1 low-fuel check, 9 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
