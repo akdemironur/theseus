@@ -125,6 +125,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
   | .cast i c => ("convert", applyCast i c k vs m)
   | .unary i op post => ("applyUnary", applyUnary i op post k vs m)
   | .binary i op rev => ("applyBinary", applyBinary i op rev k vs m)
+  | .saveCall tree slot todo saved => ("saveCall", saveCall tree slot todo saved k m vs)
   | .replayCalls tree order =>
     let (values, rest) := gather order vs
     ("replayCalls", .live (tree.replay values ++ k) rest m)
@@ -415,6 +416,7 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case saveCall => exact .saveCall (saveCall_iff.mpr rfl)
   case throwValue => exact .throwValue (throwValue_iff.mpr rfl)
   case endCatch => exact .endCatch (handlerExit_iff.mpr rfl)
   case endObject => exact .endObject (objectEnd_iff.mpr rfl)
@@ -443,6 +445,7 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
+  case saveCall h => cases saveCall_iff.mp h; exact ⟨_, rfl⟩
   case throwValue h => cases throwValue_iff.mp h; exact ⟨_, rfl⟩
   case endCatch h => cases handlerExit_iff.mp h; exact ⟨_, rfl⟩
   case endObject hi => cases objectEnd_iff.mp hi; exact ⟨_, rfl⟩

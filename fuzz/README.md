@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 28 tests covering 30 named generators. Each
+The first Rust command runs 29 tests covering 31 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 30 macro-generated tests used by
+`check_shrinker`. The second runs the 31 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,704 generated programs and 26 fixed cases,
-for 1,730 defined cases and 6,920 native executions. It also checks 119 separate
+A clean default run checks 1,768 generated programs and 27 fixed cases,
+for 1,795 defined cases and 7,180 native executions. It also checks 119 separate
 undefined-behavior diagnostics, eight termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 98 ordinary Rust
-tests and 42 ignored tests, including the 30 macro checks above.
+and the explicitly invoked compiler reproductions. There are 100 ordinary Rust
+tests and 43 ignored tests, including the 31 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -72,6 +72,7 @@ tests and 42 ignored tests, including the 30 macro checks above.
 | `assignments` | 16 | Up to ten independently chosen integer operations on a 32-bit unsigned variable |
 | `argument_order` | 8 | Both legal outcomes for postfix-increment arguments |
 | `call_schedules` | 8 + 1 fixed | Four calls across two addition subexpressions, checked against all 24 permutations |
+| `nested_call_orders` | 64 + 1 fixed | Unary chains under addition and subtraction, returned references and pointers, independent exact sets |
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
@@ -358,17 +359,25 @@ calls, for which the allowed set is exactly 1 and 2. The separate
 `exception_copy_requirement` test invokes both compilers in syntax-only
 mode for [D35](../DISAGREEMENTS.md#d35--the-hypothetical-copy-of-a-class-exception).
 
-Run just the six properties that exercise exact sets with
+The [nested call generator](tests/differential/nested_calls.rs) records
+each completed function as a distinct base-four digit. The oracle scans
+possible exit codes, checks each digit occurs once and tests the required
+child-before-parent positions. It never invokes the Lean scheduler.
+The ten shapes include two independent chains, three-deep nesting and
+different subtraction groupings. A wrong arithmetic result yields 255,
+which cannot encode a legal order. See [D36](../DISAGREEMENTS.md#d36--an-independent-call-between-a-child-and-its-parent).
+
+Run just the seven properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the six properties
+the default seed and an empty regression directory, the seven properties
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
-8 publication cases, 64 whole-array comparisons and 69 class exception
-programs. These 155 searches reuse the defined sources above.
+8 publication cases, 64 whole-array comparisons, 69 class exception
+programs and 65 nested call cases. These 220 searches reuse the defined sources above.
 
 ### Traces and coverage
 

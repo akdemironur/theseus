@@ -1233,3 +1233,41 @@ model. The syntax-only check remains separate from the defined programs.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exception_copy_requirement --ignored --nocapture
 ```
+
+## D36 · An independent call between a child and its parent
+
+The [hand-written reduction](examples/nested_calls.cpp) on `96bb49d`
+failed the new `nested_call_orders` regression before any random draw.
+
+```cpp
+int& g(int& i) { i *= 4; i += 1; return i; }
+int f(int& i) { i *= 4; i += 2; return 1; }
+int h(int& i) { i *= 4; i += 3; return 2; }
+int main() { int i = 0; int n = f(g(i)) + h(i); return n == 3 ? i : 255; }
+```
+
+The bodies append digits 1, 2 and 3 in base four. GCC 15.2.0 and
+Clang 22.1.2 chose 27 at both `-O0` and `-O2` with
+`-std=c++20 -pedantic-errors -ffp-contract=off`. Theseus chose 27 and
+reported a complete set of 27 and 54. Clang preserved the nested call
+and the returned lvalue. The model treated the whole left operand as one
+indivisible call. This omitted 30, the order `g, h, f`.
+
+Under N4861 [[intro.execution]/10–11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#10)
+and [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8),
+the bodies cannot overlap and `g` must precede `f`. Passing the reference
+does not read the integer. The right operand has no ordering edge to
+either body. All three orders are permitted. This was a model defect.
+
+The [chain rules](Theseus/CallChains.lean) recover all three. With
+`--arity 2` the search reports an incomplete result. A supplemental
+60-case sweep across ten shapes previously missed at least one order
+in every case. All 60 sets now match the independent digit oracle and
+all 240 native runs returned permitted results. The seeded campaign uses
+20261218. Replacing the reference parameter of `f` with a value parameter
+can introduce a separate load. Such conversions, receivers and general
+multi-argument parents still bound this extension.
+
+```sh
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact nested_call_orders --nocapture
+```

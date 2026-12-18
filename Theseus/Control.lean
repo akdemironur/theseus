@@ -30,6 +30,14 @@ def CallTree.leaves : CallTree → List Expr
   | .leaf e => [e]
   | .fork _ _ l r => l.leaves ++ r.leaves
 
+/-- Each result slot is one occurrence in the original operator tree.
+    A parent consumes its child's saved result from that same slot. -/
+inductive CallStage where
+  | start (slot : Nat) (e : Expr)
+  | parent (slot : Nat) (i : Info) (fn : String)
+
+abbrev CallResults := List (Nat × Value)
+
 /-- Suspended evaluations. The endCall and again markers delimit nonlocal jumps. -/
 inductive Instr where
   | exec (s : Stmt)
@@ -62,6 +70,7 @@ inductive Instr where
   | unary (i : Info) (op : String) (post : Bool)
   | binary (i : Info) (op : String) (rightFirst : Bool)
   | replayCalls (tree : CallTree) (order : List Nat)
+  | saveCall (tree : CallTree) (slot : Nat) (todo : List CallStage) (saved : CallResults)
   | invoke (i : Info) (name : String) (order : List Nat)
   | pack (n : Nat)
   | alloc (i : Info) (isArray hasInit : Bool)

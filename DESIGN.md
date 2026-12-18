@@ -75,9 +75,27 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
   indices and evaluates operators in the original grouping. This permits
   1324 as well as 1234 in a four-call sum. The fixed policy visits leaves
   from left to right. The [proof tests](tests/Choices.lean) derive both
-  schedules. Each leaf is a complete call evaluation. This fragment does
-  not enumerate arbitrary interleavings inside a leaf or all orders for a
-  mix of calls and other side effects.
+  schedules.
+* Can another function run between a child and its caller? Under N4861
+  [[intro.execution]/10–11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#10)
+  and [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8),
+  argument effects precede entry into the function. An independent body
+  can run between two such executions across a built-in `+`. Initializations
+  of different parameters of the same call are indeterminately sequenced
+  as units. Following the separation of relational choices and executable
+  enumeration in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
+  and Cexec, `nestedOrder` uses an inductive [shuffle](Theseus/Shuffles.lean)
+  of [call chains](Theseus/CallChains.lean). Each direct unary free call
+  around another free call adds a parent stage. A stage runs to completion
+  before the next starts. Multiple arguments, receivers and conversions
+  between calls stay inside a stage. No schedule can split the two
+  parameters of `pair(f(g(i)), h(i))` in this way.
+* A result slot belongs to a leaf occurrence. A returned reference remains
+  an alias and a scalar result keeps its value. `saveCall` passes the latest
+  result to the next parent in the same slot. An exception discards pending
+  stages through normal unwinding. On success the original tree consumes
+  the final values. See [D36](DISAGREEMENTS.md#d36--an-independent-call-between-a-child-and-its-parent)
+  for the regression and remaining boundaries.
 * For the [two-worker example](examples/publication.cpp), the fixed
   policy chooses a load that observes the release store. The unrestricted
   relation adds a missed load. A single trace cannot certify freedom from
@@ -86,7 +104,7 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
 ## How does bounded exploration work?
 
 [`successors`](Theseus/Explore.lean) starts with the ordinary machine step
-and adds the six alternatives of `Step p .all`. [Permutation generation](Theseus/Permutations.lean)
+and adds the seven alternatives of `Step p .all`. [Permutation generation](Theseus/Permutations.lean)
 inserts each indexed argument at every possible cut. It keeps the receiver
 first for methods and skips the already executed source schedule. Braced
 constructor arguments stay in list order. A call tree replays operators in
@@ -96,7 +114,7 @@ compare unrelated one-past addresses or miss a publication.
 [Depth-first traversal](Theseus/Traversal.lean) tracks remaining transition
 fuel separately for each branch. A shared node budget pays for each state
 removed from the work list, including finals. Before generating permutations
-the interpreter compares the number of movable arguments or call leaves
+the interpreter compares the number of movable arguments or total call stages
 with the arity bound. Above it, the interpreter follows just the fixed step
 and records a cutoff. The CLI restricts this option to seven to bound the
 factorial work of an individual expansion. One or zero movable arguments
@@ -109,7 +127,7 @@ and termination. The CLI prints distinct lines in discovery order.
 A cutoff leaves the positive membership theorem intact. It gives no
 evidence that a particular result was missed or that any path diverges.
 These guarantees concern the Lean relation's choices. They exclude
-arbitrary interleavings within a call leaf, general concurrent execution
+general interleavings inside a stage, general concurrent execution
 and unspecified values for non-`this` accesses during construction.
 
 ## What exactly did Lean check?
@@ -123,6 +141,9 @@ and unspecified values for non-`this` accesses during construction.
 | `reachable_complete`, `deterministic_complete` | If every unrestricted reachable state has at most one successor, the converse holds there and every unrestricted terminating result is reproduced. |
 | `terminates`, `unique_complete` | A weaker uniqueness condition suffices if all schedules terminate. Accessibility of the unrestricted successor relation plus one common final outcome implies eventual reproduction. |
 | `mem_permutations_iff`, `mem_orders_iff` | List membership characterizes precisely the permutations and the receiver constraint, without equality tests on expressions. |
+| `mem_shuffles_iff`, `chain_projection` | The enumerator gives exactly the inductive shuffles. Projecting to any leaf index gives its input chain in order with all occurrences preserved. |
+| `Recorded.push`, `parent_ready`, `replay_ready` | Saving a result extends the prefix invariant. A parent has an argument and a completed schedule has one current result per leaf, assuming each completed stage supplied a value. |
+| `callPlan_iff`, `saveCall_iff`, `Examples.nestedCalls_iff` | Stage dispatch and result saving agree with the respective inductive rules. The reference example has exactly three outcomes, 1, 5 and 6. |
 | `successors_sound`, `successors_complete` | Each successor is permitted. Every unrestricted step appears when the expansion was complete. |
 | `traverse_sound`, `traverse_complete` | A work list with sound expansions yields reachable results. Complete traversal with covering expansions finds every reachable final result. |
 | `explore_sound`, `explore_complete`, `explore_iff` | Results of complete searches coincide with `OutcomeOf`. Soundness also holds when the search is truncated. |

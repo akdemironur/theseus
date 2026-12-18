@@ -1,4 +1,5 @@
 import Theseus.Exceptions
+import Theseus.CallChains
 
 namespace Theseus
 
@@ -251,6 +252,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | applyUnary : Step p mode (.live (.unary i op post :: k) vs m)
       (Theseus.applyUnary i op post k vs m)
   | applyBinary : BinaryResult i op rev k m vs t → Step p mode (.live (.binary i op rev :: k) vs m) t
+  | saveCall : SaveCall tree slot todo saved k m vs out →
+      Step p mode (.live (.saveCall tree slot todo saved :: k) vs m) out
   | replayCalls : Step p mode (.live (.replayCalls tree order :: k) vs m)
       (.live (tree.replay (gather order vs).1 ++ k) (gather order vs).2 m)
   | convertBase : BaseConversion p i path k m vs t →
@@ -339,6 +342,10 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
       xs.Perm tree.leaves.zipIdx →
       Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
         (.live (scheduledCalls tree xs ++ k) vs m)
+  | nestedOrder : mode = .all → callTree? (.binary i op a b) = some tree →
+      nestedChains p tree = some chains → Shuffled chains schedule →
+      CallPlan tree [] k vs m schedule out →
+      Step p mode (.live (.eval (.binary i op a b) :: k) vs m) out
   | rightFirst : mode = .all → reversible op = true →
       Step p mode (.live (.eval (.binary i op a b) :: k) vs m)
         (.live (.eval b :: .eval a :: .binary i op true :: k) vs m)

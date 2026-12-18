@@ -28,6 +28,10 @@ def main():
     tiny = "examples/return.cpp"
     args = "examples/argument_order.cpp"
     report(args, {1, 10})
+    nested = "examples/nested_calls.cpp"
+    report(nested, {27, 30, 54})
+    report(nested, {27, 30, 54}, "--arity", "3")
+    report(nested, {27}, "--arity", "2", cutoff="arity")
     report("examples/whole_array_equality.cpp", {0, 1})
     report("examples/replacement.cpp", {42})
     report("examples/class_exception.cpp", {42})
@@ -49,6 +53,23 @@ def main():
 
     with tempfile.TemporaryDirectory() as directory:
         src = Path(directory) / "search.cpp"
+        # Two parameters of the same function must be initialized as whole units.
+        defs = (ROOT / nested).read_text().split("int main")[0]
+        src.write_text(defs + "int pair(int x,int y){return x+y;}"
+                       "int main(){int i=0;pair(f(g(i)),h(i));return i;}")
+        report(src, {27, 54}, "--arity", "2")
+        src.write_text(defs + "int main(){int i=0;(f(g(i)),h(i));return i;}")
+        report(src, {27})
+        # A throw discards the pending parent and the rest of the schedule.
+        src.write_text("int& g(int& i){i=1;return i;} int f(int& i){i=2;return 0;}"
+                       "int h(int& i){throw i;}"
+                       "int main(){int i=0;try{return f(g(i))+h(i);}catch(int n){return n;}}")
+        report(src, {0, 1, 2})
+        # A saved value, unlike a returned reference, keeps its snapshot.
+        src.write_text("int g(int& i){return ++i;} int f(int x){return x;}"
+                       "int h(int& i){i=5;return 0;}"
+                       "int main(){int i=0;return f(g(i))+h(i);}")
+        report(src, {1, 6})
         cls = "struct C{int n;C(int a,int b):n(a*10+b){}};"
         src.write_text(cls + "int main(){int i=0;C c(i++,i++);return c.n;}")
         report(src, {1, 10})

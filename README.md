@@ -90,7 +90,16 @@ $ .lake/build/bin/theseus --all examples/whole_array_equality.cpp
 complete
 ok 0
 ok 1
+$ .lake/build/bin/theseus --all examples/nested_calls.cpp
+complete
+ok 27
+ok 54
+ok 30
 ```
+
+In [the last example](examples/nested_calls.cpp), `g` must finish before
+`f` in `f(g(i)) + h(i)`. The result 30 records `h` running between them.
+Three call stages count toward the arity limit.
 
 A complete report (exit 0) lists each distinct result, including any
 `ub`, `terminate` or `unsupported` reached by the core. Look at every line
@@ -102,7 +111,7 @@ observations reached so far. An absent result then proves nothing.
 | --- | ---: | --- |
 | `--fuel N` | 100000 | Transitions per path. A final state at exactly this depth counts. |
 | `--nodes N` | 500000 | States visited across the search, including initial and final states |
-| `--arity N` | 6 | Movable arguments or call leaves in a permutation. The CLI accepts 0 through 7. |
+| `--arity N` | 6 | Movable arguments or stages across call chains. The CLI accepts 0 through 7. |
 
 The last two options require `--all`. A call beyond the arity limit
 keeps its fixed schedule and marks the search incomplete. `--trace`

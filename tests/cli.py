@@ -17,7 +17,7 @@ EXAMPLES = {
     "local_identity": 42, "self_reference": 42, "retained_address": 42, "replacement": 42,
     "floating": 42, "specialization": 42, "constant": 42, "interleaving": 230,
     "standard_array": 42, "publication": 42,
-    "whole_array_equality": 0, "argument_order": 1, "heap_object": 41, "defaults": 42, "member_addresses": 42,
+    "whole_array_equality": 0, "argument_order": 1, "nested_calls": 27, "heap_object": 41, "defaults": 42, "member_addresses": 42,
 }
 
 

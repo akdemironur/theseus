@@ -1797,3 +1797,32 @@ fn exception_copy_requirement() {
         "accepted a deleted hypothetical copy in {accepted:?}"
     );
 }
+
+#[path = "differential/nested_calls.rs"]
+mod nested_calls;
+
+checked_inputs!(
+    nested_call_domain,
+    nested_call_inputs,
+    nested_call_generator,
+    nested_calls::SHAPES,
+    "nested call"
+);
+
+#[test]
+fn nested_call_orders() {
+    let runner = Runner::new();
+    runner.compare_all(
+        "one child and a sibling",
+        include_str!("../../examples/nested_calls.cpp"),
+        &[27, 30, 54],
+    );
+    runner.report(check(
+        &config("nested_call_orders", 64),
+        nested_call_inputs(),
+        |(kind, a, k, pointer)| {
+            let (source, results) = nested_calls::nested_calls(kind, a, k, pointer);
+            runner.compare_all(&format!("nested call {kind}"), &source, &results);
+        },
+    ));
+}

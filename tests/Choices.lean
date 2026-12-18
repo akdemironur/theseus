@@ -134,3 +134,38 @@ private def search (s : State) (nodes fuel arity : Nat) :=
 -- The arity check must precede building permutations of a large list.
 #guard !(successors program 6
   (.live [.eval (.call intInfo "wide" (List.replicate 100 post))] [] mem)).2
+
+-- Duplicate expressions in different slots remain distinct occurrences.
+#guard shuffles ([] : List (List Nat)) == [[]]
+#guard shuffles [[1], [], [1]] == [[1, 1], [1, 1]]
+#guard shuffles [[1, 2], [3]] == [[1, 2, 3], [1, 3, 2], [3, 1, 2]]
+#guard (shuffles [[1, 2], [3, 4]]).length == 6
+#guard (shuffles [[1, 2], [3], [4]]).length == 12
+
+private def inner := Expr.call refInfo "g" [.var refInfo "i"]
+private def outer := Expr.call intInfo "f" [inner]
+private def nestedTree := CallTree.fork intInfo "+" (.leaf outer) (.leaf (mark 3))
+private def nestedBefore := State.live [.eval (sum outer (mark 3))] [] mem
+private def plan : List CallStage := [.start 0 inner, .start 1 (mark 3), .parent 0 intInfo "f"]
+
+example : Step program .all nestedBefore
+    (.live [.eval inner, .saveCall nestedTree 0 plan.tail []] [] mem) :=
+  Step.nestedOrder (tree := nestedTree) (chains := callChains program nestedTree)
+    (schedule := plan) rfl rfl rfl
+    (.cons (.cons .nil (.left .nil)) (.left (.right (.left .nil)))) .start
+
+example (v w : Value) : Step program .fixed
+    (.live [.saveCall nestedTree 1 [.parent 0 intInfo "f"] [(0, v)]] [w] mem)
+    (.live [.invoke intInfo "f" [0], .saveCall nestedTree 0 [] [(1, w), (0, v)]] [v] mem) :=
+  .saveCall (.result (.parent rfl))
+
+example : Step program .fixed (.live [.saveCall nestedTree 0 [] []] [] mem)
+    (invalid "missing call result") := .saveCall .empty
+
+#guard choiceArity program nestedBefore == 3
+#guard !(successors program 2 nestedBefore).2
+#guard (successors program 3 nestedBefore).1.length == 6
+#guard (callChain program 0 (.specialization intInfo "f" [inner]) []).length == 2
+#guard (callChain program 0 (.call intInfo "virtual:f" [inner]) []).length == 1
+#guard (callChain program 0 (.call intInfo "f" [.cast intInfo "LValueToRValue" inner]) []).length == 1
+#guard (callChain program 0 (.call intInfo "pair" [inner, inner]) []).length == 1

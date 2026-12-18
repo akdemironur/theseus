@@ -563,4 +563,26 @@ set_option maxRecDepth 16384 in
 theorem exceptionReturn42 : OutcomeOf exceptionReturn (.normal 42) :=
   initial_sound (fuel := 144) (by decide +kernel)
 
+/-- The result of g is an alias. The independent h may write through it
+    before f reads it. In the reverse order g increments the value of h. -/
+def nestedCalls : Program :=
+  let g : Func := ⟨"g", [⟨"a", .int, true⟩], .int, .block [
+    .eval (.unary locInfo "++" false (var "a")), .ret (some (var "a"))], false⟩
+  let f : Func := ⟨"f", [⟨"b", .int, true⟩], .int, .ret (some (read "b")), false⟩
+  let h : Func := ⟨"h", [⟨"c", .int, true⟩], .int, .block [
+    .eval (.binary locInfo "=" (var "c") (literal 5)), .ret (some (literal 0))], false⟩
+  let lhs := Expr.call intInfo "f" [.call locInfo "g" [var "i"]]
+  let rhs := Expr.call intInfo "h" [var "i"]
+  let p := programWith [.decl ⟨"i", .int, false⟩ (literal 0), .ret (some (add lhs rhs))]
+  { p with funcs := g :: f :: h :: p.funcs }
+
+set_option maxRecDepth 32768 in
+theorem nestedCalls_iff (o : Outcome) :
+    OutcomeOf nestedCalls o ↔ o = .normal 1 ∨ o = .normal 5 ∨ o = .normal 6 := by
+  have hc : (explore nestedCalls 1024 128 3).complete = true := by decide +kernel
+  have hs : (explore nestedCalls 1024 128 3).outcomes =
+      [.normal 1, .normal 6, .normal 6, .normal 1, .normal 5, .normal 6] := by decide +kernel
+  rw [← explore_iff hc, hs]
+  simp [or_left_comm, or_comm]
+
 end Theseus.Examples

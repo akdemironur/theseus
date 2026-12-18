@@ -19,22 +19,29 @@ private def alternatives (p : Program) : State → List State
       [State.live (.eval b :: .eval a :: .binary i op true :: k) vs m] else []
     match callTree? (.binary i op a b) with
     | none => right
-    | some tree => right ++ (permutations tree.leaves.zipIdx).tail.map fun xs =>
-      .live (scheduledCalls tree xs ++ k) vs m
+    | some tree =>
+      let flat := (permutations tree.leaves.zipIdx).tail.map fun xs =>
+        State.live (scheduledCalls tree xs ++ k) vs m
+      let nested := match nestedChains p tree with
+        | none => []
+        | some chains => (shuffles chains).map (nextStage tree [] k vs m)
+      right ++ (flat ++ nested)
   | .live (.binary _ op _ :: k) (.ptr x :: .ptr y :: vs) m =>
     if (op == "==" || op == "!=") && m.unspecifiedEq x y then
       [.live k (boolean (op == "==") :: vs) m]
     else []
   | _ => []
 
-/-- Count only movable arguments. With zero or one entry no extra
+/-- Count movable arguments or call stages. With at most one entry no extra
     permutation can be suppressed, even if the user selected arity zero. -/
 def choiceArity (p : Program) : State → Nat
   | .live (.eval (.call _ f args) :: _) _ _ => args.length - (isMethod p f).toNat
   | .live (.eval (.construct _ f args) :: _) _ _ =>
     if f.startsWith "{}" then 0 else args.length
   | .live (.eval e@(.binary ..) :: _) _ _ =>
-    ((callTree? e).map (·.leaves.length)).getD 0
+    -- Count stages before enumerating. A deep chain can have just one
+    -- leaf but several positions for an independent call.
+    ((callTree? e).map fun tree => (callChains p tree).flatten.length).getD 0
   | _ => 0
 
 private def fixedNext (p : Program) (s : State) : List State :=
@@ -85,8 +92,14 @@ private theorem alternatives_sound (h : t ∈ alternatives p s) : Step p .all s 
         · obtain rfl := List.mem_singleton.mp hr
           exact .rightFirst rfl (by assumption)
         · contradiction
-      · obtain ⟨xs, hx, rfl⟩ := List.mem_map.mp hm
-        exact .interleave rfl ht (mem_permutations_iff.mp (List.mem_of_mem_tail hx))
+      · rcases List.mem_append.mp hm with hf | hn
+        · obtain ⟨xs, hx, rfl⟩ := List.mem_map.mp hf
+          exact .interleave rfl ht (mem_permutations_iff.mp (List.mem_of_mem_tail hx))
+        · split at hn
+          · contradiction
+          · rename_i chains hc
+            obtain ⟨schedule, hs, rfl⟩ := List.mem_map.mp hn
+            exact .nestedOrder rfl ht hc (mem_shuffles_iff.mp hs) (callPlan_iff.mpr rfl)
   · split at h
     · rename_i ok
       obtain rfl := List.mem_singleton.mp h
@@ -146,6 +159,11 @@ private theorem fixed_or_alternative (h : Step p .all s t) :
     rw [alternatives]
     simp only [hr, ite_true]
     split <;> simp
+  case nestedOrder ht hc hs plan =>
+    right
+    simp only [alternatives, ht, hc]
+    exact List.mem_append.mpr (.inr (List.mem_append.mpr (.inr (List.mem_map.mpr
+      ⟨_, mem_shuffles_iff.mpr hs, callPlan_iff.mp plan⟩))))
   case interleave ht hp =>
     have hx := mem_permutations_iff.mpr hp
     rw [permutations_eq_cons] at hx
@@ -153,7 +171,7 @@ private theorem fixed_or_alternative (h : Step p .all s t) :
     · exact .inl (.binary (plan_iff.mpr (tree_plan ht)))
     · right
       simp only [alternatives, ht]
-      exact List.mem_append.mpr (.inr (List.mem_map.mpr ⟨_, hm, rfl⟩))
+      exact List.mem_append.mpr (.inr (List.mem_append.mpr (.inl (List.mem_map.mpr ⟨_, hm, rfl⟩))))
   all_goals left; constructor! <;> assumption
 
 theorem successors_complete (p : Program) (arity : Nat) (s t : State)
