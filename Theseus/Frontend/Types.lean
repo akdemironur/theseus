@@ -39,6 +39,9 @@ structure ClassInfo where
   virtuals : List (String × String) := []
   signatures : List (String × String) := []
   virtualDtor : Bool := false
+  /-- Field declarations to check with the completed type index, only for
+      base-free candidates with a known accessible implicit copy. -/
+  exceptionFields : Option (List Json) := none
   deriving Inhabited
 
 def baseId (name : String) (isVirtual : Bool) : String :=
@@ -100,6 +103,18 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
     if matching.any (·.2 != result) then s.reject m "covariant virtual return"
     c := { c with virtuals := (key, str m "mangledName") :: c.virtuals,
                   signatures := ((key, result) :: c.signatures).eraseDups }
+  -- N4861 [except.throw]/5 also requires a hypothetical lvalue copy.
+  -- Clang can accept a prvalue throw with a private or deleted copy.
+  -- JSON "simple" is CXXRecordDecl::hasSimpleCopyConstructor. Requiring
+  -- an implicit trivial const copy avoids inferring access or explicitness.
+  let data := field r "definitionData"
+  let copy := field data "copyCtor"
+  if c.direct.isEmpty && c.virtualBases.isEmpty && flag copy "simple" &&
+      flag copy "hasConstParam" && flag copy "trivial" && !flag copy "userDeclared" &&
+      !flag copy "defaultedIsDeleted" && !flag copy "needsOverloadResolution" &&
+      !flag (field data "moveCtor") "userDeclared" && !flag (field data "moveAssign") "userDeclared" then
+    let fields := (children r).filter (fun f => kind f == "FieldDecl")
+    c := { c with exceptionFields := some fields }
   return c
 
 /-- A value-initialization may omit the generated constructor body. Keep the
@@ -320,6 +335,16 @@ def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
   let (name, isRef) := splitReference (qual j)
   let ty ← readTy s idx j 32 name
   return ⟨str j "id", ty, isRef⟩
+
+def checkExceptionClass (s : Source) (idx : Index) (j : Json) (name : String) : Check Unit := do
+  let some fields := (idx.classes.lookup name).bind (·.exceptionFields)
+    | s.reject j "expected a base-free exception class with a simple implicit trivial copy"
+  for f in fields do
+    let p ← binding s idx f
+    let scalar := match p.ty with
+      | .record .. | .array .. | .void => false
+      | _ => true
+    unless scalar && !p.isRef do s.reject j "exception class requires scalar or pointer fields"
 
 private def referredLocal : Nat → Json → Option Json
   | 0, _ => none

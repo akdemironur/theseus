@@ -950,3 +950,37 @@ private def withInt (check : Memory → Addr → Except Fault α) : Except Fault
   (← m.initScalar a (.num 7)).changeScalar "x" .reuse)
 
 end MemoryTests
+
+namespace MemoryTests
+
+-- A completed prvalue has one destruction obligation. Transferring it
+-- must not detach another object in the same full-expression.
+#guard expect true (fixture fun m obj _ => do
+  let m := m.onExit "E" obj
+  let (m, other) ← m.record []
+  let m := m.onExit "G" other
+  let some t := m.completed? obj | throw (.unsupported "missing completed prvalue")
+  let moved := m.transfer t .exception
+  let field ← m.member obj "own"
+  let ptr ← m.address obj
+  return t.dtor == "E" && moved.actions == [("G", other)] &&
+    (moved.completed? obj).isNone && (← moved.leave.address obj) == ptr &&
+    (← moved.leave.load field) == .num 9 && ub (moved.leave.address other) &&
+    ub (moved.leave.free false ptr) && ub ((moved.leave.finishDestruction obj).load field))
+#guard expect true (fixture fun m obj _ => do
+  let m := m.onExit "" obj
+  let some t := m.completed? obj | throw (.unsupported "missing completed prvalue")
+  let moved := m.transfer t .exception
+  let .loc a := obj | throw (.unsupported "expected location")
+  return moved.actions.isEmpty && (moved.blocks[a.block]?.join.bind (·.destructor)) == some "" &&
+    (moved.completed? obj).isNone && moved.leave.phaseAt a.block == some .live)
+#guard expect true (fixture fun m obj _ => pure (m.completed? obj).isNone)
+#guard expect true (fixture fun m obj _ => pure ((m.onExit "E" obj).enter.completed? obj).isNone)
+#guard expect true (fixture fun m obj _ => do
+  let during ← (m.onExit "E" obj).beginDestruction obj
+  return (during.completed? obj).isNone)
+#guard expect true (fixture fun m obj _ => do
+  let m := m.onExit "E" obj
+  return (m.completed? (← m.member obj "own")).isNone && (m.completed? (← m.address obj)).isNone)
+
+end MemoryTests

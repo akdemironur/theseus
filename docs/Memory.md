@@ -386,6 +386,24 @@ through the alias. The machine retires this storage after the last handler
 exits without rethrowing. User code cannot release it with `delete`. The
 model excludes `std::exception_ptr` and cross-thread propagation.
 
+For a [class prvalue](../examples/class_exception.cpp) the constructed
+result is the exception object. `Completed` requires its own live,
+complete block in the current scope and a registered destructor.
+`transfer` detaches that block and exit action, leaves the other
+temporaries in place and records the destructor on the exceptional
+owner. The constructor's [saved pointer](../tests/exception_matching.cpp)
+still designates the object observed in the handler. Ordinary scalar
+`new` of a record uses the same operation with dynamic ownership.
+
+An active outer handler or pending propagation of the same object
+keeps it alive. The last handler schedules its destructor after leaving
+the handler scope. The marker has already gone, so a [bare rethrow
+from that destructor](../tests/exception_dtor_rethrow.cpp) can see the
+next outer handler. An empty destructor name still runs field cleanup.
+A fresh throw of the same type creates a different object. Unwinding
+then cleans up the older exception before activating the new handler
+unless another active handler still holds it.
+
 ## How does a wide integer preserve a pointer?
 
 N4861 [`[expr.reinterpret.cast]`](https://timsong-cpp.github.io/cppwp/n4861/expr.reinterpret.cast)
@@ -402,8 +420,8 @@ qualification.
 
 ## Local checks
 
-Run `lake build Theseus.Memory` and `lake env lean tests/memory.lean`.
-The latter checks 179 concrete cases. The full axiom audit in
+Run `lake build Theseus.Replacement` and `lake env lean tests/memory.lean`.
+The latter checks 199 concrete cases. The full axiom audit in
 [`tests/Audit.lean`](../tests/Audit.lean) includes the following results.
 
 | Theorem | Guarantee |
@@ -413,6 +431,8 @@ The latter checks 179 concrete cases. The full axiom audit in
 | `Memory.initScalar_spec` | A determinate initializer changes one reserved cell to live, preserves its address and all other blocks, and cannot repeat. |
 | `Memory.registration_spec` | A constructing class becomes live in its original slot, at the head of the cleanup sequence. |
 | `Memory.beginDestruction_spec` | A successful destructor entry requires a live object, preserves its storage and rejects re-entry. |
+| `completed_iff`, `transfer_spec` | A completed result has a scoped cleanup. Transfer removes that registration and preserves every other block. |
+| `exception_transfer`, `outer_handler_retains`, `last_handler_cleanup` | Transfer preserves the live phase and destructor. The last handler schedules that destructor. |
 | `intSlot_iff`, `scalarTransition_iff` | Slot recognition and both executable lifetime operations agree with their independent rules, including refusals. |
 | `changeScalar_spec`, `changeScalar_gap` | The slot remains allocated. Its old payload is cleared and access is forbidden until initialization. |
 | `transparent_replacement`, `generation_succ`, `no_revival` | A literal initializes the next generation at the same address. Bindings and other slots are preserved. A released slot cannot be reused. |

@@ -10,7 +10,7 @@ CLI = os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")
 EXAMPLES = {
     "return": 42, "value": 81, "reference": 82, "integers": 42, "loops": 17,
     "heap": 15, "roundtrip": 42, "temporary": 42, "raii": 42,
-    "members": 42, "record_array": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
+    "members": 42, "record_array": 42, "class_exception": 42, "unwind": 42, "inheritance": 42, "dispatch": 42,
     "member_array": 42, "member_array_cleanup": 42, "large_array_copy": 42,
     "zero_init": 42, "matrix": 42, "matrix_cleanup": 42,
     "local_matrix": 42, "heap_matrix": 42, "late_write": 42, "array_progress": 42,
@@ -130,6 +130,18 @@ def main():
     # Only the base completes, so only its destructor adds to the counter.
     assert base.stderr.count("rule register\n") == 1
     assert base.stderr.count("rule catchException\n") == 1
+    # The rethrow crosses its own marker, so only two of the three
+    # catches execute the exit instruction. The exception is built once.
+    ticket = check("examples/class_exception.cpp", 0, "ok 42", "--trace")
+    assert ticket.stderr.count("rule throwValue\n") == 1
+    assert ticket.stderr.count("rule rethrow\n") == 2
+    assert ticket.stderr.count("rule catchException\n") == 3
+    assert ticket.stderr.count("rule endCatch\n") == 2
+    check("tests/exception_matching.cpp", 0, "ok 42")
+    check("tests/exception_return.cpp", 0, "ok 42")
+    check("tests/exception_dtor_rethrow.cpp", 0, "ok 42")
+    check("tests/exception_choice.cpp", 0, "ok 1")
+    check("tests/exception_copy.cpp", 2, "simple implicit trivial copy")
     check("tests/retained_base.cpp", 0, "ok 42")
     check("tests/retained_heap.cpp", 0, "ok 42")
     check("tests/retained_intermediate.cpp", 3, "outside its lifetime")
@@ -521,7 +533,7 @@ def main():
                 check(path, status, message, "--fuel", "2000")
             except AssertionError as exc:
                 raise AssertionError(source) from exc
-    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 61 saved regressions, 6 trace/fuel checks "
+    print(f"CLI passed {len(EXAMPLES)} single-file examples, 1 module example, 66 saved regressions, 7 trace/fuel checks "
           f"and {len(samples)} other probes")
 
 

@@ -1008,6 +1008,18 @@ fn dispatch_diagnostics() {
 fn termination() {
     let cases = [
         ("int main() { throw 1; }", "no matching handler"),
+        (
+            "struct E{}; int main() { throw E{}; }",
+            "no matching handler",
+        ),
+        (
+            "struct E { ~E() { throw 2; } }; int main() { try { throw E{}; } catch (...) {} }",
+            "exception escaped a non-throwing function",
+        ),
+        (
+            "struct E { ~E() noexcept(false) { throw 2; } }; int main() { try { try { throw E{}; } catch (...) { throw 1; } } catch (int) {} }",
+            "exception escaped cleanup during unwinding",
+        ),
         ("int main() { throw; }", "rethrow without an active handler"),
         (
             "void fail() noexcept { throw 1; } int main() { try { fail(); } catch (...) { return 1; } }",
@@ -1658,4 +1670,130 @@ program_property!(
 #[test]
 fn placement_diagnostics() {
     check_ub_sources(placement::invalid());
+}
+
+#[path = "differential/class_exceptions.rs"]
+mod class_exceptions;
+
+checked_inputs!(
+    class_exception_domain,
+    class_exception_inputs,
+    class_exception_generator,
+    class_exceptions::SHAPES,
+    "class exception"
+);
+
+#[test]
+fn class_exception_lifetimes() {
+    let runner = Runner::new();
+    for (label, source) in [
+        (
+            "nested class rethrow",
+            include_str!("../../examples/class_exception.cpp"),
+        ),
+        (
+            "identity at constructor entry",
+            include_str!("../../tests/exception_matching.cpp"),
+        ),
+        (
+            "interrupt return",
+            include_str!("../../tests/exception_return.cpp"),
+        ),
+        (
+            "reactivate outer exception",
+            include_str!("../../tests/exception_dtor_rethrow.cpp"),
+        ),
+    ] {
+        runner.compare_all(label, source, &[42]);
+    }
+    runner.compare_all(
+        "first throwing call",
+        include_str!("../../tests/exception_choice.cpp"),
+        &[1, 2],
+    );
+    runner.report(check(
+        &config("class_exception_lifetimes", 64),
+        class_exception_inputs(),
+        |(kind, a, k, flag)| {
+            let (source, result) = class_exceptions::class_exceptions(kind, a, k, flag);
+            runner.compare_all(&format!("class exception {kind}"), &source, &[result]);
+        },
+    ));
+}
+
+#[test]
+fn class_exception_diagnostics() {
+    let cases = [
+        (
+            "E* p=nullptr; try { throw E{1}; } catch(E& x) { p=&x; } return p->n;",
+            "outside its lifetime",
+        ),
+        (
+            "int* p=nullptr; try { throw E{1}; } catch(E& x) { p=&x.n; } *p=1;",
+            "outside its lifetime",
+        ),
+        (
+            "int* p=nullptr; try { try { throw E{1}; } catch(E& x) { p=&x.n; throw; } } catch(...) {} return *p;",
+            "outside its lifetime",
+        ),
+        (
+            "try { throw E{1}; } catch(E& x) { delete &x; }",
+            "mismatched or invalid delete",
+        ),
+    ];
+    check_ub_sources(
+        cases
+            .into_iter()
+            .map(|(body, diagnostic)| {
+                (
+                    format!("struct E {{ int n; }}; int main() {{ {body} }}"),
+                    diagnostic,
+                )
+            })
+            .collect(),
+    );
+}
+
+// N4861 [except.throw]/5. Syntax only, with the same source in both
+// frontends. Report all accepting configurations even if the first fails.
+#[test]
+#[ignore = "strict hypothetical exception copy check, see D35"]
+fn exception_copy_requirement() {
+    let runner = Runner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("exception_copy.cpp");
+    fs::write(&src, include_str!("../../tests/exception_copy.cpp")).unwrap();
+    let lean = runner.interpret(&src);
+    assert_eq!(lean.status.code(), Some(2), "{lean:?}");
+    let mut accepted = Vec::new();
+    for compiler in [&runner.gcc, &runner.clang] {
+        for opt in ["-O0", "-O2"] {
+            let result = invoke(
+                timed(compiler)
+                    .args([
+                        "-std=c++20",
+                        "-pedantic-errors",
+                        "-ffp-contract=off",
+                        opt,
+                        "-fsyntax-only",
+                    ])
+                    .arg(&src),
+            );
+            if result.status.success() {
+                accepted.push(format!("{compiler} {opt}"));
+            } else {
+                let diagnostic = String::from_utf8_lossy(&result.stderr);
+                assert!(
+                    result.status.code() == Some(1)
+                        && diagnostic.contains("exception_copy.cpp:")
+                        && diagnostic.contains("deleted"),
+                    "{compiler} {result:?}"
+                );
+            }
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "accepted a deleted hypothetical copy in {accepted:?}"
+    );
 }

@@ -524,4 +524,43 @@ theorem endedAlias : OutcomeOf (replacedInt false)
     (.fault (.ub "example: object outside its lifetime")) :=
   initial_sound (fuel := 64) (by decide +kernel)
 
+/-- Change a field through the first handler. Rethrowing into an outer
+    reference handler must expose the same live exception object. -/
+def classRethrow : Program :=
+  let e := objInfo "E"
+  let unit := {intInfo with ty := Ty.void}
+  let field := fun id => Expr.member locInfo (.var {e with cat := .lvalue} id) "n"
+  let readField := fun id => Expr.cast intInfo "LValueToRValue" (field id)
+  let make := Expr.construct e "{}@aggregate" [literal 41]
+  let inner := Stmt.attempt (.block [.eval (.cleanup unit (.raise unit (some make)))])
+    [(some ⟨"x", e.ty, true⟩, .block [
+      .eval (.binary locInfo "=" (field "x") (add (readField "x") (literal 1))),
+      .eval (.raise unit none)])]
+  programWith [.attempt (.block [inner])
+    [(some ⟨"y", e.ty, true⟩, .block [.ret (some (readField "y"))])]]
+    [{name := "E", fields := [⟨"n", .int, false⟩]}]
+
+set_option maxRecDepth 16384 in
+theorem classRethrow42 : OutcomeOf classRethrow (.normal 42) :=
+  initial_sound (fuel := 144) (by decide +kernel)
+
+/-- A destructor throwing on normal handler exit can still reach the
+    surrounding handler and cancel the original return. -/
+def exceptionReturn : Program :=
+  let e := objInfo "E"
+  let unit := {intInfo with ty := Ty.void}
+  let make := Expr.construct e "{}@aggregate" []
+  let inner := Stmt.attempt (.block [.eval (.cleanup unit (.raise unit (some make)))])
+    [(none, .block [.ret (some (literal 1))])]
+  let p := programWith [.attempt (.block [inner])
+    [(some ⟨"n", .int, false⟩, .block [.ret (some (read "n"))])]]
+    [{name := "E", fields := [], dtor := some "~E"}]
+  let dtor : Func := ⟨"~E", [⟨"this", .ptr e.ty, false⟩], .void,
+    .block [.eval (.raise unit (some (literal 42)))], false⟩
+  { p with funcs := dtor :: p.funcs }
+
+set_option maxRecDepth 16384 in
+theorem exceptionReturn42 : OutcomeOf exceptionReturn (.normal 42) :=
+  initial_sound (fuel := 144) (by decide +kernel)
+
 end Theseus.Examples

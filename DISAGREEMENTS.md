@@ -1200,3 +1200,36 @@ adjacent siblings. Their target layout still determines the result.
 [CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html) raises a
 wording question about subobject addresses at complete-object boundaries.
 The generator avoids relying on a proposed resolution of that issue.
+
+## D35 · The hypothetical copy of a class exception
+
+The [syntax-only reduction](tests/exception_copy.cpp) came from checking
+the frontend boundary by hand after `1273eda`. There is no random seed.
+
+```cpp
+struct E { E() = default; E(const E&) = delete; };
+int main() { throw E{}; }
+```
+
+GCC 15.2.0 and Clang 22.1.2 accepted this at both `-O0` and `-O2` with
+`-std=c++20 -pedantic-errors -ffp-contract=off -fsyntax-only`.
+Neither compiler issued a diagnostic. No binary was run. The Clang AST
+contains a direct prvalue construction. No runtime copy is required by
+[[dcl.init]/17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1).
+
+There is also a static requirement in N4861
+[[except.throw]/5](https://timsong-cpp.github.io/cppwp/n4861/except.throw#5).
+A hypothetical copy from an lvalue would select the deleted constructor.
+[CWG 2775](https://cplusplus.github.io/CWG/issues/2775.html) discusses
+ambiguity about the object in that wording and records a March 2024
+resolution specifying a const lvalue and an unrelated context. The
+example also fails that test. The compiler acceptance is a potential
+conformance discrepancy. Theseus uses the N4861 requirement, admits
+a sufficient subset of classes with an implicit copy and reports
+`unsupported` here. This is a conservative translation decision. A
+general proof of overload resolution and access control is outside the
+model. The syntax-only check remains separate from the defined programs.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exception_copy_requirement --ignored --nocapture
+```

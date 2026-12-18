@@ -90,8 +90,15 @@ private def catchParam (s : Source) (idx : Index) (handler decl : Json) :
   unless kind decl == "VarDecl" do s.reject handler "invalid catch parameter"
   checkAttributes s decl
   let p ← binding s idx decl
-  unless p.ty == .int && !(qual decl).endsWith "&&" do
-    s.reject decl "expected an int or int& catch parameter"
+  match p.ty with
+  | .record name =>
+    unless p.isRef && [name ++ " &", "const " ++ name ++ " &"].contains (qual decl) &&
+        (children decl).isEmpty do
+      s.reject decl "expected an exact class lvalue reference handler"
+    checkExceptionClass s idx decl name
+  | _ =>
+    unless p.ty == .int && !(qual decl).endsWith "&&" do
+      s.reject decl "expected an int or int& catch parameter"
   -- Even catch(int) has a declaration identity in Clang's dump.
   let id := if p.id.isEmpty then "catch." ++ str handler "id" else p.id
   return some {p with id}

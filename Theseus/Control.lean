@@ -177,7 +177,7 @@ def uninitialized (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) : 
 def unwind (j : Jump) : Code → Code
   | [] => []
   | .leave :: k => .leave :: .jump j :: k
-  | .endCatch e :: k => .endCatch e :: unwind j k
+  | .endCatch e :: k => .endCatch e :: .jump j :: k
   | .rangeNext i x body arr index n :: k =>
     match j with
     | .ret => unwind j k

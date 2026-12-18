@@ -218,7 +218,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | raise : Step p mode (.live (.eval (.raise i (some e)) :: k) vs m)
       (.live (.eval e :: .throwValue i e.info.ty :: k) vs m)
   | rethrow : Step p mode (.live (.eval (.raise i none) :: k) vs m) (rethrow k vs m)
-  | throwValue : Step p mode (.live (.throwValue i ty :: k) vs m) (throwException i ty k vs m)
+  | throwValue : ThrowValue i k m ty vs out →
+      Step p mode (.live (.throwValue i ty :: k) vs m) out
   | unwindCleanup : nextUnwind ex k = .cleanup code rest →
       Step p mode (.live (.propagate ex :: k) vs m) (.live (code ++ .propagate ex :: rest) vs m)
   | catchException : nextUnwind ex k = .handle x body rest saved →
@@ -226,7 +227,8 @@ inductive Step (p : Program) (mode : Policy) : State → State → Prop where
   | terminate : nextUnwind ex k = .stop reason →
       Step p mode (.live (.propagate ex :: k) vs m) (.final (.terminated reason))
   | handler : Step p mode (.live (.handler hs saved :: k) vs m) (.live k vs m)
-  | endCatch : Step p mode (.live (.endCatch ex :: k) vs m) (.live k vs (releaseException ex k m))
+  | endCatch : HandlerExit ex k vs m out →
+      Step p mode (.live (.endCatch ex :: k) vs m) out
   | barrier : Step p mode (.live (.barrier :: k) vs m) (.live k vs m)
   | push : Step p mode (.live (.push v :: k) vs m) (.live k (v :: vs) m)
   | drop : Step p mode (.live (.drop :: k) vs m) (.live k vs.tail m)

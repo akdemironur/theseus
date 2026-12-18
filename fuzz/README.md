@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 27 tests covering 29 named generators. Each
+The first Rust command runs 28 tests covering 30 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 29 macro-generated tests used by
+`check_shrinker`. The second runs the 30 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -56,12 +56,12 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Properties and limits
 
-A clean default run checks 1,640 generated programs and 21 fixed cases,
-for 1,661 defined cases and 6,644 native executions. It also checks 115 separate
-undefined-behavior diagnostics, five termination outcomes and six translation
+A clean default run checks 1,704 generated programs and 26 fixed cases,
+for 1,730 defined cases and 6,920 native executions. It also checks 119 separate
+undefined-behavior diagnostics, eight termination outcomes and six translation
 errors. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 95 ordinary Rust
-tests and 40 ignored tests, including the 29 macro checks above.
+and the explicitly invoked compiler reproductions. There are 98 ordinary Rust
+tests and 42 ignored tests, including the 30 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -105,7 +105,9 @@ tests and 40 ignored tests, including the 29 macro checks above.
 | `partial_construction` | 64 | Unwinding partially built members and arrays, handler selection, nested catches, exception identity and rethrow |
 | `throwing_destructors` | 8 | A destructor throws during a return or break, reaching the handler around that jump |
 | `exception_diagnostics` | 3 fixed | Lean-only reads through pointers to an unwound local, an expired exception object and a destroyed member |
-| `termination` | 5 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
+| `class_exception_lifetimes` | 64 + 5 fixed | Exact outcomes of direct throws, constructor failure, reference catches, rethrows, handler jumps and exception destructors |
+| `class_exception_diagnostics` | 4 fixed | Lean-only expired exception and field aliases, including rethrow, and invalid deletion |
+| `termination` | 8 fixed | Lean-only checks for uncaught throw, invalid rethrow, non-throwing function and destructor, and a second throw during cleanup |
 | `base_conversions` | 64 | Pointer and reference conversions, repeated and shared bases, initializer order, unwinding, copying and moving |
 | `base_diagnostics` | 3 fixed | Lean-only checks for expired base objects and deletion through a nonvirtual base |
 | `scalar_replacement` | 64 | Direct and repeated placement, explicit pseudo-destruction, aliases, shadowing and empty initializers |
@@ -346,16 +348,27 @@ answer in the first group. An extra alternative would fail the second.
 The boundary cases discussed in [CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html)
 are excluded from this oracle.
 
-Run just the five properties that exercise exact sets with
+The [class exception generator](tests/differential/class_exceptions.rs)
+uses simple aggregate or constructor results with no bases. Destructors
+update a small integer log with different weights so reversing two
+cleanups changes the result. Other shapes check a saved `this`, nested
+handlers, failure before or during construction and replacement by a new
+exception of the same type. The five fixed cases include two throwing
+calls, for which the allowed set is exactly 1 and 2. The separate
+`exception_copy_requirement` test invokes both compilers in syntax-only
+mode for [D35](../DISAGREEMENTS.md#d35--the-hypothetical-copy-of-a-class-exception).
+
+Run just the six properties that exercise exact sets with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact argument_order combinations call_schedules publication whole_array_comparisons class_exception_lifetimes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
-the default seed and an empty regression directory, the five properties
+the default seed and an empty regression directory, the six properties
 check 8 argument orders, 5 one-past comparisons, 1 four-call case,
-8 publication cases and 64 whole-array comparisons. These 86 searches reuse the defined sources above.
+8 publication cases, 64 whole-array comparisons and 69 class exception
+programs. These 155 searches reuse the defined sources above.
 
 ### Traces and coverage
 

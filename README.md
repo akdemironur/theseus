@@ -22,6 +22,7 @@ lake build
 .lake/build/bin/theseus examples/self_reference.cpp # ok 42
 .lake/build/bin/theseus examples/retained_address.cpp # ok 42
 .lake/build/bin/theseus examples/replacement.cpp  # ok 42
+.lake/build/bin/theseus examples/class_exception.cpp # ok 42
 .lake/build/bin/theseus examples/array_progress.cpp # ok 42
 .lake/build/bin/theseus examples/raii.cpp         # ok 42
 .lake/build/bin/theseus examples/members.cpp      # ok 42
@@ -62,7 +63,8 @@ Try [examples](examples/) for references, recursion, loops, conversions,
 pointers, [transparent scalar replacement](examples/replacement.cpp), classes, temporaries, copy and move constructors, RAII, record
 arrays, [local matrices](examples/local_matrix.cpp),
 [dynamic rows](examples/heap_matrix.cpp), [array-valued members](examples/member_array.cpp),
-[row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp), exceptions,
+[row pointers](examples/matrix.cpp), [cleanup across rows](examples/matrix_cleanup.cpp),
+[exception identity and rethrow](examples/class_exception.cpp),
 repeated and virtual bases, and virtual dispatch.
 The subset also includes [floating arithmetic](docs/Float.md), selected
 function template specializations, constant evaluation, fixed-size library
@@ -137,12 +139,14 @@ traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
 the allowed sets and the separate **strict compiler checks**. They cover
 GCC prefix increments, lifetime optimization and duplicate row cleanup,
 plus Clang module linkage and temporary destruction during initialization.
+[D35](DISAGREEMENTS.md#d35--the-hypothetical-copy-of-a-class-exception)
+compares syntax-only handling of a deleted copy constructor.
 For the recursive initialization property alone, the passing suite adds
 `-fno-lifetime-dse` to GCC at `-O2`. Both its generated strict campaign
-and a fixed reproducer keep the original flags. Run all eleven checks with
+and a fixed reproducer keep the original flags. Run all twelve checks with
 
 ```sh
-cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup --ignored --nocapture --test-threads=1
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- gcc_pr78734 gcc_zero_lifetime gcc_row_cleanup clang_module_linkage clang_inplace_cleanup clang_default_member_cleanup exception_copy_requirement --ignored --nocapture --test-threads=1
 ```
 
 [D26](DISAGREEMENTS.md#d26--clang-destroys-a-temporary-before-initializing-the-scalar)

@@ -658,6 +658,37 @@ private def languageCases : List (String × Int) := [
     "return y==1069547520u;}", 1),
   ("int main(){float a[2]{};double x{};return (!x)+(!a[0])+(!a[1]);}", 3)]
 
+private def aggregateException : IO Unit := do
+  let p ← IO.ofExcept (← read ("struct E{int n;};\nint main(){try{throw E{42};}" ++
+    "catch(int i){return i;}catch(const E& e){return e.n;}catch(...){return 1;}}"))
+  let [record] := p.records | throw (IO.userError "missing aggregate exception")
+  let [field] := record.fields | throw (IO.userError "missing exception field")
+  let [.attempt (.block [.eval (.cleanup _ (.raise i (some (.cast c "NoOp"
+          (.construct t "{}@aggregate" [.lit _ 42])))))])
+        [(some x, _), (some e, .block [.ret (some (.cast _ "LValueToRValue"
+          (.member _ (.var receiver id) member)))]), (none, _)]] ← body p
+    | throw (IO.userError "exception aggregate, cleanup boundary or handler order")
+  expect (i.ty == .void && i.atLoc.endsWith ":2:16" && t.ty == .record "E" &&
+    t.cat == .prvalue && c.ty == t.ty && c.cat == .prvalue) "wrong class throw type"
+  expect (x.ty == .int && !x.isRef && e.isRef && e.ty == t.ty && e.id == id &&
+    x.id != id && receiver.ty == e.ty && receiver.cat == .lvalue && member == field.id)
+    "lost handler reference or member identity"
+
+private def constructedException : IO Unit := do
+  let p ← IO.ofExcept (← read ("struct E{int n;E(int k):n(k){}~E(){}};" ++
+    "int main(){try{throw E(41);}catch(E& e){++e.n;throw;}}"))
+  let [record] := p.records | throw (IO.userError "missing constructed exception")
+  let some dtor := record.dtor | throw (IO.userError "missing exception destructor")
+  let [.attempt (.block [.eval (.cleanup _ (.raise _ (some (.cast c "CXXBindTemporaryExpr"
+          (.construct t ctor [.lit _ 41])))))])
+        [(some e, .block [.eval (.unary _ "++" false (.member _ (.var _ id) _)),
+                          .eval (.raise _ none)])]] ← body p
+    | throw (IO.userError "lost exception construction, reference mutation or bare rethrow")
+  expect (c.ty == .record "E" && c.ty == t.ty && c.cat == .prvalue && t.cat == .prvalue &&
+    e.ty == t.ty && e.isRef && id == e.id) "wrong class exception or rethrow binding"
+  expect (ctor != dtor && [ctor, dtor].all (fun name => p.funcs.any (·.name == name)))
+    "unresolved exception constructor or destructor"
+
 private def exceptionSpecs : IO Unit := do
   let p ← IO.ofExcept (← read ("struct L{~L() noexcept(false){throw 1;}};" ++
     "struct O{L l;~O() noexcept=default;}; int fail(){throw 1;}" ++
@@ -689,6 +720,39 @@ private def objects : IO Unit := do
     expect (msg.contains "indeterminate") msg
 
 private def failures := [
+  ("struct E{int n;};int main(){E e{7};try{\nthrow e;}catch(...){}}",
+    ":2:7: expected a directly constructed exception prvalue"),
+  ("struct E{int n;};int main(){E e{1};try{throw static_cast<E&&>(e);}catch(...){}}",
+    "directly constructed exception prvalue"),
+  ("struct E{int n;};int main(){E e{1};try{throw E{e};}catch(...){}}",
+    "directly constructed exception prvalue"),
+  ("struct E{int n;};int main(){try{throw E{1};}catch(E& e){throw e;}}",
+    "directly constructed exception prvalue"),
+  -- A prvalue can pass Clang's checks without satisfying the hypothetical
+  -- lvalue copy required by N4861 [except.throw]/5. Use catch-all here so
+  -- the throw itself must establish eligibility.
+  ("struct E{E(int){}E(const E&)=delete;};int main(){try{throw E(42);}catch(...){}}",
+    "simple implicit trivial copy"),
+  ("struct E{E(int){}private:E(const E&)=default;};int main(){try{throw E(42);}catch(...){}}",
+    "simple implicit trivial copy"),
+  ("struct E{E(int){}E(E&&)=default;};int main(){try{throw E(42);}catch(...){}}",
+    "simple implicit trivial copy"),
+  ("struct E{E(int){}explicit E(const E&)=default;};int main(){try{throw E(42);}catch(...){}}",
+    "simple implicit trivial copy"),
+  ("struct B{int n;};struct E:B{};int main(){try{throw E{{42}};}catch(B& e){return e.n;}}",
+    "base-free exception class"),
+  ("struct B{};struct E:virtual B{};int main(){try{throw E();}catch(...){}}",
+    "base-free exception class"),
+  ("struct E{int& n;};int main(){int x=42;try{throw E{x};}catch(...){}}",
+    "scalar or pointer fields"),
+  ("struct E{int a[2];};int main(){try{throw E{{1,2}};}catch(...){}}",
+    "scalar or pointer fields"),
+  ("struct F{int n;};struct E{F f;};int main(){try{throw E{{42}};}catch(...){}}",
+    "scalar or pointer fields"),
+  ("struct E{int n;};int main(){try{throw E{1};}catch(E e){return e.n;}}",
+    "exact class lvalue reference handler"),
+  ("struct B{};struct E:B{};int main(){try{throw 1;}catch(E&){}catch(...){}}",
+    "base-free exception class"),
   (placed "int x=3;new (&x) int(42);", "global ::new"),
   (placed "int* p=::new (std::nothrow) int(42);", "global ::new"),
   (placed "int x=3;::new (&x) const int(42);", "global ::new"),
@@ -799,6 +863,8 @@ def main : IO Unit := do
   floating
   placementPlans
   standardHeaders
+  aggregateException
+  constructedException
   exceptionSpecs
   temporaryBoundaries
   objects
@@ -808,4 +874,4 @@ def main : IO Unit := do
   let n := pointerQualifierCases.length + objectCases.length + extendedCases.length +
     baseCases.length + memberArrayCases.length + zeroCases.length + matrixCases.length +
     standaloneCases.length + localCases.length + indeterminateCases.length + beforeLifetimeCases.length + 1
-  IO.println s!"frontend: 22 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"
+  IO.println s!"frontend: 24 translation checks, 1 low-fuel check, 7 lifetime executions, {n} object and exception executions, {languageCases.length} template, constant and floating executions, 4 library executions, {failures.length} rejection checks passed"

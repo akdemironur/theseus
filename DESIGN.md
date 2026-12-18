@@ -404,9 +404,31 @@ and regressions check both propagation and isolation. See D18–D20 in
 
 ## What survives a throw?
 
-An exception object has independent storage. Typed handlers bind a copy or
-an alias. A bare rethrow propagates the original location. The last active
-handler releases it. The handler marker saves the operand stack, so a throw
+The question is when an exception acquires independent storage and which
+cleanup owns it. N4861 [[except.throw]/3–5](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3)
+requires copy-initialization, and [[dcl.init]/17.6.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init#17.6.1)
+makes the same-type prvalue initialize the result object directly.
+An integer receives a fresh allocation. A supported [class exception](examples/class_exception.cpp)
+uses the completed result, preserving `this`, the fields and their
+addresses. The same transfer primitive moves a completed scalar
+new-expression's class result to the heap. A failed constructor never
+registers the result and cannot transfer it.
+
+`ThrowValue` and `HandlerExit` are inductive relations with separate
+executable definitions. `throwValue_iff` and `handlerExit_iff` prove
+correspondence both ways. `held_iff` describes an outer handler or
+pending propagation with the same location. A bare rethrow keeps that
+identity. A different throw crossing a handler suspends propagation
+to clean up its old exception. The last handler runs the class destructor
+after the parameter scope exits. The old marker is absent from that
+destructor's continuation. A pending return, break or continue pauses
+there, leaving surrounding handlers available if the destructor throws.
+The [return example](tests/exception_return.cpp) and the kernel theorem
+`exceptionReturn42` exercise that case. The proof covers each transition
+and these examples. It does not establish global uniqueness of cleanup
+for every reachable ownership graph.
+
+The handler marker saves the operand stack, so a throw
 from an argument cannot leak already-evaluated operands into the handler.
 Pending construction markers unwind completed children without invoking the
 unfinished owner's destructor. Cleanup can execute user code and handle a

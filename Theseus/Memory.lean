@@ -884,22 +884,91 @@ def alloc (m : Memory) (isArray : Bool) (size : Nat) (vs : List Value)
   let (m', a) ← m.reserve (.dynamic isArray) size vs fill ty
   return (m', .ptr a)
 
-/-- Transfer a completed scalar new-expression's result before its enclosing
-    full-expression expires. Member identities and any escaped this pointers
-    are unchanged. An empty destructor name still denotes a record. -/
+/-- A class prvalue may supply the result object of a scalar new-expression
+    or a throw-expression. Transfer the completed object, including its
+    destruction obligation. Neither operation copies a record. -/
+structure ResultSlot where
+  addr : Addr
+  block : Block
+  scope : Scope
+  rest : List Scope
+  dtor : String
+
+def exitsAt (a : Addr) : String × Value → Bool
+  | (_, .loc b) => a == b
+  | _ => false
+
+structure Completed (m : Memory) (obj : Value) (t : ResultSlot) : Prop where
+  location : obj = .loc t.addr
+  scope : m.scopes = t.scope :: t.rest
+  block : m.blocks[t.addr.block]? = some (some t.block)
+  nonnull : t.addr.block ≠ 0
+  start : t.addr.index = 0
+  single : t.block.size = 1
+  whole : t.block.position = none
+  automatic : t.block.storage = .auto
+  live : t.block.phase = .live
+  owned : t.addr.block ∈ t.scope.owned
+  cleanup : (t.scope.exits.find? (exitsAt t.addr)).map Prod.fst = some t.dtor
+
+def completed? (m : Memory) (obj : Value) : Option ResultSlot := do
+  let .loc a := obj | none
+  let s :: rest := m.scopes | none
+  let some b ← m.blocks[a.block]? | none
+  if a.block ≠ 0 ∧ a.index = 0 ∧ b.size = 1 ∧ b.position = none ∧ b.storage = .auto ∧
+      b.phase = .live ∧ a.block ∈ s.owned then
+    let d ← (s.exits.find? (exitsAt a)).map Prod.fst
+    some ⟨a, b, s, rest, d⟩
+  else none
+
+theorem completed_iff : m.completed? obj = some t ↔ Completed m obj t := by
+  constructor
+  · intro h
+    cases obj <;> try contradiction
+    rename_i a
+    cases hs : m.scopes with
+    | nil => simp [completed?, hs] at h
+    | cons scope rest =>
+      rcases hb : m.blocks[a.block]? with _ | (_ | b) <;> simp [completed?, hs, hb] at h
+      obtain ⟨⟨nz, first, single, root, auto, live, owned⟩, h⟩ := h
+      cases hd : scope.exits.find? (exitsAt a) <;> simp [hd] at h
+      cases h
+      exact ⟨rfl, hs, hb, nz, first, single, root, auto, live, owned, by simp [hd]⟩
+  · cases t
+    rintro ⟨rfl, hs, hb, nz, first, single, root, auto, live, owned, hd⟩
+    simp only at hs hb nz first single root auto live owned hd
+    simp [completed?, hs, hb, nz, first, single, root, auto, live, owned, hd]
+
+def ResultSlot.detach (t : ResultSlot) : Scope :=
+  { t.scope with
+    owned := t.scope.owned.filter (· != t.addr.block)
+    exits := t.scope.exits.filter (!exitsAt t.addr ·) }
+
+def transfer (m : Memory) (t : ResultSlot) (dest : Storage) : Memory :=
+  { blocks := m.blocks.setIfInBounds t.addr.block
+      (some { t.block with storage := dest, destructor := some t.dtor })
+    scopes := t.detach :: t.rest }
+
+/-- Transfer changes just the storage authority and schedules exactly
+    the same destructor under its new owner. An empty name still calls
+    for subobject cleanup. -/
+theorem transfer_spec (h : Completed m obj t) (dest : Storage) :
+    let out := m.transfer t dest
+    out.blocks[t.addr.block]? =
+      some (some {t.block with storage := dest, destructor := some t.dtor}) ∧
+    out.blocks.size = m.blocks.size ∧ out.scopes = t.detach :: t.rest ∧
+    t.addr.block ∉ t.detach.owned ∧
+    (∀ e ∈ t.detach.exits, exitsAt t.addr e = false) ∧
+    ∀ j, j ≠ t.addr.block → out.blocks[j]? = m.blocks[j]? := by
+  have bound := (Array.getElem?_eq_some_iff.mp h.block).choose
+  refine ⟨by simp [transfer, bound], by simp [transfer], rfl,
+    by simp [ResultSlot.detach], ?_, fun _ hj => Array.getElem?_setIfInBounds_ne (Ne.symm hj)⟩
+  intro e he
+  simpa [ResultSlot.detach] using (List.mem_filter.mp he).2
+
 def toHeap (m : Memory) (obj : Value) : Except Fault (Memory × Value) := do
-  let .loc a := obj | throw (.unsupported "new requires a constructed object")
-  let b ← m.element a
-  let s :: rest := m.scopes | throw (.unsupported "no construction scope")
-  unless a.index == 0 && b.storage == .auto && s.owned.contains a.block do
-    throw (.unsupported "object outside construction scope")
-  let some (fn, _) := s.exits.find? (·.2 == obj)
-    | throw (.unsupported "construction has not completed")
-  let s' := { s with
-    owned := s.owned.erase a.block
-    exits := s.exits.filter (·.2 != obj) }
-  let heap := { b with storage := .dynamic false, destructor := some fn }
-  return ({ blocks := m.blocks.setIfInBounds a.block (some heap), scopes := s' :: rest }, .ptr a)
+  let some t := m.completed? obj | throw (.unsupported "new requires a completed object")
+  return (m.transfer t (.dynamic false), .ptr t.addr)
 
 private def deleteTarget (m : Memory) (isArray : Bool) (p : Value) :
     Except Fault (Option (Addr × Block)) := do

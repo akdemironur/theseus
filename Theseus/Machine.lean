@@ -108,7 +108,7 @@ def dispatch (p : Program) (cmd : Instr) (k : Code) (vs : Stack) (m : Memory) : 
     | .handle x body rest saved => ("catchException", catchException ex x body rest saved m)
     | .stop reason => ("terminate", .final (.terminated reason))
   | .handler .. => ("handler", .live k vs m)
-  | .endCatch ex => ("endCatch", .live k vs (releaseException ex k m))
+  | .endCatch ex => ("endCatch", releaseException ex k vs m)
   | .push v => ("push", .live k (v :: vs) m)
   | .drop => ("drop", .live k vs.tail m)
   | .bind i x => ("bind", declare i x k vs m)
@@ -415,6 +415,8 @@ private theorem dispatch_sound :
       cases xs with
       | cons => exact .arrayItem
       | nil => cases fill <;> constructor!
+  case throwValue => exact .throwValue (throwValue_iff.mpr rfl)
+  case endCatch => exact .endCatch (handlerExit_iff.mpr rfl)
   case endObject => exact .endObject (objectEnd_iff.mpr rfl)
   case baseCast => exact .convertBase (baseConversion_iff.mpr rfl)
   case initLocal => exact .initLocal (initialization_iff.mpr rfl)
@@ -441,6 +443,8 @@ theorem step_complete (h : Step p .fixed s t) : ∃ l, step p s = some (l, t) :=
   case decl hd => cases declaration_iff.mp hd; exact ⟨_, rfl⟩
   case place h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
   case endInt h => cases Memory.scalarTransition_iff.mp h; exact ⟨_, rfl⟩
+  case throwValue h => cases throwValue_iff.mp h; exact ⟨_, rfl⟩
+  case endCatch h => cases handlerExit_iff.mp h; exact ⟨_, rfl⟩
   case endObject hi => cases objectEnd_iff.mp hi; exact ⟨_, rfl⟩
   case convertBase hi => cases baseConversion_iff.mp hi; exact ⟨_, rfl⟩
   case initLocal hi => cases initialization_iff.mp hi; exact ⟨_, rfl⟩

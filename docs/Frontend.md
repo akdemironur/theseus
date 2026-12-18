@@ -259,10 +259,29 @@ and [[class.cdtor]](https://timsong-cpp.github.io/cppwp/n4861/class.cdtor).
 
 ## Which exception constructs reach the machine?
 
-A throw expression carries an `int` operand or no operand for rethrow.
+A throw expression carries an `int`, a supported class prvalue, or no
+operand for rethrow. A class operand must be a directly constructed
+`E(...)` or `E{...}`. The reader checks the original expression shape
+before removing parentheses, functional casts and temporary wrappers.
+Clang can insert an outer prvalue construction around `throw e` or a
+move from a named object. That shape and explicit copies such as `E(e)`
+are rejected.
+
+The class must have no bases, only supported non-reference scalar or
+pointer fields, and an implicit trivial copy constructor with a const
+parameter. The reader checks Clang's `definitionData`, including its
+`simple` flag. It rejects user-declared copies, user-declared move
+operations, deleted or unresolved candidates and missing evidence.
+This is a sufficient condition for the hypothetical lvalue copy in
+N4861 [[except.throw]/5](https://timsong-cpp.github.io/cppwp/n4861/except.throw#5)
+within this subset. [D35](../DISAGREEMENTS.md#d35--the-hypothetical-copy-of-a-class-exception)
+explains why a successful parse alone is insufficient.
+
 A try statement preserves the source order of the handlers. A handler
 can bind an `int` by value or by lvalue reference, including a const
-reference, or catch all exceptions. Clang provides a declaration ID
+reference. It can also bind the exact class as `E&` or `const E&`, or
+catch all exceptions. Requiring base-free thrown classes avoids silently
+missing an applicable public base handler. Clang provides a declaration ID
 even for an unnamed typed parameter. The frontend records nonthrowing
 function types, including destructor specifications. It accepts plain
 `noexcept`, simple true or false forms and `throw()`. Computed exception

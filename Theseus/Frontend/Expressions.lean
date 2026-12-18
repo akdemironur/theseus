@@ -162,6 +162,25 @@ def aggregateElement : Expr → Expr
   | .cleanup _ x => aggregateElement x
   | e => e
 
+/-- The compiler can synthesize an outer CXXConstructExpr prvalue for
+    `throw x`. Check for a source-level T(...) or T{...} before lowering,
+    while allowing Clang's lifetime wrapper and source parentheses. -/
+private def explicitException (name : String) : Nat → Json → Bool
+  | 0, _ => false
+  | n + 1, j =>
+    qual j == name && str j "valueCategory" == "prvalue" &&
+    match kind j, children j with
+    | "ParenExpr", [x] | "CXXBindTemporaryExpr", [x] => explicitException name n x
+    | "CXXFunctionalCastExpr", [_] | "CXXTemporaryObjectExpr", _ => true
+    | _, _ => false
+
+/-- Also exclude explicit copies such as T(x). For these flat records,
+    the implicit copy/move uses the unnamed constructor with one argument. -/
+private def exceptionConstruction : Expr → Bool
+  | .cast _ "NoOp" x | .cast _ "CXXBindTemporaryExpr" x => exceptionConstruction x
+  | .construct ⟨.record _, .prvalue, _⟩ ctor args => !ctor.isEmpty || args.isEmpty
+  | _ => false
+
 private def intTarget (s : Source) (idx : Index) (j : Json) : Check String := do
   let d := field j "referencedDecl"
   let id := str d "id"
@@ -279,7 +298,13 @@ private def readExpr (s : Source) (idx : Index) : Nat → Bool → Json → Chec
     | "CXXThrowExpr", [] => return .raise i none
     | "CXXThrowExpr", [x] =>
       let v ← sub x
-      unless v.info.ty == .int do s.reject j "only int exceptions are supported"
+      match v.info.ty with
+      | .int => pure ()
+      | .record name =>
+        checkExceptionClass s idx j name
+        unless explicitException name 512 x && exceptionConstruction v do
+          s.reject x "expected a directly constructed exception prvalue"
+      | _ => s.reject j "only int exceptions and simple class prvalues are supported"
       return .raise i (some v)
     | "CXXThisExpr", [] =>
       return .cast i "LValueToRValue" (.var {i with cat := .lvalue} "this")

@@ -153,3 +153,16 @@ open Theseus
 #print axioms Memory.no_revival
 #print axioms Examples.replacement42
 #print axioms Examples.endedAlias
+#print axioms Memory.completed_iff
+#print axioms Memory.transfer_spec
+#print axioms throwValue_iff
+#print axioms held_iff
+#print axioms handlerExit_iff
+#print axioms exception_transfer
+#print axioms outer_handler_retains
+#print axioms last_handler_cleanup
+#print axioms rethrow_skips_exit
+#print axioms distinct_handler_cleanup
+#print axioms handler_preserves_jump
+#print axioms Examples.classRethrow42
+#print axioms Examples.exceptionReturn42
