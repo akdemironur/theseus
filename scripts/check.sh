@@ -11,6 +11,7 @@ lake env lean tests/concurrency.lean
 lake env lean --run tests/frontend.lean
 python3 tests/cli.py
 python3 tests/explore.py
+python3 tests/coverage_check.py
 if [[ ${1:-} == --fuzz ]]; then
   cargo test --manifest-path fuzz/Cargo.toml --locked --test differential __ephyra_check -- --ignored --nocapture
   log=$(mktemp)

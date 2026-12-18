@@ -20,35 +20,67 @@ def rules():
     return {name: "mode = .all" in signature for name, signature in constructors}
 
 
+def campaign_metrics(log, finished):
+    """Use only the final Rust run. The generator checks also report Ephyra draws."""
+    run = re.split(r"^running \d+ tests?$", log, flags=re.MULTILINE)[-1]
+    trailer = run.rsplit("Lean rule hits ", 1)[-1]
+    result = re.search(
+        r"^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored;", trailer, re.MULTILINE
+    )
+    if "Lean rule hits " not in run or not result:
+        sys.exit("Need a completed passing Rust run to verify coverage")
+    draws = [int(n) for n in re.findall(r"^ephyra: ok, (\d+) tests passed", run, re.MULTILINE)]
+    generated = sum(draws)
+    if not draws or generated > finished:
+        sys.exit("Generated draws do not match the completed differential cases")
+
+    def total(pattern):
+        return sum(map(int, re.findall(pattern, run, re.MULTILINE)))
+
+    exact = total(r"^Lean exact outcome sets (\d+)$")
+    cutoffs = total(r"^Lean incomplete node searches (\d+)$")
+    ub = total(r"^(\d+) UB cases, Lean rule hits ")
+    termination = total(r"^(\d+) termination cases, Lean rule hits ")
+    return [
+        f"{generated:,} generated draws across {len(draws)} properties plus {finished - generated:,} fixed cases",
+        f"{finished:,} defined cases",
+        f"{ub} UB and {termination} termination checks",
+        f"{exact:,} differential exact sets",
+        f"{cutoffs:,} incomplete node searches",
+        f"{result[1]} passing tests and {result[2]} ignored",
+    ]
+
+
 def verify_record(log, table, covered, total, counts):
     """Compare a clean serial campaign with the checked-in measurements."""
-    # A full check log can also contain a successful generator-only run
-    # before the differential run. Its status cannot certify later hits.
-    trailer = log.rsplit("Lean rule hits ", 1)[-1]
-    if not re.search(r"^test result: ok\. .*? 0 failed;", trailer, re.MULTILINE):
-        sys.exit("Need a completed passing Rust run to verify coverage")
     record = (ROOT / "COVERAGE.md").read_text()
     summary, separator, published = record.partition("Rule | Hits\n")
     if not separator or published.strip() != table.strip():
         sys.exit("Rule table differs from COVERAGE.md. Run without --check to inspect the counts")
-    exact = sum(map(int, re.findall(r"^Lean exact outcome sets (\d+)$", log, re.MULTILINE)))
+    # An earlier milestone can legitimately cite different counts.
+    summary = summary.partition("## Supported slices")[0] + "\n" + summary.partition("## Measured Step rules")[2]
     audits = (ROOT / "tests" / "Audit.lean").read_text()
     theorems = set(re.findall(r"^#print axioms (\S+)", audits, re.MULTILINE))
     metrics = [
         f"{covered} of {total} fixed-policy rules",
         f"{counts.total():,} transitions",
-        f"{counts['finish']:,} defined cases",
-        f"{exact:,} differential exact sets",
         f"{len(theorems):,} audited results",
+        *campaign_metrics(log, counts["finish"]),
     ]
-    incomplete = sum(map(int, re.findall(r"^Lean incomplete node searches (\d+)$", log, re.MULTILINE)))
-    if incomplete or "incomplete node searches" in summary:
-        metrics.append(f"{incomplete:,} incomplete node searches")
+    for suite, label in (("memory", "memory"), ("float", "floating-point"), ("Choices", "Lean")):
+        source = (ROOT / "tests" / f"{suite}.lean").read_text()
+        guards = len(re.findall(r"^#guard\s", source, re.MULTILINE))
+        metrics.append(f"{guards} {label} guards")
     # A full scripts/check.sh log also contains the CLI inventory. Cargo
     # alone emits no such lines, so check them when present.
     for line in log.splitlines():
+        if line.startswith("frontend: "):
+            checks = sum(map(int, re.findall(r"\b(\d+) ", line)))
+            metrics.append(f"{checks} checks passed")
         if line.startswith("CLI passed "):
             metrics += re.findall(r"\d+ (?:single-file examples|saved regressions)", line)
+            metrics += [f"{n} fuel or trace checks" for n in re.findall(r"(\d+) trace/fuel checks", line)]
+            metrics += [f"{n} additional probes" for n in re.findall(r"(\d+) other probes", line)]
         if line.startswith("Exploration passed "):
             metrics += re.findall(r"\d+ CLI checks", line)
     for metric in metrics:

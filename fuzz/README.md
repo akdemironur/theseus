@@ -592,8 +592,16 @@ EPHYRA_SEED=20261218 scripts/check.sh --fuzz >"$log" 2>&1 && python3 fuzz/covera
 ```
 
 The checker compares the full rule table and measured totals with
-[COVERAGE.md](../COVERAGE.md), including exact differential sets and the
-number of distinct theorem names in `tests/Audit.lean`. The axiom audit
-itself still runs in `scripts/check.sh`. The differential-only log printed
-by that script works too, omitting the CLI inventory. For another seed
-or a focused property, omit `--check` to print its own table.
+[COVERAGE.md](../COVERAGE.md). It counts Ephyra draws in the final Rust
+run, excluding generator checks. Each defined program reaches `finish`
+once in fixed mode, so subtracting the generated draws gives the number
+of fixed cases. Separate checks cover diagnostic counts, complete sets,
+node cutoffs, Rust test totals, the source guard counts and the distinct
+theorem names in `tests/Audit.lean`. The axiom audit itself still runs in
+`scripts/check.sh`. The differential-only log printed by that script
+works too, omitting frontend and CLI counts. For another seed or a
+focused property, omit `--check` to print its own table.
+
+[The checker regression](../tests/coverage_check.py) uses an isolated
+fixture with both kinds of log. It verifies that changing a count or
+truncating the differential run fails the comparison.
