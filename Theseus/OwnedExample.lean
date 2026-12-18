@@ -285,4 +285,274 @@ theorem outer_frame (xs : List Bool) :
   obtain ⟨v,b,_⟩ := rollback xs
   exact ⟨_,_,u,v,a.path,b.path,unaffected,live_pair⟩
 
+/- A cut through the second declaration may lie inside a destructor or
+handler. Check the old slots and the lexical actions at every instruction
+of this region. Keep the call stack of the two local throws observable. -/
+
+private def oldSlots (m : Memory) :=
+  (m.blocks.toList.take failedId, (List.range failedId).map (Owned.entries m))
+
+private abbrev Snapshot := List (Option Block) × List (List String)
+
+private def snapshot : State → Option Snapshot
+  | .live _ _ m => some (oldSlots m)
+  | .final _ => none
+
+private theorem oldSlots_preserved {m : Memory} (eq : oldSlots m = oldSlots built) :
+    Owned.Preserved built m rootId := by
+  constructor
+  intro j b _ found
+  have lt : j < failedId := (Array.getElem?_eq_some_iff.mp found).choose
+  have a := congrArg (fun xs => xs[j]?) (Prod.mk.inj eq).1
+  have e := congrArg (fun xs => xs[j]?) (Prod.mk.inj eq).2
+  simp only [List.getElem?_take_of_lt lt, Array.getElem?_toList, found] at a
+  simp only [List.getElem?_map, List.getElem?_range lt, Option.map_some, Option.some.injEq] at e
+  exact ⟨a,e⟩
+
+def suspended (k : Code) : Option ExceptionObject :=
+  k.findSome? fun cmd => match cmd with
+    | .propagate e => some e
+    | _ => none
+
+def original : ExceptionObject := ⟨.int,.loc ⟨thrownId,0⟩⟩
+
+/-- Both the receiver binding and the original pending exception are
+live while a leaf destructor throws and catches its own exception. -/
+def InCleanup (j : Nat) (m : Memory) (k : Code) : Prop :=
+  (m.lookup "this" >>= m.load) = .ok (.ptr ⟨j,0⟩) ∧ m.phaseAt j = some .destroying ∧
+  suspended k = some original ∧ m.load original.loc = .ok (.num 7)
+
+def Raises (j : Nat) (e : ExceptionObject) : State → State → Prop
+  | .live (.throwValue _ .int :: k) [.num 8] m, .live (.propagate fresh :: _) [] out =>
+    InCleanup j m k ∧ fresh = e ∧ out.load e.loc = .ok (.num 8)
+  | _, _ => False
+
+def Catches (j : Nat) (e : ExceptionObject) : State → State → Prop
+  | .live (.propagate fresh :: .handler [(none,.block [])] [] :: .endCall "dropLeaf" .void :: k) [] m,
+      .live (.exec (.block []) :: .leave :: .endCatch active :: .endCall "dropLeaf" .void :: _) [] _ =>
+    InCleanup j m k ∧ fresh = e ∧ active = e ∧ m.load e.loc = .ok (.num 8)
+  | _, _ => False
+
+private def context (j : Nat) (m : Memory) (k : Code) :=
+  (m.lookup "this" >>= m.load, m.phaseAt j, suspended k, m.load original.loc)
+
+private def report (j : Nat) : State → State →
+    Option ((Except Fault Value × Option Phase × Option ExceptionObject × Except Fault Value) ×
+      ExceptionObject × Option ExceptionObject × Except Fault Value)
+  | .live (.throwValue _ .int :: k) [.num 8] m, .live (.propagate fresh :: _) [] out =>
+    some (context j m k,fresh,none,out.load fresh.loc)
+  | .live (.propagate fresh :: .handler [(none,.block [])] [] :: .endCall "dropLeaf" .void :: k) [] m,
+      .live (.exec (.block []) :: .leave :: .endCatch active :: .endCall "dropLeaf" .void :: _) [] _ =>
+    some (context j m k,fresh,some active,m.load fresh.loc)
+  | _, _ => none
+
+private theorem raising {j : Nat} {e : ExceptionObject} {s t : State}
+    (h : report j s t = some ((.ok (.ptr ⟨j,0⟩),some .destroying,some original,.ok (.num 7)),
+       e,none,.ok (.num 8))) : Raises j e s t := by
+  unfold report at h
+  split at h
+  · simp only [Option.some.injEq,Prod.mk.injEq,context] at h
+    obtain ⟨same,rfl,_,load⟩ := h
+    exact ⟨same,rfl,load⟩
+  · simp at h
+  · contradiction
+
+private theorem catching {j : Nat} {e : ExceptionObject} {s t : State}
+    (h : report j s t = some ((.ok (.ptr ⟨j,0⟩),some .destroying,some original,.ok (.num 7)),
+       e,some e,.ok (.num 8))) : Catches j e s t := by
+  unfold report at h
+  split at h
+  · simp at h
+  · simp only [Option.some.injEq,Prod.mk.injEq,context] at h
+    obtain ⟨same,rfl,active,load⟩ := h
+    exact ⟨same,rfl,active,load⟩
+  · contradiction
+
+private def noted (j : Nat) (e : ExceptionObject) (caught : Bool) : State → State → Prop :=
+  if caught then Catches j e else Raises j e
+
+private theorem reported {j : Nat} {e : ExceptionObject} {caught : Bool} {s t : State}
+    (h : report j s t = some ((.ok (.ptr ⟨j,0⟩),some .destroying,some original,.ok (.num 7)),
+       e,if caught then some e else none,.ok (.num 8))) : noted j e caught s t := by
+  cases caught
+  · exact raising h
+  · exact catching h
+
+/-- Ordered witnesses of selected transitions. All intervening steps
+are unrestricted executions of the same program. -/
+def Occurs (p : Program) : State → State → List (State → State → Prop) → Prop
+  | s, t, [] => Reaches p .all s t
+  | s, t, Q :: qs => ∃ u v, Reaches p .all s u ∧ Step p .all u v ∧ Q u v ∧ Occurs p v t qs
+
+private structure Interval (p : Program) (s t : State) (qs : List (State → State → Prop)) : Prop where
+  events : Occurs p s t qs
+  frame : ∀ u, Reaches p .all s u → snapshot u = some (oldSlots built) ∨ Reaches p .all t u
+
+variable {p : Program} {s t : State} {qs : List (State → State → Prop)}
+
+private theorem Interval.stop (eq : s = t) : Interval p s t [] := by
+  subst t
+  exact ⟨Reaches.refl,fun _ h => .inr h⟩
+
+private theorem Interval.prepend {other : List (State → State → Prop)}
+    (step : outgoing p s = [target p s]) (same : snapshot s = some (oldSlots built))
+    (rest : Interval p (target p s) t qs)
+    (add : Step p .all s (target p s) → Occurs p s t other) : Interval p s t other := by
+  refine ⟨add (mem_outgoing.mp (by rw [step]; exact .head _)),?_⟩
+  intro u path
+  cases path with
+  | refl => exact .inl same
+  | cons edge tail =>
+    have mem := mem_outgoing.mpr edge
+    rw [step] at mem
+    obtain rfl := List.mem_singleton.mp mem
+    exact rest.frame _ tail
+
+private theorem Interval.next
+    (step : outgoing p s = [target p s]) (same : snapshot s = some (oldSlots built))
+    (rest : Interval p (target p s) t qs) : Interval p s t qs := by
+  apply rest.prepend step same
+  intro edge
+  have passed := rest.events
+  cases qs with
+  | nil => exact Reaches.cons edge passed
+  | cons =>
+    obtain ⟨u,v,pre,st,hit,last⟩ := passed
+    exact ⟨u,v,.cons edge pre,st,hit,last⟩
+
+private theorem Interval.hit {j : Nat} {e : ExceptionObject} {caught : Bool}
+    (hit : report j s (target p s) = some
+      ((.ok (.ptr ⟨j,0⟩),some .destroying,some original,.ok (.num 7)),
+       e,if caught then some e else none,.ok (.num 8)))
+    (step : outgoing p s = [target p s]) (same : snapshot s = some (oldSlots built))
+    (rest : Interval p (target p s) t qs) : Interval p s t (noted j e caught :: qs) :=
+  rest.prepend step same fun edge => ⟨_,_,.refl,edge,reported hit,rest.events⟩
+
+/- Group the conversion proofs between observations. Each group still
+checks each individual source snapshot and all legal successors. -/
+private structure Group (α : Type) where
+  stop : Program → State → State
+  read : Program → State → α
+  expected : α
+  sound : ∀ {p s t qs}, read p s = expected →
+    Interval p (stop p s) t qs → Interval p s t qs
+
+private def pause : State → Bool
+  | .live (.throwValue .. :: _) [.num 8] _
+  | .live (.propagate _ :: .handler .. :: .endCall "dropLeaf" .. :: _) _ _ => true
+  | _ => false
+
+private def one : Group (Option Snapshot) where
+  stop := target
+  read p s := if pause s then none else
+    match outgoing p s with
+    | [_] => snapshot s
+    | _ => none
+  expected := some (oldSlots built)
+  sound := by
+    intro p s t qs eq rest
+    split at eq
+    · contradiction
+    split at eq
+    · rename_i h
+      exact .next (by unfold target; rw [h]; rfl) eq rest
+    · contradiction
+
+private def double {α : Type} (b : Group α) : Group (α × α) where
+  stop p s := b.stop p (b.stop p s)
+  read p s := (b.read p s,b.read p (b.stop p s))
+  expected := (b.expected,b.expected)
+  sound := fun eq rest => b.sound (Prod.mk.inj eq).1 (b.sound (Prod.mk.inj eq).2 rest)
+
+private theorem group {α : Type} (b : Group α) (eq : b.read p s = b.expected)
+    (rest : Interval p (b.stop p s) t qs) : Interval p s t qs :=
+  b.sound eq rest
+
+private def innerEx (n : Nat) : ExceptionObject := ⟨.int,.loc ⟨thrownId+n,0⟩⟩
+
+def localEvents (r l : ExceptionObject) : List (State → State → Prop) :=
+  [Raises (failedId+2) r, Catches (failedId+2) r, Raises (failedId+1) l, Catches (failedId+1) l]
+
+private theorem throughRollback (xs : List Bool) :
+    Interval (program xs) (beforeTry xs).state (atHandler xs).state
+      (localEvents (innerEx 2) (innerEx 4)) := by
+  change Interval (program xs) (beforeTry xs).state (atHandler xs).state
+    [noted (failedId+2) (innerEx 2) false,noted (failedId+2) (innerEx 2) true,
+     noted (failedId+1) (innerEx 4) false,noted (failedId+1) (innerEx 4) true]
+  repeat first
+    | (refine Interval.stop ?_; local_eq)
+    | (refine group (double (double (double (double one)))) ?_ ?_; local_eq)
+    | (refine group (double (double one)) ?_ ?_; local_eq)
+    | (refine group one ?_ ?_; local_eq)
+    | (refine Interval.hit ?_ ?_ ?_ ?_
+       · local_eq
+       · local_eq
+       · local_eq)
+    | (refine Interval.next ?_ ?_ ?_
+       · local_eq
+       · local_eq)
+
+private theorem no_loop (acc : Acc (fun t s => Step p .all s t) s) :
+    ∀ u, Step p .all s u → ¬ Reaches p .all u s := by
+  induction acc with
+  | intro s _ ih =>
+    intro u st back
+    cases back with
+    | refl => exact ih _ st _ st .refl
+    | cons edge tail => exact ih _ st _ edge (tail.trans (.cons st .refl))
+
+private theorem same_cut (acc : Acc (fun t s => Step p .all s t) s)
+    (out : Reaches p .all s t) (back : Reaches p .all t s) : t = s := by
+  cases out with
+  | refl => rfl
+  | cons edge tail => exact (no_loop acc _ edge (tail.trans back)).elim
+
+def rollbackStart (xs : List Bool) : State := (beforeTry xs).state
+def rollbackEnd (xs : List Bool) : State := (atHandler xs).state
+
+private theorem oldSlots_actions {m : Memory} (eq : oldSlots m = oldSlots built) :
+    m.memberActions (.loc ⟨rootId,0⟩) =
+      [("dropLeaf",.loc ⟨rootId+2,0⟩),("dropLeaf",.loc ⟨rootId+1,0⟩)] := by
+  have same (j : Nat) (lt : j < failedId) : m.blocks[j]? = built.blocks[j]? := by
+    have h := congrArg (fun xs => xs[j]?) (Prod.mk.inj eq).1
+    simpa only [List.getElem?_take_of_lt lt, Array.getElem?_toList] using h
+  have root : m.blocks[rootId]? = some (some pairBlock) := same _ (by decide)
+  have l : m.blocks[rootId+1]? = some (some (leafBlock (rootId+4) 0)) := same _ (by decide)
+  have r : m.blocks[rootId+2]? = some (some (leafBlock (rootId+7) 4)) := same _ (by decide)
+  simp [Memory.memberActions,Memory.fieldActions,root,pairBlock,l,r,leafBlock,guard]
+
+/-- Every actual intermediate state, including both endpoints, retains
+the earlier owner's storage, registration and right-before-left actions.
+Accessibility rules out leaving the handler and then reentering it. -/
+theorem outer_frame_at (xs : List Bool) {k vs m}
+    (pre : Reaches (program xs) .all (rollbackStart xs) (.live k vs m))
+    (post : Reaches (program xs) .all (.live k vs m) (rollbackEnd xs)) :
+    Owned.Preserved built m rootId ∧ Owned.Root m rootId ∧
+    m.scheduled ⟨rootId,0⟩ "dropPair" = true ∧
+    m.memberActions (.loc ⟨rootId,0⟩) =
+      [("dropLeaf",.loc ⟨rootId+2,0⟩),("dropLeaf",.loc ⟨rootId+1,0⟩)] := by
+  have eq : oldSlots m = oldSlots built := by
+    rcases (throughRollback xs).frame _ pre with ok | back
+    · exact Option.some.inj ok
+    · obtain ⟨_,tail,_⟩ := (handler xs xs).trans (returnFirst xs)
+      have acc := (tail.closed (by checkpoint_rfl) (o := .normal 1) rfl).terminates
+      have same := same_cut acc back post
+      cases same
+      checkpoint_rfl
+  have keep := oldSlots_preserved eq
+  refine ⟨keep,(keep.owner ⟨live_pair.1,.self⟩).1,?_,oldSlots_actions eq⟩
+  rw [keep.registrations .self (b := pairBlock) rfl]
+  checkpoint_rfl
+
+/-- The two rollback destructors catch distinct exceptions while the
+constructor's original exception is suspended. The same run reaches the
+outer handler, which can read either surviving leaf. -/
+theorem local_catches (xs : List Bool) :
+    Reaches (program xs) .all (initial (program xs)) (rollbackStart xs) ∧
+    ∃ r l : ExceptionObject, r.loc ≠ l.loc ∧ r.loc ≠ original.loc ∧ l.loc ≠ original.loc ∧
+      Occurs (program xs) (rollbackStart xs) (rollbackEnd xs) (localEvents r l) := by
+  obtain ⟨_,start,_⟩ := buildFirst xs
+  refine ⟨start.path.reaches,innerEx 2,innerEx 4,?_,?_,?_,(throughRollback xs).events⟩
+  all_goals intro bad; cases bad
+
 end Theseus.OwnedExample
