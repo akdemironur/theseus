@@ -1,3 +1,9 @@
+import Theseus.Library.Unique.Transfer
+import Theseus.Library.Unique.Calls
+import Theseus.Library.IntList.Links
+import Theseus.Library.IntList.Witness
+import Theseus.Library.Ring.Links
+import Theseus.Library.Ring.Layout
 import Theseus.Library.Dynamic.Results
 import Theseus.Library.Dynamic.RollbackResults
 import Theseus.Library.Dynamic.Rules
@@ -131,7 +137,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
+  let separate := [`Theseus.Library.IntList.Witness,
+    `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
     `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
     `Theseus.Library.Dynamic.EventWitness,
     `Theseus.Library.Execution,`Theseus.Library.Queue.Results,
@@ -321,6 +328,25 @@ run_cmd Lean.Elab.Command.liftCoreM do
   for (exactResult,only,witness) in [(``Library.Dynamic.exact_result,``Library.Dynamic.only,``Library.Dynamic.witness),
       (``Library.Dynamic.Rollback.exact_result,``Library.Dynamic.Rollback.only,``Library.Dynamic.Rollback.witness)] do
     audit s!"Dynamic exact result {exactResult}" [exactResult] [``explore] [only,witness,``adequacy]
+  audit "Whole block transfers" [``Library.Unique.handle.transfer,``Library.Unique.handle.move,
+      ``Library.Unique.handle.ready,``Library.Unique.asset.exclusive,``Library.Unique.asset.dispose]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Indexed.heap.exchange,``Batch.exchange,``inventory.issue,``inventory.retire,
+     ``Indexed.Valid.record,``Indexed.Valid.single,``Library.Dynamic.delete_rule,
+     ``Indexed.agreement,``Indexed.owner_exclusive] isolated
+  audit "UniqueInt receiver" [``Library.Unique.get]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Library.Method.enter_checked,``Library.Unique.Source.get_def,``Library.Unique.Inside.read,
+     ``Header.Linked,``Library.Unique.finish,``Step] isolated
+  audit "List execution witnesses" [``Library.IntList.history,``Library.IntList.witness]
+    [``VerifiedMain,``adequacy,``explore]
+    [``Library.Execution.completed,``Library.IntList.program,``AllocationTrace.record_sound,``initial_sound]
+  audit "List linkage" [``Library.IntList.linked] (bounded ++ executions)
+    [``Header.Linked,``Library.IntList.program,``Library.IntList.library] isolated
+  for (link, client, other) in [(``Library.Ring.linkWindow,``Library.Ring.window,``Library.Ring.weighted),
+      (``Library.Ring.linkWeighted,``Library.Ring.weighted,``Library.Ring.window)] do
+    audit s!"Upstream inclusion {link}" [link] (bounded ++ executions ++ [other])
+      [``Header.Linked,``Library.Ring.library,client] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

@@ -35,6 +35,7 @@ run_cmd do
                `Theseus.Logic.bumpMany_witness] do
     if env.contains name then throwError "Implementation or witness {name} visible to clients"
 
+#check Indexed.heap.exchange
 #check Library.Dynamic.Client.verify
 #check Library.Queue.ClientA.caller
 #check Library.Queue.ClientB.caller

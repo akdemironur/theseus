@@ -28,6 +28,8 @@ sections = {
     "Logic.Indexed.region.split": "Live scalar regions and dynamic storage",
     "Library.Reverse.Client.cleanup_regions": "Dynamic reverse and allocation histories",
     "Library.Dynamic.Rollback.conditional": "Interrupted initialization and catch",
+    "Logic.tickets.append": "Ownership transfers and move-only storage",
+    "Library.IntList.linked": "List and upstream source identity",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",

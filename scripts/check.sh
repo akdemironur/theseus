@@ -48,6 +48,11 @@ lake env lean tests/DynamicLink.lean
 lake env lean tests/DynamicRollback.lean
 python3 tests/dynamic.py
 python3 tests/unique.py
+.lake/build/bin/theseus import examples/library/unique_int.hpp Theseus/Library/Unique/Library.lean --name Theseus.Library.Unique.library --library
+lake env lean tests/UniqueLayout.lean
+lake env lean tests/UniqueOwnership.lean
+python3 tests/list_import.py
+python3 tests/ring_import.py
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean

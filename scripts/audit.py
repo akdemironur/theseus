@@ -33,6 +33,7 @@ for source in Path("Theseus").glob("*.lean"):
 logic = Path("Theseus/Logic")
 trial = Path("Theseus/Trial")
 proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
+          Path("tests/UniqueLayout.lean"), Path("tests/UniqueOwnership.lean"),
           Path("tests/DynamicLink.lean"), Path("tests/DynamicRollback.lean"),
           Path("tests/Dynamic.lean"), Path("tests/DynamicRules.lean"), Path("Theseus/AllocationTrace.lean"),
           Path("tests/Slice.lean"), Path("tests/Subscript.lean"),

@@ -1,3 +1,9 @@
+import Theseus.Library.Unique.Transfer
+import Theseus.Library.Unique.Calls
+import Theseus.Library.IntList.Links
+import Theseus.Library.IntList.Witness
+import Theseus.Library.Ring.Links
+import Theseus.Library.Ring.Layout
 import Theseus.Library.Dynamic.Results
 import Theseus.Library.Dynamic.RollbackResults
 import Theseus.Library.Dynamic.Rules
@@ -1468,6 +1474,67 @@ open Theseus
 #print axioms Library.Dynamic.Rollback.witness
 #print axioms Library.Dynamic.Rollback.exact_result
 #print axioms Library.Dynamic.Rollback.wrong_result
+#print axioms Logic.tickets.append
+#print axioms Logic.Batch.exchange
+#print axioms Logic.Indexed.Covers.append
+#print axioms Logic.Indexed.Valid.single
+#print axioms Logic.Indexed.Valid.record
+#print axioms Logic.Indexed.heap.exchange
+#print axioms Library.Method.pointer
+#print axioms Library.Method.record
+#print axioms Library.Method.enter_checked
+#print axioms Library.Unique.Source.record_def
+#print axioms Library.Unique.Source.empty_def
+#print axioms Library.Unique.Source.adopt_def
+#print axioms Library.Unique.Source.move_def
+#print axioms Library.Unique.Source.assign_def
+#print axioms Library.Unique.Source.get_def
+#print axioms Library.Unique.Source.release_def
+#print axioms Library.Unique.Source.reset_def
+#print axioms Library.Unique.Source.destroy_def
+#print axioms Library.Unique.Target.transport
+#print axioms Library.Unique.Layout.bound
+#print axioms Library.Unique.Layout.outside
+#print axioms Library.Unique.Layout.address
+#print axioms Library.Unique.Layout.separate
+#print axioms Library.Unique.Ready.of_layout
+#print axioms Library.Unique.Ready.runtime
+#print axioms Library.Unique.Ready.transport
+#print axioms Library.Unique.Ready.write
+#print axioms Library.Unique.Ready.inside
+#print axioms Library.Unique.Inside.read
+#print axioms Library.Unique.Inside.write
+#print axioms Library.Unique.get
+#print axioms Library.Unique.get_post
+#print axioms Library.Unique.release_post
+#print axioms Library.Unique.asset.exclusive
+#print axioms Library.Unique.asset.apart
+#print axioms Library.Unique.asset.borrow
+#print axioms Library.Unique.asset.fresh
+#print axioms Library.Unique.asset.dispose
+#print axioms Library.Unique.asset.stale
+#print axioms Library.Unique.payload.asset
+#print axioms Library.Unique.payload.covers
+#print axioms Library.Unique.record.unique
+#print axioms Library.Unique.record.inside
+#print axioms Library.Unique.record.covers
+#print axioms Library.Unique.record.valid
+#print axioms Library.Unique.handle.exclusive
+#print axioms Library.Unique.handle.ready
+#print axioms Library.Unique.Post.runtime
+#print axioms Library.Unique.handle.transfer
+#print axioms Library.Unique.handle.move
+#print axioms Library.IntList.linked
+#print axioms Library.IntList.classes
+#print axioms Library.IntList.methods
+#print axioms Library.IntList.history
+#print axioms Library.IntList.witness
+#print axioms Library.Ring.linkWindow
+#print axioms Library.Ring.linkWeighted
+#print axioms Library.Ring.ring_layout
+#print axioms Library.Ring.iterator_layout
+#print axioms Library.Ring.popper_layout
+#print axioms Library.Ring.popper_identity
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start
