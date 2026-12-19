@@ -59,6 +59,10 @@ THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest
 
 ## Manual proof campaign
 
+Run the [source replay property](SourceViews.md) separately to exercise
+renaming, scope changes, overloaded functions and incorrect updates against
+the same open proof. The property is opt-in.
+
 The [one-off measurements](../docs/Ephyra.md) use a separate Ephyra
 [example](examples/proofs.rs). Neither `scripts/check.sh` nor its
 `--fuzz` option launches it. Use the same pinned dependencies and drivers
