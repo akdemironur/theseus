@@ -225,13 +225,19 @@ class Acceptance(unittest.TestCase):
                     self.assertIsNotNone(path)
                     self.assertEqual(path, opts["PATH"])
                     log.write_text("External driver checked both answers, stale inputs, reports and evidence controls")
+                elif args == ("bash", "examples/tutorial/check.sh", str(root)):
+                    self.assertEqual(path, opts["PATH"])
+                    log.write_text(
+                        "Verified receipt.cpp with result 20, including link, safety, witness and dependency audit\n"
+                        + "Verified checkout.cpp with result 14, including link, safety, witness and dependency audit\n"*2
+                        + "Tutorial passed stale, bound and answer controls, two callers and custom framing.")
                 else:
                     self.assertEqual(args, (*plan.PY, "scripts/logic_tutorial.py", "--clean"))
                 return log
 
             tools = root / "tools"
             tools.mkdir()
-            ctx = SimpleNamespace(call=call, mkdir=lambda _: tools, replay=False)
+            ctx = SimpleNamespace(call=call, mkdir=lambda _: tools, replay=False, src=root)
             self.assertFalse(plan.tutorial(ctx)["python_on_user_path"])
             ctx.replay = True
             self.assertFalse(plan.tutorial(ctx)["python_on_user_path"])

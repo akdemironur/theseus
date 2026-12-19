@@ -266,7 +266,14 @@ def tutorial(c):
     log = c.call("bash", "tests/framework_driver.sh", PATH=path)
     require("External driver checked both answers, stale inputs, reports and evidence controls"
             in log.read_text().splitlines(), "external driver")
-    return dict(clean=True, external=True, python_on_user_path=False)
+    tutorial_log = c.call("bash", "examples/tutorial/check.sh", str(c.src), PATH=path)
+    lines = tutorial_log.read_text().splitlines()
+    for line, count in (
+            ("Verified receipt.cpp with result 20, including link, safety, witness and dependency audit", 1),
+            ("Verified checkout.cpp with result 14, including link, safety, witness and dependency audit", 2),
+            ("Tutorial passed stale, bound and answer controls, two callers and custom framing.", 1)):
+        require(lines.count(line) == count, f"missing or repeated tutorial check {line}")
+    return dict(clean=True, external=True, python_on_user_path=False, tutorial_callers=2, custom_frame=True)
 
 
 def suite(c, fuzz):

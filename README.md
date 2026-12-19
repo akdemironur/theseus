@@ -32,6 +32,10 @@ proof side. The ordinary `Theseus` import and CLI remain independent of Iris.
 See [source-directed proofs](docs/Framework.md) for checked declaration selection,
 step-by-step verification and the current support limits.
 
+The [external project tutorial](docs/Tutorial.md) starts in an empty
+directory. Verify two callers, repair an incomplete loop invariant and
+frame a custom ownership predicate with the public rules.
+
 Use the [capability index](docs/Capabilities.md) to verify an external application, extend a contract or trace a source feature through its proof rules, linked callers and replay tests.
 
 ## Verify a library and its callers

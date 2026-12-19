@@ -7,6 +7,10 @@ needs no Lake setup or Python interpreter. Build the pinned checkout first with
 `lake build theseus Theseus.Framework Theseus.Framework.VCMode Theseus.Library.Execution Theseus.Logic`.
 See [the protocol](FrameworkProtocol.md) for pins, budgets and class definitions.
 
+For a complete [external project](Tutorial.md) with a loop and a custom
+predicate, run `bash examples/tutorial/check.sh "$PWD"` from the checkout.
+It creates a fresh application directory and checks both callers.
+
 ## Inputs
 
 Four files give the proof interface. The table links to the existing award

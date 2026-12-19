@@ -1,5 +1,8 @@
 # Verifying C++ with Theseus
 
+The [external project tutorial](Tutorial.md) includes a two-call client,
+a deliberate error at an array write and a user-defined predicate.
+
 Start with [a new application](#a-new-application) or look up a construct in
 [functions and expressions](#functions-and-expressions),
 [ownership and cleanup](#ownership-and-cleanup),
