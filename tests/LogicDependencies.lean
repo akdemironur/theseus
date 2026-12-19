@@ -21,6 +21,7 @@ import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
+import Theseus.Framework.BranchFrame
 import Theseus.Framework.Store
 import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
@@ -1193,6 +1194,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``wp_call_orders,``agreement,``write_point] isolated
   let noBody := bounded ++ executions ++ [`Theseus.Library.Tutorial.implementation,
     `Theseus.Trial.implementation, `Theseus.Logic.verified, ``VerifiedMain, ``adequacy]
+  audit "Nested branch scope exit" [``Framework.Fallthrough.scope,``Framework.Fallthrough.branch]
+    noBody [``Arguments.block,``To.leave,``To.choose,``To.step] isolated
   audit "Award body from header" [``Applications.award] noBody
     [``Framework.Definition.refSpec, ``Framework.definition, ``Header.Linked.function,
      ``Library.Tutorial.library, ``Source.Updates.assign, ``Source.Reads.mul, ``RefSpec.prove] isolated

@@ -63,18 +63,20 @@ def prove(module):
 def audit():
     checks = Path("tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import Allocate\nimport Reading\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+    src = ("import Nested\nimport Allocate\nimport Reading\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
            traversal + (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
-    assert check_axioms(src, result.stdout, "checks") == 27
+    assert check_axioms(src, result.stdout, "checks") == 28
 
 
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
     env = environment(tmp)
+    generate("NestedHeader", FIX / "nested.hpp", "--library")
+    prove("Nested")
     generate("OrderPost", FIX / "order_post.cpp", named=False)
     generate("OrderSet", FIX / "order_set.cpp", named=False)
     prove("Order")

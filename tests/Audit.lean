@@ -21,6 +21,7 @@ import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
+import Theseus.Framework.BranchFrame
 import Theseus.Framework.Store
 import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
@@ -2252,6 +2253,10 @@ open Theseus
 #print axioms Applications.Circular.noMethod
 #print axioms Applications.Circular.noEnd
 #print axioms Applications.Circular.inspect
+#print axioms Framework.Fallthrough.resume
+#print axioms Framework.Fallthrough.update
+#print axioms Framework.Fallthrough.scope
+#print axioms Framework.Fallthrough.branch
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

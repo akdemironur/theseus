@@ -7,9 +7,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Reaches, `Theseus.RollbackTrace.Walk, `Theseus.Logic.adequacy,
     `Theseus.Applications, `Theseus.Examples, `Theseus.Trial, `Theseus.Logic.Witnesses]
   for mod in header.moduleNames, data in header.moduleData do
-    if [`Allocate, `Reading, `PointerMethods, `Construction, `Activation, `Output, `Order].contains mod then
+    if [`Allocate, `Nested, `Reading, `PointerMethods, `Construction, `Activation, `Output, `Order].contains mod then
       audit s!"all helpers in {mod}" (data.constants.toList.map (·.name))
         (if mod == `Order then [] else banned) []
+  audit "Nested fallthrough" [``checks.nested] banned
+    [``checks.nestedheader,``Framework.Fallthrough.scope,``Framework.Fallthrough.branch,
+     ``Framework.Fallthrough.resume,``To.leave,``Source.Updates.inc]
   audit "Mixed fields in a scalar allocation" [``checks.allocateSlice] banned
     [``checks.sliceLinked,``Framework.Pair.Selected.ofLink,``Framework.Pair.Allocation.make,
      ``Library.Initializer.two,``Framework.Pair.Allocation.transfer]
@@ -79,6 +82,7 @@ namespace checks
 #print axioms publishCursor
 #print axioms dropSamples
 #print axioms adjustOpen
+#print axioms nested
 #print axioms adjustPaused
 #print axioms adjustChecked
 #print axioms stampPrefix

@@ -121,6 +121,14 @@ two programs and two failing claims. Run `python3 tests/framework_audit.py`
 for controls that hide a previous implementation in an opaque declaration,
 a private theorem type or an unused import.
 
+For nested scalar conditionals, `cpp_step` can also enter a singleton
+block whose statement falls through to a common suffix. The rule proves
+the statement from the entered slot, checks scope exit, then resumes the
+suffix with the resulting value. It requires an update or another such
+conditional on each path. The [nested example](../tests/framework/Nested.lean)
+exercises both tests with an arbitrary starting value. A branch with a
+local requiring cleanup needs a rule for its lifetime.
+
 ## Verifying a client against the contract
 
 A scalar client can start with a `RefSpec` in its local context, or with

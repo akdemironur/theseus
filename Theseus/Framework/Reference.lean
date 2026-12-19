@@ -1,3 +1,4 @@
+import Theseus.Framework.BranchFrame
 import Theseus.Framework.SelectionMode
 import Theseus.Framework.Write
 
@@ -83,21 +84,46 @@ def atStatement (ss : Lean.Expr) (pending : List Name) (step : TacticM Unit) : T
     if pending.any ty.isAppOf || loc.isEmpty then continue
     g.setTag ((← g.getTag) ++ Name.mkSimple loc)
 
+private def nestedStep : TacticM Unit := do
+  evalTactic (← `(tactic| first
+    | apply Fallthrough.scope
+    | (apply Fallthrough.branch
+       focus
+         first
+         | apply Source.Test.lt ⟨rfl,rfl,rfl⟩
+         | apply Source.Test.gt ⟨rfl,rfl,rfl⟩
+         | apply Source.Test.le ⟨rfl,rfl,rfl⟩
+         | apply Source.Test.ge ⟨rfl,rfl,rfl⟩
+         all_goals cpp_read
+       all_goals try intro path)
+    | (apply Fallthrough.update
+       focus
+         first
+         | exact Source.Updates.skip
+         | apply Source.Updates.inc rfl
+         | apply Source.Updates.dec rfl
+         | (apply Source.Updates.assign; cpp_read))))
+
 /-- One source rule. An unresolved condition stays at the front, with the
 remaining source as a sibling. The two branch hypotheses remain local. -/
 syntax (name := cppStep) "cpp_step" : tactic
 
 @[tactic cppStep] def stepReference : Tactic := fun _ => withMainContext do
-  let (ss, exactWrite) ← match_expr ← instantiateMVars (← getMainTarget) with
+  let target ← instantiateMVars (← getMainTarget)
+  if target.isAppOf ``Fallthrough then
+    let command := target.getAppArgs[3]!
+    let current ← mkListLit (mkConst ``Theseus.Stmt) [command]
+    return ← atStatement current [``Source.Body, ``Fallthrough] nestedStep
+  let (ss, exactWrite) ← match_expr target with
     | Source.Body _ _ _ ss _ _ => pure (ss, false)
     | WriteBody _ _ _ ss _ _ => pure (ss, true)
     | WriteReturn _ _ _ ss _ _ => pure (ss, true)
     | _ => throwError "expected a source body"
-  atStatement ss [``Source.Body, ``WriteBody, ``WriteReturn] do
+  atStatement ss [``Source.Body, ``WriteBody, ``WriteReturn, ``Fallthrough] do
     if exactWrite then
       evalTactic (← `(tactic| cpp_write_step))
     else
-      evalTactic (← `(tactic| first | cpp_return | cpp_if path | cpp_store))
+      evalTactic (← `(tactic| first | cpp_return | cpp_if path | cpp_store | apply Fallthrough.resume))
 
 macro "cpp_resume" : tactic =>
   `(tactic| (repeat' cpp_step

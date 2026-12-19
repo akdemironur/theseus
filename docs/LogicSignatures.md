@@ -4935,6 +4935,25 @@ Theseus.Applications.Circular.inspect {p : Program} {V : Library.Ring.View} {A :
     (Value.num (xs[Library.Ring.End.index xs.length side]?.getD 0)) xs side.cost
 ```
 
+## Nested scope exit and conditional fallthrough
+
+```lean
+Theseus.Framework.Fallthrough.resume {id : String} {n z r : Int} {p : Program} {s : Stmt} {ss : List Stmt}
+  (run : Framework.Fallthrough p id n (Stmt.block [s]) ss z r) : Logic.Source.Body p id n (Stmt.block [s] :: ss) z r
+
+Theseus.Framework.Fallthrough.update {id : String} {n z y r : Int} {p : Program} {s : Stmt} {ss : List Stmt}
+  (step : Logic.Source.Updates p id n s y) (tail : Logic.Source.Body p id y ss z r) :
+  Framework.Fallthrough p id n s ss z r
+
+Theseus.Framework.Fallthrough.scope {id : String} {n z r : Int} {p : Program} {s : Stmt} {ss : List Stmt}
+  (run : Framework.Fallthrough p id n s ss z r) : Framework.Fallthrough p id n (Stmt.block [s]) ss z r
+
+Theseus.Framework.Fallthrough.branch {id : String} {n z r : Int} {p : Program} {yes no : Stmt} {ss : List Stmt}
+  {e : Expr} {P : Prop} (test : Logic.Source.Test p (Logic.Source.single id n) e P)
+  (hit : P → Framework.Fallthrough p id n yes ss z r) (miss : ¬P → Framework.Fallthrough p id n no ss z r) :
+  Framework.Fallthrough p id n (Stmt.branch e yes no) ss z r
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean
