@@ -59,6 +59,7 @@ lake env lean tests/UniqueDestruction.lean
 lake env lean tests/UniqueCleanup.lean
 lake env lean tests/UniqueConstructor.lean
 lake env lean tests/UniqueLink.lean
+lake env lean tests/PointerTable.lean
 lake env lean tests/ListConstructor.lean
 lake env lean tests/ListDestruction.lean
 .lake/build/bin/theseus import examples/library/unique_a.cpp Theseus/Library/Unique/ProgramA.lean --name Theseus.Library.Unique.programA --link examples/library/unique_int.hpp

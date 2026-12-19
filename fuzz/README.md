@@ -73,10 +73,12 @@ EPHYRA_REPLAY=8731209:5 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py reference
 EPHYRA_SEED=386059 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py reverse --boundaries
 EPHYRA_SEED=386167 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py queue --boundaries
 EPHYRA_SEED=386179 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py dynamic --boundaries
+EPHYRA_SEED=623135 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py unique --boundaries
+EPHYRA_REPLAY=623134:0 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py unique
 ```
 
-Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue` or `dynamic`,
-or omit the property for all eight. Draw counts are per property. The first case of
+Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
+`dynamic` or `unique`, or omit the property to run all families. Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -90,6 +92,20 @@ the entire denominator before elaboration. Each subdirectory contains
 samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
+
+The [unique family](proof_unique.py) uses a fresh translation unit
+including `examples/library/unique_int.hpp`. One shape moves a new integer
+and checks the source zero to three times. A second assigns over a live
+owner, self-moves, releases into a third owner, resets and catches the
+value observed before unwinding. Payloads can coincide. The oracle
+numbers allocations by acquisition order and compares the complete
+release sequence and the empty boundary independently of the result.
+The generated proof imports the open client before the implementation.
+It supplies an unrestricted safety proof and an independent execution
+with an exact allocation projection. Controls change the result and
+the number of releases in addition to the three freshness checks.
+Shrinking holds the control flow fixed. The generator limits payloads
+to 0 through 254 for the native exit code.
 
 The `reverse` family varies the active length from zero to four, the array
 contents, optional prefix and suffix, one or two calls, and the index read

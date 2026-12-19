@@ -1,3 +1,5 @@
+import Theseus.Library.Dynamic.PointerTable
+import Theseus.Library.IntList.ClientPop
 import Theseus.Library.Mini.Links
 import Theseus.Library.Mini.Witness
 import Theseus.Library.IntList.ClientStart
@@ -1939,6 +1941,52 @@ open Theseus
 #print axioms Library.IntList.Caller.start
 #print axioms Library.Mini.linked
 #print axioms Library.Mini.witness
+#print axioms Library.Unique.Caller.observe_empty
+#print axioms Library.Unique.Caller.moves
+#print axioms Library.Unique.Events.moved_witness
+#print axioms Library.Unique.Events.order_witness
+#print axioms Library.IntList.Caller.root
+#print axioms Library.IntList.Caller.Context.actions
+#print axioms Library.IntList.Caller.Context.exit
+#print axioms Library.IntList.Caller.released_frame
+#print axioms Library.IntList.Caller.released_cover
+#print axioms Library.IntList.Caller.survivor
+#print axioms Library.IntList.Caller.exit_frame
+#print axioms Library.IntList.Caller.leave_inactive
+#print axioms Library.IntList.Caller.exit_one
+#print axioms Library.IntList.Caller.leave
+#print axioms Library.IntList.Caller.pop
+#print axioms Library.IntList.Caller.skip
+#print axioms Library.IntList.Caller.early
+#print axioms Library.IntList.Caller.receiver
+#print axioms Library.IntList.Caller.literal
+#print axioms Library.IntList.Caller.push_left
+#print axioms Library.IntList.Caller.push_right
+#print axioms Library.IntList.Caller.reverse
+#print axioms Library.IntList.Caller.clear
+#print axioms Logic.Indexed.eval_index
+#print axioms Library.Dynamic.free_typed
+#print axioms Library.Dynamic.PointerArray.reserve
+#print axioms Library.Dynamic.PointerArray.fill
+#print axioms Library.Dynamic.PointerArray.publish
+#print axioms Library.Dynamic.PointerArray.allocate
+#print axioms Library.Dynamic.PointerArray.allocation
+#print axioms Library.Dynamic.PointerArray.plain
+#print axioms Library.Dynamic.PointerArray.slot
+#print axioms Library.Dynamic.PointerArray.delete
+#print axioms Library.Dynamic.PointerArray.issue
+#print axioms Library.Dynamic.PointerArray.borrow_only
+#print axioms Library.Dynamic.PointerArray.new_rule
+#print axioms Library.Dynamic.PointerArray.delete_rule
+#print axioms Library.Dynamic.PointerArray.focus
+#print axioms Library.Dynamic.PointerArray.update
+#print axioms Library.Dynamic.PointerArray.Table.fresh
+#print axioms Library.Dynamic.PointerArray.Table.transport
+#print axioms Library.Dynamic.PointerArray.Table.offset
+#print axioms Library.Dynamic.PointerArray.Table.past
+#print axioms Library.Dynamic.PointerArray.Table.at_index
+#print axioms Library.Dynamic.PointerArray.Table.read
+#print axioms Library.Dynamic.PointerArray.Table.set
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

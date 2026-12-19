@@ -45,6 +45,7 @@ run_cmd do
 
 #check Library.Unique.Destroy.leave
 #check Library.Unique.Flow.exactly_once
+#check Library.Unique.Caller.moves
 #check Library.Unique.Client.callerA
 #check Library.Unique.Client.callerB
 #check Library.Unique.Caller.take

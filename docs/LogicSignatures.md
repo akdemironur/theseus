@@ -3460,6 +3460,353 @@ Theseus.Library.Mini.linked : Header.Linked Library.Mini.library Library.Mini.pr
 Theseus.Library.Mini.witness : OutcomeOf Library.Mini.program (Outcome.normal 42)
 ```
 
+## Repeated observations and independent disposal witnesses
+
+```lean
+Theseus.Library.Unique.Caller.observe_empty {p : Program} {V : Library.Unique.View} {x : Int}
+  {f : Library.Unique.Caller.File} {m : Memory} {a b : Library.Unique.Site} {γ : Iris.GName} {post : Logic.Post}
+  {row j n : Nat} (spec : Library.Unique.Spec p V) (finish : Library.Unique.Caller.Finish p γ x post)
+  (c : Library.Unique.Caller.Context V [{ }] m [{ site := b, held := some (j, x) }, { site := a, held := none }])
+  (ne : a.id ≠ b.id) (space : m.blocks.size + n + 3 ≤ 2 ^ 31) :
+  Library.Unique.Caller.Goal p V γ m [{ site := b, held := some (j, x) }, { site := a, held := none }]
+    (List.map Instr.exec (f.observations a.id b.id row n) ++ Library.Unique.Caller.normal) post
+
+Theseus.Library.Unique.Caller.moves {p : Program} {V : Library.Unique.View} {x : Int} {f : Library.Unique.Caller.File}
+  {n : Nat} (spec : Library.Unique.Spec p V) (entry : Library.Unique.Caller.EntryMoves p f x n) (distinct : f.a ≠ f.b)
+  (fits : Logic.Fits x) (room : n + 14 ≤ 2 ^ 31) : Library.Unique.Caller.Complete p x
+
+Theseus.Library.Unique.Events.moved_witness {p : Program} {fuel : Nat} {result : Int}
+  (done : run p fuel (initial p) = some (Outcome.normal result))
+  (tested : Library.Unique.Events.moved (AllocationTrace.record p fuel (initial p)) = true) :
+  ∃ a,
+    AllocationTrace.Projection p Policy.all (initial p)
+      [AllocationTrace.Event.acquire { block := a, array := false, extent := 1 },
+        AllocationTrace.Event.release { block := a, array := false, extent := 1 }, AllocationTrace.Event.boundary []]
+      (State.final (Outcome.normal result))
+
+Theseus.Library.Unique.Events.order_witness {p : Program} {fuel : Nat} {result : Int}
+  (done : run p fuel (initial p) = some (Outcome.normal result))
+  (tested : Library.Unique.Events.order (AllocationTrace.record p fuel (initial p)) = true) :
+  ∃ a b c,
+    a ≠ b ∧
+      a ≠ c ∧
+        b ≠ c ∧
+          AllocationTrace.Projection p Policy.all (initial p)
+            [AllocationTrace.Event.acquire { block := a, array := false, extent := 1 },
+              AllocationTrace.Event.acquire { block := b, array := false, extent := 1 },
+              AllocationTrace.Event.release { block := a, array := false, extent := 1 },
+              AllocationTrace.Event.acquire { block := c, array := false, extent := 1 },
+              AllocationTrace.Event.release { block := c, array := false, extent := 1 },
+              AllocationTrace.Event.release { block := b, array := false, extent := 1 },
+              AllocationTrace.Event.boundary []]
+            (State.final (Outcome.normal result))
+```
+
+## List calls and early return
+
+```lean
+Theseus.Library.IntList.Caller.root (s : Library.IntList.Site) (xs : List Library.IntList.Node) :
+  Library.IntList.footprint s xs s.root
+
+Theseus.Library.IntList.Caller.Context.actions {V : Library.IntList.View} {m : Memory} {f : Library.IntList.Caller.File}
+  {r : Library.IntList.Caller.Places} {xs ys : List Library.IntList.Node} {b : Block}
+  (c : Library.IntList.Caller.Context V m f r xs ys) (present : m.blocks[r.result]? = some (some b)) :
+  m.actions =
+    [("", Value.loc r.out), (Library.IntList.dtorName, Value.loc (r.b f).loc),
+      (Library.IntList.dtorName, Value.loc (r.a f).loc)]
+
+Theseus.Library.IntList.Caller.Context.exit {p : Program} {V : Library.IntList.View} {m : Memory}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {xs ys : List Library.IntList.Node}
+  {answer : Int} {b : Block} (c : Library.IntList.Caller.Context V m f r xs ys)
+  (present : m.blocks[r.result]? = some (some b)) (nz : r.result ≠ 0) :
+  Logic.To p (State.live (Instr.leave :: Library.IntList.Caller.ending) [Value.num answer] m)
+    (State.live
+      (Library.IntList.Caller.unwind (r.b f) (Library.IntList.Caller.unwind (r.a f) Library.IntList.Caller.expiry))
+      [Value.num answer] (Library.Dynamic.released m r.result))
+
+Theseus.Library.IntList.Caller.released_frame {V : Library.IntList.View} {m : Memory} {xs : List Library.IntList.Node}
+  {j : Nat} {s : Library.IntList.Site} (live : V.live m s xs) (outside : ¬Library.IntList.footprint s xs j)
+  (nz : j ≠ 0) : V.live (Library.Dynamic.released m j) s xs
+
+Theseus.Library.IntList.Caller.released_cover {V : Library.IntList.View} {m : Memory}
+  {xs ys : List Library.IntList.Node} {b : Block} {j : Nat} {s t : Library.IntList.Site}
+  (h : Library.IntList.Caller.Pair V m j s t xs ys) (present : m.blocks[j]? = some (some b)) {i : Nat} {c : Block}
+  (live : (Library.Dynamic.released m j).blocks[i]? = some (some c)) :
+  Library.IntList.footprint s xs i ∨ Library.IntList.footprint t ys i
+
+Theseus.Library.IntList.Caller.survivor {m out : Memory} {ys : List Library.IntList.Node} {b : Block} {i : Nat}
+  {t : Library.IntList.Site} (step : Library.IntList.Destroyed t ys m out) (live : out.blocks[i]? = some (some b)) :
+  m.blocks[i]? = some (some b) ∧ ¬Library.IntList.footprint t ys i
+
+Theseus.Library.IntList.Caller.exit_frame {V : Library.IntList.View} {m out : Memory}
+  {xs ys : List Library.IntList.Node} {s t : Library.IntList.Site} (live : V.live m s xs)
+  (step : Library.IntList.Destroyed t ys m out)
+  (apart : ∀ (j : Nat), Library.IntList.footprint s xs j → ¬Library.IntList.footprint t ys j)
+  (guard : out.blocks[0]? = some none) : V.live out s xs
+
+Theseus.Library.IntList.Caller.leave_inactive {m : Memory} {sc : Scope} (scope : m.scopes = [sc, { }])
+  (clean : Library.IntList.Caller.reclaimed m) : m.leave = { blocks := m.blocks }
+
+Theseus.Library.IntList.Caller.exit_one {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {s : Library.IntList.Site} {answer : Int} {post : Logic.Post} {k : Code} {xs : List Library.IntList.Node}
+  {hist : Logic.Word} {F : Logic.Assertion} (spec : Library.IntList.Spec p V) (live : V.live m s xs)
+  (room : m.blocks.size + 2 + xs.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Destroyed s xs m out →
+        out.blocks[0]? = some none →
+          Logic.Indexed.heap γ out ∗ F ⊢
+            Logic.wp p (State.live k [Value.num answer] out)
+              (hist ++
+                [RollbackTrace.Event.entered { addr := s.loc, generation := 0, dtor := Library.IntList.dtorName }])
+              post) :
+  Logic.Indexed.heap γ m ∗ V.own γ s xs ∗ F ⊢
+    Logic.wp p (State.live (Library.IntList.Caller.unwind s k) [Value.num answer] m) hist post
+
+Theseus.Library.IntList.Caller.leave {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {answer : Int} {post : Logic.Post}
+  {xs ys : List Library.IntList.Node} (last : Library.IntList.Caller.Finish p γ answer post)
+  (spec : Library.IntList.Spec p V) (c : Library.IntList.Caller.Context V m f r xs ys)
+  (room : m.blocks.size + 2 + ys.length + 2 + xs.length ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗
+      V.own γ (r.a f) xs ∗
+        V.own γ (r.b f) ys ∗
+          Logic.Indexed.owner γ r.result Storage.auto Ty.int 1 ∗ Logic.Indexed.integer γ r.out 0 answer ⊢
+    Logic.wp p (State.live (Instr.leave :: Library.IntList.Caller.ending) [Value.num answer] m) [] post
+
+Theseus.Library.IntList.Caller.pop {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old : Int} {post : Logic.Post} {k : Code}
+  {xs ys : List Library.IntList.Node} {row : Nat} {reply : Expr} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r xs ys) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + Library.IntList.Caller.cost xs ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r xs.tail ys →
+        out.blocks.size = m.blocks.size + Library.IntList.Caller.cost xs →
+          Library.IntList.Caller.Goal p V γ out f r xs.tail ys ((Library.IntList.values xs).headD old)
+            (Library.IntList.Caller.selected xs reply k) post) :
+  Library.IntList.Caller.Goal p V γ m f r xs ys old (Instr.exec (f.pop row reply) :: k) post
+
+Theseus.Library.IntList.Caller.skip {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old : Int} {post : Logic.Post} {k : Code}
+  {ys : List Library.IntList.Node} {row : Nat} {reply : Expr} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r [] ys) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r [] ys →
+        out.blocks.size = m.blocks.size + 1 → Library.IntList.Caller.Goal p V γ out f r [] ys old k post) :
+  Library.IntList.Caller.Goal p V γ m f r [] ys old (Instr.exec (f.pop row reply) :: k) post
+
+Theseus.Library.IntList.Caller.early {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old : Int} {post : Logic.Post}
+  {xs ys : List Library.IntList.Node} {n : Library.IntList.Node} {row : Nat} {fallback : Expr}
+  (last : Library.IntList.Caller.Finish p γ n.value post) (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r (n :: xs) ys)
+  (room : m.blocks.size + 2 + 2 + ys.length + 2 + xs.length ≤ 2 ^ 31) :
+  Library.IntList.Caller.Goal p V γ m f r (n :: xs) ys old
+    (Instr.exec (f.pop row (Library.IntList.Caller.value (f.pos row 36) f.out)) ::
+      Instr.exec (Stmt.ret (some fallback)) :: Library.IntList.Caller.normal)
+    post
+
+Theseus.Library.IntList.Caller.receiver {p : Program} {V : Library.IntList.View} {m : Memory} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} (live : V.live m s xs) (name : m.lookup s.id = Except.ok (Value.loc s.loc))
+  (pos : String) : Logic.Eval p (Library.IntList.Caller.addr pos s.id) m (Value.ptr s.loc) m
+
+Theseus.Library.IntList.Caller.literal {p : Program} {m : Memory} {x : Int} (pos : String) (fit : Logic.Fits x) :
+  Logic.Eval p (Library.IntList.Caller.lit pos x) m (Value.num x) m
+
+Theseus.Library.IntList.Caller.push_left {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old x : Int} {post : Logic.Post} {k : Code}
+  {xs ys : List Library.IntList.Node} {row : Nat} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r xs ys) (fit : Logic.Fits x) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 8 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r ((Library.IntList.Action.push x).next m xs) ys →
+        out.blocks.size = m.blocks.size + 8 →
+          Library.IntList.Caller.Goal p V γ out f r ((Library.IntList.Action.push x).next m xs) ys old k post) :
+  Library.IntList.Caller.Goal p V γ m f r xs ys old (Instr.exec (f.push row f.a x) :: k) post
+
+Theseus.Library.IntList.Caller.push_right {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old x : Int} {post : Logic.Post} {k : Code}
+  {xs ys : List Library.IntList.Node} {row : Nat} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r xs ys) (fit : Logic.Fits x) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 8 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r xs ((Library.IntList.Action.push x).next m ys) →
+        out.blocks.size = m.blocks.size + 8 →
+          Library.IntList.Caller.Goal p V γ out f r xs ((Library.IntList.Action.push x).next m ys) old k post) :
+  Library.IntList.Caller.Goal p V γ m f r xs ys old (Instr.exec (f.push row f.b x) :: k) post
+
+Theseus.Library.IntList.Caller.reverse {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old : Int} {post : Logic.Post} {k : Code}
+  {xs ys : List Library.IntList.Node} {row : Nat} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r xs ys) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + (xs.length + 2) ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r xs.reverse ys →
+        out.blocks.size = m.blocks.size + (xs.length + 2) →
+          Library.IntList.Caller.Goal p V γ out f r xs.reverse ys old k post) :
+  Library.IntList.Caller.Goal p V γ m f r xs ys old (Instr.exec (f.unit row Library.IntList.reverseName) :: k) post
+
+Theseus.Library.IntList.Caller.clear {p : Program} {V : Library.IntList.View} {m : Memory} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {r : Library.IntList.Caller.Places} {old : Int} {post : Logic.Post} {k : Code}
+  {xs ys : List Library.IntList.Node} {row : Nat} (spec : Library.IntList.Spec p V)
+  (c : Library.IntList.Caller.Context V m f r xs ys) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + (xs.length + 1) ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.IntList.Caller.Context V out f r [] ys →
+        out.blocks.size = m.blocks.size + (xs.length + 1) →
+          Library.IntList.Caller.Goal p V γ out f r [] ys old k post) :
+  Library.IntList.Caller.Goal p V γ m f r xs ys old (Instr.exec (f.unit row Library.IntList.clearName) :: k) post
+```
+
+## Typed indexing and pointer array ownership
+
+```lean
+Theseus.Logic.Indexed.eval_index {p : Program} {m : Memory} {a : Addr} {b : Block} {g j : Nat} {w : Value} {info : Info}
+  {l r : Expr} {t : Ty} (ptr : Logic.Eval p l m (Value.ptr a) m) (idx : Logic.Eval p r m (Value.num ↑j) m)
+  (cell : Logic.Indexed.Slot m { block := a.block, index := a.index + j } b g t Phase.live w)
+  (scalar : b.elements = none) :
+  Logic.Eval p (Expr.binary info "[]" l r) m (Value.loc { block := a.block, index := a.index + j }) m
+
+Theseus.Library.Dynamic.free_typed {m : Memory} {j n : Nat} {b : Block} {arr : Bool} {t : Ty} {i : Info} {p : Program}
+  {k : Code} {vs : Stack} (a : Logic.Indexed.Allocation m j b (Storage.dynamic arr) t n)
+  (plain : Library.Dynamic.Plain b) (single : arr = false → n = 1) :
+  Logic.To p (State.live (Instr.free i arr :: k) (Value.ptr { block := j } :: vs) m)
+    (State.live k (Value.unit :: vs) (Library.Dynamic.released m j))
+
+Theseus.Library.Dynamic.PointerArray.reserve {m : Memory} {t : Ty} {n : Nat} (scope : Library.Dynamic.Scoped m)
+  (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  m.reserveScalarArray t.ptr n =
+    Except.ok (Library.Dynamic.staged m (Library.Dynamic.PointerArray.reserved t n), Library.Dynamic.addr m)
+
+Theseus.Library.Dynamic.PointerArray.fill {m : Memory} {t : Ty} {n : Nat} (nz : m.blocks.size ≠ 0) :
+  (Library.Dynamic.staged m (Library.Dynamic.PointerArray.reserved t n)).fillScalarTail (Library.Dynamic.addr m) 0
+      (Value.ptr Addr.null) =
+    Except.ok (Library.Dynamic.staged m (Library.Dynamic.PointerArray.empty t n))
+
+Theseus.Library.Dynamic.PointerArray.publish {m : Memory} {t : Ty} {n : Nat} (scope : Library.Dynamic.Scoped m)
+  (nz : m.blocks.size ≠ 0) :
+  (Library.Dynamic.staged m (Library.Dynamic.PointerArray.empty t n)).releaseScalarArray (Library.Dynamic.addr m) =
+    Except.ok (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n))
+
+Theseus.Library.Dynamic.PointerArray.allocate {m : Memory} {p : Program} {i ai : Info} {e : Expr} {t : Ty} {n k : Nat}
+  (type : i.ty = t.ptr.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m) (elem : ai.ty = t.ptr.array k)
+  (scope : Library.Dynamic.Scoped m) (nz : m.blocks.size ≠ 0) (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  Logic.Eval p (Expr.newObj i (some e) (some (Expr.initList ai []))) m (Value.ptr (Library.Dynamic.addr m))
+    (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n))
+
+Theseus.Library.Dynamic.PointerArray.allocation {m : Memory} {t : Ty} {n : Nat} (nz : m.blocks.size ≠ 0) :
+  Logic.Indexed.Allocation (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n)) m.blocks.size
+    (Library.Dynamic.PointerArray.empty t n) (Storage.dynamic true) t.ptr n
+
+Theseus.Library.Dynamic.PointerArray.plain (t : Ty) (n : Nat) :
+  Library.Dynamic.Plain (Library.Dynamic.PointerArray.empty t n)
+
+Theseus.Library.Dynamic.PointerArray.slot {m : Memory} {t : Ty} {n j : Nat} (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) (lt : j < n) :
+  Logic.Indexed.Slot (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n))
+    { block := m.blocks.size, index := j } (Library.Dynamic.PointerArray.empty t n) 0 t.ptr Phase.live
+    (Value.ptr Addr.null)
+
+Theseus.Library.Dynamic.PointerArray.delete {m start : Memory} {p : Program} {i : Info} {e : Expr} {t : Ty} {n j : Nat}
+  {b : Block} (ptr : Logic.Eval p e start (Value.ptr { block := j }) m)
+  (a : Logic.Indexed.Allocation m j b (Storage.dynamic true) t.ptr n) (simple : Library.Dynamic.Plain b) :
+  Logic.Eval p (Expr.deleteObj i true e) start Value.unit (Library.Dynamic.released m j)
+
+Theseus.Library.Dynamic.PointerArray.issue {γ : Iris.GName} {m : Memory} (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) (t : Ty) (n : Nat) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n)) ∗
+        Logic.Indexed.owner γ m.blocks.size (Storage.dynamic true) t.ptr n ∗
+          Library.Dynamic.PointerArray.cells γ (Library.Dynamic.addr m) t (List.replicate n Addr.null))
+
+Theseus.Library.Dynamic.PointerArray.borrow_only {m : Memory} (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none)
+  (t : Ty) (n : Nat) :
+  ¬∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n)) ∗
+          Library.Dynamic.PointerArray.cells γ (Library.Dynamic.addr m) t (List.replicate n Addr.null) ⊢
+        |==>
+          Logic.Indexed.heap γ
+            (Library.Dynamic.released (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n))
+              m.blocks.size)
+
+Theseus.Library.Dynamic.PointerArray.new_rule {γ : Iris.GName} {m : Memory} {p : Program} {i ai : Info} {e : Expr}
+  {t : Ty} {n k : Nat} (type : i.ty = t.ptr.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m)
+  (elem : ai.ty = t.ptr.array k) (scope : Library.Dynamic.Scoped m) (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  Logic.Indexed.Expression γ p (Expr.newObj i (some e) (some (Expr.initList ai []))) m iprop(emp)
+    (Library.Dynamic.PointerArray.initialized γ m t n)
+
+Theseus.Library.Dynamic.PointerArray.delete_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr}
+  {t : Ty} {j : Nat} {xs : List Addr} (ptr : Logic.Eval p e m (Value.ptr { block := j }) m)
+  (simple : Library.Dynamic.Simple m j) :
+  Logic.Indexed.Expression γ p (Expr.deleteObj i true e) m
+    iprop(Logic.Indexed.owner γ j (Storage.dynamic true) t.ptr xs.length ∗
+        Library.Dynamic.PointerArray.cells γ { block := j } t xs)
+    (Library.Dynamic.freed m j)
+
+Theseus.Library.Dynamic.PointerArray.focus {γ : Iris.GName} {t : Ty} {k : Nat} {a d : Addr} {xs : List Addr}
+  (atIndex : xs[k]? = some d) :
+  Library.Dynamic.PointerArray.cells γ a t xs ⊢
+    Logic.Indexed.cell γ (Logic.Indexed.advance a k) 0 t.ptr Phase.live (Value.ptr d) ∗
+      ∀ next,
+        Logic.Indexed.cell γ (Logic.Indexed.advance a k) 0 t.ptr Phase.live (Value.ptr next) -∗
+          Library.Dynamic.PointerArray.cells γ a t (xs.set k next)
+
+Theseus.Library.Dynamic.PointerArray.update {γ : Iris.GName} {m : Memory} {t : Ty} {k : Nat} {a d : Addr} {b : Block}
+  {xs : List Addr} (old : xs[k]? = some d)
+  (present : Logic.Indexed.Slot m (Logic.Indexed.advance a k) b 0 t.ptr Phase.live (Value.ptr d)) (next : Addr) :
+  Logic.Indexed.heap γ m ∗ Library.Dynamic.PointerArray.cells γ a t xs ⊢
+    |==>
+      (Logic.Indexed.heap γ (Logic.Indexed.put m (Logic.Indexed.advance a k) b (Value.ptr next)) ∗
+        Library.Dynamic.PointerArray.cells γ a t (xs.set k next))
+
+Theseus.Library.Dynamic.PointerArray.Table.fresh {m : Memory} (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none)
+  (t : Ty) (n : Nat) :
+  Library.Dynamic.PointerArray.Table (Library.Dynamic.install m (Library.Dynamic.PointerArray.empty t n)) m.blocks.size
+    t (Library.Dynamic.PointerArray.empty t n) (List.replicate n Addr.null)
+
+Theseus.Library.Dynamic.PointerArray.Table.transport {m out : Memory} {t : Ty} {j : Nat} {b : Block} {xs : List Addr}
+  (h : Library.Dynamic.PointerArray.Table m j t b xs) (same : out.blocks[j]? = m.blocks[j]?)
+  (rt : out.constantFloor = none) : Library.Dynamic.PointerArray.Table out j t b xs
+
+Theseus.Library.Dynamic.PointerArray.Table.offset {m : Memory} {t : Ty} {j i : Nat} {b : Block} {xs : List Addr}
+  (h : Library.Dynamic.PointerArray.Table m j t b xs) (le : i ≤ xs.length) :
+  m.offset (Value.ptr { block := j }) ↑i = Except.ok (Value.ptr { block := j, index := i })
+
+Theseus.Library.Dynamic.PointerArray.Table.past {m : Memory} {t : Ty} {j : Nat} {b : Block} {xs : List Addr}
+  (h : Library.Dynamic.PointerArray.Table m j t b xs) :
+  m.load (Value.loc { block := j, index := xs.length }) = Except.error (Fault.ub "out-of-bounds access")
+
+Theseus.Library.Dynamic.PointerArray.Table.at_index {p : Program} {m : Memory} {t : Ty} {j i : Nat} {b : Block}
+  {xs : List Addr} {d : Addr} {l r : Expr} {ia : Info} (h : Library.Dynamic.PointerArray.Table m j t b xs)
+  (base : Logic.Eval p l m (Value.ptr { block := j }) m) (idx : Logic.Eval p r m (Value.num ↑i) m)
+  (atIndex : xs[i]? = some d) : Logic.Eval p (Expr.binary ia "[]" l r) m (Value.loc { block := j, index := i }) m
+
+Theseus.Library.Dynamic.PointerArray.Table.read {p : Program} {m : Memory} {t : Ty} {j i : Nat} {b : Block}
+  {xs : List Addr} {d : Addr} {l r : Expr} {ia ib : Info} (h : Library.Dynamic.PointerArray.Table m j t b xs)
+  (base : Logic.Eval p l m (Value.ptr { block := j }) m) (idx : Logic.Eval p r m (Value.num ↑i) m)
+  (atIndex : xs[i]? = some d) : Logic.Eval p (Expr.cast ib "LValueToRValue" (Expr.binary ia "[]" l r)) m (Value.ptr d) m
+
+Theseus.Library.Dynamic.PointerArray.Table.set {m : Memory} {t : Ty} {j i : Nat} {b : Block} {xs : List Addr} {d : Addr}
+  (h : Library.Dynamic.PointerArray.Table m j t b xs) (atIndex : xs[i]? = some d) (next : Addr) :
+  Library.Dynamic.PointerArray.Table (Logic.Indexed.put m { block := j, index := i } b (Value.ptr next)) j t
+    { storage := b.storage, phase := b.phase, localDecl := b.localDecl, owedAt := b.owedAt, generation := b.generation,
+      ty := b.ty, size := b.size, fill := b.fill, cells := b.cells.insert i (Value.ptr next),
+      scalarPrefix := b.scalarPrefix, variants := b.variants, fields := b.fields, position := b.position,
+      destructor := b.destructor, recordBytes := b.recordBytes, elements := b.elements, pending := b.pending,
+      arraySite := b.arraySite, rowSite := b.rowSite, whole := b.whole, derivedRoot := b.derivedRoot,
+      zeroed := b.zeroed }
+    (xs.set i next)
+```
+
 ## Reverse input and loop invariant
 
 ```lean

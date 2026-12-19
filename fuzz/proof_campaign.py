@@ -19,11 +19,14 @@ import proof_loop
 import proof_queue
 import proof_reverse
 import proof_scalar
+import proof_unique
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
-LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic}
-HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER}
+LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
+           "unique": proof_unique.Unique}
+HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
+           "unique": proof_unique.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -32,6 +35,7 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
     "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
     "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
@@ -140,6 +144,9 @@ def generator_checks(env):
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
+        if family == "unique" and ({c.shape for c in samples} != set(range(6))
+                                   or {c.k for c in samples} != set(range(8))):
+            raise ValueError("missing ownership transfer or equal payload")
         if family == "dynamic" and ({c.shape for c in samples} != set(range(12))
                                     or {c.k for c in samples} != set(range(6))):
             raise ValueError("missing dynamic array layout or length")
@@ -211,6 +218,25 @@ def execute(folder, allowed, record, nodes=500000, link=()):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
     fixed = checked(os.environ["THESEUS"], *link, "case.cpp", cwd=folder)
+    if "inventory" in record["spec"]:
+        history = subprocess.run([os.environ["THESEUS"], "--allocations", *link, "case.cpp"],
+                                 cwd=folder, capture_output=True, text=True, timeout=30)
+        record["allocations"] = history.stderr
+        rows = history.stderr.splitlines()
+        if (history.returncode or history.stdout != fixed or not rows
+                or rows.pop() != "allocation boundary 0"):
+            raise ValueError(f"unexpected ownership boundary {history}")
+        acquired = []
+        for row, (action, i) in zip(rows, record["spec"]["inventory"], strict=True):
+            match = re.fullmatch(rf"allocation {action} ([1-9][0-9]*) single 1", row)
+            if not match:
+                raise ValueError(f"unexpected ownership event {row}")
+            if action == "acquire":
+                if match[1] in acquired:
+                    raise ValueError(f"reused allocation {row}")
+                acquired.append(match[1])
+            if acquired[i] != match[1]:
+                raise ValueError(f"unexpected ownership identity {row}")
     if "events" in record["spec"]:
         history = subprocess.run([os.environ["THESEUS"], "--allocations", *link, "case.cpp"],
                                  cwd=folder, capture_output=True, text=True, timeout=30)
@@ -243,6 +269,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "unique":
+        program = ("import UniqueOpen\nimport Theseus.Library.Unique.Implementation\n"
+                   "import Theseus.Library.Unique.EventWitness\nimport Theseus.Logic.Normal\n")
     if c.family == "dynamic":
         program = ("import DynamicOpen\nimport Theseus.Library.Dynamic.Link\n"
                    "import Theseus.Library.Dynamic.EventWitness\n")
@@ -275,6 +304,8 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "unique":
+        text += f"example : {c.library().projection()} := disposal\n"
     if c.family == "dynamic":
         extent = len(c.spec()["inputs"])
         text += f"""

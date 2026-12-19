@@ -362,3 +362,31 @@ checks the source terms, including locations, against the two generated
 programs. [Link](../Theseus/Library/Unique/Link.lean) derives `verifiedA`
 and `safeA` independently of execution. Only [Results](../Theseus/Library/Unique/Results.lean)
 needs the witness to derive the reverse implication of `exactA`.
+
+[Caller.moves](../Theseus/Library/Unique/First.lean) generalizes that
+client to any number `n` of empty checks with `n + 14 ≤ 2^31`. That
+bound includes the initially reserved null slot, the two constructions,
+all checks, the read and both destructors. The inductive proof keeps the
+moved-to integer framed while the moved-from owner is observed.
+
+[Caller.second](../Theseus/Library/Unique/Second.lean) is the exceptional
+case. For distinct names and any representable `x`, `y` and `z`, the
+first assignment moves `x` into the empty destination. The second
+disposes `x` and takes `y`. Self-move preserves `y`. After release into
+the third owner, the second owner acquires and resets `z`. Throwing the
+observed `y` unwinds all three owners. [Catch](../Theseus/Library/Catch.lean)
+keeps the exception's storage and value tickets separate from the
+handler parameter. [Unwind](../Theseus/Library/Unique/Unwind.lean)
+proves only the exception survives the owners and no allocation survives
+the catch. The initial guard and the entire trace use 42 block slots.
+
+The second source [client](../examples/library/unique_b.cpp) chooses
+10, 20 and 22. `completeB` supplies the live return guarantee,
+`verifiedB` and `safeB` cover all finite prefixes and `exactB` adds a
+separate execution witness for 20. [UniqueLink](../tests/UniqueLink.lean)
+rejects the result 10 and excludes 22. The [recorded disposal
+words](../Theseus/Library/Unique/Witness.lean) describe reachable fixed
+runs. The universal reasoning uses the source rules, coverage of all
+live slots and the absence of slot reuse. It assumes successful scalar
+allocation and the current target limits, with no allocator exhaustion
+exception.

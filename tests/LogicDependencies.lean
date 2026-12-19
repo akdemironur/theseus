@@ -1,3 +1,5 @@
+import Theseus.Library.Dynamic.PointerTable
+import Theseus.Library.IntList.ClientPop
 import Theseus.Library.Mini.Links
 import Theseus.Library.Mini.Witness
 import Theseus.Library.IntList.ClientStart
@@ -169,7 +171,7 @@ private def modules : CoreM (List Name × NameSet) := do
   checkCoverage header.moduleNames
   let separate := [`Theseus.Library.Mini.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
-    `Theseus.Library.Unique.Witness,`Theseus.Library.Ring.Witness,
+    `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
     `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
@@ -383,7 +385,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Library.Unique.Client,`Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
     [`Theseus.Library.Unique.Methods,`Theseus.Library.Unique.MoveMethods,`Theseus.Library.Unique.Library,
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
-     `Theseus.Library.Unique.Witness]
+     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
   audit "Replacement at a call" [``Library.Unique.Reset.fresh]
     (localRules ++ [``Library.Unique.library,``Library.Unique.concrete])
@@ -510,6 +512,16 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Header.Linked,``Library.Mini.program,``Library.Mini.library] isolated
   audit "MiniVector reachability" [``Library.Mini.witness] [``VerifiedMain,``explore,``adequacy]
     [``Library.Mini.program,``Library.Execution.witness,``initial_sound]
+  audit "Generated owners" [``Library.Unique.Caller.moves] ownerBanned
+    [``Library.Unique.Caller.observe_empty,``Library.Unique.Caller.make,``Library.Unique.Caller.move,
+     ``Library.Unique.Caller.check,``Library.Unique.Caller.read_return,``Library.Unique.Destroy.leave,
+     ``Library.Unique.Spec,``wp] isolated
+  audit "Pointer storage" [``Library.Dynamic.PointerArray.new_rule,
+      ``Library.Dynamic.PointerArray.delete_rule,``Library.Dynamic.PointerArray.Table.read,
+      ``Library.Dynamic.PointerArray.Table.set] localRules
+    [``Library.Dynamic.PointerArray.allocate,``Library.Dynamic.PointerArray.delete,
+     ``Library.Dynamic.free_typed,``Indexed.eval_index,``Indexed.fresh_region,
+     ``Indexed.retire_region,``wp,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
