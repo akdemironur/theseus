@@ -59,6 +59,7 @@ for fixture in strict permitted gate declined; do
         "Theseus/Applications/Stop${fixture^}.lean" --name "Theseus.Applications.Stop.$fixture"
 done
 lake build Theseus.Applications.StopExact
+lake build Theseus.Applications.ConversionLink Theseus.Applications.ConversionWitness
 lake env lean tests/framework/StopControls.lean
 lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
 .lake/build/bin/theseus import tests/framework/history_guard.cpp Theseus/Applications/HistoryGuard.lean --name Theseus.Applications.historyGuard --link examples/library/mini_vector.hpp --include examples/library

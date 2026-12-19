@@ -126,6 +126,16 @@ that the whole array is unchanged already fails on `[7]`.
 
 ## Functions and expressions
 
+* **Machine-width integers.** The [conversion rules](../Theseus/Framework/Integral.lean)
+  and [read rules](../Theseus/Framework/IntegralRead.lean) distinguish
+  modular conversion from an exact result. Use [the extension](Framework.md#integer-conversions)
+  on a [reference](../Theseus/Applications/AdvanceCode.lean) or a
+  [method with output](../Theseus/Applications/AdjustCode.lean).
+  [Links](../Theseus/Applications/ConversionLink.lean) and
+  [witnesses](../Theseus/Applications/ConversionWitness.lean) remain
+  separate. Run `python3 tests/framework_import.py` to check the
+  [overflow, truth-value and narrowing controls](../tests/framework/IntegralControls.lean).
+
 Run `python3 tests/framework_import.py` after `lake build` for the examples
 in this section. The [harness](../tests/framework_import.py) imports native
 fixtures into a temporary directory, moves declarations, alters bindings,

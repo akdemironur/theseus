@@ -43,6 +43,11 @@ def imports():
             name = "client" + module if family == "Queue" else module[0].lower() + module[1:]
             yield family, module, CPP / f"{file}.cpp", name, ["--link", src, *flags]
 
+    for mod, stem, ident in (("Increment", "conversion", "increment"),
+                             ("Adjustment", "conversion_method", "adjustment")):
+        hdr = CPP / (stem + ".hpp")
+        yield "Integral", mod, hdr, ident, ["--library", "--declarations"]
+        yield "Integral", mod + "Program", CPP / (stem + ".cpp"), ident + "Program", ["--link", hdr]
     yield "Recovery", "Child", CPP / "member_failure.cpp", "child", []
     yield "Recovery", "Body", CPP / "body_failure.cpp", "body", []
     yield "Reverse", "Program", CPP / "reverse.cpp", "program", []

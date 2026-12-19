@@ -37,6 +37,7 @@ sections = {
     "Framework.Automatic.Expression.ordered": "Composition with a second interface",
     "Framework.Failure.job": "Unwinding partially constructed records",
     "Applications.Recovery.childFailure": "Member and constructor body failures",
+    "Framework.Integral.Width": "Checked integral conversions and machine arithmetic",
     "Framework.Boundary.reason": "Termination and integer handlers",
     "Framework.Counted.prove": "Counted callback and public effect",
     "Framework.VC.Plan.run": "Explicit guard effects and loop cleanup",

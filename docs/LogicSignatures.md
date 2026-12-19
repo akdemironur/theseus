@@ -4559,6 +4559,116 @@ Theseus.Applications.Recovery.bodyExact :
     { entered := ["Inner", "Outer"], failed := ["NestedPair"], restored := 31, answer := 24 }
 ```
 
+## Checked integral conversions and machine arithmetic
+
+```lean
+Theseus.Framework.Integral.Width : Type
+
+Theseus.Framework.Integral.Width.type : Framework.Integral.Width → Ty
+
+Theseus.Framework.Integral.Width.image : Framework.Integral.Width → Int → Int
+
+Theseus.Framework.Integral.Width.Representable : Framework.Integral.Width → Int → Prop
+
+Theseus.Framework.Integral.Width.Safe : Framework.Integral.Width → Int → Prop
+
+Theseus.Framework.Integral.Width.result : Framework.Integral.Width → Int → Int
+
+Theseus.Framework.Integral.Width.inRange (w : Framework.Integral.Width) (x : Int) : w.Representable (w.image x)
+
+Theseus.Framework.Integral.Width.id_iff (w : Framework.Integral.Width) {x : Int} : w.image x = x ↔ w.Representable x
+
+Theseus.Framework.Integral.Width.conversion (w : Framework.Integral.Width) (x : Int) :
+  convert w.type x = Value.num (w.image x)
+
+Theseus.Framework.Integral.Width.arithmetic_ok (w : Framework.Integral.Width) {x : Int} (range : w.Safe x) :
+  arithmetic w.type x = Except.ok (Value.num (w.result x))
+
+Theseus.Framework.Integral.Width.overflow (w : Framework.Integral.Width) {x : Int} (outside : ¬w.Safe x) :
+  arithmetic w.type x = Except.error (Fault.ub "signed integer overflow")
+
+Theseus.Framework.Integral.Width.modulus : Framework.Integral.Width → Int
+
+Theseus.Framework.Integral.Width.modeled (w : Framework.Integral.Width) : w.modulus = w.type.modulus
+
+Theseus.Framework.Integral.Width.exact (w : Framework.Integral.Width) {x y : Int} :
+  w.image x = y ↔ w.Representable y ∧ x % w.modulus = y % w.modulus
+
+Theseus.Framework.Integral.Width.prove (w : Framework.Integral.Width) {x y : Int} (range : w.Representable y)
+  (congruent : x % w.modulus = y % w.modulus) : w.image x = y
+
+Theseus.Framework.Integral.Width.integralCast {p : Program} {i : Info} {e : Expr} {m out : Memory} {n : Int}
+  (w : Framework.Integral.Width) (target : i.ty = w.type) (expr : Logic.Eval p e m (Value.num n) out) :
+  Logic.Eval p (Expr.cast i "IntegralCast" e) m (Value.num (w.image n)) out
+
+Theseus.Framework.Integral.Width.unchanged {p : Program} {i : Info} {e : Expr} {m out : Memory} {n : Int}
+  (w : Framework.Integral.Width) (target : i.ty = w.type) (expr : Logic.Eval p e m (Value.num n) out)
+  (range : w.Representable n) : Logic.Eval p (Expr.cast i "IntegralCast" e) m (Value.num n) out
+
+Theseus.Framework.Integral.toBool {p : Program} {i : Info} {e : Expr} {m out : Memory} {n : Int}
+  (expr : Logic.Eval p e m (Value.num n) out) :
+  Logic.Eval p (Expr.cast i "IntegralToBoolean" e) m (Value.num (if n = 0 then 0 else 1)) out
+
+Theseus.Framework.Integral.Reader (p : Program) : Type
+
+Theseus.Framework.Integral.Reader.scalar (p : Program) (Γ : Logic.Source.Context) : Framework.Integral.Reader p
+
+Theseus.Framework.Integral.Reader.places (p : Program) (Γ : Framework.Bindings) : Framework.Integral.Reader p
+
+Theseus.Framework.Integral.Reader.cast {p : Program} {i : Info} {e : Expr} {x z : Int} (d : Framework.Integral.Reader p)
+  (w : Framework.Integral.Width) (ty : i.ty = w.type) (inner : d.read e x) (converted : w.image x = z) :
+  d.read (Expr.cast i "IntegralCast" e) z
+
+Theseus.Framework.Integral.Reader.identity {p : Program} {i : Info} {e : Expr} {x : Int}
+  (d : Framework.Integral.Reader p) (inner : d.read e x) : d.read (Expr.cast i "NoOp" e) x
+
+Theseus.Framework.Integral.Reader.truth {p : Program} {i : Info} {e : Expr} {x z : Int}
+  (d : Framework.Integral.Reader p) (inner : d.read e x) (converted : (if x = 0 then 0 else 1) = z) :
+  d.read (Expr.cast i "IntegralToBoolean" e) z
+
+Theseus.Framework.Integral.Op : Type
+
+Theseus.Framework.Integral.Op.symbol : Framework.Integral.Op → String
+
+Theseus.Framework.Integral.Op.eval : Framework.Integral.Op → Int → Int → Int
+
+Theseus.Framework.Integral.Reader.binary {p : Program} {i : Info} {l r : Expr} {x y z : Int}
+  (d : Framework.Integral.Reader p) (op : Framework.Integral.Op) (w : Framework.Integral.Width) (target : i.ty = w.type)
+  (plan : Logic.Source.Ordinary p i op.symbol l r) (left : d.read l x) (right : d.read r y)
+  (range : w.Safe (op.eval x y)) (value : w.result (op.eval x y) = z) : d.read (Expr.binary i op.symbol l r) z
+
+Theseus.Applications.Integral.advance {p : Program} (link : Header.Linked Library.Integral.increment p) {x : Int}
+  (valid : Logic.Fits x) :
+  Framework.Write p "next_code" x (if x = 2147483647 then -2147483648 else x + 1)
+    (if x = 2147483647 then -2147483648 else x + 1)
+
+Theseus.Applications.Integral.operation : Framework.Definition Library.Integral.adjustment
+
+Theseus.Applications.Integral.amount : Framework.Member Library.Integral.adjustment
+
+Theseus.Applications.Integral.adjust {p : Program} (link : Header.Linked Library.Integral.adjustment p)
+  (c : Framework.Projection) (a : Addr) (g : Nat) {x n : Int} (fits : Logic.Fits (n - x)) :
+  Framework.Output (Applications.Integral.operation.link link) (Applications.Integral.amount.link link) c a g x n
+    (n - x) (if n - x = -1 then 0 else 1)
+
+Theseus.Applications.Integral.referenceLink : Header.Linked Library.Integral.increment Library.Integral.incrementProgram
+
+Theseus.Applications.Integral.methodLink : Header.Linked Library.Integral.adjustment Library.Integral.adjustmentProgram
+
+Theseus.Applications.Integral.referenceSpec {x : Int} (valid : Logic.Fits x) :
+  Logic.RefSpec Library.Integral.incrementProgram "next_code" x (if x = 2147483647 then -2147483648 else x + 1)
+    (if x = 2147483647 then -2147483648 else x + 1)
+
+Theseus.Applications.Integral.methodSpec (c : Framework.Projection) (a : Addr) (g : Nat) {x n : Int}
+  (fits : Logic.Fits (n - x)) :
+  Framework.Output (Applications.Integral.operation.link Applications.Integral.methodLink)
+    (Applications.Integral.amount.link Applications.Integral.methodLink) c a g x n (n - x) (if n - x = -1 then 0 else 1)
+
+Theseus.Applications.Integral.reachedMax : OutcomeOf Library.Integral.incrementProgram (Outcome.normal 42)
+
+Theseus.Applications.Integral.reachedNegative : OutcomeOf Library.Integral.adjustmentProgram (Outcome.normal 24)
+```
+
 ## Termination and integer handlers
 
 ```lean

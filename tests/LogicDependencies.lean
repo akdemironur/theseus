@@ -1,6 +1,8 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Applications.ConversionLink
+import Theseus.Applications.ConversionWitness
 import Theseus.Applications.StopExact
 import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
@@ -316,6 +318,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.ConversionWitness,
     `Theseus.Applications.StopWitness,`Theseus.Applications.StopExact,
     `Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact,
     `Theseus.Applications.SeriesWitness,`Theseus.Applications.SeriesResults,
@@ -1211,6 +1214,55 @@ private def checkReusing (bounded executions : List Name) (isolated : NameSet) :
     [``Applications.Reusing.verified,``adequacy,``Step] isolated
   audit "Relocation witness" [``Applications.Reusing.exactResult,``Applications.Reusing.rejectEarly] []
     [``Applications.Reusing.verified,``Library.Mini.witness,``VerifiedMain.only]
+
+private def checkIntegral (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  do
+    let shared := [`Theseus.Framework.Integral,`Theseus.Framework.IntegralRead,
+                   `Theseus.Framework.IntegralMode]
+    let bodies := [`Theseus.Applications.AdvanceCode,`Theseus.Applications.AdjustCode]
+    let link := [`Theseus.Applications.ConversionLink]
+    let witness := [`Theseus.Applications.ConversionWitness]
+    let samples := [`Theseus.Library.Integral.IncrementProgram,
+                    `Theseus.Library.Integral.AdjustmentProgram]
+    let previous := [`Theseus.Framework.DialogueMode,`Theseus.Applications.Seek.Fields,
+                     `Theseus.Applications.SeekClient.Exit,`Theseus.Logic.Witnesses]
+    importBarrier shared (previous ++ header.moduleNames.toList.filter (fun m =>
+      [`Theseus.Applications,`Theseus.Library,`Theseus.Trial].any (·.isPrefixOf m)))
+    importBarrier bodies (previous ++ samples ++ link ++ witness)
+    importBarrier [`Theseus.Applications.AdvanceCode]
+      [`Theseus.Applications.AdjustCode,`Theseus.Library.Integral.Adjustment]
+    importBarrier [`Theseus.Applications.AdjustCode]
+      [`Theseus.Applications.AdvanceCode,`Theseus.Library.Integral.Increment]
+    importBarrier link (previous ++ witness)
+    importBarrier witness (shared ++ bodies ++ link ++ previous)
+    clientBoundary bodies
+    let excluded := bounded ++ executions ++ [`Theseus.Framework.Dialogue.literalUnsigned,
+      `Theseus.Applications.Seek,`Theseus.Library.Search]
+    for mod in header.moduleNames, data in header.moduleData do
+      let roots := data.constants.toList.map (·.name)
+      if shared.contains mod then
+        audit s!"Source integer conversions {mod}" roots
+          (bounded ++ [`Theseus.Library,`Theseus.Applications,`Theseus.Trial]) [] isolated
+      if (bodies ++ link).contains mod then
+        audit s!"Linked integer conversions {mod}" roots excluded [] isolated
+    let casts := [``Framework.Integral.Width.conversion,``Framework.Integral.Width.arithmetic_ok,
+      ``Framework.Integral.Width.integralCast,``Framework.Integral.Reader.cast,
+      ``Framework.Integral.Reader.binary,``Eval.cast,``Eval.binary,``convert,``arithmetic]
+    audit "Unsigned stride then narrowing" [``Applications.Integral.advance] excluded
+      (``Library.Integral.increment :: ``Framework.Definition.write ::
+       ``Framework.Integral.Reader.scalar :: casts) isolated
+    audit "Signed offset and contextual bool" [``Applications.Integral.adjust] excluded
+      (``Library.Integral.adjustment :: ``Framework.Output.prove :: ``Framework.Integral.toBool ::
+       ``Framework.Integral.Reader.places :: casts) isolated
+    audit "Independent ABI proof links" [``Applications.Integral.referenceSpec,
+        ``Applications.Integral.methodSpec] excluded
+      [``Applications.Integral.advance,``Applications.Integral.adjust,``Framework.Write.spec,
+       ``Applications.Integral.referenceLink,``Applications.Integral.methodLink,
+       ``Library.Integral.incrementProgram,``Library.Integral.adjustmentProgram] isolated
+    audit "Conversion execution examples" [``Applications.Integral.reachedMax,
+        ``Applications.Integral.reachedNegative] [``wp,``Segment,`Theseus.Framework]
+      [``OutcomeOf,``initial_sound,``Library.Integral.incrementProgram,``Library.Integral.adjustmentProgram]
 
 private def checkBoundary (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
@@ -2145,6 +2197,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``CountEffect,``counted_main,``Triple.use,``VerifiedMain,``wp,``world] isolated
   checkSeries bounded executions isolated
   checkFailedConstruction bounded executions isolated
+  checkIntegral bounded executions isolated
   checkBoundary bounded executions isolated
   checkReusing bounded executions isolated
   audit "Source-selected placement" [``Framework.Renewal.renew] localRules

@@ -24,7 +24,7 @@ def group(path):
                         "Scalar", "Spatial", "Store", "Settle")):
         return "storage and lifetime"
     if stem.startswith(("Select", "Sites", "Projection", "Reference", "Branch", "RootComparison",
-                        "Expression", "Order", "Field", "Write", "Route", "Discharge")):
+                        "Integral", "Expression", "Order", "Field", "Write", "Route", "Discharge")):
         return "source expressions and control"
     return "operations and clients"
 

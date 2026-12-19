@@ -42,6 +42,55 @@ then `cpp_resume`. See [a checked pause](../tests/LogicInterface.lean),
 [a two-way branch](../Theseus/Applications/Penalty.lean) and
 [the linked rule](../Theseus/Applications/Award.lean).
 
+### Integer conversions
+
+Import `Theseus.Framework.IntegralMode` to extend `cpp_step`, `cpp_resume`
+and `cpp_verify` on expression reads. The rules use the embedded cast kind,
+target type and binary evaluation plan from the native import. The modeled
+ABI assigns 32 bits to `int` and `unsigned`, and 64 to `long` and
+`unsigned long`. `Integral.Width.modeled` checks the modulus against that
+ABI. Conversion to an integer has an exact mathematical result
+`Width.image`. By `Width.exact`, claiming a particular result requires
+both representability and congruence modulo the target modulus.
+`Width.id_iff` characterizes value-preserving conversions.
+`Integral.toBool` separately proves the zero test.
+
+For arithmetic, `Width.Safe` records the signed range obligation.
+`Width.arithmetic_ok` proves the value with unsigned wrap where applicable,
+and `Width.overflow` proves the modeled signed overflow fault outside that
+range. `cpp_cast_range` is available as a separate tactic for the resulting
+integer goals. The rules support ordinary read expressions with
+`+`, `-` and `*` in scalar and receiver contexts. Each binary step
+requires the existing ordinary-plan premises and proves both operand
+orders. General `Width.integralCast` also transports a supplied evaluation
+through a cast while preserving its actual output memory. These rules do
+not infer a new ABI, flatten interleaved effects or cover floating point,
+enumerations, bit fields or division.
+
+See `Theseus/Applications/AdvanceCode.lean` for a wrapping increment over
+all representable `int` inputs and `AdjustCode.lean` for a const member
+updating a reference via unsigned 64-bit subtraction, signed narrowing and
+a Boolean result. Each body requires only its header. The executable
+imports enter at `ConversionLink`. `ConversionWitness` checks individual
+executions independently. `tests/framework/IntegralControls.lean` shows the
+source locations and residual `Fits (x + 1)` goals produced by an
+overstrong claim and a successful stepped proof under a sufficient bound.
+
+After building these modules and the native CLI, the opt-in command
+`EPHYRA_REPLAY=6042221:0 EPHYRA_SEED=6042223 EPHYRA_TESTS=1 python3 fuzz/integral_casts.py --boundaries`
+generates both kinds of program from each stride. It checks native results,
+the model search, independent normal-execution witnesses, open body proofs,
+links and dependency audits. The first line gives the artifact directory.
+
+On two development bodies the extension replaced four residual
+expression reads with two `cpp_verify` calls. The tactics and declared
+contracts were unchanged between attempts. In single-worker measurements
+on the development modules, the reference body took 0.83 seconds before
+and 1.34 seconds after adding the rules. Its compiled proof occupied
+227,616 bytes. The method took 0.78 and 2.75 seconds and produced 576,536
+bytes. The faster initial attempts left two goals each. These cases use
+new inputs outside the matched launch cost comparison.
+
 ## What gets checked
 
 * `--declarations` is optional for `--library` and `--link HEADER`. It adds

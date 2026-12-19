@@ -1,6 +1,8 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Applications.ConversionLink
+import Theseus.Applications.ConversionWitness
 import Theseus.Applications.StopExact
 import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
@@ -2234,6 +2236,44 @@ open Theseus
 #print axioms Applications.Recovery.exactOf
 #print axioms Applications.Recovery.childExact
 #print axioms Applications.Recovery.bodyExact
+#print axioms Framework.Integral.Width
+#print axioms Framework.Integral.Width.type
+#print axioms Framework.Integral.Width.image
+#print axioms Framework.Integral.Width.Representable
+#print axioms Framework.Integral.Width.Safe
+#print axioms Framework.Integral.Width.result
+#print axioms Framework.Integral.Width.inRange
+#print axioms Framework.Integral.Width.id_iff
+#print axioms Framework.Integral.Width.conversion
+#print axioms Framework.Integral.Width.arithmetic_ok
+#print axioms Framework.Integral.Width.overflow
+#print axioms Framework.Integral.Width.modulus
+#print axioms Framework.Integral.Width.modeled
+#print axioms Framework.Integral.Width.exact
+#print axioms Framework.Integral.Width.prove
+#print axioms Framework.Integral.Width.integralCast
+#print axioms Framework.Integral.Width.unchanged
+#print axioms Framework.Integral.toBool
+#print axioms Framework.Integral.Reader
+#print axioms Framework.Integral.Reader.scalar
+#print axioms Framework.Integral.Reader.places
+#print axioms Framework.Integral.Reader.cast
+#print axioms Framework.Integral.Reader.identity
+#print axioms Framework.Integral.Reader.truth
+#print axioms Framework.Integral.Op
+#print axioms Framework.Integral.Op.symbol
+#print axioms Framework.Integral.Op.eval
+#print axioms Framework.Integral.Reader.binary
+#print axioms Applications.Integral.advance
+#print axioms Applications.Integral.operation
+#print axioms Applications.Integral.amount
+#print axioms Applications.Integral.adjust
+#print axioms Applications.Integral.referenceLink
+#print axioms Applications.Integral.methodLink
+#print axioms Applications.Integral.referenceSpec
+#print axioms Applications.Integral.methodSpec
+#print axioms Applications.Integral.reachedMax
+#print axioms Applications.Integral.reachedNegative
 #print axioms Framework.Boundary.reason
 #print axioms Framework.Boundary.Result
 #print axioms Framework.Boundary.Result.outcome
