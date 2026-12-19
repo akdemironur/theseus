@@ -40,6 +40,20 @@ theorem set (x y : Int) :
 
 def frame (m : Memory) := (bindRef m parameter.id site.addr).enter
 
+/-- The two launch statements resolve the same scalar, even when a
+worker has already committed before the second start. -/
+theorem launch (p : Program) (loc : Guard.Loc) (t : Bool) (x : Int) (k : Code) (vs : Stack) :
+    ∃ e i, (sync loc)[t.toNat]? = some (.eval e) ∧
+      To p (.live (.eval e :: k) vs (state x))
+        (.live (.invoke i (if t then "_Z12start_secondRi" else "_Z11start_firstRi") [0] :: k)
+          (.loc site.addr :: vs) (state x)) := by
+  have actual (pos : String) :
+      Eval p (.var ⟨.int,.lvalue,pos⟩ site.id) (state x) (.loc site.addr) (state x) :=
+    Eval.var rfl
+  cases t
+  · exact ⟨_,_,rfl,Arguments.call1.trans (actual (loc 23 15) _ _)⟩
+  · exact ⟨_,_,rfl,Arguments.call1.trans (actual (loc 24 16) _ _)⟩
+
 theorem enter_ok (loc : Guard.Loc) (x : Int) :
     enter loc (state x) =
       .live [.eval (workerCall loc),.leave,.leave] [] (frame (state x)) := by

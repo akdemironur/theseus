@@ -33,4 +33,45 @@ theorem different : expected false ≠ expected true := by
   change some (Event.commit false 0 (1 : Int) : Event Unit Int) = some (.commit true 0 1) at eq
   cases eq
 
+/-- Record the first state after both starts, before either worker
+invokes the operation. Both subsequently invoke before the first lock. -/
+def started :=
+  ((Pool.initial config (state 0)).start false .left).start true .both
+
+theorem starts : Path program config (.boot (initial program)) (.running started) := by
+  rw [entry.entry]
+  have boot : Scheduler.Reached program config (.setup config.setup) :=
+    Path.refl.snoc (.boot .block)
+  have observed : (Scheduler.prepare .fixed 64 config.setup boot).map
+      (List.map Subtype.val) = some [started] := rfl
+  obtain ⟨rs,_,eq⟩ := Option.map_eq_some_iff.mp observed
+  have present : started ∈ rs.map Subtype.val := eq.symm ▸ List.mem_singleton_self _
+  obtain ⟨r,_,hr⟩ := List.mem_map.mp present
+  rw [← hr]
+  exact r.property
+
+def waiting := (started.call false ()).call true ()
+def holding (t : Bool) := waiting.acquire t (config.enter t () (state 0))
+
+/-- A real blocked worker coexists with a possible instruction by
+the owner. The competing worker must wait while this instruction runs. -/
+theorem blocked (t : Bool) :
+    Path program config (.boot (initial program)) (.running (holding t)) ∧
+    (holding t).blocked (!t) ∧
+    ∃ b, Step program .all (holding t).current b ∧
+      Tick program config.toInterface (holding t) ((holding t).access t b) := by
+  have first := starts.snoc (.running (.call (t:=false) (op:=()) (os:=[]) rfl rfl rfl))
+  have both : Path program config (.boot (initial program)) (.running waiting) :=
+    first.snoc (.running (.call (t:=true) (op:=()) (os:=[]) rfl rfl rfl))
+  have pc : (waiting.workers t).pc = .wait () := by cases t <;> rfl
+  refine ⟨both.snoc (.running (.lock (t:=t) (m:=state 0) rfl pc rfl rfl)),?_,?_⟩
+  · cases t <;> exact ⟨rfl,⟨(),rfl⟩,rfl⟩
+  · have cur : (holding t).current = .live [.eval (workerCall position),.leave,.leave]
+        [] (Logic.bindRef (state 0) parameter.id site.addr).enter := rfl
+    have move : ∃ b, Step program .all (holding t).current b := by
+      rw [cur]
+      exact ⟨_,.call⟩
+    obtain ⟨b,step⟩ := move
+    exact ⟨b,step,.instruction rfl cur step⟩
+
 end Theseus.Library.Concurrent.Cell.Witness
