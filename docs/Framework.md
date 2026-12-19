@@ -822,7 +822,8 @@ application boundary matter.
    prevents selection. A missing proof of a side condition leaves a goal.
    `Table.transactWith` frames every other binding, including objects from
    the other table. `Inclusion.trans` also supports explicit proofs about
-   deeper embeddings. Automatic selection only tries one sum level.
+   deeper embeddings. Automatic selection tries up to three nested sums
+   using [inclusions for either side](PublicClass.md#two-stateful-tables).
 4. The [final links](../Theseus/Applications/Mixed/Link.lean) check the
    native header and close the premises with the proved APIs. The resulting
    `Complete` theorems require a reclaimed heap before the machine erases

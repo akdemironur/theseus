@@ -129,8 +129,42 @@ receiving one signed integer literal, and a const nullary observation.
 They support an integer, Boolean, pointer or other already modeled value
 as a result where the enclosing expression rules apply. The operation
 must complete normally with an empty event word. Each `WithInt` inventory
-uses one class table plus integer slots. Constructors with arguments,
-multi-receiver effects, reference writes, nested inventory sums and
+combines a possibly nested table with integer slots. Constructors with arguments,
+multi-receiver effects, reference writes and
 exceptional operation results need additional laws or a different public
 contract. A caller consuming such extra proofs must account for that
 assistance.
+
+## Two stateful tables
+
+Import `Theseus.Framework.Automatic.Together` in addition to the class
+contracts. Put one `Together p T U` proof in the caller context for two
+tables. A provider supplies the two destructor laws. Constructors and
+methods still require their own public proofs. The combined ledger checks
+lookup, disjointness, the actual exit order and the sum of destructor
+charges. With ordinary integer locals use one `WithInt p (T.sum U)`
+premise instead, supplied by `Together.withInt` at the link. It keeps
+the oldest scalar group through the explicit destructors and retires
+that group at final scope expiration.
+
+`cpp_client` tries the whole table and injections through up to three
+nested sums in either direction. The binding type proposes paths, then
+Lean checks that each injection is an inclusion of the actual tables.
+The method must also resolve the source receiver in the current scope.
+Two matching paths raise an ambiguity. For deeper nesting supply an
+explicit inclusion with `Table.Inclusion.trans`.
+
+[These rule tests](../tests/framework/Together.lean) use clauses of the
+existing IntList and UniqueInt translations. They reverse declaration
+order, leave through an early return, change one object while preserving
+the other and read a deferred integer. The mixed tests assume an entry
+and contracts. They do not establish a linked C++ unit combining both
+classes. Run `lake build Theseus.Framework.Automatic.Together Theseus.Applications.Mixed.ClassModels Theseus.Library.IntList.WithValue Theseus.Library.Unique.WithValue`
+then `lake env lean tests/framework/Together.lean`.
+
+Run `python3 -B tests/framework_together.py` to repeat the open checks
+with a separate provider and kernel replay. Its additional theorem uses
+the intact native list caller. The linked proof supplies two destructor
+views through `Together.withInt`. The second table stays empty in this
+program. The link consumes the public operation proofs, and the exact
+result 41 also needs the independent list witness.

@@ -2909,6 +2909,20 @@ Theseus.Applications.Mixed.waitingReachable : OutcomeOf Library.IntList.withValu
 Theseus.Applications.Mixed.tokenReachable : OutcomeOf Library.Unique.withValue (Outcome.normal 42)
 ```
 
+## Composition of independent tables
+
+```lean
+Theseus.Framework.Automatic.Together.destroy {α β : Type} {p : Program} {T : Framework.Automatic.Table α}
+  {U : Framework.Automatic.Table β} (both : Framework.Automatic.Together p T U) : (T.sum U).Destructor p
+
+Theseus.Framework.Automatic.Together.provider {α β : Type} {p : Program} {T : Framework.Automatic.Table α}
+  {U : Framework.Automatic.Table β} (both : Framework.Automatic.Together p T U) : Framework.Automatic.Provider p (α ⊕ β)
+
+Theseus.Framework.Automatic.Together.withInt {α β : Type} {p : Program} {T : Framework.Automatic.Table α}
+  {U : Framework.Automatic.Table β} (both : Framework.Automatic.Together p T U) :
+  Framework.Automatic.WithInt p (T.sum U)
+```
+
 ## Abstract class contracts and representation laws
 
 ```lean

@@ -1,0 +1,60 @@
+import tests.framework.Together
+import Theseus.Applications.Mixed.ClassProviders
+import Theseus.Applications.ChainAPI
+import Theseus.Applications.Mixed.Witness
+
+import Lean
+
+namespace Theseus.Tests.Together
+open Applications Framework.Automatic Library Logic
+
+theorem linked : VerifiedMain IntList.withValue (· = 41) (fun _ => False) := by
+  have link : Header.Linked IntList.library IntList.withValue := by
+    constructor <;> first | rfl | decide
+  have spec := Nodes.implementation link
+  obtain ⟨storage,start,push,see⟩ := Mixed.Chains.laws spec
+  exact (native (Together.withInt ⟨storage.destroy,Lists.discharge spec.destroy⟩)
+    start push see).verified
+
+theorem exactResult (o : Outcome) : OutcomeOf IntList.withValue o ↔ o = .normal 41 :=
+  ⟨linked.only,fun eq => eq.symm ▸ Mixed.waitingReachable⟩
+
+end Theseus.Tests.Together
+
+open Lean Theseus Theseus.Logic
+-- DEPENDENCY CHECKS
+
+open Framework.Automatic Tests.Together
+
+
+run_cmd Lean.Elab.Command.liftCoreM do
+  importBarrier [`tests.framework.Together] [`Theseus.Applications.Mixed.ClassClients,
+    `Theseus.Applications.Mixed.ClassLink,`Theseus.Applications.Mixed.Link,
+    `Theseus.Applications.ChainAPI,`Theseus.Applications.Owner,
+    `Theseus.Applications.Mixed.Witness,`Theseus.Library.Unique.Library,`Theseus.Library.IntList.Library]
+  let blocked := [``Theseus.run,``Theseus.explore,``VerifiedMain,``adequacy,
+    `Theseus.Applications.Mixed.listVerified,`Theseus.Applications.Mixed.fromList,
+    `Theseus.Applications.Owner.implementation,``Applications.Nodes.implementation,``Applications.Mixed.waitingReachable]
+  let both := [``Class.DefaultCtor.start,``Class.Query.inspect,
+    ``Table.Introduction.liftWith,``Table.Operation.liftWith,
+    ``Table.Inclusion.inl,``Table.Inclusion.inr,``Table.transactWith,
+    ``Applications.Mixed.Chains.vacant,``Applications.Mixed.Owner.target,
+    ``Library.Unique.withValue,``Library.IntList.withValue]
+  let pair := [``Together.provider,``Table.Destructor.sum,``Table.Destructor.cleanup,``Run.inner]
+  audit "Sibling and early exit" [``guardedExit] blocked (both ++ pair)
+  audit "Nested on the right" [``rightExit] blocked (``Table.Inclusion.trans :: both ++ pair)
+  let deferred := [``Table.Inclusion.trans,``Class.IntCall.invoke,``WithInt.provider,
+    ``WithInt.declare,``WithInt.read,``Scalar.cleanupTail,``Run.ret]
+  audit "Interleaved, reversed and deferred" [``mixed] blocked (both ++ deferred)
+  audit "Intact native caller" [``Tests.Together.native] blocked (``Library.IntList.withValue :: deferred)
+  audit "Reused destructor views" [``Tests.Together.linked]
+    [`Theseus.Applications.Mixed.listVerified,`Theseus.Applications.Mixed.fromList,``Theseus.run]
+    [``Tests.Together.native,``Together.withInt,``Applications.Mixed.Chains.laws,``Applications.Nodes.implementation]
+  audit "Native result" [``Tests.Together.exactResult] []
+    [``Tests.Together.linked,``Applications.Mixed.waitingReachable,``VerifiedMain.only]
+#print axioms Tests.Together.guardedExit
+#print axioms Tests.Together.rightExit
+#print axioms Tests.Together.mixed
+#print axioms Tests.Together.native
+#print axioms Tests.Together.linked
+#print axioms Tests.Together.exactResult

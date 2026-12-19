@@ -104,12 +104,31 @@ private def slots : TacticM Unit := do
   setGoals (goals ++ extra)
   pruneSolvedGoals
 
+/-- Try both sides at each sum, up to three injections. Binding types
+only propose paths. Each candidate must unify with the actual tables
+and pass lexical lookup, including any competing matching path. -/
+private def paths (ty : Lean.Expr) (depth : Nat) : MetaM (Array Term) := do
+  let depth+1 := depth | return #[]
+  let_expr Sum x y := ← whnf ty | return #[]
+  let left ← `(Table.Inclusion.inl _ _)
+  let right ← `(Table.Inclusion.inr _ _)
+  let mut out := #[left,right]
+  for child in ← paths x depth do
+    out := out.push (← `(Table.Inclusion.trans $child $left))
+  for child in ← paths y depth do
+    out := out.push (← `(Table.Inclusion.trans $child $right))
+  return out
+
 private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
   let mut params ← parameters api
   for decl in ← getLCtx do
     if decl.isImplementationDetail || decl.toExpr == api || !(← isProp decl.type) then continue
     if let some name := decl.type.getAppFn.constName? then
       params := params.push (name,decl.toExpr)
+  let candidates ← if kind == ``Command || kind == ``Expression then do
+    let binding := (← instantiateMVars (← getMainTarget)).getAppArgs[0]!
+    pure (#[← `(Table.Inclusion.refl _)] ++ (← paths binding 3))
+  else pure #[]
   let mut chosen := none
   for label in ← labelled `cpp_operation do
     let decl ← getConstInfo label
@@ -133,8 +152,7 @@ private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
         -- may have two matching sides. Check them independently, including
         -- lexical lookup, and leave all non-structural premises as goals.
         attempts := #[]
-        for inc in #[← `(Table.Inclusion.refl _), ← `(Table.Inclusion.inl _ _),
-                     ← `(Table.Inclusion.inr _ _)] do
+        for inc in candidates do
           attempts := attempts.push (← `(tactic| (apply $rule (h := $inc); case' op => $call:tactic)))
       for invoke in attempts do
         let state ← saveState

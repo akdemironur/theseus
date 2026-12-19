@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
 import Theseus.Applications.Mixed.Witness
@@ -1555,6 +1556,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,`Theseus.Library.Dynamic.Rules,
     `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
   let integers := [`Theseus.Framework.Automatic.Scalar,`Theseus.Framework.Automatic.Deferred,
+    `Theseus.Framework.Automatic.Together,
     `Theseus.Framework.Automatic.PublicClass,`Theseus.Framework.Automatic.Restriction,
     `Theseus.Framework.Automatic.ScalarMode]
   importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)

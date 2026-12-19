@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
 import Theseus.Applications.Mixed.Witness
@@ -1942,6 +1943,9 @@ open Theseus
 #print axioms Applications.Mixed.tokenSafe
 #print axioms Applications.Mixed.waitingReachable
 #print axioms Applications.Mixed.tokenReachable
+#print axioms Framework.Automatic.Together.destroy
+#print axioms Framework.Automatic.Together.provider
+#print axioms Framework.Automatic.Together.withInt
 #print axioms Framework.Automatic.Class.DefaultCtor.start
 #print axioms Framework.Automatic.Class.IntCall.invoke
 #print axioms Framework.Automatic.Class.Query.inspect
