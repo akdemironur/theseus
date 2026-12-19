@@ -1,3 +1,6 @@
+import Theseus.Logic.CtorArguments
+import Theseus.Logic.SliceDistance
+import Theseus.Logic.TemplateInvocation
 import Theseus.Logic.Compound
 import Theseus.Logic.IteratorRules
 import Theseus.Logic.Normal

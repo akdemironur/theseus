@@ -1,3 +1,6 @@
+import Theseus.Library.Mini.TrackedCreate
+import Theseus.Library.Mini.RemoveAPI
+import Theseus.Library.Search.Contract
 import Theseus.Library.Ring.Client
 import Theseus.Library.Mini.Create
 import Theseus.Library.Mini.NoGrowth
@@ -27,7 +30,10 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Ring.operations, `Theseus.Library.Ring.concrete,
+  for name in [`Theseus.Library.Mini.Tracked.create_rule, `Theseus.Library.Mini.removals, `Theseus.Library.Mini.clear,
+               `Theseus.Library.Search.implementation, `Theseus.Library.Search.generic, `Theseus.Library.Search.library,
+               `Theseus.Library.Search.Raw.run, `Theseus.Library.Search.Objects.run, `Theseus.Library.Search.linked,
+               `Theseus.Library.Ring.operations, `Theseus.Library.Ring.concrete,
                `Theseus.Library.Ring.library, `Theseus.Library.Ring.push_spec, `Theseus.Library.Ring.pop_spec,
                `Theseus.Library.Ring.representation, `Theseus.Library.Ring.window, `Theseus.Library.Ring.weighted,
                `Theseus.Library.Mini.noGrowth, `Theseus.Library.Mini.constructor,
@@ -107,3 +113,8 @@ example : True := by
 #check Library.Mini.Constructor.use
 #check Library.Mini.NoGrowth.apply
 #check Library.Mini.Tracked.Disposed.expired
+
+#check Library.Mini.Tracked.Create.failed
+#check Library.Mini.Remove.use
+#check Library.Search.Spec.call
+#check Library.Search.Spec.framed

@@ -274,18 +274,19 @@ private theorem release_pair (t : Ty) (v : Value) :
   simp [Object.holes,Array.setIfInBounds,Array.set_push,bs]
   omega
 
+theorem leave_eq : (frame cls a arg m).leave = ⟨Object.holes m.blocks arg.cost,m.scopes⟩ := by
+  cases arg with
+  | none | ref | record =>
+    change release ⟨m.blocks.push (some (self cls a)),m.scopes⟩ m.blocks.size = _
+    rw [release_param (t := .ptr (.record cls)) (v := .ptr a) (by simp [self])]
+    simp [Arg.cost,Object.holes,Array.setIfInBounds,Array.set_push]
+  | val _ x => exact release_pair .int (.num x)
+  | pointer _ d => exact release_pair (.ptr .int) (.ptr d)
+
 theorem leave :
     To p (.live (.leave :: k) vs (frame cls a arg m))
       (.live k vs ⟨Object.holes m.blocks arg.cost,m.scopes⟩) := by
-  have expired : (frame cls a arg m).leave = ⟨Object.holes m.blocks arg.cost,m.scopes⟩ := by
-    cases arg with
-    | none | ref | record =>
-      change release ⟨m.blocks.push (some (self cls a)),m.scopes⟩ m.blocks.size = _
-      rw [release_param (t := .ptr (.record cls)) (v := .ptr a) (by simp [self])]
-      simp [Arg.cost,Object.holes,Array.setIfInBounds,Array.set_push]
-    | val _ x => exact release_pair .int (.num x)
-    | pointer _ d => exact release_pair (.ptr .int) (.ptr d)
-  rw [← expired]
+  rw [← leave_eq (cls := cls) (a := a)]
   apply To.leave
   have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   simp [Memory.actions,frame,scope,empty]

@@ -1,3 +1,7 @@
+import Theseus.Library.Mini.TrackedCreator
+import Theseus.Library.Mini.RemoveRules
+import Theseus.Library.Search.Implementation
+import Theseus.Library.Ring.Constructor
 import Theseus.Library.Mini.TrackedRule
 import Theseus.Library.Mini.Creator
 import Theseus.Library.Mini.NoGrowSteps
@@ -282,6 +286,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Library.Mini.Create,`Theseus.Library.Mini.NoGrowth,`Theseus.Library.Mini.TrackedAPI]
     [`Theseus.Library.Mini.Creator,`Theseus.Library.Mini.NoGrowSteps,`Theseus.Library.Mini.TrackedRule,
      `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
+  importBarrier [`Theseus.Library.Mini.TrackedCreate,`Theseus.Library.Mini.RemoveAPI]
+    [`Theseus.Library.Mini.TrackedCreator,`Theseus.Library.Mini.RemoveRules,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
+  importBarrier [`Theseus.Library.Search.Contract]
+    [`Theseus.Library.Search.Library,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Syntax,
+     `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Links]
   importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
     [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
      `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
@@ -651,6 +661,27 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Library.Search.launch,``Library.Search.Engine.execute,``Library.Search.Traversal.run,
      ``Library.Search.Raw.start,``Library.Search.Raw.leave,``Library.Search.Raw.increment,
      ``Iter.Span.increment,``Step] isolated
+  audit "Tracked construction" [``Library.Mini.Tracked.create_rule]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Tracked.Build.new_value,``Library.Mini.Tracked.Build.new_copy,
+     ``Library.Mini.Tracked.Build.failed_scope,``Library.Mini.Tracked.Build.transfer,
+     ``Library.Mini.Tracked.Build.abandon,``Library.Mini.Tracked.Build.issue,``Library.Mini.Tracked.Build.publish_failure,
+     ``Library.Mini.Charge.success,``Library.Mini.Charge.exception,``Library.TwoFields.teardown,
+     ``Library.Catch.issue,``Indexed.Rule.lift,``Step,``Header.Linked] isolated
+  audit "Vector removal" [``Library.Mini.removals]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.pop,``Library.Mini.clear,``Library.Mini.Tracked.delete,``Library.Mini.usingPlan.exchange,
+     ``Library.Mini.Reclaimed.exact,``Library.Mini.releases_once,``Indexed.Rule.lift,``Step,``Header.Linked] isolated
+  audit "Template search" [``Library.Search.implementation]
+    (localRules ++ [``Library.Search.pointer,``Library.Search.cursor])
+    [``Library.Search.generic,``Library.Search.linked,``Library.Search.Selection.layout,
+     ``Library.Search.Raw.run,``Library.Search.Objects.run,``Library.Search.Engine.execute,``Library.Search.Traversal.run,
+     ``Library.Search.Frame.declare,``Library.Search.Frame.cleanup,``Iter.borrow.slots,``Header.Linked,
+     ``Step,``Indexed.Invocation.observed] isolated
+  audit "Ring construction" [``Library.Ring.Fresh.exec,``Library.Ring.Fresh.constructed]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.Fresh.init_body,``Library.Ring.Fresh.finish,``Library.Ring.Source.assert_power,
+     ``Arguments.ctor3_last,``Indexed.Range.distance,``Header.Linked,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
