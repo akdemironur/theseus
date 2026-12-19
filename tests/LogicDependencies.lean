@@ -1,3 +1,4 @@
+import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
 import Theseus.Applications.Growth.Body
 import Theseus.Applications.GrowthLink
@@ -370,6 +371,21 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Logic.GuardModel, `Theseus.Logic.CounterModel, `Theseus.Logic.CounterMethods]
   -- These modules only reuse generic concurrency rules and automatic
   -- storage judgments. No example operation, scheduler or worker proofs.
+  let pointerRules := [`Theseus.Framework.MemberSlot,`Theseus.Framework.MethodBody,
+    `Theseus.Framework.Disposal,`Theseus.Framework.FieldSteps,
+    `Theseus.Framework.FieldMode,`Theseus.Framework.FieldEffect,
+    `Theseus.Framework.StackExtension,`Theseus.Framework.NestedCall,
+    `Theseus.Framework.InMethod,`Theseus.Framework.RootComparison,
+    `Theseus.Framework.NestedMode,`Theseus.Framework.Expired,
+    `Theseus.Framework.Discharge,`Theseus.Framework.Destination,
+    `Theseus.Framework.Placement,`Theseus.Framework.Publication,
+    `Theseus.Framework.MemberInitializer,`Theseus.Framework.PublishMode]
+  let pointerSupport := [`Theseus.Library.Method,`Theseus.Library.Direct,
+    `Theseus.Library.PointerLocal,`Theseus.Library.StableLocal,
+    `Theseus.Library.Comparison,`Theseus.Library.Padding,
+    `Theseus.Library.OneField,`Theseus.Library.Dynamic.Delete,
+    `Theseus.Library.Dynamic.Storage]
+  importBarrier pointerRules (applications.filter (!pointerSupport.contains ·) ++ examples)
   let pool := [`Theseus.Framework.Critical,`Theseus.Framework.Parallel,`Theseus.Framework.Scheduled]
   let protocols := [`Theseus.Library.Concurrent.Protocol,`Theseus.Library.Concurrent.Contract,
     `Theseus.Library.Concurrent.Machine,`Theseus.Library.Concurrent.Race,
@@ -379,7 +395,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let arrayInfrastructure := [`Theseus.Framework.RangeLocals,`Theseus.Framework.RangeReads,
     `Theseus.Framework.RangeClient,`Theseus.Framework.RangeClientMode]
   let scopedMethods := [`Theseus.Framework.MethodBlock]
-  let special := [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let special := pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -1134,6 +1150,59 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  let ownerModules := [`Theseus.Applications.OwnerModel,`Theseus.Applications.OwnerEffects,
+    `Theseus.Applications.OwnerInvariants,`Theseus.Applications.OwnerBasic,
+    `Theseus.Applications.OwnerEnd,`Theseus.Applications.OwnerNested,
+    `Theseus.Applications.OwnerMove,`Theseus.Applications.OwnerLifetime,
+    `Theseus.Applications.OwnerCreate,`Theseus.Applications.Owner]
+  let ownerData := [`Theseus.Library.Unique.Library,`Theseus.Library.Unique.Spec,
+    `Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Cleanup,
+    `Theseus.Library.Unique.Scope,`Theseus.Library.Unique.Account,
+    `Theseus.Library.Unique.Flow,`Theseus.Library.Unique.Destroy,
+    `Theseus.Library.Unique.Construct,`Theseus.Library.Unique.Apply,
+    `Theseus.Library.Unique.Contract,`Theseus.Library.Unique.Target,
+    `Theseus.Library.Unique.Public,`Theseus.Library.Unique.Asset,
+    `Theseus.Library.Unique.Automatic,`Theseus.Library.Unique.Move,
+    `Theseus.Library.Unique.Publish,`Theseus.Library.Unique.Transfer,
+    `Theseus.Library.Unique.Record,`Theseus.Library.Unique.Layout]
+  let ownerForbidden := header.moduleNames.toList.filter fun m =>
+    (`Theseus.Library.Unique).isPrefixOf m && !ownerData.contains m
+  importBarrier ownerModules (`Theseus.Applications.OwnerCompat :: ownerForbidden)
+  clientBoundary (`Theseus.Applications.OwnerCompat :: ownerModules)
+  let oldOwner := bounded ++ executions ++ [`Theseus.Library.Unique.concrete,`Theseus.Library.Unique.implementation,
+    `Theseus.Library.Unique.move_spec,`Theseus.Library.Unique.empty_spec,
+    `Theseus.Library.Unique.adopt_spec,`Theseus.Library.Unique.assign_spec,
+    `Theseus.Library.Unique.self_spec,`Theseus.Library.Unique.get_spec,
+    `Theseus.Library.Unique.release_spec,`Theseus.Library.Unique.reset_spec,
+    `Theseus.Library.Unique.destroy_spec,`Theseus.Library.Unique.get,
+    `Theseus.Library.Unique.release,`Theseus.Library.Unique.reset,
+    `Theseus.Library.Unique.assign,`Theseus.Library.Unique.assign_self,
+    `Theseus.Library.Unique.empty,`Theseus.Library.Unique.adopt,
+    `Theseus.Library.Unique.move,`Theseus.Library.Unique.destroy,
+    `Theseus.Library.Unique.Inside,`Theseus.Library.Unique.Source,
+    `Theseus.Library.Unique.Client,`Theseus.Library.Unique.programA,
+    `Theseus.Library.Unique.programB,`Theseus.Library.Unique.witnessA,
+    `Theseus.Library.Unique.witnessB,`Theseus.Library.Unique.verifiedA,
+    `Theseus.Library.Unique.verifiedB]
+  for mod in header.moduleNames, data in header.moduleData do
+    if ownerModules.contains mod then
+      audit s!"Independent pointer owner {mod}" (data.constants.toList.map (·.name)) oldOwner [] isolated
+  audit "Nine linked pointer operations" [``Applications.Owner.implementation] oldOwner
+    [``Library.Unique.Spec,``Library.Unique.library,``Applications.Owner.representation,
+     ``Framework.FieldEffect.ordinary,``Framework.OrdinaryEffect.changed,``Framework.MethodBody.saveField,
+     ``Framework.MethodBody.returnField,``Framework.MethodBody.writeField,``Framework.MethodBody.delete,
+     ``Framework.MethodBody.retSaved,``Framework.InMethod.compareRoots,``Framework.Nested.unary,
+     ``Framework.InMethod.skip,``Framework.InMethod.braced,``Framework.FramedEffect.atReceiver,
+     ``Framework.Destination.build,``Framework.Destination.Reserved.beginRecord,
+     ``Framework.Destination.Reserved.install,``Framework.Destination.Reserved.register,
+     ``Framework.Destination.otherInput,``Framework.Destination.pointerInput,
+     ``Framework.Expired.revoke,``Framework.ScalarMember.Live.discharge,``Framework.ScalarMember.finalizer,
+     ``Library.Unique.handle.create,``Library.Unique.handle.create_move,``Library.Unique.handle.move,
+     ``Library.Unique.handle.transfer,``Indexed.heap.exchange,``Header.Linked.function] isolated
+  audit "Launch interface at every link" [``Applications.Owner.exactType,``Applications.Owner.sameRepresentation]
+    (bounded ++ executions ++ [`Theseus.Library.Unique.implementation,`Theseus.Library.Unique.move_spec,
+      `Theseus.Library.Unique.get_spec,`Theseus.Library.Unique.release_spec,`Theseus.Library.Unique.reset_spec])
+    [``Applications.Owner.implementation,``Library.Unique.concrete] isolated
   let qBodies := [`Theseus.Applications.QueueAPI,`Theseus.Applications.QueueActions,
     `Theseus.Applications.QueueLayout,`Theseus.Applications.QueueReclaim,`Theseus.Applications.QueueBuild,
     `Theseus.Applications.QueueTransitions,`Theseus.Applications.QueueEnd]

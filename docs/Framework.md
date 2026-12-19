@@ -567,3 +567,39 @@ The [comparison](../tests/framework/QueueInterface.lean) checks the
 original signatures. The serial and parallel links reuse the original
 contract clients and independent witnesses. They carry no automatic
 client credit.
+
+## Pointer fields, moves and lifetime
+
+Use `Theseus.Framework.FieldMode` for straight-line field effects.
+`cpp_fields link [initial, extras]` opens the selected method and tries
+`cpp_field_step` repeatedly. To stop after entry use
+`cpp_field_enter link with initial`. The premises tie storage, generation,
+phase, receiver, field binding and contents to the same member slot.
+Taking a pointer out of a record does not prove the right to delete it.
+Disposal needs a separate proof about the pointee's storage and lifetime.
+
+For calls between members, `Theseus.Framework.NestedMode` supplies
+`cpp_nested_enter` and `cpp_nested_resume`. Supply framed effects for
+the called operations. A comparison of receiver roots accounts for
+both orders of evaluation. In a move assignment the self case is
+checked separately from the case of two disjoint owners.
+
+For construction, import `Theseus.Framework.PublishMode`. Given a
+reserved destination use
+`cpp_publish link dest using Method.Arg.none spending 0`
+for a null initializer with no extra slots spent evaluating it.
+`Destination.build` checks the layout, argument binding, initialization,
+publication and destructor registration. Arguments can consume slots
+between the original reservation and creation of the field.
+
+The [owner implementation](../Theseus/Applications/Owner.lean) supplies
+all nine original operations, including move construction and assignment,
+self-assignment, reset and destruction. The representation is definitionally
+equal to the previous one, checked in a separate comparison module.
+This is an assisted proof. Count all `Owner*` modules, including storage,
+invariant and lifetime lemmas. Retained handle creation, transfer,
+publication, layout and asset laws belong to the original application.
+[PointerMethods](../tests/framework/PointerMethods.lean) also tests
+the rules on a non-owning cursor and an array owner. Its deliberately
+incorrect return exposes the pointer equality at the original C++ site.
+Run `python3 tests/framework_import.py` to regenerate these fixtures.

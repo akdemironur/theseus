@@ -7,7 +7,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Reaches, `Theseus.RollbackTrace.Walk, `Theseus.Logic.adequacy,
     `Theseus.Applications, `Theseus.Examples, `Theseus.Trial, `Theseus.Logic.Witnesses]
   for mod in header.moduleNames, data in header.moduleData do
-    if [`Construction, `Activation, `Output, `Order].contains mod then
+    if [`PointerMethods, `Construction, `Activation, `Output, `Order].contains mod then
       audit s!"all helpers in {mod}" (data.constants.toList.map (·.name))
         (if mod == `Order then [] else banned) []
   let activation := [``checks.selectmax,``RefEffect,``Framework.Activation.enter,
@@ -44,7 +44,24 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "wrong assignment order" [``checks.set_reject] [``checks.set_checked]
     [``checks.set_lr, ``VerifiedMain.only]
 
+  let cursorRules := [``checks.pointerheader,``Header.Linked.function,``Framework.MethodBody.enter]
+  audit "Nonowning direct calls" [``checks.readCursor,``checks.goCursor] banned
+    (``Framework.MethodBody.returnField :: ``Framework.MethodBody.writeField :: cursorRules)
+  audit "Follow through observer" [``checks.followCursor] banned
+    (``Framework.InMethod.compareRoots :: ``Framework.Nested.unary :: ``Framework.Nested.call ::
+      ``checks.readCursor :: ``checks.goCursor :: cursorRules)
+  audit "Publish cursor" [``checks.publishCursor] banned
+    [``checks.pointerheader,``Framework.Destination.pointerInput,``Framework.Destination.Reserved.install,
+     ``Header.Linked.record,``Framework.Destination.build]
+  audit "Dispose array member" [``checks.dropSamples] banned
+    [``checks.pointerheader,``Framework.ScalarMember.finalizer,``Framework.MethodBody.delete,``Framework.Disposable.eval]
+
 namespace checks
+#print axioms readCursor
+#print axioms goCursor
+#print axioms followCursor
+#print axioms publishCursor
+#print axioms dropSamples
 #print axioms adjustOpen
 #print axioms adjustPaused
 #print axioms adjustChecked

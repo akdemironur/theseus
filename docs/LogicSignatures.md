@@ -1548,6 +1548,759 @@ Theseus.Applications.Bounded.exactParallel (o : Outcome) :
     o = Outcome.normal 0 ∨ o = Outcome.normal 1
 ```
 
+## Owned and borrowed pointer members
+
+```lean
+Theseus.Framework.PrivatePointer.slot {m : Memory} {a d : Addr} {cls : String} {arg : Library.Method.Arg} {c : Block}
+  {g : Nat} {t : Ty} {v : Value} (h : Logic.Indexed.Slot m d c g t Phase.live v) (u : Framework.PrivatePointer) :
+  Logic.Indexed.Slot (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) u) d c g t Phase.live v
+
+Theseus.Framework.PrivatePointer.commute {m : Memory} {a d : Addr} {cls : String} {arg : Library.Method.Arg} {c : Block}
+  {g : Nat} {t : Ty} {v z : Value} (h : Logic.Indexed.Slot m d c g t Phase.live v) (u : Framework.PrivatePointer) :
+  Logic.Indexed.put (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) u) d c z =
+    Framework.PrivatePointer.memory (Library.Method.frame cls a arg (Logic.Indexed.put m d c z)) u
+
+Theseus.Framework.MemberSlot.transport {m out : Memory} {a d : Addr} {cls key : String} {b c : Block} {g : Nat} {t : Ty}
+  {v : Value} (h : Framework.MemberSlot m a d cls key b c g t v)
+  (same : ∀ (j : Nat), j < m.blocks.size → j = a.block ∨ j = d.block → out.blocks[j]? = m.blocks[j]?)
+  (rt : out.constantFloor = none) : Framework.MemberSlot out a d cls key b c g t v
+
+Theseus.Framework.MemberSlot.project {m : Memory} {a d : Addr} {cls key : String} {arg : Library.Method.Arg}
+  {b c : Block} {g : Nat} {t : Ty} {v : Value} (h : Framework.MemberSlot m a d cls key b c g t v)
+  (valid : arg.distinct) : Framework.ReceiverField (Library.Method.body cls a arg m) a d key
+
+Theseus.Framework.MemberSlot.frameSize (cls : String) (a : Addr) (arg : Library.Method.Arg) (m : Memory) :
+  (Library.Method.frame cls a arg m).blocks.size = m.blocks.size + arg.cost
+
+Theseus.Framework.MemberSlot.inScope {m : Memory} {a d : Addr} {id cls key : String} {arg : Library.Method.Arg}
+  {b c : Block} {g : Nat} {t : Ty} {v : Value} (h : Framework.MemberSlot m a d cls key b c g t v) {block : Block}
+  (valid : arg.distinct) (free : id ≠ "this") :
+  Framework.ReceiverField (Library.PointerLocal.place (Library.Method.frame cls a arg m) id block) a d key
+
+Theseus.Framework.MemberSlot.inside {m : Memory} {a d : Addr} {cls key : String} {arg : Library.Method.Arg}
+  {b c : Block} {g : Nat} {t : Ty} {v : Value} {localPtr : Framework.PrivatePointer}
+  (h : Framework.MemberSlot m a d cls key b c g t v) (valid : arg.distinct) (free : localPtr.free) :
+  Framework.ReceiverField (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr) a d key
+
+Theseus.Framework.MemberSlot.read {m : Memory} {a d : Addr} {cls key : String} {p : Program} {arg : Library.Method.Arg}
+  {b c : Block} {g : Nat} {t : Ty} {v : Value} {i j k l r : Info} {localPtr : Framework.PrivatePointer}
+  (h : Framework.MemberSlot m a d cls key b c g t v) (valid : arg.distinct) (free : localPtr.free)
+  (ok : v ≠ Value.uninit) :
+  Logic.Eval p
+    (Expr.cast r "LValueToRValue"
+      (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) key))
+    (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr) v
+    (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr)
+
+Theseus.Framework.MemberSlot.write {m : Memory} {a d : Addr} {cls key : String} {p : Program} {arg : Library.Method.Arg}
+  {b c : Block} {g : Nat} {t : Ty} {v z : Value} {e : Expr} {i j k l r : Info} {localPtr : Framework.PrivatePointer}
+  (h : Framework.MemberSlot m a d cls key b c g t v) (valid : arg.distinct) (free : localPtr.free)
+  (rhs :
+    Logic.Eval p e (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr) z
+      (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr)) :
+  Logic.Exec p
+    (Stmt.eval
+      (Expr.binary r "=" (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) key)
+        e))
+    (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) localPtr)
+    (Framework.PrivatePointer.memory (Library.Method.frame cls a arg (Logic.Indexed.put m d c z)) localPtr)
+
+Theseus.Framework.MethodBody.enter {p : Program} {m out : Memory} {i : Info} {a : Addr} {cls : String} {ss : List Stmt}
+  {v : Value} {cost : Nat} {order : List Nat} {args vs : Stack} {k : Code} {b : Block} (d : Framework.Definition p)
+  (arg : Library.Method.Arg) (root : Library.Method.Direct m a b cls)
+  (shape :
+    d.fn =
+      { name := d.key, params := { id := "this", ty := (Ty.record cls).ptr } :: arg.params, result := d.fn.result,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := true })
+  (plain : isVirtual d.key = false) (active : b.phase = Phase.live ∨ b.phase = Phase.destroying)
+  (valid : Library.Method.Arg.valid m arg) (gathered : gather order args = (Value.ptr a :: arg.values, vs))
+  (ordinary : dispatchPhase m (Value.loc a) k = Value.loc a) (room : m.blocks.size + arg.cost ≤ 2 ^ 31)
+  (exec : Framework.MethodBody d cls a arg Framework.PrivatePointer.none ss m out v cost) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) args m)
+    (State.live k (v :: vs) (Library.Method.padded out cost))
+
+Theseus.Framework.MethodBody.step {p : Program} {d : Framework.Definition p} {m out mid : Memory} {a : Addr}
+  {cls : String} {arg : Library.Method.Arg} {ptr next : Framework.PrivatePointer} {s : Stmt} {ss : List Stmt}
+  {v : Value} {cost : Nat}
+  (run :
+    Logic.Exec p s (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) ptr)
+      (Framework.PrivatePointer.memory (Library.Method.frame cls a arg mid) next))
+  (tail : Framework.MethodBody d cls a arg next ss mid out v cost) :
+  Framework.MethodBody d cls a arg ptr (s :: ss) m out v cost
+
+Theseus.Framework.MethodBody.ret {p : Program} {d : Framework.Definition p} {m : Memory} {a : Addr} {cls : String}
+  {arg : Library.Method.Arg} {v : Value} {e : Expr}
+  (read : Logic.Eval p e (Library.Method.body cls a arg m) v (Library.Method.body cls a arg m)) :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none [Stmt.ret (some e)] m m v arg.cost
+
+Theseus.Framework.MethodBody.fall {p : Program} {d : Framework.Definition p} {m : Memory} {a : Addr} {cls : String}
+  {arg : Library.Method.Arg} (result : d.fn.result = Ty.void) (helper : d.key ≠ "main") :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none [] m m Value.unit arg.cost
+
+Theseus.Framework.MethodBody.save {p : Program} {d : Framework.Definition p} {m out : Memory} {i : Info} {a x : Addr}
+  {cls id : String} {arg : Library.Method.Arg} {ss : List Stmt} {v : Value} {cost : Nat} {e : Expr} {t : Ty}
+  {cast : String} (room : m.blocks.size + arg.cost < 2 ^ 31)
+  (read :
+    Logic.Eval p (Expr.cast i cast e)
+      (Library.PointerLocal.place (Library.Method.frame cls a arg m) id (Library.PointerLocal.reserved id t))
+      (Value.ptr x)
+      (Library.PointerLocal.place (Library.Method.frame cls a arg m) id (Library.PointerLocal.reserved id t)))
+  (tail : Framework.MethodBody d cls a arg (Framework.PrivatePointer.saved id t x) ss m out v cost) :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none
+    (Stmt.seq [Stmt.decl { id := id, ty := t.ptr } (Expr.cast i cast e)] :: ss) m out v cost
+
+Theseus.Framework.MethodBody.retSaved {p : Program} {d : Framework.Definition p} {m : Memory} {a x : Addr}
+  {cls id : String} {arg : Library.Method.Arg} {v : Value} {e : Expr} {t : Ty} (one : arg.cost = 1)
+  (read :
+    Logic.Eval p e
+      (Library.PointerLocal.place (Library.Method.frame cls a arg m) id (Library.PointerLocal.filled id t x)) v
+      (Library.PointerLocal.place (Library.Method.frame cls a arg m) id (Library.PointerLocal.filled id t x))) :
+  Framework.MethodBody d cls a arg (Framework.PrivatePointer.saved id t x) [Stmt.ret (some e)] m m v 2
+
+Theseus.Framework.MethodBody.saveField {p : Program} {d : Framework.Definition p} {m out : Memory} {i j : Info}
+  {a x addr : Addr} {cls key id : String} {arg : Library.Method.Arg} {ss : List Stmt} {v : Value} {cost : Nat} {t : Ty}
+  {b c : Block} {g : Nat} {ty : Ty} {u r l : Info} (slot : Framework.MemberSlot m a addr cls key b c g t (Value.ptr x))
+  (valid : arg.distinct) (free : id ≠ "this") (room : m.blocks.size + arg.cost < 2 ^ 31)
+  (tail : Framework.MethodBody d cls a arg (Framework.PrivatePointer.saved id ty x) ss m out v cost) :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none
+    (Stmt.seq
+        [Stmt.decl { id := id, ty := ty.ptr }
+            (Expr.cast u "LValueToRValue"
+              (Expr.member i (Expr.unary j "*" false (Expr.cast r "LValueToRValue" (Expr.var l "this"))) key))] ::
+      ss)
+    m out v cost
+
+Theseus.Framework.MethodBody.savedValue {p : Program} {d : Framework.Definition p} {m : Memory} {i j : Info}
+  {a x : Addr} {cls id : String} {arg : Library.Method.Arg} {t : Ty} (runtime : m.constantFloor = none)
+  (one : arg.cost = 1) :
+  Framework.MethodBody d cls a arg (Framework.PrivatePointer.saved id t x)
+    [Stmt.ret (some (Expr.cast i "LValueToRValue" (Expr.var j id)))] m m (Value.ptr x) 2
+
+Theseus.Framework.dropped_size (m : Memory) (q : Option Nat) : (Framework.dropped m q).blocks.size = m.blocks.size
+
+Theseus.Framework.dropped_scopes (m : Memory) (q : Option Nat) : (Framework.dropped m q).scopes = m.scopes
+
+Theseus.Framework.dropped_runtime {m : Memory} (rt : m.constantFloor = none) (q : Option Nat) :
+  (Framework.dropped m q).constantFloor = none
+
+Theseus.Framework.dropped_other {j : Nat} {q : Option Nat} (m : Memory) (diff : q ≠ some j) :
+  (Framework.dropped m q).blocks[j]? = m.blocks[j]?
+
+Theseus.Framework.Disposable.transport {m out : Memory} {array : Bool} {t : Ty} {n : Nat} {q : Option Nat}
+  (ok : Framework.Disposable m array t n q)
+  (same : ∀ (j : Nat), q = some j → j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) :
+  Framework.Disposable out array t n q
+
+Theseus.Framework.Disposable.expired {m : Memory} {array : Bool} {t : Ty} {n j : Nat} {q : Option Nat}
+  (ok : Framework.Disposable m array t n q) (eq : q = some j) : (Framework.dropped m q).blocks[j]? = some none
+
+Theseus.Framework.Disposable.commute {m : Memory} {array : Bool} {t : Ty} {n : Nat} {q : Option Nat} {cls : String}
+  {a : Addr} {arg : Library.Method.Arg} (ok : Framework.Disposable m array t n q) :
+  Framework.dropped (Library.Method.body cls a arg m) q = Library.Method.body cls a arg (Framework.dropped m q)
+
+Theseus.Framework.Disposable.eval {m : Memory} {array : Bool} {t : Ty} {n : Nat} {q : Option Nat} {p : Program}
+  {i : Info} {e : Expr} (ok : Framework.Disposable m array t n q) (one : array = false → n = 1)
+  (read : Logic.Eval p e m (Value.ptr (Framework.baseAddress q)) m) :
+  Logic.Eval p (Expr.deleteObj i array e) m Value.unit (Framework.dropped m q)
+
+Theseus.Framework.Disposable.discard {m : Memory} {array : Bool} {t : Ty} {n : Nat} {q : Option Nat} {cls : String}
+  {a : Addr} {p : Program} {arg : Library.Method.Arg} {i : Info} {e : Expr} (ok : Framework.Disposable m array t n q)
+  (one : array = false → n = 1)
+  (read :
+    Logic.Eval p e (Library.Method.body cls a arg m) (Value.ptr (Framework.baseAddress q))
+      (Library.Method.body cls a arg m)) :
+  Logic.Exec p (Stmt.eval (Expr.deleteObj i array e)) (Library.Method.body cls a arg m)
+    (Library.Method.body cls a arg (Framework.dropped m q))
+
+Theseus.Framework.MethodBody.delete {m out : Memory} {array : Bool} {t : Ty} {n : Nat} {q : Option Nat} {cls : String}
+  {a : Addr} {p : Program} {arg : Library.Method.Arg} {i : Info} {e : Expr} {d : Framework.Definition p}
+  {ss : List Stmt} {cost : Nat} {v : Value} (ok : Framework.Disposable m array t n q) (one : array = false → n = 1)
+  (read :
+    Logic.Eval p e (Library.Method.body cls a arg m) (Value.ptr (Framework.baseAddress q))
+      (Library.Method.body cls a arg m))
+  (tail : Framework.MethodBody d cls a arg Framework.PrivatePointer.none ss (Framework.dropped m q) out v cost) :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none (Stmt.eval (Expr.deleteObj i array e) :: ss) m out v
+    cost
+
+Theseus.Framework.MethodBody.returnField {p : Program} {d : Framework.Definition p} {m : Memory} {i j k l r : Info}
+  {a addr : Addr} {cls key : String} {arg : Library.Method.Arg} {v w : Value} {t : Ty} {b c : Block} {g : Nat}
+  (slot : Framework.MemberSlot m a addr cls key b c g t w) (valid : arg.distinct) (ok : w ≠ Value.uninit)
+  (result : w = v) :
+  Framework.MethodBody d cls a arg Framework.PrivatePointer.none
+    [Stmt.ret
+        (some
+          (Expr.cast r "LValueToRValue"
+            (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) key)))]
+    m m v arg.cost
+
+Theseus.Framework.MethodBody.writeField {p : Program} {d : Framework.Definition p} {m out : Memory} {i j k l r : Info}
+  {a addr : Addr} {cls key : String} {arg : Library.Method.Arg} {ptr : Framework.PrivatePointer} {ss : List Stmt}
+  {v w z : Value} {cost : Nat} {e : Expr} {t : Ty} {b c : Block} {g : Nat}
+  (slot : Framework.MemberSlot m a addr cls key b c g t w) (valid : arg.distinct) (free : ptr.free)
+  (rhs :
+    Logic.Eval p e (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) ptr) z
+      (Framework.PrivatePointer.memory (Library.Method.frame cls a arg m) ptr))
+  (tail : Framework.MethodBody d cls a arg ptr ss (Logic.Indexed.put m addr c z) out v cost) :
+  Framework.MethodBody d cls a arg ptr
+    (Stmt.eval
+        (Expr.binary r "="
+          (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) key) e) ::
+      ss)
+    m out v cost
+
+Theseus.Framework.MethodBody.nullValue {p : Program} {m : Memory} {i j : Info} {n : Int}
+  (convert : castValue m i.ty "NullToPointer" (literal j n) = Except.ok (Value.ptr Addr.null)) :
+  Logic.Eval p (Expr.cast i "NullToPointer" (Expr.lit j n)) m (Value.ptr Addr.null) m
+
+Theseus.Framework.MethodBody.inputPointer {p : Program} {m : Memory} {i j : Info} {a x : Addr} {cls id : String}
+  (runtime : m.constantFloor = none) :
+  Logic.Eval p (Expr.cast i "LValueToRValue" (Expr.var j id))
+    (Library.Method.body cls a (Library.Method.Arg.pointer id x) m) (Value.ptr x)
+    (Library.Method.body cls a (Library.Method.Arg.pointer id x) m)
+
+Theseus.Framework.MemberSlot.runtime {m : Memory} {a d : Addr} {b c : Block} {cls key : String} {g : Nat} {t : Ty}
+  {v : Value} (h : Framework.MemberSlot m a d cls key b c g t v) : m.constantFloor = none
+
+Theseus.Framework.FieldEffect.ordinary {p : Program} {name : String} {a : Addr} {args : Stack} {m out : Memory}
+  {v : Value} {n : Nat} (step : Framework.FieldEffect p name a args m out v n) :
+  Framework.OrdinaryEffect p name a args m out v n
+
+Theseus.Framework.framedUpdate {p : Program} {m out : Memory} {γ : Iris.GName} {P R S F : Logic.Assertion} {k : Code}
+  {vs : Stack} {Q : Logic.Ensures} {s : State} {exit : Logic.Exit} {word : Logic.Word}
+  (path : Logic.Segment p s (Logic.resume k vs exit out) word)
+  (update : Logic.Indexed.heap γ m ∗ S ⊢ |==> (Logic.Indexed.heap γ out ∗ R)) (take : Framework.Take P S F)
+  (finish : R ∗ F ⊢ Q exit out word) : Logic.Indexed.Rule γ p s m P k vs Q
+
+Theseus.Framework.OrdinaryEffect.inspect {p : Program} {name : String} {args : Stack} {m : Memory} {γ : Iris.GName}
+  {P : Logic.Assertion} {k : Code} {vs : Stack} {Q : Logic.Ensures} {φ : Prop} (read : Logic.Indexed.heap γ m ∗ P ⊢ ⌜φ⌝)
+  (next : φ → Logic.Indexed.Invocation γ p name args m P k vs Q) : Logic.Indexed.Invocation γ p name args m P k vs Q
+
+Theseus.Framework.OrdinaryEffect.changed {p : Program} {name : String} {a : Addr} {args : Stack} {m out : Memory}
+  {v : Value} {n : Nat} {γ : Iris.GName} {P R S F : Logic.Assertion} {k : Code} {vs : Stack} {Q : Logic.Ensures}
+  (step : Framework.OrdinaryEffect p name a args m out v n) (ordinary : Logic.Object.Ordinary k)
+  (space : m.blocks.size + n ≤ 2 ^ 31)
+  (update : Logic.Indexed.heap γ m ∗ S ⊢ |==> (Logic.Indexed.heap γ (Library.Method.padded out n) ∗ R))
+  (take : Framework.Take P S F) (finish : R ∗ F ⊢ Q (Logic.Exit.value v) (Library.Method.padded out n) []) :
+  Logic.Indexed.Invocation γ p name (Value.ptr a :: args) m P k vs Q
+
+Theseus.Framework.OrdinaryEffect.unchanged {p : Program} {name : String} {a : Addr} {args : Stack} {m : Memory}
+  {v : Value} {n : Nat} {γ : Iris.GName} {P : Logic.Assertion} {k : Code} {vs : Stack} {Q : Logic.Ensures}
+  (step : Framework.OrdinaryEffect p name a args m m v n) (ordinary : Logic.Object.Ordinary k)
+  (space : m.blocks.size + n ≤ 2 ^ 31) (runtime : m.constantFloor = none)
+  (finish : P ⊢ Q (Logic.Exit.value v) (Library.Method.padded m n) []) :
+  Logic.Indexed.Invocation γ p name (Value.ptr a :: args) m P k vs Q
+
+Theseus.Framework.Extension.write {m : Memory} {a : Addr} {b : Block} {t : Ty} {g : Nat} {w : Value}
+  (f : Framework.Extension) (h : Logic.Indexed.Slot m a b g t Phase.live w) (z : Value) :
+  Logic.Indexed.put (f.apply m) a b z = f.apply (Logic.Indexed.put m a b z)
+
+Theseus.Framework.Extension.drop {m : Memory} {t : Ty} {arr : Bool} {n : Nat} {q : Option Nat} (f : Framework.Extension)
+  (h : Framework.Disposable m arr t n q) : Framework.dropped (f.apply m) q = f.apply (Framework.dropped m q)
+
+Theseus.Framework.Extension.direct {m : Memory} {a : Addr} {b : Block} (f : Framework.Extension) {cls : String}
+  (h : Library.Method.Direct m a b cls) : Library.Method.Direct (f.apply m) a b cls
+
+Theseus.Framework.FramedEffect.atReceiver {p : Program} {name : String} {m out : Memory} {a : Addr} {obj : Expr}
+  {i : Info} {v : Value} {n : Nat} {code : Code} {vs : Stack} (call : Framework.FramedEffect p name a [] m out v n)
+  (f : Framework.Extension) (receiver : Logic.Eval p obj (f.apply m) (Value.ptr a) (f.apply m))
+  (phase : dispatchPhase (f.apply m) (Value.loc a) code = Value.loc a) (room : m.blocks.size + f.cost + n ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.eval (Expr.call i name [obj]) :: code) vs (f.apply m))
+    (State.live code (v :: vs) (Library.Method.padded (f.apply out) n))
+
+Theseus.Framework.Nested.call {p : Program} {name : String} {f : Framework.Extension} {m out : Memory} {a : Addr}
+  {obj : Expr} {i : Info} {v : Value} {n : Nat} (body : Framework.FramedEffect p name a [] m out v n)
+  (receiver : Logic.Eval p obj (f.apply m) (Value.ptr a) (f.apply m)) (room : m.blocks.size + f.cost + n ≤ 2 ^ 31) :
+  Framework.Nested p f (Expr.call i name [obj]) m out v n
+
+Theseus.Framework.Nested.unary {p : Program} {name : String} {f : Framework.Extension} {m mid out : Memory} {a : Addr}
+  {e obj : Expr} {i : Info} {v w : Value} {n count : Nat} (body : Framework.FramedEffect p name a [w] mid out v n)
+  (method : isMethod p name = true) (receiver : Logic.Eval p obj (f.apply m) (Value.ptr a) (f.apply m))
+  (operand : Framework.Nested p f e m mid w count) (room : m.blocks.size + f.cost + count + n ≤ 2 ^ 31) :
+  Framework.Nested p f (Expr.call i name [obj, e]) m out v (count + n)
+
+Theseus.Framework.methodKey {p : Program} (d : Framework.Definition p)
+  (shape : Option.map Param.id d.fn.params.head? = some "this") : isMethod p d.key = true
+
+Theseus.Framework.address {p : Program} {cls : String} {m : Memory} {a : Addr} {i j : Info} {b : Block} {x : String}
+  (o : Library.Method.Direct m a b cls) (lookup : m.lookup x = Except.ok (Value.loc a))
+  (ty : i.ty = (Ty.record cls).ptr) : Logic.Eval p (Expr.unary i "&" false (Expr.var j x)) m (Value.ptr a) m
+
+Theseus.Framework.thisValue {p : Program} {cls : String} {m : Memory} {a : Addr} {arg : Library.Method.Arg} {i j : Info}
+  {b : Block} {k : Info} (o : Library.Method.Direct m a b cls) (ok : arg.distinct) (n : Nat) :
+  Logic.Eval p (Expr.unary i "*" false (Expr.cast j "LValueToRValue" (Expr.var k "this")))
+    (Library.Method.padded (Library.Method.body cls a arg m) n) (Value.loc a)
+    (Library.Method.padded (Library.Method.body cls a arg m) n)
+
+Theseus.Framework.Both.outgoing {p : Program} {m : Memory} {e : Expr} {i : Info} {r : Expr}
+  (plan : Framework.Both p m i e r) (k : Code) (vs : Stack) :
+  Framework.alternatives p m i e r k vs = Framework.comparisons m i e r k vs
+
+Theseus.Framework.roots {p : Program} {cls id : String} {m : Memory} {i j k l : Info} {b c : Block} {x y : Nat}
+  {info : Info} (left : Library.Method.Direct m { block := x } b cls)
+  (right : Library.Method.Direct m { block := y } c cls) (rootL : b.position = none) (rootR : c.position = none)
+  (free : id ≠ "this") (result : i.ty = Ty.bool) (ty : l.ty = (Ty.record cls).ptr)
+  (plan :
+    Framework.Both p (Library.Method.body cls { block := x } (Library.Method.Arg.record id cls { block := y }) m) i
+      (Expr.cast j "LValueToRValue" (Expr.var k "this")) (Expr.unary l "&" false (Expr.var info id))) :
+  have ctx := Library.Method.body cls { block := x } (Library.Method.Arg.record id cls { block := y }) m;
+  Logic.Eval p
+    (Expr.binary i "!=" (Expr.cast j "LValueToRValue" (Expr.var k "this")) (Expr.unary l "&" false (Expr.var info id)))
+    ctx (boolean (x != y)) ctx
+
+Theseus.Framework.InMethod.enter {p : Program} {m out : Memory} {ss : List Stmt} {a : Addr} {b : Block} {cls : String}
+  {n : Nat} {v : Value} (d : Framework.Definition p) (arg : Library.Method.Arg) (root : Library.Method.Direct m a b cls)
+  (shape :
+    d.fn =
+      { name := d.key, params := { id := "this", ty := (Ty.record cls).ptr } :: arg.params, result := d.fn.result,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := true })
+  (plain : isVirtual d.key = false) (active : b.phase = Phase.live ∨ b.phase = Phase.destroying)
+  (valid : Library.Method.Arg.valid m arg) (enough : arg.cost ≤ n)
+  (exec : m.blocks.size + n ≤ 2 ^ 31 → Framework.InMethod d cls a arg ss m out v n 0) :
+  Framework.OrdinaryEffect p d.key a arg.values m out v n
+
+Theseus.Framework.InMethod.branch {p : Program} {d : Framework.Definition p} {m out : Memory} {ss : List Stmt}
+  {a : Addr} {cls : String} {arg : Library.Method.Arg} {e : Expr} {n spent : Nat} {v : Value} {flag : Bool}
+  {yes no : Stmt}
+  (test :
+    Logic.Eval p e (Library.Method.padded (Library.Method.body cls a arg m) spent) (boolean flag)
+      (Library.Method.padded (Library.Method.body cls a arg m) spent))
+  (tail : Framework.InMethod d cls a arg ((if flag = true then yes else no) :: ss) m out v n spent) :
+  Framework.InMethod d cls a arg (Stmt.branch e yes no :: ss) m out v n spent
+
+Theseus.Framework.InMethod.skip {p : Program} {d : Framework.Definition p} {m out : Memory} {ss : List Stmt} {a : Addr}
+  {cls : String} {arg : Library.Method.Arg} {n spent : Nat} {v : Value}
+  (tail : Framework.InMethod d cls a arg ss m out v n spent) :
+  Framework.InMethod d cls a arg (Stmt.skip :: ss) m out v n spent
+
+Theseus.Framework.InMethod.ordinaryBody {p : Program} {d : Framework.Definition p} {k : Code}
+  (ordinary : Logic.Object.Ordinary k) (ss : List Stmt) :
+  Logic.Object.Ordinary (List.map Instr.exec ss ++ Instr.leave :: Instr.endCall d.key d.fn.result :: Instr.barrier :: k)
+
+Theseus.Framework.InMethod.braced {p : Program} {d : Framework.Definition p} {m mid out : Memory} {ss : List Stmt}
+  {a : Addr} {cls : String} {arg : Library.Method.Arg} {e : Expr} {n count spent : Nat} {v w : Value}
+  (step : Framework.Nested p (Framework.InMethod.branchScope cls a arg spent) e m mid w count)
+  (tail : Framework.InMethod d cls a arg ss mid out v n (spent + count)) :
+  Framework.InMethod d cls a arg (Stmt.block [Stmt.eval e] :: ss) m out v n spent
+
+Theseus.Framework.InMethod.ret {p : Program} {d : Framework.Definition p} {m : Memory} {a : Addr} {cls : String}
+  {arg : Library.Method.Arg} {e : Expr} {n spent : Nat} {v : Value} (cost : arg.cost = 1) (result : spent + 1 = n)
+  (read :
+    Logic.Eval p e (Library.Method.padded (Library.Method.body cls a arg m) spent) v
+      (Library.Method.padded (Library.Method.body cls a arg m) spent)) :
+  Framework.InMethod d cls a arg [Stmt.ret (some e)] m m v n spent
+
+Theseus.Framework.InMethod.compareRoots {p : Program} {d : Framework.Definition p} {m out : Memory} {ss : List Stmt}
+  {b c : Block} {cls id : String} {i j k l u : Info} {n x y : Nat} {v : Value} {yes no : Stmt} {flag : Bool}
+  (left : Library.Method.Direct m { block := x } b cls) (right : Library.Method.Direct m { block := y } c cls)
+  (rootL : b.position = none) (rootR : c.position = none) (free : id ≠ "this") (result : i.ty = Ty.bool)
+  (ty : l.ty = (Ty.record cls).ptr)
+  (plan :
+    Framework.Both p (Library.Method.body cls { block := x } (Library.Method.Arg.record id cls { block := y }) m) i
+      (Expr.cast j "LValueToRValue" (Expr.var k "this")) (Expr.unary l "&" false (Expr.var u id)))
+  (known : (x != y) = flag)
+  (tail :
+    Framework.InMethod d cls { block := x } (Library.Method.Arg.record id cls { block := y })
+      ((if flag = true then yes else no) :: ss) m out v n 0) :
+  Framework.InMethod d cls { block := x } (Library.Method.Arg.record id cls { block := y })
+    (Stmt.branch
+        (Expr.binary i "!=" (Expr.cast j "LValueToRValue" (Expr.var k "this")) (Expr.unary l "&" false (Expr.var u id)))
+        yes no ::
+      ss)
+    m out v n 0
+
+Theseus.Framework.InMethod.addressThis {p : Program} {m : Memory} {a : Addr} {b : Block} {cls : String}
+  {arg : Library.Method.Arg} {i j k l : Info} {spent : Nat} (h : Library.Method.Direct m a b cls) (free : arg.distinct)
+  (ty : i.ty = (Ty.record cls).ptr) :
+  Logic.Eval p (Expr.unary i "&" false (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))))
+    ((Framework.InMethod.branchScope cls a arg spent).apply m) (Value.ptr a)
+    ((Framework.InMethod.branchScope cls a arg spent).apply m)
+
+Theseus.Framework.InMethod.addressOther {p : Program} {m : Memory} {a other : Addr} {c : Block} {cls id : String}
+  {i j : Info} {spent : Nat} (h : Library.Method.Direct m other c cls) (ty : i.ty = (Ty.record cls).ptr) :
+  Logic.Eval p (Expr.unary i "&" false (Expr.var j id))
+    ((Framework.InMethod.branchScope cls a (Library.Method.Arg.record id cls other) spent).apply m) (Value.ptr other)
+    ((Framework.InMethod.branchScope cls a (Library.Method.Arg.record id cls other) spent).apply m)
+
+Theseus.Framework.Expired.runtime {m out : Memory} {n : Nat} {retired : Nat → Prop}
+  (gone : Framework.Expired m out n retired) (rt : m.constantFloor = none) : out.constantFloor = none
+
+Theseus.Framework.Expired.revoke {p : Program} {γ : Iris.GName} {m out : Memory} {n : Nat} {retired : Nat → Prop}
+  {P : Logic.Assertion} {Q : Logic.Ensures} {d : String} {obj : Value} {word : Logic.Word} {k : Code} {vs : Stack}
+  {xs : Logic.Batch} (path : Framework.Dispose p d obj m out word) (gone : Framework.Expired m out n retired)
+  (rt : m.constantFloor = none) (covers : Logic.Indexed.Covers m xs retired) (rights : P ⊢ Logic.tickets γ xs)
+  (post : emp ⊢ Q Logic.Exit.fall out word) :
+  Logic.Indexed.Rule γ p (State.live (Instr.destroy d obj :: k) vs m) m P k vs Q
+
+Theseus.Framework.ScalarMember.Live.size {m : Memory} {s : Library.OneField.Site} {t : Ty} {v : Value}
+  (h : Framework.ScalarMember.Live m s t v) : s.member < m.blocks.size
+
+Theseus.Framework.ScalarMember.Live.enter {m : Memory} {s : Library.OneField.Site} {t : Ty} {v : Value}
+  (h : Framework.ScalarMember.Live m s t v) :
+  Framework.MemberSlot (Library.OneField.ending m s) s.loc s.field s.cls s.fieldId (s.header Phase.destroying)
+    (Library.OneField.member s.root 0 t v) 0 t v
+
+Theseus.Framework.ScalarMember.dispose {m out : Memory} {s : Library.OneField.Site} {p : Program} {t : Ty} {v : Value}
+  {ss : List Stmt} (d : Framework.Definition p) (h : Framework.ScalarMember.Live m s t v)
+  (shape :
+    d.fn =
+      { name := d.key, params := [{ id := "this", ty := (Ty.record s.cls).ptr }], result := Ty.void,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := true })
+  (named : d.key.isEmpty = false) (scalar : Memory.scalarElement t = true) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (run :
+    Framework.MethodBody d s.cls s.loc Library.Method.Arg.none Framework.PrivatePointer.none ss
+      (Library.OneField.ending m s) out Value.unit 1)
+  (root : (Library.Method.padded out 1).blocks[s.root]? = some (some (s.header Phase.destroying)))
+  (cell : (Library.Method.padded out 1).blocks[s.member]? = some (some (Library.OneField.member s.root 0 t v))) :
+  Framework.Dispose p d.key (Value.loc s.loc) m (Library.OneField.retired (Library.Method.padded out 1) s t v)
+    [RollbackTrace.Event.entered { addr := s.loc, generation := 0, dtor := d.key }]
+
+Theseus.Framework.ScalarMember.Live.excludes {m : Memory} {s : Library.OneField.Site} {t ty : Ty} {v : Value}
+  {q : Option Nat} {arr : Bool} {n j : Nat} (h : Framework.ScalarMember.Live m s t v)
+  (release : Framework.Disposable m arr ty n q) (owner : Framework.ScalarMember.owns s j) : q ≠ some j
+
+Theseus.Framework.ScalarMember.Live.retained {m : Memory} {s : Library.OneField.Site} {t ty : Ty} {v : Value}
+  {q : Option Nat} {arr : Bool} {n : Nat} (h : Framework.ScalarMember.Live m s t v)
+  (release : Framework.Disposable m arr ty n q) : Framework.Disposable (Library.OneField.ending m s) arr ty n q
+
+Theseus.Framework.ScalarMember.prior {m : Memory} {s : Library.OneField.Site} {q : Option Nat} {j : Nat}
+  (lt : j < m.blocks.size) (ne : q ≠ some j) :
+  (Library.Method.padded (Framework.dropped (Library.OneField.ending m s) q) 1).blocks[j]? =
+    (Library.OneField.ending m s).blocks[j]?
+
+Theseus.Framework.ScalarMember.Live.discharge {m : Memory} {s : Library.OneField.Site} {t ty : Ty} {v : Value}
+  {q : Option Nat} {arr : Bool} {n : Nat} (h : Framework.ScalarMember.Live m s t v)
+  (release : Framework.Disposable m arr ty n q) :
+  Framework.Expired m (Framework.ScalarMember.result m s t v q) 1 fun j => Framework.ScalarMember.owns s j ∨ q = some j
+
+Theseus.Framework.ScalarMember.finalizer {m : Memory} {s : Library.OneField.Site} {t ty : Ty} {v : Value}
+  {q : Option Nat} {arr : Bool} {n : Nat} {p : Program} (d : Framework.Definition p)
+  (h : Framework.ScalarMember.Live m s t v) (release : Framework.Disposable m arr ty n q) {ss : List Stmt}
+  (shape :
+    d.fn =
+      { name := d.key, params := [{ id := "this", ty := (Ty.record s.cls).ptr }], result := Ty.void,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := true })
+  (named : d.key.isEmpty = false) (scalar : Memory.scalarElement t = true) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (body :
+    Framework.MethodBody d s.cls s.loc Library.Method.Arg.none Framework.PrivatePointer.none ss
+      (Library.OneField.ending m s) (Framework.dropped (Library.OneField.ending m s) q) Value.unit 1) :
+  Framework.Dispose p d.key (Value.loc s.loc) m (Framework.ScalarMember.result m s t v q)
+    [RollbackTrace.Event.entered { addr := s.loc, generation := 0, dtor := d.key }]
+
+Theseus.Framework.Destination.Reserved.bound {d : Framework.Destination} {m : Memory} (h : d.Reserved m) :
+  d.root < m.blocks.size
+
+Theseus.Framework.Destination.Reserved.keep {d : Framework.Destination} {m : Memory} (h : d.Reserved m) {a : Addr}
+  {c : Block} {g : Nat} {t : Ty} {w : Value} (cell : Logic.Indexed.Slot m a c g t Phase.live w)
+  (apart : a.block ≠ d.root) (v : Value) : d.Reserved (Logic.Indexed.put m a c v)
+
+Theseus.Framework.Destination.Reserved.header {d : Framework.Destination} {m : Memory} (h : d.Reserved m) (b : Block) :
+  (d.provisional m b).blocks[d.root]? = some (some ((d.site m).header Phase.constructing))
+
+Theseus.Framework.Destination.Reserved.direct {d : Framework.Destination} {m : Memory} (h : d.Reserved m) :
+  Library.Method.Direct (d.start m) d.loc ((d.site m).header Phase.constructing) d.cls
+
+Theseus.Framework.Destination.Reserved.unchanged {d : Framework.Destination} {m : Memory} {j : Nat} (_h : d.Reserved m)
+  (lt : j < m.blocks.size) (apart : j ≠ d.root) : (d.start m).blocks[j]? = m.blocks[j]?
+
+Theseus.Framework.Destination.Reserved.commute {d : Framework.Destination} {m : Memory} (h : d.Reserved m) {a : Addr}
+  {c : Block} {g : Nat} {t : Ty} {w : Value} (cell : Logic.Indexed.Slot m a c g t Phase.live w)
+  (apart : a.block ≠ d.root) (v : Value) : Logic.Indexed.put (d.start m) a c v = d.start (Logic.Indexed.put m a c v)
+
+Theseus.Framework.Destination.Reserved.beginRecord {d : Framework.Destination} {m : Memory} {p : Program}
+  (h : d.Reserved m) (ordinary : Memory.isBaseSlot d.memberName = false)
+  (layout :
+    Memory.layout p.records (p.records.length + 1) d.record.fields =
+      Except.ok { size := 8, alignment := 8, slots := [(0, 8)] })
+  (room : m.blocks.size < 2 ^ 31) :
+  m.beginRecord d.record.fields (some (Ty.record d.cls)) p.records none none false (some d.loc) =
+    Except.ok (d.start m, Value.loc d.loc)
+
+Theseus.Framework.Destination.size (d : Framework.Destination) (m : Memory) :
+  (d.start m).blocks.size = m.blocks.size + 1
+
+Theseus.Framework.Destination.Constructor.startup {d : Framework.Destination} {m : Memory} {p : Program}
+  {arg : Library.Method.Arg} {fn : String} {e : Expr} {vs stack : Stack} {k : Code} {order : List Nat} {i : Info}
+  (defn : d.Constructor p fn arg e) (h : d.Reserved m) (ty : i.ty = Ty.record d.cls)
+  (args : gather order stack = (arg.values, vs)) (valid : Library.Method.Arg.valid (d.start m) arg)
+  (room : m.blocks.size + 1 + arg.cost ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.construct i fn order :: Instr.initLocal i d.binding d.loc :: k) stack m)
+    (State.live (Instr.eval e :: Instr.initField e.info none d.memberName :: d.finish i fn k) vs
+      (Library.Method.frame d.cls d.loc arg (d.start m)))
+
+Theseus.Framework.Destination.Reserved.owner {d : Framework.Destination} {m : Memory} {arg : Library.Method.Arg}
+  {n : Nat} (h : d.Reserved m) (free : arg.distinct) :
+  fieldOwner ((d.context arg n).apply (d.start m)) none = Except.ok (Value.loc d.loc)
+
+Theseus.Framework.Destination.Reserved.install {d : Framework.Destination} {m : Memory} (h : d.Reserved m)
+  (f : Framework.Extension) (v : Value) :
+  (f.apply (d.start m)).initScalar (d.site m).field v = Except.ok (f.apply (d.initialized m v))
+
+Theseus.Framework.Destination.Reserved.store {d : Framework.Destination} {m : Memory} {p : Program}
+  {arg : Library.Method.Arg} {n : Nat} {vs : Stack} {k : Code} {i : Info} (h : d.Reserved m) (free : arg.distinct)
+  (x : Addr) :
+  Logic.To p
+    (State.live (Instr.initField i none d.memberName :: k) (Value.ptr x :: vs) ((d.context arg n).apply (d.start m)))
+    (State.live k vs ((d.context arg n).apply (d.initialized m (Value.ptr x))))
+
+Theseus.Framework.Destination.publishedSize (d : Framework.Destination) (m : Memory) (v : Value) (n : Nat) :
+  (d.published m v n).blocks.size = m.blocks.size + (1 + n)
+
+Theseus.Framework.Destination.other {m : Memory} {n : Nat} {v : Value} (d : Framework.Destination) {j : Nat}
+  (lt : j < m.blocks.size) (ne : j ≠ d.root) : (d.published m v n).blocks[j]? = m.blocks[j]?
+
+Theseus.Framework.Destination.publishedField (d : Framework.Destination) (m : Memory) (v : Value) (n : Nat) :
+  (d.published m v n).blocks[m.blocks.size]? = some (some (Library.OneField.member d.root 0 d.pointee.ptr v))
+
+Theseus.Framework.Destination.Reserved.publishedHeader {d : Framework.Destination} {m : Memory} (h : d.Reserved m)
+  (v : Value) (n : Nat) : (d.published m v n).blocks[d.root]? = some (some ((d.site m).header Phase.live))
+
+Theseus.Framework.Destination.Reserved.publishedRuntime {d : Framework.Destination} {m : Memory} (h : d.Reserved m)
+  (v : Value) (n : Nat) : (d.published m v n).constantFloor = none
+
+Theseus.Framework.Destination.Reserved.register {d : Framework.Destination} {m : Memory} (h : d.Reserved m) (v : Value)
+  (n : Nat) : (Library.Method.padded (d.initialized m v) n).onExit d.destructor (Value.loc d.loc) = d.published m v n
+
+Theseus.Framework.Destination.Reserved.complete {d : Framework.Destination} {m : Memory} {p : Program}
+  {arg : Library.Method.Arg} {fn : String} {n : Nat} {vs : Stack} {k : Code} {i : Info} {v : Value} (h : d.Reserved m)
+  (notMain : fn ≠ "main") (cost : n = 0 ∨ arg.cost = 1) :
+  Logic.To p (State.live (d.finish i fn k) vs ((d.context arg n).apply (d.initialized m v)))
+    (State.live k vs (d.published m v (n + arg.cost)))
+
+Theseus.Framework.Destination.build {d : Framework.Destination} {m : Memory} {p : Program} {fn : String} {e : Expr}
+  {vs stack : Stack} {k : Code} {order : List Nat} {i : Info} (arg : Library.Method.Arg) (out : Memory) (x : Addr)
+  (n : Nat) (h : d.Reserved m) (ctor : d.Constructor p fn arg e) (ty : i.ty = Ty.record d.cls)
+  (args : gather order stack = (arg.values, vs)) (valid : Library.Method.Arg.valid (d.start m) arg)
+  (room : m.blocks.size + 1 + arg.cost ≤ 2 ^ 31) (cost : n = 0 ∨ arg.cost = 1) (after : d.Reserved out)
+  (initial : d.Initializer p i fn arg k vs e m out x n) :
+  Logic.To p (State.live (Instr.construct i fn order :: Instr.initLocal i d.binding d.loc :: k) stack m)
+    (State.live k vs (d.published out (Value.ptr x) (n + arg.cost)))
+
+Theseus.Framework.Destination.Initializer.eval {d : Framework.Destination} {m : Memory} {p : Program}
+  {arg : Library.Method.Arg} {fn : String} {e : Expr} {vs : Stack} {k : Code} {i : Info} {x : Addr}
+  (expression :
+    Logic.Eval p e (Library.Method.frame d.cls d.loc arg (d.start m)) (Value.ptr x)
+      (Library.Method.frame d.cls d.loc arg (d.start m))) :
+  d.Initializer p i fn arg k vs e m m x 0
+
+Theseus.Framework.Destination.pointerInput {d : Framework.Destination} {m : Memory} {p : Program} {fn id : String}
+  {vs : Stack} {k : Code} {i j l : Info} {x : Addr} (h : d.Reserved m) :
+  d.Initializer p i fn (Library.Method.Arg.pointer id x) k vs (Expr.cast j "LValueToRValue" (Expr.var l id)) m m x 0
+
+Theseus.Framework.Destination.otherInput {d : Framework.Destination} {m out : Memory} {p : Program}
+  {fn id key cls : String} {n : Nat} {vs : Stack} {k : Code} {i j l u : Info} {x a : Addr} {b : Block}
+  (h : d.Reserved m) (source : Library.Method.Direct (d.start m) a b cls)
+  (call : Framework.FramedEffect p key a [] (d.start m) (d.start out) (Value.ptr x) n) (apart : d.root ≠ a.block)
+  (ordinary : Logic.Object.Ordinary k) (ty : l.ty = (Ty.record cls).ptr) (room : m.blocks.size + 2 + n ≤ 2 ^ 31) :
+  d.Initializer p i fn (Library.Method.Arg.record id cls a) k vs
+    (Expr.call j key [Expr.unary l "&" false (Expr.var u id)]) m out x n
+
+Theseus.Framework.Destination.Constructor.select {d : Framework.Destination} {p : Program} {arg : Library.Method.Arg}
+  {fn : String} {e : Expr} (source : Framework.Definition p) (layout : Framework.Layout p) (matchFn : source.key = fn)
+  (matchCls : layout.owner = d.cls) (record : layout.record = d.record)
+  (body :
+    source.fn =
+      { name := fn, params := { id := "this", ty := (Ty.record d.cls).ptr } :: arg.params, result := Ty.void,
+        body := d.source e, nonThrowing := true })
+  (abi :
+    Memory.layout p.records (p.records.length + 1) d.record.fields =
+      Except.ok { size := 8, alignment := 8, slots := [(0, 8)] })
+  (field : Memory.isBaseSlot d.memberName = false)
+  (explicit :
+    (match fn.toList with
+      | '{' :: '}' :: cs => String.ofList cs
+      | x => fn) =
+      fn)
+  (named : fn.isEmpty = false) (notMain : fn ≠ "main") (distinct : arg.distinct)
+  (simple :
+    ∀ (k : Code) (vs : Stack) (m : Memory),
+      evalField none d.memberName e k vs m =
+        State.live (Instr.eval e :: Instr.initField e.info none d.memberName :: k) vs m) :
+  d.Constructor p fn arg e
+
+Theseus.Applications.Owner.addressValue (q : Library.Unique.Point) :
+  Library.Unique.ptr q = Value.ptr (Framework.baseAddress q)
+
+Theseus.Applications.Owner.validTarget {m : Memory} {q : Library.Unique.Point} (h : Library.Unique.Target m q) :
+  Framework.Disposable m false Ty.int 1 q
+
+Theseus.Applications.Owner.receiver {m : Memory} {s : Library.Unique.Site} (l : Library.Unique.Layout m s)
+  (rt : m.constantFloor = none) : Library.Method.Direct m s.loc s.header Library.Unique.cls
+
+Theseus.Applications.Owner.pointer {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) : Applications.Owner.SlotAt m s q
+
+Theseus.Applications.Owner.outside {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) (j : Nat) (own : s.ownsBlock j) : q ≠ some j
+
+Theseus.Applications.Owner.stale {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) : Applications.Owner.SlotAt (Framework.dropped m q) s q
+
+Theseus.Applications.Owner.frame {m out : Memory} {s : Library.Unique.Site} (l : Library.Unique.Layout m s)
+  (same : ∀ (j : Nat), s.ownsBlock j → out.blocks[j]? = m.blocks[j]?) : Library.Unique.Layout out s
+
+Theseus.Applications.Owner.query {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) :
+  Framework.FieldEffect p Library.Unique.getName s.loc [] m m (Library.Unique.ptr q) 1
+
+Theseus.Applications.Owner.release {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) :
+  Framework.FieldEffect p Library.Unique.releaseName s.loc [] m (Applications.Owner.update m s q none)
+    (Library.Unique.ptr q) 2
+
+Theseus.Applications.Owner.replace {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) (r : Library.Unique.Point) :
+  Framework.FieldEffect p Library.Unique.resetName s.loc [Library.Unique.ptr r] m
+    (Applications.Owner.update (Framework.dropped m q) s q r) Value.unit 2
+
+Theseus.Applications.Owner.keep {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) (n : Nat) : Library.Unique.Ready (Library.Method.padded m n) s q
+
+Theseus.Applications.Owner.same (m : Memory) (n : Nat) :
+  Library.Unique.Post m (Library.Method.padded m n) n (fun x => False) none
+
+Theseus.Applications.Owner.discharged {m out : Memory} {q : Library.Unique.Point} {n : Nat} {W : Nat → Prop}
+  (old : Library.Unique.Target m q) (disjoint : ∀ (j : Nat), W j → q ≠ some j)
+  (h : Logic.Indexed.Changes (Framework.dropped m q) out n W) : Library.Unique.Post m out n W q
+
+Theseus.Applications.Owner.updated {m : Memory} {s : Library.Unique.Site} {q r : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) (old : Library.Unique.Target m r)
+  (separate : ∀ (j : Nat), r = some j → ¬s.ownsBlock j) (z : Library.Unique.Point) (n : Nat) :
+  Library.Unique.Post m (Library.Method.padded (Applications.Owner.update (Framework.dropped m r) s q z) n) n
+    (fun x => x = s.member) r
+
+Theseus.Applications.Owner.exchange {m : Memory} {s : Library.Unique.Site} {q r : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) (fresh : Library.Unique.Target m r) (apart : ∀ (j : Nat), q = some j → r ≠ some j) :
+  Library.Unique.Ready (Applications.Owner.update (Framework.dropped m q) s q r) s r
+
+Theseus.Applications.Owner.keepTarget {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  (old : Library.Unique.Target m q) (l : Library.Unique.Layout m s) (r v : Library.Unique.Point) :
+  Library.Unique.Target (Applications.Owner.update m s r v) q
+
+Theseus.Applications.Owner.keepSource {m : Memory} {s d : Library.Unique.Site} {q : Library.Unique.Point}
+  (h : Library.Unique.Ready m s q) (l : Library.Unique.Layout m d) (distinct : s.root ≠ d.root)
+  (r v : Library.Unique.Point) : Library.Unique.Ready (Applications.Owner.update m d r v) s q
+
+Theseus.Applications.Owner.beforeWrite {m out : Memory} {q : Library.Unique.Point} {n : Nat} {mid : Memory}
+  {u v : Nat → Prop} (first : Logic.Indexed.Changes m mid 0 fun j => v j) (change : Library.Unique.Post mid out n u q)
+  (separate : ∀ (j : Nat), v j → q ≠ some j) : Library.Unique.Post m out n (fun j => u j ∨ v j) q
+
+Theseus.Applications.Owner.transferState {m : Memory} {s d : Library.Unique.Site} {q r : Library.Unique.Point}
+  (dst : Library.Unique.Ready m s q) (src : Library.Unique.Ready m d r) (ne : s.root ≠ d.root)
+  (apart : ∀ (j : Nat), q = some j → r ≠ some j) :
+  have out := Library.Method.padded (Applications.Owner.transferred m s d q r) 5;
+  Library.Unique.Ready out s r ∧
+    Library.Unique.Ready out d none ∧ Library.Unique.Post m out 5 (fun j => j = s.member ∨ j = d.member) q
+
+Theseus.Applications.Owner.inspect {γ : Iris.GName} {s : Library.Unique.Site} {h : Library.Unique.Holding} {m : Memory}
+  (valid : Applications.Owner.representation.valid m s h) :
+  Logic.Indexed.heap γ m ∗ Applications.Owner.representation.own γ s h ⊢
+    ⌜Library.Unique.Ready m s (Library.Unique.targetOf h)⌝
+
+Theseus.Applications.Owner.disjoint {γ : Iris.GName} {s : Library.Unique.Site} {h new : Library.Unique.Holding}
+  {m : Memory} (valid : Applications.Owner.representation.valid m s h) :
+  Logic.Indexed.heap γ m ∗ Applications.Owner.representation.own γ s h ∗ Library.Unique.asset γ new ⊢
+    ⌜Library.Unique.Ready m s (Library.Unique.targetOf h) ∧ Library.Unique.Apart h new⌝
+
+Theseus.Applications.Owner.observe {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Get p Applications.Owner.representation
+
+Theseus.Applications.Owner.giveUp {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Release p Applications.Owner.representation
+
+Theseus.Applications.Owner.replaceWith {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Reset p Applications.Owner.representation
+
+Theseus.Applications.Owner.live {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (ok : Library.Unique.Ready m s q) :
+  Framework.ScalarMember.Live m (Applications.Owner.receiverSite s) Ty.int.ptr (Value.ptr (Framework.baseAddress q))
+
+Theseus.Applications.Owner.destroy {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Destroy p Applications.Owner.representation
+
+Theseus.Applications.Owner.extend {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (h : Library.Unique.Ready m s q) (f : Framework.Extension) : Library.Unique.Ready (f.apply m) s q
+
+Theseus.Applications.Owner.releaseIn {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) :
+  Framework.FramedEffect p Library.Unique.releaseName s.loc [] m (Applications.Owner.update m s q none)
+    (Library.Unique.ptr q) 2
+
+Theseus.Applications.Owner.resetIn {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) (r : Library.Unique.Point) :
+  Framework.FramedEffect p Library.Unique.resetName s.loc [Library.Unique.ptr r] m
+    (Applications.Owner.update (Framework.dropped m q) s q r) Value.unit 2
+
+Theseus.Applications.Owner.self {p : Program} {s : Library.Unique.Site} {q : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (h : Library.Unique.Ready m s q) :
+  Framework.OrdinaryEffect p Library.Unique.assignName s.loc [Value.loc s.loc] m m (Value.loc s.loc) 1
+
+Theseus.Applications.Owner.distinct {p : Program} {s d : Library.Unique.Site} {q r : Library.Unique.Point} {m : Memory}
+  (link : Header.Linked Library.Unique.library p) (dst : Library.Unique.Ready m s q) (src : Library.Unique.Ready m d r)
+  (ne : s.root ≠ d.root) (apart : ∀ (j : Nat), q = some j → r ≠ some j) :
+  Framework.OrdinaryEffect p Library.Unique.assignName s.loc [Value.loc d.loc] m
+    (Applications.Owner.transferred m s d q r) (Value.loc s.loc) 5
+
+Theseus.Applications.Owner.separate {γ : Iris.GName} {s d : Library.Unique.Site} {h next : Library.Unique.Holding}
+  {m : Memory} (left : Applications.Owner.representation.valid m s h)
+  (right : Applications.Owner.representation.valid m d next) :
+  Logic.Indexed.heap γ m ∗
+      Applications.Owner.representation.own γ s h ∗ Applications.Owner.representation.own γ d next ⊢
+    ⌜Library.Unique.Ready m s (Library.Unique.targetOf h) ∧
+        Library.Unique.Ready m d (Library.Unique.targetOf next) ∧ s.root ≠ d.root ∧ Library.Unique.Apart h next⌝
+
+Theseus.Applications.Owner.assign {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Assign p Applications.Owner.representation
+
+Theseus.Applications.Owner.selfAssign {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.SelfAssign p Applications.Owner.representation
+
+Theseus.Applications.Owner.reserve {m : Memory} {f : Library.Unique.Fresh} (h : Library.Unique.Pending f m) :
+  (Applications.Owner.place f).Reserved m
+
+Theseus.Applications.Owner.separateReservation {m : Memory} {f : Library.Unique.Fresh} {j : Nat}
+  (h : Library.Unique.Pending f m) (own : Library.Unique.Target m (some j)) : j ≠ f.bs.size
+
+Theseus.Applications.Owner.staged {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  {f : Library.Unique.Fresh} (h : Library.Unique.Pending f m) (src : Library.Unique.Ready m s q)
+  (prior : s.member < f.bs.size) : Library.Unique.Ready ((Applications.Owner.place f).start m) s q
+
+Theseus.Applications.Owner.cleared {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  {f : Library.Unique.Fresh} (d : Library.Unique.Pending f m) (src : Library.Unique.Ready m s q)
+  (prior : s.member < f.bs.size) : Library.Unique.Pending f (Applications.Owner.update m s q none)
+
+Theseus.Applications.Owner.createdAt {m : Memory} {f : Library.Unique.Fresh} (d : Library.Unique.Pending f m)
+  (q : Library.Unique.Point) (n : Nat) :
+  Library.Unique.Created f m ((Applications.Owner.place f).published m (Library.Unique.ptr q) n) (1 + n) fun x => False
+
+Theseus.Applications.Owner.readyAt {m : Memory} {q : Library.Unique.Point} {f : Library.Unique.Fresh}
+  (d : Library.Unique.Pending f m) (target : Library.Unique.Target m q) (n : Nat) :
+  Library.Unique.Ready ((Applications.Owner.place f).published m (Library.Unique.ptr q) n) (f.site m) q
+
+Theseus.Applications.Owner.withWrite {m : Memory} {s : Library.Unique.Site} {q : Library.Unique.Point}
+  {f : Library.Unique.Fresh} (pending : Library.Unique.Pending f m) (src : Library.Unique.Ready m s q)
+  (prior : s.member < f.bs.size) :
+  have out := (Applications.Owner.place f).published (Applications.Owner.update m s q none) (Library.Unique.ptr q) 3;
+  (Library.Unique.Created f m out 4 fun x => x = s.member) ∧
+    Library.Unique.Ready out (f.site m) q ∧ Library.Unique.Ready out s none
+
+Theseus.Applications.Owner.adopt {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Adopt p Applications.Owner.representation
+
+Theseus.Applications.Owner.empty {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Empty p Applications.Owner.representation
+
+Theseus.Applications.Owner.move {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Move p Applications.Owner.representation
+
+Theseus.Applications.Owner.implementation {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Spec p Applications.Owner.representation
+
+Theseus.Applications.Owner.sameRepresentation : Applications.Owner.representation = Library.Unique.concrete
+
+Theseus.Applications.Owner.exactType {p : Program} (link : Header.Linked Library.Unique.library p) :
+  Library.Unique.Spec p Library.Unique.concrete
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

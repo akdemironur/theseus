@@ -118,6 +118,7 @@ clients.extend(Path("Theseus/Applications") / name for name in (
     "StrideClient.lean", "StrideLink.lean",
     "Growth/Body.lean",
     "QueueActions.lean", "QueueBuild.lean", "QueueTransitions.lean", "QueueEnd.lean", "QueueAPI.lean",
+    "Owner.lean", "OwnerCompat.lean", "OwnerEffects.lean", "OwnerBasic.lean", "OwnerNested.lean", "OwnerMove.lean", "OwnerCreate.lean", "OwnerEnd.lean",
     "ChainPublic.lean",
     "RestoreActivated.lean", "RestoreActivatedLink.lean",
     "ReverseCaller.lean", "ReversePublic.lean",

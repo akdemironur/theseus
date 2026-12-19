@@ -63,13 +63,13 @@ def prove(module):
 def audit():
     checks = Path("tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+    src = ("import PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
            traversal + (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
-    assert check_axioms(src, result.stdout, "checks") == 16
+    assert check_axioms(src, result.stdout, "checks") == 21
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -199,6 +199,8 @@ example : Exec stamped body[1]! before before := by
         generate("SelectMax", FIX / "select_max.hpp", "--library")
         prove("Activation")
         prove("Output")
+        generate("PointerHeader", FIX / "cursor.hpp", "--library")
+        prove("PointerMethods")
         audit()
         # Compare two snapshots at the same path, changing only the assignment.
         original = header.read_text()
