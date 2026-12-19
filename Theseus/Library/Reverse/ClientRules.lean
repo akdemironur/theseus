@@ -64,23 +64,26 @@ theorem invoke (spec : Spec p fn) (view : Buffer m id j n)
     iapply drop.wp resumeNext $$ [$W $H $F]
 
 
-def site (id : String) : Site := ⟨id, #[none], {}, [{}]⟩
+def site (id : String) : Site := ⟨id, ({} : Memory).blocks, {}, ({} : Memory).scopes⟩
+
+/-- The array address is determined by the reservation site. -/
+def home (id : String) := (site id).blocks.size
 
 def code (ss : List Stmt) : Code := ss.map Instr.exec ++ [.leave,.endCall "main" .int]
 
 def result (answer : Int) := results (· = answer) (fun _ => False)
 
 theorem declared (positive : 0 < xs.length) :
-    Buffer ((site id).after xs) id 1 xs.length := by
-  exact ⟨by decide,positive,by simp [Memory.lookup,Site.after,Site.install,site,Site.addr,Pure.pure,Except.pure],
+    Buffer ((site id).after xs) id (home id) xs.length := by
+  exact ⟨Nat.one_ne_zero,positive,by simp [Memory.lookup,Site.after,Site.install,site,Site.addr,home,Pure.pure,Except.pure],
     ⟨Site.result xs,(site id).present _,rfl,rfl,rfl,rfl⟩,rfl⟩
 
 theorem start {ss : List Stmt} {answer : Int} {loc : String} {pos : Nat → String}
     (entry : initial p = .live
       [.exec (.block (Site.statement id loc pos xs :: ss)), .endCall "main" .int] [] {})
     (size : xs.length < 2^32) (positive : 0 < xs.length) (fits : ∀ z ∈ xs, Fits z)
-    (next : ∀ γ, iprop(heap γ ((site id).after xs) ∗ owner γ 1 .auto .int xs.length ∗
-      slice γ ⟨1,0⟩ 0 xs ⊢ wp p (.live (code ss) [] ((site id).after xs)) [] (result answer))) :
+    (next : ∀ γ, iprop(heap γ ((site id).after xs) ∗ owner γ (home id) .auto .int xs.length ∗
+      slice γ ⟨home id,0⟩ 0 xs ⊢ wp p (.live (code ss) [] ((site id).after xs)) [] (result answer))) :
     VerifiedMain p (· = answer) (fun _ => False) := by
   intro γ
   rw [entry]
@@ -94,7 +97,7 @@ theorem start {ss : List Stmt} {answer : Int} {loc : String} {pos : Nat → Stri
   have issue := fresh_array (γ := γ) (m := (site id).before) (by rfl)
     (Site.allocation nz xs) (fun _ _ h => Site.slot nz rfl h)
     ((site id).old _) rfl
-  rw [show (site id).blocks.size = 1 by rfl] at issue
+  rw [show (site id).blocks.size = home id by rfl] at issue
   refine BIBase.Entails.trans (BIBase.Entails.trans of_scalar enter) ?_
   refine BIBase.Entails.trans ?_ wp_update
   iintro W

@@ -22,11 +22,12 @@ variable {m out : Memory} {j i n : Nat} {ids : List Nat} {b : Block}
   {names : List (String × Addr)} {γ : GName}
 
 theorem Footprint.declared {id : String} {xs : List Int} :
-    Footprint ((site id).after xs) [1] := by
-  refine ⟨⟨[(id,⟨1,0⟩)],rfl⟩,?_⟩
+    Footprint ((site id).after xs) [home id] := by
+  refine ⟨⟨[(id,(site id).addr)],rfl⟩,?_⟩
   intro k c hc
   have lt : k < 2 := (Array.getElem?_eq_some_iff.mp hc).choose
-  have one : k = 1 := by
+  have one : k = home id := by
+    change k = 1
     by_cases zero : k = 0
     · subst k; cases hc
     · omega
