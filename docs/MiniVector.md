@@ -339,6 +339,19 @@ representable literal reservations, independent of the failure schedule.
 and rules out code 74 under the same-plan contract. `MiniHistory` tests
 the linked implementation.
 
+[History.exchange](../Theseus/Library/Mini/HistoryExchange.lean)
+composes a history on the destination, xvalue move assignment from a
+separate donor, and a history on the moved-from donor. The two vectors
+use one plan and disjoint allocations. A destination of size `s` can
+run `n` calls before assignment and the donor can run `k` afterward
+given `slots s n + 2*(s+n) + 2 + slots 0 k` additional slots. The proof
+preserves the transferred allocation bytes, retires the replaced
+destination storage, and leaves both vectors ready for a further
+history. `MiniExchangeUse` reads a transferred element through the
+recipient after donor reuse and excludes aliasing with a new donor
+element. `MiniExchange` checks the linked ingredients and admissibility
+of a moved-from reserve followed by a capacity read.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -356,8 +369,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.CatchBlock
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory CatchBlock; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.Mini.HistoryExchange Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory MiniExchangeUse MiniExchange CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
