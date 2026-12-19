@@ -1,3 +1,6 @@
+import Theseus.Library.Dynamic.Rules
+import Theseus.Library.Dynamic.Source
+import Theseus.Library.Dynamic.Witness
 import Theseus.Library.Dynamic.Bounds
 import Theseus.Library.Dynamic.Delete
 import Theseus.Library.Dynamic.Events
@@ -126,7 +129,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Execution,`Theseus.Library.Queue.Results,
+  let separate := [`Theseus.Library.Dynamic.Witness,
+    `Theseus.Library.Execution,`Theseus.Library.Queue.Results,
     `Theseus.Library.Queue.Witness,`Theseus.Library.Reverse.Results, `Theseus.Library.Reverse.Witness,
     `Theseus.Logic.Witnesses, `Theseus.Logic.Results,
     `Theseus.Logic.RestoreResults, `Theseus.Trial.Witness,`Theseus.Trial.Tariff.Witness,
@@ -263,6 +267,21 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Library.Dynamic.cutoff] (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
     [``Step,``Segment,``Memory.leave_dynamic_array,``Library.Dynamic.Clauses.items,
      ``Library.Dynamic.free,``short_array_throws,``Library.Dynamic.Plain.expire] isolated
+  importBarrier [`Theseus.Library.Dynamic.Rules]
+    [`Theseus.Library.Dynamic.Program,`Theseus.Library.Dynamic.Source,
+     `Theseus.Library.Dynamic.Witness,`Theseus.Library.Reverse.Body]
+  audit "Dynamic ownership rules" [``Library.Dynamic.new_scalar_rule,
+      ``Library.Dynamic.new_scalar_uninit_rule,``Library.Dynamic.new_uninit_rule,
+      ``Library.Dynamic.new_array_rule,``Library.Dynamic.delete_rule,
+      ``Library.Dynamic.delete_null_rule,``Library.Dynamic.invalid_rule,
+      ``Library.Dynamic.Allocated.borrow_cannot_delete]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy,``Library.Dynamic.program])
+    [``Step,``Indexed.Rule.lift,``Indexed.Rule.inspect,``Indexed.fresh_region,
+     ``Indexed.retire_region,``Indexed.borrow_cannot_free,``Indexed.owner_agreement,
+     ``Library.Dynamic.Clauses.prefix_items,``Library.Dynamic.invalid_throws,
+     ``Library.Dynamic.delete,``Library.Dynamic.delete_null] isolated
+  audit "Dynamic execution witness" [``Library.Dynamic.witness] [``VerifiedMain,``adequacy]
+    [``Library.Execution.witness,``Library.Dynamic.program,``initial_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

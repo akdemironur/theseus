@@ -1,3 +1,6 @@
+import Theseus.Library.Dynamic.Rules
+import Theseus.Library.Dynamic.Source
+import Theseus.Library.Dynamic.Witness
 import Theseus.Library.Dynamic.Bounds
 import Theseus.Library.Dynamic.Delete
 import Theseus.Library.Dynamic.Events
@@ -1389,6 +1392,31 @@ open Theseus
 #print axioms AllocationTrace.Projection.reaches
 #print axioms AllocationTrace.Projection.fixed
 #print axioms AllocationTrace.projection_iff
+#print axioms Library.Reverse.Client.eval_plus
+#print axioms Library.Reverse.Client.invoke_expr
+#print axioms Library.Dynamic.Clauses.prefix_items
+#print axioms Library.Dynamic.begin_array
+#print axioms Library.Dynamic.Allocated.issue
+#print axioms Library.Dynamic.Allocated.issue_uninit
+#print axioms Library.Dynamic.reclaim_region
+#print axioms Library.Dynamic.reclaim
+#print axioms Library.Dynamic.Allocated.borrow_cannot_delete
+#print axioms Library.Dynamic.Allocated.simple
+#print axioms Library.Dynamic.Simple.transport
+#print axioms Library.Dynamic.publish_rule
+#print axioms Library.Dynamic.new_scalar_rule
+#print axioms Library.Dynamic.new_scalar_uninit_rule
+#print axioms Library.Dynamic.new_uninit_rule
+#print axioms Library.Dynamic.new_array_rule
+#print axioms Library.Dynamic.delete_region_rule
+#print axioms Library.Dynamic.delete_rule
+#print axioms Library.Dynamic.delete_null_rule
+#print axioms Library.Dynamic.invalid_rule
+#print axioms Library.Dynamic.linked
+#print axioms Library.Dynamic.matching
+#print axioms Library.Dynamic.valid
+#print axioms Library.Dynamic.entry
+#print axioms Library.Dynamic.witness
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

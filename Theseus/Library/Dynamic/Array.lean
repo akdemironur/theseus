@@ -107,18 +107,17 @@ theorem publish (scope : Scoped m) (nz : m.blocks.size ≠ 0) :
     Memory.scalarElement,sc,filter,Bind.bind,Except.bind,Pure.pure,Except.pure]
   exact ⟨rfl,rfl⟩
 
-theorem Clauses.items (clauses : Clauses p es xs) (nz : m.blocks.size ≠ 0)
-    (space : j + xs.length ≤ n) (i : Info) (k : Code) (vs : Stack) :
-    To p (.live (scalarItems i (addr m) .int j es k) vs (staged m (building n j cells)))
-      (.live k vs (staged m (complete n (j + xs.length) (initialized j cells xs)))) := by
+/-- Run a known prefix and stop before evaluating any following
+clause. In particular, there is no premature zero fill or publication. -/
+theorem Clauses.prefix_items (clauses : Clauses p es xs) (nz : m.blocks.size ≠ 0)
+    (space : j + xs.length ≤ n) (i : Info) (tail : List Expr) (k : Code) (vs : Stack) :
+    To p (.live (scalarItems i (addr m) .int j (es ++ tail) k) vs (staged m (building n j cells)))
+      (.live (scalarItems i (addr m) .int (j + xs.length) tail k) vs
+        (staged m (building n (j + xs.length) (initialized j cells xs)))) := by
   induction clauses generalizing j cells with
-  | nil =>
-    refine Segment.one ?_ rfl
-    change [finishTail i (addr m) j (.num 0) k vs (staged m (building n j cells))] = _
-    rw [finishTail,finish nz (show j ≤ n from space)]
-    rfl
+  | nil => exact .refl
   | @cons e x es xs ev _ ih =>
-    let rest := scalarItems i (addr m) .int (j+1) es k
+    let rest := scalarItems i (addr m) .int (j+1) (es ++ tail) k
     refine (ev _ (.storeItem e.info ⟨m.blocks.size,j⟩ :: rest) vs).trans ?_
     refine To.step (u := .live rest vs
       (staged m (building n (j+1) (cells.insert j (.num x))))) ?_ rfl ?_
@@ -130,13 +129,23 @@ theorem Clauses.items (clauses : Clauses p es xs) (nz : m.blocks.size ≠ 0)
     · rw [show j + (x :: xs).length = j + 1 + xs.length by simp; omega]
       exact ih (by simp at space; omega)
 
-theorem new_array (type : i.ty = .ptr .int) (bound : Eval p e m (.num n) m)
-    (elem : ai.ty = .array .int t) (clauses : Clauses p es xs) (space : xs.length ≤ n)
-    (scope : Scoped m) (nz : m.blocks.size ≠ 0)
-    (room : m.blocks.size < 2^31) (size : n < 2^32) :
-    Eval p (.newObj i (some e) (some (.initList ai es))) m
-      (.ptr (addr m)) (install m (array n xs)) := by
-  intro k vs
+theorem Clauses.items (clauses : Clauses p es xs) (nz : m.blocks.size ≠ 0)
+    (space : j + xs.length ≤ n) (i : Info) (k : Code) (vs : Stack) :
+    To p (.live (scalarItems i (addr m) .int j es k) vs (staged m (building n j cells)))
+      (.live k vs (staged m (complete n (j + xs.length) (initialized j cells xs)))) := by
+  have run := clauses.prefix_items (cells := cells) nz space i [] k vs
+  rw [List.append_nil] at run
+  refine run.trans (Segment.one ?_ rfl)
+  change [finishTail i (addr m) (j + xs.length) (.num 0) k vs
+    (staged m (building n (j + xs.length) (initialized j cells xs)))] = _
+  rw [finishTail,finish nz space]
+
+theorem begin_array (type : i.ty = .ptr .int) (bound : Eval p e m (.num n) m)
+    (elem : ai.ty = .array .int t) (space : es.length ≤ n) (scope : Scoped m)
+    (room : m.blocks.size < 2^31) (size : n < 2^32) (k : Code) (vs : Stack) :
+    To p (.live (.eval (.newObj i (some e) (some (.initList ai es))) :: k) vs m)
+      (.live (scalarItems i (addr m) .int 0 es (.publishArray i (addr m) :: k)) vs
+        (staged m (building n 0 ∅))) := by
   let init := some (Expr.initList ai es)
   let tail := Instr.publishArray i (addr m) :: k
   refine To.step (u := .live (.eval e :: .allocateArray i init :: k) vs m) rfl rfl ?_
@@ -148,10 +157,22 @@ theorem new_array (type : i.ty = .ptr .int) (bound : Eval p e m (.num n) m)
       simp only [init,arrayRequest,type,Expr.info,elem]
       rfl
     have le : ¬ (n : Int) < (ArrayRequest.scalars .int es).count := by
-      simp only [ArrayRequest.count,clauses.length]
+      simp only [ArrayRequest.count]
       omega
     rw [req,allocateArray,ite_eq_right le,Int.toNat_natCast,beginAllocation,reserve scope room size]
     cases es <;> rfl
+  exact .refl
+
+theorem new_array (type : i.ty = .ptr .int) (bound : Eval p e m (.num n) m)
+    (elem : ai.ty = .array .int t) (clauses : Clauses p es xs) (space : xs.length ≤ n)
+    (scope : Scoped m) (nz : m.blocks.size ≠ 0)
+    (room : m.blocks.size < 2^31) (size : n < 2^32) :
+    Eval p (.newObj i (some e) (some (.initList ai es))) m
+      (.ptr (addr m)) (install m (array n xs)) := by
+  intro k vs
+  let tail := Instr.publishArray i (addr m) :: k
+  refine (begin_array type bound elem (es := es) (by rw [clauses.length]; exact space)
+    scope room size k vs).trans ?_
   refine (clauses.items nz (by simpa using space : 0 + xs.length ≤ n) i tail vs).trans ?_
   rw [Nat.zero_add]
   refine Segment.one ?_ rfl

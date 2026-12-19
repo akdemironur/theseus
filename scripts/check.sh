@@ -43,6 +43,9 @@ lake env lean tests/QueueLink.lean
 lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
 lake env lean tests/Dynamic.lean
+lake env lean tests/DynamicRules.lean
+python3 tests/dynamic.py
+python3 tests/unique.py
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean

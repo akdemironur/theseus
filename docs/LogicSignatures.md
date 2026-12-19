@@ -632,6 +632,167 @@ Theseus.Library.Dynamic.delete {m start : Memory} {j n : Nat} {b : Block} {arr :
 
 Theseus.Library.Dynamic.delete_null {m start : Memory} {arr : Bool} {i : Info} {p : Program} {e : Expr}
   (ptr : Logic.Eval p e start (Value.ptr Addr.null) m) : Logic.Eval p (Expr.deleteObj i arr e) start Value.unit m
+
+Theseus.Library.Reverse.Client.eval_plus {p : Program} {m : Memory} {id pos idx : String} {j n i : Nat} {ptr vr : Info}
+  {cast : String} (base : Logic.Eval p (Expr.cast ptr cast (Expr.var vr id)) m (Value.ptr { block := j }) m)
+  (r : Logic.Indexed.Range m { block := j } n) (bound : i ≤ n) (fits : i ≤ 2147483647) :
+  Logic.Eval p
+    (Expr.binary { ty := Ty.int.ptr, cat := Cat.prvalue, atLoc := pos } "+" (Expr.cast ptr cast (Expr.var vr id))
+      (Library.Reverse.Client.atom idx ↑i))
+    m (Value.ptr { block := j, index := i }) m
+
+Theseus.Library.Reverse.Client.invoke_expr {p : Program} {m : Memory} {fn : String} {j g : Nat} {γ : Iris.GName}
+  {k : Code} {vs : Stack} {post : Logic.Post} {R : Logic.Assertion} {left xs right : List Int} {i : Info}
+  {arg len : Expr} (spec : Library.Reverse.Spec p fn)
+  (base : Logic.Eval p arg m (Value.ptr { block := j, index := left.length }) m)
+  (count : Logic.Eval p len m (Value.num ↑xs.length) m)
+  (r : Logic.Indexed.Range m { block := j, index := left.length } xs.length) (fits : xs.length ≤ 2147483647)
+  (room : m.blocks.size + Library.Reverse.cost xs.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Reverse.Restored m out { block := j, index := left.length } xs.length →
+        Logic.Indexed.heap γ out ∗ Logic.Indexed.slice γ { block := j } g (left ++ xs.reverse ++ right) ∗ R ⊢
+          Logic.wp p (State.live k vs out) [] post) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ { block := j } g (left ++ xs ++ right) ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Stmt.eval (Expr.call i fn [arg, len])) :: k) vs m) [] post
+
+Theseus.Library.Dynamic.Clauses.prefix_items {m : Memory} {es : List Expr} {xs : List Int} {n j : Nat} {p : Program}
+  {cells : Logic.Indexed.Automatic.Map} (clauses : Library.Dynamic.Clauses p es xs) (nz : m.blocks.size ≠ 0)
+  (space : j + xs.length ≤ n) (i : Info) (tail : List Expr) (k : Code) (vs : Stack) :
+  Logic.To p
+    (State.live (scalarItems i (Library.Dynamic.addr m) Ty.int j (es ++ tail) k) vs
+      (Library.Dynamic.staged m (Library.Dynamic.building n j cells)))
+    (State.live (scalarItems i (Library.Dynamic.addr m) Ty.int (j + xs.length) tail k) vs
+      (Library.Dynamic.staged m
+        (Library.Dynamic.building n (j + xs.length) (Logic.Indexed.Automatic.Site.initialized j cells xs))))
+
+Theseus.Library.Dynamic.begin_array {m : Memory} {i ai : Info} {e : Expr} {es : List Expr} {n t : Nat} {p : Program}
+  (type : i.ty = Ty.int.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m) (elem : ai.ty = Ty.int.array t)
+  (space : es.length ≤ n) (scope : Library.Dynamic.Scoped m) (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32)
+  (k : Code) (vs : Stack) :
+  Logic.To p (State.live (Instr.eval (Expr.newObj i (some e) (some (Expr.initList ai es))) :: k) vs m)
+    (State.live
+      (scalarItems i (Library.Dynamic.addr m) Ty.int 0 es (Instr.publishArray i (Library.Dynamic.addr m) :: k)) vs
+      (Library.Dynamic.staged m (Library.Dynamic.building n 0 ∅)))
+
+Theseus.Library.Dynamic.Allocated.issue {γ : Iris.GName} {m out : Memory} {arr : Bool} {n : Nat} {xs : List Int}
+  (h : Library.Dynamic.Allocated m out arr n (some xs)) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        Logic.Indexed.owner γ m.blocks.size (Storage.dynamic arr) Ty.int n ∗
+          Logic.Indexed.slice γ (Library.Dynamic.addr m) 0 xs)
+
+Theseus.Library.Dynamic.Allocated.issue_uninit {γ : Iris.GName} {m out : Memory} {arr : Bool} {n : Nat}
+  (h : Library.Dynamic.Allocated m out arr n none) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        Logic.Indexed.owner γ m.blocks.size (Storage.dynamic arr) Ty.int n ∗
+          Logic.Indexed.region γ (Library.Dynamic.addr m) 0 Ty.int (List.replicate n Value.uninit))
+
+Theseus.Library.Dynamic.reclaim_region {γ : Iris.GName} {m : Memory} {arr : Bool} {j g : Nat} {b : Block}
+  {vs : List Value} (a : Logic.Indexed.Allocation m j b (Storage.dynamic arr) Ty.int vs.length)
+  (rt : m.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗
+      Logic.Indexed.owner γ j (Storage.dynamic arr) Ty.int vs.length ∗
+        Logic.Indexed.region γ { block := j } g Ty.int vs ⊢
+    |==> Logic.Indexed.heap γ (Library.Dynamic.released m j)
+
+Theseus.Library.Dynamic.reclaim {γ : Iris.GName} {m : Memory} {arr : Bool} {j g : Nat} {b : Block} {xs : List Int}
+  (a : Logic.Indexed.Allocation m j b (Storage.dynamic arr) Ty.int xs.length) (rt : m.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗
+      Logic.Indexed.owner γ j (Storage.dynamic arr) Ty.int xs.length ∗ Logic.Indexed.slice γ { block := j } g xs ⊢
+    |==> Logic.Indexed.heap γ (Library.Dynamic.released m j)
+
+Theseus.Library.Dynamic.Allocated.borrow_cannot_delete {m out : Memory} {arr : Bool} {n : Nat} {xs : List Int}
+  (h : Library.Dynamic.Allocated m out arr n (some xs)) :
+  ¬∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ out ∗ Logic.Indexed.slice γ (Library.Dynamic.addr m) 0 xs ⊢
+        |==> Logic.Indexed.heap γ (Library.Dynamic.released out m.blocks.size)
+
+Theseus.Library.Dynamic.Allocated.simple {m out : Memory} {n : Nat} {arr : Bool} {contents : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n contents) : Library.Dynamic.Simple out m.blocks.size
+
+Theseus.Library.Dynamic.Simple.transport {m out : Memory} {j cost : Nat} {W : Nat → Prop}
+  (h : Library.Dynamic.Simple m j) (change : Logic.Indexed.Changes m out cost W) : Library.Dynamic.Simple out j
+
+Theseus.Library.Dynamic.publish_rule {γ : Iris.GName} {m out : Memory} {p : Program} {e : Expr} {n : Nat} {arr : Bool}
+  {k : Code} {vs : Stack} {contents : Option (List Int)}
+  (path :
+    Logic.To p (State.live (Instr.eval e :: k) vs m) (State.live k (Value.ptr (Library.Dynamic.addr m) :: vs) out))
+  (h : Library.Dynamic.Allocated m out arr n contents) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval e :: k) vs m) m iprop(emp) k vs
+    (Library.Dynamic.published γ m arr n contents)
+
+Theseus.Library.Dynamic.new_scalar_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {v : Int}
+  (type : i.ty = Ty.int.ptr) (arg : Logic.Eval p e m (Value.num v) m) (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) :
+  Logic.Indexed.Expression γ p (Expr.newObj i none (some e)) m iprop(emp)
+    (Library.Dynamic.published γ m false 1 (some [v]))
+
+Theseus.Library.Dynamic.new_scalar_uninit_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info}
+  (type : i.ty = Ty.int.ptr) (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) :
+  Logic.Indexed.Expression γ p (Expr.newObj i none none) m iprop(emp) (Library.Dynamic.published γ m false 1 none)
+
+Theseus.Library.Dynamic.new_uninit_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {n : Nat}
+  {k : Code} {vs : Stack} (type : i.ty = Ty.int.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m)
+  (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32)
+  (normal : Library.Dynamic.Normal k) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Expr.newObj i (some e) none) :: k) vs m) m iprop(emp) k vs
+    (Library.Dynamic.published γ m true n none)
+
+Theseus.Library.Dynamic.new_array_rule {γ : Iris.GName} {m : Memory} {p : Program} {i ai : Info} {e : Expr}
+  {es : List Expr} {n t : Nat} {xs : List Int} (type : i.ty = Ty.int.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m)
+  (elem : ai.ty = Ty.int.array t) (clauses : Library.Dynamic.Clauses p es xs) (space : xs.length ≤ n)
+  (scope : Library.Dynamic.Scoped m) (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none)
+  (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  Logic.Indexed.Expression γ p (Expr.newObj i (some e) (some (Expr.initList ai es))) m iprop(emp)
+    (Library.Dynamic.published γ m true n (some (Library.Dynamic.values n xs)))
+
+Theseus.Library.Dynamic.delete_region_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {j g : Nat}
+  {arr : Bool} {slots : List Value} (ptr : Logic.Eval p e m (Value.ptr { block := j }) m)
+  (plain : Library.Dynamic.Simple m j) (single : arr = false → slots.length = 1) :
+  Logic.Indexed.Expression γ p (Expr.deleteObj i arr e) m
+    iprop(Logic.Indexed.owner γ j (Storage.dynamic arr) Ty.int slots.length ∗
+        Logic.Indexed.region γ { block := j } g Ty.int slots)
+    (Library.Dynamic.freed m j)
+
+Theseus.Library.Dynamic.delete_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {j g : Nat}
+  {arr : Bool} {xs : List Int} (ptr : Logic.Eval p e m (Value.ptr { block := j }) m)
+  (plain : Library.Dynamic.Simple m j) (single : arr = false → xs.length = 1) :
+  Logic.Indexed.Expression γ p (Expr.deleteObj i arr e) m
+    iprop(Logic.Indexed.owner γ j (Storage.dynamic arr) Ty.int xs.length ∗ Logic.Indexed.slice γ { block := j } g xs)
+    (Library.Dynamic.freed m j)
+
+Theseus.Library.Dynamic.delete_null_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {arr : Bool}
+  (ptr : Logic.Eval p e m (Value.ptr Addr.null) m) :
+  Logic.Indexed.Expression γ p (Expr.deleteObj i arr e) m iprop(emp) fun exit out events =>
+    iprop(⌜exit = Logic.Exit.value Value.unit ∧ out = m ∧ events = []⌝)
+
+Theseus.Library.Dynamic.invalid_rule {γ : Iris.GName} {m : Memory} {p : Program} {i : Info} {e : Expr} {v : Int}
+  {init : Option Expr} {k : Code} {vs : Stack} {request : ArrayRequest} (value : Logic.Eval p e m (Value.num v) m)
+  (checkedInit : arrayRequest i init = Except.ok request) (short : v < ↑request.count) (rt : m.constantFloor = none)
+  (room : m.blocks.size < 2 ^ 31) (safe : ¬EscapesCleanup (Library.Dynamic.exception m) k) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Expr.newObj i (some e) init) :: k) vs m) m iprop(emp) k vs
+    fun exit out events =>
+    iprop(⌜exit = Logic.Exit.raised (Library.Dynamic.exception m) ∧
+          events = [] ∧
+            out = Library.Dynamic.install m Library.Dynamic.exceptionBlock ∧
+              out.blocks[m.blocks.size]? = some (some Library.Dynamic.exceptionBlock)⌝)
+
+Theseus.Library.Dynamic.linked : Header.Linked Library.Dynamic.library Library.Dynamic.program
+
+Theseus.Library.Dynamic.matching {p : Program} (link : Header.Linked Library.Dynamic.library p) :
+  Library.Dynamic.source.Matches p
+
+Theseus.Library.Dynamic.valid : Library.Dynamic.source.Valid
+
+Theseus.Library.Dynamic.entry :
+  Library.Dynamic.Client.Entry Library.Dynamic.program Library.Dynamic.layout Library.Dynamic.source.fn
+    [7, 10, 20, 30, 9] 1 3 1
+
+Theseus.Library.Dynamic.witness : OutcomeOf Library.Dynamic.program (Outcome.normal 30)
 ```
 
 ## Reverse input and loop invariant

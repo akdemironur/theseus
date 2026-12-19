@@ -90,3 +90,38 @@ src=examples/library/dynamic_reverse.cpp
 "$cli" import "$src" Theseus/Library/Dynamic/Program.lean --name Theseus.Library.Dynamic.program --link "$hdr"
 "$cli" --all --link "$hdr" "$src"
 ```
+
+## Using the public Iris rules
+
+Import `Theseus.Library.Dynamic.Rules`. Each rule lifts an expression
+segment into the indexed heap and passes the caller's disjoint frame to
+the continuation. See the [elaborated examples](../tests/DynamicRules.lean)
+and [full signatures](LogicSignatures.md).
+
+* `new_scalar_rule` and `new_array_rule` return a `published` postcondition.
+  Separate the full allocation's `owner` from its `slice`. Give a callee
+  the required range via `slice.split` and keep its neighbors and the
+  owner. The proof of `Allocated.simple` supplies the physical descriptor
+  for later deletion. `Simple.transport` preserves it under cell updates
+  and calls with a `Changes` proof.
+* `new_scalar_uninit_rule` and `new_uninit_rule` issue one live
+  `.uninit` permission per element. Use `region.focus` to obtain a
+  cell, apply `Indexed.Expression.assign` and return the written cell
+  through the continuation. A readable int slice is the specialization
+  `region.numbers`. A live unwritten int cannot be read.
+* Rejoin all the elements before invoking `delete_rule`, or use
+  `delete_region_rule` for mixed initialized and indeterminate elements.
+  The matching scalar or array owner is consumed even at zero extent.
+  Both rules record the hole in the live store. `delete_null_rule` leaves
+  the store unchanged. `invalid_rule` raises a length exception and
+  preserves existing allocations when the exception does not escape
+  a pending cleanup.
+
+`Indexed.borrow_cannot_free` refutes a proposed frame-preserving update
+from the heap and a borrow alone. Allocate the inventory and issue both
+resources, keep the owner as a frame during the proposed update, then
+use `stale_owner` and Iris soundness. This argument covers even a borrow
+of every element. The [split permission test](../tests/Slice.lean) checks
+the same conclusion with two adjacent borrows. The zero-length instance
+of `Allocated.borrow_cannot_delete` excludes freeing an empty array with
+its empty slice alone.
