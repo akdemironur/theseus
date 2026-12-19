@@ -28,6 +28,7 @@ lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
 lake build
 python3 tests/framework_measure.py
+python3 tests/framework_audit.py
 python3 tests/axiom_report.py
 lake env lean tests/Audit.lean | python3 scripts/audit.py
 python3 scripts/logic_signatures.py | diff -u docs/LogicSignatures.md -

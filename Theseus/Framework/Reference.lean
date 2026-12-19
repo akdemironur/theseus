@@ -1,5 +1,5 @@
 import Theseus.Framework.SelectionMode
-import Theseus.Logic.SourceMode
+import Theseus.Framework.Write
 
 namespace Theseus.Framework
 open Logic
@@ -20,8 +20,10 @@ open Lean Meta Elab Tactic
 
 private def enter (l : Option Syntax) : TacticM Unit := withMainContext do
   let goal ← instantiateMVars (← getMainTarget)
-  let_expr RefSpec p name _ _ _ := goal
-    | throwError "expected an open RefSpec, got {goal}"
+  let (p, name, exactWrite) ← match_expr goal with
+    | RefSpec p name _ _ _ => pure (p, name, false)
+    | Write p name _ _ _ => pure (p, name, true)
+    | _ => throwError "expected an open RefSpec or Write, got {goal}"
   let link ← l.mapM fun stx => Term.elabTerm stx none
   let header ← match link with
     | none => pure p
@@ -38,7 +40,10 @@ private def enter (l : Option Syntax) : TacticM Unit := withMainContext do
     | some proof => mkAppM ``Definition.link #[found, proof]
     | none => pure found
   let d ← Term.exprToSyntax chosen
-  evalTactic (← `(tactic| refine Definition.refSpec $d rfl rfl (by decide) rfl ?_))
+  if exactWrite then
+    evalTactic (← `(tactic| refine Definition.write $d rfl rfl (by decide) rfl ?_))
+  else
+    evalTactic (← `(tactic| refine Definition.refSpec $d rfl rfl (by decide) rfl ?_))
 
 elab "cpp_enter" : tactic => enter none
 elab "cpp_enter" " using " l:term : tactic => enter (some l)
@@ -61,15 +66,21 @@ private def currentSite (ss : Lean.Expr) : MetaM String := do
 /-- One source rule. An unresolved condition stays at the front, with the
 remaining source as a sibling. The two branch hypotheses remain local. -/
 elab "cpp_step" : tactic => withMainContext do
-  let_expr Source.Body _ _ _ ss _ _ := ← instantiateMVars (← getMainTarget)
-    | throwError "expected a source body"
+  let (ss, exactWrite) ← match_expr ← instantiateMVars (← getMainTarget) with
+    | Source.Body _ _ _ ss _ _ => pure (ss, false)
+    | WriteBody _ _ _ ss _ _ => pure (ss, true)
+    | WriteReturn _ _ _ ss _ _ => pure (ss, true)
+    | _ => throwError "expected a source body"
   let loc ← currentSite ss
   let others := (← getGoals).drop 1
-  evalTactic (← `(tactic| first | cpp_return | cpp_if path | cpp_store))
+  if exactWrite then
+    evalTactic (← `(tactic| cpp_write_step))
+  else
+    evalTactic (← `(tactic| first | cpp_return | cpp_if path | cpp_store))
   for g in ← getGoals do
     if others.contains g then continue
     let ty ← instantiateMVars (← g.getType)
-    if ty.isAppOf ``Source.Body || loc.isEmpty then continue
+    if [``Source.Body, ``WriteBody, ``WriteReturn].any ty.isAppOf || loc.isEmpty then continue
     g.setTag ((← g.getTag) ++ Name.mkSimple loc)
 
 macro "cpp_resume" : tactic =>

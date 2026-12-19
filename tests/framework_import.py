@@ -1,4 +1,4 @@
-"""Generate selector fixtures in isolation. Only the test driver uses Python."""
+"""Check native selections and source proofs in isolation. Only the test driver uses Python."""
 
 import os
 from pathlib import Path
@@ -37,9 +37,11 @@ def check(cmd, reject=""):
     assert before == dest.read_bytes(), cmd
 
 
-def generate(module, source, *options):
+def generate(module, source, *options, named=True):
     dest = tmp / f"{module}.lean"
-    cmd = [CLI, "import", source, dest, "--name", f"checks.{module.lower()}", *options, NAMED]
+    cmd = [CLI, "import", source, dest, "--name", f"checks.{module.lower()}", *options]
+    if named:
+        cmd.append(NAMED)
     subprocess.run([*cmd, "--write"], check=True, env=env)
     check(cmd)
     subprocess.run(["lake", "env", "lean", "--root", tmp, "-o", dest.with_suffix(".olean"), dest],
@@ -50,6 +52,45 @@ def generate(module, source, *options):
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
     env = environment(tmp)
+    # Relate the launch fixtures to fresh native imports, including locations.
+    generate("NativeRef", "examples/reference.cpp", named=False)
+    generate("NativePrefix", "tests/fixtures/logic/bump_many_prefix.cpp", named=False)
+    writes = """import NativeRef
+import NativePrefix
+import Theseus.Framework
+import Theseus.Logic.Programs
+open Theseus Theseus.Framework Theseus.Logic checks
+
+example : nativeref = reference := rfl
+example : nativeprefix = bumpManyPrefix := rfl
+example (n : Int) (input : Fits n) (room : n < 2147483647) :
+    Write nativeref "bump" n (n+1) (n+1) := by
+  cpp_enter
+  cpp_step
+  · guard_target = Fits (n+1)
+    cpp_range
+  cpp_resume
+example (n : Int) (input : Fits n) (room : n < 2147483647) :
+    Write nativeprefix "bump" n (n+1) (n+1) := by
+  cpp_verify
+"""
+    lean = ["lake", "env", "lean", "--stdin"]
+    subprocess.run(lean, text=True, input=writes, check=True, env=env)
+    # Missing premises should survive as Lean goals at their actual sites.
+    negatives = writes + """
+example (n : Int) (input : Fits n) (room : n < 2147483647) :
+    Write nativeref "bump" n (n+1) n := by
+  cpp_verify
+example (n : Int) (input : Fits n) :
+    Write nativeprefix "bump" n (n+1) (n+1) := by
+  cpp_verify
+"""
+    error = subprocess.run(lean, text=True, input=negatives, capture_output=True, env=env)
+    assert error.returncode == 1 and error.stdout.count("error: unsolved goals") == 2, error
+    assert all(s in error.stdout for s in (
+        "examples/reference.cpp:1:38", "⊢ n + 1 = n",
+        "tests/fixtures/logic/bump_many_prefix.cpp:1:27", "⊢ Fits (n + 1)")), error
+
     # Unlabelled output stays byte-identical. Neither mode accepts the other's file.
     ordinary = [CLI, "import", LIB / "award.hpp", Path("Theseus/Library/Tutorial/Library.lean"),
                 "--name", "Theseus.Library.Tutorial.library", "--library"]
@@ -101,8 +142,7 @@ import Theseus.Framework.SelectionMode
 open Theseus.Framework checks
 #check cpp_select% (select stamp_declarations (.method "stationery::Stamp" "apply"))
 """
-    error = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=ambiguity,
-                           capture_output=True, env=env)
+    error = subprocess.run(lean, text=True, input=ambiguity, capture_output=True, env=env)
     assert error.returncode == 1 and all(s in error.stdout for s in (
         "ambiguous definition apply", "int (int &) const noexcept", "int () const noexcept")), error
 

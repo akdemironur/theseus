@@ -73,6 +73,73 @@ Theseus.Applications.penalty (n : Int) (input : Logic.Fits n)
   Logic.RefSpec Trial.program "penalty" n (if n < 20 then 20 - n else n - 20) ((if n < 20 then 20 - n else n - 20) * 3)
 ```
 
+## Reference updates on arbitrary scalar stores
+
+```lean
+Theseus.Framework.Store.assign {p : Program} {id : String} {n x : Int} {e : Expr} {i j : Info}
+  (rhs : Logic.Source.Reads p (Logic.Source.single id n) e x) :
+  Framework.Store p id n (Stmt.eval (Expr.binary i "=" (Expr.var j id) e)) x
+
+Theseus.Framework.Store.inc {p : Program} {id : String} {n : Int} {i j : Info} {post : Bool} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) : Framework.Store p id n (Stmt.eval (Expr.unary i "++" post (Expr.var j id))) (n + 1)
+
+Theseus.Framework.Store.dec {p : Program} {id : String} {n : Int} {i j : Info} {post : Bool} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n - 1)) : Framework.Store p id n (Stmt.eval (Expr.unary i "--" post (Expr.var j id))) (n - 1)
+
+Theseus.Framework.Store.block {p : Program} {id : String} {n x : Int} {s : Stmt} (step : Framework.Store p id n s x) :
+  Framework.Store p id n (Stmt.block [s]) x
+
+Theseus.Framework.WriteBody.next {p : Program} {id : String} {n x z r : Int} {ss : List Stmt} {s : Stmt}
+  (step : Framework.Store p id n s x) (rest : Framework.WriteReturn p id x ss z r) :
+  Framework.WriteBody p id n (s :: ss) z r
+
+Theseus.Framework.WriteReturn.ret {p : Program} {id : String} {x y z r : Int} {e : Expr}
+  (read : Logic.Source.Reads p (Logic.Source.single id x) e y) (store : x = z) (result : y = r) :
+  Framework.WriteReturn p id x [Stmt.ret (some e)] z r
+
+Theseus.Framework.WriteBody.preinc {p : Program} {id : String} {n z r : Int} {i j cast : Info} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) (store : n + 1 = z) (result : n + 1 = r) :
+  Framework.WriteBody p id n
+    [Stmt.ret (some (Expr.cast cast "LValueToRValue" (Expr.unary i "++" false (Expr.var j id))))] z r
+
+Theseus.Framework.WriteBody.postinc {p : Program} {id : String} {n z r : Int} {i j : Info} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) (store : n + 1 = z) (result : n = r) :
+  Framework.WriteBody p id n [Stmt.ret (some (Expr.unary i "++" true (Expr.var j id)))] z r
+
+Theseus.Framework.WriteBody.branch {p : Program} {id : String} {n z r : Int} {ss : List Stmt} {yes no : Stmt} {e : Expr}
+  {P : Prop} (test : Logic.Source.Test p (Logic.Source.single id n) e P)
+  (hit : P → Framework.WriteBody p id n (yes :: ss) z r) (miss : ¬P → Framework.WriteBody p id n (no :: ss) z r) :
+  Framework.WriteBody p id n (Stmt.branch e yes no :: ss) z r
+
+Theseus.Framework.Definition.write {p : Program} {id name : String} {n z r : Int} {ss : List Stmt}
+  (d : Framework.Definition p) (key : d.key = Logic.refName name)
+  (shape :
+    d.fn =
+      { name := Logic.refName name, params := [{ id := id, ty := Ty.int, isRef := true }], result := Ty.int,
+        body := Stmt.block ss })
+  (free : id ≠ "this") (direct : isVirtual (Logic.refName name) = false) (body : Framework.WriteBody p id n ss z r) :
+  Framework.Write p name n z r
+
+Theseus.Framework.Write.spec {p : Program} {name : String} {n z r : Int} (body : Framework.Write p name n z r)
+  (γ : Iris.GName) (i : Info) (k : Code) (vs : Stack) (m : Memory) (a : Addr) (g : Nat) :
+  Logic.Call γ p i (Logic.refName name) [0] (Value.loc a :: vs) m (Logic.point γ a g n) k vs
+    (Logic.refPost γ a g m n z r)
+
+Theseus.Applications.increment (n : Int) (input : Logic.Fits n) (room : n < 2147483647) :
+  Framework.Write Logic.reference "bump" n (n + 1) (n + 1)
+
+Theseus.Applications.prefixIncrement (n : Int) (input : Logic.Fits n) (room : n < 2147483647) :
+  Framework.Write Logic.bumpManyPrefix "bump" n (n + 1) (n + 1)
+
+Theseus.Applications.reference_bump : Logic.Bump Logic.reference
+
+Theseus.Applications.bump_spec {p : Program} (body : Logic.Bump p) : Logic.BumpSpec p
+
+Theseus.Applications.reference_spec : Logic.BumpSpec Logic.reference
+
+Theseus.Applications.implementationVerified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+```
+
 ## Scalar permission rules
 
 ```lean

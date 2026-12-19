@@ -1,4 +1,6 @@
 import Theseus.Applications.Award
+import Theseus.Applications.IncrementLink
+import Theseus.Applications.Prefix
 import Theseus.Applications.Penalty
 import Theseus.Library.Concurrent.CellResults
 import Theseus.Library.Concurrent.Exclusive
@@ -343,6 +345,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Applications.Award, `Theseus.Applications.Penalty]
     [`Theseus.Library.Tutorial.Body, `Theseus.Library.Tutorial.Client,
      `Theseus.Trial.Client, `Theseus.Trial.Witness, `Theseus.Logic.Programs]
+  let increments := [`Theseus.Applications.Increment, `Theseus.Applications.IncrementAdapter,
+    `Theseus.Applications.Prefix]
+  let previous := [`Theseus.Logic.Bump, `Theseus.Logic.PrefixBump, `Theseus.Logic.Link,
+    `Theseus.Logic.ReferenceSteps, `Theseus.Logic.ReferenceLink,
+    `Theseus.Logic.Results, `Theseus.Logic.Witnesses]
+  importBarrier increments (`Theseus.Logic.Reference :: previous)
+  importBarrier [`Theseus.Applications.IncrementLink] previous
   let clients := [`Theseus.Library.Tutorial.Client,`Theseus.Library.Mini.Client,
     `Theseus.Library.Mini.HistoryClient,`Theseus.Library.Concurrent.CellClient,
     `Theseus.Library.Concurrent.FifoClient,
@@ -447,6 +456,23 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Penalty body with two paths" [``Applications.penalty] noBody
     [``Framework.Definition.refSpec, ``Framework.definition, ``Trial.program,
      ``Source.Body.branch, ``Source.Reads.sub, ``RefSpec.prove] isolated
+  let oldIncrement := [``reference_bump, ``prefix_bump, ``bump_body, ``prefix_body,
+    ``bump_spec, ``ref_spec, ``reference_verified]
+  let ban := noBody ++ oldIncrement ++ [``reference_client]
+  for mod in header.moduleNames, data in header.moduleData do
+    if increments.contains mod then
+      audit s!"Independent helpers in {mod}" (data.constants.toList.map (·.name)) ban [] isolated
+  audit "Increment with arbitrary initial store" [``Applications.reference_bump] ban
+    [``Bump, ``reference, ``Applications.increment, ``Framework.Definition.write,
+     ``Framework.Store.assign, ``Framework.WriteReturn.ret, ``Eval.assign, ``ref_entry] isolated
+  audit "Prefix increment with arbitrary initial store" [``Applications.prefixIncrement] ban
+    [``bumpManyPrefix, ``Framework.Definition.write, ``Framework.WriteBody.preinc, ``Eval.preinc] isolated
+  audit "Reference permission with arbitrary initial store" [``Applications.reference_spec] ban
+    [``BumpSpec, ``Applications.reference_bump, ``Applications.bump_spec, ``Framework.Write.spec,
+     ``Triple.inspect, ``Triple.lift, ``write_point] isolated
+  audit "Increment with the original caller" [``Applications.implementationVerified]
+    (oldIncrement ++ bounded ++ executions ++ [``adequacy])
+    [``Applications.reference_bump, ``Applications.bump_spec, ``reference_client, ``Linked.link] isolated
   audit "Fresh header caller" [
      ``Library.Tutorial.caller]
     (bounded ++ executions ++ [

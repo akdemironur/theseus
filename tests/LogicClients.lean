@@ -59,7 +59,10 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Applications.award, `Theseus.Applications.penalty] ++
+  for name in [`Theseus.Applications.award, `Theseus.Applications.penalty,
+               `Theseus.Applications.increment, `Theseus.Applications.reference_bump,
+               `Theseus.Applications.bump_spec, `Theseus.Applications.prefixIncrement,
+               `Theseus.Applications.implementationVerified] ++
               [`Theseus.Library.Concurrent.Cell.verified, `Theseus.Library.Concurrent.Cell.implementation,
                `Theseus.Library.Concurrent.Cell.program, `Theseus.Library.Concurrent.program,
                `Theseus.Library.Concurrent.FIFO.verified, `Theseus.Library.Concurrent.FIFO.Witness.one,

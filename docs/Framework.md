@@ -85,3 +85,38 @@ See also [the source analysis](FrameworkSource.md),
 [the frozen comparison](FrameworkProtocol.md),
 [the launch inventory](FrameworkInventory.md) and
 [the measurement guide](FrameworkMeasurement.md).
+
+## Writing through a reference with arbitrary initial storage
+
+`Write p name n z r` proves a normal update through the reference,
+for every live scalar satisfying `HasInt`. It quantifies over continuation,
+stack, address, block and caller memory. The return is `r` and the exact
+updated store contains `z`. The old value may come from a fill value
+or from the cells map. Even storing the same value can change the map.
+`Write.spec` turns this result into the original Iris call judgment with
+a consumed and restored point at the same address and generation.
+The rule requires one write along each path. For a branch with no write,
+an unchanged store is a different obligation.
+
+[Increment](../Theseus/Applications/Increment.lean) and
+[Prefix](../Theseus/Applications/Prefix.lean) both use a single
+`cpp_verify`. The [adapter](../Theseus/Applications/IncrementAdapter.lean)
+supplies the launch types `Bump reference` and `Bump p → BumpSpec p`.
+The [link](../Theseus/Applications/IncrementLink.lean) holds the original
+open caller fixed. It proves `VerifiedMain` with result 82 and excludes
+termination through the unexpected-termination exit. None of these proofs
+import the old implementations. Only the link imports the caller.
+The adapter is application work and the old caller gets no new proof
+credit. The exact outcome still needs a separate reachability witness.
+
+Pause with `cpp_enter` to see `WriteBody` at entry. On an assignment,
+`cpp_step` generates the expression premises and a `WriteReturn` goal
+for the remaining statements, whose current input is the stored value.
+This return rule checks the store claim and the value read by the return
+expression without assuming the update occurred at entry. For a prefix
+increment inside the return statement the expression performs both
+operations. Arithmetic bounds are explicit in both cases. Run
+`python3 tests/framework_import.py` for checked native equivalents of the
+two programs and two failing claims. Run `python3 tests/framework_audit.py`
+for controls that hide a previous implementation in an opaque declaration,
+a private theorem type or an unused import.

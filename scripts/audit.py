@@ -112,7 +112,8 @@ clients.extend(sorted(Path("Theseus/Library").rglob("Client.lean")))
 clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in "AB")
 clients.extend(Path("Theseus/Library") / p for p in (
     "Mini/HistoryClient.lean", "Concurrent/CellClient.lean", "Concurrent/FifoClient.lean"))
-clients.extend(Path("Theseus/Applications") / name for name in ("Award.lean", "Penalty.lean"))
+clients.extend(Path("Theseus/Applications") / name for name in (
+    "Award.lean", "Penalty.lean", "Increment.lean", "IncrementAdapter.lean", "Prefix.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

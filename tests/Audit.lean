@@ -1,4 +1,6 @@
 import Theseus.Applications.Award
+import Theseus.Applications.IncrementLink
+import Theseus.Applications.Prefix
 import Theseus.Applications.Penalty
 import Theseus.Library.Concurrent.CellResults
 import Theseus.Library.Concurrent.Exclusive
@@ -1406,6 +1408,23 @@ open Theseus
 #print axioms Framework.Definition.refSpec
 #print axioms Applications.award
 #print axioms Applications.penalty
+#print axioms Framework.Store.assign
+#print axioms Framework.Store.inc
+#print axioms Framework.Store.dec
+#print axioms Framework.Store.block
+#print axioms Framework.WriteBody.next
+#print axioms Framework.WriteReturn.ret
+#print axioms Framework.WriteBody.preinc
+#print axioms Framework.WriteBody.postinc
+#print axioms Framework.WriteBody.branch
+#print axioms Framework.Definition.write
+#print axioms Framework.Write.spec
+#print axioms Applications.increment
+#print axioms Applications.prefixIncrement
+#print axioms Applications.reference_bump
+#print axioms Applications.bump_spec
+#print axioms Applications.reference_spec
+#print axioms Applications.implementationVerified
 #print axioms Logic.cellKey.inj
 #print axioms Logic.ticket.exclusive
 #print axioms Logic.inventory.allocate
