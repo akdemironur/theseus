@@ -61,7 +61,11 @@ the result of a call, safety or lifetime obligations.
   Extra declarations in the client's own source are allowed.
 * The reader compares each explicit library declaration, including
   kind, name, mangled name and Clang type. It compares fields and
-  method signatures in declaration order. Constructor selection uses
+  method signatures in declaration order. Named namespaces retain
+  qualified class names and mangled free functions. Using declarations
+  let Clang choose the target, and the reader skips Clang's duplicate
+  shadow trees. An abbreviated class type must resolve to a unique
+  complete record. Constructor selection uses
   the owner and full constructor type. Ordinary calls must resolve to
   a definition. Implicit function template specializations already
   selected by the header retain their distinct mangled names.
@@ -83,7 +87,8 @@ Clang, the JSON translator, the printer and normalized names are part
 of the source-correspondence trust boundary. This supports self-contained
 headers within the existing frontend fragment. It does not implement a
 general C++ linker, the One Definition Rule or a preprocessor equivalence
-proof. Anonymous namespaces, globals, client-only template instantiations
+proof. Anonymous namespaces, incomplete record types, globals,
+client-only template instantiations
 and unmodeled system headers are outside this mode. The diagnostic
 reader can isolate user declarations in dumps with system headers, but
 such dumps cannot currently produce an executable here. Existing modes
@@ -133,3 +138,9 @@ for source in window weighted; do
     --name "Demo.$source" --include "$inc" --link "$inc/nonstd/ring_span.hpp" --write
 done
 ```
+
+Named namespace support moves both ring probes above to the
+`ClassTemplateDecl` for `std11::conditional` at `ring_span.hpp:325:8`.
+The [namespace regression](../tests/header_import.py) uses two classes
+named `Cell` and two functions named `add`. The imported program and GCC
+15.2 and Clang 22.1 at both optimization levels returned 42.

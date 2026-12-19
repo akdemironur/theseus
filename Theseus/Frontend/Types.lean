@@ -255,6 +255,13 @@ private def unionFields (s : Source) (r : Json) : Check (List Param) := do
       | _ => s.reject m error
     return ⟨str m "id", ty, false⟩
 
+/-- Clang can abbreviate a class type relative to the declaring namespace.
+    Only accept a spelling that identifies exactly one complete record. -/
+private def recordName? (names : List String) (name : String) : Option String :=
+  match names.filter (fun n => n == name || n.endsWith ("::" ++ name)) with
+  | [n] => some n
+  | _ => none
+
 def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let fs := decls.filter fun j => kind j == "FunctionDecl"
   let defs := fs.filter fun j => (children j).any fun x => kind x == "CompoundStmt"
@@ -270,7 +277,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let nested := records.filterMap fun r =>
     if !(field r "bases").isNull ||
         (children r).any (fun f => kind f == "FieldDecl" &&
-          names.contains (unqualify (((qual f).splitOn "[").headD "")))
+          (recordName? names (unqualify (((qual f).splitOn "[").headD ""))).isSome)
     then some (str r "name") else none
   let arrayOwners := records.filterMap fun r =>
     if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]" &&
@@ -360,7 +367,7 @@ private def readType (s : Source) (idx : Index) (j : Json) : Nat → Bool → St
           if n == 0 && !dynamic then s.reject j "expected positive array extents"
           ty := .array ty n
         return if ptr then .ptr ty else ty
-      if idx.records.contains name then return .record name
+      if let some owner := recordName? idx.records name then return .record owner
       s.reject j s!"unsupported type '{name}'"
 
 def readTy (s : Source) (idx : Index) (j : Json) (depth : Nat) (name : String) : Check Ty :=

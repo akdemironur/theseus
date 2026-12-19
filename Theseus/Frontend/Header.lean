@@ -92,6 +92,30 @@ private def userRoots (u : UnitFiles) (output : String) : Check (List Json) := d
       roots := roots.push (← Json.parse ("{" ++ item.toString ++ "}"))
   return roots.toList
 
+/-- Clang resolves using declarations at each use. A UsingShadowDecl
+    can contain a copy of the entire target tree, which must not become
+    a second definition. Keep qualified class names and mangled functions.
+    Anonymous namespaces lack a cross-unit declaration identity here. -/
+private def expand (s : Source) (path : String) : Nat → String → Json → Check (List Json)
+  | 0, _, j => s.reject j "namespace nesting limit"
+  | depth + 1, scope, j => do
+    let file := str (position j) "file"
+    if !file.isEmpty && file != path then s.reject j "include inside a namespace"
+    if flag j "isImplicit" then return []
+    match kind j with
+    | "NamespaceDecl" =>
+      checkAttributes s j
+      let name := str j "name"
+      if name.isEmpty then s.reject j "anonymous namespace in linked header"
+      return (← (children j).mapM (expand s path depth (scope ++ name ++ "::"))).flatten
+    | "UsingDecl" | "UsingShadowDecl" | "NamespaceAliasDecl" =>
+      checkAttributes s j
+      return []
+    | "CXXRecordDecl" =>
+      if (str j "name").isEmpty then s.reject j "anonymous class in linked header"
+      return [j.setObjVal! "name" (.str (scope ++ str j "name"))]
+    | _ => concreteDecls s [j]
+
 private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
   let main :: _ := u.files | throw (IO.userError "Missing source file")
   let output ← clang u.compiler main.absolute u.roots #["-fsyntax-only", "-Xclang", "-ast-dump=json"]
@@ -108,7 +132,7 @@ private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
       throw (IO.userError s!"Unknown declaration origin '{last}'")
     unless (field p "includedFrom").isNull == (item.absolute == main.absolute) do
       throw (IO.userError s!"Inconsistent declaration origin '{last}'")
-    for d in ← IO.ofExcept (concreteDecls item.source [j]) do
+    for d in ← IO.ofExcept (expand item.source item.absolute 128 "" j) do
       decls := decls.push (item.source, d)
   return decls.toList
 
@@ -153,6 +177,11 @@ private def translate (root : Source) (defs : List (Source × Json))
     (client : Option Source) (unit : List (Source × Json)) :
     Check (Program × Program × Program) := do
   let (caller, included) := unit.partition (fun d => client.any (·.path == d.1.path))
+  for (s, j) in unit do
+    if kind j == "CXXRecordDecl" && !flag j "completeDefinition" &&
+        !(unit.any (fun (_, r) => kind r == "CXXRecordDecl" && flag r "completeDefinition" &&
+          str r "name" == str j "name")) then
+      s.reject j "incomplete record in a linked unit"
   let signature := fun (d : Source × Json) => (d.1.path, identity d.2)
   unless defs.map signature == included.map signature do
     throw "Incompatible header declarations, signatures or field layout"

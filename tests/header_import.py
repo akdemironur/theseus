@@ -140,4 +140,44 @@ example : Demo.client.funcs.find? (·.name == "_Z9incrementb") ≠ some Demo.lib
     check(["import", source, client[2], "--name", "Demo.client", "--library"], "cannot define main")
     leaf.write_text("int increment(int x);\n")
     check(library, "no definition of 'increment'")
+
+    # Distinct named namespaces can export records and free functions
+    # with exactly the same spelling and parameter types.
+    header.write_text("""namespace first {
+struct Cell {
+    int n;
+    Cell(int x) : n(x) {}
+    int read() const { return n; }
+};
+inline int add(int x) { return x + 1; }
+}
+namespace second {
+struct Cell {
+    int n;
+    Cell(int x) : n(x) {}
+    int read() const { return n; }
+};
+inline int add(int x) { return x + 3; }
+}
+namespace demo { using first::Cell; }
+""")
+    source.write_text("""#include <math/policy.hpp>
+int main() {
+    demo::Cell x(21);
+    second::Cell y(17);
+    return first::add(x.read()) + second::add(y.read());
+}
+""")
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        text = cmd[2].read_text()
+        assert all(qualified in text for qualified in ["first::Cell", "second::Cell"])
+    run("--link", header, "--include", include, source, stdout="ok 42")
+    original = header.read_text()
+    header.write_text(original.replace("namespace first", "namespace", 1)
+                      .replace("namespace demo { using first::Cell; }", ""))
+    check(library, "anonymous namespace")
+    header.write_text(original + "struct Cell;\n")
+    check(library, "incomplete record")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")
