@@ -98,7 +98,8 @@ def manifest(folder):
         counts = Counter(g["role"] for g in groups.values())
         claims = [g["name"] for g in groups.values() if "name" in g]
         check(len(claims) == len(set(claims)), "duplicate claim")
-        check(counts["body"] and counts["client"] and counts["control"] and
+        check(counts["client"] == 1, f"expected one client per case {key}")
+        check(counts["body"] and counts["control"] and
               all(counts[k] == 1 for k in ("link", "witness", "safety")),
               f"incomplete case {key}")
         frozen = set()
@@ -108,8 +109,8 @@ def manifest(folder):
             if role in {"control", "contract"}:
                 frozen.add(mod + ".lean")
                 if role == "control":
-                    check(set(g) == {"role", "expect"} and len(g["expect"]) >= 1 and
-                          all(isinstance(s, str) and s for s in g["expect"]), f"control {mod}")
+                    check(set(g) == {"role", "expect"} and isinstance(g["expect"], list) and g["expect"] and
+                          all(isinstance(s, str) and s.strip() for s in g["expect"]), f"control {mod}")
                 else:
                     check(set(g) <= {"role", "instances"} and isinstance(g.get("instances", []), list)
                           and all(SIMPLE.fullmatch(name) for name in g.get("instances", [])),
@@ -407,7 +408,9 @@ def stage_result(row, job, folder, g, c):
               f"changed profile {folder}")
         check(failed or trace.is_file(), f"missing profile {folder}")
     if g["role"] == "control":
-        ok = (not row["timeout"] and row["returncode"] == 1 and text.count("error:") == 1 and
+        # Lean can also tag an error, e.g. error(lean.unknownIdentifier).
+        errors = re.findall(r"error(?:\([^)\r\n]*\))?:", text)
+        ok = (not row["timeout"] and row["returncode"] == 1 and errors == ["error:"] and
               "error: unsolved goals" in text and "⊢" in text and all(s in text for s in g["expect"])
               and g["expect"][-1] in text.rsplit("⊢", 1)[-1].split("cumulative profiling", 1)[0])
         return "matched control" if ok else "unexpected control outcome"

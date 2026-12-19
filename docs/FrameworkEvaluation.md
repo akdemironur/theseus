@@ -98,8 +98,9 @@ local declaration names are simple identifiers. Use a distinct name per
 local module. The generated audit module reserves `Inspect`.
 
 Each group has a `role`. Each positive proof group also has a local
-theorem `name`. Use at least one `body`, one `client` and one `control`,
-and exactly one each of `link`, `safety` and `witness` per case.
+theorem `name`. Use at least one `body` and one `control`, and exactly
+one each of `client`, `link`, `safety` and `witness` per case. To measure
+independent callers of the same library, use a separate case for each.
 
 * For each body or client, supply `type` as a one-line Lean type and
   `requires` as nonempty fully qualified declaration names. The audit
@@ -137,9 +138,10 @@ and exactly one each of `link`, `safety` and `witness` per case.
   requirements and composition properties explicitly. A mathematical law
   alone cannot satisfy a required C++ operation proof.
 * A `control` group is a frozen
-  negative Lean file with an `expect` array of diagnostic substrings.
-  Require one unsolved-goals error. Its last goal must contain the last
-  substring. A syntax error or timeout cannot satisfy the control.
+  negative Lean file with a nonempty `expect` array of nonblank diagnostic
+  substrings. Require exactly one unsolved-goals error. Its last goal must
+  contain the last substring. Any additional error, including a tagged Lean
+  diagnostic, or a timeout invalidates the control.
 * Freeze only contract and control Lean files alongside the sources.
   Keep body, law, client, link, safety and witness files in the proof directory
   with the same case ID and module names. Use one ordinary import per line.

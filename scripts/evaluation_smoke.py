@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import shutil
 
-from framework_measure import check, read, write
+from framework_measure import check, digest, read, write
 from framework_stress import sources
 import framework_evaluate as E
 
@@ -58,6 +58,35 @@ def rejects(fn, label):
         raise AssertionError(f"accepted {label}")
 
 
+def check_controls(root, source, first):
+    """Check malformed manifests and actual diagnostics with an extra Lean error."""
+    for label, value in (("scalar", "2"), ("blank", ["2", " \t"]), ("empty", []), ("duplicate", None)):
+        altered = root / label
+        shutil.copytree(source, altered)
+        manifest = altered / "cases.json"
+        data = read(manifest)
+        groups = data["cases"][0]["groups"]
+        if label == "duplicate":
+            groups["Again"] = dict(groups["Caller"], name="again")
+        else:
+            groups["Wrong"]["expect"] = value
+        manifest.write_text(json.dumps(data))
+        rejects(lambda: E.manifest(altered), label)
+
+    case = read(source / "cases.json")["cases"][0]
+    control = case["groups"]["Wrong"]
+    job, = E.commands("Wrong", control)
+    original = first / "Sample/Wrong"
+    row, = read(original / "stages.json")
+    for label, error in (("double", "error:"), ("typed", "error(lean.unknownIdentifier):")):
+        folder = root / label
+        shutil.copytree(original, folder)
+        log = folder / "proof.log"
+        log.write_text(f"Wrong.lean:1:1: {error} unknown identifier\n" + log.read_text())
+        status = E.stage_result(dict(row, log=digest(log)), job, folder, control, case)
+        check(status == "unexpected control outcome", f"accepted extra {label} diagnostic")
+
+
 def exercise(root):
     """Exercise the frozen pipeline, synthetic negatives and changes to saved observations."""
     source, proofs = root / "source", root / "proofs"
@@ -68,6 +97,7 @@ def exercise(root):
     check(run == E.run(attempt, first, False), "first check")
     check(run["automatic_bodies"] == run["automatic_clients"] == run["complete"] == 1, "first pass")
     print("first pass", run["outcomes"], flush=True)
+    check_controls(root, source, first)
 
     # Never edit the original evidence. Corrupt isolated copies.
     for label, file, token, replacement in (
