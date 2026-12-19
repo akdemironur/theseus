@@ -76,6 +76,12 @@ private def headSite (ss : Lean.Expr) (c : Context) : MetaM Context := do
   span stmt c
 
 def source (c : Context) (goal : Lean.Expr) : MetaM Context := withTransparency .all do
+  if let .mdata metadata _ := goal then
+    let rule := metadata.getString `theseus.operation
+    unless rule.isEmpty do
+      let site := metadata.getString `theseus.callSite
+      let c := if (point site).isSome then {c with first := site, last := site} else c
+      return {c with kind := "precondition", rule, resources := metadata.getString `theseus.receiver}
   match_expr goal with
   | Buffer.Runs _ input _ n xs ss _ =>
       headSite ss {c with resources := s!"slice {← short input} {← short xs}, slots {← short n}"}
@@ -110,11 +116,13 @@ private def describe (id : String) (g : MVarId) : MetaM Json := g.withContext do
   for decl in ← getLCtx do
     if !decl.isImplementationDetail && (← isProp decl.type) then
       path := path.push (toJson (← ppExpr (← instantiateMVars decl.type)).pretty)
+  let target := (← ppExpr ty).pretty
+  let need := if c.kind == "precondition" then target else required c ty
   return Json.mkObj [("id",toJson id),("class",toJson c.kind),("rule",toJson c.rule),
-    ("required",toJson (required c ty)),
+    ("required",toJson need),
     ("span",Json.mkObj [("first",toJson c.first),("last",toJson c.last)]),
     ("resources",toJson c.resources),("assumptions",Json.arr path),
-    ("goal",toJson (← ppExpr ty).pretty)]
+    ("goal",toJson target)]
 
 /-- Two source rules can leave the same route, even when their positions
 differ. Reserve all original IDs before naming collisions in proof order.

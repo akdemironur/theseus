@@ -110,7 +110,7 @@ its own `Program.lean` from the fixed source copied to `case.cpp`.
   uses [`witnessWindow` and `witnessWeighted`](../Theseus/Library/Ring/Witness.lean).
   Each reference loan returns before another operation.
 
-Both fixture drivers produce `000/Program.lean`, `Use.lean`, `Linked.lean`,
+The borrowed and circular fixture drivers produce `000/Program.lean`, `Use.lean`, `Linked.lean`,
 `Witness.lean` and `Audit.lean` under a printed directory. `Use` sees only
 the translation and public support. `Linked` proves `Campaign.header`,
 applies `Bounded.implementation header` or `Ring.api header` with `recover`,

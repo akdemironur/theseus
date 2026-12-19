@@ -269,13 +269,40 @@ private def operationKey (g : MVarId) : MetaM (Option (Name × Lean.Expr)) := g.
   let src := ty.getAppArgs[arg]!
   return some (kind,← whnf src)
 
+/-- Only inspect the selected proof when a premise remains open. The
+registered operation supplies its receiver after lexical lookup, even
+under sum injections. Keep the C++ site as the Lean case name. -/
+private def describeOperation (g : MVarId) (parent : Option MVarId) : MetaM MVarId :=
+    g.withContext do
+  let some previous := parent | return g
+  let some applied ← getExprMVarAssignment? previous | return g
+  let applied := (← instantiateMVars applied).consumeMData.headBeta
+  let laws ← labelled `cpp_operation
+  for arg in applied.getAppArgs do
+    let op := arg.consumeMData
+    let some rule := op.getAppFn.constName? | continue
+    unless laws.contains rule && op.getAppArgs.contains (mkMVar g) do continue
+    let_expr Table.Operation _ table _ id receiver next expr _ _ _ := ← inferType op | continue
+    let site ← mkAppM ``Info.atLoc #[← mkAppM ``Theseus.Expr.info #[expr]]
+    let loc := (getStringValue? (← whnf site)).getD ""
+    let root ← whnf (← mkAppM ``Table.root #[table,receiver])
+    let preview (e : Lean.Expr) : MetaM String := do
+      let text := (← ppExpr e).pretty 160
+      return if text.length ≤ 128 then text else (text.take 128).toString ++ "…"
+    let caption := s!"receiver {← preview (← whnf id)}, root {← preview root}, next slot {← preview next}"
+    let metadata := ({} : MData).setString `theseus.operation rule.toString
+    let metadata := metadata.setString `theseus.receiver s!"{caption}, binding {← preview receiver}"
+    let metadata := metadata.setString `theseus.callSite loc
+    return ← g.change (.mdata metadata (← g.getType))
+  return g
+
 elab "cpp_automatic_run" : tactic => do
-  let mut work := (← getGoals).map fun g => (g, ([] : List (Name × Lean.Expr)))
+  let mut work := (← getGoals).map fun g => (g, ([] : List (Name × Lean.Expr)), (none : Option MVarId))
   let mut left := #[]
   let step ← `(tactic| cpp_automatic_step)
   -- Same step limit as Lean's repeat'. Preserve unsolved premises in order.
   for _ in [:100000] do
-    let (g,seen) :: rest := work | break
+    let (g,seen,parent) :: rest := work | break
     work := rest
     if ← g.isAssigned then continue
     let key ← operationKey g
@@ -285,9 +312,9 @@ elab "cpp_automatic_run" : tactic => do
         throwError "{tag}: cyclic operation rule for {k.1}, expected a smaller source expression"
     if let some children ← observing? (evalTacticAtRaw step g) then
       let path := match key with | some k => k :: seen | none => seen
-      work := children.map (fun next => (next,path)) ++ work
+      work := children.map (fun next => (next,path,some g)) ++ work
     else
-      left := left.push g
+      left := left.push (← describeOperation g parent)
   setGoals (left.toList ++ work.map Prod.fst)
 
 @[tactic cppClient] def automaticClient : Tactic := fun _ => withMainContext do

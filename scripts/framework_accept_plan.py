@@ -56,7 +56,7 @@ EXTENSIONS = {
                   "Program Site Body Repair RenewalEntry Witness Audit", 5, "Missing Reserved Stale")],
     "conditions": [
         extension("condition_proofs", "reverse", "470327:0", 71952108, "conditions",
-                  "Program Clearing SlotUpdate Releasing Check", 7, "Cost Incorrect Rank Replay Weak"),
+                  "Program Clearing SlotUpdate Releasing Check", 9, "Cost Incorrect Rank Replay Weak"),
         extension("branch_vcs", "effect_clients", "71024401:0", 71952109, "branch",
                   "Header BranchProof Program Caller Link Witness Audit Final", 7, "Weak Wrong"),
         extension("while_vcs", "search", "84025101:0", 71952129, "cursor clear",
@@ -113,7 +113,7 @@ EXTENSIONS = {
 # not run natively. D1 observations are retained as mismatches.
 EXTENSION_TOTALS = {
     "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
-    "conditions": [12, 48, 57, 24], "exceptions": [14, 56, 58, 0],
+    "conditions": [12, 48, 61, 24], "exceptions": [14, 56, 58, 0],
     "collections": [10, 40, 66, 0], "owners": [24, 96, 140, 16],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
 }

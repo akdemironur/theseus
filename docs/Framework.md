@@ -382,9 +382,15 @@ generation or phase, or two copies of a cell.
 
 * `Take P Q F` means `P ⊢ Q ∗ F`. Use `cpp_spatial [h]` to solve
   it, or solve an entailment directly with an empty residual frame.
-  This mode extracts existential witnesses and pure hypotheses,
-  substitutes local equalities and tries arithmetic. `cpp_gather`
-  runs just the resource search. Use `cpp_frame_step step` on an
+  `cpp_unpack` opens one pure or existential premise in either
+  judgment. A `Take` continuation keeps the same requested resource
+  and output frame. `cpp_spatial` substitutes local equalities and
+  tries arithmetic. For `Take` it first tries direct matching, then
+  tries different opening orders to leave unrelated packages intact.
+  Each opening divides the remaining search budget among the choices,
+  starting from 128. If these attempts fail, the tactic opens premises
+  left to right and shows the outstanding goals. `cpp_gather` runs just
+  the resource search. Use `cpp_frame_step step` on an
   indexed rule or action to inspect the inferred frame in the
   continuation. The frame must be accounted for on every exit.
 * Search first matches the requested resource in the separating

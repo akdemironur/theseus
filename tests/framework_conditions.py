@@ -132,6 +132,10 @@ run_cmd Lean.Elab.Command.liftCoreM do
     ``Framework.Definition.position, ``Erase.lengthOf, ``Erase.oneMore]
   audit "effect" [``Erase.write] ban [``Erase.program, ``Framework.VC.Effects.finish,
     ``Framework.VC.Effects.store, ``Indexed.write]
+  let framed := [``Erase.program, ``Framework.Statement.framedAssign, ``Indexed.write,
+    ``Framework.Take.existsLeft, ``Framework.Take.pureLeft]
+  audit "scalar frame" [``Erase.clearReferent] ban framed
+  audit "slice frame" [``Erase.clearIndexed] ban (framed ++ [``Indexed.slice.focus, ``Framework.Take.restore])
   audit "exit" [``Erase.bothExits] ban [``Framework.Activation.Body.branch,
     ``Framework.Activation.Body.call, ``Framework.Activation.Body.raise, ``Framework.Activation.Body.ret,
     ``Framework.Activation.Cleaning.explicit, ``Framework.Activation.Cleaning.done]
@@ -141,6 +145,8 @@ namespace Erase
 #print axioms wrong
 #print axioms clearAll
 #print axioms write
+#print axioms clearReferent
+#print axioms clearIndexed
 #print axioms obligation
 #print axioms bothExits
 end Erase
@@ -175,7 +181,7 @@ def verify(folder, record, controls=True, cleanup=True):
     code = audit()
     output = lean(folder, record, "Check", code)
     record["audited"] = check_axioms(code, output, "Erase")
-    if record["audited"] != 7:
+    if record["audited"] != 9:
         raise ValueError("missing proof audits")
 
 

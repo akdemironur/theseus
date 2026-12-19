@@ -90,3 +90,47 @@ example (A : Nat → Assertion) (step : ∀ j, A j ⊢ A (j+1)) : A 0 ⊢ A 8 :=
   fail_if_success
     have : A 0 ⊢ A 9 := by cpp_spatial [step]
   cpp_spatial [step]
+
+-- The manual primitive opens one binder at a time, including when the
+-- parent rule is still waiting for an inferred frame.
+example : ∃ F, Take iprop((∃ x : Int, ⌜x = n⌝ ∗ integer γ a g x) ∗ Q)
+    (integer γ a g n) F ∧ F = Q := by
+  apply Exists.intro
+  apply And.intro
+  · cpp_unpack
+    cpp_unpack
+    subst_vars
+    cpp_gather
+  · rfl
+
+example : Take iprop((∃ x : Int, ⌜x = n⌝ ∗ integer γ a g x) ∗ Q)
+    (integer γ a g n) Q := by cpp_spatial
+example : Take iprop(⌜a = b⌝ ∗ integer γ a g n) (integer γ b g n) iprop(emp) := by cpp_spatial
+
+-- Opening an unrelated package would produce a frame containing its
+-- private witness. Search must leave that package intact instead.
+example (A : Int → Assertion) : ∃ F,
+    Take iprop((∃ x : Int, A x) ∗ (∃ y : Int, ⌜n = y⌝ ∗ integer γ a g y))
+      (integer γ a g n) F ∧ F = iprop(∃ x : Int, A x) := by
+  apply Exists.intro
+  apply And.intro
+  · cpp_spatial
+  · rfl
+
+example : Take iprop((∃ x : Int, integer γ a g x) ∗ Q)
+    iprop(∃ x : Int, integer γ a g x) Q := by
+  fail_if_success
+    have : Take iprop((∃ x : Int, integer γ a g x) ∗ Q) (integer γ a g n) Q := by cpp_spatial
+  fail_if_success
+    have : Take iprop((∃ x : Int, ⌜x = n⌝ ∗ integer γ a g x) ∗ Q)
+        (integer γ a g n) iprop(emp) := by cpp_spatial
+  fail_if_success
+    have : Take iprop(∃ x : Int, ⌜x = n⌝ ∗ integer γ a g x)
+        (integer γ a g n) (integer γ a g n) := by cpp_spatial
+  fail_if_success
+    have : Take iprop(∃ x : Int, ⌜x = n⌝ ∗ integer γ a g x)
+        (integer γ a (g+1) n) iprop(emp) := by cpp_spatial
+  cpp_spatial
+
+example (P A : Int → Assertion) (x y : Int) (h : x = y) :
+    Take iprop((∃ v, A v) ∗ P x) (P y) iprop(∃ v, A v) := by cpp_spatial

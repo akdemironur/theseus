@@ -67,6 +67,20 @@ cp "$kit/redeem.hpp" .
 This restores the original bytes. For an intentional source change, run
 `import` again, review both translations and recheck the proofs.
 
+### What you must supply
+
+For `check`, define `App.Spec` in `Contract.lean` and prove
+`App.implementation` in `Body.lean`. In separate files prove
+`App.caller` for every execution under the public specification and
+`App.witness` for one actual execution with the stated result. The verifier
+generates the link. It checks each of those four declarations.
+
+For the additional `restock` proof, the loop rule requires a validity
+invariant, a description of locals and array contents, a slot budget and
+a decreasing rank. You choose their definitions. The named arithmetic
+lemmas, `cpp_report` and `cpp_replay` are suggested ways to discharge or
+inspect the resulting obligations. The final custom frame is optional.
+
 ## Specify the mathematical operation
 
 [Contract.lean](../examples/tutorial/Contract.lean) has no generated imports.

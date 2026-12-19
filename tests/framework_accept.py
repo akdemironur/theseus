@@ -619,7 +619,7 @@ case inspect
         self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
                          ["extension-" + k for k in groups])
         self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
-        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 521, 92])
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 525, 92])
         for group, rows in groups.items():
             counts = [0]*4
             for item in rows:

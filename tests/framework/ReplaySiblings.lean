@@ -1,5 +1,6 @@
 import Theseus.Applications.Mixed.ClassModels
 import Theseus.Library.IntList.WithValue
+import Theseus.Library.Unique.WithValue
 import Theseus.Framework.Obligations
 namespace Theseus.Tests.Replay
 open Applications.Mixed Framework.Automatic Library
@@ -19,6 +20,20 @@ theorem approvals (b c : Bool) (doPush : b = true) (doQuery : c = true)
   cpp_replay "root.goal2" => exact doQuery
   cpp_report
   cpp_replay "root.goal1" => exact doPush
+
+-- A second representation with the scalar declared before the receiver.
+def get (b : Bool) : Class.Observer Owner.Model := { Owner.target with allowed := fun _ => b }
+
+theorem permission (b : Bool) (approved : b = true)
+    {V : Class.Realization Owner.shape}
+    (storage : WithInt Unique.withValue (Class.table V))
+    (start : Class.DefaultCtor Unique.withValue V)
+    (test : Class.Query Unique.withValue V (get b)) :
+    Complete Unique.withValue 42 := by
+  cpp_client
+  cpp_report
+  cpp_goal "root"
+  cpp_replay "root" => exact approved
 end Theseus.Tests.Replay
 
 -- Replay in the other order. A pre-existing suffix must stay reserved.
@@ -39,3 +54,4 @@ example (a b c : Prop) (p : a) (q : b) (r : c) : a ∧ b ∧ c := by
 
 open Theseus
 #print axioms Tests.Replay.approvals
+#print axioms Tests.Replay.permission

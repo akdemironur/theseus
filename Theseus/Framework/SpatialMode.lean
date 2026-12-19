@@ -154,24 +154,53 @@ private def solve (g : MVarId) (extra : Array Lean.Expr) : MetaM (List MVarId) :
   g.assign result
   return pending.toList
 
-private def binding? (depth : Nat) (p : Lean.Expr) : Option Lean.Expr := do
-  let depth+1 := depth | none
-  if p.isAppOf ``BIBase.pure || p.isAppOf ``BIBase.exists then return p
-  let (a,b) ← components p
-  binding? depth a <|> binding? depth b
+private def bindings (depth : Nat) (p : Lean.Expr) : List Lean.Expr := Id.run do
+  let depth+1 := depth | return []
+  if p.isAppOf ``BIBase.pure || p.isAppOf ``BIBase.exists then return [p]
+  let some (a,b) := components p | return []
+  return bindings depth a ++ bindings depth b
 
-/-- Open one pure or existential hypothesis. The frame remains mandatory. -/
-elab "cpp_unpack" : tactic => liftMetaTactic fun g => g.withContext do
-  let_expr BIBase.Entails _ _ src q := ← instantiateMVars (← g.getType)
-    | throwError "expected an entailment"
-  let some leaf := binding? 128 src | throwError "no pure or existential premise"
+section
+open Logic Iris
+local bi (IProp CppGF)
+
+/- Keep the output frame outside the binder. In particular an inferred
+   frame cannot capture a local witness introduced by the tactic. -/
+private theorem unpackPure {P Q F G : Assertion} {φ : Prop}
+    (h : Take P iprop(⌜φ⌝) F) (k : φ → Take F Q G) : Take P Q G :=
+  h.use (Take.pureLeft k)
+
+private theorem unpackExists {P Q F G : Assertion} {α : Type} {Φ : α → Assertion}
+    (h : Take P iprop(∃ x, Φ x) F) (k : ∀ x, Take iprop(Φ x ∗ F) Q G) : Take P Q G :=
+  h.use (Take.existsLeft k)
+end
+
+private def unpack (index : Nat) : TacticM Unit := liftMetaTactic fun g => g.withContext do
+  let target ← instantiateMVars (← g.getType)
+  let (src,q,out) ← match_expr target with
+    | BIBase.Entails _ _ p q => pure (p,q,none)
+    | Take p q f => pure (p,q,some f)
+    | _ => throwError "expected P ⊢ Q or Take P Q F"
+  let some leaf := (bindings 128 src)[index]? | throwError "no pure or existential premise"
   let some proof ← exactLeaf 128 src leaf | throwError "could not expose {leaf}"
-  let [sub] ← g.apply (← mkAppOptM ``Take.use #[src,leaf,q,← frame proof,proof])
-    | throwError "unresolved frame parameters"
-  let elim := if leaf.isAppOf ``BIBase.pure then ``Take.pureLeft else ``Take.existsLeft
-  let [sub] ← sub.apply (mkConst elim) | throwError "cannot expose {leaf}"
+  let rest ← frame proof
+  let pureLeaf := leaf.isAppOf ``BIBase.pure
+  let [sub] ← if let some f := out then do
+      let rule ← if pureLeaf then mkAppOptM ``unpackPure #[src,q,rest,f,none,proof]
+        else mkAppOptM ``unpackExists #[src,q,rest,f,none,none,proof]
+      -- The output metavariable belongs to the outer rule. Only the
+      -- elimination premise is a new goal.
+      g.applyN rule 1
+    else do
+      let [sub] ← g.apply (← mkAppOptM ``Take.use #[src,leaf,q,rest,proof])
+        | throwError "unresolved frame parameters"
+      sub.apply (mkConst (if pureLeaf then ``Take.pureLeft else ``Take.existsLeft))
+    | throwError "cannot expose {leaf}"
   let (_,sub) ← sub.intro1P
   pure [sub]
+
+/-- Open one pure or existential hypothesis. The frame remains mandatory. -/
+elab "cpp_unpack" : tactic => unpack 0
 
 syntax "cpp_gather" (" [" term,* "]")? : tactic
 elab_rules : tactic
@@ -183,10 +212,38 @@ elab_rules : tactic
       extra := extra.push law
   liftMetaTactic fun goal => solve goal extra
 
+-- Attempt a direct solution first, then open only as much as needed.
+-- Divide the remaining budget among siblings so a failed search over
+-- unrelated existential packages cannot enumerate their permutations.
+private def expose (finish : Syntax) (fuel : Nat) : TacticM Unit := do
+  if (← observing? (evalTactic finish)).isSome then return
+  let fuel+1 := fuel | throwError "resource opening budget reached"
+  let_expr Take p _ _ := ← instantiateMVars (← getMainTarget) | throwUnsupportedSyntax
+  let n := (bindings 128 p).length
+  for i in [0:min n (fuel+1)] do
+    if (← observing? do
+      unpack i
+      evalTactic (← `(tactic| subst_vars))
+      expose finish (fuel / n)).isSome then return
+  throwError "no opening closed the extraction"
+termination_by fuel
+decreasing_by exact Nat.lt_succ_of_le (Nat.div_le_self _ _)
+
 syntax "cpp_spatial" (" [" term,* "]")? : tactic
-macro_rules
-| `(tactic| cpp_spatial $[[$rules,*]]?) =>
-  `(tactic| ((repeat cpp_unpack); subst_vars; cpp_gather $[[$rules,*]]? <;> first | assumption | rfl | omega | skip))
+elab_rules : tactic
+| `(tactic| cpp_spatial $[[$rules,*]]?) => focus do
+  let gather ← `(tactic| cpp_gather $[[$rules,*]]? <;> first | assumption | rfl | omega | skip)
+  let target ← instantiateMVars (← getMainTarget)
+  if target.isAppOfArity ``Take 3 then
+    let p := target.getAppArgs[0]!
+    unless (bindings 128 p).isEmpty do
+      let finish ← `(tactic| solve | ($gather:tactic))
+      if (← observing? do
+        evalTactic (← `(tactic| subst_vars))
+        expose finish 128).isSome then return
+  -- Preserve the original entailment behavior and leave actionable
+  -- residual goals if a complete extraction is unavailable.
+  evalTactic (← `(tactic| ((repeat cpp_unpack); subst_vars; $gather:tactic)))
 
 /-- Apply an action or indexed rule to part of the current ownership.
     Leave the extraction or continuation entailment open on failure. -/

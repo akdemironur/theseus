@@ -29,6 +29,19 @@ the proposed successor's resources, transition, exit, footprint, word, budget
 and exact cost. This last tactic also works on an effect postcondition after
 `cpp_settle`. A user can supply ordinary proof terms at any of these goals.
 
+Two additional [statement proofs](../tests/framework/ConditionsStore.lean)
+test the framed store rule on these same native declarations. In
+`clearReferent`, a caller supplies the address through an existential
+and an equality. In `clearIndexed`, the write inside `clear_all` borrows
+one element from an existentially packaged slice. The proof returns the
+slice with just that element cleared. Both cases infer and preserve
+an arbitrary caller frame, including when cells hold equal values.
+The dependency audit checks that both use `Take.existsLeft`,
+`Take.pureLeft` and the indexed write rule. The second must also use
+the slice focus and restoration rules. These statement checks run on
+each generated translation. They add two axiom reports per input and
+no extra solver attempts to the 19-condition inventory.
+
 ## A loop proof and a repair
 
 [The worked example](../tests/framework/ConditionsLoop.lean) clears an
@@ -101,11 +114,22 @@ and participate in tactic backtracking. In the
 preconditions come from separate calls. The test solves the observation
 premise first and replays the mutation premise by its original ID.
 
+For a direct premise of a registered `Table.Operation` lifted by
+`cpp_client`, the report gives class `precondition` and names the
+matched operation in `rule`. The `required` field gives the unsolved
+proposition. The resource preview identifies the receiver by imported
+declaration ID, its allocation root, the next slot and its current
+binding. The report uses the call site when available, even under a
+larger condition. These details come from the selected proof after
+lexical lookup. If no method matches or a goal has no instrumented
+parent, the report can have empty rule and resource fields. The
+ordinary Lean goal remains available in every case.
+
 With `set_option theseus.traceVC true`, rule applications and individual
 `cpp_vc_auto` attempts emit separate records. Count rows with `attempt`
 for solver measurements. The current example checks 12 loop and 7 assignment
 conditions this way. The solver closes 12 of 19 on its first invocation.
-The remaining conditions use domain facts and manual proof steps. All three
+The remaining conditions use domain facts and manual proof steps. The
 example theorems have handwritten scripts. This is a condition metric only.
 
 The [inventory check](../scripts/framework_vc_inventory.py) compares
