@@ -102,3 +102,35 @@ lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean
 ```
+
+## Link a client
+
+The [handwritten proof](../Theseus/Library/Reverse/Client.lean) imports
+only [statement rules](../Theseus/Library/Reverse/ClientScript.lean).
+It requires the entry equation and an implementation of the open
+contract. Each call splits the original storage into prefix, borrow
+and suffix and then joins the returned resources. The proof checks the
+three intermediate reads, the three restored reads and both adjacent
+cells. The unrelated local retains its value 42. At the block exit
+[cleanup](../Theseus/Library/Reverse/ClientCleanup.lean) retires every
+issued ticket and proves that the resumed live memory has no remaining
+objects. The [generated caller](../Theseus/Library/Reverse/ClientGenerated.lean)
+uses the same contract on arbitrary positive backing lengths with
+an in-bounds return index. It allows an empty borrow and either one or
+two calls, reserving space for two.
+
+[Link](../Theseus/Library/Reverse/Link.lean) combines the two proofs with
+the source equations. `verified` has a false termination predicate,
+`safe` covers every finite reachable prefix, and `only` rules out every
+other outcome. [Witness](../Theseus/Library/Reverse/Witness.lean)
+checks one run with 400 units of fuel and uses `initial_sound`.
+[Results](../Theseus/Library/Reverse/Results.lean) combines the two
+directions in `exact_result` and refutes the wrong return contract.
+[Controls](../tests/ReverseLink.lean) also reject a changed declaration.
+The [dependency checks](../tests/LogicDependencies.lean) enforce the
+separation of clients, implementation and execution witnesses.
+
+```sh
+lake build Theseus.Library.Reverse.Results Theseus.Library.Reverse.ClientGenerated
+lake env lean tests/ReverseLink.lean
+```

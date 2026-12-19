@@ -26,6 +26,7 @@ sections = {
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
     "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
+    "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",
     "Logic.Triple.lift": "Composition and source rules",
     "Logic.bump_body": "Integer contracts and shared loop",

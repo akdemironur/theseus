@@ -35,7 +35,7 @@ trial = Path("Theseus/Trial")
 proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/Slice.lean"), Path("tests/Subscript.lean"),
           Path("tests/ReverseInvariant.lean"), Path("tests/ReverseSteps.lean"),
-          Path("tests/ReverseCall.lean"),
+          Path("tests/ReverseCall.lean"), Path("tests/ReverseLink.lean"),
           Path("tests/Indexed.lean"), Path("tests/QueueModel.lean"), *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
 for source in proofs:
@@ -48,6 +48,7 @@ for source in proofs:
 clients = [logic / f"{module}.lean" for module in
            ("Reference", "LoopClient", "CounterClient", "CounterMain", "RestoreClient", "Tutorial")]
 clients.extend(sorted(trial.rglob("Client.lean")))
+clients.append(Path("Theseus/Library/Reverse/Client.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

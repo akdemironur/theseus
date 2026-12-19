@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
+lake build Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
+  Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
 lake env lean tests/LogicClients.lean
 lake env lean tests/Indexed.lean
@@ -33,6 +34,7 @@ lake env lean tests/Slice.lean
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean
+lake env lean tests/ReverseLink.lean
 .lake/build/bin/theseus import examples/library/reverse.cpp Theseus/Library/Reverse/Program.lean --name Theseus.Library.Reverse.program
 python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py

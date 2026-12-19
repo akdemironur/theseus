@@ -1,3 +1,5 @@
+import Theseus.Library.Reverse.Results
+import Theseus.Library.Reverse.ClientGenerated
 import Theseus.Library.Reverse.Body
 import Theseus.Logic.ArrayOwnership
 import Theseus.Library.Reverse.Contract
@@ -1343,6 +1345,23 @@ open Theseus
 #print axioms Library.Reverse.Frame.step
 #print axioms Library.Reverse.Frame.exit
 #print axioms Library.Reverse.implementation
+#print axioms Library.Reverse.Client.invoke
+#print axioms Library.Reverse.Client.start
+#print axioms Library.Reverse.Client.cleanup
+#print axioms Library.Reverse.Client.finish
+#print axioms Library.Reverse.Client.Script.verify
+#print axioms Library.Reverse.Client.Script.reverse
+#print axioms Library.Reverse.Client.Script.check
+#print axioms Library.Reverse.Client.Script.returnFrame
+#print axioms Library.Reverse.Client.caller
+#print axioms Library.Reverse.Client.generated
+#print axioms Library.Reverse.spec
+#print axioms Library.Reverse.verified
+#print axioms Library.Reverse.safe
+#print axioms Library.Reverse.only
+#print axioms Library.Reverse.witness
+#print axioms Library.Reverse.exact_result
+#print axioms Library.Reverse.wrong_result
 #print axioms Header.Linked.function
 #print axioms Header.Linked.record
 #print axioms Header.Linked.constant

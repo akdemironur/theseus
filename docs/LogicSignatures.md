@@ -513,6 +513,119 @@ Theseus.Library.Reverse.implementation {s : Library.Reverse.Source} {p : Program
   Library.Reverse.Spec p s.fn
 ```
 
+## Reversal clients and results
+
+```lean
+Theseus.Library.Reverse.Client.invoke {p : Program} {m : Memory} {id fn : String} {j n g row : Nat}
+  {l : Library.Reverse.Client.Position} {γ : Iris.GName} {k : Code} {vs : Stack} {post : Logic.Post}
+  {R : Logic.Assertion} {left xs right : List Int} (spec : Library.Reverse.Spec p fn)
+  (view : Library.Reverse.Client.Buffer m id j n) (size : (left ++ xs ++ right).length = n) (fits : n ≤ 2147483647)
+  (room : m.blocks.size + Library.Reverse.cost xs.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Reverse.Restored m out { block := j, index := left.length } xs.length →
+        Logic.Indexed.heap γ out ∗ Logic.Indexed.slice γ { block := j } g (left ++ xs.reverse ++ right) ∗ R ⊢
+          Logic.wp p (State.live k vs out) [] post) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ { block := j } g (left ++ xs ++ right) ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Reverse.Client.call id fn l row n left.length xs.length) :: k) vs m) []
+      post
+
+Theseus.Library.Reverse.Client.start {p : Program} {id : String} {xs : List Int} {ss : List Stmt} {answer : Int}
+  {loc : String} {pos : Nat → String}
+  (entry :
+    initial p =
+      State.live
+        [Instr.exec (Stmt.block (Logic.Indexed.Automatic.Site.statement id loc pos xs :: ss)),
+          Instr.endCall "main" Ty.int]
+        [] { })
+  (size : xs.length < 2 ^ 32) (positive : 0 < xs.length) (fits : ∀ (z : Int), z ∈ xs → Logic.Fits z)
+  (next :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ ((Library.Reverse.Client.site id).after xs) ∗
+          Logic.Indexed.owner γ (Library.Reverse.Client.home id) Storage.auto Ty.int xs.length ∗
+            Logic.Indexed.slice γ { block := Library.Reverse.Client.home id } 0 xs ⊢
+        Logic.wp p (State.live (Library.Reverse.Client.code ss) [] ((Library.Reverse.Client.site id).after xs)) []
+          (Library.Reverse.Client.result answer)) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Reverse.Client.cleanup {m : Memory} {γ : Iris.GName} {objects : Library.Reverse.Client.Objects}
+  (h : Library.Reverse.Client.Footprint m (List.map Prod.fst objects)) :
+  Logic.Indexed.heap γ m ∗ Library.Reverse.Client.issued γ objects ⊢
+    |==> (Logic.Indexed.heap γ m.leave ∗ ⌜Library.Reverse.Client.Empty m.leave ∧ m.leave.scopes = [{ }]⌝)
+
+Theseus.Library.Reverse.Client.finish {m : Memory} {γ : Iris.GName} {p : Program} {answer : Int} {e : Expr}
+  {objects : Library.Reverse.Client.Objects} (h : Library.Reverse.Client.Footprint m (List.map Prod.fst objects))
+  (val : Logic.Eval p e m (Value.num answer) m) :
+  Logic.Indexed.heap γ m ∗ Library.Reverse.Client.issued γ objects ⊢
+    Logic.wp p (State.live (Library.Reverse.Client.code [Stmt.ret (some e)]) [] m) []
+      (Library.Reverse.Client.result answer)
+
+Theseus.Library.Reverse.Client.Script.verify {p : Program} {d : Library.Reverse.Client.Layout} {fn : String}
+  {xs : List Int} {answer : Int} {actions : List Library.Reverse.Client.Action}
+  (entry : Library.Reverse.Client.Entry p d fn xs answer actions) (distinct : d.id ≠ d.frame) (positive : 0 < xs.length)
+  (fit : xs.length ≤ 2147483647) (room : 3 + Library.Reverse.Client.expense actions ≤ 2 ^ 31)
+  (values : ∀ (z : Int), z ∈ xs → Logic.Fits z) (bounded : Logic.Fits answer)
+  (script : Library.Reverse.Client.Script p d fn xs answer actions) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Reverse.Client.Script.reverse {p : Program} {d : Library.Reverse.Client.Layout} {fn : String}
+  {left xs right : List Int} {answer : Int} {line : Nat} {actions : List Library.Reverse.Client.Action}
+  (spec : Library.Reverse.Spec p fn)
+  (rest : Library.Reverse.Client.Script p d fn (left ++ xs.reverse ++ right) answer actions) :
+  Library.Reverse.Client.Script p d fn (left ++ xs ++ right) answer
+    (Library.Reverse.Client.Action.reverse line left.length xs.length :: actions)
+
+Theseus.Library.Reverse.Client.Script.check {p : Program} {d : Library.Reverse.Client.Layout} {fn : String}
+  {xs : List Int} {answer fail : Int} {line col : Nat} {actions : List Library.Reverse.Client.Action}
+  {test : Library.Reverse.Client.Check} (ok : Library.Reverse.Client.Check.valid xs test)
+  (rest : Library.Reverse.Client.Script p d fn xs answer actions) :
+  Library.Reverse.Client.Script p d fn xs answer (Library.Reverse.Client.Action.check line col test fail :: actions)
+
+Theseus.Library.Reverse.Client.Script.returnFrame {p : Program} {d : Library.Reverse.Client.Layout} {fn : String}
+  {xs : List Int} {answer : Int} : Library.Reverse.Client.Script p d fn xs answer []
+
+Theseus.Library.Reverse.Client.caller {p : Program} {fn : String} {l : Library.Reverse.Client.Position}
+  (entry :
+    Library.Reverse.Client.Entry p (Library.Reverse.Client.handwritten l) fn [7, 10, 20, 30, 9] 42
+      Library.Reverse.Client.actions)
+  (spec : Library.Reverse.Spec p fn) : Logic.VerifiedMain p (fun x => x = 42) fun x => False
+
+Theseus.Library.Reverse.Client.generated {p : Program} {id fn : String} {l : Library.Reverse.Client.Position}
+  {left xs right : List Int} {twice : Bool} {i : Nat} {answer : Int} (spec : Library.Reverse.Spec p fn)
+  (entry :
+    initial p =
+      State.live
+        [Instr.exec (Stmt.block (Library.Reverse.Client.generatedMain id fn l left xs right twice i)),
+          Instr.endCall "main" Ty.int]
+        [] { })
+  (positive : 0 < (left ++ xs ++ right).length) (fit : (left ++ xs ++ right).length ≤ 2147483647)
+  (room : 2 + 2 * Library.Reverse.cost xs.length ≤ 2 ^ 31)
+  (values : ∀ (z : Int), z ∈ left ++ xs ++ right → Logic.Fits z)
+  (atIndex : (Library.Reverse.Client.expected left xs right twice)[i]? = some answer) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Reverse.spec : Library.Reverse.Spec Library.Reverse.program Library.Reverse.source.fn
+
+Theseus.Library.Reverse.verified : Logic.VerifiedMain Library.Reverse.program (fun x => x = 42) fun x => False
+
+Theseus.Library.Reverse.safe (s : State)
+  (path : Reaches Library.Reverse.program Policy.all (initial Library.Reverse.program) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step Library.Reverse.program Policy.all s t
+  | State.final (Outcome.normal n), path => n = 42
+  | State.final (Outcome.terminated reason), path => False
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Library.Reverse.only {o : Outcome} (path : OutcomeOf Library.Reverse.program o) : o = Outcome.normal 42
+
+Theseus.Library.Reverse.witness : OutcomeOf Library.Reverse.program (Outcome.normal 42)
+
+Theseus.Library.Reverse.exact_result (o : Outcome) : OutcomeOf Library.Reverse.program o ↔ o = Outcome.normal 42
+
+Theseus.Library.Reverse.wrong_result {z : Int} (ne : z ≠ 42) :
+  ¬Logic.VerifiedMain Library.Reverse.program (fun x => x = z) fun x => False
+```
+
 ## Header linkage and FIFO model
 
 ```lean

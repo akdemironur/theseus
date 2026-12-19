@@ -1,3 +1,5 @@
+import Theseus.Library.Reverse.Results
+import Theseus.Library.Reverse.ClientGenerated
 import Theseus.Library.Reverse.Body
 import Theseus.Library.Reverse.Contract
 import Theseus.Library.Reverse.ClientArray
@@ -97,7 +99,8 @@ unrelated namespace. Traverse subdirectories too, so adding another client
 or internal implementation requires including its import in this test. -/
 private def checkCoverage (mods : Array Name) : CoreM Unit := do
   let mut todo : List (System.FilePath × Name) :=
-    [("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial)]
+    [("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial),
+     ("Theseus/Library/Reverse", `Theseus.Library.Reverse)]
   while let (dir, parent) :: more := todo do
     todo := more
     if !(← dir.isDir) then continue
@@ -112,7 +115,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Logic.Witnesses, `Theseus.Logic.Results,
+  let separate := [`Theseus.Library.Reverse.Results, `Theseus.Library.Reverse.Witness,
+    `Theseus.Logic.Witnesses, `Theseus.Logic.Results,
     `Theseus.Logic.RestoreResults, `Theseus.Trial.Witness,`Theseus.Trial.Tariff.Witness,
     `Theseus.Trial.Dial.Witness]
   let mut universal := []
@@ -163,7 +167,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
+  let clients := [`Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
   clientBoundary (`Theseus.Logic.CounterMain :: `Theseus.Logic.RestoreClient :: clients)
@@ -247,6 +251,22 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Indexed.slice.exchange,``Indexed.slice.update,``Indexed.Slot.frame,``Indexed.heap.transport,
       ``Library.Reverse.exec_body,``Library.Reverse.Invariant.exit,``Library.Reverse.Frame.exit,
       ``Library.Reverse.invoke_to_loop,``Library.Reverse.Frame.step,``Step] isolated
+  importBarrier [`Theseus.Library.Reverse.Client,`Theseus.Library.Reverse.ClientGenerated,
+    `Theseus.Library.Reverse.Contract,`Theseus.Logic] [`Theseus.Library.Reverse.Instance,
+    `Theseus.Library.Reverse.Program,`Theseus.Library.Reverse.Syntax,`Theseus.Library.Reverse.Steps,
+    `Theseus.Library.Reverse.Call,`Theseus.Library.Reverse.Body,`Theseus.Library.Reverse.Link,
+    `Theseus.Library.Reverse.Witness,`Theseus.Library.Reverse.Results]
+  for client in [``Library.Reverse.Client.caller,``Library.Reverse.Client.generated] do
+    audit s!"Reverse caller {client}" [client] ([``Library.Reverse.implementation,
+        ``Library.Reverse.program,``Library.Reverse.exec_body,``adequacy] ++ bounded ++ executions)
+      [``Library.Reverse.Spec,``Library.Reverse.Client.invoke,``Indexed.Rule.frame,``Indexed.Rule.use,
+       ``Indexed.slice.split,``Indexed.slice.join,``Library.Reverse.Client.cleanup,
+       ``Indexed.retire_array,``Indexed.fresh_array,``VerifiedMain] isolated
+  audit "Reverse link" [``Library.Reverse.verified] (bounded ++ executions ++ [``adequacy])
+    [``Library.Reverse.Client.caller,``Library.Reverse.implementation,``Library.Reverse.matches_program,
+      ``Library.Reverse.program,``VerifiedMain,``wp] isolated
+  audit "Reverse prefixes" [``Library.Reverse.safe] bounded
+    [``Library.Reverse.verified,``adequacy] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
@@ -353,7 +373,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Source.Reads.add,``Source.Reads.sub] [``Source.Resume.call,``Memory.reserveLocal_preserves]
   audit "Witness and result modules" isolated.toList [] []
   let noVerify := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
-  for (witness, program) in [(``reference_witness,``reference),(``bumpMany_witness,``bumpMany),
+  for (witness, program) in [(``Library.Reverse.witness,``Library.Reverse.program),
+      (``reference_witness,``reference),(``bumpMany_witness,``bumpMany),
       (``bumpManyPrefix_witness,``bumpManyPrefix),(``counter_witness,``Theseus.Logic.counter),
       (``restore_throw_witness,``restore),(``orderFault_normal,``orderFault),(``overflow_witness,``overflow)] do
     audit s!"Default witness {witness}" [witness] noVerify [program,``initial_sound,``Theseus.run]
@@ -362,7 +383,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
       [program,``successors_sound,``run_sound,``Theseus.run]
   audit "Exact restore outcomes" [``restore_exact] []
     [``restore_only,``adequacy,``restore_throw_witness,``restore_return_witness]
-  for (result, proof, witness) in [(``reference_exact,``reference_verified,``reference_witness),
+  for (result, proof, witness) in [(
+      ``Library.Reverse.exact_result,``Library.Reverse.verified,``Library.Reverse.witness),
+      (``reference_exact,``reference_verified,``reference_witness),
       (``bumpMany_exact,``bumpMany_verified,``bumpMany_witness),
       (``bumpManyPrefix_exact,``bumpManyPrefix_verified,``bumpManyPrefix_witness),
       (``counter_exact,``counter_verified,``counter_witness)] do
