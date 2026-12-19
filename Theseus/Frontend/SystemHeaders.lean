@@ -130,8 +130,20 @@ def moveGroup? (root : Json) : Option Json := do
   return Json.mkObj [("kind", .str "CheckedMoves"), ("name", .str "std::move"),
     ("inner", .arr moves.toArray)]
 
-/-- Project the compiler's actual trivial boolean tag classes. Their static
-    value, conversion and call operators are outside the projection. -/
+/-- Check the actual instantiated static member before using its value
+    in a computed exception specification. -/
+private def trueValue (j : Json) : Bool := Id.run do
+  let [v] := (children j).filter (fun d => str d "name" == "value") | return false
+  let [subst] := children v | return false
+  let [param, lit] := children subst | return false
+  return kind v == "VarDecl" && str v "storageClass" == "static" &&
+    flag v "constexpr" && qual v == "const bool" &&
+    kind subst == "SubstNonTypeTemplateParmExpr" && qual subst == "bool" &&
+    kind param == "NonTypeTemplateParmDecl" &&
+    kind lit == "CXXBoolLiteralExpr" && qual lit == "bool" && flag lit "value"
+
+/-- Project the compiler's actual trivial boolean tag classes. Their
+    conversion and call operators are outside the projection. -/
 def boolTags (s : Source) (root : Json) : Check (List Json) := do
   let mut tags := #[]
   for ns in stdNamespaces root do
@@ -155,8 +167,42 @@ def boolTags (s : Source) (root : Json) : Check (List Json) := do
           ["CXXConstructorDecl", "CXXDestructorDecl"].contains (kind m))
         let record := (j.setObjVal! "kind" (.str "CXXRecordDecl")).setObjVal! "name" (.str name)
         let record := record.setObjVal! "checkedEmptyTag" (.bool true)
+        let record := record.setObjVal! "checkedTrueValue" (.bool (n != 0 && trueValue j))
         tags := tags.push (record.setObjVal! "inner" (.arr constructors.toArray))
   return tags.toList
+
+/-- Only a fundamental scalar specialization with the indicated single
+    public base and no member hiding the inherited value. -/
+private def assignmentTrait? (name : String) (j : Json) : Option Json := do
+  guard (kind j == "ClassTemplateSpecializationDecl" && str j "name" == name &&
+    flag j "completeDefinition" && flag (field j "definitionData") "isEmpty")
+  let some #[base] := (field j "bases").getArr?.toOption | none
+  guard (str base "access" == "public" && qual base == "std::integral_constant<bool, true>")
+  let arg :: other := children j | none
+  let [ty] := children arg | none
+  guard (kind arg == "TemplateArgument" && kind ty == "BuiltinType" && qual ty == qual arg &&
+    ["bool", "int", "unsigned int", "long", "unsigned long", "float", "double"].contains (qual ty) &&
+    other.all (fun d => kind d == "StaticAssertDecl" ||
+      (kind d == "CXXRecordDecl" && flag d "isImplicit" && str d "name" == name)))
+  return Json.mkObj [("name", .str ("std::" ++ name ++ "<" ++ qual ty ++ ">"))]
+
+def assignmentGroups (root : Json) : List Json :=
+  (stdNamespaces root).flatMap fun ns => (children ns).filterMap fun t => do
+    let name := str t "name"
+    guard (kind t == "ClassTemplateDecl" &&
+      ["is_nothrow_copy_assignable", "is_nothrow_move_assignable"].contains name)
+    let traits := (children t).filterMap (assignmentTrait? name)
+    return Json.mkObj [("kind", .str "CheckedAssignmentTraits"), ("name", .str ("std::" ++ name)),
+      ("inner", .arr traits.toArray)]
+
+/-- The function type prints a qualified trait without an expression
+    tree. Exclude user names that could redirect that lookup. -/
+def shadowsStd : Nat → Json → Bool
+  | 0, _ => true
+  | n+1, j =>
+    let name := str j "name"
+    ((kind j).endsWith "Decl" && (name == "std" || name.endsWith "::std")) ||
+      (children j ++ filler j).any (shadowsStd n)
 
 private def variables : Nat → Json → Check (List String × List String)
   | 0, _ => throw "System reference nesting limit"

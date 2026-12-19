@@ -435,3 +435,30 @@ dereference. Complete exploration and both compilers at both optimization
 levels return 42. Controls reject an additional statement, a constructor
 using `this` and a nontrivial destructor. Both upstream probes reach the
 computed exception specification of `push_back` at line 716.
+
+### Assignment traits in exception specifications
+
+Clang emits a function type with a computed `noexcept` expression as
+text. The linked importer accepts two additional exact expressions
+when the corresponding system declaration is present. The traits
+are `std::is_nothrow_copy_assignable<T>::value` and
+`std::is_nothrow_move_assignable<T>::value` for a supported built-in
+scalar. Both describe nonthrowing built-in assignment. The
+projection requires the actual specialization in `type_traits`,
+one public base `std::integral_constant<bool, true>`, no hiding
+member and a checked boolean literal in the base's static
+`constexpr` member. In units with system headers the importer
+rejects user declarations named `std` to avoid ambiguous lookup.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/traits.hpp tests/header/traits.cpp
+python3 tests/header_import.py
+```
+
+The [test](../tests/header/traits.cpp) reaches each selected overload.
+The two imported functions have their barriers enabled. The complete
+execution and both compilers at both optimization levels return 42.
+An unmodeled trait expression and a namespace alias named `std` are
+rejected. Both selected upstream clients now import. Fixed executions
+return 20 and 50. Exploration reached those results but exhausted both
+the 500,000 and 10,000,000 node budgets.

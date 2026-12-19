@@ -282,11 +282,13 @@ def resultType (s : Source) (idx : Index) (j : Json) : Check Ty := do
 /-- Clang writes simple exception specifications, including the implicit
     specification of a destructor, in the function type. Do not guess when
     only an unevaluated expression is available. -/
-def nonThrowing (s : Source) (j : Json) : Check Bool := do
+def nonThrowing (s : Source) (idx : Index) (j : Json) : Check Bool := do
   let sig := (functionParts j).2
   if sig.endsWith " noexcept" || sig.endsWith " noexcept(true)" ||
       sig.endsWith " noexcept(1)" || sig.endsWith " throw()" then return true
   if sig.endsWith " noexcept(false)" || sig.endsWith " noexcept(0)" then return false
+  if idx.assignmentTraits.any (fun t => sig.endsWith (" noexcept(" ++ t ++ "::value)")) then
+    return true
   if sig.contains " noexcept(" || sig.contains " throw(" then
     s.reject j "computed exception specification"
   return false
@@ -342,7 +344,7 @@ def readFunction (s : Source) (idx : Index) (j : Json) : Check (Option Func) := 
   let (params, rest) ← parameters s idx j
   if name == "main" && !params.isEmpty then s.reject j "main with parameters"
   let result ← resultType s idx j
-  let spec ← nonThrowing s j
+  let spec ← nonThrowing s idx j
   match rest with
   | [] => return none
   | [body] =>

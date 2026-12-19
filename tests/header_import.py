@@ -428,4 +428,23 @@ example : reserved = some (2, 3, some (0, 0)) := by decide +kernel
                    result.replace("int *p;", "int *p; ~Item() {}")]:
         header.write_text(change)
         check(library, "record return by value")
+
+    traits = Path("tests/header/traits.hpp").read_text()
+    header.write_text(traits)
+    calls = Path("tests/header/traits.cpp").read_text().replace('"traits.hpp"',
+                                                                '<math/policy.hpp>')
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        generated = cmd[2].read_text()
+        assert generated.count("nonThrowing := true") == 2
+    run("--all", *link, stdout="complete\nok 42")
+    header.write_text(traits.replace("std::is_nothrow_move_assignable<int>::value",
+                                     "std::is_trivial<int>::value"))
+    check(library, "computed exception specification")
+    header.write_text(traits.replace("struct Slot", """namespace own {
+namespace std = ::std;
+struct Slot""") + "}\n")
+    check(library, "user declaration of std in a system-header unit")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

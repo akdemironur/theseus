@@ -154,11 +154,15 @@ private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
         continue
       for d in ← IO.ofExcept (SystemHeaders.boolTags std.source j) do
         decls := decls.push (std.source, d)
+      for d in SystemHeaders.assignmentGroups j do
+        decls := decls.push (std.source, d)
       continue
     let some item := u.files.find? (·.absolute == last)
       | throw (IO.userError s!"Unknown declaration origin '{last}'")
     unless (field p "includedFrom").isNull == (item.absolute == main.absolute) do
       throw (IO.userError s!"Inconsistent declaration origin '{last}'")
+    if !u.system.isEmpty && SystemHeaders.shadowsStd 1024 j then
+      IO.ofExcept (item.source.reject (α := Unit) j "user declaration of std in a system-header unit")
     for d in ← IO.ofExcept (expand item.source item.absolute 128 "" j) do
       if !u.system.isEmpty then IO.ofExcept (SystemHeaders.checkVariables item.source d)
       decls := decls.push (item.source, d)
@@ -178,7 +182,7 @@ private def readPart (idx : Index) (decls : List (Source × Json)) : Check Progr
   for (s, j) in decls do
     checkAttributes s j
     match kind j with
-    | "CheckedMoves" | "CheckedAssertion" => continue
+    | "CheckedMoves" | "CheckedAssertion" | "CheckedAssignmentTraits" => continue
     | "TypeAliasDecl" | "TypedefDecl" =>
       let _ ← readTy s idx j 32 (qual j)
     | "FunctionDecl" =>
@@ -211,9 +215,13 @@ private def headerIndex (s : Source) (decls : List (Source × Json)) (files : Li
     if kind j == "CheckedMoves" then (children j).map (fun d => (str d "id", qual d)) else []
   let assertions := decls.filterMap fun (_, j) =>
     if kind j == "CheckedAssertion" then some (str j "id", str j "assertionOrigin") else none
+  let assignmentTraits := if decls.any (fun (_, j) => flag j "checkedTrueValue") then
+      decls.flatMap fun (_, j) => if kind j == "CheckedAssignmentTraits" then
+        (children j).map (fun d => str d "name") else []
+    else []
   let pathSources := files.map fun f => (f.absolute, f.source)
   return {idx with
-    linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions
+    linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions, assignmentTraits
     pathSources, hasOverlap := Selection.hasOverlap decls}
 
 private def translate (root : Source) (files : List File) (defs : List (Source × Json))

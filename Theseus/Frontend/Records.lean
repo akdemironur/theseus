@@ -144,7 +144,7 @@ private def method (s : Source) (idx : Index) (owner : String) (fields : List Pa
           flag j "isUsed" then pure (.block [])
       else s.reject j "expected an inline member definition"
     | _ => s.reject j "expected an inline member definition"
-  return ⟨name, receiver owner :: params, result, .seq (pre ++ [code]), ← nonThrowing s j⟩
+  return ⟨name, receiver owner :: params, result, .seq (pre ++ [code]), ← nonThrowing s idx j⟩
 
 /-- Value initialization can request preliminary zeroing at the call site.
     Both forms execute this same pass in member declaration order. -/
@@ -259,7 +259,7 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
         !(children m).any (fun x => kind x == "ParmVarDecl")
     if let some m := selected then
       let f := defaultCtor name fields defaults (s.loc r)
-      funcs := {f with nonThrowing := ← nonThrowing s m} :: funcs
+      funcs := {f with nonThrowing := ← nonThrowing s idx m} :: funcs
   let mut aggregateTails := []
   if flag (field r "definitionData") "isAggregate" then
     for (f, n) in fields.zipIdx do

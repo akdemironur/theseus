@@ -205,6 +205,7 @@ structure Index where
   /-- Clang declaration ID and function type for checked std::move builtins. -/
   stdMoves : List (String × String) := []
   assertions : List (String × String) := []
+  assignmentTraits : List String := []
   emptyClasses : List String := []
   hasOverlap : Bool := false
   pathSources : List (String × Source) := []
