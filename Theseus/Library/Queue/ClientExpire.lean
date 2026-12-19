@@ -1,3 +1,4 @@
+import Theseus.Library.ScalarExit
 import Theseus.Library.Queue.ClientMethods
 
 /-! The caller's output object can be younger than the queue. In that
@@ -12,17 +13,13 @@ local bi (IProp CppGF)
 variable {p : Program} {d : Layout} {s : Site} {j n : Nat} {m out : Memory}
   {V : View} {γ : GName} {b : Block} {k : Code} {vs : Stack}
 
-def remove (m : Memory) (j : Nat) :=
-  {m with blocks := m.blocks.setIfInBounds j none}
+def remove (m : Memory) (j : Nat) := Dynamic.released m j
 
 theorem remove.dead (present : m.blocks[j]? = some (some b)) :
-    (remove m j).blocks[j]? = some none := by
-  have lt := (Array.getElem?_eq_some_iff.mp present).choose
-  simp [remove, Array.setIfInBounds, lt]
+    (remove m j).blocks[j]? = some none := Dynamic.released_at present
 
 theorem remove.other (i : Nat) (diff : i ≠ j) :
-    (remove m j).blocks[i]? = m.blocks[i]? := by
-  simp [remove,Ne.symm diff]
+    (remove m j).blocks[i]? = m.blocks[i]? := Dynamic.released_other m diff
 
 theorem Context.remove_live (h : Context d s j m) (live : V.live s n m) :
     V.live s n (remove m j) := by
@@ -43,26 +40,8 @@ theorem Context.remove_covers (ctx : Context d s j m) (present : m.blocks[j]? = 
 
 theorem destroyScalar (simple : Simple b) (nz : j ≠ 0)
     (present : m.blocks[j]? = some (some b)) :
-    To p (.live (.destroy "" (.loc ⟨j,0⟩) :: k) vs m) (.live k vs (remove m j)) := by
-  obtain ⟨⟨auto,whole,elements,pending,fields⟩,kind,phase,owed⟩ := simple
-  have lt := (Array.getElem?_eq_some_iff.mp present).choose
-  have retire : Memory.retire m.blocks.size m.blocks j = m.blocks.setIfInBounds j none := by
-    cases size : m.blocks.size with
-    | zero => omega
-    | succ _ => simp [Memory.retire,present,whole,elements,pending,fields]
-  refine To.step (u := .live (.destroyMembers (.loc ⟨j,0⟩) :: k) vs m) ?_ ?_ ?_
-  · change [autoDestroy p "" (.loc ⟨j,0⟩) k vs m] = _
-    simp [autoDestroy,missingReplacement,present,owed,destroyObject,
-      show "".isEmpty = true by rfl,Memory.implicitDestruction,Memory.storageAt,nz,
-      phase,kind,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rfl
-  · simp [RollbackTrace.observe,present,show "".isEmpty = true by rfl]
-  refine To.step (u := .live (.endObject (.loc ⟨j,0⟩) :: k) vs m) ?_ rfl ?_
-  · change [State.live (memberCode (.loc ⟨j,0⟩) m ++ k) vs m] = _
-    simp [memberCode,Memory.memberActions,present,elements,fields,Memory.fieldActions]
-  refine Segment.one ?_ rfl
-  change [State.live k vs (m.finishDestruction (.loc ⟨j,0⟩))] = _
-  simp [Memory.finishDestruction,present,auto,Memory.endRecord,Memory.expire,retire,remove]
+    To p (.live (.destroy "" (.loc ⟨j,0⟩) :: k) vs m) (.live k vs (remove m j)) :=
+  ScalarExit.destroy simple nz present
 
 def leftIds (d : Layout) (s : Site) (j : Nat) :=
   if d.outFirst then [j,s.base.block] else [s.base.block]
