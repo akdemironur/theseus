@@ -19,6 +19,8 @@ def command(folder, output):
             *(arg for name in symbols for arg in ("--external", name))]
 
 
+subprocess.run([cli, "import", base / "cell.hpp", target.with_name("CellLibrary.lean"),
+                "--name", "Theseus.Library.Concurrent.Cell.library", "--library"], check=True)
 subprocess.run(command(base, target), check=True)
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
