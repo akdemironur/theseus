@@ -358,6 +358,10 @@ work required for that support. [Matched types](../tests/framework/Matched.lean)
   give 1, 2 and 0. Run `lake env lean tests/framework/SearchBody.lean`
   and `lake env lean tests/framework/SearchClient.lean` for
   [specialization and result obligations](../tests/framework/SearchClient.lean).
+  The [relocated provider](../Theseus/Applications/Seek/ImplementationAt.lean)
+  accepts new source locations, with a proof for each imported definition.
+  Run `python3 -B tests/framework_search_sites.py` to exercise the shifted
+  header and the changed-operator control.
 * **Pinned circular buffer.** [The upstream API](Ring.md) and a recovery
   law supply the [application rules](../Theseus/Applications/CircularMode.lean).
   [Window](../Theseus/Applications/CircularWindow.lean) and

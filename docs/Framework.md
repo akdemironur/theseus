@@ -677,15 +677,16 @@ circuit without a spurious read through a past-the-end iterator.
 
 [Seek](../Theseus/Applications/Seek/Body.lean) verifies the original
 open first-match contract with both pointer and record-iterator
-operations. It uses the original `Matches` predicate and representation
-and operator laws. In particular the cursor implementation pays for
+operations. It specializes the generalized `MatchesAt` proof to the original
+`Matches` predicate. The cursor implementation pays for
 calls, temporary object storage and destruction. The generic proof
 is independent of any concrete header. The linked
-[selection](../Theseus/Applications/Seek/Selected.lean) projects
-formal and local names from the imported definitions and checks the
-dictionary for the chosen specialization. It still requires the
-original syntax schema, including expression sites. Reformatting that
-changes a required site can invalidate the dictionary proof.
+[selection](../Theseus/Applications/Seek/SelectedAt.lean) projects formal
+and local names and expression sites from the imported definitions.
+The retained syntax template describes the shape of the selected functions.
+[The provider](Search.md) rechecks all lookup equalities when locations move.
+Run `python3 -B tests/framework_search_sites.py` for a changed header,
+an independent client and a same-type operator control.
 
 Count all `Seek` modules as assisted work. The interface comparison
 includes the previous generic and selected theorem types and a mixed

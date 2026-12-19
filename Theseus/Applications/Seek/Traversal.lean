@@ -7,6 +7,7 @@ namespace Theseus.Applications.Seek
 open Library Library.Search Framework
 open Logic Logic.Indexed
 
+variable [labels : Labels]
 variable {d : Template}
 
 structure Operations (p : Program) (w : Window d) (n : Names) (mode : Mode) (m : Memory)
@@ -18,13 +19,13 @@ structure Operations (p : Program) (w : Window d) (n : Names) (mode : Mode) (m :
   read : ∀ i count, Eval p (resultPtr d n mode) (Method.padded (F i) count)
     (.ptr (w.owner.addr i)) (Method.padded (F i) count)
   more : ∀ i count, i ≤ w.last → (Method.padded (F i) count).blocks.size + mode.extra 2 ≤ 2^31 →
-    OrdinaryEval p (Source.more d n mode) (Method.padded (F i) count)
+    OrdinaryEval p (Marked.more d n mode) (Method.padded (F i) count)
       (boolean (i != w.last)) (Method.padded (Method.padded (F i) count) (mode.extra 2))
   current : ∀ i count, i < w.last → (Method.padded (F i) count).blocks.size + mode.extra 1 ≤ 2^31 →
-    OrdinaryEval p (Source.current d n mode) (Method.padded (F i) count)
+    OrdinaryEval p (Marked.current d n mode) (Method.padded (F i) count)
       (.loc (w.owner.addr i)) (Method.padded (Method.padded (F i) count) (mode.extra 1))
   increment : ∀ i count, i < w.last → (Method.padded (F i) count).blocks.size + mode.extra 1 ≤ 2^31 →
-    ∃ v, OrdinaryEval p (Source.step d n mode) (Method.padded (F i) count).enter v
+    ∃ v, OrdinaryEval p (Marked.step d n mode) (Method.padded (F i) count).enter v
       (Method.padded (F (i+1)) (count + mode.extra 1)).enter
   start : ∀ k vs, To p (.live (entry d n mode k) vs (params w n m).enter)
     (.live (testCode d n mode ++ tail d n mode k) vs (F w.first))
@@ -61,7 +62,7 @@ theorem inputs (ops : Operations p w n mode m F) (atStart : Suffix w m i xs) :
 theorem inspect (ops : Operations p w n mode m F) (a : Position) (cur : Memory)
     (ready : inv w m F mode a cur) :
     ∃ b v, Tested mode w.key a cur b v ∧
-      OrdinaryEval p (Source.test d n mode) cur (boolean b) v := by
+      OrdinaryEval p (Marked.test d n mode) cur (boolean b) v := by
   obtain ⟨i,xs⟩ := a
   obtain ⟨⟨suffix,c,rfl⟩,space⟩ := ready
   change Suffix w m i xs at suffix
@@ -83,7 +84,7 @@ theorem inspect (ops : Operations p w n mode m F) (a : Position) (cur : Memory)
         rw [Method.padded_size] at space ⊢
         cases mode <;> simp only [Mode.extra] at * <;> omega))
     rw [← Method.padded_add] at cmp
-    have path := Guard.andThen (i:=(Source.test d n mode).info) check cmp
+    have path := Guard.andThen (i:=(Marked.test d n mode).info) check cmp
     rw [Method.padded_add,←credit] at path
     by_cases hit : x = w.key
     · subst x
@@ -94,7 +95,7 @@ theorem inspect (ops : Operations p w n mode m F) (a : Position) (cur : Memory)
 
 theorem next (ops : Operations p w n mode m F) (a : Position) (u v : Memory)
     (ready : inv w m F mode a u) (tested : Tested mode w.key a u true v) :
-    ∃ b out, CheckedExec p (Source.loopBody d n mode) v out ∧ inv w m F mode b out ∧
+    ∃ b out, CheckedExec p (Marked.loopBody d n mode) v out ∧ inv w m F mode b out ∧
       b.2.length < a.2.length ∧ answer w.key b = answer w.key a ∧
       out.blocks.size + mode.extra (tests w.key b.2) = u.blocks.size + mode.extra (tests w.key a.2) := by
   cases tested with
@@ -114,6 +115,7 @@ theorem next (ops : Operations p w n mode m F) (a : Position) (u v : Memory)
     · simp only [Method.padded_size,ops.size,tests,miss,↓reduceIte]
       cases mode <;> simp only [Mode.extra] <;> omega
 
+omit labels in
 theorem stop (a : Position) (u v : Memory) (ready : inv w m F mode a u)
     (tested : Tested mode w.key a u false v) :
     live w m F (answer w.key a) v ∧

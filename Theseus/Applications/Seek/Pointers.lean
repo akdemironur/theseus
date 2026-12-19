@@ -36,6 +36,7 @@ theorem single {d : Template} {w : Window d} {n : Names} {m : Memory}
   · simp [names,List.lookup,beq_eq_false_iff_ne.mpr ri]
 
 namespace Raw
+variable [labels : Labels]
 variable {d : Template} {w : Window d} {m : Memory} {n : Names}
   {p : Program} {i j count : Nat} {k : Code} {vs : Stack} {b : Block}
 
@@ -50,22 +51,26 @@ def stage (w : Window d) (n : Names) (m : Memory) (i : Nat) (b : Block) :=
 def active (w : Window d) (n : Names) (m : Memory) (i : Nat) :=
   stage w n m i (PointerLocal.filled n.stop d.elem (w.owner.addr w.last))
 
+omit labels in
 theorem size : (active w n m i).blocks.size = m.blocks.size + 2 := by
   simp [active,stage,localFrame]
 
+omit labels in
 theorem prior (lt : j < m.blocks.size) :
     (stage w n m i b).blocks[j]? = m.blocks[j]? := by
   simp [stage,localFrame,Array.getElem?_push,Nat.ne_of_lt lt,Nat.ne_of_lt (Nat.lt_succ_of_lt lt)]
 
+omit labels in
 theorem runtime (rt : m.constantFloor = none) : (stage w n m i b).constantFloor = none := rt
 
+omit labels in
 theorem bound (fresh : n.Fresh) : Bound w n (stage w n m i b) := pair fresh rfl
 
 def once (w : Window d) (n : Names) (m : Memory) (b : Block) :=
   PointerLocal.place (params w n m) n.it b
 
 theorem first (fresh : n.Fresh) (inputs : Inputs w m) (space : m.blocks.size + 2 ≤ 2^31) :
-    Exec p (Source.init d n .raw) (params w n m).enter
+    Exec p (Marked.init d n .raw) (params w n m).enter
       (once w n m (PointerLocal.filled n.it d.elem (w.owner.addr w.first))) := by
   let mid := once w n m (PointerLocal.reserved n.it d.elem)
   have nz : m.blocks.size ≠ 0 := by have := inputs.data.bound; omega
@@ -75,14 +80,14 @@ theorem first (fresh : n.Fresh) (inputs : Inputs w m) (space : m.blocks.size + 2
     nz (names.first cur _ _)
 
 theorem second (fresh : n.Fresh) (inputs : Inputs w m) (space : m.blocks.size + 2 ≤ 2^31) :
-    Exec p (Source.finish d n .raw)
+    Exec p (Marked.finish d n .raw)
       (once w n m (PointerLocal.filled n.it d.elem (w.owner.addr w.first)))
       (active w n m w.first) := by
   intro k vs
   let before := once w n m (PointerLocal.filled n.it d.elem (w.owner.addr w.first))
   let mid := stage w n m w.first (PointerLocal.reserved n.stop d.elem)
   let decl : Param := ⟨n.stop,d.ptr,false⟩
-  let rhs := (cpp_select% (Framework.Part.binding (Source.finish d n .raw))).2
+  let rhs := (cpp_select% (Framework.Part.binding (Marked.finish d n .raw))).2
   let info := rhs.info
   have reserve : before.reserveLocal decl = .ok (mid,stop m) := by
     have lim : ¬2147483648 ≤ m.blocks.size + 1 := by omega
@@ -118,9 +123,11 @@ theorem start (fresh : n.Fresh) (inputs : Inputs w m) (space : m.blocks.size + 2
       (.live (testCode d n .raw ++ tail d n .raw k) vs (active w n m w.first)) :=
   (first fresh inputs space _ _).trans ((second fresh inputs space _ _).trans (Segment.one rfl rfl))
 
+omit labels in
 private theorem plain (id : String) (t : Ty) (a : Addr) :
     Dynamic.Plain (PointerLocal.filled id t a) := ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
+omit labels in
 theorem leave :
     To p (.live (.leave :: k) vs (Method.padded (active w n m i) count))
       (.live k vs (Method.padded (params w n m) (2+count))) := by

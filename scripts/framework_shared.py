@@ -23,7 +23,7 @@ def group(path):
                         "Member", "Pair", "Placement", "Publication", "Publish", "Renewal", "Retirement",
                         "Scalar", "Spatial", "Store", "Settle")):
         return "storage and lifetime"
-    if stem.startswith(("Select", "Sites", "Projection", "Reference", "Branch", "RootComparison",
+    if stem.startswith(("Select", "Sites", "LabelMode", "Relabel", "Projection", "Reference", "Branch", "RootComparison",
                         "Integral", "Expression", "Order", "Field", "Write", "Route", "Discharge")):
         return "source expressions and control"
     return "operations and clients"

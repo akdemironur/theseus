@@ -27,6 +27,7 @@ import Theseus.Applications.OwnerClientCompat
 import Theseus.Applications.OwnerExact
 import Theseus.Framework.Automatic.Observation
 import Theseus.Applications.QueueCallerResults
+import Theseus.Applications.Seek.ImplementationAt
 import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
@@ -642,7 +643,7 @@ private def checkSeekClients (seekModules priorSearch bounded executions : List 
             if c.type == fresh.type && c.value? (allowOpaque := true) == fresh.value? (allowOpaque := true) then
               excludeSeekClient := excludeSeekClient.erase c.name
   let abstractSearch := bounded ++ executions ++ [``Library.Search.library,``Applications.Seek.generic,
-    ``Applications.Seek.implementation,``adequacy]
+    ``Applications.Seek.genericAt,``Applications.Seek.implementationAt,``Applications.Seek.implementation,``adequacy]
   audit "Abstract search including private helpers" callerRoots abstractSearch [] excludeSeekClient
   audit "Open caller with framing" [``Applications.SeekClient.verify] abstractSearch
     [``Library.Search.Spec,``Library.Search.Spec.framed,``Library.Search.values.split,``Library.Search.values.join,
@@ -2214,7 +2215,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Relational effect" [``Framework.VC.Effects.finish,``Framework.VC.Effects.store] localRules
     [``Framework.VC.Effects.post,``Framework.VC.Effects.outcome,``Framework.settle,``Indexed.Rule,
      ``Indexed.write,``Step] isolated
-  let priorSearch := [`Theseus.Library.Search.Traversal,`Theseus.Library.Search.Expressions,
+  let priorSearch := [`Theseus.Library.Search.Operators,`Theseus.Library.Search.Traversal,`Theseus.Library.Search.Expressions,
     `Theseus.Library.Search.Compare,`Theseus.Library.Search.Call,`Theseus.Library.Search.Engine,
     `Theseus.Library.Search.RawFrame,`Theseus.Library.Search.ObjectFrame,`Theseus.Library.Search.Raw,
     `Theseus.Library.Search.Objects,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Translation,
@@ -2225,7 +2226,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier seekModules (priorSearch ++ [`Theseus.Library.Search.ClientSyntax,
     `Theseus.Library.Search.Cursor,`Theseus.Library.Search.Pointer,`Theseus.Library.Search.Links])
   importBarrier [`Theseus.Applications.Seek.Body] [`Theseus.Library.Search.Library,
-    `Theseus.Applications.Seek.Selected]
+    `Theseus.Applications.Seek.Selected,`Theseus.Applications.Seek.SelectedAt]
+  importBarrier [`Theseus.Applications.Seek.ImplementationAt]
+    [`Theseus.Applications.Seek.Implementation,`Theseus.Applications.Seek.Selected]
   let mut seekRoots := []
   let mut seekDefs : Std.HashMap Name ConstantInfo := {}
   for mod in header.moduleNames, data in header.moduleData do
@@ -2262,11 +2265,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Applications.Seek.Raw.dictionary,``Applications.Seek.Objects.dictionary,
      ``Applications.Seek.Operations.traverse,``Framework.While.account,
      ``Framework.Guard.andSkip,``Framework.Guard.andThen,``Framework.Guard.unequal,``Framework.Guard.inBlock,
-     ``Library.Search.dereference,``Library.Search.increment,``Library.Search.equal,``Library.Search.unequal,
-     ``Step] excludeSeek
+     ``Applications.Seek.Operators.dereference,``Applications.Seek.Operators.increment,
+     ``Applications.Seek.Operators.equal,``Applications.Seek.Operators.unequal,
+     ``Applications.Seek.genericAt,``Applications.Seek.originalAt,``Applications.Seek.MatchesAt,
+     ``Framework.Sites.function,``Step] excludeSeek
   audit "Selected first match" [``Applications.Seek.implementation] localRules
     [``Header.Linked,``Library.Search.library,``Applications.Seek.generic,``Applications.Seek.symbols,
+     ``Applications.Seek.selectedAt,``Applications.Seek.instantiated,``Applications.Seek.locations,
      ``Framework.definition,``Framework.Part.formal,``Framework.Part.binding] excludeSeek
+  audit "Relocated first match" [``Applications.Seek.implementationAt]
+    ([``Applications.Seek.generic,``Applications.Seek.implementation] ++ localRules)
+    [``Header.Linked,``Library.Search.library,``Applications.Seek.genericAt,``Applications.Seek.instantiatedAt,
+     ``Applications.Seek.selectedAt,``Applications.Seek.symbols,``Applications.Seek.locations,
+     ``Framework.Sites.function,``Framework.definition,``Framework.Part.formal,``Framework.Part.binding,
+     ``Applications.Seek.Operations.traverse,``Step] excludeSeek
   checkSeekClients seekModules priorSearch bounded executions isolated excludeSeek
   let ownerModules := [`Theseus.Applications.OwnerModel,`Theseus.Applications.OwnerEffects,
     `Theseus.Applications.OwnerInvariants,`Theseus.Applications.OwnerBasic,

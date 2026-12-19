@@ -1,4 +1,22 @@
 {
+  "files": {
+    "search.body": [
+      {
+        "path": "Theseus/Applications/Seek/SelectedAt.lean",
+        "lines": [36, 47],
+        "category": "adapter"
+      },
+      {
+        "path": "Theseus/Applications/Seek/SelectedAt.lean",
+        "lines": [65, 70],
+        "category": "proof"
+      },
+      {
+        "path": "Theseus/Applications/Seek/ImplementationAt.lean",
+        "category": "proof"
+      }
+    ]
+  },
   "bindings": {
     "mini.client.history": {
       "Theseus.Library.Mini.History.admissible": "Theseus.Applications.Series.caller",

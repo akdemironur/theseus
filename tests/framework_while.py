@@ -35,7 +35,8 @@ open Lean Theseus Theseus.Logic
 set_option maxHeartbeats 25000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
-  let selected := [`Theseus.Applications.Seek.Selected,`Theseus.Applications.Seek.Fields,
+  let selected := [`Theseus.Applications.Seek.Selected,`Theseus.Applications.Seek.SelectedAt,
+    `Theseus.Applications.Seek.Sites,`Theseus.Applications.Seek.Fields,
     `Theseus.Applications.Seek.Session,`Theseus.Applications.Seek.Traversal,
     `Theseus.Library.Search.Model,`Theseus.Library.Search.Public,`Theseus.Library.Search.RangeLayout,
     `Theseus.Library.Search.Syntax,`Theseus.Library.Search.Library,`Theseus.Library.Search.Cost,

@@ -241,3 +241,32 @@ Use the stage records for import, elaboration with kernel checking,
 proof profiles, artifact sizes and audit times. The proof and link
 stages include elaborator work. A fresh kernel replay has its own
 command and is outside this timing comparison.
+
+## Search after removing fixed source locations
+
+The [relocatable provider](Search.md) adds definitions for reading
+the actual header sites and specializes a common traversal to the original
+dictionary. The [policy](../verification/cost-policy.json) charges the
+extra provider and source table to the body, including the code used only
+during elaboration. The generalized operator proofs are charged through
+the traversal. They take the place of the original operator laws in the
+dependency count.
+
+| Search body | Launch | First measurement | Relocatable |
+|---|---:|---:|---:|
+| Mechanical tokens | 23,151 | 22,053 | 23,422 |
+| All authored tokens | 25,133 | 23,635 | 25,004 |
+| Mechanical tokens at whole-module scope | 23,151 | 23,290 | 24,986 |
+
+The additional 1,369 mechanical tokens bring this task to 1.17% above
+launch. None of the other 20 matched task totals changed. The median
+mechanical reductions remain 58.29% for bodies and 26.60% for callers.
+The body median clears the 50% engineering goal. The caller median
+misses the 80% goal. The whole-module sensitivity gives 47.06% and
+23.64% respectively.
+
+The elaborator supplies only changed labels.
+A separate proof checks the complete resulting definitions. The
+[native replay](../tests/framework_search_sites.py) covers renamed
+locals, transitive input changes, independent declarations, comments
+and a changed operator rejected at definition equality.

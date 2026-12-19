@@ -1,6 +1,6 @@
 import Theseus.Applications.Seek.Traversal
 import Theseus.Applications.Seek.Cursors
-import Theseus.Library.Search.Operators
+import Theseus.Applications.Seek.Operators
 
 /-! Apply all three iterator operations in the imported loop. The
 post-increment state still has the same two cursor objects and bindings.
@@ -9,16 +9,19 @@ namespace Theseus.Applications.Seek.Objects
 open Library Library.Search
 open Logic Logic.Indexed Logic.Iter
 
+variable [labels : Labels]
 variable {d : Template} {w : Window d} {m : Memory} {n : Names}
   {p : Program} {i count : Nat} {k : Code} {vs : Stack} {info : Info}
   {δ : Symbols} {order : List Nat} {stack : Stack} {xs : List Int}
 
+omit labels in
 theorem name (fresh : n.Fresh) :
     (localAt w n m i count).lookup n.it = .ok (.loc (left w n m).cursor.loc) := by
   obtain ⟨_,_,_,_,_,ne⟩ := facts fresh
   simp [Memory.lookup,scopes,scope,List.lookup,beq_eq_false_iff_ne.mpr ne]
   rfl
 
+omit labels in
 theorem stop :
     (localAt w n m i count).lookup n.stop = .ok (.loc (right w n m i).cursor.loc) := by
   simp [Memory.lookup,scopes,scope,List.lookup,right,left,Frame.cursor,Frame.after]
@@ -31,6 +34,7 @@ theorem read (inputs : Inputs w m) (fresh : n.Fresh) :
   exact eval_read (Eval.member (Eval.var (name fresh)) cur.member) cur.pointer
     (by intro eq; cases eq)
 
+omit labels in
 theorem updated (inputs : Inputs w m) :
     put (localAt w n m i count) (left w n m).cursor.field ((left w n m).ptrValue d (w.owner.addr i))
       (.ptr (w.owner.addr (i+1))) = localAt w n m (i+1) count := by
@@ -42,6 +46,7 @@ theorem updated (inputs : Inputs w m) :
     LocalAggregate.Site.named,LocalAggregate.Site.loc,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
   rfl
 
+omit labels in
 theorem span (inputs : Inputs w m) (le : i ≤ w.last) :
     Span (localAt w n m i count) (w.pos i) (w.pos w.last) :=
   let live := (inputs.transport (out := active w n m i) (fun _ lt => prior lt)
@@ -51,36 +56,36 @@ theorem span (inputs : Inputs w m) (le : i ≤ w.last) :
 
 theorem receiver (inputs : Inputs w m) (fresh : n.Fresh) (base pos : String) :
     let mid := localAt w n m i count
-    Eval p (Source.address d base (Source.asConst d pos n.it)) mid
+    Eval p (Marked.receiver d base pos n.it) mid
       (.ptr (left w n m).cursor.loc) mid :=
   Object.addressOf (Eval.cast (Eval.var (name fresh)) (by decide) rfl)
     (lhs inputs).object.address
 
-theorem compare (checked : Matches p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
+theorem compare (checked : MatchesAt p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
     (le : i ≤ w.last) (room : (localAt w n m i count).blocks.size + 2 ≤ 2^31) :
-    OrdinaryEval p (Source.more d n .object) (localAt w n m i count)
+    OrdinaryEval p (Marked.more d n .object) (localAt w n m i count)
       (boolean (i != w.last)) (Method.padded (localAt w n m i count) 2) := by
   intro k vs phase
   have both := span (n := n) (count := count) inputs le
-  have other : Eval p (cpp_select% (Framework.Part.operand (Source.more d n .object) 1)) (localAt w n m i count)
+  have other : Eval p (cpp_select% (Framework.Part.operand (Marked.more d n .object) 1)) (localAt w n m i count)
       (.loc (right w n m i).cursor.loc) (localAt w n m i count) :=
     Eval.cast (Eval.var stop) (by decide) rfl
-  exact compare_expr (receiver inputs fresh _ _) other
-    (fun _ _ hd => unequal checked (lhs inputs) (rhs inputs) rfl both.firstValid both.lastValid
+  exact Operators.compare_expr (receiver inputs fresh _ _) other
+    (fun _ _ hd => Operators.unequal checked (lhs inputs) (rhs inputs) rfl both.firstValid both.lastValid
       hd phase room)
 
-theorem current (checked : Matches p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
+theorem current (checked : MatchesAt p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
     (lt : i < w.last) (room : (localAt w n m i count).blocks.size + 1 ≤ 2^31) :
-    OrdinaryEval p (Source.current d n .object) (localAt w n m i count)
+    OrdinaryEval p (Marked.current d n .object) (localAt w n m i count)
       (.loc (w.owner.addr i)) (Method.padded (localAt w n m i count) 1) := by
   intro k vs phase
   have both := span (n := n) (count := count) inputs (Nat.le_of_lt lt)
   refine Arguments.call1.trans ((receiver inputs fresh _ _ _ _).trans ?_)
-  exact dereference checked (lhs inputs) both lt _ _ _ _ _ rfl phase room
+  exact Operators.dereference checked (lhs inputs) both lt _ _ _ _ _ rfl phase room
 
-theorem move (checked : Matches p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
+theorem move (checked : MatchesAt p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
     (lt : i < w.last) (room : (localAt w n m i count).blocks.size + 1 ≤ 2^31) :
-    OrdinaryEval p (Source.step d n .object) (localAt w n m i count).enter
+    OrdinaryEval p (Marked.step d n .object) (localAt w n m i count).enter
       (.loc (left w n m).cursor.loc) (localAt w n m (i+1) (count+1)).enter := by
   intro k vs phase
   let mid := localAt w n m i count
@@ -90,9 +95,9 @@ theorem move (checked : Matches p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
     (s.firstValid.live.transport (out := mid.enter) rfl inputs.data.runtime).span (Nat.le_of_lt lt) w.bounds.2
   have cur := (lhs (n := n) (i := i) (count := count) inputs).transport
     (out := mid.enter) (fun _ _ => rfl) inputs.data.runtime
-  have value : Eval p (cpp_select% (Framework.Part.descend (Source.step d n .object) [0,0])) mid.enter
+  have value : Eval p (cpp_select% (Framework.Part.descend (Marked.step d n .object) [0,0])) mid.enter
       (.loc f.cursor.loc) mid.enter := Eval.var (name (i := i) (count := count) fresh)
-  have step : Eval p (cpp_select% (Framework.Part.operand (Source.step d n .object) 0)) mid.enter
+  have step : Eval p (cpp_select% (Framework.Part.operand (Marked.step d n .object) 0)) mid.enter
       (.ptr f.cursor.loc) mid.enter := Object.addressOf value cur.object.address
   have after : (localAt w n m (i+1) (count+1)).enter =
       Method.padded (put mid.enter f.cursor.field (f.ptrValue d (w.owner.addr i))
@@ -104,9 +109,9 @@ theorem move (checked : Matches p d δ) (inputs : Inputs w m) (fresh : n.Fresh)
     rw [updated inputs,Method.padded_add]
   rw [after]
   refine Arguments.call1.trans ((step _ _).trans ?_)
-  exact increment checked cur both lt rfl phase room
+  exact Operators.increment checked cur both lt rfl phase room
 
-theorem dictionary (checked : Matches p d δ) (layout : Layout d) (inputs : Inputs w m)
+theorem dictionary (checked : MatchesAt p d δ) (layout : Layout d) (inputs : Inputs w m)
     (fresh : n.Fresh) (space : m.blocks.size + 4 ≤ 2^31) :
     Operations p w n .object m (active w n m) :=
   ⟨fun _ => size,fun _ _ lt => prior lt,fun _ => inputs.data.runtime,
@@ -114,7 +119,7 @@ theorem dictionary (checked : Matches p d δ) (layout : Layout d) (inputs : Inpu
     fun _ _ => current checked inputs fresh,fun _ _ lt room => ⟨_,move checked inputs fresh lt room⟩,
     fun _ _ => start checked layout fresh inputs space,fun _ _ _ _ => leave inputs⟩
 
-theorem dispatch (checked : Matches p d δ) (layout : Layout d) (data : Suffix w m w.first xs)
+theorem dispatch (checked : MatchesAt p d δ) (layout : Layout d) (data : Suffix w m w.first xs)
     (hd : gather order stack = ([.loc w.base,.loc w.range],vs))
     (phase : Object.Ordinary k) (space : m.blocks.size + Mode.room .object xs.length ≤ 2^31) :
     To p (.live (.invoke info (d.fn .object) order :: k) stack m)

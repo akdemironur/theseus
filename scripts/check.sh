@@ -82,12 +82,13 @@ python3 -B fuzz/renewals.py --fixture
 lake build theseus Theseus.Framework Theseus.Framework.VCMode Theseus.Library.Execution Theseus.Logic
 bash tests/framework_driver.sh
 python3 -B tests/stress_controls.py
-lake build Theseus.Applications.Seek.Implementation
+lake build Theseus.Applications.Seek.Implementation Theseus.Applications.Seek.ImplementationAt
 lake env lean tests/framework/SearchBody.lean
 .lake/build/bin/theseus import tests/framework/search_guarded.cpp Theseus/Applications/SeekGuarded.lean --name Theseus.Applications.SeekClient.guardedProgram --link examples/library/search.hpp --include examples/library --instantiate examples/library/search_selection.cpp
 lake build Theseus.Applications.SeekResults
 lake env lean tests/framework/SearchInterface.lean
 lake env lean tests/framework/SearchClient.lean
+python3 -B tests/framework_search_sites.py
 lake build Theseus.Applications.OwnerClientCompat Theseus.Applications.OwnerExact Theseus.Applications.RemitExact
 lake build Theseus.Applications.OwnerCompat
 lake build Theseus.Applications.QueueResults

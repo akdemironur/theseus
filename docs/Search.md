@@ -29,17 +29,43 @@ range uses six. Expired slots still count.
 
 The two independent operation dictionaries share `Suffix`, `Window`,
 `Layout`, local aggregate and cleanup rules and the cursor representation.
-The object dictionary calls the checked methods `Library.Search.dereference`,
-`increment`, `equal` and `unequal` from `Search.Operators`. It must establish
+The object dictionary calls the checked methods `dereference`, `increment`,
+`equal` and `unequal` from [Seek.Operators](../Theseus/Applications/Seek/Operators.lean).
+These generalized proofs adapt the original operator arguments and charge them
+to this application. The object dictionary must establish
 live iterator objects, field access, comparison and receiver permissions.
 The pointer dictionary uses ordinary pointer evaluation. Neither imports the
 previous traversal, algorithm implementation or client proofs.
 
-`Seek.Selected` extracts parameter and local identities from imported declarations.
-The existing `Matches` contract includes a source template with exact header
-positions. Thus a header reformat can still require a revised template. The
-selected link covers the four existing signed and unsigned specializations
-of capacity two and four. The open proof does not impose that restriction.
+[Seek.SelectedAt](../Theseus/Applications/Seek/SelectedAt.lean) extracts
+parameters, local identities and locations from the imported definitions.
+It uses the old syntax template, including its positions, as a shape and a
+set of keys. [cpp_sites%](../Theseus/Framework/LabelMode.lean) suggests a
+table of changed labels. Repeated keys must agree, and omitted keys map to
+themselves. The [relabeling traversal](../Theseus/Framework/Relabel.lean)
+instantiates the schema. `cpp_match_definition` must then prove exact equality
+to each full imported definition, retaining types, evaluation choices, flags,
+declaration identities and every site. A changed operator reports its first
+expression site and the unsolved definition equality. No machine judgment
+is transferred across programs.
+
+[Seek.implementationAt](../Theseus/Applications/Seek/ImplementationAt.lean)
+applies `genericAt` to the resulting dictionary under `Header.Linked`.
+It covers both algorithms at the four signed and unsigned specializations
+of capacity two and four. The open proof has no such restriction. Unrelated
+declarations, edits to local names and formatting can move the source.
+A change of expression tree or operator generally needs new reasoning.
+The frozen `implementation` instead uses the
+[exact original dictionary](../Theseus/Applications/Seek/Selected.lean)
+derived from the same lookup proof at the original locations. Its `generic`
+proof specializes `genericAt` at identity labels.
+
+After building the providers and `Theseus.Applications.SeekClient.Interface`,
+run `python3 -B tests/framework_search_sites.py`. The test checks stale then
+fresh native imports, re-elaborates the same provider files with a changed
+transitive include and caller, and checks an independent caller proof,
+link, safety and outcome witness. It excludes the earlier implementation
+and operators, and tests a wrong specialization and a same-type operator edit.
 
 ## Clients
 

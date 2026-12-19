@@ -27,6 +27,7 @@ import Theseus.Applications.OwnerClientCompat
 import Theseus.Applications.OwnerExact
 import Theseus.Framework.Automatic.Observation
 import Theseus.Applications.QueueCallerResults
+import Theseus.Applications.Seek.ImplementationAt
 import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
@@ -1879,6 +1880,16 @@ open Theseus
 #print axioms Applications.Owner.sameRepresentation
 #print axioms Applications.Owner.exactType
 #print axioms Applications.Seek.generic
+#print axioms Applications.Seek.genericAt
+#print axioms Applications.Seek.originalAt
+#print axioms Applications.Seek.selectedAt
+#print axioms Applications.Seek.instantiatedAt
+#print axioms Applications.Seek.implementationAt
+#print axioms Applications.Seek.Operators.dereference
+#print axioms Applications.Seek.Operators.increment
+#print axioms Applications.Seek.Operators.equal
+#print axioms Applications.Seek.Operators.unequal
+#print axioms Applications.Seek.Operators.compare_expr
 #print axioms Applications.Seek.suffix
 #print axioms Applications.Seek.Objects.name
 #print axioms Applications.Seek.Objects.stop
