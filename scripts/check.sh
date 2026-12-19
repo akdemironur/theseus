@@ -39,6 +39,8 @@ python3 tests/framework_measure.py
 python3 tests/framework_audit.py
 lake build Theseus.Applications.ChainPublic
 lake env lean tests/framework/Chain.lean
+lake build Theseus.Applications.GrowthLink
+lake env lean tests/framework/GrowthInterface.lean
 lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean

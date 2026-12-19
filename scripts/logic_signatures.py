@@ -25,6 +25,7 @@ sections = {
     "Logic.allocate": "Interpretation and adequacy",
     "Framework.Definition.name": "Declaration selection and source verification",
     "Framework.While.atTest": "Ranked loops, method scopes and list reclamation",
+    "Applications.Rebuild.temp_size": "Copy growth, exceptional rollback and commit",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

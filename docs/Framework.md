@@ -517,3 +517,21 @@ node and an evaluated pointer. That rule contains no list method body,
 source position or iteration. The comparison test imports the old
 methods separately. Run `lake env lean tests/framework/Chain.lean` after
 building the application and the library.
+
+## Separating a state change from its postcondition
+
+`Theseus.Framework.Settle` provides `cpp_settle` for an indexed Iris
+continuation rule. Its input is a proved all-choices segment and an
+imported statement for diagnostics. Use
+`cpp_settle path yielding resources at stmt` to leave two goals, one
+for the heap exchange and one for the resumed postcondition.
+`cpp_settle path using law at stmt` checks the exchange immediately
+and leaves the postcondition. Both forms check the continuation and
+the exit, including the exception and the remaining value stack.
+The location labels the goal. It does not authorize the transition.
+
+[Copy growth](Growth.md) uses a decreasing loop and both forms of
+settlement. The application supplies its invariant and the laws for
+moves, partial construction, release and borrow validity. To inspect
+the actual goals with missing premises, see
+[GrowthInterface](../tests/framework/GrowthInterface.lean).

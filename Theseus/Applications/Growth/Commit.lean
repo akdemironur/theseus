@@ -1,0 +1,167 @@
+import Theseus.Applications.Growth.Publication
+
+/-! Fresh blocks belong to the receiver. The exact retirement relation accounts
+for the dynamic footprint of the old storage, including every borrowed item. -/
+namespace Theseus.Applications.Rebuild
+open Library Library.Mini Mini.Grow
+open Logic Logic.Indexed
+
+def Committed (g : Growth) (mid out : Memory) (s : Site) (q : Mini.State) : Prop :=
+  Reclaim (Publication.named mid s (indexed g (idx g)) g.f.rest) out (2*q.size+4)
+    (Publication.footprint s g.f.site q (idx g)) (Publication.retired g.f.site q (idx g))
+
+variable {p : Program} {m mid out : Memory} {s : Site} {q v : Mini.State}
+  {b : Budget} {n j : Nat} {last : Addr} {k : Code} {vs : Stack} {g : Growth}
+
+theorem index_owned (empty : g.f.sc = {}) :
+    (indexed g (idx g)).owned = [idx g,g.f.site.root] := by
+  simp [indexed,Fresh.scheduled,Memory.schedule,Fresh.named,empty,Fresh.site,Site.loc]
+
+theorem Pending.old (h : Ready m s q) (f : Pending (temp m s q n last) mid v b q.size) :
+    Ready mid s q :=
+  h.replan f.plan.layout (fun _ own lt => f.frontier.original lt (h.layout.external _ own))
+
+theorem Pending.context (h : Ready m s q) (f : Pending (temp m s q n last) mid v b q.size) :
+    Context mid s q := by
+  have lt := (Array.getElem?_eq_some_iff.mp h.layout.vector.direct.present).choose
+  refine ⟨m.blocks.size,?_,by omega,h.outside,
+    (f.frontier.older h (by omega) (by omega)).trans self⟩
+  simp only [Memory.lookup,f.frontier.scopes]
+  rfl
+
+theorem publish (link : Header.Linked library p) (h : Ready m s q)
+    (f : Pending (temp m s q n last) mid v b q.size) (ordinary : Object.Ordinary k)
+    (room : mid.blocks.size+2*q.size+4 ≤ 2^31) :
+    let g := temp m s q n last
+    ∃ out, Segment p (.live (commitCode k) vs mid)
+        (.live (.expire :: .endCall growName .void :: k) vs out) (releases q.items ++ [g.f.site.entry]) ∧
+      Committed g mid out s q ∧ Ready out s v ∧ PlanAt out q.plan (counted b q.items) := by
+  intro g
+  have look : mid.lookup Syntax.tmp.1.id = .ok (.loc g.f.site.loc) := by
+    simp only [Memory.lookup,f.frontier.scopes]
+    rfl
+  have exits : (indexed g (idx g)).exits = [(dtorName,.loc g.f.site.loc)] := rfl
+  have outside : ¬q.touches s (idx g) := by
+    intro hit
+    have lt := h.present hit
+    change (temp m s q n last).f.bs.size+9 < m.blocks.size at lt
+    rw [temp_size] at lt
+    omega
+  exact Publication.finish (k := .endCall growName .void :: k) (vs := vs) link (f.old h) f.tmp
+    f.plan f.legal f.frontier.shared (f.frontier.apart (ready h).enter) (f.context h)
+    f.frontier.scopes look (fun _ _ => ordinary _ _) room (index_owned rfl) exits
+    outside f.frontier.outside ⟨⟨rfl,rfl,rfl,rfl,rfl⟩,rfl,rfl,rfl⟩ f.slot.nz f.slot.present
+
+theorem Committed.expire (done : Committed g mid out s q) (empty : g.f.sc = {}) :
+    To p (.live (.expire :: k) vs out) (.live k vs (afterScope g out)) :=
+  by
+    let sc := LocalReference.named (indexed g (idx g)) Syntax.target.1.id s.loc
+    refine Framework.Retirement.expire (sc:=sc) done.scopes ?_
+    rw [show sc.owned = [idx g,g.f.site.root] from index_owned empty]
+    simp only [List.mem_cons,List.not_mem_nil,or_false]
+    rintro j (rfl|rfl)
+    · exact done.freed _ (.inr (.inl rfl))
+    · exact done.freed _ (.inr (.inr (by simp [Site.owns])))
+
+theorem Committed.keep (done : Committed g mid out s q)
+    (a : Frontier g mid v 0) (lt : j < g.f.bs.size) (free : ¬q.touches s j) :
+    out.blocks[j]? = mid.blocks[j]? := by
+  have low := a.lower
+  refine done.same _ (by change j < mid.blocks.size; omega) ?_
+  rintro (hit|eq|obj)
+  · exact free hit
+  · unfold idx at eq; omega
+  · exact Nat.not_le_of_lt lt obj.1
+
+theorem Committed.returning (done : Committed (temp m s q n last) mid out s q)
+    (a : Frontier (temp m s q n last) mid v 0) (h : Ready m s q) :
+    Returning m s n last (afterScope (temp m s q n last) out) :=
+  Rebuild.returning h.runtime rfl (fun _ lo hi =>
+    (done.keep a (by rw [temp_size]; exact hi) (fun hit => Nat.not_lt_of_ge lo (h.present hit))).trans
+      (a.older h lo hi))
+
+theorem Committed.holes_after (done : Committed g mid out s q) (a : Frontier g mid v 0)
+    (lo : g.f.bs.size ≤ j) (hi : j < out.blocks.size) (free : ¬v.dynamic j) :
+    out.blocks[j]? = some none := by
+  rcases Nat.lt_or_ge j mid.blocks.size with lt|ge
+  · by_cases owned : Publication.locals g.f.site (idx g) j
+    · exact done.freed j (.inr owned)
+    exact done.dead j (a.holes j lo lt (fun eq => owned (.inl eq.symm))
+      (fun hit => hit.elim (fun site => owned (.inr site)) free))
+  · exact done.holes j ge hi
+
+variable {p : Program} {m mid out : Memory} {s : Site} {q v : Mini.State}
+  {b : Budget} {n j : Nat} {last : Addr} {k : Code} {vs : Stack}
+
+theorem expire_exact (old : Ready m s q) (current : Ready out s v)
+    (shared : v.plan = q.plan)
+    (same : ∀ j, j < m.blocks.size → ¬q.touches s j → out.blocks[j]? = m.blocks[j]?)
+    (freed : ∀ j, q.dynamic j → out.blocks[j]? = some none) : Expired m out q.dynamic := by
+  intro j
+  constructor
+  · rintro ⟨live,dead⟩
+    have occupied : Occupied m j := live
+    have hit : q.touches s j :=
+      Classical.byContradiction (fun no => occupied.live ((same j occupied.lt no).symm.trans dead))
+    rcases hit with (obj|dyn)|plan
+    · exact ((current.vector.occupied obj).live dead).elim
+    · exact dyn
+    exact ((current.layout.plan.occupied (shared.symm ▸ plan)).live dead).elim
+  exact fun dyn => ⟨old.occupied (.inl (.inr dyn)),freed j dyn⟩
+
+theorem Committed.close (done : Committed (temp m s q n last) mid out s q)
+    (a : Frontier (temp m s q n last) mid v 0) (h : Ready m s q)
+    (next : Ready out s v) (budget : PlanAt out q.plan b) :
+    let final := Rebuild.close m (afterScope (temp m s q n last) out)
+    Completed m final s q v (17+7*v.size+2*q.size) ∧
+    Ready final s v ∧ PlanAt final q.plan b := by
+  intro final
+  have ret := done.returning a h
+  have shared : v.plan = q.plan := a.shared
+  have fresh (j : Nat) (dyn : v.dynamic j) : m.blocks.size+3 ≤ j := by
+    have low := a.fresh _ (.inr dyn)
+    rwa [temp_size] at low
+  have free (j : Nat) (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size+3) : ¬v.touches s j := by
+    rintro ((obj|dyn)|pl)
+    · exact Nat.not_lt_of_ge lo (h.present (.inl (.inl obj)))
+    · exact Nat.not_le_of_lt hi (fresh j dyn)
+    · exact Nat.not_lt_of_ge lo (h.present (.inr (shared ▸ pl)))
+  have current : Ready final s v :=
+    close_Ready (next.leaveBlock (m := frame m s n last) (runtime h.runtime)) h.runtime free
+  have charged : PlanAt final q.plan b :=
+    close_plan (budget.leaveBlock (m := frame m s n last) (runtime h.runtime)) h.runtime
+      (fun _ lo _ hit => Nat.not_lt_of_ge lo (h.present (.inr hit)))
+  have same (j : Nat) (lt : j < m.blocks.size) (no : ¬q.touches s j) :
+      final.blocks[j]? = m.blocks[j]? :=
+    (close_other (j := j) (.inl lt)).trans
+      ((done.keep a (by rw [temp_size]; omega) no).trans (a.original lt (fun pl => no (.inr pl))))
+  have gone (j : Nat) (dyn : q.dynamic j) : final.blocks[j]? = some none :=
+    ret.preserves (done.freed j (.inl dyn))
+  have size : final.blocks.size = out.blocks.size := close_size
+  refine ⟨⟨⟨rfl,?_,?_,same,?_⟩,fun j dyn => Nat.le_trans (by omega) (fresh j dyn),
+    expire_exact h current shared same gone,shared⟩,current,charged⟩
+  · have cost : out.blocks.size = mid.blocks.size+(2*q.size+4) := done.size
+    rw [size,cost,a.size,temp_size]
+    omega
+  · intro j dead
+    exact (same j (Array.getElem?_eq_some_iff.mp dead).choose
+      (fun hit => (h.occupied hit).live dead)).trans dead
+  · intro j lo hi no
+    rcases Nat.lt_or_ge j (m.blocks.size+3) with lt|ge
+    · exact ret.dead lo lt
+    rw [size] at hi
+    exact ret.preserves (done.holes_after a (by rw [temp_size]; exact ge) hi no)
+
+theorem commit (link : Header.Linked library p) (h : Ready m s q)
+    (f : Pending (temp m s q n last) mid v b q.size) (ordinary : Object.Ordinary k)
+    (room : mid.blocks.size+2*q.size+4 ≤ 2^31) :
+    ∃ out, Segment p (.live (commitCode k) vs mid) (.live k (.unit :: vs) out)
+        (releases q.items ++ [(temp m s q n last).f.site.entry]) ∧
+      Completed m out s q v (17+7*v.size+2*q.size) ∧ Ready out s v ∧
+      PlanAt out q.plan (counted b q.items) := by
+  obtain ⟨out,run,done,next,plan⟩ := publish (vs := vs) link h f ordinary room
+  have ret := done.returning f.frontier h
+  have tail := (done.expire (p := p) (vs := vs) rfl).trans (ret.normal (k := k))
+  exact ⟨_,by simpa using run.trans tail,done.close f.frontier h next plan⟩
+
+end Theseus.Applications.Rebuild

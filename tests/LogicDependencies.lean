@@ -1,3 +1,5 @@
+import Theseus.Applications.Growth.Body
+import Theseus.Applications.GrowthLink
 import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
@@ -1125,6 +1127,56 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  -- Grow is copy_and_grow. Growth constructs the separate temporary
+  -- used by that method. Only the former is being replaced.
+  let priorGrowth := header.moduleNames.toList.filter fun mod =>
+    let name := mod.toString
+    (name.startsWith "Theseus.Library.Mini.Grow" && !name.startsWith "Theseus.Library.Mini.Growth" &&
+      ![`Theseus.Library.Mini.GrowModel,`Theseus.Library.Mini.GrowInput,`Theseus.Library.Mini.GrowAPI].contains mod) ||
+    (name.startsWith "Theseus.Library.Mini.Copy" &&
+      ![`Theseus.Library.Mini.CopyBudget,`Theseus.Library.Mini.CopyCredits].contains mod) ||
+    name.startsWith "Theseus.Library.Mini.Commit" ||
+    name.startsWith "Theseus.Library.Mini.Client" || name.startsWith "Theseus.Library.Mini.History" ||
+    [`Theseus.Library.Mini.Implementation,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Results,
+     `Theseus.Library.Mini.Witness].contains mod
+  let growthModules := header.moduleNames.toList.filter ((`Theseus.Applications.Growth).isPrefixOf ·)
+  importBarrier growthModules priorGrowth
+  let mut growthAux := []
+  let mut growthDecls : Std.HashMap Name ConstantInfo := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if growthModules.contains mod then
+      for c in data.constants do
+        growthAux := c.name :: growthAux
+        growthDecls := growthDecls.insert c.name c
+    if mod == `Theseus.Library.Comparison then
+      for c in data.constants do growthDecls := growthDecls.insert c.name c
+  let mut excludeGrowth := isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if priorGrowth.contains mod then
+      for c in data.constants do
+        -- Equation lemmas of shared definitions can be emitted independently
+        -- in both branches. Require identical declarations on both sides.
+        if [`Theseus.comparison.match_1.congr_eq_2,`Theseus.binaryValue.match_1.congr_eq_3,
+            `Theseus.Library.Mini.Source.receiver.eq_1,`Theseus.Library.Mini.Grow.desired.eq_1,
+            `Theseus.Library.Mini.Grow.post.eq_1].contains c.name then
+          if let some again := growthDecls[c.name]? then
+            if c.type == again.type && c.value? (allowOpaque := true) == again.value? (allowOpaque := true) then
+              continue
+        excludeGrowth := excludeGrowth.insert c.name
+  audit "Copy growth including private helpers" growthAux localRules [] excludeGrowth
+  audit "Open copy growth" [``Applications.Rebuild.implementation] localRules
+    [``Library.Mini.library,``Header.Linked,``Framework.Definition.link,``Applications.Rebuild.Syntax.find,
+     ``Library.Mini.Grow.Spec,``Library.Mini.Growth.success,``Library.Mini.Growth.failure,
+     ``Library.Mini.Append.success,``Library.Mini.Append.failed,``Library.Mini.Append.denied,
+     ``Library.Mini.destroy,``Library.Mini.Transfer.assign,``Step,``Indexed.Rule.lift,
+     ``Framework.While.prove,``Framework.Branch.select,``Framework.Branch.braced,``Framework.Branch.discard,
+     ``Framework.Retirement.normal,``Framework.Retirement.raised,``Framework.Retirement.expire,
+     ``Framework.settle,``Applications.Rebuild.Scan.loop,``Applications.Rebuild.refund,
+     ``Applications.Rebuild.publish_storage] excludeGrowth
+  importBarrier [`Theseus.Applications.GrowthLink] (priorGrowth.erase `Theseus.Library.Mini.Program)
+  audit "Linked copy growth" [``Applications.Rebuild.measuredGrowth]
+    (``Library.Mini.Grow.implementation :: localRules)
+    [``Library.Mini.program,``Library.Mini.linked,``Applications.Rebuild.implementation,``Library.Mini.Grow.Spec] isolated
   audit "Replacement at a call" [``Library.Unique.Reset.fresh]
     (localRules ++ [``Library.Unique.library,``Library.Unique.concrete])
     [``Indexed.Invocation.unary_change,``Arguments.call2_after,``Library.Dynamic.new_scalar,

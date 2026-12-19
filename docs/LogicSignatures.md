@@ -240,6 +240,893 @@ Theseus.Applications.Nodes.empty {p : Program} (linked : Header.Linked Library.I
   Applications.Nodes.Offers p Library.IntList.Action.empty
 ```
 
+## Copy growth, exceptional rollback and commit
+
+```lean
+Theseus.Applications.Rebuild.temp_size {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {q : Library.Mini.State} : (Applications.Rebuild.temp m s q n last).f.bs.size = m.blocks.size + 3
+
+Theseus.Applications.Rebuild.table_index {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {q : Library.Mini.State} : (Applications.Rebuild.temp m s q n last).table = m.blocks.size + 11
+
+Theseus.Applications.Rebuild.no_table {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {b : Library.Mini.Budget} {q : Library.Mini.State} {p : Program} {k : Code} {vs stack : Stack} {i : Info}
+  {order : List Nat} (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (budget : Library.Mini.PlanAt m q.plan b) (zero : b.allocations = 0)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num ↑n, Value.ptr last], vs)) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false) (room : m.blocks.size + 12 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Mini.growName order :: k) stack m)
+    (State.live (Instr.propagate (Library.Catch.object (m.blocks.size + 11)) :: k) vs
+      (Applications.Rebuild.refused m s q n last))
+
+Theseus.Applications.Rebuild.refused_post {m : Memory} {s : Library.Mini.Site} {b : Library.Mini.Budget}
+  {q : Library.Mini.State} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (n : Nat)
+  (last : Addr) :
+  have out := Applications.Rebuild.refused m s q n last;
+  out.scopes = m.scopes ∧
+    out.blocks.size = m.blocks.size + 12 ∧
+      out.blocks[m.blocks.size + 11]? = some (some (Library.Dynamic.Rollback.errorBlock 71)) ∧
+        (∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 11 → out.blocks[j]? = some none) ∧
+          (∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) ∧
+            Library.Mini.Ready out s q ∧ Library.Mini.PlanAt out q.plan b
+
+Theseus.Applications.Rebuild.copy_prefix {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {b : Library.Mini.Budget} {q : Library.Mini.State} {p : Program} {k : Code} {vs stack : Stack} {i : Info}
+  {order : List Nat} (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (budget : Library.Mini.PlanAt m q.plan b) (legal : b.Legal) (ok : b.allocations ≠ 0) (pos : 0 < n)
+  (le : n ≤ Library.Mini.limit) (space : q.size ≤ n)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num ↑n, Value.ptr last], vs)) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 7 * q.size + 14 ≤ 2 ^ 31) :
+  have g := Applications.Rebuild.temp m s q n last;
+  Applications.Rebuild.Scan.Run p (State.live (Instr.invoke i Library.Mini.growName order :: k) stack m)
+    (Applications.Rebuild.prepared g b) s q g.f.site g.state (g.f.bs.size + 9) (b.spend Library.Mini.Charge.allocation)
+    (Applications.Rebuild.tail k) vs
+
+Theseus.Applications.Rebuild.prepare_retired {g : Library.Mini.Growth} {j : Nat} {b : Library.Mini.Budget}
+  (h : Library.Mini.PlanAt g.f.before g.r b) (lo : g.f.bs.size + 5 ≤ j) (hi : j < g.table) :
+  (Applications.Rebuild.prepared g b).blocks[j]? = some none
+
+Theseus.Applications.Rebuild.Frontier.of_progress {m : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {g : Library.Mini.Growth} {a d : Nat} {b c : Library.Mini.Budget} (h : Library.Mini.PlanAt g.f.before g.r b)
+  (pos : 0 < g.cap)
+  (step :
+    Applications.Rebuild.Scan.Progress (Applications.Rebuild.prepared g b) m s q g.f.site g.state v
+      (Applications.Rebuild.idx g) c a d)
+  (shared : q.plan = g.r) : Applications.Rebuild.Frontier g m v d
+
+Theseus.Applications.Rebuild.Frontier.apart {m : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {g : Library.Mini.Growth} {d : Nat} (a : Applications.Rebuild.Frontier g m v d)
+  (h : Library.Mini.Ready g.f.before s q) (j : Nat) : q.owns s j → ¬v.owns g.f.site j
+
+Theseus.Applications.Rebuild.Frontier.away {m : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth} {j d : Nat}
+  (a : Applications.Rebuild.Frontier g m v d) (lt : j < g.f.bs.size) (no : ¬g.r.owns j) : ¬v.touches g.f.site j
+
+Theseus.Applications.Rebuild.Frontier.older {m out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {j d n : Nat} {last : Addr} (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) out v d)
+  (h : Library.Mini.Ready m s q) (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size + 3) :
+  out.blocks[j]? = (Applications.Rebuild.frame m s n last).blocks[j]?
+
+Theseus.Applications.Rebuild.Frontier.original {m out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {j d n : Nat} {last : Addr} (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) out v d)
+  (lt : j < m.blocks.size) (no : ¬q.plan.owns j) : out.blocks[j]? = m.blocks[j]?
+
+Theseus.Applications.Rebuild.Frontier.pointer {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n : Nat} {last : Addr} (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v 0)
+  (h : Library.Mini.Ready m s q) (rt : mid.constantFloor = none) :
+  Logic.Indexed.Slot mid { block := m.blocks.size + 2 } (Library.Method.param Library.Mini.ptrTy (Value.ptr last)) 0
+    Library.Mini.ptrTy Phase.live (Value.ptr last)
+
+Theseus.Applications.Rebuild.Frontier.pointer_name {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n : Nat} {last : Addr} (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v 0) :
+  mid.lookup Applications.Rebuild.Syntax.tailArg.id = Except.ok (Value.loc { block := m.blocks.size + 2 })
+
+Theseus.Applications.Rebuild.Frontier.test {p : Program} {m mid : Memory} {s : Library.Mini.Site}
+  {q v : Library.Mini.State} {n j : Nat} {k : Code} {vs : Stack}
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n { block := j }) mid v 0)
+  (h : Library.Mini.Ready m s q) (guarded : m.blocks[0]? = some none) (rt : mid.constantFloor = none) :
+  Logic.To p (State.live (Applications.Rebuild.tail k) vs mid)
+    (State.live
+      (Instr.exec (if (j != 0) = true then Stmt.block [Stmt.eval Applications.Rebuild.Syntax.extra] else Stmt.skip) ::
+        Applications.Rebuild.commitCode k)
+      vs mid)
+
+Theseus.Applications.Rebuild.Frontier.skip {p : Program} {m mid : Memory} {s : Library.Mini.Site}
+  {q v : Library.Mini.State} {n : Nat} {k : Code} {vs : Stack}
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n Addr.null) mid v 0)
+  (h : Library.Mini.Ready m s q) (guarded : m.blocks[0]? = some none) (rt : mid.constantFloor = none) :
+  Logic.To p (State.live (Applications.Rebuild.tail k) vs mid) (State.live (Applications.Rebuild.commitCode k) vs mid)
+
+Theseus.Applications.Rebuild.Frontier.entry {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n : Nat} {x : Library.Mini.Item}
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n x.loc) mid v 0) (h : Library.Mini.Ready m s q)
+  (input : Library.Mini.Append.Input Library.Mini.Tracked.Members m s q x) (rt : mid.constantFloor = none) :
+  Library.Mini.Tracked.Members mid.enter v.plan x ∧ Logic.Fits x.value ∧ ∀ (j : Nat), x.owns j → ¬v.plan.owns j
+
+Theseus.Applications.Rebuild.Frontier.call {p : Program} {m mid : Memory} {s : Library.Mini.Site}
+  {q v : Library.Mini.State} {n : Nat} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {x : Library.Mini.Item}
+  {stop : State} (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n x.loc) mid v 0)
+  (h : Library.Mini.Ready m s q)
+  (f :
+    Applications.Rebuild.Scan.Frame mid s q (Applications.Rebuild.temp m s q n x.loc).f.site v
+      (Applications.Rebuild.idx (Applications.Rebuild.temp m s q n x.loc)) b)
+  (guarded : m.blocks[0]? = some none) (source : Library.Mini.Tracked.Members mid.enter v.plan x)
+  (ne : Applications.Rebuild.lastInvoke mid (Applications.Rebuild.temp m s q n x.loc).f.site x k vs ≠ stop)
+  (run :
+    Logic.To p (Applications.Rebuild.lastInvoke mid (Applications.Rebuild.temp m s q n x.loc).f.site x k vs) stop) :
+  Logic.To p (State.live (Applications.Rebuild.tail k) vs mid) stop
+
+Theseus.Applications.Rebuild.Frontier.refused {mid out : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth}
+  {d : Nat} (a : Applications.Rebuild.Frontier g mid v 0) (step : Logic.Indexed.Changes mid out d v.plan.owns) :
+  Applications.Rebuild.Frontier g out v d
+
+Theseus.Applications.Rebuild.last_failed {p : Program} {m mid : Memory} {s : Library.Mini.Site}
+  {q v : Library.Mini.State} {n d : Nat} {b c paid : Library.Mini.Budget} {k : Code} {vs : Stack}
+  {x : Library.Mini.Item} {code : Int} {start : State} (link : Header.Linked Library.Mini.library p)
+  (h : Library.Mini.Ready m s q) (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n x.loc) mid v 0)
+  (f :
+    Applications.Rebuild.Scan.Frame mid s q (Applications.Rebuild.temp m s q n x.loc).f.site v
+      (Applications.Rebuild.idx (Applications.Rebuild.temp m s q n x.loc)) paid)
+  (guarded : m.blocks[0]? = some none) (input : Library.Mini.Append.Input Library.Mini.Tracked.Members m s q x)
+  (steps : Library.Mini.Copy.Passed (b.spend Library.Mini.Charge.allocation) v.size paid)
+  (stop : Library.Mini.Copy.Refused paid d code c) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31)
+  (toLast : Logic.To p start (State.live (Applications.Rebuild.tail k) vs mid)) :
+  Applications.Rebuild.Failure p start m s q b k vs (q.size + 1)
+
+Theseus.Applications.Rebuild.Frontier.pushed {mid out : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth}
+  {x : Library.Mini.Item} (a : Applications.Rebuild.Frontier g mid v 0)
+  (step : Library.Added mid out 7 (v.touches g.f.site) (Library.Mini.Append.nextItem mid x).owns) :
+  Applications.Rebuild.Frontier g out (v.push (Library.Mini.Append.nextItem mid x)) 0
+
+Theseus.Applications.Rebuild.last_success {p : Program} {m mid : Memory} {s : Library.Mini.Site}
+  {q v : Library.Mini.State} {n : Nat} {paid : Library.Mini.Budget} {k : Code} {vs : Stack} {x : Library.Mini.Item}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n x.loc) mid v 0)
+  (f :
+    Applications.Rebuild.Scan.Frame mid s q (Applications.Rebuild.temp m s q n x.loc).f.site v
+      (Applications.Rebuild.idx (Applications.Rebuild.temp m s q n x.loc)) paid)
+  (guarded : m.blocks[0]? = some none) (input : Library.Mini.Append.Input Library.Mini.Tracked.Members m s q x)
+  (ok : paid.allocations ≠ 0) (available : paid.copies ≠ 0) (eq : v.size = q.size) (space : q.size + 1 ≤ n)
+  (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.To p (State.live (Applications.Rebuild.tail k) vs mid)
+        (State.live (Applications.Rebuild.commitCode k) vs out) ∧
+      Applications.Rebuild.Pending (Applications.Rebuild.temp m s q n x.loc) out
+        (v.push (Library.Mini.Append.nextItem mid x)) (Library.Mini.Append.nextBudget paid) q.size
+
+Theseus.Applications.Rebuild.finish_prefix {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {p : Program}
+  {k : Code} {vs : Stack} {n : Nat} {last : Option Library.Mini.Item} {b : Library.Mini.Budget} {start : State}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (prefix' : Applications.Rebuild.Prefix p start m s q n (Library.Mini.Grow.arg last) b k vs)
+  (guarded : m.blocks[0]? = some none) (input : Library.Mini.Grow.Input Library.Mini.Tracked.Members m s q last)
+  (space : Library.Mini.Grow.count q last ≤ n) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31) :
+  Applications.Rebuild.Filled p start m s q n last b k vs ∨
+    Applications.Rebuild.Failure p start m s q b k vs (Library.Mini.Grow.count q last)
+
+Theseus.Applications.Rebuild.fill {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {p : Program} {k : Code}
+  {vs stack : Stack} {i : Info} {order : List Nat} {n : Nat} {last : Option Library.Mini.Item} {b : Library.Mini.Budget}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b)
+  (legal : b.Legal) (ok : b.allocations ≠ 0) (guarded : m.blocks[0]? = some none)
+  (input : Library.Mini.Grow.Input Library.Mini.Tracked.Members m s q last) (pos : 0 < n) (le : n ≤ Library.Mini.limit)
+  (space : Library.Mini.Grow.count q last ≤ n)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num ↑n, Value.ptr (Library.Mini.Grow.arg last)], vs))
+  (ordinary : Logic.Object.Ordinary k) (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31) :
+  have initial := State.live (Instr.invoke i Library.Mini.growName order :: k) stack m;
+  Applications.Rebuild.Filled p initial m s q n last b k vs ∨
+    Applications.Rebuild.Failure p initial m s q b k vs (Library.Mini.Grow.count q last)
+
+Theseus.Applications.Rebuild.implementation {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.Grow.Spec p Library.Mini.concrete Library.Mini.concretePlan Library.Mini.Tracked.Members
+
+Theseus.Applications.Rebuild.index_owned {g : Library.Mini.Growth} (empty : g.f.sc = { }) :
+  (Applications.Rebuild.indexed g (Applications.Rebuild.idx g)).owned = [Applications.Rebuild.idx g, g.f.site.root]
+
+Theseus.Applications.Rebuild.Pending.old {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b : Library.Mini.Budget} {n : Nat} {last : Addr} (h : Library.Mini.Ready m s q)
+  (f : Applications.Rebuild.Pending (Applications.Rebuild.temp m s q n last) mid v b q.size) :
+  Library.Mini.Ready mid s q
+
+Theseus.Applications.Rebuild.Pending.context {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b : Library.Mini.Budget} {n : Nat} {last : Addr} (h : Library.Mini.Ready m s q)
+  (f : Applications.Rebuild.Pending (Applications.Rebuild.temp m s q n last) mid v b q.size) :
+  Library.Mini.Context mid s q
+
+Theseus.Applications.Rebuild.publish {p : Program} {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b : Library.Mini.Budget} {n : Nat} {last : Addr} {k : Code} {vs : Stack}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (f : Applications.Rebuild.Pending (Applications.Rebuild.temp m s q n last) mid v b q.size)
+  (ordinary : Logic.Object.Ordinary k) (room : mid.blocks.size + 2 * q.size + 4 ≤ 2 ^ 31) :
+  have g := Applications.Rebuild.temp m s q n last;
+  ∃ out,
+    Logic.Segment p (State.live (Applications.Rebuild.commitCode k) vs mid)
+        (State.live (Instr.expire :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
+        (Library.Mini.releases q.items ++ [g.f.site.entry]) ∧
+      Applications.Rebuild.Committed g mid out s q ∧
+        Library.Mini.Ready out s v ∧ Library.Mini.PlanAt out q.plan (Library.Mini.counted b q.items)
+
+Theseus.Applications.Rebuild.Committed.expire {p : Program} {mid out : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {k : Code} {vs : Stack} {g : Library.Mini.Growth}
+  (done : Applications.Rebuild.Committed g mid out s q) (empty : g.f.sc = { }) :
+  Logic.To p (State.live (Instr.expire :: k) vs out) (State.live k vs (Applications.Rebuild.afterScope g out))
+
+Theseus.Applications.Rebuild.Committed.keep {mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {j : Nat} {g : Library.Mini.Growth} (done : Applications.Rebuild.Committed g mid out s q)
+  (a : Applications.Rebuild.Frontier g mid v 0) (lt : j < g.f.bs.size) (free : ¬q.touches s j) :
+  out.blocks[j]? = mid.blocks[j]?
+
+Theseus.Applications.Rebuild.Committed.returning {m mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n : Nat} {last : Addr} (done : Applications.Rebuild.Committed (Applications.Rebuild.temp m s q n last) mid out s q)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v 0) (h : Library.Mini.Ready m s q) :
+  Applications.Rebuild.Returning m s n last
+    (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out)
+
+Theseus.Applications.Rebuild.Committed.holes_after {mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {j : Nat} {g : Library.Mini.Growth} (done : Applications.Rebuild.Committed g mid out s q)
+  (a : Applications.Rebuild.Frontier g mid v 0) (lo : g.f.bs.size ≤ j) (hi : j < out.blocks.size)
+  (free : ¬v.dynamic j) : out.blocks[j]? = some none
+
+Theseus.Applications.Rebuild.expire_exact {m out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  (old : Library.Mini.Ready m s q) (current : Library.Mini.Ready out s v) (shared : v.plan = q.plan)
+  (same : ∀ (j : Nat), j < m.blocks.size → ¬q.touches s j → out.blocks[j]? = m.blocks[j]?)
+  (freed : ∀ (j : Nat), q.dynamic j → out.blocks[j]? = some none) : Library.Mini.Expired m out q.dynamic
+
+Theseus.Applications.Rebuild.Committed.close {m mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b : Library.Mini.Budget} {n : Nat} {last : Addr}
+  (done : Applications.Rebuild.Committed (Applications.Rebuild.temp m s q n last) mid out s q)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v 0) (h : Library.Mini.Ready m s q)
+  (next : Library.Mini.Ready out s v) (budget : Library.Mini.PlanAt out q.plan b) :
+  have final :=
+    Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
+  Library.Mini.Grow.Completed m final s q v (17 + 7 * v.size + 2 * q.size) ∧
+    Library.Mini.Ready final s v ∧ Library.Mini.PlanAt final q.plan b
+
+Theseus.Applications.Rebuild.commit {p : Program} {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b : Library.Mini.Budget} {n : Nat} {last : Addr} {k : Code} {vs : Stack}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (f : Applications.Rebuild.Pending (Applications.Rebuild.temp m s q n last) mid v b q.size)
+  (ordinary : Logic.Object.Ordinary k) (room : mid.blocks.size + 2 * q.size + 4 ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.Segment p (State.live (Applications.Rebuild.commitCode k) vs mid) (State.live k (Value.unit :: vs) out)
+        (Library.Mini.releases q.items ++ [(Applications.Rebuild.temp m s q n last).f.site.entry]) ∧
+      Library.Mini.Grow.Completed m out s q v (17 + 7 * v.size + 2 * q.size) ∧
+        Library.Mini.Ready out s v ∧ Library.Mini.PlanAt out q.plan (Library.Mini.counted b q.items)
+
+Theseus.Applications.Rebuild.Scan.Frame.context {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) : Library.Mini.Context m s q
+
+Theseus.Applications.Rebuild.Scan.paid_snoc {n : Nat} {b c : Library.Mini.Budget} (h : Library.Mini.Copy.Passed b n c)
+  (a : c.allocations ≠ 0) (x : c.copies ≠ 0) : Library.Mini.Copy.Passed b (n + 1) (Library.Mini.Append.nextBudget c)
+
+Theseus.Applications.Rebuild.Scan.Frame.original_free {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) {r : Nat} (own : q.owns s r) :
+  ¬Applications.Rebuild.Scan.writes t u j r
+
+Theseus.Applications.Rebuild.Scan.Frame.advance {m out : Memory} {s t : Library.Mini.Site} {q u v : Library.Mini.State}
+  {n j d : Nat} {b c : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (eff : Library.Added m out (7 * n + d) (Applications.Rebuild.Scan.writes t u j) (Library.Mini.inside v.items))
+  (start : List.take u.size v.items = u.items) (size : v.size = u.size + n) (table : v.table = u.table)
+  (cap : v.cap = u.cap)
+  (fresh : ∀ (r : Nat), Library.Mini.inside v.items r → Library.Mini.inside u.items r ∨ m.blocks.size ≤ r)
+  (tmp : Library.Mini.Ready out t v) (plan : Library.Mini.PlanAt out q.plan c) (legal : c.Legal)
+  (shared : v.plan = q.plan) (bound : v.size ≤ q.size) (values : v.contents = List.take v.size q.contents)
+  (slot :
+    Logic.Indexed.Slot out { block := j } (Applications.Rebuild.Scan.index v.size) 0 Ty.int Phase.live
+      (Value.num ↑v.size)) :
+  Applications.Rebuild.Scan.Progress m out s q t u v j c n d
+
+Theseus.Applications.Rebuild.Scan.Frame.initial {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) :
+  Applications.Rebuild.Scan.Progress m m s q t u u j b 0 0
+
+Theseus.Applications.Rebuild.Scan.Progress.prepend {m mid out : Memory} {s t : Library.Mini.Site}
+  {q u v w : Library.Mini.State} {n j d : Nat} {b c : Library.Mini.Budget}
+  (f : Applications.Rebuild.Scan.Frame m s q t u j b) (a : Applications.Rebuild.Scan.Progress m mid s q t u v j c 1 0)
+  {final : Library.Mini.Budget} (z : Applications.Rebuild.Scan.Progress mid out s q t v w j final n d) :
+  Applications.Rebuild.Scan.Progress m out s q t u w j final (n + 1) d
+
+Theseus.Applications.Rebuild.Scan.Frame.test {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) :
+  Logic.Eval p Applications.Rebuild.Syntax.condition m (boolean (decide (0 < q.size - u.size))) m
+
+Theseus.Applications.Rebuild.Scan.Frame.entry {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} {x : Library.Mini.Item} (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (borrow : q.Borrow u.size x) :
+  Library.Mini.Tracked.Members m.enter u.plan x ∧ Logic.Fits x.value ∧ ∀ (r : Nat), x.owns r → ¬u.plan.owns r
+
+Theseus.Applications.Rebuild.Scan.Frame.entered {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) :
+  Library.Mini.PlanAt m.enter u.plan b
+
+Theseus.Applications.Rebuild.Scan.call {p : Program} {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} {x : Library.Mini.Item} {k : Code} {vs : Stack} {stop : State}
+  (f : Applications.Rebuild.Scan.Frame m s q t u j b) (borrow : q.Borrow u.size x)
+  (ne : Applications.Rebuild.Scan.invoke m t x k vs ≠ stop)
+  (run : Logic.To p (Applications.Rebuild.Scan.invoke m t x k vs) stop) :
+  Logic.To p (State.live (Instr.exec Applications.Rebuild.Syntax.body :: Applications.Rebuild.Scan.again :: k) vs m)
+    stop
+
+Theseus.Applications.Rebuild.Scan.Frame.disjoint {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} (f : Applications.Rebuild.Scan.Frame m s q t u j b) : ¬u.touches t j
+
+Theseus.Applications.Rebuild.Scan.Frame.more {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State} {j : Nat}
+  {b : Library.Mini.Budget} {x : Library.Mini.Item} (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (borrow : q.Borrow u.size x) : u.size < u.cap
+
+Theseus.Applications.Rebuild.Scan.refusal_legal {d : Nat} {b c : Library.Mini.Budget} {code : Int}
+  (h : Library.Mini.Copy.Refused b d code c) (ok : b.Legal) : c.Legal
+
+Theseus.Applications.Rebuild.Scan.refusal {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j d : Nat} {b c : Library.Mini.Budget} {x : Library.Mini.Item} {k : Code} {vs : Stack}
+  {code : Int} (f : Applications.Rebuild.Scan.Frame m s q t u j b) (borrow : q.Borrow u.size x)
+  (stop : Library.Mini.Copy.Refused b d code c)
+  (run :
+    Library.Mini.Append.unwind p (Applications.Rebuild.Scan.invoke m t x k vs) m.enter t u c d code
+      (Applications.Rebuild.Scan.tail k) vs) :
+  Applications.Rebuild.Scan.Run p
+    (State.live (Instr.exec Applications.Rebuild.Syntax.body :: Applications.Rebuild.Scan.again :: k) vs m) m s q t u j
+    b k vs
+
+Theseus.Applications.Rebuild.Scan.stop {p : Program} {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j d : Nat} {b c : Library.Mini.Budget} {x : Library.Mini.Item} {k : Code} {vs : Stack} {code : Int}
+  (link : Header.Linked Library.Mini.library p) (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (borrow : q.Borrow u.size x) (halt : Library.Mini.Copy.Refused b d code c) (phase : Logic.Object.Ordinary k)
+  (safe : ∀ (i : Nat), escapesCleanup (Library.Catch.object i) k = false) (room : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Applications.Rebuild.Scan.Run p
+    (State.live (Instr.exec Applications.Rebuild.Syntax.body :: Applications.Rebuild.Scan.again :: k) vs m) m s q t u j
+    b k vs
+
+Theseus.Applications.Rebuild.Scan.increment {p : Program} {mid : Memory} {u : Library.Mini.State} {j : Nat}
+  (slot :
+    Logic.Indexed.Slot mid { block := j } (Applications.Rebuild.Scan.index u.size) 0 Ty.int Phase.live
+      (Value.num ↑u.size))
+  (name : mid.lookup Applications.Rebuild.Syntax.idx.fst.id = Except.ok (Value.loc { block := j }))
+  (room : u.size < Library.Mini.limit) :
+  Logic.Exec p Applications.Rebuild.Syntax.bump mid (Applications.Rebuild.Scan.next mid j u.size)
+
+Theseus.Applications.Rebuild.Scan.inc {p : Program} {m mid : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} {x : Library.Mini.Item}
+  (f : Applications.Rebuild.Scan.Frame m s q t u j b) (borrow : q.Borrow u.size x)
+  (change : Library.Added m.enter mid 7 (u.touches t) (Library.Mini.Append.nextItem m x).owns)
+  (ready : Library.Mini.Ready mid t (u.push (Library.Mini.Append.nextItem m x)))
+  (paid : Library.Mini.PlanAt mid u.plan (Library.Mini.Append.nextBudget b)) :
+  have out := Applications.Rebuild.Scan.next mid j u.size;
+  (Logic.Indexed.Changes mid out 0 fun x => j = x) ∧
+    Logic.Indexed.Slot out { block := j } (Applications.Rebuild.Scan.index (u.size + 1)) 0 Ty.int Phase.live
+        (Value.num ↑(u.size + 1)) ∧
+      Library.Mini.Ready out t (u.push (Library.Mini.Append.nextItem m x)) ∧
+        Library.Mini.PlanAt out q.plan (Library.Mini.Append.nextBudget b) ∧
+          Logic.Exec p Applications.Rebuild.Syntax.bump mid out
+
+Theseus.Applications.Rebuild.Scan.leave {p : Program} {m mid : Memory} {k : Code} {vs : Stack}
+  (scopes : mid.scopes = m.enter.scopes) :
+  Logic.To p (State.live (Instr.leave :: Applications.Rebuild.Scan.again :: k) vs mid)
+    (State.live (Applications.Rebuild.Scan.test ++ k) vs { blocks := mid.blocks, scopes := m.scopes })
+
+Theseus.Applications.Rebuild.Scan.extend {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State} {j : Nat}
+  {b : Library.Mini.Budget} {x : Library.Mini.Item} (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (borrow : q.Borrow u.size x) :
+  (u.push (Library.Mini.Append.nextItem m x)).contents =
+    List.take (u.push (Library.Mini.Append.nextItem m x)).size q.contents
+
+Theseus.Applications.Rebuild.Scan.step {p : Program} {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} {x : Library.Mini.Item} {k : Code} {vs : Stack}
+  (link : Header.Linked Library.Mini.library p) (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (borrow : q.Borrow u.size x) (ok : b.allocations ≠ 0) (available : b.copies ≠ 0) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 7 ≤ 2 ^ 31) :
+  ∃ out,
+    Applications.Rebuild.Scan.Progress m out s q t u (u.push (Library.Mini.Append.nextItem m x)) j
+        (Library.Mini.Append.nextBudget b) 1 0 ∧
+      Logic.To p (State.live (Instr.exec Applications.Rebuild.Syntax.body :: Applications.Rebuild.Scan.again :: k) vs m)
+        (State.live (Applications.Rebuild.Scan.test ++ k) vs out)
+
+Theseus.Applications.Rebuild.Scan.Run.lead {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {start nextState : State}
+  (run : Applications.Rebuild.Scan.Run p nextState m s q t u j b k vs) (entry : Logic.To p start nextState) :
+  Applications.Rebuild.Scan.Run p start m s q t u j b k vs
+
+Theseus.Applications.Rebuild.Scan.Run.cons {p : Program} {m mid : Memory} {s t : Library.Mini.Site}
+  {q u v : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {start nextState : State}
+  (run : Applications.Rebuild.Scan.Run p nextState mid s q t v j (Library.Mini.Append.nextBudget b) k vs)
+  (f : Applications.Rebuild.Scan.Frame m s q t u j b) (ok : b.allocations ≠ 0) (available : b.copies ≠ 0)
+  (change : Applications.Rebuild.Scan.Progress m mid s q t u v j (Library.Mini.Append.nextBudget b) 1 0)
+  (entry : Logic.To p start nextState) : Applications.Rebuild.Scan.Run p start m s q t u j b k vs
+
+Theseus.Applications.Rebuild.Scan.loop {p : Program} {m : Memory} {s t : Library.Mini.Site} {q u : Library.Mini.State}
+  {j : Nat} {b : Library.Mini.Budget} {k : Code} {vs : Stack} (link : Header.Linked Library.Mini.library p)
+  (f : Applications.Rebuild.Scan.Frame m s q t u j b) (phase : Logic.Object.Ordinary k)
+  (safe : ∀ (i : Nat), escapesCleanup (Library.Catch.object i) k = false)
+  (room : m.blocks.size + 7 * (q.size - u.size) + 1 ≤ 2 ^ 31) :
+  Applications.Rebuild.Scan.Run p (State.live (Instr.exec Applications.Rebuild.Syntax.loop :: k) vs m) m s q t u j b k
+    vs
+
+Theseus.Applications.Rebuild.size {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr} :
+  (Applications.Rebuild.frame m s n last).blocks.size = m.blocks.size + 3
+
+Theseus.Applications.Rebuild.prior {m : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
+  (lt : j < m.blocks.size) : (Applications.Rebuild.frame m s n last).blocks[j]? = m.blocks[j]?
+
+Theseus.Applications.Rebuild.runtime {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (h : m.constantFloor = none) : (Applications.Rebuild.frame m s n last).constantFloor = none
+
+Theseus.Applications.Rebuild.ready {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr} {q : Library.Mini.State}
+  (h : Library.Mini.Ready m s q) : Library.Mini.Ready (Applications.Rebuild.frame m s n last) s q
+
+Theseus.Applications.Rebuild.plan {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr} {b : Library.Mini.Budget}
+  {r : Library.Mini.Plan} (h : Library.Mini.PlanAt m r b) :
+  Library.Mini.PlanAt (Applications.Rebuild.frame m s n last) r b
+
+Theseus.Applications.Rebuild.self {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr} :
+  (Applications.Rebuild.frame m s n last).blocks[m.blocks.size]? =
+    some (some (Library.Method.self Library.Mini.cls s.loc))
+
+Theseus.Applications.Rebuild.receiver {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {q : Library.Mini.State} (h : Library.Mini.Ready m s q) :
+  Library.Mini.Context (Applications.Rebuild.frame m s n last) s q
+
+Theseus.Applications.Rebuild.capacity {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (rt : m.constantFloor = none) :
+  Logic.Indexed.Slot (Applications.Rebuild.frame m s n last) { block := m.blocks.size + 1 }
+    (Library.Method.param Ty.int (Value.num ↑n)) 0 Ty.int Phase.live (Value.num ↑n)
+
+Theseus.Applications.Rebuild.pointer {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (rt : m.constantFloor = none) :
+  Logic.Indexed.Slot (Applications.Rebuild.frame m s n last) { block := m.blocks.size + 2 }
+    (Library.Method.param Library.Mini.ptrTy (Value.ptr last)) 0 Library.Mini.ptrTy Phase.live (Value.ptr last)
+
+Theseus.Applications.Rebuild.enterFunction_eq {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {q : Library.Mini.State} {p : Program} {k : Code} {vs : Stack} (link : Header.Linked Library.Mini.library p)
+  (h : Library.Mini.Ready m s q) (room : m.blocks.size + 3 ≤ 2 ^ 31) :
+  enterFunction p Library.Mini.growName [Value.ptr s.loc, Value.num ↑n, Value.ptr last] k vs m =
+    Except.ok
+      (State.live (Instr.exec Applications.Rebuild.Syntax.fn.body :: Instr.endCall Library.Mini.growName Ty.void :: k)
+        vs (Applications.Rebuild.frame m s n last))
+
+Theseus.Applications.Rebuild.enter {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr} {q : Library.Mini.State}
+  {p : Program} {k : Code} {vs stack : Stack} {order : List Nat} {i : Info}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num ↑n, Value.ptr last], vs)) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 3 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Mini.growName order :: k) stack m)
+    (State.live
+      (List.map Instr.exec Applications.Rebuild.Syntax.statements ++
+        Instr.leave :: Instr.endCall Library.Mini.growName Ty.void :: k)
+      vs (Applications.Rebuild.frame m s n last).enter)
+
+Theseus.Applications.Rebuild.close_size {m out : Memory} :
+  (Applications.Rebuild.close m out).blocks.size = out.blocks.size
+
+Theseus.Applications.Rebuild.close_other {m out : Memory} {j : Nat} (free : j < m.blocks.size ∨ m.blocks.size + 3 ≤ j) :
+  (Applications.Rebuild.close m out).blocks[j]? = out.blocks[j]?
+
+Theseus.Applications.Rebuild.Returning.dead {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
+  (h : Applications.Rebuild.Returning m s n last out) (lo : m.blocks.size ≤ j) (hi : j < m.blocks.size + 3) :
+  (Applications.Rebuild.close m out).blocks[j]? = some none
+
+Theseus.Applications.Rebuild.Returning.preserves {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (h : Applications.Rebuild.Returning m s n last out) {r : Nat} (dead : out.blocks[r]? = some none) :
+  (Applications.Rebuild.close m out).blocks[r]? = some none
+
+Theseus.Applications.Rebuild.Returning.leave {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (h : Applications.Rebuild.Returning m s n last out) : out.actions = [] ∧ out.leave = Applications.Rebuild.close m out
+
+Theseus.Applications.Rebuild.Returning.normal {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {p : Program} {k : Code} {vs : Stack} (h : Applications.Rebuild.Returning m s n last out) :
+  Logic.To p (State.live (Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
+    (State.live k (Value.unit :: vs) (Applications.Rebuild.close m out))
+
+Theseus.Applications.Rebuild.Returning.unwind {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {p : Program} {k : Code} {vs : Stack} {ex : ExceptionObject} (h : Applications.Rebuild.Returning m s n last out) :
+  Logic.To p (State.live (Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
+    (State.live (Instr.propagate ex :: k) vs (Applications.Rebuild.close m out))
+
+Theseus.Applications.Rebuild.returning {m out : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (rt : m.constantFloor = none) (scopes : out.scopes = (Applications.Rebuild.frame m s n last).scopes)
+  (keep :
+    ∀ (j : Nat),
+      m.blocks.size ≤ j → j < m.blocks.size + 3 → out.blocks[j]? = (Applications.Rebuild.frame m s n last).blocks[j]?) :
+  Applications.Rebuild.Returning m s n last out
+
+Theseus.Applications.Rebuild.frame_dead {m : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
+  (dead : m.blocks[j]? = some none) : (Applications.Rebuild.frame m s n last).blocks[j]? = some none
+
+Theseus.Applications.Rebuild.close_kept {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
+  (lt : j < m.blocks.size) (keep : out.blocks[j]? = (Applications.Rebuild.frame m s n last).blocks[j]?) :
+  (Applications.Rebuild.close m out).blocks[j]? = m.blocks[j]?
+
+Theseus.Applications.Rebuild.close_dead {m out : Memory} {s : Library.Mini.Site} {n j : Nat} {last : Addr}
+  (h : Applications.Rebuild.Returning m s n last out) (dead : out.blocks[j]? = some none) :
+  (Applications.Rebuild.close m out).blocks[j]? = some none
+
+Theseus.Applications.Rebuild.close_Ready {m out : Memory} {t : Library.Mini.Site} {q : Library.Mini.State}
+  {phase : Phase} (h : Library.Mini.Ready out t q phase) (rt : m.constantFloor = none)
+  (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬q.touches t j) :
+  Library.Mini.Ready (Applications.Rebuild.close m out) t q phase
+
+Theseus.Applications.Rebuild.close_plan {m out : Memory} {b : Library.Mini.Budget} {r : Library.Mini.Plan}
+  (h : Library.Mini.PlanAt out r b) (rt : m.constantFloor = none)
+  (free : ∀ (j : Nat), m.blocks.size ≤ j → j < m.blocks.size + 3 → ¬r.owns j) :
+  Library.Mini.PlanAt (Applications.Rebuild.close m out) r b
+
+Theseus.Applications.Rebuild.immediate {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  (h : m.constantFloor = none) : Applications.Rebuild.Returning m s n last (Applications.Rebuild.frame m s n last)
+
+Theseus.Applications.Rebuild.Publication.bind {p : Program} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {sc : Scope} {rest : List Scope} (h : Library.Mini.Ready m s q)
+  (ctx : Library.Mini.Context m s q) (scope : m.scopes = sc :: rest) :
+  Logic.Exec p Applications.Rebuild.Syntax.bindSelf m (Applications.Rebuild.Publication.named m s sc rest)
+
+Theseus.Applications.Rebuild.Publication.move {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q v : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {sc : Scope} {rest : List Scope}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (tmp : Library.Mini.Ready m t v)
+  (budget : Library.Mini.PlanAt m q.plan b) (legal : b.Legal) (shared : v.plan = q.plan)
+  (apart : ∀ (j : Nat), q.owns s j → ¬v.owns t j) (ctx : Library.Mini.Context m s q) (scope : m.scopes = sc :: rest)
+  (look : m.lookup Applications.Rebuild.Syntax.tmp.fst.id = Except.ok (Value.loc t.loc))
+  (ordinary : Logic.Object.Ordinary k) (space : m.blocks.size + 2 * q.size + 2 ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.Segment p
+        (State.live
+          (Instr.exec Applications.Rebuild.Syntax.bindSelf :: Instr.exec Applications.Rebuild.Syntax.move :: k) vs m)
+        (State.live k vs out) (Library.Mini.releases q.items) ∧
+      Library.Reclaim (Applications.Rebuild.Publication.named m s sc rest) out (2 * q.size + 2)
+          (Library.Mini.Transfer.writes s t q) q.dynamic ∧
+        Library.Mini.Ready out s v ∧
+          Library.Mini.Ready out t (Library.Mini.State.empty v.plan) ∧
+            Library.Mini.PlanAt out q.plan (Library.Mini.counted b q.items)
+
+Theseus.Applications.Rebuild.Publication.cleanup {p : Program} {m : Memory} {t : Library.Mini.Site}
+  {r : Library.Mini.Plan} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {j : Nat} {block : Block}
+  (link : Header.Linked Library.Mini.library p) (tmp : Library.Mini.Ready m t (Library.Mini.State.empty r))
+  (budget : Library.Mini.PlanAt m r b) (legal : b.Legal) (scope : Applications.Rebuild.Scan.ScopeOf m t j)
+  (free : ¬t.owns j) (external : ¬r.owns j) (simple : Library.ScalarExit.Simple block) (nz : j ≠ 0)
+  (count : m.blocks[j]? = some (some block)) (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.Segment p (State.live (Instr.leave :: k) vs m) (State.live (Instr.expire :: k) vs out) [t.entry] ∧
+      Library.Reclaim m out 2 (Applications.Rebuild.Publication.touched t j r)
+          (Applications.Rebuild.Publication.locals t j) ∧
+        Library.Mini.PlanAt out r b
+
+Theseus.Applications.Rebuild.Publication.finish {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q v : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {sc : Scope} {rest : List Scope}
+  {j : Nat} {block : Block} (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (tmp : Library.Mini.Ready m t v) (budget : Library.Mini.PlanAt m q.plan b) (legal : b.Legal)
+  (shared : v.plan = q.plan) (apart : ∀ (a : Nat), q.owns s a → ¬v.owns t a) (ctx : Library.Mini.Context m s q)
+  (scope : m.scopes = sc :: rest) (look : m.lookup Applications.Rebuild.Syntax.tmp.fst.id = Except.ok (Value.loc t.loc))
+  (ordinary : Logic.Object.Ordinary k) (space : m.blocks.size + 2 * q.size + 4 ≤ 2 ^ 31)
+  (owned : sc.owned = [j, t.root]) (exits : sc.exits = [(Library.Mini.dtorName, Value.loc t.loc)])
+  (outside : ¬q.touches s j) (free : ¬v.touches t j) (simple : Library.ScalarExit.Simple block) (nz : j ≠ 0)
+  (count : m.blocks[j]? = some (some block)) :
+  ∃ out,
+    Logic.Segment p
+        (State.live
+          (Instr.exec Applications.Rebuild.Syntax.bindSelf ::
+            Instr.exec Applications.Rebuild.Syntax.move :: Instr.leave :: k)
+          vs m)
+        (State.live (Instr.expire :: k) vs out) (Library.Mini.releases q.items ++ [t.entry]) ∧
+      Library.Reclaim (Applications.Rebuild.Publication.named m s sc rest) out (2 * q.size + 4)
+          (Applications.Rebuild.Publication.footprint s t q j) (Applications.Rebuild.Publication.retired t q j) ∧
+        Library.Mini.Ready out s v ∧ Library.Mini.PlanAt out q.plan (Library.Mini.counted b q.items)
+
+Theseus.Applications.Rebuild.Frontier.lower {mid : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth} {d : Nat}
+  (a : Applications.Rebuild.Frontier g mid v d) : g.f.bs.size + 10 ≤ mid.blocks.size
+
+Theseus.Applications.Rebuild.Frontier.scope {mid : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth} {d : Nat}
+  (a : Applications.Rebuild.Frontier g mid v d) (empty : g.f.sc = { }) :
+  Applications.Rebuild.Scan.ScopeOf mid g.f.site (Applications.Rebuild.idx g)
+
+Theseus.Applications.Rebuild.Frontier.expire {mid out : Memory} {v : Library.Mini.State} {g : Library.Mini.Growth}
+  {p : Program} {k : Code} {vs : Stack} {d : Nat} (a : Applications.Rebuild.Frontier g mid v d) (empty : g.f.sc = { })
+  (scopes : out.scopes = mid.scopes) (dead : out.blocks[Applications.Rebuild.idx g]? = some none)
+  (gone : out.blocks[g.f.site.root]? = some none) :
+  Logic.To p (State.live (Instr.expire :: k) vs out) (State.live k vs (Applications.Rebuild.afterScope g out))
+
+Theseus.Applications.Rebuild.Dropped.size {mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {g : Library.Mini.Growth} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped g mid out s q v b code) :
+  out.blocks.size = mid.blocks.size + 1 + (2 * v.size + 2)
+
+Theseus.Applications.Rebuild.Dropped.earlier {mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {g : Library.Mini.Growth} {j d : Nat} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped g mid out s q v b code) (a : Applications.Rebuild.Frontier g mid v d)
+  (lt : j < g.f.bs.size) (no : ¬g.r.owns j) : out.blocks[j]? = g.f.bs[j]?
+
+Theseus.Applications.Rebuild.Dropped.holes {mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {g : Library.Mini.Growth} {j d : Nat} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped g mid out s q v b code) (a : Applications.Rebuild.Frontier g mid v d)
+  (lo : g.f.bs.size ≤ j) (hi : j < out.blocks.size) (ne : mid.blocks.size ≠ j) : out.blocks[j]? = some none
+
+Theseus.Applications.Rebuild.Dropped.returning {m mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n d : Nat} {last : Addr} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped (Applications.Rebuild.temp m s q n last) mid out s q v b code)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d) (h : Library.Mini.Ready m s q) :
+  Applications.Rebuild.Returning m s n last
+    (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out)
+
+Theseus.Applications.Rebuild.Dropped.exit {m mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {p : Program} {k : Code} {vs : Stack} {n d : Nat} {last : Addr} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped (Applications.Rebuild.temp m s q n last) mid out s q v b code)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d) (h : Library.Mini.Ready m s q) :
+  have ex := Library.Catch.object mid.blocks.size;
+  Logic.To p
+    (State.live (Instr.expire :: Instr.propagate ex :: Instr.endCall Library.Mini.growName Ty.void :: k) vs out)
+    (State.live (Instr.propagate ex :: k) vs
+      (Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out)))
+
+Theseus.Applications.Rebuild.refused_rollback {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State}
+  {b : Library.Mini.Budget} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (n : Nat)
+  (last : Addr) :
+  Library.Mini.Grow.RolledBack m (Applications.Rebuild.refused m s q n last) q.plan 12 (m.blocks.size + 11) 71 ∧
+    Library.Mini.Ready (Applications.Rebuild.refused m s q n last) s q ∧
+      Library.Mini.PlanAt (Applications.Rebuild.refused m s q n last) q.plan b
+
+Theseus.Applications.Rebuild.Dropped.rollback {m mid out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {n d : Nat} {last : Addr} {b : Library.Mini.Budget} {code : Int}
+  (gone : Applications.Rebuild.Dropped (Applications.Rebuild.temp m s q n last) mid out s q v b code)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d) (h : Library.Mini.Ready m s q) :
+  have final :=
+    Applications.Rebuild.close m (Applications.Rebuild.afterScope (Applications.Rebuild.temp m s q n last) out);
+  Library.Mini.Grow.RolledBack m final q.plan (16 + 9 * v.size + d) mid.blocks.size code ∧
+    Library.Mini.Ready final s q ∧ Library.Mini.PlanAt final q.plan (Library.Mini.counted b v.items)
+
+Theseus.Applications.Rebuild.unwind {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State} {p : Program}
+  {k rest : Code} {vs : Stack} {n d : Nat} {last : Addr} {b : Library.Mini.Budget}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d)
+  (f :
+    Applications.Rebuild.Scan.Frame mid s q (Applications.Rebuild.temp m s q n last).f.site v
+      (Applications.Rebuild.idx (Applications.Rebuild.temp m s q n last)) b)
+  (room : mid.blocks.size + 1 + 2 * v.size + 2 ≤ 2 ^ 31)
+  (target :
+    nextUnwind (Library.Catch.object mid.blocks.size) rest =
+      UnwindTarget.cleanup [Instr.leave] (Instr.endCall Library.Mini.growName Ty.void :: k))
+  (code : Int) :
+  have ex := Library.Catch.object mid.blocks.size;
+  have events := (Applications.Rebuild.temp m s q n last).f.site.entry :: Library.Mini.releases v.items;
+  ∃ out,
+    Logic.Segment p (State.live (Instr.propagate ex :: rest) vs (Applications.Rebuild.Scan.raised mid code))
+        (State.live (Instr.propagate ex :: k) vs out) events ∧
+      Library.Mini.Grow.RolledBack m out q.plan (16 + 9 * v.size + d) mid.blocks.size code ∧
+        Library.Mini.Ready out s q ∧
+          Library.Mini.PlanAt out q.plan (Library.Mini.counted b v.items) ∧
+            events.Nodup ∧
+              ∀ (j : Nat), v.owns (Applications.Rebuild.temp m s q n last).f.site j → out.blocks[j]? = some none
+
+Theseus.Applications.Rebuild.fail {m mid : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State} {p : Program}
+  {k rest : Code} {vs : Stack} {n d count : Nat} {last : Addr} {b c paid : Library.Mini.Budget} {code : Int}
+  {start : State} (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q)
+  (a : Applications.Rebuild.Frontier (Applications.Rebuild.temp m s q n last) mid v d)
+  (f :
+    Applications.Rebuild.Scan.Frame mid s q (Applications.Rebuild.temp m s q n last).f.site v
+      (Applications.Rebuild.idx (Applications.Rebuild.temp m s q n last)) c)
+  (charged : Library.Mini.Copy.Passed (b.spend Library.Mini.Charge.allocation) v.size paid)
+  (stop : Library.Mini.Copy.Refused paid d code c) (strict : v.size < count)
+  (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31)
+  (target :
+    nextUnwind (Library.Catch.object mid.blocks.size) rest =
+      UnwindTarget.cleanup [Instr.leave] (Instr.endCall Library.Mini.growName Ty.void :: k))
+  (run :
+    Logic.To p start
+      (State.live (Instr.propagate (Library.Catch.object mid.blocks.size) :: rest) vs
+        (Applications.Rebuild.Scan.raised mid code))) :
+  Applications.Rebuild.Failure p start m s q b k vs count
+
+Theseus.Applications.Rebuild.attempt {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {p : Program}
+  {k : Code} {vs stack : Stack} {i : Info} {order : List Nat} {n : Nat} {last : Addr} {b : Library.Mini.Budget}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b)
+  (legal : b.Legal) (ok : b.allocations ≠ 0) (pos : 0 < n) (le : n ≤ Library.Mini.limit) (space : q.size ≤ n)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num ↑n, Value.ptr last], vs)) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 9 * q.size + 23 ≤ 2 ^ 31) :
+  have initial := State.live (Instr.invoke i Library.Mini.growName order :: k) stack m;
+  Applications.Rebuild.Prefix p initial m s q n last b k vs ∨ Applications.Rebuild.Failure p initial m s q b k vs q.size
+
+Theseus.Applications.Rebuild.enough {b c : Library.Mini.Budget} {n : Nat} (steps : Library.Mini.Copy.Passed b n c) :
+  Library.Mini.Grow.Enough b n
+
+Theseus.Applications.Rebuild.insufficient {b c : Library.Mini.Budget} {d n : Nat} {code : Int} {i : Nat}
+  {paid : Library.Mini.Budget} (steps : Library.Mini.Copy.Passed b i paid)
+  (stop : Library.Mini.Copy.Refused paid d code c) (lt : i < n) : ¬Library.Mini.Grow.Enough b n
+
+Theseus.Applications.Rebuild.refund {m out : Memory} {s : Library.Mini.Site} {q : Library.Mini.State}
+  {b c : Library.Mini.Budget} {d j : Nat} {code : Int} {γ : Iris.GName}
+  (step : Library.Mini.Grow.RolledBack m out q.plan d j code) (h : Library.Mini.Ready m s q)
+  (plan : Library.Mini.PlanAt m q.plan b) (charged : Library.Mini.PlanAt out q.plan c) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan Library.Mini.concrete Library.Mini.concretePlan γ s q b ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        Library.Mini.usingPlan Library.Mini.concrete Library.Mini.concretePlan γ s q c ∗ Library.Catch.rights γ j code)
+
+Theseus.Applications.Rebuild.publish_storage {m out : Memory} {s : Library.Mini.Site} {q v : Library.Mini.State}
+  {b c : Library.Mini.Budget} {d : Nat} {γ : Iris.GName} (step : Library.Mini.Grow.Completed m out s q v d)
+  (h : Library.Mini.Ready m s q) (plan : Library.Mini.PlanAt m q.plan b) (next : Library.Mini.Ready out s v)
+  (charged : Library.Mini.PlanAt out q.plan c) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan Library.Mini.concrete Library.Mini.concretePlan γ s q b ⊢
+    |==> (Logic.Indexed.heap γ out ∗ Library.Mini.usingPlan Library.Mini.concrete Library.Mini.concretePlan γ s v c)
+
+Theseus.Applications.Rebuild.temporary_site {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {n : Nat}
+  {last : Addr} :
+  (Applications.Rebuild.temp m s q n last).f.site =
+    { id := Applications.Rebuild.Syntax.tmp.fst.id, root := m.blocks.size + 3 }
+
+Theseus.Applications.Rebuild.temp_plan {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {b : Library.Mini.Budget} {q : Library.Mini.State} (h : Library.Mini.PlanAt m q.plan b) :
+  Library.Mini.PlanAt (Applications.Rebuild.temp m s q n last).f.before q.plan b
+
+Theseus.Applications.Rebuild.bounds {j : Nat} {g : Library.Mini.Growth} (hit : g.state.owns g.f.site j) :
+  g.f.bs.size ≤ j ∧ j ≤ g.table
+
+Theseus.Applications.Rebuild.args {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {p : Program}
+  (h : Library.Mini.Ready m s q) (n : Nat) (last : Addr) :
+  have g := Applications.Rebuild.temp m s q n last;
+  Logic.Eval p Applications.Rebuild.Syntax.plan g.f.destination (Value.loc q.plan.loc) g.f.destination ∧
+    Logic.Eval p Applications.Rebuild.Syntax.width g.f.destination (Value.num ↑n) g.f.destination
+
+Theseus.Applications.Rebuild.prepare_size {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) : (Applications.Rebuild.prepared g b).blocks.size = g.f.bs.size + 10
+
+Theseus.Applications.Rebuild.prepare_prior {j : Nat} {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (lt : j < (g.result b).blocks.size) : (Applications.Rebuild.prepared g b).blocks[j]? = (g.result b).blocks[j]?
+
+Theseus.Applications.Rebuild.prepare_earlier {j : Nat} {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) (lt : j < g.f.bs.size) (no : ¬g.r.owns j) :
+  (Applications.Rebuild.prepared g b).blocks[j]? = g.f.bs[j]?
+
+Theseus.Applications.Rebuild.init_index {b : Library.Mini.Budget} {p : Program} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) (room : g.f.bs.size + 10 ≤ 2 ^ 31) :
+  Logic.Exec p Applications.Rebuild.Syntax.cursor (g.result b) (Applications.Rebuild.prepared g b)
+
+Theseus.Applications.Rebuild.prepare {m : Memory} {s : Library.Mini.Site} {n : Nat} {last : Addr}
+  {b : Library.Mini.Budget} {q : Library.Mini.State} {p : Program} {k : Code} {vs : Stack}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b)
+  (room : m.blocks.size + 13 ≤ 2 ^ 31) (legal : b.Legal) (ok : b.allocations ≠ 0) (le : n ≤ Library.Mini.limit)
+  (ordinary : Logic.Object.Ordinary k) :
+  Logic.To p
+    (State.live (Instr.exec Applications.Rebuild.Syntax.create :: Instr.exec Applications.Rebuild.Syntax.cursor :: k) vs
+      (Applications.Rebuild.frame m s n last).enter)
+    (State.live k vs (Applications.Rebuild.prepared (Applications.Rebuild.temp m s q n last) b))
+
+Theseus.Applications.Rebuild.prepare_runtime {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) : (Applications.Rebuild.prepared g b).constantFloor = none
+
+Theseus.Applications.Rebuild.prepare_slot {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) :
+  Logic.Indexed.Slot (Applications.Rebuild.prepared g b) { block := g.f.bs.size + 9 }
+    (Applications.Rebuild.Scan.index 0) 0 Ty.int Phase.live (Value.num 0)
+
+Theseus.Applications.Rebuild.prepare_plan {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) :
+  Library.Mini.PlanAt (Applications.Rebuild.prepared g b) g.r (b.spend Library.Mini.Charge.allocation)
+
+Theseus.Applications.Rebuild.prepare_tmp {b : Library.Mini.Budget} {g : Library.Mini.Growth}
+  (h : Library.Mini.PlanAt g.f.before g.r b) (pos : 0 < g.cap) (le : g.cap ≤ Library.Mini.limit) :
+  Library.Mini.Ready (Applications.Rebuild.prepared g b) g.f.site g.state
+
+Theseus.Applications.Rebuild.prepare_old {s : Library.Mini.Site} {b : Library.Mini.Budget} {q : Library.Mini.State}
+  {g : Library.Mini.Growth} (h : Library.Mini.Ready g.f.before s q) (plan : Library.Mini.PlanAt g.f.before g.r b)
+  (eq : g.r = q.plan) : Library.Mini.Ready (Applications.Rebuild.prepared g b) s q
+
+Theseus.Applications.Rebuild.prepare_scope {b : Library.Mini.Budget} {g : Library.Mini.Growth} (empty : g.f.sc = { }) :
+  Applications.Rebuild.Scan.ScopeOf (Applications.Rebuild.prepared g b) g.f.site (g.f.bs.size + 9)
+
+Theseus.Applications.Rebuild.prepare_receiver {m : Memory} {s : Library.Mini.Site} {b : Library.Mini.Budget}
+  {q : Library.Mini.State} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (n : Nat)
+  (last : Addr) :
+  have g := Applications.Rebuild.temp m s q n last;
+  ∃ a,
+    (Applications.Rebuild.prepared g b).lookup "this" = Except.ok (Value.loc { block := a }) ∧
+      a ≠ 0 ∧
+        ¬q.touches s a ∧
+          ¬Applications.Rebuild.Scan.writes g.f.site g.state (g.f.bs.size + 9) a ∧
+            (Applications.Rebuild.prepared g b).blocks[a]? = some (some (Library.Method.self Library.Mini.cls s.loc))
+
+Theseus.Applications.Rebuild.seed {m : Memory} {s : Library.Mini.Site} {n : Nat} {b : Library.Mini.Budget}
+  {q : Library.Mini.State} (h : Library.Mini.Ready m s q) (budget : Library.Mini.PlanAt m q.plan b) (legal : b.Legal)
+  (pos : 0 < n) (le : n ≤ Library.Mini.limit) (space : q.size ≤ n) (last : Addr) :
+  have g := Applications.Rebuild.temp m s q n last;
+  Applications.Rebuild.Scan.Frame (Applications.Rebuild.prepared g b) s q g.f.site g.state (g.f.bs.size + 9)
+    (b.spend Library.Mini.Charge.allocation)
+
+Theseus.Applications.Rebuild.Syntax.shape :
+  Applications.Rebuild.Syntax.fn =
+    { name := Library.Mini.growName,
+      params :=
+        [Library.Mini.Source.receiver, { id := Applications.Rebuild.Syntax.cap.id, ty := Ty.int },
+          { id := Applications.Rebuild.Syntax.tailArg.id, ty := Library.Mini.ptrTy }],
+      result := Ty.void, body := Stmt.seq [Stmt.block Applications.Rebuild.Syntax.statements] }
+
+Theseus.Applications.Rebuild.Syntax.find {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.growName) p.funcs = some Applications.Rebuild.Syntax.fn
+
+Theseus.Applications.Rebuild.Scan.Frame.dropTemp {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {code : Int}
+  (link : Header.Linked Library.Mini.library p) (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (room : m.blocks.size + 1 + 2 * u.size + 2 ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.Segment p
+        (State.live
+          (Instr.destroy "" (Value.loc { block := j }) :: Instr.destroy Library.Mini.dtorName (Value.loc t.loc) :: k) vs
+          (Applications.Rebuild.Scan.raised m code))
+        (State.live k vs out) (t.entry :: Library.Mini.releases u.items) ∧
+      Applications.Rebuild.Scan.Dropped m out s q t u j b code
+
+Theseus.Applications.Rebuild.Scan.Frame.unwindFrom {p : Program} {m : Memory} {s t : Library.Mini.Site}
+  {q u : Library.Mini.State} {j : Nat} {b : Library.Mini.Budget} {k rest : Code} {vs : Stack}
+  (link : Header.Linked Library.Mini.library p) (f : Applications.Rebuild.Scan.Frame m s q t u j b)
+  (room : m.blocks.size + 1 + 2 * u.size + 2 ≤ 2 ^ 31)
+  (next : nextUnwind (Library.Catch.object m.blocks.size) k = UnwindTarget.cleanup [Instr.leave] rest)
+  (scope : Applications.Rebuild.Scan.ScopeOf m t j) (code : Int) :
+  have ex := Library.Catch.object m.blocks.size;
+  ∃ out,
+    Logic.Segment p (State.live (Instr.propagate ex :: k) vs (Applications.Rebuild.Scan.raised m code))
+        (State.live (Instr.expire :: Instr.propagate ex :: rest) vs out) (t.entry :: Library.Mini.releases u.items) ∧
+      Applications.Rebuild.Scan.Dropped m out s q t u j b code
+
+Theseus.Framework.Branch.select {p : Program} {m : Memory} {k : Code} {vs : Stack} {e : Expr} {yes no : Stmt}
+  {hit : Bool} (tested : Logic.Eval p e m (boolean hit) m) :
+  Logic.To p (State.live (Instr.exec (Stmt.branch e yes no) :: k) vs m)
+    (State.live (Instr.exec (if hit = true then yes else no) :: k) vs m)
+
+Theseus.Framework.Branch.braced {p : Program} {m : Memory} {k : Code} {vs : Stack} {t : State} {i : Info} {fn : String}
+  {lhs rhs : Expr} {a b : Value} {w : List RollbackTrace.Event} {ss : List Stmt}
+  (left : Logic.Eval p lhs m.enter a m.enter) (right : Logic.Eval p rhs m.enter b m.enter)
+  (run :
+    Logic.Segment p
+      (State.live (Instr.invoke i fn [0, 1] :: Instr.drop :: (List.map Instr.exec ss ++ Instr.leave :: k))
+        (b :: a :: vs) m.enter)
+      t w)
+  (changed :
+    State.live (Instr.invoke i fn [0, 1] :: Instr.drop :: (List.map Instr.exec ss ++ Instr.leave :: k)) (b :: a :: vs)
+        m.enter ≠
+      t) :
+  Logic.Segment p (State.live (Instr.exec (Stmt.block (Stmt.eval (Expr.call i fn [lhs, rhs]) :: ss)) :: k) vs m) t w
+
+Theseus.Framework.Branch.discard {p : Program} {m out : Memory} {k : Code} {vs : Stack} {i : Info} {fn : String}
+  {lhs rhs : Expr} {a b result : Value} {w : List RollbackTrace.Event} (left : Logic.Eval p lhs m a m)
+  (right : Logic.Eval p rhs m b m)
+  (run :
+    Logic.Segment p (State.live (Instr.invoke i fn [0, 1] :: Instr.drop :: k) (b :: a :: vs) m)
+      (State.live (Instr.drop :: k) (result :: vs) out) w) :
+  Logic.Segment p (State.live (Instr.exec (Stmt.eval (Expr.call i fn [lhs, rhs])) :: k) vs m) (State.live k vs out) w
+
+Theseus.Framework.Retirement.Pair.keep {m out : Memory} {root j : Nat} {d : String}
+  (pair : Framework.Retirement.Pair m j root d) (scopes : out.scopes = m.scopes) :
+  Framework.Retirement.Pair out j root d
+
+Theseus.Framework.Retirement.Pair.order {m : Memory} {root j : Nat} {d : String} {b c : Block}
+  (pair : Framework.Retirement.Pair m j root d) (first : m.blocks[j]? = some (some b)) (left : b.phase = Phase.live)
+  (second : m.blocks[root]? = some (some c)) (right : c.phase = Phase.live) (apart : j ≠ root) :
+  m.actions = [("", Value.loc { block := j }), (d, Value.loc { block := root })]
+
+Theseus.Framework.Retirement.normal {p : Program} {m : Memory} {k : Code} {vs : Stack} {xs : List (String × Value)}
+  {t : State} {w : Logic.Word} (order : m.actions = xs) (pending : xs ≠ [])
+  (run : Logic.Segment p (State.live (Framework.Retirement.commands xs ++ k) vs m) t w) :
+  Logic.Segment p (State.live (Instr.leave :: k) vs m) t w
+
+Theseus.Framework.Retirement.raised {p : Program} {m : Memory} {k rest : Code} {vs : Stack} {xs : List (String × Value)}
+  {t : State} {w : Logic.Word} {ex : ExceptionObject} (order : m.actions = xs) (pending : xs ≠ [])
+  (next : nextUnwind ex k = UnwindTarget.cleanup [Instr.leave] rest)
+  (run : Logic.Segment p (State.live (Framework.Retirement.commands xs ++ Instr.propagate ex :: rest) vs m) t w) :
+  Logic.Segment p (State.live (Instr.propagate ex :: k) vs m) t w
+
+Theseus.Framework.Retirement.expire {p : Program} {m : Memory} {k : Code} {vs : Stack} {sc : Scope} {outer : List Scope}
+  (scopes : m.scopes = sc :: outer) (dead : ∀ (i : Nat), i ∈ sc.owned → m.blocks[i]? = some none) :
+  Logic.To p (State.live (Instr.expire :: k) vs m) (State.live k vs { blocks := m.blocks, scopes := outer })
+
+Theseus.Framework.settle {p : Program} {s : State} {m out : Memory} {γ : Iris.GName} {k : Code} {vs : Stack}
+  {w : Logic.Word} {P R : Logic.Assertion} {Q : Logic.Ensures} (e : Logic.Exit)
+  (segment : Logic.Segment p s (Logic.resume k vs e out) w)
+  (transfer : Logic.Indexed.heap γ m ∗ P ⊢ |==> (Logic.Indexed.heap γ out ∗ R)) (post : R ⊢ Q e out w) :
+  Logic.Indexed.Rule γ p s m P k vs Q
+
+Theseus.Applications.Rebuild.measuredGrowth :
+  Library.Mini.Grow.Spec Library.Mini.program Library.Mini.concrete Library.Mini.concretePlan
+    Library.Mini.Tracked.Members
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean
