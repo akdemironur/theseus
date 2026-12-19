@@ -1,3 +1,4 @@
+import Theseus.Applications.QueueCallerResults
 import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
@@ -287,6 +288,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.QueueCallerResults,
     `Theseus.Applications.QueueResults,
     `Theseus.Applications.ReverseCallerResult,
     `Theseus.Applications.ScopedWitness,`Theseus.Applications.CellWitness,`Theseus.Applications.ScopedResults,
@@ -359,6 +361,107 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
   audit s!"{ns} result" [decl "exact_result"] excluded
     [decl "only",witness,``adequacy,``initial_sound]
 
+private def checkQueue (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let qBodies := [`Theseus.Applications.QueueAPI,`Theseus.Applications.QueueActions,
+    `Theseus.Applications.QueueLayout,`Theseus.Applications.QueueReclaim,`Theseus.Applications.QueueBuild,
+    `Theseus.Applications.QueueTransitions,`Theseus.Applications.QueueEnd]
+  let qClients := header.moduleNames.toList.filter fun m =>
+    m.toString.startsWith "Theseus.Library.Queue.Client"
+  let qPrograms := [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Queue.Links,
+    `Theseus.Library.Concurrent.Program,`Theseus.Library.Concurrent.FifoLink,`Theseus.Library.Concurrent.FifoClient]
+  let qOld := [`Theseus.Library.Queue.Methods,`Theseus.Library.Queue.Expressions,
+    `Theseus.Library.Queue.Calls,`Theseus.Library.Queue.Borrow,`Theseus.Library.Queue.Constructor,
+    `Theseus.Library.Queue.Fields,`Theseus.Library.Queue.Launch,`Theseus.Library.Queue.Destruction,
+    `Theseus.Library.Queue.Implementation,`Theseus.Library.Queue.Link,`Theseus.Library.Queue.Results,
+    `Theseus.Library.Concurrent.FifoVerified,`Theseus.Library.Concurrent.FifoResults]
+  let qLinks := [`Theseus.Applications.QueueLink,`Theseus.Applications.QueueParallel]
+  let qWitnesses := [`Theseus.Library.Queue.Witness,`Theseus.Library.Concurrent.FifoWitness]
+  importBarrier qBodies (qOld ++ qClients ++ qPrograms ++ qLinks ++ qWitnesses)
+  importBarrier qLinks (qOld ++ qWitnesses)
+  importBarrier [`Theseus.Applications.QueueResults] qOld
+  clientBoundary qBodies
+  let mut noOldQueue := bounded
+  for mod in header.moduleNames, data in header.moduleData do
+    if qOld.contains mod then
+      noOldQueue := data.constants.foldl (fun seen c => c.name :: seen) noOldQueue
+  let qSchema := [`Theseus.Library.Queue.Source.record,`Theseus.Library.Queue.Source.data,
+    `Theseus.Library.Queue.Source.capacity,`Theseus.Library.Queue.Source.head,`Theseus.Library.Queue.Source.count]
+  let mut noQueueScript := noOldQueue ++ executions
+  for mod in header.moduleNames, data in header.moduleData do
+    if mod == `Theseus.Library.Queue.Syntax then
+      for c in data.constants do
+        unless qSchema.contains c.name do
+          noQueueScript := c.name :: noQueueScript
+  for mod in header.moduleNames, data in header.moduleData do
+    if qBodies.contains mod then
+      audit s!"Independent FIFO helpers {mod}" (data.constants.toList.map (·.name)) noQueueScript [] isolated
+  let qRules := [``Framework.Model.verify,``Framework.MethodRun.check,``Framework.Guarded.invoke,
+    ``Framework.Obligation.finish,``Framework.Located.read,``Framework.Definition.link]
+  audit "Certified FIFO push" [``Applications.Bounded.push] noQueueScript
+    (qRules ++ [``Framework.Guarded.allow,``Framework.Guarded.early,``Framework.methodStore,
+      ``Framework.Located.increase,``Library.Queue.push_update,``Framework.Obligation.inspect]) isolated
+  audit "Certified FIFO pop" [``Applications.Bounded.pop] noQueueScript
+    (qRules ++ [``Framework.Guarded.allow,``Framework.Guarded.early,``Framework.methodElement,
+      ``Framework.Located.decrease,``Framework.Located.assign,``Framework.methodStore,
+      ``Library.Queue.pop_update,``Framework.Obligation.inspect]) isolated
+  audit "Certified FIFO size" [``Applications.Bounded.size] noQueueScript qRules isolated
+  audit "Certified FIFO construction" [``Applications.Bounded.construct] noQueueScript
+    [``Framework.RecordPair.execute,``Framework.RecordPair.member,``Framework.RecordPair.release,
+     ``Framework.Definition.link,``Library.Initializer.two,``Library.Queue.recordTickets.issue] isolated
+  audit "Certified FIFO teardown" [``Applications.Bounded.destroy] noQueueScript
+    [``Framework.ScalarRecord.certify,``Framework.ScalarRecord.destroy,``Memory.finishDestruction,``Library.Queue.recordTickets.retire] isolated
+  audit "FIFO implementation" [``Applications.Bounded.implementation] noQueueScript
+    [``Applications.Bounded.certified,``Applications.Bounded.construct,``Applications.Bounded.destroy,
+     ``Applications.Bounded.push,``Applications.Bounded.pop,``Applications.Bounded.size] isolated
+  for (client,safe,exactResult,witness) in [
+      (``Library.Queue.ClientA.caller,``Applications.Bounded.safeA,``Applications.Bounded.exactA,``Library.Queue.witnessA),
+      (``Library.Queue.ClientB.caller,``Applications.Bounded.safeB,``Applications.Bounded.exactB,``Library.Queue.witnessB)] do
+    audit s!"FIFO safety {safe}" [safe] noOldQueue
+      [client,``Applications.Bounded.implementation,``adequacy] isolated
+    audit s!"FIFO result {exactResult}" [exactResult] (noOldQueue.filter (!bounded.contains ·))
+      [client,``Applications.Bounded.implementation,``VerifiedMain.only,witness]
+  audit "FIFO parallel safety" [``Applications.Bounded.safety,``Applications.Bounded.linearizable,
+    ``Applications.Bounded.clean] noOldQueue
+    [``Applications.Bounded.certified,``Library.Concurrent.FIFO.verify,
+     ``Library.Concurrent.FIFO.refinement,``Library.Concurrent.FIFO.teardown] isolated
+  audit "FIFO parallel result" [``Applications.Bounded.exactParallel] (noOldQueue.filter (!bounded.contains ·))
+    [``Applications.Bounded.clean,``Library.Concurrent.FIFO.Witness.zero,``Library.Concurrent.FIFO.Witness.one]
+  let qUse := [`Theseus.Applications.QueuePublic,`Theseus.Applications.QueueCallerA,
+    `Theseus.Applications.QueueCallerB]
+  let qPrior := qOld ++ qLinks ++ qWitnesses ++ (qClients.erase `Theseus.Library.Queue.ClientArray)
+  let qPrivate := qBodies ++ [`Theseus.Library.Queue.Library,`Theseus.Library.Queue.Syntax,
+    `Theseus.Library.Queue.Layout,`Theseus.Library.Queue.Representation,`Theseus.Library.Queue.Links,
+    `Theseus.Applications.QueueCallerLink,`Theseus.Applications.QueueCallerResults]
+  importBarrier qUse (qPrior ++ qPrivate)
+  importBarrier [`Theseus.Applications.QueueCallerA] [`Theseus.Library.Queue.B,`Theseus.Applications.QueueCallerB]
+  importBarrier [`Theseus.Applications.QueueCallerB] [`Theseus.Library.Queue.A,`Theseus.Applications.QueueCallerA]
+  importBarrier [`Theseus.Applications.QueuePublic] [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B]
+  importBarrier [`Theseus.Applications.QueueCallerLink] qPrior
+  importBarrier [`Theseus.Applications.QueueCallerResults] (qOld ++ qLinks)
+  clientBoundary qUse
+  let qNoClient := [`Theseus.Library.Queue.Client,`Theseus.Library.Queue.ClientA,
+    `Theseus.Library.Queue.ClientB,``Applications.Bounded.verifiedA,``Applications.Bounded.verifiedB]
+  let qCallRules := [``Framework.Borrowed.verify,``Framework.Borrowed.contractOf,
+    ``Applications.Bounded.expose,``Framework.Borrowed.Plan.array,``Framework.Borrowed.Plan.scalar,
+    ``Framework.Borrowed.Plan.construct,``Framework.Borrowed.Plan.guard,``Framework.Borrowed.Plan.returnValue,
+    ``Framework.Borrowed.Effect.output,``Framework.Borrowed.Effect.pass,``Framework.Borrowed.Return.prove,
+    ``Framework.Borrowed.Finish.object,``Framework.Borrowed.Finish.last,``Framework.Borrowed.Sweep.data,
+    ``Indexed.retire_array,``Indexed.Method.unary,``Indexed.wp_call2]
+  let qBlocked := noQueueScript ++ qNoClient ++ [``Library.Queue.concrete,``Library.Queue.library,
+    ``Applications.Bounded.implementation,``Applications.Bounded.certified]
+  for (caller,verified,result,extra,witness) in [
+      (``Applications.Bounded.callerA,``Applications.Bounded.automaticA,``Applications.Bounded.answerA,
+        [``Framework.Borrowed.Effect.equal,``Framework.Borrowed.Effect.observe,``Indexed.Method.nullary],
+        ``Library.Queue.witnessA),
+      (``Applications.Bounded.callerB,``Applications.Bounded.automaticB,``Applications.Bounded.answerB,
+        [``Framework.Borrowed.Effect.read,``Framework.Borrowed.Finish.data],``Library.Queue.witnessB)] do
+    audit s!"Automatic public FIFO client {caller}" [caller] qBlocked (qCallRules ++ extra) isolated
+    audit s!"New FIFO provider and client {verified}" [verified] (qNoClient ++ noOldQueue)
+      [``Applications.Bounded.implementation,caller,``Header.Linked] isolated
+    audit s!"FIFO answer {result}" [result] (qNoClient ++ (noOldQueue.filter (!bounded.contains ·)))
+      [verified,witness,``VerifiedMain.only]
+
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 50000000 in
@@ -400,7 +503,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let scopedMethods := [`Theseus.Framework.MethodBlock]
   let scopedExtras := [`Theseus.Framework.LastPointer,`Theseus.Framework.SilentMethod,
     `Theseus.Framework.GuardedLocal,`Theseus.Framework.FinalCall]
-  let special := scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let borrowed := [`Theseus.Framework.Borrowed,`Theseus.Framework.BorrowedState,
+    `Theseus.Framework.BorrowedMove,`Theseus.Framework.BorrowedSweep,
+    `Theseus.Framework.BorrowedExit,`Theseus.Framework.BorrowedStart,
+    `Theseus.Framework.BorrowedBirth,`Theseus.Framework.BorrowedEffects,
+    `Theseus.Framework.BorrowedCalls,`Theseus.Framework.BorrowedMode]
+  let borrowedSupport := [`Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray,
+    `Theseus.Library.ScalarExit,`Theseus.Library.Dynamic.Storage]
+  importBarrier borrowed (applications.filter (!borrowedSupport.contains ·) ++ examples)
+  let special := borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -1264,70 +1375,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (bounded ++ executions ++ [`Theseus.Library.Unique.implementation,`Theseus.Library.Unique.move_spec,
       `Theseus.Library.Unique.get_spec,`Theseus.Library.Unique.release_spec,`Theseus.Library.Unique.reset_spec])
     [``Applications.Owner.implementation,``Library.Unique.concrete] isolated
-  let qBodies := [`Theseus.Applications.QueueAPI,`Theseus.Applications.QueueActions,
-    `Theseus.Applications.QueueLayout,`Theseus.Applications.QueueReclaim,`Theseus.Applications.QueueBuild,
-    `Theseus.Applications.QueueTransitions,`Theseus.Applications.QueueEnd]
-  let qClients := header.moduleNames.toList.filter fun m =>
-    m.toString.startsWith "Theseus.Library.Queue.Client"
-  let qPrograms := [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Queue.Links,
-    `Theseus.Library.Concurrent.Program,`Theseus.Library.Concurrent.FifoLink,`Theseus.Library.Concurrent.FifoClient]
-  let qOld := [`Theseus.Library.Queue.Methods,`Theseus.Library.Queue.Expressions,
-    `Theseus.Library.Queue.Calls,`Theseus.Library.Queue.Borrow,`Theseus.Library.Queue.Constructor,
-    `Theseus.Library.Queue.Fields,`Theseus.Library.Queue.Launch,`Theseus.Library.Queue.Destruction,
-    `Theseus.Library.Queue.Implementation,`Theseus.Library.Queue.Link,`Theseus.Library.Queue.Results,
-    `Theseus.Library.Concurrent.FifoVerified,`Theseus.Library.Concurrent.FifoResults]
-  let qLinks := [`Theseus.Applications.QueueLink,`Theseus.Applications.QueueParallel]
-  let qWitnesses := [`Theseus.Library.Queue.Witness,`Theseus.Library.Concurrent.FifoWitness]
-  importBarrier qBodies (qOld ++ qClients ++ qPrograms ++ qLinks ++ qWitnesses)
-  importBarrier qLinks (qOld ++ qWitnesses)
-  importBarrier [`Theseus.Applications.QueueResults] qOld
-  clientBoundary qBodies
-  let mut noOldQueue := bounded
-  for mod in header.moduleNames, data in header.moduleData do
-    if qOld.contains mod then
-      noOldQueue := data.constants.foldl (fun seen c => c.name :: seen) noOldQueue
-  let qSchema := [`Theseus.Library.Queue.Source.record,`Theseus.Library.Queue.Source.data,
-    `Theseus.Library.Queue.Source.capacity,`Theseus.Library.Queue.Source.head,`Theseus.Library.Queue.Source.count]
-  let mut noQueueScript := noOldQueue ++ executions
-  for mod in header.moduleNames, data in header.moduleData do
-    if mod == `Theseus.Library.Queue.Syntax then
-      for c in data.constants do
-        unless qSchema.contains c.name do
-          noQueueScript := c.name :: noQueueScript
-  for mod in header.moduleNames, data in header.moduleData do
-    if qBodies.contains mod then
-      audit s!"Independent FIFO helpers {mod}" (data.constants.toList.map (·.name)) noQueueScript [] isolated
-  let qRules := [``Framework.Model.verify,``Framework.MethodRun.check,``Framework.Guarded.invoke,
-    ``Framework.Obligation.finish,``Framework.Located.read,``Framework.Definition.link]
-  audit "Certified FIFO push" [``Applications.Bounded.push] noQueueScript
-    (qRules ++ [``Framework.Guarded.allow,``Framework.Guarded.early,``Framework.methodStore,
-      ``Framework.Located.increase,``Library.Queue.push_update,``Framework.Obligation.inspect]) isolated
-  audit "Certified FIFO pop" [``Applications.Bounded.pop] noQueueScript
-    (qRules ++ [``Framework.Guarded.allow,``Framework.Guarded.early,``Framework.methodElement,
-      ``Framework.Located.decrease,``Framework.Located.assign,``Framework.methodStore,
-      ``Library.Queue.pop_update,``Framework.Obligation.inspect]) isolated
-  audit "Certified FIFO size" [``Applications.Bounded.size] noQueueScript qRules isolated
-  audit "Certified FIFO construction" [``Applications.Bounded.construct] noQueueScript
-    [``Framework.RecordPair.execute,``Framework.RecordPair.member,``Framework.RecordPair.release,
-     ``Framework.Definition.link,``Library.Initializer.two,``Library.Queue.recordTickets.issue] isolated
-  audit "Certified FIFO teardown" [``Applications.Bounded.destroy] noQueueScript
-    [``Framework.ScalarRecord.certify,``Framework.ScalarRecord.destroy,``Memory.finishDestruction,``Library.Queue.recordTickets.retire] isolated
-  audit "FIFO implementation" [``Applications.Bounded.implementation] noQueueScript
-    [``Applications.Bounded.certified,``Applications.Bounded.construct,``Applications.Bounded.destroy,
-     ``Applications.Bounded.push,``Applications.Bounded.pop,``Applications.Bounded.size] isolated
-  for (client,safe,exactResult,witness) in [
-      (``Library.Queue.ClientA.caller,``Applications.Bounded.safeA,``Applications.Bounded.exactA,``Library.Queue.witnessA),
-      (``Library.Queue.ClientB.caller,``Applications.Bounded.safeB,``Applications.Bounded.exactB,``Library.Queue.witnessB)] do
-    audit s!"FIFO safety {safe}" [safe] noOldQueue
-      [client,``Applications.Bounded.implementation,``adequacy] isolated
-    audit s!"FIFO result {exactResult}" [exactResult] (noOldQueue.filter (!bounded.contains ·))
-      [client,``Applications.Bounded.implementation,``VerifiedMain.only,witness]
-  audit "FIFO parallel safety" [``Applications.Bounded.safety,``Applications.Bounded.linearizable,
-    ``Applications.Bounded.clean] noOldQueue
-    [``Applications.Bounded.certified,``Library.Concurrent.FIFO.verify,
-     ``Library.Concurrent.FIFO.refinement,``Library.Concurrent.FIFO.teardown] isolated
-  audit "FIFO parallel result" [``Applications.Bounded.exactParallel] (noOldQueue.filter (!bounded.contains ·))
-    [``Applications.Bounded.clean,``Library.Concurrent.FIFO.Witness.zero,``Library.Concurrent.FIFO.Witness.one]
+  checkQueue bounded executions isolated
   -- Grow is copy_and_grow. Growth constructs the separate temporary
   -- used by that method. Only the former is being replaced.
   let priorGrowth := header.moduleNames.toList.filter fun mod =>

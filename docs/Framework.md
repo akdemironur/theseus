@@ -658,3 +658,21 @@ The `Closing` module factors out the existing physical effects and initial
 ticket issuance for use in both paths. Charge the `Chain*` instance
 files and those representation laws to the list. The interface and
 earlier body comparisons are in [Chain](../tests/framework/Chain.lean).
+
+### Clients with borrowed storage
+
+[BorrowedClients](../fuzz/BorrowedClients.md) describes the protocol
+and how to expose it. Both original FIFO clients use `cpp_client` with
+an arbitrary view, an open contract and an entry equality. The adapter
+in `QueuePublic` is charged to the library. A separate fixture interleaves
+two objects sharing an output variable, with distinct backing stores.
+It checks the answer 71, including the effects of failed calls. The two
+`ClientArray` modules under the historical library directories supply
+only generic automatic storage rules. The dependency check excludes
+the old FIFO implementations and callers from these proofs.
+
+The first development pass at seed 591041 plus boundary inputs completed
+four of six searches at 500,000 nodes. Two cutoffs survived reduction of
+the initial output to zero. All six completed at the original comparison
+budget of ten million nodes. The search limit applies to independent
+observations. The open caller judgments quantify over the machine rules.

@@ -2929,6 +2929,416 @@ Theseus.Framework.While.account {α β : Type} {p : Program} {test : Expr} {body
         Logic.To p (State.live (loopTest test body Stmt.skip ++ k) vs m) (State.live k vs out)
 ```
 
+## Automatic clients of borrowed record protocols
+
+```lean
+Theseus.Framework.Borrowed.Plain.transport {m out : Memory} {n j : Nat} (h : Framework.Borrowed.Plain m j n)
+  (same : out.blocks[j]? = m.blocks[j]?) : Framework.Borrowed.Plain out j n
+
+Theseus.Framework.Borrowed.Plain.after {m out : Memory} {n j cost : Nat} {W : Nat → Prop}
+  (h : Framework.Borrowed.Plain m j n) (ch : Logic.Indexed.Changes m out cost W) : Framework.Borrowed.Plain out j n
+
+Theseus.Framework.Borrowed.Plain.range {m : Memory} {n j : Nat} (h : Framework.Borrowed.Plain m j n)
+  (rt : m.constantFloor = none) : Logic.Indexed.Range m (Framework.Borrowed.atSlot j) n
+
+Theseus.Framework.Borrowed.Plain.bound {m : Memory} {n j : Nat} (h : Framework.Borrowed.Plain m j n) : j < m.blocks.size
+
+Theseus.Framework.Borrowed.Supports.transport {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory}
+  {a : Framework.Borrowed.Asset α} (h : Framework.Borrowed.Supports F m a) (rt : out.constantFloor = none)
+  (same : ∀ (j : Nat), Framework.Borrowed.Asset.contains F.width j a → out.blocks[j]? = m.blocks[j]?) :
+  Framework.Borrowed.Supports F out a
+
+Theseus.Framework.Borrowed.Supports.bound {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {j : Nat}
+  {a : Framework.Borrowed.Asset α} (h : Framework.Borrowed.Supports F m a)
+  (inSlot : Framework.Borrowed.Asset.contains F.width j a) : j < m.blocks.size
+
+Theseus.Framework.Borrowed.Supports.extend {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory}
+  {a : Framework.Borrowed.Asset α} (h : Framework.Borrowed.Supports F m a) (rt : out.constantFloor = none)
+  (prior : ∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) : Framework.Borrowed.Supports F out a
+
+Theseus.Framework.Borrowed.Context.perm {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope} {n : Nat}
+  {ds rest : List (Framework.Borrowed.Asset α)} (h : Framework.Borrowed.Context F m s n ds) (swap : ds.Perm rest) :
+  Framework.Borrowed.Context F m s n rest
+
+Theseus.Framework.Borrowed.Wallet.perm {α : Type} {F : Framework.Borrowed.Family α} {γ : Iris.GName}
+  {ds rest : List (Framework.Borrowed.Asset α)} (swap : ds.Perm rest) :
+  Framework.Borrowed.Wallet F γ ds ⊢ Framework.Borrowed.Wallet F γ rest
+
+Theseus.Framework.Borrowed.Select.perm {α : Type} {j : Nat} {a : Framework.Borrowed.Asset α}
+  {ds rest : List (Framework.Borrowed.Asset α)} (sel : Framework.Borrowed.Select j ds a rest) : ds.Perm (a :: rest)
+
+Theseus.Framework.Borrowed.Select.get {α : Type} {F : Framework.Borrowed.Family α} {j : Nat} {γ : Iris.GName}
+  {a : Framework.Borrowed.Asset α} {ds rest : List (Framework.Borrowed.Asset α)}
+  (sel : Framework.Borrowed.Select j ds a rest) :
+  Framework.Borrowed.Wallet F γ ds ⊢ Framework.Borrowed.Token F γ a ∗ Framework.Borrowed.Wallet F γ rest
+
+Theseus.Framework.Borrowed.Separate.use {α : Type} {F : Framework.Borrowed.Family α} {a b : Framework.Borrowed.Asset α}
+  {ds : List (Framework.Borrowed.Asset α)} (sep : Framework.Borrowed.Separate F.width a ds) (mem : b ∈ ds) :
+  Framework.Borrowed.Apart F.width a b
+
+Theseus.Framework.Borrowed.Context.after {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory} {s : Scope}
+  {n cost : Nat} {W : Nat → Prop} {ds rest : List (Framework.Borrowed.Asset α)}
+  (h : Framework.Borrowed.Context F m s n ds) (change : Logic.Indexed.Changes m out cost W)
+  (now : ∀ (u : Framework.Borrowed.Asset α), u ∈ rest → Framework.Borrowed.Supports F out u)
+  (keep :
+    ∀ (u : Framework.Borrowed.Asset α),
+      u ∈ ds →
+        ∀ (j : Nat),
+          Framework.Borrowed.Asset.contains F.width j u →
+            ∃ v, v ∈ rest ∧ Framework.Borrowed.Asset.contains F.width j v) :
+  Framework.Borrowed.Context F out s (n + cost) rest
+
+Theseus.Framework.Borrowed.Context.call {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory} {s : Scope}
+  {n cost : Nat} {r : Framework.Borrowed.Instance} {x y : α} {W : Nat → Prop} {ds : List (Framework.Borrowed.Asset α)}
+  (h : Framework.Borrowed.Context F m s n (Framework.Borrowed.Asset.object r x :: ds))
+  (change : Logic.Indexed.Changes m out cost W) (live : F.live r out) (writes : ∀ (i : Nat), W i → r.owns F.width i)
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.object r x) ds) :
+  Framework.Borrowed.Context F out s (n + cost) (Framework.Borrowed.Asset.object r y :: ds)
+
+Theseus.Framework.Borrowed.Context.output {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory} {s : Scope}
+  {n j cost : Nat} {r : Framework.Borrowed.Instance} {x y : α} {W : Nat → Prop} {ds : List (Framework.Borrowed.Asset α)}
+  {answer z : Int}
+  (h :
+    Framework.Borrowed.Context F m s n
+      (Framework.Borrowed.Asset.object r x :: Framework.Borrowed.Asset.data j [z] :: ds))
+  (change : Logic.Indexed.Changes m out cost W) (live : F.live r out)
+  (writes : ∀ (i : Nat), W i → r.owns F.width i ∨ i = j)
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.object r x) ds)
+  (apart : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.data j [z]) ds) :
+  Framework.Borrowed.Context F out s (n + cost)
+    (Framework.Borrowed.Asset.object r y :: Framework.Borrowed.Asset.data j [answer] :: ds)
+
+Theseus.Framework.Borrowed.Context.dead {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory} {s : Scope}
+  {n : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds : List (Framework.Borrowed.Asset α)} {xs : List Int}
+  (h : Framework.Borrowed.Context F m s n (Framework.Borrowed.Asset.object r x :: ds))
+  (gone : Framework.Borrowed.Gone F m out r) (size : xs.length = r.size) (older : r.base < r.root)
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.object r x) ds) :
+  Framework.Borrowed.Context F out s n (Framework.Borrowed.Asset.data r.base xs :: ds)
+
+Theseus.Framework.Borrowed.Context.remove {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope}
+  {n j : Nat} {ds : List (Framework.Borrowed.Asset α)} {xs : List Int}
+  (h : Framework.Borrowed.Context F m s n (Framework.Borrowed.Asset.data j xs :: ds))
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.data j xs) ds) :
+  Framework.Borrowed.Context F (Framework.Borrowed.clear m j) s n ds
+
+Theseus.Framework.Borrowed.retireData {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope} {n j : Nat}
+  {γ : Iris.GName} {ds : List (Framework.Borrowed.Asset α)} {xs : List Int}
+  (h : Framework.Borrowed.Context F m s n (Framework.Borrowed.Asset.data j xs :: ds)) :
+  Logic.Indexed.heap γ m ∗
+      Framework.Borrowed.Token F γ (Framework.Borrowed.Asset.data j xs) ∗ Framework.Borrowed.Wallet F γ ds ⊢
+    |==> (Logic.Indexed.heap γ (Framework.Borrowed.clear m j) ∗ Framework.Borrowed.Wallet F γ ds)
+
+Theseus.Framework.Borrowed.Sweep.done {α : Type} {F : Framework.Borrowed.Family α} : Framework.Borrowed.Sweep F [] []
+
+Theseus.Framework.Borrowed.Sweep.data {α : Type} {F : Framework.Borrowed.Family α} {j : Nat}
+  {ds rest : List (Framework.Borrowed.Asset α)} {xs : List Int} {ids : List Nat}
+  (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.data j xs) rest)
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.data j xs) rest)
+  (tail : Framework.Borrowed.Sweep F rest ids) : Framework.Borrowed.Sweep F ds (j :: ids)
+
+Theseus.Framework.Borrowed.Finish.last {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} {answer : Int} {dead : List Nat}
+  (order : s.owned = dead ++ List.drop dead.length s.owned)
+  (cleanup : Framework.Borrowed.Sweep api.family ds (List.drop dead.length s.owned)) :
+  Framework.Borrowed.Finish p api s n ds dead [] answer
+
+Theseus.Framework.Borrowed.Finish.data {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {xs : List Int} {answer : Int} {dead : List Nat}
+  {acts : List (String × Value)} (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.data j xs) rest)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.data j xs) rest)
+  (tail : Framework.Borrowed.Finish p api s n rest (dead ++ [j]) acts answer) :
+  Framework.Borrowed.Finish p api s n ds dead (("", Value.loc (Framework.Borrowed.atSlot j)) :: acts) answer
+
+Theseus.Framework.Borrowed.Finish.object {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds rest : List (Framework.Borrowed.Asset α)} {answer : Int}
+  {dead : List Nat} {acts : List (String × Value)}
+  (sel : Framework.Borrowed.Select r.root ds (Framework.Borrowed.Asset.object r x) rest)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.object r x) rest)
+  (older : r.base < r.root)
+  (tail :
+    ∀ (cells : List Int),
+      Framework.Borrowed.Finish p api s n (Framework.Borrowed.Asset.data r.base cells :: rest) (dead ++ [r.root]) acts
+        answer) :
+  Framework.Borrowed.Finish p api s n ds dead (("", Value.loc (Framework.Borrowed.atSlot r.root)) :: acts) answer
+
+Theseus.Framework.Borrowed.Active.live {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope} {n j : Nat}
+  {ds : List (Framework.Borrowed.Asset α)} (h : Framework.Borrowed.Context F m s n ds)
+  (active : Framework.Borrowed.Active ds j) : ∃ b, m.blocks[j]? = some (some b) ∧ b.phase = Phase.live
+
+Theseus.Framework.Borrowed.Checked.mem {α : Type} {j : Nat} {ds : List (Framework.Borrowed.Asset α)} {ids : List Nat}
+  (h : Framework.Borrowed.Checked ds ids) (mem : j ∈ ids) : Framework.Borrowed.Active ds j
+
+Theseus.Framework.Borrowed.Context.actions {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} (h : Framework.Borrowed.Context F m s n ds)
+  (owned : Framework.Borrowed.Checked ds s.owned)
+  (exits : Framework.Borrowed.Checked ds (List.map Framework.Borrowed.exitSlot s.exits))
+  (locations :
+    ∀ (u : String × Value),
+      u ∈ s.exits → u.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot u))) :
+  m.actions = Memory.interleaveExits s.owned s.exits
+
+Theseus.Framework.Borrowed.Return.prove {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} {answer : Int} (owned : Framework.Borrowed.Checked ds s.owned)
+  (exits : Framework.Borrowed.Checked ds (List.map Framework.Borrowed.exitSlot s.exits))
+  (locations :
+    ∀ (u : String × Value), u ∈ s.exits → u.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot u)))
+  (finish : Framework.Borrowed.Finish p api s n ds [] (Memory.interleaveExits s.owned s.exits) answer) :
+  Framework.Borrowed.Return p api s n ds answer
+
+Theseus.Framework.Borrowed.verify {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {ss : List Stmt}
+  {answer : Int} (spec : Framework.Borrowed.Contract p api)
+  (entry : initial p = State.live [Instr.exec (Stmt.block ss), Instr.endCall "main" Ty.int] [] { })
+  (body : Framework.Borrowed.Plan p api { } { }.blocks.size [] ss answer) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Framework.Borrowed.Context.before {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} (h : Framework.Borrowed.Context F m s n ds) (id : String) :
+  (Framework.Borrowed.site m s id).before = m
+
+Theseus.Framework.Borrowed.Context.add {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope} {n : Nat}
+  {ds : List (Framework.Borrowed.Asset α)} {xs : List Int} {id : String} (h : Framework.Borrowed.Context F m s n ds)
+  {u : Block} (simple : Library.ScalarExit.Simple u) (size : u.size = xs.length) (pure : u.arraySite = none) :
+  Framework.Borrowed.Context F ((Framework.Borrowed.site m s id).install u) (Framework.Borrowed.declare s id n) (n + 1)
+    (Framework.Borrowed.Asset.data n xs :: ds)
+
+Theseus.Framework.Borrowed.Plan.array {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {ds : List (Framework.Borrowed.Asset α)} {ss : List Stmt} {id loc : String} {answer : Int}
+  (positive : 0 < j) (bound : j < 2 ^ 32) (room : n < 2 ^ 31)
+  (tail :
+    Framework.Borrowed.Plan p api (Framework.Borrowed.declare s id n) (n + 1)
+      (Framework.Borrowed.Asset.data n (List.replicate j 0) :: ds) ss answer) :
+  Framework.Borrowed.Plan p api s n ds (Logic.Indexed.Automatic.Site.zeros id loc j :: ss) answer
+
+Theseus.Framework.Borrowed.Plan.scalar {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} {ss : List Stmt} {id loc : String} {answer z : Int}
+  (fits : Logic.Fits z) (room : n < 2 ^ 31)
+  (tail :
+    Framework.Borrowed.Plan p api (Framework.Borrowed.declare s id n) (n + 1)
+      (Framework.Borrowed.Asset.data n [z] :: ds) ss answer) :
+  Framework.Borrowed.Plan p api s n ds (Logic.Indexed.Automatic.Site.localInt id loc z :: ss) answer
+
+Theseus.Framework.Borrowed.Context.built {α : Type} {F : Framework.Borrowed.Family α} {m out : Memory} {s : Scope}
+  {n j i : Nat} {x : α} {ds : List (Framework.Borrowed.Asset α)} {id : String}
+  (h : Framework.Borrowed.Context F m s n (Framework.Borrowed.Asset.data i (List.replicate j 0) :: ds))
+  (made : Framework.Borrowed.Built F m out s id) (live : F.live { id := id, root := n, base := i, size := j } out) :
+  Framework.Borrowed.Context F out (Framework.Borrowed.schedule s id n) (n + F.cost)
+    (Framework.Borrowed.Asset.object { id := id, root := n, base := i, size := j } x :: ds)
+
+Theseus.Framework.Borrowed.Context.lookup {α : Type} {F : Framework.Borrowed.Family α} {m : Memory} {s : Scope}
+  {n i : Nat} {ds : List (Framework.Borrowed.Asset α)} {name : String} (h : Framework.Borrowed.Context F m s n ds)
+  (nameAt : Framework.Borrowed.Located s name i) : m.lookup name = Except.ok (Value.loc (Framework.Borrowed.atSlot i))
+
+Theseus.Framework.Borrowed.decay {α : Type} {F : Framework.Borrowed.Family α} {p : Program} {m : Memory} {s : Scope}
+  {j i : Nat} {id name : String} {arg use : Info} (h : Framework.Borrowed.Plain m i j) (positive : 0 < j)
+  (lookup : Framework.Borrowed.Located (Framework.Borrowed.declare s id m.blocks.size) name i)
+  (ty : arg.ty = Ty.int.ptr) :
+  Logic.Eval p (Expr.cast arg "ArrayToPointerDecay" (Expr.var use name)) (Framework.Borrowed.destination F m s id)
+    (Value.ptr (Framework.Borrowed.atSlot i)) (Framework.Borrowed.destination F m s id)
+
+Theseus.Framework.Borrowed.Plan.construct {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j i : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {ss : List Stmt} {id name : String} {answer z : Int}
+  {arg decl use cap : Info} (lookup : Framework.Borrowed.Located (Framework.Borrowed.declare s id n) name i)
+  (selected : Framework.Borrowed.Select i ds (Framework.Borrowed.Asset.data i (List.replicate j 0)) rest)
+  (type : decl.ty = Ty.record api.family.cls) (ptr : arg.ty = Ty.int.ptr) (value : literal cap z = Value.num ↑j)
+  (positive : 0 < j) (limit : j ≤ 2 ^ 30) (space : n + api.family.cost ≤ 2 ^ 31)
+  (tail :
+    Framework.Borrowed.Plan p api (Framework.Borrowed.schedule s id n) (n + api.family.cost)
+      (Framework.Borrowed.Asset.object { id := id, root := n, base := i, size := j } (api.family.init j) :: rest) ss
+      answer) :
+  Framework.Borrowed.Plan p api s n ds
+    (Stmt.seq
+        [Stmt.decl { id := id, ty := Ty.record api.family.cls }
+            (Expr.construct decl api.family.ctor
+              [Expr.cast arg "ArrayToPointerDecay" (Expr.var use name), Expr.lit cap z])] ::
+      ss)
+    answer
+
+Theseus.Framework.Borrowed.Effect.literal {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n : Nat} {ds : List (Framework.Borrowed.Asset α)} {z : Int} {expr : Info} (ok : literal expr z = Value.num z) :
+  Framework.Borrowed.Effect p api s n ds (Expr.lit expr z) (Value.num z) n ds
+
+Theseus.Framework.Borrowed.Effect.read {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {name : String} {z : Int} {expr other : Info}
+  (nameAt : Framework.Borrowed.Located s name j)
+  (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.data j [z]) rest) :
+  Framework.Borrowed.Effect p api s n ds (Expr.cast expr "LValueToRValue" (Expr.var other name)) (Value.num z) n ds
+
+Theseus.Framework.Borrowed.Effect.notTrue {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n i : Nat} {ds : List (Framework.Borrowed.Asset α)} {e : Expr} {expr : Info}
+  {next : List (Framework.Borrowed.Asset α)} (step : Framework.Borrowed.Effect p api s n ds e (Value.num 1) i next) :
+  Framework.Borrowed.Effect p api s n ds (Expr.unary expr "!" false e) (Value.num 0) i next
+
+Theseus.Framework.Borrowed.Effect.no {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n i : Nat} {ds : List (Framework.Borrowed.Asset α)} {l right : Expr} {expr : Info}
+  {next last : List (Framework.Borrowed.Asset α)} {w : Nat}
+  (left : Framework.Borrowed.Effect p api s n ds l (Value.num 0) i next)
+  (rhs : Framework.Borrowed.Effect p api s i next right (Value.num 0) w last) :
+  Framework.Borrowed.Effect p api s n ds (Expr.binary expr "||" l right) (Value.num 0) w last
+
+Theseus.Framework.Borrowed.Effect.equal {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {ds rest : List (Framework.Borrowed.Asset α)} {name loc : String} {z : Int} {expr other arg : Info}
+  {u : Int} (nameAt : Framework.Borrowed.Located s name j)
+  (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.data j [u]) rest) (same : u = z)
+  (lit : literal arg z = Value.num z)
+  (ord :
+    Scalar.region? p { ty := Ty.bool, cat := Cat.prvalue, atLoc := loc } "!="
+        (Expr.cast expr "LValueToRValue" (Expr.var other name)) (Expr.lit arg z) =
+      none) :
+  Framework.Borrowed.Effect p api s n ds
+    (Expr.binary { ty := Ty.bool, cat := Cat.prvalue, atLoc := loc } "!="
+      (Expr.cast expr "LValueToRValue" (Expr.var other name)) (Expr.lit arg z))
+    (Value.num 0) n ds
+
+Theseus.Framework.Borrowed.ordinary (ss : List Stmt) : Logic.Object.Ordinary (Framework.Borrowed.code ss)
+
+Theseus.Framework.Borrowed.Plan.guard {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n i : Nat} {ds : List (Framework.Borrowed.Asset α)} {ss : List Stmt} {answer : Int} {e : Expr}
+  {next : List (Framework.Borrowed.Asset α)} {reject : Stmt}
+  (condition : Framework.Borrowed.Effect p api s n ds e (Value.num 0) i next)
+  (tail : Framework.Borrowed.Plan p api s i next ss answer) :
+  Framework.Borrowed.Plan p api s n ds (Stmt.branch e reject Stmt.skip :: ss) answer
+
+Theseus.Framework.Borrowed.Plan.returnValue {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n i : Nat} {ds : List (Framework.Borrowed.Asset α)} {answer z : Int} {e : Expr}
+  {next : List (Framework.Borrowed.Asset α)} (value : Framework.Borrowed.Effect p api s n ds e (Value.num z) i next)
+  (correct : z = answer) (finish : Framework.Borrowed.Return p api s i next answer) :
+  Framework.Borrowed.Plan p api s n ds [Stmt.ret (some e)] answer
+
+Theseus.Framework.Borrowed.receiver {α : Type} {F : Framework.Borrowed.Family α} {p : Program} {m : Memory} {s : Scope}
+  {n j : Nat} {r : Framework.Borrowed.Instance} {ds : List (Framework.Borrowed.Asset α)} {addr obj : Info}
+  {recv : String} (ctx : Framework.Borrowed.Context F m s n ds) (live : F.live r m)
+  (lookup : Framework.Borrowed.Located s recv j) (root : j = r.root) (ptr : addr.ty = (Ty.record F.cls).ptr) :
+  Logic.Eval p (Expr.unary addr "&" false (Expr.var obj recv)) m (Value.ptr (Framework.Borrowed.atSlot r.root)) m
+
+Theseus.Framework.Borrowed.use {α : Type} {F : Framework.Borrowed.Family α} {p : Program} {m : Memory} {s : Scope}
+  {n j cost : Nat} {r : Framework.Borrowed.Instance} {x y : α} {W : Nat → Prop} {γ : Iris.GName}
+  {ds rest : List (Framework.Borrowed.Asset α)} {v : Value} {k : Code} {Φ : Logic.Post} {e : Expr}
+  (ctx : Framework.Borrowed.Context F m s n ds)
+  (selected : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.object r x) rest)
+  (callRule :
+    Logic.Indexed.Apply γ p e m k [] (F.view r) x y v cost W Framework.Borrowed.noExtra Framework.Borrowed.noExtra)
+  (writes : ∀ (i : Nat), W i → r.owns F.width i)
+  (sep : Framework.Borrowed.Separate F.width (Framework.Borrowed.Asset.object r x) rest)
+  (tail :
+    ∀ (out : Memory),
+      Framework.Borrowed.Context F out s (n + cost) (Framework.Borrowed.Asset.object r y :: rest) →
+        Logic.Indexed.heap γ out ∗ Framework.Borrowed.Wallet F γ (Framework.Borrowed.Asset.object r y :: rest) ⊢
+          Logic.wp p (State.live k [v] out) [] Φ) :
+  Logic.Indexed.heap γ m ∗ Framework.Borrowed.Wallet F γ ds ⊢ Logic.wp p (State.live (Instr.eval e :: k) [] m) [] Φ
+
+Theseus.Framework.Borrowed.Effect.pass {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds rest : List (Framework.Borrowed.Asset α)} {name : String}
+  {z : Int} {call addr obj arg : Info} {v : Value} {recv : String} {op : Framework.Borrowed.ValueMethod α}
+  (matchKey : List.filter (fun o => o.name == name) api.values = [op]) (lookup : Framework.Borrowed.Located s recv j)
+  (selected : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.object r x) rest) (root : j = r.root)
+  (ptr : addr.ty = (Ty.record api.family.cls).ptr) (lit : literal arg z = Value.num z) (fits : Logic.Fits z)
+  (room : n + op.cost ≤ 2 ^ 31)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.object r x) rest)
+  («returns» : op.result r.size x z = v) :
+  Framework.Borrowed.Effect p api s n ds
+    (Expr.call call name [Expr.unary addr "&" false (Expr.var obj recv), Expr.lit arg z]) v (n + op.cost)
+    (Framework.Borrowed.Asset.object r (op.next r.size x z) :: rest)
+
+Theseus.Framework.Borrowed.Effect.observe {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds rest : List (Framework.Borrowed.Asset α)} {name : String}
+  {call addr obj cast : Info} {recv : String} {op : Framework.Borrowed.Observer α}
+  (matchKey : List.filter (fun o => o.name == name) api.observers = [op]) (lookup : Framework.Borrowed.Located s recv j)
+  (selected : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.object r x) rest) (root : j = r.root)
+  (ptr : addr.ty = (Ty.record api.family.cls).ptr) (room : n + op.cost ≤ 2 ^ 31)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.object r x) rest) :
+  Framework.Borrowed.Effect p api s n ds
+    (Expr.call call name [Expr.unary addr "&" false (Expr.cast cast "NoOp" (Expr.var obj recv))])
+    (Value.num (op.result r.size x)) (n + op.cost) (Framework.Borrowed.Asset.object r x :: rest)
+
+Theseus.Framework.Borrowed.Effect.output {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j i : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds rest : List (Framework.Borrowed.Asset α)}
+  {id name : String} {z : Int} {call addr obj arg : Info} {v : Value} {other : List (Framework.Borrowed.Asset α)}
+  {recv : String} {op : Framework.Borrowed.RefMethod α}
+  (matchKey : List.filter (fun o => o.name == name) api.refs = [op]) (lookup : Framework.Borrowed.Located s recv j)
+  (selected : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.object r x) rest)
+  (cell : Framework.Borrowed.Located s id i)
+  (target : Framework.Borrowed.Select i rest (Framework.Borrowed.Asset.data i [z]) other) (root : j = r.root)
+  (ptr : addr.ty = (Ty.record api.family.cls).ptr) (room : n + op.cost ≤ 2 ^ 31) (distinct : ¬r.owns api.family.width i)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.object r x) other)
+  (apart : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.data i [z]) other)
+  («returns» : op.result r.size x z = v) :
+  Framework.Borrowed.Effect p api s n ds
+    (Expr.call call name [Expr.unary addr "&" false (Expr.var obj recv), Expr.var arg id]) v (n + op.cost)
+    (Framework.Borrowed.Asset.object r (op.next r.size x z) ::
+      Framework.Borrowed.Asset.data i [op.write r.size x z] :: other)
+
+Theseus.Framework.Borrowed.Apart.simple {α : Type} {j i k : Nat} {xs ys : List Int} (ne : i ≠ j) :
+  Framework.Borrowed.Apart k (Framework.Borrowed.Asset.data i xs) (Framework.Borrowed.Asset.data j ys)
+
+Theseus.Framework.Borrowed.Apart.before {α : Type} {i k : Nat} {r : Framework.Borrowed.Instance} {x : α} {xs : List Int}
+  (ne : i ≠ r.base) (away : i < r.root ∨ r.root + k < i) :
+  Framework.Borrowed.Apart k (Framework.Borrowed.Asset.data i xs) (Framework.Borrowed.Asset.object r x)
+
+Theseus.Framework.Borrowed.Apart.after {α : Type} {i k : Nat} {r : Framework.Borrowed.Instance} {x : α} {xs : List Int}
+  (ne : i ≠ r.base) (away : i < r.root ∨ r.root + k < i) :
+  Framework.Borrowed.Apart k (Framework.Borrowed.Asset.object r x) (Framework.Borrowed.Asset.data i xs)
+
+Theseus.Framework.Borrowed.Apart.both {α : Type} {k : Nat} {r : Framework.Borrowed.Instance} {x y : α}
+  {t : Framework.Borrowed.Instance} (ne : r.base ≠ t.base) (left : r.base < t.root ∨ t.root + k < r.base)
+  (right : t.base < r.root ∨ r.root + k < t.base) (heads : r.root + k < t.root ∨ t.root + k < r.root) :
+  Framework.Borrowed.Apart k (Framework.Borrowed.Asset.object r x) (Framework.Borrowed.Asset.object t y)
+
+Theseus.Framework.Borrowed.apartRef {i k : Nat} {r : Framework.Borrowed.Instance} (ne : i ≠ r.base)
+  (away : i < r.root ∨ r.root + k < i) : ¬r.owns k i
+
+Theseus.Framework.Borrowed.noLocations (u : String × Value) :
+  u ∈ [] → u.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot u))
+
+Theseus.Framework.Borrowed.location {v : String × Value} {vs : List (String × Value)}
+  (head : v.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot v)))
+  (tail :
+    ∀ (u : String × Value), u ∈ vs → u.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot u)))
+  (u : String × Value) : u ∈ v :: vs → u.snd = Value.loc (Framework.Borrowed.atSlot (Framework.Borrowed.exitSlot u))
+
+Theseus.Framework.Borrowed.Finish.atObject {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {s : Scope}
+  {n j : Nat} {r : Framework.Borrowed.Instance} {x : α} {ds rest : List (Framework.Borrowed.Asset α)} {answer : Int}
+  {dead : List Nat} {acts : List (String × Value)}
+  (sel : Framework.Borrowed.Select j ds (Framework.Borrowed.Asset.object r x) rest) (eq : j = r.root)
+  (sep : Framework.Borrowed.Separate api.family.width (Framework.Borrowed.Asset.object r x) rest)
+  (older : r.base < r.root)
+  (tail :
+    ∀ (cells : List Int),
+      Framework.Borrowed.Finish p api s n (Framework.Borrowed.Asset.data r.base cells :: rest) (dead ++ [r.root]) acts
+        answer) :
+  Framework.Borrowed.Finish p api s n ds dead (("", Value.loc (Framework.Borrowed.atSlot j)) :: acts) answer
+
+Theseus.Framework.Borrowed.Select.hit {α : Type} {j : Nat} {a : Framework.Borrowed.Asset α}
+  {ds : List (Framework.Borrowed.Asset α)} (atKey : a.slot = j) : Framework.Borrowed.Select j (a :: ds) a ds
+
+Theseus.Framework.Borrowed.contractOf {α : Type} {api : Framework.Borrowed.Protocol α} {p : Program} {S : Prop}
+  [Framework.Borrowed.Interface S α p api] (proof : S) : Framework.Borrowed.Contract p api
+
+Theseus.Applications.Bounded.openBorrow {p : Program} {V : Library.Queue.View} (spec : Library.Queue.Spec p V) :
+  Framework.Borrowed.Build p (Applications.Bounded.storageView V)
+
+Theseus.Applications.Bounded.closeBorrow {p : Program} {V : Library.Queue.View} (spec : Library.Queue.Spec p V) :
+  Framework.Borrowed.Destroy p (Applications.Bounded.storageView V)
+
+Theseus.Applications.Bounded.expose {p : Program} {V : Library.Queue.View} (spec : Library.Queue.Spec p V) :
+  Framework.Borrowed.Contract p (Applications.Bounded.publicAPI V)
+
+Theseus.Applications.Bounded.callerA {p : Program} {V : Library.Queue.View}
+  (entry : initial p = initial Library.Queue.clientA) (spec : Library.Queue.Spec p V) :
+  Logic.VerifiedMain p (fun x => x = 0) fun x => False
+
+Theseus.Applications.Bounded.callerB {p : Program} {V : Library.Queue.View}
+  (entry : initial p = initial Library.Queue.clientB) (spec : Library.Queue.Spec p V) :
+  Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Applications.Bounded.automaticA : Logic.VerifiedMain Library.Queue.clientA (fun x => x = 0) fun x => False
+
+Theseus.Applications.Bounded.automaticB : Logic.VerifiedMain Library.Queue.clientB (fun x => x = 20) fun x => False
+
+Theseus.Applications.Bounded.answerA (o : Outcome) : OutcomeOf Library.Queue.clientA o ↔ o = Outcome.normal 0
+
+Theseus.Applications.Bounded.answerB (o : Outcome) : OutcomeOf Library.Queue.clientB o ↔ o = Outcome.normal 20
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

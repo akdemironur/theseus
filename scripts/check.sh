@@ -44,6 +44,9 @@ lake env lean tests/framework/SearchBody.lean
 lake build Theseus.Applications.OwnerCompat
 lake build Theseus.Applications.QueueResults
 lake env lean tests/framework/QueueInterface.lean
+lake build Theseus.Applications.QueueCallerResults
+lake env lean tests/framework/QueueOpen.lean
+python3 fuzz/borrowed_clients.py --fixture
 lake build Theseus.Applications.GrowthLink
 lake env lean tests/framework/GrowthInterface.lean
 lake env lean tests/framework/Compatibility.lean
