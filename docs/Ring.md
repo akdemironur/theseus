@@ -329,6 +329,22 @@ logical sequence, so the index bound comes from the current length.
 `Cursor.unique` excludes a second parent or position at the same
 machine state. `no_past_access` checks the one-past and zero boundaries.
 
+[IteratorResult.endpoint](../Theseus/Library/Ring/IteratorEndpoint.lean)
+covers a named begin, a temporary begin and a temporary end. Each
+[linked definition](../Theseus/Library/Ring/IteratorSource.lean)
+constructs its iterator directly in the result slot. The two
+[constructor argument orders](../Theseus/Logic/CtorArguments.lean)
+agree even when the nested size query runs before reading `this`.
+The [reservation](../Theseus/Library/Ring/IteratorReserve.lean)
+and [field initializers](../Theseus/Library/Ring/IteratorFields.lean)
+respect the 16-byte object layout and set the index and parent
+pointer. [Three promotions](../Theseus/Library/Ring/IteratorPublish.lean)
+pass one cleanup obligation back to the caller. A begin occupies
+seven new slots including a named reservation if present. An end
+uses eight including the size query. Only the iterator and its two
+members remain allocated. `IteratorResult.cursor` establishes the
+position and pointer used by the operation proofs.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -341,6 +357,7 @@ proofs.
 
 ## Remaining obligations
 
-Iterator construction, front and back, opaque client proofs and adequacy are open. The owning ring, custom poppers,
+Iterator cleanup and spatial construction, front and back, opaque
+client proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

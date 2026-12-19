@@ -51,4 +51,30 @@ theorem Arguments.ctor3_last {x y z : Value} {a b c : Expr} {fn : String}
   | construct => exact all _ (.refl _)
   | ctorOrder _ _ perm => exact all _ perm
 
+/-- Two constructor arguments, with both orders checked even when
+evaluating the first expression can allocate and retire storage. -/
+theorem Arguments.ctor2_first {x y : Value} {a b : Expr} {fn : String}
+    (first : ∀ {tail vs}, (∀ mem v, dispatchPhase mem v tail = dispatchPhase mem v k) →
+      To p (.live (.eval a :: tail) vs m) (.live tail (x :: vs) out))
+    (second : Eval p b m y m) (second' : Eval p b out y out)
+    (call : ∀ order stack, gather order stack = ([x,y],vs) →
+      To p (.live (.construct i fn order :: k) stack out) t) :
+    To p (.live (.eval (.construct i fn [a,b]) :: k) vs m) t := by
+  have all : ∀ xs, xs.Perm [a,b].zipIdx →
+      To p (.live (ctorCode i fn xs ++ k) vs m) t := by
+    intro xs hp
+    have mem := mem_permutations_iff.mpr hp
+    change xs ∈ [[(a,0),(b,1)],[(b,1),(a,0)]] at mem
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl | rfl
+    · exact (first (tail := .eval b :: .construct i fn [0,1] :: k) (fun _ _ => rfl)).trans
+        ((second' _ _).trans (call _ _ rfl))
+    · exact (second _ _).trans
+        ((first (tail := .construct i fn [1,0] :: k) (fun _ _ => rfl)).trans (call _ _ rfl))
+  apply Segment.next (w := []) (v := []) (fun _ _ => rfl)
+  intro u h
+  cases h with
+  | construct => exact all _ (.refl _)
+  | ctorOrder _ _ perm => exact all _ perm
+
 end Theseus.Logic
