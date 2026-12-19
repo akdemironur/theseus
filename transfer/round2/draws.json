@@ -1,0 +1,354 @@
+[
+  {
+    "family": "array",
+    "point": "83712509:0",
+    "draw": [
+      0,
+      2,
+      0,
+      57,
+      4
+    ]
+  },
+  {
+    "family": "array",
+    "point": "83712509:1",
+    "draw": [
+      0,
+      1,
+      2,
+      39,
+      25
+    ]
+  },
+  {
+    "family": "array",
+    "point": "83712509:2",
+    "draw": [
+      1,
+      2,
+      0,
+      34,
+      12
+    ]
+  },
+  {
+    "family": "array",
+    "point": "83712509:3",
+    "draw": [
+      1,
+      1,
+      2,
+      6,
+      24
+    ]
+  },
+  {
+    "family": "array",
+    "point": "83712509:4",
+    "draw": [
+      1,
+      1,
+      0,
+      17,
+      26
+    ]
+  },
+  {
+    "family": "array",
+    "point": "83712509:5",
+    "draw": [
+      1,
+      2,
+      2,
+      14,
+      25
+    ]
+  },
+  {
+    "family": "array",
+    "point": "edge-low",
+    "draw": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "family": "array",
+    "point": "edge-high",
+    "draw": [
+      1,
+      3,
+      2,
+      68,
+      31
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:0",
+    "draw": [
+      0,
+      2,
+      0,
+      48,
+      4
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:1",
+    "draw": [
+      0,
+      1,
+      2,
+      33,
+      25
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:2",
+    "draw": [
+      1,
+      2,
+      0,
+      29,
+      12
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:3",
+    "draw": [
+      1,
+      1,
+      2,
+      5,
+      24
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:4",
+    "draw": [
+      1,
+      1,
+      0,
+      14,
+      26
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "83712509:5",
+    "draw": [
+      1,
+      2,
+      2,
+      12,
+      25
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "edge-low",
+    "draw": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "family": "dynamic",
+    "point": "edge-high",
+    "draw": [
+      1,
+      3,
+      2,
+      57,
+      31
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:0",
+    "draw": [
+      0,
+      2,
+      0,
+      44,
+      4
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:1",
+    "draw": [
+      0,
+      1,
+      2,
+      30,
+      25
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:2",
+    "draw": [
+      2,
+      2,
+      0,
+      27,
+      12
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:3",
+    "draw": [
+      2,
+      1,
+      2,
+      5,
+      24
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:4",
+    "draw": [
+      2,
+      1,
+      0,
+      13,
+      26
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "83712509:5",
+    "draw": [
+      2,
+      2,
+      2,
+      11,
+      25
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "edge-low",
+    "draw": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "family": "lifetime",
+    "point": "edge-high",
+    "draw": [
+      2,
+      3,
+      2,
+      53,
+      31
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:0",
+    "draw": [
+      0,
+      3,
+      0,
+      39,
+      4
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:1",
+    "draw": [
+      0,
+      2,
+      2,
+      27,
+      25
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:2",
+    "draw": [
+      1,
+      2,
+      0,
+      24,
+      12
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:3",
+    "draw": [
+      1,
+      1,
+      2,
+      4,
+      24
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:4",
+    "draw": [
+      1,
+      1,
+      0,
+      12,
+      26
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "83712509:5",
+    "draw": [
+      1,
+      3,
+      2,
+      10,
+      25
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "edge-low",
+    "draw": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "family": "paired",
+    "point": "edge-high",
+    "draw": [
+      1,
+      4,
+      2,
+      47,
+      31
+    ]
+  }
+]
