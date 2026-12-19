@@ -226,8 +226,11 @@ def parameters (s : Source) (idx : Index) (j : Json) :
     checkAttributes s p
     unless (children p).isEmpty do s.reject p "parameter attributes or default argument"
     let param ← binding s idx p
-    if let .record _ := param.ty then
-      unless param.isRef do s.reject p "record parameter by value"
+    if let .record name := param.ty then
+      -- A fresh argument prvalue supplies the object for an unnamed tag.
+      -- It has no fields, nontrivial cleanup or identity accessible to the callee.
+      unless param.isRef || ((str p "name").isEmpty && idx.emptyTags.contains name) do
+        s.reject p "record parameter by value"
     pure param
   return (params, xs.drop ps.length)
 

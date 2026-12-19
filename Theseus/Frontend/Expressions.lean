@@ -163,6 +163,12 @@ private def callTarget (s : Source) (idx : Index) (j : Json) (fn : String) : Che
 private def basePath (s : Source) (idx : Index) (j : Json) : Check (List (String × Bool)) := do
   let path := ((field j "path").getArr?.toOption.getD #[]).toList
   if path.isEmpty then s.reject j "missing base path"
+  if !idx.emptyTags.isEmpty then
+    if let [item] := path then
+      let ty ← readTy s idx j 32 (qual j)
+      if let .record name := ty then
+        if idx.emptyTags.contains name && str item "name" == "integral_constant" then
+          return [(name, flag item "isVirtual")]
   path.mapM fun item => do
     let name := str item "name"
     unless idx.records.contains name do s.reject j "unknown class on base path"
@@ -469,6 +475,8 @@ private def readExpr (s : Source) (idx : Index) :
       if (← unionAccess? s idx j).isSome then
         s.reject j "union member requires a direct read or discarded assignment"
       let id := str j "referencedMemberDecl"
+      if !idx.emptyTags.isEmpty && !(idx.classes.any fun (_, c) => (c.members.lookup id).isSome) then
+        s.reject j "unmodeled member in system-header input"
       let dot := !flag j "isArrow" && site == some .reference &&
         idx.classes.any (fun (_, c) => c.members.lookup id == some false)
       let base ← along (if dot then .project else .barrier) x

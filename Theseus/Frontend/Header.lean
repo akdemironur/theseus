@@ -1,6 +1,7 @@
 import Theseus.Frontend
 import Theseus.Frontend.Specializations
 import Theseus.Frontend.Selection
+import Theseus.Frontend.SystemHeaders
 
 /-! Opt-in header-only translation units. Clang elaborates the header
 independently and in the actual caller. Never splice the two inputs. -/
@@ -19,7 +20,7 @@ structure UnitFiles where
   compiler : String
   roots : List String
   files : List File
-  system : Bool
+  system : List File
 
 private def clang (compiler path : String) (roots : List String)
     (args : Array String) : IO String := do
@@ -56,6 +57,33 @@ private def label (cwd entry header : String) (roots : List String) (path : Stri
     if let some tail := below? root path then return s!"@include{i}/{tail}"
   throw (IO.userError s!"Dependency outside source and include roots: {path}")
 
+/-- Restrict direct dependencies on system facilities. Headers opened by
+    a supported system header are its implementation details. The compiler
+    reports the actual include depth and selected path for every opened file. -/
+private def checkSystemRoots (compiler entry : String) (roots user system : List String) :
+    IO Unit := do
+  let trace ← IO.Process.output {cmd := compiler, args := flags ++
+    (roots.flatMap (fun root => ["-I", root])).toArray ++ #["-E", "-H", "-o", "/dev/null", "--", entry]}
+  unless trace.exitCode == 0 do throw (IO.userError "Could not check system include tree")
+  let mut stack := [false]
+  let mut seen := []
+  for line in trace.stderr.splitOn "\n" do
+    unless line.startsWith "." do continue
+    let depth := (line.takeWhile (· == '.')).positions.length
+    let file := (line.drop depth).trimAscii.toString
+    let standard := system.contains file
+    unless depth ≤ stack.length && (standard || user.contains file) do
+      throw (IO.userError s!"Unexpected Clang include tree at {file}")
+    let parent := stack[depth-1]!
+    if standard && !parent then
+      let name := (FilePath.mk file).fileName.getD ""
+      unless ["type_traits", "utility", "iterator", "cassert"].contains name do
+        throw (IO.userError s!"Unmodeled system header {name}")
+    if !standard && parent then throw (IO.userError "User include from a system header")
+    if standard then seen := file :: seen
+    stack := stack.take depth ++ [standard]
+  unless system.all seen.contains do throw (IO.userError "Incomplete system include trace")
+
 private def discover (compiler cwd entry header : String) (roots : List String) : IO UnitFiles := do
   let paths ← dependencies compiler entry roots "-MM"
   let all ← dependencies compiler entry roots "-M"
@@ -65,34 +93,12 @@ private def discover (compiler cwd entry header : String) (roots : List String) 
     if files.any (fun f : File => f.source.path == name) then
       throw (IO.userError s!"Multiple dependencies map to {name}")
     files := files.push ⟨path, ⟨name, ← IO.FS.readBinFile path⟩⟩
-  return ⟨compiler, roots, files.toList, paths != all⟩
-
-/-- Some system declarations (e.g. UsingType under libstdc++ postypes.h)
-    contain repeated object keys in the Clang 22 dump. Read their root
-    origins only. Parse *all* user roots with the ordinary strict parser.
-    The system-header route is diagnostic only until those dependencies
-    have explicit models. It must never return an executable. -/
-private def userRoots (u : UnitFiles) (output : String) : Check (List Json) := do
-  if !u.system then
-    let ast ← Json.parse output
-    unless kind ast == "TranslationUnitDecl" do throw "Expected a Clang translation unit"
-    return children ast
-  let [head, rest] := (output.split "\n  \"inner\": [\n    {").toList
-    | throw "Unexpected Clang root list"
-  unless kind (← Json.parse (head.toString ++ "\"inner\": []}")) == "TranslationUnitDecl" do
-    throw "Expected a Clang translation unit"
-  let some body := rest.trimAsciiEnd.dropSuffix? "\n    }\n  ]\n}"
-    | throw "Unexpected Clang root list end"
-  let mut last := ""
-  let mut roots := #[]
-  for item in body.split "\n    },\n    {" do
-    let some pre := (item.split ",\n      \"range\":").first? | throw "Missing root location"
-    let origin ← Json.parse ("{" ++ pre.toString ++ "}")
-    let file := str (position origin) "file"
-    if !file.isEmpty then last := file
-    if u.files.any (·.absolute == last) then
-      roots := roots.push (← Json.parse ("{" ++ item.toString ++ "}"))
-  return roots.toList
+  let external := all.filter (!paths.contains ·)
+  if !external.isEmpty then checkSystemRoots compiler entry roots paths external
+  let system ← external.zipIdx.mapM fun (path, i) => do
+    let name := (FilePath.mk path).fileName.getD ""
+    pure (⟨path, ⟨s!"@system/{i}/{name}", ← IO.FS.readBinFile path⟩⟩ : File)
+  return ⟨compiler, roots, files.toList, system⟩
 
 /-- Clang resolves using declarations at each use. A UsingShadowDecl
     can contain a copy of the entire target tree, which must not become
@@ -123,20 +129,29 @@ private def expand (s : Source) (path : String) : Nat → String → Json → Ch
 private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
   let main :: _ := u.files | throw (IO.userError "Missing source file")
   let output ← clang u.compiler main.absolute u.roots #["-fsyntax-only", "-Xclang", "-ast-dump=json"]
-  let roots ← IO.ofExcept (userRoots u output)
+  let roots ← if u.system.isEmpty then do
+      let ast ← IO.ofExcept (Json.parse output)
+      unless kind ast == "TranslationUnitDecl" do throw (IO.userError "Expected a Clang translation unit")
+      pure ((children ast).map fun j => ("", j))
+    else IO.ofExcept (SystemHeaders.roots output fun path =>
+        path.endsWith "/type_traits" || !u.system.any (·.absolute == path))
   let mut last := ""
   let mut decls := #[]
-  for j in roots do
+  for (origin, j) in roots do
     let p := position j
-    let file := str p "file"
+    let file := if origin.isEmpty then str p "file" else origin
     if !file.isEmpty then last := file
     if flag j "isImplicit" then continue
-    let some item := u.files.find? (·.absolute == last) | do
-      if u.system then continue
-      throw (IO.userError s!"Unknown declaration origin '{last}'")
+    if let some std := u.system.find? (·.absolute == last) then
+      for d in ← IO.ofExcept (SystemHeaders.boolTags std.source j) do
+        decls := decls.push (std.source, d)
+      continue
+    let some item := u.files.find? (·.absolute == last)
+      | throw (IO.userError s!"Unknown declaration origin '{last}'")
     unless (field p "includedFrom").isNull == (item.absolute == main.absolute) do
       throw (IO.userError s!"Inconsistent declaration origin '{last}'")
     for d in ← IO.ofExcept (expand item.source item.absolute 128 "" j) do
+      if !u.system.isEmpty then IO.ofExcept (SystemHeaders.checkVariables item.source d)
       decls := decls.push (item.source, d)
   return decls.toList
 
@@ -199,11 +214,15 @@ private def translate (root : Source) (defs : List (Source × Json))
       unless compatible do s.reject j "specialization absent or incompatible with selection"
   else unless defs.map signature == included.map signature do
     throw "Incompatible header declarations, signatures or field layout"
+  let tags := defs.filterMap fun (_, j) =>
+    if flag j "checkedEmptyTag" then some (str j "name") else none
   let idx ← makeIndex root (defs.map Prod.snd)
+  let idx := {idx with emptyTags := tags}
   let standalone ← readPart idx defs
   if standalone.funcs.any (·.name == "main") then throw "A library cannot define main"
   if standalone.funcs.isEmpty && standalone.records.isEmpty then throw "No library definitions"
   let idx ← makeIndex (client.getD root) (unit.map Prod.snd)
+  let idx := {idx with emptyTags := tags}
   let library ← readPart idx included
   let extra ← readPart idx caller
   let expected ← if selected then Selection.restrict standalone library else pure standalone
@@ -224,7 +243,9 @@ private def checkIncludes (lib u : UnitFiles) : IO Unit := do
     throw (IO.userError "Client did not include the selected library")
   unless (u.files.drop 1).map (·.source.path) == lib.files.map (·.source.path) do
     throw (IO.userError "Client and library have different header dependencies")
-  for (a, b) in (u.files.drop 1).zip lib.files do
+  unless (u.system.map (·.source.path)) == (lib.system.map (·.source.path)) do
+    throw (IO.userError "Client and library have different system dependencies")
+  for (a, b) in (u.files.drop 1 ++ u.system).zip (lib.files ++ lib.system) do
     unless (← IO.FS.realPath a.absolute) == (← IO.FS.realPath b.absolute) &&
         a.source.bytes == b.source.bytes do
       throw (IO.userError "Header changed during import")
@@ -263,7 +284,7 @@ def read (path : String) (link : Option String) (includes : List String)
         throw (IO.userError "Expected separate instantiation source")
       let original ← preprocessing lib
       unless (← preprocessing chosen).startsWith original &&
-          (← preprocessing u).startsWith original && chosen.system == lib.system do
+          (← preprocessing u).startsWith original do
         throw (IO.userError "Incompatible preprocessed header or selector configuration")
       let raw := (← declarations chosen).filter (fun (s, _) => s.path != selected.source.path)
       pure (← IO.ofExcept (Selection.renamed "a" raw), [selected])
@@ -273,7 +294,6 @@ def read (path : String) (link : Option String) (includes : List String)
     else pure defs
   let (standalone, expected, library, program) ← IO.ofExcept
     (translate main.source defs (link.map fun _ => source.source) unit instantiate.isSome)
-  if lib.system || u.system then throw (IO.userError "Unmodeled system headers in library")
   let version ← IO.Process.output {cmd := compiler, args := #["--version"]}
   unless version.exitCode == 0 do throw (IO.userError "Clang version unavailable")
   let labels := roots.zipIdx.map fun (root, i) =>
@@ -284,6 +304,6 @@ def read (path : String) (link : Option String) (includes : List String)
   let signatures := reprStr (defs.map (fun d => (d.1.path, identity d.2)))
   let options := if instantiate.isSome then options ++ " --instantiate " ++
       (selectionFiles.head?.map (·.source.path)).getD "" else options
-  return {standalone, expected, library, program, files := u.files ++ selectionFiles, options, signatures}
+  return {standalone, expected, library, program, files := u.files ++ selectionFiles ++ u.system, options, signatures}
 
 end Theseus.Frontend.Header

@@ -186,6 +186,8 @@ structure Index where
       local declaration and direct member operations can use them. -/
   unions : List (String × List Param) := []
   standardHeaders : Bool := false
+  /-- Verified empty standard tag types for unnamed by-value parameters. -/
+  emptyTags : List String := []
   extending : Option String := none
   /-- Do not infer a missing lifetime annotation across a disputed
       class prvalue comma expression. -/

@@ -270,4 +270,27 @@ theorem linked : Theseus.Header.Linked Demo.lib Demo.client := by
     source.write_text(text)
     check(client)
     check([*client[:-1], source], "Expected separate instantiation source")
+
+    # Empty standard base with an unnamed parameter. The full system
+    # dependency list must be captured without absolute build paths.
+    library = library[:-2]
+    client = client[:-2]
+    tag = Path("tests/header/tags.hpp").read_text()
+    header.write_text(tag)
+    source.write_text(Path("tests/header/tags.cpp").read_text().replace('"tags.hpp"',
+                                                                         '<math/policy.hpp>'))
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        generated = cmd[2].read_text()
+        assert "-- @system/0/type_traits SHA256 " in generated
+        assert "std::integral_constant<bool, false>" in generated
+        assert "/usr/" not in generated
+    run("--all", "--link", header, "--include", include, source, stdout="complete\nok 42")
+    header.write_text(tag.replace("std::false_type)", "std::false_type t)"))
+    check(library, "record parameter by value")
+    header.write_text(tag + "inline bool read() { return std::true_type::value; }\n")
+    check(library, "unmodeled external variable")
+    header.write_text("#include <iostream>\n" + tag)
+    check(library, "Unmodeled system header")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

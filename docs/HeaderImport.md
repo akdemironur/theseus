@@ -88,10 +88,8 @@ of the source-correspondence trust boundary. This supports self-contained
 headers within the existing frontend fragment. It does not implement a
 general C++ linker, the One Definition Rule or a preprocessor equivalence
 proof. Anonymous namespaces, incomplete record types, globals,
-client-only template instantiations
-and unmodeled system headers are outside this mode. The diagnostic
-reader can isolate user declarations in dumps with system headers, but
-such dumps cannot currently produce an executable here. Existing modes
+client-only template instantiations and unmodeled system facilities
+are outside this mode. See the limited system projection below. Existing modes
 for [standard headers](Frontend.md) and [named modules](Modules.md)
 are unchanged. Project inputs use relative paths. External test trees
 use names relative to the header, source or include directory. This
@@ -223,3 +221,45 @@ for source in window weighted; do
     --instantiate examples/library/ring_selection.cpp --write
 done
 ```
+
+### Standard boolean tags
+
+The [reader](../Theseus/Frontend/SystemHeaders.lean) can process user
+headers with direct dependencies on `<type_traits>`, `<utility>`,
+`<iterator>` and `<cassert>`. A header being on this list permits
+Clang elaboration. Each executed facility still needs a model. The
+frontend checks the `-H` include trace against `-M` and `-MM`, records
+each selected system file by dependency order and basename, and hashes
+the original bytes. An installation with different headers must
+regenerate its imports. There is no arbitrary system-library execution
+or modeling of hidden global constructors. The supported standard
+headers are assumed to require no observable startup actions.
+
+The target's Clang 22 JSON dump includes duplicate keys inside unused
+system declarations from libstdc++. A byte scan over Clang's indentation
+identifies root boundaries. The parser checks root locations, keeps the
+user declarations and the `type_traits` roots, then parses the selected
+trees strictly. The scan depends on this Clang output convention.
+
+The projection retains the compiler's actual complete
+`std::integral_constant<bool, B>` records after checking they are
+empty, trivial, trivially copyable and base-free. The interpreter uses
+their implicit constructors and ordinary class memory. It accepts an
+unnamed parameter by value only for the checked tag. The argument
+prvalue supplies the object and the callee cannot name it. There is
+no observable destructor. An abbreviated direct base step must name
+`integral_constant` and have the checked target type. The static
+`value` and conversion operators are excluded. Referencing an external
+variable cannot silently become a local read.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/tags.hpp tests/header/tags.cpp
+```
+
+[The caller](../tests/header/tags.cpp) passes a derived temporary
+through [the false tag](../tests/header/tags.hpp). Its model result
+set is complete at 42. GCC 15.2 and Clang 22.1 at both optimization
+levels also returned 42. The importer checks reject a named tag
+parameter, a read of `std::true_type::value`, and `<iostream>`.
+This change moves both upstream probes to the call operator of
+`default_popper<int>` at line 407.
