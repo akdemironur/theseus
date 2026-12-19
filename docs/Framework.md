@@ -346,3 +346,52 @@ generation or phase, or two copies of a cell.
   applies at the entry of this statement with arbitrary stack and
   continuation. Reaching that point, lifetime and cleanup of the
   enclosing scope and the caller's obligations remain separate.
+
+## Updating a range in a loop
+
+Import `Theseus.Framework.RangeMode` and open
+`Theseus.Framework.Buffer`. The [public contract](../Theseus/Framework/RangeCall.lean)
+takes an admissibility predicate, a slot cost and a function on lists of
+integers. It quantifies over the caller, base, generation, contents and
+both argument expressions. Both arguments must evaluate without changing
+memory. The rule checks both argument orders. It requires a valid range,
+ownership of the slice and room in the caller's append-only block table.
+It returns the updated slice, restores scopes, preserves other blocks and
+the backing block's metadata, and retires the new locals. The caller
+can frame other owned cells in the same block.
+
+The [native proof](../Theseus/Applications/ReverseNative.lean) starts
+with `cpp_range_enter selection`. After proving the base cost and
+introducing the arbitrary input, `cpp_range_run` steps straight-line
+commands and leaves the first unresolved rule on each path. For the
+loop it uses
+
+```lean
+  cpp_range_loop (sweep xs) ⟨0,xs.length,xs⟩
+```
+
+The annotation [sweep](../Theseus/Applications/Reverse.lean) gives
+the mathematical invariant, cumulative number of slots, scalar locals
+(nearest binding first), current list and natural rank. It is applied
+to the actual loop reached in the proof. Initialization checks all
+five components. Prove that the guard agrees with positive rank, then
+use the body rule to produce a new state with smaller rank. Show the
+postcondition at rank zero. The rank need not count down by one.
+Here the length is at most 2147483647, the exact slot cost is
+`3 + xs.length / 2` and a swap uses two reads, two writes and one
+temporary. The proof uses the original mathematical list lemmas.
+`cpp_range_if path` accepts a decidable path proposition and generates
+both branches. `cpp_range_report` lists the current cases, hypotheses
+and goals in JSON, including source positions when available.
+
+The current rules handle direct void functions with a pointer and an
+integer length, scoped scalar locals, integer addition, subtraction,
+less-than, subscripting, assignments and pre-increment or decrement.
+The loop rule here requires a pre-test with no separate increment
+clause. The proof establishes the all-choices WP, with a decrease for
+loop iterations. The linked finite-prefix result uses the existing
+verified client. Reachability uses a separate witness. The
+[compatibility test](../tests/framework/RangeInterface.lean) checks
+the original open schema and result types. The schema proof and the
+native proof are audited separately and neither imports the earlier
+body proof. Both are assisted.

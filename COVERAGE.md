@@ -2,6 +2,11 @@
 
 ## Current measurements
 
+The launch inventory at `8772193` contained 3,985 audited results and 23
+proof scripts. The framework audit below includes the range migration.
+The serial trace comes from the same fixed seed at `656ea04`, before
+the proof-only changes. Recheck both with the combined command below.
+
 Measured on 2026-12-19 for C++20 on x86-64 Linux with Lean 4.37.1, GCC 15.2.0,
 Clang 22.1.2 and Ephyra 0.0.1. Reproduce the serial comparison and the
 deterministic inventory together from the repository root.
@@ -14,7 +19,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 3,985 audited results and 23 proof scripts. The allowlist is unchanged. |
+| Lean | 4,248 audited results and 44 proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |

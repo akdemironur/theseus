@@ -1,3 +1,5 @@
+import Theseus.Applications.ReverseCompat
+import Theseus.Applications.ReverseResults
 import Theseus.Framework.Store
 import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
@@ -273,7 +275,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Applications.DirectResults, `Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
+  let separate := [`Theseus.Applications.ReverseResults,
+    `Theseus.Applications.DirectResults, `Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
     `Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
     `Theseus.Library.Mini.Results,`Theseus.Library.Dynamic.InventoryWitness,
     `Theseus.Library.Tutorial.Witness,`Theseus.Library.Tutorial.Results,
@@ -487,6 +490,41 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
     `Theseus.TraceCheck, `Theseus.RollbackCheck]
   let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
+  let rangeOld := [`Theseus.Library.Reverse.Body,`Theseus.Library.Reverse.Call,
+    `Theseus.Library.Reverse.Expressions,`Theseus.Library.Reverse.Memory,`Theseus.Library.Reverse.Local,
+    `Theseus.Library.Reverse.Steps,`Theseus.Library.Reverse.Link,`Theseus.Library.Reverse.Results]
+  let rangeBodies := [`Theseus.Applications.Reverse,`Theseus.Applications.ReverseNative,
+    `Theseus.Applications.ReverseCompat]
+  let rangeClients := header.moduleNames.toList.filter fun m =>
+    m.toString.startsWith "Theseus.Library.Reverse.Client"
+  importBarrier rangeBodies (rangeOld ++ rangeClients ++ [`Theseus.Library.Reverse.Witness,
+    `Theseus.Library.Reverse.Instance,`Theseus.Applications.ReverseLink,`Theseus.Applications.ReverseResults])
+  importBarrier [`Theseus.Applications.ReverseNative]
+    [`Theseus.Library.Reverse.Syntax,`Theseus.Applications.ReverseCompat]
+  importBarrier [`Theseus.Applications.ReverseCompat]
+    [`Theseus.Applications.ReverseNative,`Theseus.Library.Reverse.Program]
+  importBarrier [`Theseus.Applications.ReverseLink] (`Theseus.Library.Reverse.Witness :: rangeOld)
+  importBarrier [`Theseus.Applications.ReverseResults] rangeOld
+  let priorRange := bounded ++ executions ++ [``Library.Reverse.implementation,
+    ``Library.Reverse.spec,``Library.Reverse.verified,`Theseus.Library.Reverse.Client]
+  for mod in header.moduleNames, data in header.moduleData do
+    if rangeBodies.contains mod then
+      audit s!"Range helpers in {mod}" (data.constants.toList.map (·.name)) priorRange [] isolated
+  let sweepRules := [``Applications.Range.sweep,``Applications.Range.reference,
+    ``Library.Reverse.Invariant.step,``Framework.Buffer.implement,``Framework.Buffer.Frame.restore,
+    ``Framework.Buffer.Runs.annotate,``Framework.Buffer.Runs.write,``Framework.Buffer.Read.atIndex,
+    ``Framework.Buffer.Runs.localInt,``Framework.Buffer.Runs.increase,``Framework.Buffer.Runs.decrease,
+    ``Indexed.slice.update,``Indexed.slice.lookup,``Indexed.wp_call2]
+  audit "Native range proof" [``Applications.Range.reverseNative]
+    (``Applications.Range.implementation :: priorRange)
+    (``Framework.definition :: ``Library.Reverse.program :: sweepRules) isolated
+  audit "Range schema proof" [``Applications.Range.implementation]
+    (``Applications.Range.reverseNative :: priorRange) (``Library.Reverse.Source.func :: sweepRules) isolated
+  audit "Replacement with preserved client" [``Applications.Range.verified]
+    (bounded ++ [``Library.Reverse.implementation,``Library.Reverse.verified])
+    [``Applications.Range.reverseNative,``Library.Reverse.Client.caller] isolated
+  audit "Range result" [``Applications.Range.exact_result] [``Library.Reverse.verified]
+    [``Applications.Range.verified,``Library.Reverse.witness]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
   for mod in header.moduleNames, data in header.moduleData do

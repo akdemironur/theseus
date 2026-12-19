@@ -311,6 +311,316 @@ Theseus.Applications.signedDirectExact (o : Outcome) : OutcomeOf Applications.si
 Theseus.Applications.dialDirectExact (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
 ```
 
+## Mutable ranges with scoped locals and ranked loops
+
+```lean
+Theseus.Framework.Buffer.Frame.start {m : Memory} {a : Addr} {len : Nat} (r : Logic.Indexed.Range m a len) :
+  Framework.Buffer.Frame m m m a 0 []
+
+Theseus.Framework.Buffer.Frame.enter {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  (f : Framework.Buffer.Frame m store cur a n env) : Framework.Buffer.Frame m store cur.enter a n ([] :: env)
+
+Theseus.Framework.Buffer.Frame.runtimeNow {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  (f : Framework.Buffer.Frame m store cur a n env) : cur.constantFloor = none
+
+Theseus.Framework.Buffer.Frame.range {m cur store : Memory} {a : Addr} {n len : Nat} {env : Framework.Buffer.Env}
+  (f : Framework.Buffer.Frame m store cur a n env) (r : Logic.Indexed.Range m a len) : Logic.Indexed.Range cur a len
+
+Theseus.Framework.Buffer.Frame.visible {m cur store : Memory} {a : Addr} {n : Nat}
+  (f : Framework.Buffer.Frame m store cur a n []) : Framework.Buffer.Footprint m cur a n
+
+Theseus.Framework.Buffer.Private.bound {m cur : Memory} {n : Nat} {env : Framework.Buffer.Env}
+  {d : Framework.Buffer.Binding} (h : Framework.Buffer.Private m cur n env) (member : d ∈ List.flatten env) : d.pos < n
+
+Theseus.Framework.Buffer.Private.unique {m cur : Memory} {n : Nat} {env : Framework.Buffer.Env}
+  {d e : Framework.Buffer.Binding} (h : Framework.Buffer.Private m cur n env) (hd : d ∈ List.flatten env)
+  (he : e ∈ List.flatten env) (same : d.pos = e.pos) : d = e
+
+Theseus.Framework.Buffer.Frame.allocate {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} {d : Framework.Buffer.Binding}
+  (f : Framework.Buffer.Frame m store cur a n (ds :: env)) (fresh : d.pos = n) :
+  Framework.Buffer.Frame m store (Framework.Buffer.grow m cur ((d :: ds) :: env) d) a (n + 1) ((d :: ds) :: env)
+
+Theseus.Framework.Buffer.Frame.leave {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n (ds :: env)) :
+  Framework.Buffer.Frame m store cur.leave a n env
+
+Theseus.Framework.Buffer.Frame.noDtor {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n (ds :: env)) : cur.actions = []
+
+Theseus.Framework.Buffer.Frame.save {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {d : Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n env) (member : d ∈ List.flatten env)
+  (v : Value) :
+  Framework.Buffer.Frame m store (Framework.Buffer.storeLocal m cur d v) a n (Framework.Buffer.assign env d.pos v)
+
+Theseus.Framework.Buffer.Frame.write {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {b : Block} (f : Framework.Buffer.Frame m store cur a n env) (present : cur.blocks[a.block]? = some (some b))
+  (j : Nat) (x : Int) :
+  Framework.Buffer.Frame m (Logic.Indexed.put store (Logic.Indexed.advance a j) b (Value.num x))
+    (Logic.Indexed.put cur (Logic.Indexed.advance a j) b (Value.num x)) a n env
+
+Theseus.Framework.Buffer.Frame.lookup {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {d : Framework.Buffer.Binding} {id : String} (f : Framework.Buffer.Frame m store cur a n env)
+  (hit : Framework.Buffer.resolve env id = some d) : cur.lookup id = Except.ok (Value.loc (d.addr m))
+
+Theseus.Framework.Buffer.Frame.slot {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {d : Framework.Buffer.Binding} {v : Value} {id : String} (f : Framework.Buffer.Frame m store cur a n env)
+  (hit : Framework.Buffer.resolve env id = some d) (has : d.val = some v) (typed : Logic.Indexed.Shape d.ty v) :
+  Logic.Indexed.Slot cur (d.addr m) d.block 0 d.ty Phase.live v
+
+Theseus.Framework.Buffer.Frame.scalarWrite {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {d : Framework.Buffer.Binding} {v : Value} {id : String} (f : Framework.Buffer.Frame m store cur a n env)
+  (hit : Framework.Buffer.resolve env id = some d) (has : d.val = some v) (typed : Logic.Indexed.Shape d.ty v)
+  (y : Value) : cur.write (Value.loc (d.addr m)) y = Except.ok (Framework.Buffer.storeLocal m cur d y)
+
+Theseus.Framework.Buffer.Frame.reserve {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n (ds :: env))
+  (room : m.blocks.size + n < 2 ^ 31) (id : String) :
+  cur.reserveLocal { id := id, ty := Ty.int } =
+    Except.ok (Framework.Buffer.declare m cur ds env id n none, { block := m.blocks.size + n })
+
+Theseus.Framework.Buffer.Frame.init {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n (ds :: env)) (id : String)
+  (x : Int) :
+  (Framework.Buffer.declare m cur ds env id n none).initScalar { block := m.blocks.size + n } (Value.num x) =
+    Except.ok (Framework.Buffer.declare m cur ds env id n (some (Value.num x)))
+
+Theseus.Framework.Buffer.Frame.declare {m cur store : Memory} {a : Addr} {n : Nat} {env : Framework.Buffer.Env}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n (ds :: env)) (id : String)
+  (x : Option Value) :
+  Framework.Buffer.Frame m store (Framework.Buffer.declare m cur ds env id n x) a (n + 1)
+    (({ id := id, pos := n, ty := Ty.int, val := x } :: ds) :: env)
+
+Theseus.Framework.Buffer.Holds.values {c : Framework.Buffer.Input} {ys : List Int} {store : Memory} :
+  Framework.Buffer.Holds c ys store ⊢ ⌜Framework.Buffer.Values c store ys⌝
+
+Theseus.Framework.Buffer.Read.localVar {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {i h : Info} {v : Value} {id : String} {d : Framework.Buffer.Binding}
+  (hit : Framework.Buffer.resolve env id = some d) (has : d.val = some v) (typed : Logic.Indexed.Shape d.ty v)
+  (readable : v ≠ Value.uninit) : Framework.Buffer.Read p c env ys (Expr.cast i "LValueToRValue" (Expr.var h id)) v
+
+Theseus.Framework.Buffer.Read.literal {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {i : Info} {x y : Int} (ok : literal i x = Value.num y) :
+  Framework.Buffer.Read p c env ys (Expr.lit i x) (Value.num y)
+
+Theseus.Framework.Buffer.Read.binary {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {l r : Expr} {i : Info} {x y z : Int} {op : String}
+  (lhs : Framework.Buffer.Read p c env ys l (Value.num x)) (rhs : Framework.Buffer.Read p c env ys r (Value.num y))
+  (order : binaryCode i op l r = [Instr.eval l, Instr.eval r, Instr.binary i op false])
+  (flat : callTree? (Expr.binary i op l r) = none) (scalar : Scalar.region? p i op l r = none)
+  (plain : isAssign op = false) (pair : (op == ",") = false) (safe : integerOp i.ty op x y = Except.ok (Value.num z)) :
+  Framework.Buffer.Read p c env ys (Expr.binary i op l r) (Value.num z)
+
+Theseus.Framework.Buffer.Values.atIndex {c : Framework.Buffer.Input} {env : Framework.Buffer.Env} {ys : List Int}
+  {x : Int} {n j : Nat} {store cur : Memory} (values : Framework.Buffer.Values c store ys)
+  (f : Framework.Buffer.Frame c.caller store cur c.base n env) (read : ys[j]? = some x) :
+  ∃ b,
+    Logic.Indexed.Slot store (Logic.Indexed.advance c.base j) b c.gen Ty.int Phase.live (Value.num x) ∧
+      Logic.Indexed.Slot cur (Logic.Indexed.advance c.base j) b c.gen Ty.int Phase.live (Value.num x) ∧
+        b.elements = none
+
+Theseus.Framework.Buffer.Read.atIndex {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {l r : Expr} {i h : Info} {x z : Int} {j : Nat}
+  (ptr : Framework.Buffer.Read p c env ys l (Value.ptr c.base)) (idx : Framework.Buffer.Read p c env ys r (Value.num z))
+  (nonnegative : z = ↑j) (read : ys[j]? = some x) :
+  Framework.Buffer.Read p c env ys (Expr.cast h "LValueToRValue" (Expr.binary i "[]" l r)) (Value.num x)
+
+Theseus.Framework.Buffer.Runs.done {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} (post : Q env n ys) :
+  Framework.Buffer.Runs p c env n ys [] Q
+
+Theseus.Framework.Buffer.Runs.skip {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt}
+  (rest : Framework.Buffer.Runs p c env n ys ss Q) : Framework.Buffer.Runs p c env n ys (Stmt.skip :: ss) Q
+
+Theseus.Framework.Buffer.Runs.sequence {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss body : List Stmt}
+  (rest : Framework.Buffer.Runs p c env n ys (body ++ ss) Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.seq body :: ss) Q
+
+Theseus.Framework.Buffer.Runs.block {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss body : List Stmt}
+  (run :
+    Framework.Buffer.Runs p c ([] :: env) n ys body fun env' n' ys' =>
+      ∃ ds tail, env' = ds :: tail ∧ Framework.Buffer.Runs p c tail n' ys' ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.block body :: ss) Q
+
+Theseus.Framework.Buffer.Runs.localInt {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {e : Expr} {x : Int} {n : Nat} {id : String} {Q : Framework.Buffer.PostState} {ss : List Stmt}
+  {ds : List Framework.Buffer.Binding} (room : c.caller.blocks.size + n < 2 ^ 31)
+  (plain :
+    (match e with
+      | Expr.cleanup info e => false
+      | x => true) =
+      true)
+  (read :
+    Framework.Buffer.Read p c (({ id := id, pos := n, ty := Ty.int, val := none } :: ds) :: env) ys e (Value.num x))
+  (rest :
+    Framework.Buffer.Runs p c (({ id := id, pos := n, ty := Ty.int, val := some (Value.num x) } :: ds) :: env) (n + 1)
+      ys ss Q) :
+  Framework.Buffer.Runs p c (ds :: env) n ys (Stmt.decl { id := id, ty := Ty.int } e :: ss) Q
+
+Theseus.Framework.Buffer.Runs.increase {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {i h : Info} {x : Int} {n : Nat} {id : String} {d : Framework.Buffer.Binding}
+  {Q : Framework.Buffer.PostState} {ss : List Stmt} (hit : Framework.Buffer.resolve env id = some d)
+  (ty : d.ty = Ty.int) (old : d.val = some (Value.num x)) (result : i.ty = Ty.int) (room : Logic.Fits (x + 1))
+  (rest : Framework.Buffer.Runs p c (Framework.Buffer.assign env d.pos (Value.num (x + 1))) n ys ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.unary i "++" false (Expr.var h id)) :: ss) Q
+
+Theseus.Framework.Buffer.Runs.decrease {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {i h : Info} {x : Int} {n : Nat} {id : String} {d : Framework.Buffer.Binding}
+  {Q : Framework.Buffer.PostState} {ss : List Stmt} (hit : Framework.Buffer.resolve env id = some d)
+  (ty : d.ty = Ty.int) (old : d.val = some (Value.num x)) (result : i.ty = Ty.int) (room : Logic.Fits (x - 1))
+  (rest : Framework.Buffer.Runs p c (Framework.Buffer.assign env d.pos (Value.num (x - 1))) n ys ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.unary i "--" false (Expr.var h id)) :: ss) Q
+
+Theseus.Framework.Buffer.Runs.localWrite {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {e : Expr} {i h : Info} {x y : Int} {n : Nat} {id : String} {d : Framework.Buffer.Binding}
+  {Q : Framework.Buffer.PostState} {ss : List Stmt} (hit : Framework.Buffer.resolve env id = some d)
+  (ty : d.ty = Ty.int) (old : d.val = some (Value.num x)) (rhs : Framework.Buffer.Read p c env ys e (Value.num y))
+  (rest : Framework.Buffer.Runs p c (Framework.Buffer.assign env d.pos (Value.num y)) n ys ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.binary i "=" (Expr.var h id) e) :: ss) Q
+
+Theseus.Framework.Buffer.Runs.write {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {e l r : Expr} {i h : Info} {x y z : Int} {n j : Nat} {Q : Framework.Buffer.PostState}
+  {ss : List Stmt} (rhs : Framework.Buffer.Read p c env ys e (Value.num y))
+  (ptr : Framework.Buffer.Read p c env ys l (Value.ptr c.base)) (idx : Framework.Buffer.Read p c env ys r (Value.num z))
+  (nonnegative : z = ↑j) (index : ys[j]? = some x) (rest : Framework.Buffer.Runs p c env n (ys.set j y) ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.eval (Expr.binary i "=" (Expr.binary h "[]" l r) e) :: ss) Q
+
+Theseus.Framework.Buffer.Runs.branch {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {test : Expr} {yes no : Stmt}
+  (path : Prop) [Decidable path] (guard : Framework.Buffer.Read p c env ys test (boolean (decide path)))
+  (positive : path → Framework.Buffer.Runs p c env n ys (yes :: ss) Q)
+  (negative : ¬path → Framework.Buffer.Runs p c env n ys (no :: ss) Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.branch test yes no :: ss) Q
+
+Theseus.Framework.Buffer.Runs.loop {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {test : Expr} {step : Stmt}
+  (inv : Framework.Buffer.Invariant) (rank : Nat) (start : inv rank env n ys)
+  (guard :
+    ∀ (rank : Nat) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
+      inv rank ρ t xs → Framework.Buffer.Read p c ρ xs test (boolean (decide (0 < rank))))
+  (body :
+    ∀ (rank : Nat) (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int),
+      inv rank ρ t xs →
+        0 < rank → Framework.Buffer.Runs p c ρ t xs [step] fun ρ' t' xs' => ∃ rank', rank' < rank ∧ inv rank' ρ' t' xs')
+  (exit :
+    ∀ (ρ : Framework.Buffer.Env) (t : Nat) (xs : List Int), inv 0 ρ t xs → Framework.Buffer.Runs p c ρ t xs ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.loop test step Stmt.skip true :: ss) Q
+
+Theseus.Framework.Buffer.invoke {p : Program} {m : Memory} {a : Addr} {data len : String} {n : Nat} {k : Code}
+  {vs : Stack} (d : Framework.Definition p)
+  (ps : d.fn.params = [{ id := data, ty := Ty.int.ptr }, { id := len, ty := Ty.int }]) (result : d.fn.result = Ty.void)
+  (direct : isVirtual d.key = false) (plain : data ≠ "this") (room : m.blocks.size + 2 ≤ 2 ^ 31)
+  (r : Logic.Indexed.Range m a n) {info : Info} {order : List Nat} {stack : Stack}
+  (gathered : gather order stack = ([Value.ptr a, Value.num ↑n], vs)) :
+  Logic.To p (State.live (Instr.invoke info d.key order :: k) stack m)
+    (State.live (Instr.exec d.fn.body :: Instr.endCall d.key Ty.void :: Framework.Buffer.barrier d.fn.nonThrowing k) vs
+      (Framework.Buffer.withArgs m data len a n))
+
+Theseus.Framework.Buffer.leave {p : Program} {m store cur : Memory} {a : Addr} {n : Nat} {k : Code} {vs : Stack}
+  {ds : List Framework.Buffer.Binding} (f : Framework.Buffer.Frame m store cur a n [ds]) {name : String}
+  (notMain : name ≠ "main") (noThrow : Bool) :
+  Logic.To p (State.live (Instr.endCall name Ty.void :: Framework.Buffer.barrier noThrow k) vs cur)
+    (State.live k (Value.unit :: vs) cur.leave)
+
+Theseus.Framework.Buffer.Frame.restore {m store cur : Memory} {a : Addr} {n : Nat} {γ : Iris.GName}
+  (f : Framework.Buffer.Frame m store cur a n []) : Logic.Indexed.heap γ store ⊢ Logic.Indexed.heap γ cur
+
+Theseus.Framework.Buffer.implement {p : Program} {data len : String} (d : Framework.Definition p)
+  (ps : d.fn.params = [{ id := data, ty := Ty.int.ptr }, { id := len, ty := Ty.int }]) (result : d.fn.result = Ty.void)
+  (direct : isVirtual d.key = false) (plain : data ≠ "this") (notMain : d.key ≠ "main") {domain : List Int → Prop}
+  {cost : Nat → Nat} {update : List Int → List Int} (base : ∀ (xs : List Int), domain xs → 2 ≤ cost xs.length)
+  (body : Framework.Buffer.Body d data len domain cost update) : Framework.Buffer.Contract p d.key domain cost update
+
+Theseus.Framework.Buffer.Runs.annotate {α : Type} {p : Program} {c : Framework.Buffer.Input}
+  {env : Framework.Buffer.Env} {ys : List Int} {test : Expr} {step : Stmt} {n : Nat} {Q : Framework.Buffer.PostState}
+  {ss : List Stmt} (ann : Framework.Buffer.Loop α) (start : α) (initial : ann.valid start)
+  (locals : env = Framework.Buffer.fill (ann.locals start) env) (cost : n = ann.slots start)
+  (content : ys = ann.data start)
+  (guard :
+    ∀ (s : α),
+      ann.valid s →
+        Framework.Buffer.Read p c (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test
+          (boolean (decide (0 < ann.rank s))))
+  (body :
+    ∀ (s : α),
+      ann.valid s →
+        0 < ann.rank s →
+          Framework.Buffer.Runs p c (Framework.Buffer.fill (ann.locals s) env) (ann.slots s) (ann.data s) [step]
+            fun ρ' n' ys' =>
+            ∃ t,
+              ann.valid t ∧
+                ann.rank t < ann.rank s ∧
+                  ρ' = Framework.Buffer.fill (ann.locals t) env ∧ n' = ann.slots t ∧ ys' = ann.data t)
+  (exit :
+    ∀ (s : α),
+      ann.valid s →
+        ann.rank s = 0 →
+          Framework.Buffer.Runs p c (Framework.Buffer.fill (ann.locals s) env) (ann.slots s) (ann.data s) ss Q) :
+  Framework.Buffer.Runs p c env n ys (Stmt.loop test step Stmt.skip true :: ss) Q
+
+Theseus.Framework.Buffer.less {x y : Int} {P : Prop} [Decidable P] {t : Ty} (eq : x < y ↔ P) :
+  integerOp t "<" x y = Except.ok (boolean (decide P))
+
+Theseus.Framework.Buffer.sub {x y : Int} (h : Logic.Fits (x - y)) :
+  integerOp Ty.int "-" x y = Except.ok (Value.num (x - y))
+
+Theseus.Framework.Buffer.add {x y : Int} (h : Logic.Fits (x + y)) :
+  integerOp Ty.int "+" x y = Except.ok (Value.num (x + y))
+
+Theseus.Framework.Buffer.Runs.close {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt} {ds : List Framework.Buffer.Binding}
+  (rest : Framework.Buffer.Runs p c env n ys ss Q) :
+  Framework.Buffer.Runs p c (ds :: env) n ys [] fun ρ n' ys' =>
+    ∃ ds tail, ρ = ds :: tail ∧ Framework.Buffer.Runs p c tail n' ys' ss Q
+
+Theseus.Framework.Buffer.Read.int {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {ys : List Int} {i : Info} {x : Int} (raw : literal i x = Value.num x) :
+  Framework.Buffer.Read p c env ys (Expr.lit i x) (Value.num x)
+
+Theseus.Framework.Buffer.resolveHere {env : Framework.Buffer.Env} {d : Framework.Buffer.Binding}
+  {ds : List Framework.Buffer.Binding} {id : String} (eq : id = d.id) :
+  Framework.Buffer.resolve ((d :: ds) :: env) id = some d
+
+Theseus.Framework.Buffer.resolveLater {env : Framework.Buffer.Env} {d e : Framework.Buffer.Binding}
+  {ds : List Framework.Buffer.Binding} {id : String} (skip : id ≠ d.id)
+  (tail : Framework.Buffer.resolve (ds :: env) id = some e) : Framework.Buffer.resolve ((d :: ds) :: env) id = some e
+
+Theseus.Framework.Buffer.resolveOuter {env : Framework.Buffer.Env} {e : Framework.Buffer.Binding} {id : String}
+  (outer : Framework.Buffer.resolve env id = some e) : Framework.Buffer.resolve ([] :: env) id = some e
+
+Theseus.Framework.Buffer.predIndex {x : Nat} (h : 1 ≤ x) : ↑x - 1 = ↑(x - 1)
+
+Theseus.Applications.Range.reference {p : Program} {fn : String} (proof : Applications.Range.Model p fn) :
+  Library.Reverse.Spec p fn
+
+Theseus.Applications.Range.reverseNative : Library.Reverse.Spec Library.Reverse.program Applications.Range.selection.key
+
+Theseus.Applications.Range.implementation {s : Library.Reverse.Source} {p : Program} (defn : s.Matches p)
+  (ok : s.Valid) : Library.Reverse.Spec p s.fn
+
+Theseus.Applications.Range.spec : Library.Reverse.Spec Library.Reverse.program Library.Reverse.source.fn
+
+Theseus.Applications.Range.verified : Logic.VerifiedMain Library.Reverse.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Range.safe (s : State)
+  (path : Reaches Library.Reverse.program Policy.all (initial Library.Reverse.program) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step Library.Reverse.program Policy.all s t
+  | State.final (Outcome.normal n), path => n = 42
+  | State.final (Outcome.terminated reason), path => False
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Applications.Range.only {o : Outcome} (path : OutcomeOf Library.Reverse.program o) : o = Outcome.normal 42
+
+Theseus.Applications.Range.exact_result (o : Outcome) : OutcomeOf Library.Reverse.program o ↔ o = Outcome.normal 42
+
+Theseus.Applications.Range.wrong_result {z : Int} (ne : z ≠ 42) :
+  ¬Logic.VerifiedMain Library.Reverse.program (fun x => x = z) fun x => False
+```
+
 ## Spatial matching, borrows and indexed statements
 
 ```lean

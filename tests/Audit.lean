@@ -1,3 +1,5 @@
+import Theseus.Applications.ReverseCompat
+import Theseus.Applications.ReverseResults
 import Theseus.Framework.Store
 import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
@@ -1478,6 +1480,64 @@ open Theseus
 #print axioms Applications.referenceDirectExact
 #print axioms Applications.signedDirectExact
 #print axioms Applications.dialDirectExact
+#print axioms Framework.Buffer.Frame.start
+#print axioms Framework.Buffer.Frame.enter
+#print axioms Framework.Buffer.Frame.runtimeNow
+#print axioms Framework.Buffer.Frame.range
+#print axioms Framework.Buffer.Frame.visible
+#print axioms Framework.Buffer.Private.bound
+#print axioms Framework.Buffer.Private.unique
+#print axioms Framework.Buffer.Frame.allocate
+#print axioms Framework.Buffer.Frame.leave
+#print axioms Framework.Buffer.Frame.noDtor
+#print axioms Framework.Buffer.Frame.save
+#print axioms Framework.Buffer.Frame.write
+#print axioms Framework.Buffer.Frame.lookup
+#print axioms Framework.Buffer.Frame.slot
+#print axioms Framework.Buffer.Frame.scalarWrite
+#print axioms Framework.Buffer.Frame.reserve
+#print axioms Framework.Buffer.Frame.init
+#print axioms Framework.Buffer.Frame.declare
+#print axioms Framework.Buffer.Holds.values
+#print axioms Framework.Buffer.Read.localVar
+#print axioms Framework.Buffer.Read.literal
+#print axioms Framework.Buffer.Read.binary
+#print axioms Framework.Buffer.Values.atIndex
+#print axioms Framework.Buffer.Read.atIndex
+#print axioms Framework.Buffer.Runs.done
+#print axioms Framework.Buffer.Runs.skip
+#print axioms Framework.Buffer.Runs.sequence
+#print axioms Framework.Buffer.Runs.block
+#print axioms Framework.Buffer.Runs.localInt
+#print axioms Framework.Buffer.Runs.increase
+#print axioms Framework.Buffer.Runs.decrease
+#print axioms Framework.Buffer.Runs.localWrite
+#print axioms Framework.Buffer.Runs.write
+#print axioms Framework.Buffer.Runs.branch
+#print axioms Framework.Buffer.Runs.loop
+#print axioms Framework.Buffer.invoke
+#print axioms Framework.Buffer.leave
+#print axioms Framework.Buffer.Frame.restore
+#print axioms Framework.Buffer.implement
+#print axioms Framework.Buffer.Runs.annotate
+#print axioms Framework.Buffer.less
+#print axioms Framework.Buffer.sub
+#print axioms Framework.Buffer.add
+#print axioms Framework.Buffer.Runs.close
+#print axioms Framework.Buffer.Read.int
+#print axioms Framework.Buffer.resolveHere
+#print axioms Framework.Buffer.resolveLater
+#print axioms Framework.Buffer.resolveOuter
+#print axioms Framework.Buffer.predIndex
+#print axioms Applications.Range.reference
+#print axioms Applications.Range.reverseNative
+#print axioms Applications.Range.implementation
+#print axioms Applications.Range.spec
+#print axioms Applications.Range.verified
+#print axioms Applications.Range.safe
+#print axioms Applications.Range.only
+#print axioms Applications.Range.exact_result
+#print axioms Applications.Range.wrong_result
 #print axioms Framework.Take.self
 #print axioms Framework.Take.nothing
 #print axioms Framework.Take.left

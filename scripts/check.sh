@@ -38,6 +38,7 @@ python3 tests/framework_audit.py
 lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean
+lake env lean tests/framework/RangeInterface.lean
 lake env lean tests/framework/RestoreInterface.lean
 python3 tests/axiom_report.py
 lake env lean tests/Audit.lean | python3 scripts/audit.py
