@@ -74,6 +74,7 @@ identities in the kernel.
 | `ring_layout`, `iterator_layout` | The imported span has size 32 with alignment 8 and offsets 0, 8, 16, 24 and 0. The iterator has size 16 with alignment 8 and offsets 0 and 8. |
 | `popper_layout`, `popper_identity` | The standalone popper has size and alignment 1. In a fresh span reservation the pointer and empty popper have distinct block IDs at offset 0. |
 | `witnessWindow`, `witnessWeighted` | From the respective initial state there is a path to normal 20 in [window](../examples/library/window.cpp) and to normal 50 in [weighted](../examples/library/weighted.cpp). |
+| `verifiedWindow`, `safeWindow`, `onlyWindow` | Every reachable live state can step, every final state is normal 20. |
 
 The [layout proofs](../Theseus/Library/Ring/Layout.lean) use the
 actual memory layout and reservation operations. The test driver
@@ -400,6 +401,28 @@ each generated translation unit, proves the caller over abstract
 contracts and closes it with the linked implementation. The audit
 checks the separation between these two proofs.
 
+## The sensor history
+
+[The open caller](../Theseus/Library/Ring/Client.lean) takes
+`Client.Provided`, combining the operation rules with liveness recovery
+after an unrelated local expires. The [entry check](../Theseus/Library/Ring/WindowSite.lean)
+identifies every statement in `main`. The [five guards](../Theseus/Library/Ring/WindowGuards.lean)
+follow both operand orders of the comparisons. Front lends 20 and back
+lends 40. Each read returns its ticket. The [first pop](../Theseus/Library/Ring/WindowSave.lean)
+starts with a fresh reserved scalar and initializes it to 20. The two
+remaining pops occur in order and return 30 and 40. Empty then holds.
+
+[Client.verifyWindow](../Theseus/Library/Ring/WindowProof.lean)
+starts with 12 block slots after construction. Two queries, four
+pushes, another two queries, two loans and three removals, the saved
+scalar and the final empty check bring the total to 147. The scalar
+retires before the span. The span destructor returns the slice and the
+array expires last. The [link proof](../Theseus/Library/Ring/WindowVerified.lean)
+derives `VerifiedMain window (· = 20) (fun _ => False)` and
+`NormalResult window 20` from the public caller and the linked API.
+This includes exclusion of assertion failure and unexpected termination
+for all finite executions. Reachability uses the separate witness.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -412,6 +435,6 @@ proofs.
 
 ## Remaining obligations
 
-Whole opaque client proofs and adequacy are open. The owning ring, custom poppers,
+The weighted client's whole-program proof is open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
