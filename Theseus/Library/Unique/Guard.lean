@@ -1,3 +1,4 @@
+import Theseus.Logic.MethodArgument
 import Theseus.Library.Unique.AssignmentEffect
 import Theseus.Library.Comparison
 import Theseus.Logic.ManyRules
@@ -38,17 +39,8 @@ theorem different (dst : Ready m s q) (src : Ready m d r) :
 therefore has a unique position even when evaluation changes the store. -/
 theorem method_one {fn : String} {self arg : Expr} (method : isMethod p fn = true) :
     To p (.live (.eval (.call i fn [self,arg]) :: k) vs m)
-      (.live (.eval self :: .eval arg :: .invoke i fn [0,1] :: k) vs m) := by
-  apply Segment.next (w := []) (v := []) (fun _ _ => rfl)
-  intro u step
-  cases step with
-  | call => exact .refl
-  | callOrder _ order =>
-    have mem := (mem_orders_iff (pin := isMethod p fn)).mpr order
-    rw [method] at mem
-    change _ ∈ [[(self,0),(arg,1)]] at mem
-    obtain rfl := List.mem_singleton.mp mem
-    exact .refl
+      (.live (.eval self :: .eval arg :: .invoke i fn [0,1] :: k) vs m) :=
+  Arguments.member method
 
 theorem assign_start (link : Header.Linked library p) (dst : Ready m s q)
     (src : Ready m d r) (hd : gather order stack = ([.ptr s.loc,.loc d.loc],vs))
