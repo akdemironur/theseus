@@ -244,9 +244,10 @@ Its median mechanical caller reduction was **26.60%**, below 80%.
 
 ## Recheck the fixed set
 
-Use Bash from the checkout root with the [pinned tools](FrameworkProtocol.md).
-The commands below run one at a time. Both fixture modes construct proof
-modules from fixed C++ files. They draw no Ephyra cases.
+Use Bash from the current checkout root with the [pinned tools](FrameworkProtocol.md).
+The wrapper was added after the development inventory above was fixed.
+It runs three fixture modes one at a time, constructing proof modules
+from the fixed C++ files. These modes draw no Ephyra cases.
 
 ```bash
 set -euo pipefail
@@ -258,23 +259,6 @@ export THESEUS="$PWD/.lake/build/bin/theseus"
 python3 -B scripts/library_imports.py
 python3 -B scripts/logic_fixtures.py
 python3 -B tests/ring_import.py
-
-PYTHONPATH="$PWD/scripts" python3 -B - <<'PY'
-from pathlib import Path
-from framework_measure import explicit_invocation
-
-roots = [
-    ("QueueCallerA", "Bounded.callerA"), ("QueueCallerB", "Bounded.callerB"),
-    ("OwnerClientA", "Owning.first"), ("OwnerClientB", "Owning.second"),
-    ("OwnerClientC", "Owning.alternate"), ("ChainCallerOpen", "Lists.first"),
-    ("ChainCallerSample", "Lists.second"), ("CircularWindow", "Circular.callerWindow"),
-]
-for module, root in roots:
-    text = Path("Theseus/Applications", module + ".lean").read_text()
-    if not explicit_invocation(text, "Theseus.Applications." + root, "client"):
-        raise SystemExit("Review " + root)
-    print(root)
-PY
 
 lake env lean tests/LogicDependencies.lean
 mkdir "$work/tests"
@@ -292,24 +276,32 @@ lake env lean tests/framework/CircularOpen.lean
 python3 -B tests/framework_import.py
 python3 -B tests/framework_gates.py
 
-for mode in circular borrowed; do
-  python3 -B "fuzz/${mode}_clients.py" --fixture | tee "$work/$mode.log"
-  folder="$(head -n 1 "$work/$mode.log")/000"
-  LEAN_PATH="$folder" lake env leanchecker -v Program Use Linked Witness Audit
-done
+TMPDIR="$work" python3 -B tests/framework_fixed_clients.py
 ```
 
-The [invocation check](../scripts/framework_measure.py) tests the proof
-form. [Dependency checks](../tests/LogicDependencies.lean) inspect open
-imports, prohibited predecessors, the proof rules used by each caller,
-the selected provider and witnesses. [Axiom reports](../tests/Audit.lean)
-and the [surface audit](FrameworkSurface.md) check different properties.
-The separate fixture directories keep their identically named modules
-apart. Retain their `summary.json` and `000/result.json` alongside the logs.
-Use direct replay for these two fixtures. Their plans have a null case
-field and the [campaign replayer](../scripts/framework_replay.py) at the
-pinned revision expects a case with a family. The [acceptance driver](FrameworkAcceptance.md)
-documents the additional checks for a clean reproduction.
+The [fixed client check](../tests/framework_fixed_clients.py) applies the
+[invocation check](../scripts/framework_measure.py) separately to all eight
+dedicated open proofs and to each temporary caller. It runs the borrowed,
+range and circular drivers with `--fixture` in separate fresh directories.
+Only refill adds a row to the nine above. Interleaved queues and overlapping
+reverse calls are additional checks.
+
+The wrapper compares the submitted translation with a fresh import,
+tests stale inputs and edited IDs, checks the three intended Lean rejections
+per fixture and verifies all 21 axiom reports. It checks the import graph
+and uses `leanchecker` on every positive local module, including the separate
+execution witnesses. Expect five replayed modules each for borrowed and
+circular and nine for range. Retain the printed directories with
+`summary.json`, case inputs and results, `replay.json`, `inventory.log` and
+`kernel.log`. The wrapper uses the [replayer's](../scripts/framework_replay.py)
+module checks directly because the fixed plans have a null case field.
+
+[Dependency checks](../tests/LogicDependencies.lean) inspect open imports,
+prohibited predecessors, the proof rules used by each caller, the selected
+provider and witnesses. [Axiom reports](../tests/Audit.lean) and the
+[surface audit](FrameworkSurface.md) check different properties.
+The [acceptance driver](FrameworkAcceptance.md) documents the additional
+checks for a clean reproduction.
 
 ### What the controls establish
 

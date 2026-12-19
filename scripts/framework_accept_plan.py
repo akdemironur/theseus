@@ -1108,10 +1108,44 @@ def extension_batch(c, entry, base):
                 native=4*(n-outcomes.count("proof control")), observations=dict(Counter(outcomes)))
 
 
+def fixed_replays(tmp):
+    expected = {"queue": 5, "ring": 5, "reverse": 9}
+    receipts = list(tmp.glob("fixed-client-*/*/replay.json"))
+    require(len(receipts) == len(expected), "fixed replay denominator")
+    seen = set()
+    for receipt in receipts:
+        saved = obj(receipt)
+        family = saved["family"]
+        require(family in expected and family not in seen and saved["status"] == "pass",
+                "missing or repeated fixed replay")
+        seen.add(family)
+        root = receipt.parent
+        modules = set("Program Use Linked Witness Audit".split())
+        if family == "reverse":
+            modules.update("Adapter Body AdapterAudit LinkAudit".split())
+        require(modules == saved["files"].keys() == saved["graph"].keys()
+                and len(modules) == expected[family], "fixed replay inventory")
+        for name, entry in saved["files"].items():
+            sub = "000-reverse" if family == "reverse" else "000"
+            require(entry["directory"] == sub and saved["graph"][name]["constants"] > 0 and
+                    all(digest(root / sub / f"{name}.{ext}") == entry[f"{ext}_sha256"]
+                        for ext in ("lean", "olean")), f"fixed module drift {family}/{name}")
+        require(len(saved["stages"]) == 2, "missing replay stage")
+        for stage, tag in zip(saved["stages"], ["inventory.log", "kernel.log"], strict=True):
+            require(stage["status"] == 0 and stage["log"] == tag and
+                    stage["log_sha256"] == digest(root / tag), "fixed replay transcript")
+        require(saved["stages"][1]["command"] == ["leanchecker", "-v", *sorted(modules)]
+                and sorted((root / "kernel.log").read_text().splitlines()) ==
+                sorted("replaying " + m for m in modules), "fixed kernel replay")
+
+
 def check_ordinary_extensions(log, group):
     # Cross-check the other moved header and deterministic companion cases
     # in the sealed ordinary suite. These do not contribute generated rows.
     required = {
+        "collections": [
+            "Checked 8 dedicated cpp_client declarations",
+            "Checked 3 fixed client fixtures, 19 replayed modules, 21 axiom reports and 9 intended rejections"],
         "sources": [
             "Search moved header, transitive freshness, caller, link, witness, specialization and operator checked",
             "3 methods x 4 selections, 2 controls"],
@@ -1134,6 +1168,8 @@ def extensions(c, group):
     require(digest(Path(axiom_report.__file__)) == digest(c.src / "scripts/axiom_report.py"),
             "uncommitted axiom report validator")
     check_ordinary_extensions(c.done["ordinary"] / "000.log", group)
+    if group == "collections":
+        fixed_replays(c.done["ordinary"] / "tmp")
     entries = EXTENSIONS[group]
     generators = sorted({e["stream"] if e["stream"] in STREAMS else "proofs" for e in entries})
     c.call("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml",

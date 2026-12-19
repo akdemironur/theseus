@@ -55,6 +55,45 @@ class Acceptance(unittest.TestCase):
                 checked.add(path)
         self.assertTrue({"tests/LogicClients.lean", "tests/LogicInterface.lean"} <= checked)
 
+    def test_fixed_replays(self):
+        with TemporaryDirectory() as temp:
+            tmp = Path(temp)
+            for family in ("queue", "reverse", "ring"):
+                root = tmp / ("fixed-client-" + family) / "case"
+                sub = "000-reverse" if family == "reverse" else "000"
+                (root / sub).mkdir(parents=True)
+                names = "Program Use Linked Witness Audit".split()
+                if family == "reverse":
+                    names.extend("Adapter Body AdapterAudit LinkAudit".split())
+                files = {}
+                for name in names:
+                    entry = dict(directory=sub)
+                    for suffix in ("lean", "olean"):
+                        path = root / sub / (name + "." + suffix)
+                        path.write_text(f"{family}/{name}/{suffix}")
+                        entry[suffix + "_sha256"] = plan.digest(path)
+                    files[name] = entry
+                stages = []
+                for log in ("inventory.log", "kernel.log"):
+                    (root / log).write_text("".join(f"replaying {m}\n" for m in names))
+                    stages.append(dict(status=0, log=log, log_sha256=plan.digest(root / log)))
+                stages[1]["command"] = ["leanchecker", "-v", *sorted(names)]
+                graph = {name: dict(constants=1) for name in names}
+                driver.write(root / "replay.json", dict(status="pass", family=family, stages=stages,
+                                                        files=files, graph=graph))
+            plan.fixed_replays(tmp)
+            for file in ("kernel.log", "000/Use.lean", "000/Linked.olean"):
+                path = root / file
+                old = path.read_bytes()
+                path.write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "fixed"):
+                    plan.fixed_replays(tmp)
+                path.write_bytes(old)
+            driver.write(root / "replay.json", dict(status="pass", family="queue", stages=stages,
+                                                    files=files, graph=graph))
+            with self.assertRaises(ValueError):
+                plan.fixed_replays(tmp)
+
     def test_ordinary_series(self):
         with TemporaryDirectory() as temp:
             log = Path(temp) / "ordinary.log"

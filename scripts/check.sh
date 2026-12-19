@@ -110,7 +110,6 @@ lake build Theseus.Applications.QueueResults
 lake env lean tests/framework/QueueInterface.lean
 lake build Theseus.Applications.QueueCallerResults
 lake env lean tests/framework/QueueOpen.lean
-python3 fuzz/borrowed_clients.py --fixture
 lake build Theseus.Applications.GrowthLink
 lake env lean tests/framework/GrowthInterface.lean
 lake env lean tests/framework/Compatibility.lean
@@ -119,7 +118,6 @@ lake env lean tests/framework/Spatial.lean
 lake env lean tests/framework/RangeInterface.lean
 lake env lean tests/framework/RangeOpen.lean
 python3 tests/framework_range.py
-python3 fuzz/range_clients.py --fixture
 .lake/build/bin/theseus import tests/framework/stride.hpp Theseus/Applications/StrideHeader.lean --name Theseus.Applications.Stride.library --library
 .lake/build/bin/theseus import tests/framework/stride.cpp Theseus/Applications/StrideProgram.lean --name Theseus.Applications.Stride.program --link tests/framework/stride.hpp --external _Z10enter_roomv --external _Z9exit_roomv --external _Z11launch_tickRi --external _Z11launch_pairRi --external _Z9wait_tickv --external _Z9wait_pairv
 lake env lean tests/framework/ScopedInterface.lean
@@ -246,7 +244,7 @@ python3 tests/ref_array_import.py
 python3 tests/ring_import.py
 lake build Theseus.Applications.CircularResults Theseus.Applications.CircularOriginalLink
 lake env lean tests/framework/CircularOpen.lean
-python3 -B fuzz/circular_clients.py --fixture
+python3 -B tests/framework_fixed_clients.py
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean
