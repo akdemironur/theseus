@@ -293,4 +293,21 @@ theorem linked : Theseus.Header.Linked Demo.lib Demo.client := by
     check(library, "unmodeled external variable")
     header.write_text("#include <iostream>\n" + tag)
     check(library, "Unmodeled system header")
+
+    operators = Path("tests/header/operators.hpp").read_text()
+    calls = Path("tests/header/operators.cpp").read_text().replace('"operators.hpp"',
+                                                                   '<math/policy.hpp>')
+    header.write_text(operators)
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        generated = cmd[2].read_text()
+        assert "_Z4takeOi" in generated and "_Z4moveRi" in generated
+        assert "_ZNK4ReadclERi" in generated and "_ZN6CursorppEv" in generated
+    run("--all", "--link", header, "--include", include, source, stdout="complete\nok 42")
+    source.write_text(calls.replace("if (a != b)", "if (++a != b)"))
+    check(client, "comparison requires a fixed receiver")
+    header.write_text(operators.replace("operator++()", "operator++(int)"))
+    check(library, "unsupported class function")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

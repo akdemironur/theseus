@@ -122,8 +122,11 @@ private def initializers (s : Source) (idx : Index) (ctor : Json)
 private def method (s : Source) (idx : Index) (owner : String) (fields : List Param)
     (defaults : Defaults) (j : Json) : Check Func := do
   let name := str j "mangledName"
-  if flag j "variadic" || name.isEmpty ||
-      str j "storageClass" == "static" || (str j "name").startsWith "operator" then
+  let op := str j "name"
+  let argc := ((children j).filter (fun p => kind p == "ParmVarDecl")).length
+  if flag j "variadic" || name.isEmpty || str j "storageClass" == "static" ||
+      (op.startsWith "operator" && !(idx.linkedHeader && linkedOperator op argc &&
+        !idx.classes.any (fun (_, c) => c.virtuals.any (·.2 == name)))) then
     s.reject j "unsupported class function"
   let (params, rest) ← parameters s idx j
   let result ← resultType s idx j

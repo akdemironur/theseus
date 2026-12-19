@@ -188,6 +188,9 @@ structure Index where
   standardHeaders : Bool := false
   /-- Verified empty standard tag types for unnamed by-value parameters. -/
   emptyTags : List String := []
+  linkedHeader : Bool := false
+  /-- Clang declaration ID and function type for checked std::move builtins. -/
+  stdMoves : List (String × String) := []
   extending : Option String := none
   /-- Do not infer a missing lifetime annotation across a disputed
       class prvalue comma expression. -/
@@ -321,6 +324,13 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     constructors, methods, unions }
 
 def defaultName (name : String) := "default." ++ name
+
+/-- Prefix forms only. The comparison expressions have a separate
+    restriction on receiver evaluation in the expression reader. -/
+def linkedOperator (name : String) (arity : Nat) : Bool :=
+  name == "operator()" ||
+  (arity == 0 && ["operator*", "operator++", "operator--"].contains name) ||
+  (arity == 1 && ["operator==", "operator!="].contains name)
 
 def stdArraySize (idx : Index) (t : String) : Option Nat := do
   let t := unqualify t

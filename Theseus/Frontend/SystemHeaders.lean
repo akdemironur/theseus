@@ -61,6 +61,28 @@ private def stdNamespaces (root : Json) : List Json :=
   let decls := if kind root == "LinkageSpecDecl" then children root else [root]
   decls.filter (fun j => kind j == "NamespaceDecl" && str j "name" == "std")
 
+/-- Clang treats std::move as a builtin here. It materializes the concrete
+    declaration and attributes, but omits the body. Record IDs only for
+    the reference-preserving single-argument specializations in move.h.
+    An unqualified user function with the same name is an ordinary call. -/
+def moveGroup? (root : Json) : Option Json := do
+  let templates := (stdNamespaces root).flatMap fun ns =>
+    (children ns).filter fun t => kind t == "FunctionTemplateDecl" && str t "name" == "move"
+  guard !templates.isEmpty
+  let moves := templates.flatMap fun t => (children t).filterMap fun j => do
+    let arg :: param :: attrs := children j | none
+    guard (kind j == "FunctionDecl" && flag j "isUsed" && flag j "constexpr" &&
+      str j "name" == "move" && (str j "mangledName").startsWith "_ZSt4moveI" &&
+      kind arg == "TemplateArgument" && kind param == "ParmVarDecl" &&
+      (qual param).endsWith "&" && (qual j).startsWith "typename std::remove_reference<" &&
+      (qual j).endsWith ("::type &&(" ++ qual param ++ ") noexcept") &&
+      ["BuiltinAttr", "NoThrowAttr", "ConstAttr"].all (fun a => attrs.any (fun m =>
+        kind m == a && flag m "implicit")) &&
+      attrs.all (fun m => (kind m).endsWith "Attr"))
+    return Json.mkObj [("id", field j "id"), ("type", field j "type")]
+  return Json.mkObj [("kind", .str "CheckedMoves"), ("name", .str "std::move"),
+    ("inner", .arr moves.toArray)]
+
 /-- Project the compiler's actual trivial boolean tag classes. Their static
     value, conversion and call operators are outside the projection. -/
 def boolTags (s : Source) (root : Json) : Check (List Json) := do

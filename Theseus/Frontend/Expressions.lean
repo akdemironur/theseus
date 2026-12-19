@@ -108,6 +108,21 @@ private def memberBase (s : Source) (j : Json) (base : Expr) : Check Expr := do
   let .ptr ty := base.info.ty | s.reject j "expected a pointer to a record"
   return .unary ⟨ty, .lvalue, s.loc j⟩ "*" false base
 
+/-- The machine sequences a method receiver before its arguments. For
+    equality in operator notation the operands are unsequenced. Permit
+    only naming a fixed object or dereferencing the implicit this pointer,
+    without a mutable load, call or other effect in the left operand. -/
+private def fixedReceiver : Nat → Json → Bool
+  | 0, _ => false
+  | n+1, j =>
+    str j "valueCategory" == "lvalue" &&
+    match kind j, children j with
+    | "DeclRefExpr", [] => ["VarDecl", "ParmVarDecl"].contains (kind (field j "referencedDecl"))
+    | "UnaryOperator", [x] => str j "opcode" == "*" && kind x == "CXXThisExpr"
+    | "ParenExpr", [x] => fixedReceiver n x
+    | "ImplicitCastExpr", [x] => str j "castKind" == "NoOp" && fixedReceiver n x
+    | _, _ => false
+
 def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check String := do
   let .record owner := i.ty | s.reject j "expected record construction"
   let sig := str (field j "ctorType") "qualType"
@@ -453,6 +468,16 @@ private def readExpr (s : Source) (idx : Index) :
       if str f "castKind" == "BuiltinFnToFnPtr" then
         if let [decl] := children f then
           if constantBuiltin decl && args.isEmpty then return .isConstant i
+          let ref := field decl "referencedDecl"
+          if kind decl == "DeclRefExpr" && kind ref == "FunctionDecl" && str ref "name" == "move" &&
+              idx.stdMoves.lookup (str ref "id") == some (qual ref) then
+            let [arg] := args | s.reject j "expected a single std::move argument"
+            -- A function call is a lifetime-extension barrier, including
+            -- when the only operation is this reference-preserving cast.
+            let x ← sub arg
+            unless i.cat == .xvalue && x.info.cat != .prvalue && i.ty == x.info.ty do
+              s.reject j "expected std::move to preserve the argument object"
+            return .cast i "NoOp" x
         s.reject j "unsupported compiler builtin"
       let name ← callee s idx depth f
       let vs ← args.mapM sub
@@ -527,11 +552,24 @@ private def readExpr (s : Source) (idx : Index) :
       -- Only a direct ArrayToPointerDecay can continue this path. Either
       -- operand can be the array in built-in subscripting.
       return .binary i "[]" (← along .indexBase a) (← along .indexBase b)
-    | "CXXOperatorCallExpr", [f, a, b] =>
+    | "CXXOperatorCallExpr", f :: a :: args =>
       let [ref] := children f | s.reject j "unsupported overloaded operator"
-      unless str (field ref "referencedDecl") "name" == "operator[]" && i.ty == .int do
+      let target := field ref "referencedDecl"
+      let name := str target "name"
+      if name == "operator[]" && i.ty == .int then
+        let [b] := args | s.reject j "unsupported overloaded operator"
+        return .arrayAt i (← stdArrayBase s idx a) (← sub b)
+      unless idx.linkedHeader && linkedOperator name args.length &&
+          kind f == "ImplicitCastExpr" && str f "castKind" == "FunctionToPointerDecay" &&
+          kind ref == "DeclRefExpr" && kind target == "CXXMethodDecl" do
         s.reject j "unsupported overloaded operator"
-      return .arrayAt i (← stdArrayBase s idx a) (← sub b)
+      if ["operator==", "operator!="].contains name && !fixedReceiver depth a then
+        s.reject a "comparison requires a fixed receiver"
+      let some fn := idx.methods.lookup (str target "id")
+        | s.reject j "unresolved member operator"
+      let base ← sub a
+      let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
+      return .call i fn (ptr :: (← args.mapM sub))
     | "InitListExpr", xs | "CXXParenListInitExpr", xs =>
       let some form := aggregateForm? j | s.reject j "expected an aggregate initializer"
       if let some n := stdArraySize idx (qual j) then

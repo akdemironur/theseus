@@ -238,7 +238,7 @@ headers are assumed to require no observable startup actions.
 The target's Clang 22 JSON dump includes duplicate keys inside unused
 system declarations from libstdc++. A byte scan over Clang's indentation
 identifies root boundaries. The parser checks root locations, keeps the
-user declarations and the `type_traits` roots, then parses the selected
+user declarations and the `type_traits` and `bits/move.h` roots, then parses the selected
 trees strictly. The scan depends on this Clang output convention.
 
 The projection retains the compiler's actual complete
@@ -263,3 +263,34 @@ levels also returned 42. The importer checks reject a named tag
 parameter, a read of `std::true_type::value`, and `<iostream>`.
 This change moves both upstream probes to the call operator of
 `default_popper<int>` at line 407.
+
+### Selected member operators and std::move
+
+Linked headers support nonvirtual call, dereference, prefix increment
+and decrement, equality and inequality operators. Clang's declaration
+ID resolves each use to an imported member definition. Calls pass the
+receiver and arguments through the ordinary call machinery. To avoid
+choosing an order for side effects in an overloaded equality comparison,
+the left operand must name a fixed object or be `*this`, optionally
+parenthesized or implicitly qualified.
+
+On this toolchain Clang treats `std::move` as a builtin. The reader
+checks each selected single-argument specialization in libstdc++'s
+`bits/move.h` by namespace, template, mangled name, type and implicit
+builtin attributes. Only a reference to the checked declaration with
+the same function type can lower to an xvalue cast. Its single glvalue
+operand must have the result's object type. Translation retains the
+function-call barrier to lifetime extension.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/operators.hpp tests/header/operators.cpp
+```
+
+The [header](../tests/header/operators.hpp) and
+[caller](../tests/header/operators.cpp) exercise all six operators,
+rvalue-reference overload selection, mutation of the original element
+and a separate ordinary function called `move`. Complete exploration,
+GCC 15.2 and Clang 22.1 at both optimization levels returned 42.
+The controls reject postfix increment and a comparison with an
+incrementing receiver. The upstream probes now require resolution
+of the nested `ring_type` alias at line 1101.
