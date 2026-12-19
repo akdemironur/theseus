@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 50 tests covering 52 named generators. Each
+The first Rust command runs 51 tests covering 53 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 52 macro-generated tests used by
+`check_shrinker`. The second runs the 53 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -202,12 +202,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,840 generated draws and 141 fixed cases,
-for 2,981 defined cases and 11,924 native executions. It also checks 204 separate
+A clean default run checks 2,864 generated draws and 157 fixed cases,
+for 3,021 defined cases and 12,084 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 161 ordinary Rust
-tests and 87 ignored tests, including the 52 macro checks above.
+and the explicitly invoked compiler reproductions. There are 163 ordinary Rust
+tests and 88 ignored tests, including the 53 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -239,6 +239,7 @@ tests and 87 ignored tests, including the 52 macro checks above.
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
+| `mini_growth` | 24 + 16 fixed | Live prefixes, copy and allocation rollback, self-aliasing append, move growth and retry |
 | `list_traces` | 24 + 10 fixed | Interleaved list operations, ordered prefix drains and early return with live nodes |
 | `unique_transfers` | 24 + 4 fixed | Two owners, release and adoption, move construction and assignment, reset, self-move and caught exceptions |
 | `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
@@ -457,6 +458,35 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential list_gen
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential list_traces -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential list_traces -- --exact --nocapture
 EPHYRA_SEED=986533 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential list_traces -- --exact --nocapture
+```
+
+### MiniVector growth and rollback
+
+The [MiniVector generator](tests/differential/mini.rs) starts with zero
+to three elements and executes one to five operations against the
+[linked header](../examples/library/mini_vector.hpp). The oracle assigns
+identities to the table and each live element. It checks the contents,
+capacity, destruction count and exact release order, including temporary
+allocations during a failed transfer. A nonempty vector keeps the same
+first element address across failed growth and operations without growth.
+
+The generated fault selector chooses the first, middle or final allocation
+or copy in the next operation. Shrinking recomputes the selected position.
+After a failed attempt the client inspects the surviving object, disables
+the failure and retries. Move growth has no copy step, so an armed copy
+counter must be unchanged. Allocation failure is an explicit throw before
+acquisition. Native runs never rely on exhausting the host allocator.
+
+Six short cases require complete search. Ten fixed longer traces and
+generated histories use 100,000 steps and 500,000 nodes. A node cutoff
+with the expected witness is counted separately from complete results.
+
+```sh
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_generator -- --exact
+EPHYRA_SEED=20270116 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
+EPHYRA_REPLAY=20270116:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
+EPHYRA_SEED=20270117 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
 ```
 
 ### First match in a subrange
@@ -1009,7 +1039,7 @@ compares a completed element and its referent when the next clause throws.
 Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices dynamic_inventory unique_transfers list_traces nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices dynamic_inventory unique_transfers list_traces mini_growth nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With

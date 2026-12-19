@@ -3792,3 +3792,72 @@ fn list_traces() {
     let report = check(&config("list_traces", 24), list_inputs(), compare);
     runner.report(report);
 }
+
+#[path = "differential/mini.rs"]
+mod mini;
+
+#[ephyra::generator]
+fn mini_domain(case: &mini::Case) -> bool {
+    mini::valid(case)
+}
+
+#[ephyra::generator(mini_domain)]
+fn mini_inputs() -> impl Gen<Value = mini::Case> {
+    mini::cases()
+}
+
+#[test]
+fn mini_generator() {
+    check_generator(&config("mini_generator", 4096), mini_inputs(), mini_domain).assert_passed();
+    check_shrinker(
+        &config("mini_shrinker", 4096),
+        mini_inputs(),
+        mini_domain,
+        mini::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&mini_inputs());
+    let mut shapes = BTreeSet::new();
+    let mut actions = BTreeSet::new();
+    for seed in 0..256 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        assert_eq!(mini::render(&case), mini::render(&case));
+        actions.extend(case.2.iter().copied());
+        shapes.insert(case.2);
+    }
+    assert!(shapes.len() > 128);
+    assert_eq!(actions.len(), 63);
+}
+
+#[test]
+fn mini_growth() {
+    let runner = Runner::new().with_header("../examples/library/mini_vector.hpp");
+    for body in [
+        "return v.size() + v.capacity();",
+        "try { p.allocations = 0; v.reserve(1); } catch (int code) { return code - 71; } return 1;",
+        "try { v.reserve(1048577); } catch (int code) { return code - 73; } return 1;",
+        "Tracked x(11,p); Tracked y(static_cast<Tracked&&>(x)); return y.value + x.value - 11;",
+        "GrowthPlan q; Tracked x(3,q); try { v.push_back(x); } catch (int code) { return code - 74 + v.size(); } return 1;",
+        "p.destroyed = 2147483647; { Tracked x(0,p); } return p.destroyed - 2147483647;",
+    ] {
+        let source = format!(
+            "#include \"mini_vector.hpp\"\nint main() {{ GrowthPlan p; MiniVector v(p); {body} }}\n"
+        );
+        runner.compare_all("mini boundary", &source, &[0]);
+        runner.check_allocations(&source, &[allocation::Event::Boundary(0)]);
+    }
+    let compare = |case| {
+        let (source, events) = mini::render(&case);
+        runner.compare_singleton_with_fuel("mini growth", &source, 0, 100_000);
+        runner.check_allocations(&source, &events);
+    };
+    for fault in 0..=6 {
+        compare((3, 5, vec![(1, fault)]));
+    }
+    compare((2, -2, vec![(4, 5), (7, 0), (2, 1), (4, 1)]));
+    compare((0, 4, vec![(0, 1), (7, 4), (7, 3), (8, 0)]));
+    compare((3, 7, vec![(3, 2), (6, 0), (5, 0), (0, 6)]));
+    let report = check(&config("mini_growth", 24), mini_inputs(), compare);
+    runner.report(report);
+}
