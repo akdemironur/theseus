@@ -119,6 +119,31 @@ the vector and plan destructors and checks reclamation before the caller
 resumes. `ScalarFields.teardown` proves reverse-order cleanup and final
 retirement for arbitrary distinct direct scalar members.
 
+### Checked temporary construction
+
+`Growth.Constructor` in `GrowthAPI` applies to the private declaration
+used by the growth methods. It accepts both possible evaluation orders
+of the plan reference and capacity. A successful declaration needs
+a capacity in `[1, 1048576]`, a legal budget with nonzero allocation
+credit and nine machine slots. The result contains a distinct all-null
+table and no live elements. Five vector blocks remain live, three private
+slots retire and the ninth slot owns the table. `Growth.constructor` in
+`GrowthRules` proves the source contract.
+
+At zero allocation credit the same ninth slot holds the integer
+exception `71`. The other eight provisional slots retire. The budget
+and all earlier memory remain unchanged. `Growth.failure` checks member
+cleanup without invoking a vector destructor. The public refusal rule
+also closes the enclosing block, assuming its first local is the failed
+declaration and unwinding targets that block. Its continuation receives
+the exception rights. `Shared.restore`, proved by `sharing`, permits a
+caller to recover another vector referring to the same plan while the
+plan stays live. `tests/MiniGrowthUse.lean` checks a retained borrow on
+both exits. These declaration rules cover the temporary itself. A
+complete reserve proof also needs the transfer loop and final move.
+
+### Source linking
+
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
 and `destructor` take `Header.Linked library p` and work over an
 arbitrary linked program. `planDestructor` uses implicit scalar cleanup
@@ -134,8 +159,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
