@@ -2742,3 +2742,139 @@ EPHYRA_SEED=623231 EPHYRA_TESTS=4 cargo test --manifest-path fuzz/Cargo.toml --l
 EPHYRA_REPLAY=623231:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
 EPHYRA_SEED=623233 EPHYRA_TESTS=22 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
 ```
+
+## D72 · The first worker launched can acquire the mutex last
+
+**Permitted scheduling difference.** In the [generated FIFO family](fuzz/proof_fifo.py)
+the same input returned 2 in four native runs, then both 1 and 2 on
+replay. Launching the first thread before the second gives neither worker
+priority at the mutex. The independent oracle and both Theseus witnesses
+allowed both results from the start. No change to the semantics or oracle
+was needed.
+
+The original batch used `c114f35` with the campaign patch committed as
+`742fcbf`. The committed replay and reduction used `9d9fa15`. These are
+x86-64 Linux LP64 observations with GCC 15.2.0 and Clang 22.1.2 at
+`-std=c++20 -pthread`. Each compiler column gives `-O0 / -O2`. Each script
+digit is one command, with 0 for a pop and 1 through 3 for a push of that
+value. Native exits report the size after both joins. Theseus used one
+fixed schedule per predicted size and checked the entire event log and
+exit for each. The table groups recurrences of the same scheduling rule.
+
+| Input | Capacity | Workers | Oracle and witnessed sizes | GCC | Clang |
+| --- | ---: | --- | --- | --- | --- |
+| `20270131:1` | 2 | `0`, `232` | {1, 2} | 2 / 2 | 2 / 2 |
+| Same input on replay | 2 | `0`, `232` | {1, 2} | 2 / 1 | 2 / 1 |
+| Committed replay | 2 | `0`, `232` | {1, 2} | 2 / 2 | 2 / 2 |
+| `20270201:1` | 1 | `022`, `100` | {0, 1} | 1 / 0 | 0 / 0 |
+| Boundary 2 | 3 | `0`, `2` | {0, 1} | 0 / 1 | 1 / 1 |
+| Boundary 3 | 1 | `1`, `0` | {0, 1} | 1 / 0 | 0 / 0 |
+| Reduced input | 1 | `0`, `1` | {0, 1} | 1 / 0 | 1 / 1 |
+
+The original consumer can acquire the lock before all pushes, between
+two of them or after all three. An initial empty pop leaves 123 in its
+output and the third push fails. A pop between pushes removes 2 and all
+three pushes succeed. These cases end at size 2. A pop after all pushes
+removes 2 after the last push has failed, leaving only 3. The generator
+fixed the last and first of these orders to witness 1 and 2 respectively.
+In the fresh `022` / `100` case, completing the left script first fills
+the only slot. The right push then fails and the two pops empty the
+queue. Delaying the last left push until after the right script instead
+leaves that value in the queue.
+
+The shrinker shortened the push script to `2`, reduced the payload to 1
+and reduced capacity to 1. Both one-call intermediates gave 1 in all four
+native runs and allowed {0, 1}. The minimum admits no further reduction
+retaining both operations. With both calls pending, a successful push
+followed by a pop of 1 gives 0. Acquiring for the pop first leaves its
+output at 123 and gives 1 after the push. For each one-call pair here
+the [scheduler](fuzz/Concurrent.md) completed enumeration of all ten
+visible histories, matching the independent checker. For longer scripts
+the oracle enumerates all serializations respecting worker order and
+the kernel checks the selected paths. The larger scheduler state spaces
+were not exhaustively searched.
+
+### C++20 ordering
+
+1. The [runtime](examples/library/parallel_runtime.cpp) starts the workers
+   with reference wrappers. These preserve the live objects under
+   [refwrap.helpers ¶2](https://timsong-cpp.github.io/cppwp/n4861/refwrap.helpers#2)
+   and [refwrap.access ¶1](https://timsong-cpp.github.io/cppwp/n4861/refwrap.access#1).
+   Worker arguments are copied for launch and each constructor publishes
+   prior initialization to its worker under
+   [thread.thread.constr ¶6](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.constr#6)
+   and [¶7](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.constr#7).
+   Assignments target initially non-joinable handles under
+   [thread.thread.assign ¶1](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.assign#1).
+   The two output cells are distinct. The array, queue, outputs and mutex
+   live through both joins.
+2. Per worker, successive commands are sequenced under
+   [intro.execution ¶9](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#9).
+   Each wrapper evaluates its return operand and initializes the Boolean
+   result before its local guard is destroyed under
+   [stmt.return ¶3](https://timsong-cpp.github.io/cppwp/n4861/stmt.return#3)
+   and [stmt.jump ¶2](https://timsong-cpp.github.io/cppwp/n4861/stmt.jump#2).
+   The [queue](examples/library/queue.hpp) read or update therefore
+   occurs while the guard owns the mutex.
+3. Exclusive ownership and blocking follow from
+   [thread.mutex.class ¶1](https://timsong-cpp.github.io/cppwp/n4861/thread.mutex.class#1).
+   The mutex operations have one total order. Unlock releases ownership
+   and synchronizes with later successful acquisitions under
+   [thread.mutex.requirements.mutex ¶5](https://timsong-cpp.github.io/cppwp/n4861/thread.mutex.requirements.mutex#5),
+   [¶11](https://timsong-cpp.github.io/cppwp/n4861/thread.mutex.requirements.mutex#11),
+   [¶23](https://timsong-cpp.github.io/cppwp/n4861/thread.mutex.requirements.mutex#23)
+   and [¶25](https://timsong-cpp.github.io/cppwp/n4861/thread.mutex.requirements.mutex#25).
+   Either worker may acquire first.
+4. Completion synchronizes with a successful join under
+   [thread.thread.member ¶4](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.member#4).
+   These edges and same-thread sequencing order every conflicting ordinary
+   access, including the final read of count. See
+   [intro.races ¶10](https://timsong-cpp.github.io/cppwp/n4861/intro.races#10),
+   [¶11](https://timsong-cpp.github.io/cppwp/n4861/intro.races#11),
+   [¶13](https://timsong-cpp.github.io/cppwp/n4861/intro.races#13)
+   and [¶21](https://timsong-cpp.github.io/cppwp/n4861/intro.races#21).
+   The observations assume successful launches, acquisitions and joins.
+
+[CWG 1885](https://cplusplus.github.io/CWG/issues/1885.html) moved to DR in
+2014. Its return sequencing is in N4861. [LWG 1033](https://cplusplus.github.io/LWG/issue1033)
+(C++11) addressed join effects and [LWG 2309](https://cplusplus.github.io/LWG/issue2309)
+(C++17) addressed lock errors. Neither imposes worker priority.
+[LWG 4475](https://cplusplus.github.io/LWG/lwg-closed.html#4475) closed as NAD.
+[LWG 4519](https://cplusplus.github.io/LWG/lwg-active.html#4519) (SG1) discusses
+the connection to atomic modification order and
+[LWG 4310](https://cplusplus.github.io/LWG/lwg-active.html#4310) (Core)
+discusses the formal treatment of thread synchronization endpoints.
+Neither is an adopted change to C++20. This profile uses the explicit
+start, join and mutex synchronization clauses above. It assumes no
+independent atomic coherence rule for the mutex or scheduling fairness.
+
+### Reproduction
+
+Run from the root after `lake build`. The exact native choices may vary.
+The reduction exercises the original, each shorter case and the minimum.
+
+```sh
+lake build Theseus.Library.Concurrent.FifoExtract Theseus.Library.Concurrent.FifoCleanup Theseus.Library.Concurrent.FifoRun
+export THESEUS="$PWD/.lake/build/bin/theseus" THESEUS_FIFO="$PWD/fuzz/fifo-runner"
+export CXX=g++ CLANGXX=clang++-22 LEAN_NUM_THREADS=1
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+EPHYRA_SEED=20270131 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py fifo
+EPHYRA_REPLAY=20270131:1 EPHYRA_SEED=20270201 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py fifo --boundaries
+EPHYRA_REPLAY=20270131:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py fifo
+PYTHONPATH=fuzz python3 - <<'PY'
+from pathlib import Path
+from tempfile import mkdtemp
+from proof_campaign import Case, exercise
+
+work = Path(mkdtemp())
+print(work, flush=True)
+c = Case("fifo", 0, 66, 2)
+for i in range(4):
+    record = {}
+    exercise(work / str(i), None, c, True, record)
+    print(record["spec"]["allowed"], record["fixed"], record["native"], flush=True)
+    if i < 3:
+        c = c.candidates()[0]
+assert c == Case("fifo", 0, 1, 1) and not c.candidates()
+PY
+```
