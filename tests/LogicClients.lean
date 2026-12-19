@@ -1,3 +1,4 @@
+import Theseus.Library.Queue.Frame
 import Theseus.Library.Reverse.Client
 import Theseus.Library.Reverse.ClientGenerated
 import Lean
@@ -14,7 +15,9 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Reverse.implementation, `Theseus.Library.Reverse.witness,
+  for name in [`Theseus.Library.Queue.Ready, `Theseus.Library.Queue.library,
+               `Theseus.Library.Queue.Source.push, `Theseus.Library.Queue.Layout,
+               `Theseus.Library.Reverse.implementation, `Theseus.Library.Reverse.witness,
                `Theseus.Library.Reverse.program, `Theseus.Library.Reverse.spec,
                `Theseus.Logic.bump_body, `Theseus.Logic.prefix_body,
                `Theseus.Logic.Counter.ctor_spec, `Theseus.Logic.Counter.inc_spec,
@@ -23,6 +26,8 @@ run_cmd do
                `Theseus.Logic.bumpMany_witness] do
     if env.contains name then throwError "Implementation or witness {name} visible to clients"
 
+#check Library.Queue.Spec.push_frame
+#check Library.Queue.Spec.pop_frame
 #check Library.Reverse.Client.caller
 #check Library.Reverse.Client.generated
 #check many_spec

@@ -1,3 +1,7 @@
+import Theseus.Library.Method
+import Theseus.Library.Queue.Access
+import Theseus.Library.Queue.Frame
+import Theseus.Library.Queue.ClientArray
 import Theseus.Library.Reverse.Results
 import Theseus.Library.Reverse.ClientGenerated
 import Theseus.Library.Reverse.Body
@@ -267,6 +271,21 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Library.Reverse.program,``VerifiedMain,``wp] isolated
   audit "Reverse prefixes" [``Library.Reverse.safe] bounded
     [``Library.Reverse.verified,``adequacy] isolated
+  importBarrier [`Theseus.Library.Queue.Contract,`Theseus.Library.Queue.Frame,`Theseus.Logic]
+    [`Theseus.Library.Queue.Layout,`Theseus.Library.Queue.Library,`Theseus.Library.QueueModel,
+      `Theseus.Library.Queue.Access,`Theseus.Library.Queue.Syntax,`Theseus.Library.Queue.Links]
+  audit "Abstract method rules" [``Indexed.Method.unary,``Indexed.Method.nullary,``Indexed.Apply.use,
+      ``Indexed.View.receiver] (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Indexed.View,``Indexed.Method,``Indexed.Changes,``Indexed.Rule,``Indexed.wp_call2,
+      ``Arguments.call1,``Object.addressOf,``wp,``Step] isolated
+  audit "Two queues" [``Library.Queue.Spec.push_frame,``Library.Queue.Spec.pop_frame]
+    (bounded ++ executions ++ [``initial,``Library.Queue.Ready,``Library.Queue.library,
+       ``Library.Circular.Buffer])
+    [``Library.Queue.Spec,``Indexed.Method.unary,``Indexed.Apply.use,``Library.Queue.View.frame,
+      ``Library.Queue.View.afterPush,``Library.Queue.View.afterPop] isolated
+  audit "Method execution" [``Library.Method.enter,``Library.Method.leave,``Library.Queue.Inside.read]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Segment,``Step,``bindParam,``Library.Queue.Layout.member,``Indexed.eval_read] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,

@@ -28,6 +28,7 @@ sections = {
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",
+    "Logic.Indexed.Changes.refl": "Abstract methods, FIFO frames and field access",
     "Logic.Triple.lift": "Composition and source rules",
     "Logic.bump_body": "Integer contracts and shared loop",
     "Logic.Segment.enterDestructor": "RAII and exceptions",

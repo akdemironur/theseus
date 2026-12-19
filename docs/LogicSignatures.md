@@ -748,6 +748,244 @@ Theseus.Library.Circular.Represents.pop_arithmetic {α : Type} {n : Nat} {q : Li
         integerOp Ty.int "-" (↑q.count) 1 = Except.ok (Value.num ↑(q.count - 1))
 ```
 
+## Abstract methods, FIFO frames and field access
+
+```lean
+Theseus.Logic.Indexed.Changes.refl (m : Memory) (W : Nat → Prop) : Logic.Indexed.Changes m m 0 W
+
+Theseus.Logic.Indexed.Changes.trans {m mid out : Memory} {d e : Nat} {W : Nat → Prop}
+  (h : Logic.Indexed.Changes m mid d W) (next : Logic.Indexed.Changes mid out e W) :
+  Logic.Indexed.Changes m out (d + e) W
+
+Theseus.Logic.Indexed.Changes.widen {m out : Memory} {d : Nat} {W V : Nat → Prop} (h : Logic.Indexed.Changes m out d W)
+  (incl : ∀ (j : Nat), W j → V j) : Logic.Indexed.Changes m out d V
+
+Theseus.Logic.Indexed.Changes.runtime {m out : Memory} {d : Nat} {W : Nat → Prop} (h : Logic.Indexed.Changes m out d W)
+  (rt : m.constantFloor = none) : out.constantFloor = none
+
+Theseus.Logic.Indexed.Changes.range {m out : Memory} {a : Addr} {n d : Nat} {W : Nat → Prop}
+  (h : Logic.Indexed.Changes m out d W) (r : Logic.Indexed.Range m a n) : Logic.Indexed.Range out a n
+
+Theseus.Logic.Indexed.Changes.write {m : Memory} {a : Addr} {b : Block} {W : Nat → Prop} {g : Nat} {ty : Ty} {v : Value}
+  (h : Logic.Indexed.Slot m a b g ty Phase.live v) (w : Value) (allow : W a.block) :
+  Logic.Indexed.Changes m (Logic.Indexed.put m a b w) 0 W
+
+Theseus.Logic.Indexed.Changes.holes (m : Memory) (n : Nat) (W : Nat → Prop) :
+  Logic.Indexed.Changes m { blocks := Logic.Object.holes m.blocks n, scopes := m.scopes } n W
+
+Theseus.Logic.Indexed.Method.nullary {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {name : String}
+  {before after : σ} {value : Value} {cost : Nat} {writes : Nat → Prop} {P Q : Iris.GName → Logic.Assertion}
+  {m : Memory} {i : Info} {k : Code} {vs : Stack} {γ : Iris.GName} {self : Expr}
+  (spec : Logic.Indexed.Method p name c [] before after value cost writes P Q)
+  (receiver : Logic.Eval p self m (Value.ptr c.loc) m) (ok : Logic.Object.Ordinary k) (live : c.live m)
+  (room : m.blocks.size + cost ≤ 2 ^ 31) :
+  Logic.Indexed.Apply γ p (Expr.call i name [self]) m k vs c before after value cost writes P Q
+
+Theseus.Logic.Indexed.Method.unary {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {name : String}
+  {before after : σ} {value : Value} {cost : Nat} {writes : Nat → Prop} {P Q : Iris.GName → Logic.Assertion}
+  {m : Memory} {i : Info} {k : Code} {vs : Stack} {γ : Iris.GName} {self arg : Expr} {v : Value}
+  (spec : Logic.Indexed.Method p name c [v] before after value cost writes P Q)
+  (receiver : Logic.Eval p self m (Value.ptr c.loc) m) (argument : Logic.Eval p arg m v m)
+  (ok : Logic.Object.Ordinary k) (live : c.live m) (room : m.blocks.size + cost ≤ 2 ^ 31) :
+  Logic.Indexed.Apply γ p (Expr.call i name [self, arg]) m k vs c before after value cost writes P Q
+
+Theseus.Logic.Indexed.Apply.use {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {before after : σ} {value : Value}
+  {cost : Nat} {writes : Nat → Prop} {P Q : Iris.GName → Logic.Assertion} {m : Memory} {k : Code} {vs : Stack}
+  {γ : Iris.GName} {R : Logic.Assertion} {w : Logic.Word} {Φ : Logic.Post} {call : Expr}
+  (rule : Logic.Indexed.Apply γ p call m k vs c before after value cost writes P Q)
+  (next :
+    ∀ (out : Memory),
+      c.live out →
+        Logic.Indexed.Changes m out cost writes →
+          Logic.Indexed.heap γ out ∗ c.own γ after ∗ Q γ ∗ R ⊢ Logic.wp p (State.live k (value :: vs) out) w Φ) :
+  Logic.Indexed.heap γ m ∗ c.own γ before ∗ P γ ∗ R ⊢ Logic.wp p (State.live (Instr.eval call :: k) vs m) w Φ
+
+Theseus.Logic.Indexed.View.receiver {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {m : Memory} {self : Expr}
+  {cls : String} {cat : Cat} {site : String} (live : c.live m) (obj : Logic.Eval p self m (Value.loc c.loc) m) :
+  Logic.Eval p (Expr.unary { ty := (Ty.record cls).ptr, cat := cat, atLoc := site } "&" false self) m (Value.ptr c.loc)
+    m
+
+Theseus.Logic.Indexed.Automatic.Site.zeroFill {s : Logic.Indexed.Automatic.Site} {n : Nat} (nz : s.blocks.size ≠ 0) :
+  (s.install (Logic.Indexed.Automatic.Site.building n 0 ∅)).fillScalarTail s.addr 0 (Value.num 0) =
+    Except.ok (s.install (Logic.Indexed.Automatic.Site.active n ∅))
+
+Theseus.Logic.Indexed.Automatic.Site.declareZeros {s : Logic.Indexed.Automatic.Site} {n : Nat} {loc : String}
+  {p : Program} (nz : s.blocks.size ≠ 0) (room : s.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) (positive : 0 < n) :
+  Logic.Exec p (Logic.Indexed.Automatic.Site.zeros s.id loc n) s.before
+    (s.install (Logic.Indexed.Automatic.Site.active n ∅))
+
+Theseus.Logic.Indexed.Automatic.Site.declareInt {s : Logic.Indexed.Automatic.Site} {loc : String} {z : Int}
+  {p : Program} (nz : s.blocks.size ≠ 0) (room : s.blocks.size < 2 ^ 31) (fits : Logic.Fits z) :
+  Logic.Exec p (Logic.Indexed.Automatic.Site.localInt s.id loc z) s.before (s.install (s.liveInt z))
+
+Theseus.Logic.Indexed.Automatic.Site.intIssue {s : Logic.Indexed.Automatic.Site} {z : Int} {γ : Iris.GName}
+  (nz : s.blocks.size ≠ 0) (runtime : s.before.constantFloor = none) :
+  Logic.Indexed.heap γ s.before ⊢
+    |==>
+      (Logic.Indexed.heap γ (s.install (s.liveInt z)) ∗
+        Logic.Indexed.owner γ s.blocks.size Storage.auto Ty.int 1 ∗ Logic.Indexed.slice γ s.addr 0 [z])
+
+Theseus.Logic.Indexed.Automatic.Site.zeroIssue {s : Logic.Indexed.Automatic.Site} {n : Nat} {γ : Iris.GName}
+  (nz : s.blocks.size ≠ 0) (runtime : s.before.constantFloor = none) :
+  Logic.Indexed.heap γ s.before ⊢
+    |==>
+      (Logic.Indexed.heap γ (s.install (Logic.Indexed.Automatic.Site.active n ∅)) ∗
+        Logic.Indexed.owner γ s.blocks.size Storage.auto Ty.int n ∗ Logic.Indexed.slice γ s.addr 0 (List.replicate n 0))
+
+Theseus.Library.Method.prior {m : Memory} {cls : String} {a : Addr} {arg : Library.Method.Arg} {j : Nat}
+  (lt : j < m.blocks.size) : (Library.Method.body cls a arg m).blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Method.runtime {m : Memory} {cls : String} {a : Addr} {arg : Library.Method.Arg}
+  (ok : m.constantFloor = none) : (Library.Method.body cls a arg m).constantFloor = none
+
+Theseus.Library.Method.slot {m : Memory} {cls : String} {a d : Addr} {arg : Library.Method.Arg} {b : Block} {g : Nat}
+  {t : Ty} {w : Value} (h : Logic.Indexed.Slot m d b g t Phase.live w) :
+  Logic.Indexed.Slot (Library.Method.body cls a arg m) d b g t Phase.live w
+
+Theseus.Library.Method.put_body {m : Memory} {cls : String} {a d : Addr} {arg : Library.Method.Arg} {b : Block}
+  {g : Nat} {t : Ty} {w z : Value} (h : Logic.Indexed.Slot m d b g t Phase.live w) :
+  Logic.Indexed.put (Library.Method.body cls a arg m) d b z = Library.Method.body cls a arg (Logic.Indexed.put m d b z)
+
+Theseus.Library.Method.receiver {m : Memory} {cls : String} {a : Addr} {arg : Library.Method.Arg}
+  (distinct : arg.distinct) (nz : m.blocks.size ≠ 0) :
+  have localMem := Library.Method.body cls a arg m;
+  ∃ t, localMem.lookup "this" = Except.ok (Value.loc t) ∧ localMem.load (Value.loc t) = Except.ok (Value.ptr a)
+
+Theseus.Library.Method.val {m : Memory} {cls : String} {a : Addr} {p : Program} {i : Info} {id : String} {x : Int}
+  {j : Info} (ok : m.constantFloor = none) :
+  have localMem := Library.Method.body cls a (Library.Method.Arg.val id x) m;
+  Logic.Eval p (Expr.cast i "LValueToRValue" (Expr.var j id)) localMem (Value.num x) localMem
+
+Theseus.Library.Method.ref {m : Memory} {cls : String} {a d : Addr} {id : String} :
+  (Library.Method.body cls a (Library.Method.Arg.ref id d) m).lookup id = Except.ok (Value.loc d)
+
+Theseus.Library.Method.enter {m : Memory} {cls fn : String} {a : Addr} {arg : Library.Method.Arg} {p : Program}
+  {k : Code} {i : Info} {vs : Stack} {code : Stmt} {result : Ty} {order : List Nat} {args : Stack}
+  (plain : isVirtual fn = false)
+  (defn :
+    List.find? (fun x => x.name == fn) p.funcs =
+      some
+        { name := fn, params := { id := "this", ty := (Ty.record cls).ptr } :: arg.params, result := result,
+          body := code })
+  (phase : Logic.Object.Ordinary k) (ok : m.constantFloor = none) (room : m.blocks.size + arg.cost ≤ 2 ^ 31)
+  (valid : Library.Method.Arg.valid m arg) (root : m.mostDerived (Value.ptr a) = Except.ok (Value.loc a))
+  (check : m.checkCall (Value.loc a) = Except.ok ()) (className : m.recordName (Value.ptr a) = Except.ok cls)
+  (hd : gather order args = (Value.ptr a :: arg.values, vs)) :
+  Logic.To p (State.live (Instr.invoke i fn order :: k) args m)
+    (State.live (Instr.exec code :: Instr.endCall fn result :: k) vs (Library.Method.frame cls a arg m))
+
+Theseus.Library.Method.leave {m : Memory} {cls : String} {a : Addr} {arg : Library.Method.Arg} {p : Program} {k : Code}
+  {vs : Stack} :
+  Logic.To p (State.live (Instr.leave :: k) vs (Library.Method.frame cls a arg m))
+    (State.live k vs { blocks := Logic.Object.holes m.blocks arg.cost, scopes := m.scopes })
+
+Theseus.Library.Queue.View.extend {s : Library.Queue.Site} {n : Nat} {m out : Memory} (V : Library.Queue.View)
+  (h : V.live s n m) (keep : ∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?)
+  (rt : out.constantFloor = none) : V.live s n out
+
+Theseus.Library.Queue.View.afterPush {V : Library.Queue.View} {s t : Library.Queue.Site} {n N : Nat} {m out : Memory}
+  {xs : List Int} (live : V.live t N m) (apart : Library.Queue.Apart s t) (same : s.base.block = t.base.block)
+  (step : Logic.Indexed.Changes m out 2 (Library.Queue.pushWrites s n xs)) : V.live t N out
+
+Theseus.Library.Queue.View.afterPop {V : Library.Queue.View} {s t : Library.Queue.Site} {N : Nat} {m out : Memory}
+  {xs : List Int} {a : Addr} (live : V.live t N m) (apart : Library.Queue.Apart s t) (outside : t.outside a)
+  (step : Logic.Indexed.Changes m out 1 (Library.Queue.popWrites s a xs)) : V.live t N out
+
+Theseus.Library.Queue.Spec.push_frame {V : Library.Queue.View} {s t : Library.Queue.Site} {n N g G : Nat} {m : Memory}
+  {xs ys : List Int} {p : Program} {x : Int} {self arg : Expr} {k : Code} {vs : Stack} {γ : Iris.GName} {w : Logic.Word}
+  {Φ : Logic.Post} {i : Info} (spec : Library.Queue.Spec p V) (live : V.live s n m) (other : V.live t N m)
+  (apart : Library.Queue.Apart s t) (same : s.base.block = t.base.block)
+  (receiver : Logic.Eval p self m (Value.ptr s.loc) m) (argument : Logic.Eval p arg m (Value.num x) m)
+  (fits : Logic.Fits x) (ok : Logic.Object.Ordinary k) (room : m.blocks.size + 2 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      V.live s n out →
+        V.live t N out →
+          Logic.Indexed.Changes m out 2 (Library.Queue.pushWrites s n xs) →
+            Logic.Indexed.heap γ out ∗ V.own s g n γ (Library.Queue.pushes n xs x) ∗ V.own t G N γ ys ⊢
+              Logic.wp p (State.live k (boolean (decide (xs.length < n)) :: vs) out) w Φ) :
+  Logic.Indexed.heap γ m ∗ V.own s g n γ xs ∗ V.own t G N γ ys ⊢
+    Logic.wp p (State.live (Instr.eval (Expr.call i Library.Queue.pushName [self, arg]) :: k) vs m) w Φ
+
+Theseus.Library.Queue.Spec.pop_frame {V : Library.Queue.View} {s t : Library.Queue.Site} {n N g G : Nat} {m : Memory}
+  {xs ys : List Int} {a : Addr} {p : Program} {old : Int} {self arg : Expr} {k : Code} {vs : Stack} {γ : Iris.GName}
+  {w : Logic.Word} {Φ : Logic.Post} {i : Info} {h : Nat} (spec : Library.Queue.Spec p V) (live : V.live s n m)
+  (other : V.live t N m) (apart : Library.Queue.Apart s t) (first : s.outside a) (second : t.outside a)
+  (receiver : Logic.Eval p self m (Value.ptr s.loc) m) (argument : Logic.Eval p arg m (Value.loc a) m)
+  (ok : Logic.Object.Ordinary k) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      V.live s n out →
+        V.live t N out →
+          Logic.Indexed.Changes m out 1 (Library.Queue.popWrites s a xs) →
+            Logic.Indexed.heap γ out ∗
+                V.own s g n γ xs.tail ∗ Library.Queue.output a h (Library.Queue.popped xs old) γ ∗ V.own t G N γ ys ⊢
+              Logic.wp p (State.live k ((boolean !xs.isEmpty) :: vs) out) w Φ) :
+  Logic.Indexed.heap γ m ∗ V.own s g n γ xs ∗ Library.Queue.output a h old γ ∗ V.own t G N γ ys ⊢
+    Logic.wp p (State.live (Instr.eval (Expr.call i Library.Queue.popName [self, arg]) :: k) vs m) w Φ
+
+Theseus.Library.Queue.Source.record_def {p : Program} (link : Header.Linked Library.Queue.library p) :
+  List.find? (fun x => x.name == Library.Queue.cls) p.records = some Library.Queue.Source.record
+
+Theseus.Library.Queue.Source.ctor_def {p : Program} (link : Header.Linked Library.Queue.library p) :
+  List.find? (fun x => x.name == Library.Queue.ctorName) p.funcs = some Library.Queue.Source.ctor
+
+Theseus.Library.Queue.Source.push_def {p : Program} (link : Header.Linked Library.Queue.library p) :
+  List.find? (fun x => x.name == Library.Queue.pushName) p.funcs = some Library.Queue.Source.push
+
+Theseus.Library.Queue.Source.pop_def {p : Program} (link : Header.Linked Library.Queue.library p) :
+  List.find? (fun x => x.name == Library.Queue.popName) p.funcs = some Library.Queue.Source.pop
+
+Theseus.Library.Queue.Source.size_def {p : Program} (link : Header.Linked Library.Queue.library p) :
+  List.find? (fun x => x.name == Library.Queue.sizeName) p.funcs = some Library.Queue.Source.size
+
+Theseus.Library.Queue.Field.apart {f g : Library.Queue.Field} (s : Library.Queue.Site) (ne : f ≠ g) :
+  (f.addr s).block ≠ (g.addr s).block
+
+Theseus.Library.Queue.Field.replace (f : Library.Queue.Field) (s : Library.Queue.Site) (v w : Value) :
+  (have __src := f.block s v;
+    { storage := __src.storage, phase := __src.phase, localDecl := __src.localDecl, owedAt := __src.owedAt,
+      generation := __src.generation, ty := __src.ty, size := __src.size, fill := __src.fill,
+      cells := (f.block s v).cells.insert 0 w, scalarPrefix := __src.scalarPrefix, variants := __src.variants,
+      fields := __src.fields, position := __src.position, destructor := __src.destructor,
+      recordBytes := __src.recordBytes, elements := __src.elements, pending := __src.pending,
+      arraySite := __src.arraySite, rowSite := __src.rowSite, whole := __src.whole, derivedRoot := __src.derivedRoot,
+      zeroed := __src.zeroed }) =
+    f.block s w
+
+Theseus.Library.Queue.Ready.of_layout {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (l : Library.Queue.Layout m s)
+  (slots : ∀ (f : Library.Queue.Field), ∃ b, Logic.Indexed.Slot m (f.addr s) b 0 f.ty Phase.live (f.value s q)) :
+  Library.Queue.Ready m s q
+
+Theseus.Library.Queue.Ready.transport {m m' : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (h : Library.Queue.Ready m s q) (same : ∀ (j : Nat), s.root ≤ j → j ≤ s.root + 4 → m'.blocks[j]? = m.blocks[j]?)
+  (runtime : m'.constantFloor = none) : Library.Queue.Ready m' s q
+
+Theseus.Library.Queue.Ready.frame {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (h : Library.Queue.Ready m s q) {a : Addr} (outside : s.outside a) (b : Block) (v : Value) :
+  Library.Queue.Ready (Logic.Indexed.put m a b v) s q
+
+Theseus.Library.Queue.Ready.write {m : Memory} {s : Library.Queue.Site} {q r : Library.Circular.Buffer Int}
+  (h : Library.Queue.Ready m s q) (f : Library.Queue.Field)
+  (others : ∀ (g : Library.Queue.Field), g ≠ f → g.value s q = g.value s r) :
+  Library.Queue.Ready (Logic.Indexed.put m (f.addr s) (f.image s q) (f.value s r)) s r
+
+Theseus.Library.Queue.Layout.address {m : Memory} {s : Library.Queue.Site} (l : Library.Queue.Layout m s) :
+  m.address (Value.loc s.loc) = Except.ok (Value.ptr s.loc)
+
+Theseus.Library.Queue.Layout.member {m : Memory} {s : Library.Queue.Site} (l : Library.Queue.Layout m s)
+  (f : Library.Queue.Field) : m.member (Value.loc s.loc) f.id = Except.ok (Value.loc (f.addr s))
+
+Theseus.Library.Queue.Inside.field {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (h : Library.Queue.Inside m s q) (site : String) (f : Library.Queue.Field) :
+  Logic.Eval p (Library.Queue.Source.field site f.id f.ty) m (Value.loc (f.addr s)) m
+
+Theseus.Library.Queue.Inside.read {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (h : Library.Queue.Inside m s q) (site : String) (f : Library.Queue.Field) :
+  Logic.Eval p (Library.Queue.Source.readField site f.id f.ty) m (f.value s q) m
+```
+
 ## Composition and source rules
 
 ```lean

@@ -67,11 +67,6 @@ def Site.header (s : Site) : Block :=
     fields := [Field.data.binding s, Field.capacity.binding s,
                Field.head.binding s, Field.count.binding s] }
 
-/-- An output parameter can precede the queue or follow its members.
-It may share storage with the buffer, subject to the caller's separation
-of the output cell from the borrowed subrange. -/
-def Site.outside (s : Site) (a : Addr) := a.block < s.root ∨ s.root + 4 < a.block
-
 structure Layout (m : Memory) (s : Site) : Prop where
   borrowed : s.base.block < s.root
   header : m.blocks[s.root]? = some (some s.header)

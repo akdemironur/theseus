@@ -1,3 +1,7 @@
+import Theseus.Library.Method
+import Theseus.Library.Queue.Access
+import Theseus.Library.Queue.Frame
+import Theseus.Library.Queue.ClientArray
 import Theseus.Library.Reverse.Results
 import Theseus.Library.Reverse.ClientGenerated
 import Theseus.Library.Reverse.Body
@@ -1392,6 +1396,51 @@ open Theseus
 #print axioms Library.Circular.Represents.trace
 #print axioms Library.Circular.Represents.push_arithmetic
 #print axioms Library.Circular.Represents.pop_arithmetic
+#print axioms Logic.Indexed.Changes.refl
+#print axioms Logic.Indexed.Changes.trans
+#print axioms Logic.Indexed.Changes.widen
+#print axioms Logic.Indexed.Changes.runtime
+#print axioms Logic.Indexed.Changes.range
+#print axioms Logic.Indexed.Changes.write
+#print axioms Logic.Indexed.Changes.holes
+#print axioms Logic.Indexed.Method.nullary
+#print axioms Logic.Indexed.Method.unary
+#print axioms Logic.Indexed.Apply.use
+#print axioms Logic.Indexed.View.receiver
+#print axioms Logic.Indexed.Automatic.Site.zeroFill
+#print axioms Logic.Indexed.Automatic.Site.declareZeros
+#print axioms Logic.Indexed.Automatic.Site.declareInt
+#print axioms Logic.Indexed.Automatic.Site.intIssue
+#print axioms Logic.Indexed.Automatic.Site.zeroIssue
+#print axioms Library.Method.prior
+#print axioms Library.Method.runtime
+#print axioms Library.Method.slot
+#print axioms Library.Method.put_body
+#print axioms Library.Method.receiver
+#print axioms Library.Method.val
+#print axioms Library.Method.ref
+#print axioms Library.Method.enter
+#print axioms Library.Method.leave
+#print axioms Library.Queue.View.extend
+#print axioms Library.Queue.View.afterPush
+#print axioms Library.Queue.View.afterPop
+#print axioms Library.Queue.Spec.push_frame
+#print axioms Library.Queue.Spec.pop_frame
+#print axioms Library.Queue.Source.record_def
+#print axioms Library.Queue.Source.ctor_def
+#print axioms Library.Queue.Source.push_def
+#print axioms Library.Queue.Source.pop_def
+#print axioms Library.Queue.Source.size_def
+#print axioms Library.Queue.Field.apart
+#print axioms Library.Queue.Field.replace
+#print axioms Library.Queue.Ready.of_layout
+#print axioms Library.Queue.Ready.transport
+#print axioms Library.Queue.Ready.frame
+#print axioms Library.Queue.Ready.write
+#print axioms Library.Queue.Layout.address
+#print axioms Library.Queue.Layout.member
+#print axioms Library.Queue.Inside.field
+#print axioms Library.Queue.Inside.read
 #print axioms Logic.Triple.lift
 #print axioms Logic.Triple.use
 #print axioms Logic.Triple.inspect

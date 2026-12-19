@@ -235,3 +235,34 @@ the invariant at the preceding rank. At zero it must justify the
 remaining continuation. Both cases use the guard on the current store.
 The [reverse proof](ReverseSteps.md) uses this rule with two operand
 orders for the call and an arbitrary caller frame.
+
+## Methods with abstract state
+
+[Indexed.View](../Theseus/Logic/IndexedMethod.lean) packages a stable
+receiver address, a structural predicate on the live store, and an Iris
+predicate over any Lean state type. A method specifies its logical state
+before and after, its return value, any extra resources transferred
+through arguments, a storage budget, and the blocks where it may write.
+`Method.nullary` and `Method.unary` combine receiver and argument
+evaluations with the contract at invocation. `Apply.use` delivers the
+actual resumed memory and the independent caller frame. They require
+a continuation with ordinary dispatch, outside construction and
+destruction of the receiver. The argument expressions in these two rules
+have to leave memory unchanged.
+
+[Changes](../Theseus/Logic/Changes.lean) records preserved scopes,
+unchanged block metadata, the possible writes and the precise number
+of retired slots. It composes across calls and transports range facts.
+A read-only method can have a nonzero cost and an empty write set.
+
+[Queue.Contract](../Theseus/Library/Queue/Contract.lean) uses `List Int`
+as the state. The output reference carries a separate live ticket, so it
+may share the backing allocation only outside the borrowed range.
+Construction uses eight slots. Each push consumes two slots, and each
+pop or size call consumes one. Full and empty failures preserve every
+old block. A pop preserves the output cell on failure. The independent
+[framing lemmas](../Theseus/Library/Queue/Frame.lean) apply the abstract
+contract with a second queue in the frame, including when both queues
+borrow from one allocation. These results take the method specifications
+as premises. Their [controls](../tests/QueueContract.lean) need no
+private field definitions.
