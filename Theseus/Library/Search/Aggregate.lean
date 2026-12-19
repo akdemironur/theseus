@@ -1,3 +1,4 @@
+import Theseus.Library.PointerAggregate
 import Theseus.Library.Search.Layout
 import Theseus.Library.Search.CursorState
 import Theseus.Library.OneField
@@ -39,85 +40,33 @@ def after (a : Addr) : Memory :=
 variable {f d} {p : Program} {δ : Symbols} {i h : Info} {vs : Stack} {k : Code}
   {a : Addr} {e : Expr} {tag : String} {pos : Position}
 
+def generic (f : Frame) : PointerAggregate.Frame := ⟨f.bs,f.scope,f.rest,f.id⟩
+
+def model (d : Template) : PointerAggregate.Template := ⟨d.cls,d.posField,d.elem⟩
+
+theorem facts (layout : Layout d) : PointerAggregate.Layout (model d) :=
+  ⟨layout.cursor,layout.pos⟩
+
 theorem prepare (layout : Layout d) (nz : f.bs.size ≠ 0) (room : f.bs.size + 2 ≤ 2^31) :
     (f.site d).destination.beginRecord (Source.cursorRecord d).fields (some d.cursorTy)
       p.records none none false (some (f.site d).loc) =
-        .ok (f.started d,.loc (f.site d).loc) := by
-  let s := f.site d
-  have nz' : s.bs.size ≠ 0 := nz
-  change s.destination.beginRecord _ (some (.record s.cls)) _ _ _ _ (some s.loc) = _
-  rw [Memory.beginRecord,s.held]
-  simp only [Memory.record,show s.destination.scopes = s.named :: s.rest by rfl,
-    Bind.bind,Except.bind,Pure.pure,Except.pure,layout.cursor,s.element nz',s.storage nz',
-    Option.isSome_none,Bool.false_eq_true,↓reduceIte]
-  rw [ite_eq_left s.owned]
-  have add : s.destination.reserveMember d.ptr (f.bs.size,0) 8 false =
-      .ok (⟨s.destination.blocks.push (some (f.placeholder d)),s.named :: f.rest⟩,f.cursor.field) := by
-    have limit : ¬ s.destination.blocks.size ≥ 2^31 := by
-      simp [s,site,LocalAggregate.Site.destination]; omega
-    simp [Memory.reserveMember,Template.ptr,Memory.reserve,limit]
-    rw [show s.destination.blocks.size = f.bs.size+1 by simp [s,site,LocalAggregate.Site.destination]]
-    rfl
-  simp only [Source.cursorRecord,List.zip_cons_cons,List.zip_nil_left,List.foldlM_cons,List.foldlM_nil,
-    Bind.bind,Except.bind,Pure.pure,Except.pure,show s.loc.block = f.bs.size by rfl,
-    add,layout.pos,Bool.false_eq_true,↓reduceIte]
-  simp (disch := omega) [started,stage,s,site,LocalAggregate.Site.destination,
-    LocalAggregate.Site.reserved,show (Storage.auto == Storage.auto) = true by rfl,
-    Array.setIfInBounds,Array.set_push,Nat.add_assoc]
-  rfl
+        .ok (f.started d,.loc (f.site d).loc) :=
+  PointerAggregate.Frame.prepare (p := p) (f := f.generic) (d := model d) (facts layout) nz room
 
 theorem write (nz : f.bs.size ≠ 0) :
     (f.started d).initField (.loc (f.site d).loc) ⟨d.posField,d.ptr,false⟩ (.ptr a) =
-      .ok (f.initialized d a) := by
-  let s := f.site d
-  have elem : (f.started d).element s.loc = .ok ((f.shape d).header .constructing) := by
-    simp [Memory.element,Memory.storageAt,s,site,LocalAggregate.Site.loc,nz,
-      started,stage,OneField.Site.header,Array.getElem?_push]
-  have member : (f.started d).member (.loc s.loc) d.posField = .ok (.loc f.cursor.field) := by
-    simp only [Memory.member,Memory.recordAt,elem,Bind.bind,Except.bind]
-    have found : ((f.shape d).header .constructing).fields.find? (·.id == d.posField) =
-        some ⟨d.posField,false,some f.cursor.field,0⟩ := by
-      simp [shape,OneField.Site.header,cursor,OneField.Site.field]
-    rw [show ((f.shape d).header .constructing).phase = .constructing from rfl]
-    simp only [show (Phase.constructing == Phase.reserved) = false from rfl,
-      show (Phase.constructing == Phase.ended) = false from rfl,
-      show ((f.shape d).header .constructing).elements = none from rfl,
-      Bool.false_or,Bool.false_eq_true,↓reduceIte,Option.isSome_none,Pure.pure,Except.pure,found]
-  have reserved : (f.started d).element f.cursor.field = .ok (f.placeholder d) := by
-    simp [Memory.element,Memory.storageAt,cursor,started,stage,placeholder,Array.getElem_push]
-  have put : (f.started d).initScalar f.cursor.field (.ptr a) = .ok (f.initialized d a) := by
-    simp only [Memory.initScalar,reserved,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [ite_eq_left (show f.cursor.field.index = 0 ∧ (f.placeholder d).size = 1 ∧
-      (f.placeholder d).phase = .reserved ∧ (f.placeholder d).scalarPrefix = none from ⟨rfl,rfl,rfl,rfl⟩)]
-    simp (disch := omega) [cursor,started,initialized,stage,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
-    rfl
-  change (f.started d).initField (.loc s.loc) _ _ = _
-  simp only [Memory.initField,member,put,Bind.bind,Except.bind]
-  rfl
+      .ok (f.initialized d a) :=
+  PointerAggregate.Frame.write (f := f.generic) (d := model d) (a := a) nz
 
-theorem publish : (f.initialized d a).onExit "" (.loc (f.site d).loc) = f.after d a := by
-  have pres : (f.initialized d a).blocks[(f.site d).loc.block]? =
-      some (some ((f.shape d).header .constructing)) := by
-    simp [initialized,stage,site,LocalAggregate.Site.loc,Array.getElem?_push]
-  simp only [Memory.onExit,Memory.markLive,pres,
-    show (f.initialized d a).scopes = (f.site d).named :: f.rest from rfl]
-  change Memory.mk ((f.initialized d a).blocks.setIfInBounds f.bs.size
-    (some ((f.shape d).header .live))) ((f.site d).scheduled :: f.rest) = _
-  simp (disch := omega) [after,initialized,stage,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
+theorem publish : (f.initialized d a).onExit "" (.loc (f.site d).loc) = f.after d a :=
+  PointerAggregate.Frame.publish (f := f.generic) (d := model d) (a := a)
 
 theorem declare (checked : Matches p d δ) (layout : Layout d) (nz : f.bs.size ≠ 0)
     (room : f.bs.size + 2 ≤ 2^31) (ty : i.ty = d.cursorTy)
     (arg : Eval p (.cast h tag e) (f.started d) (.ptr a) (f.started d)) :
     Exec p (Source.declare f.id d.cursorTy (.aggregate i .braces [.cast h tag e]))
-      (f.site d).before (f.after d a) := by
-  intro k vs
-  have space : (f.site d).bs.size < 2^31 := by change f.bs.size < _; omega
-  refine (LocalAggregate.Site.start (args := [.cast h tag e]) (k := k) (vs := vs)
-    space ty checked.cursor (prepare layout nz room) ?_ rfl).trans ?_
-  · rfl
-  refine (LocalAggregate.Site.field (s := f.site d) arg (t := d.ptr) rfl
-    (fun _ _ => rfl) (write nz)).trans (LocalAggregate.Site.finish publish ?_)
-  simp [Memory.phaseAt,after,site,LocalAggregate.Site.loc,Array.getElem?_push,OneField.Site.header,nz]
+      (f.site d).before (f.after d a) :=
+  PointerAggregate.Frame.declare (p := p) (f := f.generic) (d := model d) checked.cursor (facts layout) nz room ty arg
 
 theorem cursorAt (nz : f.bs.size ≠ 0) (rt : (f.after d pos.addr).constantFloor = none)
     (scalar : pos.owner.ty = d.elem) (extent : pos.owner.size = d.capacity) :
