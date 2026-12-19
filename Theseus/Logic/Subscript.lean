@@ -1,7 +1,7 @@
 import Theseus.Logic.IndexedRules
 import Theseus.Logic.ReturnRules
 
-/-! Call-free expression and statement rules for indexed integer updates. -/
+/-! Call-free expression and statement rules for typed indexing and integer locals. -/
 
 namespace Theseus.Logic.Indexed
 
@@ -10,8 +10,8 @@ variable {p : Program} {m : Memory} {a : Addr} {b : Block} {g j : Nat}
 
 /-- The slot at a nonnegative offset supplies storage and the bound. The
 array is scalar, so there is no second indirection to a class element. -/
-theorem eval_subscript (ptr : Eval p l m (.ptr a) m) (idx : Eval p r m (.num j) m)
-    (cell : Slot m ⟨a.block, a.index + j⟩ b g .int .live w)
+theorem eval_index {t : Ty} (ptr : Eval p l m (.ptr a) m) (idx : Eval p r m (.num j) m)
+    (cell : Slot m ⟨a.block, a.index + j⟩ b g t .live w)
     (scalar : b.elements = none) :
     Eval p (.binary info "[]" l r) m (.loc ⟨a.block, a.index + j⟩) m := by
   let d : Addr := ⟨a.block, a.index + j⟩
@@ -30,7 +30,7 @@ theorem eval_subscript (ptr : Eval p l m (.ptr a) m) (idx : Eval p r m (.num j) 
   have designate : m.designate (.ptr d) = .ok (.loc d) := by
     have access : m.element d = .ok b := cell.element
     simp [Memory.designate, access, cell.ty, Memory.deref, scalar, Bind.bind, Except.bind]
-    rfl
+    split <;> cases t <;> rfl
   have ok : binaryOp m info.ty "[]" (.ptr a) (.num j) = .ok (m, .loc d) := by
     simp [binaryOp, show isAssign "[]" = false by rfl, binaryValue, off, designate,
       Bind.bind, Except.bind, Pure.pure, Except.pure]
@@ -39,6 +39,12 @@ theorem eval_subscript (ptr : Eval p l m (.ptr a) m) (idx : Eval p r m (.num j) 
   refine (ptr _ _).trans ((idx _ _).trans (Segment.one ?_ rfl))
   change [applyBinary info "[]" false k (.num j :: .ptr a :: vs) m] = _
   simp [applyBinary, operands, ok, d]
+
+theorem eval_subscript (ptr : Eval p l m (.ptr a) m) (idx : Eval p r m (.num j) m)
+    (cell : Slot m ⟨a.block, a.index + j⟩ b g .int .live w)
+    (scalar : b.elements = none) :
+    Eval p (.binary info "[]" l r) m (.loc ⟨a.block, a.index + j⟩) m :=
+  eval_index ptr idx cell scalar
 
 theorem exec_decl_cast {mid out : Memory} {id cast : String} {v : Value}
     (reserve : m.reserveLocal ⟨id,.int,false⟩ = .ok (mid,a))

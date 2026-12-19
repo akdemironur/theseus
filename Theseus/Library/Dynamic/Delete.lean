@@ -7,10 +7,10 @@ non-null allocation at its one-past pointer and must be released. -/
 namespace Theseus.Library.Dynamic
 open Logic Logic.Indexed
 
-variable {m start : Memory} {j n : Nat} {b : Block} {arr : Bool}
+variable {m start : Memory} {j n : Nat} {b : Block} {arr : Bool} {t : Ty}
   {i : Info} {p : Program} {e : Expr} {k : Code} {vs : Stack}
 
-private theorem checks (a : Allocation m j b (.dynamic arr) .int n) (plain : Plain b) :
+private theorem checks (a : Allocation m j b (.dynamic arr) t n) (plain : Plain b) :
     m.free arr (.ptr ⟨j,0⟩) = .ok (released m j) ∧
     (if arr then m.deletingArray (.ptr ⟨j,0⟩) = .ok none
      else m.deleting (.ptr ⟨j,0⟩) = .ok none) := by
@@ -51,7 +51,7 @@ private theorem checks (a : Allocation m j b (.dynamic arr) .int n) (plain : Pla
         return if c.elements.isSome then some (.loc d) else none : Checked (Option Value)) = _
       simp [ok,Bind.bind,Except.bind,Pure.pure,Except.pure,plain.elements]
 
-private theorem pointer (a : Allocation m j b (.dynamic false) .int 1) (plain : Plain b) :
+private theorem pointer (a : Allocation m j b (.dynamic false) t 1) (plain : Plain b) :
     deletionPointer p m (.ptr ⟨j,0⟩) = .ok (.ptr ⟨j,0⟩) := by
   have el : m.element ⟨j,0⟩ = .ok b := by
     simp [Memory.element,Memory.storageAt,a.nz,a.present,a.extent]
@@ -67,7 +67,9 @@ private theorem pointer (a : Allocation m j b (.dynamic false) .int 1) (plain : 
   simp only [deletionPointer,sub,nz,Bool.false_eq_true,↓reduceIte]
   rfl
 
-theorem free (a : Allocation m j b (.dynamic arr) .int n) (plain : Plain b)
+/-- The physical release check uses allocation extent and kind.
+A plain block has no pending object or nested destructor activity. -/
+theorem free_typed (a : Allocation m j b (.dynamic arr) t n) (plain : Plain b)
     (single : arr = false → n = 1) :
     To p (.live (.free i arr :: k) (.ptr ⟨j,0⟩ :: vs) m)
       (.live k (.unit :: vs) (released m j)) := by
@@ -82,6 +84,12 @@ theorem free (a : Allocation m j b (.dynamic arr) .int n) (plain : Plain b)
       Pure.pure,Except.pure]
   · change m.deletingArray (.ptr ⟨j,0⟩) = .ok none at deleting
     simp [deallocate,pop,deleting,ok,checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
+theorem free (a : Allocation m j b (.dynamic arr) .int n) (plain : Plain b)
+    (single : arr = false → n = 1) :
+    To p (.live (.free i arr :: k) (.ptr ⟨j,0⟩ :: vs) m)
+      (.live k (.unit :: vs) (released m j)) :=
+  free_typed a plain single
 
 theorem delete (ptr : Eval p e start (.ptr ⟨j,0⟩) m)
     (a : Allocation m j b (.dynamic arr) .int n) (plain : Plain b)
