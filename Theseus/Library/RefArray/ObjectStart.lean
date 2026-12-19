@@ -1,3 +1,4 @@
+import Theseus.Library.Mini.LocalFootprint
 import Theseus.Library.RefArray.ObjectScope
 import Theseus.Library.Mini.LocalPlan
 import Theseus.Library.Mini.LocalTracked
@@ -70,30 +71,13 @@ theorem second_layout (lt : q.root < x.root) (le : x.root < m.blocks.size) :
 
 theorem cover_plan (h : LocalEffect (plan l) m (plan l).planScope)
     (live : m.blocks[j]? = some (some c)) : (resource l).owns j := by
-  have lt := (Array.getElem?_eq_some_iff.mp live).choose
-  rw [h.size] at lt
-  have lo : (plan l).bs.size ≤ j := by
-    apply Nat.le_of_not_gt
-    intro earlier
-    have old := (h.other j earlier).symm.trans live
-    cases j <;> simp [plan] at old
-  have away : j ≠ (plan l).bs.size+4 := by
-    rintro rfl
-    cases h.retired.symm.trans live
-  change (plan l).bs.size ≤ j ∧ j ≤ (plan l).bs.size+3
-  omega
+  rcases h.cover_plan live with owned|bad
+  · exact owned
+  · cases j <;> simp [plan] at bad
 
 theorem cover_local {obj : Fresh} (h : LocalEffect obj m obj.trackedScope)
     (live : m.blocks[j]? = some (some c)) :
-    (obj.item a).owns j ∨ obj.bs[j]? = some (some c) := by
-  by_cases prev : j < obj.bs.size
-  · exact .inr ((h.other j prev).symm.trans live)
-  have lt := (Array.getElem?_eq_some_iff.mp live).choose
-  rw [h.size] at lt
-  have away : j ≠ obj.bs.size+4 := by rintro rfl; cases h.retired.symm.trans live
-  have tail : j ≠ obj.bs.size+3 := by rintro rfl; cases (h.extra rfl).symm.trans live
-  left
-  simp only [Item.owns,Fresh.item]
-  omega
+    (obj.item a).owns j ∨ obj.bs[j]? = some (some c) :=
+  h.cover_local live
 
 end Theseus.Library.RefArray.Caller.Objects
