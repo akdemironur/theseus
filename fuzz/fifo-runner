@@ -2,4 +2,4 @@
 # Keep the verified scheduler opt-in and out of the interpreter executable.
 set -eu
 cd "$(dirname "$0")/.."
-exec lake env lean --run fuzz/FifoRunner.lean "$@"
+exec lake env lean -j1 --run fuzz/FifoRunner.lean "$@"

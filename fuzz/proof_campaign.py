@@ -15,6 +15,7 @@ import sys
 from tempfile import mkdtemp
 
 import proof_dynamic
+import proof_fifo
 import proof_guard
 import proof_list
 import proof_loop
@@ -33,14 +34,15 @@ BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
            "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search,
            "ring": proof_ring.Ring, "refarray": proof_refarray.RefArray, "mini": proof_mini.Mini,
-           "history": proof_history.History}
+           "history": proof_history.History, "fifo": proof_fifo.Fifo}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
            "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER,
            "ring": proof_ring.HEADER, "refarray": proof_refarray.HEADER, "mini": proof_mini.HEADER,
-           "history": proof_history.HEADER}
+           "history": proof_history.HEADER, "fifo": proof_fifo.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
+    "fifo": [(0, 0, 1), (1, 1, 1), (0, 2, 3), (1, 0, 1), (41, 20, 2), (83, 20, 3)],
     "reference": [(1, 2, 1), (3, 20, 7)],
     "branch": [(0, 2, 3), (1, 2, 1), (2, 20, 2)],
     "framed": [(1, 2, 1), (2, 20, 7)],
@@ -123,6 +125,8 @@ class Case:
         keywords = {"int", "return", "if", "else", "while", "throw", "catch", "try", "struct"}
         if self.family == "search":
             keywords.update(("pointer_index", "cursor_index", "unsigned"))
+        if self.family == "fifo":
+            keywords.update(("first", "second", "put", "take"))
         if self.family == "history":
             keywords.update(("reserve", "reserve_move", "clear", "size", "capacity"))
         if self.family == "refarray":
@@ -169,6 +173,23 @@ def generator_checks(env):
                            for op in c.spec()["operations"]}
             if len(layouts) != 12 or len(transitions) != 4:
                 raise ValueError("missing queue layout or operation outcome")
+        if family == "fifo":
+            proof_fifo.diversity([c.library() for c in samples])
+            # Synthetic control. Refute a deterministic final size while
+            # preserving an initial push that overlaps the other worker's pop.
+            c = Case("fifo", 83, 20, 3)
+            while True:
+                smaller = [d for d in c.candidates() if len(d.spec()["allowed"]) > 1]
+                if not smaller:
+                    break
+                for d in smaller:
+                    if (d.shape + d.n + d.k >= c.shape + c.n + c.k or
+                            not d.library().scripts[0][0] or d.library().scripts[1][0] or
+                            any(s["picks"][:2] != [0, 1] for s in d.spec()["schedules"])):
+                        raise ValueError("lost overlapping push/pop during reduction")
+                c = smaller[0]
+            if c != Case("fifo", 1, 0, 1) or c.spec()["allowed"] != [0, 1]:
+                raise ValueError("incomplete FIFO control reduction")
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
@@ -228,7 +249,14 @@ def generator_checks(env):
                 raise ValueError(f"replay mismatch {family} {i}")
             for smaller in samples[i].candidates():
                 smaller.spec()
-                if smaller.shape != samples[i].shape or smaller.n+smaller.k >= samples[i].n+samples[i].k:
+                if family == "fifo":
+                    original = samples[i]
+                    before = [bool(s[0]) for s in original.library().scripts]
+                    after = [bool(s[0]) for s in smaller.library().scripts]
+                    if (before != after or smaller.shape + smaller.n + smaller.k >=
+                            original.shape + original.n + original.k):
+                        raise ValueError(smaller)
+                elif smaller.shape != samples[i].shape or smaller.n+smaller.k >= samples[i].n+samples[i].k:
                     raise ValueError(smaller)
         print(f"{family} generator, shrinker, diversity and replay passed", flush=True)
 
@@ -354,6 +382,8 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 
 def client(c, program, baseline):
+    if c.family == "fifo":
+        return c.render("proof")
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
     if c.family == "history":
         program = ("import HistoryOpen\nimport Theseus.Library.Mini.Implementation\n"
@@ -393,9 +423,13 @@ def audit(c, controls, allocations):
     # Reuse the transitive traversal, including types, opaque proof values,
     # constructors and the original axiom allowlist.
     checks = (ROOT / "tests/LogicDependencies.lean").read_text()
-    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Check the imported")]
+    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     tests = (ROOT / "fuzz/ProofAudit.lean").read_text()
     text = tests
+    if c.family == "fifo":
+        text += c.library().audit(controls)
+        screen(text)
+        return ("import Client\nimport Theseus.Logic\nimport Lean\nopen Lean Theseus Theseus.Logic\n" + traversal + text)
     # Tie proof types to the independent prediction, even if the renderer
     # changes both verified and its witness.
     allowed = c.spec()["allowed"]
@@ -513,6 +547,8 @@ def exercise(base, old, case, controls, info):
             shutil.copy2(ROOT / header, path)
             info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
             link = ("--link", header)
+            if case.family == "fifo":
+                link += proof_fifo.EXTERNAL
             if case.family == "refarray":
                 info["nested_sha256"] = {}
                 for name in proof_refarray.NESTED:
@@ -544,7 +580,10 @@ def exercise(base, old, case, controls, info):
             10_000_000 if case.family in LIBRARY else 500_000)
         if case.family in ("refarray", "ring", "mini", "history"):
             nodes = 500_000
-        execute(base, info["spec"]["allowed"], info, nodes, link)
+        if case.family == "fifo":
+            case.library().execute(base, ROOT, BINARY, checked, info)
+        else:
+            execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
             info.update(stage="before")
             info["before"] = verify(case, program, base/"before", old, base.parent/"old",
@@ -661,9 +700,9 @@ def main():
         return record
 
     with ThreadPoolExecutor(args.jobs) as pool:
-        # Drain all other workers before a full MiniVector kernel witness.
+        # Drain other workers before a full MiniVector or FIFO kernel witness.
         # Each such reduction can require several GiB of private memory.
-        for serial, batch in groupby(enumerate(tasks), lambda t: t[1][2].family in ("mini", "history")):
+        for serial, batch in groupby(enumerate(tasks), lambda t: t[1][2].family in ("mini", "history", "fifo")):
             records.extend(map(run, batch) if serial else pool.map(run, batch))
     write(work/"results.json", records)
     if any("error" in r for r in records):

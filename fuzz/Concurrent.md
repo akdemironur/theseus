@@ -96,14 +96,16 @@ histories are rejected.
 ## What the runner checks
 
 [`fifo-runner`](fifo-runner) invokes [the Lean driver](FifoRunner.lean)
-through `lake env lean --run`. Building the imported modules once keeps
+through `lake env lean -j1 --run`. Building the imported modules once keeps
 this opt-in path independent of the production CLI. The runner uses
 [the concurrent machine](../Theseus/Library/Concurrent/Machine.lean)
 with a generated capacity and worker scripts. It executes setup, the
 actual [imported queue methods](../examples/library/queue.hpp), the
 post-join size query and teardown. Each script instantiates
-`FIFO.source` directly. The Ephyra comparison does not reimport a new
-translation unit for every script.
+`FIFO.source` directly. The Rust scheduling comparison reuses the hand
+translation. The separate [generated proof campaign](README.md#manual-proof-campaign)
+imports each fresh C++ translation unit, proves its source match and
+uses that exact program for kernel-checked scheduler paths.
 
 [Scheduler.next_iff](../Theseus/Library/Concurrent/Scheduler.lean)
 checks both ordinary successor lists. A digit schedule chooses the
@@ -130,3 +132,30 @@ explanation of that public history.
 lake build Theseus.Library.Concurrent.FifoWitnessControl
 lake env lean tests/ConcurrentRuns.lean
 ```
+
+## Proof generation notes
+
+During development, `fifo` at seed 20270131 exposed a memory cost in the
+experimental path proof. Matching an empty candidate list with
+`contradiction` forced Lean to inspect an unreduced scheduler equation.
+For a two-command client the general path proof reproduced
+`INTERNAL PANIC: out of memory` before evaluating a specific schedule
+under a 10 GiB address-space cap.
+Eliminating just the impossible list equality worked at the same cap.
+The generator now extracts a singleton fixed result and checks its
+entire machine log and exit by kernel reduction. The corresponding
+six-command proof used under 1.6 GiB resident memory in a local run.
+
+The same 10 GiB virtual limit intermittently produced
+`failed to create thread: Resource temporarily unavailable` at driver
+startup. The script selects one Lean thread. Replays and boundary checks
+passed with `LEAN_NUM_THREADS=1` and a 12 GiB virtual limit. These are
+local diagnostic settings. A failed process or incomplete enumeration
+always invalidates the run.
+
+The first self-check after shortening both worker scripts rejected
+`Case(family='fifo', shape=3, n=3, k=2)`. The older check required the
+first field to be constant. Here it encodes the entire left script.
+The FIFO check now requires strict decrease in the sum of both script
+codes and capacity, with both initial operation kinds unchanged. Other
+families retain their original checks.

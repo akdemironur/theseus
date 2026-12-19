@@ -15,9 +15,13 @@ fn inputs(family: &str) -> BoxGen<Case> {
         "loop" => BoxGen::new((gens::int(0..=1), gens::int(0..=249), gens::int(0..=3))),
         "ring" => BoxGen::new((gens::int(0..=7), gens::int(0..=240), gens::int(1..=4))),
         "queue" => BoxGen::new((gens::int(0..=191), gens::int(0..=240), gens::int(1..=4))),
+        // Two scripts, each an index among 4 + 16 + 64 nonempty words.
+        "fifo" => BoxGen::new((gens::int(0..=83), gens::int(0..=83), gens::int(1..=3))),
         "search" => BoxGen::new((gens::int(0..=7), gens::int(0..=255), gens::int(0..=124))),
         // MiniVector shapes select failure prefixes, aliases and growth histories.
-        "mini" | "history" => BoxGen::new((gens::int(0..=255), gens::int(0..=63), gens::int(0..=63))),
+        "mini" | "history" => {
+            BoxGen::new((gens::int(0..=255), gens::int(0..=63), gens::int(0..=63)))
+        }
         // Shape fixes the type, extent, swaps, read index and interior aliases.
         "refarray" => BoxGen::new((gens::int(0..=255), gens::int(0..=240), gens::int(0..=240))),
         "list" => BoxGen::new((gens::int(0..=3), gens::int(0..=230), gens::int(0..=8))),
@@ -38,6 +42,7 @@ fn domain(family: &str, &(s, n, k): &Case) -> bool {
         "loop" => s < 2 && n <= 249 && k <= 3 && n.checked_add(2 * k).is_some(),
         "ring" => s < 8 && n <= 240 && (1..=4).contains(&k),
         "queue" => s < 192 && n <= 240 && (1..=4).contains(&k),
+        "fifo" => s < 84 && n < 84 && (1..=3).contains(&k),
         "search" => s < 8 && k < 125,
         "mini" | "history" => n <= 63 && k <= 63,
         "refarray" => n <= 240 && k <= 240,
@@ -101,10 +106,21 @@ fn main() {
             let p = |i: usize| args[i].parse::<u8>().unwrap();
             let original = (p(2), p(3), p(4));
             assert!(valid(&original));
+            if family == "fifo" && (original.0 >= 4 || original.1 >= 4) {
+                // Try the two overlapping invocations without their suffixes.
+                emit((original.0 % 4, original.1 % 4, original.2));
+            }
             for c in inputs(family).shrink_candidates(&original) {
                 assert!(valid(&c));
-                // Keep the operation, observed branch and loop coverage class.
-                if c.0 == original.0
+                // FIFO candidates may shorten either worker. The two
+                // initial invocations must keep their operation kinds.
+                let same_shape = if family == "fifo" {
+                    (c.0 % 4 == 0) == (original.0 % 4 == 0)
+                        && (c.1 % 4 == 0) == (original.1 % 4 == 0)
+                } else {
+                    c.0 == original.0
+                };
+                if same_shape
                     && match family.as_str() {
                         "branch" => c.2 % 3 == original.2 % 3,
                         "loop" | "reverse" | "dynamic" => c.2.min(2) == original.2.min(2),

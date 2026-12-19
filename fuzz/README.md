@@ -68,6 +68,8 @@ as above. Run from the repository root.
 lake build Theseus.Library.Reverse.ClientGenerated Theseus.Library.Reverse.Body
 lake build Theseus.Library.Queue.ClientStart Theseus.Library.Queue.Implementation
 lake build Theseus.Library.Ring.History Theseus.Library.Ring.EndRule Theseus.Library.Ring.Recovery
+lake build Theseus.Library.Concurrent.FifoExtract Theseus.Library.Concurrent.FifoCleanup Theseus.Library.Concurrent.FifoRun
+export THESEUS_FIFO="$PWD/fuzz/fifo-runner"
 lake build
 python3 fuzz/proof_campaign.py --check
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
@@ -91,16 +93,18 @@ EPHYRA_SEED=883252 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py mini
 EPHYRA_REPLAY=883252:0 EPHYRA_SEED=883253 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py mini --boundaries
 EPHYRA_SEED=20270214 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py history
 EPHYRA_REPLAY=20270214:0 EPHYRA_SEED=20270215 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py history --boundaries
+EPHYRA_SEED=20270131 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py fifo
+EPHYRA_REPLAY=20270131:1 EPHYRA_SEED=20270201 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py fifo --boundaries
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique`, `list`, `search`, `ring`, `refarray`, `mini` or `history`, or omit the property to run all families.
+`dynamic`, `unique`, `list`, `search`, `ring`, `refarray`, `mini`, `history` or `fifo`, or omit the property to run all families.
 Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
 worker with `--jobs` can use several GiB, especially on framed calls.
-The driver runs `mini` and `history` cases one at a time with other workers idle
+The driver runs `mini`, `history` and `fifo` cases one at a time with other workers idle
 because the independent kernel witness has a large memory footprint.
 
 The driver prints its private temporary directory first. It pins a copy
@@ -111,6 +115,40 @@ the entire denominator before elaboration. Each subdirectory contains
 samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
+
+The [concurrent FIFO family](proof_fifo.py) generates two scripts of one to
+three operations each. A command pops into the worker's own output cell or
+pushes 1, 2 or 3 into the shared queue. Capacity varies from one through
+three. Each client uses the same queue header and scoped guards as
+[parallel.cpp](../examples/library/parallel.cpp). The open proof matches
+the imported worker calls, wrappers, guard, main and six external symbols.
+It uses the public certified queue contract. A separate module links the
+header implementation and derives prefix adequacy, race freedom,
+linearizability and capacity bounds. It decodes both imported scripts
+and accounts for every reply after join. It explains the final size with
+tagged item conservation and proves cleanup in the last live state.
+
+Python enumerates all serializations preserving each worker's order.
+For every distinct predicted final size it overlaps the two initial
+calls, selects a lock order and predicts each call, commit and reply.
+A kernel-checked path from the freshly imported entry witnesses that
+whole log and size. The same scripts and picks also run in the
+[scheduler](Concurrent.md) using the hand client's queue methods.
+The single-command pairs require an exact match of all visible histories.
+Native checks link the same generated source with the reviewed
+[runtime](../examples/library/parallel_runtime.cpp) and require membership
+of each of four observed final sizes. They assume successful launches,
+joins and lock operations. Paired controls reject aliased worker output
+bindings and refute exclusion of a reached size. The histories and
+schedules are bounded checks alongside the arbitrary-prefix proofs.
+
+`--check` includes a synthetic reduction for the false claim that the
+final size is deterministic. It starts with three pushes racing three
+pops. Smaller proposals must retain the kinds of both overlapping initial
+calls and at least two possible sizes. The minimum is a single push of
+1 against a single pop at capacity one. Both the original and the minimum
+run as imported proofs under `--boundaries`, with independent witnesses
+for each possible size.
 
 The [ring family](proof_ring.py) verifies linked clients of the pinned
 ring-span-lite header. It fills one to four slots in increasing or decreasing
@@ -605,7 +643,7 @@ the failure and retries. Move growth has no copy step, so an armed copy
 counter must be unchanged. Allocation failure is an explicit throw before
 acquisition. Native runs never rely on exhausting the host allocator.
 
-Six short cases require complete search. Ten fixed longer traces and
+Six short cases require complete search. Seventeen fixed longer traces and
 generated histories use 100,000 steps and 500,000 nodes. A node cutoff
 with the expected witness is counted separately from complete results.
 
