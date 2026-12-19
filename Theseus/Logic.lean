@@ -1,4 +1,5 @@
 import Theseus.Logic.IndexedRules
+import Theseus.Logic.Subscript
 import Theseus.Logic.Ownership
 import Theseus.Logic.MainMode
 import Theseus.Logic.LoopSyntax
