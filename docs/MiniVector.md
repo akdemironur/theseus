@@ -86,6 +86,8 @@ concrete representation or a closed execution.
 | `NoGrowth` | `NoGrowth.apply` covers either reserve method when the signed request is at most capacity | 2 slots |
 | `RemoveAPI` | `Remove.use spec.pop` removes the last element of a nonempty prefix | 2 slots |
 | `RemoveAPI` | `Remove.use spec.clear` removes the full prefix, including the empty case | `2 * size + 1` slots |
+| `DestroyAPI` | `Destructor.use` releases the elements, table and vector | `2 * size + 2` slots |
+| `DestroyAPI` | `PlanDestructor.use` finally releases the shared plan | 0 slots |
 
 The declaration leaves five object blocks and retires a private
 receiver. Each read or in-capacity reserve retires every new slot and
@@ -109,9 +111,18 @@ word is exactly `releases xs`, with no repetitions, even if the diagnostic
 counter saturates. The physical loop proof uses the remaining prefix length
 as a decreasing variant. It also applies to a vector in the destroying phase.
 
-The implementation proofs are `constructor`, `observers`, `noGrowth` and
-`removals`. All take `Header.Linked library p` and work over an
-arbitrary linked program. `representation.read` recovers the concrete
+The destructor rule accepts any continuation. It observes the vector
+destructor entry followed by the reverse element word. Its postcondition
+releases the entire vector footprint and returns the plan budget. The
+plan must outlive all objects using it. `tests/MiniDestroyUse.lean` composes
+the vector and plan destructors and checks reclamation before the caller
+resumes. `ScalarFields.teardown` proves reverse-order cleanup and final
+retirement for arbitrary distinct direct scalar members.
+
+The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
+and `destructor` take `Header.Linked library p` and work over an
+arbitrary linked program. `planDestructor` uses implicit scalar cleanup
+and needs no source body. `representation.read` recovers the concrete
 fields, live prefix and null tail from physical layout plus the
 separating permissions. `resources.covers` accounts for every key
 on owned blocks. The counters have a separate exclusive assertion.
@@ -123,8 +134,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
