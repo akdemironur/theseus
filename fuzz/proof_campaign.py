@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from hashlib import sha256
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import proof_dynamic
 import proof_guard
 import proof_list
 import proof_loop
+import proof_mini
 import proof_queue
 import proof_refarray
 import proof_reverse
@@ -29,10 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
            "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search,
-           "ring": proof_ring.Ring, "refarray": proof_refarray.RefArray}
+           "ring": proof_ring.Ring, "refarray": proof_refarray.RefArray, "mini": proof_mini.Mini}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
            "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER,
-           "ring": proof_ring.HEADER, "refarray": proof_refarray.HEADER}
+           "ring": proof_ring.HEADER, "refarray": proof_refarray.HEADER, "mini": proof_mini.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -44,6 +46,7 @@ BOUNDARIES = {
     "search": [(0, 0, 12), (1, 0, 2), (2, 0, 9), (3, 228, 104),
                (4, 1, 27), (5, 1, 7), (6, 228, 79), (7, 228, 79)],
     "list": [(0, 0, 1), (1, 230, 8), (2, 42, 0), (3, 5, 2)],
+    "mini": [(0, 0, 0), (11, 63, 1), (20, 7, 63), (255, 63, 63)],
     "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
     "ring": [(0, 0, 1), (4, 240, 4), (1, 27, 1), (6, 5, 3), (3, 240, 4)],
@@ -170,6 +173,13 @@ def generator_checks(env):
                     or {r["calls"] for r in records} != set(range(4))
                     or {r["index"] for r in records} != set(range(4))):
                 raise ValueError("missing reference type, extent, alias or call pattern")
+        if family == "mini":
+            records = [c.spec() for c in samples]
+            if (len({(r["copies"], r["placeholders"], r["index"]) for r in records}) != 8
+                    or {len(r["extra"]) for r in records} != set(range(4))
+                    or {r["capacity"] for r in records} != {5, 8}
+                    or {r["request"] for r in records} != set(range(3, 7))):
+                raise ValueError("missing failure prefix, alias, capacity or reserve count")
         if family == "search":
             records = [c.spec() for c in samples]
             types = {(r["selection"],r["mode"]) for r in records}
@@ -266,6 +276,13 @@ def execute(folder, allowed, record, nodes=500000, link=()):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
     fixed = checked(os.environ["THESEUS"], *link, "case.cpp", cwd=folder)
+    if record["case"]["family"] == "mini":
+        history = subprocess.run([os.environ["THESEUS"], "--allocations", *link, "case.cpp"],
+                                 cwd=folder, capture_output=True, text=True, timeout=30)
+        record["allocations"] = history.stderr
+        if history.returncode or history.stdout != fixed:
+            raise ValueError(f"unexpected growth execution {history}")
+        proof_mini.observe(record["spec"]["schedule"], history.stderr)
     if "inventory" in record["spec"]:
         history = subprocess.run([os.environ["THESEUS"], "--allocations", *link, "case.cpp"],
                                  cwd=folder, capture_output=True, text=True, timeout=30)
@@ -299,9 +316,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
                     ["boundary", 0]] != record["spec"]["events"]):
             raise ValueError(f"unexpected allocation history {history}")
     ring = record["case"]["family"] == "ring"
-    coalesced = ring or record["case"]["family"] == "refarray"
+    coalesced = ring or record["case"]["family"] in ("refarray", "mini")
     search = ["--coalesce"] if coalesced else []
-    fuel = 5000 if ring else 2000
+    fuel = {"ring": 5000, "mini": 10000}.get(record["case"]["family"], 2000)
     record.update(coalesced=coalesced, fuel=fuel)
     result = subprocess.run([os.environ["THESEUS"], "--all", *search, "--nodes", str(nodes),
                              "--fuel", str(fuel), *link, "case.cpp"], cwd=folder,
@@ -323,6 +340,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "mini":
+        program = ("import MiniOpen\nimport Theseus.Library.Mini.Implementation\n"
+                   "import Theseus.Logic.Normal\n")
     if c.family == "refarray":
         program = ("import RefarrayOpen\nimport Theseus.Library.RefArray.Construction\n"
                    "import Theseus.Logic.Normal\n")
@@ -351,7 +371,7 @@ def client(c, program, baseline):
             + c.render("proof", baseline) + "\nend Campaign\n")
 
 
-def audit(c, controls):
+def audit(c, controls, allocations):
     # Reuse the transitive traversal, including types, opaque proof values,
     # constructors and the original axiom allowlist.
     checks = (ROOT / "tests/LogicDependencies.lean").read_text()
@@ -370,6 +390,10 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "mini":
+        counts = [d for _, d in c.spec()["catches"]]
+        text += f"example : [scenario.afterCopy,scenario.afterMove] = {counts} := counts\n"
+        text += proof_mini.sample_proof(c.spec()["schedule"], allocations)
     if c.family == "refarray":
         text += f"example : states = {json.dumps(c.spec()['states'])} := prefixes\n"
         text += f"example : file.tail.cost = {c.spec()['private_slots']} := cost\n"
@@ -395,7 +419,8 @@ example : ∃ j, AllocationTrace.Projection program .all (initial program)
     for name in re.findall(r"^theorem (\w+)", text, re.M):
         text += f"#print axioms {name}\n"
     screen(text)
-    return ("import Client\nimport Lean\nopen Lean Theseus Theseus.Logic\n" + traversal
+    model = "import Theseus.Library.Dynamic.InventoryWitness\n" if c.family == "mini" else ""
+    return ("import Client\n" + model + "import Lean\nopen Lean Theseus Theseus.Logic\n" + traversal
             + text + "\nend Campaign\n")
 
 
@@ -416,7 +441,7 @@ def lean(root, folder, name, content, support):
     return proc
 
 
-def verify(c, program, folder, root, support, baseline, controls):
+def verify(c, program, folder, root, support, baseline, controls, allocations=None):
     folder.mkdir()
     if c.family in LIBRARY:
         name = c.family.capitalize() + "Open"
@@ -440,7 +465,7 @@ def verify(c, program, folder, root, support, baseline, controls):
                     "Source.Reads" in log and '"++" true' in log and "Fits (" in log):
                 return "cpp_return: postfix read"
         raise ValueError(f"{folder}/Client.log\n{log[:2000]}")
-    result = lean(root, folder, "Audit", audit(c, controls), support)
+    result = lean(root, folder, "Audit", audit(c, controls, allocations), support)
     if result.returncode != 0:
         raise ValueError(f"{folder}/Audit.log\n{result.stdout[:2000]}")
     for deps in re.findall(r"depends on axioms: \[(.*?)\]", result.stdout):
@@ -495,7 +520,7 @@ def exercise(base, old, case, controls, info):
         # through many operand orders. Still require complete exploration.
         nodes = 100_000_000 if case.family == "list" else (
             10_000_000 if case.family in LIBRARY else 500_000)
-        if case.family in ("refarray", "ring"):
+        if case.family in ("refarray", "ring", "mini"):
             nodes = 500_000
         execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
@@ -504,7 +529,8 @@ def exercise(base, old, case, controls, info):
                                     True, {})
         info.update(stage="positive and controls")
         probes = case.render("controls") if controls else {}
-        info["after"] = verify(case, program, base/"after", ROOT, base.parent/"new", False, probes)
+        info["after"] = verify(case, program, base/"after", ROOT, base.parent/"new", False, probes,
+                               info.get("allocations"))
         info["controls"].extend(probes)
         info.update(stage="complete", witnesses=len(info["spec"]["allowed"]))
         print(base.name, case, info.get("before", "-"), "→ pass", info["controls"], flush=True)
@@ -613,7 +639,10 @@ def main():
         return record
 
     with ThreadPoolExecutor(args.jobs) as pool:
-        records.extend(pool.map(run, enumerate(tasks)))
+        # Drain all other workers before a full vector.cpp kernel witness.
+        # Each such reduction can require several GiB of private memory.
+        for serial, batch in groupby(enumerate(tasks), lambda t: t[1][2].family == "mini"):
+            records.extend(map(run, batch) if serial else pool.map(run, batch))
     write(work/"results.json", records)
     if any("error" in r for r in records):
         raise SystemExit("Incomplete campaign. Inspect the manifests before reporting.")

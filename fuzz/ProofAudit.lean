@@ -6,7 +6,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
         mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen ||
-        mod == `RingOpen || mod == `RefarrayOpen then
+        mod == `RingOpen || mod == `RefarrayOpen || mod == `MiniOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -16,7 +16,19 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `RefarrayOpen then
+  if header.moduleNames.contains `MiniOpen then
+    audit "vector body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Mini.implementation,`Campaign.header,`Theseus.Header.Linked,
+       `Theseus.Library.Mini.Push.implementation,`Theseus.Library.Mini.Reserve.implementation,
+       `Theseus.Library.Mini.Relocate.implementation,`Theseus.Library.Mini.destructor]
+    audit "vector caller" [caller] (body :: `Theseus.Library.Mini.implementation ::
+      `Theseus.Library.Mini.concrete :: `Theseus.Library.Mini.library :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Mini.Caller.verify,`Theseus.Library.Mini.Caller.rollbackRule,
+       `Theseus.Library.Mini.Caller.copyAttemptRule,`Theseus.Library.Mini.Caller.moveAttemptRule,
+       `Theseus.Library.Mini.Caller.caught,`Theseus.Library.Mini.Caller.aliasPush,
+       `Theseus.Library.Mini.Caller.successfulMove,`Theseus.Library.Mini.Caller.reserves,
+       `Theseus.Library.Mini.Caller.close,`Theseus.Library.EmptyScope.reclaimed,``VerifiedMain]
+  else if header.moduleNames.contains `RefarrayOpen then
     audit "reference array body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.RefArray.generic,`Theseus.Library.RefArray.algorithm,
        `Theseus.Library.RefArray.operations,`Theseus.Library.RefArray.setup_link,

@@ -87,15 +87,19 @@ EPHYRA_SEED=20270120 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py ring --bounda
 EPHYRA_REPLAY=20270120:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py ring
 EPHYRA_SEED=883235 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py refarray --jobs 2
 EPHYRA_SEED=883236 EPHYRA_TESTS=2 EPHYRA_REPLAY=883235:1 python3 fuzz/proof_campaign.py refarray --boundaries --jobs 2
+EPHYRA_SEED=883252 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py mini
+EPHYRA_REPLAY=883252:0 EPHYRA_SEED=883253 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py mini --boundaries
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique`, `list`, `search`, `ring` or `refarray`, or omit the property to run all families.
+`dynamic`, `unique`, `list`, `search`, `ring`, `refarray` or `mini`, or omit the property to run all families.
 Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
 worker with `--jobs` can use several GiB, especially on framed calls.
+The driver runs `mini` cases one at a time with other workers idle
+because the independent kernel witness has a large memory footprint.
 
 The driver prints its private temporary directory first. It pins a copy
 of the CLI and starts with empty regression storage. `inputs.json` records
@@ -117,6 +121,24 @@ path. As in other families a cutoff fails the check. Controls cover source,
 declaration, header and selection freshness, an incorrect full-buffer rejection
 policy and the stale pre-overwrite sequence. Five fixed cases include one-slot
 replacement, wrapping an entire buffer and the largest generated client.
+
+The [mini family](proof_mini.py) verifies callers of the same linked
+MiniVector header as [vector.cpp](../examples/library/vector.cpp).
+Each client catches copy error 72 and allocation error 71, checks the
+destruction count and saved address, then grows from a borrowed element,
+moves to fresh storage and makes zero through three redundant reserves.
+The four fixed cases cover every pair of partial prefix lengths. Shrinking
+reduces payloads while preserving both failure positions, the alias,
+capacities and the redundant calls. The open Lean proof checks the exact
+main shape, every handler branch, the final value and reclamation. A
+separate kernel reduction witnesses the fixed result. The Python oracle
+checks the CLI allocation trace by acquisition order, kind, extent,
+release order and empty final boundary. Lean checks the same captured
+trace against a pure schedule model. The connection from this particular
+trace to the machine run is tested through the CLI. Complete search uses
+`--coalesce`, 500,000 nodes and 10,000 steps per path. Controls alter the
+source, declaration ID and header and reject an incorrect result, a
+non-failing copy budget and reuse of a stale borrow after growth.
 
 The [refarray family](proof_refarray.py) verifies exchanges on two or
 four references to integers or tracked objects. A draw fixes the type,
