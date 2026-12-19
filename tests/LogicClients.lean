@@ -1,3 +1,7 @@
+import Theseus.Library.Mini.AppendAPI
+import Theseus.Library.Mini.DestroyAPI
+import Theseus.Library.Search.Client
+import Theseus.Library.Ring.LiteralPush
 import Theseus.Library.Mini.TrackedCreate
 import Theseus.Library.Mini.RemoveAPI
 import Theseus.Library.Search.Contract
@@ -30,7 +34,11 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.Tracked.create_rule, `Theseus.Library.Mini.removals, `Theseus.Library.Mini.clear,
+  for name in [`Theseus.Library.Mini.Append.implementation, `Theseus.Library.Mini.destructor,
+               `Theseus.Library.Mini.planDestructor, `Theseus.Library.Mini.Append.success,
+               `Theseus.Library.Ring.construct_spec, `Theseus.Library.Ring.destroy_spec, `Theseus.Library.Ring.attached,
+               `Theseus.Library.Search.verifiedPointer, `Theseus.Library.Search.verifiedCursor,
+               `Theseus.Library.Mini.Tracked.create_rule, `Theseus.Library.Mini.removals, `Theseus.Library.Mini.clear,
                `Theseus.Library.Search.implementation, `Theseus.Library.Search.generic, `Theseus.Library.Search.library,
                `Theseus.Library.Search.Raw.run, `Theseus.Library.Search.Objects.run, `Theseus.Library.Search.linked,
                `Theseus.Library.Ring.operations, `Theseus.Library.Ring.concrete,
@@ -118,3 +126,9 @@ example : True := by
 #check Library.Mini.Remove.use
 #check Library.Search.Spec.call
 #check Library.Search.Spec.framed
+
+#check Library.Mini.Append.Spec.call
+#check Library.Mini.Destructor.use
+#check Library.Mini.PlanDestructor.use
+#check Library.Search.Caller.verify
+#check Library.Ring.Client.pushMany

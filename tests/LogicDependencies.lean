@@ -1,3 +1,10 @@
+import Theseus.Library.Mini.AppendRules
+import Theseus.Library.Mini.DestroyRules
+import Theseus.Library.Mini.GrowthAbort
+import Theseus.Library.Ring.CallerSites
+import Theseus.Library.Ring.Recovery
+import Theseus.Library.Ring.Destruction
+import Theseus.Library.Search.Results
 import Theseus.Library.Mini.TrackedCreator
 import Theseus.Library.Mini.RemoveRules
 import Theseus.Library.Search.Implementation
@@ -196,7 +203,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
+  let separate := [`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
@@ -257,7 +264,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Ring.Client,`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.Search.Client,`Theseus.Library.Ring.Client,`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -292,6 +299,17 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Library.Search.Contract]
     [`Theseus.Library.Search.Library,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Syntax,
      `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Links]
+  importBarrier [`Theseus.Library.Mini.AppendAPI,`Theseus.Library.Mini.DestroyAPI]
+    [`Theseus.Library.Mini.AppendRules,`Theseus.Library.Mini.AppendSuccess,`Theseus.Library.Mini.DestroyRules,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
+  importBarrier [`Theseus.Library.Ring.LiteralPush]
+    [`Theseus.Library.Ring.Constructor,`Theseus.Library.Ring.Concrete,`Theseus.Library.Ring.CallerSites,
+     `Theseus.Library.Ring.Borrow,`Theseus.Library.Ring.Destruction,`Theseus.Library.Ring.Operations,
+     `Theseus.Library.Ring.Library,`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
+  importBarrier [`Theseus.Library.Search.Client]
+    [`Theseus.Library.Search.Library,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Syntax,
+     `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Links,
+     `Theseus.Library.Search.Link,`Theseus.Library.Search.Witness,`Theseus.Library.Search.Results]
   importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
     [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
      `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
@@ -682,6 +700,49 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Library.Ring.Fresh.init_body,``Library.Ring.Fresh.finish,``Library.Ring.Source.assert_power,
      ``Arguments.ctor3_last,``Indexed.Range.distance,``Header.Linked,``Step] isolated
+  audit "Side-effecting assignment" [``Library.IntList.push_body] localRules
+    [``Indexed.assign_after,``Indexed.finish_assign,``Step] isolated
+  audit "Vector insertion" [``Library.Mini.Append.implementation]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Append.success,``Library.Mini.Append.denied,``Library.Mini.Append.failed,
+     ``Library.Mini.Append.publish,``Library.Mini.Append.rollback,``Library.Mini.Tracked.Build.new_copy,
+     ``Library.Mini.Tracked.Build.failed_scope,``Library.Mini.Charge.success,``Library.Mini.Charge.exception,
+     ``Library.Mini.usingPlan.exchange,``Library.Catch.issue,``Indexed.finish_assign,``Library.Added.restore,
+     ``Library.Method.Returning.unwind,``Indexed.eval_increase,``Step,``Header.Linked] isolated
+  audit "Vector destruction" [``Library.Mini.destructor,``Library.Mini.planDestructor]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.destroy,``Library.Mini.clear,``Library.Mini.discard,``Library.Mini.VectorLayout.teardown,
+     ``Library.Mini.PlanLayout.destroy,``Library.ScalarFields.teardown,``Library.Mini.usingPlan.retire,
+     ``Library.Mini.Ready.destroy_exact,``Indexed.Rule.lift,``Step,``Header.Linked] isolated
+  audit "Allocation refusal during growth" [``Library.Mini.Growth.failure,``Library.Mini.Growth.failed_scope]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Growth.check,``Library.Mini.Growth.raise,``Library.Mini.Growth.abandon,
+     ``Library.Mini.Charge.exception,``Library.Mini.Source.table_def,``Step,``Header.Linked] isolated
+  audit "Upstream exclusive borrow" [``Library.Ring.spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.construct_spec,``Library.Ring.Fresh.exec,``Library.Ring.Fresh.constructed,
+     ``Library.Ring.privateTickets.issue,``Library.Ring.privateTickets.retire,``Library.Ring.return_borrow,
+     ``Library.Ring.Cleanup.destroy,``Library.Ring.destroy_spec,``Library.Ring.operations,``Step,``Header.Linked] isolated
+  audit "Upstream literals" [``Library.Ring.Client.start,``Library.Ring.Client.pushMany]
+    (bounded ++ executions ++ [``Library.Ring.library,``Library.Ring.spec,``Library.Ring.concrete,
+     ``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.Client.pushLiteral,``Library.Ring.Client.callLiteral,``Library.Ring.Operations,
+     ``Library.ScalarTemporary.issue,``Library.ScalarTemporary.retire,``Step] isolated
+  audit "Search client" [``Library.Search.Caller.verify]
+    (bounded ++ executions ++ [``Library.Search.implementation,``Library.Search.pointer,``Library.Search.cursor,
+     ``Library.Search.library,``Library.Search.Raw.run,``Library.Search.Objects.run])
+    [``Library.Search.Caller.start,``Library.Search.Caller.use_search,``Library.Search.Caller.leave,
+     ``Library.Search.Caller.cleanup,``Library.Search.Caller.reclaimed,``Library.Search.RangeSite.grant,
+     ``Library.Search.RangeSite.collect,``Library.Search.Spec.framed,``VerifiedMain,``Step] isolated
+  audit "Linked search clients" [``Library.Search.verifiedPointer,``Library.Search.verifiedCursor]
+    (bounded ++ executions ++ [``adequacy])
+    [``Library.Search.Caller.verify,``Library.Search.implementation,``Library.Search.entryPointer,
+     ``Library.Search.entryCursor,``Library.Search.linkPointer,``Library.Search.linkCursor,``VerifiedMain] isolated
+  audit "Search prefixes" [``Library.Search.safePointer,``Library.Search.safeCursor] bounded
+    [``Library.Search.verifiedPointer,``Library.Search.verifiedCursor,``adequacy,``Step] isolated
+  audit "Exact search results" [``Library.Search.exactPointer,``Library.Search.exactCursor] [``explore]
+    [``Library.Search.verifiedPointer,``Library.Search.verifiedCursor,``Library.Search.witnessPointer,
+     ``Library.Search.witnessCursor,``adequacy,``initial_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
