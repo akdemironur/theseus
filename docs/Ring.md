@@ -13,7 +13,7 @@ the four-cell client.
 
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
-lake build Theseus.Library.Ring.Constructor
+lake build Theseus.Library.Ring.Constructor Theseus.Library.Ring.Destruction
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
@@ -110,6 +110,22 @@ The statement reserves ten slots. On return the ring and five members
 remain live, the default argument and three scalar parameters have
 retired, and all prior blocks are unchanged. The adoption of the empty
 member is the single lifetime observation.
+
+## Lifetime and ownership
+
+The [spatial constructor](../Theseus/Library/Ring/Borrow.lean)
+takes an exclusive initialized slice and returns the empty ring.
+The caller keeps its backing allocation ticket. Six private allocation
+tickets and four scalar tickets are [issued together](../Theseus/Library/Ring/Tickets.lean).
+The [public attachment](../Theseus/Library/Ring/Lifetime.lean)
+preserves the cleanup obligation across changes in stored values and
+allocation of unrelated slots. The [destructor proof](../Theseus/Library/Ring/Destruction.lean)
+runs the popper cleanup followed by the four scalar member cleanups in
+reverse declaration order. It retires exactly those ten private tickets
+and returns every cell, including unused slots. The exposed relation
+`Physical` connects each remaining logical element to its current
+position in the returned slice. `Ring.spec` supplies these two lifetime
+rules and all `Operations` through the same library link.
 
 ## Observer rules
 
@@ -279,8 +295,7 @@ proofs.
 
 ## Remaining obligations
 
-The spatial construction and release rules, iterator methods,
-front and back, comparison assertions, opaque client
+The iterator methods, front and back, comparison assertions, opaque client
 proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
