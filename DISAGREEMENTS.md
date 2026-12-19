@@ -102,6 +102,105 @@ cat "$out/dump"
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_pr78734_placement -- --ignored --exact --nocapture
 ```
 
+### D1 recurrence with a by-value assignment argument, 2026-12-19
+
+The [binary call campaign](fuzz/argument_orders.py) exposed the same
+value-capture question when one operand was an assignment. This is a
+possible external difference. The model, oracle and kernel proofs agree.
+The profile, versions and flags at the top of this file apply. The first
+draw below and the boundary ran on base `f6698e0`, the fresh draw and
+proof replays on `c1418ab`, with the new campaign and Order rules.
+The reduced source for zero-based draw `427007:1` is
+
+```cpp
+int combine0(int lhs0, int rhs0) { return lhs0 + rhs0 * 8; }
+int main() {
+  int cell0 = 0;
+  int out0 = combine0(cell0++, cell0 = 9);
+  return cell0 + out0 * 2;
+}
+```
+
+With initial value `n` from 0 to 7, the permitted triples of first
+argument, second argument and final local are `(n,9,9)` and `(9,9,10)`.
+N4861 [[expr.call]/7](https://timsong-cpp.github.io/cppwp/n4861/expr.call#7)
+and [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+require separate initialization of the two integer parameters in either
+order. The evaluations cannot overlap under
+[[intro.execution]/8](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#8).
+The unsequenced conflict rule in
+[[intro.execution]/10](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#10)
+therefore does not apply. Postfix increment supplies the old value under
+[[expr.post.incr]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.post.incr#1).
+The assignment writes 9 before producing its lvalue under
+[[expr.ass]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1) and
+[[expr.ass]/2](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#2).
+The conversion for the second parameter reads 9 under
+[[conv.lval]/3.4](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3.4).
+The body sees both completed arguments under
+[[intro.execution]/11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#11).
+The caller reads the local in the next full-expression under
+[[intro.execution]/9](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#9).
+All referenced integers are live. Neither permitted parameter lifetime
+endpoint affects their values. No intermediate exceeds 208 on these paths.
+
+[CWG 2599](https://cplusplus.github.io/CWG/issues/2599.html) (C++23,
+accepted as a DR in November 2022) clarifies for C++20 that initialization
+includes evaluating the initializer. The original paragraph 8 already
+includes the value computations and effects in this example.
+[CWG 2715](https://cplusplus.github.io/CWG/issues/2715.html) (DR, June
+2023) clarifies the context of parameter initialization and destruction.
+It makes no difference for these two trivial integers.
+
+| Input | Expected and complete `--all` | Fixed | GCC O0 / O2 | Clang O0 / O2 |
+|---|---|---:|---|---|
+| 427007:1 and minimum | {153, 172} | 153 | 188 / 188 | 153 / 153 |
+| edge 2 | {167, 208} | 167 | 210 / 210 | 167 / 167 |
+| edge 2 minimum | {27, 208} | 27 | 210 / 210 | 27 / 27 |
+| 427021:0 | {88, 91} | 88 | 99 / 99 | 88 / 88 |
+| 427021:0 minimum | {81, 91} | 81 | 99 / 99 | 81 / 81 |
+| 427031:0 | {67, 208} | 67 | 210 / 210 | 67 / 67 |
+| 427031:0 minimum | {27, 208} | 27 | 210 / 210 | 27 / 27 |
+| 427031:1 and minimum | {18, 109} | 18 | 110 / 110 | 18 / 18 |
+
+The boundary uses `10*x+y` in place of `x+8*y`. Draw `427021:0` uses
+`out+cell` in place of `cell+2*out`. Each replay first preserved the
+source, then reduced spelling and padding to style 0 and the initial
+integer to 0 while retaining the expression pair and the two out-of-set
+observations. Reducing style alone preserved every result. The GCC
+numbers are consistent with a second argument of 10, which cannot
+arise from either complete initialization order. No inference about
+compiler internals or other releases is needed.
+
+Originally these three native mismatches stopped the corresponding
+draws before Lean. The revised driver checks the proof independently
+even on a mismatch. It preserves strict failure by default. The first
+command after the build below exits nonzero on this profile.
+`--report-d1` separately reports these native failures and accepts an
+exit status of zero only for the exact recorded source digests, compiler
+versions, allowed sets and four observations when all proof checks pass.
+No result has been added to the C++20 oracle.
+
+```sh
+lake build Theseus.Framework.Order
+EPHYRA_REPLAY=427007:1 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink
+python3 fuzz/argument_orders.py --edge 2 --shrink --report-d1
+EPHYRA_REPLAY=427021:0 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink --report-d1
+```
+
+The last three rows use a fresh seed after the reporting change, base
+`6d0ac41`. Both use `10*x+y`. The first uses `cell+2*out`, the second
+`out+cell`. Both proofs, including the independent witnesses for each
+permitted result, pass. Both source digests are outside the original
+eight recorded inputs. The commands below remain strict failures even
+with the reporting option on replay.
+
+```sh
+EPHYRA_SEED=427031 EPHYRA_TESTS=2 python3 fuzz/argument_orders.py
+EPHYRA_REPLAY=427031:0 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink --report-d1
+EPHYRA_REPLAY=427031:1 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink --report-d1
+```
+
 ## D2 · Two allowed argument orders
 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
@@ -210,6 +309,44 @@ above apply. No change was needed.
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py guard
 EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py guard
 EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py guard --boundaries
+```
+
+### Returning both the callee result and a local observation, 2026-12-19
+
+The other draws from [the D1 campaign](fuzz/argument_orders.py) show
+permitted differences. With the same revisions, versions, flags and
+profile, each experiment observed the following values at both
+optimization levels. Each expected pair equals the complete model set.
+
+| Zero-based draw or edge | Operands | Expected | Fixed and Clang | GCC |
+|---|---|---|---:|---:|
+| 427007:0 | `i=9, i++` | {208, 203} | 208 | 203 |
+| 427007:2 | `i++, i++` | {142, 160} | 142 | 160 |
+| 427007:3 | `i++, i++` | {4, 22} | 4 | 22 |
+| edge 0 | `i++, i++` | {3, 12} | 3 | 12 |
+| edge 1 | `i=9, i++` | {172, 139} | 172 | 139 |
+| 427021:1 | `i++, i++` | {15, 24} | 15 | 24 |
+| 427021:2 | `i=9, i++` | {172, 123} | 172 | 123 |
+| 427021:3 | `i=9, i++` | {91, 66} | 91 | 66 |
+
+Under [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8),
+[[intro.execution]/8](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#8)
+and [[expr.post.incr]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.post.incr#1),
+the two increments send `n,n+1` or `n+1,n` and leave `n+2` in the local.
+With assignment first in the source, the D1 reasoning on
+[[expr.ass]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1) and
+[[conv.lval]/3.4](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3.4)
+gives `(9,9,10)` or `(9,n,9)`. The same DRs apply. The
+[increment](tests/framework/order_post.cpp) and
+[assignment](tests/framework/order_set.cpp) fixtures retain these
+distinctions in [the kernel checks](tests/framework/Order.lean).
+Their witnesses refute singleton claims. The automatic proofs leave
+an arithmetic goal at the caller return when an order is omitted.
+
+```sh
+python3 fuzz/argument_orders.py --check
+EPHYRA_SEED=427007 EPHYRA_TESTS=4 python3 fuzz/argument_orders.py --boundaries --report-d1
+EPHYRA_SEED=427021 EPHYRA_TESTS=4 python3 fuzz/argument_orders.py --report-d1
 ```
 
 ## D3 · Comparing a one-past pointer with another object's address

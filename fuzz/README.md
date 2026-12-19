@@ -63,6 +63,26 @@ Run the [source replay property](SourceViews.md) separately to exercise
 renaming, scope changes, overloaded functions and incorrect updates against
 the same open proof. The property is opt-in.
 
+Run the separate [argument order property](argument_orders.py) to compare
+the two allowed parameter initializations, the callee result and the final
+local. Each case also checks an open callee proof, all caller outcomes,
+two execution witnesses and rejection of a singleton postcondition.
+
+```sh
+lake build Theseus.Framework.Order
+python3 fuzz/argument_orders.py --check
+EPHYRA_SEED=427007 EPHYRA_TESTS=4 python3 fuzz/argument_orders.py --boundaries
+EPHYRA_REPLAY=427007:1 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink
+```
+
+On the recorded toolchain both campaigns above exit nonzero.
+See [D1 and D2](../DISAGREEMENTS.md) for the minimized native comparisons,
+the exact scope of `--report-d1` and fresh replays. The first run stopped
+three cases before the proofs. The revised driver reports native failures
+separately and completed 13/13 proofs on the three seeds including edges.
+Eight cases matched on all four native runs. Five had two observations
+outside the predicted and proved set. The strict result still fails.
+
 The [one-off measurements](../docs/Ephyra.md) use a separate Ephyra
 [example](examples/proofs.rs). Neither `scripts/check.sh` nor its
 `--fuzz` option launches it. Use the same pinned dependencies and drivers
