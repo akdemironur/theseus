@@ -1,3 +1,4 @@
+import Theseus.Applications.ClientResults
 import Theseus.Applications.Award
 import Theseus.Applications.IncrementLink
 import Theseus.Applications.Prefix
@@ -1425,6 +1426,33 @@ open Theseus
 #print axioms Applications.bump_spec
 #print axioms Applications.reference_spec
 #print axioms Applications.implementationVerified
+#print axioms Framework.Client.negative
+#print axioms Applications.referenceCaller
+#print axioms Applications.referenceClient
+#print axioms Applications.awardCaller
+#print axioms Applications.penaltyCaller
+#print axioms Applications.dialCaller
+#print axioms Applications.signedCaller
+#print axioms Applications.rotate
+#print axioms Applications.signedUpdate
+#print axioms Applications.awardLinked
+#print axioms Applications.referenceVerified
+#print axioms Applications.awardVerified
+#print axioms Applications.penaltyVerified
+#print axioms Applications.dialVerified
+#print axioms Applications.signedVerified
+#print axioms Applications.referenceSafe
+#print axioms Applications.awardSafe
+#print axioms Applications.penaltySafe
+#print axioms Applications.dialSafe
+#print axioms Applications.signedSafe
+#print axioms Applications.signedWitness
+#print axioms Applications.referenceExact
+#print axioms Applications.awardExact
+#print axioms Applications.penaltyExact
+#print axioms Applications.dialExact
+#print axioms Applications.signedExact
+#print axioms Applications.signedWrong
 #print axioms Logic.cellKey.inj
 #print axioms Logic.ticket.exclusive
 #print axioms Logic.inventory.allocate

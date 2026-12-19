@@ -97,7 +97,7 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
 proofs.extend([Path("Theseus/Framework.lean"), *Path("Theseus/Framework").rglob("*.lean"),
-               *Path("Theseus/Applications").rglob("*.lean"), Path("tests/framework/Declarations.lean")])
+               *Path("Theseus/Applications").rglob("*.lean"), *Path("tests/framework").rglob("*.lean")])
 for source in proofs:
     if re.search(r"\b(?:sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by)\b"
                  r"|\bofReduce(?:Bool|Nat)\b", source.read_text()):
@@ -113,7 +113,9 @@ clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in 
 clients.extend(Path("Theseus/Library") / p for p in (
     "Mini/HistoryClient.lean", "Concurrent/CellClient.lean", "Concurrent/FifoClient.lean"))
 clients.extend(Path("Theseus/Applications") / name for name in (
-    "Award.lean", "Penalty.lean", "Increment.lean", "IncrementAdapter.lean", "Prefix.lean"))
+    "Award.lean", "Penalty.lean", "Increment.lean", "IncrementAdapter.lean", "Prefix.lean",
+    "ReferenceClient.lean", "ReferenceClientAdapter.lean", "AwardClient.lean", "PenaltyClient.lean",
+    "DialClient.lean", "SignedClient.lean", "Dial.lean", "Signed.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

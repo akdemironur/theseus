@@ -120,3 +120,52 @@ operations. Arithmetic bounds are explicit in both cases. Run
 two programs and two failing claims. Run `python3 tests/framework_audit.py`
 for controls that hide a previous implementation in an opaque declaration,
 a private theorem type or an unused import.
+
+## Verifying a client against the contract
+
+A scalar client can start with a `RefSpec` in its local context, or with
+one transparent definition of a contract quantified over inputs. The
+implementation module need not be available. This example uses the
+[award contract](../Theseus/Library/Tutorial/Contract.lean).
+
+```lean
+import Theseus.Framework.Client
+import Theseus.Library.Tutorial.Contract
+import Theseus.Library.Tutorial.Program
+open Theseus.Logic Theseus.Library.Tutorial
+
+example (spec : Spec program) :
+    VerifiedMain program (· = 42) (fun _ => False) := by
+  cpp_client
+```
+
+The tactic matches the translated call key, program and reference value
+against hypotheses. It applies the contract only after proving the
+binding and liveness conditions of the public call rule. Unsolved
+preconditions stay in Lean. An absent or ambiguous contract gives an
+error at the call. `cpp_client_call` handles one call, and
+`cpp_client_run` continues a main proof. The [controls](../tests/framework/Client.lean)
+include a domain fact supplied after automation and the same fact proved
+at a suspended call.
+
+Supported cases have literal initializers, including negative signed
+integers, direct calls on one integer reference with a local result,
+and a return using the scalar read rules. Repeated calls can update the
+same variable. The first call can frame one separate scalar. The tactic
+currently expects a single exact integer answer. General loops, exceptional
+control flow and arbitrary frames require additional rules.
+
+[Links](../Theseus/Applications/ClientLinks.lean) close the assumptions
+and use adequacy to prove progress or the expected normal result at every
+finite prefix. [Results](../Theseus/Applications/ClientResults.lean)
+combine them with independent existence proofs. The new signed example
+returns 20, so the expectation of 21 is also refuted. These are partial
+correctness and reachability results. They do not prove termination of
+every run.
+
+The original reference caller requires a
+[quantifier adapter](../Theseus/Applications/ReferenceClientAdapter.lean).
+Charge it as handwritten work. During development the first two-call Dial
+attempt exceeded 200,000 heartbeats. Checking closed arithmetic by kernel
+reduction before the general equality tactic brought that case within the
+default budget. Keep the failed attempt in first-attempt counts.

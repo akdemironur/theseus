@@ -25,6 +25,7 @@ sections = {
     "Logic.allocate": "Interpretation and adequacy",
     "Framework.Definition.name": "Declaration selection and source verification",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
+    "Framework.Client.negative": "Source-directed reference clients",
     "Logic.cellKey.inj": "Scalar permission rules",
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
     "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",

@@ -140,6 +140,96 @@ Theseus.Applications.reference_spec : Logic.BumpSpec Logic.reference
 Theseus.Applications.implementationVerified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
 ```
 
+## Source-directed reference clients
+
+```lean
+Theseus.Framework.Client.negative {p : Program} {m mid out : Memory} {id : String} {i j : Info} {a : Addr}
+  {n answer : Int} {ss : List Stmt} (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, a))
+  (operand : literal j n = Value.num n) (ty : i.ty = Ty.int) (fit : Logic.Fits (-n))
+  (write : mid.initScalar a (Value.num (-n)) = Except.ok out)
+  (rest :
+    have _loc := { addr := a, value := -n };
+    Logic.Source.Main p out ss answer) :
+  Logic.Source.Main p m (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.unary i "-" false (Expr.lit j n))] :: ss)
+    answer
+
+Theseus.Applications.referenceCaller
+  (spec : ∀ (n : Int), Logic.Fits n → n < 2147483647 → Logic.RefSpec Logic.reference "bump" n (n + 1) (n + 1)) :
+  Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Applications.referenceClient (spec : Logic.BumpSpec Logic.reference) :
+  Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Applications.awardCaller (spec : Library.Tutorial.Spec Library.Tutorial.program) :
+  Logic.VerifiedMain Library.Tutorial.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.penaltyCaller
+  (spec :
+    ∀ (n : Int),
+      Logic.Fits n →
+        Logic.Fits ((if n < 20 then 20 - n else n - 20) * 3) →
+          Logic.RefSpec Trial.program "penalty" n (if n < 20 then 20 - n else n - 20)
+            ((if n < 20 then 20 - n else n - 20) * 3)) :
+  Logic.VerifiedMain Trial.program (fun x => x = 27) fun x => False
+
+Theseus.Applications.dialCaller
+  (spec :
+    ∀ (n : Int),
+      1 ≤ n →
+        n ≤ 12 →
+          Logic.RefSpec Trial.Dial.program "rotate" n (if n < 8 then n + 5 else n - 7)
+            (if n < 8 then n + 5 else n - 7)) :
+  Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Applications.signedCaller
+  (spec :
+    ∀ (n : Int),
+      Logic.Fits n → Logic.Fits (n - 1) → Logic.RefSpec Applications.signedProgram "lower" n (n - 1) (n - 1)) :
+  Logic.VerifiedMain Applications.signedProgram (fun x => x = 20) fun x => False
+
+Theseus.Applications.rotate (n : Int) (lo : 1 ≤ n) (hi : n ≤ 12) :
+  Logic.RefSpec Trial.Dial.program "rotate" n (if n < 8 then n + 5 else n - 7) (if n < 8 then n + 5 else n - 7)
+
+Theseus.Applications.signedUpdate (n : Int) (_input : Logic.Fits n) (room : Logic.Fits (n - 1)) :
+  Logic.RefSpec Applications.signedProgram "lower" n (n - 1) (n - 1)
+
+Theseus.Applications.awardLinked : Header.Linked Library.Tutorial.library Library.Tutorial.program
+
+Theseus.Applications.referenceVerified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Applications.awardVerified : Logic.VerifiedMain Library.Tutorial.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.penaltyVerified : Logic.VerifiedMain Trial.program (fun x => x = 27) fun x => False
+
+Theseus.Applications.dialVerified : Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Applications.signedVerified : Logic.VerifiedMain Applications.signedProgram (fun x => x = 20) fun x => False
+
+Theseus.Applications.referenceSafe : Logic.NormalResult Logic.reference 82
+
+Theseus.Applications.awardSafe : Logic.NormalResult Library.Tutorial.program 42
+
+Theseus.Applications.penaltySafe : Logic.NormalResult Trial.program 27
+
+Theseus.Applications.dialSafe : Logic.NormalResult Trial.Dial.program 15
+
+Theseus.Applications.signedSafe : Logic.NormalResult Applications.signedProgram 20
+
+Theseus.Applications.signedWitness : OutcomeOf Applications.signedProgram (Outcome.normal 20)
+
+Theseus.Applications.referenceExact (o : Outcome) : OutcomeOf Logic.reference o ↔ o = Outcome.normal 82
+
+Theseus.Applications.awardExact (o : Outcome) : OutcomeOf Library.Tutorial.program o ↔ o = Outcome.normal 42
+
+Theseus.Applications.penaltyExact (o : Outcome) : OutcomeOf Trial.program o ↔ o = Outcome.normal 27
+
+Theseus.Applications.dialExact (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
+
+Theseus.Applications.signedExact (o : Outcome) : OutcomeOf Applications.signedProgram o ↔ o = Outcome.normal 20
+
+Theseus.Applications.signedWrong : ¬Logic.VerifiedMain Applications.signedProgram (fun x => x = 21) fun x => False
+```
+
 ## Scalar permission rules
 
 ```lean

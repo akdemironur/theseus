@@ -1,3 +1,4 @@
+import Theseus.Applications.ClientResults
 import Theseus.Applications.Award
 import Theseus.Applications.IncrementLink
 import Theseus.Applications.Prefix
@@ -265,7 +266,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
+  let separate := [`Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
+    `Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
     `Theseus.Library.Mini.Results,`Theseus.Library.Dynamic.InventoryWitness,
     `Theseus.Library.Tutorial.Witness,`Theseus.Library.Tutorial.Results,
     `Theseus.Library.Concurrent.CellWitness,`Theseus.Library.Concurrent.CellResults,
@@ -352,6 +354,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Logic.Results, `Theseus.Logic.Witnesses]
   importBarrier increments (`Theseus.Logic.Reference :: previous)
   importBarrier [`Theseus.Applications.IncrementLink] previous
+  let scalarClients := [`Theseus.Applications.ReferenceClient, `Theseus.Applications.ReferenceClientAdapter,
+    `Theseus.Applications.AwardClient, `Theseus.Applications.PenaltyClient, `Theseus.Applications.DialClient,
+    `Theseus.Applications.SignedClient]
+  clientBoundary scalarClients
+  let legacyScalar := previous ++ [`Theseus.Logic.Reference, `Theseus.Trial.Dial.Client,
+    `Theseus.Trial.Dial.Witness, `Theseus.Trial.Client, `Theseus.Trial.Witness,
+    `Theseus.Library.Tutorial.Body, `Theseus.Library.Tutorial.Client, `Theseus.Library.Tutorial.Link,
+    `Theseus.Library.Tutorial.Witness, `Theseus.Applications.SignedWitness,
+    `Theseus.Applications.IncrementLink, `Theseus.Applications.ClientResults]
+  let scalarBodies := increments ++ [`Theseus.Applications.Award, `Theseus.Applications.Penalty,
+    `Theseus.Applications.Dial, `Theseus.Applications.Signed]
+  importBarrier scalarClients (legacyScalar ++ scalarBodies ++ [`Theseus.Applications.ClientLinks])
+  importBarrier scalarBodies (legacyScalar ++ scalarClients ++ [`Theseus.Applications.ClientLinks])
+  importBarrier [`Theseus.Applications.ClientLinks] legacyScalar
   let clients := [`Theseus.Library.Tutorial.Client,`Theseus.Library.Mini.Client,
     `Theseus.Library.Mini.HistoryClient,`Theseus.Library.Concurrent.CellClient,
     `Theseus.Library.Concurrent.FifoClient,
@@ -473,6 +489,50 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Increment with the original caller" [``Applications.implementationVerified]
     (oldIncrement ++ bounded ++ executions ++ [``adequacy])
     [``Applications.reference_bump, ``Applications.bump_spec, ``reference_client, ``Linked.link] isolated
+  let noTrial := [``Trial.implementation, ``Trial.caller, ``Trial.Dial.implementation,
+    ``Trial.Dial.caller, ``Library.Tutorial.implementation, ``Library.Tutorial.caller,
+    ``reference_client] ++ oldIncrement
+  let implementations := [``Applications.increment, ``Applications.reference_bump,
+    ``Applications.bump_spec, ``Applications.award, ``Applications.penalty,
+    ``Applications.rotate, ``Applications.signedUpdate]
+  for mod in header.moduleNames, data in header.moduleData do
+    if scalarClients.contains mod then
+      audit s!"Open scalar helpers in {mod}" (data.constants.toList.map (·.name))
+        (noTrial ++ implementations ++ bounded ++ executions ++ [``adequacy]) [] isolated
+  audit "New scalar implementations" [``Applications.rotate, ``Applications.signedUpdate]
+    (noTrial ++ noBody) [``Framework.Definition.refSpec, ``Source.Body.branch, ``Source.Updates.dec,
+     ``Trial.Dial.program, ``Applications.signedProgram] isolated
+  audit "Reference contract adapter" [``Applications.referenceClient]
+    (noTrial ++ implementations ++ bounded) [``Applications.referenceCaller, ``BumpSpec] isolated
+  audit "Call with a negative local and a frame" [``Applications.signedCaller]
+    (noTrial ++ implementations ++ bounded)
+    [``Framework.Client.negative, ``Source.Main.callFrame, ``Source.Reads.kept] isolated
+  audit "Two consecutive direct calls" [``Applications.dialCaller]
+    (noTrial ++ implementations ++ bounded) [``Source.Resume.call] isolated
+  for (caller,impl,link,safe,exactResult,witness) in [
+      (``Applications.referenceClient,``Applications.bump_spec,``Applications.referenceVerified,
+       ``Applications.referenceSafe,``Applications.referenceExact,``reference_witness),
+      (``Applications.penaltyCaller,``Applications.penalty,``Applications.penaltyVerified,
+       ``Applications.penaltySafe,``Applications.penaltyExact,``Trial.witness),
+      (``Applications.awardCaller,``Applications.award,``Applications.awardVerified,
+       ``Applications.awardSafe,``Applications.awardExact,``Library.Tutorial.witness),
+      (``Applications.dialCaller,``Applications.rotate,``Applications.dialVerified,
+       ``Applications.dialSafe,``Applications.dialExact,``Trial.Dial.witness),
+      (``Applications.signedCaller,``Applications.signedUpdate,``Applications.signedVerified,
+       ``Applications.signedSafe,``Applications.signedExact,``Applications.signedWitness)] do
+    audit s!"Client {caller}" [caller] (noTrial ++ implementations ++ bounded ++ executions)
+      [``VerifiedMain, ``RefSpec, ``Source.Main.begin, ``Source.Finish.ret, ``Triple.use] isolated
+    audit s!"Client link {link}" [link] (noTrial ++ bounded ++ executions ++ [``adequacy])
+      [caller,impl,``VerifiedMain] isolated
+    audit s!"Client prefixes {safe}" [safe] (noTrial ++ bounded)
+      [link,``VerifiedMain.normal,``adequacy] isolated
+    audit s!"Client outcomes {exactResult}" [exactResult] noTrial [link,witness,``VerifiedMain.only]
+  audit "Reference replacement link" [``Applications.referenceVerified] (noTrial ++ bounded)
+    [``Applications.reference_bump, ``Applications.bump_spec, ``Applications.referenceClient, ``Linked.link] isolated
+  audit "Negative initializer witness" [``Applications.signedWitness]
+    [``VerifiedMain,``adequacy,``wp] [``Applications.signedProgram,``initial_sound,``Theseus.run]
+  audit "Wrong signed claim" [``Applications.signedWrong] [``Applications.signedVerified]
+    [``Applications.signedWitness,``VerifiedMain.only]
   audit "Fresh header caller" [
      ``Library.Tutorial.caller]
     (bounded ++ executions ++ [
