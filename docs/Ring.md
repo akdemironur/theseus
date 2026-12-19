@@ -301,6 +301,17 @@ retirement, and supplies the updated logical sequence and exact
 remaining storage count to the continuation. This proof still requires
 a separate proof of the caller's continuation.
 
+[Client.verifyHistory](../Theseus/Library/Ring/History.lean) closes
+the continuation for an arbitrary list of literal pushes followed by
+a return of `pop_front()`. The premises require a representable
+literal sequence, sufficient allocation budget, a positive array
+extent at most 2³⁰ and a nonempty final window. The [cleanup](../Theseus/Library/Ring/ClientCleanup.lean)
+uses the public destructor to regain all backing cells. It verifies
+that the array is the only remaining allocation before expiring it
+and consuming all of its tickets. This client uses only `Spec` and
+the liveness recovery rule. Its first generated instantiation used
+capacity one and returned 29 after pushing 33, 32, 31, 30 and 29.
+
 ## Iterator operations
 
 The [cursor](../Theseus/Library/Ring/Iterator.lean) retains both scalar
