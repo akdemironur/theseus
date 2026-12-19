@@ -39,10 +39,12 @@ def owned : Scope :=
   {(place.map Prod.snd).getD {owned := [f.x.root]} with constantStart := none}
 def stage (k : Nat) : Memory := ⟨f.blocks f.building k,f.owned :: f.m.scopes⟩
 abbrev started := f.stage 0
-def complete := Method.padded (f.stage 2) 2
-def registered : Memory := ⟨Object.holes (f.blocks f.temporary 2) 2,
+/-- Private slots comprise the receiver and any value parameter or
+nested charge receiver. A pure move needs only the receiver. -/
+def complete (count : Nat := 2) := Method.padded (f.stage 2) count
+def registered (count : Nat := 2) : Memory := ⟨Object.holes (f.blocks f.temporary 2) count,
   Memory.schedule f.owned f.x.loc trackedDtorName :: f.m.scopes⟩
-def allocated : Memory := ⟨Object.holes (f.blocks (f.x.header .live) 2) 2,f.m.scopes⟩
+def allocated (count : Nat := 2) : Memory := ⟨Object.holes (f.blocks (f.x.header .live) 2) count,f.m.scopes⟩
 
 @[simp] theorem size (k : Nat) : (f.stage k).blocks.size = f.m.blocks.size+3 := by
   simp [stage,blocks]
