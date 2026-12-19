@@ -38,6 +38,26 @@ theorem RefSpec.frame (spec : RefSpec p name n z r) (γ : GName) (i : Info)
       (fun e out v => iprop(refPost γ a g m n z r e out v ∗ R)) := by
   cpp_frame (spec γ i k vs m a g hc) with R
 
+/-- Execute the entire reference call including its return and both scope exits.
+The segment can be used with either scalar or indexed permissions. -/
+theorem Source.Body.invoke (body : Source.Body p id n ss z r)
+    (lookup : p.funcs.find? (·.name == refName name) =
+      some ⟨refName name,[⟨id,.int,true⟩],.int,.block ss,false⟩)
+    (free : id ≠ "this") (direct : isVirtual (refName name) = false)
+    {m : Memory} {a : Addr} {b : Block} (h : HasInt m a b n) (canon : Canonical m a n)
+    (i : Info) (k : Code) (vs : Stack) :
+    To p (.live (.invoke i (refName name) [0] :: k) (.loc a :: vs) m)
+      (.live k (.num r :: vs) (putInt m a b z)) := by
+  let u : Source.Slot id := ⟨(bindRef m id a).enter, a, b, n, lookup_ref _ _ _,
+    h.bindRef id, canon b h⟩
+  have steps := body u (.leave :: .endCall (refName name) .int :: k) vs
+  rw [show u.atValue n = u.mem from u.current] at steps
+  refine To.compose (ref_entry lookup free direct h i k vs) ?_
+  refine To.compose Arguments.block (To.compose steps ?_)
+  refine To.compose (Arguments.jumpScope rfl) ?_
+  refine To.step (u := .live (.leave :: k) (.num r :: vs) (bindRef (putInt m a b z) id a)) rfl rfl ?_
+  exact To.leave (m := bindRef (putInt m a b z) id a) rfl
+
 theorem RefSpec.prove
     (lookup : p.funcs.find? (·.name == refName name) =
       some ⟨refName name,[⟨id,.int,true⟩],.int,.block ss,false⟩)
@@ -46,16 +66,8 @@ theorem RefSpec.prove
   intro γ i k vs m a g canon
   apply Triple.inspect (agreement γ m a g n)
   rintro ⟨b,h,rfl⟩
-  let u : Source.Slot id := ⟨(bindRef m id a).enter, a, b, n, lookup_ref _ _ _,
-    h.bindRef id, canon b h⟩
   refine Triple.lift (e := .value (.num r)) (m' := putInt m a b z) (v := []) ?_ ?_
-  · have steps := body u (.leave :: .endCall (refName name) .int :: k) vs
-    rw [show u.atValue n = u.mem from u.current] at steps
-    refine To.compose (ref_entry lookup free direct h i k vs) ?_
-    refine To.compose Arguments.block (To.compose steps ?_)
-    refine To.compose (Arguments.jumpScope rfl) ?_
-    refine To.step (u := .live (.leave :: k) (.num r :: vs) (bindRef (putInt m a b z) id a)) rfl rfl ?_
-    exact To.leave (m := bindRef (putInt m a b z) id a) rfl
+  · exact body.invoke lookup free direct h canon i k vs
   · unfold refPost
     iintro H
     imod write_point h z $$ H with ⟨W,X⟩
