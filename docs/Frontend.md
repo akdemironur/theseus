@@ -443,7 +443,10 @@ among the top-level declarations. Only the concrete definitions enter the
 program. A specialization call identifies the selected mangled function,
 including its substituted parameter and result types. The reader also
 accepts integer and boolean literal substitutions for non-type parameters.
-Class templates and parameter packs are excluded from this translation.
+The [linked header profile](HeaderImport.md#class-and-member-template-selection)
+also imports selected class and member template instantiations.
+[Generic proofs](Generic.md) cover the checked reference arrays and
+first-match algorithms. Parameter packs remain outside this profile.
 
 The program records the names of defined free `constexpr` functions. The
 same function body can execute during constant evaluation and at runtime.
