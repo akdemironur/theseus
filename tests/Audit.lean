@@ -1,3 +1,9 @@
+import Theseus.Library.Mini.Allocation
+import Theseus.Library.Mini.PlanOwnership
+import Theseus.Library.Mini.TrackedOwnership
+import Theseus.Library.Search.Links
+import Theseus.Library.Search.Witness
+import Theseus.Library.Ring.PopExamples
 import Theseus.Library.IntList.Results
 import Theseus.Library.Ring.PushExamples
 import Theseus.Library.Dynamic.PointerTable
@@ -2028,6 +2034,99 @@ open Theseus
 #print axioms Library.Ring.Reached.window_push
 #print axioms Library.Ring.Reached.weighted_push
 #print axioms Library.Ring.Reached.reject_wrong_argument
+#print axioms Logic.Stable.to
+#print axioms Logic.Stable.silent
+#print axioms Logic.SameInventory.silent
+#print axioms Logic.Indexed.Changes.inventory
+#print axioms Logic.Stable.Eval.null_ne
+#print axioms Logic.Stable.eval_assign
+#print axioms Library.PointerLocal.stable_declare
+#print axioms Library.PointerLocal.stable_leave
+#print axioms Library.Method.stable_enter
+#print axioms Library.Method.stable_leave
+#print axioms Library.IntList.reverse_stable
+#print axioms Library.IntList.reverse_no_allocation
+#print axioms Library.Method.Direct.transport
+#print axioms Library.Method.Direct.member
+#print axioms Library.Method.observe
+#print axioms Library.Mini.grow_bounds
+#print axioms Library.Mini.grow_fits
+#print axioms Library.Mini.byte_bounds
+#print axioms Library.Mini.slots_length
+#print axioms Library.Mini.slots_live
+#print axioms Library.Mini.slots_spare
+#print axioms Library.Mini.slots_push
+#print axioms Library.Mini.slots_pop
+#print axioms Library.Mini.slots_nonnull
+#print axioms Library.Mini.separated.distinct
+#print axioms Library.Mini.apart.invalidated
+#print axioms Library.Mini.allocate
+#print axioms Library.Mini.LiveTable.fresh
+#print axioms Library.Mini.LiveTable.endpoints
+#print axioms Library.Mini.LiveTable.push
+#print axioms Library.Mini.LiveTable.pop
+#print axioms Library.Mini.LiveTable.deallocate
+#print axioms Library.Mini.Backing.transport
+#print axioms Library.Mini.Backing.space
+#print axioms Library.Mini.Backing.at_result
+#print axioms Library.Mini.storage.split
+#print axioms Library.Mini.storage.join
+#print axioms Library.Mini.storage.issue
+#print axioms Library.Mini.storage.push
+#print axioms Library.Mini.storage.pop
+#print axioms Library.Mini.acquire
+#print axioms Library.Mini.LiveTable.release
+#print axioms Library.Mini.release_zero
+#print axioms Library.Mini.State.Borrow.within
+#print axioms Library.Mini.State.Borrow.mem
+#print axioms Library.Mini.State.Borrow.read
+#print axioms Library.Mini.State.Borrow.append
+#print axioms Library.Mini.State.Borrow.expired
+#print axioms Library.Mini.State.empty_legal
+#print axioms Library.Mini.Field.slot
+#print axioms Library.Mini.PlanLayout.transport
+#print axioms Library.Mini.VectorLayout.transport
+#print axioms Library.Mini.ItemLayout.transport
+#print axioms Library.Mini.Layout.transport
+#print axioms Library.Mini.Layout.extend
+#print axioms Library.Mini.Budget.initial_legal
+#print axioms Library.Mini.Budget.Legal.left_fits
+#print axioms Library.Mini.Budget.Legal.spend
+#print axioms Library.Mini.Budget.Legal.record
+#print axioms Library.Mini.Budget.disabled
+#print axioms Library.Mini.Budget.remaining
+#print axioms Library.Mini.Budget.untouched
+#print axioms Library.Mini.Budget.until_failure
+#print axioms Library.Mini.Budget.disabled_success
+#print axioms Library.Mini.Budget.no_extra
+#print axioms Library.Mini.PlanAt.transport
+#print axioms Library.Mini.budget.read
+#print axioms Library.Mini.planBatch.valid
+#print axioms Library.Mini.planBatch.unique
+#print axioms Library.Mini.planBatch.member
+#print axioms Library.Mini.planBatch.covers
+#print axioms Library.Mini.budget.exchange
+#print axioms Library.Mini.ItemAt.transport
+#print axioms Library.Mini.item.read
+#print axioms Library.Mini.itemBatch.valid
+#print axioms Library.Mini.itemBatch.unique
+#print axioms Library.Mini.itemBatch.member
+#print axioms Library.Mini.itemBatch.covers
+#print axioms Library.Search.linkPointer
+#print axioms Library.Search.linkCursor
+#print axioms Library.Search.witnessPointer
+#print axioms Library.Search.witnessCursor
+#print axioms Library.Ring.pop_front
+#print axioms Library.Ring.expose_single
+#print axioms Library.Ring.pop_changes
+#print axioms Library.Ring.pop_update
+#print axioms Library.Ring.pop_spec
+#print axioms Library.Ring.Reached.issue_state
+#print axioms Library.Ring.Reached.Removal.pop
+#print axioms Library.Ring.Reached.removed
+#print axioms Library.Ring.Reached.window_pop_first
+#print axioms Library.Ring.Reached.window_pop_second
+#print axioms Library.Ring.Reached.window_pop_last
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

@@ -66,7 +66,11 @@ lake env lean tests/ListLink.lean
 .lake/build/bin/theseus import examples/library/unique_a.cpp Theseus/Library/Unique/ProgramA.lean --name Theseus.Library.Unique.programA --link examples/library/unique_int.hpp
 .lake/build/bin/theseus import examples/library/unique_b.cpp Theseus/Library/Unique/ProgramB.lean --name Theseus.Library.Unique.programB --link examples/library/unique_int.hpp
 python3 tests/list_import.py
+lake env lean tests/MiniStorage.lean
+lake env lean tests/MiniLayout.lean
+lake env lean tests/MiniPlan.lean
 python3 tests/mini_import.py
+python3 tests/search_import.py
 python3 tests/ring_import.py
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean

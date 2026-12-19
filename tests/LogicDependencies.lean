@@ -1,3 +1,9 @@
+import Theseus.Library.Mini.Allocation
+import Theseus.Library.Mini.PlanOwnership
+import Theseus.Library.Mini.TrackedOwnership
+import Theseus.Library.Search.Links
+import Theseus.Library.Search.Witness
+import Theseus.Library.Ring.PopExamples
 import Theseus.Library.IntList.Results
 import Theseus.Library.Ring.PushExamples
 import Theseus.Library.Dynamic.PointerTable
@@ -171,11 +177,11 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Mini.Witness,
+  let separate := [`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
-    `Theseus.Library.Ring.Reached,`Theseus.Library.Ring.PushExamples,
+    `Theseus.Library.Ring.Reached,`Theseus.Library.Ring.PushExamples,`Theseus.Library.Ring.PopExamples,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
     `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
     `Theseus.Library.Dynamic.EventWitness,
@@ -551,6 +557,33 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Applications at reached calls" [``Library.Ring.Reached.window_push,``Library.Ring.Reached.weighted_push]
     [``explore,``VerifiedMain,``adequacy] [``Library.Ring.window,``Library.Ring.weighted,
      ``Library.Ring.Reached.path,``Library.Ring.push_spec,``Indexed.issue_checked,``step_sound]
+  audit "No node allocations during reverse" [``Library.IntList.reverse_no_allocation]
+    (localRules ++ [``Library.IntList.program])
+    [``Library.IntList.reverse_stable,``Library.IntList.reverse_step,``Stable.silent,
+     ``Stable,``AllocationTrace.observe,``Step] isolated
+  audit "Tracked element and plan permissions" [``Library.Mini.item.read,``Library.Mini.budget.read,
+      ``Library.Mini.budget.exchange,``Library.Mini.itemBatch.covers] localRules
+    [``tickets.valid,``Library.Mini.Field.slot,``Indexed.heap.exchange,``Indexed.Valid.single,
+     ``Indexed.Valid.record] isolated
+  audit "Vector delete expression" [``Library.Mini.LiveTable.deallocate] localRules
+    [``Library.Dynamic.PointerArray.delete,``Library.Dynamic.free_typed,``Step] isolated
+  audit "Vector storage" [``Library.Mini.acquire,``Library.Mini.LiveTable.release,``Library.Mini.Backing.at_result]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.allocate,``Library.Dynamic.PointerArray.delete_rule,``Library.Mini.storage.issue,
+     ``Library.Dynamic.PointerArray.allocate,``Library.Dynamic.PointerArray.delete,``Step] isolated
+  audit "Search linkage" [``Library.Search.linkPointer,``Library.Search.linkCursor] (bounded ++ executions)
+    [``Header.Linked,``Library.Search.pointer,``Library.Search.cursor,``Library.Search.library] isolated
+  audit "Search witnesses" [``Library.Search.witnessPointer,``Library.Search.witnessCursor]
+    [``VerifiedMain,``explore,``adequacy]
+    [``Library.Search.pointer,``Library.Search.cursor,``Library.Execution.witness,``initial_sound]
+  audit "Ring removal" [``Library.Ring.pop_spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.pop_front,``Library.Ring.pop_update,``Library.Ring.pop_changes,
+     ``Library.Ring.default_pop,``Header.Linked,``Step] isolated
+  audit "Reached window removals" [``Library.Ring.Reached.window_pop_first,
+      ``Library.Ring.Reached.window_pop_second,``Library.Ring.Reached.window_pop_last]
+    [``explore,``VerifiedMain,``adequacy] [``Library.Ring.window,``Library.Ring.Reached.path,
+     ``Library.Ring.pop_spec,``Indexed.issue_checked,``step_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
