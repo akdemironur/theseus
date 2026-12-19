@@ -449,3 +449,42 @@ Regenerate it before changing any of them.
 include the first interrupted run, declared classes and comparisons
 per family and task. [Scaling measurements](StressResults.md) vary
 control depth, number of calls and live objects.
+
+## Embedded guidance and measured stages
+
+The [supplemental reader](../scripts/framework_overlay.py) takes a completed
+cost directory and the two serial measurement directories. From the same
+measured checkout, with the launch export still available, run
+
+```sh
+python3 -B scripts/framework_overlay.py "$cost" "$legacy" "$framework" \
+  --launch "$THESEUS_BASELINE" > "$work/supplement.json"
+python3 -B tests/framework_overlay_read.py
+python3 -B tests/framework_overlay_read.py --evidence \
+  "$cost" "$legacy" "$framework" "$THESEUS_BASELINE"
+```
+
+The final tables stage also writes `supplement.md`. This detail leaves
+the primary charges, attempt classes and comparison denominator unchanged.
+The two declared Queue hints are the original source checks. They occupy
+18 lines and 258 tokens already charged as adapters. Reverse's loop state
+and annotation add detail on 10 adapter lines and 84 tokens. Its invariant
+and decrease account for another six lines and 87 tokens already charged
+as invariants. Mini's copy frame and progress declarations account for
+28 invariant lines and 433 tokens. These eight ranges are a selected
+breakdown of the charged declarations. The report separately recomputes
+every line in the frozen invariant category, taking the union when more
+than one task uses a line. The breakdown overlaps this category. Neither
+table measures successful invariant synthesis.
+
+For each arm the reader checks the source hashes on that arm's revision,
+including the shared Lean sources. The common measurement-only fixture
+comes from the meter project. It rechecks each saved stage recipe,
+log and artifact, compares the recorded peak with the original GNU time
+file and recomputes each trial's total duration and maximum resident
+memory. It reports the distributions of stage wall times, peak KiB,
+artifact bytes and [sampled heartbeats](Stress.md). Heartbeat statistics
+cover only the profiled elaboration scopes. Unsampled stages are excluded
+from those statistics and their counts remain visible. Elaboration,
+kernel checking and serialization share a process. Independent kernel
+replays have separate evidence.

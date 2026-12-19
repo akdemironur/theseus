@@ -528,7 +528,34 @@ def tables(c):
                      f"{r['totals']['automatic_clients']} | {r['assisted_clients']} | {r['totals']['native']} |")
     text = "\n".join(lines) + "\n"
     c.save("comparison.md", text)
-    return dict(tasks=len(tasks), table_sha256=hash_text(text))
+    # Independent detail on the already counted annotations and timed stages.
+    cost = c.done["effort"] / "cost"
+    measured = [c.done["measurement-" + arm] / "runs" for arm in ARMS]
+    reader = "tests/framework_overlay_read.py"
+    c.call(*PY, reader)
+    controls = c.call(*PY, reader, "--evidence", cost, *measured, c.launch)
+    require(controls.read_text().splitlines() == [
+        "Two serial arms, 750 stages and eight annotated ranges checked"], "supplement controls")
+    extra = c.call(*PY, "scripts/framework_overlay.py", cost, *measured, "--launch", c.launch)
+    detail = obj(extra)
+    require(detail["schema"] == 1 and set(detail["timing"]) == set(ARMS), "measurement supplement")
+    for arm, folder, expected in zip(ARMS, measured, (372, 378), strict=True):
+        report = detail["timing"][arm]
+        require(report["summary"] == digest(folder / "summary.json")
+                and report["inputs"] == digest(folder / "inputs.json")
+                and report["machine"] == digest(folder / "machine.json")
+                and len(report["rows"]) == 54 and report["stages"] == expected
+                and sum(len(r["stages"]) for r in report["rows"]) == expected,
+                f"incomplete measurements for {arm}")
+    guide = detail["guidance"]
+    require(len(guide["rows"]) == 8 and guide["plan_hints"] == dict(lines=18, tokens=258)
+            and guide["selected_union"] == dict(lines=62, tokens=862)
+            and guide["invariant_union"] == metrics["spans"]["after"]["combined"]["invariant"]
+            and detail["cost"]["effort.json"] == digest(cost / "effort.json"),
+            "guided input accounting")
+    c.save("supplement.json", extra.read_text())
+    c.save("supplement.md", detail["markdown"])
+    return dict(tasks=len(tasks), table_sha256=hash_text(text), supplement_sha256=digest(extra))
 
 
 # Extra campaigns deliberately keep their native record formats. Check their

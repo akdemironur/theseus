@@ -39,6 +39,7 @@ unused through development.
 python3 -B scripts/framework_accept.py resume "$run" --through tables
 python3 -B scripts/framework_accept.py check "$run" --through tables
 cat "$run"/*-tables/comparison.md
+cat "$run"/*-tables/supplement.md
 ```
 
 For full acceptance use `run` without `--through` on a new directory and
@@ -86,6 +87,8 @@ proceeding. Keep the entire output directory, including failed attempts.
 * `check` validates the ledger, current trees, saved commands, raw evidence
   digests and derived counts. It reconstructs the tables for comparison
   with the saved text. It performs no new proof, generator or timing run.
+  The [supplement](FrameworkMeasurement.md#embedded-guidance-and-measured-stages)
+  reports annotation ranges and the distributions from both measured arms.
   `resume` performs those same checks on the successful prefix, then
   creates a new attempt directory for each remaining stage. Previous
   successes retain their original timings. Never count them again.
