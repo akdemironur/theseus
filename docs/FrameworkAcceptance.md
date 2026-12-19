@@ -328,7 +328,7 @@ again without executing saved commands.
 
 ## Second transfer on the archived engine
 
-The proposed serial stage [`v2-transfer`](../scripts/framework_accept_round2.py)
+The serial stage [`v2-transfer`](../scripts/framework_accept_round2.py)
 uses the full source tree at `0b2d9377` with its own build products and
 the [second selection](../transfer/round2/InitialResults.md). It checks
 the streams, explicit replay and generation of all 39 inputs and proof
@@ -339,18 +339,30 @@ requires 908 groups, 429 observation stages, 36 open callers and 10
 complete cases. A new success in this archive also invalidates the
 comparison. Run subsequent repairs as distinct stages.
 
-The proposed `v2-nested` and `v3-nested` stages use the same
+The `v2-nested` and `v3-nested` stages use the same
 [early returns](../transfer/round2/Returns.md), including smaller
 inputs and a different public interface. Each requires 45 groups.
 The original stage must reproduce the unresolved call and premature
 control failure. The current stage checks completion at the same
 contract and the exact false equality left by the control.
 
-The proposed `v3-fresh-paired` stage checks [another six draws](../transfer/round2/PairedClients.md)
+The `v3-fresh-paired` stage checks [another six draws](../transfer/round2/PairedClients.md)
 and an explicit replay, a typed reduction and a neighboring funded case.
 Require 80 groups across the nine cases, six taken early returns, nine
 matched controls, 36 native observations and seven corruption checks.
 These draws use the repaired providers and receive zero first credit.
+
+The third engine first checks its [freeze](FrameworkFreezeV3.md) in
+`v3-snapshot`. After the controls, `v3-round2-recheck` and
+`v3-round2-assisted` each validate and copy the original proof archive.
+The first requires the original attempts, including all 29 helper
+diagnostics. The second checks exactly the three corrected helpers
+against the pinned proof and caller inventories. Both require a new
+429-stage observation ledger, 39 open callers and zero additional
+automatic credit. Require ten complete cases on recheck and 39 with
+assistance. Compare the outcomes and bills with the
+[published results](../transfer/round2/Assistance.md) before using
+either ledger for a subsequent audit.
 
 ## Extending the gate list
 

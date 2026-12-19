@@ -58,3 +58,23 @@ controls. The repaired minima also use the explicit unused-binder
 convention. They are separate from the 39 unchanged attempts.
 The [assisted plan](Assistance.md) charges the representation and
 implementation proofs in full.
+
+## Replaying both plans on the third engine
+
+An isolated build of the [third freeze](../../docs/FrameworkFreezeV3.md)
+replayed the original and assisted proofs without regenerating either.
+The [reader](../../scripts/framework_accept_round1.py) matched all group
+outcomes against the earlier recheck and assisted ledger respectively.
+It checked proof bytes, parent receipts and diagnostics as well as totals.
+
+| Round-one plan | Groups | Pass | Controls matched | Unsolved providers | Other failures | Blocked | Complete cases | Proof seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Original | 369 | 201 | 39 | 48 | 3 | 78 | 0 | 1,087.32 |
+| Assisted | 906 | 867 | 39 | 0 | 0 | 0 | 39 | 4,862.36 |
+
+The three original caller failures still report unused binders. Each
+provider attempt still leaves five mathematical obligations. The
+assisted plan includes 537 helper groups. Both rows earn zero new
+automatic credit. Times sum measured group commands in development.
+Other trials ran concurrently, so use the serial
+[acceptance run](../../docs/FrameworkAcceptance.md) for comparison.

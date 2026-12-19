@@ -288,6 +288,28 @@ class Acceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "second published report"):
                 r.joined(None, None, None, f)
 
+    def test_second_replays(self):
+        reader = plan.round2
+        self.assertEqual(set(reader.RERUN.values()), {"assisted", "recheck"})
+        self.assertIn("scripts/framework_transfer_repair.py", driver.DRIVERS)
+        self.assertIn("transfer/round2/assisted.json", driver.DRIVERS)
+        for name, mode in reader.RERUN.items():
+            self.assertLess(plan.STAGES.index("v3-fresh-paired"), plan.STAGES.index(name))
+            self.assertNotIn(name, plan.V2_STAGES)
+            self.assertNotIn(name, history.STAGES)
+            path = f"transfer/round2/{mode}-results.json"
+            self.assertIn(path, driver.DRIVERS)
+            self.assertEqual(driver.digest(driver.HERE / path), plan.inventory()["round_two"]["reruns"][mode])
+            info = driver.read(driver.HERE / path)
+            complete = 10 if mode == "recheck" else 39
+            self.assertEqual(info["mode"], mode)
+            self.assertEqual([info["summary"][k] for k in ("open", "complete", "automatic")],
+                             [39, complete, 0])
+            with patch.object(reader, "rerun", return_value="measured") as job:
+                step = object()
+                self.assertEqual(plan.execute(name, step), "measured")
+                job.assert_called_once_with(step, mode)
+
     def test_current_freeze(self):
         name = "v3-snapshot"
         stages = plan.STAGES

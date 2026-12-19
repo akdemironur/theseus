@@ -6,18 +6,26 @@ import framework_accept_history as H
 import framework_accept_round1 as R
 import framework_paired_clients as paired
 import framework_transfer_report as report
+import framework_transfer_repair as fix
 from framework_accept_history import check, digest, read, same
 
 ROUND = report.ROUND
 INITIAL = "0b9445fcae517a3cf1bfb3c7a530b6d824c38dde0379c8fda4dd1c481e8551b4"
 SELECTION = "d8ac1edcf6af9faac17afba65789021ef62a08fb3068b5d22e35576d4751c54c"
 STAGES = ("v2-transfer", "v2-nested")
-CURRENT_STAGES = ("v3-nested", "v3-fresh-paired")
+RESULTS = {
+    "recheck": "6e96d5bebd33d6144f30e054dce88684b9735008c4267a093d135e763a8edbda",
+    "assisted": "c2c53dbfef36974c3f1218136337a450fce10457b9bdc2f0e674f241a2ba45ab",
+}
+RERUN = {"v3-round2-recheck": "recheck", "v3-round2-assisted": "assisted"}
+CURRENT_STAGES = ("v3-nested", "v3-fresh-paired", *RERUN)
 REPLAYS = [f"{ROUND}/{n}.py" for n in ("paired_regression", "prior")]
 READERS = [*REPLAYS, "fuzz/examples/transfer2.rs", f"{ROUND}/selection.json", f"{ROUND}/initial.json",
            f"{ROUND}/initial-results.json", f"{ROUND}/draws.json"]
 READERS += [f"{ROUND}/{s}.py" for s in ("inputs", "attempt", "predictions", "streams", "generators")]
 READERS.extend([*paired.INPUTS, "tests/framework_paired_clients.py"])
+READERS.extend(["scripts/framework_transfer_repair.py", "tests/framework_transfer_repair.py",
+                f"{ROUND}/assisted.json", *(f"{ROUND}/{k}-results.json" for k in RESULTS)])
 # The paired-case reader obtains headers, model declarations and prose
 # directly from the trusted sources. Pin the entire input set up front.
 READERS += [f"{ROUND}/{path}" for path in ("paired/pricing.hpp", "paired/spec.md",
@@ -124,3 +132,37 @@ def fresh_paired(c):
     for log in logs:
         same(json.loads(log.read_text().splitlines()[-1]), report, "paired post-repair validation")
     return dict(**report, summary=digest(path / "summary.json"))
+
+
+def rerun(c, mode):
+    check(mode in fix.STATUSES, "unknown trial")
+    old = c.done["v2-transfer"]
+    work, src = c.out, c.src
+    observed = c.mkdir("observed")
+    published = src / ROUND / f"{mode}-results.json"
+    same(digest(published), RESULTS[mode], "second published rerun")
+    R.inherit(old, work, not c.replay)
+    controls = c.call(*PY, "tests/framework_transfer_repair.py")
+    check(re.search(r"^Ran 2 tests in [0-9.]+s\s+OK\s*\Z", controls.read_text(), re.M),
+          "missing second replay controls")
+    c.call(*PY, R.METER, "freeze", work / "frozen/sources", observed / "frozen")
+    plan, flags = work / "attempt", ["--recheck", work / "first"]
+    if mode == "assisted":
+        c.call(*PY, f"{ROUND}/assist.py", work)
+        plan, flags = work / "assisted-attempt", ["--complete"]
+    proofs = [c.call(*PY, R.METER, op, plan, work / mode, *flags) for op in ("run", "check")]
+    native = [c.call(*PY, f"{H.ROUND}/observations.py", op, observed / "frozen", observed / "observations")
+              for op in ("run", "check")]
+    result = work / "result.json"
+    for option in ([], ["--check"]):
+        c.call(*PY, "scripts/framework_transfer_repair.py", mode, work, result, "--compare", published, *option)
+    data = fix.validate(work, src, c.done["current-build"] / "theseus", mode)
+    same(read(result), data, "rerun report")
+    same(report.comparable(read(published)), report.comparable(data), "published outcomes")
+    proof = read(work / mode / "summary.json")
+    R.stdout(proofs, proof)
+    R.stdout(native, read(observed / "observations/summary.json"))
+    return dict(mode=mode, receipt=R.receipt(old / "first"), roles=proof["roles"],
+                outcomes=proof["outcomes"], open_callers=data["summary"]["open"],
+                complete=proof["complete"], automatic=proof["automatic_clients"],
+                observations=data["observations"], billing=data["billing"], result=digest(result))

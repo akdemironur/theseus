@@ -178,7 +178,8 @@ def inventory():
                 snapshot_v3=V3_SNAPSHOT,
                 historical_v2=dict(revision=REVISION_V2, tree=TREE_V2, stages=list(V2_STAGES)),
                 round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED,
-                               current=list(round2.CURRENT_STAGES), fresh_paired=round2.paired.EXPECTED),
+                               current=list(round2.CURRENT_STAGES), fresh_paired=round2.paired.EXPECTED,
+                               reruns=round2.RESULTS, outcomes=round2.fix.STATUSES),
                 round_one=dict(snapshot=round1.SNAPSHOT, current=list(round1.CURRENT_STAGES),
                                recheck=round1.RECHECK,
                                assisted=round1.ASSISTED, recheck_open=36, assisted_open=39),
@@ -1406,6 +1407,8 @@ def execute(name, c):
         return dict(snapshot=V3_SNAPSHOT)
     if name in round1.CURRENT_STAGES:
         return round1.current(c, name)
+    if name in round2.RERUN:
+        return round2.rerun(c, round2.RERUN[name])
     if name == "v3-fresh-paired":
         return round2.fresh_paired(c)
     if name in ("v2-nested", "v3-nested"):

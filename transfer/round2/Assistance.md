@@ -26,7 +26,36 @@ the methods themselves, still costs 587 files expanded over callers,
 52,726 lines and 740,371 tokens. The explicit equality adds 130 tokens
 over ten copies. The cost includes unchanged helpers and blocked proofs.
 
-## Proposed full remeasurements
+## Replaying the full selection
+
+Both runs used the [third engine](../../docs/FrameworkFreezeV3.md).
+The [unchanged plans](recheck-results.json) now pass all 39 open
+callers and 39 controls. The three nested returns and the related
+negative claims closed. With 29 unchanged helper failures and 146
+blocked dependencies, only ten cases completed. Of 908 groups, 694
+passed positively. The [assisted plans](assisted-results.json)
+completed all 39 cases with 869 positive groups and 39 matched controls.
+
+| Family | Cases | Original plan complete | Assisted complete | Recheck s | Assisted s | Assisted median s | Assisted max s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BandLatch | 10 | 0 | 10 | 583.62 | 900.22 | 89.00 | 98.91 |
+| Echo | 10 | 0 | 10 | 738.64 | 1,291.71 | 128.69 | 140.32 |
+| Deposit | 10 | 10 | 10 | 1,250.82 | 1,159.33 | 115.82 | 123.30 |
+| Pricing | 9 | 0 | 9 | 1,268.84 | 1,524.64 | 169.17 | 177.37 |
+| Total | 39 | 10 | 39 | 3,841.92 | 4,875.90 | | |
+
+Times sum measured proof commands. The jobs overlapped other development
+runs and completed different amounts of work. Use the serial
+[reproduction](../../docs/FrameworkAcceptance.md) for comparisons.
+The 35 distinct provider inputs cost 42,467 tokens on the recheck and
+42,480 with assistance. The 39 completed cases include the ten that
+already passed. Neither new run earned automatic credit.
+
+Each run independently checked 429 observation stages including 39
+complete coalesced searches, 39 final inventories and 156 native
+observations. All passed. No new semantic disagreement occurred.
+
+## Reproduction
 
 Use the original [first-pass](FirstPass.md) directory as `old`. Run from
 the current repository root, with Clang 22, GCC 15 and one Lean worker.
@@ -60,7 +89,7 @@ for mode in recheck assisted; do
   done
   check=(python3 -B scripts/framework_transfer_repair.py "$mode" "$d" "$d/result.json")
   "${check[@]}"
-  "${check[@]}" --check
+  "${check[@]}" --check --compare "transfer/round2/$mode-results.json"
 done
 ```
 
