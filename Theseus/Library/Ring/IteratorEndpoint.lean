@@ -83,7 +83,9 @@ theorem position (link : Header.Linked library p) (r : Readable s f.initial q b)
 theorem ordinary (f : IteratorResult) (i : Info) (phase : Object.Ordinary k) :
     Object.Ordinary (f.destination i k) := by
   unfold destination
-  cases f.dest <;> exact fun m v => phase m v
+  cases f.dest with
+  | named _ | first => exact fun m v => phase m v
+  | past qualified => cases qualified <;> exact fun m v => phase m v
 
 theorem endpoint (link : Header.Linked library p) (r : Readable s f.before q b)
     (hd : gather order stack = ([.ptr s.loc],vs)) (phase : Object.Ordinary k)

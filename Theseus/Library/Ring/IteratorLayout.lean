@@ -39,7 +39,7 @@ def pair (receiver : Option Block) (rootBlock : Block) : Object.StorageMap :=
   match f.dest with
   | .named _ => (f.bs.push (some rootBlock)).push receiver
   | .first => (f.bs.push receiver).push (some rootBlock)
-  | .past => ((f.bs.push receiver).push none).push (some rootBlock)
+  | .past _ => ((f.bs.push receiver).push none).push (some rootBlock)
 
 theorem pair_size (r : Option Block) (b : Block) : (f.pair r b).size = f.start := by
   unfold pair start

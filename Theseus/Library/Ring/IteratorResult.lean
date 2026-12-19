@@ -12,20 +12,20 @@ def endName := "_ZN6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb
 inductive Destination
   | named (id : String)
   | first
-  | past
+  | past (qualified : Bool)
 
 namespace Destination
 
 def name : Destination → String
-  | .past => endName
+  | .past _ => endName
   | _ => beginName
 
 def index (len : Nat) : Destination → Nat
-  | .past => len
+  | .past _ => len
   | _ => 0
 
 def cost : Destination → Nat
-  | .past => 8
+  | .past _ => 8
   | _ => 7
 
 def binding (id : String) : Param := ⟨id,.record iteratorName,false⟩
@@ -46,10 +46,10 @@ def before : Memory := ⟨f.bs, f.rest⟩
 def root : Nat := f.bs.size + match f.dest with
   | .named _ => 0
   | .first => 1
-  | .past => 2
+  | .past _ => 2
 
 def start : Nat := f.bs.size + match f.dest with
-  | .past => 3
+  | .past _ => 3
   | _ => 2
 
 def site : IteratorSite := ⟨⟨f.root,0⟩,⟨f.start,0⟩,⟨f.start+1,0⟩,0,0⟩
@@ -67,6 +67,8 @@ def scheduled : Scope :=
 def destination (i : Info) (k : Code) : Code :=
   match f.dest with
   | .named id => .initLocal i (Destination.binding id) f.site.loc :: k
+  | .past true => .cast ⟨.record iteratorName,.prvalue,i.atLoc⟩ "NoOp" ::
+    .cast i "MaterializeTemporaryExpr" :: k
   | _ => .cast i "MaterializeTemporaryExpr" :: k
 
 structure Constructed (out : Memory) : Prop where

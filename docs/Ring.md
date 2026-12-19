@@ -345,6 +345,22 @@ uses eight including the size query. Only the iterator and its two
 members remain allocated. `IteratorResult.cursor` establishes the
 position and pointer used by the operation proofs.
 
+The [public creation contracts](../Theseus/Library/Ring/IteratorCreation.lean)
+and [retirement rule](../Theseus/Library/Ring/IteratorLifetime.lean)
+form the `Iterators` interface with the earlier movement and access
+rules. [Named initialization](../Theseus/Library/Ring/IteratorNamed.lean)
+includes transfer to the caller's enclosing loop scope.
+[Temporary materialization](../Theseus/Library/Ring/IteratorTemporary.lean)
+covers both the direct result used by back and the qualification
+conversion before materialization in the weighted loop. Both preserve
+the same result identity. [The five private tickets](../Theseus/Library/Ring/IteratorTickets.lean)
+include the two field cells, both member owners and the class owner.
+[Cleanup](../Theseus/Library/Ring/IteratorCleanup.lean) retires the
+parent pointer and index in reverse order and preserves all storage
+outside those three allocations. The [source regression](../Theseus/Library/Ring/IteratorSites.lean)
+identifies the entire weighted traversal and distinguishes the two
+forms of materialization.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -357,7 +373,6 @@ proofs.
 
 ## Remaining obligations
 
-Iterator cleanup and spatial construction, front and back, opaque
-client proofs and adequacy are open. The owning ring, custom poppers,
+Front and back, opaque client proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

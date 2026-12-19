@@ -38,15 +38,15 @@ namespace Destination
 open Source
 
 def info : Destination → Info
-  | .past => Source.info "636:16" (.record iteratorName)
+  | .past _ => Source.info "636:16" (.record iteratorName)
   | _ => Source.info "621:16" (.record iteratorName)
 
 def indexExpr : Destination → Expr
-  | .past => iteratorSize
+  | .past _ => iteratorSize
   | _ => initZero "621:26"
 
 def ptrExpr : Destination → Expr
-  | .past => Source.readVar "636:34" "this" (.ptr (.record ringName))
+  | .past _ => Source.readVar "636:34" "this" (.ptr (.record ringName))
   | _ => Source.readVar "621:29" "this" (.ptr (.record ringName))
 
 def construct (dest : Destination) : Expr :=

@@ -7,7 +7,7 @@ namespace Theseus.Library.Ring.IteratorResult
 open Logic Logic.Indexed
 variable (f : IteratorResult) (a : Addr)
 
-def overhead : Nat := match f.dest with | .past => 1 | _ => 0
+def overhead : Nat := match f.dest with | .past _ => 1 | _ => 0
 
 def arguments : Memory :=
   Method.padded (Method.body ringName a .none f.initial).enter f.overhead
@@ -38,7 +38,9 @@ theorem claim (i : Info) (k : Code) :
       Method.padded,Method.body,Method.frame,Memory.enter,Destination.binding,root,site,
       Pure.pure,Except.pure]
     try rfl
-  all_goals rfl
+  · rfl
+  · rename_i qualified
+    cases qualified <;> rfl
 
 theorem held :
     (f.claimed a).retainedMember? f.slot = none := by
@@ -84,7 +86,7 @@ theorem reserve_root (nz : f.bs.size ≠ 0) (budget : f.limit) :
         t.inner.owned.contains t.site.loc.block)) = true := by rw [owns]; rfl
     rw [ite_eq_left ok]
     rfl
-  | first | past =>
+  | first | past _ =>
     simp [limit,Destination.cost] at budget
     simp (disch := omega) [slot,claimed,arguments,overhead,Method.padded,Object.holes,
       Method.body,Memory.enter,Method.frame,Method.Arg.attach,initial,before,
