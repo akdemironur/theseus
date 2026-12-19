@@ -1,0 +1,296 @@
+"""Audit the public Theseus proof scripts, rule providers and support they use."""
+from argparse import ArgumentParser
+from collections import defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+import os
+import re
+import subprocess
+
+from framework_measure import (ROOT, SECONDS, check, digest, module_file, read, strip_comments,
+                               validate_plan)
+
+HERE = Path(__file__).resolve().parents[1]
+APP = "Theseus.Applications."
+ENGINE = "Theseus.Framework"
+PUBLIC = re.compile(r"\bcpp_(?:client|verify|enter|boundary|unwind)\b")
+TOKEN = re.compile(r"\bcpp_\w+")
+EXTRA = {"implementation", "implementationAt", "caller", "client", "generic", "genericAt",
+         "verify", "verified", "automatic", "activated", "checked", "provided"}
+# These test the machine rules or source destructors on explicit contexts.
+RULE_TESTS = {"Cleanup.lean", "Construction.lean", "Declarations.lean",
+              "PointerMethods.lean", "RestoreInterface.lean"}
+HOOK = re.compile(
+    r"(?m)^[ \t]*(?:(?:private|local|scoped|noncomputable|public)\s+)*"
+    r"(?:@\[[^\]]*\b(?:cpp_\w+|tactic|macro|term_elab|command_elab)\b|attribute\s*\[[^\]]*cpp_"
+    r"|(?:instance|initialize|builtin_initialize|syntax|notation|macro|elab|macro_rules|elab_rules|register_label_attr)\b)")
+FORBIDDEN = {
+    "coordinates": r'["«][^"»\n]*(?:\d+:\d+|\.(?:hpp|cpp|cc|h):\d+)[^"»\n]*["»]',
+    "declaration ID": r'"(?:d\d+|0x[\da-fA-F]+)"',
+    "block number": (r"\b(?:addr|Addr\.mk|mkAddr)\s*\(?\s*\d+\b|⟨\s*\d+\s*,\s*\d+\s*⟩"
+                     r"|\.blocks\[\s*[1-9]\d*\s*\]|\bblock\s*:=\s*\d+\b"),
+    "executable syntax": (r"\b(?:Stmt|Expr|Func)\.(?:mk|eval|decl|call|binary|lit|var|block|seq|ret)\b"
+                          r"|\.(?:block|seq)\s*\[|\.(?:decl|lit|arrayDecl|fieldInit)\s+⟨"
+                          r"|\bbody\s*:=\s*\.\w+|:\s*(?:Stmt|Expr|Func)\s*:=\s*\."
+                          r"|(?<!\w)\.(?:ret|eval|call|lit|var|decl)\s+(?!\.unit\b)[.(⟨\x22]"),
+    "machine code": (r"\b(?:Instr|CoreLife|outgoing|mem_outgoing|initial_sound|wp_next|wp_walk|"
+                     r"explore|traverse)\b|\.(?:exec|endCall|initLocal|initField|evalField|"
+                     r"throwValue|endCatch|jump|propagate|barrier|expire|invoke)\b\s*(?:::|[\[\w.(⟨])"
+                     r"|\.live\s*\[|\b(?:Step|Segment|To)\.(?:one|next|step|fork)\b"),
+}
+REVIEW = {
+    "physical context": r"\b(?:Memory|Block|HasInt|putInt|Stack|Code|State|bindRef|Segment|mkAddr)\b",
+    "constructor or pattern": r"\.(?:call|specialization|binary|unary|cast|lit|block|seq|eval|loop|decl|"
+                              r"arrayDecl|branch|handler|attempt|construct|var|initList|ret)\b",
+}
+PATTERNS = {k: re.compile(v) for k, v in (FORBIDDEN | REVIEW).items()}
+# Name fragments used to construct ABI keys such as "_ZN" are legitimate.
+BENCHMARK = re.compile(r'"(?:_Z[NK]*\d[^"]*|[^"]*\.(?:hpp|cpp|cc))"|\bTheseus\.(?:Applications|Trial)\b')
+# Procedural application registrations need individual review because their
+# quoted names may not occur as constants in the metaprogram's kernel term.
+PROCEDURE = re.compile(r"\b(?:initialize|builtin_initialize|macro|elab|macro_rules|elab_rules|"
+                       r"register_label_attr|syntax|notation|tactic|command_elab|term_elab)\b")
+PROCEDURES = {APP + "CircularMode": [
+    'macro "cpp_circular_use " contract:term : tactic =>',
+    'elab "cpp_circular " contract:term : tactic => do',
+    '@[tactic Theseus.Framework.cppClient] def client : Tactic := fun _ => withMainContext do',
+]}
+
+
+def hook_sites(mod, script):
+    lines = script.splitlines()
+    sites = sorted({script.count("\n", 0, m.start()) + 1 for m in HOOK.finditer(script)})
+    if mod.startswith(APP):
+        procedures = [lines[i-1].strip() for i in sites if PROCEDURE.search(lines[i-1])]
+        check(procedures == PROCEDURES.get(mod, []), f"review procedure hooks in {mod}: {procedures}")
+    return sites
+
+
+def fixture_scripts():
+    # Include negative invocations. One parser-only control manufactures a
+    # shadow primitive after the actual examples in Scoped.lean.
+    for path in sorted(Path("tests/framework").rglob("*.lean")):
+        script = strip_comments(path.read_text(), ".lean")
+        if TOKEN.search(script) or path.as_posix() == "tests/framework/driver/Contract.lean":
+            if path.as_posix() == "tests/framework/Scoped.lean":
+                script, _, tail = script.partition("def shadowed : Program :=")
+                check(not PUBLIC.search(tail), "unindexed invocation after shadow-primitive control")
+            yield path, script
+
+
+def scan(text):
+    """Locations in the uncommented source, preserving Lean's original line numbers."""
+    hits = defaultdict(list)
+    for role, pattern in PATTERNS.items():
+        hits[role] = sorted({text.count("\n", 0, m.start()) + 1 for m in pattern.finditer(text)})
+    return {k: v for k, v in hits.items() if v}
+
+
+def load_graph(path):
+    graph, parents, registry = {}, {}, defaultdict(list)
+    with path.open() as source:
+        for line in source:
+            row = json.loads(line)
+            if len(row) == 2:
+                mod, deps = row
+                parents[mod] = [d for d in deps if d.startswith("Theseus.")]
+            elif len(row) == 3:
+                tag, key, name = row
+                check(tag == "registration", f"unknown query result {row}")
+                registry[key].append(name)
+            else:
+                name, mod, kind, a, b, deps = row
+                check(name not in graph, f"ambiguous declaration {name}")
+                graph[name] = mod, kind, a, b, deps
+    check(graph and registry and parents, "incomplete Lean dependency query")
+    return graph, parents, {k: sorted(v) for k, v in registry.items()}
+
+
+def query():
+    modules = ["Theseus.Framework"]
+    for d in ("Applications", "Framework"):
+        for p in sorted(Path("Theseus", d).rglob("*.lean")):
+            modules.append(".".join(p.with_suffix("").parts))
+    return ask_graph(modules)
+
+
+def ask_graph(modules, overlay=None):
+    imports = "".join(f"import {mod}\n" for mod in modules)
+    script = (imports + Path("verification/Ranges.lean").read_text()
+              + (HERE / "verification/Surface.lean").read_text())
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "terms.jsonl"
+        env = dict(os.environ, LEAN_NUM_THREADS="1", THESEUS_SURFACE_OUTPUT=str(path))
+        env.pop("LEAN_PATH", None)
+        prefix = ["lake", "env"]
+        if overlay:
+            paths = subprocess.check_output([*prefix, "printenv", "LEAN_PATH"], text=True, env=env)
+            env["LEAN_PATH"] = str(overlay) + os.pathsep + paths.strip()
+            prefix = []
+        result = subprocess.run([*prefix, "lean", "-j1", "--stdin"], input=script,
+                                env=env, timeout=SECONDS, text=True, capture_output=True)
+        check(result.returncode == 0, f"build proof modules first: {result.stdout[-800:]}{result.stderr[-500:]}")
+        graph, imports, registry = load_graph(path)
+    check(set(modules) <= imports.keys(), "incomplete module inventory")
+    return graph, imports, registry
+
+
+def close(graph, names, modules=False):
+    todo, seen = list(names), set()
+    while todo:
+        name = todo.pop()
+        if name not in seen:
+            seen.add(name)
+            todo.extend(graph[name] if modules else graph[name][-1])
+    return seen
+
+
+def segment(text, mod, a, b):
+    lines = text.splitlines()
+    check(0 < a <= b <= len(lines), f"missing or stale declaration range in {mod} at {a}-{b}")
+    return "\n".join(lines[a-1:b])
+
+
+def roots(plan, policy, graph, parents, text):
+    roles, banned = defaultdict(list), set()
+    for case in plan["cases"]:
+        task = case["id"]
+        banned.update([case["target"], case["link"]])
+        roles[case["link"]].append(["link", task])
+        for attempt in case["attempts"]:
+            for key in ("claim", "adapter"):
+                if key not in attempt:
+                    continue
+                proof = attempt[key]
+                mod = attempt["module" if key == "claim" else "adapter_module"]
+                check(graph[proof][0] == mod, f"wrong module for {proof}")
+                bad = set(attempt["exclude"]) & close(graph, [proof])
+                check(not bad, f"{proof} depends on excluded {sorted(bad)}")
+                bad = set(attempt["barrier"]) & close(parents, [mod], modules=True)
+                check(not bad, f"{proof} imports excluded {sorted(bad)}")
+                roles[proof].append([attempt["class"] if key == "claim" else key, task])
+                if task.endswith(".body") or key == "adapter":
+                    banned.add(proof)
+    for task, (_, link, caller) in policy["callers"].items():
+        roles[link].append(["supplementary link", task])
+        roles[caller].append(["supplementary caller", task])
+        banned.update([caller, link])
+    for name, (mod, kind, a, b, _) in graph.items():
+        if mod.startswith(APP) and kind == "theorem" and a:
+            check(mod in text, f"theorem in generated module {mod}")
+            if name.rsplit(".", 1)[-1] in EXTRA and name not in roles:
+                roles[name].append(["additional entry", mod])
+            if PUBLIC.search(segment(text[mod], mod, a, b)):
+                banned.add(name)
+                roles[name].append(["public invocation", mod])
+    return roles, banned
+
+
+def inspect_rule(graph, name, blocked):
+    used = close(graph, [name])
+    bad = blocked & used
+    check(not bad, f"registration {name} depends on forbidden proof {sorted(bad)}")
+    return used
+
+
+def support(graph, details, active):
+    result = defaultdict(set)
+    for dep in active:
+        owner, _, first, last, _ = graph[dep]
+        if owner in details and first:
+            for tag, lines in details[owner].items():
+                if any(first <= line <= last for line in lines):
+                    result[tag].add(owner)
+    return {k: sorted(v) for k, v in result.items()}
+
+
+def report(plan, policy, graph, parents, registry):
+    text, generated, source, hooks, details, tokens = {}, set(), {}, {}, {}, {}
+    for mod in sorted({g[0] for g in graph.values()} | {m for m in parents if m.startswith((APP, ENGINE))}):
+        path = module_file(mod)
+        raw = path.read_text()
+        source[mod] = digest(path)
+        script = strip_comments(raw, ".lean")
+        if "-- Generated by theseus import" in raw.splitlines()[:5]:
+            check(not mod.startswith(ENGINE) and not HOOK.search(script) and not PUBLIC.search(script),
+                  f"manual content in generated module {mod}")
+            generated.add(mod)
+            continue
+        text[mod] = script
+        if mod.startswith((APP, ENGINE)):
+            hooks[mod] = hook_sites(mod, script)
+            if mod.startswith(APP):
+                for m in TOKEN.finditer(script):
+                    tokens.setdefault(m[0], {}).setdefault(mod, []).append(script.count("\n", 0, m.start()) + 1)
+            if mod.startswith(ENGINE):
+                check(not BENCHMARK.search(text[mod]), f"example identity in shared module {mod}")
+                for marker in ("coordinates", "declaration ID"):
+                    check(not PATTERNS[marker].search(text[mod]), f"{marker} in shared module {mod}")
+        if mod.startswith((APP, "Theseus.Library.", "Theseus.Logic.")):
+            if found := scan(text[mod]):
+                details[mod] = found
+    roles, blocked = roots(plan, policy, graph, parents, text)
+    surfaces, observed = {}, defaultdict(set)
+    for name, labels in sorted(roles.items()):
+        mod, _, a, b, deps = graph[name]
+        direct = segment(text[mod], mod, a, b)
+        hits = scan(direct)
+        check(not hits.keys() & FORBIDDEN.keys(), f"{name} at {mod}:{a} requires review {hits}")
+        for m in PUBLIC.finditer(direct):
+            observed[mod].add((a + direct.count("\n", 0, m.start()),
+                               m.start() - direct.rfind("\n", 0, m.start())))
+        active = close(graph, [name])
+        surfaces[name] = dict(module=mod, lines=[a, b], uses=labels,
+                              context={k: [a+i-1 for i in ls] for k, ls in hits.items()},
+                              direct=sorted(set(deps)), closure=len(active),
+                              registrations=sorted({n for ns in registry.values() for n in ns} & active),
+                              support=support(graph, details, active))
+    for mod, script in text.items():
+        if not mod.startswith(APP):
+            continue
+        sites = {(script.count("\n", 0, m.start()) + 1, m.start() - script.rfind("\n", 0, m.start()))
+                 for m in PUBLIC.finditer(script)}
+        check(sites == observed[mod], f"unindexed invocation at {mod} {sorted(sites - observed[mod])}")
+    providers, fixtures, rules = {}, {}, {}
+    for key, names in registry.items():
+        for name in names:
+            active = inspect_rule(graph, name, blocked)
+            owner, _, a, b, _ = graph[name]
+            providers[name] = dict(key=key, module=owner, lines=[a, b], closure=len(active),
+                                   support=support(graph, details, active),
+                                   surfaces=sorted(active & roles.keys()))
+    for path, script in fixture_scripts():
+        source[str(path)] = digest(path)
+        hits = scan(script)
+        if path.name in RULE_TESTS:
+            check(not PUBLIC.search(script), f"public invocation in rule fixture {path}")
+            rules[str(path)] = hits
+            continue
+        check(not hits.keys() & FORBIDDEN.keys(), f"{path} requires review {hits}")
+        fixtures[str(path)] = PUBLIC.findall(script)
+    return dict(surfaces=surfaces, records=len(roles), declarations=len(graph),
+                calls=sum(map(len, observed.values())), generated=sorted(generated), fixtures=fixtures,
+                registration_sites={k: v for k, v in hooks.items() if v}, tokens=tokens,
+                providers=providers, registry=registry, source=source, details=details, rule_tests=rules)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    plan = read(Path("verification/measurement-framework.json"))
+    check(plan["scope"] == "comparison", "require the full comparison")
+    policy = read(Path("verification/cost-policy.json"))
+    tasks = validate_plan(plan, read(Path("verification/inventory.json")))
+    result = report(plan, policy, *query())
+    if args.report:
+        args.report.write_text(json.dumps(result, indent=2, sort_keys=True)+"\n")
+    print(f"Checked {len(tasks)} tasks, {len(plan['cases'])} target rows, {result['records']} declarations, "
+          f"{result['calls']} public invocations, {len(result['fixtures'])} additional fixture files, "
+          f"{sum(map(len, result['registry'].values()))} registrations")
+
+
+if __name__ == "__main__":
+    main()

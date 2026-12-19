@@ -113,6 +113,8 @@ python3 tests/axiom_report.py
 lake env lean tests/Audit.lean | python3 scripts/audit.py
 python3 scripts/logic_signatures.py | diff -u docs/LogicSignatures.md -
 lake env lean tests/LogicDependencies.lean
+python3 -B scripts/framework_surface.py
+python3 -B tests/framework_surface.py
 lake env lean tests/LifetimeDependencies.lean
 lake env lean tests/LifetimeChecks.lean
 lake env lean tests/Choices.lean
