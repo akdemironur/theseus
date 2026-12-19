@@ -2,10 +2,12 @@
 
 ## Current measurements
 
-The serial run at `34aaf1d` measured both the updated proof inventory
-and the trace, reproducing the fixed-policy counts at `656ea04`.
+The serial run at `352e371` on 2026-12-20 reproduced the fixed-policy
+trace and differential counts measured at `34aaf1d` and `656ea04`.
+Two new [scoped return rules](transfer/round2/Returns.md) raised the
+audited declaration count by two from the 5,639 at `34aaf1d`.
 
-The run spanned 2026-12-19 and 2026-12-20. It used C++20 on x86-64 Linux
+The run used C++20 on x86-64 Linux
 with Lean 4.37.1, GCC 15.2.0, Clang 22.1.2 and Ephyra 0.0.1. Reproduce
 the serial comparison and deterministic inventory together from the
 repository root.
@@ -18,7 +20,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 5,639 audited results and 149 proof scripts. The allowlist is unchanged. |
+| Lean | 5,641 audited results and 149 proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
