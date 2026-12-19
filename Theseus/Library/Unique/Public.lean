@@ -45,4 +45,15 @@ structure Post (m out : Memory) (cost : Nat) (write : Nat → Prop) (disposed : 
   changed : ∀ (j : Nat) b, write j → m.blocks[j]? = some (some b) →
     ∃ cells, out.blocks[j]? = some (some {b with cells})
 
+/-- Destruction retires both storage blocks of the automatic object
+and its optional target. The private receiver also leaves one hole. -/
+structure Destroyed (s : Site) (q : Point) (m out : Memory) : Prop where
+  scopes : out.scopes = m.scopes
+  runtime : out.constantFloor = none
+  size : out.blocks.size = m.blocks.size + 1
+  retired : out.blocks[m.blocks.size]? = some none
+  expired : ∀ j : Nat, s.ownsBlock j ∨ q = some j → out.blocks[j]? = some none
+  other : ∀ j : Nat, j < m.blocks.size → ¬ (s.ownsBlock j ∨ q = some j) →
+    out.blocks[j]? = m.blocks[j]?
+
 end Theseus.Library.Unique
