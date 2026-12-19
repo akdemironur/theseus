@@ -73,3 +73,5 @@ example (p : Program) (source : LoopSyntax p "bump_many" "bump")
 #check Segment.call2
 #check Indexed.OrdinaryEval.assign
 #check Indexed.region.exchange
+#check Arguments.ctor2_first
+#check Arguments.ctor3_last

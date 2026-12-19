@@ -1,3 +1,11 @@
+import Theseus.Library.Mini.GrowAttempt
+import Theseus.Library.Mini.LocalDestroy
+import Theseus.Library.PointerArray
+import Theseus.Library.RefArray.Trace
+import Theseus.Library.RefArray.Cleanup
+import Theseus.Library.RefArray.Construction
+import Theseus.Library.Ring.IteratorNamed
+import Theseus.Library.Ring.IteratorSites
 import Theseus.Library.Mini.CopyRollback
 import Theseus.Library.Mini.GrowRestore
 import Theseus.Library.Mini.AssignRules
@@ -797,6 +805,34 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library])
     [``Library.RefArray.size,``Library.RefArray.slot,``Library.RefArray.access,
      ``Library.RefArray.Handles.project,``Indexed.region.exchange,``Step] isolated
+  audit "Local tracked lifetimes" [``Library.Mini.LocalPlan.construct,
+      ``Library.Mini.LocalTracked.construct,``Library.Mini.LocalTracked.destroy]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Source.planCtor_def,``Library.Mini.Source.trackedCtor_def,
+     ``Library.Mini.Tracked.Build.direct_entry_at,``Library.Mini.Tracked.Build.direct_fields,
+     ``Library.Mini.Tracked.destroy_record,``Library.Mini.Tracked.body,``Library.TwoFields.teardown,
+     ``Library.RecordLocal.finish,``Step,``Header.Linked] isolated
+  audit "Growth through prefix rollback" [``Library.Mini.Grow.attempt,``Library.Mini.Grow.no_table,
+      ``Library.Mini.Grow.refused_rollback]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Grow.enter,``Library.Mini.Grow.prepare,``Library.Mini.Grow.seed,
+     ``Library.Mini.Copy.loop,``Library.Mini.Copy.Frame.unwindFrom,``Library.Mini.Grow.unwind,
+     ``Library.Mini.Grow.Dropped.exit,``Library.Mini.Grow.Dropped.rollback,``Step,``Header.Linked] isolated
+  audit "Ring iterator lifetime" [``Library.Ring.IteratorResult.iterators]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.IteratorResult.endpoint,``Library.Ring.IteratorResult.ctor_body,
+     ``Library.Ring.IteratorResult.promote,``Library.Ring.IteratorResult.named_spec,
+     ``Library.Ring.IteratorResult.temporary_spec,``Library.Ring.IteratorResult.destroy,
+     ``Library.Ring.IteratorResult.release_tickets,``Step,``Header.Linked] isolated
+  audit "Generic reference-array algorithm" [``Library.RefArray.implementation]
+    (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library])
+    [``Library.RefArray.generic,``Library.RefArray.algorithm,``Library.RefArray.Call.save,
+     ``Library.RefArray.Call.write_first,``Library.RefArray.Call.write_last,
+     ``Indexed.region.exchange,``Indexed.Rule.lift,``Step] isolated
+  audit "Reference-array public history" [``Library.RefArray.Trace.run]
+    (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library,
+     ``Library.RefArray.concrete,``Library.RefArray.algorithm,``Library.RefArray.implementation])
+    [``Library.RefArray.Trace.invoke,``Library.RefArray.Spec,``Indexed.Rule] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

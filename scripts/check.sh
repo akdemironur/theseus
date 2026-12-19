@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.RefArray.Model Theseus.Library.Mini.GrowthAPI Theseus.Library.Mini.MoveAPI \
+lake build Theseus.Library.RefArray.Trace Theseus.Library.Ring.IteratorCreation Theseus.Library.Mini.GrowModel \
+  Theseus.Library.RefArray.Model Theseus.Library.Mini.GrowthAPI Theseus.Library.Mini.MoveAPI \
   Theseus.Library.Ring.IteratorContract Theseus.Library.Mini.AppendAPI Theseus.Library.Mini.DestroyAPI Theseus.Library.Search.Client \
   Theseus.Library.Ring.LiteralPush Theseus.Library.Mini.TrackedCreate Theseus.Library.Mini.RemoveAPI Theseus.Library.Search.Contract \
   Theseus.Library.Ring.Client Theseus.Library.Mini.Create Theseus.Library.Mini.NoGrowth \
@@ -75,6 +76,9 @@ lake env lean tests/PointerBatch.lean
 lake env lean tests/MiniRead.lean
 lake env lean tests/MiniObservers.lean
 lake env lean tests/MiniCharge.lean
+lake env lean tests/MiniLocals.lean
+lake env lean tests/MiniGrowPrefix.lean
+lake env lean tests/MiniGrowRollback.lean
 lake env lean tests/MiniTransfers.lean
 lake env lean tests/MiniGrowthUse.lean
 lake env lean tests/MiniAssignment.lean
