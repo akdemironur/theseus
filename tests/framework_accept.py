@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import framework_accept as driver
+import framework_accept_history as history
 import framework_accept_plan as plan
 import logic_tutorial
 
@@ -22,6 +23,117 @@ def tiny(name, step):
 
 
 class Acceptance(unittest.TestCase):
+    def test_historical_checkout(self):
+        # Two clean exports, both built from the same pinned package sources.
+        archives, packages = {}, []
+        with TemporaryDirectory() as temp:
+            work = Path(temp)
+            current = work / "current"
+            current.mkdir()
+            (current / "marker").write_text("checkout")
+
+            def git(src, *args):
+                if args == ("rev-parse", "HEAD"):
+                    return "head"
+                if args[0] == "rev-parse":
+                    return {driver.BASE: driver.TREE, history.REVISION: history.TREE}[args[1].split("^")[0]]
+                if args[0] == "archive":
+                    target = Path(args[-2])
+                    archives[target.name] = args[-1]
+                    with driver.tarfile.open(target, "w") as tar:
+                        tar.add(current / "marker", "marker")
+                return ""
+
+            def pin(src, *_):
+                packages.append(src.name)
+                return {"pin": "same"}
+
+            with (patch.object(driver, "git", git), patch.object(driver, "packages", pin),
+                  patch.object(driver, "DRIVERS", ()), patch.object(driver, "clone"),
+                  patch.object(driver, "identity", return_value={})):
+                tree = driver.Tree()
+                state = driver.initialize(work, work, tree)
+                self.assertEqual(archives, {"v1.tar": history.REVISION, "launch.tar": driver.BASE})
+                self.assertEqual(packages, ["current", "launch", "v1"])
+                self.assertEqual(len(state["builds"]), 3)
+                driver.validate_sources(work, state, tree, saved=True)
+                (work / "v1/marker").write_text("modified")
+                with self.assertRaisesRegex(ValueError, "source drift"):
+                    driver.validate_sources(work, state, tree, saved=True)
+                (work / "v1.tar").write_bytes(b"stale")
+                with self.assertRaisesRegex(ValueError, "v1 archive"):
+                    driver.validate_sources(work, state, tree, saved=True)
+
+    def test_historical_jobs(self):
+        self.assertEqual([k for k in plan.STAGES if k in history.STAGES], list(history.STAGES))
+        self.assertEqual(plan.inventory()["historical"]["revision"], history.REVISION)
+        with TemporaryDirectory() as temp:
+            work = Path(temp)
+            for name in ("v1", "current"):
+                (work / name).mkdir()
+            done = {"current-build": work / "new", "v1-build": work / "old"}
+            for stage in [*history.STAGES, "ordinary"]:
+                record = dict(stage=stage, path=stage, commands=[])
+                old = stage != "ordinary"
+                step = driver.Step(work, record, done, False)
+                log = step.call(sys.executable, "-I", "-c", "import os; print(os.environ['THESEUS'])")
+                self.assertEqual(step.src, work / ("v1" if old else "current"))
+                self.assertEqual(log.read_text().strip(), str(work / ("old" if old else "new") / "theseus"))
+                record["commands"][0]["code"] = False
+                with (self.assertRaisesRegex(ValueError, "failed or changed command"),
+                      patch.object(driver.subprocess, "Popen", side_effect=AssertionError("reran command"))):
+                    driver.Step(work, record, done, True).call(*record["commands"][0]["argv"])
+
+    def test_historical_counts(self):
+        published = Path(history.ROUND) / "initial-results.json"
+        self.assertEqual(plan.digest(published), history.PUBLISHED)
+        records = []
+        roles = dict(Library="header", Program="program", Caller="client", Wrong="control", Link="link",
+                     Safety="safety", Witness="witness")
+        for case in history.read(published)["cases"]:
+            for mod, status in case["groups"].items():
+                role = roles.get(mod, "body" if mod.endswith("Body") else "contract")
+                records.append(dict(case=case["id"], module=mod, role=role, status=status,
+                                    complete_case=False, automatic=False))
+        summary = dict(round="v1-initial", mode="first", planned=39, complete=0, groups=369,
+                       automatic_clients=0, automatic_bodies=0, outcomes=history.OUTCOMES,
+                       roles=history.ROLES, records=records)
+        self.assertEqual(history.totals(summary)["outcomes"]["blocked"], 78)
+        for bad in ({"complete": False}, {"mode": "assisted"}, {"records": records[:-1]},
+                    {"records": [records[1], *records[1:]]},
+                    {"records": [dict(records[0], automatic=0), *records[1:]]}):
+            with self.assertRaises(ValueError):
+                history.totals(dict(summary, **bad))
+
+    def test_historical_rejection(self):
+        # The rejected proof must fail at the exact checked stage and command.
+        with (TemporaryDirectory() as temp,
+              patch.object(driver.subprocess, "Popen", side_effect=AssertionError("executed log"))):
+            work = Path(temp)
+            base = work / "Case/Wrong"
+            archive = work / "archive/sources/Case"
+            for folder in (base, archive):
+                folder.mkdir(parents=True)
+                (folder / "Wrong.lean").write_text("example : False := by skip")
+            group = dict(role="control", input="sources/Case/Wrong.lean", expect=["0 = 1"])
+            log = base / "proof.log"
+            log.write_text("error: unsolved goals\n⊢ 0 = 1\n")
+            (base / "proof.rss").write_text("123\n")
+            stage, command, _ = next(history.E.commands("Wrong", group))
+            row = dict(stage=stage, command=command, returncode=1, timeout=False, wall_s=1.0,
+                       peak_kib=123, self_seconds={}, log=plan.digest(log))
+
+            def inspect(payload):
+                (base / "stages.json").write_text(json.dumps([payload]))
+                jobs = history.replay_groups(work, {"id": "Case"}, {"Wrong": group}, Path.cwd())
+                return jobs["Wrong"]["status"]
+
+            self.assertEqual(inspect(row), "matched control")
+            for bad in ({"command": ["untrusted"]}, {"returncode": 2}, {"returncode": True},
+                        {"timeout": True}, {"log": "changed"}):
+                with self.assertRaises(ValueError):
+                    inspect(dict(row, **bad))
+
     def test_inventory(self):
         self.assertIn("evaluation-controls", plan.STAGES)
         self.assertEqual(len(plan.STAGES), len(set(plan.STAGES)))

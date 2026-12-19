@@ -2,15 +2,15 @@
 
 [The acceptance driver](../scripts/framework_accept.py) is opt-in. It
 runs heavy checks one at a time. A full run can take many hours and
-needs substantial disk space for two builds, generated modules, native
+needs substantial disk space for three builds, generated modules, native
 observations, fresh replay and logs. Use an otherwise idle Linux host
 with the [launch toolchain and profile](FrameworkProtocol.md). Check the
 [trust boundary](LogicAudit.md) before running either a checkout or its
 compiled proof objects.
 
-**The transfer gate is pending.** The [stage list](../scripts/framework_accept_plan.py)
-now includes additional capability checks. The transfer procedure still
-requires a separate implementation. An unrestricted run or check returns
+**The later transfer stages are pending.** The [stage list](../scripts/framework_accept_plan.py)
+includes the historical trial and its controls. The revised engine and
+assisted rounds still need their own gates. An unrestricted run or check returns
 status 2 until every pending gate has been implemented and passed.
 
 ## Start and resume
@@ -59,8 +59,9 @@ proceeding. Keep the entire output directory, including failed attempts.
   `cargo fetch --locked --manifest-path fuzz/Cargo.toml`.
 * The current arm is a detached clean clone. The legacy arm uses a Git
   archive of `8772193d19f1f150ca49e62bc7a63001c370762a`, checked against
-  the frozen tree. The original working tree contributes no untracked
-  files, previous project builds or generated answers. Both arms verify
+  the frozen tree. A separate archive of `d7a1194` supplies the v1 engine
+  and the original measurement scripts. The original working tree contributes no untracked
+  files, previous project builds or generated answers. All three verify
   the Lean and Cargo pins and both upstream ring files. The initial
   builds are cold project and dependency builds. Subsequent measurements
   use those dependencies, new output directories and pinned CLI copies.
@@ -77,7 +78,7 @@ proceeding. Keep the entire output directory, including failed attempts.
   `resume` performs those same checks on the successful prefix, then
   creates a new attempt directory for each remaining stage. Previous
   successes retain their original timings. Never count them again.
-* A stopped stage can be retried only if both trees, including build
+* A stopped stage can be retried only if all three trees, including build
   outputs, still match the checkpoint. Ensure no interrupted jobs remain
   active. If a partial build, a source edit or a toolchain change invalidates
   the checkpoint, preserve the evidence and restart in a new directory.
@@ -88,7 +89,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 
 | Group | Evidence |
 |---|---|
-| Both builds | Pinned dependency sources, independent Iris and project builds, version manifests and CLI digests |
+| All three builds | Pinned dependency sources, independent Iris and project builds, version manifests and CLI digests |
 | Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and the verifier's Lake dependency lookup, both award examples and the [external tutorial](Tutorial.md) on a PATH without Python |
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
@@ -182,6 +183,21 @@ the documented source digest, pinned compiler versions, allowed set
 comparison failure and is labeled `D1 mismatch`. The controller requires
 the full two-outcome model and proof. An unclassified mismatch or any
 mismatch on the new draw stops the run. Preserve that attempt for review.
+
+## First transfer and its controls
+
+The [historical checks](../scripts/framework_accept_history.py) reproduce
+the [original round](../transfer/round1/InitialResults.md) before any
+repairs. The v1 build supplies its own importer and receives the four
+historical jobs. The first two rebuild and check the evaluator fixtures.
+The transfer stage reimports 39 programs, checks 369 proof groups with
+their original failures and requires 429 successful observation stages.
+The control stage replays all 24 generated points, checks the generator
+and shrinker, confirms the three reduced caller failures and repeats the
+synthetic tie reduction. Verification reads the ledgers again, including
+the exact negative diagnostics, without running commands from them.
+These are requirements for the fresh serial trial. A successful historical
+check still gives zero first-attempt linked cases.
 
 ## Extending the gate list
 

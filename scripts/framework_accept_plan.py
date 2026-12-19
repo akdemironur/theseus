@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import shutil
 
+import framework_accept_history as history
+
 SEEDS = {"20261218": 6, "8731209": 6, "20261219": 3}
 FRESH = 71849361
 GROUPS = ["scalar", "guard", "reverse", "selected", "search", "fifo"]
@@ -105,7 +107,7 @@ EXTENSION_TOTALS = {
 }
 
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
-          "evaluation-controls",
+          *history.STAGES,
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -154,6 +156,8 @@ CHECKER = "scripts/framework_replay.py"
 def inventory():
     return dict(stages=STAGES, pending=PENDING, families=DENOMINATORS,
                 extensions=EXTENSIONS, extension_totals=EXTENSION_TOTALS,
+                historical=dict(revision=history.REVISION, snapshot=V1_SNAPSHOT,
+                                outcomes=history.OUTCOMES, roles=history.ROLES, cases=39, native=156),
                 launch=SEEDS, boundaries=69, proof_inputs=309, fresh_seed=FRESH,
                 fresh_per_family=6, fresh_inputs=96, rust_pass_ignore_filtered=RUST,
                 arms=ARMS, tasks=21, targets=27, repetitions=["fresh", "repeat"],
@@ -1062,31 +1066,37 @@ def evaluation_controls(c):
         require(re.findall(r"^rejected (\w+)", log.read_text(), re.M) == labels.split(),
                 "missing evaluator rejection")
     reports = {}
+    cli = c.done["v1-build"] / "theseus"
+    expected = history.engine(c.src, cli)
     for label in ("first", "negative", "rejected", "assisted", "recheck", "interfaces"):
         folder = interfaces / "results" if label == "interfaces" else smoke / label
-        report = obj(folder / "summary.json")
+        report = history.evaluate(folder, c.src, cli, expected=expected)
         reports[label] = evaluation_claims(label, report)
-        for row in report["records"]:
-            stage = folder / row["case"] / row["module"]
-            if row["status"] == "blocked":
-                require(row["ledger"] is None and not any(stage.iterdir()), "blocked control ran")
-            else:
-                require(row["ledger"] == digest(stage / "stages.json"), "changed control ledger")
+    inputs = history.read(classes / "inputs.json")
+    for case in inputs["cases"]:
+        groups = history.E.proof_files(classes / "archive", case, {"Caller": "contract"})
+        history.same(inputs["groups"][case["id"]], groups, "class plan")
+        jobs = history.replay_groups(classes, case, groups, c.src)
+        require(all(x["status"] == "pass" for x in jobs.values()), "failed class replay")
     return dict(snapshot=V1_SNAPSHOT, reports=reports, classes=evaluation_classes(classes, opened))
 
 
 def execute(name, c):
+    if name == "v1-transfer":
+        return history.transfer(c)
+    if name == "v1-controls":
+        return history.controls(c)
     if name == "evaluation-controls":
         return evaluation_controls(c)
     if name.startswith("extension-"):
         return extensions(c, name.removeprefix("extension-"))
     if name == "pins":
-        for src in (c.src, c.launch):
+        for src in (c.src, c.launch, c.v1):
             c.call("sha256sum", "-c", "--quiet", "SHA256SUMS", cwd=src / "third_party/ring-span-lite")
         c.call("git", "diff", "--check", cwd=c.src)
         return dict(frozen_inputs=len(manifest(c.src)))
-    if name in ("current-build", "launch-build"):
-        return build(c, c.src if name == "current-build" else c.launch)
+    if name in ("current-build", "launch-build", "v1-build"):
+        return build(c, c.launch if name == "launch-build" else c.src)
     if name == "translations":
         return translations(c)
     if name == "tutorial":

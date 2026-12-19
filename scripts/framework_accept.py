@@ -1,4 +1,4 @@
-"""Explicit, serial reproduction on a clean committed tree and an independent launch export."""
+"""Explicit, serial reproduction on a clean checkout with independent launch and v1 exports."""
 import argparse
 import fcntl
 import hashlib
@@ -14,6 +14,7 @@ import tarfile
 import signal
 from time import monotonic, time
 
+import framework_accept_history as history
 import framework_accept_plan as plan
 
 BASE = "8772193d19f1f150ca49e62bc7a63001c370762a"
@@ -24,7 +25,8 @@ TOOLS = {"lean": "6be762c4573d467cf3159beda61a8e74cc269a36", "lake": "4.37.1",
 PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
         "batteries": "18769424d1fbdc9c879be31a1c59d2f3aa5622b1",
         "Qq": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e"}
-DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py")
+DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
+           "scripts/framework_accept_history.py", *history.READERS)
 HERE = Path(__file__).resolve().parents[1]
 
 
@@ -165,40 +167,45 @@ def packages(src, cache=None):
 
 def initialize(root, cache, tree):
     revision = git(HERE, "rev-parse", "HEAD")
-    src, launch = root / "current", root / "launch"
+    src, launch, v1 = root / "current", root / "launch", root / "v1"
     clone(root, HERE, src, revision)
-    check(git(src, "rev-parse", BASE + "^{tree}") == TREE, "wrong launch tree")
-    git(src, "merge-base", "--is-ancestor", BASE, revision)
     git(src, "remote", "remove", "origin")
     for rel in DRIVERS:
         check(digest(HERE / rel) == digest(src / rel), f"uncommitted driver {rel}")
-    git(src, "archive", "--format=tar", "-o", str(root / "launch.tar"), BASE)
-    launch.mkdir()
-    with tarfile.open(root / "launch.tar") as tar:
-        tar.extractall(launch, filter="data")
-    for folder in (src, launch):
+    for dest, commit, pinned in ((launch, BASE, TREE), (v1, history.REVISION, history.TREE)):
+        check(git(src, "rev-parse", commit + "^{tree}") == pinned, f"wrong {dest.name} tree")
+        git(src, "merge-base", "--is-ancestor", commit, revision)
+        archive = root / (dest.name + ".tar")
+        git(src, "archive", "--format=tar", "-o", str(archive), commit)
+        dest.mkdir()
+        with tarfile.open(archive) as tar:
+            tar.extractall(dest, filter="data")
+    for folder in (src, launch, v1):
         check(not any((folder / p).exists() for p in (".lake", "fuzz/target"))
               and not list(folder.rglob("*.olean")), f"unexpected build products {folder}")
-    pins = [packages(d, cache) for d in (src, launch)]
-    check(pins[0] == pins[1], "different pinned inputs across arms")
-    return dict(schema=1, checkout=str(root), revision=revision, launch=BASE, pins=pins[0],
+    pins = [packages(d, cache) for d in (src, launch, v1)]
+    check(pins[0] == pins[1] == pins[2], "different pinned inputs across arms")
+    return dict(schema=2, checkout=str(root), revision=revision, launch=BASE, pins=pins[0],
+                v1=history.REVISION, v1_archive=digest(root / "v1.tar"),
                 archive=digest(root / "launch.tar"), machine=identity(src),
-                sources=[tree.snapshot(d, sources=True) for d in (src, launch)],
-                builds=[tree.snapshot(d) for d in (src, launch)], plan=plan.inventory(),
+                sources=[tree.snapshot(d, sources=True) for d in (src, launch, v1)],
+                builds=[tree.snapshot(d) for d in (src, launch, v1)], plan=plan.inventory(),
                 pending=plan.PENDING, attempts=[], finished=False)
 
 
 def validate_sources(root, state, tree, *, saved):
-    src, old = root / "current", root / "launch"
-    check(state["schema"] == 1 and state["checkout"] == str(root) and state["launch"] == BASE
+    src, old, v1 = root / "current", root / "launch", root / "v1"
+    check(state["schema"] == 2 and state["v1"] == history.REVISION
+          and state["checkout"] == str(root) and state["launch"] == BASE
           and state["plan"] == plan.inventory() and state["pending"] == plan.PENDING, "wrong ledger")
+    check(digest(root / "v1.tar") == state["v1_archive"], "v1 archive changed")
     check(digest(root / "launch.tar") == state["archive"], "launch archive changed")
     check(state["revision"] == git(src, "rev-parse", "HEAD") and
           not git(src, "status", "--porcelain", "--untracked-files=all"), "source checkout drift")
     check(all(digest(HERE / p) == digest(src / p) for p in DRIVERS), "run the matching driver")
-    check(all(packages(d) == state["pins"] for d in (src, old)), "pin drift")
-    check([tree.snapshot(d, sources=True) for d in (src, old)] == state["sources"], "source drift")
-    observed = [tree.snapshot(d) for d in (src, old)]
+    check(all(packages(d) == state["pins"] for d in (src, old, v1)), "pin drift")
+    check([tree.snapshot(d, sources=True) for d in (src, old, v1)] == state["sources"], "source drift")
+    observed = [tree.snapshot(d) for d in (src, old, v1)]
     if saved:
         check(identity(src) == state["machine"], "toolchain, environment or machine drift")
         check(observed == state["builds"], "build products changed since the last checkpoint")
@@ -208,7 +215,9 @@ def validate_sources(root, state, tree, *, saved):
 
 class Step:
     def __init__(self, work, record, done, replay):
-        self.src = work / "current"
+        self.v1 = work / "v1"
+        self.historical = record.get("stage") in history.STAGES
+        self.src = self.v1 if self.historical else work / "current"
         self.launch = work / "launch"
         self.out = work / record["path"]
         self.record = record
@@ -242,8 +251,9 @@ class Step:
         log = self.out / f"{i:03}.log"
         settings = dict(TMPDIR=str(self.out / "tmp"),
                         EPHYRA_REGRESSIONS_DIR=str(self.out / f"regressions-{i}"))
-        if "current-build" in self.done:
-            settings["THESEUS"] = str(self.done["current-build"] / "theseus")
+        built = "v1-build" if self.historical else "current-build"
+        if built in self.done:
+            settings["THESEUS"] = str(self.done[built] / "theseus")
         settings.update({k: str(v) for k, v in options.items()})
         expected = dict(argv=args, cwd=str(cwd), settings=settings, log=log.name)
         if not self.replay:
@@ -267,7 +277,8 @@ class Step:
             entry.update(code=proc.returncode, wall_s=monotonic()-start, peak_kib=usage.ru_maxrss)
             write(self.out / "commands.json", self.record["commands"])
         actual = self.record["commands"][i]
-        check(all(actual.get(k) == v for k, v in expected.items()) and actual["code"] == 0
+        check(all(actual.get(k) == v for k, v in expected.items())
+              and type(actual["code"]) is int and actual["code"] == 0
               and actual["wall_s"] >= 0 and actual["peak_kib"] >= 0, f"failed or changed command {log}")
         return log
 
