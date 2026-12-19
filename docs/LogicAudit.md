@@ -44,8 +44,9 @@ the earlier trial. Use the current manifest for the check above.
    map inside `closed_post`. `wp_walk` consumes an arbitrary finite walk,
    including every choice covered by the live clause. `adequacy` has no
    correctness assumptions about called functions. A closed application
-   proves `VerifiedMain` after linking. The postcondition rules out both
-   classes of faults and all positive applications reject modeled termination.
+   proves `VerifiedMain` after linking. The postcondition rules out all
+   faults, including undefined behavior, unsupported operations and failed
+   assertions. All positive applications reject modeled termination.
 3. **Local rules.** [The Iris triples](../Theseus/Logic/Hoare.lean)
    quantify over the remaining continuation. [Composition](../Theseus/Logic/Composition.lean)
    handles sequencing and unwinding. [Ownership](../Theseus/Logic/Ownership.lean)

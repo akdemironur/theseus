@@ -134,7 +134,7 @@ private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
       unless kind ast == "TranslationUnitDecl" do throw (IO.userError "Expected a Clang translation unit")
       pure ((children ast).map fun j => ("", j))
     else IO.ofExcept (SystemHeaders.roots output fun path =>
-        path.endsWith "/type_traits" || path.endsWith "/bits/move.h" ||
+        path.endsWith "/type_traits" || path.endsWith "/bits/move.h" || path.endsWith "/assert.h" ||
           !u.system.any (·.absolute == path))
   let mut last := ""
   let mut decls := #[]
@@ -144,6 +144,10 @@ private def declarations (u : UnitFiles) : IO (List (Source × Json)) := do
     if !file.isEmpty then last := file
     if flag j "isImplicit" then continue
     if let some std := u.system.find? (·.absolute == last) then
+      if last.endsWith "/assert.h" then
+        if let some decl := SystemHeaders.assertionDecl? last j then
+          decls := decls.push (std.source, decl)
+        continue
       if last.endsWith "/bits/move.h" then
         if let some group := SystemHeaders.moveGroup? j then
           decls := decls.push (std.source, group)
@@ -174,7 +178,7 @@ private def readPart (idx : Index) (decls : List (Source × Json)) : Check Progr
   for (s, j) in decls do
     checkAttributes s j
     match kind j with
-    | "CheckedMoves" => continue
+    | "CheckedMoves" | "CheckedAssertion" => continue
     | "TypeAliasDecl" | "TypedefDecl" =>
       let _ ← readTy s idx j 32 (qual j)
     | "FunctionDecl" =>
@@ -205,7 +209,9 @@ private def headerIndex (s : Source) (decls : List (Source × Json)) : Check Ind
     if flag j "checkedEmptyTag" then some (str j "name") else none
   let moves := decls.flatMap fun (_, j) =>
     if kind j == "CheckedMoves" then (children j).map (fun d => (str d "id", qual d)) else []
-  return {idx with linkedHeader := true, emptyTags := tags, stdMoves := moves}
+  let assertions := decls.filterMap fun (_, j) =>
+    if kind j == "CheckedAssertion" then some (str j "id", str j "assertionOrigin") else none
+  return {idx with linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions}
 
 private def translate (root : Source) (defs : List (Source × Json))
     (client : Option Source) (unit : List (Source × Json)) (selected : Bool) :
@@ -241,6 +247,7 @@ private def translate (root : Source) (defs : List (Source × Json))
     funcs := linked.funcs ++ extra.funcs
     records := linked.records ++ extra.records
     constantFns := linked.constantFns ++ extra.constantFns }
+  if program.funcs.any (·.name == assertionTarget) then throw "Reserved system call target"
   unless distinct (program.funcs.map Func.name) && distinct (program.records.map Record.name) do
     throw "Conflicting definitions in linked program"
   if client.isSome && !extra.funcs.any (·.name == "main") then

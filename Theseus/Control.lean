@@ -174,6 +174,7 @@ def checked (i : Info) (result : Checked State) : State :=
   match result with
   | .error (.ub msg) => .final (.fault (.ub s!"{i.atLoc}: {msg}"))
   | .error (.unsupported msg) => invalid s!"{i.atLoc}: {msg}"
+  | .error (.assertion msg) => .final (.fault (.assertion s!"{i.atLoc}: {msg}"))
   | .ok s => s
 
 def pop : Stack → Checked (Value × Stack)
@@ -433,7 +434,9 @@ def gather (order : List Nat) (vs : Stack) : Stack × Stack :=
 
 def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
     (vs : Stack) (m : Memory) (setup : Code := []) : Checked State := do
-  let some f := p.funcs.find? (·.name == name) | throw (.unsupported s!"missing function {name}")
+  let some f := p.funcs.find? (·.name == name) |
+    throw (if name == assertionTarget && args.isEmpty && !m.inConstant then
+      .assertion "assertion failed" else .unsupported s!"missing function {name}")
   if m.inConstant && !p.constantFns.contains name then
     throw (.unsupported "non-constexpr call in constant evaluation")
   unless f.params.length == args.length do throw (.unsupported "wrong argument count")

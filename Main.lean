@@ -29,6 +29,7 @@ private def formatOutcome : Outcome → String × UInt32
   | .normal n => (s!"ok {n}", 0)
   | .fault (.ub msg) => (s!"ub {msg}", 3)
   | .fault (.unsupported msg) => (s!"unsupported {msg}", 2)
+  | .fault (.assertion msg) => (s!"abort {msg}", 7)
 
 private def formatEvidence : Evidence → String
   | .reachable => "reachable"
@@ -40,7 +41,7 @@ private def coverage := "C++ coverage unassessed"
 private def parseQuery (n : String) : Option Int :=
   if n.startsWith "+" then (n.drop 1).toString.toNat?.map Int.ofNat else n.toInt?
 
-private def report (r : Exploration) (query : Option Int) : IO UInt32 := do
+private def report (r : Exploration) (query : Option Int) (linked : Bool) : IO UInt32 := do
   if r.complete then IO.println "complete"
   else
     let cuts := [(r.depthCut, "fuel"), (r.nodeCut, "nodes"), (r.choiceCut, "arity")]
@@ -51,6 +52,7 @@ private def report (r : Exploration) (query : Option Int) : IO UInt32 := do
     IO.println s!"model normal {n} {formatEvidence result.normal}"
     IO.println s!"model ub {formatEvidence result.ub}"
     IO.println s!"model unsupported {formatEvidence result.unsupported}"
+    if linked then IO.println s!"model assertion {formatEvidence (evidence r assertionFailure)}"
     IO.println coverage
   | none =>
     let mut seen : Std.HashSet String := {}
@@ -85,7 +87,8 @@ private def execute (path : String) (opts : Options)
     return 2
   | .ok p =>
     if opts.all then
-      return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6)) opts.query
+      return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6))
+        opts.query opts.link.isSome
     if opts.trace then traceRules p opts.fuel (initial p)
     match run p opts.fuel (initial p) with
     | some o =>

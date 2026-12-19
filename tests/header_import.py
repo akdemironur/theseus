@@ -326,4 +326,28 @@ theorem linked : Theseus.Header.Linked Demo.lib Demo.client := by
     check(library, "local declaration shadows a class alias")
     header.write_text("struct target {};\n" + aliases)
     check(library, "class alias shadows a global record")
+
+    assertion = Path("tests/header/assertion.hpp").read_text()
+    header.write_text(assertion)
+    calls = Path("tests/header/assertion.cpp").read_text().replace('"assertion.hpp"',
+                                                                   '<math/policy.hpp>')
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        assert "builtin:assert:abort" in cmd[2].read_text()
+    link = ["--link", header, "--include", include, source]
+    run("--all", *link, stdout="complete\nok 42")
+    source.write_text(calls.replace("check_value(41)", "check_value(0)"))
+    fail = "abort @library/policy.hpp:4:5: assertion failed"
+    run(*link, status=7, stdout=fail)
+    run("--all", *link, stdout=f"complete\n{fail}")
+    run("--query", "42", *link, stdout="""complete
+model normal 42 excluded
+model ub excluded
+model unsupported excluded
+model assertion reachable
+C++ coverage unassessed""")
+    header.write_text(assertion + 'inline void bad() { __assert_fail("x", "file", 1, "fn"); }\n')
+    check(library, "expected a direct call")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

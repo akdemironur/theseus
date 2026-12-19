@@ -51,6 +51,7 @@ def zero : Ty → Value
 inductive Fault where
   | ub (msg : String)
   | unsupported (msg : String)
+  | assertion (msg : String)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 inductive Storage where

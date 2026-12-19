@@ -39,6 +39,10 @@ def unsupportedOutcome : Outcome → Bool
   | .fault (.unsupported _) => true
   | _ => false
 
+def assertionFailure : Outcome → Bool
+  | .fault (.assertion _) => true
+  | _ => false
+
 structure Assessment where
   normal : Evidence
   ub : Evidence
@@ -122,7 +126,7 @@ theorem assess_excluded_iff :
 theorem ub_observed_iff :
     Observed p undefinedBehavior ↔ ∃ reason, OutcomeOf p (.fault (.ub reason)) := by
   constructor
-  · rintro ⟨(_ | (_ | _) | _), path, hit⟩ <;> try contradiction
+  · rintro ⟨(_ | (_ | _ | _) | _), path, hit⟩ <;> try contradiction
     exact ⟨_, path⟩
   · rintro ⟨reason, path⟩
     exact ⟨_, path, rfl⟩
@@ -130,7 +134,15 @@ theorem ub_observed_iff :
 theorem unsupported_observed_iff :
     Observed p unsupportedOutcome ↔ ∃ reason, OutcomeOf p (.fault (.unsupported reason)) := by
   constructor
-  · rintro ⟨(_ | (_ | _) | _), path, hit⟩ <;> try contradiction
+  · rintro ⟨(_ | (_ | _ | _) | _), path, hit⟩ <;> try contradiction
+    exact ⟨_, path⟩
+  · rintro ⟨reason, path⟩
+    exact ⟨_, path, rfl⟩
+
+theorem assertion_observed_iff :
+    Observed p assertionFailure ↔ ∃ reason, OutcomeOf p (.fault (.assertion reason)) := by
+  constructor
+  · rintro ⟨(_ | (_ | _ | _) | _), path, hit⟩ <;> try contradiction
     exact ⟨_, path⟩
   · rintro ⟨reason, path⟩
     exact ⟨_, path, rfl⟩

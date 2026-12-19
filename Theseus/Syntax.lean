@@ -1,5 +1,9 @@
 namespace Theseus
 
+/-- Internal call target for the checked failing arm of a system assert.
+    This spelling is outside the supported C++ mangling grammar. -/
+def assertionTarget := "builtin:assert:abort"
+
 inductive Ty where
   | int | uint | bool | long | ulong | void
   | float32 | float64

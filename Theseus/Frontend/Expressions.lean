@@ -1,4 +1,4 @@
-import Theseus.Frontend.Types
+import Theseus.Frontend.SystemHeaders
 import Theseus.Binding
 
 namespace Theseus.Frontend
@@ -463,6 +463,7 @@ private def readExpr (s : Source) (idx : Index) :
     | "ConditionalOperator", [c, x, y] =>
       return .cond i (← sub c) (← along selected x) (← along selected y)
     | "CallExpr", f :: args =>
+      if SystemHeaders.assertionFailure idx j f args then return .call i assertionTarget []
       if kind f == "CXXPseudoDestructorExpr" then
         let [x] := children f | s.reject f "expected scalar pseudo-destructor receiver"
         unless args.isEmpty && i.ty == .void do s.reject j "invalid scalar pseudo-destructor call"

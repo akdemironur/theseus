@@ -238,8 +238,9 @@ headers are assumed to require no observable startup actions.
 The target's Clang 22 JSON dump includes duplicate keys inside unused
 system declarations from libstdc++. A byte scan over Clang's indentation
 identifies root boundaries. The parser checks root locations, keeps the
-user declarations and the `type_traits` and `bits/move.h` roots, then parses the selected
-trees strictly. The scan depends on this Clang output convention.
+user declarations and roots from `type_traits`, `bits/move.h` and
+`assert.h`, then parses the selected trees strictly. The scan depends
+on this Clang output convention.
 
 The projection retains the compiler's actual complete
 `std::integral_constant<bool, B>` records after checking they are
@@ -318,3 +319,40 @@ returning references. The [caller](../tests/header/aliases.cpp)
 returns 42 in complete model exploration and all four C++20 compiler
 runs. Both upstream imports now reach the enabled `assert` in the
 iterator equality operator at line 1060.
+
+### Enabled assertions
+
+The linked profile supports the glibc `assert` expansion emitted by
+Clang 22. The test, its side effects, the conditional and the success
+arm are translated as written. The failure arm must call the actual
+external C declaration of `__assert_fail` from the system `assert.h`.
+The reader checks the selected ID, function type, macro spelling
+location and four inert diagnostic arguments. An ordinary direct
+call does not meet these requirements. The importer reserves the
+internal target `builtin:assert:abort` and rejects a conflicting
+function definition.
+
+Executing this target stops immediately with `Fault.assertion` at
+the expansion location. It runs no cleanup or handlers. The profile
+observes the failure and location, excluding diagnostic text, signal
+handlers and OS process behavior. The CLI uses `abort` and status 7
+for fixed execution. A complete `--all` report includes the abort
+among the outcomes and returns status 0. A linked `--query` uses
+`evidence` with `assertionFailure` to report whether the failure is
+reachable, excluded or inconclusive. The kernel checks
+`Theseus.assertion_observed_iff`. The Iris postcondition for every
+fault is false, so a verified client must establish that all enabled
+assertions succeed.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/assertion.hpp tests/header/assertion.cpp
+python3 tests/header_import.py
+```
+
+The [fixture](../tests/header/assertion.hpp) increments its argument
+inside the test. Its [caller](../tests/header/assertion.cpp) returns
+42 under complete exploration and all four native compiler checks.
+Changing the input to zero reaches exactly the assertion failure at
+line 4, with no model UB or unsupported outcome. The same change in
+the four native runs produced `SIGABRT` at that line. The two ring
+imports now require support for `[[no_unique_address]]` at line 915.

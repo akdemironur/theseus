@@ -191,6 +191,7 @@ structure Index where
   linkedHeader : Bool := false
   /-- Clang declaration ID and function type for checked std::move builtins. -/
   stdMoves : List (String × String) := []
+  assertions : List (String × String) := []
   aliases : Aliases.Map := []
   extending : Option String := none
   /-- Do not infer a missing lifetime annotation across a disputed

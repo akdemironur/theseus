@@ -61,6 +61,53 @@ private def stdNamespaces (root : Json) : List Json :=
   let decls := if kind root == "LinkageSpecDecl" then children root else [root]
   decls.filter (fun j => kind j == "NamespaceDecl" && str j "name" == "std")
 
+private def assertionType :=
+  "void (const char *, const char *, unsigned int, const char *) __attribute__((noreturn)) noexcept(true)"
+
+/-- The glibc C declaration selected through <cassert>. The system file
+    and ID must agree with the failing call at the macro expansion site. -/
+def assertionDecl? (path : String) (root : Json) : Option Json := do
+  guard (kind root == "LinkageSpecDecl" && str root "language" == "C")
+  let [decl] := (children root).filter fun d =>
+    kind d == "FunctionDecl" && str d "name" == "__assert_fail" | none
+  guard (qual decl == assertionType && str decl "mangledName" == "__assert_fail" &&
+    str decl "storageClass" == "extern" && !(str decl "id").isEmpty &&
+    !(children decl).any (fun d => kind d == "CompoundStmt"))
+  return Json.mkObj [("kind", .str "CheckedAssertion"), ("name", field decl "name"),
+    ("id", field decl "id"), ("type", field decl "type"), ("assertionOrigin", .str path)]
+
+private def stringLiteral (x : Json) : Bool :=
+  kind x == "StringLiteral" && (children x).isEmpty && (qual x).startsWith "const char["
+
+private def metadata (args : List Json) : Bool := Id.run do
+  let [test, file, line, name] := args | return false
+  unless [test, name].all (fun x => kind x == "ImplicitCastExpr" &&
+      str x "castKind" == "ArrayToPointerDecay" && qual x == "const char *") &&
+      [file, line].all (fun x => kind x == "SourceLocExpr" && (children x).isEmpty) &&
+      qual file == "const char *" && qual line == "unsigned int" do return false
+  let [text] := children test | return false
+  let [op] := children name | return false
+  let [pre] := children op | return false
+  let [fn] := children pre | return false
+  return stringLiteral text && stringLiteral fn &&
+    kind op == "UnaryOperator" && str op "opcode" == "__extension__" &&
+    kind pre == "PredefinedExpr" && str pre "name" == "__PRETTY_FUNCTION__"
+
+/-- Only the failing branch is projected. Its four diagnostic arguments
+    must all be inert. The test expression and conditional stay intact. -/
+def assertionFailure (idx : Index) (j f : Json) (args : List Json) : Bool := Id.run do
+  if idx.assertions.isEmpty then return false
+  let [ref] := children f | return false
+  let d := field ref "referencedDecl"
+  let some path := idx.assertions.lookup (str d "id") | return false
+  let beginPos := field (field j "range") "begin"
+  return kind f == "ImplicitCastExpr" && str f "castKind" == "FunctionToPointerDecay" &&
+    kind ref == "DeclRefExpr" && kind d == "FunctionDecl" &&
+    str d "name" == "__assert_fail" && qual d == assertionType &&
+    str (field beginPos "spellingLoc") "file" == path &&
+    !(field beginPos "expansionLoc").isNull && qual j == "void" &&
+    str j "valueCategory" == "prvalue" && metadata args
+
 /-- Clang treats std::move as a builtin here. It materializes the concrete
     declaration and attributes, but omits the body. Record IDs only for
     the reference-preserving single-argument specializations in move.h.

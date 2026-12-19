@@ -97,6 +97,7 @@ of the CLI's process status.
 | `ub …` | 3 | Undefined behavior detected on the chosen path |
 | `fuel` | 4 | The last state is still live. More fuel may suffice. |
 | `terminate …` | 5 | An uncaught exception, invalid rethrow, or exception escaping a protected boundary calls for termination. |
+| `abort …` | 7 | A checked [linked-header assertion](docs/HeaderImport.md#enabled-assertions) failed. |
 | Usage error on stderr | 1 | Malformed CLI arguments |
 
 The default input is one translation unit with parameterless `int main()`.
@@ -185,7 +186,7 @@ identify which lifetime is eligible at each entry and check the exact
 history and outcome of four core programs.
 
 A complete report (exit 0) lists each distinct result, including any
-`ub`, `terminate` or `unsupported` reached by the core. Look at every line
+`ub`, `terminate`, `abort` or `unsupported` reached by the core. Look at every line
 before interpreting the result. A frontend rejection still exits 2.
 An incomplete report (exit 6) lists the limits encountered and the
 observations reached so far. An absent result then proves nothing.
@@ -210,7 +211,8 @@ It does not establish coverage of every order permitted by the C++ standard.
 
 `--query N` asks about the signed return value of main before any
 conversion to a process exit code. It implies `--all` and uses the same
-limits. For example, the following search has found a witness for 42
+limits. With `--link`, a `model assertion` line also reports evidence
+for a failing assertion. The following search has found a witness for 42
 but has not yet visited the division-by-zero path.
 
 ```console
