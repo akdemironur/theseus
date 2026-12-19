@@ -7,15 +7,6 @@ all integer arguments and backing elements. -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular
 
-structure Site extends Indices where
-  data : Addr
-  dataGen : Nat
-  popper : Addr
-  base : Addr
-  gen : Nat
-  frontLimit : front.block ≠ limit.block
-  usedLimit : used.block ≠ limit.block
-
 structure Layout (s : Site) (m : Memory) (b : Block) extends Counts.Layout s.toCounts m b where
   front : Counts.binding b headId s.front
   data : Counts.binding b dataId s.data

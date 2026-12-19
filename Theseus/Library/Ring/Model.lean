@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.Public
 import Theseus.Library.QueueModel
 
 /-! Physical and logical effects of ring-span-lite. The physical step
@@ -13,9 +14,6 @@ def push (q : Buffer α) (x : α) : Buffer α :=
   let next := if q.count = q.capacity then {q with head := slot q.capacity q.head 1}
     else {q with count := q.count + 1}
   {next with cells := q.cells.set (slot next.capacity next.head (next.count - 1)) x}
-
-def window (n : Nat) (xs : List α) (x : α) : List α :=
-  (xs ++ [x]).drop (xs.length + 1 - n)
 
 def order (q : Buffer α) : List (Option α) :=
   (List.range q.count).map fun i => q.cells[slot q.capacity q.head i]?

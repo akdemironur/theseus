@@ -11,11 +11,6 @@ namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular Iris Iris.BI
 local bi (IProp CppGF)
 
-structure Indices extends Counts where
-  front : Addr
-  frontGen : Nat
-  separate : front.block ≠ used.block
-
 namespace Indices
 
 def live (s : Indices) (m : Memory) : Prop :=

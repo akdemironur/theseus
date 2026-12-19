@@ -6,17 +6,7 @@ Both dispatch to full() before choosing the metadata update. -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular
 
-inductive Overload where
-  | lvalue
-  | rvalue
-
 namespace Overload
-
-def name : Overload → String
-  | .lvalue =>
-      "_ZN6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE9push_backILb1ETnNSt9enable_ifIXT_EiE4typeELi0EEEvRKi"
-  | .rvalue =>
-      "_ZN6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE9push_backILb1ETnNSt9enable_ifIXT_EiE4typeELi0EEEvOi"
 
 def param : Overload → String
   | .lvalue => "d10"

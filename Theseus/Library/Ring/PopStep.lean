@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.Contract
 import Theseus.Library.Ring.PopEntry
 
 /-! Rotating the ring changes the metadata while preserving the local
@@ -10,8 +11,6 @@ variable {p : Program} {s : Site} {m : Memory} {q : Buffer Int} {b c u : Block}
 
 def updated (s : Site) (q : Buffer Int) (m : Memory) (c u : Block) :=
   put (shifted m s.front c q.capacity q.head) s.used u (.num (q.count-1 : Nat))
-
-def events (m : Memory) : Logic.Word := [.adopted ⟨⟨m.blocks.size+7,0⟩,0,""⟩]
 
 theorem active_size : (active s q m n).blocks.size = m.blocks.size + 1 + n := by
   simp [active,withRef,localMemAt,nested,Memory.enter,Method.padded_size,Method.frame_size,Method.Arg.cost]

@@ -7,19 +7,6 @@ noncomputable section
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular Iris Iris.BI
 
-def popWrites (s : Site) (j : Nat) : Prop :=
-  j = s.front.block ∨ j = s.used.block
-
-def View.afterPop (V : View) (s : Site) (n : Nat) (γ : GName) (x : Int)
-    (xs : List Int) (m : Memory) : Ensures :=
-  fun e out ev => iprop(⌜e = .value (.num x) ∧ ev = Pop.events m ∧ V.live s n out ∧
-    Changes m out 12 (popWrites s)⌝ ∗ V.own s n γ xs)
-
-def Remove (p : Program) (V : View) : Prop :=
-  ∀ s n x xs γ m k vs, V.live s n m → Object.Ordinary k → m.blocks.size + 12 ≤ 2^31 →
-    Invocation γ p popFrontName [.ptr s.loc] m (V.own s n γ (x :: xs))
-      k vs (V.afterPop s n γ x xs m)
-
 local bi (IProp CppGF)
 variable {s : Site} {p : Program} {m : Memory} {q : Buffer Int} {γ : GName} {n : Nat}
   {xs : List Int} {b c u : Block}

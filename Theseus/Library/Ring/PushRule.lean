@@ -8,28 +8,6 @@ noncomputable section
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular Iris Iris.BI
 
-def pushCost (n : Nat) (xs : List Int) := if xs.length = n then 18 else 11
-
-def pushEvents (m : Memory) (n : Nat) (xs : List Int) : Logic.Word :=
-  if xs.length = n then
-    [.adopted ⟨⟨m.blocks.size+6,0⟩,0,""⟩,.adopted ⟨⟨m.blocks.size+14,0⟩,0,""⟩]
-  else [.adopted ⟨⟨m.blocks.size+7,0⟩,0,""⟩]
-
-def pushWrites (s : Site) (n : Nat) (xs : List Int) (j : Nat) : Prop :=
-  j = s.base.block ∨ j = if xs.length = n then s.front.block else s.used.block
-
-def View.afterPush (V : View) (s : Site) (n : Nat) (γ : GName) (xs : List Int)
-    (d : Addr) (g : Nat) (x : Int) (m : Memory) : Ensures :=
-  fun e out ev => iprop(⌜e = .value .unit ∧ ev = pushEvents m n xs ∧ V.live s n out ∧
-    Changes m out (pushCost n xs) (pushWrites s n xs)⌝ ∗
-      V.own s n γ (Model.window n xs x) ∗ integer γ d g x)
-
-def Push (p : Program) (V : View) (form : Overload) : Prop :=
-  ∀ s n xs d g x γ m k vs, V.live s n m → s.outside d → Object.Ordinary k →
-    m.blocks.size + pushCost n xs ≤ 2^31 →
-    Invocation γ p form.name [.ptr s.loc,.loc d] m iprop(V.own s n γ xs ∗ integer γ d g x)
-      k vs (V.afterPush s n γ xs d g x m)
-
 local bi (IProp CppGF)
 variable {s : Site} {p : Program} {m : Memory} {q : Buffer Int} {γ : GName} {n g : Nat}
   {xs : List Int} {x y : Int} {d : Addr} {b c u z : Block}

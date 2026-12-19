@@ -13,6 +13,7 @@ the four-cell client.
 
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
+lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
 lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
@@ -221,6 +222,28 @@ identify reached invocations in `window.cpp` and prove results 20, 30
 and 40. Each has the same physical backing values `[40,20,30]` and
 retains the caller's allocation ticket. Each leaves the subsequent
 client continuation open.
+
+## Using the contracts
+
+Import `Theseus.Library.Ring.Client` to use the [public call rules](../Theseus/Library/Ring/Client.lean)
+without importing translated bodies. The [contract](../Theseus/Library/Ring/Contract.lean)
+is parameterized by a live predicate and spatial ownership of a logical
+sequence. Its footprint includes the addresses needed for separation
+and precise write sets. No physical cell contents are exposed.
+
+`Client.roundtrip` starts from any live, empty, positive-capacity ring
+with a separate lvalue. It composes a push and a pop, yielding the
+original integer and the empty ring again, preserving the argument,
+caller frame and scope stack. The two methods consume 23 slots.
+On a full ring, `Client.overwrite_one` yields the new value at capacity
+one and `Client.overwrite` yields the former second value for any larger
+capacity. Both full cases consume 30 slots. These applications use the
+[composition rule](../Theseus/Library/Ring/ClientRules.lean) without
+inspecting the library bodies.
+The [implementation](../Theseus/Library/Ring/Operations.lean) builds
+`Operations p concrete` from a single link. It supplies both push
+overloads, nonempty pop and the four count queries without changing
+the representation between calls.
 
 ## Complete finite searches
 

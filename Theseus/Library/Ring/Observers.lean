@@ -11,11 +11,6 @@ and call frames, and passes the noexcept barrier. -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed
 
-def sizeName := "_ZNK6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE4sizeEv"
-def capacityName := "_ZNK6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE8capacityEv"
-def emptyName := "_ZNK6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE5emptyEv"
-def fullName := "_ZNK6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE4fullEv"
-
 def sizeId := "field:" ++ ringName ++ "/m_size"
 def capacityId := "field:" ++ ringName ++ "/m_capacity"
 

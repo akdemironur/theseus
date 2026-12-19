@@ -6,9 +6,6 @@ The enabled assertion takes the successful branch on every path. -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular
 
-def popFrontName :=
-  "_ZN6nonstd14ring_span_lite9ring_spanIiNS0_14default_popperIiEELb0EE9pop_frontEv"
-
 namespace Source
 
 def testNonempty (site : String) : Expr :=

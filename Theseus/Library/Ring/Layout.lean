@@ -1,17 +1,10 @@
+import Theseus.Library.Ring.Public
 import Theseus.Memory
 import Theseus.Library.Ring.Library
 
 /-! Layout witnesses for the concrete pointer-pair specialization. -/
 
 namespace Theseus.Library.Ring
-
-def ringName :=
-  "nonstd::ring_span_lite::ring_span<int, nonstd::ring_span_lite::default_popper<int>, false>"
-
-def iteratorName :=
-  "nonstd::ring_span_lite::detail::ring_iterator<nonstd::ring_span_lite::ring_span<int>, false>"
-
-def popperName := "nonstd::ring_span_lite::default_popper<int>"
 
 def shape (records : List Record) (name : String) :
     Option (Nat × Nat × List (Nat × Nat)) := do

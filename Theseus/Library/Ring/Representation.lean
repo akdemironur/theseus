@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.Contract
 import Theseus.Library.Ring.Access
 
 /-! Abstract ring views hide the physical buffer. The concrete view
@@ -8,21 +9,6 @@ noncomputable section
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed Circular Iris Iris.BI
 local bi (IProp CppGF)
-
-def Site.outside (s : Site) (d : Addr) : Prop :=
-  d.block ≠ s.base.block ∧ d.block ≠ s.loc.block ∧ d.block ≠ s.data.block ∧
-  d.block ≠ s.front.block ∧ d.block ≠ s.used.block ∧ d.block ≠ s.limit.block ∧
-  d.block ≠ s.popper.block
-
-structure View where
-  live : Site → Nat → Memory → Prop
-  own : Site → Nat → GName → List Int → Assertion
-  address : ∀ {s n m}, live s n m → m.address (.loc s.loc) = .ok (.ptr s.loc)
-  range : ∀ {s n m}, live s n m → Range m s.base n
-  capacity : ∀ {s n m}, live s n m → 0 < n ∧ n ≤ 2^32
-  extend : ∀ {s n m out}, live s n m →
-    (∀ j, j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) →
-    out.constantFloor = none → live s n out
 
 structure Live (s : Site) (n : Nat) (m : Memory) : Prop where
   layout : ∃ b c, Layout s m b ∧ Counts.binding b popperId s.popper ∧

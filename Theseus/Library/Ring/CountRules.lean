@@ -8,13 +8,6 @@ namespace Theseus.Library.Ring
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
 
-structure Counts where
-  loc : Addr
-  used : Addr
-  limit : Addr
-  usedGen : Nat
-  limitGen : Nat
-
 namespace Counts
 
 def binding (b : Block) (name : String) (a : Addr) : Prop :=
