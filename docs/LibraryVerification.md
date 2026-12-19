@@ -166,6 +166,10 @@ reaches an empty live store before returning the observed size.
 
 ## Checks and scope
 
+The [clean reproduction](LibraryReproduction.md) lists commands for
+building from a local clone, auditing the proofs and comparing
+identical draws with the starting revision.
+
 After `lake build`, run
 [`python3 scripts/library_imports.py`](../scripts/library_imports.py)
 from the repository root. It verifies the upstream pins, regenerates all
