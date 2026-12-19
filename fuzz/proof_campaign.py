@@ -1,0 +1,417 @@
+"""One-off Ephyra program and proof comparisons. See fuzz/README.md."""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from shlex import quote
+import shutil
+import subprocess
+import sys
+from tempfile import mkdtemp
+
+import proof_guard
+import proof_loop
+import proof_scalar
+
+ROOT = Path(__file__).resolve().parents[1]
+FAMILIES = ("reference", "branch", "framed", "loop", "guard")
+BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
+BOUNDARIES = {
+    "reference": [(1, 2, 1), (3, 20, 7)],
+    "branch": [(0, 2, 3), (1, 2, 1), (2, 20, 2)],
+    "framed": [(1, 2, 1), (2, 20, 7)],
+    "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
+    "guard": [(0, 1, 0), (0, 126, 0)],
+}
+
+
+def checked(*cmd, cwd=ROOT, env=None):
+    return subprocess.check_output(cmd, cwd=cwd, env=env, text=True, timeout=180)
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+@dataclass(frozen=True)
+class Case:
+    family: str
+    shape: int
+    n: int
+    k: int
+
+    def render(self, what, baseline=False):
+        if self.family == "guard":
+            return getattr(proof_guard, what)(self.n)
+        if self.family == "loop":
+            kw = {"baseline": baseline} if what == "proof" else {}
+            return getattr(proof_loop, what)(self.n, self.k, bool(self.shape), **kw)
+        return getattr(proof_scalar, what)(self.family, self.shape, self.n, self.k)
+
+    def spec(self):
+        # Compute using mathematical integers before translation or execution.
+        f, s, n, k = self.family, self.shape, self.n, self.k
+        if f == "guard":
+            if s or k or n == 40 or not 1 <= n <= 126:
+                raise ValueError(self)
+            return dict(domain="1 <= x <= 126, x != 40", inputs=[n], post=n,
+                        exits={"caught": n+1, "returned": n+1}, entries=1,
+                        frame="live x restored before resumption, i = 2",
+                        allowed=[2*n-1, 2*n+3])
+        if f == "loop":
+            if not (s in (0, 1) and 0 <= n <= 249 and 0 <= k <= 3
+                    and n+k <= 2147483647 and n+2*k <= 255):
+                raise ValueError(self)
+            return dict(domain="Fits x, k, x+k and x+2*k, k >= 0", inputs=[n, k],
+                        post=n+k, returned=n+k, frame=k, allowed=[n+2*k])
+        proof_scalar.check(f, s, n, k)
+        if f == "branch":
+            x = n + k % 3 - 1
+            y = x+k if x < n else x-1
+            return dict(domain="0 <= x <= 100", threshold=n, inputs=[x], post=y,
+                        returned=2*y, allowed=[y + 2*y])
+        inputs = [n, n+k] if f == "framed" else [n]
+        returned = [x+k-1 for x in inputs]
+        frame = k if f == "framed" else 0
+        post = inputs[-1]+k
+        return dict(domain=f"Fits x and x+{k}", inputs=inputs, post=post, returned=returned,
+                    frame=frame if f == "framed" else None, allowed=[sum(returned)+post+frame])
+
+    def structure(self):
+        keywords = {"int", "return", "if", "else", "while", "throw", "catch", "try", "struct"}
+        return re.sub(r'\w+', lambda m: m[0] if m[0] in keywords else "N" if m[0].isdigit()
+                      else "v", " ".join(self.render("source").split()))
+
+    def candidates(self):
+        return stream("shrink", self.family, self.shape, self.n, self.k)
+
+
+def stream(action, family, *args, env=None):
+    lines = checked(BINARY, action, family, *map(str, args), env=env).splitlines()
+    return [Case(family, *map(int, line.split())) for line in lines]
+
+
+def generator_checks(env):
+    # Change the actual spellings, keeping every definition and use paired.
+    # Collapsing two IDs must change the normalized tree.
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from fixtures import alpha_rename
+    first = '"0xAA" "0xBB" "0xAA" "case.cpp:1:2"'
+    renamed = '"0x23" "0xAB" "0x23" "case.cpp:1:2"'
+    if (alpha_rename(first) != alpha_rename(renamed)
+            or alpha_rename(first) == alpha_rename(renamed.replace("0x23", "0xAB"))):
+        raise ValueError("inconsistent declaration identities")
+    for family in FAMILIES:
+        checked(BINARY, "check", family, env=env)
+        samples = stream("draw", family, env=dict(env, EPHYRA_TESTS="128", EPHYRA_SEED="8731209"))
+        if len({c.structure() for c in samples}) < dict(guard=1, loop=2).get(family, 4):
+            raise ValueError(f"low structural diversity in {family}")
+        if len({c.render("source") for c in samples}) < 32:
+            raise ValueError(f"low source diversity in {family}")
+        if family == "branch" and {c.k % 3 for c in samples} != {0, 1, 2}:
+            raise ValueError("missing threshold position")
+        if family == "loop" and {(c.shape, c.k) for c in samples} != {
+                (s, k) for s in range(2) for k in range(4)}:
+            raise ValueError("missing loop boundary")
+        for c in samples + [Case(family, *args) for args in BOUNDARIES[family]]:
+            if not all(0 <= n <= 255 for n in c.spec()["allowed"]):
+                raise ValueError(c)
+            if family in FAMILIES[:3] and c.spec()["allowed"] != [
+                    proof_scalar.answer(family, c.n, c.k)]:
+                raise ValueError(c)
+        for i in (0, 19, 127):
+            replay = stream("draw", family, env=dict(env, EPHYRA_TESTS="0", EPHYRA_REPLAY=f"8731209:{i}"))
+            if replay != [samples[i]]:
+                raise ValueError(f"replay mismatch {family} {i}")
+            for smaller in samples[i].candidates():
+                smaller.spec()
+                if smaller.shape != samples[i].shape or smaller.n+smaller.k >= samples[i].n+samples[i].k:
+                    raise ValueError(smaller)
+        print(f"{family} generator, shrinker, diversity and replay passed", flush=True)
+
+
+def draws(family):
+    seed = int(os.environ.get("EPHYRA_SEED", 20261218))
+    tests = int(os.environ.get("EPHYRA_TESTS", 6))
+    ids = [("draw", f"{seed}:{i}") for i in range(tests)]
+    if replay := os.environ.get("EPHYRA_REPLAY"):
+        ids.insert(0, ("replay", replay))
+    return [(kind, point, c) for (kind, point), c in
+            zip(ids, stream("draw", family), strict=True)]
+
+
+def translate(folder, negative):
+    # The production importer retains 'case.cpp' independently of the seed.
+    for name in (".lake", "scripts", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
+        (folder / name).symlink_to(ROOT / name)
+    cmd = [sys.executable, "scripts/logic_import.py", "case.cpp", "Program.lean",
+           "--name", "Campaign.program"]
+    checked(*cmd, "--write", cwd=folder)
+    src, program = folder / "case.cpp", folder / "Program.lean"
+    cpp, lean = src.read_text(), program.read_text()
+    if sha256(cpp.encode()).hexdigest() not in lean or any(token not in lean for token in
+            ('"case.cpp:', '"d0"', "LValueToRValue", ".lvalue", ".prvalue", "nonThrowing :=")):
+        raise ValueError("incomplete translation")
+    checked(*cmd, cwd=folder)
+    if negative:
+        for path, edited in ((src, cpp + "// new revision\n"),
+                             (program, lean.replace('"d0"', '"d999"', 1))):
+            path.write_text(edited)
+            try:
+                check = subprocess.run(cmd, cwd=folder, text=True, capture_output=True, timeout=90)
+                if (check.returncode != 1 or not check.stderr.startswith("Missing or stale translation ")
+                        or path.read_text() != edited):
+                    raise ValueError(f"unexpected importer response {check}")
+            finally:
+                path.write_text(cpp if path == src else lean)
+    return lean
+
+
+def execute(folder, allowed, record):
+    if not allowed or not all(0 <= x <= 255 for x in allowed):
+        raise ValueError("outside byte comparison")
+    fixed = checked(os.environ["THESEUS"], "case.cpp", cwd=folder)
+    result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", "500000",
+                             "--fuel", "2000", "case.cpp"], cwd=folder, capture_output=True,
+                            text=True, timeout=30)
+    record.update(fixed=fixed, search=result.stdout, search_status=result.returncode,
+                  diagnostics=result.stderr)
+    native = list(map(int, checked(BINARY, "native", "case.cpp", cwd=folder).splitlines()))
+    record["native"] = native
+    if result.returncode == 6:
+        raise ValueError("inconclusive search")
+    expected = [f"ok {n}" for n in allowed]
+    lines = result.stdout.splitlines()
+    if (result.returncode or result.stderr or lines[:1] != ["complete"]
+            or sorted(lines[1:]) != sorted(expected) or fixed not in [v+"\n" for v in expected]
+            or len(native) != 4 or not set(native) <= set(allowed)):
+        raise ValueError(f"execution comparison {record}")
+
+
+def client(c, program, baseline):
+    extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    return ("import Theseus.Logic\n" + extra.get(c.family, "") + program
+            + "\nnamespace Campaign\nopen Theseus Theseus.Logic\n"
+            + (ROOT / "fuzz/Normal.lean").read_text()
+            + c.render("proof", baseline) + "\nend Campaign\n")
+
+
+def audit(c, controls):
+    # Reuse the transitive traversal, including types, opaque proof values,
+    # constructors and the original axiom allowlist.
+    checks = (ROOT / "tests/LogicDependencies.lean").read_text()
+    traversal = checks[checks.index("private def dependencies"):checks.index("/-- Check the imported")]
+    tests = (ROOT / "fuzz/ProofAudit.lean").read_text()
+    text = tests
+    # Tie proof types to the independent prediction, even if the renderer
+    # changes both verified and its witness.
+    allowed = c.spec()["allowed"]
+    post = " ∨ ".join(f"z = {z}" for z in allowed)
+    text += f"""
+namespace Campaign
+example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
+#check inhabited
+#check admissible
+"""
+    for i, n in enumerate(allowed):
+        text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "branch":
+        text += "#check both_arms\n"
+    text += "set_option maxHeartbeats 4000000\nset_option maxRecDepth 32768\n"
+    for name, probe in controls.items():
+        text += f"\n-- Single mutation: {name}\n" + probe
+    for name in re.findall(r"^theorem (\w+)", text, re.M):
+        text += f"#print axioms {name}\n"
+    screen(text)
+    return ("import Client\nimport Lean\nopen Lean Theseus Theseus.Logic\n" + traversal
+            + text + "\nend Campaign\n")
+
+
+def screen(content):
+    if re.search(r"\b(sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by|"
+                 r"ofReduceBool|ofReduceNat)\b", content):
+        raise ValueError("forbidden shortcut in generated Lean")
+
+
+def lean(root, folder, name, content, support):
+    path = folder / (name+".lean")
+    path.write_text(content)
+    env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, [folder, support])))
+    proc = subprocess.run(["lake", "env", "lean", "-j1", "-R", folder, "-o",
+                           path.with_suffix(".olean"), path], cwd=root, text=True, env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=240)
+    path.with_suffix(".log").write_text(proc.stdout)
+    return proc
+
+
+def verify(c, program, folder, root, support, baseline, controls):
+    folder.mkdir()
+    proof = client(c, program, baseline)
+    screen(proof)
+    result = lean(root, folder, "Client", proof, support)
+    if result.returncode != 0:
+        # Only these pre-repair proof obligations are reducible. A timeout,
+        # import failure, parse failure or different obligation aborts the run.
+        log = result.stdout
+        if baseline and result.returncode == 1 and log.count("error:") == 1:
+            if c.family == "loop" and all(token in log for token in
+                    ("Type mismatch", 'RefSpec program "bump"', 'RefEffect program (refName "bump")')):
+                return "loop: RefSpec vs RefEffect"
+            if c.family in ("reference", "framed") and c.shape == 1 and (
+                    "Source.Reads" in log and '"++" true' in log and "Fits (" in log):
+                return "cpp_return: postfix read"
+        raise ValueError(f"{folder}/Client.log\n{log[:2000]}")
+    result = lean(root, folder, "Audit", audit(c, controls), support)
+    if result.returncode != 0:
+        raise ValueError(f"{folder}/Audit.log\n{result.stdout[:2000]}")
+    for deps in re.findall(r"depends on axioms: \[(.*?)\]", result.stdout):
+        if set(deps.split(", ")) - {"Classical.choice", "propext", "Quot.sound"}:
+            raise ValueError(deps)
+    return "pass"
+
+
+def exercise(base, old, case, controls, info):
+    base.mkdir()
+    info.update(case=asdict(case), spec=case.spec(), structure=case.structure(), controls=[])
+    try:
+        cpp = case.render("source")
+        (base/"case.cpp").write_text(cpp)
+        info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
+        test_import = controls and case.family == "reference"
+        program = translate(base, test_import)
+        if test_import:
+            info["controls"].extend(["stale_source", "edited_id"])
+        info.update(stage="execution")
+        execute(base, info["spec"]["allowed"], info)
+        if old:
+            info.update(stage="before")
+            info["before"] = verify(case, program, base/"before", old, base.parent/"old",
+                                    True, {})
+        info.update(stage="positive and controls")
+        probes = case.render("controls") if controls else {}
+        info["after"] = verify(case, program, base/"after", ROOT, base.parent/"new", False, probes)
+        info["controls"].extend(probes)
+        info.update(stage="complete", witnesses=len(info["spec"]["allowed"]))
+        print(base.name, case, info.get("before", "-"), "→ pass", info["controls"], flush=True)
+    except Exception as error:
+        info["error"] = str(error)
+        raise
+    finally:
+        write(base / "manifest.json", info)
+
+
+def shrink(work, old, original, record):
+    signature = record["before"]
+    if signature == "pass":
+        raise ValueError("no baseline proof failure to minimize")
+    history, current = [], original
+    reduced = f"000-{original.family}"
+    while True:
+        for smaller in current.candidates():
+            # Re-render, re-import, recheck the fixed/model/native results,
+            # re-run both proof clients and audit the positive partner.
+            attempt = dict(replay=record["replay"], versions=record["versions"])
+            name = f"candidate-{len(history)}"
+            exercise(work/name, old, smaller, False, attempt)
+            history.append((name, attempt["case"], attempt["before"]))
+            if attempt["before"] == signature:
+                current = smaller
+                reduced = name
+                break
+        else:
+            break
+    write(work/"minimum.json", dict(original=asdict(original), reduced=asdict(current),
+          original_dir=f"000-{original.family}", reduced_dir=reduced,
+          stage="before", signature=signature, candidates=history, command=record["replay"],
+          versions=record["versions"]))
+
+
+def main():
+    p = ArgumentParser(description=__doc__)
+    p.add_argument("property", nargs="?", choices=FAMILIES)
+    p.add_argument("--before", type=Path, help="built pre-repair checkout")
+    p.add_argument("--shrink", action="store_true", help="reduce one replay against --before")
+    p.add_argument("--boundaries", action="store_true", help="include fixed edge cases")
+    p.add_argument("--check", action="store_true", help="only check generators and replays")
+    p.add_argument("--jobs", type=int, default=1)
+    args = p.parse_args()
+    work = Path(mkdtemp(prefix="theseus-proofs-")).resolve()
+    print(work, flush=True)
+    old = args.before.resolve() if args.before else None
+    os.environ.setdefault("LEAN_NUM_THREADS", "1")
+    os.environ["EPHYRA_REGRESSIONS_DIR"] = str(work/"regressions")
+    (work/"regressions").mkdir()
+    checked("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml", "--example", "proofs")
+    if args.check:
+        return generator_checks({k: v for k, v in os.environ.items() if not k.startswith("EPHYRA_")})
+    families = [args.property] if args.property else FAMILIES
+    batches = [draws(f) for f in families]
+    tasks = [item for row in zip(*batches, strict=True) for item in row]
+    if args.boundaries:
+        tasks += [("edge", str(i), Case(f, *a)) for f in families for i, a in enumerate(BOUNDARIES[f])]
+    if not tasks or (args.shrink and (not old or len(tasks) != 1 or tasks[0][0] != "replay")):
+        p.error("need cases, --shrink requires one replay with --before")
+    os.environ.setdefault("CXX", "g++")
+    os.environ.setdefault("CLANGXX", "clang++" if shutil.which("clang++") else "clang++-22")
+    cli = Path(os.environ.get("THESEUS", ROOT/".lake/build/bin/theseus"))
+    shutil.copy2(cli, work/"theseus")
+    os.environ["THESEUS"] = str(work/"theseus")
+    versions = {exe: checked(exe, "--version").splitlines()[0] for exe in
+                ("lean", "rustc", "cargo", os.environ["CXX"], os.environ["CLANGXX"])}
+    revision = checked("git", "rev-parse", "HEAD").strip() if (ROOT/".git").exists() else "archive"
+    versions.update(cli=sha256((work/"theseus").read_bytes()).hexdigest(), ephyra="0.0.1",
+                    revision=revision,
+                    api=sha256((ROOT/"docs/LogicVersion.sha256").read_bytes()).hexdigest())
+    if old:
+        versions["before_api"] = sha256((old/"docs/LogicVersion.sha256").read_bytes()).hexdigest()
+    write(work/"inputs.json", [(kind, point, asdict(c)) for kind, point, c in tasks])
+    if "guard" in families:
+        screen(proof_guard.family())
+        if old:
+            proof_guard.prepare(work/"old", old)
+        proof_guard.prepare(work/"new", ROOT)
+    records = []
+
+    def run(index_task):
+        index, (kind, point, case) = index_task
+        family = case.family
+        cmd = f"python3 fuzz/proof_campaign.py {family}"
+        if kind == "edge":
+            cmd = f"EPHYRA_TESTS=0 {cmd} --boundaries"
+        else:
+            cmd = f"EPHYRA_REPLAY={point} EPHYRA_TESTS=0 {cmd}"
+        if old:
+            cmd += f" --before {quote(str(old))}"
+        if args.shrink:
+            cmd += " --shrink"
+        record = dict(versions=versions, kind=kind, point=point, replay=cmd)
+        folder = work / f"{index:03d}-{family}"
+        try:
+            exercise(folder, old, case, index < len(families), record)
+            if args.shrink:
+                shrink(work, old, case, record)
+        except Exception as error:
+            record["error"] = str(error)
+            print(folder, error, flush=True)
+        return record
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        records.extend(pool.map(run, enumerate(tasks)))
+    write(work/"results.json", records)
+    if any("error" in r for r in records):
+        raise SystemExit("Incomplete campaign. Inspect the manifests before reporting.")
+    for f in families:
+        rows = [r for r in records if r["case"]["family"] == f]
+        print(f, len(rows), "cases,", len({r["sha256"] for r in rows}), "sources,",
+              len({r["structure"] for r in rows}), "shapes,",
+              sum(r.get("before") == "pass" for r in rows) if old else "-", "before,",
+              len(rows), "audited,", sum(r["witnesses"] for r in rows), "witnesses,",
+              sum(len(r["controls"]) for r in rows), "controls")
+
+
+if __name__ == "__main__":
+    main()

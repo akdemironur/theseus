@@ -1269,6 +1269,7 @@ open Theseus
 #print axioms Logic.Source.Updates.inc
 #print axioms Logic.Source.Updates.dec
 #print axioms Logic.Source.Body.retInc
+#print axioms Logic.Source.Body.retPostInc
 #print axioms Logic.Source.Main.call
 #print axioms Logic.Source.Main.callFrame
 #print axioms Logic.Source.init_world
@@ -1289,11 +1290,13 @@ open Theseus
 #print axioms Logic.reference_verified
 #print axioms Logic.many_body
 #print axioms Logic.counted_loop
+#print axioms Logic.counted_loop_canonical
 #print axioms Logic.counted_main
 #print axioms Logic.LoopSyntax.check
 #print axioms Logic.LoopMainSyntax.check
 #print axioms Logic.many_spec
 #print axioms Logic.many_client
+#print axioms Logic.many_client_at
 #print axioms Logic.loop_spec
 #print axioms Logic.prefix_loop_spec
 #print axioms Logic.bumpMany_verified

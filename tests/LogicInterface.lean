@@ -37,3 +37,20 @@ example (n : Int) (fit : Fits n) (upper : n < 2147483647) :
   cpp_return
   guard_target = Fits (n+1)
   cpp_range
+
+-- A scalar-mode proof requires the caller's canonical cell. It must be
+-- possible to use that proof directly at the symbolic loop step.
+example (p : Program) (source : LoopSyntax p "bump_many" "bump")
+    (inc : ∀ n : Int, Fits n → n < 2147483647 →
+      cpp_ref p "bump" [n ↦ n+1] returns n+1) : ManySpec p := by
+  obtain ⟨d, code, fn, callee⟩ := source
+  intro n k fits nonneg bound finish
+  change CountEffect p (countedName "bump_many") n k (n+k)
+  rw [← fn]
+  cpp_loop (counted_loop_canonical code fits nonneg bound) invariant (fun r => n + k - r)
+  · guard_target = n + k - ↑k.toNat = n
+    omega
+  · omega
+  · intro r within
+    rw [callee, show n + k - (r : Int) = n + k - (↑(r+1) : Int) + 1 by omega]
+    exact inc (n + k - ↑(r+1)) (by cpp_range) (by cpp_range)

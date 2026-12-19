@@ -102,7 +102,10 @@ Ordinary theorem application also links a closed contract to its caller.
   `++x`, `x++`, `--x` and `x--`, use `cpp_store` and prove the new
   value fits. For `return ++x;` use `cpp_return` followed by `cpp_range`.
   [LogicInterface.lean](../tests/LogicInterface.lean) checks the latter
-  proof and its overflow obligation.
+  proof and its overflow obligation. For `return x++;` specify
+  `[n ↦ n+1] returns n`. Here `cpp_return` asks for `Fits (n+1)`, the
+  store equality and the result equality. The [postfix regression](../tests/logic_import.py)
+  checks all three and reads the new value again in the caller.
 * For a second local named `reserve`, issue `cpp_local reserve` when
   reaching that declaration. Use `cpp_use (spec ...) framing reserve`.
   Aliasing the referent fails the disjointness check. To frame a user

@@ -23,6 +23,9 @@ checkouts and builds without build products or downloaded build caches.
 The manifest covers the tutorial, public API, interpreter, frontend,
 importer and pins. The [relocation record](LogicProgress.md#fixture-relocation)
 explains the one translation digest updated after the final trial.
+The [campaign](Ephyra.md) preserves that snapshot and records the
+subsequent rule changes. Its opt-in clients use the same dependency
+traversal and axiom allowlist in a separate [audit](../fuzz/ProofAudit.lean).
 The three client directories are outside this snapshot. The
 [archived metered-bill manifest](LogicVersion-Tariff.sha256) identifies
 the earlier trial. Use the current manifest for the check above.

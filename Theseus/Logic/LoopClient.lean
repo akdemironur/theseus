@@ -23,15 +23,23 @@ theorem many_spec {p : Program} (source : LoopSyntax p "bump_many" "bump") (bump
       guard_target = n + k - (↑(r+1) : Int) < 2147483647
       cpp_range
 
-theorem many_client {p : Program} (source : LoopMainSyntax p "bump_many" 38 2) (loop : ManySpec p) :
-    VerifiedMain p (fun z => z = 42) (fun _ => False) := by
+/-- The count local is framed across the call. Its original value is
+added to the new referent, so the return needs a second range check. -/
+theorem many_client_at {p : Program} {n k : Int} (source : LoopMainSyntax p "bump_many" n k)
+    (domain : Fits n ∧ 0 ≤ k ∧ k ≤ 2147483647 ∧ Fits (n+k) ∧ Fits (n+2*k))
+    (loop : ManySpec p) :
+    VerifiedMain p (fun z => z = n + 2*k) (fun _ => False) := by
   obtain ⟨d, code, fn, initialX, count⟩ := source
-  cpp_apply (counted_main (z := 40) code)
+  cpp_apply (counted_main (z := n+k) code)
   · cpp_range
   · cpp_range
   · rw [fn, initialX, count]
-    cpp_apply (loop 38 2) <;> cpp_range
+    cpp_apply (loop n k) <;> cpp_range
   · cpp_range
   · omega
+
+theorem many_client {p : Program} (source : LoopMainSyntax p "bump_many" 38 2) (loop : ManySpec p) :
+    VerifiedMain p (fun z => z = 42) (fun _ => False) :=
+  many_client_at source (by cpp_range) loop
 
 end Theseus.Logic

@@ -61,3 +61,35 @@ example : VerifiedMain Trial.demo (· = 9) (fun _ => False) := by
 """
     subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True,
                    input="import Theseus.Logic\n" + dst.read_text() + "\n" + proof)
+
+    # A returned postfix increment has no lvalue-to-rvalue cast. The old
+    # value is the result, even when the caller also reads the new value.
+    src.write_text("""int f(int& x) { return x++; }
+int main() {
+  int x = 2;
+  int a = f(x);
+  return a + x;
+}
+""")
+    subprocess.run([*cmd, "--write"], check=True)
+    proof = """open Theseus Theseus.Logic
+
+theorem post_spec (n : Int) (lo : Fits n) (hi : n < 2147483647) :
+    cpp_ref Trial.demo "f" [n ↦ n+1] returns n := by
+  cpp_function
+  cpp_return
+  · guard_target = Fits (n+1)
+    fail_if_success (clear hi; cpp_range)
+    cpp_range
+  · rfl
+  · rfl
+
+set_option maxHeartbeats 2000000 in
+example : VerifiedMain Trial.demo (· = 5) (fun _ => False) := by
+  cpp_main
+  cpp_local x
+  cpp_use (post_spec 2 (by cpp_range) (by cpp_range))
+  cpp_finish
+"""
+    subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True,
+                   input="import Theseus.Logic\n" + dst.read_text() + "\n" + proof)

@@ -1,0 +1,26 @@
+-- Appended to the dependency traversal from tests/LogicDependencies.lean.
+-- The proof and its translation were elaborated before importing this audit.
+set_option maxHeartbeats 40000000
+run_cmd Lean.Elab.Command.liftCoreM do
+  let header := (← getEnv).header
+  for mod in header.moduleNames, data in header.moduleData do
+    if mod == `Client || mod == `GuardFamily then
+      audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
+  let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
+    `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
+    `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples, `Theseus.Logic.restore]
+  let exclusion := bounded ++ [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, ``adequacy]
+  let body := ``Campaign.implementation
+  let caller := ``Campaign.caller
+  let p := ``Campaign.program
+  audit "body" [body] (caller :: ``VerifiedMain :: exclusion) [p,``point]
+  audit "open client" [caller] (body :: `Campaign.increment :: `Theseus.Logic.Guard.attempt_verified
+    :: `Theseus.Logic.Guard.attempt_body :: exclusion) [p,``Triple.use,``VerifiedMain]
+  audit "closed" [``Campaign.verified] exclusion [p,caller,body,``Linked.close,``wp,``world]
+  audit "adequacy" [``Campaign.safe] bounded [``Campaign.verified,``adequacy]
+  let independent := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
+  audit "fixed witness" [``Campaign.witness] independent [p,``initial_sound,``Theseus.run]
+  if header.moduleNames.contains `GuardFamily then
+    audit "alternate witness" [`Campaign.witness2] independent [p,``successors_sound,``Theseus.run]
+    audit "resumption" [`Campaign.observed] bounded
+      [p,`Theseus.Logic.guardCut,`Theseus.Logic.restore_exactly_once,``RollbackTrace.observe]

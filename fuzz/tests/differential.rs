@@ -11,19 +11,9 @@ use std::thread;
 mod comparison;
 use comparison::Evidence;
 
-fn clang() -> String {
-    env::var("CLANGXX").unwrap_or_else(|_| {
-        std::iter::once("clang++".to_owned())
-            .chain((14..=30).rev().map(|v| format!("clang++-{v}")))
-            .find(|exe| {
-                Command::new(exe)
-                    .arg("--version")
-                    .output()
-                    .is_ok_and(|o| o.status.success())
-            })
-            .expect("set CLANGXX to a working clang++")
-    })
-}
+#[path = "../native.rs"]
+mod drivers;
+use drivers::{clang, invoke, native, native_exit, timed};
 
 struct Runner {
     lean: PathBuf,
@@ -34,52 +24,6 @@ struct Runner {
     node_cutoffs: Cell<usize>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
-}
-
-fn timed(exe: impl AsRef<Path>) -> Command {
-    let mut c = Command::new("timeout");
-    c.args(["--verbose", "-k", "2s", "20s"]).arg(exe.as_ref());
-    c
-}
-
-fn invoke(command: &mut Command) -> Output {
-    command
-        .output()
-        .unwrap_or_else(|e| panic!("{command:?}: {e}"))
-}
-
-fn native(
-    compiler: &str,
-    opt: &str,
-    extra: &[&str],
-    source: &Path,
-    binary: PathBuf,
-) -> Result<u8, String> {
-    let build = invoke(
-        timed(compiler)
-            .args(["-std=c++20", opt])
-            .args(extra)
-            .arg(source)
-            .arg("-o")
-            .arg(&binary),
-    );
-    if !build.status.success() {
-        return Err(format!(
-            "compile {} {}",
-            build.status,
-            String::from_utf8_lossy(&build.stderr)
-        ));
-    }
-    native_exit(binary)
-}
-
-fn native_exit(binary: PathBuf) -> Result<u8, String> {
-    let run = invoke(&mut timed(binary));
-    // A normal return of 124 is legal. GNU timeout --verbose writes to stderr on expiry.
-    if !run.stderr.is_empty() || !run.stdout.is_empty() || run.status.code().is_none() {
-        return Err(format!("run {run:?}"));
-    }
-    u8::try_from(run.status.code().unwrap()).map_err(|_| format!("invalid exit status {run:?}"))
 }
 
 // These families have only normal outcomes. A cutoff cannot certify equality,

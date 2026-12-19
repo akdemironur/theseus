@@ -32,6 +32,7 @@ macro "cpp_store" : tactic =>
 macro "cpp_return" : tactic =>
   `(tactic| first
     | apply Body.retInc rfl
+    | apply Body.retPostInc rfl
     | (apply Body.ret; focus cpp_read))
 
 macro "cpp_if " h:ident : tactic =>

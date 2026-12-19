@@ -1,45 +1,38 @@
 # Feature and proof coverage
 
-Recorded on 2026-12-18 for C++20 on x86-64 Linux, with Lean 4.37.1, GCC 15.2.0,
-Clang 22.1.2 and Ephyra 0.0.1. Reproduce from a fresh checkout with
-`EPHYRA_SEED=20261218 scripts/check.sh --fuzz`. See
-[the proof boundary](DESIGN.md) and [the disagreement log](DISAGREEMENTS.md).
-Check these measurements against a saved run with
-[`python3 fuzz/coverage.py --check LOG`](fuzz/README.md#trace-coverage).
+## Current measurements
 
-## What ran
+Measured on 2026-12-19 for C++20 on x86-64 Linux with Lean 4.37.1, GCC 15.2.0,
+Clang 22.1.2 and Ephyra 0.0.1. Reproduce the serial comparison and the
+deterministic inventory together from the repository root.
+
+```sh
+log=$(mktemp)
+EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
+  scripts/check.sh --fuzz >"$log" 2>&1 && python3 fuzz/coverage.py --check "$log"
+```
 
 | Check | Result |
 | --- | --- |
-| Native build and Lean kernel checks | Build passed. All 829 audited results use only standard Lean axioms or none. |
-| Checked nested lifetimes | 19 [deterministic guards](tests/lifetime.lean), an application of `check_normal` and four [kernel-checked history examples](Theseus/LifetimeExamples.lean). |
-| Frontend | 587 checks passed, including 177 located rejections. |
-| Storage and numeric properties | 354 memory guards and 110 floating-point guards passed. |
-| Message passing | 15 guards, 14 proof examples and 18 audited theorems passed. The theorems are included in the audit total. |
-| CLI | 67 single-file examples, a two-unit module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes passed. |
-| Bounded exploration | 75 Lean guards, 175 CLI checks, 1,271 differential exact sets and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases passed. The 10 incomplete node searches are counted separately. All nine non-fixed rules have executable alternatives. |
-| Differential suite | 2,656 generated draws across 58 properties plus 93 fixed cases. Each of 2,749 defined cases ran on GCC and Clang at both `-O0` and `-O2`, for 10,996 native executions. GCC used the D20 workaround for 64 optimized runs. |
-| Diagnostics | 204 UB and 13 termination checks ran only in Lean. Fourteen ill-formed programs were checked by the frontend and both native compilers without executing them. |
-| Generator validation | 45 macro checks at 10,000 draws each. 43 regular tests cover all 45 generators at 4,096 generation and 4,096 shrink checks each. Some finite domains have repeated draws. |
-| Replays | Saved examples and seeded cases for D7, D10, D11, D13, D14, D16, D23 and D32 pass. [Commands](fuzz/README.md#seeding-and-replay) use seed 20261218 and zero-based indices. |
-| Strict compiler reproducers | Three GCC prefix-increment checks reproduced D1. One Clang module check reproduced D15. The unmodified GCC lifetime campaign and its fixed reproducer exposed D20. D21 retains its local campaign and fixed counter and adds two exact event tests and a braced fixed-bound allocation. Two strict pairs reproduced Clang temporary cleanup disagreements D26 and D28. The syntax-only check reproduced D35 on both compilers. D39 and D40 reproduced different cleanup orders and missing cleanup. D41 and D42 reproduced opposite results for explicit and conditional prvalues. D44 and D45 reproduced GCC array lifetime disagreements. The parenthesized D28 control and D46–D48 reproduced cleanup, default construction and nested lifetime differences. Two short bounds, an explicit constructor, a missing row effect and duplicate destruction reproduced D50–D52 and the dynamic D21 control. D54 reproduced differing rollback order and a missing temporary destructor. Three D65 cases reproduced the local, member and replacement cleanup disagreement. All thirty-five checks are separate. |
+| Lean | 1,313 audited results and nine proof scripts. The allowlist is unchanged. |
+| Frontend | 587 checks passed, including 177 rejections. |
+| Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
+| CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
+| Exploration | 175 CLI checks, 1,271 differential exact sets and 10 incomplete node searches. |
+| Serial differential | 2,656 generated draws across 58 properties plus 93 fixed cases. The 2,749 defined cases yielded 10,996 native executions. |
+| Model diagnostics | 204 UB and 13 termination checks. |
+| Rust suite | 145 passing tests and 80 ignored in the final invocation. |
+| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,014,998 transitions. |
 
-The default Rust run reports 145 passing tests and 80 ignored. The script
-runs 45 ignored generator checks separately. The [strict checks](README.md)
-retain the language-required answers. The float comparisons add
-`-ffp-contract=off`. The publication property uses `-pthread`. The
-`recursive_zero_initialization` property adds `-fno-lifetime-dse` only
-to GCC at `-O2`. The original seed replays successfully with this flag.
-For module
-flags and compilation order see [the harness](fuzz/README.md#module-builds).
-
-These are counts of draws or cases. Repeated sources can occur. Each
-implementation is checked against the expected value or allowed set.
-No result depends on a compiler majority.
-
-Recorded counts exclude previously saved local Ephyra regressions. To
-measure a fresh campaign while keeping your saved inputs, set
-`EPHYRA_REGRESSIONS_DIR` to a new, empty directory for the command above.
+The [local initialization follow-up](docs/LocalInit.md) resolved all ten
+node cutoffs with kernel-checked proofs. These totals retain the actual
+bounded search results. The separate generated proof campaign contributes
+no cases to these totals.
+The [checker](fuzz/coverage.py) reads this section and the measured rule
+table. It uses the last Rust run for both the draws and the traces. A
+differential-only log checks the proof inventory against the source.
+A full log also checks the reported audit count and the CLI results. See
+[the proof boundary](DESIGN.md) and [the disagreement log](DISAGREEMENTS.md).
 
 ## Supported slices
 
@@ -142,7 +135,7 @@ complete UB detection.
 
 ## Measured Step rules
 
-The default passing harness run exercised **136 of 139 fixed-policy rules**
+The passing 2026-12-19 serial run exercised **136 of 139 fixed-policy rules**
 in **1,014,998 transitions**. The `finishClass` guard ran 77 times.
 Escaping cleanup exceptions end in their originating rule, so counting
 `terminate` steps alone would miss some termination outcomes. The `arrayMissing` guard covers a malformed

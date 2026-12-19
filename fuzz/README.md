@@ -54,6 +54,66 @@ cp .lake/build/bin/theseus "$bin/theseus"
 THESEUS="$bin/theseus" EPHYRA_TESTS=96 EPHYRA_SEED=8731209 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- scalars assignments objects pointers --test-threads=4 --nocapture
 ```
 
+## Manual proof campaign
+
+The [one-off measurements](../docs/Ephyra.md) use a separate Ephyra
+[example](examples/proofs.rs). Neither `scripts/check.sh` nor its
+`--fuzz` option launches it. Use the same pinned dependencies and drivers
+as above. Run from the repository root.
+
+```sh
+lake build
+python3 fuzz/proof_campaign.py --check
+EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
+EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
+EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py --boundaries
+EPHYRA_REPLAY=8731209:5 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py reference
+```
+
+Select `reference`, `branch`, `framed`, `loop` or `guard`, or omit the
+property for all five. Draw counts are per property. The first case of
+each property gets its paired controls. `--check` runs generator and
+shrinker checks plus source diversity, boundary, ID and replay checks.
+`--boundaries` adds fixed cases. The default is serial. Each additional
+worker with `--jobs` can use several GiB, especially on framed calls.
+
+The driver prints its private temporary directory first. It pins a copy
+of the CLI and starts with empty regression storage. `inputs.json` records
+the entire denominator before elaboration. Each subdirectory contains
+`case.cpp`, `Program.lean`, the proof, audit, diagnostics and a manifest.
+`results.json` records fixed and complete outcomes, the four native
+samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
+Check the exit status before reporting. The generated files and logs stay
+outside the checkout. These runs can be repeated without saved Ephyra state.
+
+To compare the pre-repair interface with the current version, build a
+separate baseline from the identified revision. The following reuses
+the pinned Lake package checkouts.
+
+```sh
+old=$(mktemp -d)
+git archive 2a97447 | tar -x -C "$old"
+mkdir -p "$old/.lake"
+cp -a .lake/packages "$old/.lake/"
+(cd "$old" && lake build)
+for seed in 20261218 8731209; do
+  EPHYRA_SEED=$seed EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py --before "$old"
+done
+for family in reference framed; do
+  EPHYRA_TESTS=0 EPHYRA_REPLAY=8731209:5 python3 fuzz/proof_campaign.py "$family" --before "$old" --shrink
+done
+EPHYRA_TESTS=0 EPHYRA_REPLAY=20261218:0 python3 fuzz/proof_campaign.py loop --before "$old" --shrink
+```
+
+`--before` applies the old public rules to exactly the same imported
+program. Both sides use the same independent prediction. Only the two
+documented proof diagnostics qualify for `--shrink`. Each Ephyra candidate
+retains the statement form, threshold position and iteration class as
+applicable. The driver regenerates and checks the full case including the
+repaired partner. A different diagnostic, missing tool, cutoff or failing
+partner stops the reduction. Inspect `minimum.json` and the linked case
+directories for the original and reduced clients.
+
 ## Interpreting a mismatch
 
 The harness checks independently calculated expectations for defined
@@ -312,6 +372,10 @@ and just the expected witness. Any other interruption, missing witness or
 additional outcome fails the check. The harness reports node cutoffs
 separately. They establish no completeness claim. All other shapes
 require a complete search.
+
+The [one-off follow-up](../docs/LocalInit.md) gives the ten inputs at
+seed 20261218, reductions and complete sets. The [manual example](examples/local_init.rs)
+checks one tuple with Lean independently of the bounded Rust comparison.
 
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact first_writes local_initialization local_init_diagnostics exact_outcome_reports --test-threads=1 --nocapture

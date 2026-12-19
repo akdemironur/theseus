@@ -221,6 +221,10 @@ Theseus.Logic.Source.Body.retInc {id : String} {n : Int} {p : Program} {i j cast
   Logic.Source.Body p id n [Stmt.ret (some (Expr.cast cast "LValueToRValue" (Expr.unary i "++" false (Expr.var j id))))]
     (n + 1) (n + 1)
 
+Theseus.Logic.Source.Body.retPostInc {id : String} {n z r : Int} {p : Program} {i j : Info} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) (store : n + 1 = z) (result : n = r) :
+  Logic.Source.Body p id n [Stmt.ret (some (Expr.unary i "++" true (Expr.var j id)))] z r
+
 Theseus.Logic.Source.Main.call {p : Program} {id name x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
   {n z r answer : Int} {ss : List Stmt} {b : Block} (spec : Logic.RefSpec p name n z r)
   (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
@@ -304,6 +308,11 @@ Theseus.Logic.counted_loop {p : Program} {d : Logic.ManyProof.Source} {n count z
   (finish : I 0 = z) (step : ∀ (r : Nat), ↑(r + 1) ≤ count → Logic.RefEffect p d.callee (I (r + 1)) (I r)) :
   Logic.CountEffect p d.fn n count z
 
+Theseus.Logic.counted_loop_canonical {p : Program} {d : Logic.ManyProof.Source} {n count z : Int} (defn : d.Matches p)
+  (fits : Logic.Fits n) (nonneg : 0 ≤ count) (bound : count ≤ 2147483647) (I : Nat → Int) (start : I count.toNat = n)
+  (finish : I 0 = z) (step : ∀ (r : Nat), ↑(r + 1) ≤ count → Logic.CanonicalRefEffect p d.callee (I (r + 1)) (I r)) :
+  Logic.CountEffect p d.fn n count z
+
 Theseus.Logic.counted_main {p : Program} {d : Logic.IntClients.MainSource} {z : Int} {Q : Int → Prop}
   (defn : d.Matches p) (nfit : Logic.Fits d.n) (kfit : Logic.Fits d.k) (effect : Logic.CountEffect p d.fn d.n d.k z)
   (fits : Logic.Fits (z + d.k)) (ret : Q (z + d.k)) : Logic.VerifiedMain p Q fun x => False
@@ -322,6 +331,10 @@ Theseus.Logic.many_spec {p : Program} (source : Logic.LoopSyntax p "bump_many" "
 
 Theseus.Logic.many_client {p : Program} (source : Logic.LoopMainSyntax p "bump_many" 38 2) (loop : Logic.ManySpec p) :
   Logic.VerifiedMain p (fun z => z = 42) fun x => False
+
+Theseus.Logic.many_client_at {p : Program} {n k : Int} (source : Logic.LoopMainSyntax p "bump_many" n k)
+  (domain : Logic.Fits n ∧ 0 ≤ k ∧ k ≤ 2147483647 ∧ Logic.Fits (n + k) ∧ Logic.Fits (n + 2 * k))
+  (loop : Logic.ManySpec p) : Logic.VerifiedMain p (fun z => z = n + 2 * k) fun x => False
 
 Theseus.Logic.loop_spec : Logic.ManySpec Logic.bumpMany
 

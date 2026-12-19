@@ -1,0 +1,99 @@
+//! Manual input stream for proof_campaign.py. Keep it out of the serial tests.
+#[path = "../native.rs"]
+mod drivers;
+use ephyra::{BoxGen, Config, Gen, GenExt, check, check_generator, check_shrinker, gens};
+use std::{env, path::Path};
+
+// (statement shape, initial value or threshold, increment or count).
+type Case = (u8, u8, u8);
+
+fn inputs(family: &str) -> BoxGen<Case> {
+    match family {
+        "reference" | "branch" | "framed" => {
+            BoxGen::new((gens::int(0..=3), gens::int(2..=20), gens::int(1..=7)))
+        }
+        "loop" => BoxGen::new((gens::int(0..=1), gens::int(0..=249), gens::int(0..=3))),
+        "guard" => BoxGen::new((
+            gens::int(0..=0),
+            gens::int(1..=126).filter("omit fixture", |&n| n != 40),
+            gens::int(0..=0),
+        )),
+        _ => panic!("unknown proof property {family}"),
+    }
+}
+
+fn domain(family: &str, &(s, n, k): &Case) -> bool {
+    match family {
+        "loop" => s < 2 && n <= 249 && k <= 3 && n.checked_add(2 * k).is_some(),
+        "guard" => s == 0 && (1..=126).contains(&n) && n != 40 && k == 0,
+        _ => s < 4 && (2..=20).contains(&n) && (1..=7).contains(&k),
+    }
+}
+
+fn emit((s, n, k): Case) {
+    println!("{s} {n} {k}");
+}
+
+fn main() {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    let family = &args[1];
+    if args[0] == "native" {
+        let gcc = env::var("CXX").unwrap_or_else(|_| "g++".into());
+        let tmp = tempfile::tempdir().unwrap();
+        for compiler in [gcc, drivers::clang()] {
+            for opt in ["-O0", "-O2"] {
+                let value = drivers::native(
+                    &compiler,
+                    opt,
+                    &[],
+                    Path::new(family),
+                    tmp.path().join("sample"),
+                )
+                .unwrap_or_else(|e| panic!("{compiler} {opt}: {e}"));
+                println!("{value}");
+            }
+        }
+        return;
+    }
+    let cfg = Config::default()
+        .name(family)
+        .seed(20261218)
+        .no_regressions();
+    let valid = |c: &Case| domain(family, c);
+    match args[0].as_str() {
+        "check" => {
+            let cfg = cfg.tests(4096);
+            check_generator(&cfg, inputs(family), valid).assert_passed();
+            check_shrinker(&cfg, inputs(family), valid, |&(s, n, k)| {
+                u64::from(s) + u64::from(n) + u64::from(k)
+            })
+            .assert_passed();
+        }
+        "draw" => {
+            let report = check(&cfg.tests(6), inputs(family), |c| {
+                assert!(valid(&c));
+                emit(c);
+            });
+            report.assert_passed();
+        }
+        "shrink" => {
+            let p = |i: usize| args[i].parse::<u8>().unwrap();
+            let original = (p(2), p(3), p(4));
+            assert!(valid(&original));
+            for c in inputs(family).shrink_candidates(&original) {
+                assert!(valid(&c));
+                // Keep the operation, observed branch and loop coverage class.
+                if c.0 == original.0
+                    && match family.as_str() {
+                        "branch" => c.2 % 3 == original.2 % 3,
+                        "loop" => c.2.min(2) == original.2.min(2),
+                        _ => true,
+                    }
+                {
+                    emit(c);
+                }
+            }
+        }
+        _ => panic!("use draw, check, shrink or native"),
+    }
+}

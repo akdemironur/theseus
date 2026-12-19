@@ -20,9 +20,7 @@ def rules():
     return {name: "mode = .all" in signature for name, signature in constructors}
 
 
-def campaign_metrics(log, finished):
-    """Use only the final Rust run. The generator checks also report Ephyra draws."""
-    run = re.split(r"^running \d+ tests?$", log, flags=re.MULTILINE)[-1]
+def campaign_metrics(run, finished):
     trailer = run.rsplit("Lean rule hits ", 1)[-1]
     result = re.search(
         r"^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored;", trailer, re.MULTILINE
@@ -51,21 +49,33 @@ def campaign_metrics(log, finished):
     ]
 
 
-def verify_record(log, table, covered, total, counts):
+def section(record, heading):
+    """Select one current section without including earlier campaigns."""
+    pieces = re.split(r"^## " + re.escape(heading) + r"$", record, flags=re.MULTILINE)
+    if len(pieces) != 2:
+        sys.exit(f"Expected one {heading!r} section in COVERAGE.md")
+    return re.split(r"^## ", pieces[1], maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def verify_record(log, run, table, covered, total, counts):
     """Compare a clean serial campaign with the checked-in measurements."""
     record = (ROOT / "COVERAGE.md").read_text()
-    summary, separator, published = record.partition("Rule | Hits\n")
+    summary = section(record, "Current measurements")
+    _, separator, published = section(record, "Measured Step rules").partition("Rule | Hits\n")
     if not separator or published.strip() != table.strip():
         sys.exit("Rule table differs from COVERAGE.md. Run without --check to inspect the counts")
-    # An earlier milestone can legitimately cite different counts.
-    summary = summary.partition("## Supported slices")[0] + "\n" + summary.partition("## Measured Step rules")[2]
     audits = (ROOT / "tests" / "Audit.lean").read_text()
     theorems = set(re.findall(r"^#print axioms (\S+)", audits, re.MULTILINE))
+    # A Cargo-only log has no proof audit. For full logs catch a stale
+    # invocation even if the source tree and published inventory agree.
+    for count in re.findall(r"^Audited (\d+) declarations\b", log, re.MULTILINE):
+        if int(count) != len(theorems):
+            sys.exit(f"Log audited {count} declarations but tests/Audit.lean lists {len(theorems)}")
     metrics = [
         f"{covered} of {total} fixed-policy rules",
         f"{counts.total():,} transitions",
         f"{len(theorems):,} audited results",
-        *campaign_metrics(log, counts["finish"]),
+        *campaign_metrics(run, counts["finish"]),
     ]
     for suite, label in (("memory", "memory"), ("float", "floating-point"), ("Choices", "Lean")):
         source = (ROOT / "tests" / f"{suite}.lean").read_text()
@@ -92,8 +102,11 @@ def verify_record(log, table, covered, total, counts):
 def summarize(log, check=False):
     if "test result: FAILED" in log:
         sys.exit("Fix or isolate failing properties before measuring coverage")
+    # Select the same final Rust run for both draws and rule counts. An
+    # earlier run must never supply missing hits in the measured trace.
+    run = re.split(r"^running \d+ tests?$", log, flags=re.MULTILINE)[-1]
     counts = Counter()
-    for line in log.splitlines():
+    for line in run.splitlines():
         if "Lean rule hits " in line:
             counts.update(json.loads(line.split("Lean rule hits ", 1)[1]))
     if not counts:
@@ -107,7 +120,7 @@ def summarize(log, check=False):
     covered = len(fixed & counts.keys())
     table = "--- | ---:\n" + "\n".join(f"{name} | {counts[name]}" for name in sorted(constructors))
     if check:
-        verify_record(log, table, covered, len(fixed), counts)
+        verify_record(log, run, table, covered, len(fixed), counts)
         return
     print(f"Fixed policy {covered}/{len(fixed)} rules, {counts.total()} steps")
     print("Uncovered fixed rules", sorted(fixed - counts.keys()))

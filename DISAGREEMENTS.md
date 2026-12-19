@@ -104,6 +104,8 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential gcc_pr78
 
 ## D2 · Two allowed argument orders
 
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
+
 ```cpp
 int f(int a, int b) { return a * 10 + b; }
 int main() { int i = 0; return f(i++, i++); }
@@ -121,7 +123,76 @@ open semantic question for this example.
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential argument_order -- --exact --nocapture
 ```
 
+### Recurrence with a scope guard, 2026-12-19
+
+On the profile and tool versions above, base `2a97447`, the proof
+campaign's [guard renderer](fuzz/proof_guard.py) varies only the saved
+integer in [this complete source](tests/fixtures/logic/restore.cpp).
+Set `int x = 120;` for the first draw below or `int x = 1;` for the
+minimum in the reviewed domain. The shorter program at the top of D2
+isolates the same choice without cleanup (`pair` in the Rust property).
+
+```sh
+EPHYRA_REPLAY=8731209:0 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py guard
+EPHYRA_REPLAY=20261218:245 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py guard
+EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 EPHYRA_REGRESSIONS_DIR=$(mktemp -d) \
+  cargo test --locked --manifest-path fuzz/Cargo.toml --test differential -- --exact argument_order --nocapture
+```
+
+| Input | Original oracle | Fixed | Complete `--all` | GCC O0 / O2 | Clang O0 / O2 |
+|---|---|---:|---|---|---|
+| guard 120 | {239, 243} | 239 | {239, 243} | 243 / 243 | 239 / 239 |
+| guard 1 | {1, 5} | 1 | {1, 5} | 5 / 5 | 1 / 1 |
+| pair 0 | {1, 10} | 1 | {1, 10} | 10 / 10 | 1 / 1 |
+
+1. The two postfix operations return the pre-increment values and
+   increment a live modifiable `int` ([expr.post.incr/1](https://timsong-cpp.github.io/cppwp/n4861/expr.post.incr#1)). Each argument
+   initializes its own parameter ([expr.call/7–8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#7)). The two initializations
+   cannot overlap, and all argument effects precede the body
+   ([intro.execution/8](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#8) and [11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#11)). Binding the other parameter to `x` neither
+   reads nor changes `i` ([dcl.init.ref/5.1.1](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#5.1.1)). The six permutations give
+   just `(a,b) = (0,1)` or `(1,0)`, with `i = 2`. Hence the reduced pair
+   returns 1 or 10. There is no unsequenced conflict.
+2. For initial `x = n`, construction binds the slot to `x` and copies its
+   value into the saved member ([class.base.init/13.3](https://timsong-cpp.github.io/cppwp/n4861/class.base.init#13.3), [conv.lval/3](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3)).
+   The assignment through the reference stores `n+1` and the call returns
+   that integer into `y` ([expr.ass/1–2](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1), [stmt.return/2](https://timsong-cpp.github.io/cppwp/n4861/stmt.return#2)).
+3. In the first order the true arm throws the copied integer. Unwinding
+   destroys the one constructed guard before the matching handler takes
+   the integer by value ([except.throw/3](https://timsong-cpp.github.io/cppwp/n4861/except.throw#3), [except.ctor/1–2](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#1),
+   [except.handle/3](https://timsong-cpp.github.io/cppwp/n4861/except.handle#3) and [15](https://timsong-cpp.github.io/cppwp/n4861/except.handle#15)). In the other order the result is copied before
+   local destruction ([stmt.return/3](https://timsong-cpp.github.io/cppwp/n4861/stmt.return#3), [stmt.jump/2](https://timsong-cpp.github.io/cppwp/n4861/stmt.jump#2)). Either way the
+   non-throwing destructor writes `n` through the still-live slot exactly
+   once. The caller reads the restored cell. It computes `n+(n+1)-2`
+   after a catch or `n+(n+1)+2` after return ([expr.add/3](https://timsong-cpp.github.io/cppwp/n4861/expr.add#3)).
+   With 1 ≤ n ≤ 126 all intermediate values fit signed int and both
+   results fit a byte. The parameter lifetime choice in [expr.call/7](https://timsong-cpp.github.io/cppwp/n4861/expr.call#7)
+   cannot affect trivial integer destruction or the lifetime of `x`.
+
+[CWG 2599](https://cplusplus.github.io/CWG/issues/2599.html) (C++23,
+accepted as a DR in November 2022) clarifies that evaluating initializer
+subexpressions is part of initialization. Here even the direct N4861
+wording includes the value and side effect of each scalar increment.
+[CWG 1885](https://cplusplus.github.io/CWG/issues/1885.html) (CD4,
+DR in 2014) is already reflected in the return sequencing above.
+[CWG 2466](https://cplusplus.github.io/CWG/issues/2466.html) (CD6,
+DR in 2021) clarifies non-interleaving of function executions and
+coroutine segments. No coroutine or intervening invocation is needed to
+order these arguments. No later language feature is assumed.
+
+**Permitted difference.** The checked import retains distinct postfix
+prvalues, the reference binding, value loads and the destructor exception
+specification. The [transition proof](fuzz/GuardCut.lean) splits each
+completed walk at resumption with the restored load, retired slots and
+the corresponding return or exception. The [clients](fuzz/proof_guard.py)
+also witness both outcomes and refute a singleton. All observations are
+in the derived set. The model and oracle retain both choices, unchanged
+by the proof-mode repairs. There is no outstanding interpretation for
+these cases.
+
 ## D3 · Comparing a one-past pointer with another object's address
+
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 ```cpp
 int main() { int x = 0; int y = 0; return &x + 1 == &y; }
@@ -349,6 +420,8 @@ EPHYRA_REPLAY=20261218:1 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 ```
 
 ## D12 · A reader can miss the release store
+
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 The minimal [message-passing example](examples/publication.cpp) uses two
 ordinary integers initialized to zero and one atomic flag initialized to
@@ -1240,6 +1313,8 @@ of unwinding. This was a storage-lifetime defect in Theseus.
 
 ## D34 · A whole-array view hid a permitted equality
 
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
+
 This hand-written reduction on `5c4e9d9` needed no random seed.
 The fixed command returned 0. The new `--all` command also listed only
 0 and reported the search complete.
@@ -1345,6 +1420,8 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 ```
 
 ## D37 · The load between two function bodies
+
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 The [pointer example](examples/argument_conversion.cpp) failed the fixed
 case of `converted_call_orders` on `12ecea6` before the first random draw.
@@ -2132,6 +2209,8 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 ## D62 · Two permitted orders of replacement arguments
 
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
+
 In [the constructor example](examples/class_order.cpp), the first two
 placements establish `x.n = 4` and `y.n = 2` whichever parameter is
 initialized first. Each subsequent placement reads the other member.
@@ -2308,6 +2387,8 @@ termination case is checked in Lean only.
 
 ## D67 · Argument order through a deep member
 
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
+
 The [example](examples/tree_order.cpp) saves an integer reference into
 one tree and a pointer into the other. Independent replacements must
 first give 42. A second pair of replacements adds one to the value read
@@ -2362,6 +2443,8 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 ```
 
 ## D68 · An unwrapped glvalue was read too early
+
+See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 From the evaluation-order review, fixed reproducer, no random seed.
 At `07a4ddb`, `theseus --all examples/order_load.cpp` reported complete
@@ -2433,3 +2516,150 @@ word equality. The old generator survives only as an archived D21 replay.
 ```sh
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exact_lifetime_histories exact_local_rollback_model --nocapture --test-threads=1
 ```
+
+## Permitted choices revisited on 2026-12-19
+
+These are recurrences in the serial differential suite at `2a9744728ddbc15887438aa5a66811c036965116`.
+Use the x86-64 Linux LP64 target and versions above, with `-std=c++20` throughout.
+Publication also uses `-pthread`. Native pairs are `-O0 / -O2`.
+Each row shows the campaign oracle and the **complete** Theseus `--all`
+set, which coincided at 500,000 nodes and fuel 2,000. The fixed choice
+and each individual native result lie in that set. The baseline passed
+145 tests with 80 ignored. These rows group equivalent draws by rule.
+The linked generators and earlier reductions preserve the sources.
+For publication the table records the baseline. A new thread schedule
+can change any one of its four native observations.
+
+| D | Property and zero-based iteration | Oracle and complete set | Fixed | GCC | Clang |
+| --- | --- | --- | ---: | --- | --- |
+| D3 | [combinations](fuzz/tests/differential/programs.rs) 5, equality | {0,1} | 0 | 1 / 0 | 0 / 0 |
+| D3 | combinations 2, inequality | {0,1} | 1 | 0 / 1 | 1 / 1 |
+| D34 | [whole_array_comparisons](fuzz/tests/differential/whole.rs) 1, equality | {0,1} | 0 | 1 / 0 | 0 / 0 |
+| D34 | whole_array_comparisons 58, inequality | {0,1} | 1 | 0 / 1 | 1 / 1 |
+| D34 | whole_array_comparisons 16, first row | {0,1} | 0 | 0 / 0 | 1 / 0 |
+| D12 | [publication](fuzz/tests/differential/library.rs) 7 | {0,192} | 192 | 192 / 0 | 0 / 192 |
+| D62 | [class_argument_orders](fuzz/tests/differential.rs) 0, input 27 | {45,54} | 45 | 54 / 54 | 45 / 45 |
+| D67 | [tree control](fuzz/tests/differential/tree_order.rs) 1, fixed before that draw | {34,65} | 34 | 65 / 65 | 34 / 34 |
+| D2, D37 | [converted_call_orders](fuzz/tests/differential/converted_calls.rs) 3, pointer | {40,53} | 40 | 53 / 53 | 40 / 40 |
+| D2, D37 | converted_call_orders 26, const reference | {97,123} | 97 | 123 / 123 | 97 / 97 |
+| D2, D37 | converted_call_orders 50, unsigned | {75,101} | 75 | 101 / 101 | 75 / 75 |
+| D2, D37 | converted_call_orders 14, throw by value | {87,120} | 120 | 87 / 87 | 120 / 120 |
+| D2, D37 | converted_call_orders 34, throw after reference load | {70,103} | 103 | 70 / 70 | 103 / 103 |
+| D68 | [evaluation_orders](fuzz/tests/differential/evaluation_order.rs) 15, inner sum | {23,32,41} | 23 | 41 / 41 | 23 / 23 |
+| D68 | evaluation_orders 43, inner comma | {36,37,38} | 36 | 38 / 38 | 36 / 36 |
+
+Replay from the repository root after `lake build`. Replaying checks
+membership and set equality. The native scheduling choices can vary,
+particularly for D12. The D67 control has no random iteration.
+
+```sh
+export THESEUS="$PWD/.lake/build/bin/theseus"
+export EPHYRA_REGRESSIONS_DIR="$(mktemp -d)"
+replay_choice() {
+  EPHYRA_REPLAY=20261218:"$2" EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact "$1" --test-threads=1 --nocapture
+}
+for i in 5 2; do replay_choice combinations "$i"; done
+for i in 1 58 16; do replay_choice whole_array_comparisons "$i"; done
+replay_choice publication 7
+replay_choice class_argument_orders 0
+for i in 3 26 50 14 34; do replay_choice converted_call_orders "$i"; done
+for i in 15 43; do replay_choice evaluation_orders "$i"; done
+```
+
+**D3 and D34.** For `&x + 1 == &y` the scalar locals are 4 and 7.
+For the inequality they are 12 and 8. The array cases take a pointer
+through a reference to a complete `int[2]` or `int[4]` and compare its
+successor with the other complete array's address. In 16, `&b + 1 == a`
+uses `int b[4]` and `int a[3][4]`. The first row starts at the matrix's
+address under N4861 [[conv.array]/1](https://timsong-cpp.github.io/cppwp/n4861/conv.array#1)
+and [[basic.compound]/4](https://timsong-cpp.github.io/cppwp/n4861/basic.compound#4).
+Each addition forms a one-past pointer to a singleton whole object
+under [[basic.compound]/3](https://timsong-cpp.github.io/cppwp/n4861/basic.compound#3)
+and [[expr.add]/4.2](https://timsong-cpp.github.io/cppwp/n4861/expr.add#4.2).
+No element is read. The addresses span different complete objects, so
+[[expr.eq]/3.1](https://timsong-cpp.github.io/cppwp/n4861/expr.eq#3.1)
+allows both truth values. [CWG 1652](https://cplusplus.github.io/CWG/issues/1652.html)
+(CD4, DR in 2015) is already reflected here. [CWG 2302](https://cplusplus.github.io/CWG/issues/2302.html)
+(NAD) concerns siblings in one object. [CWG 2786](https://cplusplus.github.io/CWG/issues/2786.html)
+remains open about subobject boundaries. The first-row case uses the
+address represented at the *start* of the matrix and a pointer past a
+separate complete array. It needs no proposed change to the end boundary.
+
+**D12.** Substitute 192 in the [publication reduction](examples/publication.cpp).
+Assume successful thread creation and joins. Initializations precede thread
+entry under [[thread.thread.constr]/7](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.constr#7).
+The only flag writes are initialization to zero and a release store of one.
+Neither thread must finish before the other begins. The acquire can see
+either write under [[intro.races]/14](https://timsong-cpp.github.io/cppwp/n4861/intro.races#14).
+Zero skips the payload. One synchronizes with the release under
+[[atomics.order]/2](https://timsong-cpp.github.io/cppwp/n4861/atomics.order#2),
+making 192 visible. Both joins precede the result read under
+[[thread.thread.member]/4](https://timsong-cpp.github.io/cppwp/n4861/thread.thread.member#4).
+Neither path races under [[intro.races]/13](https://timsong-cpp.github.io/cppwp/n4861/intro.races#13)
+and [[intro.races]/21](https://timsong-cpp.github.io/cppwp/n4861/intro.races#21).
+[CWG 1466](https://cplusplus.github.io/CWG/issues/1466.html) (C++14, DR)
+removed redundant visible-sequence wording before C++20. Coherence
+allows both reads here.
+
+**D62, D67 and D37.** Under [[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8)
+and [[intro.execution]/8](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#8)
+either whole parameter initialization can precede the other.
+[CWG 2599](https://cplusplus.github.io/CWG/issues/2599.html) (C++23,
+accepted as a DR in November 2022) clarifies the scope of initialization.
+We apply it to C++20 to include the nested argument evaluations. Hence
+the two arguments cannot interleave. Braced constructor controls use
+[[dcl.init.list]/4](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.list#4).
+[CWG 2284](https://cplusplus.github.io/CWG/issues/2284.html) is open
+about a braced argument relative to a postfix expression. These calls
+have no such side-effecting designator.
+
+For D62 and D67 each non-allocating placement uses its target's storage
+and completes initialization before producing its pointer under
+[[new.delete.placement]/2](https://timsong-cpp.github.io/cppwp/n4861/new.delete.placement#2)
+and [[expr.new]/22–23](https://timsong-cpp.github.io/cppwp/n4861/expr.new#22).
+These trivially destructible objects replace writable objects of the
+same type, exactly covering their storage. Corresponding ordinary
+members also satisfy [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8),
+so saved aliases follow the replacements. [CWG 2721](https://cplusplus.github.io/CWG/issues/2721.html)
+(CD7, DR in June 2023) puts reuse before initializer evaluation. In these cases it leaves the outcome unchanged. Every
+initializer reads only the other live owner or a constant. From (3,3)
+the two cross-updates produce (4,5) or (5,4). From (4,2) the deep
+case gives (3,4) or (6,5). The decimal encodings give the table.
+
+For D37 the pointer argument in 3 copies the pointer returned by reference.
+Evaluating `f(g(p))` before `h(p)` leaves [0,2,0], the reverse [2,0,1].
+Both increments remain within three elements. Weights (9,3,1) plus
+34 give 40 or 53. In 26 and 50 the magnitude starts at a multiple
+of three. Each update triples it and appends digit 1 for `g` or 2
+for `h`. The final magnitude and the captured magnitude modulo nine
+are (5,1) or (7,7). Weighting by (10,1) and adding 46 or 24 gives
+the listed sets. The reference binds directly and loads inside `f`
+under [[dcl.init.ref]/5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#5)
+and [[conv.lval]/3.4](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3.4).
+In 50 negative values convert modulo 2³². Unsigned subtraction from
+zero recovers the magnitude by [[conv.integral]/3](https://timsong-cpp.github.io/cppwp/n4861/conv.integral#3)
+and [[basic.fundamental]/2](https://timsong-cpp.github.io/cppwp/n4861/basic.fundamental#2).
+In 14 and 34 the digits swap. A throw from `f` transfers control to the
+matching integer handler under [[except.throw]/2](https://timsong-cpp.github.io/cppwp/n4861/except.throw#2).
+Either `h` has already executed, giving (5,5), or the throw prevents
+it, giving (2,2). Add 65 or 48. Every signed magnitude stays below 1710.
+[CWG 2944](https://cplusplus.github.io/CWG/issues/2944.html) (CD7,
+DR in November 2024) addresses unsequenced throws. A single throw
+inside one parameter computation already has the required order here.
+
+**D68.** A separate scalar load can likewise move relative to function
+bodies. The two reduced expressions are `x + (inc(x) + inc(x))`
+and `x + (inc(x), inc(x))`, where `inc(int& x)` adds a constant
+and returns one. The outer load can precede both bodies, separate
+them or follow both under [[intro.execution]/10–11](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#10).
+The actual writes occur within calls. They are sequenced relative
+to that load and each other. [CWG 2146](https://cplusplus.github.io/CWG/issues/2146.html)
+(CD4, adopted in 2016) uses the memory location in the conflict test,
+already reflected in paragraph 10. In 15 read 21, 30 or 39 and add two.
+In 43 [[expr.comma]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.comma#1)
+orders the two calls and discards the first result. Read 35, 36 or 37
+and add one. Neither compiler needed to realize the middle value.
+
+All of these comparisons remain **permitted differences**. Retain every
+alternative and the linked regression checks. No oracle or model change
+was needed for these recurrences.

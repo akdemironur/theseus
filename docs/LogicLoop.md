@@ -60,6 +60,12 @@ theorem many_spec {p : Program}
     (source : LoopSyntax p "bump_many" "bump") (bump : BumpSpec p) :
     ManySpec p
 
+theorem many_client_at {p : Program} {n k : Int}
+    (source : LoopMainSyntax p "bump_many" n k)
+    (domain : Fits n ∧ 0 ≤ k ∧ k ≤ 2147483647 ∧ Fits (n+k) ∧ Fits (n+2*k))
+    (loop : ManySpec p) :
+    VerifiedMain p (fun z => z = n + 2*k) (fun _ => False)
+
 theorem many_client {p : Program}
     (source : LoopMainSyntax p "bump_many" 38 2) (loop : ManySpec p) :
     VerifiedMain p (fun z => z = 42) (fun _ => False)
@@ -103,10 +109,35 @@ input. At the lower end, the count bound ensures the input is at least
 `n`. When `k = 0`, the test fails immediately. The contract permits
 `n = INT_MAX` in that case.
 
+For an increment proved using `cpp_function`, supply
+`inc : ∀ n : Int, Fits n → n < 2147483647 → cpp_ref p "bump" [n ↦ n+1] returns n+1`.
+The [interface regression](../tests/LogicInterface.lean) shows the full proof.
+
+```lean
+cpp_loop (counted_loop_canonical code fits nonneg bound) invariant (fun r => n + k - r)
+· omega
+· omega
+· intro r within
+  rw [callee, show n + k - (r : Int) = n + k - (↑(r+1) : Int) + 1 by omega]
+  exact inc (n + k - ↑(r+1)) (by cpp_range) (by cpp_range)
+```
+
+`RefSpec` requires a singleton scalar representation. In each iteration
+`ManyProof.Caller.body_wp` derives this fact from the live cell in the
+invariant, including at the first call. Its operation premise and the
+corresponding premises of `head_wp` and `call_many` now use
+`CanonicalRefEffect`. The original `counted_loop` interface still accepts
+`RefEffect` and discards this extra evidence. The return and final cell
+must agree for either loop rule.
+
 The [main rule](../Theseus/Logic/CountMain.lean) `counted_main` takes
 a `CountEffect`, the two literal range proofs, a range proof for the
-sum and a proof of the user's postcondition on that sum. The client
-applies the loop contract once at 38 and 2. `Arguments.call2` covers
+sum and a proof of the user's postcondition on that sum. Import
+`Theseus.Logic.LoopClient` to use `many_client_at` for arbitrary checked
+initializers. The call leaves the referent at `n + k` and returns that
+value. Main adds the unchanged count, so its result requires a separate
+bound on `n + 2*k`. The fixture client instantiates this theorem at 38
+and 2. `Arguments.call2` covers
 both evaluation orders. `cpp_call` frames the separate count cell, and
 `agreement` recovers its load from the returned frame. Both operand
 orders of the sum give 40 + 2. The [link](../Theseus/Logic/LoopLink.lean)

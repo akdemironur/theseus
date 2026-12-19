@@ -121,6 +121,17 @@ theorem Body.retInc {cast : Info} (ty : i.ty = .int) (bound : Fits (n+1)) :
   exact Arguments.ret (Eval.load (Eval.preinc (Eval.var u.get) ty h.modifiable h.load
     bound (h.write _)) (h.put _))
 
+/-- A postfix increment yields the old prvalue and updates the referent.
+Expose both equalities so the contract can use a different arithmetic form. -/
+theorem Body.retPostInc (ty : i.ty = .int) (bound : Fits (n+1))
+    (store : n+1 = z) (result : n = r) :
+    Body p id n [.ret (some (.unary i "++" true (.var j id)))] z r := by
+  subst z r
+  intro u k vs
+  rw [← u.overwrite n (n+1)]
+  have h := u.access n
+  exact Arguments.ret (Eval.postinc (Eval.var u.get) ty h.modifiable h.load bound (h.write _))
+
 theorem Body.branch (test : Test p (single id n) e P)
     (hit : P → Body p id n (yes :: ss) z r) (miss : ¬P → Body p id n (no :: ss) z r) :
     Body p id n (.branch e yes no :: ss) z r := by

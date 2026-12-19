@@ -240,6 +240,10 @@ EPHYRA_SEED=8731209 EPHYRA_TESTS=32 cargo test --locked --manifest-path fuzz/Car
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz/Cargo.toml --test differential member_layout -- --exact --nocapture
 ```
 
+The separate [manual proof campaign](fuzz/README.md#manual-proof-campaign)
+checks generated C++ clients against the Iris rules. Its
+[report](docs/Ephyra.md) records the paired runs and fixes.
+
 [Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,
 the allowed sets and the separate **strict compiler checks**. They cover

@@ -34,6 +34,14 @@ theorem world_same {γ : GName} {m out : Memory} (blocks : out.blocks = m.blocks
     (runtime : out.constantFloor = m.constantFloor) : world γ m ⊢ world γ out := by
   exact world.transport fun _ _ _ h => h.transport (by rw [blocks]) (runtime.trans h.runtime)
 
+/-- The unary operation can require the singleton representation of a
+scalar local. At the ABI name of a source function this is definitionally
+the scalar proof mode's contract with equal return and post-state. -/
+def CanonicalRefEffect (p : Program) (fn : String) (n z : Int) : Prop :=
+  ∀ γ i k vs m a g, Canonical m a n →
+    Call γ p i fn [0] (.loc a :: vs) m (point γ a g n) k vs
+      (intPost γ a g z (fun out => ∃ b, HasInt m a b n ∧ out = putInt m a b z))
+
 namespace ManyProof.Caller
 variable {p : Program} {d : Source} (f : Caller d) (γ : GName) (R : Assertion) (I : Nat → Int)
 
@@ -129,7 +137,7 @@ abstract reference call. The call is checked at the invariant's current
 value and must establish its next value. -/
 theorem body_wp (k : Code) (vs : Stack) {w : Word} {Φ : Post}
     (r : Nat) (within : (↑(r+1) : Int) ≤ f.count)
-    (op : RefEffect p d.callee (I (r+1)) (I r))
+    (op : CanonicalRefEffect p d.callee (I (r+1)) (I r))
     (rest : world γ (f.headMem I r) ∗ f.InvOwn γ I r ∗ R ⊢
       wp p (.live (loopTest d.cmp d.body .skip ++ k) vs (f.headMem I r)) w Φ) :
     world γ (f.headMem I (r+1)) ∗ f.InvOwn γ I (r+1) ∗ R ⊢
@@ -140,8 +148,8 @@ theorem body_wp (k : Code) (vs : Stack) {w : Word} {Φ : Post}
   have limit := f.bound
   have hx : HasInt m.enter f.a (f.cell z) z :=
     (f.live_x z rem).transport rfl f.has.runtime
-  have call := call_frame (op γ (Source.info d.loc.call) (nextCode d k) vs m.enter f.a f.b.generation)
-    iprop(point γ f.c 0 rem ∗ R)
+  have call := call_frame (op γ (Source.info d.loc.call) (nextCode d k) vs m.enter f.a
+    f.b.generation (hx.canonical rfl)) iprop(point γ f.c 0 rem ∗ R)
   apply To.wp (f.untilCall k vs m (f.lookup_x_inner z rem))
   refine BIBase.Entails.trans ?_ (Triple.use call ?_)
   · unfold InvOwn
@@ -181,7 +189,7 @@ theorem body_wp (k : Code) (vs : Stack) {w : Word} {Φ : Post}
 /-- The source variant is the private count. Its natural-number index
 gives the lower bound and the proof maintains the upper bound. -/
 theorem head_wp (k : Code) (vs : Stack) {w : Word} {Φ : Post}
-    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ f.count → RefEffect p d.callee (I (r+1)) (I r))
+    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ f.count → CanonicalRefEffect p d.callee (I (r+1)) (I r))
     (rest : world γ (f.headMem I 0) ∗ f.InvOwn γ I 0 ∗ R ⊢
       wp p (.live k vs (f.headMem I 0)) w Φ)
     (r : Nat) (within : (r : Int) ≤ f.count) :
@@ -207,7 +215,7 @@ theorem head_wp (k : Code) (vs : Stack) {w : Word} {Φ : Post}
 /-- The reference-call loop, including both parameter bindings,
 the return expression and expiration of the private parameter. -/
 theorem call_many (defn : d.Matches p) (start : I f.count.toNat = f.n)
-    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ f.count → RefEffect p d.callee (I (r+1)) (I r))
+    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ f.count → CanonicalRefEffect p d.callee (I (r+1)) (I r))
     (i : Info) (order : List Nat) (args : Stack)
     (k : Code) (vs : Stack) (hd : gather order args = ([.loc f.a, .num f.count], vs))
     {w : Word} {Φ : Post}
@@ -237,10 +245,10 @@ end ManyProof.Caller
 The user supplies the referent value as a function of iterations remaining,
 its initialization and exit equations, and a proof of the call at each
 positive iteration. Both points-to assertions are threaded by the rule. -/
-theorem counted_loop {p : Program} {d : ManyProof.Source} {n count z : Int}
+theorem counted_loop_canonical {p : Program} {d : ManyProof.Source} {n count z : Int}
     (defn : d.Matches p) (fits : Fits n) (nonneg : 0 ≤ count) (bound : count ≤ 2147483647)
     (I : Nat → Int) (start : I count.toNat = n) (finish : I 0 = z)
-    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ count → RefEffect p d.callee (I (r+1)) (I r)) :
+    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ count → CanonicalRefEffect p d.callee (I (r+1)) (I r)) :
     CountEffect p d.fn n count z := by
   subst z
   intro γ i order args k vs m a g hd canon space
@@ -258,5 +266,15 @@ theorem counted_loop {p : Program} {d : ManyProof.Source} {n count z : Int}
   iframe
   ipureintro
   exact ⟨rfl,⟨b,hx,rfl⟩,rfl⟩
+
+/-- Retain the original source rule for callees accepting arbitrary scalar
+representations. These contracts need no evidence about the sparse map. -/
+theorem counted_loop {p : Program} {d : ManyProof.Source} {n count z : Int}
+    (defn : d.Matches p) (fits : Fits n) (nonneg : 0 ≤ count) (bound : count ≤ 2147483647)
+    (I : Nat → Int) (start : I count.toNat = n) (finish : I 0 = z)
+    (step : ∀ r : Nat, (↑(r+1) : Int) ≤ count → RefEffect p d.callee (I (r+1)) (I r)) :
+    CountEffect p d.fn n count z :=
+  counted_loop_canonical defn fits nonneg bound I start finish
+    (fun r h γ i k vs m a g _ => step r h γ i k vs m a g)
 
 end Theseus.Logic

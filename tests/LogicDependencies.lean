@@ -209,7 +209,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
-     ``Source.Updates.inc,``Source.Updates.dec,``Source.Body.retInc,``Source.Resume.call]
+     ``Source.Updates.inc,``Source.Updates.dec,``Source.Body.retInc,``Source.Body.retPostInc,``Source.Resume.call]
     (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
     [``Triple.frame,``Triple.use,``Triple.lift,``Triple.inspect,``agreement,``write_point,
      ``sequencePost,``returnPost,``exits,``ref_entry,``Eval.assign,``Eval.load,
@@ -228,7 +228,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Bump,``ManyProof.Caller.Inv,``To.whileRule,``ManyProof.Caller.preserve] isolated
   let concrete := [``bump_body,``prefix_body,``bumpMany,``bumpManyPrefix,``many_body]
   audit "Loop resource invariant" [``counted_loop] (concrete ++ bounded)
-    [``RefEffect,``CountEffect,``ManyProof.Caller.InvOwn,``ManyProof.Caller.call_many,
+    [``counted_loop_canonical,``CanonicalRefEffect,``RefEffect,``CountEffect,``ManyProof.Caller.InvOwn,``ManyProof.Caller.call_many,
      ``ManyProof.Caller.head_wp,``ManyProof.Caller.body_wp,``ManyProof.Caller.write_count,
      ``ManyProof.Caller.add_local,``ManyProof.Caller.drop_local,``wp_loop_head,``Triple.use,``call_frame] isolated
   audit "Integer callers"
@@ -243,7 +243,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Shared symbolic loop" [``many_spec] (``bump_spec :: concrete)
     [``LoopSyntax,``counted_loop,``BumpSpec.applyAt,``ManySpec] isolated
   audit "Shared loop caller" [``many_client] (``many_spec :: ``bump_spec :: concrete)
-    [``LoopMainSyntax,``ManySpec,``counted_main,``IntClients.many_via,``IntClients.many_end,
+    [``many_client_at,``LoopMainSyntax,``ManySpec,``counted_main,``IntClients.many_via,``IntClients.many_end,
      ``start_two,``Triple.use,``Triple.frame,``agreement] isolated
   let shared := [``Linked.link,``many_client,``many_spec,``bump_spec,``LoopSyntax.check,``LoopMainSyntax.check,
     ``loopMeta,``mainMeta]
