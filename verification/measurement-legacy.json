@@ -1,0 +1,1628 @@
+{
+  "scope": "comparison",
+  "cases": [
+    {
+      "id": "reference.body",
+      "target": "Theseus.Logic.reference_bump",
+      "eligible": true,
+      "shape": "Increment through a reference and load the result",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "link": "Theseus.Logic.reference_verified",
+      "link_module": "Theseus.Logic.ReferenceLink",
+      "requires": [
+        "Theseus.Logic.Linked.link",
+        "Theseus.Logic.reference_client"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.Bump",
+          "claim": "Theseus.Logic.reference_bump",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.bump_body",
+            "Theseus.Logic.bump_entry"
+          ],
+          "exclude": [
+            "Theseus.Logic.reference_client",
+            "Theseus.Logic.reference_verified"
+          ],
+          "barrier": [
+            "Theseus.Logic.Reference",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reference.body",
+      "target": "Theseus.Logic.bump_spec",
+      "eligible": true,
+      "shape": "Increment through a reference and load the result",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "link": "Theseus.Logic.reference_verified",
+      "link_module": "Theseus.Logic.ReferenceLink",
+      "requires": [
+        "Theseus.Logic.Linked.link",
+        "Theseus.Logic.reference_client"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.Link",
+          "claim": "Theseus.Logic.bump_spec",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Triple.lift",
+            "Theseus.Logic.write_point"
+          ],
+          "exclude": [
+            "Theseus.Logic.reference_client",
+            "Theseus.Logic.reference_verified"
+          ],
+          "barrier": [
+            "Theseus.Logic.Reference",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reference.client",
+      "target": "Theseus.Logic.reference_client",
+      "eligible": true,
+      "shape": "Add returned and stored values",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "link": "Theseus.Logic.reference_verified",
+      "link_module": "Theseus.Logic.ReferenceLink",
+      "requires": [
+        "Theseus.Logic.reference_bump",
+        "Theseus.Logic.bump_spec",
+        "Theseus.Logic.Linked.link"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.Reference",
+          "claim": "Theseus.Logic.reference_client",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Source.Main.call",
+            "Theseus.Logic.Source.Finish.ret",
+            "Theseus.Logic.Triple.use"
+          ],
+          "exclude": [
+            "Theseus.Logic.bump_body",
+            "Theseus.Logic.bump_spec",
+            "Theseus.Logic.ref_spec"
+          ],
+          "barrier": [
+            "Theseus.Logic.Link",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard.body",
+      "target": "Theseus.Logic.Guard.constructor_spec",
+      "eligible": true,
+      "shape": "Save and restore on return or throw",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "tests/fixtures/logic/restore.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.restore",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.restore",
+      "link_task": "guard.link",
+      "link": "Theseus.Logic.restore_verified",
+      "link_module": "Theseus.Logic.RestoreVerified",
+      "requires": [
+        "Theseus.Logic.Guard.attempt_verified",
+        "Theseus.Logic.restore_client"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.GuardActions",
+          "claim": "Theseus.Logic.Guard.constructor_spec",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Guard.ConstructorSpec",
+            "Theseus.Logic.Guard.own_guard"
+          ],
+          "exclude": [
+            "Theseus.Logic.restore_client",
+            "Theseus.Logic.restore_verified"
+          ],
+          "barrier": [
+            "Theseus.Logic.RestoreResults",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard.body",
+      "target": "Theseus.Logic.Guard.destructor_spec",
+      "eligible": true,
+      "shape": "Save and restore on return or throw",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "tests/fixtures/logic/restore.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.restore",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.restore",
+      "link_task": "guard.link",
+      "link": "Theseus.Logic.restore_verified",
+      "link_module": "Theseus.Logic.RestoreVerified",
+      "requires": [
+        "Theseus.Logic.Guard.attempt_verified",
+        "Theseus.Logic.restore_client"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.GuardActions",
+          "claim": "Theseus.Logic.Guard.destructor_spec",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Guard.DestructorSpec",
+            "Theseus.Logic.Guard.consume_guard"
+          ],
+          "exclude": [
+            "Theseus.Logic.restore_client",
+            "Theseus.Logic.restore_verified"
+          ],
+          "barrier": [
+            "Theseus.Logic.RestoreResults",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard.body",
+      "target": "Theseus.Logic.Guard.attempt_verified",
+      "eligible": true,
+      "shape": "Save and restore on return or throw",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "tests/fixtures/logic/restore.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.restore",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.restore",
+      "link_task": "guard.link",
+      "link": "Theseus.Logic.restore_verified",
+      "link_module": "Theseus.Logic.RestoreVerified",
+      "requires": [
+        "Theseus.Logic.Guard.attempt_verified",
+        "Theseus.Logic.restore_client"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.RestoreVerified",
+          "claim": "Theseus.Logic.Guard.attempt_verified",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Guard.attempt_iris",
+            "Theseus.Logic.Guard.constructor_spec",
+            "Theseus.Logic.Guard.destructor_spec"
+          ],
+          "exclude": [
+            "Theseus.Logic.restore_client",
+            "Theseus.Logic.restore_verified"
+          ],
+          "barrier": [
+            "Theseus.Logic.RestoreResults",
+            "Theseus.Logic.Witnesses"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard.client",
+      "target": "Theseus.Logic.restore_client",
+      "eligible": true,
+      "shape": "Two postfix arguments with different observations",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "tests/fixtures/logic/restore.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.restore",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.restore",
+      "link_task": "guard.link",
+      "link": "Theseus.Logic.restore_verified",
+      "link_module": "Theseus.Logic.RestoreVerified",
+      "requires": [
+        "Theseus.Logic.Guard.attempt_verified",
+        "Theseus.Logic.VerifiedMain"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Logic.RestoreClient",
+          "claim": "Theseus.Logic.restore_client",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Guard.AttemptSpec",
+            "Theseus.Logic.RestoreClient.calculate",
+            "Theseus.Logic.Triple.use"
+          ],
+          "exclude": [
+            "Theseus.Logic.Guard.attempt_body",
+            "Theseus.Logic.Guard.constructor_body",
+            "Theseus.Logic.Guard.destructor_body",
+            "Theseus.Logic.bump_body"
+          ],
+          "barrier": [
+            "Theseus.Logic.GuardActions",
+            "Theseus.Logic.RestoreVerified",
+            "Theseus.Logic.Witnesses",
+            "Theseus.Logic.RestoreResults"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reverse.body",
+      "target": "Theseus.Library.Reverse.implementation",
+      "eligible": true,
+      "shape": "Swap both ends until the middle",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/reverse.cpp",
+          "module": "Theseus.Library.Reverse.Program",
+          "name": "Theseus.Library.Reverse.program",
+          "flags": []
+        }
+      ],
+      "program": "Theseus.Library.Reverse.program",
+      "link_task": "reverse.link",
+      "link": "Theseus.Library.Reverse.verified",
+      "link_module": "Theseus.Library.Reverse.Link",
+      "requires": [
+        "Theseus.Library.Reverse.Client.caller",
+        "Theseus.Library.Reverse.matches_program",
+        "Theseus.Library.Reverse.source_valid"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Reverse.Body",
+          "claim": "Theseus.Library.Reverse.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Reverse.exec_body",
+            "Theseus.Library.Reverse.Invariant.exit",
+            "Theseus.Logic.Indexed.wp_iteration"
+          ],
+          "exclude": [
+            "Theseus.Library.Reverse.program",
+            "Theseus.Library.Reverse.Client.caller"
+          ],
+          "barrier": [
+            "Theseus.Library.Reverse.Client",
+            "Theseus.Library.Reverse.Instance",
+            "Theseus.Library.Reverse.Link",
+            "Theseus.Library.Reverse.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "queue.body",
+      "target": "Theseus.Library.Queue.implementation",
+      "eligible": true,
+      "shape": "Construct, reject full pushes, pop by reference, observe size, destroy",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/queue.hpp",
+          "module": "Theseus.Library.Queue.Library",
+          "name": "Theseus.Library.Queue.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/queue_a.cpp",
+          "module": "Theseus.Library.Queue.A",
+          "name": "Theseus.Library.Queue.clientA",
+          "flags": [
+            "--link",
+            "examples/library/queue.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Queue.clientA",
+      "link_task": "queue.link.a",
+      "link": "Theseus.Library.Queue.verifiedA",
+      "link_module": "Theseus.Library.Queue.Link",
+      "requires": [
+        "Theseus.Library.Queue.ClientA.caller",
+        "Theseus.Library.Queue.linkA"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Queue.Implementation",
+          "claim": "Theseus.Library.Queue.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Queue.construct_spec",
+            "Theseus.Library.Queue.push_spec",
+            "Theseus.Library.Queue.pop_spec",
+            "Theseus.Library.Queue.destroy_spec"
+          ],
+          "exclude": [
+            "Theseus.Library.Queue.clientA",
+            "Theseus.Library.Queue.clientB",
+            "Theseus.Library.Queue.ClientA.caller"
+          ],
+          "barrier": [
+            "Theseus.Library.Queue.ClientA",
+            "Theseus.Library.Queue.ClientB",
+            "Theseus.Library.Queue.A",
+            "Theseus.Library.Queue.B",
+            "Theseus.Library.Queue.Link",
+            "Theseus.Library.Queue.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "queue.body",
+      "target": "Theseus.Library.Queue.certified",
+      "eligible": true,
+      "shape": "Construct, reject full pushes, pop by reference, observe size, destroy",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/queue.hpp",
+          "module": "Theseus.Library.Queue.Library",
+          "name": "Theseus.Library.Queue.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/parallel.cpp",
+          "module": "Theseus.Library.Concurrent.Program",
+          "name": "Theseus.Library.Concurrent.program",
+          "flags": [
+            "--link",
+            "examples/library/queue.hpp",
+            "--external",
+            "_Z10lock_mutexv",
+            "--external",
+            "_Z12unlock_mutexv",
+            "--external",
+            "_Z11start_firstR8IntQueueRi",
+            "--external",
+            "_Z12start_secondR8IntQueueRi",
+            "--external",
+            "_Z10join_firstv",
+            "--external",
+            "_Z11join_secondv"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Concurrent.program",
+      "link_task": "fifo.link",
+      "link": "Theseus.Library.Concurrent.FIFO.verified",
+      "link_module": "Theseus.Library.Concurrent.FifoVerified",
+      "requires": [
+        "Theseus.Library.Concurrent.FIFO.link",
+        "Theseus.Library.Concurrent.FIFO.verify"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Queue.Implementation",
+          "claim": "Theseus.Library.Queue.certified",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Queue.construct_certified",
+            "Theseus.Library.Queue.push_certified",
+            "Theseus.Library.Queue.pop_certified",
+            "Theseus.Library.Queue.destroy_certified"
+          ],
+          "exclude": [
+            "Theseus.Library.Queue.clientA",
+            "Theseus.Library.Queue.clientB",
+            "Theseus.Library.Concurrent.program"
+          ],
+          "barrier": [
+            "Theseus.Library.Queue.ClientA",
+            "Theseus.Library.Queue.ClientB",
+            "Theseus.Library.Queue.A",
+            "Theseus.Library.Queue.B",
+            "Theseus.Library.Queue.Link",
+            "Theseus.Library.Queue.Witness",
+            "Theseus.Library.Concurrent.Program"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "queue.client.a",
+      "target": "Theseus.Library.Queue.ClientA.caller",
+      "eligible": true,
+      "shape": "Check full and empty responses, drain across wrap",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/queue.hpp",
+          "module": "Theseus.Library.Queue.Library",
+          "name": "Theseus.Library.Queue.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/queue_a.cpp",
+          "module": "Theseus.Library.Queue.A",
+          "name": "Theseus.Library.Queue.clientA",
+          "flags": [
+            "--link",
+            "examples/library/queue.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Queue.clientA",
+      "link_task": "queue.link.a",
+      "link": "Theseus.Library.Queue.verifiedA",
+      "link_module": "Theseus.Library.Queue.Link",
+      "requires": [
+        "Theseus.Library.Queue.implementation",
+        "Theseus.Library.Queue.linkA",
+        "Theseus.Logic.VerifiedMain"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Queue.ClientA",
+          "claim": "Theseus.Library.Queue.ClientA.caller",
+          "hints": [
+            "Theseus.Library.Queue.ClientA.checks"
+          ],
+          "rules": [
+            "Theseus.Library.Queue.Client.verify",
+            "Theseus.Library.Queue.Client.perform"
+          ],
+          "exclude": [
+            "Theseus.Library.Queue.implementation",
+            "Theseus.Library.Queue.concrete",
+            "Theseus.Library.Queue.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Queue.Layout",
+            "Theseus.Library.Queue.Library",
+            "Theseus.Library.Queue.A",
+            "Theseus.Library.Queue.B",
+            "Theseus.Library.Queue.Syntax",
+            "Theseus.Library.Queue.Representation",
+            "Theseus.Library.Queue.Implementation",
+            "Theseus.Library.Queue.Link",
+            "Theseus.Library.Queue.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "queue.client.b",
+      "target": "Theseus.Library.Queue.ClientB.caller",
+      "eligible": true,
+      "shape": "Interleave pushes and pops and read the output",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/queue.hpp",
+          "module": "Theseus.Library.Queue.Library",
+          "name": "Theseus.Library.Queue.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/queue_b.cpp",
+          "module": "Theseus.Library.Queue.B",
+          "name": "Theseus.Library.Queue.clientB",
+          "flags": [
+            "--link",
+            "examples/library/queue.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Queue.clientB",
+      "link_task": "queue.link.b",
+      "link": "Theseus.Library.Queue.verifiedB",
+      "link_module": "Theseus.Library.Queue.Link",
+      "requires": [
+        "Theseus.Library.Queue.implementation",
+        "Theseus.Library.Queue.linkB",
+        "Theseus.Logic.VerifiedMain"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Queue.ClientB",
+          "claim": "Theseus.Library.Queue.ClientB.caller",
+          "hints": [
+            "Theseus.Library.Queue.ClientB.checks"
+          ],
+          "rules": [
+            "Theseus.Library.Queue.Client.verify",
+            "Theseus.Library.Queue.Client.perform"
+          ],
+          "exclude": [
+            "Theseus.Library.Queue.implementation",
+            "Theseus.Library.Queue.concrete",
+            "Theseus.Library.Queue.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Queue.Layout",
+            "Theseus.Library.Queue.Library",
+            "Theseus.Library.Queue.A",
+            "Theseus.Library.Queue.B",
+            "Theseus.Library.Queue.Syntax",
+            "Theseus.Library.Queue.Representation",
+            "Theseus.Library.Queue.Implementation",
+            "Theseus.Library.Queue.Link",
+            "Theseus.Library.Queue.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unique.body",
+      "target": "Theseus.Library.Unique.implementation",
+      "eligible": true,
+      "shape": "Construct, adopt, move, get, release, reset, assign including self, destroy",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/unique_int.hpp",
+          "module": "Theseus.Library.Unique.Library",
+          "name": "Theseus.Library.Unique.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/unique_a.cpp",
+          "module": "Theseus.Library.Unique.ProgramA",
+          "name": "Theseus.Library.Unique.programA",
+          "flags": [
+            "--link",
+            "examples/library/unique_int.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Unique.programA",
+      "link_task": "unique.link.a",
+      "link": "Theseus.Library.Unique.verifiedA",
+      "link_module": "Theseus.Library.Unique.Link",
+      "requires": [
+        "Theseus.Library.Unique.Client.callerA",
+        "Theseus.Library.Unique.linkA"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Unique.Implementation",
+          "claim": "Theseus.Library.Unique.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Unique.move_spec",
+            "Theseus.Library.Unique.assign_spec",
+            "Theseus.Library.Unique.self_spec",
+            "Theseus.Library.Unique.destroy_spec"
+          ],
+          "exclude": [
+            "Theseus.Library.Unique.programA",
+            "Theseus.Library.Unique.programB",
+            "Theseus.Library.Unique.Client.callerA"
+          ],
+          "barrier": [
+            "Theseus.Library.Unique.Client",
+            "Theseus.Library.Unique.ProgramA",
+            "Theseus.Library.Unique.ProgramB",
+            "Theseus.Library.Unique.Link",
+            "Theseus.Library.Unique.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unique.client.a",
+      "target": "Theseus.Library.Unique.Client.callerA",
+      "eligible": true,
+      "shape": "Move construct, check source, return through live owner",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/unique_int.hpp",
+          "module": "Theseus.Library.Unique.Library",
+          "name": "Theseus.Library.Unique.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/unique_a.cpp",
+          "module": "Theseus.Library.Unique.ProgramA",
+          "name": "Theseus.Library.Unique.programA",
+          "flags": [
+            "--link",
+            "examples/library/unique_int.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Unique.programA",
+      "link_task": "unique.link.a",
+      "link": "Theseus.Library.Unique.verifiedA",
+      "link_module": "Theseus.Library.Unique.Link",
+      "requires": [
+        "Theseus.Library.Unique.implementation",
+        "Theseus.Library.Unique.linkA",
+        "Theseus.Library.Unique.entryA"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Unique.Client",
+          "claim": "Theseus.Library.Unique.Client.callerA",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Unique.Adopt.fresh",
+            "Theseus.Library.Unique.Move.declare",
+            "Theseus.Library.Unique.Caller.read_get"
+          ],
+          "exclude": [
+            "Theseus.Library.Unique.implementation",
+            "Theseus.Library.Unique.concrete",
+            "Theseus.Library.Unique.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Unique.Library",
+            "Theseus.Library.Unique.ProgramA",
+            "Theseus.Library.Unique.ProgramB",
+            "Theseus.Library.Unique.Implementation",
+            "Theseus.Library.Unique.Link",
+            "Theseus.Library.Unique.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unique.client.b",
+      "target": "Theseus.Library.Unique.Client.callerB",
+      "eligible": true,
+      "shape": "Move twice, self-assign, release, readopt and catch",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/unique_int.hpp",
+          "module": "Theseus.Library.Unique.Library",
+          "name": "Theseus.Library.Unique.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/unique_b.cpp",
+          "module": "Theseus.Library.Unique.ProgramB",
+          "name": "Theseus.Library.Unique.programB",
+          "flags": [
+            "--link",
+            "examples/library/unique_int.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Unique.programB",
+      "link_task": "unique.link.b",
+      "link": "Theseus.Library.Unique.verifiedB",
+      "link_module": "Theseus.Library.Unique.Link",
+      "requires": [
+        "Theseus.Library.Unique.implementation",
+        "Theseus.Library.Unique.linkB",
+        "Theseus.Library.Unique.entryB"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Unique.Client",
+          "claim": "Theseus.Library.Unique.Client.callerB",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Unique.Caller.assign",
+            "Theseus.Library.Unique.Caller.self",
+            "Theseus.Library.Unique.Caller.clear"
+          ],
+          "exclude": [
+            "Theseus.Library.Unique.implementation",
+            "Theseus.Library.Unique.concrete",
+            "Theseus.Library.Unique.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Unique.Library",
+            "Theseus.Library.Unique.ProgramA",
+            "Theseus.Library.Unique.ProgramB",
+            "Theseus.Library.Unique.Implementation",
+            "Theseus.Library.Unique.Link",
+            "Theseus.Library.Unique.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "intlist.body",
+      "target": "Theseus.Library.IntList.implementation",
+      "eligible": true,
+      "shape": "Construct, push, pop, reverse without allocation, clear and destroy",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/int_list.hpp",
+          "module": "Theseus.Library.IntList.Library",
+          "name": "Theseus.Library.IntList.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/list.cpp",
+          "module": "Theseus.Library.IntList.Program",
+          "name": "Theseus.Library.IntList.program",
+          "flags": [
+            "--link",
+            "examples/library/int_list.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.IntList.program",
+      "link_task": "intlist.link",
+      "link": "Theseus.Library.IntList.verified",
+      "link_module": "Theseus.Library.IntList.Link",
+      "requires": [
+        "Theseus.Library.IntList.Client.verify",
+        "Theseus.Library.IntList.linked"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.IntList.Implementation",
+          "claim": "Theseus.Library.IntList.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.IntList.reverse",
+            "Theseus.Library.IntList.pop_success",
+            "Theseus.Library.IntList.pop_empty",
+            "Theseus.Library.IntList.destroy",
+            "Theseus.Library.IntList.clear"
+          ],
+          "exclude": [
+            "Theseus.Library.IntList.program",
+            "Theseus.Library.IntList.Client.verify"
+          ],
+          "barrier": [
+            "Theseus.Library.IntList.Client",
+            "Theseus.Library.IntList.Program",
+            "Theseus.Library.IntList.Link",
+            "Theseus.Library.IntList.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mini.body",
+      "target": "Theseus.Library.Mini.Grow.implementation",
+      "eligible": true,
+      "shape": "Copy through an arbitrary failure index or commit and invalidate the old storage",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/mini_vector.hpp",
+          "module": "Theseus.Library.Mini.Library",
+          "name": "Theseus.Library.Mini.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/vector.cpp",
+          "module": "Theseus.Library.Mini.Program",
+          "name": "Theseus.Library.Mini.program",
+          "flags": [
+            "--link",
+            "examples/library/mini_vector.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Mini.program",
+      "link_task": "mini.link.rollback",
+      "link": "Theseus.Library.Mini.measuredGrowth",
+      "link_module": "verification.MiniGrowthLink",
+      "requires": [
+        "Theseus.Library.Mini.linked",
+        "Theseus.Library.Mini.Grow.Spec"
+      ],
+      "link_fixture": "a578f0774a3cf8dfaa4ddfb5607c1de47f88789b77f058d94809c5b01aac0939",
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Mini.GrowRules",
+          "claim": "Theseus.Library.Mini.Grow.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Mini.Grow.run",
+            "Theseus.Library.Mini.Grow.last_failed",
+            "Theseus.Library.Mini.Grow.last_success",
+            "Theseus.Library.Mini.Grow.RolledBack.update"
+          ],
+          "exclude": [
+            "Theseus.Library.Mini.program",
+            "Theseus.Library.Mini.historyProgram",
+            "Theseus.Library.Mini.Caller.verify"
+          ],
+          "barrier": [
+            "Theseus.Library.Mini.Client",
+            "Theseus.Library.Mini.ClientLink",
+            "Theseus.Library.Mini.HistoryClient",
+            "Theseus.Library.Mini.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mini.client.rollback",
+      "target": "Theseus.Library.Mini.Caller.verify",
+      "eligible": true,
+      "shape": "Check restored address, counters and reuse after two failures",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/mini_vector.hpp",
+          "module": "Theseus.Library.Mini.Library",
+          "name": "Theseus.Library.Mini.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/vector.cpp",
+          "module": "Theseus.Library.Mini.Program",
+          "name": "Theseus.Library.Mini.program",
+          "flags": [
+            "--link",
+            "examples/library/mini_vector.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Mini.program",
+      "link_task": "mini.link.rollback",
+      "link": "Theseus.Library.Mini.clientVerified",
+      "link_module": "Theseus.Library.Mini.ClientLink",
+      "requires": [
+        "Theseus.Library.Mini.linked",
+        "Theseus.Library.Mini.implementation",
+        "Theseus.Library.Mini.clientEntry"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Mini.Client",
+          "claim": "Theseus.Library.Mini.Caller.verify",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Mini.Caller.enterScript",
+            "Theseus.Library.Mini.Caller.fill",
+            "Theseus.Library.Mini.Caller.rollbackRule",
+            "Theseus.Library.Mini.Caller.close"
+          ],
+          "exclude": [
+            "Theseus.Library.Mini.implementation",
+            "Theseus.Library.Mini.History.implementation",
+            "Theseus.Library.Mini.concrete",
+            "Theseus.Library.Mini.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Mini.Library",
+            "Theseus.Library.Mini.Program",
+            "Theseus.Library.Mini.HistoryProgram",
+            "Theseus.Library.Mini.Implementation",
+            "Theseus.Library.Mini.ClientLink",
+            "Theseus.Library.Mini.HistoryClientLink",
+            "Theseus.Library.Mini.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mini.client.history",
+      "target": "Theseus.Library.Mini.History.verify",
+      "eligible": true,
+      "shape": "Mix growth, refusal, clear and capacity observations",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/mini_vector.hpp",
+          "module": "Theseus.Library.Mini.Library",
+          "name": "Theseus.Library.Mini.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/history.cpp",
+          "module": "Theseus.Library.Mini.HistoryProgram",
+          "name": "Theseus.Library.Mini.historyProgram",
+          "flags": [
+            "--link",
+            "examples/library/mini_vector.hpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Mini.historyProgram",
+      "link_task": "mini.link.history",
+      "link": "Theseus.Library.Mini.History.clientVerified",
+      "link_module": "Theseus.Library.Mini.HistoryClientLink",
+      "requires": [
+        "Theseus.Library.Mini.History.linked",
+        "Theseus.Library.Mini.implementation",
+        "Theseus.Library.Mini.History.implementation"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Mini.HistoryClient",
+          "claim": "Theseus.Library.Mini.History.verify",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Mini.History.enter",
+            "Theseus.Library.Mini.History.history",
+            "Theseus.Library.Mini.History.sequence",
+            "Theseus.Library.Mini.History.Trace.capacity"
+          ],
+          "exclude": [
+            "Theseus.Library.Mini.implementation",
+            "Theseus.Library.Mini.History.implementation",
+            "Theseus.Library.Mini.concrete",
+            "Theseus.Library.Mini.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Mini.Library",
+            "Theseus.Library.Mini.Program",
+            "Theseus.Library.Mini.HistoryProgram",
+            "Theseus.Library.Mini.Implementation",
+            "Theseus.Library.Mini.ClientLink",
+            "Theseus.Library.Mini.HistoryClientLink",
+            "Theseus.Library.Mini.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search.body",
+      "target": "Theseus.Library.Search.generic",
+      "eligible": true,
+      "shape": "First match with pointer and cursor implementations",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/search.hpp",
+          "module": "Theseus.Library.Search.Library",
+          "name": "Theseus.Library.Search.library",
+          "flags": [
+            "--library",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/search_cursor.cpp",
+          "module": "Theseus.Library.Search.Cursor",
+          "name": "Theseus.Library.Search.cursor",
+          "flags": [
+            "--link",
+            "examples/library/search.hpp",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Search.cursor",
+      "link_task": "search.link.cursor",
+      "link": "Theseus.Library.Search.verifiedCursor",
+      "link_module": "Theseus.Library.Search.Link",
+      "requires": [
+        "Theseus.Library.Search.Caller.verify",
+        "Theseus.Library.Search.linkCursor",
+        "Theseus.Library.Search.implementation"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Search.Implementation",
+          "claim": "Theseus.Library.Search.generic",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Search.Raw.run",
+            "Theseus.Library.Search.Objects.run"
+          ],
+          "exclude": [
+            "Theseus.Library.Search.pointer",
+            "Theseus.Library.Search.cursor",
+            "Theseus.Library.Search.Caller.verify"
+          ],
+          "barrier": [
+            "Theseus.Library.Search.Pointer",
+            "Theseus.Library.Search.Cursor",
+            "Theseus.Library.Search.Client",
+            "Theseus.Library.Search.Link",
+            "Theseus.Library.Search.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search.body",
+      "target": "Theseus.Library.Search.implementation",
+      "eligible": true,
+      "shape": "First match with pointer and cursor implementations",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/search.hpp",
+          "module": "Theseus.Library.Search.Library",
+          "name": "Theseus.Library.Search.library",
+          "flags": [
+            "--library",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/search_cursor.cpp",
+          "module": "Theseus.Library.Search.Cursor",
+          "name": "Theseus.Library.Search.cursor",
+          "flags": [
+            "--link",
+            "examples/library/search.hpp",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Search.cursor",
+      "link_task": "search.link.cursor",
+      "link": "Theseus.Library.Search.verifiedCursor",
+      "link_module": "Theseus.Library.Search.Link",
+      "requires": [
+        "Theseus.Library.Search.Caller.verify",
+        "Theseus.Library.Search.linkCursor",
+        "Theseus.Library.Search.implementation"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Search.Implementation",
+          "claim": "Theseus.Library.Search.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Search.Raw.run",
+            "Theseus.Library.Search.Objects.run"
+          ],
+          "exclude": [
+            "Theseus.Library.Search.pointer",
+            "Theseus.Library.Search.cursor",
+            "Theseus.Library.Search.Caller.verify"
+          ],
+          "barrier": [
+            "Theseus.Library.Search.Pointer",
+            "Theseus.Library.Search.Cursor",
+            "Theseus.Library.Search.Client",
+            "Theseus.Library.Search.Link",
+            "Theseus.Library.Search.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search.client.pointer",
+      "target": "Theseus.Library.Search.Caller.verify",
+      "eligible": true,
+      "shape": "First repeated key inside the window",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/search.hpp",
+          "module": "Theseus.Library.Search.Library",
+          "name": "Theseus.Library.Search.library",
+          "flags": [
+            "--library",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/search_pointer.cpp",
+          "module": "Theseus.Library.Search.Pointer",
+          "name": "Theseus.Library.Search.pointer",
+          "flags": [
+            "--link",
+            "examples/library/search.hpp",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Search.pointer",
+      "link_task": "search.link.pointer",
+      "link": "Theseus.Library.Search.verifiedPointer",
+      "link_module": "Theseus.Library.Search.Link",
+      "requires": [
+        "Theseus.Library.Search.implementation",
+        "Theseus.Library.Search.entryPointer",
+        "Theseus.Library.Search.linkPointer"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Search.Client",
+          "claim": "Theseus.Library.Search.Caller.verify",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Search.Caller.start",
+            "Theseus.Library.Search.Caller.use_search",
+            "Theseus.Library.Search.Caller.leave",
+            "Theseus.Library.Search.Caller.cleanup"
+          ],
+          "exclude": [
+            "Theseus.Library.Search.implementation",
+            "Theseus.Library.Search.Raw.run",
+            "Theseus.Library.Search.Objects.run",
+            "Theseus.Library.Search.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Search.Library",
+            "Theseus.Library.Search.Pointer",
+            "Theseus.Library.Search.Cursor",
+            "Theseus.Library.Search.Implementation",
+            "Theseus.Library.Search.Link",
+            "Theseus.Library.Search.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search.client.cursor",
+      "target": "Theseus.Library.Search.Caller.verify",
+      "eligible": true,
+      "shape": "Miss with one earlier equal key outside the window",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/search.hpp",
+          "module": "Theseus.Library.Search.Library",
+          "name": "Theseus.Library.Search.library",
+          "flags": [
+            "--library",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/search_cursor.cpp",
+          "module": "Theseus.Library.Search.Cursor",
+          "name": "Theseus.Library.Search.cursor",
+          "flags": [
+            "--link",
+            "examples/library/search.hpp",
+            "--include",
+            "examples/library",
+            "--instantiate",
+            "examples/library/search_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Search.cursor",
+      "link_task": "search.link.cursor",
+      "link": "Theseus.Library.Search.verifiedCursor",
+      "link_module": "Theseus.Library.Search.Link",
+      "requires": [
+        "Theseus.Library.Search.implementation",
+        "Theseus.Library.Search.entryCursor",
+        "Theseus.Library.Search.linkCursor"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Search.Client",
+          "claim": "Theseus.Library.Search.Caller.verify",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Search.Caller.start",
+            "Theseus.Library.Search.Caller.use_search",
+            "Theseus.Library.Search.Caller.leave",
+            "Theseus.Library.Search.Caller.cleanup"
+          ],
+          "exclude": [
+            "Theseus.Library.Search.implementation",
+            "Theseus.Library.Search.Raw.run",
+            "Theseus.Library.Search.Objects.run",
+            "Theseus.Library.Search.library"
+          ],
+          "barrier": [
+            "Theseus.Library.Search.Library",
+            "Theseus.Library.Search.Pointer",
+            "Theseus.Library.Search.Cursor",
+            "Theseus.Library.Search.Implementation",
+            "Theseus.Library.Search.Link",
+            "Theseus.Library.Search.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ring.client.window",
+      "target": "Theseus.Library.Ring.Client.callerWindow",
+      "eligible": true,
+      "shape": "Observe overwrite, drain and test emptiness",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "third_party/ring-span-lite/include/nonstd/ring_span.hpp",
+          "module": "Theseus.Library.Ring.Library",
+          "name": "Theseus.Library.Ring.library",
+          "flags": [
+            "--library",
+            "--include",
+            "third_party/ring-span-lite/include",
+            "--instantiate",
+            "examples/library/ring_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/window.cpp",
+          "module": "Theseus.Library.Ring.Window",
+          "name": "Theseus.Library.Ring.window",
+          "flags": [
+            "--link",
+            "third_party/ring-span-lite/include/nonstd/ring_span.hpp",
+            "--include",
+            "third_party/ring-span-lite/include",
+            "--instantiate",
+            "examples/library/ring_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Ring.window",
+      "link_task": "ring.link.window",
+      "link": "Theseus.Library.Ring.verifiedWindow",
+      "link_module": "Theseus.Library.Ring.WindowVerified",
+      "requires": [
+        "Theseus.Library.Ring.implementation",
+        "Theseus.Library.Ring.linkWindow",
+        "Theseus.Library.Ring.Client.entryWindowBody"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Ring.Client",
+          "claim": "Theseus.Library.Ring.Client.callerWindow",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Ring.Client.verifyWindow",
+            "Theseus.Library.Ring.Client.Window.save",
+            "Theseus.Library.Ring.Client.Window.checkEnds",
+            "Theseus.Library.Ring.Client.pushMany"
+          ],
+          "exclude": [
+            "Theseus.Library.Ring.Client.finalPop",
+            "Theseus.Library.Ring.implementation",
+            "Theseus.Library.Ring.concrete",
+            "Theseus.Library.Ring.library",
+            "Theseus.Library.Ring.api"
+          ],
+          "barrier": [
+            "Theseus.Library.Ring.Library",
+            "Theseus.Library.Ring.Window",
+            "Theseus.Library.Ring.Weighted",
+            "Theseus.Library.Ring.Implementation",
+            "Theseus.Library.Ring.WindowVerified",
+            "Theseus.Library.Ring.WeightedVerified",
+            "Theseus.Library.Ring.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ring.client.weighted",
+      "target": "Theseus.Library.Ring.Client.callerWeighted",
+      "eligible": true,
+      "shape": "Fill across wrap then fold with increasing weights",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "third_party/ring-span-lite/include/nonstd/ring_span.hpp",
+          "module": "Theseus.Library.Ring.Library",
+          "name": "Theseus.Library.Ring.library",
+          "flags": [
+            "--library",
+            "--include",
+            "third_party/ring-span-lite/include",
+            "--instantiate",
+            "examples/library/ring_selection.cpp"
+          ]
+        },
+        {
+          "source": "examples/library/weighted.cpp",
+          "module": "Theseus.Library.Ring.Weighted",
+          "name": "Theseus.Library.Ring.weighted",
+          "flags": [
+            "--link",
+            "third_party/ring-span-lite/include/nonstd/ring_span.hpp",
+            "--include",
+            "third_party/ring-span-lite/include",
+            "--instantiate",
+            "examples/library/ring_selection.cpp"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Ring.weighted",
+      "link_task": "ring.link.weighted",
+      "link": "Theseus.Library.Ring.verifiedWeighted",
+      "link_module": "Theseus.Library.Ring.WeightedVerified",
+      "requires": [
+        "Theseus.Library.Ring.implementation",
+        "Theseus.Library.Ring.linkWeighted",
+        "Theseus.Library.Ring.Client.entryWeightedBody"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Ring.Client",
+          "claim": "Theseus.Library.Ring.Client.callerWeighted",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Ring.Client.verifyWeighted",
+            "Theseus.Library.Ring.Client.Weighted.foldAll",
+            "Theseus.Library.Ring.Client.Weighted.iteration"
+          ],
+          "exclude": [
+            "Theseus.Library.Ring.implementation",
+            "Theseus.Library.Ring.concrete",
+            "Theseus.Library.Ring.library",
+            "Theseus.Library.Ring.api"
+          ],
+          "barrier": [
+            "Theseus.Library.Ring.Library",
+            "Theseus.Library.Ring.Window",
+            "Theseus.Library.Ring.Weighted",
+            "Theseus.Library.Ring.Implementation",
+            "Theseus.Library.Ring.WindowVerified",
+            "Theseus.Library.Ring.WeightedVerified",
+            "Theseus.Library.Ring.Witness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cell.body",
+      "target": "Theseus.Library.Concurrent.Cell.implementation",
+      "eligible": true,
+      "shape": "Saturating update and protected worker rule",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/cell.hpp",
+          "module": "Theseus.Library.Concurrent.CellLibrary",
+          "name": "Theseus.Library.Concurrent.Cell.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/cell.cpp",
+          "module": "Theseus.Library.Concurrent.CellProgram",
+          "name": "Theseus.Library.Concurrent.Cell.program",
+          "flags": [
+            "--link",
+            "examples/library/cell.hpp",
+            "--external",
+            "_Z10lock_mutexv",
+            "--external",
+            "_Z12unlock_mutexv",
+            "--external",
+            "_Z11start_firstRi",
+            "--external",
+            "_Z12start_secondRi",
+            "--external",
+            "_Z10join_firstv",
+            "--external",
+            "_Z11join_secondv"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Concurrent.Cell.program",
+      "link_task": "cell.link",
+      "link": "Theseus.Library.Concurrent.Cell.verified",
+      "link_module": "Theseus.Library.Concurrent.CellLink",
+      "requires": [
+        "Theseus.Library.Concurrent.Cell.linked",
+        "Theseus.Library.Concurrent.Cell.verify",
+        "Theseus.Library.Concurrent.Cell.implementation",
+        "Theseus.Library.Concurrent.Cell.method"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Concurrent.CellBody",
+          "claim": "Theseus.Library.Concurrent.Cell.implementation",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Concurrent.Cell.bumpBody",
+            "Theseus.Logic.Source.Body.invoke"
+          ],
+          "exclude": [
+            "Theseus.Library.Concurrent.Cell.verify",
+            "Theseus.Library.Concurrent.Cell.program"
+          ],
+          "barrier": [
+            "Theseus.Library.Concurrent.CellClient",
+            "Theseus.Library.Concurrent.CellLink",
+            "Theseus.Library.Concurrent.CellWitness"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cell.body",
+      "target": "Theseus.Library.Concurrent.Cell.method",
+      "eligible": true,
+      "shape": "Saturating update and protected worker rule",
+      "structure": "legacy",
+      "imports": [
+        {
+          "source": "examples/library/cell.hpp",
+          "module": "Theseus.Library.Concurrent.CellLibrary",
+          "name": "Theseus.Library.Concurrent.Cell.library",
+          "flags": [
+            "--library"
+          ]
+        },
+        {
+          "source": "examples/library/cell.cpp",
+          "module": "Theseus.Library.Concurrent.CellProgram",
+          "name": "Theseus.Library.Concurrent.Cell.program",
+          "flags": [
+            "--link",
+            "examples/library/cell.hpp",
+            "--external",
+            "_Z10lock_mutexv",
+            "--external",
+            "_Z12unlock_mutexv",
+            "--external",
+            "_Z11start_firstRi",
+            "--external",
+            "_Z12start_secondRi",
+            "--external",
+            "_Z10join_firstv",
+            "--external",
+            "_Z11join_secondv"
+          ]
+        }
+      ],
+      "program": "Theseus.Library.Concurrent.Cell.program",
+      "link_task": "cell.link",
+      "link": "Theseus.Library.Concurrent.Cell.verified",
+      "link_module": "Theseus.Library.Concurrent.CellLink",
+      "requires": [
+        "Theseus.Library.Concurrent.Cell.linked",
+        "Theseus.Library.Concurrent.Cell.verify",
+        "Theseus.Library.Concurrent.Cell.implementation",
+        "Theseus.Library.Concurrent.Cell.method"
+      ],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Concurrent.CellMethod",
+          "claim": "Theseus.Library.Concurrent.Cell.method",
+          "hints": [],
+          "rules": [
+            "Theseus.Library.Concurrent.Cell.call",
+            "Theseus.Library.Concurrent.Cell.fits_next",
+            "Theseus.Logic.Indexed.write"
+          ],
+          "exclude": [
+            "Theseus.Library.Concurrent.Cell.verify",
+            "Theseus.Library.Concurrent.Cell.program"
+          ],
+          "barrier": [
+            "Theseus.Library.Concurrent.CellClient",
+            "Theseus.Library.Concurrent.CellLink",
+            "Theseus.Library.Concurrent.CellWitness"
+          ]
+        }
+      ]
+    }
+  ]
+}

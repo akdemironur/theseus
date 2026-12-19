@@ -92,6 +92,35 @@ class Controls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "predecessor|invalid automatic"):
             meter.validate_plan(changed, INVENTORY)
 
+    def test_comparison(self):
+        legacy = meter.read(ROOT / "verification/measurement-legacy.json")
+        meter.validate_plan(legacy, INVENTORY)
+        for case in legacy["cases"]:
+            self.assertEqual([a["class"] for a in case["attempts"]], ["legacy"])
+            self.assertTrue(case["eligible"])
+            commands = list(meter.commands(case, case["attempts"][0]))
+            outputs = [file for _, _, file in commands if file]
+            self.assertEqual(len(outputs), len(set(outputs)))
+            if case.get("link_fixture"):
+                fixture = ROOT / meter.module_file(case["link_module"])
+                self.assertEqual(meter.digest(fixture), case["link_fixture"])
+        partial = deepcopy(legacy)
+        partial["cases"].pop(0)
+        with self.assertRaisesRegex(ValueError, "denominator"):
+            meter.validate_plan(partial, INVENTORY)
+        changed = deepcopy(legacy)
+        changed["cases"][0]["eligible"] = False
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            meter.validate_plan(changed, INVENTORY)
+        changed = deepcopy(legacy)
+        changed["cases"][0]["link_task"] = "queue.link.a"
+        with self.assertRaisesRegex(ValueError, "unrelated link"):
+            meter.validate_plan(changed, INVENTORY)
+        selection = next(c for c in changed["cases"] if c["id"] == "search.client.pointer")
+        selection["imports"][0]["flags"].append("--write")
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            meter.validate_plan(dict(scope="pilot", cases=[selection]), INVENTORY)
+
     def test_failures(self):
         self.assertEqual(meter.classify({"stage": "proof", "timeout": False},
                                        "error: unsolved goals"), "unresolved obligation")

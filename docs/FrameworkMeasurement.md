@@ -35,6 +35,51 @@ audit and a failed audit. It asks Lean to require a dependency on
 `Queue.clientB` in the actual link of caller A and checks that this
 specific dependency test fails.
 
+## Launch comparison plan
+
+The [legacy plan](../verification/measurement-legacy.json) covers all
+27 task and target pairs. The proposed full timing run uses the same
+built export and environment as the pilot. Use a new directory for each
+measurement.
+
+```bash
+plan=verification/measurement-legacy.json
+python3 scripts/framework_measure.py run "$plan" "$work/all" > "$work/all-run"
+python3 scripts/framework_measure.py report "$plan" "$work/all" > "$work/all-report"
+cmp "$work/all-run" "$work/all-report"
+```
+
+Each row specifies its frozen link task. Check every source in that row
+by digest, including selections and any native primitive companions. The
+native importer checks the selected programs and headers. The audit
+requires the declared translation modules and dependencies on their
+constants in the linked proof. Runtime companions supply native definitions
+of modeled external primitives. They remain outside the translated code.
+
+* Reference and Guard use the historical six-program
+  [fixture module](../Theseus/Logic/Programs.lean). The meter also writes
+  a native translation in the fresh trial directory, checks it read-only
+  and requires Lean to prove definitional equality to the historical
+  constant. Keep evidence at its original path for replaying the
+  absolute filename in the freshness report.
+* The Guard attempt and link share one source module. Its proof stage
+  measures both. The audit checks the two theorems separately for
+  declaring module and dependency requirements. Queue's segment-carrying
+  contract links the two-worker FIFO. The ordinary contract links caller A.
+* The original Mini complete callers use other operations. The separate
+  [measurement fixture](../verification/MiniGrowthLink.lean) instantiates
+  the full open copy-growth rule at the imported vector program with the
+  existing `Mini.linked` certificate. This additional application checks a
+  specialization and earns no caller or witness credit. Charge its source
+  separately as a measurement adapter on both sides (11 lines, 46
+  tokens here). The launch body denominator stays frozen.
+
+Times include every declaration in the measured source modules. For
+example, the Unique and Ring caller files each contain both open proofs.
+Comparisons of these timings must retain that scope. The two Search
+callers use one generic proof at two different source links. No standalone
+per-theorem time is inferred from a file measurement.
+
 ## Effort
 
 The [frozen report](../verification/baseline-effort.json) covers 9 body
@@ -151,3 +196,19 @@ in a focused diagnostic including Lake startup. Both elaborated the link.
 The heavier rendering and resulting output motivated the JSON export and
 higher threshold for the recorded pilot. Keep these diagnostics separate
 from paired timings.
+
+After adding the comparison plan, the same queue pilot passed at
+8.212 and 8.263 seconds. Additional first and repeat pilots passed on
+the Guard attempt at 5.094 and 5.043 seconds and Mini copy growth at
+9.115 and 9.115 seconds. These are checks of the harness under load.
+
+The first audit preflight using built dependencies checked 26 of 27
+pairs. The draft plan requested `Client.finalPop` for the upstream
+window. Isolating the roots in the combined launch dependency check
+showed that [the generated history](../Theseus/Library/Ring/History.lean)
+uses that rule. The [window proof](../Theseus/Library/Ring/WindowProof.lean)
+uses `Window.checkEnds`, `Window.save` and `pushMany`. The corrected
+per-root audit requires those dependencies and rejects `finalPop`.
+The same window translation and corrected audit passed on replay. This
+was a plan error. No C++ behavior or theorem changed. The preflight
+provides no fresh proof timing.

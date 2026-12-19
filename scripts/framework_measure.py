@@ -239,6 +239,18 @@ def explicit_invocation(text, name, kind):
     return bool(match)
 
 
+def link_sources(case, task, inventory):
+    """Some launch body proofs are open over the header alone."""
+    if "link_task" not in case:
+        return task["sources"]
+    link = next((t for t in inventory["tasks"] if t["id"] == case["link_task"]), None)
+    check(link and link["kind"] == "link" and set(task["sources"]) <= set(link["sources"]),
+          "unrelated link task")
+    if not case.get("link_fixture"):
+        check(case["link"] in link["theorems"], "wrong link for task")
+    return link["sources"]
+
+
 def validate_plan(plan, inventory):
     tasks = comparison(inventory)
     ids = [(c["id"], c["target"]) for c in plan["cases"]]
@@ -251,14 +263,25 @@ def validate_plan(plan, inventory):
     eligible = {}
     for case in plan["cases"]:
         task = tasks[case["id"]]
+        if plan["scope"] == "comparison":
+            check(case["eligible"] and case["shape"] == task["shape"],
+                  "changed comparison eligibility or source shape")
         check(eligible.setdefault(case["id"], case["eligible"]) == case["eligible"],
               "changed bundle eligibility")
         check(type(case["eligible"]) is bool and case["shape"] and case["structure"]
               and case["attempts"] and case["requires"], f"incomplete trial {case['id']}")
         check([i["name"] for i in case["imports"]].count(case["program"]) == 1, "unbound program")
+        sources = link_sources(case, task, inventory)
+        imported = set()
         for entry in case["imports"]:
-            check(entry["source"] in task["sources"] and "--write" not in entry["flags"],
+            check(entry["source"] in sources and "--write" not in entry["flags"],
                   "import not frozen or not read-only")
+            imported.add(entry["source"])
+            for flag, arg in zip(entry["flags"], entry["flags"][1:]):
+                if flag in ("--link", "--instantiate"):
+                    check(arg in sources, "unfrozen import dependency")
+                    imported.add(arg)
+        check(set(task["sources"]) <= imported, "missing frozen source")
         for i, attempt in enumerate(case["attempts"]):
             mode = attempt["class"]
             check(mode in CLASSES and attempt["barrier"] and attempt["rules"]
@@ -295,7 +318,9 @@ def audit_source(case, attempt, task):
 
     mod, link_mod = attempt["module"], case["link_module"]
     claim, link = attempt["claim"], case["link"]
-    program_module = next(i["module"] for i in case["imports"] if i["name"] == case["program"])
+    programs = [(i["name"], i["module"]) for i in case["imports"]]
+    declarations = ", ".join(f"(`{name}, `{module})" for name, module in programs)
+    links = names([claim, *(name for name, _ in programs), *case["requires"]])
     banned = list(attempt["exclude"])
     old = []
     predecessors = ""
@@ -309,20 +334,26 @@ def audit_source(case, attempt, task):
             roots = names([attempt["adapter"]])
             adapter_check = (f'  audit "adapter" {roots} ({names(banned)} ++ bounded) [`{claim}]\n')
     replacement = attempt.get("adapter", claim)
+    imports = ""
+    equalities = ""
+    for i, entry in enumerate(case["imports"]):
+        if entry.get("compare_native"):
+            imports += f"import Native{i}\n"
+            equalities += f"example : Native{i}.program = {entry['name']} := rfl\n"
     return f"""import {mod}
 import {link_mod}
-{predecessors}import Lean
+{imports}{predecessors}import Lean
 open Lean
 {traversal}
 
-example : type_of% (@{case["target"]}) := @{replacement}
+{equalities}example : type_of% (@{case["target"]}) := @{replacement}
 
 set_option maxHeartbeats {HEARTBEATS}
 run_cmd Lean.Elab.Command.liftCoreM do
   let env ← getEnv
-  let some src := env.getModuleIdxFor? `{case["program"]} | throwError "missing translation"
-  unless env.header.moduleNames[src.toNat]! == `{program_module} do
-    throwError "wrong translation module"
+  for (program, mod) in [{declarations}] do
+    let some src := env.getModuleIdxFor? program | throwError "missing translation"
+    unless env.header.moduleNames[src.toNat]! == mod do throwError "wrong translation module"
   let bounded := [`Theseus.run, `Theseus.explore, `Theseus.traverse, `Theseus.Steps,
     `Theseus.OutcomeOf, `Theseus.Reaches, `Theseus.Logic.adequacy,
     `Theseus.CoreLife.Accepted, `Theseus.CoreLife.ground, `Theseus.Library.Concurrent.Scheduler]
@@ -334,7 +365,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     audit "all helpers" helpers [] []
   importBarrier [`{mod}] {names(attempt["barrier"])}
   audit "open" [`{claim}] ({names(banned)} ++ bounded) {names(attempt["rules"])}
-{adapter_check}  audit "link" [`{link}] ({names(old)} ++ bounded) {names([claim, case["program"], *case["requires"]])}
+{adapter_check}  audit "link" [`{link}] ({names(old)} ++ bounded) {links}
   IO.println "checked {claim} => {link} @ {case['program']}"
 """
 
@@ -357,19 +388,34 @@ def commands(case, attempt):
     """Identical recipes on both sides. Rebuild each measured artifact afresh."""
     for i, entry in enumerate(case["imports"]):
         module = module_file(entry["module"])
-        yield f"freshness-{i}", ["{cli}", "import", entry["source"], str(module),
-                                 "--name", entry["name"], *entry["flags"]], None
+        name = entry["name"]
+        if entry.get("compare_native"):
+            module, name = f"{{out}}/Native{i}.lean", f"Native{i}.program"
+        cmd = ["{cli}", "import", entry["source"], str(module), "--name", name, *entry["flags"]]
+        if entry.get("compare_native"):
+            yield f"native-{i}", [*cmd, "--write"], f"Native{i}.lean"
+        yield f"freshness-{i}", cmd, None
+        if entry.get("compare_native"):
+            yield f"equality-input-{i}", ["lean", "-j1", "-R", "{out}", "-o",
+                                          f"{{out}}/Native{i}.olean", module], f"Native{i}.olean"
     modules = [(f"translation-{i}", entry["module"]) for i, entry in enumerate(case["imports"])]
-    modules.extend([("proof", attempt["module"]), ("link", case["link_module"])])
+    modules.append(("proof", attempt["module"]))
+    if case["link_module"] != attempt["module"]:
+        modules.append(("link", case["link_module"]))
     for stage, mod in modules:
         file = module_file(mod)
+        fixture = stage == "link" and case.get("link_fixture")
         opts = ["--profile", "-Dtrace.profiler=true", "-Dtrace.profiler.useHeartbeats=true",
                 "-Dtrace.profiler.threshold=100000",
                 f"-Dtrace.profiler.output={{out}}/{stage}.json"] if stage in ("proof", "link") else []
         if attempt["class"] != "legacy":
             opts.append(f"-DmaxHeartbeats={HEARTBEATS}")
-            check("maxHeartbeats" not in (ROOT / file).read_text(), f"overridden budget {file}")
+            source = (PROJECT if fixture else ROOT) / file
+            check("maxHeartbeats" not in source.read_text(), f"overridden budget {file}")
         output = str(file.with_suffix(".olean"))
+        if fixture:
+            opts.extend(["-R", "{meter}"])
+            file = Path("{meter}") / file
         yield stage, ["lean", "-j1", *opts, "-o", "{out}/" + output, str(file)], output
     yield "audit", ["lean", "-j1", "-R", "{out}", "-o", "{out}/Trial.olean",
                     "{out}/Trial.lean"], "Trial.olean"
@@ -401,7 +447,7 @@ def machine(cli):
 def execute(folder, stage, command, artifact, env, cli):
     log = folder / (stage + ".log")
     memory = folder / (stage + ".rss")
-    args = [item.format(out=folder, cli=cli) for item in command]
+    args = [item.format(out=folder, cli=cli, meter=PROJECT) for item in command]
     start = time.monotonic()
     timed_out = False
     with log.open("xb") as stream:
@@ -468,7 +514,8 @@ def checked(folder, case, attempt, task):
             check(not file.is_symlink() and file.stat().st_size == row["bytes"] > 0
                   and digest(file) == row["artifact"], f"invalid artifact: {file}")
         if stage.startswith("freshness-"):
-            check(text.strip() == f"Checked {cmd[2]} as {cmd[5]} in {cmd[3]}", "wrong translation")
+            filename = cmd[3].format(out=folder)
+            check(text.strip() == f"Checked {cmd[2]} as {cmd[5]} in {filename}", "wrong translation")
         if stage in ("proof", "link"):
             check(row["self_seconds"] == profile(text)["self_seconds"]
                   and digest(folder / (stage + ".json")) == row["heartbeat_profile"],
@@ -518,13 +565,17 @@ def measure(plan, inventory, destination, execute_trials):
     files = {}
     for case in plan["cases"]:
         task = tasks[case["id"]]
-        for name in task["sources"] + task["modules"]:
+        for name in link_sources(case, task, inventory) + task["modules"]:
             files[name] = digest(path(ROOT, name))
             check(files[name] == inventory["files"][name], f"changed source: {name}")
         mods = [i["module"] for i in case["imports"]] + [case["link_module"]]
         mods.extend(attempt["module"] for attempt in case["attempts"])
         for mod in mods:
             rel = str(module_file(mod))
+            if mod == case["link_module"] and case.get("link_fixture"):
+                files[rel] = digest(PROJECT / rel)
+                check(files[rel] == case["link_fixture"], f"changed link fixture: {rel}")
+                continue
             files[rel] = digest(ROOT / rel)
             if all(a["class"] == "legacy" for a in case["attempts"]):
                 check(files[rel] == inventory["files"][rel], f"changed legacy input: {rel}")
