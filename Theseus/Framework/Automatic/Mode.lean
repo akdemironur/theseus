@@ -1,0 +1,182 @@
+import Theseus.Framework.Automatic.Read
+import Theseus.Framework.Automatic.Edit
+import Theseus.Framework.Client
+import Lean.LabelAttribute
+
+/-! Register an interface and its open expression or declaration rules.
+Discovery inspects the type of a local contract and the exposed projections
+of that contract. The engine never unfolds an implementation theorem. -/
+namespace Theseus.Framework.Automatic
+open Logic
+
+/-- Named syntax for proving one application against interchangeable
+linked library bodies. The Entry premise still checks the real initial state. -/
+def statements (p : Program) : List Stmt :=
+  match initial p with
+  | .live [.exec (.block ss),.endCall "main" .int] [] _ => ss
+  | _ => []
+
+structure Provider (p : Program) (α : Type) where
+  ledger : Ledger α
+  cost : List α → Nat
+  clean : ∀ {xs}, Cleanup ledger p xs (cost xs)
+
+register_label_attr cpp_ledger
+register_label_attr cpp_operation
+
+theorem null {p : Program} {i j : Info} {n : Int}
+    (proof : ∀ m, castValue m i.ty "NullToPointer" (literal j n) = .ok (.ptr .null)) :
+    ∀ m, Eval p (.cast i "NullToPointer" (.lit j n)) m (.ptr .null) m :=
+  fun m => Eval.cast Eval.lit (by decide) (proof m)
+
+private def position : List Stmt → String
+  | .seq [.decl _ e] :: _ | .eval e :: _ | .branch e .. :: _ | .ret (some e) :: _ => e.info.atLoc
+  | _ => ""
+
+open Lean Meta Elab Tactic
+
+private def contract (p : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  let mut found := none
+  let labels ← labelled `cpp_ledger
+  for decl in ← getLCtx do
+    if decl.isImplementationDetail || !(← isProp decl.type) then continue
+    for label in labels do
+      let some pkg ← observing? (mkAppM label #[decl.toExpr]) | continue
+      let_expr Provider program _ := ← inferType pkg | continue
+      unless ← isDefEq program p do continue
+      if found.isSome then throwError "ambiguous registered contracts for {p}"
+      found := some (decl.toExpr,pkg)
+  return found
+
+private def parameters (source : Lean.Expr) : MetaM (Array (Name × Lean.Expr)) := do
+  let some name := (← inferType source).getAppFn.constName? | return #[]
+  let mut out := #[(name,source)]
+  for field in getStructureFields (← getEnv) name do
+    let proof ← mkProjection source field
+    if let some key := (← inferType proof).getAppFn.constName? then
+      out := out.push (key,proof)
+  return out
+
+macro "cpp_edit_slot" : tactic =>
+  `(tactic| (
+    repeat' first
+      | (apply Edit.here; focus rfl)
+      | (apply Edit.there; case' miss => exact of_decide_eq_true rfl)))
+
+private def slots : TacticM Unit := do
+  let goals ← getGoals
+  let mut extra : List MVarId := []
+  for g in goals do
+    unless ← g.isAssigned do
+      let ty ← instantiateMVars (← g.getType)
+      let body ← whnf ty
+      if body.isAppOf ``Edit then
+        if body.getAppArgs[5]!.isMVar then throwError "unresolved ledger before binding"
+        setGoals [g]
+        evalTactic (← `(tactic| cpp_edit_slot))
+        for u in ← getGoals do
+          if (← whnf (← instantiateMVars (← u.getType))).isAppOf ``Edit then
+            throwError "binding does not resolve in the current lexical context"
+          extra := u :: extra
+  setGoals (goals ++ extra)
+  pruneSolvedGoals
+
+private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
+  let mut params ← parameters api
+  for decl in ← getLCtx do
+    if decl.isImplementationDetail || decl.toExpr == api || !(← isProp decl.type) then continue
+    if let some name := decl.type.getAppFn.constName? then
+      params := params.push (name,decl.toExpr)
+  let mut chosen := none
+  for label in ← labelled `cpp_operation do
+    let decl ← getConstInfo label
+    let (args,bis,result) ← forallMetaTelescope decl.type
+    unless result.isAppOf kind do continue
+    let some i := bis.findIdx? (·.isExplicit) | continue
+    let some name := (← inferType args[i]!).getAppFn.constName? | continue
+    for (key,proof) in params do
+      unless name == key do continue
+      let lemma ← Term.exprToSyntax (← mkConstWithFreshMVarLevels label)
+      let supplied ← Term.exprToSyntax proof
+      let invoke ← `(tactic| first | exact $lemma $supplied | apply $lemma $supplied)
+      let state ← saveState
+      let ok ← observing? do
+        evalTactic invoke
+        slots
+      state.restore
+      if ok.isSome then
+        if chosen.isSome then throwError "multiple matching operation rules"
+        chosen := some invoke
+  let some invoke := chosen | throwError "no matching operation rule"
+  evalTactic invoke
+  slots
+
+elab "cpp_apply_operation" : tactic => focus do
+  withMainContext do
+    let target ← instantiateMVars (← getMainTarget)
+    let some kind := target.getAppFn.constName? | throwError "expected an automatic client goal"
+    unless [``Cleanup,``Command,``Expression,``Silent].contains kind do
+      throwError "expected an operation"
+    let index := if kind == ``Silent then 0 else 2
+    let some (api,pkg) ← contract target.getAppArgs[index]! | throwError "missing public contract"
+    if kind == ``Cleanup then
+      let supplied ← Term.exprToSyntax pkg
+      evalTactic (← `(tactic| exact Provider.clean $supplied))
+    else
+      applyOperation api kind
+
+macro "cpp_automatic_rule" : tactic =>
+  `(tactic| first
+    | apply Run.ret
+    | apply Run.raise
+    | apply Run.branch
+    | apply Run.skip
+    | apply Run.step
+    | apply Command.discard
+    | apply Expression.ordered (op := "+")
+    | apply Expression.binary
+    | apply computeAdd
+    | apply compareNull
+    | exact null (fun _ => rfl)
+    | cpp_apply_operation
+    | exact ⟨rfl,rfl⟩
+    | rfl
+    | exact of_decide_eq_true rfl
+    | (unfold Fits; exact of_decide_eq_true rfl))
+
+elab "cpp_automatic_step" : tactic => withMainContext do
+  let g ← getMainGoal
+  let mut tag ← g.getTag
+  let target ← instantiateMVars (← getMainTarget)
+  if target.isAppOf ``Run then
+    if target.getAppArgs[4]!.hasExprMVar || target.getAppArgs[5]!.hasExprMVar then
+      throwError "resolve the preceding operation first"
+    let ss := target.getAppArgs[6]!
+    if let some loc := getStringValue? (← whnf (← mkAppM ``position #[ss])) then
+      unless loc.isEmpty do tag := Name.mkSimple loc
+  let siblings := (← getGoals).drop 1
+  evalTactic (← `(tactic| cpp_automatic_rule))
+  for sub in ← getGoals do
+    unless siblings.contains sub do
+      let type ← instantiateMVars (← sub.getType)
+      unless type.isAppOf ``Run do sub.setTag tag
+
+elab "cpp_automatic_start" : tactic => withMainContext do
+  let_expr Complete p _ := ← instantiateMVars (← getMainTarget)
+    | throwError "expected a reclamation contract"
+  let some (_,pkg) ← contract p | throwError "missing public interface"
+  let supplied ← Term.exprToSyntax pkg
+  evalTactic (← `(tactic| first
+    | (apply Run.catching (Provider.ledger $supplied); case entry => first | rfl | assumption)
+    | (apply Run.normal (Provider.ledger $supplied); case entry => first | rfl | assumption)))
+
+@[tactic cppClient] def automaticClient : Tactic := fun _ => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  if !(target.isAppOf ``Complete || target.isAppOf ``VerifiedMain) then throwUnsupportedSyntax
+  let some _ ← contract target.getAppArgs[0]! | throwUnsupportedSyntax
+  evalTactic (← `(tactic| focus (
+    try apply Complete.verified
+    cpp_automatic_start
+    repeat' cpp_automatic_step)))
+
+end Theseus.Framework.Automatic

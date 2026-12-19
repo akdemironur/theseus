@@ -3472,6 +3472,732 @@ Theseus.Applications.Bounded.answerA (o : Outcome) : OutcomeOf Library.Queue.cli
 Theseus.Applications.Bounded.answerB (o : Outcome) : OutcomeOf Library.Queue.clientB o ↔ o = Outcome.normal 20
 ```
 
+## Automatic aggregate and iterator clients
+
+```lean
+Theseus.Applications.SeekClient.callAt {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} {n : Nat} {z : Int} {k : Code} (ok : Library.Search.Caller.Conditions f a)
+  (spec : Library.Search.Spec p a.d) (phase : Logic.Object.Ordinary k)
+  (space : (Applications.SeekClient.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31)
+  (next :
+    Applications.SeekClient.held γ ok (n + Applications.SeekClient.slots a) ⊢
+      Logic.wp p
+        (State.live k [Value.num ↑a.answer]
+          (Applications.SeekClient.returned f a (n + Applications.SeekClient.slots a)))
+        [] (Applications.SeekClient.finish z)) :
+  Applications.SeekClient.held γ ok n ⊢
+    Logic.wp p
+      (State.live (Instr.eval (Library.Search.Caller.call f a) :: k) [] (Applications.SeekClient.returned f a n)) []
+      (Applications.SeekClient.finish z)
+
+Theseus.Applications.SeekClient.small {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  (ok : Library.Search.Caller.Conditions f a) (mode : Library.Search.Mode) : mode.room a.xs.length ≤ 23
+
+Theseus.Applications.SeekClient.room {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File} {n : Nat}
+  (ok : Library.Search.Caller.Conditions f a) (paid : n ≤ 23) :
+  (Applications.SeekClient.returned f a n).blocks.size + a.mode.room a.xs.length ≤ 2 ^ 31
+
+Theseus.Applications.SeekClient.finishCall {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} {n : Nat} (ok : Library.Search.Caller.Conditions f a)
+  (spec : Library.Search.Spec p a.d) (paid : n ≤ 23) :
+  Applications.SeekClient.held γ ok n ⊢
+    Logic.wp p (State.live (Applications.SeekClient.returnCode f a) [] (Applications.SeekClient.returned f a n)) []
+      (Applications.SeekClient.finish ↑a.answer)
+
+Theseus.Applications.SeekClient.verify {p : Program} {f : Library.Search.Caller.File} {a : Library.Search.Caller.Input}
+  (entry : Library.Search.Caller.Entry f a p) (ok : Library.Search.Caller.Conditions f a)
+  (spec : Library.Search.Spec p a.d) : Logic.VerifiedMain p (fun x => x = ↑a.answer) fun x => False
+
+Theseus.Applications.SeekClient.bindings (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Applications.SeekClient.returned f a n).scopes =
+    [{
+        names :=
+          [(f.rangeId, (Library.Search.Caller.descriptor f a).loc), (f.dataId, (Library.Search.Caller.buffer f).addr)],
+        owned := [(Library.Search.Caller.descriptor f a).bs.size, (Library.Search.Caller.buffer f).blocks.size],
+        exits := [("", Value.loc (Library.Search.Caller.descriptor f a).loc)] },
+      { }]
+
+Theseus.Applications.SeekClient.actions (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Applications.SeekClient.returned f a n).actions = [("", Value.loc (Library.Search.Caller.descriptor f a).loc)]
+
+Theseus.Applications.SeekClient.storage (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Applications.SeekClient.afterRange f a n).blocks[(Library.Search.Caller.buffer f).blocks.size]? =
+    some (some (Logic.Indexed.Automatic.Site.result a.full a.d.elem))
+
+Theseus.Applications.SeekClient.clean (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Applications.SeekClient.afterRange f a n).leave =
+    Library.Dynamic.released (Applications.SeekClient.outside f a n) (Library.Search.Caller.buffer f).blocks.size
+
+Theseus.Applications.SeekClient.reclaimed (f : Library.Search.Caller.File) (a : Library.Search.Caller.Input) (n : Nat) :
+  (Applications.SeekClient.afterRange f a n).leave.scopes = [{ }] ∧
+    ∀ (j : Nat) (b : Block), (Applications.SeekClient.afterRange f a n).leave.blocks[j]? ≠ some (some b)
+
+Theseus.Applications.SeekClient.cleanup {f : Library.Search.Caller.File} {a : Library.Search.Caller.Input} {n : Nat}
+  {γ : Iris.GName} (ok : Library.Search.Caller.Conditions f a) :
+  Logic.Indexed.heap γ (Applications.SeekClient.returned f a n) ∗
+      Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
+    |==> Logic.Indexed.heap γ (Applications.SeekClient.afterRange f a n).leave
+
+Theseus.Applications.SeekClient.prepare {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  {n : Nat} :
+  Logic.To p (State.live (Applications.SeekClient.returnCode f a) [] (Applications.SeekClient.returned f a n))
+    (State.live (Instr.eval (Library.Search.Caller.call f a) :: Applications.SeekClient.afterCall f) []
+      (Applications.SeekClient.returned f a n))
+
+Theseus.Applications.SeekClient.convert {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  {n : Nat} (ok : Library.Search.Caller.Conditions f a) :
+  Logic.To p
+    (State.live (Applications.SeekClient.afterCall f) [Value.num ↑a.answer] (Applications.SeekClient.returned f a n))
+    (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num ↑a.answer]
+      (Applications.SeekClient.returned f a n))
+
+Theseus.Applications.SeekClient.beginCleanup {p : Program} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} {n : Nat} {z : Int} :
+  Logic.To p
+    (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num z] (Applications.SeekClient.returned f a n))
+    (State.live (Applications.SeekClient.cleanupCodeFor f a) [Value.num z] (Applications.SeekClient.returned f a n))
+
+Theseus.Applications.SeekClient.leave {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} {n : Nat} {z : Int} (ok : Library.Search.Caller.Conditions f a) :
+  Logic.Indexed.heap γ (Applications.SeekClient.returned f a n) ∗
+      Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
+    Logic.wp p
+      (State.live (Instr.leave :: Applications.SeekClient.exit) [Value.num z] (Applications.SeekClient.returned f a n))
+      [] (Applications.SeekClient.finish z)
+
+Theseus.Applications.SeekClient.accepted {q : Applications.SeekClient.Request}
+  (ok : Applications.SeekClient.accepts q = true) : Library.Search.Caller.Conditions q.file q.input
+
+Theseus.Applications.SeekClient.Probe.admissible {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  (x : Applications.SeekClient.Probe) (ok : Library.Search.Caller.Conditions f a) :
+  Library.Search.Caller.Conditions (x.frame f) (x.query a)
+
+Theseus.Applications.SeekClient.branch {p : Program} {γ : Iris.GName} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} {x : Applications.SeekClient.Probe} (ok : Library.Search.Caller.Conditions f a)
+  (spec : Library.Search.Spec p a.d) (fit : Logic.Fits x.guard.answer) :
+  Applications.SeekClient.held γ ok 0 ⊢
+    Logic.wp p (State.live (Applications.SeekClient.pending f a (some x)) [] (Library.Search.Caller.ready f a)) []
+      (Applications.SeekClient.finish (Applications.SeekClient.observation a (some x)))
+
+Theseus.Applications.SeekClient.guarded {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  {x : Applications.SeekClient.Probe} (entry : Applications.SeekClient.Starts p f a (some x))
+  (ok : Library.Search.Caller.Conditions f a) (spec : Library.Search.Spec p a.d) (fit : Logic.Fits x.guard.answer) :
+  Logic.VerifiedMain p (fun x_1 => x_1 = Applications.SeekClient.observation a (some x)) fun x => False
+
+Theseus.Applications.SeekClient.pointerCaller
+  (contract : Library.Search.Spec Library.Search.pointer Library.Search.Selection.int4.template) :
+  Logic.VerifiedMain Library.Search.pointer (fun x => x = 1) fun x => False
+
+Theseus.Applications.SeekClient.cursorCaller
+  (contract : Library.Search.Spec Library.Search.cursor Library.Search.Selection.uint2.template) :
+  Logic.VerifiedMain Library.Search.cursor (fun x => x = 2) fun x => False
+
+Theseus.Applications.SeekClient.guardedCaller
+  (contract : Library.Search.Spec Applications.SeekClient.guardedProgram Library.Search.Selection.uint4.template) :
+  Logic.VerifiedMain Applications.SeekClient.guardedProgram (fun x => x = 0) fun x => False
+
+Theseus.Applications.SeekClient.inputs {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  (ok : Library.Search.Caller.Conditions f a) : Library.Search.Inputs ok.window (Library.Search.Caller.ready f a)
+
+Theseus.Applications.SeekClient.arrayGrant {γ : Iris.GName} {a : Library.Search.Caller.Input}
+  {f : Library.Search.Caller.File} (ok : Library.Search.Caller.Conditions f a) :
+  Logic.Indexed.heap γ { } ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Search.Caller.initialized f a) ∗
+        Logic.Indexed.owner γ (Library.Search.Caller.buffer f).blocks.size Storage.auto a.d.elem a.full.length ∗
+          Library.Search.values γ ok.window 0 a.full)
+
+Theseus.Applications.SeekClient.start {p : Program} {a : Library.Search.Caller.Input} {f : Library.Search.Caller.File}
+  {probe : Option Applications.SeekClient.Probe} {z : Int} (entry : Applications.SeekClient.Starts p f a probe)
+  (ok : Library.Search.Caller.Conditions f a)
+  (next :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ (Library.Search.Caller.ready f a) ∗
+          Library.Search.values γ ok.window 0 a.full ∗ Applications.SeekClient.receipts γ f a ⊢
+        Logic.wp p (State.live (Applications.SeekClient.pending f a probe) [] (Library.Search.Caller.ready f a)) []
+          (Applications.SeekClient.finish z)) :
+  Logic.VerifiedMain p (fun x => x = z) fun x => False
+
+Theseus.Applications.SeekClient.linkGuarded :
+  Header.Linked Library.Search.library Applications.SeekClient.guardedProgram
+
+Theseus.Applications.SeekClient.verifiedPointer :
+  Logic.VerifiedMain Library.Search.pointer (fun x => x = 1) fun x => False
+
+Theseus.Applications.SeekClient.verifiedCursor :
+  Logic.VerifiedMain Library.Search.cursor (fun x => x = 2) fun x => False
+
+Theseus.Applications.SeekClient.verifiedGuarded :
+  Logic.VerifiedMain Applications.SeekClient.guardedProgram (fun x => x = 0) fun x => False
+
+Theseus.Applications.SeekClient.safePointer : Logic.NormalResult Library.Search.pointer 1
+
+Theseus.Applications.SeekClient.safeCursor : Logic.NormalResult Library.Search.cursor 2
+
+Theseus.Applications.SeekClient.safeGuarded : Logic.NormalResult Applications.SeekClient.guardedProgram 0
+
+Theseus.Applications.SeekClient.exactPointer (o : Outcome) : OutcomeOf Library.Search.pointer o ↔ o = Outcome.normal 1
+
+Theseus.Applications.SeekClient.exactCursor (o : Outcome) : OutcomeOf Library.Search.cursor o ↔ o = Outcome.normal 2
+
+Theseus.Applications.SeekClient.exactGuarded (o : Outcome) :
+  OutcomeOf Applications.SeekClient.guardedProgram o ↔ o = Outcome.normal 0
+
+Theseus.Applications.SeekClient.reject_late : ¬Logic.VerifiedMain Library.Search.pointer (fun x => x = 2) fun x => False
+
+Theseus.Applications.SeekClient.reject_outside :
+  ¬Logic.VerifiedMain Library.Search.cursor (fun x => x = 0) fun x => False
+
+Theseus.Applications.SeekClient.reject_early :
+  ¬Logic.VerifiedMain Applications.SeekClient.guardedProgram (fun x => x = 31) fun x => False
+
+Theseus.Applications.SeekClient.witnessPointer : OutcomeOf Library.Search.pointer (Outcome.normal 1)
+
+Theseus.Applications.SeekClient.witnessCursor : OutcomeOf Library.Search.cursor (Outcome.normal 2)
+
+Theseus.Applications.SeekClient.witnessGuarded : OutcomeOf Applications.SeekClient.guardedProgram (Outcome.normal 0)
+
+Theseus.Framework.Aggregate.close {ι : Type} {p : Program} {i : ι} {C : Program → ι → Prop}
+  [api : Framework.Aggregate.Interface C] {z : Int} (contract : C p i) (a : Framework.Aggregate.Interface.Arguments C)
+  (key : Framework.Aggregate.Interface.index a = i) (entry : Framework.Aggregate.Interface.Entry p a)
+  (pre : Framework.Aggregate.Interface.accepts a = true) (answer : Framework.Aggregate.Interface.answer a = z) :
+  Logic.VerifiedMain p (fun x => x = z) fun x => False
+
+Theseus.Framework.ResultGuard.enter (g : Framework.ResultGuard) {p : Program} {m : Memory} {k : Code} {vs : Stack}
+  {e : Expr} :
+  Logic.To p (State.live (Instr.exec (g.statement e) :: k) vs m) (State.live (Instr.eval e :: g.after k) vs m)
+
+Theseus.Framework.ResultGuard.choose (g : Framework.ResultGuard) {p : Program} {m : Memory} {k : Code} {vs : Stack}
+  {v : Int} {b : Bool} (truth : (v != 0) = b) :
+  Logic.To p (State.live (g.after k) (Value.num v :: vs) m)
+    (State.live (Instr.exec (if b = true then g.early else Stmt.skip) :: k) vs m)
+
+Theseus.Framework.ResultGuard.continueAt (g : Framework.ResultGuard) {p : Program} {m : Memory} {k : Code} {vs : Stack}
+  {v : Int} (zero : v = 0) : Logic.To p (State.live (g.after k) (Value.num v :: vs) m) (State.live k vs m)
+
+Theseus.Framework.ResultGuard.returnAt (g : Framework.ResultGuard) {p : Program} {m : Memory} {k : Code} {vs : Stack}
+  {v : Int} (fallback : Stmt) (nonzero : v ≠ 0) (value : literal g.result g.answer = Value.num g.answer) :
+  Logic.To p (State.live (g.after (Instr.exec fallback :: Instr.leave :: k)) (Value.num v :: vs) m)
+    (State.live (Instr.leave :: Instr.jump Jump.ret :: k) (Value.num g.answer :: vs) m)
+```
+
+## Lexical clients of move-only resources
+
+```lean
+Theseus.Framework.Automatic.Frame.nz {α : Type} {L : Framework.Automatic.Ledger α} {m : Memory} {rest : List Scope}
+  {xs : List α} {n : Nat} (h : Framework.Automatic.Frame L xs rest n m) : m.blocks.size ≠ 0
+
+Theseus.Framework.Automatic.Frame.start {α : Type} {rest : List Scope} (L : Framework.Automatic.Ledger α)
+  (rt : { scopes := rest }.constantFloor = none) : Framework.Automatic.Frame L [] rest 1 { scopes := { } :: rest }
+
+Theseus.Framework.Automatic.Complete.verified {p : Program} {x : Int} (run : Framework.Automatic.Complete p x) :
+  Logic.VerifiedMain p (fun x_1 => x_1 = x) fun x => False
+
+Theseus.Framework.Automatic.End.ordinary (last : Framework.Automatic.End) (ss : List Stmt) :
+  Logic.Object.Ordinary (List.map Instr.exec ss ++ last.suffix)
+
+Theseus.Framework.Automatic.Run.step {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs ys : List α}
+  {n cost : Nat} {s : Stmt} {ss : List Stmt} {x : Int} {last : Framework.Automatic.End}
+  (line : Framework.Automatic.Command L p xs n s ys cost) (tail : Framework.Automatic.Run L p last ys (n + cost) ss x) :
+  Framework.Automatic.Run L p last xs n (s :: ss) x
+
+Theseus.Framework.Automatic.Command.discard {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs ys : List α}
+  {n cost : Nat} {e : Expr} {v : Value} (eval : Framework.Automatic.Expression L p xs n e v ys cost) :
+  Framework.Automatic.Command L p xs n (Stmt.eval e) ys cost
+
+Theseus.Framework.Automatic.start {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {ss : List Stmt} {x : Int}
+  {γ : Iris.GName} {Q : Logic.Post} {last : Framework.Automatic.End} (body : Framework.Automatic.Run L p last [] 1 ss x)
+  (finish : Framework.Automatic.Finish p γ x Q) (rt : { scopes := last.outer }.constantFloor = none) :
+  Logic.initialWorld γ (State.live [] [] { }) ⊢
+    Logic.wp p (State.live (List.map Instr.exec ss ++ last.suffix) [] { scopes := { } :: last.outer }) [] Q
+
+Theseus.Framework.Automatic.Run.normal {α : Type} {p : Program} {ss : List Stmt} {x : Int}
+  (L : Framework.Automatic.Ledger α) (entry : Framework.Automatic.Entry p ss)
+  (body : Framework.Automatic.Run L p Framework.Automatic.End.normal [] 1 ss x) : Framework.Automatic.Complete p x
+
+Theseus.Framework.Automatic.Run.catching {α : Type} {p : Program} {ss : List Stmt} {x : Int}
+  (L : Framework.Automatic.Ledger α) {id pos : String}
+  (entry : Framework.Automatic.Entry p [(Stmt.block ss).attempt (Library.Catch.handler id pos)])
+  (body : Framework.Automatic.Run L p (Framework.Automatic.End.catching id pos) [] 1 ss x) :
+  Framework.Automatic.Complete p x
+
+Theseus.Framework.Automatic.Remaining.empty {α : Type} {L : Framework.Automatic.Ledger α} {m out : Memory}
+  {rest : List Scope} {xs : List α} {n cost : Nat} (h : Framework.Automatic.Remaining L xs rest m out cost)
+  (before : Framework.Automatic.Frame L xs rest n m) : Framework.Automatic.reclaimed out
+
+Theseus.Framework.Automatic.Run.ret {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs ys : List α}
+  {n cost : Nat} {e : Expr} {x : Int} {d : Nat} {z : Int}
+  (read : Framework.Automatic.Expression L p xs n e (Value.num z) ys cost) (answer : z = x)
+  (cleanup : Framework.Automatic.Cleanup L p ys d) (space : n + cost + d ≤ 2 ^ 31) :
+  Framework.Automatic.Run L p Framework.Automatic.End.normal xs n [Stmt.ret (some e)] x
+
+Theseus.Framework.Automatic.recovered {m : Memory} {j : Nat} {x : Int}
+  (live : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x)))
+  (only : ∀ (l : Nat) (b : Block), m.blocks[l]? = some (some b) → l = j) :
+  Framework.Automatic.reclaimed (Library.Dynamic.released (Library.Catch.padded m) j)
+
+Theseus.Framework.Automatic.receive {p : Program} {m : Memory} {j : Nat} {x : Int} {γ : Iris.GName} {Q : Logic.Post}
+  {id pos : String} {word : Logic.Word} (finish : Framework.Automatic.Finish p γ x Q) (sc : m.scopes = [{ }, { }])
+  (nz : j ≠ 0) (live : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x)))
+  (only : ∀ (l : Nat) (b : Block), m.blocks[l]? = some (some b) → l = j) (space : m.blocks.size < 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ Library.Catch.rights γ j x ⊢
+    Logic.wp p (State.live (Instr.propagate (Library.Catch.object j) :: Framework.Automatic.handler id pos) [] m) word Q
+
+Theseus.Framework.Automatic.startUnwind {p : Program} {m : Memory} {i : Info} {x : Int} {id pos : String}
+  (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) :
+  Logic.To p
+    (State.live (Instr.throwValue i Ty.int :: Instr.drop :: Instr.leave :: Framework.Automatic.handler id pos)
+      [Value.num x] m)
+    (State.live
+      (Instr.leave :: Instr.propagate (Library.Catch.object m.blocks.size) :: Framework.Automatic.handler id pos) []
+      (Framework.Automatic.thrown m x))
+
+Theseus.Framework.Automatic.unwind {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {m : Memory}
+  {xs : List α} {n cost : Nat} {i : Info} {x : Int} {γ : Iris.GName} {Q : Logic.Post} {id pos : String}
+  (finish : Framework.Automatic.Finish p γ x Q) (current : Framework.Automatic.Frame L xs [{ }, { }] n m)
+  (cleanup : Framework.Automatic.Cleanup L p xs cost) (space : n + cost + 2 ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ L.resources γ xs ⊢
+    Logic.wp p
+      (State.live (Instr.throwValue i Ty.int :: Instr.drop :: Instr.leave :: Framework.Automatic.handler id pos)
+        [Value.num x] m)
+      [] Q
+
+Theseus.Framework.Automatic.Run.raise {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs ys : List α}
+  {n cost : Nat} {i : Info} {e : Expr} {x : Int} {id pos : String} {d : Nat} {z : Int} (ty : e.info.ty = Ty.int)
+  (read : Framework.Automatic.Expression L p xs n e (Value.num z) ys cost) (answer : z = x)
+  (cleanup : Framework.Automatic.Cleanup L p ys d) (space : n + cost + d + 2 ≤ 2 ^ 31) :
+  Framework.Automatic.Run L p (Framework.Automatic.End.catching id pos) xs n [Stmt.eval (Expr.raise i (some e))] x
+
+Theseus.Framework.Automatic.Run.skip {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs : List α} {n : Nat}
+  {ss : List Stmt} {x : Int} {last : Framework.Automatic.End} (tail : Framework.Automatic.Run L p last xs n ss x) :
+  Framework.Automatic.Run L p last xs n (Stmt.skip :: ss) x
+
+Theseus.Framework.Automatic.Run.branch {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs ys : List α}
+  {n cost : Nat} {e : Expr} {ss : List Stmt} {x : Int} {b : Bool} {yes no : Stmt} {last : Framework.Automatic.End}
+  (test : Framework.Automatic.Expression L p xs n e (boolean b) ys cost)
+  (tail : Framework.Automatic.Run L p last ys (n + cost) ((if b = true then yes else no) :: ss) x) :
+  Framework.Automatic.Run L p last xs n (Stmt.branch e yes no :: ss) x
+
+Theseus.Framework.Automatic.Expression.binary {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs ys : List α} {n cost : Nat} {i : Info} {e r : Expr} {v w z : Value} {op : String}
+  (left : Framework.Automatic.Expression L p xs n e v ys cost) (right : ∀ (m : Memory), Logic.Eval p r m w m)
+  (plan : Framework.Automatic.incoming p i op e r = Framework.Automatic.both i op e r)
+  (value : Framework.Automatic.compute L p ys (n + cost) i op v w z) :
+  Framework.Automatic.Expression L p xs n (Expr.binary i op e r) z ys cost
+
+Theseus.Framework.Automatic.compareNull {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {ys : List α}
+  {n j : Nat} {i : Info} (ty : i.ty = Ty.bool) :
+  Framework.Automatic.compute L p ys n i "!=" (Value.ptr { block := j }) (Value.ptr Addr.null) (boolean (j != 0))
+
+Theseus.Framework.Automatic.Expression.deref {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs ys : List α} {n cost : Nat} {i l : Info} {e : Expr} {a : Addr} {v : Value}
+  (ptr : Framework.Automatic.Expression L p xs n e (Value.ptr a) ys cost)
+  (load :
+    ∀ {out : Memory} {rest : List Scope} {γ : Iris.GName},
+      Framework.Automatic.Frame L ys rest (n + cost) out →
+        Logic.Indexed.heap γ out ∗ L.resources γ ys ⊢
+          ⌜out.designate (Value.ptr a) = Except.ok (Value.loc a) ∧ out.load (Value.loc a) = Except.ok v⌝) :
+  Framework.Automatic.Expression L p xs n (Expr.cast i "LValueToRValue" (Expr.unary l "*" false e)) v ys cost
+
+Theseus.Framework.Automatic.Edit.before {α : Type} {xs ys tail tail' : List α} {a b : α} {name : α → String}
+  {id : String} (cut : Framework.Automatic.Edit name id a b xs tail tail' ys) : xs.Perm (a :: tail)
+
+Theseus.Framework.Automatic.Edit.after {α : Type} {xs ys tail tail' : List α} {a b : α} {name : α → String}
+  {id : String} (cut : Framework.Automatic.Edit name id a b xs tail tail' ys) : ys.Perm (b :: tail')
+
+Theseus.Framework.Automatic.Ledger.owns_append {α : Type} {L : Framework.Automatic.Ledger α} {old tail : List α}
+  {j : Nat} : L.owns (old ++ tail) j ↔ L.owns old j ∨ L.owns tail j
+
+Theseus.Framework.Automatic.Ledger.owns_perm {α : Type} {L : Framework.Automatic.Ledger α} {xs ys : List α} {j : Nat}
+  (p : xs.Perm ys) (h : L.owns xs j) : L.owns ys j
+
+Theseus.Framework.Automatic.Frame.update {α : Type} {L : Framework.Automatic.Ledger α} {m out : Memory}
+  {rest : List Scope} {xs ys old new tail : List α} {n d : Nat} (h : Framework.Automatic.Frame L xs rest n m)
+  (first : xs.Perm (old ++ tail)) (last : ys.Perm (new ++ tail)) (separate : Framework.Automatic.Separate L old tail)
+  (scopes : out.scopes = L.scope ys :: rest) (rt : out.constantFloor = none)
+  (patch : Framework.Automatic.Patch L old new m out d) : Framework.Automatic.Frame L ys rest (n + d) out
+
+Theseus.Framework.Automatic.null {p : Program} {i j : Info} {n : Int}
+  (proof : ∀ (m : Memory), castValue m i.ty "NullToPointer" (literal j n) = Except.ok (Value.ptr Addr.null))
+  (m : Memory) : Logic.Eval p (Expr.cast i "NullToPointer" (Expr.lit j n)) m (Value.ptr Addr.null) m
+
+Theseus.Framework.Automatic.Observation.frame {p : Program} {key : String} {x : Int} {i : Info} {α : Type}
+  {L : Framework.Automatic.Ledger α} {xs : List α} {n : Nat} (spec : Framework.Automatic.Observation p key x) :
+  Framework.Automatic.Expression L p xs n (Expr.call i key []) (Value.num x) xs 0
+
+Theseus.Framework.Automatic.Observation.constant {p : Program} {x : Int} {i : Info} (d : Framework.Definition p)
+  (direct : isVirtual d.key = false) (ps : d.fn.params = []) (ret : d.fn.result = Ty.int)
+  (safe : d.fn.nonThrowing = true) (body : d.fn.body = Stmt.block [Stmt.ret (some (Expr.lit i x))])
+  (val : literal i x = Value.num x) : Framework.Automatic.Observation p d.key x
+
+Theseus.Framework.Automatic.vacuumCleanup {p : Program} {items : List Empty} :
+  Framework.Automatic.Cleanup Framework.Automatic.vacuum p items 0
+
+Theseus.Applications.Owning.cleanup {p : Program} {V : Library.Unique.View} {xs : List Library.Unique.Item}
+  (destroy : Library.Unique.Destroy p V) : Framework.Automatic.Cleanup (Applications.Owning.interface V) p xs xs.length
+
+Theseus.Applications.Owning.arrange {γ : Iris.GName} {xs ys : List Library.Unique.Item} (V : Library.Unique.View)
+  (pr : xs.Perm ys) : V.items γ xs ⊢ V.items γ ys
+
+Theseus.Applications.Owning.separated {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs ys : List Library.Unique.Item} (ok : ∀ (a : Library.Unique.Item), a ∈ xs ++ ys → V.valid m a.site a.held) :
+  V.items γ (xs ++ ys) ⊢ ⌜Framework.Automatic.Separate (Applications.Owning.interface V) xs ys⌝
+
+Theseus.Applications.Owning.distinct {V : Library.Unique.View} {γ : Iris.GName} {m : Memory} {rest : List Scope}
+  {xs ys us : List Library.Unique.Item} {n : Nat}
+  (h : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m) (pr : xs.Perm (us ++ ys)) :
+  Logic.Indexed.heap γ m ∗ (Applications.Owning.interface V).resources γ xs ⊢
+    ⌜Framework.Automatic.Separate (Applications.Owning.interface V) us ys⌝
+
+Theseus.Applications.Owning.lookup {V : Library.Unique.View} {m : Memory} {rest : List Scope}
+  {xs : List Library.Unique.Item} {n : Nat} {s : Library.Unique.Site} {id : String}
+  (ok : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m)
+  (found : Applications.Owning.selected id s xs) : m.lookup id = Except.ok (Value.loc s.loc)
+
+Theseus.Applications.Owning.valid {V : Library.Unique.View} {m : Memory} {rest : List Scope}
+  {xs ys : List Library.Unique.Item} {n : Nat} {a : Library.Unique.Item}
+  (ok : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m) (pr : xs.Perm (a :: ys)) :
+  V.valid m a.site a.held
+
+Theseus.Applications.Owning.computed {p : Program} {m : Memory} {i : Info} (ty : i.ty = Ty.int) {x : Int}
+  (good : Logic.Fits x) : Logic.Eval p (Expr.lit i x) m (Value.num x) m
+
+Theseus.Applications.Owning.moved {p : Program} {m : Memory} {s : Library.Unique.Site} {id : String} {i l : Info}
+  (h : m.lookup id = Except.ok (Value.loc s.loc)) (ty : i.ty = Library.Unique.ty) :
+  Logic.Eval p (Expr.cast i "NoOp" (Expr.var l id)) m (Value.loc s.loc) m
+
+Theseus.Applications.Owning.addr {p : Program} {V : Library.Unique.View} {m : Memory} {s : Library.Unique.Site}
+  {id : String} {i l : Info} (loc : m.lookup id = Except.ok (Value.loc s.loc)) (live : V.live m s)
+  (ty : i.ty = Library.Unique.ty.ptr) : Logic.Eval p (Expr.unary i "&" false (Expr.var l id)) m (Value.ptr s.loc) m
+
+Theseus.Applications.Owning.observe {p : Program} {V : Library.Unique.View} {m : Memory} {s : Library.Unique.Site}
+  {id : String} {i l k : Info} (loc : m.lookup id = Except.ok (Value.loc s.loc)) (live : V.live m s)
+  (ty : i.ty = Library.Unique.ty.ptr) (cast : l.ty = Library.Unique.ty) :
+  Logic.Eval p (Expr.unary i "&" false (Expr.cast l "NoOp" (Expr.var k id))) m (Value.ptr s.loc) m
+
+Theseus.Applications.Owning.stable {V : Library.Unique.View} {m out : Memory} {rest : List Scope}
+  {xs : List Library.Unique.Item} {n cost : Nat}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m)
+  (post : Library.Unique.Post m out cost (fun x => False) none) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) xs rest (n + cost) out
+
+Theseus.Applications.Owning.changed {V : Library.Unique.View} {m mid out : Memory} {rest : List Scope}
+  {xs ys zs old new : List Library.Unique.Item} {n a cost : Nat} {W : Nat → Prop} {q : Library.Unique.Point}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m) (first : xs.Perm (old ++ zs))
+  (last : ys.Perm (new ++ zs)) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (apart : Framework.Automatic.Separate (Applications.Owning.interface V) old zs) (scopes : mid.scopes = m.scopes)
+  (size : mid.blocks.size = m.blocks.size + a) (prior : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?)
+  (extra : ∀ (j : Nat), m.blocks.size ≤ j → j < mid.blocks.size → Library.Unique.owns new j)
+  (post : Library.Unique.Post mid out cost W q) (live : V.liveItems out new)
+  (touch : ∀ (j : Nat), W j ∨ q = some j → Library.Unique.owns old j)
+  (kept : ∀ (j : Nat), Library.Unique.owns old j → Library.Unique.owns new j ∨ q = some j) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ys rest (n + (a + cost)) out
+
+Theseus.Applications.Owning.replaceFrame {V : Library.Unique.View} {m mid out : Memory} {rest : List Scope}
+  {xs ys zs : List Library.Unique.Item} {n a : Nat} {h r : Library.Unique.Holding} {s : Library.Unique.Site}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m)
+  (first : xs.Perm ({ site := s, held := h } :: zs)) (last : ys.Perm ({ site := s, held := r } :: zs))
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (apart : Framework.Automatic.Separate (Applications.Owning.interface V) [{ site := s, held := h }] zs)
+  (scopes : mid.scopes = m.scopes) (size : mid.blocks.size = m.blocks.size + a)
+  (prior : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?)
+  (extra : ∀ (j : Nat), m.blocks.size ≤ j → j < mid.blocks.size → Library.Unique.targetOf r = some j)
+  (post : Library.Unique.Post mid out 2 (fun x => x = s.member) (Library.Unique.targetOf h)) (valid : V.valid out s r) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ys rest (n + (a + 2)) out
+
+Theseus.Applications.Owning.assignFrame {V : Library.Unique.View} {m out : Memory} {rest : List Scope}
+  {xs ys zs : List Library.Unique.Item} {n : Nat} {h r : Library.Unique.Holding} {s d : Library.Unique.Site}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m)
+  (first : xs.Perm ({ site := s, held := h } :: { site := d, held := r } :: zs))
+  (last : ys.Perm ({ site := s, held := r } :: { site := d, held := none } :: zs))
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (apart :
+    Framework.Automatic.Separate (Applications.Owning.interface V) [{ site := s, held := h }, { site := d, held := r }]
+      zs)
+  (post : Library.Unique.Post m out 5 (fun j => j = s.member ∨ j = d.member) (Library.Unique.targetOf h))
+  (dst : V.valid out s r) (src : V.valid out d none) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ys rest (n + 5) out
+
+Theseus.Applications.Owning.get {p : Program} {V : Library.Unique.View} {xs zs : List Library.Unique.Item} {n : Nat}
+  {s : Library.Unique.Site} {h : Library.Unique.Holding} {i l k u : Info} {id : String} {v : Value}
+  (call : Library.Unique.Get p V)
+  (atReceiver : Applications.Owning.Focus id { site := s, held := h } { site := s, held := h } xs zs zs xs)
+  (found : Applications.Owning.selected id s xs) (ty : i.ty = Library.Unique.ty.ptr) (cast : l.ty = Library.Unique.ty)
+  (space : n + 1 ≤ 2 ^ 31) (value : Library.Unique.ptr (Library.Unique.targetOf h) = v) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.call u Library.Unique.getName [Expr.unary i "&" false (Expr.cast l "NoOp" (Expr.var k id))]) v xs 1
+
+Theseus.Applications.Owning.borrow {V : Library.Unique.View} {γ : Iris.GName} {m : Memory} {rest : List Scope}
+  {xs zs : List Library.Unique.Item} {n j : Nat} {s : Library.Unique.Site} {x : Int} {id : String}
+  (cut : Applications.Owning.Focus id { site := s, held := some (j, x) } { site := s, held := some (j, x) } xs zs zs xs)
+  (ok : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m) :
+  Logic.Indexed.heap γ m ∗ (Applications.Owning.interface V).resources γ xs ⊢
+    ⌜m.designate (Value.ptr { block := j }) = Except.ok (Value.loc { block := j }) ∧
+        m.load (Value.loc { block := j }) = Except.ok (Value.num x)⌝
+
+Theseus.Applications.Owning.read {p : Program} {V : Library.Unique.View} {xs zs : List Library.Unique.Item} {n j : Nat}
+  {s : Library.Unique.Site} {x : Int} {i l k u : Info} {id : String} {i' l' : Info} (call : Library.Unique.Get p V)
+  (cut : Applications.Owning.Focus id { site := s, held := some (j, x) } { site := s, held := some (j, x) } xs zs zs xs)
+  (found : Applications.Owning.selected id s xs) (ty : i.ty = Library.Unique.ty.ptr) (cast : l.ty = Library.Unique.ty)
+  (space : n + 1 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.cast i' "LValueToRValue"
+      (Expr.unary l' "*" false
+        (Expr.call u Library.Unique.getName [Expr.unary i "&" false (Expr.cast l "NoOp" (Expr.var k id))])))
+    (Value.num x) xs 1
+
+Theseus.Applications.Owning.reset {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m mid : Memory}
+  {rest : List Scope} {xs ys zs : List Library.Unique.Item} {n a : Nat} {s : Library.Unique.Site}
+  {h r : Library.Unique.Holding} {id : String} {e : Expr} {code : Code} {stack : Stack}
+  (ok : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m)
+  (cut : Applications.Owning.Focus id { site := s, held := h } { site := s, held := r } xs zs zs ys)
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys) (scopes : mid.scopes = m.scopes)
+  (size : mid.blocks.size = m.blocks.size + a) (prior : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?)
+  (extra : ∀ (j : Nat), m.blocks.size ≤ j → j < mid.blocks.size → Library.Unique.targetOf r = some j)
+  (rule :
+    Logic.Indexed.Rule γ p (State.live (Instr.eval e :: code) stack m) m (V.own γ s h) code stack
+      (Library.Unique.replaced V γ mid s h r)) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval e :: code) stack m) m
+    ((Applications.Owning.interface V).resources γ xs) code stack
+    (Framework.Automatic.result (Applications.Owning.interface V) ys rest (n + (a + 2)) γ (Logic.Exit.value Value.unit))
+
+Theseus.Applications.Owning.resetNew {p : Program} {V : Library.Unique.View} {xs ys zs : List Library.Unique.Item}
+  {n : Nat} {s : Library.Unique.Site} {h : Library.Unique.Holding} {x : Int} {i l o u : Info} {id pos : String}
+  (call : Library.Unique.Reset p V)
+  (cut : Applications.Owning.Focus id { site := s, held := h } { site := s, held := some (n, x) } xs zs zs ys)
+  (found : Applications.Owning.selected id s xs) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (type : o.ty = Ty.int.ptr) (lit : l.ty = Ty.int) (fits : Logic.Fits x) (space : n + 3 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.call i Library.Unique.resetName [Library.Unique.receiver pos u id, Expr.newObj o none (some (Expr.lit l x))])
+    Value.unit ys 3
+
+Theseus.Applications.Owning.resetNull {p : Program} {V : Library.Unique.View} {xs ys zs : List Library.Unique.Item}
+  {n : Nat} {s : Library.Unique.Site} {h : Library.Unique.Holding} {i l o u : Info} {id pos : String} {z : Int}
+  (call : Library.Unique.Reset p V)
+  (cut : Applications.Owning.Focus id { site := s, held := h } { site := s, held := none } xs zs zs ys)
+  (found : Applications.Owning.selected id s xs) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (null : ∀ (m : Memory), Logic.Eval p (Expr.cast l "NullToPointer" (Expr.lit o z)) m (Value.ptr Addr.null) m)
+  (space : n + 2 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.call i Library.Unique.resetName
+      [Library.Unique.receiver pos u id, Expr.cast l "NullToPointer" (Expr.lit o z)])
+    Value.unit ys 2
+
+Theseus.Applications.Owning.self {p : Program} {V : Library.Unique.View} {xs zs : List Library.Unique.Item} {n : Nat}
+  {s : Library.Unique.Site} {h : Library.Unique.Holding} {i l o k u : Info} {id : String}
+  (call : Library.Unique.SelfAssign p V)
+  (cut : Applications.Owning.Focus id { site := s, held := h } { site := s, held := h } xs zs zs xs)
+  (found : Applications.Owning.selected id s xs) (left : l.ty = Library.Unique.ty.ptr)
+  (right : o.ty = Library.Unique.ty) (space : n + 1 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.call i Library.Unique.assignName [Expr.unary l "&" false (Expr.var k id), Expr.cast o "NoOp" (Expr.var u id)])
+    (Value.loc s.loc) xs 1
+
+Theseus.Applications.Owning.assign {p : Program} {V : Library.Unique.View}
+  {xs ys zs before after : List Library.Unique.Item} {n : Nat} {s d : Library.Unique.Site}
+  {h r : Library.Unique.Holding} {i l o k u : Info} {id src : String} (call : Library.Unique.Assign p V)
+  (first : Applications.Owning.Focus id { site := s, held := h } { site := s, held := r } xs before after ys)
+  (second : Applications.Owning.Focus src { site := d, held := r } { site := d, held := none } before zs zs after)
+  (dst : Applications.Owning.selected id s xs) (source : Applications.Owning.selected src d xs)
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys) (left : l.ty = Library.Unique.ty.ptr)
+  (right : o.ty = Library.Unique.ty) (space : n + 5 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Owning.interface V) p xs n
+    (Expr.call i Library.Unique.assignName
+      [Expr.unary l "&" false (Expr.var k id), Expr.cast o "NoOp" (Expr.var u src)])
+    (Value.loc s.loc) ys 5
+
+Theseus.Applications.Owning.before {V : Library.Unique.View} {m : Memory} {rest : List Scope}
+  {xs : List Library.Unique.Item} {n : Nat}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs rest n m) (id : String) :
+  (Applications.Owning.destination m xs rest id).before = m
+
+Theseus.Applications.Owning.shadow {m : Memory} {rest : List Scope} {xs : List Library.Unique.Item}
+  {s : Library.Unique.Site} {src : String} (id : String) (found : Applications.Owning.selected src s xs)
+  (ne : src ≠ id) : (Applications.Owning.destination m xs rest id).destination.lookup src = Except.ok (Value.loc s.loc)
+
+Theseus.Applications.Owning.declaration {V : Library.Unique.View} {mid out : Memory}
+  {xs ys zs old new : List Library.Unique.Item} {n a cost : Nat} {W : Nat → Prop} {h : Library.Unique.Holding}
+  {f : Library.Unique.Fresh} (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs f.rest n f.before)
+  (first : xs.Perm (old ++ zs)) (last : ys.Perm (new ++ zs))
+  (apart : Framework.Automatic.Separate (Applications.Owning.interface V) old zs)
+  (installed : Library.Unique.Created f mid out cost W) (active : V.valid out (f.site mid) h)
+  (tail : V.liveItems out new) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (count : mid.blocks.size = f.bs.size + a)
+  (same : ∀ (j : Nat), j < f.bs.size → ¬Library.Unique.owns old j → out.blocks[j]? = f.bs[j]?)
+  (kept : ∀ (j : Nat), Library.Unique.owns old j → Library.Unique.owns ({ site := f.site mid, held := h } :: new) j)
+  (added :
+    ∀ (j : Nat) (b : Block),
+      f.bs.size ≤ j →
+        j < mid.blocks.size →
+          out.blocks[j]? = some (some b) → Library.Unique.owns ({ site := f.site mid, held := h } :: new) j) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ({ site := f.site mid, held := h } :: ys) f.rest
+    (n + (a + cost)) out
+
+Theseus.Applications.Owning.initializedAt {V : Library.Unique.View} {mid out : Memory} {xs : List Library.Unique.Item}
+  {n a cost : Nat} {h : Library.Unique.Holding} {f : Library.Unique.Fresh}
+  (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs f.rest n f.before)
+  (init : Library.Unique.Created f mid out cost fun x => False) (active : V.valid out (f.site mid) h)
+  (count : mid.blocks.size = f.bs.size + a) (prior : ∀ (j : Nat), j < f.bs.size → mid.blocks[j]? = f.bs[j]?)
+  (extra : ∀ (j : Nat), f.bs.size ≤ j → j < mid.blocks.size → j = f.bs.size ∨ Library.Unique.targetOf h = some j) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ({ site := f.site mid, held := h } :: xs) f.rest
+    (n + (a + cost)) out
+
+Theseus.Applications.Owning.simple {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {mid : Memory}
+  {xs : List Library.Unique.Item} {n a cost : Nat} {h : Library.Unique.Holding} {f : Library.Unique.Fresh} {code : Code}
+  {eStmt : Stmt} (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs f.rest n f.before)
+  (run :
+    Logic.Indexed.Rule γ p (State.live (Instr.exec eStmt :: code) [] f.before) f.before iprop(emp) code []
+      (Library.Unique.created V γ f mid cost h))
+  (count : mid.blocks.size = f.bs.size + a) (prior : ∀ (j : Nat), j < f.bs.size → mid.blocks[j]? = f.bs[j]?)
+  (extra : ∀ (j : Nat), f.bs.size ≤ j → j < mid.blocks.size → j = f.bs.size ∨ Library.Unique.targetOf h = some j) :
+  Logic.Indexed.Rule γ p (State.live (Instr.exec eStmt :: code) [] f.before) f.before (V.items γ xs) code []
+    (Framework.Automatic.result (Applications.Owning.interface V) ({ site := f.site mid, held := h } :: xs) f.rest
+      (n + (a + cost)) γ Logic.Exit.fall)
+
+Theseus.Applications.Owning.empty {p : Program} {V : Library.Unique.View} {xs : List Library.Unique.Item} {n : Nat}
+  {i : Info} {id : String} (call : Library.Unique.Empty p V) (type : i.ty = Library.Unique.ty)
+  (space : n + 3 ≤ 2 ^ 31) :
+  Framework.Automatic.Command (Applications.Owning.interface V) p xs n
+    (Stmt.seq [Stmt.decl { id := id, ty := Library.Unique.ty } (Expr.construct i Library.Unique.emptyName [])])
+    ({ site := { id := id, root := n, member := n + 1 }, held := none } :: xs) 3
+
+Theseus.Applications.Owning.fresh {p : Program} {V : Library.Unique.View} {xs : List Library.Unique.Item} {n : Nat}
+  {x : Int} {i l o : Info} {id : String} (call : Library.Unique.Adopt p V) (type : i.ty = Library.Unique.ty)
+  (scalar : o.ty = Ty.int.ptr) (lit : l.ty = Ty.int) (fits : Logic.Fits x) (space : n + 5 ≤ 2 ^ 31) :
+  Framework.Automatic.Command (Applications.Owning.interface V) p xs n
+    (Stmt.seq
+      [Stmt.decl { id := id, ty := Library.Unique.ty }
+          (Expr.construct i Library.Unique.adoptName [Expr.newObj o none (some (Expr.lit l x))])])
+    ({ site := { id := id, root := n, member := n + 2 }, held := some (n + 1, x) } :: xs) 5
+
+Theseus.Applications.Owning.handed {V : Library.Unique.View} {mid out : Memory} {xs ys zs : List Library.Unique.Item}
+  {n a cost : Nat} {W : Nat → Prop} {s : Library.Unique.Site} {h : Library.Unique.Holding} {f : Library.Unique.Fresh}
+  {src : String} (c : Framework.Automatic.Frame (Applications.Owning.interface V) xs f.rest n f.before)
+  (cut : Applications.Owning.Focus src { site := s, held := h } { site := s, held := none } xs zs zs ys)
+  (apart : Framework.Automatic.Separate (Applications.Owning.interface V) [{ site := s, held := h }] zs)
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys) (installed : Library.Unique.Created f mid out cost W)
+  (active : V.valid out (f.site mid) h) (empty : V.valid out s none) (count : mid.blocks.size = f.bs.size + a)
+  (same : ∀ (j : Nat), j < f.bs.size → j ≠ s.member → out.blocks[j]? = f.bs[j]?)
+  (holes : ∀ (j : Nat), f.bs.size < j → j < mid.blocks.size → out.blocks[j]? = some none) :
+  Framework.Automatic.Frame (Applications.Owning.interface V) ({ site := f.site mid, held := h } :: ys) f.rest
+    (n + (a + cost)) out
+
+Theseus.Applications.Owning.move {p : Program} {V : Library.Unique.View} {xs ys zs : List Library.Unique.Item} {n : Nat}
+  {s : Library.Unique.Site} {h : Library.Unique.Holding} {i l k : Info} {id src : String}
+  (call : Library.Unique.Move p V)
+  (cut : Applications.Owning.Focus src { site := s, held := h } { site := s, held := none } xs zs zs ys)
+  (found : Applications.Owning.selected src s xs) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (ne : src ≠ id) (type : i.ty = Library.Unique.ty) (cast : l.ty = Library.Unique.ty) (space : n + 5 ≤ 2 ^ 31) :
+  Framework.Automatic.Command (Applications.Owning.interface V) p xs n
+    (Stmt.seq
+      [Stmt.decl { id := id, ty := Library.Unique.ty }
+          (Expr.construct i Library.Unique.moveName [Expr.cast l "NoOp" (Expr.var k src)])])
+    ({ site := { id := id, root := n, member := n + 1 }, held := h } :: ys) 5
+
+Theseus.Applications.Owning.take {p : Program} {V : Library.Unique.View} {xs ys zs : List Library.Unique.Item} {n : Nat}
+  {s : Library.Unique.Site} {h : Library.Unique.Holding} {i l o k : Info} {id src : String}
+  (spec : Library.Unique.Spec p V)
+  (cut : Applications.Owning.Focus src { site := s, held := h } { site := s, held := none } xs zs zs ys)
+  (found : Applications.Owning.selected src s xs) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (ne : src ≠ id) (type : i.ty = Library.Unique.ty) (ty : l.ty = Library.Unique.ty.ptr) (space : n + 6 ≤ 2 ^ 31) :
+  Framework.Automatic.Command (Applications.Owning.interface V) p xs n
+    (Stmt.seq
+      [Stmt.decl { id := id, ty := Library.Unique.ty }
+          (Expr.construct i Library.Unique.adoptName
+            [Expr.call o Library.Unique.releaseName [Expr.unary l "&" false (Expr.var k src)]])])
+    ({ site := { id := id, root := n, member := n + 3 }, held := h } :: ys) 6
+
+Theseus.Applications.Owning.first {V : Library.Unique.View} (spec : Library.Unique.Spec Library.Unique.programA V) :
+  Framework.Automatic.Complete Library.Unique.programA 42
+
+Theseus.Applications.Owning.second {V : Library.Unique.View} (spec : Library.Unique.Spec Library.Unique.programB V) :
+  Framework.Automatic.Complete Library.Unique.programB 20
+
+Theseus.Applications.Owning.alternate {V : Library.Unique.View}
+  (spec : Library.Unique.Spec Library.Unique.interleaved V) : Framework.Automatic.Complete Library.Unique.interleaved 47
+
+Theseus.Applications.Owning.reachable : OutcomeOf Library.Unique.interleaved (Outcome.normal 47)
+
+Theseus.Applications.Owning.linked : Header.Linked Library.Unique.library Library.Unique.interleaved
+
+Theseus.Applications.Owning.completeA : Framework.Automatic.Complete Library.Unique.programA 42
+
+Theseus.Applications.Owning.completeB : Framework.Automatic.Complete Library.Unique.programB 20
+
+Theseus.Applications.Owning.completeC : Framework.Automatic.Complete Library.Unique.interleaved 47
+
+Theseus.Applications.Owning.verifiedA : Logic.VerifiedMain Library.Unique.programA (fun x => x = 42) fun x => False
+
+Theseus.Applications.Owning.verifiedB : Logic.VerifiedMain Library.Unique.programB (fun x => x = 20) fun x => False
+
+Theseus.Applications.Owning.verifiedC : Logic.VerifiedMain Library.Unique.interleaved (fun x => x = 47) fun x => False
+
+Theseus.Applications.Owning.originalA : Library.Unique.Caller.Complete Library.Unique.programA 42
+
+Theseus.Applications.Owning.originalB : Library.Unique.Caller.Complete Library.Unique.programB 20
+
+Theseus.Applications.Owning.exactA (o : Outcome) : OutcomeOf Library.Unique.programA o ↔ o = Outcome.normal 42
+
+Theseus.Applications.Owning.exactB (o : Outcome) : OutcomeOf Library.Unique.programB o ↔ o = Outcome.normal 20
+
+Theseus.Applications.Owning.exactC (o : Outcome) : OutcomeOf Library.Unique.interleaved o ↔ o = Outcome.normal 47
+```
+
+## Composition with a second interface
+
+```lean
+Theseus.Framework.Automatic.Expression.ordered {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs ys : List α} {n cost : Nat} {i : Info} {e r : Expr} {v w z : Value} {op : String}
+  (left : Framework.Automatic.Expression L p xs n e v ys cost) (right : Framework.Automatic.Silent p r w)
+  (plan : Framework.Automatic.incoming p i op e r = Framework.Automatic.both i op e r)
+  (value : Framework.Automatic.compute L p ys (n + cost) i op v w z) :
+  Framework.Automatic.Expression L p xs n (Expr.binary i op e r) z ys cost
+
+Theseus.Framework.Automatic.computeAdd {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {ys : List α}
+  {n : Nat} {i : Info} {x y : Int} (ty : i.ty = Ty.int) (room : Logic.Fits (x + y)) :
+  Framework.Automatic.compute L p ys n i "+" (Value.num x) (Value.num y) (Value.num (x + y))
+
+Theseus.Framework.Automatic.Observation.silent {p : Program} {key : String} {x : Int} {i : Info}
+  (spec : Framework.Automatic.Observation p key x) : Framework.Automatic.Silent p (Expr.call i key []) (Value.num x)
+
+Theseus.Framework.Automatic.Observation.evaluated {p : Program} {x : Int} (d : Framework.Definition p) {e : Expr}
+  (direct : isVirtual d.key = false) (ps : d.fn.params = []) (ret : d.fn.result = Ty.int)
+  (safe : d.fn.nonThrowing = true) (body : d.fn.body = Stmt.block [Stmt.ret (some e)])
+  (value : ∀ (m : Memory), Logic.Eval p e m (Value.num x) m) : Framework.Automatic.Observation p d.key x
+
+Theseus.Applications.Credit.single {p : Program} (d : Framework.Definition p)
+  (same : d.fn = Applications.Credit.literalBonus.fn) : Framework.Automatic.Observation p d.key 5
+
+Theseus.Applications.Credit.summed {p : Program} (d : Framework.Definition p)
+  (same : d.fn = Applications.Credit.combined.fn) : Framework.Automatic.Observation p d.key 5
+
+Theseus.Applications.Settlement.pay {p : Program} {V : Library.Unique.View}
+  (entry : Framework.Automatic.Entry p (Framework.Automatic.statements Library.Bonus.payment))
+  (owners : Library.Unique.Spec p V) (credit : Framework.Automatic.Observation p Applications.Settlement.award.key 5) :
+  Framework.Automatic.Complete p 36
+
+Theseus.Applications.Settlement.owners : Header.Linked Library.Unique.library Library.Bonus.payment
+
+Theseus.Applications.Settlement.alternateOwners : Header.Linked Library.Unique.library Library.Bonus.paymentAlt
+
+Theseus.Applications.Settlement.first : Framework.Automatic.Complete Library.Bonus.payment 36
+
+Theseus.Applications.Settlement.second : Framework.Automatic.Complete Library.Bonus.paymentAlt 36
+
+Theseus.Applications.Settlement.verified : Logic.VerifiedMain Library.Bonus.payment (fun x => x = 36) fun x => False
+
+Theseus.Applications.Settlement.verifiedAlt :
+  Logic.VerifiedMain Library.Bonus.paymentAlt (fun x => x = 36) fun x => False
+
+Theseus.Applications.Settlement.witness : OutcomeOf Library.Bonus.payment (Outcome.normal 36)
+
+Theseus.Applications.Settlement.witnessAlt : OutcomeOf Library.Bonus.paymentAlt (Outcome.normal 36)
+
+Theseus.Applications.Settlement.exactFirst (o : Outcome) : OutcomeOf Library.Bonus.payment o ↔ o = Outcome.normal 36
+
+Theseus.Applications.Settlement.exactSecond (o : Outcome) : OutcomeOf Library.Bonus.paymentAlt o ↔ o = Outcome.normal 36
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

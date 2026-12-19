@@ -23,7 +23,7 @@ def imports():
         ("Tutorial", "award.hpp", (("Program", "points"), ("More", "points_more"))),
         ("Queue", "queue.hpp", (("A", "queue_a"), ("B", "queue_b"))),
         ("Dynamic", "reverse.hpp", (("Program", "dynamic_reverse"),)),
-        ("Unique", "unique_int.hpp", (("ProgramA", "unique_a"), ("ProgramB", "unique_b"))),
+        ("Unique", "unique_int.hpp", (("ProgramA", "unique_a"), ("ProgramB", "unique_b"), ("Interleaved", "unique_interleaved"))),
         ("IntList", "int_list.hpp", (("Program", "list"),)),
         ("Mini", "mini_vector.hpp", (("Program", "vector"), ("HistoryProgram", "history"))),
         ("RefArray", "ref_array_instances.hpp", (("Numbers", "ref_a"), ("Objects", "ref_b"))),
@@ -49,6 +49,11 @@ def imports():
            ["--link", CPP / "cell.hpp", *external("Ri")])
     yield ("Concurrent", "Program", CPP / "parallel.cpp", "program",
            ["--link", CPP / "queue.hpp", *external("R8IntQueueRi")])
+    for directory, suffix in (("base", ""), ("combined", "Alt")):
+        yield "Bonus", "Bonus" + suffix, CPP / directory / "bonus.hpp", "bonus" + suffix, [
+            "--library", "--declarations"]
+        yield "Bonus", "Payment" + suffix, CPP / "payment.cpp", "payment" + suffix, [
+            "--link", CPP / "payment.hpp", "--include", CPP / directory, "--declarations"]
 
 
 def verify(tmp):

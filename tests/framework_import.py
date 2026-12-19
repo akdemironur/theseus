@@ -63,13 +63,13 @@ def prove(module):
 def audit():
     checks = Path("tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import Allocate\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+    src = ("import Allocate\nimport Reading\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
            traversal + (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
-    assert check_axioms(src, result.stdout, "checks") == 23
+    assert check_axioms(src, result.stdout, "checks") == 27
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -210,6 +210,11 @@ example : Exec stamped body[1]! before before := by
         prove("Output")
         generate("PointerHeader", FIX / "cursor.hpp", "--library")
         prove("PointerMethods")
+        generate("ReadingHeader", FIX / "thermometer.hpp", "--library")
+        generate("Thermometer", FIX / "thermometer.cpp", "--link", FIX / "thermometer.hpp")
+        prove("Reading")
+        prove("Ownership")
+        prove("MixedControls")
         audit()
         # Compare two snapshots at the same path, changing only the assignment.
         original = header.read_text()

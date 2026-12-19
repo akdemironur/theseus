@@ -1,3 +1,8 @@
+import Theseus.Applications.SeekResults
+import Theseus.Applications.RemitExact
+import Theseus.Applications.OwnerClientCompat
+import Theseus.Applications.OwnerExact
+import Theseus.Framework.Automatic.Observation
 import Theseus.Applications.QueueCallerResults
 import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
@@ -289,6 +294,9 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.SeekWitness,`Theseus.Applications.SeekResults,
+    `Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact,
+    `Theseus.Applications.OwnerWitness,`Theseus.Applications.OwnerExact,
     `Theseus.Applications.ChainResult,
     `Theseus.Applications.QueueCallerResults,
     `Theseus.Applications.QueueResults,
@@ -464,6 +472,172 @@ private def checkQueue (bounded executions : List Name) (isolated : NameSet) : C
     audit s!"FIFO answer {result}" [result] (qNoClient ++ (noOldQueue.filter (!bounded.contains ·)))
       [verified,witness,``VerifiedMain.only]
 
+private def checkSeekClients (seekModules priorSearch bounded executions : List Name)
+    (isolated excludeSeek : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let seekCallers := header.moduleNames.toList.filter ((`Theseus.Applications.SeekClient).isPrefixOf ·)
+  let seekIsolation := seekModules ++ priorSearch ++ [`Theseus.Library.Search.Library,
+    `Theseus.Library.Search.Links,`Theseus.Applications.SeekLink,`Theseus.Applications.SeekWitness,
+    `Theseus.Applications.SeekResults,`Theseus.Library.Search.Operators,`Theseus.Library.Search.CursorState]
+  importBarrier seekCallers seekIsolation
+  importBarrier [`Theseus.Applications.SeekClient.Interface] [`Theseus.Library.Search.Pointer,
+    `Theseus.Library.Search.Cursor,`Theseus.Applications.SeekGuarded]
+  importBarrier [`Theseus.Applications.SeekLink] (priorSearch ++ [`Theseus.Applications.SeekWitness])
+  importBarrier [`Theseus.Applications.SeekWitness] (priorSearch ++ seekModules ++ seekCallers)
+  clientBoundary [`Theseus.Applications.SeekClient.Public,`Theseus.Applications.SeekLink]
+  let mut callerRoots := []
+  let mut callerDefs : Std.HashMap Name ConstantInfo := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if seekCallers.contains mod then
+      for c in data.constants do
+        callerRoots := c.name :: callerRoots
+        callerDefs := callerDefs.insert c.name c
+  -- These generated equations occur independently on both sides of the import barrier.
+  let callerGenerated := [
+    `Theseus.Library.Search.Caller.Conditions.window.congr_simp,
+    `Theseus.Library.Search.Caller.descriptor.eq_1,
+    `Theseus.Library.Search.Caller.initialized.eq_1,
+    `Theseus.Logic.Indexed.Automatic.Site.after.eq_1]
+  let mut excludeSeekClient := excludeSeek
+  for mod in header.moduleNames, data in header.moduleData do
+    if priorSearch.contains mod then
+      for c in data.constants do
+        if callerGenerated.contains c.name && !isolated.contains c.name then
+          if let some fresh := callerDefs[c.name]? then
+            if c.type == fresh.type && c.value? (allowOpaque := true) == fresh.value? (allowOpaque := true) then
+              excludeSeekClient := excludeSeekClient.erase c.name
+  let abstractSearch := bounded ++ executions ++ [``Library.Search.library,``Applications.Seek.generic,
+    ``Applications.Seek.implementation,``adequacy]
+  audit "Abstract search including private helpers" callerRoots abstractSearch [] excludeSeekClient
+  audit "Open caller with framing" [``Applications.SeekClient.verify] abstractSearch
+    [``Library.Search.Spec,``Library.Search.Spec.framed,``Library.Search.values.split,``Library.Search.values.join,
+     ``Applications.SeekClient.reclaimed,``Applications.SeekClient.cleanup,``Applications.SeekClient.callAt,
+     ``Library.Search.RangeSite.grant,``Library.Search.RangeSite.collect,``Step] excludeSeekClient
+  for (client,src,verified,safe,witness,result) in [
+      (``Applications.SeekClient.pointerCaller,``Library.Search.pointer,``Applications.SeekClient.verifiedPointer,
+       ``Applications.SeekClient.safePointer,``Applications.SeekClient.witnessPointer,``Applications.SeekClient.exactPointer),
+      (``Applications.SeekClient.cursorCaller,``Library.Search.cursor,``Applications.SeekClient.verifiedCursor,
+       ``Applications.SeekClient.safeCursor,``Applications.SeekClient.witnessCursor,``Applications.SeekClient.exactCursor),
+      (``Applications.SeekClient.guardedCaller,``Applications.SeekClient.guardedProgram,``Applications.SeekClient.verifiedGuarded,
+       ``Applications.SeekClient.safeGuarded,``Applications.SeekClient.witnessGuarded,``Applications.SeekClient.exactGuarded)] do
+    audit s!"Abstract search caller {client}" [client] abstractSearch
+      [src,``Framework.Aggregate.close,``Framework.Aggregate.arguments,``Framework.Aggregate.parse,
+       ``Framework.ResultGuard.returnAt,``Applications.SeekClient.interface,``Applications.SeekClient.callAt,
+       ``Applications.SeekClient.cleanup,``Library.Search.Spec.framed] excludeSeekClient
+    audit s!"Search proof {verified}" [verified] (bounded ++ executions ++ [``adequacy])
+      [client,src,``Applications.Seek.implementation,``Header.Linked] excludeSeekClient
+    audit s!"Search prefixes {safe}" [safe] bounded
+      [verified,``Step,``adequacy] excludeSeekClient
+    audit s!"Search execution {witness}" [witness] [``VerifiedMain,``adequacy,client,verified]
+      [src,``Theseus.run,``initial_sound]
+    audit s!"Exact search result {result}" [result] [] [verified,witness,``VerifiedMain.only]
+
+private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
+    (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let owningAPI := [`Theseus.Applications.OwnerLedger,`Theseus.Applications.OwnerMethod,
+    `Theseus.Applications.OwnerObserve,`Theseus.Applications.OwnerUpdate,
+    `Theseus.Applications.OwnerDeclare,`Theseus.Applications.OwnerTransfer,
+    `Theseus.Applications.OwnerRegistration]
+  let owningInputs := [`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
+    `Theseus.Library.Unique.Interleaved]
+  let owningClients := [`Theseus.Applications.OwnerClientA,`Theseus.Applications.OwnerClientB,
+    `Theseus.Applications.OwnerClientC]
+  let owningImports := [`Theseus.Library.Unique.Declare,`Theseus.Library.Unique.Readopt]
+  let owningLinks := `Theseus.Library.Unique.Links :: (owningImports ++ owningInputs)
+  let owningOld := ownerForbidden.filter (!owningLinks.contains ·)
+  let owningPrivate := [`Theseus.Library.Unique.Library,`Theseus.Library.Unique.Publish,
+    `Theseus.Library.Unique.Transfer,`Theseus.Library.Unique.Record,`Theseus.Library.Unique.Layout,
+    `Theseus.Library.Unique.Links]
+  let owningBlocked := owningOld ++ owningPrivate ++ ownerModules ++
+    [`Theseus.Applications.OwnerClientLink,`Theseus.Applications.OwnerWitness,
+     `Theseus.Applications.OwnerCompat,`Theseus.Applications.OwnerClientCompat,
+     `Theseus.Applications.OwnerExact]
+  importBarrier owningAPI (owningBlocked ++ owningInputs ++ owningClients)
+  for mod in owningClients, input in owningInputs do
+    importBarrier [mod] (owningBlocked ++ owningInputs.erase input ++ owningClients.erase mod)
+  importBarrier [`Theseus.Applications.OwnerClientLink] (owningOld ++
+    [`Theseus.Applications.OwnerCompat,`Theseus.Applications.OwnerWitness,
+     `Theseus.Applications.OwnerClientCompat,`Theseus.Applications.OwnerExact])
+  importBarrier [`Theseus.Applications.OwnerWitness] (owningAPI ++ owningClients ++ ownerModules ++ owningOld)
+  clientBoundary (owningClients ++ [`Theseus.Applications.OwnerClientLink,
+    `Theseus.Applications.OwnerClientCompat,`Theseus.Applications.OwnerRegistration])
+  let oldOwning := oldOwner.filter fun n => n != `Theseus.Library.Unique.programA &&
+    n != `Theseus.Library.Unique.programB
+  let noBodies := oldOwning ++ [`Theseus.Applications.Owner,`Theseus.Library.Unique.library,
+    `Theseus.Library.Unique.Caller,`Theseus.Library.Unique.linkA,`Theseus.Library.Unique.linkB]
+  for mod in header.moduleNames, data in header.moduleData do
+    if owningAPI.contains mod || owningClients.contains mod then
+      audit s!"Independent client {mod}" (data.constants.toList.map (·.name)) noBodies [] isolated
+    if mod == `Theseus.Applications.OwnerClientLink || mod == `Theseus.Applications.OwnerClientCompat then
+      audit s!"Independent link {mod}" (data.constants.toList.map (·.name)) oldOwning [] isolated
+  let lexicalCalls := [``Framework.Automatic.Frame.update,``Framework.Automatic.Run.branch,
+    ``Framework.Automatic.Expression.binary,``Framework.Automatic.Expression.deref,
+    ``Framework.Automatic.Edit.before,``Framework.Automatic.Edit.after,``Library.Unique.Spec,
+    ``Applications.Owning.cleanup,``Applications.Owning.fresh,``Applications.Owning.read,
+    ``Applications.Owning.get,``Applications.Owning.borrow]
+  audit "Move constructor then observe" [``Applications.Owning.first] noBodies
+    (``Library.Unique.programA :: ``Applications.Owning.move :: ``Framework.Automatic.Run.ret :: lexicalCalls) isolated
+  audit "Move, self, release, unwind" [``Applications.Owning.second] noBodies
+    ([``Library.Unique.programB,``Applications.Owning.empty,``Applications.Owning.assign,
+      ``Applications.Owning.resetNew,``Applications.Owning.resetNull,``Applications.Owning.self,
+      ``Applications.Owning.take,``Library.Unique.Spec.readopt,``Framework.Automatic.Run.raise,
+      ``Framework.Automatic.unwind,``Framework.Automatic.receive,``Library.Catch.retire] ++ lexicalCalls) isolated
+  audit "Five local owners" [``Applications.Owning.alternate] noBodies
+    ([``Library.Unique.interleaved,``Applications.Owning.assign,``Applications.Owning.move,
+      ``Applications.Owning.take,``Framework.Automatic.Run.ret] ++ lexicalCalls) isolated
+  audit "Independent owners and clients" [``Applications.Owning.verifiedA,``Applications.Owning.verifiedB,
+    ``Applications.Owning.verifiedC,``Applications.Owning.originalA,``Applications.Owning.originalB]
+    oldOwning [``Applications.Owning.first,``Applications.Owning.second,``Applications.Owning.alternate,
+      ``Applications.Owner.implementation,``Library.Unique.linkA,``Library.Unique.linkB,
+      ``Applications.Owning.linked,``Framework.Automatic.Complete.verified] isolated
+  audit "Five owner witness" [``Applications.Owning.reachable] [``VerifiedMain,``Segment,``wp]
+    [``Library.Execution.completed,``OutcomeOf]
+  audit "Independent owner results" [``Applications.Owning.exactA,``Applications.Owning.exactB,
+    ``Applications.Owning.exactC]
+    [``Library.Unique.implementation,``Library.Unique.verifiedA,``Library.Unique.verifiedB]
+    [``Applications.Owning.verifiedA,``Applications.Owning.verifiedB,``Applications.Owning.verifiedC,
+     ``Library.Unique.witnessA,``Library.Unique.witnessB,``Applications.Owning.reachable,``VerifiedMain.only]
+  let bonusSources := [`Theseus.Library.Bonus.Bonus,`Theseus.Library.Bonus.BonusAlt]
+  let bonusPrograms := [`Theseus.Library.Bonus.Payment,`Theseus.Library.Bonus.PaymentAlt]
+  let remittance := [`Theseus.Applications.Remit,`Theseus.Applications.RemitLink,
+    `Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact]
+  clientBoundary [`Theseus.Applications.Remit,`Theseus.Applications.RemitLink,`Theseus.Applications.Credit]
+  importBarrier [`Theseus.Applications.Remit] (owningBlocked ++ owningInputs ++ owningClients ++ bonusSources ++
+    [`Theseus.Library.Bonus.PaymentAlt,`Theseus.Applications.Credit,
+     `Theseus.Applications.RemitLink,`Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact])
+  importBarrier [`Theseus.Applications.Credit] (owningAPI ++ ownerModules ++ bonusPrograms ++ remittance)
+  importBarrier [`Theseus.Applications.RemitLink] (owningOld ++ owningClients ++ owningInputs ++
+    [`Theseus.Applications.OwnerCompat,`Theseus.Applications.OwnerWitness,
+     `Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact])
+  importBarrier [`Theseus.Applications.RemitWitness] (ownerModules ++ owningOld ++ owningAPI ++
+    [`Theseus.Applications.Credit,`Theseus.Applications.Remit,`Theseus.Applications.RemitLink])
+  let openPayment := noBodies ++ [`Theseus.Applications.Credit,`Theseus.Library.Bonus.bonus,
+    `Theseus.Library.Bonus.bonusAlt,`Theseus.Library.Bonus.paymentAlt]
+  for mod in header.moduleNames, data in header.moduleData do
+    if mod == `Theseus.Applications.Remit || mod == `Theseus.Applications.RemitLink ||
+        mod == `Theseus.Applications.Credit then
+      audit s!"Independent composition {mod}" (data.constants.toList.map (·.name))
+        (if mod == `Theseus.Applications.Remit then openPayment else oldOwner) [] isolated
+  audit "One open client using two contracts" [``Applications.Settlement.pay] openPayment
+    ([``Library.Bonus.payment,``Framework.Automatic.Observation.silent,
+      ``Framework.Automatic.Expression.ordered,``Framework.Automatic.computeAdd,
+      ``Applications.Owning.assign,``Framework.Automatic.Run.raise,
+      ``Framework.Automatic.unwind,``Framework.Automatic.receive] ++ lexicalCalls) isolated
+  let paymentChecks := [``Applications.Settlement.pay,``Applications.Owner.implementation,
+    ``Framework.Automatic.Complete.verified,``Framework.Automatic.Observation.evaluated]
+  audit "Literal observation" [``Applications.Settlement.verified] (``Applications.Credit.summed :: oldOwner)
+    (``Applications.Credit.single :: ``Library.Bonus.bonus :: paymentChecks) isolated
+  audit "Computed observation" [``Applications.Settlement.verifiedAlt] (``Applications.Credit.single :: oldOwner)
+    (``Applications.Credit.summed :: ``Library.Bonus.bonusAlt :: ``Library.Bonus.paymentAlt ::
+      ``Framework.Read.add :: paymentChecks) isolated
+  for root in [``Applications.Settlement.witness,``Applications.Settlement.witnessAlt] do
+    audit "Independent payment witness" [root] [``VerifiedMain,``Segment,``wp]
+      [``Library.Execution.completed,``OutcomeOf]
+  audit "Both payment results" [``Applications.Settlement.exactFirst,``Applications.Settlement.exactSecond]
+    [``Library.Unique.implementation] [``Applications.Settlement.verified,``Applications.Settlement.verifiedAlt,
+      ``Applications.Settlement.witness,``Applications.Settlement.witnessAlt,``VerifiedMain.only]
+
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 50000000 in
@@ -515,7 +689,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier borrowed (applications.filter (!borrowedSupport.contains ·) ++ examples)
   let pairs := [`Theseus.Framework.PairStorage,`Theseus.Framework.PairLaunch,
     `Theseus.Framework.PairFields,`Theseus.Framework.PairTransfer,`Theseus.Framework.PairSelect]
-  let special := pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let lexical := header.moduleNames.toList.filter fun m =>
+    (`Theseus.Framework.Automatic).isPrefixOf m
+  let lexicalRules := [`Theseus.Library.Catch,`Theseus.Library.Dynamic.Array,
+    `Theseus.Library.Dynamic.Bounds,`Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.New,
+    `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,`Theseus.Library.Dynamic.Rules,
+    `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
+  importBarrier lexical (applications.filter (!lexicalRules.contains ·) ++ examples)
+  let special := lexical ++ pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -1329,6 +1510,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Selected first match" [``Applications.Seek.implementation] localRules
     [``Header.Linked,``Library.Search.library,``Applications.Seek.generic,``Applications.Seek.symbols,
      ``Framework.definition,``Framework.Part.formal,``Framework.Part.binding] excludeSeek
+  checkSeekClients seekModules priorSearch bounded executions isolated excludeSeek
   let ownerModules := [`Theseus.Applications.OwnerModel,`Theseus.Applications.OwnerEffects,
     `Theseus.Applications.OwnerInvariants,`Theseus.Applications.OwnerBasic,
     `Theseus.Applications.OwnerEnd,`Theseus.Applications.OwnerNested,
@@ -1382,6 +1564,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (bounded ++ executions ++ [`Theseus.Library.Unique.implementation,`Theseus.Library.Unique.move_spec,
       `Theseus.Library.Unique.get_spec,`Theseus.Library.Unique.release_spec,`Theseus.Library.Unique.reset_spec])
     [``Applications.Owner.implementation,``Library.Unique.concrete] isolated
+  checkOwnerClients ownerModules ownerForbidden oldOwner isolated
   checkQueue bounded executions isolated
   -- Grow is copy_and_grow. Growth constructs the separate temporary
   -- used by that method. Only the former is being replaced.

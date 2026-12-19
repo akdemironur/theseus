@@ -41,6 +41,11 @@ lake build Theseus.Applications.ChainResult
 lake env lean tests/framework/Chain.lean
 lake build Theseus.Applications.Seek.Implementation
 lake env lean tests/framework/SearchBody.lean
+.lake/build/bin/theseus import tests/framework/search_guarded.cpp Theseus/Applications/SeekGuarded.lean --name Theseus.Applications.SeekClient.guardedProgram --link examples/library/search.hpp --include examples/library --instantiate examples/library/search_selection.cpp
+lake build Theseus.Applications.SeekResults
+lake env lean tests/framework/SearchInterface.lean
+lake env lean tests/framework/SearchClient.lean
+lake build Theseus.Applications.OwnerClientCompat Theseus.Applications.OwnerExact Theseus.Applications.RemitExact
 lake build Theseus.Applications.OwnerCompat
 lake build Theseus.Applications.QueueResults
 lake env lean tests/framework/QueueInterface.lean

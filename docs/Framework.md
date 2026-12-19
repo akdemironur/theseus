@@ -706,3 +706,51 @@ in `Addition` and `PushResult`, to the assisted implementation.
 `ChainLink` applies the existing two-list client to this implementation.
 The proof of reclamation precedes the final observation. The separate
 `ChainResult` uses the execution witness to establish the exact answer 42.
+
+### Search over a borrowed view
+
+[Search](Search.md) gives the checked interface for a range and
+two iterator policies. The open clients use `cpp_client` on a direct
+observation and on a guarded call with a different continuation.
+`tests/framework/SearchClient.lean` shows how to resume at an
+unproved equality. The [opt-in campaign](../fuzz/SearchClients.md)
+uses both forms for each input. The library-specific operation
+dictionary, aggregate interpretation and cleanup proof count as
+handwritten input.
+
+### Local owners, exceptions and two interfaces
+
+[OwnerClientC](../Theseus/Applications/OwnerClientC.lean) uses five
+objects, moving from an older object to a younger one, testing a
+moved-from object and adopting a released allocation. The result is 47.
+In [OwnerRegistration](../Theseus/Applications/OwnerRegistration.lean)
+a `cpp_ledger` declaration supplies a predicate on the live objects, a
+cleanup cost and the proof for that cost. Register typed command and
+expression rules with `cpp_operation`. Each rule still has to supply
+the transition over the machine with the corresponding heap and frame.
+For a new domain, supply the ownership laws, including preservation of
+unrelated objects and cleanup after the final observation. All the
+`Owner*` rules are charged to this application.
+
+[Remit](../Theseus/Applications/Remit.lean) proves a single open
+claim about [payment.cpp](../examples/library/payment.cpp). It takes
+the owner contract, a zero-argument observation and an entry equality.
+The addition can evaluate either operand first. On the throwing path
+both owners leave scope before the handler returns the integer 36.
+[RemitLink](../Theseus/Applications/RemitLink.lean) checks the same
+entry with two include roots and independently proves both links.
+The literal and computed bonus use separate assisted body proofs.
+The [wrong-answer control](../tests/framework/MixedControls.lean)
+checks the precise remaining arithmetic obligation. The observation
+alone also works with the empty ledger in the thermometer example.
+The automated fragment here supports a lexical main block or a
+try block with a single integer handler, silent independent operands
+and the registered acquisition and update forms.
+
+After building the links, run the optional campaign with
+`EPHYRA_SEED=20761529 EPHYRA_TESTS=1 python3 fuzz/automatic_owner.py --variant all`.
+This compares one draw across the original caller and both mixed
+variants. Each needs an open proof, link, reachability and disposal
+evidence. During development the original second caller stopped on
+line 7 at a move in the opposite direction. Selecting two distinct
+positions in either order repaired it. Record this as a retry.
