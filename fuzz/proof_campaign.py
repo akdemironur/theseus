@@ -30,6 +30,9 @@ import proof_search
 import proof_unique
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from axiom_report import check_axioms
+
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
            "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search,
@@ -146,7 +149,6 @@ def stream(action, family, *args, env=None):
 def generator_checks(env):
     # Change the actual spellings, keeping every definition and use paired.
     # Collapsing two IDs must change the normalized tree.
-    sys.path.insert(0, str(ROOT / "scripts"))
     from fixtures import alpha_rename
     first = '"0xAA" "0xBB" "0xAA" "case.cpp:1:2"'
     renamed = '"0x23" "0xAB" "0x23" "case.cpp:1:2"'
@@ -521,12 +523,11 @@ def verify(c, program, folder, root, support, baseline, controls, allocations=No
                     "Source.Reads" in log and '"++" true' in log and "Fits (" in log):
                 return "cpp_return: postfix read"
         raise ValueError(f"{folder}/Client.log\n{log[:2000]}")
-    result = lean(root, folder, "Audit", audit(c, controls, allocations), support)
+    report = audit(c, controls, allocations)
+    result = lean(root, folder, "Audit", report, support)
     if result.returncode != 0:
         raise ValueError(f"{folder}/Audit.log\n{result.stdout[:2000]}")
-    for deps in re.findall(r"depends on axioms: \[(.*?)\]", result.stdout):
-        if set(deps.split(", ")) - {"Classical.choice", "propext", "Quot.sound"}:
-            raise ValueError(deps)
+    check_axioms(report, result.stdout, "Campaign")
     return "pass"
 
 

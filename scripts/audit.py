@@ -4,23 +4,17 @@ from pathlib import Path
 import re
 import sys
 
-allowed = {"propext", "Classical.choice", "Quot.sound"}
-expected = set(re.findall(r"^#print axioms (\S+)", Path("tests/Audit.lean").read_text(), re.M))
-found = set()
-for line in sys.stdin:
-    print(line, end="")
-    match = re.fullmatch(r"'Theseus\.(\S+)' depends on axioms: \[(.*)\]", line.strip())
-    if match:
-        found.add(match[1])
-        unexpected = set(match[2].split(", ")) - allowed
-        if unexpected:
-            sys.exit(f"unexpected axiom in {match[1]}: {unexpected}")
-    no_axioms = re.fullmatch(r"'Theseus\.(\S+)' does not depend on any axioms", line.strip())
-    if no_axioms:
-        found.add(no_axioms[1])
+from axiom_report import check_axioms
 
-if not expected or found != expected:
-    sys.exit(f"missing or unexpected audit entries: {found ^ expected}")
+output = sys.stdin.read()
+print(output, end="")
+try:
+    count = check_axioms(Path("tests/Audit.lean").read_text(), output, "Theseus")
+except ValueError as error:
+    sys.exit(str(error))
+if not count:
+    sys.exit("empty axiom inventory")
+
 for source in Path("Theseus").glob("*.lean"):
     if source.name == "Frontend.lean":
         continue
@@ -116,4 +110,4 @@ for source in clients:
             sys.exit(f"abstract caller must elaborate before the body proof in {source}")
         if imports != ["Theseus.Logic", f"{mod}.Program"]:
             sys.exit(f"independent client imports changed in {source}")
-print(f"Audited {len(expected)} declarations and {len(clients)} C++ proof scripts")
+print(f"Audited {count} declarations and {len(clients)} C++ proof scripts")
