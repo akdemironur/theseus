@@ -1,6 +1,7 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
@@ -2229,6 +2230,10 @@ open Theseus
 #print axioms Applications.Recovery.exactOf
 #print axioms Applications.Recovery.childExact
 #print axioms Applications.Recovery.bodyExact
+#print axioms Framework.Counted.prove
+#print axioms Framework.Counted.advance
+#print axioms Framework.Counted.call
+#print axioms Framework.Counted.pending
 #print axioms Framework.VC.Plan.run
 #print axioms Framework.VC.Effects.finish
 #print axioms Framework.VC.Effects.store

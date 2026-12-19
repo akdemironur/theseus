@@ -4541,6 +4541,28 @@ Theseus.Applications.Recovery.bodyExact :
     { entered := ["Inner", "Outer"], failed := ["NestedPair"], restored := 31, answer := 24 }
 ```
 
+## Counted callback and public effect
+
+```lean
+Theseus.Framework.Counted.prove {p : Program} {key : String} {x k z : Int} {I : Nat → Int} (d : Logic.ManyProof.Source)
+  (selected : d.fn = key) (full : d.Matches p) (fits : Logic.Fits x) (positive : 0 ≤ k) (bounded : k ≤ 2147483647)
+  (init : I k.toNat = x) (exit : I 0 = z)
+  (step : ∀ (r : Nat), ↑(r + 1) ≤ k → Logic.CanonicalRefEffect p d.callee (I (r + 1)) (I r)) :
+  Framework.Counted.Annotated p key x k z I
+
+Theseus.Framework.Counted.advance {p : Program} {key : String} {x z y : Int} (op : Logic.CanonicalRefEffect p key x y)
+  (same : y = z) : Logic.CanonicalRefEffect p key x z
+
+Theseus.Framework.Counted.call {p : Program} {z : Int} {Q : Int → Prop} (d : Logic.IntClients.MainSource)
+  (full : d.Matches p) (op : Logic.CountEffect p d.fn d.n d.k z) (nfit : Logic.Fits d.n) (kfit : Logic.Fits d.k)
+  (fits : Logic.Fits (z + d.k)) (ret : Q (z + d.k)) : Logic.VerifiedMain p Q fun x => False
+
+Theseus.Framework.Counted.pending {p : Program} {Q : Int → Prop} (d : Logic.IntClients.MainSource) (full : d.Matches p)
+  (fn : String) (n k : Int) (key : d.fn = fn) (first : d.n = n) (second : d.k = k) (nfit : Logic.Fits n)
+  (kfit : Logic.Fits k) (needs : ∃ z, Logic.CountEffect p fn n k z ∧ Logic.Fits (z + k) ∧ Q (z + k)) :
+  Logic.VerifiedMain p Q fun x => False
+```
+
 ## Explicit guard effects and loop cleanup
 
 ```lean

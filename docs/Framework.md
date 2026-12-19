@@ -941,3 +941,68 @@ case. No run is scheduled.
 ```sh
 EPHYRA_SEED=6041217 EPHYRA_TESTS=1 EPHYRA_REPLAY=6041214:0 python3 fuzz/member_unwind.py --boundaries
 ```
+
+## A counted callback and a framed caller
+
+Import `Theseus.Framework.CountedMode` for an annotated loop that calls
+a reference operation, decrements the remaining count and returns the
+updated cell. The [body example](../tests/framework/CountedBody.lean)
+debits two units per step. Its invariant gives the value of the live
+reference with `r` iterations left.
+
+```lean
+    Counted.Annotated program (countedName "settle") x k (x-2*k)
+      (fun r => x-2*(k-r)) := by
+  cpp_verify
+```
+
+The judgment unfolds to the public `CountEffect`. The annotation supplies
+the argument to `counted_loop_canonical`. The source rule checks entry,
+exit, every callback and the remaining-count variant. It maintains separate
+ownership for the reference and count, then retires the count local.
+The callback hypothesis must return the new value and update that same
+reference. The rule accepts `RefSpec` with equal updated cell and result,
+or the corresponding `CanonicalRefEffect`. It does not inspect a callback
+implementation. `cpp_enter` leaves the arithmetic checks and callback
+preconditions available individually.
+
+The [caller](../tests/framework/CountedClient.lean) uses only the public
+effect with `cpp_client`. This mode handles two integer literal
+initializers, a local initialized from a reference/count call, then a
+return adding its result to the original count. The descriptor and
+literal values come from the import. `Matches` checks both entire
+functions in the respective proofs. The call rule covers both argument
+and addition orders. A missing or competing contract leaves an existential
+effect goal with the actual key, values and call site.
+
+`python3 -B tests/framework_counted.py` checks the independent body, debit
+operation, caller, link and execution witness. It also checks wrong
+initialization, stale and competing callback contracts, missing and
+competing count effects, and a wrong result. The grammar of the
+outer caller and the count-decrement loop is fixed. Other loops can
+use the [while conditions](Conditions.md).
+
+The [opt-in comparison driver](../fuzz/scalar_comparison.py) keeps the
+launch scalar and counted-loop inputs, oracles, complete model checks,
+compiler comparisons and first-draw controls. Each positive declaration
+is checked alone with one invocation. A separate link discharges the
+open contracts and an adequacy theorem handles all finite prefixes.
+Only the witness module uses the fixed interpreter. The final audit checks
+the declared loop and scalar domains, closed result, witness, dependencies
+and axiom set. The launch mutation proofs run after that separation.
+The first three families use specification-only bodies. The counted body
+uses the declared `n+k-r` invariant and the callback is specification-only.
+
+```sh
+lake build theseus Theseus.Framework.CountedMode Theseus.Library.Execution Theseus.Logic
+python3 -B fuzz/scalar_comparison.py --frozen
+python3 -B fuzz/scalar_comparison.py --frozen --family loop --point 20261218:0
+EPHYRA_TESTS=1 EPHYRA_SEED=470351 EPHYRA_REPLAY=20261218:0 \
+  python3 -B fuzz/scalar_comparison.py --draw --family loop
+```
+
+The frozen command accounts for 17 reference, 18 branch, 17 framed and
+19 loop rows. All 71 callers and 71 top-level bodies are separate tasks.
+The 19 additional callback bodies have their own first attempts. An
+unsupported or unresolved case retains its compiler and Lean output and
+the command exits unsuccessfully for an incomplete run.

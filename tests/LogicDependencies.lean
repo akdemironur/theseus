@@ -1,6 +1,7 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
@@ -2076,6 +2077,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  audit "Counted callback" [``Framework.Counted.prove,``Framework.Counted.advance]
+    (localRules ++ [`Theseus.Logic.many_spec,`Theseus.Logic.many_body,`Theseus.Logic.Bump])
+    [``Framework.Counted.Annotated,``CanonicalRefEffect,``CountEffect,``counted_loop_canonical,
+     ``ManyProof.Caller.InvOwn,``wp_loop_head,``point,``Step] isolated
+  audit "Counted client" [``Framework.Counted.call,``Framework.Counted.pending]
+    (bounded ++ executions ++ [``adequacy,``counted_loop_canonical,`Theseus.Logic.many_client_at])
+    [``CountEffect,``counted_main,``Triple.use,``VerifiedMain,``wp,``world] isolated
   checkSeries bounded executions isolated
   checkFailedConstruction bounded executions isolated
   checkReusing bounded executions isolated
