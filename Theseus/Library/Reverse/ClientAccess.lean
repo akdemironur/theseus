@@ -61,19 +61,19 @@ theorem Buffer.eval_decay (h : Buffer m id j n) :
   simp [Memory.address,Memory.element,Memory.storageAt,h.nz,hb,len,h.pos,site,
     Bind.bind,Except.bind,Pure.pure,Except.pure]
 
-theorem Buffer.eval_offset (h : Buffer m id j n) (bound : i ≤ n) (fits : i ≤ 2147483647) :
-    Eval p (offset id pos idx n i) m (.ptr ⟨j,i⟩) m := by
-  obtain ⟨b,hb,_,len,_⟩ := h.block
-  have ne : ((⟨j,0⟩ : Addr) == Addr.null) = false := by
-    change (j == 0 && 0 == 0) = false
-    simp [h.nz]
+/-- Addition of a nonnegative index is valid up to and including the
+one-past pointer. This applies equally to a decayed array and a pointer
+loaded from a local variable. -/
+theorem eval_plus {ptr vr : Info} {cast : String}
+    (base : Eval p (.cast ptr cast (.var vr id)) m (.ptr ⟨j,0⟩) m)
+    (r : Range m ⟨j,0⟩ n) (bound : i ≤ n) (fits : i ≤ 2147483647) :
+    Eval p (.binary ⟨.ptr .int,.prvalue,pos⟩ "+" (.cast ptr cast (.var vr id)) (atom idx i)) m (.ptr ⟨j,i⟩) m := by
   have off : m.offset (.ptr ⟨j,0⟩) i = .ok (.ptr ⟨j,i⟩) := by
-    simp [Memory.offset, ne, Memory.storageAt, h.nz, hb, len, Nat.not_lt_of_ge bound,
-      Bind.bind, Except.bind, Pure.pure, Except.pure]
+    simpa [advance] using r.offset bound
   have add : binaryOp m (.ptr .int) "+" (.ptr ⟨j,0⟩) (.num i) = .ok (m,.ptr ⟨j,i⟩) := by
     simp [binaryOp, show isAssign "+" = false by rfl, binaryValue, off,
       Bind.bind, Except.bind, Pure.pure, Except.pure]
-  refine Eval.both (fun _ _ => rfl) h.eval_decay
+  refine Eval.both (fun _ _ => rfl) base
     (eval_atom (by unfold Fits; omega)) ?_ ?_
   · intro k vs
     change [applyBinary ⟨.ptr .int,.prvalue,pos⟩ "+" false k
@@ -83,6 +83,10 @@ theorem Buffer.eval_offset (h : Buffer m id j n) (bound : i ≤ n) (fits : i ≤
     change [applyBinary ⟨.ptr .int,.prvalue,pos⟩ "+" true k
       (.ptr ⟨j,0⟩ :: .num i :: vs) m] = _
     simp [applyBinary,operands,add]
+
+theorem Buffer.eval_offset (h : Buffer m id j n) (bound : i ≤ n) (fits : i ≤ 2147483647) :
+    Eval p (offset id pos idx n i) m (.ptr ⟨j,i⟩) m := by
+  exact eval_plus h.eval_decay (h.range (by simp)) bound fits
 
 theorem Buffer.eval_read (h : Buffer m id j n) (fits : i ≤ 2147483647)
     (cell : Slot m ⟨j,i⟩ b g .int .live (.num x)) :

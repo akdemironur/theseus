@@ -14,25 +14,21 @@ variable {p : Program} {m : Memory} {id fn : String} {j n g row : Nat}
   {l : Position} {γ : GName} {k : Code} {vs : Stack} {post : Post} {R : Assertion}
   {left xs right : List Int}
 
-/-- The pointer subexpression may designate one past the end for an
-empty slice. The length checks here are on the two literals in the caller. -/
-theorem invoke (spec : Spec p fn) (view : Buffer m id j n)
-    (size : (left ++ xs ++ right).length = n) (fits : n ≤ 2147483647)
+/-- A reverse call through any expression designating the borrowed
+subrange. Both ends and the arbitrary frame survive the open call. -/
+theorem invoke_expr {i : Info} {arg len : Expr} (spec : Spec p fn)
+    (base : Eval p arg m (.ptr ⟨j,left.length⟩) m)
+    (count : Eval p len m (.num xs.length) m)
+    (r : Range m ⟨j,left.length⟩ xs.length) (fits : xs.length ≤ 2147483647)
     (room : m.blocks.size + cost xs.length ≤ 2^31)
     (next : ∀ out, Restored m out ⟨j,left.length⟩ xs.length →
       iprop(heap γ out ∗ slice γ ⟨j,0⟩ g (left ++ xs.reverse ++ right) ∗ R ⊢
         wp p (.live k vs out) [] post)) :
     heap γ m ∗ slice γ ⟨j,0⟩ g (left ++ xs ++ right) ∗ R ⊢
-      wp p (.live (.exec (call id fn l row n left.length xs.length) :: k) vs m) [] post := by
-  simp only [List.length_append] at size
-  have run := spec γ m ⟨j,left.length⟩ g xs ⟨.void,.prvalue,l row 3⟩
-    (offset id (l row 11) (l row 15) n left.length) (atom (l row 18) xs.length)
-    (view.eval_offset (by omega) (by omega)) (eval_atom (by unfold Fits; omega))
-    (view.range (by omega)) (by omega) room (.drop :: k) vs
-  have first : To p (.live (.exec (call id fn l row n left.length xs.length) :: k) vs m)
-      (.live (.eval (.call ⟨.void,.prvalue,l row 3⟩ fn
-        [offset id (l row 11) (l row 15) n left.length, atom (l row 18) xs.length]) ::
-          .drop :: k) vs m) := Segment.one rfl rfl
+      wp p (.live (.exec (.eval (.call i fn [arg,len])) :: k) vs m) [] post := by
+  have run := spec γ m ⟨j,left.length⟩ g xs i arg len base count r fits room (.drop :: k) vs
+  have first : To p (.live (.exec (.eval (.call i fn [arg,len])) :: k) vs m)
+      (.live (.eval (.call i fn [arg,len]) :: .drop :: k) vs m) := Segment.one rfl rfl
   apply first.wp
   have start : advance ⟨j,0⟩ left.length = ⟨j,left.length⟩ := by simp [advance]
   have split := slice.split (γ := γ) (a := ⟨j,0⟩) (g := g) left (xs ++ right)
@@ -63,6 +59,19 @@ theorem invoke (spec : Spec p fn) (view : Buffer m id j n)
     simp only [resume, List.append_nil]
     iapply drop.wp resumeNext $$ [$W $H $F]
 
+/-- The pointer subexpression may designate one past the end for an
+empty slice. The length checks here are on the two literals in the caller. -/
+theorem invoke (spec : Spec p fn) (view : Buffer m id j n)
+    (size : (left ++ xs ++ right).length = n) (fits : n ≤ 2147483647)
+    (room : m.blocks.size + cost xs.length ≤ 2^31)
+    (next : ∀ out, Restored m out ⟨j,left.length⟩ xs.length →
+      iprop(heap γ out ∗ slice γ ⟨j,0⟩ g (left ++ xs.reverse ++ right) ∗ R ⊢
+        wp p (.live k vs out) [] post)) :
+    heap γ m ∗ slice γ ⟨j,0⟩ g (left ++ xs ++ right) ∗ R ⊢
+      wp p (.live (.exec (call id fn l row n left.length xs.length) :: k) vs m) [] post := by
+  simp only [List.length_append] at size
+  exact invoke_expr spec (view.eval_offset (by omega) (by omega))
+    (eval_atom (by unfold Fits; omega)) (view.range (by omega)) (by omega) room next
 
 def site (id : String) : Site := ⟨id, ({} : Memory).blocks, {}, ({} : Memory).scopes⟩
 
