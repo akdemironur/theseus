@@ -15,6 +15,7 @@ the four-cell client.
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
 lake build Theseus.Library.Ring.Constructor Theseus.Library.Ring.Destruction
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
+lake build Theseus.Library.Ring.CallerSites Theseus.Library.Ring.Recovery
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
 lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
@@ -282,6 +283,22 @@ The [implementation](../Theseus/Library/Ring/Operations.lean) builds
 `Operations p concrete` from a single link. It supplies both push
 overloads, nonempty pop and the four count queries without changing
 the representation between calls.
+
+## Shared client declarations and push expressions
+
+[Client.start](../Theseus/Library/Ring/ClientStart.lean) allocates and
+zero-initializes the automatic int array, issues the array ownership
+and element tickets, forms both endpoints, and uses the public
+constructor rule. [Source checks](../Theseus/Library/Ring/CallerSites.lean)
+identify the exact shared statement shapes in the window and weighted
+clients and the four literal pushes in the window.
+[Client.pushMany](../Theseus/Library/Ring/LiteralPush.lean) handles
+any finite list of representable literals with sufficient allocation
+budget. It evaluates each call in both permitted orders, accounts for
+the [temporary](../Theseus/Library/ScalarTemporary.lean) and its
+retirement, and supplies the updated logical sequence and exact
+remaining storage count to the continuation. This proof still requires
+a separate proof of the caller's continuation.
 
 ## Complete finite searches
 
