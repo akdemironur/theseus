@@ -98,7 +98,7 @@ def proof(kind, key):
         "Spec program ", "Spec Campaign.program ").replace("_Z7reversePii", key)
 
 
-def verify(folder, record, kind, key, check_controls=False):
+def verify(folder, record, kind, key, check_controls=False, original=False):
     answer, = record["spec"]["allowed"]
     lean(folder, record, "Program")
     body = proof(kind, key)
@@ -109,14 +109,16 @@ def verify(folder, record, kind, key, check_controls=False):
     if check_controls:
         lean(folder, record, "Refute", (FIX / "RangeControl.lean").read_text())
     # Fresh environment for the execution witness, never supplied to Body.
+    budget = ("set_option maxRecDepth 32768 in\nset_option maxHeartbeats 4000000 in"
+              if original else "set_option maxRecDepth 65536")
     witness = f"""import Program
 import Theseus.Library.Execution
 import Theseus.Logic.WP
 open Theseus Theseus.Logic
 namespace Campaign
-set_option maxRecDepth 65536
+{budget}
 theorem witness : OutcomeOf program (.normal {answer}) :=
-  Library.Execution.witness 2000 (by decide +kernel)
+  Library.Execution.witness {500 if original else 2000} (by decide +kernel)
 theorem rejected : ¬ VerifiedMain program (· = {answer + 1}) (fun _ => False) := by
   intro bad
   have eq := Outcome.normal.inj (bad.only witness)

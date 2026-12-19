@@ -1461,3 +1461,33 @@ distinguish the checked judgment from execution evidence.
 * [Framed writes through a borrow](Borrowed.md)
 * [Subranges and repeated loops](RangeProofs.md)
 * [Guarded concurrent operations](ScopedClients.md)
+
+### Checking generated comparison evidence
+
+The [scalar report](../fuzz/scalar_report.py) checks the four scalar and
+counted families together. The [launch report](../fuzz/launch_report.py)
+checks one reverse, search or FIFO campaign directory. From the checkout
+used for the run, build the original Ephyra selector and invoke the report
+explicitly. Pass the retained directory printed by each driver.
+
+```sh
+cargo build --manifest-path fuzz/Cargo.toml --locked --example proofs
+python3 -B fuzz/scalar_report.py --complete "$scalar"
+python3 -B fuzz/launch_report.py --complete --family reverse "$reverse"
+python3 -B fuzz/launch_report.py --complete --family search "$search"
+python3 -B fuzz/launch_report.py --complete --family fifo "$fifo"
+```
+
+Omit `--complete` to check a single selected point or a new draw.
+For `--direct` campaigns supply the original `--seed` and `--tests`,
+plus `--replay SEED:INDEX` when present. The input list alone cannot
+distinguish a replay at index zero from a first draw. The scalar driver
+records these settings in the summary.
+
+The validators regenerate inputs, predictions and source structures,
+re-import the exact source in fresh scratch space, compare generated
+Lean files and check the retained proof results, commands and paired
+controls. The launch report checks the recorded kernel replay roots.
+These are evidence checks. Run fresh kernel replay separately. The
+FIFO report counts a complete search only when both scripts have one
+operation. It checks the scheduled histories separately on every row.
