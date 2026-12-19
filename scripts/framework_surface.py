@@ -20,7 +20,7 @@ EXTRA = {"implementation", "implementationAt", "caller", "client", "generic", "g
          "verify", "verified", "automatic", "activated", "checked", "provided"}
 # These test the machine rules or source destructors on explicit contexts.
 RULE_TESTS = {"Cleanup.lean", "Construction.lean", "Declarations.lean",
-              "PointerMethods.lean", "RestoreInterface.lean"}
+              "Union.lean", "Deferred.lean", "PointerMethods.lean", "RestoreInterface.lean"}
 HOOK = re.compile(
     r"(?m)^[ \t]*(?:(?:private|local|scoped|noncomputable|public)\s+)*"
     r"(?:@\[[^\]]*\b(?:cpp_\w+|tactic|macro|term_elab|command_elab)\b|attribute\s*\[[^\]]*cpp_"

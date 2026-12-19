@@ -1,3 +1,5 @@
+import Theseus.Applications.Mixed.Link
+import Theseus.Applications.Mixed.Witness
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
@@ -1880,6 +1882,65 @@ open Theseus
 #print axioms Applications.Owner.implementation
 #print axioms Applications.Owner.sameRepresentation
 #print axioms Applications.Owner.exactType
+#print axioms Framework.Automatic.Table.Inclusion.refl
+#print axioms Framework.Automatic.Table.Inclusion.trans
+#print axioms Framework.Automatic.Table.Inclusion.inl
+#print axioms Framework.Automatic.Table.Inclusion.inr
+#print axioms Framework.Automatic.Table.Inclusion.step
+#print axioms Framework.Automatic.Table.Destructor.sum
+#print axioms Framework.Automatic.Table.actionsOf
+#print axioms Framework.Automatic.Table.separateWith
+#print axioms Framework.Automatic.Table.packWith
+#print axioms Framework.Automatic.Table.forget
+#print axioms Framework.Automatic.Table.enrich
+#print axioms Framework.Automatic.Table.transactWith
+#print axioms Framework.Automatic.Table.Inclusion.owns
+#print axioms Framework.Automatic.Table.Inclusion.patch
+#print axioms Framework.Automatic.Table.Inclusion.bundle
+#print axioms Framework.Automatic.Table.Operation.liftWith
+#print axioms Framework.Automatic.Table.Operation.lift
+#print axioms Framework.Automatic.Table.extend_scope
+#print axioms Framework.Automatic.Table.Inclusion.extend
+#print axioms Framework.Automatic.Table.Introduction.liftWith
+#print axioms Framework.Automatic.Table.Introduction.lift
+#print axioms Framework.Automatic.Scalar.Valid.nonzero
+#print axioms Framework.Automatic.Scalar.released
+#print axioms Framework.Automatic.Scalar.revoke
+#print axioms Framework.Automatic.Scalar.discharge
+#print axioms Framework.Automatic.Scalar.declare
+#print axioms Framework.Automatic.Scalar.read
+#print axioms Framework.Automatic.Table.charge_append
+#print axioms Framework.Automatic.Table.Cleared.append
+#print axioms Framework.Automatic.Table.exitPrefix
+#print axioms Framework.Automatic.Scalar.cleanupTail
+#print axioms Framework.Automatic.Scalar.cleanupLast
+#print axioms Framework.Automatic.Scalar.restore
+#print axioms Framework.Automatic.Scalar.cleanup
+#print axioms Framework.Automatic.WithInt.declare
+#print axioms Framework.Automatic.WithInt.read
+#print axioms Applications.Mixed.Chains.declare
+#print axioms Applications.Mixed.Chains.act
+#print axioms Applications.Mixed.Chains.push
+#print axioms Applications.Mixed.Chains.empty
+#print axioms Applications.Mixed.Owner.owns
+#print axioms Applications.Mixed.Owner.gone
+#print axioms Applications.Mixed.Owner.discharge
+#print axioms Applications.Mixed.Owner.added
+#print axioms Applications.Mixed.Owner.empty
+#print axioms Applications.Mixed.Owner.unchanged
+#print axioms Applications.Mixed.Owner.get
+#print axioms Applications.Mixed.waiting
+#print axioms Applications.Mixed.token
+#print axioms Applications.Mixed.chainLink
+#print axioms Applications.Mixed.ownerLink
+#print axioms Applications.Mixed.waitingComplete
+#print axioms Applications.Mixed.tokenComplete
+#print axioms Applications.Mixed.waitingVerified
+#print axioms Applications.Mixed.tokenVerified
+#print axioms Applications.Mixed.waitingSafe
+#print axioms Applications.Mixed.tokenSafe
+#print axioms Applications.Mixed.waitingReachable
+#print axioms Applications.Mixed.tokenReachable
 #print axioms Applications.Slots.size
 #print axioms Applications.Slots.slot
 #print axioms Applications.Slots.access

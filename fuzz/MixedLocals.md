@@ -1,0 +1,52 @@
+# Integer locals next to automatic owners
+
+This opt-in [development campaign](mixed_locals.py) varies two C++20
+callers. An empty `UniqueInt` always returns a null pointer. An empty
+`IntList` receives one node before its final emptiness check. The caller
+reads a live signed integer as its result and reclaims the full lexical
+scope. Both paths use the same scalar introduction, read and cleanup laws.
+
+The [source views generator](SourceViews.md) chooses declaration order,
+a distinct unused local, optional checks, direct or short-circuit tests,
+values, names and layout. Changing the declaration order changes the
+cleanup proof. With the scalar first, the final bulk expiration retires
+it. With the object first, the scalar is retired before its destructor.
+The initializer range is 1–79 for the handle and 17–95 for the list.
+All operands and observations fit signed 32-bit integers. The list assumes
+successful allocation. There are no dangling accesses. The initial guard
+when present and the final guard must both be false. The disjunction
+must evaluate its second operand and the conjunction must skip it.
+
+Each selected draw contributes **two** clients. Every generated case
+in this domain is eligible. A case must pass native import and a
+read-only check, fixed execution, complete depth-first model search
+within 2,000 fuel and one million nodes, and both GCC and Clang at O0
+and O2. The prediction comes from the input tuple. The model's dynamic
+allocation trace must show an empty boundary and either no allocations
+or one matched acquisition and release.
+
+The open proof uses one `cpp_client` against a public destructor provider,
+constructor and method contract. A separate link uses the checked
+implementation. An independent execution witness proves reachability
+and the allocation projection for one run. Lean checks the import
+barriers, transitive dependencies, axiom inventory and a refutation of
+the wrong answer. The first input in each family also checks stale source,
+header and translation rejection, then checks the residuals for a changed
+answer and a missing contract. The driver replays all five generated
+modules with `leanchecker` against the existing imports.
+
+Build the project and run from the root. The first line of a proof run
+names its evidence directory. Use the same selection when checking that
+directory. `--report` validates the saved run and regenerates its inputs
+without repeating proof elaboration.
+
+```bash
+python3 -B fuzz/mixed_locals.py --check
+export EPHYRA_REPLAY=71026803:0 EPHYRA_SEED=71026817 EPHYRA_TESTS=1
+python3 -B fuzz/mixed_locals.py --boundaries
+python3 -B fuzz/mixed_locals.py --boundaries --report "$evidence"
+```
+
+These settings request one replay, one new draw and two fixed edges,
+for eight clients. To isolate one draw use `EPHYRA_REPLAY=71026817:0`
+and `EPHYRA_TESTS=0` without `--boundaries`. No run is scheduled.

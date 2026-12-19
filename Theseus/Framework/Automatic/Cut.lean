@@ -43,16 +43,62 @@ def effect (T : Table α) (old new ys : List α) (m : Memory) (rest : List Scope
   iprop(⌜actual = e ∧ events = [] ∧ out.scopes = T.scope ys :: rest ∧ out.constantFloor = none ∧
       Patch T.book old new m out cost⌝ ∗ T.bundle γ new)
 
-theorem transact (ok : Frame T.book xs rest n m) (before : xs.Perm (old ++ zs))
-    (after : ys.Perm (new ++ zs)) (disjoint : T.separate ys) (order : T.ordered ys)
-    (operation : T.separate old →
-      Rule γ p s m (T.bundle γ old) k vs (T.effect old new ys m rest cost γ e)) :
-    Rule γ p s m (T.book.resources γ xs) k vs (result T.book ys rest (n+cost) γ e) := by
-  have inspect : heap γ m ∗ T.packed γ xs ⊢ ⌜T.separate xs⌝ := by
-    iintro ⟨-,H⟩
-    ihave ⟨%facts,-⟩ := unpack $$ H
+/-- The right time to run an exit can depend on the older bindings.
+A policy supplies only a proposition about a complete inventory. The
+provider must still prove actual cleanup under that proposition. -/
+def packedWith (T : Table α) (ready : List α → Prop) (γ : GName) (xs : List α) : Assertion :=
+  match xs with
+  | [] => iprop(emp)
+  | _::_ => iprop(⌜T.separate xs ∧ ready xs⌝ ∗ T.bundle γ xs)
+
+def bookWith (T : Table α) (ready : List α → Prop) : Ledger α :=
+  { T.book with resources := T.packedWith ready }
+
+variable {ready : List α → Prop}
+
+theorem separateWith :
+    T.packedWith ready γ xs ⊢ ⌜T.separate xs⌝ ∗ T.bundle γ xs := by
+  cases xs with
+  | nil =>
+    simp only [packedWith,bundle]
+    iintro _
+    iframe
+    ipureintro
+    exact .nil
+  | cons =>
+    simp only [packedWith]
+    iintro ⟨%facts,B⟩
+    iframe B
     ipureintro
     exact facts.1
+
+theorem packWith (apart : T.separate xs) (order : ready xs) :
+    T.bundle γ xs ⊢ T.packedWith ready γ xs := by
+  cases xs with
+  | nil => exact .rfl
+  | cons =>
+    rw [packedWith]
+    iintro B
+    iframe B
+    ipureintro
+    exact ⟨apart,order⟩
+
+theorem forget (ok : Frame (T.bookWith ready) xs rest n m) : Frame T.book xs rest n m :=
+  ⟨ok.live,ok.scopes,ok.zero,ok.runtime,ok.cover,ok.size⟩
+
+theorem enrich (ok : Frame T.book xs rest n m) : Frame (T.bookWith ready) xs rest n m :=
+  ⟨ok.live,ok.scopes,ok.zero,ok.runtime,ok.cover,ok.size⟩
+
+theorem transactWith (ok : Frame (T.bookWith ready) xs rest n m) (before : xs.Perm (old ++ zs))
+    (after : ys.Perm (new ++ zs)) (disjoint : T.separate ys) (order : ready ys)
+    (operation : T.separate old →
+      Rule γ p s m (T.bundle γ old) k vs (T.effect old new ys m rest cost γ e)) :
+    Rule γ p s m ((T.bookWith ready).resources γ xs) k vs (result (T.bookWith ready) ys rest (n+cost) γ e) := by
+  have inspect : heap γ m ∗ T.packedWith ready γ xs ⊢ ⌜T.separate xs⌝ := by
+    iintro ⟨-,H⟩
+    ihave ⟨%facts,-⟩ := separateWith $$ H
+    ipureintro
+    exact facts
   apply Rule.inspect inspect
   intro sep
   have separated := arrange sep before
@@ -60,7 +106,7 @@ theorem transact (ok : Frame T.book xs rest n m) (before : xs.Perm (old ++ zs))
   have active := operation (List.pairwise_append.mp pairwise).1
   refine Rule.consequence (active.frame (T.bundle γ zs)) ?_ ?_
   · iintro H
-    ihave ⟨-,B⟩ := unpack $$ H
+    ihave ⟨-,B⟩ := separateWith $$ H
     iapply (perm before).trans split $$ B
   intro exit out ev
   unfold effect result
@@ -68,9 +114,16 @@ theorem transact (ok : Frame T.book xs rest n m) (before : xs.Perm (old ++ zs))
   obtain ⟨rfl,rfl,scope,runtime,patch⟩ := facts
   isplitl []
   · ipureintro
-    exact ⟨rfl,rfl,ok.update before after separated scope runtime patch⟩
-  dsimp only [book]
-  iapply join.trans ((perm after.symm).trans (pack disjoint order)) $$ [$N $Z]
+    exact ⟨rfl,rfl,enrich ((forget ok).update before after separated scope runtime patch)⟩
+  dsimp only [bookWith]
+  iapply join.trans ((perm after.symm).trans (packWith disjoint order)) $$ [$N $Z]
+
+theorem transact (ok : Frame T.book xs rest n m) (before : xs.Perm (old ++ zs))
+    (after : ys.Perm (new ++ zs)) (disjoint : T.separate ys) (order : T.ordered ys)
+    (operation : T.separate old →
+      Rule γ p s m (T.bundle γ old) k vs (T.effect old new ys m rest cost γ e)) :
+    Rule γ p s m (T.book.resources γ xs) k vs (result T.book ys rest (n+cost) γ e) :=
+  transactWith (T := T) (ready := T.ordered) ok before after disjoint order operation
 
 end Table
 

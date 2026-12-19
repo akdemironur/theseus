@@ -784,6 +784,82 @@ variant uses the original list campaign's 100 million node cap. Its first
 trial at the owner's 500,000 node cap was inconclusive on a clear, reuse
 and double reversal, even for the reduced zero-payload case.
 
+### Combining ownership with integer locals
+
+A caller can keep integer locals across classes that manage their own
+storage. The [list client](../examples/library/list_value.cpp) constructs a
+list before declaring the score. After pushing a node it tests the list
+and returns 41. The [owner client](../examples/library/unique_value.cpp)
+declares the result before constructing an empty handle. It verifies that
+the handle is empty and returns 42. The two declaration orders exercise
+different retirement rules.
+
+The [open clients](../Theseus/Applications/Mixed/Clients.lean) each take
+the public construction and operation contracts and a `WithInt` contract
+for teardown. Each proof is one `cpp_client`. All four parts of the
+application boundary matter.
+
+1. Describe a binding with a [table](../Theseus/Framework/Automatic/Table.lean).
+   Its laws identify the live root and complete owned footprint. Supply
+   the validity and resource predicates, the lexical name, destructor
+   when present and the number of slots used during cleanup. Show that
+   changes outside the footprint preserve validity.
+2. Prove a [local initialization or operation rule](../Theseus/Framework/Automatic/Composition.lean).
+   `Table.Introduction` supplies the new binding and accounts for every
+   added block. `Table.Operation` receives the actual receiver lookup
+   and its spatial resources. Its postcondition accounts for the returned
+   value, additional slots, retired blocks and unchanged surrounding
+   storage. Both rules quantify over continuations. The
+   [list](../Theseus/Applications/Mixed/List.lean) and
+   [handle](../Theseus/Applications/Mixed/Methods.lean) adapters are
+   handwritten application work.
+3. Register these typed laws with
+   [`cpp_operation`](../Theseus/Applications/Mixed/Register.lean).
+   When [the client tactic](../Theseus/Framework/Automatic/Mode.lean)
+   sees such a rule, it tries the whole table and each immediate side of
+   a [sum](../Theseus/Framework/Automatic/Union.lean). It checks the
+   source and the affected lexical binding before committing. Ambiguity
+   prevents selection. A missing proof of a side condition leaves a goal.
+   `Table.transactWith` frames every other binding, including objects from
+   the other table. `Inclusion.trans` also supports explicit proofs about
+   deeper embeddings. Automatic selection only tries one sum level.
+4. The [final links](../Theseus/Applications/Mixed/Link.lean) check the
+   native header and close the premises with the proved APIs. The resulting
+   `Complete` theorems require a reclaimed heap before the machine erases
+   memory. The `NormalResult` theorems use adequacy for all finite prefixes.
+   [Witnesses](../Theseus/Applications/Mixed/Witness.lean) establish
+   separate reachability. The [control](../tests/framework/Mixed.lean)
+   rules out swapping the claimed results.
+
+An older integer does not have a scheduled destructor. Our first proof
+required one explicit action for every entry, which left the owner
+client stuck at the first declaration. The smaller example with just a
+scalar already fails that order check. `Memory.interleaveExits` stops
+when it has consumed the pending destructors. `Scalar.partition` separates
+the remaining integer suffix and `Scalar.scheduled` verifies the actual
+instruction order. The [cleanup proof](../Theseus/Framework/Automatic/Deferred.lean)
+keeps those resources through every explicit action. It proves that the
+last `expire` instruction performs the corresponding releases, including
+all their effects on the heap. A scalar newer than an owner still retires
+at its intervening explicit action. The original proof for wholly explicit
+orders remains available. The local operations in these examples have
+normal exits and an empty event word. Destructors can emit events. The
+rule does not cover arbitrary operations borrowing a second mutable binding.
+
+Run the fixed examples and controls from a built checkout.
+
+```sh
+lake build Theseus.Applications.Mixed.Link Theseus.Applications.Mixed.Witness
+lake env lean tests/framework/Union.lean
+lake env lean tests/framework/Deferred.lean
+lake env lean tests/framework/Mixed.lean
+```
+
+The [opt-in generated checks](../fuzz/MixedLocals.md) exercise both
+declaration orders, distractor locals and short-circuit conditions.
+See the [separate cost table](FrameworkCosts.md#integer-locals-across-owners)
+for the application-specific proofs.
+
 ### Clients with borrowed storage
 
 [BorrowedClients](../fuzz/BorrowedClients.md) describes the protocol

@@ -142,6 +142,7 @@ clients.extend(Path("Theseus/Applications") / name for name in (
     "ReusingOpen.lean", "ReusingLink.lean",
     "AdvanceCode.lean", "AdjustCode.lean", "ConversionLink.lean",
     "AbortChild.lean", "AbortBody.lean", "StopProof.lean",
+    "Mixed/Register.lean", "Mixed/Clients.lean", "Mixed/Link.lean",
     "ChainPublic.lean",
     "RestoreActivated.lean", "RestoreActivatedLink.lean",
     "ReverseCaller.lean", "ReversePublic.lean",

@@ -1548,6 +1548,12 @@ searches finish exhaustively. The scheduled checks exercise 34 histories.
 amounts of driver setup work. Use the matched proof measurements for
 comparisons of elaboration time.
 
+### Integer locals and scope exit
+
+The [mixed locals campaign](MixedLocals.md) combines a signed integer
+with two ownership interfaces. It checks both declaration orders and
+the allocation projection in an independent witness.
+
 ### Short-circuit owners and the traversal budget
 
 The [gated owner campaign](automatic_owner.py) uses the same public

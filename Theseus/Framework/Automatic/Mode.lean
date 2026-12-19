@@ -1,6 +1,6 @@
 import Theseus.Framework.Automatic.Read
 import Theseus.Framework.Automatic.Gate
-import Theseus.Framework.Automatic.Edit
+import Theseus.Framework.Automatic.Composition
 import Theseus.Framework.Client
 import Lean.LabelAttribute
 
@@ -114,22 +114,37 @@ private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
   for label in ← labelled `cpp_operation do
     let decl ← getConstInfo label
     let (args,bis,result) ← forallMetaTelescope decl.type
-    unless result.isAppOf kind do continue
+    let lift := kind == ``Command && result.isAppOf ``Table.Introduction ||
+      kind == ``Expression && result.isAppOf ``Table.Operation
+    unless lift || result.isAppOf kind do continue
     let some i := bis.findIdx? (·.isExplicit) | continue
     let some name := (← inferType args[i]!).getAppFn.constName? | continue
     for (key,proof) in params do
       unless name == key do continue
       let lemma ← Term.exprToSyntax (← mkConstWithFreshMVarLevels label)
       let supplied ← Term.exprToSyntax proof
-      let invoke ← `(tactic| first | exact $lemma $supplied | apply $lemma $supplied)
-      let state ← saveState
-      let ok ← observing? do
-        evalTactic invoke
-        slots
-      state.restore
-      if ok.isSome then
-        if chosen.isSome then throwError "multiple matching operation rules"
-        chosen := some invoke
+      let call ← `(tactic| first | exact $lemma $supplied | apply $lemma $supplied)
+      let call ← if lift then `(tactic| first | $call:tactic | refine' $lemma $supplied) else pure call
+      let mut attempts := #[call]
+      if lift then
+        let rule ← Term.exprToSyntax (← mkConstWithFreshMVarLevels
+          (if kind == ``Command then ``Table.Introduction.liftWith else ``Table.Operation.liftWith))
+        -- Resolve the table by unification with the actual provider. A sum
+        -- may have two matching sides. Check them independently, including
+        -- lexical lookup, and leave all non-structural premises as goals.
+        attempts := #[]
+        for inc in #[← `(Table.Inclusion.refl _), ← `(Table.Inclusion.inl _ _),
+                     ← `(Table.Inclusion.inr _ _)] do
+          attempts := attempts.push (← `(tactic| (apply $rule (h := $inc); case' op => $call:tactic)))
+      for invoke in attempts do
+        let state ← saveState
+        let ok ← observing? do
+          evalTactic invoke
+          slots
+        state.restore
+        if ok.isSome then
+          if chosen.isSome then throwError "multiple matching operation rules"
+          chosen := some invoke
   let some invoke := chosen | throwError "no matching operation rule"
   evalTactic invoke
   slots

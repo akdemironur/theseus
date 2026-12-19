@@ -12,8 +12,8 @@ variable {α : Type} {T : Table α} {p : Program} {m mid out : Memory} {rest : L
 
 namespace Table
 
-theorem actions (live : ∀ a ∈ xs, T.valid m a) (scope : m.scopes = T.scope xs :: rest)
-    (order : T.ordered xs) : m.actions = xs.map T.entry := by
+theorem actionsOf (live : ∀ a ∈ xs, T.valid m a) (scope : m.scopes = T.scope xs :: rest) :
+    m.actions = Memory.interleaveExits (T.scope xs).owned (T.scope xs).exits := by
   let active := fun id : Nat => m.blocks[id]?.join.any fun b =>
     b.phase != .ended || b.owedAt.isSome
   have valid : ∀ a ∈ xs, active (T.root a) = true := by
@@ -37,7 +37,11 @@ theorem actions (live : ∀ a ∈ xs, T.valid m a) (scope : m.scopes = T.scope x
   simp only [Memory.actions,scope]
   change Memory.interleaveExits ((T.scope xs).owned.filter active) _ = _
   rw [roots]
-  exact (congrArg (Memory.interleaveExits (T.scope xs).owned) dtors).trans order
+  exact congrArg (Memory.interleaveExits (T.scope xs).owned) dtors
+
+theorem actions (live : ∀ a ∈ xs, T.valid m a) (scope : m.scopes = T.scope xs :: rest)
+    (order : T.ordered xs) : m.actions = xs.map T.entry :=
+  (actionsOf live scope).trans order
 
 theorem exit (live : ∀ a ∈ xs, T.valid m a) (scope : m.scopes = T.scope xs :: rest)
     (order : T.ordered xs) :

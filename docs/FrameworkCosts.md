@@ -270,3 +270,35 @@ A separate proof checks the complete resulting definitions. The
 [native replay](../tests/framework_search_sites.py) covers renamed
 locals, transitive input changes, independent declarations, comments
 and a changed operator rejected at definition equality.
+
+## Integer locals across owners
+
+The mixed client experiment keeps the existing matched inventory. These
+two new source files and their proofs are additional development work.
+The whole-file charges below use `framework_measure.WORD` after comment
+removal. Each [application module](../Theseus/Applications/Mixed/) appears
+once. Physical lines include comments and blank lines.
+
+| New application work | Lines | Tokens |
+|---|---:|---:|
+| List public rule adapters in List | 88 | 1,173 |
+| Handle table and destructor in Owner | 65 | 638 |
+| Handle adapters in Methods | 111 | 1,502 |
+| Registration in Register | 10 | 60 |
+| Both open statements, imports and invocations in Clients | 22 | 159 |
+| Links, implementation use and adequacy in Link | 32 | 238 |
+| Independent witnesses in Witness | 17 | 96 |
+
+The list adapter reuses the earlier list binding, frame, update and
+lifetime facts. Both links consume previously proved APIs. These figures
+describe marginal costs only. The two new applications have no launch
+denominator. Generated translations, campaign generation and rejection
+controls are outside this table.
+
+The matched declaration count after the change reproduced the earlier
+medians of 58.29% for bodies and 26.60% for clients. Including authored
+mathematical work gives 51.83% and 25.37%, respectively. The shared
+dependencies charged to the matched groups increased from 22,218 lines
+and 289,625 tokens at the relocated Search measurement to 22,965 lines
+and 298,630 tokens. The [shared cost script](../scripts/framework_shared.py)
+also counts new framework files outside the matched dependencies.

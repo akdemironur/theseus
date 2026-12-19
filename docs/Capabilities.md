@@ -225,6 +225,15 @@ rule from this normal `while` traversal.
 
 ## Modular clients
 
+The [mixed inventory rules](Framework.md#combining-ownership-with-integer-locals)
+frame an integer across a list update or a handle query. The
+[open clients](../Theseus/Applications/Mixed/Clients.lean) use the
+[local operation registrations](../Theseus/Applications/Mixed/Register.lean)
+and [scalar contract](../Theseus/Framework/Automatic/ScalarMode.lean).
+Check [both exit orders](../tests/framework/Deferred.lean), the
+[links and safety proofs](../Theseus/Applications/Mixed/Link.lean) and
+[wrong results](../tests/framework/Mixed.lean) with the commands in the guide.
+
 Look for the public assumptions in the **open** modules and the discharge of
 those assumptions in the **links**. `cpp_client` selects a rule for the
 current judgment. Some applications supply a substantial custom rule, source

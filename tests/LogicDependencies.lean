@@ -1,3 +1,5 @@
+import Theseus.Applications.Mixed.Link
+import Theseus.Applications.Mixed.Witness
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
@@ -320,6 +322,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.Mixed.Witness,
     `Theseus.Applications.ConversionWitness,
     `Theseus.Applications.StopWitness,`Theseus.Applications.StopExact,
     `Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact,
@@ -608,6 +611,66 @@ private def checkQueue (bounded executions : List Name) (isolated : NameSet) : C
       [``Applications.Bounded.implementation,caller,``Header.Linked] isolated
     audit s!"FIFO answer {result}" [result] (qNoClient ++ (noOldQueue.filter (!bounded.contains ·)))
       [verified,witness,``VerifiedMain.only]
+
+private def checkMixed (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let shared := [
+    `Theseus.Library.Dynamic.Storage,`Theseus.Library.Dynamic.New,`Theseus.Library.Reverse.ClientArray,
+    `Theseus.Library.Dynamic.Array,`Theseus.Library.Dynamic.Bounds,`Theseus.Library.Dynamic.Delete,
+    `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rules,`Theseus.Library.Dynamic.Rollback,
+    `Theseus.Library.Catch,`Theseus.Library.Queue.ClientArray,`Theseus.Library.ScalarExit,
+    `Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,`Theseus.Library.IntList.Action,
+    `Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract,`Theseus.Applications.ChainCallerModel,
+    `Theseus.Applications.ChainCallerFinish,`Theseus.Applications.ChainCallerEntry,`Theseus.Applications.ChainCallerAction,
+    `Theseus.Library.Unique.Public,`Theseus.Library.Unique.Target,`Theseus.Library.Unique.Asset,
+    `Theseus.Library.Unique.Contract,`Theseus.Library.Unique.Destroy,`Theseus.Library.Unique.Automatic,
+    `Theseus.Library.Unique.Construct,`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Flow,
+    `Theseus.Library.Unique.Account,`Theseus.Library.Unique.Scope,`Theseus.Library.Unique.Cleanup,
+    `Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Move,`Theseus.Library.Unique.Spec,
+    `Theseus.Library.Unique.Declare]
+  let rules := [`Theseus.Applications.Mixed.Owner,`Theseus.Applications.Mixed.Methods,
+    `Theseus.Applications.Mixed.List,`Theseus.Applications.Mixed.Register]
+  let clients := [`Theseus.Applications.Mixed.Clients]
+  let inputs := [`Theseus.Library.Unique.WithValue,`Theseus.Library.IntList.WithValue]
+  let witness := [`Theseus.Applications.Mixed.Witness]
+  let link := [`Theseus.Applications.Mixed.Link]
+  let privateModules := header.moduleNames.toList.filter fun m =>
+    ((`Theseus.Library).isPrefixOf m || (`Theseus.Applications).isPrefixOf m ||
+      (`Theseus.Trial).isPrefixOf m) && !(shared ++ inputs ++ rules ++ clients).contains m
+  importBarrier rules (privateModules ++ inputs ++ clients)
+  importBarrier clients privateModules
+  importBarrier link witness
+  importBarrier witness (rules ++ clients ++ link)
+  clientBoundary (clients ++ link)
+  let bans := bounded ++ executions ++ [``adequacy]
+  for name in header.moduleNames, data in header.moduleData do
+    if (rules ++ clients).contains name && !data.constants.isEmpty then
+      audit s!"Mixed classes {name}" (data.constants.toList.map (·.name)) bans [] isolated
+  let common := [``Framework.Automatic.Complete,``Framework.Automatic.Table.Introduction.liftWith,
+    ``Framework.Automatic.Table.Operation.liftWith,``Framework.Automatic.Table.transactWith,
+    ``Framework.Automatic.Table.Destructor.sum,``Framework.Automatic.Scalar.cleanupTail,
+    ``Framework.Automatic.Scalar.declare,``Framework.Automatic.Scalar.read,
+    ``Framework.Automatic.Frame.update,``Memory.leave,``Step]
+  let blocked := [``Applications.Owner.implementation,``Applications.Nodes.implementation,
+    ``Library.IntList.library,``Library.Unique.library,``VerifiedMain]
+  audit "Open scalar after list" [``Applications.Mixed.waiting] (bans ++ blocked)
+    (common ++ [``Applications.Mixed.Chains.declare,``Applications.Mixed.Chains.push,
+      ``Applications.Mixed.Chains.empty,``Library.IntList.withValue]) isolated
+  audit "Open scalar before owner" [``Applications.Mixed.token] (bans ++ blocked)
+    (common ++ [``Applications.Mixed.Owner.empty,``Applications.Mixed.Owner.get,
+      ``Library.Unique.withValue]) isolated
+  for (src,caller,impl,full,verified,safe,execution) in [
+      (``Library.IntList.withValue,``Applications.Mixed.waiting,``Applications.Nodes.implementation,
+       ``Applications.Mixed.waitingComplete,``Applications.Mixed.waitingVerified,
+       ``Applications.Mixed.waitingSafe,``Applications.Mixed.waitingReachable),
+      (``Library.Unique.withValue,``Applications.Mixed.token,``Applications.Owner.implementation,
+       ``Applications.Mixed.tokenComplete,``Applications.Mixed.tokenVerified,
+       ``Applications.Mixed.tokenSafe,``Applications.Mixed.tokenReachable)] do
+    audit s!"Linked {caller}" [verified] bans
+      [caller,impl,src,full,``VerifiedMain,``Header.Linked,``Framework.Automatic.Complete.verified] isolated
+    audit s!"Prefixes {caller}" [safe] bounded [verified,``Step,``adequacy] isolated
+    audit s!"Witness {caller}" [execution] [verified,caller,``VerifiedMain,``adequacy]
+      [src,``Theseus.run,``initial_sound]
 
 private def checkSlots (localRules : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
@@ -1450,7 +1513,11 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Dynamic.Bounds,`Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.New,
     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,`Theseus.Library.Dynamic.Rules,
     `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
-  importBarrier lexical (applications.filter (!lexicalRules.contains ·) ++ examples)
+  let integers := [`Theseus.Framework.Automatic.Scalar,`Theseus.Framework.Automatic.Deferred,
+    `Theseus.Framework.Automatic.ScalarMode]
+  importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)
+  let extra := lexicalRules ++ [`Theseus.Library.Queue.ClientArray,`Theseus.Library.ScalarExit]
+  importBarrier integers (applications.filter (!extra.contains ·) ++ examples)
   let special := lexical ++ pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
@@ -2221,6 +2288,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Counted client" [``Framework.Counted.call,``Framework.Counted.pending]
     (bounded ++ executions ++ [``adequacy,``counted_loop_canonical,`Theseus.Logic.many_client_at])
     [``CountEffect,``counted_main,``Triple.use,``VerifiedMain,``wp,``world] isolated
+  checkMixed bounded executions isolated
   checkSlots localRules isolated
   checkSeries bounded executions isolated
   checkFailedConstruction bounded executions isolated

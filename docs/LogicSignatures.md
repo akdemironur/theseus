@@ -2612,6 +2612,303 @@ Theseus.Applications.Owner.exactType {p : Program} (link : Header.Linked Library
   Library.Unique.Spec p Library.Unique.concrete
 ```
 
+## Composing lexical inventories and scalar exits
+
+```lean
+Theseus.Framework.Automatic.Table.Inclusion.refl {α : Type} (T : Framework.Automatic.Table α) : T.Inclusion T id
+
+Theseus.Framework.Automatic.Table.Inclusion.trans {α β δ : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {U : Framework.Automatic.Table δ} {f : α → β} {g : β → δ} (h : T.Inclusion S f)
+  (k : S.Inclusion U g) : T.Inclusion U (g ∘ f)
+
+Theseus.Framework.Automatic.Table.Inclusion.inl {α β : Type} (T : Framework.Automatic.Table α)
+  (U : Framework.Automatic.Table β) : T.Inclusion (T.sum U) Sum.inl
+
+Theseus.Framework.Automatic.Table.Inclusion.inr {α β : Type} (T : Framework.Automatic.Table α)
+  (U : Framework.Automatic.Table β) : U.Inclusion (T.sum U) Sum.inr
+
+Theseus.Framework.Automatic.Table.Inclusion.step {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} (h : T.Inclusion S f) {a : α} {m out : Memory} (done : T.Step a m out) :
+  S.Step (f a) m out
+
+Theseus.Framework.Automatic.Table.Destructor.sum {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {p : Program} (left : T.Destructor p) (right : S.Destructor p) :
+  (T.sum S).Destructor p
+
+Theseus.Framework.Automatic.Table.actionsOf {α : Type} {T : Framework.Automatic.Table α} {m : Memory}
+  {rest : List Scope} {xs : List α} (live : ∀ (a : α), a ∈ xs → T.valid m a) (scope : m.scopes = T.scope xs :: rest) :
+  m.actions = Memory.interleaveExits (T.scope xs).owned (T.scope xs).exits
+
+Theseus.Framework.Automatic.Table.separateWith {α : Type} {T : Framework.Automatic.Table α} {xs : List α}
+  {γ : Iris.GName} {ready : List α → Prop} : T.packedWith ready γ xs ⊢ ⌜T.separate xs⌝ ∗ T.bundle γ xs
+
+Theseus.Framework.Automatic.Table.packWith {α : Type} {T : Framework.Automatic.Table α} {xs : List α} {γ : Iris.GName}
+  {ready : List α → Prop} (apart : T.separate xs) (order : ready xs) : T.bundle γ xs ⊢ T.packedWith ready γ xs
+
+Theseus.Framework.Automatic.Table.forget {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs : List α} {n : Nat} {ready : List α → Prop} (ok : Framework.Automatic.Frame (T.bookWith ready) xs rest n m) :
+  Framework.Automatic.Frame T.book xs rest n m
+
+Theseus.Framework.Automatic.Table.enrich {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs : List α} {n : Nat} {ready : List α → Prop} (ok : Framework.Automatic.Frame T.book xs rest n m) :
+  Framework.Automatic.Frame (T.bookWith ready) xs rest n m
+
+Theseus.Framework.Automatic.Table.transactWith {α : Type} {T : Framework.Automatic.Table α} {p : Program} {m : Memory}
+  {rest : List Scope} {xs ys zs : List α} {n : Nat} {γ : Iris.GName} {k : Code} {vs : Stack} {old new : List α}
+  {cost : Nat} {s : State} {e : Logic.Exit} {ready : List α → Prop}
+  (ok : Framework.Automatic.Frame (T.bookWith ready) xs rest n m) (before : xs.Perm (old ++ zs))
+  (after : ys.Perm (new ++ zs)) (disjoint : T.separate ys) (order : ready ys)
+  (operation :
+    T.separate old → Logic.Indexed.Rule γ p s m (T.bundle γ old) k vs (T.effect old new ys m rest cost γ e)) :
+  Logic.Indexed.Rule γ p s m ((T.bookWith ready).resources γ xs) k vs
+    (Framework.Automatic.result (T.bookWith ready) ys rest (n + cost) γ e)
+
+Theseus.Framework.Automatic.Table.Inclusion.owns {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {j : Nat} {old : List α} (h : T.Inclusion S f) :
+  S.book.owns (List.map f old) j ↔ T.book.owns old j
+
+Theseus.Framework.Automatic.Table.Inclusion.patch {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {m out : Memory} {cost : Nat} {old new : List α} (h : T.Inclusion S f)
+  (change : Framework.Automatic.Patch T.book old new m out cost) :
+  Framework.Automatic.Patch S.book (List.map f old) (List.map f new) m out cost
+
+Theseus.Framework.Automatic.Table.Inclusion.bundle {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} (h : T.Inclusion S f) (γ : Iris.GName) (xs : List α) :
+  S.bundle γ (List.map f xs) = T.bundle γ xs
+
+Theseus.Framework.Automatic.Table.Operation.liftWith {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a b : α} {xs ys zs : List β} {e : Expr}
+  {v : Value} {key : String} {ready : List β → Prop} (op : T.Operation p key a n e v b cost) (h : T.Inclusion S f)
+  (cut : Framework.Automatic.Edit S.id key (f a) (f b) xs zs zs ys) (same : S.scope xs = S.scope ys)
+  (apart : S.separate ys) (order : ready ys) : Framework.Automatic.Expression (S.bookWith ready) p xs n e v ys cost
+
+Theseus.Framework.Automatic.Table.Operation.lift {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a b : α} {xs ys zs : List β} {e : Expr}
+  {v : Value} {key : String} (op : T.Operation p key a n e v b cost) (h : T.Inclusion S f)
+  (cut : Framework.Automatic.Edit S.id key (f a) (f b) xs zs zs ys) (same : S.scope xs = S.scope ys)
+  (apart : S.separate ys) (order : S.ordered ys) : Framework.Automatic.Expression S.book p xs n e v ys cost
+
+Theseus.Framework.Automatic.Table.extend_scope {β : Type} (S : Framework.Automatic.Table β) (a : β) (xs : List β) :
+  S.extend a (S.scope xs) = S.scope (a :: xs)
+
+Theseus.Framework.Automatic.Table.Inclusion.extend {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} (h : T.Inclusion S f) (a : α) (sc : Scope) :
+  T.extend a sc = S.extend (f a) sc
+
+Theseus.Framework.Automatic.Table.Introduction.liftWith {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a : α} {xs : List β} {s : Stmt}
+  {ready : List β → Prop} (op : T.Introduction p n s a cost) (h : T.Inclusion S f) (apart : S.separate (f a :: xs))
+  (order : ready (f a :: xs)) : Framework.Automatic.Command (S.bookWith ready) p xs n s (f a :: xs) cost
+
+Theseus.Framework.Automatic.Table.Introduction.lift {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a : α} {xs : List β} {s : Stmt}
+  (op : T.Introduction p n s a cost) (h : T.Inclusion S f) (apart : S.separate (f a :: xs))
+  (order : S.ordered (f a :: xs)) : Framework.Automatic.Command S.book p xs n s (f a :: xs) cost
+
+Theseus.Framework.Automatic.Scalar.Valid.nonzero {m : Memory} {a : Framework.Automatic.Scalar.Item}
+  (h : Framework.Automatic.Scalar.Valid m a) : a.root ≠ 0
+
+Theseus.Framework.Automatic.Scalar.released {m : Memory} {a : Framework.Automatic.Scalar.Item}
+  (h : Framework.Automatic.Scalar.Valid m a) :
+  Framework.Automatic.Scalar.table.Step a m (Library.Dynamic.released m a.root)
+
+Theseus.Framework.Automatic.Scalar.revoke {m : Memory} {a : Framework.Automatic.Scalar.Item} {γ : Iris.GName}
+  (h : Framework.Automatic.Scalar.Valid m a) :
+  Logic.Indexed.heap γ m ∗ Framework.Automatic.Scalar.resource γ a ⊢
+    |==> Logic.Indexed.heap γ (Library.Dynamic.released m a.root)
+
+Theseus.Framework.Automatic.Scalar.discharge {p : Program} : Framework.Automatic.Scalar.table.Destructor p
+
+Theseus.Framework.Automatic.Scalar.declare {p : Program} {n : Nat} {id pos : String} {x : Int} (fit : Logic.Fits x)
+  (room : n < 2 ^ 31) :
+  Framework.Automatic.Scalar.table.Introduction p n
+    (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := pos } x)])
+    { id := id, root := n, value := x } 1
+
+Theseus.Framework.Automatic.Scalar.read {p : Program} {i l : Info} {n j : Nat} {id : String} {x : Int} :
+  Framework.Automatic.Scalar.table.Operation p id { id := id, root := j, value := x } n
+    (Expr.cast i "LValueToRValue" (Expr.var l id)) (Value.num x) { id := id, root := j, value := x } 0
+
+Theseus.Framework.Automatic.Table.charge_append {α : Type} (T : Framework.Automatic.Table α) (xs ys : List α) :
+  T.charge (xs ++ ys) = T.charge xs + T.charge ys
+
+Theseus.Framework.Automatic.Table.Cleared.append {α : Type} {T : Framework.Automatic.Table α} {m mid out : Memory}
+  {xs ys : List α} (left : T.Cleared xs m mid) (right : T.Cleared ys mid out) : T.Cleared (xs ++ ys) m out
+
+Theseus.Framework.Automatic.Table.exitPrefix {α : Type} {T : Framework.Automatic.Table α} {m : Memory}
+  {rest : List Scope} {p : Program} {k : Code} {vs : Stack} {xs ys : List α} (live : ∀ (a : α), a ∈ xs → T.valid m a)
+  (scope : m.scopes = T.scope xs :: rest)
+  (order : Memory.interleaveExits (T.scope xs).owned (T.scope xs).exits = List.map T.entry ys) :
+  Logic.To p (State.live (Instr.leave :: k) vs m) (State.live (T.code ys ++ Instr.expire :: k) vs m)
+
+Theseus.Framework.Automatic.Scalar.cleanupTail {α : Type} {T : Framework.Automatic.Table α} {p : Program}
+  {ys : List (α ⊕ Framework.Automatic.Scalar.Item)} {zs : List Framework.Automatic.Scalar.Item}
+  (destroy : T.Destructor p)
+  (order :
+    have S := T.sum Framework.Automatic.Scalar.table;
+    Memory.interleaveExits (S.scope (ys ++ List.map Sum.inr zs)).owned (S.scope (ys ++ List.map Sum.inr zs)).exits =
+      List.map S.entry ys) :
+  have S := T.sum Framework.Automatic.Scalar.table;
+  have xs := ys ++ List.map Sum.inr zs;
+  ∀ {m : Memory} {rest : List Scope} {γ : Iris.GName} {k : Code} {vs : Stack},
+    (∀ (a : α ⊕ Framework.Automatic.Scalar.Item), a ∈ xs → S.valid m a) →
+      m.scopes = S.scope xs :: rest →
+        { blocks := m.blocks, scopes := rest }.constantFloor = none →
+          m.blocks.size + S.charge xs ≤ 2 ^ 31 →
+            S.separate xs →
+              Logic.Indexed.Rule γ p (State.live (Instr.leave :: k) vs m) m (S.bundle γ xs) k vs fun e out x =>
+                iprop(⌜e = Logic.Exit.fall ∧ Framework.Automatic.Remaining S.book xs rest m out (S.charge xs)⌝)
+
+Theseus.Framework.Automatic.Scalar.cleanupLast {α : Type} {T : Framework.Automatic.Table α} {p : Program}
+  {ys : List (α ⊕ Framework.Automatic.Scalar.Item)} {a : Framework.Automatic.Scalar.Item} (destroy : T.Destructor p)
+  (order :
+    have S := T.sum Framework.Automatic.Scalar.table;
+    Memory.interleaveExits (S.scope (ys ++ [Sum.inr a])).owned (S.scope (ys ++ [Sum.inr a])).exits =
+      List.map S.entry ys) :
+  have S := T.sum Framework.Automatic.Scalar.table;
+  have xs := ys ++ [Sum.inr a];
+  ∀ {m : Memory} {rest : List Scope} {γ : Iris.GName} {k : Code} {vs : Stack},
+    (∀ (a : α ⊕ Framework.Automatic.Scalar.Item), a ∈ xs → S.valid m a) →
+      m.scopes = S.scope xs :: rest →
+        { blocks := m.blocks, scopes := rest }.constantFloor = none →
+          m.blocks.size + S.charge xs ≤ 2 ^ 31 →
+            S.separate xs →
+              Logic.Indexed.Rule γ p (State.live (Instr.leave :: k) vs m) m (S.bundle γ xs) k vs fun e out x =>
+                iprop(⌜e = Logic.Exit.fall ∧ Framework.Automatic.Remaining S.book xs rest m out (S.charge xs)⌝)
+
+Theseus.Framework.Automatic.Scalar.restore {α : Type} (xs : List (α ⊕ Framework.Automatic.Scalar.Item)) :
+  (Framework.Automatic.Scalar.partition xs).fst ++ List.map Sum.inr (Framework.Automatic.Scalar.partition xs).snd = xs
+
+Theseus.Framework.Automatic.Scalar.cleanup {α : Type} {T : Framework.Automatic.Table α} {p : Program}
+  {xs : List (α ⊕ Framework.Automatic.Scalar.Item)} (destroy : T.Destructor p) :
+  Framework.Automatic.Cleanup (Framework.Automatic.Scalar.ledger T) p xs
+    ((T.sum Framework.Automatic.Scalar.table).charge xs)
+
+Theseus.Framework.Automatic.WithInt.declare {α : Type} {p : Program} {T : Framework.Automatic.Table α} {n : Nat}
+  {x : Int} {id pos : String} :
+  Framework.Automatic.WithInt p T →
+    ∀ (fit : Logic.Fits x) (room : n < 2 ^ 31),
+      Framework.Automatic.Scalar.table.Introduction p n
+        (Stmt.seq
+          [Stmt.decl { id := id, ty := Ty.int } (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := pos } x)])
+        { id := id, root := n, value := x } 1
+
+Theseus.Framework.Automatic.WithInt.read {α : Type} {p : Program} {T : Framework.Automatic.Table α} {n j : Nat}
+  {x : Int} {id : String} {i l : Info} :
+  Framework.Automatic.WithInt p T →
+    Framework.Automatic.Scalar.table.Operation p id { id := id, root := j, value := x } n
+      (Expr.cast i "LValueToRValue" (Expr.var l id)) (Value.num x) { id := id, root := j, value := x } 0
+```
+
+## Heterogeneous automatic objects
+
+```lean
+Theseus.Applications.Mixed.Chains.declare {V : Library.IntList.View} {p : Program} {n : Nat} {i : Info} {id : String}
+  (construct : Library.IntList.Construct p V) (type : i.ty = Library.IntList.ty) (space : n + 3 ≤ 2 ^ 31) :
+  (Applications.Lists.table V).Introduction p n
+    (Stmt.seq [Stmt.decl { id := id, ty := Library.IntList.ty } (Expr.construct i Library.IntList.ctorName [])])
+    (Applications.Lists.instanceAt id n) 3
+
+Theseus.Applications.Mixed.Chains.act {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {op : Library.IntList.Action} {n : Nat} {id : String} {e : Expr}
+  (plain : ∀ (j : Nat), ¬op.extra j) (input : ∀ (γ : Iris.GName), op.input γ = iprop(emp))
+  (invoke :
+    ∀ {m : Memory} (γ : Iris.GName) (k : Code) (vs : List Value),
+      m.blocks.size = n →
+        m.lookup id = Except.ok (Value.loc s.loc) →
+          Logic.Object.Ordinary k →
+            V.live m s xs →
+              Logic.Indexed.Rule γ p (State.live (Instr.eval e :: k) vs m) m iprop(V.own γ s xs ∗ op.input γ) k vs
+                (Library.IntList.post V γ m s xs op)) :
+  (Applications.Lists.table V).Operation p id (Applications.Lists.Binding.chain s xs) n e (op.result xs)
+    (Applications.Lists.Binding.chain s (Applications.Lists.updated op n xs)) (op.cost xs)
+
+Theseus.Applications.Mixed.Chains.push {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {x : Int} {i l : Info} {id arg pos : String}
+  (invoke : Library.IntList.Invoke p V) (fit : Logic.Fits x) (space : n + 8 ≤ 2 ^ 31) :
+  (Applications.Lists.table V).Operation p id (Applications.Lists.Binding.chain s xs) n
+    (Expr.call i Library.IntList.pushName
+      [Applications.Lists.recv id pos l, Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := arg } x])
+    Value.unit (Applications.Lists.Binding.chain s ({ root := n + 2, value := x } :: xs)) 8
+
+Theseus.Applications.Mixed.Chains.empty {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {i l : Info} {id arg pos : String} (invoke : Library.IntList.Invoke p V)
+  (space : n + 1 ≤ 2 ^ 31) :
+  (Applications.Lists.table V).Operation p id (Applications.Lists.Binding.chain s xs) n
+    (Expr.call i Library.IntList.emptyName
+      [Expr.unary { ty := Library.IntList.ty.ptr, cat := Cat.prvalue, atLoc := pos } "&" false
+          (Expr.cast { ty := Library.IntList.ty, cat := Cat.lvalue, atLoc := arg } "NoOp" (Expr.var l id))])
+    (boolean xs.isEmpty) (Applications.Lists.Binding.chain s xs) 1
+
+Theseus.Applications.Mixed.Owner.owns {a : Library.Unique.Item} {j : Nat} :
+  j ∈ Applications.Mixed.Owner.owned a ↔ a.owns j
+
+Theseus.Applications.Mixed.Owner.gone {a : Library.Unique.Item} {V : Library.Unique.View} {m out : Memory}
+  (valid : (Applications.Mixed.Owner.table V).valid m a)
+  (done : Library.Unique.Destroyed a.site (Library.Unique.targetOf a.held) m out) :
+  (Applications.Mixed.Owner.table V).Step a m out
+
+Theseus.Applications.Mixed.Owner.discharge {V : Library.Unique.View} {p : Program}
+  (destroy : Library.Unique.Destroy p V) : (Applications.Mixed.Owner.table V).Destructor p
+
+Theseus.Applications.Mixed.Owner.added {V : Library.Unique.View} {out : Memory} {f : Library.Unique.Fresh}
+  (zero : f.bs[0]? = some none) (created : Library.Unique.Created f f.destination out 2 fun x => False)
+  (valid : V.valid out (f.site f.destination) none) :
+  Framework.Automatic.Patch (Applications.Mixed.Owner.table V).book [] [{ site := f.site f.destination, held := none }]
+    f.before out 3
+
+Theseus.Applications.Mixed.Owner.empty {p : Program} {V : Library.Unique.View} {n : Nat} {i : Info} {id : String}
+  (call : Library.Unique.Empty p V) (type : i.ty = Library.Unique.ty) (space : n + 3 ≤ 2 ^ 31) :
+  (Applications.Mixed.Owner.table V).Introduction p n
+    (Stmt.seq [Stmt.decl { id := id, ty := Library.Unique.ty } (Expr.construct i Library.Unique.emptyName [])])
+    { site := { id := id, root := n, member := n + 1 }, held := none } 3
+
+Theseus.Applications.Mixed.Owner.unchanged {V : Library.Unique.View} {m out : Memory} {s : Library.Unique.Site}
+  {h : Library.Unique.Holding} (zero : m.blocks[0]? = some none) (live : V.valid out s h)
+  (post : Library.Unique.Post m out 1 (fun x => False) none) :
+  Framework.Automatic.Patch (Applications.Mixed.Owner.table V).book [{ site := s, held := h }]
+    [{ site := s, held := h }] m out 1
+
+Theseus.Applications.Mixed.Owner.get {p : Program} {V : Library.Unique.View} {n : Nat} {s : Library.Unique.Site}
+  {h : Library.Unique.Holding} {i l k u : Info} {id : String} (call : Library.Unique.Get p V)
+  (ty : i.ty = Library.Unique.ty.ptr) (cast : l.ty = Library.Unique.ty) (space : n + 1 ≤ 2 ^ 31) :
+  (Applications.Mixed.Owner.table V).Operation p id { site := s, held := h } n
+    (Expr.call u Library.Unique.getName [Expr.unary i "&" false (Expr.cast l "NoOp" (Expr.var k id))])
+    (Library.Unique.ptr (Library.Unique.targetOf h)) { site := s, held := h } 1
+
+Theseus.Applications.Mixed.waiting {V : Library.IntList.View}
+  (storage : Framework.Automatic.WithInt Library.IntList.withValue (Applications.Lists.table V))
+  (start : Library.IntList.Construct Library.IntList.withValue V)
+  (calls : Library.IntList.Invoke Library.IntList.withValue V) :
+  Framework.Automatic.Complete Library.IntList.withValue 41
+
+Theseus.Applications.Mixed.token {V : Library.Unique.View}
+  (storage : Framework.Automatic.WithInt Library.Unique.withValue (Applications.Mixed.Owner.table V))
+  (start : Library.Unique.Empty Library.Unique.withValue V) (calls : Library.Unique.Get Library.Unique.withValue V) :
+  Framework.Automatic.Complete Library.Unique.withValue 42
+
+Theseus.Applications.Mixed.chainLink : Header.Linked Library.IntList.library Library.IntList.withValue
+
+Theseus.Applications.Mixed.ownerLink : Header.Linked Library.Unique.library Library.Unique.withValue
+
+Theseus.Applications.Mixed.waitingComplete : Framework.Automatic.Complete Library.IntList.withValue 41
+
+Theseus.Applications.Mixed.tokenComplete : Framework.Automatic.Complete Library.Unique.withValue 42
+
+Theseus.Applications.Mixed.waitingVerified :
+  Logic.VerifiedMain Library.IntList.withValue (fun x => x = 41) fun x => False
+
+Theseus.Applications.Mixed.tokenVerified : Logic.VerifiedMain Library.Unique.withValue (fun x => x = 42) fun x => False
+
+Theseus.Applications.Mixed.waitingSafe : Logic.NormalResult Library.IntList.withValue 41
+
+Theseus.Applications.Mixed.tokenSafe : Logic.NormalResult Library.Unique.withValue 42
+
+Theseus.Applications.Mixed.waitingReachable : OutcomeOf Library.IntList.withValue (Outcome.normal 41)
+
+Theseus.Applications.Mixed.tokenReachable : OutcomeOf Library.Unique.withValue (Outcome.normal 42)
+```
+
 ## Projection of reference-array observers
 
 ```lean
