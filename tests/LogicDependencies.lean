@@ -1,3 +1,6 @@
+import Theseus.Framework.Method
+import Theseus.Framework.Order
+import Theseus.Applications.RestoreCleanup
 import Theseus.Applications.ClientResults
 import Theseus.Applications.Award
 import Theseus.Applications.IncrementLink
@@ -341,9 +344,18 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
   let applications := header.moduleNames.toList.filter fun m =>
     [`Theseus.Library, `Theseus.Trial, `Theseus.Applications].any (·.isPrefixOf m)
-  importBarrier shared (applications ++ [`Theseus.Logic.Programs, `Theseus.Logic.ReferenceSteps,
+  let examples := [`Theseus.Logic.Programs, `Theseus.Logic.ReferenceSteps,
     `Theseus.Logic.Bump, `Theseus.Logic.PrefixBump, `Theseus.Logic.Link,
-    `Theseus.Logic.Tutorial, `Theseus.Logic.Results, `Theseus.Logic.Witnesses])
+    `Theseus.Logic.Tutorial, `Theseus.Logic.Results, `Theseus.Logic.Witnesses,
+    `Theseus.Logic.GuardModel, `Theseus.Logic.CounterModel, `Theseus.Logic.CounterMethods]
+  importBarrier (shared.erase `Theseus.Framework.Method) (applications ++ examples)
+  -- Only these two generic library modules provide the direct receiver and
+  -- argument binding rules. Neither imports a library implementation.
+  let direct := [`Theseus.Library.Method, `Theseus.Library.Direct]
+  importBarrier [`Theseus.Framework.Method] (applications.filter (!direct.contains ·) ++ examples)
+  importBarrier [`Theseus.Applications.RestoreCleanup]
+    [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
+     `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified]
   importBarrier [`Theseus.Applications.Award, `Theseus.Applications.Penalty]
     [`Theseus.Library.Tutorial.Body, `Theseus.Library.Tutorial.Client,
      `Theseus.Trial.Client, `Theseus.Trial.Witness, `Theseus.Logic.Programs]
@@ -464,6 +476,28 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if shared.contains mod && !data.constants.isEmpty then
+      audit s!"Generic source infrastructure {mod}" (data.constants.toList.map (·.name))
+        (bounded ++ [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
+         `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix])
+        [] isolated
+  audit "Indexed reference output" [``Framework.Output.prove] (bounded ++ executions)
+    [``Indexed.Method,``Indexed.Certified.lift,``Library.Method.enter_checked,
+     ``Library.Method.leave,``Indexed.agreement,``Indexed.write,``Indexed.Changes.write] isolated
+  audit "Ordered cleanup" [``Framework.Scopes.action,``Framework.Dispose.explicit,``Framework.Drain.abort]
+    (bounded ++ executions)
+    [``Action.lift,``Framework.Drain.scope,``Framework.Drain.members,
+     ``Segment.enterDestructor,``Framework.Drain.jump,``Framework.Drain.propagate] isolated
+  audit "Restoration on return and propagation" [``Applications.Restoration.finish]
+    (bounded ++ executions ++ [``Guard.constructor_body,``Guard.destructor_body,``Guard.discharge,
+     ``Guard.attempt_iris,``Guard.attempt_body,``Guard.restore_assignment,``restore_verified])
+    [``restore,``Framework.destructor,``Framework.Dispose.explicit,``Framework.Dispose.leaf,
+     ``Framework.Drain.scope,``Applications.Restoration.guardDispose,``Guard.event,
+     ``Eval.assign,``Eval.member,``Segment.enterDestructor] isolated
+  audit "Effectful argument orders" [``Framework.Order.main] (bounded ++ executions)
+    [``Framework.Order.wp_owned,``Framework.Order.wp_args,``Framework.Order.wp_call,
+     ``wp_call_orders,``agreement,``write_point] isolated
   let noBody := bounded ++ executions ++ [`Theseus.Library.Tutorial.implementation,
     `Theseus.Trial.implementation, `Theseus.Logic.verified, ``VerifiedMain, ``adequacy]
   audit "Award body from header" [``Applications.award] noBody

@@ -1,3 +1,6 @@
+import Theseus.Framework.Method
+import Theseus.Framework.Order
+import Theseus.Applications.RestoreCleanup
 import Theseus.Applications.ClientResults
 import Theseus.Applications.Award
 import Theseus.Applications.IncrementLink
@@ -1453,6 +1456,61 @@ open Theseus
 #print axioms Applications.dialExact
 #print axioms Applications.signedExact
 #print axioms Applications.signedWrong
+#print axioms Framework.Provides.empty
+#print axioms Framework.Provides.cons
+#print axioms Framework.Read.weaken
+#print axioms Framework.Read.variable
+#print axioms Framework.Read.member
+#print axioms Framework.Read.lit
+#print axioms Framework.Read.binary
+#print axioms Framework.Read.add
+#print axioms Framework.Read.sub
+#print axioms Framework.Read.mul
+#print axioms Framework.Projection.view
+#print axioms Framework.Projected.preserve
+#print axioms Framework.Projected.read
+#print axioms Framework.referenceRead
+#print axioms Framework.Returning.next
+#print axioms Framework.Returning.ret
+#print axioms Framework.Returning.invoke
+#print axioms Framework.writeReference
+#print axioms Framework.OutputBody.assign
+#print axioms Framework.OutputReturn.ret
+#print axioms Framework.heap_retired
+#print axioms Framework.Output.prove
+#print axioms Framework.ExecList.run
+#print axioms Framework.ExecList.braced
+#print axioms Framework.Drain.run
+#print axioms Framework.Drain.first
+#print axioms Framework.Drain.leave
+#print axioms Framework.Drain.propagate
+#print axioms Framework.Drain.jump
+#print axioms Framework.Drain.scope
+#print axioms Framework.Drain.members
+#print axioms Framework.Drain.abort
+#print axioms Framework.Dispose.implicit
+#print axioms Framework.Dispose.leaf
+#print axioms Framework.Dispose.explicit
+#print axioms Framework.Drain.single
+#print axioms Framework.Scopes.enter
+#print axioms Framework.Scopes.run
+#print axioms Framework.Scopes.action
+#print axioms Applications.Restoration.cleanup
+#print axioms Applications.Restoration.guardDispose
+#print axioms Applications.Restoration.release
+#print axioms Applications.Restoration.finish
+#print axioms Framework.Order.Pair.ofEval
+#print axioms Framework.Order.wp_call
+#print axioms Framework.Order.wp_eval
+#print axioms Framework.Order.invoke
+#print axioms Framework.Order.endCall
+#print axioms Framework.Order.Arg.postInc
+#print axioms Framework.Order.Arg.assign
+#print axioms Framework.Order.Arg.read
+#print axioms Framework.Order.Calculate.prove
+#print axioms Framework.Order.wp_args
+#print axioms Framework.Order.wp_owned
+#print axioms Framework.Order.main
 #print axioms Logic.cellKey.inj
 #print axioms Logic.ticket.exclusive
 #print axioms Logic.inventory.allocate

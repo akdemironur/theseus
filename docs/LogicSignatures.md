@@ -230,6 +230,350 @@ Theseus.Applications.signedExact (o : Outcome) : OutcomeOf Applications.signedPr
 Theseus.Applications.signedWrong : ¬Logic.VerifiedMain Applications.signedProgram (fun x => x = 21) fun x => False
 ```
 
+## Field expressions and reference outputs
+
+```lean
+Theseus.Framework.Provides.empty {p : Program} {m : Memory} : Framework.Provides p m []
+
+Theseus.Framework.Provides.cons {p : Program} {m : Memory} {Γ : Framework.Bindings} {u : Framework.Place} {n : Int}
+  (a : Framework.Place.read p m n u) (b : Framework.Provides p m Γ) : Framework.Provides p m ((u, n) :: Γ)
+
+Theseus.Framework.Read.weaken {p : Program} {Γ Δ : Framework.Bindings} {e : Expr} {n : Int} (h : Framework.Read p Γ e n)
+  (more : Γ ⊆ Δ) : Framework.Read p Δ e n
+
+Theseus.Framework.Read.variable {p : Program} {Γ : Framework.Bindings} {i j : Info} {id : String} {n : Int}
+  (known : (Framework.Place.localVar id, n) ∈ Γ) : Framework.Read p Γ (Expr.cast i "LValueToRValue" (Expr.var j id)) n
+
+Theseus.Framework.Read.member {p : Program} {Γ : Framework.Bindings} {i j k h t : Info} {id : String} {n : Int}
+  (known : (Framework.Place.field id, n) ∈ Γ) :
+  Framework.Read p Γ
+    (Expr.cast i "LValueToRValue"
+      (Expr.member j (Expr.unary k "*" false (Expr.cast h "LValueToRValue" (Expr.var t "this"))) id))
+    n
+
+Theseus.Framework.Read.lit {p : Program} {Γ : Framework.Bindings} {i : Info} {n : Int}
+  (val : literal i n = Value.num n) : Framework.Read p Γ (Expr.lit i n) n
+
+Theseus.Framework.Read.binary {p : Program} {Γ : Framework.Bindings} {l r : Expr} {i : Info} {op : String} {x y z : Int}
+  (plan : Logic.Source.Ordinary p i op l r) (left : Framework.Read p Γ l x) (right : Framework.Read p Γ r y)
+  (compute : ∀ (m : Memory), binaryOp m i.ty op (Value.num x) (Value.num y) = Except.ok (m, Value.num z)) :
+  Framework.Read p Γ (Expr.binary i op l r) z
+
+Theseus.Framework.Read.add {p : Program} {Γ : Framework.Bindings} {l r : Expr} {i : Info} {x y : Int}
+  (ty : i.ty = Ty.int) (plan : Logic.Source.Ordinary p i "+" l r) (left : Framework.Read p Γ l x)
+  (right : Framework.Read p Γ r y) (bound : Logic.Fits (x + y)) : Framework.Read p Γ (Expr.binary i "+" l r) (x + y)
+
+Theseus.Framework.Read.sub {p : Program} {Γ : Framework.Bindings} {l r : Expr} {i : Info} {x y : Int}
+  (ty : i.ty = Ty.int) (plan : Logic.Source.Ordinary p i "-" l r) (left : Framework.Read p Γ l x)
+  (right : Framework.Read p Γ r y) (bound : Logic.Fits (x - y)) : Framework.Read p Γ (Expr.binary i "-" l r) (x - y)
+
+Theseus.Framework.Read.mul {p : Program} {Γ : Framework.Bindings} {l r : Expr} {i : Info} {x y : Int}
+  (ty : i.ty = Ty.int) (plan : Logic.Source.Ordinary p i "*" l r) (left : Framework.Read p Γ l x)
+  (right : Framework.Read p Γ r y) (bound : Logic.Fits (x * y)) : Framework.Read p Γ (Expr.binary i "*" l r) (x * y)
+
+Theseus.Framework.Projection.view (c : Framework.Projection) (cls key : String) : Logic.Indexed.View Int
+
+Theseus.Framework.Projected.preserve {c : Framework.Projection} {m out : Memory} {b : Block} {cls key : String}
+  (h : Framework.Projected c cls key m b) {cost : Nat} {W : Nat → Prop} (change : Logic.Indexed.Changes m out cost W) :
+  ∃ b', Framework.Projected c cls key out b'
+
+Theseus.Framework.Projected.read {p : Program} {c : Framework.Projection} {m : Memory} {b t : Block} {cls key : String}
+  {arg : Library.Method.Arg} {x : Int} (h : Framework.Projected c cls key m b)
+  (value : Logic.Indexed.Slot m c.addr t c.generation Ty.int Phase.live (Value.num x)) (ok : arg.distinct) :
+  Framework.Place.read p (Library.Method.body cls c.root arg m) x (Framework.Place.field key)
+
+Theseus.Framework.referenceRead {p : Program} {c : Framework.Projection} {m : Memory} {q : Block} {cls id : String}
+  {a : Addr} {g : Nat} {n : Int} (h : Logic.Indexed.Slot m a q g Ty.int Phase.live (Value.num n)) :
+  Framework.Place.read p (Library.Method.body cls c.root (Library.Method.Arg.ref id a) m) n
+    (Framework.Place.localVar id)
+
+Theseus.Framework.Returning.next {p : Program} {m out : Memory} {s : Stmt} {ss : List Stmt} {mid : Memory} {v : Value}
+  (step : Logic.Exec p s m mid) (more : Framework.Returning p mid ss out v) : Framework.Returning p m (s :: ss) out v
+
+Theseus.Framework.Returning.ret {p : Program} {m out : Memory} {e : Expr} {v : Value} (read : Logic.Eval p e m v out) :
+  Framework.Returning p m [Stmt.ret (some e)] out v
+
+Theseus.Framework.Returning.invoke {p : Program} {m out : Memory} {b : Block} {cls : String} {arg : Library.Method.Arg}
+  {a : Addr} {i : Info} {ss : List Stmt} {d : Framework.Definition p} {v : Value} {barrier : Bool} {order : List Nat}
+  {stack vs : Stack} {k : Code}
+  (shape :
+    d.fn =
+      { name := d.key, params := { id := "this", ty := (Ty.record cls).ptr } :: arg.params, result := Ty.int,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := barrier })
+  (plain : isVirtual d.key = false) (h : Library.Method.Direct m a b cls) (live : b.phase = Phase.live)
+  (valid : Library.Method.Arg.valid m arg) (phase : Logic.Object.Ordinary k) (space : m.blocks.size + arg.cost ≤ 2 ^ 31)
+  (hd : gather order stack = (Value.ptr a :: arg.values, vs))
+  (exec : Framework.Returning p (Library.Method.body cls a arg m) ss (Library.Method.body cls a arg out) v) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) stack m)
+    (State.live k (v :: vs) (Library.Method.padded out arg.cost))
+
+Theseus.Framework.writeReference {p : Program} {c : Framework.Projection} {m : Memory} {q : Block} {cls id : String}
+  {a : Addr} {g : Nat} {i j : Info} {e : Expr} {n z : Int}
+  (h : Logic.Indexed.Slot m a q g Ty.int Phase.live (Value.num n))
+  (value :
+    Logic.Eval p e (Library.Method.body cls c.root (Library.Method.Arg.ref id a) m) (Value.num z)
+      (Library.Method.body cls c.root (Library.Method.Arg.ref id a) m)) :
+  Logic.Exec p (Stmt.eval (Expr.binary i "=" (Expr.var j id) e))
+    (Library.Method.body cls c.root (Library.Method.Arg.ref id a) m)
+    (Library.Method.body cls c.root (Library.Method.Arg.ref id a) (Logic.Indexed.put m a q (Value.num z)))
+
+Theseus.Framework.OutputBody.assign {p : Program} {cls key id : String} {i j : Info} {e : Expr} {ss : List Stmt}
+  {x n z r v : Int} (free : id ≠ "this")
+  (read : Framework.Read p [(Framework.Place.localVar id, n), (Framework.Place.field key, x)] e v)
+  (rest : Framework.OutputReturn p cls id v ss z r) :
+  Framework.OutputBody p cls key id x n (Stmt.eval (Expr.binary i "=" (Expr.var j id) e) :: ss) z r
+
+Theseus.Framework.OutputReturn.ret {p : Program} {cls id : String} {e : Expr} {n z r v : Int}
+  (rest : Framework.Read p [(Framework.Place.localVar id, n)] e v) (store : n = z) (eq : v = r) :
+  Framework.OutputReturn p cls id n [Stmt.ret (some e)] z r
+
+Theseus.Framework.heap_retired {m : Memory} {γ : Iris.GName} (runtime : m.constantFloor = none) (count : Nat) :
+  Logic.Indexed.heap γ m ⊢ Logic.Indexed.heap γ (Library.Method.padded m count)
+
+Theseus.Framework.Output.prove {p : Program} {c : Framework.Projection} {id : String} {a : Addr} {g : Nat}
+  {ss : List Stmt} {x n z r : Int} {d : Framework.Definition p} {f : Framework.Member p} {barrier : Bool}
+  (shape :
+    d.fn =
+      { name := d.key,
+        params := [{ id := "this", ty := (Ty.record f.layout.owner).ptr }, { id := id, ty := Ty.int, isRef := true }],
+        result := Ty.int, body := Stmt.seq [Stmt.block ss], nonThrowing := barrier })
+  (plain : isVirtual d.key = false) (_kind : f.field.ty = Ty.int)
+  (exec : Framework.OutputBody p f.layout.owner f.field.id id x n ss z r) : Framework.Output d f c a g x n z r
+```
+
+## Scope cleanup and destruction
+
+```lean
+Theseus.Framework.ExecList.run {p : Program} {m out : Memory} {k : Code} {vs : Stack} {ss : List Stmt}
+  (h : Framework.ExecList p ss m out) : Logic.To p (State.live (List.map Instr.exec ss ++ k) vs m) (State.live k vs out)
+
+Theseus.Framework.ExecList.braced {p : Program} {m mid : Memory} {ss : List Stmt}
+  (h : Framework.ExecList p ss m.enter mid) (empty : mid.actions = []) :
+  Logic.Exec p (Stmt.seq [Stmt.block ss]) m mid.leave
+
+Theseus.Framework.Drain.run {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word} {k : Code}
+  {vs : Stack} (h : Framework.Drain p xs m out w) :
+  Logic.Segment p
+    (State.live
+      (List.map
+          (fun x =>
+            match x with
+            | (d, v) => Instr.destroy d v)
+          xs ++
+        k)
+      vs m)
+    (State.live k vs out) w
+
+Theseus.Framework.Drain.first {p : Program} {m out : Memory} {xs : List (String × Value)} {obj : Value} {d : String}
+  {w : Logic.Word} (h : Framework.Drain p ((d, obj) :: xs) m out w) :
+  ∃ tail, w = RollbackTrace.observe (State.live [Instr.destroy d obj] [] m) (autoDestroy p d obj [] [] m) ++ tail
+
+Theseus.Framework.Drain.leave {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word} {k : Code}
+  {vs : Stack} (h : Framework.Drain p xs m out w) (order : m.actions = xs) :
+  Logic.Segment p (State.live (Instr.leave :: k) vs m) (State.live k vs out.leave) w
+
+Theseus.Framework.Drain.propagate {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word}
+  {k rest : Code} {vs : Stack} {ex : ExceptionObject} (h : Framework.Drain p xs m out w) (order : m.actions = xs)
+  (next : nextUnwind ex k = UnwindTarget.cleanup [Instr.leave] rest) :
+  Logic.Segment p (State.live (Instr.propagate ex :: k) vs m) (State.live (Instr.propagate ex :: rest) vs out.leave) w
+
+Theseus.Framework.Drain.jump {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word}
+  {k rest : Code} {vs : Stack} {j : Jump} (h : Framework.Drain p xs m out w) (order : m.actions = xs)
+  (next : unwind j k = Instr.leave :: rest) :
+  Logic.Segment p (State.live (Instr.jump j :: k) vs m) (State.live rest vs out.leave) w
+
+Theseus.Framework.Drain.scope {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word} {k : Code}
+  {vs : Stack} {e : Logic.Exit} (h : Framework.Drain p xs m out w) (order : m.actions = xs) :
+  Logic.Segment p (Logic.resume (Instr.leave :: k) vs e m) (Logic.resume k vs e out.leave) w
+
+Theseus.Framework.Drain.members {p : Program} {m out : Memory} {xs : List (String × Value)} {obj : Value}
+  {w : Logic.Word} {k : Code} {vs : Stack} (h : Framework.Drain p xs m out w) (order : m.memberActions obj = xs) :
+  Logic.Segment p (State.live (Instr.destroyMembers obj :: k) vs m) (State.live k vs (out.finishDestruction obj)) w
+
+Theseus.Framework.Drain.abort {p : Program} {m out : Memory} {xs : List (String × Value)} {obj : Value} {d : String}
+  {w : Logic.Word} {k : Code} {vs : Stack} {ex : ExceptionObject} (h : Framework.Drain p xs m out w)
+  (order : m.memberActions obj = xs) :
+  Logic.Segment p (State.live (Instr.propagate ex :: Instr.register d obj :: k) vs m)
+    (State.live (Instr.propagate ex :: k) vs (out.finishDestruction obj)) w
+
+Theseus.Framework.Dispose.implicit {p : Program} {m mid out : Memory} {xs : List (String × Value)} {w : Logic.Word}
+  {a : Addr} (valid : missingReplacement m (Value.loc a) = none)
+  (beginLife : m.implicitDestruction (Value.loc a) = Except.ok mid) (h : Framework.Drain p xs mid out w)
+  (order : mid.memberActions (Value.loc a) = xs) :
+  Framework.Dispose p "" (Value.loc a) m (out.finishDestruction (Value.loc a)) w
+
+Theseus.Framework.Dispose.leaf {p : Program} {m : Memory} {a : Addr} (valid : missingReplacement m (Value.loc a) = none)
+  (plain : m.implicitDestruction (Value.loc a) = Except.ok m) (leaf : m.memberActions (Value.loc a) = []) :
+  Framework.Dispose p "" (Value.loc a) m (m.finishDestruction (Value.loc a)) []
+
+Theseus.Framework.Dispose.explicit {p : Program} {m mid out : Memory} {xs : List (String × Value)} {w : Logic.Word}
+  {a : Addr} {before : Block} (f : Framework.Definition p) (present : m.blocks[a.block]? = some (some before))
+  (live : before.phase = Phase.live) (named : f.key.isEmpty = false) (notMain : (f.key != "main") = true)
+  (launch :
+    ∀ (k : Code) (vs : Stack),
+      autoDestroy p f.key (Value.loc a) k vs m =
+        State.live
+          (Instr.exec f.fn.body ::
+            Instr.endCall f.key Ty.void ::
+              Framework.barrier f.fn.nonThrowing
+                (Instr.drop :: Instr.destroyMembers (Value.loc a) :: Framework.barrier f.fn.nonThrowing k))
+          vs (Framework.destroying m a before))
+  (body : Logic.Exec p f.fn.body (Framework.destroying m a before) mid) (receiver : mid.actions = [])
+  (h : Framework.Drain p xs mid.leave out w) (order : mid.leave.memberActions (Value.loc a) = xs) :
+  Framework.Dispose p f.key (Value.loc a) m (out.finishDestruction (Value.loc a))
+    (RollbackTrace.Event.entered { addr := a, generation := before.generation, dtor := f.key } :: w)
+
+Theseus.Framework.Drain.single {p : Program} {m out : Memory} {xs : List (String × Value)} {w : Logic.Word}
+  (h : Framework.Drain p xs m out w) (order : m.actions = xs) : Framework.Scopes p 1 m out.leave w
+
+Theseus.Framework.Scopes.enter {p : Program} {m out : Memory} {w : Logic.Word} {n : Nat}
+  (h : Framework.Scopes p n m out w) : Framework.Scopes p (n + 1) m.enter out w
+
+Theseus.Framework.Scopes.run {p : Program} {m out : Memory} {w : Logic.Word} {k : Code} {vs : Stack} {e : Logic.Exit}
+  {n : Nat} (h : Framework.Scopes p n m out w) :
+  Logic.Segment p (Logic.resume (List.replicate n Instr.leave ++ k) vs e m) (Logic.resume k vs e out) w
+
+Theseus.Framework.Scopes.action {p : Program} {m out : Memory} {w : Logic.Word} {k : Code} {vs : Stack} {e : Logic.Exit}
+  {n : Nat} {γ : Iris.GName} {P Q : Logic.Assertion} (h : Framework.Scopes p n m out w)
+  (resources : Logic.world γ m ∗ P ⊢ |==> (Logic.world γ out ∗ Q)) :
+  Logic.Action γ p (Logic.resume (List.replicate n Instr.leave ++ k) vs e m) m P k vs e out w Q
+
+Theseus.Applications.Restoration.cleanup : Framework.Definition Logic.restore
+
+Theseus.Applications.Restoration.guardDispose (c : Logic.Guard.Caller) (n a b v : Int) (u : Bool) :
+  Framework.Dispose Logic.restore Logic.Guard.dtor (Value.loc Logic.Guard.obj) (Logic.Guard.owed c n a b v u)
+    (Logic.Guard.destroyed c n a b v u) [Logic.Guard.event]
+
+Theseus.Applications.Restoration.release (c : Logic.Guard.Caller) (n a b v : Int) (u : Bool) (id : String) :
+  Framework.Drain Logic.restore
+    [("", Value.loc Applications.Restoration.younger), (Logic.Guard.dtor, Value.loc Logic.Guard.obj)]
+    (Applications.Restoration.pending c n a b v u id) (Logic.Guard.destroyed c n a b v u) [Logic.Guard.event]
+
+Theseus.Applications.Restoration.finish (c : Logic.Guard.Caller) (n a b : Int) (u : Bool) (id : String) (k : Code)
+  (vs : Stack) :
+  Logic.Segment Logic.restore
+    (Logic.resume (Instr.leave :: Instr.endCall Logic.Guard.fn Ty.int :: k) vs (Applications.Restoration.suspended n u)
+      (Applications.Restoration.pending c n a b (n + 1) u id))
+    (if u = true then State.live (Instr.propagate Logic.Guard.ex :: k) vs (Logic.Guard.thrown c n)
+    else State.live k (Value.num (n + 1) :: vs) (Logic.Guard.normal c n))
+    [Logic.Guard.event]
+```
+
+## Two argument orders with effects
+
+```lean
+Theseus.Framework.Order.Pair.ofEval {p : Program} {a b : Expr} {m mid out : Memory} {x y : Value}
+  (first : Logic.Eval p a m x mid) (second : Logic.Eval p b mid y out) : Framework.Order.Pair p a b m x y out []
+
+Theseus.Framework.Order.wp_call {p : Program} {a b : Expr} {i : Info} {f : String} {m lr rl : Memory} {x y u v : Value}
+  {k : Code} {vs : Stack} {w h h' : Logic.Word} {P : Logic.Assertion} {Φ : Logic.Post}
+  (left : Framework.Order.Pair p a b m x y lr h)
+  (resumeLeft :
+    ∀ (order : List Nat) (stack : Stack),
+      gather order stack = ([x, y], vs) → P ⊢ Logic.wp p (State.live (Instr.invoke i f order :: k) stack lr) (w ++ h) Φ)
+  (right : isMethod p f = false → Framework.Order.Pair p b a m v u rl h')
+  (resumeRight :
+    isMethod p f = false →
+      ∀ (order : List Nat) (stack : Stack),
+        gather order stack = ([u, v], vs) →
+          P ⊢ Logic.wp p (State.live (Instr.invoke i f order :: k) stack rl) (w ++ h') Φ) :
+  P ⊢ Logic.wp p (State.live (Instr.eval (Expr.call i f [a, b]) :: k) vs m) w Φ
+
+Theseus.Framework.Order.wp_eval {p : Program} {a b : Expr} {i : Info} {f : String} {m lr rl : Memory} {x y u v : Value}
+  {k : Code} {vs : Stack} {w : Logic.Word} {P : Logic.Assertion} {Φ : Logic.Post} {m₁ m₂ : Memory}
+  (left : Logic.Eval p a m x m₁) (rightAfter : Logic.Eval p b m₁ y lr) (right : Logic.Eval p b m v m₂)
+  (leftAfter : Logic.Eval p a m₂ u rl)
+  (onLeft :
+    ∀ (order : List Nat) (stack : Stack),
+      gather order stack = ([x, y], vs) → P ⊢ Logic.wp p (State.live (Instr.invoke i f order :: k) stack lr) w Φ)
+  (onRight :
+    ∀ (order : List Nat) (stack : Stack),
+      gather order stack = ([u, v], vs) → P ⊢ Logic.wp p (State.live (Instr.invoke i f order :: k) stack rl) w Φ) :
+  P ⊢ Logic.wp p (State.live (Instr.eval (Expr.call i f [a, b]) :: k) vs m) w Φ
+
+Theseus.Framework.Order.invoke {p : Program} {i : Info} {f : String} {m mid out : Memory} {x y : Value} {k : Code}
+  {vs : Stack} {order : List Nat} {stack : Stack} {id other : String} {body : Stmt}
+  (args : gather order stack = ([x, y], vs))
+  (lookup :
+    List.find? (fun x => x.name == f) p.funcs =
+      some
+        { name := f, params := [{ id := id, ty := Ty.int }, { id := other, ty := Ty.int }], result := Ty.int,
+          body := body })
+  (free : id ≠ "this") (direct : isVirtual f = false) (runtime : m.inConstant = false)
+  (first : bindParam m.enter { id := id, ty := Ty.int } x = Except.ok mid)
+  (second : bindParam mid { id := other, ty := Ty.int } y = Except.ok out) :
+  Logic.To p (State.live (Instr.invoke i f order :: k) stack m)
+    (State.live (Instr.exec body :: Instr.endCall f Ty.int :: k) vs out)
+
+Theseus.Framework.Order.endCall {p : Program} {f : String} {m : Memory} {x : Value} {k : Code} {vs : Stack}
+  (empty : m.actions = []) :
+  Logic.To p (State.live (Instr.jump Jump.ret :: Instr.endCall f Ty.int :: k) (x :: vs) m)
+    (State.live k (x :: vs) m.leave)
+
+Theseus.Framework.Order.Arg.postInc {p : Program} {i j : Info} {id : String} {n : Int} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) : Framework.Order.Arg p id n (Expr.unary i "++" true (Expr.var j id)) (n + 1) n
+
+Theseus.Framework.Order.Arg.assign {p : Program} {b : Expr} {i j : Info} {id : String} {n z : Int} {cast : Info}
+  (rhs : Logic.Source.Reads p (Logic.Source.single id n) b z) :
+  Framework.Order.Arg p id n (Expr.cast cast "LValueToRValue" (Expr.binary i "=" (Expr.var j id) b)) z z
+
+Theseus.Framework.Order.Arg.read {p : Program} {a : Expr} {id : String} {n r : Int}
+  (rhs : Logic.Source.Reads p (Logic.Source.single id n) a r) : Framework.Order.Arg p id n a n r
+
+Theseus.Framework.Order.Calculate.prove {p : Program} {a : Expr} {f id other : String} {n r z : Int}
+  (lookup :
+    List.find? (fun x => x.name == f) p.funcs =
+      some
+        { name := f, params := [{ id := id, ty := Ty.int }, { id := other, ty := Ty.int }], result := Ty.int,
+          body := Stmt.block [Stmt.ret (some a)] })
+  (free : id ≠ "this") (direct : isVirtual f = false) (different : id ≠ other)
+  (read : Logic.Source.Reads p (Framework.Order.two id n other z) a r) : Framework.Order.Calculate p f n z r
+
+Theseus.Framework.Order.wp_args {p : Program} {a b : Expr} {i : Info} {f : String} {k : Code} {vs : Stack}
+  {w : Logic.Word} {P : Logic.Assertion} {Φ : Logic.Post} {id : String}
+  {n m₁ m₂ lstore rstore lx ly rx ry lval rval : Int} (s : Logic.Source.Slot id) (room : s.mem.blocks.size + 1 < 2 ^ 31)
+  (left : Framework.Order.Arg p id n a m₁ lx) (rightAfter : Framework.Order.Arg p id m₁ b lstore ly)
+  (right : Framework.Order.Arg p id n b m₂ ry) (leftAfter : Framework.Order.Arg p id m₂ a rstore rx)
+  (callLeft : Framework.Order.Calculate p f lx ly lval) (callRight : Framework.Order.Calculate p f rx ry rval)
+  (resumeLeft : P ⊢ Logic.wp p (State.live k (Value.num lval :: vs) (Framework.Order.after (s.atValue lstore))) w Φ)
+  (resumeRight : P ⊢ Logic.wp p (State.live k (Value.num rval :: vs) (Framework.Order.after (s.atValue rstore))) w Φ) :
+  P ⊢ Logic.wp p (State.live (Instr.eval (Expr.call i f [a, b]) :: k) vs (s.atValue n)) w Φ
+
+Theseus.Framework.Order.wp_owned {p : Program} {a b : Expr} {i : Info} {f : String} {k : Code} {vs : Stack}
+  {w : Logic.Word} {Φ : Logic.Post} {id : String} {n m₁ m₂ lstore rstore lx ly rx ry lval rval : Int} {γ : Iris.GName}
+  {R : Logic.Assertion} (s : Logic.Source.Slot id) (room : s.mem.blocks.size + 1 < 2 ^ 31)
+  (left : Framework.Order.Arg p id n a m₁ lx) (rightAfter : Framework.Order.Arg p id m₁ b lstore ly)
+  (right : Framework.Order.Arg p id n b m₂ ry) (leftAfter : Framework.Order.Arg p id m₂ a rstore rx)
+  (callLeft : Framework.Order.Calculate p f lx ly lval) (callRight : Framework.Order.Calculate p f rx ry rval)
+  (resumeLeft :
+    Logic.world γ (Framework.Order.after (s.atValue lstore)) ∗ Logic.point γ s.addr s.block.generation lstore ∗ R ⊢
+      Logic.wp p (State.live k (Value.num lval :: vs) (Framework.Order.after (s.atValue lstore))) w Φ)
+  (resumeRight :
+    Logic.world γ (Framework.Order.after (s.atValue rstore)) ∗ Logic.point γ s.addr s.block.generation rstore ∗ R ⊢
+      Logic.wp p (State.live k (Value.num rval :: vs) (Framework.Order.after (s.atValue rstore))) w Φ) :
+  Logic.world γ (s.atValue n) ∗ Logic.point γ s.addr s.block.generation n ∗ R ⊢
+    Logic.wp p (State.live (Instr.eval (Expr.call i f [a, b]) :: k) vs (s.atValue n)) w Φ
+
+Theseus.Framework.Order.main {p : Program} {a b : Expr} {i j : Info} {f id other : String}
+  {n m₁ m₂ lstore rstore lx ly rx ry lval rval : Int} {result : Expr} {Q : Int → Prop} {L R : Int}
+  (entry :
+    initial p =
+      State.live
+        [Instr.exec
+            (Stmt.block
+              [Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.lit j n)],
+                Stmt.seq [Stmt.decl { id := other, ty := Ty.int } (Expr.call i f [a, b])], Stmt.ret (some result)]),
+          Instr.endCall "main" Ty.int]
+        [] { })
+  (different : id ≠ other) (literalOK : literal j n = Value.num n) (left : Framework.Order.Arg p id n a m₁ lx)
+  (rightAfter : Framework.Order.Arg p id m₁ b lstore ly) (right : Framework.Order.Arg p id n b m₂ ry)
+  (leftAfter : Framework.Order.Arg p id m₂ a rstore rx) (callLeft : Framework.Order.Calculate p f lx ly lval)
+  (callRight : Framework.Order.Calculate p f rx ry rval)
+  (evalLeft : Logic.Source.Reads p (Framework.Order.two id lstore other lval) result L)
+  (evalRight : Logic.Source.Reads p (Framework.Order.two id rstore other rval) result R) (checkLeft : Q L)
+  (checkRight : Q R) : Logic.VerifiedMain p Q fun x => False
+```
+
 ## Scalar permission rules
 
 ```lean

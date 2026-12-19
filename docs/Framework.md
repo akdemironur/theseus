@@ -169,3 +169,78 @@ Charge it as handwritten work. During development the first two-call Dial
 attempt exceeded 200,000 heartbeats. Checking closed arithmetic by kernel
 reduction before the general equality tactic brought that case within the
 default budget. Keep the failed attempt in first-attempt counts.
+
+## Projections, argument orders and scope exits
+
+Import `Theseus.Framework.Method` for a direct method with an output
+reference. [Two header proofs](../tests/framework/Output.lean) choose
+overloads and fields from the generated declarations. `Output d f c a g x n z r`
+says that the projection `c` still represents `x`, the integer at `a`
+and generation `g` changes from `n` to `z`, and the call returns `r`.
+It is an indexed Iris `Method` with a certified operational segment.
+The precondition separates the field and the output. It supplies a live
+direct receiver with a bound field of the selected record. The caller
+must have room for one additional block for the synthetic receiver and a
+continuation satisfying `Object.Ordinary`. The resulting `Changes` proof
+charges one expired slot and allows changes only to the output block.
+The individual scalar update also carries a frame proof through Iris.
+
+The two headers put the field in different positions and differ in
+arithmetic and exception specification. The automatic rule covers a
+reference assignment followed by a return using that reference.
+`cpp_step` handles the assignment and leaves `OutputReturn` alongside
+its arithmetic conditions. `Read` uses the actual argument ID and the
+receiver's actual member selection. Each fact in `Provides` requires a
+load at the current memory. Arithmetic retains all dispatch checks in
+`Source.Ordinary` and both orders in `Eval.binary`. Supplying a different
+method body with an extra increment reaches a failed store equality
+after a fresh import. The deterministic test also moves the statements
+and renames the locals before retrying.
+
+The `cpp_enter` and `cpp_step` syntax kinds accept additional Lean tactic
+elaborators. [Method.lean](../Theseus/Framework/Method.lean) adds handlers
+for its own judgment and delegates other goals with `throwUnsupportedSyntax`.
+`atStatement` tags only new premises. An extension must still construct
+a proof of the incoming judgment. See the two generic direct-call modules
+[Method](../Theseus/Library/Method.lean) and
+[Direct](../Theseus/Library/Direct.lean) for the existing entry, exit and
+field rules allowed by this extension's import barrier.
+
+### Two side-effecting arguments
+
+Import `Theseus.Framework.Order` for `cpp_order`.
+[The tests](../tests/framework/Order.lean) cover a two-argument call
+initializing a local, then an arithmetic return. One caller can return
+3 or 12. The other can return 172 or 139, with different final values
+of the modified local. The general `Order.wp_call` accepts a different
+stack, memory and event sequence for each order. For a method it
+requires the receiver first. For a free function it demands both
+continuations, with `gather` recovering parameter order from either
+evaluation sequence. `Order.wp_owned` carries the scalar and an independent
+frame through both branches. `cpp_order_step` stops after one rule.
+A concrete single-result expectation leaves a failed branch.
+The four independent witnesses use bounded reduction for membership only.
+
+### Cleanup
+
+Import `Theseus.Framework.Cleanup`. A `Drain` exposes a list of remaining
+destructions. Each step requires a `Dispose` for **every** suspended
+continuation and stack. It passes the resulting memory to the next step
+and concatenates their exact destructor observations. A `Scopes` proof
+checks the current action list before leaving each lexical scope.
+`Scopes.run` handles ordinary exit, return and propagation, and
+`Scopes.action` additionally demands an Iris resource update.
+`Drain.abort` handles a pending construction registration. Completed
+members must still be destroyed.
+
+[RestoreCleanup](../Theseus/Applications/RestoreCleanup.lean) starts at
+the pending exit of a live guard. It retires the younger scalar, restores
+the referent through the saved field and discharges the scopes on either
+the return or propagation path. The proof uses the original caller
+representation. It does not establish that the constructor or caller
+reaches this cut. [Order controls](../tests/framework/Cleanup.lean)
+start from modeled states for two live objects and an interrupted
+construction. The reversed event word is contradictory. These are
+open transition checks, with no reachability claim for the fixtures.
+The rules here require a completing destructor. Escaping exceptions
+require a separate rule for the actual context and barriers.

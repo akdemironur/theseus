@@ -5,6 +5,10 @@ from pathlib import Path
 from shutil import which
 import subprocess
 import tempfile
+import sys
+
+sys.path.insert(0, str(Path("scripts").resolve()))
+from axiom_report import check_axioms
 
 CLI = os.environ.get("THESEUS", ".lake/build/bin/theseus")
 CLI = which(CLI) or CLI
@@ -49,9 +53,32 @@ def generate(module, source, *options, named=True):
     return cmd
 
 
+def prove(module):
+    src = tmp / f"{module}.lean"
+    src.write_bytes((FIX / src.name).read_bytes())
+    subprocess.run(["lake", "env", "lean", "-R", tmp, "-o", src.with_suffix(".olean"), src],
+                   check=True, env=env)
+
+
+def audit():
+    checks = Path("tests/LogicDependencies.lean").read_text()
+    traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
+    src = ("import Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+           traversal + (FIX / "Uses.lean").read_text())
+    result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
+                            capture_output=True, env=env)
+    if result.returncode:
+        raise AssertionError(result.stdout + result.stderr)
+    assert check_axioms(src, result.stdout, "checks") == 12
+
+
 with tempfile.TemporaryDirectory() as directory:
     tmp = Path(directory)
     env = environment(tmp)
+    generate("OrderPost", FIX / "order_post.cpp", named=False)
+    generate("OrderSet", FIX / "order_set.cpp", named=False)
+    prove("Order")
+    generate("Offset", FIX / "offset.hpp", "--library")
     # Relate the launch fixtures to fresh native imports, including locations.
     generate("NativeRef", "examples/reference.cpp", named=False)
     generate("NativePrefix", "tests/fixtures/logic/bump_many_prefix.cpp", named=False)
@@ -157,12 +184,27 @@ open Theseus.Framework checks
             stamp = generate("Stamp", header, "--library")
             linked = generate("Stamped", caller, "--link", header)
 
+        prove("Output")
+        audit()
         # Compare two snapshots at the same path, changing only the assignment.
         original = header.read_text()
         header.write_text(original.replace("out + delta", "out + delta + 1"))
         check(stamp, STALE)
         check(linked, STALE)
         generate("Changed", caller, "--link", header)
+        generate("Edited", header, "--library")
+        # The very same script must now get past overload and argument
+        # selection to the first wrong store. Keep the concrete witness
+        # for the contradiction separate in Declarations.lean.
+        edited = (FIX / "Output.lean").read_text().replace("import Stamp", "import Edited")
+        edited = edited.replace("stamp_declarations", "edited_declarations")
+        edited = edited.replace("Linked stamp p", "Linked edited p")
+        error = subprocess.run(lean, text=True, input=edited, capture_output=True, env=env)
+        assert error.returncode == 1 and error.stdout.count("error:") == 1, error
+        line, = [i for i, text in enumerate(header.read_text().splitlines(), 1)
+                 if "return out;" in text]
+        assert all(s in error.stdout for s in (
+            "unsolved goals", f"stamp.hpp:{line}:", "⊢ n + x + 1 = n + x")), error
         header.write_text(original)
         check(stamp)
         check(linked)
