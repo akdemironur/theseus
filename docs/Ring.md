@@ -15,7 +15,7 @@ the four-cell client.
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
-lake build Theseus.Library.Ring.ModelTests
+lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples
 python3 tests/ring_import.py
 ```
 
@@ -165,8 +165,41 @@ front and back. Empty pop has no legal transition.
 The [regressions](../Theseus/Library/Ring/ModelTests.lean) include
 capacity one, drainage and reuse, and both client windows.
 `Indices.full_step` links the imported rotation helper to the new
-metadata required by the model. The subsequent backing write and
-the iterator instructions need their own execution proofs.
+metadata required by the model.
+
+## Overwrite proof
+
+[Overload.push](../Theseus/Library/Ring/Push.lean) handles the real
+`const int&` and `int&&` instantiations. The [entry proof](../Theseus/Library/Ring/PushEntry.lean)
+keeps the distinct lvalue and xvalue loads and executes the call to
+`full()`. The [branch proof](../Theseus/Library/Ring/PushStep.lean)
+executes the selected metadata helper. The [back reference](../Theseus/Library/Ring/Back.lean)
+follows the nested normalization for both orders of pointer addition.
+The argument load precedes the left operand and the final assignment
+writes the selected backing element. The non-full branch retires
+11 slots and adopts one base. The full branch retires 18 slots and
+adopts two distinct bases.
+
+The [Iris rule](../Theseus/Library/Ring/PushRule.lean) takes a positive
+capacity N at most 2³², a live instance, an ordinary continuation,
+sufficient storage budget and a separate, disjoint integer argument.
+The [representation](../Theseus/Library/Ring/Representation.lean)
+owns all initialized backing cells, the data pointer, all three
+metadata words and six owner tickets for the automatic ring and its
+subobjects. The caller retains the backing allocation ticket.
+The postcondition returns the argument, updates the sequence to the
+last N elements after appending and preserves unrelated resources.
+
+[Two applications](../Theseus/Library/Ring/PushExamples.lean) check
+the fourth window push and sixth weighted push from reached states.
+A checked prefix determines each entry, and the receiver determines
+the fields. A [batch certificate](../Theseus/Logic/CheckedBatch.lean)
+checks all 15 or 16 required tickets, including the caller's backing
+allocation, before issuing them from an empty inventory. Substituting
+41 for the actual argument 40 fails this check. Applying the same
+rule for each overload gives logical windows `[20,30,40]` and
+`[3,4,5,6]`. Each application leaves the remainder of its client as
+an open continuation.
 
 ## Remaining obligations
 
