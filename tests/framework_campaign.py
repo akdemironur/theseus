@@ -3,10 +3,13 @@ from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fuzz"))
 import framework_campaign as suite
+import selected_report as selected
+from proof_campaign import Case
 
 GROUPS = {"scalar": ("reference", "branch", "framed", "loop"),
           "guard": ("guard",), "reverse": ("reverse",), "search": ("search",), "fifo": ("fifo",),
@@ -99,6 +102,76 @@ class Denominator(unittest.TestCase):
         del self.parts["guard"]
         with self.assertRaises(ValueError):
             suite.combine(self.parts, self.manifest, True)
+
+
+class SelectedControls(unittest.TestCase):
+    def test_array_probes(self):
+        for family, names in (("dynamic", ["wrong_result", "wrong_extent"]),
+                              ("refarray", ["wrong_result", "wrong_capacity", "foreign_dictionary"])):
+            c = Case(family, 0, 1, 1)
+            self.assertEqual(selected.control_count(None, c, dict(controls=names), False), len(names))
+            for altered in (names[:-1], names + names[:1], names[::-1], ["dummy", *names[1:]]):
+                with self.assertRaisesRegex(ValueError, "array negative probes"):
+                    selected.control_count(None, c, dict(controls=altered), False)
+
+    def test_invented_probes(self):
+        for family in ("unique", "list", "ring", "queue"):
+            c = Case(family, 0, 1, 1)
+            count = selected.control_count(None, c, {}, True)
+            self.assertEqual(count, int(family in ("queue", "ring")))
+            with self.assertRaisesRegex(ValueError, "unexpected negative probes"):
+                selected.control_count(None, c, dict(controls=["dummy"]), True)
+
+    def test_paired_probe(self):
+        c = Case("mini", 0, 1, 1)
+        commands = dict.fromkeys(["Program", "Caller", "Audit", "Link", "Witness"])
+        saved = dict(controls=[], commands=commands)
+        self.assertEqual(selected.control_count(None, c, saved, False), 0)
+        saved["controls"] = ["stale_source", "edited_id", "stale_header", "Wrong"]
+        output = ("Wrong.lean:11:56: error: Tactic `rfl` failed: The left-hand side\n"
+                  "case answer\n⊢ (Framework.checked (inspect program) ⋯).args.answer = 5\n")
+        commands["Wrong"] = dict(status=1, wall_s=1, stderr="", stdout=output,
+                                 cmd=["lean", "-j1", "-R", ".", "-o", "Wrong.olean", "Wrong.lean"])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Wrong.lean"
+            path.write_text(selected.history.recovering(5))
+            self.assertEqual(selected.control_count(path.parent, c, saved, True), 4)
+            for change in (dict(stdout="Wrong.lean:11:56: error: unknown constant\n"),
+                           dict(stdout=output.replace("= 5", "= 7")), dict(stdout=output + "⊢ True\n"),
+                           dict(cmd=["other"]), dict(status=True), dict(wall_s=241)):
+                altered = deepcopy(saved)
+                altered["commands"]["Wrong"].update(change)
+                with self.assertRaises(ValueError):
+                    selected.control_count(path.parent, c, altered, True)
+            path.write_text(selected.history.recovering(6))
+            with self.assertRaisesRegex(ValueError, "changed claim"):
+                selected.control_count(path.parent, c, saved, True)
+
+    def test_history_rejection_site(self):
+        c = Case("history", 0, 1, 1)
+        commands = dict.fromkeys(["Program", "Caller", "Audit", "Link", "Witness"])
+        goal = "⊢ VerifiedMain program (fun x => x = 13) fun x => False"
+        tests = {
+            "Wrong": (selected.history.caller(14), "case answer.«case.cpp:14:10»",
+                      "⊢ Framework.Companion.Interface.answer "
+                      "(Framework.checked (Framework.Companion.read Caller.Spec program) ⋯) = 14"),
+            "Missing": (selected.history.caller(13, 0), "case «case.cpp:14:10 missing compatible companion»", goal),
+            "Ambiguous": (selected.history.caller(13, 2), "case «case.cpp:14:10 ambiguous contracts»", goal),
+        }
+        saved = dict(controls=["stale_source", "edited_id", "stale_header", *tests], commands=commands)
+        with TemporaryDirectory() as tmp:
+            for name, (source, tag, residual) in tests.items():
+                (Path(tmp) / f"{name}.lean").write_text(source)
+                commands[name] = dict(cmd=["lean", "-j1", "-R", ".", "-o", f"{name}.olean", f"{name}.lean"],
+                                      status=1, wall_s=1, stderr="",
+                                      stdout=f"{name}.lean:11:54: error: unsolved goals\n{tag}\n{residual}\n")
+            self.assertEqual(selected.control_count(Path(tmp), c, saved, True), 6)
+            original = commands["Missing"]["stdout"]
+            for changed in (original.replace("14:10", "10:14"),
+                            original.replace("missing compatible companion", "ambiguous contracts")):
+                commands["Missing"]["stdout"] = changed
+                with self.assertRaisesRegex(ValueError, "failure reason"):
+                    selected.control_count(Path(tmp), c, saved, True)
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ def plan(summary):
     return cases
 
 
-def translation(temp, original, case):
+def translation(temp, original, case, controls):
     family = case.family
     cpp = case.render("source")
     same((original / "case.cpp").read_text(), cpp, "C++ input")
@@ -66,7 +66,9 @@ def translation(temp, original, case):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, dest)
         require(dest.read_bytes() == (original / path).read_bytes(), f"changed {path}")
-    return translate(temp, False, flags, nested)
+    # Repeat the driver's freshness checks on new files, never in the archive.
+    return translate(temp, controls and family in ("mini", "history", "dynamic", "refarray"),
+                     flags, nested)
 
 
 def sources(c, record):
@@ -116,6 +118,64 @@ def check_lean(folder, c, record, text):
     return audited
 
 
+def negative(folder, name, claim, command, reason, goal, mini):
+    """Check the generated claim and its specific failure. Never execute the saved command."""
+    path = folder / f"{name}.lean"
+    require(not path.is_symlink() and path.read_bytes() == claim.encode(), f"{name}: changed claim")
+    same(command["cmd"], ["lean", "-j1", "-R", ".", "-o", f"{name}.olean", path.name],
+         f"{name}: recipe")
+    same(command["status"], 1, f"{name}: status")
+    wall = command["wall_s"]
+    require(type(wall) in (float, int) and 0 < wall <= 240, f"{name}: invalid timing")
+    same(command["stderr"], "", f"{name}: stderr")
+    lines = command["stdout"].splitlines()
+    token = "rfl" if mini else "by cpp_client"
+    (line, col), = [(i, s.index(token)) for i, s in enumerate(claim.splitlines(), 1) if token in s]
+    message = "Tactic `rfl` failed: The left-hand side" if mini else "unsolved goals"
+    same(lines[0], f"{path.name}:{line}:{col}: error: {message}", f"{name}: diagnostic")
+    require(not any(re.search(r"\b(?:error|warning)[:(]", s) for s in lines[1:]),
+            f"{name}: extra diagnostic")
+    same([s for s in lines if s.startswith("case ")], [reason], f"{name}: failure reason")
+    same([s for s in lines if s.startswith("⊢")], [goal], f"{name}: residual goal")
+
+
+def control_count(folder, c, saved, controls):
+    """Count the probes the driver reports, independently of the saved total."""
+    f = c.family
+    if f in ("queue", "ring", "unique", "list"):
+        same(saved.get("controls", []), [], "unexpected negative probes")
+        # Only Queue and Ring include an audited wrong-result refutation.
+        return int(f in ("queue", "ring"))
+    if f in ("dynamic", "refarray"):
+        names = list(c.library().controls())
+        same(saved.get("controls"), names, "array negative probes")
+        return len(names)
+    require(f in ("history", "mini"), "unknown probe policy")
+    tests = {}
+    if controls:
+        answer, = c.spec()["allowed"]
+        if f == "mini":
+            tests["Wrong"] = (history.recovering(answer + 1), "case answer",
+                              f"⊢ (Framework.checked (inspect program) ⋯).args.answer = {answer + 1}")
+        else:
+            (line, col), = [(i, s.index("v.capacity()") + 1) for i, s in
+                            enumerate(c.render("source").splitlines(), 1) if "return v.capacity();" in s]
+            site = f"case.cpp:{line}:{col}"
+            tests["Wrong"] = (history.caller(answer + 1), f"case answer.«{site}»",
+                              "⊢ Framework.Companion.Interface.answer "
+                              f"(Framework.checked (Framework.Companion.read Caller.Spec program) ⋯) = {answer + 1}")
+            goal = f"⊢ VerifiedMain program (fun x => x = {answer}) fun x => False"
+            tests["Missing"] = (history.caller(answer, 0), f"case «{site} missing compatible companion»", goal)
+            tests["Ambiguous"] = (history.caller(answer, 2), f"case «{site} ambiguous contracts»", goal)
+    names = ["stale_source", "edited_id", "stale_header", *tests] if controls else []
+    same(saved.get("controls"), names, "negative probes")
+    same(sorted(saved["commands"]), sorted(["Program", "Caller", "Audit", "Link", "Witness", *tests]),
+         "history probe commands")
+    for name, (claim, reason, goal) in tests.items():
+        negative(folder, name, claim, saved["commands"][name], reason, goal, f == "mini")
+    return len(names)
+
+
 def evidence(folder, work, c, key, controls):
     f = c.family
     selected = read(folder / "selection.json")
@@ -136,7 +196,7 @@ def evidence(folder, work, c, key, controls):
                  fuel=10000 if paired else 5000 if f == "ring" else 2000, coalesced=coalesced)
     for k in ("native", "search", "nodes", "coalesced", "fuel"):
         same(selected[k], saved[k], k)
-    program = translation(work, folder, c)
+    program = translation(work, folder, c, controls)
     same(saved.get("program_sha256", saved.get("program")), digest(program), "translation digest")
     text = dict(Program=program, **sources(c, saved))
     same(selected["roots"], sorted(text), "checked roots")
@@ -151,17 +211,10 @@ def evidence(folder, work, c, key, controls):
             script = script.replace("set_option maxRecDepth 8192\nset_option maxHeartbeats 4000000\n", "")
         name = "client" if "Open" in text else "caller"
         require(explicit_invocation(script, name, "client"), "not an automatic caller")
-    if paired:
-        negatives = ["Wrong"] + (["Missing", "Ambiguous"] if f == "history" else [])
-        same(saved["controls"], ["stale_source", "edited_id", "stale_header"] + negatives
-             if controls else [], "negative probes")
-        if controls:
-            for name in negatives:
-                same(saved["commands"][name]["status"], 1, "accepted negative proof")
     return dict(family=f, point=key, automatic_client=automatic, audited=audited,
                 wall_s=selected["wall_s"], source_sha256=selected["source"],
                 spec_sha256=selected["spec"], structure_sha256=selected["structure"],
-                controls=len(saved.get("controls", [])) + int(f in ("ring", "queue")))
+                controls=control_count(folder, c, saved, controls))
 
 
 def validate(directory):

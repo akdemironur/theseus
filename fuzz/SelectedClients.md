@@ -41,3 +41,22 @@ implementation. Controls run at the frequency recorded by each driver,
 including the first draw of each history seed. Coalesced exploration
 has a separate flag even when it finishes. All cases require an
 independent execution witness.
+
+### Rechecking control counts
+
+The earlier reader trusted the stored list length for several families.
+Adding or dropping a recorded refutation could change that count. For
+Mini and History it accepted an unrelated failed proof with exit status
+one. The revised reader reconstructs the required names, negative Lean
+input and exact expected error, reason and goal. It also repeats freshness
+probes in a temporary directory. An audited refutation inside a proof
+counts once. Additional stale-import checks on the arrays do not change
+the comparison denominator.
+
+Run `python3 -B tests/framework_campaign.py` for the fast controls.
+Seventeen altered records from the development comparison passed the
+old reader and failed the new one. Rechecking all 157 original ledgers
+preserved 172 controls, including 20 Queue, 20 Ring, 18 History, 12 Mini,
+42 Dynamic and 60 RefArray. Unique and List contribute no negative probes
+to this count. These are part of the 466 framework controls, separate
+from the 213 in the original campaigns.
