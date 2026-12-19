@@ -96,6 +96,8 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/QueueLayout.lean"), Path("tests/Method.lean"), Path("tests/QueueContract.lean"),
           *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
+proofs.extend([Path("Theseus/Framework.lean"), *Path("Theseus/Framework").rglob("*.lean"),
+               *Path("Theseus/Applications").rglob("*.lean"), Path("tests/framework/Declarations.lean")])
 for source in proofs:
     if re.search(r"\b(?:sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by)\b"
                  r"|\bofReduce(?:Bool|Nat)\b", source.read_text()):
@@ -110,6 +112,7 @@ clients.extend(sorted(Path("Theseus/Library").rglob("Client.lean")))
 clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in "AB")
 clients.extend(Path("Theseus/Library") / p for p in (
     "Mini/HistoryClient.lean", "Concurrent/CellClient.lean", "Concurrent/FifoClient.lean"))
+clients.extend(Path("Theseus/Applications") / name for name in ("Award.lean", "Penalty.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

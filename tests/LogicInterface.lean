@@ -1,3 +1,4 @@
+import Theseus.Framework
 import Theseus.Logic
 import Theseus.Logic.Programs
 
@@ -81,3 +82,24 @@ example (p : Program) (source : LoopSyntax p "bump_many" "bump")
 #check Indexed.region.exchange
 #check Arguments.ctor2_first
 #check Arguments.ctor3_last
+
+-- Selection, a paused execution and a resumed proof against the same import.
+#check Framework.Definition.link
+#check Framework.Layout.member
+#check Framework.Definition.signature_link
+#check Framework.Definition.refSpec
+
+example (n : Int) (fit : Fits n) (upper : n < 2147483647) :
+    cpp_ref reference "bump" [n ↦ n+1] returns n+1 := by
+  cpp_enter
+  cpp_step
+  · guard_target = Fits (n+1)
+    fail_if_success (clear upper; cpp_range)
+    cpp_range
+  cpp_resume
+
+example (n : Int) (fit : Fits n) (upper : n < 2147483647) :
+    cpp_ref reference "bump" [n ↦ n+1] returns n+1 := by
+  fail_if_success have : RefSpec reference "missing" n (n+1) (n+1) := by cpp_verify
+  fail_if_success have : RefSpec reference "bump" n (n+1) n := by cpp_verify
+  cpp_verify

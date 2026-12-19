@@ -6,7 +6,7 @@ import subprocess
 source = Path("tests/Audit.lean").read_text()
 # Keep every import and the three explicit frame tests, omitting legacy
 # print commands. Reuse the actual audit names and check them in Lean.
-source = re.sub(r"^#print axioms (?!AllocationTrace\.|Logic\.|Trial\.|Header\.|Library\.).*\n", "", source, flags=re.M)
+source = re.sub(r"^#print axioms (?!AllocationTrace\.|Framework\.|Applications\.|Logic\.|Trial\.|Header\.|Library\.).*\n", "", source, flags=re.M)
 source = source.replace("#print axioms ", "#check ")
 result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=source,
                         check=True, stdout=subprocess.PIPE)
@@ -23,6 +23,8 @@ Regenerate after building with
 """)
 sections = {
     "Logic.allocate": "Interpretation and adequacy",
+    "Framework.Definition.name": "Declaration selection and source verification",
+    "Logic.cellKey.inj": "Scalar permission rules",
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
     "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",
     "Logic.Indexed.region.split": "Live scalar regions and dynamic storage",

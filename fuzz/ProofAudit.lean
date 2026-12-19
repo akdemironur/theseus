@@ -9,7 +9,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
         mod == `RingOpen || mod == `RefarrayOpen || mod == `MiniOpen || mod == `HistoryOpen ||
         mod == `FifoOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
-  let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
+  -- Generated legacy proofs must stay independent of the new applications.
+  let bounded := [`Theseus.Applications, `Theseus.Framework] ++
+    [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
     `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
     `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples, `Theseus.Logic.restore]

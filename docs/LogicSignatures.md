@@ -13,7 +13,69 @@ Regenerate after building with
 
 ```lean
 Theseus.Logic.allocate (m : Memory) : ⊢ |==> ∃ γ, Logic.world γ m
+```
 
+## Declaration selection and source verification
+
+```lean
+Theseus.Framework.Definition.name {p : Program} (d : Framework.Definition p) : d.fn.name = d.key
+
+Theseus.Framework.Layout.name {p : Program} (d : Framework.Layout p) : d.record.name = d.owner
+
+Theseus.Framework.Definition.link {h p : Program} (d : Framework.Definition h) (l : Header.Linked h p) :
+  Framework.Definition p
+
+Theseus.Framework.Definition.constant {h p : Program} (d : Framework.Definition h) (l : Header.Linked h p) :
+  h.constantFns.contains d.key = p.constantFns.contains d.key
+
+Theseus.Framework.Layout.link {h p : Program} (r : Framework.Layout h) (l : Header.Linked h p) : Framework.Layout p
+
+Theseus.Framework.Member.link {h p : Program} (m : Framework.Member h) (l : Header.Linked h p) : Framework.Member p
+
+Theseus.Framework.Definition.signature_link {h p : Program} (d : Framework.Definition h) (l : Header.Linked h p) :
+  (d.link l).signature = d.signature
+
+Theseus.Framework.Definition.check {p : Program} (d : Framework.Definition p) (s : Framework.Signature) :
+  Except (List String) { x // x.signature = s }
+
+Theseus.Framework.definition (p : Program) (key : String) : Except (List String) (Framework.Definition p)
+
+Theseus.Framework.layout (p : Program) (owner : String) : Except (List String) (Framework.Layout p)
+
+Theseus.Framework.destructor {p : Program} (r : Framework.Layout p) :
+  Except (List String) { d // r.record.dtor = some d.key }
+
+Theseus.Framework.Layout.member {p : Program} (r : Framework.Layout p) (slot : Nat) :
+  Except (List String) (Framework.Member p)
+
+Theseus.Framework.select {p : Program} (table : Declarations p) (target : Framework.Target)
+  (signature key : Option String := none) : Except (List String) (Framework.Definition p)
+
+Theseus.Framework.field {p : Program} (table : Declarations p) (owner spelling : String) :
+  Except (List String) (Framework.Member p)
+
+Theseus.Framework.checked {α : Type} (r : Except (List String) α) (ok : Framework.accepted r = true) : α
+
+Theseus.Framework.Definition.refSpec {p : Program} {name id : String} {n z r : Int} {ss : List Stmt}
+  (d : Framework.Definition p) (key : d.key = Logic.refName name)
+  (shape :
+    d.fn =
+      { name := Logic.refName name, params := [{ id := id, ty := Ty.int, isRef := true }], result := Ty.int,
+        body := Stmt.block ss })
+  (free : id ≠ "this") (direct : isVirtual (Logic.refName name) = false) (body : Logic.Source.Body p id n ss z r) :
+  Logic.RefSpec p name n z r
+
+Theseus.Applications.award {p : Program} (link : Header.Linked Library.Tutorial.library p) (n : Int)
+  (input : Logic.Fits n) (doubled : Logic.Fits ((n + 3) * 2)) : Logic.RefSpec p "award" n (n + 3) ((n + 3) * 2)
+
+Theseus.Applications.penalty (n : Int) (input : Logic.Fits n)
+  (price : Logic.Fits ((if n < 20 then 20 - n else n - 20) * 3)) :
+  Logic.RefSpec Trial.program "penalty" n (if n < 20 then 20 - n else n - 20) ((if n < 20 then 20 - n else n - 20) * 3)
+```
+
+## Scalar permission rules
+
+```lean
 Theseus.Logic.cellKey.inj {a a' : Addr} (h : Logic.cellKey a = Logic.cellKey a') : a = a'
 
 Theseus.Logic.ticket.exclusive {γ : Iris.GName} {k : Logic.Key} {e e' : Logic.Entry} :

@@ -29,6 +29,8 @@ function, frames caller resources and links a proof of main. See the
 and class clients, RAII and exceptions, the [independent applications](docs/LogicTrial.md)
 and the [audit](docs/LogicAudit.md). Use `import Theseus.Logic` on the
 proof side. The ordinary `Theseus` import and CLI remain independent of Iris.
+See [source-directed proofs](docs/Framework.md) for checked declaration selection,
+step-by-step verification and the current support limits.
 
 ## Verify a library and its callers
 

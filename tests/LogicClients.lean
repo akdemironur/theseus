@@ -45,6 +45,7 @@ import Theseus.Library.Queue.Frame
 import Theseus.Library.Reverse.Client
 import Theseus.Library.Reverse.ClientGenerated
 import Lean
+import Theseus.Framework
 import Theseus.Logic
 import Theseus.Logic.CounterClient
 import Theseus.Logic.CounterMain
@@ -58,7 +59,8 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Concurrent.Cell.verified, `Theseus.Library.Concurrent.Cell.implementation,
+  for name in [`Theseus.Applications.award, `Theseus.Applications.penalty] ++
+              [`Theseus.Library.Concurrent.Cell.verified, `Theseus.Library.Concurrent.Cell.implementation,
                `Theseus.Library.Concurrent.Cell.program, `Theseus.Library.Concurrent.program,
                `Theseus.Library.Concurrent.FIFO.verified, `Theseus.Library.Concurrent.FIFO.Witness.one,
                `Theseus.Library.Concurrent.Scheduler.run, `Theseus.Library.Queue.certified,

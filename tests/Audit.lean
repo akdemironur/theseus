@@ -1,3 +1,5 @@
+import Theseus.Applications.Award
+import Theseus.Applications.Penalty
 import Theseus.Library.Concurrent.CellResults
 import Theseus.Library.Concurrent.Exclusive
 import Theseus.Library.Concurrent.FifoResults
@@ -1386,6 +1388,24 @@ open Theseus
 
 -- Iris interpretation, adequacy and open C++ rules
 #print axioms Logic.allocate
+#print axioms Framework.Definition.name
+#print axioms Framework.Layout.name
+#print axioms Framework.Definition.link
+#print axioms Framework.Definition.constant
+#print axioms Framework.Layout.link
+#print axioms Framework.Member.link
+#print axioms Framework.Definition.signature_link
+#print axioms Framework.Definition.check
+#print axioms Framework.definition
+#print axioms Framework.layout
+#print axioms Framework.destructor
+#print axioms Framework.Layout.member
+#print axioms Framework.select
+#print axioms Framework.field
+#print axioms Framework.checked
+#print axioms Framework.Definition.refSpec
+#print axioms Applications.award
+#print axioms Applications.penalty
 #print axioms Logic.cellKey.inj
 #print axioms Logic.ticket.exclusive
 #print axioms Logic.inventory.allocate

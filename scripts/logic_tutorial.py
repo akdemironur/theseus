@@ -43,6 +43,7 @@ def reproduce(root, tmp):
     path = str(tmp / "Reference.lean")
     translate("examples/reference.cpp", path, "Demo.program", write=True)
     check("lake", "env", "lean", path)
+    build("Theseus.Framework")
     build("Theseus.Logic.Tutorial")
     check("lake", "env", "lean", "tests/LogicInterface.lean")
     # Check a fresh import and the committed translation independently.

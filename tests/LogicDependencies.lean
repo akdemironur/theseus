@@ -1,3 +1,5 @@
+import Theseus.Applications.Award
+import Theseus.Applications.Penalty
 import Theseus.Library.Concurrent.CellResults
 import Theseus.Library.Concurrent.Exclusive
 import Theseus.Library.Concurrent.FifoResults
@@ -244,7 +246,8 @@ unrelated namespace. Traverse subdirectories too, so adding another client
 or internal implementation requires including its import in this test. -/
 private def checkCoverage (mods : Array Name) : CoreM Unit := do
   let mut todo : List (System.FilePath × Name) :=
-    [("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial),
+    [("Theseus/Applications", `Theseus.Applications), ("Theseus/Framework", `Theseus.Framework),
+     ("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial),
      ("Theseus/Library", `Theseus.Library)]
   while let (dir, parent) :: more := todo do
     todo := more
@@ -284,7 +287,9 @@ private def modules : CoreM (List Name × NameSet) := do
   let mut isolated : NameSet := {}
   for mod in header.moduleNames, data in header.moduleData do
     if !(`Theseus.Logic).isPrefixOf mod && !(`Theseus.Trial).isPrefixOf mod &&
-        !(`Theseus.Library).isPrefixOf mod && mod != `Theseus.Header then continue
+        !(`Theseus.Library).isPrefixOf mod && !(`Theseus.Framework).isPrefixOf mod &&
+        !(`Theseus.Applications).isPrefixOf mod && mod != `Theseus.Declarations &&
+        mod != `Theseus.Header then continue
     for c in data.constants do
       if separate.contains mod then
         isolated := isolated.insert c.name
@@ -328,6 +333,16 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
+  let header := (← getEnv).header
+  let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
+  let applications := header.moduleNames.toList.filter fun m =>
+    [`Theseus.Library, `Theseus.Trial, `Theseus.Applications].any (·.isPrefixOf m)
+  importBarrier shared (applications ++ [`Theseus.Logic.Programs, `Theseus.Logic.ReferenceSteps,
+    `Theseus.Logic.Bump, `Theseus.Logic.PrefixBump, `Theseus.Logic.Link,
+    `Theseus.Logic.Tutorial, `Theseus.Logic.Results, `Theseus.Logic.Witnesses])
+  importBarrier [`Theseus.Applications.Award, `Theseus.Applications.Penalty]
+    [`Theseus.Library.Tutorial.Body, `Theseus.Library.Tutorial.Client,
+     `Theseus.Trial.Client, `Theseus.Trial.Witness, `Theseus.Logic.Programs]
   let clients := [`Theseus.Library.Tutorial.Client,`Theseus.Library.Mini.Client,
     `Theseus.Library.Mini.HistoryClient,`Theseus.Library.Concurrent.CellClient,
     `Theseus.Library.Concurrent.FifoClient,
@@ -424,6 +439,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
+  let noBody := bounded ++ executions ++ [`Theseus.Library.Tutorial.implementation,
+    `Theseus.Trial.implementation, `Theseus.Logic.verified, ``VerifiedMain, ``adequacy]
+  audit "Award body from header" [``Applications.award] noBody
+    [``Framework.Definition.refSpec, ``Framework.definition, ``Header.Linked.function,
+     ``Library.Tutorial.library, ``Source.Updates.assign, ``Source.Reads.mul, ``RefSpec.prove] isolated
+  audit "Penalty body with two paths" [``Applications.penalty] noBody
+    [``Framework.Definition.refSpec, ``Framework.definition, ``Trial.program,
+     ``Source.Body.branch, ``Source.Reads.sub, ``RefSpec.prove] isolated
   audit "Fresh header caller" [
      ``Library.Tutorial.caller]
     (bounded ++ executions ++ [
