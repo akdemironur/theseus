@@ -89,7 +89,7 @@ theorem release (a : Parameters) (m : Memory) :
   let last : Memory := {mid with blocks := mid.blocks.setIfInBounds (m.blocks.size+1) none}
   have third : top.blocks[m.blocks.size+2]? = some (some (param a.second.ty a.y)) := by
     simp only [top,extend,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    rfl
   have second : mid.blocks[m.blocks.size+1]? = some (some (param a.first.ty a.x)) := by
     simp only [mid,top,extend,Array.getElem?_push,Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+2 ≠ m.blocks.size+1),Array.size_push]
     repeat' first | rfl | omega | split
@@ -226,7 +226,7 @@ theorem readSecond {j : Info} {name : String}
     Eval p (.cast i "LValueToRValue" (.var j name)) (activation a m) a.y (activation a m) := by
   have present : (activation a m).blocks[m.blocks.size+2]? = some (some (param a.second.ty a.y)) := by
     simp only [activation,extend,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
+    rfl
   refine Eval.cast (Eval.var hit) (by decide) ?_
   change (activation a m).load (.loc ⟨m.blocks.size+2,0⟩) = _
   simp only [Memory.load,Memory.element,Memory.storageAt,present,Nat.succ_ne_zero,↓reduceIte]
