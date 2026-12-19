@@ -1,3 +1,8 @@
+import Theseus.Library.Unique.UseAdopt
+import Theseus.Library.IntList.Implementation
+import Theseus.Library.IntList.Trace
+import Theseus.Library.Ring.RotateRules
+import Theseus.Library.Ring.ModelTests
 import Theseus.Library.Unique.Results
 import Theseus.Library.IntList.Reverse
 import Theseus.Library.IntList.Accounting
@@ -462,6 +467,26 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Header.Linked,``Library.Ring.normalize,``Library.Ring.modulo,
      ``Library.Ring.Tag.construct,``Library.Ring.Tag.leave,``Arguments.call3_last,``Step] isolated
+  audit "Owner replacement and transfer"
+    [``Library.Unique.Caller.assign,``Library.Unique.Caller.self,``Library.Unique.Caller.take,
+     ``Library.Unique.Caller.fresh,``Library.Unique.Caller.clear] ownerBanned
+    [``Library.Unique.Spec,``Library.Unique.Spec.readopt,``Library.Unique.Reset.fresh,
+     ``Library.Unique.Reset.clear,``Library.Unique.Caller.Context.replace,
+     ``Library.Unique.View.away_all,``Library.Unique.Flow.change,``wp] isolated
+  audit "Linked list representation" [``Library.IntList.implementation]
+    (localRules ++ [``Library.IntList.program])
+    [``Library.IntList.construct,``Library.IntList.destroy,``Library.IntList.Destructor.run,
+     ``Library.IntList.push,``Library.IntList.reverse,``Library.IntList.pop_success,
+     ``Library.IntList.pop_empty,``Library.IntList.clear,``Library.IntList.empty,
+     ``Library.IntList.representation.exchange,``Library.IntList.representation.retire,
+     ``Header.Linked,``Indexed.heap.exchange,``Step] isolated
+  audit "Linked list calls" [``Library.IntList.Trace.run]
+    (localRules ++ [``Library.IntList.implementation,``Library.IntList.concrete,
+      ``Library.IntList.library,``Library.IntList.program])
+    [``Library.IntList.Spec,``Library.IntList.History,``wp] isolated
+  audit "Ring head movement" [``Library.Ring.Indices.rotate_spec,``Library.Ring.Indices.advance_spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.rotate,``Library.Ring.increment_front,``Header.Linked,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

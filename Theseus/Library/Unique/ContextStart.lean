@@ -19,7 +19,7 @@ theorem Context.declared (c : Context V f.rest f.before xs)
     Context V f.rest out (⟨f.site m,h⟩::xs) := by
   have keep := flow.trans (step.flow pending new.1 (.empty _) (.empty _))
   refine c.created step keep new ?_ rfl (fun _ w => owns_cons.mpr (.inr w))
-    (fun _ lo hi => owns_cons.mpr (.inl (extra _ lo hi)))
+    (fun _ lo hi _ => owns_cons.mpr (.inl (extra _ lo hi)))
   intro a ha
   refine V.keep (a := a) (c.live _ ha) ?_
   intro j w
@@ -67,7 +67,7 @@ theorem Context.move (c : Context V f.rest f.before [⟨d,h⟩])
     · exact .inr (.inl (.inl w))
     · exact .inl (.inr w)
     · exact .inr (.inr w)
-  · intro j lo hi
+  · intro j lo hi _
     simp only [Fresh.destination,Array.size_push] at hi
     exact owns_cons.mpr (.inl (.inl (.inl (by dsimp [Fresh.site]; omega))))
 

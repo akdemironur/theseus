@@ -1,3 +1,8 @@
+import Theseus.Library.Unique.UseAdopt
+import Theseus.Library.IntList.Implementation
+import Theseus.Library.IntList.Trace
+import Theseus.Library.Ring.RotateRules
+import Theseus.Library.Ring.ModelTests
 import Theseus.Library.Unique.Results
 import Theseus.Library.IntList.Reverse
 import Theseus.Library.IntList.Accounting
@@ -1860,6 +1865,50 @@ open Theseus
 #print axioms Library.Ring.normalize
 #print axioms Library.Ring.normalize_events
 #print axioms Library.Ring.Counts.normalize_spec
+#print axioms Library.Unique.Caller.discard
+#print axioms Library.Unique.Caller.dropped
+#print axioms Library.Unique.Caller.Context.assign
+#print axioms Library.Unique.Caller.assign
+#print axioms Library.Unique.Caller.self
+#print axioms Library.Unique.Caller.live_perm
+#print axioms Library.Unique.Caller.owns_perm
+#print axioms Library.Unique.Caller.Context.replace
+#print axioms Library.Unique.Caller.focus
+#print axioms Library.Unique.Caller.reset_rule
+#print axioms Library.Unique.Caller.fresh
+#print axioms Library.Unique.Caller.clear
+#print axioms Library.Unique.Caller.empty
+#print axioms Library.Unique.Caller.Context.take
+#print axioms Library.Unique.Caller.take
+#print axioms Library.IntList.Destructor.run
+#print axioms Library.IntList.destroy
+#print axioms Library.IntList.Destroyed.reclaimed_iff
+#print axioms Library.IntList.allocate_node
+#print axioms Library.IntList.push_body
+#print axioms Library.IntList.push
+#print axioms Library.IntList.Ready.pushed
+#print axioms Library.IntList.Ready.push_effect
+#print axioms Library.IntList.Ready.reverse_effect
+#print axioms Library.IntList.Ready.clear_effect
+#print axioms Library.IntList.Ready.pop_effect
+#print axioms Library.IntList.Layout.dynamic
+#print axioms Library.IntList.issue
+#print axioms Library.IntList.invoke_spec
+#print axioms Library.IntList.construct_spec
+#print axioms Library.IntList.destroy_spec
+#print axioms Library.IntList.implementation
+#print axioms Library.IntList.Trace.run
+#print axioms Library.Ring.rotate
+#print axioms Library.Ring.increment_front
+#print axioms Library.Ring.Indices.rotate_spec
+#print axioms Library.Ring.Indices.advance_spec
+#print axioms Library.Ring.Indices.full_step
+#print axioms Library.Ring.Model.trace
+#print axioms Library.Ring.Model.overwrite
+#print axioms Library.Ring.Model.distinguishes_fifo
+#print axioms Library.Ring.Model.visit
+#print axioms Library.Ring.Model.no_empty_pop
+#print axioms Library.Ring.Model.reuse
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

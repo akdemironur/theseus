@@ -69,7 +69,7 @@ private theorem transfer_pop (h : Ready m s (n::xs))
   imodintro
   iframe
 
-theorem methods (link : Header.Linked library p) : Invoke p concrete := by
+theorem invoke_spec (link : Header.Linked library p) : Invoke p concrete := by
   intro action γ m s xs k vs ord live valid room i order stack hd
   change Layout m s xs ∧ Guarded m ∧ m.constantFloor = none at live
   obtain ⟨layout,guard,_⟩ := live

@@ -2680,7 +2680,9 @@ Theseus.Library.Unique.Caller.Context.created {V : Library.Unique.View} {mid out
   (old : ∀ (j : Nat), Library.Unique.owns xs j → Library.Unique.owns ({ site := f.site mid, held := h } :: ys) j)
   (added :
     ∀ (j : Nat),
-      f.bs.size ≤ j → j < mid.blocks.size → Library.Unique.owns ({ site := f.site mid, held := h } :: ys) j) :
+      f.bs.size ≤ j →
+        j < mid.blocks.size →
+          (∃ b, out.blocks[j]? = some (some b)) → Library.Unique.owns ({ site := f.site mid, held := h } :: ys) j) :
   Library.Unique.Caller.Context V f.rest out ({ site := f.site mid, held := h } :: ys)
 
 Theseus.Library.Unique.Caller.Context.declared {V : Library.Unique.View} {xs : List Library.Unique.Item}
@@ -2968,6 +2970,352 @@ Theseus.Library.Ring.Counts.normalize_spec {p : Program} {s : Library.Ring.Count
     vs
     (Logic.Indexed.retained m 7 (Value.num ↑(index % cap))
       (Library.Ring.Tag.events (Library.Ring.normBody m s.loc index)) (s.borrowLimit γ cap))
+```
+
+## Assignment, reset and release into a new owner
+
+```lean
+Theseus.Library.Unique.Caller.discard {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs : List Library.Unique.Item} {post : Logic.Post} {k : Code} {Q : Logic.Ensures} {P : Logic.Assertion} {e : Expr}
+  (call : Logic.Indexed.Rule γ p (State.live (Instr.eval e :: Instr.drop :: k) [] m) m P (Instr.drop :: k) [] Q)
+  (pre : V.items γ xs ⊢ P)
+  (next :
+    ∀ (exit : Logic.Exit) (out : Memory) (word : Logic.Word),
+      Logic.Indexed.heap γ out ∗ Q exit out word ⊢ Logic.wp p (Logic.resume (Instr.drop :: k) [] exit out) word post) :
+  Library.Unique.Caller.Goal p V γ m xs (Instr.exec (Stmt.eval e) :: k) post
+
+Theseus.Library.Unique.Caller.dropped {p : Program} {out : Memory} {k : Code} {v : Value} :
+  Logic.To p (State.live (Instr.drop :: k) [v] out) (State.live k [] out)
+
+Theseus.Library.Unique.Caller.Context.assign {V : Library.Unique.View} {m out : Memory} {rest : List Scope}
+  {h r : Library.Unique.Holding} {s d : Library.Unique.Site}
+  (c : Library.Unique.Caller.Context V rest m [{ site := d, held := r }, { site := s, held := h }])
+  (dst : V.valid out s r) (src : V.valid out d none)
+  (step : Library.Unique.Post m out 5 (fun j => j = s.member ∨ j = d.member) (Library.Unique.targetOf h)) :
+  Library.Unique.Caller.Context V rest out [{ site := d, held := none }, { site := s, held := r }]
+
+Theseus.Library.Unique.Caller.assign {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {rest : List Scope} {post : Logic.Post} {k : Code} {h r : Library.Unique.Holding} {s d : Library.Unique.Site}
+  {f : Library.Unique.Caller.File} {row : Nat} (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V rest m [{ site := d, held := r }, { site := s, held := h }]) (ne : s.id ≠ d.id)
+  (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 5 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Unique.Caller.Context V rest out [{ site := d, held := none }, { site := s, held := r }] →
+        out.blocks.size = m.blocks.size + 5 →
+          Library.Unique.Caller.Goal p V γ out [{ site := d, held := none }, { site := s, held := r }] k post) :
+  Library.Unique.Caller.Goal p V γ m [{ site := d, held := r }, { site := s, held := h }]
+    (Instr.exec (f.assign row s.id d.id) :: k) post
+
+Theseus.Library.Unique.Caller.self {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {rest : List Scope} {post : Logic.Post} {k : Code} {h r : Library.Unique.Holding} {s d : Library.Unique.Site}
+  {f : Library.Unique.Caller.File} {row : Nat} (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V rest m [{ site := d, held := r }, { site := s, held := h }]) (ne : s.id ≠ d.id)
+  (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Unique.Caller.Context V rest out [{ site := d, held := r }, { site := s, held := h }] →
+        out.blocks.size = m.blocks.size + 1 →
+          Library.Unique.Caller.Goal p V γ out [{ site := d, held := r }, { site := s, held := h }] k post) :
+  Library.Unique.Caller.Goal p V γ m [{ site := d, held := r }, { site := s, held := h }]
+    (Instr.exec (f.assign row s.id s.id) :: k) post
+
+Theseus.Library.Unique.Caller.live_perm {V : Library.Unique.View} {m : Memory} {xs ys : List Library.Unique.Item}
+  (a : V.liveItems m xs) (pr : xs.Perm ys) : V.liveItems m ys
+
+Theseus.Library.Unique.Caller.owns_perm {xs ys : List Library.Unique.Item} {j : Nat} (a : Library.Unique.owns xs j)
+  (pr : xs.Perm ys) : Library.Unique.owns ys j
+
+Theseus.Library.Unique.Caller.Context.replace {V : Library.Unique.View} {m mid out : Memory} {rest : List Scope}
+  {xs ys zs : List Library.Unique.Item} {s : Library.Unique.Site} {h r : Library.Unique.Holding}
+  (c : Library.Unique.Caller.Context V rest m xs) (before : xs.Perm ({ site := s, held := h } :: zs))
+  (after : ys.Perm ({ site := s, held := r } :: zs)) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (away : ∀ (b : Library.Unique.Item), b ∈ zs → { site := s, held := h }.Away b) (sc : mid.scopes = m.scopes)
+  (size : m.blocks.size ≤ mid.blocks.size) (old : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?)
+  (added : ∀ (j : Nat), m.blocks.size ≤ j → j < mid.blocks.size → Library.Unique.targetOf r = some j)
+  (step : Library.Unique.Post mid out 2 (fun x => x = s.member) (Library.Unique.targetOf h)) (live : V.valid out s r) :
+  Library.Unique.Caller.Context V rest out ys
+
+Theseus.Library.Unique.Caller.focus {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs zs : List Library.Unique.Item} {post : Logic.Post} {k : Code} {h : Library.Unique.Holding}
+  {s : Library.Unique.Site} (before : xs.Perm ({ site := s, held := h } :: zs))
+  (go :
+    (∀ (b : Library.Unique.Item), b ∈ zs → { site := s, held := h }.Away b) →
+      Library.Unique.Caller.Goal p V γ m xs k post) :
+  Library.Unique.Caller.Goal p V γ m xs k post
+
+Theseus.Library.Unique.Caller.reset_rule {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m mid : Memory}
+  {xs ys zs : List Library.Unique.Item} {rest : List Scope} {post : Logic.Post} {k : Code}
+  {h r : Library.Unique.Holding} {e : Expr} {s : Library.Unique.Site} (c : Library.Unique.Caller.Context V rest m xs)
+  (before : xs.Perm ({ site := s, held := h } :: zs)) (after : ys.Perm ({ site := s, held := r } :: zs))
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys) (sc : mid.scopes = m.scopes)
+  (size : m.blocks.size ≤ mid.blocks.size) (old : ∀ (j : Nat), j < m.blocks.size → mid.blocks[j]? = m.blocks[j]?)
+  (added : ∀ (j : Nat), m.blocks.size ≤ j → j < mid.blocks.size → Library.Unique.targetOf r = some j)
+  (call :
+    Logic.Indexed.Rule γ p (State.live (Instr.eval e :: Instr.drop :: k) [] m) m (V.own γ s h) (Instr.drop :: k) []
+      (Library.Unique.replaced V γ mid s h r))
+  (next :
+    ∀ (out : Memory),
+      Library.Unique.Caller.Context V rest out ys →
+        out.blocks.size = mid.blocks.size + 2 → Library.Unique.Caller.Goal p V γ out ys k post) :
+  Library.Unique.Caller.Goal p V γ m xs (Instr.exec (Stmt.eval e) :: k) post
+
+Theseus.Library.Unique.Caller.fresh {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs ys zs : List Library.Unique.Item} {rest : List Scope} {post : Logic.Post} {k : Code} {h : Library.Unique.Holding}
+  {s : Library.Unique.Site} {f : Library.Unique.Caller.File} {row : Nat} {x : Int} (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V rest m xs) (before : xs.Perm ({ site := s, held := h } :: zs))
+  (after : ys.Perm ({ site := s, held := some (m.blocks.size, x) } :: zs))
+  (names : Library.Unique.lexical xs = Library.Unique.lexical ys) (bound : m.lookup s.id = Except.ok (Value.loc s.loc))
+  (ordinary : Logic.Object.Ordinary k) (fits : Logic.Fits x) (room : m.blocks.size + 3 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Unique.Caller.Context V rest out ys →
+        out.blocks.size = m.blocks.size + 3 → Library.Unique.Caller.Goal p V γ out ys k post) :
+  Library.Unique.Caller.Goal p V γ m xs (Instr.exec (f.reset row s.id (some x)) :: k) post
+
+Theseus.Library.Unique.Caller.clear {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs ys zs : List Library.Unique.Item} {rest : List Scope} {post : Logic.Post} {k : Code} {h : Library.Unique.Holding}
+  {s : Library.Unique.Site} {f : Library.Unique.Caller.File} {row : Nat} (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V rest m xs) (before : xs.Perm ({ site := s, held := h } :: zs))
+  (after : ys.Perm ({ site := s, held := none } :: zs)) (names : Library.Unique.lexical xs = Library.Unique.lexical ys)
+  (bound : m.lookup s.id = Except.ok (Value.loc s.loc)) (ordinary : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 2 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Unique.Caller.Context V rest out ys →
+        out.blocks.size = m.blocks.size + 2 → Library.Unique.Caller.Goal p V γ out ys k post) :
+  Library.Unique.Caller.Goal p V γ m xs (Instr.exec (f.reset row s.id none) :: k) post
+
+Theseus.Library.Unique.Caller.empty {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs : List Library.Unique.Item} {rest : List Scope} {post : Logic.Post} {k : Code} {pos id : String}
+  (spec : Library.Unique.Spec p V) (c : Library.Unique.Caller.Context V rest m xs) (room : m.blocks.size + 3 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (s : Library.Unique.Site),
+      s.id = id →
+        Library.Unique.Caller.Context V rest out ({ site := s, held := none } :: xs) →
+          out.blocks.size = m.blocks.size + 3 →
+            Library.Unique.Caller.Goal p V γ out ({ site := s, held := none } :: xs) k post) :
+  Library.Unique.Caller.Goal p V γ m xs
+    (Instr.exec (Library.Unique.Caller.decl id pos Library.Unique.emptyName []) :: k) post
+
+Theseus.Library.Unique.Caller.Context.take {V : Library.Unique.View} {mid out : Memory} {h : Library.Unique.Holding}
+  {dest : Library.Unique.Fresh} {s d : Library.Unique.Site}
+  (c : Library.Unique.Caller.Context V dest.rest dest.before [{ site := s, held := none }, { site := d, held := h }])
+  (away : { site := s, held := none }.Away { site := d, held := h })
+  (step : Library.Unique.Post dest.destination mid 2 (fun x => x = d.member) none)
+  (create : Library.Unique.Created dest mid out 3 fun x => False) (new : V.valid out (dest.site mid) h)
+  (empty : V.valid out d none) :
+  Library.Unique.Caller.Context V dest.rest out
+    [{ site := dest.site mid, held := h }, { site := s, held := none }, { site := d, held := none }]
+
+Theseus.Library.Unique.Caller.take {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {rest : List Scope} {post : Logic.Post} {k : Code} {h : Library.Unique.Holding} {s d : Library.Unique.Site}
+  {f : Library.Unique.Caller.File} {row : Nat} {id : String} (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V rest m [{ site := s, held := none }, { site := d, held := h }])
+  (ne : d.id ≠ s.id) (distinct : d.id ≠ id) (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 6 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (b : Library.Unique.Site),
+      b.id = id →
+        Library.Unique.Caller.Context V rest out
+            [{ site := b, held := h }, { site := s, held := none }, { site := d, held := none }] →
+          out.blocks.size = m.blocks.size + 6 →
+            Library.Unique.Caller.Goal p V γ out
+              [{ site := b, held := h }, { site := s, held := none }, { site := d, held := none }] k post) :
+  Library.Unique.Caller.Goal p V γ m [{ site := s, held := none }, { site := d, held := h }]
+    (Instr.exec (f.take row id d.id) :: k) post
+```
+
+## List ownership and arbitrary call streams
+
+```lean
+Theseus.Library.IntList.Destructor.run {p : Program} {m : Memory} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {k : Code} {vs : Stack} (link : Header.Linked Library.IntList.library p)
+  (h : Library.IntList.Ready m s xs) (g : Library.IntList.Guarded m) (space : m.blocks.size + 2 + xs.length ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.destroy Library.IntList.dtorName (Value.loc s.loc) :: k) vs m)
+    (State.live (Instr.destroyMembers (Value.loc s.loc) :: Instr.barrier :: k) vs
+      (Library.IntList.Destructor.after m s xs))
+    [RollbackTrace.Event.entered { addr := s.loc, generation := 0, dtor := Library.IntList.dtorName }]
+
+Theseus.Library.IntList.destroy {p : Program} {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {k : Code} {vs : Stack} (link : Header.Linked Library.IntList.library p) (h : Library.IntList.Ready m s xs)
+  (g : Library.IntList.Guarded m) (space : m.blocks.size + 2 + xs.length ≤ 2 ^ 31) :
+  ∃ out,
+    Logic.Segment p (State.live (Instr.destroy Library.IntList.dtorName (Value.loc s.loc) :: k) vs m)
+        (State.live k vs out)
+        [RollbackTrace.Event.entered { addr := s.loc, generation := 0, dtor := Library.IntList.dtorName }] ∧
+      Library.IntList.Destroyed s xs m out ∧ Library.IntList.Guarded out
+
+Theseus.Library.IntList.Destroyed.reclaimed_iff {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {out : Memory} (post : Library.IntList.Destroyed s xs m out) (h : Library.IntList.Ready m s xs) (j : Nat) :
+  (∃ b, m.blocks[j]? = some (some b)) ∧ out.blocks[j]? = some none ↔
+    s.owns j ∨ ∃ a, Library.IntList.reaches m (Library.IntList.top xs) a ∧ a.block ≤ j ∧ j ≤ a.block + 2
+
+Theseus.Library.IntList.allocate_node {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  {p : Program} (link : Header.Linked Library.IntList.library p) (h : Library.IntList.Ready m s xs)
+  (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Eval p Library.IntList.Source.makeNode (Library.IntList.build m s xs x).mem.enter
+    (Value.ptr (Library.IntList.newNode m x).loc) (Library.IntList.build m s xs x).allocated.enter
+
+Theseus.Library.IntList.push_body {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  {p : Program} {k : Code} {vs : Stack} (link : Header.Linked Library.IntList.library p)
+  (h : Library.IntList.Ready m s xs) (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.To p
+    (State.live (List.map Instr.exec Library.IntList.Source.pushBody ++ k) vs
+      (Library.IntList.localMem s (Library.IntList.pushArg x) m))
+    (State.live k vs
+      (Library.IntList.prepend (Library.IntList.build m s xs x).allocated s xs (Library.IntList.newNode m x)))
+
+Theseus.Library.IntList.push {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  {p : Program} {i : Info} {k : Code} {vs stack : Stack} {order : List Nat}
+  (link : Header.Linked Library.IntList.library p) (h : Library.IntList.Ready m s xs)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num x], vs))
+  (dispatch : dispatchPhase m (Value.loc s.loc) k = Value.loc s.loc) (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.IntList.pushName order :: k) stack m)
+    (State.live k (Value.unit :: vs) (Library.IntList.pushed m s xs x))
+
+Theseus.Library.IntList.Ready.pushed {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  (h : Library.IntList.Ready m s xs) :
+  Library.IntList.Ready (Library.IntList.pushed m s xs x) s (Library.IntList.newNode m x :: xs)
+
+Theseus.Library.IntList.Ready.push_effect {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {x : Int} (h : Library.IntList.Ready m s xs) :
+  Library.IntList.Effect m (Library.IntList.pushed m s xs x) s xs (Library.IntList.Action.push x)
+
+Theseus.Library.IntList.Ready.reverse_effect {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  (h : Library.IntList.Ready m s xs) :
+  Library.IntList.Effect m (Library.IntList.reversed m s xs) s xs Library.IntList.Action.reverse
+
+Theseus.Library.IntList.Ready.clear_effect {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  (h : Library.IntList.Ready m s xs) :
+  Library.IntList.Effect m (Library.IntList.cleared m s xs) s xs Library.IntList.Action.clear
+
+Theseus.Library.IntList.Ready.pop_effect {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {n : Library.IntList.Node} {a : Addr} {g : Nat} {old : Int} {b : Block} (h : Library.IntList.Ready m s (n :: xs))
+  (slot : Logic.Indexed.Slot m a b g Ty.int Phase.live (Value.num old))
+  (away : ¬Library.IntList.footprint s (n :: xs) a.block) :
+  Library.IntList.Effect m (Library.IntList.popped (Logic.Indexed.put m a b (Value.num n.value)) s n xs) s (n :: xs)
+    (Library.IntList.Action.pop a g old)
+
+Theseus.Library.IntList.Layout.dynamic {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {j : Nat} {arr : Bool} (h : Library.IntList.Layout m s xs) (own : Library.IntList.footprint s xs j) :
+  Library.IntList.DynamicAt m j arr ↔ arr = false ∧ ∃ n, n ∈ xs ∧ n.root = j
+
+Theseus.Library.IntList.issue {γ : Iris.GName} {f : Library.IntList.Fresh} {out : Memory}
+  (born : Library.IntList.Created f out) (ready : Library.IntList.Ready out f.site []) :
+  Logic.Indexed.heap γ f.before ∗ emp ⊢ |==> (Logic.Indexed.heap γ out ∗ Library.IntList.representation γ f.site [])
+
+Theseus.Library.IntList.invoke_spec {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Invoke p Library.IntList.concrete
+
+Theseus.Library.IntList.construct_spec {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Construct p Library.IntList.concrete
+
+Theseus.Library.IntList.destroy_spec {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Destroy p Library.IntList.concrete
+
+Theseus.Library.IntList.implementation {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Spec p Library.IntList.concrete
+
+Theseus.Library.IntList.Trace.run {p : Program} {V : Library.IntList.View} {s : Library.IntList.Site} {d : Addr}
+  {sc : List Scope} {m : Memory} {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post}
+  {R : Logic.Assertion} {xs : List Library.IntList.Node} {old : Int} {g : Nat} {actions : List Library.IntList.Action}
+  (spec : Library.IntList.Spec p V) (src : Library.IntList.Trace.Inputs p V s d sc) (ok : Logic.Object.Ordinary k)
+  (live : V.live m s xs) (scope : m.scopes = sc) (away : ¬Library.IntList.footprint s xs d.block)
+  (legal : Library.IntList.Trace.Legal d g (Library.IntList.values xs) old actions)
+  (room : m.blocks.size + Library.IntList.History.budget (Library.IntList.values xs) actions ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (ys : List Library.IntList.Node),
+      V.live out s ys →
+        Library.IntList.History V s m xs actions out ys →
+          have result := Library.IntList.Trace.replay (Library.IntList.values xs) old vs actions;
+          Logic.Indexed.heap γ out ∗ V.own γ s ys ∗ Logic.Indexed.integer γ d g result.fst ∗ R ⊢
+            Logic.wp p (State.live k result.snd out) w Φ) :
+  Logic.Indexed.heap γ m ∗ V.own γ s xs ∗ Logic.Indexed.integer γ d g old ∗ R ⊢
+    Logic.wp p (State.live (List.flatMap src.code actions ++ k) vs m) w Φ
+```
+
+## Upstream index changes and overwrite model
+
+```lean
+Theseus.Library.Ring.rotate {m : Memory} {p : Program} {a d : Addr} {b c : Block} {g head cap : Nat} {i : Info}
+  {k : Code} {vs stack : Stack} {order : List Nat} (link : Header.Linked Library.Ring.library p)
+  (r : Library.Ring.Receiver m a b Library.Ring.ringName) (direct : b.arraySite = none)
+  (capacity : Library.Ring.Word m b Library.Ring.capacityId cap)
+  (field : ∃ f, List.find? (fun x => x.id == Library.Ring.headId) b.fields = some f ∧ f.binding = some d)
+  (index : Logic.Indexed.Slot m d c g Ty.ulong Phase.live (Value.num ↑head)) (bound : head < cap) (limit : cap < 2 ^ 64)
+  (hd : gather order stack = ([Value.ptr a], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.invoke i Library.Ring.rotateName order :: k) stack m)
+    (State.live k (Value.unit :: vs) (Library.Method.padded (Library.Ring.shifted m d c cap head) 8))
+    (Library.Ring.rotationEvents m)
+
+Theseus.Library.Ring.increment_front {m : Memory} {p : Program} {a d z : Addr} {b c u : Block}
+  {g h count head cap : Nat} {i : Info} {k : Code} {vs stack : Stack} {order : List Nat}
+  (link : Header.Linked Library.Ring.library p) (r : Library.Ring.Receiver m a b Library.Ring.ringName)
+  (direct : b.arraySite = none) (capacity : Library.Ring.Word m b Library.Ring.capacityId cap)
+  (field : ∃ f, List.find? (fun x => x.id == Library.Ring.headId) b.fields = some f ∧ f.binding = some d)
+  (index : Logic.Indexed.Slot m d c g Ty.ulong Phase.live (Value.num ↑head)) (bound : head < cap)
+  (used : ∃ f, List.find? (fun x => x.id == Library.Ring.sizeId) b.fields = some f ∧ f.binding = some z)
+  (size : Logic.Indexed.Slot m z u h Ty.ulong Phase.live (Value.num ↑count)) (apart : d.block ≠ z.block)
+  (positive : 0 < count) (valid : count ≤ cap) (limit : cap < 2 ^ 64) (hd : gather order stack = ([Value.ptr a], vs))
+  (phase : Logic.Object.Ordinary k) (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.invoke i Library.Ring.incrementFrontName order :: k) stack m)
+    (State.live k (Value.unit :: vs)
+      (Library.Method.padded (Logic.Indexed.put (Library.Ring.shifted m d c cap head) z u (Value.num ↑(count - 1))) 8))
+    (Library.Ring.rotationEvents m)
+
+Theseus.Library.Ring.Indices.rotate_spec {s : Library.Ring.Indices} {m : Memory} {p : Program} {γ : Iris.GName}
+  {k : Code} {vs : Stack} {head cap : Nat} (link : Header.Linked Library.Ring.library p) (live : s.live m)
+  (bound : head < cap) (limit : cap < 2 ^ 64) (phase : Logic.Object.Ordinary k) (room : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p Library.Ring.rotateName [Value.ptr s.loc] m (s.own γ head cap cap) k vs
+    (s.result γ m (Library.Circular.slot cap head 1) cap cap false)
+
+Theseus.Library.Ring.Indices.advance_spec {s : Library.Ring.Indices} {m : Memory} {p : Program} {γ : Iris.GName}
+  {k : Code} {vs : Stack} {head count cap : Nat} (link : Header.Linked Library.Ring.library p) (live : s.live m)
+  (bound : head < cap) (positive : 0 < count) (valid : count ≤ cap) (limit : cap < 2 ^ 64)
+  (phase : Logic.Object.Ordinary k) (room : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p Library.Ring.incrementFrontName [Value.ptr s.loc] m (s.own γ head count cap) k vs
+    (s.result γ m (Library.Circular.slot cap head 1) (count - 1) cap true)
+
+Theseus.Library.Ring.Indices.full_step {s : Library.Ring.Indices} {m : Memory} {p : Program} {γ : Iris.GName} {k : Code}
+  {vs : Stack} {cap : Nat} {q : Library.Circular.Buffer Int} {xs : List Int}
+  (link : Header.Linked Library.Ring.library p) (live : s.live m) (rep : Library.Circular.Represents q cap xs)
+  (full : xs.length = cap) (x : Int) (limit : cap < 2 ^ 64) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 8 ≤ 2 ^ 31) :
+  have next := Library.Ring.Model.push q x;
+  Logic.Indexed.Invocation γ p Library.Ring.rotateName [Value.ptr s.loc] m (s.own γ q.head q.count q.capacity) k vs
+    (s.result γ m next.head next.count q.capacity false)
+
+Theseus.Library.Ring.Model.trace {α : Type} {n : Nat} {xs ys : List α} {q : Library.Circular.Buffer α}
+  {ops : List (Library.Ring.Model.Op α)} (h : Library.Circular.Represents q n xs)
+  (legal : Library.Ring.Model.Trace (Library.Ring.Model.Law n) xs ops ys) :
+  ∃ out, Library.Ring.Model.Trace Library.Ring.Model.Effect q ops out ∧ Library.Circular.Represents out n ys
+
+Theseus.Library.Ring.Model.overwrite {α : Type} {n : Nat} {xs : List α} {q : Library.Circular.Buffer α}
+  (h : Library.Circular.Represents q n xs) (full : xs.length = n) (x : α) :
+  (Library.Ring.Model.push q x).cells = q.cells.set q.head x ∧
+    (Library.Ring.Model.push q x).head = Library.Circular.slot n q.head 1 ∧ (Library.Ring.Model.push q x).count = n
+
+Theseus.Library.Ring.Model.distinguishes_fifo {α : Type} {n : Nat} {xs : List α} {x y : α}
+  {q : Library.Circular.Buffer α} (h : Library.Circular.Represents q n (y :: xs)) (full : (y :: xs).length = n)
+  (ne : x ≠ y) :
+  q.step (Library.Fifo.Request.push x) = (Library.Fifo.Answer.pushed false, q) ∧
+    (Library.Ring.Model.push q x).cells ≠ q.cells
+
+Theseus.Library.Ring.Model.visit {α : Type} {n : Nat} {xs : List α} {q : Library.Circular.Buffer α}
+  (h : Library.Circular.Represents q n xs) : Library.Ring.Model.order q = List.map some xs
+
+Theseus.Library.Ring.Model.no_empty_pop {n : Nat} {x : Int} {ys : List Int} :
+  ¬Library.Ring.Model.Law n [] (Library.Ring.Model.Op.pop x) ys
+
+Theseus.Library.Ring.Model.reuse :
+  ∃ q,
+    Library.Ring.Model.Trace Library.Ring.Model.Effect (Library.Circular.Buffer.borrow [0] 1)
+        [Library.Ring.Model.Op.push 10, Library.Ring.Model.Op.push 20, Library.Ring.Model.Op.iterate [20],
+          Library.Ring.Model.Op.pop 20, Library.Ring.Model.Op.counts 0 1, Library.Ring.Model.Op.push 30,
+          Library.Ring.Model.Op.front 30]
+        q ∧
+      Library.Circular.Represents q 1 [30]
 ```
 
 ## Reverse input and loop invariant

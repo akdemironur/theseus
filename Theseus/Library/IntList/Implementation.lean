@@ -59,6 +59,6 @@ theorem destroy_spec (link : Header.Linked library p) : Destroy p concrete := by
   exact ⟨rfl,rfl,e,guard⟩
 
 theorem implementation (link : Header.Linked library p) : Spec p concrete :=
-  ⟨construct_spec link,methods link,destroy_spec link⟩
+  ⟨construct_spec link,invoke_spec link,destroy_spec link⟩
 
 end Theseus.Library.IntList

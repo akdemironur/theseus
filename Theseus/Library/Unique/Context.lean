@@ -64,7 +64,8 @@ theorem Context.created (c : Context V f.rest f.before xs)
     (new : V.valid out (f.site mid) h) (tail : V.liveItems out ys)
     (names : lexical xs = lexical ys)
     (old : ∀ j, owns xs j → owns (⟨f.site mid,h⟩::ys) j)
-    (added : ∀ j, f.bs.size ≤ j → j < mid.blocks.size → owns (⟨f.site mid,h⟩::ys) j) :
+    (added : ∀ j, f.bs.size ≤ j → j < mid.blocks.size →
+      (∃ b, out.blocks[j]? = some (some b)) → owns (⟨f.site mid,h⟩::ys) j) :
     Context V f.rest out (⟨f.site mid,h⟩::ys) := by
   have sc := (List.cons.inj c.scopes).1
   have before : ∀ a ∈ xs, a.site.root < f.bs.size :=
@@ -87,6 +88,6 @@ theorem Context.created (c : Context V f.rest f.before xs)
   have hi := Nat.le_of_not_gt (fun gt => ne (step.retired _ gt lt))
   rcases Nat.eq_or_lt_of_le hi with eq|lo
   · exact owns_cons.mpr (.inl (.inl (.inr eq)))
-  exact added j (Nat.le_of_not_gt prior) lo
+  exact added j (Nat.le_of_not_gt prior) lo ⟨b,hb⟩
 
 end Theseus.Library.Unique.Caller
