@@ -1,3 +1,4 @@
+import Theseus.Logic.Certified
 import Theseus.Logic.Changes
 import Theseus.Logic.IndexedLoop
 
@@ -29,11 +30,17 @@ def View.result (c : View σ) (γ : GName) (m : Memory) (after : σ) (value : Va
 the same state on both sides and an empty write set. -/
 def Method (p : Program) (name : String) (c : View σ) (args : Stack)
     (before after : σ) (value : Value) (cost : Nat) (writes : Nat → Prop)
-    (P Q : GName → Assertion) : Prop :=
+    (P Q : GName → Assertion) (J : Judgment := Rule) : Prop :=
   ∀ γ i k vs m order stack, gather order stack = (.ptr c.loc :: args,vs) →
     Object.Ordinary k → c.live m → m.blocks.size + cost ≤ 2^31 →
-    Rule γ p (.live (.invoke i name order :: k) stack m) m (iprop(c.own γ before ∗ P γ))
+    J γ p (.live (.invoke i name order :: k) stack m) m (iprop(c.own γ before ∗ P γ))
       k vs (c.result γ m after value cost writes Q)
+
+theorem Method.rule
+    (h : Method p name c args before after value cost writes P Q Certified) :
+    Method p name c args before after value cost writes P Q :=
+  fun γ i k vs m order stack hd phase live room =>
+    (h γ i k vs m order stack hd phase live room).rule
 
 /-- The client gets the post-state and an independent frame in the
 resumed store. Neither its block array nor its prefix is fixed here. -/

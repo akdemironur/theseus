@@ -18,13 +18,13 @@ private def resources (s : Site) (g : Nat) (γ : GName) (q : Buffer Int) (P : As
 
 private theorem expose (live : Live s n m)
     (prove : ∀ q, Represents q n xs → Ready m s q →
-      Rule γ p state m (resources s g γ q P) k vs Q) :
-    Rule γ p state m iprop(representation s g n γ xs ∗ P) k vs Q := by
-  intro w Φ R next
+      Certified γ p state m (resources s g γ q P) k vs Q) :
+    Certified γ p state m iprop(representation s g n γ xs ∗ P) k vs Q := by
+  intro A finish
   unfold representation
-  iintro ⟨W,⟨⟨%q,%rep,H,A,S⟩,B⟩,F⟩
+  iintro ⟨W,⟨%q,%rep,H,A,S⟩,B⟩
   ihave %ready := fields.ready live.layout $$ [$W $H]
-  iapply prove q rep ready w Φ R next
+  iapply prove q rep ready A finish
   unfold resources
   iframe
 
@@ -33,9 +33,9 @@ private theorem conclude {X : GName → Assertion} {q' : Buffer Int} {ys : List 
     (live : Live s n out) (step : Changes m out cost writes) (rep : Represents q' n ys)
     (update : heap γ m ∗ resources s g γ q P ⊢ |==>
       (heap γ out ∗ resources s g γ q' (X γ))) :
-    Rule γ p state m (resources s g γ q P) k vs
+    Certified γ p state m (resources s g γ q P) k vs
       ((concrete.obj s g n).result γ m ys v cost writes X) := by
-  refine Rule.lift (out := out) (exit := .value v) path ?_
+  refine Certified.lift (out := out) (e := .value v) path ?_
   dsimp only [Indexed.View.result,View.obj,concrete,representation]
   unfold resources at *
   iintro H
@@ -51,7 +51,7 @@ private theorem conclude {X : GName → Assertion} {q' : Buffer Int} {ys : List 
 
 private theorem unchanged {X : GName → Assertion} (live : Live s n m)
     (rep : Represents q n xs) (path : To p state (.live k (v :: vs) (retired m cost))) :
-    Rule γ p state m (resources s g γ q (X γ)) k vs
+    Certified γ p state m (resources s g γ q (X γ)) k vs
       ((concrete.obj s g n).result γ m xs v cost writes X) := by
   have keep := Changes.holes m cost (fun _ => False)
   refine conclude path (live.frame keep (by simp)) (Changes.holes m cost writes) rep ?_
@@ -60,14 +60,14 @@ private theorem unchanged {X : GName → Assertion} (live : Live s n m)
   iframe H
   iapply heap_retired live.range.runtime cost $$ W
 
-theorem size_spec (link : Header.Linked library p) : Size p concrete := by
+theorem size_certified (link : Header.Linked library p) : SizeWith Certified p concrete := by
   intro s g n xs γ i k vs m order stack hd phase live room
   change Live s n m at live
   refine expose (xs := xs) live ?_
   intro q rep ready
   exact unchanged live rep (size link ready rep hd phase room)
 
-theorem push_spec (link : Header.Linked library p) : Push p concrete := by
+theorem push_certified (link : Header.Linked library p) : PushWith Certified p concrete := by
   intro s g n xs x _ γ i k vs m order stack hd phase live room
   change Live s n m at live
   refine expose (xs := xs) live ?_
@@ -78,7 +78,7 @@ theorem push_spec (link : Header.Linked library p) : Push p concrete := by
     have read := List.getElem?_eq_getElem idx
     let y := q.cells[slot q.capacity q.head q.count]
     simp only [pushes,available,↓reduceIte]
-    apply Rule.inspect (φ := Slot m (s.cell (slot q.capacity q.head q.count)) b g .int .live (.num y))
+    apply Certified.inspect (φ := Slot m (s.cell (slot q.capacity q.head q.count)) b g .int .live (.num y))
     · unfold resources
       iintro ⟨W,-,A,-⟩
       ihave %cell := slice.atBlock read hb $$ [$W $A]
@@ -99,12 +99,12 @@ theorem push_spec (link : Header.Linked library p) : Push p concrete := by
     simp only [pushes,available,↓reduceIte]
     exact unchanged live rep (push_full link ready rep full hd phase room)
 
-theorem pop_spec (link : Header.Linked library p) : Pop p concrete := by
+theorem pop_certified (link : Header.Linked library p) : PopWith Certified p concrete := by
   intro s g n xs a h old outside γ i k vs m order stack hd phase live room
   change Live s n m at live
   refine expose (xs := xs) live ?_
   intro q rep ready
-  apply Rule.inspect (φ := ∃ c, Slot m a c h .int .live (.num old))
+  apply Certified.inspect (φ := ∃ c, Slot m a c h .int .live (.num old))
   · unfold resources output integer
     iintro ⟨W,-,-,-,B⟩
     iapply Indexed.agreement $$ [$W $B]
@@ -113,7 +113,7 @@ theorem pop_spec (link : Header.Linked library p) : Pop p concrete := by
   | nil => exact unchanged live rep (pop_empty link ready rep target hd phase room)
   | cons x xs =>
     obtain ⟨b,hb,_,el,_⟩ := live.range.allocated
-    apply Rule.inspect (φ := Slot m (s.cell q.head) b g .int .live (.num x))
+    apply Certified.inspect (φ := Slot m (s.cell q.head) b g .int .live (.num x))
     · unfold resources
       iintro ⟨W,-,A,-⟩
       ihave %cell := slice.atBlock rep.front hb $$ [$W $A]
@@ -131,5 +131,14 @@ theorem pop_spec (link : Header.Linked library p) : Pop p concrete := by
     imod pop_update ready target outside x $$ [$W $H $B] with ⟨W,H,B⟩
     imodintro
     iframe
+
+theorem size_spec (link : Header.Linked library p) : Size p concrete :=
+  fun s g n xs => (size_certified link s g n xs).rule
+
+theorem push_spec (link : Header.Linked library p) : Push p concrete :=
+  fun s g n xs x fits => (push_certified link s g n xs x fits).rule
+
+theorem pop_spec (link : Header.Linked library p) : Pop p concrete :=
+  fun s g n xs a h old outside => (pop_certified link s g n xs a h old outside).rule
 
 end Theseus.Library.Queue

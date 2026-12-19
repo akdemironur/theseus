@@ -63,38 +63,44 @@ def pushWrites (s : Site) (n : Nat) (xs : List Int) (j : Nat) :=
 def popWrites (s : Site) (a : Addr) (xs : List Int) (j : Nat) :=
   xs ≠ [] ∧ (s.ownsBlock j ∨ j = a.block)
 
-def Push (p : Program) (V : View) : Prop :=
+def PushWith (J : Judgment) (p : Program) (V : View) : Prop :=
   ∀ s g n xs x, Fits x →
     Indexed.Method p pushName (V.obj s g n) [.num x] xs (pushes n xs x)
-      (boolean (decide (xs.length < n))) 2 (pushWrites s n xs) unitR unitR
+      (boolean (decide (xs.length < n))) 2 (pushWrites s n xs) unitR unitR J
 
-def Pop (p : Program) (V : View) : Prop :=
+def PopWith (J : Judgment) (p : Program) (V : View) : Prop :=
   ∀ (s : Site) g n (xs : List Int) a h old, s.outside a →
     Indexed.Method p popName (V.obj s g n) [.loc a] xs xs.tail
-      (boolean (!xs.isEmpty)) 1 (popWrites s a xs) (output a h old) (output a h (popped xs old))
+      (boolean (!xs.isEmpty)) 1 (popWrites s a xs) (output a h old) (output a h (popped xs old)) J
 
-def Size (p : Program) (V : View) : Prop :=
+def SizeWith (J : Judgment) (p : Program) (V : View) : Prop :=
   ∀ s g n (xs : List Int),
     Indexed.Method p sizeName (V.obj s g n) [] xs xs (.num xs.length) 1
-      (fun _ => False) unitR unitR
+      (fun _ => False) unitR unitR J
 
-def Construct (p : Program) (V : View) : Prop :=
+def ConstructWith (J : Judgment) (p : Program) (V : View) : Prop :=
   ∀ (f : Fresh) γ g (cells : List Int) (i : Info) arg cap k vs, i.ty = ty →
     Eval p arg f.destination (.ptr f.base) f.destination →
     Eval p cap f.destination (.num cells.length) f.destination →
     Range f.before f.base cells.length → 0 < cells.length → cells.length ≤ 2^30 →
     f.bs.size + 8 ≤ 2^31 →
-    Rule γ p (.live (.exec (f.stmt i arg cap) :: k) vs f.before) f.before
+    J γ p (.live (.exec (f.stmt i arg cap) :: k) vs f.before) f.before
       (slice γ f.base g cells) k vs (fun e out ev => iprop(
         ⌜e = .fall ∧ ev = [] ∧ Constructed f out ∧ V.live f.site cells.length out⌝ ∗
         V.own f.site g cells.length γ []))
 
-def Destroy (p : Program) (V : View) : Prop :=
+def DestroyWith (J : Judgment) (p : Program) (V : View) : Prop :=
   ∀ (s : Site) γ g n xs m k vs, V.live s n m →
-    Rule γ p (.live (.destroy "" (.loc s.loc) :: k) vs m) m (V.own s g n γ xs) k vs
+    J γ p (.live (.destroy "" (.loc s.loc) :: k) vs m) m (V.own s g n γ xs) k vs
       (fun e out ev => iprop(∃ cells : List Int,
         ⌜e = .fall ∧ ev = [] ∧ Destroyed s m out ∧ cells.length = n ∧ Range out s.base n⌝ ∗
         slice γ s.base g cells))
+
+def Push (p : Program) (V : View) := PushWith Rule p V
+def Pop (p : Program) (V : View) := PopWith Rule p V
+def Size (p : Program) (V : View) := SizeWith Rule p V
+def Construct (p : Program) (V : View) := ConstructWith Rule p V
+def Destroy (p : Program) (V : View) := DestroyWith Rule p V
 
 structure Spec (p : Program) (V : View) : Prop where
   construct : Construct p V
@@ -102,5 +108,22 @@ structure Spec (p : Program) (V : View) : Prop where
   pop : Pop p V
   size : Size p V
   destroy : Destroy p V
+
+/-- The same five contracts also expose a path made of sequential
+instructions. The caller decides how other threads may intervene. -/
+structure CertifiedSpec (p : Program) (V : View) : Prop where
+  construct : ConstructWith Certified p V
+  push : PushWith Certified p V
+  pop : PopWith Certified p V
+  size : SizeWith Certified p V
+  destroy : DestroyWith Certified p V
+
+theorem CertifiedSpec.sequential {p : Program} {V : View} (spec : CertifiedSpec p V) : Spec p V where
+  construct f γ g cells i arg cap k vs type ptr count r pos limit room :=
+    (spec.construct f γ g cells i arg cap k vs type ptr count r pos limit room).rule
+  push s g n xs x fits := (spec.push s g n xs x fits).rule
+  pop s g n xs a h old outside := (spec.pop s g n xs a h old outside).rule
+  size s g n xs := (spec.size s g n xs).rule
+  destroy s γ g n xs m k vs live := (spec.destroy s γ g n xs m k vs live).rule
 
 end Theseus.Library.Queue
