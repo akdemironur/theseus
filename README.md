@@ -30,6 +30,17 @@ and class clients, RAII and exceptions, the [independent applications](docs/Logi
 and the [audit](docs/LogicAudit.md). Use `import Theseus.Logic` on the
 proof side. The ordinary `Theseus` import and CLI remain independent of Iris.
 
+## Verify a library and its callers
+
+The [library index](docs/LibraryVerification.md) links the C++ inputs,
+imported terms, public contracts, implementations, clients and tests.
+Start with [one header and two callers](docs/LogicTutorial.md). Larger
+examples include a [move-only owner](docs/UniqueSteps.md), [MiniVector
+rollback](docs/MiniVector.md), [generic algorithms](docs/Generic.md)
+and the unchanged [ring-span-lite header](docs/Ring.md). The
+[shared FIFO](docs/ConcurrentFIFO.md) reuses the sequential queue
+contracts in a two-worker model with scoped locking.
+
 ## Try it
 
 Install Lean through Elan and put Clang's C++ driver on PATH. The repository
@@ -129,7 +140,7 @@ arrays, [local matrices](examples/local_matrix.cpp),
 [exception identity and rethrow](examples/class_exception.cpp),
 repeated and virtual bases, and virtual dispatch.
 The subset also includes [floating arithmetic](docs/Float.md), selected
-function template specializations, constant evaluation, fixed-size library
+function and class template specializations, constant evaluation, fixed-size library
 arrays and [two-thread message passing](docs/Concurrency.md).
 [Coverage and exclusions](COVERAGE.md) describe the exact scope. A normal
 result does not certify that the source is free of undefined behavior.
@@ -277,8 +288,10 @@ EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --locked --manifest-path fuzz
 ```
 
 The separate [manual proof campaign](fuzz/README.md#manual-proof-campaign)
-checks generated C++ clients against the Iris rules. Its
-[report](docs/Ephyra.md) records the paired runs and fixes.
+checks generated C++ clients against the Iris rules. The
+[paired runs](docs/Ephyra.md) and [library checks](docs/LibraryChecks.md)
+record the evidence and limits. The opt-in differential suite also
+runs the [FIFO scheduler checks](fuzz/Concurrent.md).
 
 [Harness instructions](fuzz/README.md) cover shrinking, replay and aggregating
 traces. [DISAGREEMENTS.md](DISAGREEMENTS.md) includes the minimized programs,

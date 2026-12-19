@@ -177,16 +177,37 @@ and `Quot.sound`.
   failures tested the import barrier, closed-outcome exclusion, a
   missing required dependency, direct machine use and bounded evaluation.
 
+## Library audit
+
+The [library index](LibraryVerification.md) maps C++ sources to open rules,
+linked proofs, closed witnesses and results. The dependency test covers
+every declaration of each module under the logic, library and trial
+trees. It checks the import graph separately from proof dependencies.
+The protected cell and FIFO clients must elaborate without their
+implementations. Their universal proofs cannot use the executable
+scheduler or its witness modules. The cleanup proof uses sequential
+reachability to factor the suffix after join. Its caller proof is
+independent of reachability and final-outcome witnesses.
+
+The [report reader](../scripts/axiom_report.py) checks printed names
+and the unchanged allowlist even when Lean wraps an axiom list.
+The [reader controls](../tests/axiom_report.py) exercise truncation,
+a wrong namespace, a missing declaration, a malformed report and an
+unexpected axiom. The [generated audit](../fuzz/ProofAudit.lean)
+uses the same Lean dependency traversal for each generated module.
+
 ## Trust boundary
 
-The conclusions concern the imported Lean programs, the existing
-single-threaded machine and its observations. The kernel and the three
+The sequential conclusions concern the imported Lean programs,
+the single-threaded machine and its observations. The separate
+[concurrent WP](ThreadMachine.md) covers the two-worker fragment and
+assumes the specified external primitive contracts. The kernel and the three
 allowed logical axioms are trusted. Clang 22.1.2, the JSON translator,
 the printed terms and ID renaming are trusted for source correspondence.
 The source digest detects edits. It is not a frontend correctness proof.
 The CLI runs only as a regression against predictions. The results
 give no guarantee about native compilation, arbitrary ISO C++,
-concurrent programs or termination of all schedules.
+unrestricted concurrent programs or termination of all schedules.
 
 ## Limits of the evidence
 
