@@ -5310,6 +5310,35 @@ Theseus.Applications.Lists.exactFirst (o : Outcome) : OutcomeOf Library.IntList.
 Theseus.Applications.Lists.exactOther (o : Outcome) : OutcomeOf Library.IntList.interleaved o ↔ o = Outcome.normal 17
 ```
 
+## Matched source premises and implementation links
+
+```lean
+Theseus.Applications.Range.compare : Logic.VerifiedMain Library.Reverse.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Bounded.originalA {p : Program} {V : Library.Queue.View}
+  (entry :
+    Library.Queue.Client.Entry p Library.Queue.ClientA.source 3 123 Library.Queue.ClientA.checks
+      (Library.Queue.Client.Return.size 18))
+  (spec : Library.Queue.Spec p V) : Logic.VerifiedMain p (fun x => x = 0) fun x => False
+
+Theseus.Applications.Bounded.originalB {p : Program} {V : Library.Queue.View}
+  (entry :
+    Library.Queue.Client.Entry p Library.Queue.ClientB.source 2 0 Library.Queue.ClientB.checks
+      (Library.Queue.Client.Return.out 12))
+  (spec : Library.Queue.Spec p V) : Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Applications.Bounded.compareA : Logic.VerifiedMain Library.Queue.clientA (fun x => x = 0) fun x => False
+
+Theseus.Applications.Bounded.compareB : Logic.VerifiedMain Library.Queue.clientB (fun x => x = 20) fun x => False
+
+Theseus.Applications.SeekClient.comparePointer :
+  Logic.VerifiedMain Library.Search.pointer (fun x => x = 1) fun x => False
+
+Theseus.Applications.SeekClient.compareCursor : Logic.VerifiedMain Library.Search.cursor (fun x => x = 2) fun x => False
+
+Theseus.Applications.Lists.compare : Logic.VerifiedMain Library.IntList.program (fun x => x = 42) fun x => False
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

@@ -40,6 +40,8 @@ python3 tests/framework_audit.py
 lake build Theseus.Applications.ChainResult
 lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCallerExact
 lake env lean tests/framework/Chain.lean
+lake build Theseus.Applications.ReverseOriginalLink Theseus.Applications.QueueOriginalLink Theseus.Applications.SeekOriginalLink Theseus.Applications.ChainOriginalLink
+lake env lean tests/framework/Matched.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py

@@ -1,3 +1,7 @@
+import Theseus.Applications.ReverseOriginalLink
+import Theseus.Applications.QueueOriginalLink
+import Theseus.Applications.SeekOriginalLink
+import Theseus.Applications.ChainOriginalLink
 import Theseus.Applications.ChainCallerCompat
 import Theseus.Applications.ChainCallerExact
 import Theseus.Applications.CircularOriginalLink
@@ -2325,6 +2329,14 @@ open Theseus
 #print axioms Applications.Lists.reachable
 #print axioms Applications.Lists.exactFirst
 #print axioms Applications.Lists.exactOther
+#print axioms Applications.Range.compare
+#print axioms Applications.Bounded.originalA
+#print axioms Applications.Bounded.originalB
+#print axioms Applications.Bounded.compareA
+#print axioms Applications.Bounded.compareB
+#print axioms Applications.SeekClient.comparePointer
+#print axioms Applications.SeekClient.compareCursor
+#print axioms Applications.Lists.compare
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

@@ -1,3 +1,7 @@
+import Theseus.Applications.ReverseOriginalLink
+import Theseus.Applications.QueueOriginalLink
+import Theseus.Applications.SeekOriginalLink
+import Theseus.Applications.ChainOriginalLink
 import Theseus.Applications.ChainCallerCompat
 import Theseus.Applications.ChainCallerExact
 import Theseus.Applications.CircularOriginalLink
@@ -914,6 +918,37 @@ private def checkLists (bounded executions localRules pairs : List Name) (isolat
     if listState.contains mod then
       audit s!"List representation {mod}" (data.constants.toList.map (·.name))
         (bounded ++ executions ++ [``Segment,``wp,``VerifiedMain,``Library.IntList.implementation]) [] isolated
+
+private def checkMatched (blocked : List Name) (isolated : NameSet) : CoreM Unit := do
+  let forbidden := [`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+    `Theseus.Library.Queue.Implementation,`Theseus.Library.Queue.Link,`Theseus.Library.Reverse.Body,
+    `Theseus.Library.Reverse.Link,`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Link,
+    `Theseus.Library.IntList.Client,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Client,
+    `Theseus.Library.Search.Link]
+  importBarrier [`Theseus.Applications.ReverseOriginalLink,`Theseus.Applications.ChainOriginalLink,
+    `Theseus.Applications.QueueOriginalLink,`Theseus.Applications.SeekOriginalLink] forbidden
+  let queue := [`Theseus.Applications.QueueOriginalA,`Theseus.Applications.QueueOriginalB]
+  importBarrier queue [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Queue.Library,
+    `Theseus.Library.Queue.Representation,`Theseus.Library.Queue.ClientStart,`Theseus.Applications.QueueAPI]
+  clientBoundary queue
+  for (caller,link,source) in [
+      (``Applications.Bounded.originalA,``Applications.Bounded.compareA,``Library.Queue.linkA),
+      (``Applications.Bounded.originalB,``Applications.Bounded.compareB,``Library.Queue.linkB)] do
+    audit "Matched borrowed client" [caller] (``Applications.Bounded.implementation :: blocked)
+      [``Library.Queue.Client.Entry,``Framework.Borrowed.verify,``Framework.Borrowed.Plan.guard,
+       ``Framework.Borrowed.Finish.object,``Indexed.retire_array] isolated
+    audit "Matched borrowed link" [link] blocked [caller,source,``Applications.Bounded.implementation] isolated
+  audit "Matched range link" [``Applications.Range.compare] blocked
+    [``Applications.Range.implementation,``Library.Reverse.matches_program,``Library.Reverse.source_valid,
+     ``Library.Reverse.Client.caller] isolated
+  audit "Matched list link" [``Applications.Lists.compare] blocked
+    [``Applications.Lists.verify,``Applications.Nodes.launch,``Library.IntList.linked,
+     ``Applications.Nodes.implementation] isolated
+  for (link,source,entry) in [
+      (``Applications.SeekClient.compareCursor,``Library.Search.linkCursor,``Library.Search.entryCursor),
+      (``Applications.SeekClient.comparePointer,``Library.Search.linkPointer,``Library.Search.entryPointer)] do
+    audit "Matched search link" [link] blocked [``Applications.SeekClient.verify,
+      ``Applications.Seek.implementation,``Applications.Seek.generic,source,entry] isolated
 
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
@@ -1853,6 +1888,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Applications.Owner.implementation,``Library.Unique.concrete] isolated
   checkOwnerClients ownerModules ownerForbidden oldOwner isolated
   checkQueue bounded executions isolated
+  checkMatched (bounded ++ executions ++ [``adequacy]) isolated
   checkCircular bounded executions isolated
   -- Grow is copy_and_grow. Growth constructs the separate temporary
   -- used by that method. Only the former is being replaced.

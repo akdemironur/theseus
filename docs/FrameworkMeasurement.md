@@ -397,3 +397,22 @@ series. Each row pairs a source and open proof with a separate link,
 safety check, outcome witness, dependency checks and negative control.
 The default deterministic suite runs the depth-two row and evidence
 corruption tests. Full measurements are separate from that check.
+
+## Comparing open statements
+
+[Matched](../tests/framework/Matched.lean) checks both queue callers with
+an arbitrary program and abstract representation, the generic list and
+search signatures, and six closed links including reverse. This is the
+only comparison stage that needs both sets of proofs. The queue scripts
+accept the original entry equalities. The files
+[ChecksA](../Theseus/Library/Queue/ChecksA.lean) and
+[ChecksB](../Theseus/Library/Queue/ChecksB.lean) contain the unchanged
+source parameters from the older clients. Charge those parameters as
+application input. The native queue scripts read the program directly.
+
+The [search entry facts](../Theseus/Library/Search/Entry.lean) are shared
+between both revisions of the proof, including the original type and
+value bounds. The list comparison uses the same source, declaration names,
+arguments and observation as the first application. Each replacement link
+requires the new body and its actual header or entry premises. The other
+examples with changed sources have separate links.
