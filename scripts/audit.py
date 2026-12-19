@@ -65,6 +65,21 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/MiniRelocateLoop.lean"),
           Path("tests/MiniRelocateUse.lean"),
           Path("tests/MiniReserveRun.lean"),
+          Path("tests/CellRun.lean"),
+          Path("tests/ConcurrentFIFO.lean"),
+          Path("tests/ConcurrentRuns.lean"),
+          Path("tests/InventoryWitness.lean"),
+          Path("tests/MiniExchange.lean"),
+          Path("tests/MiniExchangeUse.lean"),
+          Path("tests/MiniFailureIndex.lean"),
+          Path("tests/MiniHighWater.lean"),
+          Path("tests/MiniHistory.lean"),
+          Path("tests/MiniHistoryUse.lean"),
+          Path("tests/QueueCertified.lean"),
+          Path("tests/QueuePair.lean"),
+          Path("tests/RingMixedSources.lean"),
+          Path("tests/ThreadMachine.lean"),
+          Path("tests/ThreadWP.lean"),
           Path("tests/MiniStorage.lean"), Path("tests/MiniLayout.lean"), Path("tests/MiniPlan.lean"),
           Path("tests/ListLink.lean"), Path("tests/ListDestruction.lean"), Path("tests/PointerTable.lean"),
           Path("tests/UniqueLink.lean"), Path("tests/UniqueConstructor.lean"), Path("tests/ListConstructor.lean"),
@@ -93,6 +108,8 @@ clients = [logic / f"{module}.lean" for module in
 clients.extend(sorted(trial.rglob("Client.lean")))
 clients.extend(sorted(Path("Theseus/Library").rglob("Client.lean")))
 clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in "AB")
+clients.extend(Path("Theseus/Library") / p for p in (
+    "Mini/HistoryClient.lean", "Concurrent/CellClient.lean", "Concurrent/FifoClient.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

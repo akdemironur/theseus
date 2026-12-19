@@ -1,3 +1,4 @@
+import Theseus.Logic.CertifiedMethod
 import Theseus.Logic.MethodArgument
 import Theseus.Logic.CtorArguments
 import Theseus.Logic.JoinedCall

@@ -3,7 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Ring.MixedHistory Theseus.Library.Mini.ClientTests \
+lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.CellClient \
+  Theseus.Library.Mini.Client Theseus.Library.Mini.HistoryClient \
+  Theseus.Library.Mini.HistoryExchange Theseus.Library.Mini.FailureObserved \
+  Theseus.Library.Tutorial.Client Theseus.Library.Ring.MixedSources \
+  Theseus.Library.Ring.MixedHistory Theseus.Library.Mini.ClientTests \
   Theseus.Library.Mini.ClientStart Theseus.Library.Mini.ClientSave Theseus.Library.Mini.RelocateAPI \
   Theseus.Library.RefArray.Client Theseus.Library.Ring.History Theseus.Library.Mini.GrowAPI \
   Theseus.Library.Mini.TrackedMoveAPI Theseus.Library.RefArray.Trace Theseus.Library.Ring.IteratorCreation Theseus.Library.Mini.GrowModel \
@@ -18,9 +22,11 @@ lake build Theseus.Library.Ring.MixedHistory Theseus.Library.Mini.ClientTests \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
 lake env lean tests/LogicClients.lean
+lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
 lake build
+python3 tests/axiom_report.py
 lake env lean tests/Audit.lean | python3 scripts/audit.py
 python3 scripts/logic_signatures.py | diff -u docs/LogicSignatures.md -
 lake env lean tests/LogicDependencies.lean
@@ -40,6 +46,22 @@ python3 tests/library_probes.py
 python3 tests/header_import.py
 python3 tests/queue_import.py
 python3 tests/parallel_import.py
+python3 tests/cell_import.py
+lake env lean tests/CellRun.lean
+lake env lean tests/ConcurrentFIFO.lean
+lake env lean tests/ConcurrentRuns.lean
+lake env lean tests/InventoryWitness.lean
+lake env lean tests/MiniExchange.lean
+lake env lean tests/MiniExchangeUse.lean
+lake env lean tests/MiniFailureIndex.lean
+lake env lean tests/MiniHighWater.lean
+lake env lean tests/MiniHistory.lean
+lake env lean tests/MiniHistoryUse.lean
+lake env lean tests/QueueCertified.lean
+lake env lean tests/QueuePair.lean
+lake env lean tests/RingMixedSources.lean
+lake env lean tests/ThreadMachine.lean
+lake env lean tests/ThreadWP.lean
 lake env lean tests/QueueModel.lean
 lake env lean tests/Method.lean
 lake env lean tests/QueueContract.lean
@@ -133,6 +155,9 @@ python3 tests/cli.py
 python3 tests/explore.py
 python3 tests/coverage_check.py
 if [[ ${1:-} == --fuzz ]]; then
+  # Measure the separate scheduler suite before the final sequential rule trace.
+  cargo test --manifest-path fuzz/Cargo.toml --locked --test concurrent __ephyra_check -- --ignored --nocapture
+  THESEUS_FIFO="$PWD/fuzz/fifo-runner" cargo test --manifest-path fuzz/Cargo.toml --locked --test concurrent -- --test-threads=1 --nocapture
   cargo test --manifest-path fuzz/Cargo.toml --locked --test differential __ephyra_check -- --ignored --nocapture
   log=$(mktemp)
   printf 'Differential log in %s\n' "$log"

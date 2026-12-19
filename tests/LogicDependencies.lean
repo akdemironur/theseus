@@ -1,3 +1,18 @@
+import Theseus.Library.Concurrent.CellResults
+import Theseus.Library.Concurrent.Exclusive
+import Theseus.Library.Concurrent.FifoResults
+import Theseus.Library.Concurrent.FifoWitnessControl
+import Theseus.Library.Concurrent.HistoryExamples
+import Theseus.Library.Dynamic.InventoryWitness
+import Theseus.Library.Mini.CopySchedule
+import Theseus.Library.Mini.FailureObserved
+import Theseus.Library.Mini.HistoryExchange
+import Theseus.Library.Mini.HistoryResults
+import Theseus.Library.Mini.Results
+import Theseus.Library.Queue.Contract
+import Theseus.Library.Ring.MixedSources
+import Theseus.Library.Ring.WeightedTraversal
+import Theseus.Library.Tutorial.Results
 import Theseus.Library.CatchBlock
 import Theseus.Library.Mini.ClientSave
 import Theseus.Library.Mini.ClientSource
@@ -245,7 +260,14 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Ring.Results,`Theseus.Library.RefArray.Results,`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
+  let separate := [`Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
+    `Theseus.Library.Mini.Results,`Theseus.Library.Dynamic.InventoryWitness,
+    `Theseus.Library.Tutorial.Witness,`Theseus.Library.Tutorial.Results,
+    `Theseus.Library.Concurrent.CellWitness,`Theseus.Library.Concurrent.CellResults,
+    `Theseus.Library.Concurrent.Scheduler,`Theseus.Library.Concurrent.ScheduleWorkers,
+    `Theseus.Library.Concurrent.FifoRun,`Theseus.Library.Concurrent.FifoWitness,
+    `Theseus.Library.Concurrent.FifoWitnessControl,`Theseus.Library.Concurrent.FifoResults,
+    `Theseus.Library.Ring.Results,`Theseus.Library.RefArray.Results,`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
@@ -306,7 +328,10 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Search.Client,`Theseus.Library.Ring.Client,`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.Tutorial.Client,`Theseus.Library.Mini.Client,
+    `Theseus.Library.Mini.HistoryClient,`Theseus.Library.Concurrent.CellClient,
+    `Theseus.Library.Concurrent.FifoClient,
+    `Theseus.Library.Search.Client,`Theseus.Library.Ring.Client,`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -365,7 +390,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Library.Mini.GrowAPI,`Theseus.Library.Mini.TrackedMoveAPI]
     [`Theseus.Library.Mini.GrowRules,`Theseus.Library.Mini.GrowRun,`Theseus.Library.Mini.TrackedMoveRules,
      `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
-  importBarrier [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.History,`Theseus.Library.Ring.MixedHistory]
+  importBarrier [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.History,`Theseus.Library.Ring.MixedHistory,`Theseus.Library.Ring.MixedSources]
     [`Theseus.Library.Ring.EndRule,`Theseus.Library.Ring.Concrete,`Theseus.Library.Ring.CallerSites,
      `Theseus.Library.Ring.Borrow,`Theseus.Library.Ring.Destruction,`Theseus.Library.Ring.Implementation,
      `Theseus.Library.Ring.Library,`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
@@ -376,6 +401,22 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
     [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
      `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
+  importBarrier [`Theseus.Library.Tutorial.Client]
+    [`Theseus.Library.Tutorial.Program,`Theseus.Library.Tutorial.More,`Theseus.Library.Tutorial.Library,
+     `Theseus.Library.Tutorial.Body,`Theseus.Library.Tutorial.Link,`Theseus.Library.Tutorial.Witness]
+  importBarrier [`Theseus.Library.Mini.Client,`Theseus.Library.Mini.HistoryClient,
+                 `Theseus.Library.Mini.HistoryExchange,`Theseus.Library.Mini.FailureObserved]
+    [`Theseus.Library.Mini.Program,`Theseus.Library.Mini.ClientSource,`Theseus.Library.Mini.HistoryProgram,
+     `Theseus.Library.Mini.HistorySource,`Theseus.Library.Mini.HistoryLink,`Theseus.Library.Mini.Implementation,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.PushRules,
+     `Theseus.Library.Mini.ReserveRules,`Theseus.Library.Mini.RelocateRules,`Theseus.Library.Mini.CounterRules]
+  importBarrier [`Theseus.Library.Concurrent.CellClient,`Theseus.Library.Concurrent.FifoClient,
+                 `Theseus.Library.Concurrent.Adequacy,`Theseus.Library.Concurrent.Recovery,
+                 `Theseus.Library.Concurrent.FifoExtract,`Theseus.Library.Concurrent.FifoCleanup]
+    [`Theseus.Library.Concurrent.CellBody,`Theseus.Library.Concurrent.CellProgram,
+     `Theseus.Library.Concurrent.CellWitness,`Theseus.Library.Concurrent.Program,
+     `Theseus.Library.Concurrent.FifoLink,`Theseus.Library.Concurrent.Scheduler,
+     `Theseus.Library.Queue.Library,`Theseus.Library.Queue.Implementation,`Theseus.Library.Queue.Methods]
   let bounded := [`Theseus.coalesce,`Theseus.Coalesce,`Theseus.StateMatch,``AllocationTrace.record,``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
     `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
@@ -383,6 +424,159 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
+  audit "Fresh header caller" [
+     ``Library.Tutorial.caller]
+    (bounded ++ executions ++ [
+     ``Library.Tutorial.implementation,``Library.Tutorial.program,
+     ``Library.Tutorial.more,``Library.Tutorial.library])
+    [
+     ``Library.Tutorial.Spec,``Source.Main.begin,
+     ``VerifiedMain,``Step] isolated
+  audit "Both header links" [
+     ``Library.Tutorial.verified,``Library.Tutorial.more_verified]
+    (bounded ++ executions ++ [
+     ``adequacy])
+    [
+     ``Library.Tutorial.caller,``Library.Tutorial.entry,
+     ``Library.Tutorial.more_entry,``Library.Tutorial.implementation,
+     ``Library.Tutorial.linked,``Library.Tutorial.more_linked,
+     ``Header.Linked,``RefSpec.prove] isolated
+  audit "Both header outcomes" [
+     ``Library.Tutorial.exact_result,``Library.Tutorial.more_exact_result,
+     ``Library.Tutorial.reject_old_score]
+    ([``explore])
+    [
+     ``Library.Tutorial.verified,``Library.Tutorial.more_verified,
+     ``Library.Tutorial.witness,``Library.Tutorial.more_witness,
+     ``adequacy,``initial_sound]
+  audit "Open vector clients" [
+     ``Library.Mini.Caller.verify,``Library.Mini.History.verify]
+    (bounded ++ executions ++ [
+     ``Library.Mini.implementation,``Library.Mini.History.implementation,
+     ``Library.Mini.concrete,``Library.Mini.library,
+     ``Library.Mini.historyProgram,``Library.Mini.program])
+    [
+     ``Library.Mini.Caller.enterScript,``Library.Mini.Caller.start,
+     ``Library.Mini.Caller.fill,``Library.Mini.Caller.close,
+     ``Library.Mini.Caller.rollbackRule,``Library.Mini.Caller.reuseRule,
+     ``Library.Mini.Caller.reserves,``Library.Mini.History.enter,
+     ``Library.Mini.History.history,``Library.Mini.History.sequence,
+     ``Library.Mini.History.Trace.capacity,``VerifiedMain,
+     ``Step] isolated
+  audit "Vector rollback and transfer" [
+     ``Library.Mini.History.observe_failure,``Library.Mini.History.exchange,
+     ``Library.Mini.History.Trace.conservation,``Library.Mini.History.Trace.no_leak,
+     ``Library.Mini.History.Trace.rollback]
+    (bounded ++ executions ++ [
+     ``Library.Mini.implementation,``Library.Mini.History.implementation,
+     ``Library.Mini.concrete,``Library.Mini.library,
+     ``Library.Mini.historyProgram,``Library.Mini.program])
+    [
+     ``Library.Mini.History.Step.index,``Library.Mini.History.command_rule,
+     ``Library.Mini.History.switch,``Library.Mini.History.beside,
+     ``Library.Mini.History.Trace.cost,``Step] isolated
+  audit "Both vector links" [
+     ``Library.Mini.clientVerified,``Library.Mini.History.clientVerified]
+    (bounded ++ executions ++ [
+     ``adequacy])
+    [
+     ``Library.Mini.Caller.verify,``Library.Mini.History.verify,
+     ``Library.Mini.implementation,``Library.Mini.History.implementation,
+     ``Library.Mini.Push.implementation,``Library.Mini.Relocate.implementation,
+     ``Library.Mini.Reserve.implementation,``Library.Mini.History.linked,
+     ``Header.Linked] isolated
+  audit "Both vector outcomes" [
+     ``Library.Mini.exactResult,``Library.Mini.History.exactResult,
+     ``Library.Mini.reject_early,``Library.Mini.History.reject_previous]
+    ([``explore])
+    [
+     ``Library.Mini.clientVerified,``Library.Mini.History.clientVerified,
+     ``Library.Mini.witness,``Library.Mini.History.witness,
+     ``adequacy,``initial_sound]
+  audit "Concurrent WP and adequacy" [
+     ``Library.Concurrent.Verified.adequacy,``Library.Concurrent.Verified.wp,
+     ``Library.Concurrent.Invariant.exclusive]
+    (bounded ++ executions ++ [
+     ``Library.Concurrent.program,``Library.Concurrent.Cell.program,
+     ``Library.Queue.concrete])
+    [
+     ``Library.Concurrent.Verified.setup,``Library.Concurrent.Invariant.allocate,
+     ``Library.Concurrent.Invariant.run,``Library.Concurrent.Invariant.progress,
+     ``Library.Concurrent.Invariant.join,``Library.Concurrent.Invariant.step,
+     ``Library.Concurrent.acquire,``Library.Concurrent.access,
+     ``Library.Concurrent.release,``Library.Concurrent.Mutex.exclusive,
+     ``Library.Concurrent.cwp_sound,``Library.Concurrent.Path.raceFree,
+     ``Library.Concurrent.Race.Trace.raceFree,``Library.Concurrent.Race.Trace.ordered,
+     ``Step,``Logic.allocate] isolated
+  audit "Protected cell client" [
+     ``Library.Concurrent.Cell.verify]
+    (bounded ++ executions ++ [
+     ``Library.Concurrent.Cell.implementation,``Library.Concurrent.Cell.program])
+    [
+     ``Library.Concurrent.Cell.init,``Library.Concurrent.Cell.method,
+     ``Library.Concurrent.Cell.returnRule,``Library.Concurrent.Cell.call,
+     ``Library.Concurrent.Cell.cleanup,``Step] isolated
+  audit "Protected cell safety" [
+     ``Library.Concurrent.Cell.only,``Library.Concurrent.Cell.progress,
+     ``Library.Concurrent.Cell.afterJoins]
+    (bounded ++ executions)
+    [
+     ``Library.Concurrent.Cell.verified,``Library.Concurrent.Cell.verify,
+     ``Library.Concurrent.Cell.implementation,``Library.Concurrent.Cell.entry,
+     ``Library.Concurrent.Cell.commits,``Library.Concurrent.Verified.adequacy,
+     ``Library.Concurrent.Verified.prefix,``Header.Linked] isolated
+  audit "Open concurrent FIFO" [
+     ``Library.Concurrent.FIFO.verify]
+    (bounded ++ executions ++ [
+     ``Library.Concurrent.program,``Library.Queue.concrete,
+     ``Library.Queue.library,``Library.Queue.certified])
+    [
+     ``Library.Concurrent.FIFO.init,``Library.Concurrent.FIFO.method,
+     ``Library.Concurrent.FIFO.push_observe,``Library.Concurrent.FIFO.pop_observe,
+     ``Library.Concurrent.FIFO.returnRule,``Library.Concurrent.Setup.pre,
+     ``Library.Concurrent.Setup.cleanup,``Library.Queue.CertifiedSpec,
+     ``Indexed.Method.segment,``Indexed.agreement,
+     ``Step] isolated
+  audit "FIFO linkage and histories" [
+     ``Library.Concurrent.FIFO.linearizable,``Library.Concurrent.FIFO.safety,
+     ``Library.Concurrent.FIFO.finished,``Library.Concurrent.FIFO.only]
+    (bounded ++ executions)
+    [
+     ``Library.Concurrent.FIFO.verified,``Library.Concurrent.FIFO.verify,
+     ``Library.Concurrent.FIFO.entry,``Library.Concurrent.FIFO.link,
+     ``Library.Concurrent.FIFO.Entry.afterJoins,``Library.Concurrent.FIFO.Entry.extracts,
+     ``Library.Concurrent.FIFO.recover,``Library.Concurrent.FIFO.refinement,
+     ``Library.Concurrent.FIFO.linearizes,``Library.Concurrent.FIFO.conservation,
+     ``Library.Concurrent.FIFO.completed,``Library.Concurrent.FIFO.joined,
+     ``Library.Concurrent.FIFO.scripts,``Library.Concurrent.History.Schedule.linearizes,
+     ``Library.Concurrent.History.Schedule.conservation,``Library.Concurrent.History.Placed.explains,
+     ``Library.Concurrent.Verified.adequacy,``Library.Queue.certified,
+     ``Header.Linked,``Step] isolated
+  audit "FIFO release and live teardown" [
+     ``Library.Concurrent.FIFO.clean]
+    (bounded)
+    [
+     ``Library.Concurrent.FIFO.teardown,``Library.Concurrent.FIFO.release,
+     ``Library.Concurrent.Verified.recover,``Library.Concurrent.Snapshot.step,
+     ``Library.Concurrent.Returned.onward,``Library.Concurrent.Setup.cleanup,
+     ``Segment.factor,``Step] isolated
+  audit "Machine schedules and exact concurrent outcomes" [
+     ``Library.Concurrent.Cell.exactResult,``Library.Concurrent.FIFO.exactResult,
+     ``Library.Concurrent.FIFO.reject_deterministic,``Library.Concurrent.FIFO.Witness.reject_changed]
+    ([``explore])
+    [
+     ``Library.Concurrent.Cell.only,``Library.Concurrent.Cell.Witness.reaches,
+     ``Library.Concurrent.FIFO.only,``Library.Concurrent.FIFO.Witness.one,
+     ``Library.Concurrent.FIFO.Witness.zero,``Library.Concurrent.Scheduler.run,
+     ``Library.Concurrent.Scheduler.play,``Step]
+  audit "Per-operation ring overloads" [
+     ``Library.Ring.Client.Mixed.sequence]
+    (bounded ++ executions ++ [
+     ``Library.Ring.implementation,``Library.Ring.weighted,
+     ``Library.Ring.window])
+    [
+     ``Library.Ring.Client.Mixed.invoke,``Library.Ring.Client.Mixed.Command.Allowed.scopes,
+     ``Step] isolated
   -- A witness reconstructed without the known search functions must not
   -- be used to prove verification either. Check each close separately.
   for proof in [``reference_verified,``bumpMany_verified,``bumpManyPrefix_verified,

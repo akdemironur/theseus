@@ -66,6 +66,11 @@ example (p : Program) (source : LoopSyntax p "bump_many" "bump")
 #check Indexed.Invocation.template2
 #check Iter.borrow.slots
 #check Indexed.Range.distance
+#check Indexed.Certified.segment
+#check Indexed.Certified.rule
+#check Indexed.Method.segment
+#check Indexed.Method.rule
+#check Source.Body.invoke
 #check Arguments.member
 #check Arguments.ctor3_last
 #check Indexed.finish_assign

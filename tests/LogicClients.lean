@@ -1,3 +1,11 @@
+import Theseus.Library.Concurrent.FifoClient
+import Theseus.Library.Concurrent.CellClient
+import Theseus.Library.Mini.Client
+import Theseus.Library.Mini.HistoryClient
+import Theseus.Library.Mini.HistoryExchange
+import Theseus.Library.Mini.FailureObserved
+import Theseus.Library.Tutorial.Client
+import Theseus.Library.Ring.MixedSources
 import Theseus.Library.Ring.MixedHistory
 import Theseus.Library.Mini.ClientStart
 import Theseus.Library.Mini.ClientTests
@@ -50,7 +58,15 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.Push.implementation, `Theseus.Library.Mini.Reserve.implementation,
+  for name in [`Theseus.Library.Concurrent.Cell.verified, `Theseus.Library.Concurrent.Cell.implementation,
+               `Theseus.Library.Concurrent.Cell.program, `Theseus.Library.Concurrent.program,
+               `Theseus.Library.Concurrent.FIFO.verified, `Theseus.Library.Concurrent.FIFO.Witness.one,
+               `Theseus.Library.Concurrent.Scheduler.run, `Theseus.Library.Queue.certified,
+               `Theseus.Library.Mini.implementation, `Theseus.Library.Mini.History.implementation,
+               `Theseus.Library.Mini.historyProgram, `Theseus.Library.Mini.History.witness,
+               `Theseus.Library.Tutorial.library, `Theseus.Library.Tutorial.implementation,
+               `Theseus.Library.Tutorial.program, `Theseus.Library.Tutorial.more,
+               `Theseus.Library.Mini.Push.implementation, `Theseus.Library.Mini.Reserve.implementation,
                `Theseus.Library.Mini.Relocate.implementation, `Theseus.Library.Mini.clientEntry,
                `Theseus.Library.Ring.verifiedWeighted, `Theseus.Library.Ring.weighted_iff,
                `Theseus.Library.Mini.Grow.implementation, `Theseus.Library.Mini.Tracked.Transfer.assignment,

@@ -7063,7 +7063,7 @@ Theseus.Library.Mini.Source.grow_def {p : Program} (link : Header.Linked Library
 Theseus.Library.Mini.Copy.Passed.snoc {n : Nat} {b c : Library.Mini.Budget} (h : Library.Mini.Copy.Passed b n c)
   (a : c.allocations ≠ 0) (x : c.copies ≠ 0) : Library.Mini.Copy.Passed b (n + 1) (Library.Mini.Append.nextBudget c)
 
-Theseus.Library.Mini.Copy.Passed.balance {n : Nat} {b c : Library.Mini.Budget} (h : Library.Mini.Copy.Passed b n c) :
+Theseus.Library.Mini.Copy.Passed.balance {b c : Library.Mini.Budget} {n : Nat} (h : Library.Mini.Copy.Passed b n c) :
   Library.Mini.Copy.Debited b.allocations n c.allocations ∧
     Library.Mini.Copy.Debited b.copies n c.copies ∧ c.destroyed = b.destroyed
 
@@ -12230,6 +12230,2664 @@ Theseus.Logic.Arguments.member {p : Program} {m : Memory} {i : Info} {k : Code} 
   {self arg : Expr} (method : isMethod p fn = true) :
   Logic.To p (State.live (Instr.eval (Expr.call i fn [self, arg]) :: k) vs m)
     (State.live (Instr.eval self :: Instr.eval arg :: Instr.invoke i fn [0, 1] :: k) vs m)
+```
+
+## Concurrent adequacy and the protected integer
+
+```lean
+Theseus.Library.Concurrent.Verified.setup {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName} {m : Memory}
+  {Q : Library.Concurrent.Log O A → Int → Prop} {n : Nat} {u : State} (good : Library.Concurrent.Verified p c d r Q)
+  (path : Logic.To p u (State.live [] [] m)) (room : d.room (Library.Concurrent.remaining c.workers) m) :
+  r.both γ d.start c.workers m ⊢ Library.Concurrent.layer p c d Q n (Library.Concurrent.Machine.setup u)
+
+Theseus.Library.Concurrent.Verified.wp {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X}
+  {Q : Library.Concurrent.Log O A → Int → Prop} (good : Library.Concurrent.Verified p c d r Q) (γ : Iris.GName) :
+  Logic.initialWorld γ (initial p) ⊢ Library.Concurrent.cwp p c d Q (Library.Concurrent.Machine.boot (initial p))
+
+Theseus.Library.Concurrent.cwp_sound {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {Q : Library.Concurrent.Log O A → Int → Prop}
+  {b : Library.Concurrent.Machine O A}
+  (proof :
+    ∀ (γ : Iris.GName),
+      Logic.initialWorld γ (initial p) ⊢ Library.Concurrent.cwp p c d Q (Library.Concurrent.Machine.boot (initial p)))
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) b) :
+  Library.Concurrent.Safe p c d Q b
+
+Theseus.Library.Concurrent.Verified.adequacy {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X}
+  {Q : Library.Concurrent.Log O A → Int → Prop} {b : Library.Concurrent.Machine O A}
+  (good : Library.Concurrent.Verified p c d r Q)
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) b) :
+  Library.Concurrent.Safe p c d Q b ∧ ¬Library.Concurrent.Race.DataRace b.events
+
+Theseus.Library.Concurrent.Verified.outcome {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {z : Int}
+  {Q : Library.Concurrent.Log O A → Int → Prop} {h : Library.Concurrent.Log O A}
+  {es : List Library.Concurrent.Race.Event} (good : Library.Concurrent.Verified p c d r Q)
+  (path :
+    Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es (State.final (Outcome.normal z)))) :
+  Q h z
+
+Theseus.Library.Concurrent.Verified.joined {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X}
+  {Q : Library.Concurrent.Log O A → Int → Prop} {u : State} {h : Library.Concurrent.Log O A}
+  {es : List Library.Concurrent.Race.Event} (good : Library.Concurrent.Verified p c d r Q)
+  (path :
+    Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  Library.Concurrent.Complete c d h
+
+Theseus.Library.Concurrent.Verified.prefix {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {s : Library.Concurrent.Pool O A}
+  {Q : Library.Concurrent.Log O A → Int → Prop} (good : Library.Concurrent.Verified p c d r Q)
+  (path :
+    Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) (Library.Concurrent.Machine.running s)) :
+  (∃ x, Library.Concurrent.Trace c d s.workers s.log x ∧ Library.Concurrent.Joined s) ∧
+    Library.Concurrent.Enabled p c s ∧ ∃ k vs m, s.current = State.live k vs m
+
+Theseus.Library.Concurrent.terminal_excluded {p : Program} {k : Code} {vs : Stack} {m : Memory} {o : Outcome} :
+  ¬Logic.To p (State.final o) (State.live k vs m)
+
+Theseus.Library.Concurrent.finish_excluded {p : Program} {k : Code} {vs us : Stack} {m : Memory} :
+  ¬Logic.To p (finish vs) (State.live k us m)
+
+Theseus.Library.Concurrent.boundary {p : Program} {k : Code} {vs us : Stack} {m out : Memory}
+  (path : Logic.To p (State.live [] vs m) (State.live k us out)) : k = [] ∧ vs = us ∧ m = out
+
+Theseus.Library.Concurrent.onward {p : Program} {b : State} {ks : Code} {vs us : Stack} {m out : Memory} {i : Instr}
+  (path : Logic.To p (State.live (i :: ks) vs m) (State.live [] us out))
+  (step : Step p Policy.all (State.live (i :: ks) vs m) b) : Logic.To p b (State.live [] us out)
+
+Theseus.Library.Concurrent.live_segment {p : Program} {us : Stack} {out : Memory} {s : State}
+  (path : Logic.To p s (State.live [] us out)) : s = State.live [] us out ∨ ∃ i k vs m, s = State.live (i :: k) vs m
+
+Theseus.Library.Concurrent.Cell.bumpBody {p : Program} {x : Int} (ok : Logic.Fits x) :
+  Logic.Source.Body p "d0" x Library.Concurrent.Cell.body (Library.Concurrent.Cell.next x)
+    (Library.Concurrent.Cell.next x)
+
+Theseus.Library.Concurrent.Cell.implementation {p : Program} (link : Header.Linked Library.Concurrent.Cell.library p) :
+  Library.Concurrent.Cell.Spec p
+
+Theseus.Library.Concurrent.Cell.verify {p : Program} {loc : Library.Concurrent.Guard.Loc} {n : Int}
+  (entry : Library.Concurrent.Cell.Entry p loc n) (ok : Logic.Fits n) (spec : Library.Concurrent.Cell.Spec p) :
+  Library.Concurrent.Verified p (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n)
+    Library.Concurrent.Cell.resources (Library.Concurrent.Cell.post n)
+
+Theseus.Library.Concurrent.Cell.entry :
+  Library.Concurrent.Cell.Entry Library.Concurrent.Cell.program Library.Concurrent.Cell.position 0
+
+Theseus.Library.Concurrent.Cell.changed_initial (n : Int) (ne : n ≠ 0) :
+  ¬Library.Concurrent.Cell.Entry Library.Concurrent.Cell.program Library.Concurrent.Cell.position n
+
+Theseus.Library.Concurrent.Cell.linked : Header.Linked Library.Concurrent.Cell.library Library.Concurrent.Cell.program
+
+Theseus.Library.Concurrent.Cell.verified :
+  Library.Concurrent.Verified Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+    (Library.Concurrent.Cell.model 0) Library.Concurrent.Cell.resources (Library.Concurrent.Cell.post 0)
+
+Theseus.Library.Concurrent.Cell.saturated (x : Int) (near : 2147483646 ≤ x) (ok : Logic.Fits x) :
+  Library.Concurrent.Cell.next (Library.Concurrent.Cell.next x) = 2147483647
+
+Theseus.Library.Concurrent.Cell.reject_overflow : ¬Library.Concurrent.Cell.post 2147483646 [] (2147483646 + 2)
+
+Theseus.Library.Concurrent.Cell.exclusive {γ : Iris.GName} {x y : Int} {m u : Memory} :
+  Library.Concurrent.Cell.resources.shared γ x m ∗ Library.Concurrent.Cell.resources.shared γ y u ⊢ False
+
+Theseus.Library.Concurrent.Cell.fits_next {x : Int} (ok : Logic.Fits x) : Logic.Fits (Library.Concurrent.Cell.next x)
+
+Theseus.Library.Concurrent.Cell.live (x : Int) :
+  Logic.HasInt (Library.Concurrent.Cell.state x) Library.Concurrent.Cell.site.addr
+    (Library.Concurrent.Cell.site.liveInt x) x
+
+Theseus.Library.Concurrent.Cell.slot (x : Int) :
+  Logic.Indexed.Slot (Library.Concurrent.Cell.state x) Library.Concurrent.Cell.site.addr
+    (Library.Concurrent.Cell.site.liveInt x) 0 Ty.int Phase.live (Value.num x)
+
+Theseus.Library.Concurrent.Cell.set (x y : Int) :
+  Logic.putInt (Library.Concurrent.Cell.state x) Library.Concurrent.Cell.site.addr
+      (Library.Concurrent.Cell.site.liveInt x) y =
+    Library.Concurrent.Cell.state y
+
+Theseus.Library.Concurrent.Cell.launch (p : Program) (loc : Library.Concurrent.Guard.Loc) (t : Bool) (x : Int)
+  (k : Code) (vs : Stack) :
+  ∃ e i,
+    (Library.Concurrent.Cell.sync loc)[t.toNat]? = some (Stmt.eval e) ∧
+      Logic.To p (State.live (Instr.eval e :: k) vs (Library.Concurrent.Cell.state x))
+        (State.live (Instr.invoke i (if t = true then "_Z12start_secondRi" else "_Z11start_firstRi") [0] :: k)
+          (Value.loc Library.Concurrent.Cell.site.addr :: vs) (Library.Concurrent.Cell.state x))
+
+Theseus.Library.Concurrent.Cell.enter_ok (loc : Library.Concurrent.Guard.Loc) (x : Int) :
+  Library.Concurrent.Cell.enter loc (Library.Concurrent.Cell.state x) =
+    State.live [Instr.eval (Library.Concurrent.Cell.workerCall loc), Instr.leave, Instr.leave] []
+      (Library.Concurrent.Cell.frame (Library.Concurrent.Cell.state x))
+
+Theseus.Library.Concurrent.Cell.call {p : Program} {x : Int} {loc : Library.Concurrent.Guard.Loc} {n : Int}
+  (spec : Library.Concurrent.Cell.Spec p) (ok : Logic.Fits x) (t : Bool) (op : Unit) :
+  Logic.To p ((Library.Concurrent.Cell.source loc n).enter t op (Library.Concurrent.Cell.state x))
+    (State.live [] [Value.num (Library.Concurrent.Cell.next x)]
+      (Library.Concurrent.Cell.state (Library.Concurrent.Cell.next x)))
+
+Theseus.Library.Concurrent.Cell.method {p : Program} {loc : Library.Concurrent.Guard.Loc} {n : Int}
+  (spec : Library.Concurrent.Cell.Spec p) :
+  Library.Concurrent.Implements p (Library.Concurrent.Cell.source loc n).toInterface (Library.Concurrent.Cell.model n)
+    Library.Concurrent.Cell.resources
+
+Theseus.Library.Concurrent.Cell.exactResult (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+        (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal 2
+
+Theseus.Library.Concurrent.Cell.reject_lost (r : Library.Concurrent.Resources Int) :
+  ¬Library.Concurrent.Verified Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Cell.model 0) r fun x z => z = 1
+
+Theseus.Library.Concurrent.Cell.count {loc : Library.Concurrent.Guard.Loc} {n x : Int}
+  {ws : Library.Concurrent.Workers Unit Int} {h : Library.Concurrent.Log Unit Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n) ws h x) :
+  Library.Concurrent.Cell.advance (Library.Concurrent.remaining ws) x =
+    Library.Concurrent.Cell.next (Library.Concurrent.Cell.next n)
+
+Theseus.Library.Concurrent.Cell.finished {O A : Type} {w : Library.Concurrent.Workers O A}
+  (complete : ∀ (t : Bool), (w t).complete) : Library.Concurrent.remaining w = 0
+
+Theseus.Library.Concurrent.Cell.joined {loc : Library.Concurrent.Guard.Loc} {n x : Int}
+  {ws : Library.Concurrent.Workers Unit Int} {h : Library.Concurrent.Log Unit Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n) ws h x)
+  (complete : ∀ (t : Bool), (ws t).complete) : x = Library.Concurrent.Cell.next (Library.Concurrent.Cell.next n)
+
+Theseus.Library.Concurrent.Cell.init {p : Program} {loc : Library.Concurrent.Guard.Loc} {n : Int} {γ : Iris.GName}
+  (ok : Logic.Fits n) :
+  Logic.world γ { } ⊢
+    |==>
+      ∃ m,
+        ⌜Logic.To p (Library.Concurrent.Cell.source loc n).setup (State.live [] [] m) ∧
+              (Library.Concurrent.Cell.model n).room
+                (Library.Concurrent.remaining (Library.Concurrent.Cell.source loc n).workers) m⌝ ∗
+          Library.Concurrent.Cell.resources.both γ (Library.Concurrent.Cell.model n).start
+            (Library.Concurrent.Cell.source loc n).workers m
+
+Theseus.Library.Concurrent.Cell.footprint (x : Int) :
+  Library.Reverse.Client.Footprint (Library.Concurrent.Cell.state x) [Library.Concurrent.Cell.site.addr.block]
+
+Theseus.Library.Concurrent.Cell.finish {p : Program} {loc : Library.Concurrent.Guard.Loc} {n x : Int} :
+  Logic.To p ((Library.Concurrent.Cell.source loc n).finish (Library.Concurrent.Cell.state x))
+    (State.live Library.Concurrent.Cell.last [Value.num x] (Library.Concurrent.Cell.state x).leave)
+
+Theseus.Library.Concurrent.Cell.cleanup {p : Program} {loc : Library.Concurrent.Guard.Loc} {n x : Int} {m : Memory}
+  {γ : Iris.GName} {ws : Library.Concurrent.Workers Unit Int} :
+  Library.Concurrent.Cell.resources.both γ x ws m ⊢
+    |==>
+      (⌜Logic.To p ((Library.Concurrent.Cell.source loc n).finish m)
+              (State.live Library.Concurrent.Cell.last [Value.num x] m.leave) ∧
+            Library.Reverse.Client.Empty m.leave ∧ m.leave.scopes = [{ }]⌝ ∗
+        Logic.Indexed.heap γ m.leave)
+
+Theseus.Library.Concurrent.Cell.returnRule {p : Program} {loc : Library.Concurrent.Guard.Loc} {n x : Int} {m : Memory}
+  {γ : Iris.GName} {ws : Library.Concurrent.Workers Unit Int} {h : Library.Concurrent.Log Unit Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n) ws h x)
+  (complete : ∀ (t : Bool), (ws t).complete) :
+  Library.Concurrent.Cell.resources.both γ x ws m ⊢
+    Logic.wp p ((Library.Concurrent.Cell.source loc n).finish m) []
+      (Logic.results (Library.Concurrent.Cell.post n h) fun x => False)
+
+Theseus.Library.Concurrent.Cell.commits {n x : Int} {loc : Library.Concurrent.Guard.Loc}
+  {ws : Library.Concurrent.Workers Unit Int} {h : Library.Concurrent.Log Unit Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n) ws h x) :
+  List.filterMap Library.Concurrent.Cell.commit h ++
+      Library.Concurrent.Cell.future (Library.Concurrent.remaining ws) x =
+    [Library.Concurrent.Cell.next n, Library.Concurrent.Cell.next (Library.Concurrent.Cell.next n)]
+
+Theseus.Library.Concurrent.Cell.safety {m : Library.Concurrent.Machine Unit Int}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program)) m) :
+  Library.Concurrent.Safe Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Cell.model 0) (Library.Concurrent.Cell.post 0) m ∧
+    ¬Library.Concurrent.Race.DataRace m.events
+
+Theseus.Library.Concurrent.Cell.progress {s : Library.Concurrent.Pool Unit Int}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.running s)) :
+  Library.Concurrent.Enabled Library.Concurrent.Cell.program Library.Concurrent.Cell.config s ∧
+    List.filterMap Library.Concurrent.Cell.commit s.log <+: [1, 2]
+
+Theseus.Library.Concurrent.Cell.afterJoins {h : Library.Concurrent.Log Unit Int}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish h es u)) :
+  List.filterMap Library.Concurrent.Cell.commit h = [1, 2]
+
+Theseus.Library.Concurrent.Cell.only {h : Library.Concurrent.Log Unit Int} {es : List Library.Concurrent.Race.Event}
+  {o : Outcome}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  o = Outcome.normal 2
+
+Theseus.Library.Concurrent.Cell.Witness.reaches (first : Bool) :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish (Library.Concurrent.Cell.Witness.expected first) es
+        (State.final (Outcome.normal 2)))
+
+Theseus.Library.Concurrent.Cell.Witness.different :
+  Library.Concurrent.Cell.Witness.expected false ≠ Library.Concurrent.Cell.Witness.expected true
+
+Theseus.Library.Concurrent.Cell.Witness.starts :
+  Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+    (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+    (Library.Concurrent.Machine.running Library.Concurrent.Cell.Witness.started)
+
+Theseus.Library.Concurrent.Cell.Witness.blocked (t : Bool) :
+  Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.running (Library.Concurrent.Cell.Witness.holding t)) ∧
+    (Library.Concurrent.Cell.Witness.holding t).blocked !t ∧
+      ∃ b,
+        Step Library.Concurrent.Cell.program Policy.all (Library.Concurrent.Cell.Witness.holding t).current b ∧
+          Library.Concurrent.Tick Library.Concurrent.Cell.program Library.Concurrent.Cell.config.toInterface
+            (Library.Concurrent.Cell.Witness.holding t) ((Library.Concurrent.Cell.Witness.holding t).access t b)
+```
+
+## Protected resources and operation refinement
+
+```lean
+Theseus.Library.Concurrent.heap_exclusive {γ : Iris.GName} {m out : Memory} :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.heap γ out ⊢ False
+
+Theseus.Library.Concurrent.Mutex.authority {O A X : Type} {p : Program} {d : Library.Concurrent.Model O A X}
+  {r : Library.Concurrent.Resources X} {γ : Iris.GName} {s : Library.Concurrent.Pool O A} {x : X}
+  {f : Library.Concurrent.Interface O A} : Library.Concurrent.Mutex p f d r γ x s ⊢ ∃ m, Logic.Indexed.heap γ m
+
+Theseus.Library.Concurrent.Mutex.exclusive {O A X : Type} {p : Program} {d : Library.Concurrent.Model O A X}
+  {r : Library.Concurrent.Resources X} {γ : Iris.GName} {s u : Library.Concurrent.Pool O A} {x : X}
+  {f : Library.Concurrent.Interface O A} {y : X} :
+  Library.Concurrent.Mutex p f d r γ x s ∗ Library.Concurrent.Mutex p f d r γ y u ⊢ False
+
+Theseus.Library.Concurrent.Invariant.exclusive {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s u : Library.Concurrent.Pool O A} :
+  Library.Concurrent.Invariant p c d r γ s ∗ Library.Concurrent.Invariant p c d r γ u ⊢ False
+```
+
+## Scripts, operations and FIFO clients
+
+```lean
+Theseus.Library.Concurrent.FIFO.lookup_command {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {op : Library.Concurrent.FIFO.Op} {t : Bool} {row j : Nat} (found : (ops t)[j]? = some op)
+  (cfg : Library.Concurrent.Setup.Config) :
+  (Library.Concurrent.FIFO.statements cfg t row (ops t))[j]? = some (Library.Concurrent.FIFO.command cfg t (row + j) op)
+
+Theseus.Library.Concurrent.FIFO.Entry.command_at {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {op : Library.Concurrent.FIFO.Op} {t : Bool} {j : Nat}
+  (entry : Library.Concurrent.FIFO.Entry p cfg ops) (found : (ops t)[j]? = some op) :
+  ∃ f ss,
+    List.find? (fun x => x.name == Library.Concurrent.FIFO.workerName t) p.funcs = some f ∧
+      f.body = Stmt.block ss ∧
+        ss[j]? = some (Library.Concurrent.FIFO.command cfg t (Library.Concurrent.FIFO.workerRow ops t + j) op)
+
+Theseus.Library.Concurrent.FIFO.gather2 {p : Program} {m : Memory} {a b : Expr} {x y : Value} {i : Info} {name : String}
+  (first : Logic.Eval p a m x m) (second : Logic.Eval p b m y m) :
+  Library.Concurrent.FIFO.Gathers p m (Expr.call i name [a, b]) i name [x, y]
+
+Theseus.Library.Concurrent.FIFO.launch {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} (ctx : Library.Concurrent.Setup.Ctx cfg V m) (t : Bool) :
+  ∃ e i,
+    Library.Concurrent.FIFO.startStmt cfg t = Stmt.eval e ∧
+      Library.Concurrent.FIFO.Gathers p m e i (Library.Concurrent.FIFO.startName t)
+        [Value.loc cfg.site.loc, Value.loc (cfg.out t)]
+
+Theseus.Library.Concurrent.FIFO.worker_arguments {p : Program} {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  {op : Library.Concurrent.FIFO.Op} {t : Bool} {row : Nat}
+  (queue : m.lookup (Library.Concurrent.FIFO.workerFormals t).queue = Except.ok (Value.loc cfg.site.loc))
+  (output : m.lookup (Library.Concurrent.FIFO.workerFormals t).arg = Except.ok (Value.loc (cfg.out t)))
+  (fit : Library.Concurrent.FIFO.valid op) :
+  ∃ e i,
+    Library.Concurrent.FIFO.command cfg t row op = Stmt.eval e ∧
+      Library.Concurrent.FIFO.Gathers p m e i (Library.Concurrent.FIFO.wrapperName op.byRef)
+        [Value.loc cfg.site.loc, Library.Concurrent.FIFO.value cfg t op]
+
+Theseus.Library.Concurrent.FIFO.wrapper_arguments {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {V : Library.Queue.View} {m : Memory} {op : Library.Concurrent.FIFO.Op} {t : Bool} (live : V.live cfg.site cfg.n m)
+  (queue : m.lookup (Library.Concurrent.FIFO.wrapperFormals op.byRef).queue = Except.ok (Value.loc cfg.site.loc))
+  (formal : Library.Concurrent.FIFO.Formal cfg t m op) :
+  Library.Concurrent.FIFO.Gathers p m (Library.Concurrent.FIFO.guardedCall cfg op.byRef)
+    (Library.Concurrent.FIFO.info cfg op) (Library.Concurrent.FIFO.methodName op.byRef)
+    [Value.ptr cfg.site.loc, Library.Concurrent.FIFO.value cfg t op]
+
+Theseus.Library.Concurrent.FIFO.enter_order {p : Program} {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  {op : Library.Concurrent.FIFO.Op} {t : Bool} {order : List Nat} {stack : Stack}
+  (gathered : gather order stack = ([Value.ptr cfg.site.loc, Library.Concurrent.FIFO.value cfg t op], [])) :
+  invoke p (Library.Concurrent.FIFO.info cfg op) (Library.Concurrent.FIFO.methodName op.byRef) order [] stack m =
+    invoke p (Library.Concurrent.FIFO.info cfg op) (Library.Concurrent.FIFO.methodName op.byRef) [0, 1] []
+      [Library.Concurrent.FIFO.value cfg t op, Value.ptr cfg.site.loc] m
+
+Theseus.Library.Concurrent.FIFO.enter_eq {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  {op : Library.Concurrent.FIFO.Op} {t : Bool} :
+  Library.Concurrent.FIFO.enter cfg t op m =
+    State.live [Instr.invoke (Library.Concurrent.FIFO.info cfg op) (Library.Concurrent.FIFO.methodName op.byRef) [0, 1]]
+      [Library.Concurrent.FIFO.value cfg t op, Value.ptr cfg.site.loc] m
+
+Theseus.Library.Concurrent.FIFO.guard_cleanup {m : Memory} {j : Nat} {s : Scope} {rest : List Scope} {block : Block}
+  (scope : m.scopes = Memory.schedule s { block := j } Library.Concurrent.Guard.dtorName :: rest) (alone : s.exits = [])
+  (present : m.blocks[j]? = some (some block)) (active : block.phase = Phase.live) :
+  m.actions = [(Library.Concurrent.Guard.dtorName, Value.loc { block := j })]
+
+Theseus.Library.Concurrent.FIFO.release {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {V : Library.Queue.View}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {u : State} (spec : Library.Queue.CertifiedSpec p V)
+  (good :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n)
+      (Library.Concurrent.FIFO.resources cfg V) (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  Library.Concurrent.FIFO.Released p cfg ops h es u
+
+Theseus.Library.Concurrent.FIFO.teardown {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {V : Library.Queue.View}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {o : Outcome} (spec : Library.Queue.CertifiedSpec p V)
+  (good :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n)
+      (Library.Concurrent.FIFO.resources cfg V) (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  ∃ m z,
+    Library.Concurrent.Setup.Clean m ∧
+      Library.Concurrent.FIFO.Result cfg.n h z ∧
+        o = Outcome.normal z ∧
+          Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops)
+              (Library.Concurrent.Machine.boot (initial p))
+              (Library.Concurrent.Machine.finish h es (State.live Library.Concurrent.Setup.last [Value.num z] m)) ∧
+            Reaches p Policy.all (State.live Library.Concurrent.Setup.last [Value.num z] m) (State.final o)
+
+Theseus.Library.Concurrent.FIFO.verify {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {V : Library.Queue.View}
+  (entry : Library.Concurrent.FIFO.Entry p cfg ops) (ok : Library.Concurrent.Setup.Valid cfg)
+  (eligible : ∀ (t : Bool) (op : Library.Concurrent.FIFO.Op), op ∈ ops t → Library.Concurrent.FIFO.valid op)
+  (room : cfg.cost + 2 * Library.Concurrent.remaining (Library.Concurrent.FIFO.source cfg ops).workers + 1 ≤ 2 ^ 31)
+  (spec : Library.Queue.CertifiedSpec p V) :
+  Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n)
+    (Library.Concurrent.FIFO.resources cfg V) (Library.Concurrent.FIFO.Result cfg.n)
+
+Theseus.Library.Concurrent.FIFO.config_valid {path : String} {n : Nat} {ops : Bool → List Library.Concurrent.FIFO.Op}
+  (pos : 0 < n) (limit : n ≤ 2 ^ 30) : Library.Concurrent.Setup.Valid (Library.Concurrent.FIFO.config path n ops)
+
+Theseus.Library.Concurrent.FIFO.recover (cfg : Library.Concurrent.Setup.Config) (t : Bool) (row : Nat)
+  (xs : List Library.Concurrent.FIFO.Op) :
+  List.mapM Library.Concurrent.FIFO.decode (Library.Concurrent.FIFO.statements cfg t row xs) = some xs
+
+Theseus.Library.Concurrent.FIFO.Entry.extracts {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} (entry : Library.Concurrent.FIFO.Entry p cfg ops) (t : Bool) :
+  Library.Concurrent.FIFO.extract p t = some (ops t)
+
+Theseus.Library.Concurrent.FIFO.Entry.unique_scripts {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {cfg' : Library.Concurrent.Setup.Config}
+  {ops' : Bool → List Library.Concurrent.FIFO.Op} (entry : Library.Concurrent.FIFO.Entry p cfg ops)
+  (other : Library.Concurrent.FIFO.Entry p cfg' ops') : ops = ops'
+
+Theseus.Library.Concurrent.FIFO.Entry.afterJoins {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {r : Library.Concurrent.Resources (List Int)}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {u : State} (entry : Library.Concurrent.FIFO.Entry p cfg ops)
+  (proof :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) r
+      (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u))
+  (t : Bool) : Library.Concurrent.FIFO.extract p t = some (List.filterMap (Library.Concurrent.FIFO.callFor t) h)
+
+Theseus.Library.Concurrent.FIFO.preserves {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  Library.Concurrent.FIFO.Prefix cfg.n ws (Library.Concurrent.FIFO.project h) xs
+
+Theseus.Library.Concurrent.FIFO.history {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  Library.Concurrent.History.Schedule cfg.n (Library.Concurrent.FIFO.project h) [] xs ∧
+    Library.Concurrent.History.Protocol (Library.Concurrent.FIFO.project h)
+
+Theseus.Library.Concurrent.FIFO.result {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  Library.Concurrent.FIFO.Result cfg.n h ↑xs.length
+
+Theseus.Library.Concurrent.FIFO.linearizes {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  Library.Concurrent.History.Linearizes cfg.n (Library.Concurrent.FIFO.project h) [] xs
+
+Theseus.Library.Concurrent.FIFO.capacity {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  xs.length ≤ cfg.n
+
+Theseus.Library.Concurrent.FIFO.conservation {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr :
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs) :
+  ∃ l d q,
+    Library.Concurrent.History.Legal cfg.n [] l xs ∧
+      Library.Concurrent.History.Explains (Library.Concurrent.FIFO.project h) l ∧
+        Library.Concurrent.History.Placed (Library.Concurrent.FIFO.project h) l ∧
+          Library.Concurrent.History.Conserved cfg.n l xs d q
+
+Theseus.Library.Concurrent.FIFO.joined {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs)
+  (complete : ∀ (t : Bool), (ws t).complete) {i : Library.Concurrent.History.Id} {op : Library.Concurrent.History.Op}
+  (mem : Library.Concurrent.History.Event.call i op ∈ Library.Concurrent.FIFO.project h) :
+  ∃ a, Library.Concurrent.History.Event.ret i a ∈ Library.Concurrent.FIFO.project h
+
+Theseus.Library.Concurrent.FIFO.calls {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs)
+  (t : Bool) : List.filterMap (Library.Concurrent.FIFO.callFor t) h ++ (ws t).todo = ops t
+
+Theseus.Library.Concurrent.FIFO.scripts {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int}
+  (tr : Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs)
+  (complete : ∀ (t : Bool), (ws t).complete) (t : Bool) : List.filterMap (Library.Concurrent.FIFO.callFor t) h = ops t
+
+Theseus.Library.Concurrent.FIFO.Result.bounds
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {n : Nat} {z : Int}
+  (ok : Library.Concurrent.FIFO.Result n h z) : 0 ≤ z ∧ z ≤ ↑n
+
+Theseus.Library.Concurrent.FIFO.Result.explained
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {n : Nat} {z : Int}
+  (ok : Library.Concurrent.FIFO.Result n h z) :
+  ∃ xs l d q,
+    z = ↑xs.length ∧
+      Library.Concurrent.History.Legal n [] l xs ∧
+        Library.Concurrent.History.Explains (Library.Concurrent.FIFO.project h) l ∧
+          Library.Concurrent.History.Conserved n l xs d q
+
+Theseus.Library.Concurrent.FIFO.parallel_config :
+  Library.Concurrent.FIFO.config "examples/library/parallel.cpp" 1 Library.Concurrent.FIFO.parallelOps =
+    Library.Concurrent.Setup.parallel
+
+Theseus.Library.Concurrent.FIFO.entry :
+  Library.Concurrent.FIFO.Entry Library.Concurrent.program Library.Concurrent.Setup.parallel
+    Library.Concurrent.FIFO.parallelOps
+
+Theseus.Library.Concurrent.FIFO.link : Header.Linked Library.Queue.library Library.Concurrent.program
+
+Theseus.Library.Concurrent.FIFO.changed_literal (x : Int) (ne : x ≠ 10) :
+  ¬Library.Concurrent.FIFO.Entry Library.Concurrent.program Library.Concurrent.Setup.parallel fun t =>
+      if t = true then Library.Concurrent.FIFO.parallelOps true
+      else [Library.Concurrent.FIFO.Op.push x, Library.Concurrent.FIFO.Op.pop]
+
+Theseus.Library.Concurrent.FIFO.changed_output :
+  ¬Library.Concurrent.FIFO.Entry Library.Concurrent.program
+      (have __src := Library.Concurrent.Setup.parallel;
+      { d := __src.d, other := "d19", dataRow := __src.dataRow, outRow := __src.outRow, queueRow := __src.queueRow,
+        otherRow := __src.otherRow, row := __src.row, n := __src.n })
+      Library.Concurrent.FIFO.parallelOps
+
+Theseus.Library.Concurrent.FIFO.push_step {cfg : Library.Concurrent.Setup.Config} {t : Bool} (xs : List Int)
+  (old x : Int) :
+  (Library.Concurrent.FIFO.model cfg.n).apply t (Library.Concurrent.FIFO.Op.push x) old xs =
+    ((Library.Fifo.Answer.pushed (decide (xs.length < cfg.n)), old), Library.Queue.pushes cfg.n xs x)
+
+Theseus.Library.Concurrent.FIFO.pop_step {cfg : Library.Concurrent.Setup.Config} {t : Bool} (xs : List Int)
+  (old : Int) :
+  (Library.Concurrent.FIFO.model cfg.n).apply t Library.Concurrent.FIFO.Op.pop old xs =
+    ((Library.Fifo.Answer.popped (!xs.isEmpty) (Library.Queue.popped xs old), Library.Queue.popped xs old), xs.tail)
+
+Theseus.Library.Concurrent.FIFO.push_observe {cfg : Library.Concurrent.Setup.Config} {t : Bool} {m : Memory} {z : Int}
+  (read : m.load (Value.loc (cfg.out t)) = Except.ok (Value.num z)) (x : Int) (b : Bool) :
+  Library.Concurrent.FIFO.observe cfg t (Library.Concurrent.FIFO.Op.push x) (boolean b) m =
+    some (Library.Fifo.Answer.pushed b, z)
+
+Theseus.Library.Concurrent.FIFO.pop_observe {cfg : Library.Concurrent.Setup.Config} {t : Bool} {m : Memory} {z : Int}
+  (read : m.load (Value.loc (cfg.out t)) = Except.ok (Value.num z)) (b : Bool) :
+  Library.Concurrent.FIFO.observe cfg t Library.Concurrent.FIFO.Op.pop (boolean b) m =
+    some (Library.Fifo.Answer.popped b z, z)
+
+Theseus.Library.Concurrent.FIFO.method {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  (spec : Library.Queue.CertifiedSpec p V) :
+  Library.Concurrent.Implements p (Library.Concurrent.FIFO.interface cfg) (Library.Concurrent.FIFO.model cfg.n)
+    (Library.Concurrent.FIFO.resources cfg V)
+
+Theseus.Library.Concurrent.FIFO.trace {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {r : Library.Concurrent.Resources (List Int)}
+  {b : Library.Concurrent.Machine Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  (proof :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) r
+      (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      b) :
+  ∃ ws xs,
+    Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws b.log xs
+
+Theseus.Library.Concurrent.FIFO.refinement {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {r : Library.Concurrent.Resources (List Int)}
+  {b : Library.Concurrent.Machine Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  (proof :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) r
+      (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      b) :
+  Library.Concurrent.FIFO.Refines cfg.n b.log
+
+Theseus.Library.Concurrent.FIFO.Refines.visible
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {n : Nat}
+  (refined : Library.Concurrent.FIFO.Refines n h) :
+  ∃ xs,
+    Library.Concurrent.History.Linearizes n (Library.Concurrent.History.visible (Library.Concurrent.FIFO.project h)) []
+      xs
+
+Theseus.Library.Concurrent.FIFO.completed {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {r : Library.Concurrent.Resources (List Int)}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (proof :
+    Library.Concurrent.Verified p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) r
+      (Library.Concurrent.FIFO.Result cfg.n))
+  (path :
+    Library.Concurrent.Path p (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  (∀ (t : Bool), List.filterMap (Library.Concurrent.FIFO.callFor t) h = ops t) ∧
+    ∀ (i : Library.Concurrent.History.Id) (op : Library.Concurrent.History.Op),
+      Library.Concurrent.History.Event.call i op ∈ Library.Concurrent.FIFO.project h →
+        ∃ a, Library.Concurrent.History.Event.ret i a ∈ Library.Concurrent.FIFO.project h
+
+Theseus.Library.Concurrent.FIFO.exactResult (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+        (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal 0 ∨ o = Outcome.normal 1
+
+Theseus.Library.Concurrent.FIFO.reject_deterministic (r : Library.Concurrent.Resources (List Int)) (n : Int) :
+  ¬Library.Concurrent.Verified Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.FIFO.model 1) r fun x z => z = n
+
+Theseus.Library.Concurrent.FIFO.init {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {ops : Bool → List Library.Concurrent.FIFO.Op} {γ : Iris.GName} (spec : Library.Queue.CertifiedSpec p V)
+  (ok : Library.Concurrent.Setup.Valid cfg)
+  (room : cfg.cost + 2 * Library.Concurrent.remaining (Library.Concurrent.FIFO.source cfg ops).workers + 1 ≤ 2 ^ 31) :
+  Logic.world γ { } ⊢
+    |==>
+      ∃ m,
+        ⌜Logic.To p (Library.Concurrent.FIFO.source cfg ops).setup (State.live [] [] m) ∧
+              (Library.Concurrent.FIFO.model cfg.n).room
+                (Library.Concurrent.remaining (Library.Concurrent.FIFO.source cfg ops).workers) m⌝ ∗
+          (Library.Concurrent.FIFO.resources cfg V).both γ (Library.Concurrent.FIFO.model cfg.n).start
+            (Library.Concurrent.FIFO.source cfg ops).workers m
+
+Theseus.Library.Concurrent.FIFO.returnRule {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {V : Library.Queue.View} {ops : Bool → List Library.Concurrent.FIFO.Op} {γ : Iris.GName}
+  {ws : Library.Concurrent.Workers Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {xs : List Int} {m : Memory}
+  (spec : Library.Queue.CertifiedSpec p V)
+  (tr : Library.Concurrent.Trace (Library.Concurrent.FIFO.source cfg ops) (Library.Concurrent.FIFO.model cfg.n) ws h xs)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  (Library.Concurrent.FIFO.resources cfg V).both γ xs ws m ⊢
+    Logic.wp p ((Library.Concurrent.FIFO.source cfg ops).finish m) []
+      (Logic.results (Library.Concurrent.FIFO.Result cfg.n h) fun x => False)
+
+Theseus.Library.Concurrent.FIFO.eligible (t : Bool) (op : Library.Concurrent.FIFO.Op) :
+  op ∈ Library.Concurrent.FIFO.parallelOps t → Library.Concurrent.FIFO.valid op
+
+Theseus.Library.Concurrent.FIFO.verified :
+  Library.Concurrent.Verified Library.Concurrent.program Library.Concurrent.FIFO.parallel
+    (Library.Concurrent.FIFO.model Library.Concurrent.Setup.parallel.n)
+    (Library.Concurrent.FIFO.resources Library.Concurrent.Setup.parallel Library.Queue.concrete)
+    (Library.Concurrent.FIFO.Result Library.Concurrent.Setup.parallel.n)
+
+Theseus.Library.Concurrent.FIFO.safety
+  {b : Library.Concurrent.Machine Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program)) b) :
+  Library.Concurrent.Safe Library.Concurrent.program Library.Concurrent.FIFO.parallel (Library.Concurrent.FIFO.model 1)
+      (Library.Concurrent.FIFO.Result 1) b ∧
+    ¬Library.Concurrent.Race.DataRace b.events
+
+Theseus.Library.Concurrent.FIFO.linearizable
+  {b : Library.Concurrent.Machine Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program)) b) :
+  Library.Concurrent.FIFO.Refines 1 b.log
+
+Theseus.Library.Concurrent.FIFO.finished
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish h es u)) :
+  (∀ (t : Bool),
+      Library.Concurrent.FIFO.extract Library.Concurrent.program t =
+        some (List.filterMap (Library.Concurrent.FIFO.callFor t) h)) ∧
+    ∀ (i : Library.Concurrent.History.Id) (op : Library.Concurrent.History.Op),
+      Library.Concurrent.History.Event.call i op ∈ Library.Concurrent.FIFO.project h →
+        ∃ a, Library.Concurrent.History.Event.ret i a ∈ Library.Concurrent.FIFO.project h
+
+Theseus.Library.Concurrent.FIFO.clean
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {o : Outcome}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  ∃ m z,
+    Library.Concurrent.Setup.Clean m ∧
+      Library.Concurrent.FIFO.Result 1 h z ∧
+        o = Outcome.normal z ∧
+          Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+              (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+              (Library.Concurrent.Machine.finish h es (State.live Library.Concurrent.Setup.last [Value.num z] m)) ∧
+            Reaches Library.Concurrent.program Policy.all (State.live Library.Concurrent.Setup.last [Value.num z] m)
+              (State.final o)
+
+Theseus.Library.Concurrent.FIFO.only
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer}
+  {es : List Library.Concurrent.Race.Event} {o : Outcome}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  o = Outcome.normal 0 ∨ o = Outcome.normal 1
+
+Theseus.Library.Concurrent.FIFO.Witness.reaches {picks : List Bool}
+  {h : Library.Concurrent.Log Library.Concurrent.FIFO.Op Library.Concurrent.FIFO.Answer} {n : Int}
+  (eq : Library.Concurrent.FIFO.Witness.outcome picks = some (h, n)) :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish h es (State.final (Outcome.normal n)))
+
+Theseus.Library.Concurrent.FIFO.Witness.one :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish Library.Concurrent.FIFO.Witness.oneLog es (State.final (Outcome.normal 1)))
+
+Theseus.Library.Concurrent.FIFO.Witness.zero :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish Library.Concurrent.FIFO.Witness.zeroLog es (State.final (Outcome.normal 0)))
+
+Theseus.Library.Concurrent.FIFO.Witness.delayed :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.program Library.Concurrent.FIFO.parallel
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.program))
+      (Library.Concurrent.Machine.finish Library.Concurrent.FIFO.Witness.delayedLog es (State.final (Outcome.normal 1)))
+
+Theseus.Library.Concurrent.FIFO.Witness.distinct :
+  Library.Concurrent.FIFO.Witness.oneLog ≠ Library.Concurrent.FIFO.Witness.zeroLog
+
+Theseus.Library.Concurrent.FIFO.Witness.different :
+  Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.oneLog ≠
+      Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.zeroLog ∧
+    Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.oneLog ≠
+        Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.delayedLog ∧
+      Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.zeroLog ≠
+        Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.delayedLog
+
+Theseus.Library.Concurrent.FIFO.Witness.delayed_reply :
+  List.take 4 (Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.delayedLog) =
+    [Library.Concurrent.History.Event.call { tid := 0, seq := 0 } (Library.Fifo.Request.push 10),
+      Library.Concurrent.History.Event.call { tid := 1, seq := 0 } (Library.Fifo.Request.pop 123),
+      Library.Concurrent.History.Event.ret { tid := 1, seq := 0 } (Library.Fifo.Answer.popped true 10),
+      Library.Concurrent.History.Event.ret { tid := 0, seq := 0 } (Library.Fifo.Answer.pushed true)]
+
+Theseus.Library.Concurrent.FIFO.Witness.failed_full :
+  (Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.zeroLog)[5]? =
+    some (Library.Concurrent.History.Event.ret { tid := 0, seq := 0 } (Library.Fifo.Answer.pushed false))
+
+Theseus.Library.Concurrent.FIFO.Witness.failed_empty :
+  (Library.Concurrent.FIFO.Witness.observed Library.Concurrent.FIFO.Witness.oneLog)[5]? =
+    some (Library.Concurrent.History.Event.ret { tid := 1, seq := 0 } (Library.Fifo.Answer.popped false 123))
+
+Theseus.Library.Concurrent.FIFO.Witness.reject_changed (final : List Int) :
+  ¬Library.Concurrent.History.Linearizes 1 Library.Concurrent.FIFO.Witness.changed [] final
+
+Theseus.Library.Concurrent.History.cursor_empty {tid : Nat} :
+  Library.Concurrent.History.cursor [] tid = Library.Concurrent.History.Cursor.idle 0
+
+Theseus.Library.Concurrent.History.cursor_other {h : Library.Concurrent.History.Log} {tid : Nat}
+  {e : Library.Concurrent.History.Event} (ne : e.id.tid ≠ tid) :
+  Library.Concurrent.History.cursor (h ++ [e]) tid = Library.Concurrent.History.cursor h tid
+
+Theseus.Library.Concurrent.History.cursor_call {h : Library.Concurrent.History.Log} {i : Library.Concurrent.History.Id}
+  {o : Library.Concurrent.History.Op} :
+  Library.Concurrent.History.cursor (h ++ [Library.Concurrent.History.Event.call i o]) i.tid =
+    Library.Concurrent.History.Cursor.called i.seq o
+
+Theseus.Library.Concurrent.History.cursor_commit {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} {a : Library.Concurrent.History.Answer}
+  (called : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.called i.seq o) :
+  Library.Concurrent.History.cursor (h ++ [Library.Concurrent.History.Event.commit i a]) i.tid =
+    Library.Concurrent.History.Cursor.committed i.seq o a
+
+Theseus.Library.Concurrent.History.cursor_ret {h : Library.Concurrent.History.Log} {i : Library.Concurrent.History.Id}
+  {a : Library.Concurrent.History.Answer} :
+  Library.Concurrent.History.cursor (h ++ [Library.Concurrent.History.Event.ret i a]) i.tid =
+    Library.Concurrent.History.Cursor.idle (i.seq + 1)
+
+Theseus.Library.Concurrent.History.Examples.pending_protocol :
+  Library.Concurrent.History.Protocol Library.Concurrent.History.Examples.pending
+
+Theseus.Library.Concurrent.History.Examples.pending_schedule :
+  Library.Concurrent.History.Schedule 1 Library.Concurrent.History.Examples.pending [] [3]
+
+Theseus.Library.Concurrent.History.Examples.pending_placement :
+  ∃ l,
+    Library.Concurrent.History.Legal 1 [] l [3] ∧
+      Library.Concurrent.History.Placed Library.Concurrent.History.Examples.pending l ∧
+        { id := Library.Concurrent.History.Examples.right, op := Library.Fifo.Request.push 3,
+              answer := Library.Fifo.Answer.pushed true } ∈
+            l ∧
+          ∀ (a : Library.Concurrent.History.Answer),
+            ¬{ id := Library.Concurrent.History.Examples.left, op := Library.Fifo.Request.push 3, answer := a } ∈ l
+
+Theseus.Library.Concurrent.History.Examples.overlap_protocol :
+  Library.Concurrent.History.Protocol Library.Concurrent.History.Examples.overlap
+
+Theseus.Library.Concurrent.History.Examples.overlap_schedule :
+  Library.Concurrent.History.Schedule 1 Library.Concurrent.History.Examples.overlap [] []
+
+Theseus.Library.Concurrent.History.Examples.overlap_visible :
+  Library.Concurrent.History.Linearizes 1
+    (Library.Concurrent.History.visible Library.Concurrent.History.Examples.overlap) [] []
+
+Theseus.Library.Concurrent.History.Examples.overlap_delivered :
+  ∃ l d q,
+    Library.Concurrent.History.Legal 1 [] l [] ∧
+      Library.Concurrent.History.Conserved 1 l [] d q ∧
+        List.map Library.Concurrent.History.Delivery.item d =
+          [{ source := Library.Concurrent.History.Examples.right, value := 3 }]
+
+Theseus.Library.Concurrent.History.Examples.wrong_fifo (final : List Int) :
+  ¬Library.Concurrent.History.Linearizes 2 Library.Concurrent.History.Examples.reversed [] final
+```
+
+## History order and item identity
+
+```lean
+Theseus.Library.Concurrent.History.Legal.capacity {n : Nat} {start xs : List Int}
+  {l : List Library.Concurrent.History.Action} (good : Library.Concurrent.History.Legal n start l xs)
+  (fits : start.length ≤ n) : xs.length ≤ n
+
+Theseus.Library.Concurrent.History.Legal.prefix {n : Nat} {start xs : List Int}
+  {l pre suf : List Library.Concurrent.History.Action} (good : Library.Concurrent.History.Legal n start l xs)
+  (split : l = pre ++ suf) : ∃ ys, Library.Concurrent.History.Legal n start pre ys
+
+Theseus.Library.Concurrent.History.Legal.last {n : Nat} {start xs : List Int}
+  {pre : List Library.Concurrent.History.Action} {x : Library.Concurrent.History.Action}
+  (good : Library.Concurrent.History.Legal n start (pre ++ [x]) xs) :
+  ∃ ys, Library.Concurrent.History.Legal n start pre ys ∧ Library.Fifo.step n ys x.op = (x.answer, xs)
+
+Theseus.Library.Concurrent.History.Legal.atPoint {n : Nat} {start xs : List Int}
+  {pre suf : List Library.Concurrent.History.Action} {x : Library.Concurrent.History.Action}
+  (good : Library.Concurrent.History.Legal n start (pre ++ x :: suf) xs) :
+  ∃ before after,
+    Library.Concurrent.History.Legal n start pre before ∧
+      Library.Concurrent.History.Legal n start (pre ++ [x]) after ∧ Library.Fifo.step n before x.op = (x.answer, after)
+
+Theseus.Library.Concurrent.History.Legal.push {n : Nat} {start xs : List Int}
+  {pre suf : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id} {v : Int}
+  {a : Library.Concurrent.History.Answer}
+  (good :
+    Library.Concurrent.History.Legal n start (pre ++ { id := i, op := Library.Fifo.Request.push v, answer := a } :: suf)
+      xs)
+  (fits : start.length ≤ n) :
+  ∃ before after,
+    Library.Concurrent.History.Legal n start pre before ∧
+      Library.Concurrent.History.Legal n start (pre ++ [{ id := i, op := Library.Fifo.Request.push v, answer := a }])
+          after ∧
+        (before.length = n ∧ a = Library.Fifo.Answer.pushed false ∧ after = before ∨
+          before.length < n ∧ a = Library.Fifo.Answer.pushed true ∧ after = before ++ [v])
+
+Theseus.Library.Concurrent.History.Legal.pop {n : Nat} {start xs : List Int}
+  {pre suf : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id} {out : Int}
+  {a : Library.Concurrent.History.Answer}
+  (good :
+    Library.Concurrent.History.Legal n start
+      (pre ++ { id := i, op := Library.Fifo.Request.pop out, answer := a } :: suf) xs) :
+  ∃ before after,
+    Library.Concurrent.History.Legal n start pre before ∧
+      Library.Concurrent.History.Legal n start (pre ++ [{ id := i, op := Library.Fifo.Request.pop out, answer := a }])
+          after ∧
+        (before = [] ∧ a = Library.Fifo.Answer.popped false out ∧ after = before ∨
+          ∃ x, before = x :: after ∧ a = Library.Fifo.Answer.popped true x)
+
+Theseus.Library.Concurrent.History.Legal.size {n : Nat} {start xs : List Int}
+  {pre suf : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id}
+  {a : Library.Concurrent.History.Answer}
+  (good :
+    Library.Concurrent.History.Legal n start (pre ++ { id := i, op := Library.Fifo.Request.size, answer := a } :: suf)
+      xs) :
+  ∃ before,
+    Library.Concurrent.History.Legal n start pre before ∧
+      Library.Concurrent.History.Legal n start (pre ++ [{ id := i, op := Library.Fifo.Request.size, answer := a }])
+          before ∧
+        a = Library.Fifo.Answer.size before.length
+
+Theseus.Library.Concurrent.History.Legal.flow {n : Nat} {xs : List Int} {l : List Library.Concurrent.History.Action}
+  (good : Library.Concurrent.History.Legal n [] l xs) :
+  ∃ d q, Library.Concurrent.History.Flow n l d q ∧ List.map Library.Concurrent.History.Item.value q = xs
+
+Theseus.Library.Concurrent.History.Flow.fifo {n : Nat} {l : List Library.Concurrent.History.Action}
+  {d : List Library.Concurrent.History.Delivery} {q : List Library.Concurrent.History.Item}
+  (flow : Library.Concurrent.History.Flow n l d q) :
+  List.map Library.Concurrent.History.Delivery.item d ++ q = List.filterMap Library.Concurrent.History.Action.accepted l
+
+Theseus.Library.Concurrent.History.Flow.outputs {n : Nat} {l : List Library.Concurrent.History.Action}
+  {d : List Library.Concurrent.History.Delivery} {q : List Library.Concurrent.History.Item}
+  (flow : Library.Concurrent.History.Flow n l d q) :
+  List.map Library.Concurrent.History.Delivery.result d = List.filterMap Library.Concurrent.History.Action.removed l
+
+Theseus.Library.Concurrent.History.Flow.identities {n : Nat} {l : List Library.Concurrent.History.Action}
+  {d : List Library.Concurrent.History.Delivery} {q : List Library.Concurrent.History.Item}
+  (flow : Library.Concurrent.History.Flow n l d q) :
+  (List.map Library.Concurrent.History.Item.source (List.map Library.Concurrent.History.Delivery.item d ++ q)).Sublist
+      (List.map Library.Concurrent.History.Action.id l) ∧
+    (List.map Library.Concurrent.History.Delivery.consumer d).Sublist (List.map Library.Concurrent.History.Action.id l)
+
+Theseus.Library.Concurrent.History.Flow.noReuse {n : Nat} {l : List Library.Concurrent.History.Action}
+  {d : List Library.Concurrent.History.Delivery} {q : List Library.Concurrent.History.Item}
+  (flow : Library.Concurrent.History.Flow n l d q) (ids : (List.map Library.Concurrent.History.Action.id l).Nodup) :
+  (List.map Library.Concurrent.History.Item.source (List.map Library.Concurrent.History.Delivery.item d ++ q)).Nodup ∧
+    (List.map Library.Concurrent.History.Delivery.consumer d).Nodup
+
+Theseus.Library.Concurrent.History.Legal.conservation {n : Nat} {xs : List Int}
+  {l : List Library.Concurrent.History.Action} (good : Library.Concurrent.History.Legal n [] l xs)
+  (ids : (List.map Library.Concurrent.History.Action.id l).Nodup) :
+  ∃ d q, Library.Concurrent.History.Conserved n l xs d q
+
+Theseus.Library.Concurrent.History.Schedule.conservation {n : Nat} {xs : List Int} {h : Library.Concurrent.History.Log}
+  (scheduled : Library.Concurrent.History.Schedule n h [] xs) (valid : Library.Concurrent.History.Protocol h) :
+  ∃ l d q,
+    Library.Concurrent.History.Legal n [] l xs ∧
+      Library.Concurrent.History.Explains h l ∧
+        Library.Concurrent.History.Placed h l ∧ Library.Concurrent.History.Conserved n l xs d q
+
+Theseus.Library.Concurrent.History.Schedule.capacity {n : Nat} {start xs : List Int}
+  {h : Library.Concurrent.History.Log} (scheduled : Library.Concurrent.History.Schedule n h start xs)
+  (fits : start.length ≤ n) : xs.length ≤ n
+
+Theseus.Library.Concurrent.History.project_end {h : Library.Concurrent.History.Log} {i : Library.Concurrent.History.Id}
+  {e : Library.Concurrent.History.Event} :
+  Library.Concurrent.History.project (h ++ [e]) i =
+    if e.id = i then Library.Concurrent.History.project h i ++ [e] else Library.Concurrent.History.project h i
+
+Theseus.Library.Concurrent.History.project_mem {h : Library.Concurrent.History.Log} {i : Library.Concurrent.History.Id}
+  {e : Library.Concurrent.History.Event} (eq : e.id = i) : e ∈ Library.Concurrent.History.project h i ↔ e ∈ h
+
+Theseus.Library.Concurrent.History.Protocol.shape {h : Library.Concurrent.History.Log}
+  (valid : Library.Concurrent.History.Protocol h) (i : Library.Concurrent.History.Id) :
+  Library.Concurrent.History.Shape i (Library.Concurrent.History.project h i)
+    (Library.Concurrent.History.cursor h i.tid)
+
+Theseus.Library.Concurrent.History.before_end {α : Type} {l : List α} {x y z : α} :
+  Library.Concurrent.History.Before (l ++ [z]) x y ↔ Library.Concurrent.History.Before l x y ∨ y = z ∧ x ∈ l
+
+Theseus.Library.Concurrent.History.Before.left {α : Type} {l : List α} {x y : α}
+  (h : Library.Concurrent.History.Before l x y) : x ∈ l
+
+Theseus.Library.Concurrent.History.Before.right {α : Type} {l : List α} {x y : α}
+  (h : Library.Concurrent.History.Before l x y) : y ∈ l
+
+Theseus.Library.Concurrent.History.Protocol.idle {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} (p : Library.Concurrent.History.Protocol h)
+  (wait : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.idle i.seq) :
+  Library.Concurrent.History.project h i = []
+
+Theseus.Library.Concurrent.History.Protocol.called {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} (p : Library.Concurrent.History.Protocol h)
+  (wait : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.called i.seq o) :
+  Library.Concurrent.History.project h i = [Library.Concurrent.History.Event.call i o]
+
+Theseus.Library.Concurrent.History.Protocol.committed {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} {a : Library.Concurrent.History.Answer}
+  (p : Library.Concurrent.History.Protocol h)
+  (wait : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.committed i.seq o a) :
+  Library.Concurrent.History.project h i =
+    [Library.Concurrent.History.Event.call i o, Library.Concurrent.History.Event.commit i a]
+
+Theseus.Library.Concurrent.History.Protocol.completed {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {a : Library.Concurrent.History.Answer}
+  (p : Library.Concurrent.History.Protocol h) (ret : Library.Concurrent.History.Event.ret i a ∈ h) :
+  ∃ op,
+    Library.Concurrent.History.project h i =
+      [Library.Concurrent.History.Event.call i op, Library.Concurrent.History.Event.commit i a,
+        Library.Concurrent.History.Event.ret i a]
+
+Theseus.Library.Concurrent.History.Protocol.past {h : Library.Concurrent.History.Log}
+  {i j : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} (p : Library.Concurrent.History.Protocol h)
+  (prior : Library.Concurrent.History.Event.call i o ∈ h) (tid : j.tid = i.tid)
+  (ready : Library.Concurrent.History.cursor h j.tid = Library.Concurrent.History.Cursor.idle j.seq) :
+  i.seq < j.seq ∧ ∃ answer, Library.Concurrent.History.Event.ret i answer ∈ h
+
+Theseus.Library.Concurrent.History.Protocol.thread {h : Library.Concurrent.History.Log}
+  {i j : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} (p : Library.Concurrent.History.Protocol h)
+  {op : Library.Concurrent.History.Op} (same : i.tid = j.tid)
+  (edge :
+    Library.Concurrent.History.Before h (Library.Concurrent.History.Event.call i o)
+      (Library.Concurrent.History.Event.call j op)) :
+  i.seq < j.seq ∧
+    ∃ answer,
+      Library.Concurrent.History.Before h (Library.Concurrent.History.Event.ret i answer)
+        (Library.Concurrent.History.Event.call j op)
+
+Theseus.Library.Concurrent.History.Protocol.point {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {a : Library.Concurrent.History.Answer}
+  (p : Library.Concurrent.History.Protocol h) (hit : Library.Concurrent.History.Event.commit i a ∈ h) :
+  ∃ op,
+    Library.Concurrent.History.project h i =
+        [Library.Concurrent.History.Event.call i op, Library.Concurrent.History.Event.commit i a] ∨
+      Library.Concurrent.History.project h i =
+        [Library.Concurrent.History.Event.call i op, Library.Concurrent.History.Event.commit i a,
+          Library.Concurrent.History.Event.ret i a]
+
+Theseus.Library.Concurrent.History.Protocol.interval {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {a : Library.Concurrent.History.Answer}
+  (p : Library.Concurrent.History.Protocol h) (ret : Library.Concurrent.History.Event.ret i a ∈ h) :
+  ∃ op,
+    [Library.Concurrent.History.Event.call i op, Library.Concurrent.History.Event.commit i a,
+          Library.Concurrent.History.Event.ret i a].Sublist
+      h
+
+Theseus.Library.Concurrent.History.Protocol.unique {h : Library.Concurrent.History.Log}
+  {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op} (p : Library.Concurrent.History.Protocol h)
+  {op : Library.Concurrent.History.Op} (call : Library.Concurrent.History.Event.call i o ∈ h)
+  (other : Library.Concurrent.History.Event.call i op ∈ h) : o = op
+
+Theseus.Library.Concurrent.History.Placed.hit {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} (placed : Library.Concurrent.History.Placed h l)
+  (i : Library.Concurrent.History.Id) (a : Library.Concurrent.History.Answer) :
+  Library.Concurrent.History.Event.commit i a ∈ h ↔ ∃ op, { id := i, op := op, answer := a } ∈ l
+
+Theseus.Library.Concurrent.History.Placed.explains {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} (placed : Library.Concurrent.History.Placed h l)
+  (valid : Library.Concurrent.History.Protocol h) : Library.Concurrent.History.Explains h l
+
+Theseus.Library.Concurrent.History.Placed.empty : Library.Concurrent.History.Placed [] []
+
+Theseus.Library.Concurrent.History.Placed.call {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op}
+  (prior : Library.Concurrent.History.Placed h l) (valid : Library.Concurrent.History.Protocol h)
+  (ready : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.idle i.seq) :
+  Library.Concurrent.History.Placed (h ++ [Library.Concurrent.History.Event.call i o]) l
+
+Theseus.Library.Concurrent.History.Placed.ret {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id}
+  {a : Library.Concurrent.History.Answer} (prior : Library.Concurrent.History.Placed h l) :
+  Library.Concurrent.History.Placed (h ++ [Library.Concurrent.History.Event.ret i a]) l
+
+Theseus.Library.Concurrent.History.Placed.commit {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op}
+  {a : Library.Concurrent.History.Answer} (prior : Library.Concurrent.History.Placed h l)
+  (valid : Library.Concurrent.History.Protocol h)
+  (called : Library.Concurrent.History.cursor h i.tid = Library.Concurrent.History.Cursor.called i.seq o) :
+  Library.Concurrent.History.Placed (h ++ [Library.Concurrent.History.Event.commit i a])
+    (l ++ [{ id := i, op := o, answer := a }])
+
+Theseus.Library.Concurrent.History.Protocol.prefix {h : Library.Concurrent.History.Log}
+  {e : Library.Concurrent.History.Event} (valid : Library.Concurrent.History.Protocol (h ++ [e])) :
+  Library.Concurrent.History.Protocol h
+
+Theseus.Library.Concurrent.History.Schedule.placement {h : Library.Concurrent.History.Log} {n : Nat}
+  {start xs : List Int} (scheduled : Library.Concurrent.History.Schedule n h start xs)
+  (valid : Library.Concurrent.History.Protocol h) :
+  ∃ l, Library.Concurrent.History.Legal n start l xs ∧ Library.Concurrent.History.Placed h l
+
+Theseus.Library.Concurrent.History.Schedule.linearizes {h : Library.Concurrent.History.Log} {n : Nat}
+  {start xs : List Int} (scheduled : Library.Concurrent.History.Schedule n h start xs)
+  (valid : Library.Concurrent.History.Protocol h) : Library.Concurrent.History.Linearizes n h start xs
+
+Theseus.Library.Concurrent.History.Placed.pending {h : Library.Concurrent.History.Log}
+  {l : List Library.Concurrent.History.Action} {i : Library.Concurrent.History.Id} {o : Library.Concurrent.History.Op}
+  (placed : Library.Concurrent.History.Placed h l) (valid : Library.Concurrent.History.Protocol h)
+  (seen : Library.Concurrent.History.Event.call i o ∈ h)
+  (waiting : ∀ (ans : Library.Concurrent.History.Answer), ¬Library.Concurrent.History.Event.ret i ans ∈ h) :
+  (Library.Concurrent.History.project h i = [Library.Concurrent.History.Event.call i o] ∧
+      ∀ (ans : Library.Concurrent.History.Answer), ¬{ id := i, op := o, answer := ans } ∈ l) ∨
+    ∃ ans,
+      Library.Concurrent.History.project h i =
+          [Library.Concurrent.History.Event.call i o, Library.Concurrent.History.Event.commit i ans] ∧
+        { id := i, op := o, answer := ans } ∈ l
+
+Theseus.Library.Concurrent.History.visible_iff {h : Library.Concurrent.History.Log} {n : Nat} {start xs : List Int} :
+  Library.Concurrent.History.Linearizes n (Library.Concurrent.History.visible h) start xs ↔
+    Library.Concurrent.History.Linearizes n h start xs
+
+Theseus.Library.Concurrent.Resources.split {O A X : Type} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {ws : Library.Concurrent.Workers O A} {x : X} {m : Memory} (t : Bool) :
+  r.both γ x ws m ⊢
+    Logic.Indexed.heap γ m ∗ r.shared γ x m ∗ r.localOwn γ t (ws t).last ∗ r.localOwn γ (!t) (ws !t).last ∗ r.frame γ
+
+Theseus.Library.Concurrent.Resources.combine {O A X : Type} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {ws : Library.Concurrent.Workers O A} {x : X} {a : A} {z : Int} {t : Bool} {m : Memory} :
+  Logic.Indexed.heap γ m ∗ r.shared γ x m ∗ r.localOwn γ t z ∗ r.localOwn γ (!t) (ws !t).last ∗ r.frame γ ⊢
+    r.both γ x (Library.Concurrent.update ws t ((ws t).save a z)) m
+
+Theseus.Library.Concurrent.Invariant.allocate {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName} {m : Memory}
+  (room : d.room (Library.Concurrent.remaining c.workers) m) :
+  r.both γ d.start c.workers m ⊢ Library.Concurrent.Invariant p c d r γ (Library.Concurrent.Pool.initial c m)
+
+Theseus.Library.Concurrent.Mutex.preserve {O A X : Type} {p : Program} {d : Library.Concurrent.Model O A X}
+  {r : Library.Concurrent.Resources X} {γ : Iris.GName} {s u : Library.Concurrent.Pool O A} {x : X}
+  {f : Library.Concurrent.Interface O A} (owner : u.owner = s.owner) (cur : u.current = s.current)
+  (n : Library.Concurrent.remaining u.workers = Library.Concurrent.remaining s.workers)
+  (last : ∀ (t : Bool), (u.workers t).last = (s.workers t).last)
+  (wait :
+    ∀ (t : Bool) (op : O),
+      (s.workers t).pc = Library.Concurrent.PC.wait op → (u.workers t).pc = Library.Concurrent.PC.wait op) :
+  Library.Concurrent.Mutex p f d r γ x s ⊢ Library.Concurrent.Mutex p f d r γ x u
+
+Theseus.Library.Concurrent.acquire {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} {x : X} {op : O} {t : Bool} {m : Memory}
+  (impl : Library.Concurrent.Implements p c.toInterface d r) (eligible : d.eligible op)
+  (waiting : (s.workers t).pc = Library.Concurrent.PC.wait op) (cur : s.current = State.live [] [] m) :
+  Library.Concurrent.Free d r γ x s ⊢
+    |==> Library.Concurrent.Held p c.toInterface d r γ x (s.acquire t (c.enter t op m)) t
+
+Theseus.Library.Concurrent.access {O A X : Type} {p : Program} {d : Library.Concurrent.Model O A X}
+  {r : Library.Concurrent.Resources X} {γ : Iris.GName} {s : Library.Concurrent.Pool O A} {x : X} {t : Bool}
+  {m : Memory} {f : Library.Concurrent.Interface O A} {i : Instr} {k : List Instr} {vs : List Value} {b : State}
+  (cur : s.current = State.live (i :: k) vs m) (step : Step p Policy.all s.current b) :
+  Library.Concurrent.Held p f d r γ x s t ⊢ Library.Concurrent.Held p f d r γ x (s.access t b) t
+
+Theseus.Library.Concurrent.release {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} {x : X} {op : O} {a : A} {z : Int} {t : Bool} {m : Memory} {v : Value}
+  (path : Library.Concurrent.Trace c d s.workers s.log x) (waiting : (s.workers t).pc = Library.Concurrent.PC.wait op)
+  (cur : s.current = State.live [] [v] m) (read : c.observe t op v m = some (a, z)) :
+  Library.Concurrent.Held p c.toInterface d r γ x s t ⊢
+    ∃ y,
+      ⌜Library.Concurrent.Trace c d (s.release t m a z).workers (s.release t m a z).log y⌝ ∗
+        Library.Concurrent.Free d r γ y (s.release t m a z)
+
+Theseus.Library.Concurrent.update_self {O A : Type} {t : Bool} (ws : Library.Concurrent.Workers O A)
+  (w : Library.Concurrent.Worker O A) : Library.Concurrent.update ws t w t = w
+
+Theseus.Library.Concurrent.update_other {O A : Type} {t : Bool} (ws : Library.Concurrent.Workers O A)
+  (w : Library.Concurrent.Worker O A) {u : Bool} (ne : u ≠ t) : Library.Concurrent.update ws t w u = ws u
+
+Theseus.Library.Concurrent.Tick.race {O A : Type} {p : Program} {f : Library.Concurrent.Interface O A}
+  {s r : Library.Concurrent.Pool O A} (step : Library.Concurrent.Tick p f s r)
+  (ok : Library.Concurrent.Race.Trace s.events s.control) : Library.Concurrent.Race.Trace r.events r.control
+
+Theseus.Library.Concurrent.Advance.race {O A : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {g k : Library.Concurrent.Machine O A} (step : Library.Concurrent.Advance p c g k)
+  (ok : Library.Concurrent.Race.Trace g.events g.control) : Library.Concurrent.Race.Trace k.events k.control
+
+Theseus.Library.Concurrent.Path.ordered {O A : Type} {p : Program} {c : Library.Concurrent.Source O A} {u : State}
+  {k : Library.Concurrent.Machine O A} (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot u) k) :
+  Library.Concurrent.Race.Trace k.events k.control
+
+Theseus.Library.Concurrent.Path.raceFree {O A : Type} {p : Program} {c : Library.Concurrent.Source O A} {u : State}
+  {k : Library.Concurrent.Machine O A} (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot u) k) :
+  ¬Library.Concurrent.Race.DataRace k.events
+
+Theseus.Library.Concurrent.Pool.blocked_excludes {O A : Type} {s : Library.Concurrent.Pool O A} {t : Bool}
+  (blocked : s.blocked t) : s.owner ≠ none ∧ s.owner ≠ some t
+
+Theseus.Library.Concurrent.Tick.owner_step {O A : Type} {p : Program} {f : Library.Concurrent.Interface O A}
+  {s r : Library.Concurrent.Pool O A} {t : Bool} (step : Library.Concurrent.Tick p f s r) (held : s.owner = some t)
+  (still : r.owner = some t) : r.current = s.current ∨ Step p Policy.all s.current r.current
+
+Theseus.Library.Concurrent.Tick.ordinary {O A : Type} {p : Program} {f : Library.Concurrent.Interface O A}
+  {s : Library.Concurrent.Pool O A} {t : Bool} {b : State} {m : Memory} {i : Instr} {code : List Instr}
+  {vs : List Value} (held : s.owner = some t) (current : s.current = State.live (i :: code) vs m)
+  (step : Step p Policy.all s.current b) : Library.Concurrent.Tick p f s (s.access t b)
+
+Theseus.Library.Concurrent.finish_iff {O A : Type} {p : Program} {c : Library.Concurrent.Source O A} {u b : State}
+  {h : Library.Concurrent.Log O A} {es : List Library.Concurrent.Race.Event} :
+  Library.Concurrent.Advance p c (Library.Concurrent.Machine.finish h es u) (Library.Concurrent.Machine.finish h es b) ↔
+    Step p Policy.all u b
+
+Theseus.Library.Concurrent.Path.tail {O A : Type} {p : Program} {c : Library.Concurrent.Source O A} {u b : State}
+  {g : Library.Concurrent.Machine O A} {h : Library.Concurrent.Log O A} {es : List Library.Concurrent.Race.Event}
+  (path : Library.Concurrent.Path p c g (Library.Concurrent.Machine.finish h es u)) (rest : Reaches p Policy.all u b) :
+  Library.Concurrent.Path p c g (Library.Concurrent.Machine.finish h es b)
+
+Theseus.Library.Concurrent.Path.sequential {O A : Type} {p : Program} {c : Library.Concurrent.Source O A} {u : State}
+  {k : Library.Concurrent.Machine O A} {h : Library.Concurrent.Log O A} {es : List Library.Concurrent.Race.Event}
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.finish h es u) k) :
+  ∃ b, k = Library.Concurrent.Machine.finish h es b ∧ Reaches p Policy.all u b
+
+Theseus.Library.Concurrent.Tick.joined {O A : Type} {p : Program} {s u : Library.Concurrent.Pool O A}
+  {f : Library.Concurrent.Interface O A} (tick : Library.Concurrent.Tick p f s u) (ok : Library.Concurrent.Joined s) :
+  Library.Concurrent.Joined u
+
+Theseus.Library.Concurrent.Mutex.localStep {O A X : Type} {p : Program} {d : Library.Concurrent.Model O A X}
+  {r : Library.Concurrent.Resources X} {γ : Iris.GName} {s u : Library.Concurrent.Pool O A} {x : X} {t : Bool}
+  {f : Library.Concurrent.Interface O A} (w : Library.Concurrent.Worker O A)
+  (localStep : u.workers = Library.Concurrent.update s.workers t w) (owner : u.owner = s.owner)
+  (cur : u.current = s.current) (n : Library.Concurrent.remaining u.workers = Library.Concurrent.remaining s.workers)
+  (last : w.last = (s.workers t).last) (no : ∀ (op : O), (s.workers t).pc ≠ Library.Concurrent.PC.wait op) :
+  Library.Concurrent.Mutex p f d r γ x s ⊢ Library.Concurrent.Mutex p f d r γ x u
+
+Theseus.Library.Concurrent.Invariant.step {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s u : Library.Concurrent.Pool O A} {Q : Library.Concurrent.Log O A → Int → Prop}
+  (good : Library.Concurrent.Verified p c d r Q) (tick : Library.Concurrent.Tick p c.toInterface s u) :
+  Library.Concurrent.Invariant p c d r γ s ⊢ |==> Library.Concurrent.Invariant p c d r γ u
+
+Theseus.Library.Concurrent.Pool.enabled_free {O A : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {s : Library.Concurrent.Pool O A} {m : Memory} (free : s.owner = none) (cur : s.current = State.live [] [] m) :
+  Library.Concurrent.Enabled p c s
+
+Theseus.Library.Concurrent.Loan.enabled {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {s : Library.Concurrent.Pool O A} {x : X} {op : O} {a : A} {z : Int} {t : Bool}
+  {m : Memory} {y : X} {v : Value} (held : s.owner = some t)
+  (loan : Library.Concurrent.Loan p c.toInterface d x s t op v m a z y) : Library.Concurrent.Enabled p c s
+
+Theseus.Library.Concurrent.Invariant.progress {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} :
+  Library.Concurrent.Invariant p c d r γ s ⊢
+    ⌜(∃ x, Library.Concurrent.Trace c d s.workers s.log x ∧ Library.Concurrent.Joined s) ∧
+        Library.Concurrent.Enabled p c s⌝
+
+Theseus.Library.Concurrent.Invariant.join {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} {m : Memory} {Q : Library.Concurrent.Log O A → Int → Prop}
+  (good : Library.Concurrent.Verified p c d r Q) (done : s.round = Library.Concurrent.Round.done)
+  (free : s.owner = none) (cur : s.current = State.live [] [] m) :
+  Library.Concurrent.Invariant p c d r γ s ⊢ Logic.wp p (c.finish m) [] (Logic.results (Q s.log) fun x => False)
+
+Theseus.Library.Concurrent.Trace.legal {O A X : Type} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {ws : Library.Concurrent.Workers O A} {x : X} {h : Library.Concurrent.Log O A}
+  (tr : Library.Concurrent.Trace c d ws h x) (ok : ∀ (t : Bool) (op : O), op ∈ c.scripts t → d.eligible op) (t : Bool) :
+  Library.Concurrent.Worker.legal d (ws t)
+
+Theseus.Library.Concurrent.remaining_pair {O A : Type} (ws : Library.Concurrent.Workers O A) (t : Bool) :
+  Library.Concurrent.remaining ws = (ws t).due + (ws !t).due
+
+Theseus.Library.Concurrent.remaining_update {O A : Type} {ws : Library.Concurrent.Workers O A} {t : Bool}
+  (w : Library.Concurrent.Worker O A) :
+  Library.Concurrent.remaining (Library.Concurrent.update ws t w) = w.due + (ws !t).due
+
+Theseus.Library.Concurrent.remaining_call {O A : Type} {ws : Library.Concurrent.Workers O A} {op : O} {os : List O}
+  {t : Bool} (pc : (ws t).pc = Library.Concurrent.PC.idle) (todo : (ws t).todo = op :: os) :
+  Library.Concurrent.remaining (Library.Concurrent.update ws t ((ws t).invoke op)) = Library.Concurrent.remaining ws
+
+Theseus.Library.Concurrent.remaining_ret {O A : Type} {ws : Library.Concurrent.Workers O A} {a : A} {t : Bool}
+  (pc : (ws t).pc = Library.Concurrent.PC.reply a) :
+  Library.Concurrent.remaining (Library.Concurrent.update ws t (ws t).resume) = Library.Concurrent.remaining ws
+
+Theseus.Library.Concurrent.remaining_wait {O A : Type} {ws : Library.Concurrent.Workers O A} {op : O} {t : Bool}
+  (pc : (ws t).pc = Library.Concurrent.PC.wait op) (a : A) (z : Int) :
+  Library.Concurrent.remaining ws = Library.Concurrent.remaining (Library.Concurrent.update ws t ((ws t).save a z)) + 1
+
+Theseus.Library.Concurrent.Model.room.charge {O A X : Type} {d : Library.Concurrent.Model O A X} {m out : Memory}
+  {n : Nat} (h : d.room (n + 1) m) (used : out.blocks.size ≤ m.blocks.size + d.cost) : d.room n out
+
+Theseus.Library.Concurrent.Model.room.enter {O A X : Type} {d : Library.Concurrent.Model O A X} {m : Memory} {n : Nat}
+  (h : d.room (n + 1) m) : m.blocks.size + d.cost ≤ 2 ^ 31
+```
+
+## Mutex discipline and happens-before
+
+```lean
+Theseus.Library.Concurrent.Race.Control.set_self (s : Library.Concurrent.Race.Control) (t : Bool)
+  (v : Library.Concurrent.Race.Stage) : (s.set t v).status t = v
+
+Theseus.Library.Concurrent.Race.Control.set_other (s : Library.Concurrent.Race.Control) {t u : Bool}
+  (v : Library.Concurrent.Race.Stage) (ne : t ≠ u) : (s.set t v).status u = s.status u
+
+Theseus.Library.Concurrent.Race.Control.set_owner (s : Library.Concurrent.Race.Control) (t : Bool)
+  (v : Library.Concurrent.Race.Stage) : (s.set t v).owner = s.owner
+
+Theseus.Library.Concurrent.Race.Occurs.bound {h : List Library.Concurrent.Race.Event}
+  {e : Library.Concurrent.Race.Event} {i : Nat} (seen : Library.Concurrent.Race.Occurs h i e) : i < h.length
+
+Theseus.Library.Concurrent.Race.Occurs.last {h : List Library.Concurrent.Race.Event}
+  {e : Library.Concurrent.Race.Event} : Library.Concurrent.Race.Occurs (h ++ [e]) h.length e
+
+Theseus.Library.Concurrent.Race.Occurs.keep {h : List Library.Concurrent.Race.Event}
+  {e f : Library.Concurrent.Race.Event} {i : Nat} (seen : Library.Concurrent.Race.Occurs h i e) :
+  Library.Concurrent.Race.Occurs (h ++ [f]) i e
+
+Theseus.Library.Concurrent.Race.Occurs.prev {h : List Library.Concurrent.Race.Event}
+  {e f : Library.Concurrent.Race.Event} {i : Nat} (seen : Library.Concurrent.Race.Occurs (h ++ [f]) i e) :
+  Library.Concurrent.Race.Occurs h i e ∨ i = h.length ∧ e = f
+
+Theseus.Library.Concurrent.Race.HB.lt {h : List Library.Concurrent.Race.Event} {i j : Nat}
+  (edge : Library.Concurrent.Race.HB h i j) : i < j
+
+Theseus.Library.Concurrent.Race.HB.keep {h : List Library.Concurrent.Race.Event} {f : Library.Concurrent.Race.Event}
+  {i j : Nat} (edge : Library.Concurrent.Race.HB h i j) : Library.Concurrent.Race.HB (h ++ [f]) i j
+
+Theseus.Library.Concurrent.Race.Occurs.link {h : List Library.Concurrent.Race.Event}
+  {e f : Library.Concurrent.Race.Event} {i : Nat} (seen : Library.Concurrent.Race.Occurs h i e)
+  (reason : e.actor = f.actor ∨ Library.Concurrent.Race.Synchronizes e f) :
+  Library.Concurrent.Race.HB (h ++ [f]) i h.length
+
+Theseus.Library.Concurrent.Race.Occurs.via {h : List Library.Concurrent.Race.Event}
+  {e f : Library.Concurrent.Race.Event} {i : Nat} (seen : Library.Concurrent.Race.Occurs h i e)
+  (reason : e.actor = f.actor ∨ Library.Concurrent.Race.Synchronizes e f) : Library.Concurrent.Race.Via (h ++ [f]) i f
+
+Theseus.Library.Concurrent.Race.Via.keep {h : List Library.Concurrent.Race.Event} {e f : Library.Concurrent.Race.Event}
+  {i : Nat} (v : Library.Concurrent.Race.Via h i e) : Library.Concurrent.Race.Via (h ++ [f]) i e
+
+Theseus.Library.Concurrent.Race.Via.link {h : List Library.Concurrent.Race.Event} {e f : Library.Concurrent.Race.Event}
+  {i : Nat} (v : Library.Concurrent.Race.Via h i e)
+  (reason : e.actor = f.actor ∨ Library.Concurrent.Race.Synchronizes e f) :
+  Library.Concurrent.Race.HB (h ++ [f]) i h.length
+
+Theseus.Library.Concurrent.Race.Trace.owner_active {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {t : Bool} (trace : Library.Concurrent.Race.Trace h s)
+  (owned : s.owner = some t) : s.status t = Library.Concurrent.Race.Stage.active
+
+Theseus.Library.Concurrent.Race.Trace.started {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {i : Nat} {t : Bool} (trace : Library.Concurrent.Race.Trace h s)
+  (init : Library.Concurrent.Race.Occurs h i Library.Concurrent.Race.Event.before)
+  (live : s.status t ≠ Library.Concurrent.Race.Stage.pending) :
+  Library.Concurrent.Race.Via h i (Library.Concurrent.Race.Event.start t)
+
+Theseus.Library.Concurrent.Race.Trace.ended {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {i : Nat} {t : Bool} (trace : Library.Concurrent.Race.Trace h s)
+  (final : Library.Concurrent.Race.Occurs h i Library.Concurrent.Race.Event.after) :
+  s.status t = Library.Concurrent.Race.Stage.joined
+
+Theseus.Library.Concurrent.Race.Protected.advance {h : List Library.Concurrent.Race.Event}
+  {s s' : Library.Concurrent.Race.Control} {e : Library.Concurrent.Race.Event} {i : Nat} {t : Bool}
+  (p : Library.Concurrent.Race.Protected h s i t)
+  (seen : Library.Concurrent.Race.Occurs h i (Library.Concurrent.Race.Event.access t))
+  (next : Library.Concurrent.Race.Next s e s') : Library.Concurrent.Race.Protected (h ++ [e]) s' i t
+
+Theseus.Library.Concurrent.Race.Trace.protected {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {i : Nat} {t : Bool} (trace : Library.Concurrent.Race.Trace h s)
+  (seen : Library.Concurrent.Race.Occurs h i (Library.Concurrent.Race.Event.access t)) :
+  Library.Concurrent.Race.Protected h s i t
+
+Theseus.Library.Concurrent.Race.Trace.toBefore {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {e : Library.Concurrent.Race.Event} {i : Nat}
+  (trace : Library.Concurrent.Race.Trace h s)
+  (pending : ∀ (t : Bool), s.status t = Library.Concurrent.Race.Stage.pending)
+  (seen : Library.Concurrent.Race.Occurs h i e) (ord : e.ordinary) :
+  Library.Concurrent.Race.HB (h ++ [Library.Concurrent.Race.Event.before]) i h.length
+
+Theseus.Library.Concurrent.Race.Trace.toAccess {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {e : Library.Concurrent.Race.Event} {i : Nat} {t : Bool}
+  (trace : Library.Concurrent.Race.Trace h s) (owned : s.owner = some t) (seen : Library.Concurrent.Race.Occurs h i e)
+  (ord : e.ordinary) : Library.Concurrent.Race.HB (h ++ [Library.Concurrent.Race.Event.access t]) i h.length
+
+Theseus.Library.Concurrent.Race.Trace.toAfter {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} {e : Library.Concurrent.Race.Event} {i : Nat}
+  (trace : Library.Concurrent.Race.Trace h s) (joined : ∀ (t : Bool), s.status t = Library.Concurrent.Race.Stage.joined)
+  (seen : Library.Concurrent.Race.Occurs h i e) (ord : e.ordinary) :
+  Library.Concurrent.Race.HB (h ++ [Library.Concurrent.Race.Event.after]) i h.length
+
+Theseus.Library.Concurrent.Race.Trace.ordered {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} (trace : Library.Concurrent.Race.Trace h s) : Library.Concurrent.Race.Ordered h
+
+Theseus.Library.Concurrent.Race.Trace.raceFree {h : List Library.Concurrent.Race.Event}
+  {s : Library.Concurrent.Race.Control} (trace : Library.Concurrent.Race.Trace h s) :
+  ¬Library.Concurrent.Race.DataRace h
+
+Theseus.Library.Concurrent.Race.unguarded_races : Library.Concurrent.Race.DataRace Library.Concurrent.Race.unguarded
+
+Theseus.Library.Concurrent.Race.unguarded_rejected (s : Library.Concurrent.Race.Control) :
+  ¬Library.Concurrent.Race.Trace Library.Concurrent.Race.unguarded s
+
+Theseus.Library.Concurrent.Race.protectedPair_reachable :
+  ∃ s, Library.Concurrent.Race.Trace Library.Concurrent.Race.protectedPair s
+
+Theseus.Library.Concurrent.Race.protectedPair_safe :
+  ¬Library.Concurrent.Race.DataRace Library.Concurrent.Race.protectedPair
+```
+
+## Recovering resources after join
+
+```lean
+Theseus.Library.Concurrent.Returned.onward {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {h : Library.Concurrent.Log O A} {es : List Library.Concurrent.Race.Event} {u v : State}
+  (step : Step p Policy.all u v) :
+  Library.Concurrent.Returned p c d r γ h es u ⊢ Library.Concurrent.Returned p c d r γ h es v
+
+Theseus.Library.Concurrent.Snapshot.step {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {a b : Library.Concurrent.Machine O A} {Q : Library.Concurrent.Log O A → Int → Prop}
+  (proof : Library.Concurrent.Verified p c d r Q)
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) a)
+  (step : Library.Concurrent.Advance p c a b) :
+  Library.Concurrent.Snapshot p c d r γ a ⊢ |==> Library.Concurrent.Snapshot p c d r γ b
+
+Theseus.Library.Concurrent.Verified.snapshot {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {b : Library.Concurrent.Machine O A} {Q : Library.Concurrent.Log O A → Int → Prop}
+  (proof : Library.Concurrent.Verified p c d r Q)
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) b) :
+  Logic.world γ { } ⊢ |==> Library.Concurrent.Snapshot p c d r γ b
+
+Theseus.Library.Concurrent.Verified.recover {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X}
+  {Q : Library.Concurrent.Log O A → Int → Prop} {h : Library.Concurrent.Log O A}
+  {es : List Library.Concurrent.Race.Event} {u : State} (proof : Library.Concurrent.Verified p c d r Q)
+  (path :
+    Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  ⊢ |==> ∃ γ, Library.Concurrent.Returned p c d r γ h es u
+
+Theseus.Library.Concurrent.Scheduler.next_iff {p : Program} {s t : State} {mode : Policy} :
+  (∃ u, u ∈ Library.Concurrent.Scheduler.next p mode s ∧ u.val = t) ↔ Step p mode s t
+
+Theseus.Library.Concurrent.Scheduler.done_complete {O A : Type} {w : Library.Concurrent.Worker O A}
+  (h : Library.Concurrent.Scheduler.done w = true) : w.complete
+
+Theseus.Library.Concurrent.Setup.parallel_valid : Library.Concurrent.Setup.Valid Library.Concurrent.Setup.parallel
+
+Theseus.Library.Concurrent.Setup.Ctx.runtime {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  {V : Library.Queue.View} (ctx : Library.Concurrent.Setup.Ctx cfg V m) : m.constantFloor = none
+
+Theseus.Library.Concurrent.Setup.Ctx.after {cfg : Library.Concurrent.Setup.Config} {m out : Memory}
+  {V : Library.Queue.View} {d : Nat} {W : Nat → Prop} (ctx : Library.Concurrent.Setup.Ctx cfg V m)
+  (step : Logic.Indexed.Changes m out d W) (live : V.live cfg.site cfg.n out) : Library.Concurrent.Setup.Ctx cfg V out
+
+Theseus.Library.Concurrent.Setup.Ctx.simple {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {b : Block} (ctx : Library.Concurrent.Setup.Ctx cfg V m) (present : m.blocks[11]? = some (some b)) :
+  Library.Queue.Client.Simple b
+
+Theseus.Library.Concurrent.Setup.Ctx.actions {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {b : Block} (ctx : Library.Concurrent.Setup.Ctx cfg V m) (present : m.blocks[11]? = some (some b)) :
+  m.actions = [("", Value.loc { block := 11 }), ("", Value.loc cfg.site.loc)]
+
+Theseus.Library.Concurrent.Setup.Ctx.remove {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} (ctx : Library.Concurrent.Setup.Ctx cfg V m) : V.live cfg.site cfg.n (Library.Queue.Client.remove m 11)
+
+Theseus.Library.Concurrent.Setup.Ctx.leave {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {V : Library.Queue.View} {m : Memory} {b : Block} {answer : Int} (ctx : Library.Concurrent.Setup.Ctx cfg V m)
+  (present : m.blocks[11]? = some (some b)) :
+  Logic.To p (State.live Library.Queue.Client.returning [Value.num answer] m)
+    (State.live (Library.Queue.Client.destroyQueue cfg.site) [Value.num answer] (Library.Queue.Client.remove m 11))
+
+Theseus.Library.Concurrent.Setup.Ctx.cleared {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m final : Memory} {b : Block} (ctx : Library.Concurrent.Setup.Ctx cfg V m) (present : m.blocks[11]? = some (some b))
+  (gone : Library.Queue.Destroyed cfg.site (Library.Queue.Client.remove m 11) final) :
+  Library.Reverse.Client.Footprint (Library.Concurrent.Setup.survivors final) [2, 1]
+
+Theseus.Library.Concurrent.Setup.Ctx.reduced {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m final : Memory} {b : Block} (ctx : Library.Concurrent.Setup.Ctx cfg V m) (present : m.blocks[11]? = some (some b))
+  (gone : Library.Queue.Destroyed cfg.site (Library.Queue.Client.remove m 11) final) :
+  final.leave = (Library.Concurrent.Setup.survivors final).leave
+
+Theseus.Library.Concurrent.Setup.release {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m final : Memory} {γ : Iris.GName} {b : Block} {cells : List Int} {old : Int}
+  (ctx : Library.Concurrent.Setup.Ctx cfg V m) (present : m.blocks[11]? = some (some b))
+  (gone : Library.Queue.Destroyed cfg.site (Library.Queue.Client.remove m 11) final) (size : cells.length = cfg.n) :
+  Logic.Indexed.heap γ final ∗
+      Logic.Indexed.slice γ cfg.site.base 0 cells ∗
+        Logic.Indexed.owner γ cfg.site.base.block Storage.auto Ty.int cfg.n ∗
+          Logic.Indexed.owner γ (cfg.out false).block Storage.auto Ty.int 1 ∗
+            Logic.Indexed.integer γ (cfg.out false) 0 old ⊢
+    |==> (Logic.Indexed.heap γ final.leave ∗ ⌜Library.Concurrent.Setup.Clean final.leave⌝)
+
+Theseus.Library.Concurrent.Setup.retireOther {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {γ : Iris.GName} {old₁ : Int} (ctx : Library.Concurrent.Setup.Ctx cfg V m) :
+  Logic.Indexed.heap γ m ∗
+      Logic.Indexed.owner γ (cfg.out true).block Storage.auto Ty.int 1 ∗ Logic.Indexed.integer γ (cfg.out true) 0 old₁ ⊢
+    |==> (Logic.Indexed.heap γ (Library.Queue.Client.remove m 11) ∗ ⌜∃ b, m.blocks[11]? = some (some b)⌝)
+
+Theseus.Library.Concurrent.Setup.finish {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {γ : Iris.GName} {xs : List Int} {old₀ old₁ answer : Int} (spec : Library.Queue.CertifiedSpec p V)
+  (ctx : Library.Concurrent.Setup.Ctx cfg V m) :
+  Logic.Indexed.heap γ m ∗
+      V.own cfg.site 0 cfg.n γ xs ∗
+        Logic.Indexed.integer γ (cfg.out false) 0 old₀ ∗
+          Logic.Indexed.integer γ (cfg.out true) 0 old₁ ∗ Library.Concurrent.Setup.Frame cfg γ ⊢
+    |==>
+      ∃ final,
+        ⌜Logic.To p (State.live Library.Queue.Client.returning [Value.num answer] m)
+                (State.live Library.Concurrent.Setup.last [Value.num answer] final) ∧
+              Library.Concurrent.Setup.Clean final⌝ ∗
+          Logic.Indexed.heap γ final
+
+Theseus.Library.Concurrent.Setup.enterSize {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {V : Library.Queue.View} {m : Memory} (ctx : Library.Concurrent.Setup.Ctx cfg V m) :
+  Logic.To p (State.live cfg.finish [] m)
+    (State.live (Instr.invoke cfg.info Library.Queue.sizeName [0] :: Library.Queue.Client.returning)
+      [Value.ptr cfg.site.loc] m)
+
+Theseus.Library.Concurrent.Setup.cleanup {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {γ : Iris.GName} {xs : List Int} {old₀ old₁ : Int} (spec : Library.Queue.CertifiedSpec p V)
+  (ctx : Library.Concurrent.Setup.Ctx cfg V m) (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗
+      V.own cfg.site 0 cfg.n γ xs ∗
+        Logic.Indexed.integer γ (cfg.out false) 0 old₀ ∗
+          Logic.Indexed.integer γ (cfg.out true) 0 old₁ ∗ Library.Concurrent.Setup.Frame cfg γ ⊢
+    |==>
+      ∃ final,
+        ⌜Logic.To p (State.live cfg.finish [] m)
+                (State.live Library.Concurrent.Setup.last [Value.num ↑xs.length] final) ∧
+              Library.Concurrent.Setup.Clean final⌝ ∗
+          Logic.Indexed.heap γ final
+
+Theseus.Library.Concurrent.Setup.post {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  {m : Memory} {γ : Iris.GName} {xs : List Int} {old₀ old₁ : Int} (spec : Library.Queue.CertifiedSpec p V)
+  (ctx : Library.Concurrent.Setup.Ctx cfg V m) (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗
+      V.own cfg.site 0 cfg.n γ xs ∗
+        Logic.Indexed.integer γ (cfg.out false) 0 old₀ ∗
+          Logic.Indexed.integer γ (cfg.out true) 0 old₁ ∗ Library.Concurrent.Setup.Frame cfg γ ⊢
+    Logic.wp p (State.live cfg.finish [] m) [] (Logic.results (fun x => x = ↑xs.length) fun x => False)
+
+Theseus.Library.Concurrent.Setup.extra_before {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  (built : Library.Queue.Constructed cfg.fresh m) : (cfg.extra m).before = m
+
+Theseus.Library.Concurrent.Setup.extra_old (cfg : Library.Concurrent.Setup.Config) (m : Memory) (j : Nat) :
+  j < m.blocks.size → (cfg.attach m).blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Concurrent.Setup.attach_cost {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  (built : Library.Queue.Constructed cfg.fresh m) : (cfg.attach m).blocks.size = cfg.cost
+
+Theseus.Library.Concurrent.Setup.attach_scope {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  (built : Library.Queue.Constructed cfg.fresh m) : (cfg.attach m).scopes = [cfg.scope, { }]
+
+Theseus.Library.Concurrent.Setup.attach_covers {cfg : Library.Concurrent.Setup.Config} {m : Memory}
+  (valid : Library.Concurrent.Setup.Valid cfg) (built : Library.Queue.Constructed cfg.fresh m) :
+  Library.Concurrent.Setup.Covers cfg (cfg.attach m)
+
+Theseus.Library.Concurrent.Setup.attached {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View} {m : Memory}
+  (valid : Library.Concurrent.Setup.Valid cfg) (built : Library.Queue.Constructed cfg.fresh m)
+  (live : V.live cfg.site cfg.n m) : Library.Concurrent.Setup.Ctx cfg V (cfg.attach m)
+
+Theseus.Library.Concurrent.Setup.firstTwo {p : Program} {cfg : Library.Concurrent.Setup.Config} {k : Code}
+  (valid : Library.Concurrent.Setup.Valid cfg) :
+  Logic.To p (State.live (List.map Instr.exec cfg.decls ++ k) [] { }.enter)
+    (State.live (cfg.middle k) [] cfg.fresh.before)
+
+Theseus.Library.Concurrent.Setup.finalDecl {p : Program} {cfg : Library.Concurrent.Setup.Config} {m : Memory} {k : Code}
+  (built : Library.Queue.Constructed cfg.fresh m) :
+  Logic.To p (State.live (cfg.last k) [] m) (State.live k [] (cfg.attach m))
+
+Theseus.Library.Concurrent.Setup.constructor {p : Program} {cfg : Library.Concurrent.Setup.Config}
+  {V : Library.Queue.View} {γ : Iris.GName} {k : Code} (spec : Library.Queue.CertifiedSpec p V)
+  (valid : Library.Concurrent.Setup.Valid cfg) :
+  Logic.Indexed.Certified γ p (State.live (cfg.middle k) [] cfg.fresh.before) cfg.fresh.before
+    (Logic.Indexed.slice γ cfg.site.base 0 (List.replicate cfg.n 0)) (cfg.last k) [] fun e out ev =>
+    iprop(⌜e = Logic.Exit.fall ∧ ev = [] ∧ Library.Queue.Constructed cfg.fresh out ∧ V.live cfg.site cfg.n out⌝ ∗
+        V.own cfg.site 0 cfg.n γ [])
+
+Theseus.Library.Concurrent.Setup.issue {cfg : Library.Concurrent.Setup.Config} {γ : Iris.GName} :
+  Logic.world γ { } ⊢
+    |==>
+      (Logic.Indexed.heap γ cfg.fresh.before ∗
+        Logic.Indexed.slice γ cfg.site.base 0 (List.replicate cfg.n 0) ∗ Library.Concurrent.Setup.Earlier cfg γ)
+
+Theseus.Library.Concurrent.Setup.lastIssue {cfg : Library.Concurrent.Setup.Config} {m : Memory} {γ : Iris.GName}
+  (built : Library.Queue.Constructed cfg.fresh m) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ (cfg.attach m) ∗
+        Logic.Indexed.owner γ (cfg.out true).block Storage.auto Ty.int 1 ∗ Logic.Indexed.integer γ (cfg.out true) 0 123)
+
+Theseus.Library.Concurrent.Setup.pre {p : Program} {cfg : Library.Concurrent.Setup.Config} {V : Library.Queue.View}
+  (spec : Library.Queue.CertifiedSpec p V) (valid : Library.Concurrent.Setup.Valid cfg) (k : Code) (γ : Iris.GName) :
+  Logic.world γ { } ⊢
+    |==>
+      ∃ m,
+        ⌜Logic.To p (State.live (List.map Instr.exec cfg.decls ++ k) [] { }.enter) (State.live k [] m) ∧
+              Library.Concurrent.Setup.Ctx cfg V m ∧ m.blocks.size = cfg.cost⌝ ∗
+          Logic.Indexed.heap γ m ∗
+            V.own cfg.site 0 cfg.n γ [] ∗
+              Logic.Indexed.integer γ (cfg.out false) 0 123 ∗
+                Logic.Indexed.integer γ (cfg.out true) 0 123 ∗ Library.Concurrent.Setup.Frame cfg γ
+
+Theseus.Library.Concurrent.layer.update {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {Q : Library.Concurrent.Log O A → Int → Prop}
+  {g : Library.Concurrent.Machine O A} {n : Nat} :
+  |==> Library.Concurrent.layer p c d Q n g ⊢ Library.Concurrent.layer p c d Q n g
+
+Theseus.Library.Concurrent.layer.next {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {Q : Library.Concurrent.Log O A → Int → Prop}
+  {g : Library.Concurrent.Machine O A} {n : Nat} {P : Logic.Assertion} (safe : Library.Concurrent.Safe p c d Q g)
+  (continueAt :
+    ∀ (b : Library.Concurrent.Machine O A),
+      Library.Concurrent.Advance p c g b → P ⊢ Library.Concurrent.layer p c d Q n b) :
+  P ⊢ Library.Concurrent.layer p c d Q (n + 1) g
+
+Theseus.Library.Concurrent.layer.finish {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {Q : Library.Concurrent.Log O A → Int → Prop} {n : Nat}
+  {h : Library.Concurrent.Log O A} {es : List Library.Concurrent.Race.Event} {v : State}
+  (allDone : Library.Concurrent.Complete c d h) {w : Logic.Word} :
+  Logic.wp p v w (Logic.results (Q h) fun x => False) ⊢
+    Library.Concurrent.layer p c d Q n (Library.Concurrent.Machine.finish h es v)
+
+Theseus.Library.Concurrent.Invariant.live {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} :
+  Library.Concurrent.Invariant p c d r γ s ⊢ ⌜∃ k vs m, s.current = State.live k vs m⌝
+
+Theseus.Library.Concurrent.Invariant.run {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {γ : Iris.GName}
+  {s : Library.Concurrent.Pool O A} {Q : Library.Concurrent.Log O A → Int → Prop} {n : Nat}
+  (good : Library.Concurrent.Verified p c d r Q) :
+  Library.Concurrent.Invariant p c d r γ s ⊢ Library.Concurrent.layer p c d Q n (Library.Concurrent.Machine.running s)
+
+Theseus.AllocationTrace.conforms_iff {seen : List AllocationTrace.Token} {live : List Nat}
+  {xs : AllocationTrace.Schedule} {ts : List AllocationTrace.Event} :
+  AllocationTrace.conforms seen live xs ts = true ↔ AllocationTrace.Matches seen live xs ts
+
+Theseus.AllocationTrace.inventory_sound {p : Program} {s : State} {o : Outcome} {fuel : Nat}
+  {xs : AllocationTrace.Schedule} (run : run p fuel s = some o)
+  (checked : AllocationTrace.conforms [] [] xs (AllocationTrace.record p fuel s) = true) :
+  ∃ events, AllocationTrace.Projection p Policy.all s events (State.final o) ∧ AllocationTrace.Matches [] [] xs events
+```
+
+## Caller-owned storage and vector histories
+
+```lean
+Theseus.Library.Mini.Caller.verify {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} (entry : Library.Mini.Caller.Entry p g a) (ok : Library.Mini.Caller.Valid g a)
+  (spec : Library.Mini.Caller.Spec p c) : Logic.VerifiedMain p (fun x => x = a.answer) fun x => False
+
+Theseus.Library.Mini.Caller.Frame.entered {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ptr : Library.Mini.Caller.Saved}
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) : c.v.live d.site q m.enter ∧ c.pv.live q.plan m.enter
+
+Theseus.Library.Mini.Caller.Valid.request {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  (ok : Library.Mini.Caller.Valid g a) : Logic.Fits ↑a.request
+
+Theseus.Library.Mini.Caller.attemptRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {b : Library.Mini.Budget} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} {id fn pos arg : String} {test yes err : Expr} {Q : Logic.Ensures}
+  (ok : Library.Mini.Caller.Valid g a) (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (call :
+    Logic.Indexed.Invocation γ p fn [Value.ptr d.site.loc, Value.num ↑a.request] m.enter (c.loan γ d q b)
+      (Library.Mini.Caller.waiting id test yes err k) [] Q)
+  (next :
+    ∀ (e : Logic.Exit) (out : Memory) (ev : Logic.Word),
+      Logic.Indexed.heap γ out ∗ Q e out ev ∗ R ⊢
+        Logic.wp p (Logic.resume (Library.Mini.Caller.waiting id test yes err k) [] e out) (w ++ ev) Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec
+            (Library.Mini.Caller.attempt
+              (Library.Mini.Caller.modify g.vector fn pos (Library.Mini.Caller.lit arg ↑a.request)) id test yes err) ::
+          k)
+        [] m)
+      w Φ
+
+Theseus.Library.Mini.Caller.copyAttemptRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {x : Library.Mini.Item} {γ : Iris.GName}
+  {p : Program} {k : Code} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (pair : Library.Mini.Caller.Pair a q) (eq : ptr.pointer = x.loc)
+  (view : q.Borrow 0 x) (ord : Logic.Object.Ordinary k) (free : Library.Mini.Caller.Free k)
+  (room : m.blocks.size + 44 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size ≤ m.blocks.size + 39 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q a.copied ∗ R ⊢ Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q a.beforeCopy ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Mini.Caller.copyAttempt g a) :: k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.moveAttemptRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {x : Library.Mini.Item} {γ : Iris.GName}
+  {p : Program} {k : Code} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (pair : Library.Mini.Caller.Pair a q) (eq : ptr.pointer = x.loc)
+  (view : q.Borrow 0 x) (val : x.value = a.x) (ord : Logic.Object.Ordinary k) (free : Library.Mini.Caller.Free k)
+  (room : m.blocks.size + 44 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size ≤ m.blocks.size + 28 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q a.moved ∗ R ⊢ Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q a.beforeMove ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Mini.Caller.moveAttempt g a) :: k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.partialBill {b : Library.Mini.Budget} {i n : Nat}
+  (bill : Library.Mini.Copy.Passed { allocations := -1, copies := ↑n, destroyed := 1 } i b) :
+  b = { allocations := -1, copies := ↑n - ↑i, destroyed := 1 } ∧ i ≤ n
+
+Theseus.Library.Mini.Caller.copyBill {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  {r : Library.Mini.Grow.Refusal} (ok : Library.Mini.Caller.Valid g a)
+  (bill : Library.Mini.Copy.Passed (a.beforeCopy.spend Library.Mini.Charge.allocation) r.partialState.size r.paid)
+  (refusal : Library.Mini.Copy.Refused r.paid r.cost r.code r.final) :
+  r.partialState.size = a.copies ∧ r.cost = 7 ∧ r.code = 72 ∧ r.budget = a.copied
+
+Theseus.Library.Mini.Caller.moveBill {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  {q : Library.Mini.State} (ok : Library.Mini.Caller.Valid g a) (size : q.size = a.beforeMove.allocations.toNat - 1) :
+  q.size = a.placeholders ∧ Library.Mini.counted (Library.Mini.Relocate.pay a.beforeMove (q.size + 1)) q.items = a.moved
+
+Theseus.Library.Mini.Caller.Different.copy {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  (ok : Library.Mini.Caller.Valid g a) : Library.Mini.Caller.Different g g.copyCode
+
+Theseus.Library.Mini.Caller.Different.move {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  (ok : Library.Mini.Caller.Valid g a) : Library.Mini.Caller.Different g g.moveCode
+
+Theseus.Library.Mini.Caller.Frame.handler {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m out : Memory} {x : Library.Mini.Item}
+  {a : Library.Mini.Caller.Input} {ptr : Library.Mini.Caller.Saved} {cost j : Nat} {id : String} {code : Int}
+  (ok : Library.Mini.Caller.Valid g a) (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (eq : ptr.pointer = x.loc)
+  (ne : Library.Mini.Caller.Different g id) (rollback : Library.Mini.Grow.RolledBack m.enter out q.plan cost j code) :
+  Library.Mini.Caller.Handler g d.site q x (Library.Catch.active m out id code) id code
+
+Theseus.Library.Mini.Caller.Frame.resumed {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m out final : Memory} {p : Program}
+  {ptr : Library.Mini.Caller.Saved} {cost j : Nat} {id : String} {code : Int} (spec : Library.Mini.Caller.Spec p c)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (rollback : Library.Mini.Grow.RolledBack m.enter out q.plan cost j code) (plan : c.pv.live q.plan out)
+  (step : Library.Mini.Caller.Quiet (Library.Catch.active m out id code) final 4) :
+  Library.Mini.Caller.Frame c g d (some ptr) q (Library.Catch.cleaned m out final j) ∧
+    (Library.Catch.cleaned m out final j).blocks.size = m.blocks.size + (cost + 5)
+
+Theseus.Library.Mini.Caller.caught {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m out : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {b : Library.Mini.Budget} {R : Logic.Assertion} {ptr : Library.Mini.Caller.Saved}
+  {cost j : Nat} {id : String} {code : Int} {test yes err : Expr} (spec : Library.Mini.Caller.Spec p c)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (ord : Logic.Object.Ordinary k)
+  (free : Library.Mini.Caller.Free k) (rollback : Library.Mini.Grow.RolledBack m.enter out q.plan cost j code)
+  (live : c.v.live d.site q out) (plan : c.pv.live q.plan out) (room : m.blocks.size + cost + 5 ≤ 2 ^ 31)
+  (inspect : Library.Mini.Caller.Observation p c d.site q b (Library.Catch.active m out id code) test (Value.num 0) 4)
+  (next :
+    ∀ (u : Memory),
+      Library.Mini.Caller.Frame c g d (some ptr) q u →
+        u.blocks.size = m.blocks.size + (cost + 5) →
+          Logic.Indexed.heap γ u ∗ c.loan γ d q b ∗ R ⊢ Logic.wp p (State.live k [] u) w Φ) :
+  Logic.Indexed.heap γ out ∗ c.loan γ d q b ∗ Library.Catch.rights γ j code ∗ R ⊢
+    Logic.wp p
+      (State.live (Instr.propagate (Library.Catch.object j) :: Library.Mini.Caller.waiting id test yes err k) [] out) w
+      Φ
+
+Theseus.Library.Mini.Caller.Frame.cleanup {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ptr : Library.Mini.Caller.Saved} {p : Program}
+  (spec : Library.Mini.Caller.Spec p c) (h : Library.Mini.Caller.Frame c g d (some ptr) q m) :
+  cleanupCode m = Instr.destroy "" (Value.loc ptr.loc) :: Library.Mini.Caller.scheduled d q.plan
+
+Theseus.Library.Mini.Caller.Frame.dropSaved {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ptr : Library.Mini.Caller.Saved}
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) :
+  have u := Library.Dynamic.released m ptr.index;
+  c.v.live d.site q u ∧
+    c.pv.live q.plan u ∧
+      c.lv.live u q.plan d.first g.lhs ∧
+        c.lv.live u q.plan d.second g.rhs ∧
+          Library.Mini.Caller.Remaining u fun j => q.touches d.site j ∨ d.second.owns j ∨ d.first.owns j
+
+Theseus.Library.Mini.Caller.Frame.releaseSaved {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ptr : Library.Mini.Caller.Saved} {p : Program}
+  {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion}
+  (spec : Library.Mini.Caller.Spec p c) (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (next :
+    Logic.Indexed.heap γ (Library.Dynamic.released m ptr.index) ∗ R ⊢
+      Logic.wp p (State.live (Library.Mini.Caller.scheduled d q.plan ++ k) vs (Library.Dynamic.released m ptr.index)) w
+        Φ) :
+  Logic.Indexed.heap γ m ∗ ptr.rights γ ∗ R ⊢ Logic.wp p (State.live (Instr.leave :: k) vs m) w Φ
+
+Theseus.Library.Mini.clientVerified : Logic.VerifiedMain Library.Mini.program (fun x => x = 42) fun x => False
+
+Theseus.Library.Mini.Caller.reserveSmall {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} {pos arg : String} {n : Nat} (spec : Library.Mini.Caller.Spec p c)
+  (ok : Library.Mini.Caller.Valid g a) (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (cap : q.cap = a.capacity)
+  (small : n ≤ a.capacity) (ord : Logic.Object.Ordinary k) (room : m.blocks.size + 2 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size = m.blocks.size + 2 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q a.funded ∗ R ⊢ Logic.wp p (State.live k [] out) w Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q a.funded ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec
+            (Library.Mini.Caller.modify g.vector Library.Mini.reserveName pos (Library.Mini.Caller.lit arg ↑n)) ::
+          k)
+        [] m)
+      w Φ
+
+Theseus.Library.Mini.Caller.reserves {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ns : List Nat} {γ : Iris.GName} {p : Program}
+  {k : Code} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} {row : Nat} (spec : Library.Mini.Caller.Spec p c)
+  (ok : Library.Mini.Caller.Valid g a) (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (cap : q.cap = a.capacity)
+  (small : ∀ (n : Nat), n ∈ ns → n ≤ a.capacity) (ord : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 2 * ns.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size = m.blocks.size + 2 * ns.length →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q a.funded ∗ R ⊢ Logic.wp p (State.live k [] out) w Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q a.funded ∗ R ⊢
+    Logic.wp p (State.live (List.map Instr.exec (Library.Mini.Caller.redundant g row ns) ++ k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.answerRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {w : Logic.Word}
+  {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input} {ptr : Library.Mini.Caller.Saved} {row : Nat}
+  (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (contents : q.contents = [a.x, a.y, a.last])
+  (room : m.blocks.size + 6 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size = m.blocks.size + 6 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q a.funded ∗ R ⊢
+            Logic.wp p (State.live (Instr.leave :: Library.Mini.Caller.ending) [Value.num a.answer] out) w Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q a.funded ∗ R ⊢
+    Logic.wp p
+      (State.live
+        [Instr.exec (Stmt.ret (some (Library.Mini.Caller.answer g row))), Instr.leave, Instr.endCall "main" Ty.int] []
+        m)
+      w Φ
+
+Theseus.Library.Mini.Caller.Remaining.shrink {q : Library.Mini.State} {m out : Memory} {x : Library.Mini.Item}
+  {s : Library.Mini.Site} {F : Nat → Prop}
+  (prior : Library.Mini.Caller.Remaining m fun j => q.touches s j ∨ x.owns j ∨ F j)
+  (size : out.blocks.size = m.blocks.size + 1) (hole : out.blocks[m.blocks.size]? = some none)
+  (dead : ∀ (j : Nat), x.owns j → out.blocks[j]? = some none)
+  (same : ∀ (j : Nat), j < m.blocks.size → ¬x.owns j → ¬q.plan.owns j → out.blocks[j]? = m.blocks[j]?) :
+  Library.Mini.Caller.Remaining out fun j => q.touches s j ∨ F j
+
+Theseus.Library.Mini.Caller.removeSource {c : Library.Mini.Caller.Views} {q : Library.Mini.State} {m : Memory}
+  {p : Program} {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post} {x : Library.Mini.Item}
+  {s : Library.Mini.Site} {b : Library.Mini.Budget} {R : Logic.Assertion} {id : String} {F : Nat → Prop}
+  (spec : Library.Mini.Caller.Spec p c) (live : c.v.live s q m) (plan : c.pv.live q.plan m)
+  (source : c.lv.live m q.plan x id) (away : ∀ (j : Nat), x.owns j → ¬q.touches s j) (legal : b.Legal)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) (prior : Library.Mini.Caller.Remaining m fun j => q.touches s j ∨ x.owns j ∨ F j)
+  (next :
+    ∀ (out : Memory),
+      c.v.live s q out →
+        c.pv.live q.plan out →
+          out.scopes = m.scopes →
+            out.blocks.size = m.blocks.size + 1 →
+              (Library.Mini.Caller.Remaining out fun j => q.touches s j ∨ F j) →
+                (∀ (j : Nat), j < m.blocks.size → ¬x.owns j → ¬q.plan.owns j → out.blocks[j]? = m.blocks[j]?) →
+                  Logic.Indexed.heap γ out ∗ Library.Mini.usingPlan c.v c.pv γ s q b.record ∗ R ⊢
+                    Logic.wp p (State.live k vs out) (w ++ [x.entry]) Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan c.v c.pv γ s q b ∗ c.lv.own γ q.plan x ∗ R ⊢
+    Logic.wp p (State.live (Instr.destroy Library.Mini.trackedDtorName (Value.loc x.loc) :: k) vs m) w Φ
+
+Theseus.Library.Mini.Caller.Remaining.reclaim {m out : Memory} {n : Nat} {A B : Nat → Prop}
+  (prior : Library.Mini.Caller.Remaining m fun j => A j ∨ B j) (step : Library.Reclaim m out n (fun j => A j ∨ B j) A) :
+  Library.Mini.Caller.Remaining out B
+
+Theseus.Library.Mini.Caller.Remaining.complete {m out : Memory} {n : Nat} {A : Nat → Prop}
+  (prior : Library.Mini.Caller.Remaining m A) (step : Library.Reclaim m out n A A) : Library.EmptyScope.reclaimed out
+
+Theseus.Library.Mini.Caller.releaseVector {c : Library.Mini.Caller.Views} {q : Library.Mini.State} {m : Memory}
+  {p : Program} {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post} {s : Library.Mini.Site}
+  {b : Library.Mini.Budget} (spec : Library.Mini.Caller.Spec p c) (live : c.v.live s q m) (plan : c.pv.live q.plan m)
+  (legal : b.Legal) (room : m.blocks.size + 2 * q.size + 2 ≤ 2 ^ 31)
+  (prior : Library.Mini.Caller.Remaining m (q.touches s))
+  (next :
+    ∀ (out : Memory) (word : Logic.Word),
+      out.scopes = m.scopes →
+        Library.EmptyScope.reclaimed out → Logic.Indexed.heap γ out ⊢ Logic.wp p (State.live k vs out) word Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan c.v c.pv γ s q b ⊢
+    Logic.wp p
+      (State.live
+        (Instr.destroy Library.Mini.dtorName (Value.loc s.loc) :: Instr.destroy "" (Value.loc q.plan.loc) :: k) vs m)
+      w Φ
+
+Theseus.Library.Mini.Caller.close {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {ptr : Library.Mini.Caller.Saved} {p : Program}
+  {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post} {b : Library.Mini.Budget}
+  (spec : Library.Mini.Caller.Spec p c) (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (legal : b.Legal)
+  (room : m.blocks.size + 2 * q.size + 4 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (word : Logic.Word),
+      out.scopes = [{ }] →
+        Library.EmptyScope.reclaimed out → Logic.Indexed.heap γ out ⊢ Logic.wp p (State.live k vs out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ d.sources c γ q.plan ∗ ptr.rights γ ⊢
+    Logic.wp p (State.live (Instr.leave :: k) vs m) w Φ
+
+Theseus.Library.Mini.Caller.callObserved {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {b : Library.Mini.Budget} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} {fn pos : String} {arg : Expr} {n : Nat} {v : Value}
+  (ok : Library.Mini.Caller.Valid g a) (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (ord : Logic.Object.Ordinary k) (room : m.blocks.size + n ≤ 2 ^ 31)
+  (read : Library.Mini.Caller.Observation p c d.site q b m arg v n)
+  (invoke :
+    ∀ (out : Memory) (order : List Nat) (stack : Stack),
+      gather order stack = ([Value.ptr d.site.loc, v], []) →
+        Library.Mini.Caller.Frame c g d (some ptr) q out →
+          out.blocks.size = m.blocks.size + n →
+            Logic.Indexed.heap γ out ∗ c.loan γ d q b ∗ R ⊢
+              Logic.wp p
+                (State.live (Instr.invoke (Library.Mini.Caller.value Ty.void pos) fn order :: Instr.drop :: k) stack
+                  out)
+                w Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Mini.Caller.modify g.vector fn pos arg) :: k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.aliasPush {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (pair : Library.Mini.Caller.Pair a q)
+  (ord : Logic.Object.Ordinary k) (safe : Library.Mini.Caller.Safe k) (room : m.blocks.size ≤ 153)
+  (next :
+    ∀ (u : Library.Mini.State) (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) u out →
+        u.plan = q.plan →
+          u.contents = [a.x, a.y, a.last] →
+            u.size = 3 →
+              u.cap = 4 →
+                out.blocks.size ≤ 199 →
+                  Logic.Indexed.heap γ out ∗ c.loan γ d u (Library.Mini.Caller.unlimited (a.afterMove + 2)) ∗ R ⊢
+                    Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited a.afterMove) ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec
+            (Library.Mini.Caller.modify g.vector Library.Mini.pushName (g.pos 31 3)
+              (Library.Mini.Caller.atIndex g.vector (g.pos 31 15) (g.pos 31 20) a.index)) ::
+          k)
+        [] m)
+      w Φ
+
+Theseus.Library.Mini.Caller.Input.legal {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input}
+  (ok : Library.Mini.Caller.Valid g a) : a.funded.Legal
+
+Theseus.Library.Mini.Caller.successfulMove {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (size : q.size = 3) (cap : q.cap = 4)
+  (ord : Logic.Object.Ordinary k) (safe : Library.Mini.Caller.Safe k) (room : m.blocks.size ≤ 199)
+  (next :
+    ∀ (u : Library.Mini.State) (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) u out →
+        u.plan = q.plan →
+          u.contents = q.contents →
+            u.size = 3 →
+              u.cap = a.capacity →
+                out.blocks.size ≤ 242 →
+                  Logic.Indexed.heap γ out ∗ c.loan γ d u a.funded ∗ R ⊢ Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited (a.afterMove + 2)) ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec
+            (Library.Mini.Caller.modify g.vector Library.Mini.reserveMoveName (g.pos 32 3)
+              (Library.Mini.Caller.lit (g.pos 32 18) ↑a.capacity)) ::
+          k)
+        [] m)
+      w Φ
+
+Theseus.Library.Mini.Caller.reuseRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  {ptr : Library.Mini.Caller.Saved} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (pair : Library.Mini.Caller.Pair a q)
+  (ord : Logic.Object.Ordinary k) (safe : Library.Mini.Caller.Safe k) (room : m.blocks.size ≤ 153)
+  (next :
+    ∀ (u : Library.Mini.State) (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) u out →
+        u.plan = q.plan →
+          u.contents = [a.x, a.y, a.last] →
+            u.size = 3 →
+              u.cap = a.capacity →
+                out.blocks.size ≤ 242 →
+                  Logic.Indexed.heap γ out ∗ c.loan γ d u a.funded ∗ R ⊢ Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited a.afterMove) ∗ R ⊢
+    Logic.wp p (State.live (List.map Instr.exec (Library.Mini.Caller.reuse g a) ++ k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.rollbackRule {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {p : Program} {k : Code}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {a : Library.Mini.Caller.Input}
+  (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d none q m) (pair : Library.Mini.Caller.Pair a q) (ord : Logic.Object.Ordinary k)
+  (free : Library.Mini.Caller.Free k) (room : m.blocks.size ≤ 83)
+  (next :
+    ∀ (ptr : Library.Mini.Caller.Saved) (out : Memory) (word : Logic.Word),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size ≤ 153 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q (Library.Mini.Caller.unlimited a.afterMove) ∗ R ∗ ptr.rights γ ⊢
+            Logic.wp p (State.live k [] out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited 1) ∗ R ⊢
+    Logic.wp p (State.live (List.map Instr.exec (Library.Mini.Caller.rollback g a) ++ k) [] m) w Φ
+
+Theseus.Library.Mini.Caller.Complete.verified {p : Program} {answer : Int}
+  (run : Library.Mini.Caller.Complete p answer) : Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Mini.Caller.safeSuffix (g : Library.Mini.Caller.File) (a : Library.Mini.Caller.Input) :
+  Logic.Object.Ordinary (Library.Mini.Caller.suffix g a) ∧
+    Library.Mini.Caller.Safe (Library.Mini.Caller.suffix g a) ∧
+      Library.Mini.Caller.Free (Library.Mini.Caller.suffix g a)
+
+Theseus.Library.Mini.Caller.enterScript {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {γ : Iris.GName} {Φ : Logic.Post} (rest : List Stmt)
+  (entry :
+    initial p =
+      State.live [Instr.exec (Stmt.block (Library.Mini.Caller.prologue g a ++ rest)), Instr.endCall "main" Ty.int] []
+        { })
+  (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (next :
+    Library.Mini.Caller.starts p c γ g a (List.map Instr.exec rest ++ [Instr.leave, Instr.endCall "main" Ty.int]) Φ) :
+  Logic.initialWorld γ (initial p) ⊢ Logic.wp p (initial p) [] Φ
+
+Theseus.Library.Mini.Caller.complete {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} (entry : Library.Mini.Caller.Entry p g a) (ok : Library.Mini.Caller.Valid g a)
+  (spec : Library.Mini.Caller.Spec p c) : Library.Mini.Caller.Complete p a.answer
+
+Theseus.Library.Mini.Caller.destruction_bill (b : Library.Mini.Budget) (xs : List Library.Mini.Item)
+  (fit : b.destroyed + ↑xs.length ≤ 2147483647) :
+  Library.Mini.counted b xs =
+    { allocations := b.allocations, copies := b.copies, destroyed := b.destroyed + ↑xs.length }
+```
+
+## Copy failures and transitions
+
+```lean
+Theseus.Library.Mini.History.FailureAt.charged {b : Library.Mini.Budget} {i : Nat} {code : Int}
+  (atIndex : Library.Mini.History.FailureAt b i code) : b.allocations ≠ 0
+
+Theseus.Library.Mini.History.FailureAt.balance {b paid : Library.Mini.Budget} {i j : Nat} {code : Int}
+  (atIndex : Library.Mini.History.FailureAt b i code)
+  (bill : Library.Mini.Copy.Passed (b.spend Library.Mini.Charge.allocation) j paid) :
+  j ≤ i ∧
+    paid.destroyed = b.destroyed ∧
+      (code = 71 ∧ paid.allocations = ↑i - ↑j ∧ paid.copies < 0 ∨
+        code = 72 ∧ paid.allocations < 0 ∧ paid.copies = ↑i - ↑j)
+
+Theseus.Library.Mini.History.FailureAt.stop {b c paid : Library.Mini.Budget} {i j d : Nat} {code result : Int}
+  (atIndex : Library.Mini.History.FailureAt b i code)
+  (bill : Library.Mini.Copy.Passed (b.spend Library.Mini.Charge.allocation) j paid)
+  (stop : Library.Mini.Copy.Refused paid d result c) : j = i ∧ result = code ∧ c.destroyed = b.destroyed
+
+Theseus.Library.Mini.History.Step.index {b c : Library.Mini.Budget} {i base : Nat} {code n : Int}
+  {q u : Library.Mini.State} {r : Library.Mini.History.Record}
+  (h : Library.Mini.History.Step base (Library.Mini.History.Op.reserve false n) q b u c r)
+  (atIndex : Library.Mini.History.FailureAt b i code) (position : i < q.size) (grow : ↑q.cap < n)
+  (allowed : n ≤ ↑Library.Mini.limit) (fit : b.destroyed + ↑i ≤ 2147483647) :
+  u = q ∧
+    c.destroyed = b.destroyed + ↑i ∧
+      ∃ partialState,
+        partialState.size = i ∧
+          partialState.contents = List.take i q.contents ∧
+            r =
+                Library.Mini.History.fail code
+                  ((Library.Mini.History.copyTemp base).entry :: Library.Mini.releases partialState.items) ∧
+              List.Nodup r.events
+
+Theseus.Library.Mini.History.observe_failure {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b : Library.Mini.Budget} {i : Nat} {k : Code} {vs : Stack} {e : Expr} {id : String}
+  {code n : Int} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {l r j : Info}
+  (spec : Library.Mini.History.Spec p v pv borrow) (counter : Library.Mini.Counters p pv)
+  (ready : Library.Mini.History.Ready v pv s m q b)
+  (op : Library.Mini.History.Operand p borrow s m.enter q e (Library.Mini.History.Op.reserve false n))
+  (atIndex : Library.Mini.History.FailureAt b i code) (position : i < q.size) (grow : ↑q.cap < n)
+  (allowed : n ≤ ↑Library.Mini.limit) (fit : b.destroyed + ↑i ≤ 2147483647)
+  (name : m.lookup q.plan.id = Except.ok (Value.loc q.plan.loc)) (ordinary : Logic.Object.Ordinary k)
+  (free : Library.Mini.History.Free m k) (room : m.blocks.size + 9 * q.size + 27 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (c : Library.Mini.Budget) (d : Nat) (xs : List Library.Mini.Item),
+      Library.Mini.History.Ready v pv s out q c →
+        Library.Mini.History.Effect m out s q q d →
+          d ≤ 9 * q.size + 27 →
+            (∀ (z : Nat), m.blocks.size ≤ z → z < out.blocks.size → out.blocks[z]? = some none) →
+              c.destroyed = b.destroyed + ↑i →
+                xs.length = i →
+                  Library.Mini.values xs = List.take i q.contents →
+                    ((Library.Mini.History.copyTemp m.blocks.size).entry :: Library.Mini.releases xs).Nodup →
+                      Library.Mini.History.Step m.blocks.size (Library.Mini.History.Op.reserve false n) q b q c
+                          (Library.Mini.History.fail code
+                            ((Library.Mini.History.copyTemp m.blocks.size).entry :: Library.Mini.releases xs)) →
+                        Logic.Indexed.heap γ out ∗ Library.Mini.usingPlan v pv γ s q c ∗ R ⊢
+                          Logic.wp p (State.live (Instr.jump Jump.ret :: k) (Value.num (b.destroyed + ↑i) :: vs) out)
+                            (w ++ (Library.Mini.History.copyTemp m.blocks.size).entry :: Library.Mini.releases xs) Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan v pv γ s q b ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec (Library.Mini.History.command id e) ::
+          Instr.exec (Stmt.ret (some (Library.Mini.History.readCount q l r j))) :: k)
+        vs m)
+      w Φ
+
+Theseus.Library.Mini.History.Trace.capacity {q u : Library.Mini.State} {b : Library.Mini.Budget} {d : Int}
+  {s : Library.Mini.Site} {m out : Memory} {lines : List Library.Mini.History.Line}
+  {rs : List Library.Mini.History.Record}
+  (h :
+    Library.Mini.History.Trace s m q (Library.Mini.Caller.unlimited d) (List.map Library.Mini.History.Line.op lines) out
+      u b rs) :
+  u.cap = List.foldl Library.Mini.History.update q.cap lines
+
+Theseus.Library.Mini.History.Ready.enter {v : Library.Mini.View} {pv : Library.Mini.PlanView} {s : Library.Mini.Site}
+  {m : Memory} {q : Library.Mini.State} {b : Library.Mini.Budget} (h : Library.Mini.History.Ready v pv s m q b) :
+  Library.Mini.History.Ready v pv s m.enter q b
+
+Theseus.Library.Mini.History.switch {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {m : Memory} {s t : Library.Mini.Site} {q r : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack}
+  {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} (pos : Library.Mini.History.Position)
+  (assign : Library.Mini.Transfer.Assignment p v pv) (pair : Library.Mini.History.Pair v pv m s q t r b)
+  (dst : m.lookup s.id = Except.ok (Value.loc s.loc)) (src : m.lookup t.id = Except.ok (Value.loc t.loc))
+  (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 2 * q.size + 2 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.History.Shift m out s t q r →
+        Library.Mini.History.Pair v pv out t (Library.Mini.State.empty r.plan) s r (Library.Mini.counted b q.items) →
+          Logic.Indexed.heap γ out ∗
+              Library.Mini.Transfer.owners v pv γ t (Library.Mini.State.empty r.plan) s r
+                  (Library.Mini.counted b q.items) ∗
+                R ⊢
+            Logic.wp p (State.live k vs out) (w ++ Library.Mini.releases q.items) Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.Transfer.owners v pv γ s q t r b ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Mini.History.transfer pos s.id t.id) :: k) vs m) w Φ
+
+Theseus.Library.Mini.History.observer {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget}
+  {a : Library.Mini.History.Op} {k : Code} {vs : Stack} {e : Expr} {d : Nat} {value : Value}
+  (ready : Library.Mini.History.Ready v pv s m q b)
+  (step : Library.Mini.History.Step m.blocks.size a q b q b (Library.Mini.History.read value))
+  (bound : d ≤ 9 * q.size + 26) (run : Library.Mini.Read γ p v s q m e value d k vs) :
+  Library.Mini.History.Run γ p v pv m s q b a e k vs
+
+Theseus.Library.Mini.History.shrink {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q u : Library.Mini.State} {b : Library.Mini.Budget} {a : Library.Mini.History.Op} {d : Nat}
+  {xs : List Library.Mini.Item}
+  (step :
+    Library.Mini.History.Step m.blocks.size a q b u (Library.Mini.counted b xs)
+      (Library.Mini.History.ok (Library.Mini.releases xs)))
+  (bound : d ≤ 9 * q.size + 26) (plan : u.plan = q.plan) (subset : ∀ (j : Nat), u.dynamic j → q.dynamic j)
+  (gone : ∀ (j : Nat), q.dynamic j → ¬u.dynamic j → Library.Mini.inside xs j) :
+  Library.Mini.History.Refines (Library.Mini.removed v pv γ m s q u b xs d) (Library.Mini.History.post v pv γ m s q b a)
+
+Theseus.Library.Mini.History.call {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b : Library.Mini.Budget} {a : Library.Mini.History.Op} {k : Code} {vs : Stack} {e : Expr}
+  (spec : Library.Mini.History.Spec p v pv borrow) (ready : Library.Mini.History.Ready v pv s m q b)
+  (arg : Library.Mini.History.Operand p borrow s m q e a) (ordinary : Logic.Object.Ordinary k)
+  (safe : ∀ (j : Nat), escapesCleanup (Library.Catch.object j) k = false)
+  (room : m.blocks.size + 9 * q.size + 26 ≤ 2 ^ 31) : Library.Mini.History.Run γ p v pv m s q b a e k vs
+
+Theseus.Library.Mini.History.complete {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {borrow : Library.Mini.Append.SourceView} {pos : String}
+  {lines : List Library.Mini.History.Line} (entry : Library.Mini.History.Entry p g a lines pos)
+  (ok : Library.Mini.Caller.Valid g a) (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid)
+  (room : Library.Mini.History.demand lines.length ≤ 2 ^ 31) (calls : Library.Mini.Caller.Spec p c)
+  (spec : Library.Mini.History.Spec p c.v c.pv borrow) :
+  Library.Mini.Caller.Complete p (Library.Mini.History.output lines)
+
+Theseus.Library.Mini.History.verify {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {borrow : Library.Mini.Append.SourceView} {pos : String}
+  {lines : List Library.Mini.History.Line} (entry : Library.Mini.History.Entry p g a lines pos)
+  (ok : Library.Mini.Caller.Valid g a) (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid)
+  (room : Library.Mini.History.demand lines.length ≤ 2 ^ 31) (calls : Library.Mini.Caller.Spec p c)
+  (spec : Library.Mini.History.Spec p c.v c.pv borrow) :
+  Logic.VerifiedMain p (fun x => x = Library.Mini.History.output lines) fun x => False
+
+Theseus.Library.Mini.History.safe (g : Library.Mini.Caller.File) (lines : List Library.Mini.History.Line) (pos : String)
+  (m : Memory) :
+  Logic.Object.Ordinary (Library.Mini.History.suffix g lines pos) ∧
+    Library.Mini.Caller.Safe (Library.Mini.History.suffix g lines pos) ∧
+      Library.Mini.History.Free m (Library.Mini.History.suffix g lines pos)
+
+Theseus.Library.Mini.History.enter {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {γ : Iris.GName} {Φ : Logic.Post} {pos : String}
+  {lines : List Library.Mini.History.Line} (calls : Library.Mini.Caller.Spec p c)
+  (entry : Library.Mini.History.Entry p g a lines pos) (ok : Library.Mini.Caller.Valid g a)
+  (next :
+    Library.Mini.Caller.starts p c γ g a
+      (List.map Instr.exec (Library.Mini.Caller.pushes g) ++ Library.Mini.History.afterFill g lines pos) Φ) :
+  Logic.initialWorld γ (initial p) ⊢ Logic.wp p (initial p) [] Φ
+
+Theseus.Library.Mini.History.returnCapacity {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory}
+  {γ : Iris.GName} {b : Library.Mini.Budget} {ptr : Library.Mini.Caller.Saved} {w : Logic.Word} {Φ : Logic.Post}
+  {pos : String} {R : Logic.Assertion} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.Caller.Frame c g d (some ptr) q out →
+        out.blocks.size = m.blocks.size + 1 →
+          Logic.Indexed.heap γ out ∗ c.loan γ d q b ∗ R ⊢
+            Logic.wp p (State.live (Instr.leave :: Library.Mini.Caller.ending) [Value.num ↑q.cap] out) w Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ R ⊢ Logic.wp p (State.live (Library.Mini.History.returns g pos) [] m) w Φ
+
+Theseus.Library.Mini.History.history {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory}
+  {γ : Iris.GName} {ptr : Library.Mini.Caller.Saved} {w : Logic.Word} {Φ : Logic.Post} {pos : String}
+  {R : Logic.Assertion} {lines : List Library.Mini.History.Line} {borrow : Library.Mini.Append.SourceView}
+  (spec : Library.Mini.History.Spec p c.v c.pv borrow) (ok : Library.Mini.Caller.Valid g a)
+  (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid) (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (room : m.blocks.size + Library.Mini.History.slots q.size lines.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (u : Library.Mini.State) (b : Library.Mini.Budget) (rs : List Library.Mini.History.Record),
+      Library.Mini.Caller.Frame c g d (some ptr) u out →
+        u.plan = q.plan →
+          b.Legal →
+            Library.Mini.History.Trace d.site m q (Library.Mini.Caller.unlimited 1)
+                (List.map Library.Mini.History.Line.op lines) out u b rs →
+              Logic.Indexed.heap γ out ∗ c.loan γ d u b ∗ R ⊢
+                Logic.wp p (State.live (Library.Mini.History.returns g pos) [] out)
+                  (w ++ Library.Mini.History.events rs) Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited 1) ∗ R ⊢
+    Logic.wp p (State.live (Library.Mini.History.suffix g lines pos) [] m) w Φ
+
+Theseus.Library.Mini.History.linked : Header.Linked Library.Mini.library Library.Mini.historyProgram
+
+Theseus.Library.Mini.History.clientVerified :
+  Logic.VerifiedMain Library.Mini.historyProgram (fun x => x = 19) fun x => False
+
+Theseus.Library.Mini.History.clientNormal : Logic.NormalResult Library.Mini.historyProgram 19
+```
+
+## Composition and rollback in vector histories
+
+```lean
+Theseus.Library.Mini.History.Effect.refl (m : Memory) (s : Library.Mini.Site) (q : Library.Mini.State) :
+  Library.Mini.History.Effect m m s q q 0
+
+Theseus.Library.Mini.History.Effect.previous {m mid : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State}
+  {d : Nat} (a : Library.Mini.History.Effect m mid s q u d) {j : Nat} (lt : j < m.blocks.size) (owns : u.touches s j) :
+  q.touches s j
+
+Theseus.Library.Mini.History.Effect.trans {m mid out : Memory} {s : Library.Mini.Site} {q u v : Library.Mini.State}
+  {d n : Nat} (a : Library.Mini.History.Effect m mid s q u d) (b : Library.Mini.History.Effect mid out s u v n) :
+  Library.Mini.History.Effect m out s q v (d + n)
+
+Theseus.Library.Mini.History.Effect.cover {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State} {d : Nat}
+  (h : Library.Mini.History.Effect m out s q u d) {j : Nat} {b : Block} (live : out.blocks[j]? = some (some b)) :
+  u.touches s j ∨ m.blocks[j]? = some (some b) ∧ ¬q.touches s j
+
+Theseus.Library.Mini.History.Effect.drop {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State} {d : Nat}
+  (step : Library.Mini.History.Effect m.enter out s q u d) :
+  Library.Mini.History.Effect m { blocks := out.blocks, scopes := m.scopes } s q u d
+
+Theseus.Library.Mini.History.Effect.read {m out : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {d : Nat}
+  (step : Logic.Indexed.Changes m out d fun x => False) : Library.Mini.History.Effect m out s q q d
+
+Theseus.Library.Mini.History.Effect.replaced {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State}
+  {d : Nat} (step : Library.Mini.Grow.Completed m out s q u d) : Library.Mini.History.Effect m out s q u d
+
+Theseus.Library.Mini.History.Effect.snoc {m out : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {d : Nat}
+  {x : Library.Mini.Item} (step : Library.Added m out d (q.touches s) x.owns) (fresh : m.blocks.size ≤ x.root) :
+  Library.Mini.History.Effect m out s q (q.push x) d
+
+Theseus.Library.Mini.History.Effect.shrink {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State} {d : Nat}
+  {E : Nat → Prop} (step : Library.Reclaim m out d (q.touches s) E) (plan : u.plan = q.plan)
+  (subset : ∀ (j : Nat), u.dynamic j → q.dynamic j) (gone : ∀ (j : Nat), q.dynamic j → ¬u.dynamic j → E j) :
+  Library.Mini.History.Effect m out s q u d
+
+Theseus.Library.Mini.History.exchange {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s t : Library.Mini.Site}
+  {q r : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post}
+  {R : Logic.Assertion} {es fs : List Library.Mini.History.Call} {ops more : List Library.Mini.History.Op}
+  (pos : Library.Mini.History.Position) (spec : Library.Mini.History.Spec p v pv borrow)
+  (share : Library.Mini.Shared v pv) (assign : Library.Mini.Transfer.Assignment p v pv)
+  (pair : Library.Mini.History.Pair v pv m s q t r b) (dst : m.lookup s.id = Except.ok (Value.loc s.loc))
+  (src : m.lookup t.id = Except.ok (Value.loc t.loc)) (first : Library.Mini.History.Admits p v pv borrow s m q b es ops)
+  (second :
+    ∀ (store : Memory) (c : Library.Mini.Budget),
+      store.lookup t.id = Except.ok (Value.loc t.loc) →
+        Library.Mini.History.Ready v pv t store (Library.Mini.State.empty r.plan) c →
+          Library.Mini.History.Admits p v pv borrow t store (Library.Mini.State.empty r.plan) c fs more)
+  (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + Library.Mini.History.space q.size ops.length more.length ≤ 2 ^ 31)
+  (next :
+    ∀ (mid : Memory) (u : Library.Mini.State) (c : Library.Mini.Budget) (rs : List Library.Mini.History.Record)
+      (fresh out : Memory) (z : Library.Mini.State) (d : Library.Mini.Budget) (ts : List Library.Mini.History.Record),
+      Library.Mini.History.Trace s m q b ops mid u c rs →
+        Library.Mini.History.Shift mid fresh s t u r →
+          Library.Mini.History.Trace t fresh (Library.Mini.State.empty r.plan) (Library.Mini.counted c u.items) more out
+              z d ts →
+            Library.Mini.History.Pair v pv out t z s r d →
+              (∀ (j : Nat), r.dynamic j → out.blocks[j]? = m.blocks[j]?) →
+                (∀ (j : Nat), u.dynamic j → out.blocks[j]? = some none) →
+                  Logic.Indexed.heap γ out ∗ Library.Mini.Transfer.owners v pv γ t z s r d ∗ R ⊢
+                    Logic.wp p (State.live k vs out)
+                      (w ++ Library.Mini.History.events rs ++ Library.Mini.releases u.items ++
+                        Library.Mini.History.events ts)
+                      Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.Transfer.owners v pv γ s q t r b ∗ R ⊢
+    Logic.wp p (State.live (Library.Mini.History.transaction s t pos es fs k) vs m) w Φ
+
+Theseus.Library.Mini.History.normal {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {a : Library.Mini.History.Op} {k : Code} {vs : Stack} {d : Nat} {value : Value} {id : String} {w : Logic.Word}
+  {Φ : Logic.Post} {R : Logic.Assertion} {word : Logic.Word} (ready : Library.Mini.History.Ready v pv s m q b)
+  (step :
+    Library.Mini.History.Step m.blocks.size a q b u c
+      { reply := Library.Mini.History.Reply.returned value, events := word })
+  (effect : Library.Mini.History.Effect m.enter out s q u d) (bound : d ≤ 9 * q.size + 26) (live : v.live s u out)
+  (plan : pv.live u.plan out) (next : Library.Mini.History.Continue p γ v pv s m q b a k vs w Φ R) :
+  Logic.Indexed.heap γ out ∗ Library.Mini.usingPlan v pv γ s u c ∗ R ⊢
+    Logic.wp p (State.live (Library.Mini.History.tail id k vs) (value :: vs) out) (w ++ word) Φ
+
+Theseus.Library.Mini.History.rollback {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m out : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b c : Library.Mini.Budget} {a : Library.Mini.History.Op} {k : Code} {vs : Stack} {d j : Nat}
+  {x : Int} {id : String} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {word : Logic.Word}
+  (spec : Library.Mini.History.Spec p v pv borrow) (ready : Library.Mini.History.Ready v pv s m q b)
+  (step : Library.Mini.History.Step m.blocks.size a q b q c (Library.Mini.History.fail x word))
+  (effect : Library.Mini.Grow.RolledBack m.enter out q.plan d j x) (bound : d ≤ 9 * q.size + 26)
+  (room : m.blocks.size + 9 * q.size + 27 ≤ 2 ^ 31) (live : v.live s q out) (plan : pv.live q.plan out)
+  (free : Library.Mini.History.Free m k) (next : Library.Mini.History.Continue p γ v pv s m q b a k vs w Φ R) :
+  Logic.Indexed.heap γ out ∗ Library.Mini.usingPlan v pv γ s q c ∗ Library.Catch.rights γ j x ∗ R ⊢
+    Logic.wp p (State.live (Instr.propagate (Library.Catch.object j) :: Library.Mini.History.tail id k vs) vs out)
+      (w ++ word) Φ
+
+Theseus.Library.Mini.History.copied {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget} {a : Library.Mini.History.Op} {n : Nat}
+  {last : Option Library.Mini.Item} (mode : Library.Mini.History.Copying q a n last) :
+  Library.Mini.History.Refines (Library.Mini.Grow.post v pv γ m s q b n last 2)
+    (Library.Mini.History.post v pv γ m s q b a)
+
+Theseus.Library.Mini.History.reserve {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget} {k : Int} :
+  Library.Mini.History.Refines (Library.Mini.Reserve.post v pv γ m s q b k)
+    (Library.Mini.History.post v pv γ m s q b (Library.Mini.History.Op.reserve false k))
+
+Theseus.Library.Mini.History.move {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget} {k : Int} :
+  Library.Mini.History.Refines (Library.Mini.Relocate.post v pv γ m s q b k)
+    (Library.Mini.History.post v pv γ m s q b (Library.Mini.History.Op.reserve true k))
+
+Theseus.Library.Mini.History.push {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget} {x : Library.Mini.Item} (legal : q.Legal) :
+  Library.Mini.History.Refines (Library.Mini.Push.post v pv γ m s q x b)
+    (Library.Mini.History.post v pv γ m s q b (Library.Mini.History.Op.push x))
+
+Theseus.Library.Mini.Layout.bound {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {j : Nat}
+  (live : Library.Mini.Layout m s q) (hit : q.touches s j) : j < m.blocks.size
+
+Theseus.Library.Mini.History.implementation {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.History.Spec p Library.Mini.concrete Library.Mini.concretePlan Library.Mini.Tracked.Members
+
+Theseus.Library.Mini.History.Step.rollback {base : Nat} {a : Library.Mini.History.Op} {q u : Library.Mini.State}
+  {b c : Library.Mini.Budget} {code : Int} {w : Logic.Word}
+  (h : Library.Mini.History.Step base a q b u c (Library.Mini.History.fail code w)) :
+  u = q ∧ (code = 71 ∨ code = 72 ∨ code = 73)
+
+Theseus.Library.Mini.History.Step.bound {base : Nat} {a : Library.Mini.History.Op} {q u : Library.Mini.State}
+  {b c : Library.Mini.Budget} {r : Library.Mini.History.Record} (h : Library.Mini.History.Step base a q b u c r) :
+  u.size ≤ q.size + 1
+
+Theseus.Library.Mini.History.Step.legal {base : Nat} {a : Library.Mini.History.Op} {q u : Library.Mini.State}
+  {b c : Library.Mini.Budget} {r : Library.Mini.History.Record} (h : Library.Mini.History.Step base a q b u c r)
+  (ok : b.Legal) : c.Legal
+
+Theseus.Library.Mini.History.Pair.reverse {v : Library.Mini.View} {pv : Library.Mini.PlanView} {m : Memory}
+  {s t : Library.Mini.Site} {q r : Library.Mini.State} {b : Library.Mini.Budget}
+  (h : Library.Mini.History.Pair v pv m s q t r b) : Library.Mini.History.Pair v pv m t r s q b
+
+Theseus.Library.Mini.History.Trace.growth {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State}
+  {b c : Library.Mini.Budget} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Trace s m q b ops out u c rs) : u.size ≤ q.size + ops.length
+
+Theseus.Library.Mini.History.Pair.saved {v : Library.Mini.View} {pv : Library.Mini.PlanView} {m out : Memory}
+  {s t : Library.Mini.Site} {q r u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Pair v pv m s q t r b) (share : Library.Mini.Shared v pv)
+  (trace : Library.Mini.History.Trace s m q b ops out u c rs) (j : Nat) :
+  j < m.blocks.size → r.owns t j → out.blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Mini.History.Pair.advance {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {m out : Memory} {s t : Library.Mini.Site} {q r u : Library.Mini.State}
+  {b c : Library.Mini.Budget} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Pair v pv m s q t r b) (spec : Library.Mini.History.Spec p v pv borrow)
+  (share : Library.Mini.Shared v pv) (active : Library.Mini.History.Ready v pv s out u c)
+  (trace : Library.Mini.History.Trace s m q b ops out u c rs) : Library.Mini.History.Pair v pv out s u t r c
+
+Theseus.Library.Mini.History.beside {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s t : Library.Mini.Site}
+  {q r : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {es : List Library.Mini.History.Call}
+  {ops : List Library.Mini.History.Op} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion}
+  (spec : Library.Mini.History.Spec p v pv borrow) (share : Library.Mini.Shared v pv)
+  (pair : Library.Mini.History.Pair v pv m s q t r b) (legal : Library.Mini.History.Admits p v pv borrow s m q b es ops)
+  (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + Library.Mini.History.slots q.size ops.length ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (u : Library.Mini.State) (c : Library.Mini.Budget) (rs : List Library.Mini.History.Record),
+      Library.Mini.History.Pair v pv out s u t r c →
+        Library.Mini.History.Trace s m q b ops out u c rs →
+          Logic.Indexed.heap γ out ∗ Library.Mini.Transfer.owners v pv γ s u t r c ∗ R ⊢
+            Logic.wp p (State.live k vs out) (w ++ Library.Mini.History.events rs) Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.Transfer.owners v pv γ s q t r b ∗ R ⊢
+    Logic.wp p (State.live (Library.Mini.History.code es k) vs m) w Φ
+
+Theseus.Library.Mini.History.value_post {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {m out : Memory} {s : Library.Mini.Site} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {a : Library.Mini.History.Op} {w : Logic.Word} {d : Nat} {value : Value}
+  (step :
+    Library.Mini.History.Step m.blocks.size a q b u c
+      { reply := Library.Mini.History.Reply.returned value, events := w })
+  (effect : Library.Mini.History.Effect m out s q u d) (bound : d ≤ 9 * q.size + 26) (live : v.live s u out)
+  (plan : pv.live u.plan out) :
+  Library.Mini.usingPlan v pv γ s u c ⊢ Library.Mini.History.post v pv γ m s q b a (Logic.Exit.value value) out w
+
+Theseus.Library.Mini.History.error_post {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {m out : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {b c : Library.Mini.Budget}
+  {a : Library.Mini.History.Op} {w : Logic.Word} {d j : Nat} {x : Int}
+  (step : Library.Mini.History.Step m.blocks.size a q b q c (Library.Mini.History.fail x w))
+  (effect : Library.Mini.Grow.RolledBack m out q.plan d j x) (bound : d ≤ 9 * q.size + 26) (live : v.live s q out)
+  (plan : pv.live q.plan out) :
+  Library.Mini.usingPlan v pv γ s q c ∗ Library.Catch.rights γ j x ⊢
+    Library.Mini.History.post v pv γ m s q b a (Logic.Exit.raised (Library.Catch.object j)) out w
+
+Theseus.Library.Mini.History.early {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName} {m : Memory}
+  {s : Library.Mini.Site} {q : Library.Mini.State} {b c : Library.Mini.Budget} {a : Library.Mini.History.Op} {d : Nat}
+  {x : Int} (step : Library.Mini.History.Step m.blocks.size a q b q c (Library.Mini.History.fail x []))
+  (bound : d + 1 ≤ 9 * q.size + 26) :
+  Library.Mini.History.Refines (Library.Mini.rejected v pv γ m s q c d x) (Library.Mini.History.post v pv γ m s q b a)
+
+Theseus.Library.Mini.History.unchanged {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {b : Library.Mini.Budget} {n : Int} {move : Bool}
+  (small : n ≤ ↑q.cap) :
+  Library.Mini.History.Refines (Library.Mini.Reserve.unchanged v pv γ m s q b)
+    (Library.Mini.History.post v pv γ m s q b (Library.Mini.History.Op.reserve move n))
+
+Theseus.Library.Mini.History.exactResult (o : Outcome) : OutcomeOf Library.Mini.historyProgram o ↔ o = Outcome.normal 19
+
+Theseus.Library.Mini.History.reject_previous :
+  ¬Logic.VerifiedMain Library.Mini.historyProgram (fun x => x = 12) fun x => False
+
+Theseus.Library.Mini.History.command_rule {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b : Library.Mini.Budget} {a : Library.Mini.History.Op} {k : Code} {vs : Stack} {e : Expr}
+  {id : String} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} (spec : Library.Mini.History.Spec p v pv borrow)
+  (ready : Library.Mini.History.Ready v pv s m q b) (arg : Library.Mini.History.Operand p borrow s m.enter q e a)
+  (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + 9 * q.size + 27 ≤ 2 ^ 31)
+  (next : Library.Mini.History.Continue p γ v pv s m q b a k vs w Φ R) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan v pv γ s q b ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Library.Mini.History.command id e) :: k) vs m) w Φ
+
+Theseus.Library.Mini.History.ordinary_code {k : Code} {es : List Library.Mini.History.Call}
+  (ordinary : Logic.Object.Ordinary k) : Logic.Object.Ordinary (Library.Mini.History.code es k)
+
+Theseus.Library.Mini.History.free_code {m : Memory} {k : Code} {es : List Library.Mini.History.Call}
+  (free : Library.Mini.History.Free m k) : Library.Mini.History.Free m (Library.Mini.History.code es k)
+
+Theseus.Library.Mini.History.sequence {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {es : List Library.Mini.History.Call}
+  {ops : List Library.Mini.History.Op} (spec : Library.Mini.History.Spec p v pv borrow)
+  (ready : Library.Mini.History.Ready v pv s m q b) (legal : Library.Mini.History.Admits p v pv borrow s m q b es ops)
+  (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + Library.Mini.History.slots q.size ops.length ≤ 2 ^ 31) :
+  Logic.Indexed.Rule γ p (State.live (Library.Mini.History.code es k) vs m) m (Library.Mini.usingPlan v pv γ s q b) k vs
+    (Library.Mini.History.result v pv γ s m q b ops)
+
+Theseus.Library.Mini.History.block {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {γ : Iris.GName} {m : Memory} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {b : Library.Mini.Budget} {k : Code} {vs : Stack} {es : List Library.Mini.History.Call}
+  {ops : List Library.Mini.History.Op} (spec : Library.Mini.History.Spec p v pv borrow)
+  (ready : Library.Mini.History.Ready v pv s m q b) (legal : Library.Mini.History.Admits p v pv borrow s m q b es ops)
+  (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + Library.Mini.History.slots q.size ops.length ≤ 2 ^ 31) :
+  Logic.Indexed.Rule γ p (State.live (Instr.exec (Stmt.seq (Library.Mini.History.commands es)) :: k) vs m) m
+    (Library.Mini.usingPlan v pv γ s q b) k vs (Library.Mini.History.result v pv γ s m q b ops)
+
+Theseus.Library.Mini.History.Line.operand {v : Library.Mini.View} {s : Library.Mini.Site} {q : Library.Mini.State}
+  {m : Memory} {p : Program} {borrow : Library.Mini.Append.SourceView} (live : v.live s q m)
+  (name : m.lookup s.id = Except.ok (Value.loc s.loc)) (l : Library.Mini.History.Line) (fits : l.valid) :
+  Library.Mini.History.Operand p borrow s m q (Library.Mini.History.Line.call s.id l).expr l.op
+
+Theseus.Library.Mini.History.script {v : Library.Mini.View} {s : Library.Mini.Site} {q : Library.Mini.State}
+  {m : Memory} {p : Program} {pv : Library.Mini.PlanView} {b : Library.Mini.Budget}
+  {borrow : Library.Mini.Append.SourceView} {xs : List Library.Mini.History.Line} (live : v.live s q m)
+  (name : m.lookup s.id = Except.ok (Value.loc s.loc)) (valid : ∀ (l : Library.Mini.History.Line), l ∈ xs → l.valid) :
+  Library.Mini.History.Admits p v pv borrow s m q b (List.map (Library.Mini.History.Line.call s.id) xs)
+    (List.map Library.Mini.History.Line.op xs)
+
+Theseus.Library.Mini.History.entry :
+  Library.Mini.History.Entry Library.Mini.historyProgram Library.Mini.History.file Library.Mini.History.input
+    Library.Mini.History.lines (Library.Mini.History.file.pos 19 10)
+
+Theseus.Library.Mini.History.admissible : Library.Mini.Caller.Valid Library.Mini.History.file Library.Mini.History.input
+
+Theseus.Library.Mini.History.valid (l : Library.Mini.History.Line) : l ∈ Library.Mini.History.lines → l.valid
+
+Theseus.Library.Mini.History.result_eq : Library.Mini.History.output Library.Mini.History.lines = 19
+
+Theseus.Library.Mini.History.slots_head (n count : Nat) : 9 * n + 27 ≤ Library.Mini.History.slots n (count + 1)
+
+Theseus.Library.Mini.History.slots_cons {n count d k : Nat} (size : k ≤ n + 1) (step : d ≤ 9 * n + 27) :
+  d + Library.Mini.History.slots k count ≤ Library.Mini.History.slots n (count + 1)
+
+Theseus.Library.Mini.History.Trace.cost {m out : Memory} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {s : Library.Mini.Site} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Trace s m q b ops out u c rs) :
+  ∃ d, Library.Mini.History.Effect m out s q u d ∧ d ≤ Library.Mini.History.slots q.size ops.length
+
+Theseus.Library.Mini.History.Trace.append {m mid out : Memory} {q u v : Library.Mini.State}
+  {b c f : Library.Mini.Budget} {s : Library.Mini.Site} {ops more : List Library.Mini.History.Op}
+  {rs ts : List Library.Mini.History.Record} (first : Library.Mini.History.Trace s m q b ops mid u c rs)
+  (second : Library.Mini.History.Trace s mid u c more out v f ts) :
+  Library.Mini.History.Trace s m q b (ops ++ more) out v f (rs ++ ts)
+
+Theseus.Library.Mini.History.Trace.length {m out : Memory} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {s : Library.Mini.Site} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Trace s m q b ops out u c rs) : rs.length = ops.length
+
+Theseus.Library.Mini.History.Trace.conservation {m out : Memory} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {s : Library.Mini.Site} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Trace s m q b ops out u c rs) {j : Nat} {block : Block}
+  (live : out.blocks[j]? = some (some block)) : u.touches s j ∨ m.blocks[j]? = some (some block) ∧ ¬q.touches s j
+
+Theseus.Library.Mini.History.Trace.no_leak {m out : Memory} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {s : Library.Mini.Site} {ops : List Library.Mini.History.Op} {rs : List Library.Mini.History.Record}
+  (h : Library.Mini.History.Trace s m q b ops out u c rs) {j : Nat} (lo : m.blocks.size ≤ j) (hi : j < out.blocks.size)
+  (old : ¬u.dynamic j) : out.blocks[j]? = some none
+
+Theseus.Library.Mini.History.Trace.rollback {m out : Memory} {q u : Library.Mini.State} {b c : Library.Mini.Budget}
+  {s : Library.Mini.Site} {a : Library.Mini.History.Op} {code : Int} {word : Logic.Word}
+  (h : Library.Mini.History.Trace s m q b [a] out u c [Library.Mini.History.fail code word]) :
+  u = q ∧ (code = 71 ∨ code = 72 ∨ code = 73)
+
+Theseus.Library.Mini.History.witness : OutcomeOf Library.Mini.historyProgram (Outcome.normal 19)
+
+Theseus.Library.Mini.implementation {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.Caller.Spec p Library.Mini.views
+
+Theseus.Library.Mini.exactResult (o : Outcome) : OutcomeOf Library.Mini.program o ↔ o = Outcome.normal 42
+
+Theseus.Library.Mini.reject_early {n : Int} (early : 1 ≤ n ∧ n ≤ 4) :
+  ¬Logic.VerifiedMain Library.Mini.program (fun x => x = n) fun x => False
+```
+
+## Methods with operational segments
+
+```lean
+Theseus.Library.Queue.construct_certified {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.ConstructWith Logic.Indexed.Certified p Library.Queue.concrete
+
+Theseus.Library.Queue.CertifiedSpec.sequential {p : Program} {V : Library.Queue.View}
+  (spec : Library.Queue.CertifiedSpec p V) : Library.Queue.Spec p V
+
+Theseus.Library.Queue.destroy_certified (p : Program) :
+  Library.Queue.DestroyWith Logic.Indexed.Certified p Library.Queue.concrete
+
+Theseus.Library.Queue.certified {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.CertifiedSpec p Library.Queue.concrete
+
+Theseus.Library.Queue.size_certified {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.SizeWith Logic.Indexed.Certified p Library.Queue.concrete
+
+Theseus.Library.Queue.push_certified {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.PushWith Logic.Indexed.Certified p Library.Queue.concrete
+
+Theseus.Library.Queue.pop_certified {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.PopWith Logic.Indexed.Certified p Library.Queue.concrete
+
+Theseus.Library.Ring.Client.Mixed.Command.named {n g : Nat} {γ : Iris.GName} {R : Logic.Assertion} {m : Memory}
+  {x : Int} {id pos : String} {d : Addr} (fit : Logic.Fits x) (lookup : m.lookup id = Except.ok (Value.loc d))
+  (away : (Library.Ring.Client.fresh n).site.outside d)
+  (loan : R ⊢ Logic.Indexed.integer γ d g x ∗ (Logic.Indexed.integer γ d g x -∗ R)) :
+  { pos := pos, op := Library.Ring.Model.Op.push x, argument := some id }.Allowed n γ R m
+
+Theseus.Library.Ring.Client.Mixed.Command.direct {n : Nat} {γ : Iris.GName} {R : Logic.Assertion} {m : Memory}
+  {pos : String} {op : Library.Ring.Client.Mixed.Op} (fit : Library.Ring.Client.Mixed.admissible op) :
+  { pos := pos, op := op }.Allowed n γ R m
+
+Theseus.Library.Ring.Client.Mixed.Command.Allowed.scopes {t : Library.Ring.Client.Mixed.Command} {n : Nat}
+  {γ : Iris.GName} {R : Logic.Assertion} {m out : Memory} (h : t.Allowed n γ R m) (same : out.scopes = m.scopes) :
+  t.Allowed n γ R out
+
+Theseus.Library.Ring.Client.Mixed.ordinary {k : Code} {ts : List Library.Ring.Client.Mixed.Command}
+  (phase : Logic.Object.Ordinary k) :
+  Logic.Object.Ordinary (List.flatMap Library.Ring.Client.Mixed.Command.emit ts ++ k)
+
+Theseus.Library.Ring.Client.Mixed.sequence {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {m : Memory} {n : Nat} {k : Code} {vs : Stack}
+  {γ : Iris.GName} {hist : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {xs ys : List Int}
+  {ts : List Library.Ring.Client.Mixed.Command} (api : Library.Ring.API p V A I L) (recover : Library.Ring.Recover V A)
+  (method : isMethod p Library.Ring.unequalName = true)
+  (args : ∀ (t : Library.Ring.Client.Mixed.Command), t ∈ ts → t.Allowed n γ R m)
+  (legal : Library.Ring.Model.Trace (Library.Ring.Model.Law n) xs (List.map Library.Ring.Client.Mixed.Command.op ts) ys)
+  (held : A.held (Library.Ring.Client.fresh n) m) (live : V.live (Library.Ring.Client.fresh n).site n m)
+  (name : m.lookup "d17" = Except.ok (Value.loc (Library.Ring.Client.fresh n).site.loc))
+  (phase : Logic.Object.Ordinary k) (room : m.blocks.size + Library.Ring.Client.Mixed.slots n xs ts ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (h : Logic.Word),
+      V.live (Library.Ring.Client.fresh n).site n out →
+        A.held (Library.Ring.Client.fresh n) out →
+          (Logic.Indexed.Changes m out (Library.Ring.Client.Mixed.slots n xs ts) fun x => True) →
+            Logic.Indexed.heap γ out ∗ V.own (Library.Ring.Client.fresh n).site n γ ys ∗ R ⊢
+              Logic.wp p
+                (State.live k
+                  (List.foldl Library.Ring.Client.Mixed.record vs (List.map Library.Ring.Client.Mixed.Command.op ts))
+                  out)
+                h Φ) :
+  Logic.Indexed.heap γ m ∗ V.own (Library.Ring.Client.fresh n).site n γ xs ∗ R ⊢
+    Logic.wp p (State.live (List.flatMap Library.Ring.Client.Mixed.Command.emit ts ++ k) vs m) hist Φ
+```
+
+## A tutorial header with two callers
+
+```lean
+Theseus.Library.Tutorial.implementation {p : Program} (link : Header.Linked Library.Tutorial.library p) :
+  Library.Tutorial.Spec p
+
+Theseus.Library.Tutorial.caller {p : Program} {file : String} {n : Int} (entry : Library.Tutorial.Entry p file n)
+  (input : Logic.Fits n) (total : Logic.Fits ((n + 3) * 3)) (spec : Library.Tutorial.Spec p) :
+  Logic.VerifiedMain p (fun x => x = (n + 3) * 3) fun x => False
+
+Theseus.Library.Tutorial.input_literal {n : Int} {file pos : String} (fits : Logic.Fits n) :
+  literal (Library.Tutorial.site file pos) n = Value.num n
+
+Theseus.Library.Tutorial.linked : Header.Linked Library.Tutorial.library Library.Tutorial.program
+
+Theseus.Library.Tutorial.entry : Library.Tutorial.Entry Library.Tutorial.program "examples/library/points.cpp" 11
+
+Theseus.Library.Tutorial.verified : Logic.VerifiedMain Library.Tutorial.program (fun x => x = 42) fun x => False
+
+Theseus.Library.Tutorial.safe : Logic.NormalResult Library.Tutorial.program 42
+
+Theseus.Library.Tutorial.more_linked : Header.Linked Library.Tutorial.library Library.Tutorial.more
+
+Theseus.Library.Tutorial.more_entry : Library.Tutorial.Entry Library.Tutorial.more "examples/library/points_more.cpp" 21
+
+Theseus.Library.Tutorial.more_verified : Logic.VerifiedMain Library.Tutorial.more (fun x => x = 72) fun x => False
+
+Theseus.Library.Tutorial.more_safe : Logic.NormalResult Library.Tutorial.more 72
+
+Theseus.Library.Tutorial.exact_result (o : Outcome) : OutcomeOf Library.Tutorial.program o ↔ o = Outcome.normal 42
+
+Theseus.Library.Tutorial.more_exact_result (o : Outcome) : OutcomeOf Library.Tutorial.more o ↔ o = Outcome.normal 72
+
+Theseus.Library.Tutorial.reject_old_score :
+  ¬Logic.VerifiedMain Library.Tutorial.program (fun x => x = 39) fun x => False
+
+Theseus.Library.Tutorial.witness : OutcomeOf Library.Tutorial.program (Outcome.normal 42)
+
+Theseus.Library.Tutorial.more_witness : OutcomeOf Library.Tutorial.more (Outcome.normal 72)
+```
+
+## Certified method rules
+
+```lean
+Theseus.Logic.Indexed.Certified.lift {γ : Iris.GName} {p : Program} {s : State} {m out : Memory} {P : Logic.Assertion}
+  {k : Code} {vs : Stack} {Q : Logic.Ensures} {e : Logic.Exit} {ev : Logic.Word}
+  (path : Logic.Segment p s (Logic.resume k vs e out) ev)
+  (update : Logic.Indexed.heap γ m ∗ P ⊢ |==> (Logic.Indexed.heap γ out ∗ Q e out ev)) :
+  Logic.Indexed.Certified γ p s m P k vs Q
+
+Theseus.Logic.Indexed.Certified.inspect {γ : Iris.GName} {p : Program} {s : State} {m : Memory} {P : Logic.Assertion}
+  {k : Code} {vs : Stack} {Q : Logic.Ensures} {φ : Prop} (read : Logic.Indexed.heap γ m ∗ P ⊢ ⌜φ⌝)
+  (next : φ → Logic.Indexed.Certified γ p s m P k vs Q) : Logic.Indexed.Certified γ p s m P k vs Q
+
+Theseus.Logic.Indexed.Certified.rule {γ : Iris.GName} {p : Program} {s : State} {m : Memory} {P : Logic.Assertion}
+  {k : Code} {vs : Stack} {Q : Logic.Ensures} (h : Logic.Indexed.Certified γ p s m P k vs Q) :
+  Logic.Indexed.Rule γ p s m P k vs Q
+
+Theseus.Logic.Indexed.Certified.segment {γ : Iris.GName} {p : Program} {s : State} {m : Memory} {P F : Logic.Assertion}
+  {k : Code} {vs : Stack} {Q : Logic.Ensures} (h : Logic.Indexed.Certified γ p s m P k vs Q) :
+  Logic.Indexed.heap γ m ∗ P ∗ F ⊢
+    |==> ∃ e out ev, ⌜Logic.Segment p s (Logic.resume k vs e out) ev⌝ ∗ Logic.Indexed.heap γ out ∗ Q e out ev ∗ F
+
+Theseus.Logic.Indexed.Method.segment {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {name : String} {args : Stack}
+  {before after : σ} {value : Value} {cost : Nat} {writes : Nat → Prop} {P Q : Iris.GName → Logic.Assertion}
+  {m : Memory} {i : Info} {k : Code} {vs stack : Stack} {γ : Iris.GName} {R : Logic.Assertion} {order : List Nat}
+  (spec : Logic.Indexed.Method p name c args before after value cost writes P Q Logic.Indexed.Certified)
+  (hd : gather order stack = (Value.ptr c.loc :: args, vs)) (phase : Logic.Object.Ordinary k) (live : c.live m)
+  (room : m.blocks.size + cost ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ c.own γ before ∗ P γ ∗ R ⊢
+    |==>
+      ∃ out,
+        ⌜Logic.To p (State.live (Instr.invoke i name order :: k) stack m) (State.live k (value :: vs) out) ∧
+              c.live out ∧ Logic.Indexed.Changes m out cost writes⌝ ∗
+          Logic.Indexed.heap γ out ∗ c.own γ after ∗ Q γ ∗ R
+
+Theseus.Logic.Indexed.Method.rule {σ : Type} {c : Logic.Indexed.View σ} {p : Program} {name : String} {args : Stack}
+  {before after : σ} {value : Value} {cost : Nat} {writes : Nat → Prop} {P Q : Iris.GName → Logic.Assertion}
+  (h : Logic.Indexed.Method p name c args before after value cost writes P Q Logic.Indexed.Certified) :
+  Logic.Indexed.Method p name c args before after value cost writes P Q
+
+Theseus.Logic.Source.Body.invoke {p : Program} {name id : String} {n z r : Int} {ss : List Stmt}
+  (body : Logic.Source.Body p id n ss z r)
+  (lookup :
+    List.find? (fun x => x.name == Logic.refName name) p.funcs =
+      some
+        { name := Logic.refName name, params := [{ id := id, ty := Ty.int, isRef := true }], result := Ty.int,
+          body := Stmt.block ss })
+  (free : id ≠ "this") (direct : isVirtual (Logic.refName name) = false) {m : Memory} {a : Addr} {b : Block}
+  (h : Logic.HasInt m a b n) (canon : Logic.Canonical m a n) (i : Info) (k : Code) (vs : Stack) :
+  Logic.To p (State.live (Instr.invoke i (Logic.refName name) [0] :: k) (Value.loc a :: vs) m)
+    (State.live k (Value.num r :: vs) (Logic.putInt m a b z))
 ```
 
 ## Reverse input and loop invariant
