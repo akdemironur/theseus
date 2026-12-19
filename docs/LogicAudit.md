@@ -75,7 +75,9 @@ the earlier trial. Use the current manifest for the check above.
    to match the requested loop and initializer. [LogicClients](../tests/LogicClients.lean)
    compares a complete valid body proof with the same steps under a
    wrong function name. [Importer tests](../tests/logic_import.py)
-   cover spaces and `0x` in a filename, a source-only change that
+   run the native CLI, module build and client proof with Python absent
+   from their PATH. They cover the old generator header, CRLF input,
+   escaped quotes and `0x` in a filename, a source-only change that
    preserves translated semantics, an edited declaration and a program
    with no local IDs. A separate path input checks both prefix and postfix
    increment and decrement, two consecutive calls and rejection of a

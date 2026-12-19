@@ -18,8 +18,10 @@ starting with `d0` in first-occurrence order. The shared
 [normalizer](../scripts/fixtures.py) rejects collisions with existing
 normalized names and malformed ID strings. It matches complete quoted
 tokens. A location string ending in line and column numbers may contain
-`0x` in its filename. The path importer accepts translation units with
-no declaration IDs.
+`0x` in its filename. These Python scripts maintain the built-in test
+fixtures. To import an individual file, use [`theseus import`](LogicTutorial.md#import-and-recheck).
+Its [Lean implementation](../Theseus/Frontend/Import.lean) also accepts
+translation units with no declaration IDs.
 
 The check compares the generated text with
 [Programs.lean](../Theseus/Logic/Programs.lean). It also sends six

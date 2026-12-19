@@ -176,7 +176,7 @@ Only completed elements supply values here. Both resolutions predate C++20.
 Run from the repository root on the [campaign profile](Ephyra.md).
 The original comparison remains bounded. The separate example uses
 the same [Rust renderer](../fuzz/tests/differential/local_init.rs) and
-[saved import check](../scripts/logic_import.py). It prints its temporary
+[saved import check](../Theseus/Frontend/Import.lean). It prints its temporary
 directory first and keeps the C++, imported term and proof there.
 Nothing invokes it from the ordinary checks or `--fuzz`.
 

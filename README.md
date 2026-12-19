@@ -8,6 +8,21 @@ programs.
 
 ## Verify a function in Lean
 
+From the repository root, generate a Lean module from a C++ file and
+check it against its source. The second invocation is read-only.
+
+```sh
+lake build theseus Theseus.Logic
+.lake/build/bin/theseus import examples/reference.cpp /tmp/Reference.lean --name Demo.program --write
+.lake/build/bin/theseus import examples/reference.cpp /tmp/Reference.lean --name Demo.program
+```
+
+The [Lean importer](Theseus/Frontend/Import.lean) uses the same frontend
+as the interpreter. It generates the program definition. Write the
+contract and proof in a separate Lean file. Building, running, importing
+and checking proofs work without Python. Import uses the Linux
+`sha256sum` utility for the source digest and Lake to check the module.
+
 The [program logic tutorial](docs/LogicTutorial.md) checks a C++ reference
 function, frames caller resources and links a proof of main. See the
 [verification guide](docs/Logic.md) for Iris adequacy, the shared loop
@@ -217,8 +232,8 @@ outcomes, including termination and fault sites. See the
 
 ## Verify and reproduce
 
-The Lean implementation has no external Lake packages, Rocq, extraction step
-or OCaml dependency. The check script also uses Bash and Python 3.10+.
+Lake manages the pinned Iris-Lean dependencies for program logic.
+The repository's development checks also use Bash and Python 3.10+.
 Fuzzing adds a Rust 1.88+ toolchain, the locked dependencies in [fuzz/](fuzz/),
 GNU `timeout`, GCC and Clang. The recorded GCC version was 15.2.0. Set `CXX`
 for GCC and `CLANGXX` for Clang. The module and library cases require

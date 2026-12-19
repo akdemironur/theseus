@@ -8,7 +8,6 @@ from argparse import ArgumentParser
 from pathlib import Path
 from shutil import copy2, copytree, ignore_patterns
 from subprocess import run
-from sys import executable
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +19,7 @@ def clean_sources(root):
                  "examples/reference.cpp"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / name, root / name)
-    for directory in ("Theseus", "scripts", ".lake/packages"):
+    for directory in ("Theseus", ".lake/packages"):
         copytree(ROOT / directory, root / directory, symlinks=True,
                  ignore=ignore_patterns(".lake", "__pycache__"))
 
@@ -34,12 +33,12 @@ def reproduce(root, tmp):
         check("lake", "--no-cache", "build", *modules)
 
     def translate(src, dest, name, write=False):
-        cmd = [executable, "scripts/logic_import.py", src, dest, "--name", name]
+        cmd = [".lake/build/bin/theseus", "import", src, dest, "--name", name]
         if write:
             check(*cmd, "--write")
         check(*cmd)
 
-    build("Theseus.Frontend", "Theseus.Logic")
+    build("theseus", "Theseus.Logic")
     path = str(tmp / "Reference.lean")
     translate("examples/reference.cpp", path, "Demo.program", write=True)
     check("lake", "env", "lean", path)

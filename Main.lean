@@ -1,3 +1,4 @@
+import Theseus.Frontend.Import
 import Theseus.Frontend.Modules
 import Theseus.Observation
 import Theseus
@@ -59,7 +60,9 @@ private def report (r : Exploration) (query : Option Int) : IO UInt32 := do
 
 private def usage :=
   "usage: theseus [--fuel N] [--trace | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
-    "[--module name.cppm] file.cpp\n--query N implies --all and checks a normal integer result in the model."
+    "[--module name.cppm] file.cpp\n" ++
+    "--query N implies --all and checks a normal integer result in the model.\n" ++
+    Frontend.Import.usage
 
 private def execute (path : String) (opts : Options)
     (modulePath : Option String := none) : IO UInt32 := do
@@ -109,4 +112,6 @@ private def parseArgs (opts : Options) : List String → IO UInt32
     execute path opts
   | _ => do IO.eprintln usage; return 1
 
-def main := parseArgs {}
+def main : List String → IO UInt32
+  | "import" :: args => Frontend.Import.main args
+  | args => parseArgs {} args

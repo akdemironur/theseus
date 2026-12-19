@@ -146,9 +146,9 @@ def draws(family):
 
 def translate(folder, negative):
     # The production importer retains 'case.cpp' independently of the seed.
-    for name in (".lake", "scripts", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
+    for name in (".lake", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
         (folder / name).symlink_to(ROOT / name)
-    cmd = [sys.executable, "scripts/logic_import.py", "case.cpp", "Program.lean",
+    cmd = [os.environ["THESEUS"], "import", "case.cpp", "Program.lean",
            "--name", "Campaign.program"]
     checked(*cmd, "--write", cwd=folder)
     src, program = folder / "case.cpp", folder / "Program.lean"

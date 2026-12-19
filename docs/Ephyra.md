@@ -109,7 +109,9 @@ or strict compiler check was warranted.
 
 ### Evidence boundary
 
-Each `scripts/logic_import.py` write and check loads the rendered file
+The campaign used `scripts/logic_import.py`. Replays now use the
+[native importer](../Theseus/Frontend/Import.lean).
+Each `theseus import` write and check loads the rendered file
 twice, normalizes declaration identities and checks Lean equality against
 a fresh term. The driver checks the digest, locations, casts, categories
 and exception specification. Fixed membership, set equality at 500,000

@@ -30,7 +30,6 @@ fn main() {
     println!("{}", dir.display());
     for path in [
         ".lake",
-        "scripts",
         "lean-toolchain",
         "lakefile.toml",
         "lake-manifest.json",
@@ -44,8 +43,8 @@ fn main() {
     let checked = |cmd: &mut Command| {
         assert!(cmd.current_dir(&dir).status().unwrap().success(), "{cmd:?}");
     };
-    checked(Command::new("python3").args([
-        "scripts/logic_import.py",
+    checked(Command::new(root.join(".lake/build/bin/theseus")).args([
+        "import",
         "case.cpp",
         "Program.lean",
         "--name",

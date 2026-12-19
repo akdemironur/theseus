@@ -44,8 +44,8 @@ by cases. Every other outcome projects to `none`. This avoids a global
 equality instance and leaves the universal proof independent of fuel.
 
 ```sh
-lake build Theseus.Frontend Theseus.Logic
-python3 scripts/logic_import.py Theseus/Trial/Dial/dial.cpp Theseus/Trial/Dial/Program.lean --name Theseus.Trial.Dial.program
+lake build theseus Theseus.Logic
+.lake/build/bin/theseus import Theseus/Trial/Dial/dial.cpp Theseus/Trial/Dial/Program.lean --name Theseus.Trial.Dial.program
 lake build Theseus.Trial.Dial.Program
 sed '/^theorem implementation/,$d' Theseus/Trial/Dial/Client.lean | lake env lean --stdin
 lake build Theseus.Trial.Dial.Client Theseus.Trial.Dial.Witness
@@ -100,13 +100,13 @@ appears only in that existence proof.
 
 ## Recheck the metered bill
 
-Run from the repository root. For a new translation use the first
-Python command with `--write` added. The checked-in one needs only
+Run from the repository root. For a new translation run
+`theseus import` with `--write` added. The checked-in one needs only
 the comparison below.
 
 ```sh
-lake build Theseus.Frontend Theseus.Logic
-python3 scripts/logic_import.py Theseus/Trial/Tariff/meter.cpp Theseus/Trial/Tariff/Program.lean --name Theseus.Trial.Tariff.program
+lake build theseus Theseus.Logic
+.lake/build/bin/theseus import Theseus/Trial/Tariff/meter.cpp Theseus/Trial/Tariff/Program.lean --name Theseus.Trial.Tariff.program
 lake build Theseus.Trial.Tariff.Program
 lake env lean Theseus/Trial/Tariff/Client.lean
 lake build Theseus.Trial.Tariff.Witness
@@ -114,7 +114,7 @@ printf '%s\n' 'import Theseus.Trial.Tariff.Witness' 'open Theseus.Trial.Tariff' 
   '#check verified' '#check witness' '#print axioms exact_result' | lake env lean --stdin
 ```
 
-For an isolated build of the public module, tutorial, all three trials
+For a separate developer check of the public module, tutorial, all three trials
 and their dependencies, run `lake build` once to obtain the packages
 and then `python3 scripts/logic_tutorial.py --clean`. The
 [reproduction script](../scripts/logic_tutorial.py) copies the package

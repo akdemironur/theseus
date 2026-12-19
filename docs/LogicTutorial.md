@@ -1,7 +1,8 @@
 # Verify an integer reference function
 
 Run these commands at the repository root with the pinned Lean toolchain,
-Python 3 and Clang on PATH. A clean checkout needs access to Lake's pinned
+Clang and `sha256sum` on PATH. Python is unnecessary for this workflow.
+A clean checkout needs access to Lake's pinned
 dependencies on its first build. The proof files use Iris-Lean. The
 interpreter and CLI have no Iris import. `Theseus.Logic` provides only
 the public rules and tactics. Import a program module separately.
@@ -11,15 +12,21 @@ from the public import alone.
 ## Import and recheck
 
 ```sh
-lake build Theseus.Frontend Theseus.Logic
-python3 scripts/logic_import.py examples/reference.cpp /tmp/Reference.lean --name Demo.program --write
-python3 scripts/logic_import.py examples/reference.cpp /tmp/Reference.lean --name Demo.program
-lake env lean /tmp/Reference.lean
+lake build theseus Theseus.Logic
+.lake/build/bin/theseus import examples/reference.cpp /tmp/Reference.lean --name Demo.program --write
+.lake/build/bin/theseus import examples/reference.cpp /tmp/Reference.lean --name Demo.program
+lake env lean --root=/tmp -o /tmp/Reference.olean /tmp/Reference.lean
+printf '%s\n' 'import Theseus.Logic' 'import Reference' '#check Demo.program' | LEAN_PATH=/tmp lake env lean --stdin
 ```
+
+The [native importer](../Theseus/Frontend/Import.lean) writes the
+`Demo.program` definition. You provide the specification and proofs.
+The last two commands build the generated module and show how a separate
+client can import it from outside the source tree.
 
 For a new program, replace the input path, use a new module path such as
 `Theseus/MyInput.lean`, and choose a Lean name such as `Demo.program`.
-Run the same two Python commands and `lake build Theseus.MyInput`.
+Run the same two `theseus import` commands and `lake build Theseus.MyInput`.
 Import `Theseus.Logic` and `Theseus.MyInput` in your proof. No registry
 is involved. Keep the spelling of the input path stable because source
 locations are part of the term. Run the check without `--write` before
@@ -27,6 +34,9 @@ building a client. It compares the source digest and the exact generated
 file, repeats translation, and has Lean check the fresh term by reflexivity.
 A source edit, even a trailing comment, invalidates the old file. Review
 any change before refreshing with `--write`. Lake alone cannot see C++ edits.
+Existing modules from the previous Python importer can be checked in
+place. A refresh updates their generator comment. The importer refuses
+to overwrite an unrelated file.
 
 Clang, the JSON frontend, printing and consistent declaration ID renaming
 are trusted for the correspondence to C++. The proof concerns the printed
@@ -177,6 +187,6 @@ shows `cpp_if` and a framed user predicate, and its
 [witness](../Theseus/Trial/Witness.lean) uses the public interface alone.
 
 ```sh
-python3 scripts/logic_import.py Theseus/Trial/penalty.cpp Theseus/Trial/Program.lean --name Theseus.Trial.program
+.lake/build/bin/theseus import Theseus/Trial/penalty.cpp Theseus/Trial/Program.lean --name Theseus.Trial.program
 lake build Theseus.Trial.Client Theseus.Trial.Witness
 ```
