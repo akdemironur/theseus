@@ -512,6 +512,35 @@ def replay_reports(data, paths, fresh):
             and data["module_count"] == sum(modules.values()), "generated replay inventory")
 
 
+def emitter_cost(c, paths):
+    controls = c.call(*PY, "tests/framework_emitter_cost.py")
+    require(controls.read_text().strip() == "emitter controls passed", "emitter controls")
+    output = c.out / "emitters.json"
+    legacy = [legacy_run(c.done["proof-" + seed]) for seed in SEEDS]
+    archives = ["--campaign", c.done["frozen"] / "campaign", "--legacy", *legacy, "--checked", *paths]
+    cmd = [*PY, "scripts/framework_emitter_cost.py"]
+    report = obj(c.call(*cmd, "write", output, *archives))
+    require(report == obj(c.call(*cmd, "check", output, *archives)), "emitter summary changed")
+    data = obj(output)
+    require(report["replay_bound"] is True and data["replay_bound"] is True
+            and data["combined_emitters"] == report["combined_emitters"]
+            and data["additional_emitters"] == report["additional_emitters"], "unbound emitter summary")
+    summary = {}
+    for key, uses, files, imports in (("launch", 856, 842, 309), ("framework", 2144, 1952, 310)):
+        arm = data[key]
+        totals = arm["totals"]
+        require(totals == report[key] and arm["coverage"]["full"] and arm["coverage"]["by_family"] == DENOMINATORS
+                and totals["cases"] == len(arm["rows"]) == 309 and totals["distinct_cpp"] == 308
+                and totals["uses"]["files"] == uses and totals["generated"]["files"] == len(arm["modules"]) == files
+                and totals["translation_subset"]["files"] == imports and totals["emitters"]["tokens"] > 0
+                and set(arm["families"]) == set(DENOMINATORS), f"incomplete {key} emitter accounting")
+        summary[key] = {k: totals[k] for k in ("emitters", "generated", "translation_subset", "literal_copy_subset")}
+    require(report["combined_emitters"]["tokens"] == summary["launch"]["emitters"]["tokens"]
+            + report["additional_emitters"]["tokens"], "emitter overlap")
+    return dict(**summary, sha256=digest(output), combined=report["combined_emitters"],
+                additional=report["additional_emitters"])
+
+
 def aggregate(c, fresh):
     groups = GROUPS if fresh else REPLAY
     paths = [c.done[("fresh-" if fresh else "") + "replay-" + g] / "checked" for g in groups]
@@ -532,7 +561,10 @@ def aggregate(c, fresh):
     else:
         require(all(data["coverage"][key]["full"] for key in ("framework", "launch")),
                 "frozen replay key mismatch")
-    return dict(cases=data["passed"], closure=len(data["closure"]), modules=data["module_count"])
+    summary = dict(cases=data["passed"], closure=len(data["closure"]), modules=data["module_count"])
+    if not fresh:
+        summary["emitter_cost"] = emitter_cost(c, paths)
+    return summary
 
 
 def tables(c):

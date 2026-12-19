@@ -124,6 +124,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Cost and stress | [Two cost scopes](FrameworkCosts.md), calibration, separate infrastructure and supplementary caller costs, and all 40 paired [stress measurements](Stress.md) |
 | Original proof campaigns | Seeds 20261218 and 8731209 with six draws per family, 20261219 with three draws and 69 edges. Check all 309 inputs by key and digest, 339 witnesses, 213 controls and 1,236 native observations |
 | Framework campaigns | Recheck all 309 frozen rows in six groups, then seed 71849361 with six draws per family. Retain automatic and assisted classes, failed attempts, overlaps, execution modes and the original per-family timings |
+| Generated source costs | [Emitter inventory](FrameworkEmitters.md) from the same nine replay reports. Count templates, drivers, expanded uses and generated Lean files separately in `aggregate/emitters.json` |
 | Generated replay | All 618 paired cases and a separate group of 96 fresh cases. Check every submitted module against imports, then a fresh root per group with the common dependency union and one representative. See [GeneratedReplay](GeneratedReplay.md) for the precise distinction |
 | Additional capabilities | Ten separately resumable groups with independent selector, module, control and observation checks |
 | Tables | Matched timings by task, mechanical and authored tokens by family, medians and generated outcomes, plus final Git diff and status checks |
