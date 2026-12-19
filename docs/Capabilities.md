@@ -451,6 +451,10 @@ worker. Neither fairness nor termination follows.
 
 ## Reproduction and limits
 
+The [framework freeze](FrameworkFreeze.md) pins the engine, contract
+registry, scoring rules and limits used for independent applications.
+Check it with the [snapshot command](FrameworkFreeze.md#reproduce-the-boundary).
+
 The [clean reproduction driver](FrameworkAcceptance.md) records separate
 launch and current builds, matched trials, reports and kernel replays.
 
