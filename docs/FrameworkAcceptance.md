@@ -134,18 +134,18 @@ increase the number of successful frozen comparison or transfer cases.
 | sources | [Source selection](../fuzz/SourceViews.md), moved reference-array methods and integral conversions | 12 | 40 | 40 | 8 |
 | orders | Both parameter orders and rejection of a singleton answer | 2 | 8 | 12 | 2 |
 | ownership | [Effects](../fuzz/EffectClients.md), [borrowing](../fuzz/Borrowed.md) and lifetime renewal plus [array disposal](../fuzz/Disposal.md) | 8 | 32 | 44 | 12 |
-| conditions | Loop, effect and cleanup obligations, nested branches and [two range proofs](../fuzz/RangeProofs.md) | 8 | 32 | 41 | 20 |
+| conditions | Loop, effect and cleanup obligations, nested branches, [two range proofs](../fuzz/RangeProofs.md) and [effectful while loops](../fuzz/WhileVCs.md) | 12 | 48 | 57 | 24 |
 | exceptions | Three constructor unwind positions, ordinary and constructor calls with catch or termination | 14 | 56 | 58 | 0 |
 | collections | Overlapping ranges, [queue calls](../fuzz/BorrowedClients.md), direct and counted [ring traversal](../fuzz/Circular.md) | 10 | 40 | 66 | 0 |
 | owners | Unique and list variants, combined payment, short-circuit calls and [mixed locals](../fuzz/MixedLocals.md) | 16 | 64 | 80 | 8 |
 | contracts | Guard, [search](../fuzz/SearchClients.md), guarded histories and assisted rollback | 14 | 56 | 84 | 26 |
 | growth | [Growth body](../fuzz/GrowthBody.md) and altered increment | 4 | 8 | 4 | 2 |
 | workers | [Scoped workers](../fuzz/ScopedClients.md), schedules and native release histories | 2 | 8 | 16 | 2 |
-| Total | 28 selectors | 90 | 344 | 445 | 80 |
+| Total | 29 selectors | 94 | 360 | 461 | 84 |
 
 `plan` publishes the drivers, arguments, points, seed assignments and
 module names under `extensions`. Each selector uses a recorded development
-point and one new draw at index zero, with seeds 71952101 through 71952128
+point and one new draw at index zero, with seeds 71952101 through 71952129
 reserved for final acceptance. Keep these draws unused during development.
 Variants have separate rows. For example, one draw exercises a reference
 and a member conversion. Each stage can resume independently after the
@@ -157,7 +157,8 @@ The controller compares the submitted cases with a second invocation
 of the locked generator. It checks the embedded source digest, module
 inventory, axiom reports, controls and stored observations. Each positive
 case has a separate `leanchecker -v` replay using the case directory
-first on the import path. Mixed locals and moved reference-array checks
+first on the import path. Each while pair shares one ten-module replay
+and one check of both axiomatic closures. Mixed locals and moved reference-array checks
 perform that replay inside their own runs. The reference-array wrapper
 calls the existing site verifier and saves the command records and the
 valid modules before the two controls overwrite the import. The separate

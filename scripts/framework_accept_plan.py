@@ -57,6 +57,9 @@ EXTENSIONS = {
                   "Program Clearing SlotUpdate Releasing Check", 7, "Cost Incorrect Rank Replay Weak"),
         extension("branch_vcs", "effect_clients", "71024401:0", 71952109, "branch",
                   "Header BranchProof Program Caller Link Witness Audit Final", 7, "Weak Wrong"),
+        extension("while_vcs", "search", "84025101:0", 71952129, "cursor clear",
+                  "SearchImage SearchUse IntListImage IntListUse ScanSymbols WhileSearch WhileDrain "
+                  "Concrete Witness Check", 8, "MissingRank ReplayRank"),
         extension("range_proofs", "reverse", "391021:0", 71952110,
                   "paint reverse", "Program Body Witness Audit", 3)],
     "exceptions": [
@@ -104,7 +107,7 @@ EXTENSIONS = {
 # not run natively. D1 observations are retained as mismatches.
 EXTENSION_TOTALS = {
     "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
-    "conditions": [8, 32, 41, 20], "exceptions": [14, 56, 58, 0],
+    "conditions": [12, 48, 57, 24], "exceptions": [14, 56, 58, 0],
     "collections": [10, 40, 66, 0], "owners": [16, 64, 80, 8],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
 }
@@ -906,6 +909,46 @@ def check_slot(folder, values, entry):
         require((folder / "good" / (name.replace(".", "/") + ".olean")).is_file(), "missing site object")
 
 
+def paired_while(c, entry, base, env, values, points, folder):
+    raw = c.call("fuzz/target/debug/examples/proofs", "draw", "list", **env)
+    lists = [list(map(int, line.split())) for line in raw.read_text().splitlines()]
+    report = c.call(*PY, "fuzz/while_vcs.py", "--report", folder, **env)
+    tamper = c.call(*PY, "fuzz/test_while_vcs.py", folder, **env)
+    require("11 stale while records rejected" in tamper.read_text().splitlines(), "while sensitivity")
+    settings = dict(seed=entry["seed"], tests=1, replay=entry["replay"])
+    require(obj(folder / "settings.json") == settings and len(lists) == len(points) == 2,
+            "wrong paired while selectors")
+    rows = []
+    names = entry["modules"]
+    for i, point in enumerate(points):
+        name, kind = f"pair-{i:04d}", "draw" if i else "replay"
+        path = folder / name
+        data = obj(path / "record.json")
+        require((data["kind"], data["key"]) == (kind, point)
+                and set(data["rejected"]) == set(entry["reject"])
+                and sum(data["audits"].values()) == entry["reports"], "incomplete while pair")
+        rows.append(dict(name=name, kind=kind, key=point, record=digest(path / "record.json")))
+        for family, module, draw in (("search", "WhileSearch", values[i]), ("list", "WhileDrain", lists[i])):
+            shape, n, k = draw
+            arm = data[family]
+            require(arm["case"] == dict(family=family, shape=shape, n=n, k=k)
+                    and arm["native"] == arm["spec"]["allowed"] * 4
+                    and data[module] == dict(attempted=16, closed=3, assisted=13), "wrong while arm")
+        for control in entry["reject"]:
+            row = data["rejected"][control]
+            require("error: unsolved goals" in transcript(data["commands"][control], 1)
+                    and row["id"] == "while.progress" and ".rank b < " in row["goal"], "rank control")
+        replay = c.call("leanchecker", "-v", *names, LEAN_PATH=str(path) + os.pathsep + base)
+        require(sorted(replay.read_text().splitlines()) == sorted("replaying " + m for m in names),
+                "while kernel replay inventory")
+    summary = dict(rows=rows, pairs=2, programs=4, native=16, audited=16, modules=20,
+                   controls=4, generated=64, initial=12, assisted=52)
+    require(obj(folder / "summary.json") == summary == json.loads(report.read_text().splitlines()[-1]),
+            "while ledger or regenerated report")
+    return dict(points=points, cases=4, modules=20, reports=16, rejected=4, native=16,
+                generated=64, initial=12, assisted=52, observations={"matched": 4})
+
+
 def extension_batch(c, entry, base):
     driver, *args = entry["script"]
     stream, seed, replay = entry["stream"], entry["seed"], entry["replay"]
@@ -928,6 +971,8 @@ def extension_batch(c, entry, base):
     require(len(folders) == 1 and not folders[0].is_symlink(), "extension evidence directory")
     folder, = folders
     require(digest(folder / "theseus") == digest(c.done["current-build"] / "theseus"), "changed extension CLI")
+    if driver == "while_vcs":
+        return paired_while(c, entry, base, env, values, points, folder)
     if driver == "mixed_locals":
         report = c.call(*PY, "fuzz/mixed_locals.py", "--report", folder, **env)
         require(json.loads(report.read_text().splitlines()[-1]) == obj(folder / "summary.json"),
