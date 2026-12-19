@@ -11,7 +11,7 @@ variable {f : Fresh} {q : State} {id name : String} {a : Addr} {p : Program} {r 
 abbrev frame (f : Fresh) (id name : String) (a : Addr) (q : State) (k : Nat) :=
   Method.frame cls f.site.loc (.record id name a) (f.stage q k)
 
-private theorem receiver (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none)
+theorem receiver (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none)
     (distinct : id ≠ "this") (k : Nat) :
     fieldOwner (f.frame id name a q k) none = .ok (.loc f.site.loc) := by
   let m := f.frame id name a q k

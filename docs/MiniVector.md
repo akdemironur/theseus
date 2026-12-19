@@ -142,6 +142,23 @@ plan stays live. `tests/MiniGrowthUse.lean` checks a retained borrow on
 both exits. These declaration rules cover the temporary itself. A
 complete reserve proof also needs the transfer loop and final move.
 
+### Move construction and assignment
+
+The move constructor transfers the donor's complete item sequence and
+table allocation to a fresh object and leaves the donor live and empty.
+It needs six slots for the new root, four fields and the private receiver.
+The reference argument must evaluate without changing the store.
+`Transfer.constructor` in `MoveRules` issues the fresh permissions and
+returns both objects. It does not require access to the plan budget.
+
+`Transfer.assignment` in `AssignRules` provides separate rules for a
+disjoint pair with one plan and for self assignment. The first retires
+exactly the old destination's table and elements, records their reverse
+destructor word and returns a reference to the destination. The second
+uses one owner and keeps every element. `tests/MiniMoveUse.lean` checks
+that the same element identity is readable through the new owner after
+each transfer and remains readable across self assignment.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -159,8 +176,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
