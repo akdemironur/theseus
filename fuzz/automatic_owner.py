@@ -202,7 +202,7 @@ def exercise(work, kind, point, case, variant):
         metadata["program"] = sha256(program.encode()).hexdigest()
         metadata["stage"] = "execution"
         # A second reversal after reuse needs the list campaign's full node budget.
-        nodes = 100_000_000 if lists else 500_000
+        nodes = 100_000_000 if lists else 10_000_000
         execute(work, spec["allowed"], metadata, nodes=nodes, link=link)
         for name, content in (("Program", program), ("Open", open_claim(answer, implementation, lists)),
                               ("Link", linkage(answer, implementation, lists)),

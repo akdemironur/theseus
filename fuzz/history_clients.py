@@ -16,7 +16,7 @@ from source_views import ROOT, setup, digest, write, run, check_axioms
 LINK = ["--link", HEADER]
 
 
-def variant(case, guard):
+def variant(case, guard, original=False):
     if case.family == "mini":
         return case.library().source(), case.spec()
     call = case.library()
@@ -36,6 +36,10 @@ def variant(case, guard):
     if not all(0 <= size <= cap <= 31 for size, cap in
                zip(spec["sizes"], spec["capacities"], strict=True)):
         raise ValueError("invalid intermediate inventory")
+    if original:
+        if guard:
+            raise ValueError("the original caller has no capacity probe")
+        return source, spec
     names = r"\b(first|second|p|v|keep|code)\b"
     source = re.sub(names, lambda m: m[1] + "_" + str(case.shape), source)
     # Shift declaration ids and all locations away from the launch script.
@@ -197,9 +201,9 @@ end Campaign
 """
 
 
-def trial(folder, case, guard, controls, base):
+def trial(folder, case, guard, controls, base, original=False):
     folder.mkdir()
-    source, spec = variant(case, guard)
+    source, spec = variant(case, guard, original)
     record = dict(case=asdict(case), spec=spec, guard=guard, controls=[], automatic=False)
     env = dict(os.environ, LEAN_PATH=os.pathsep.join((str(folder), base)))
 
@@ -227,7 +231,6 @@ def trial(folder, case, guard, controls, base):
         rollback = case.family == "mini"
         record["stage"] = "caller"
         build("Caller", recovering(answer) if rollback else caller(answer))
-        record["automatic"] = not rollback
         record["stage"] = "audit"
         build("Audit", recovery_audit(spec) if rollback else audit(spec))
         record["stage"] = "link"
@@ -252,6 +255,7 @@ def trial(folder, case, guard, controls, base):
                 if tag not in out or "unsolved goals" not in out or "case.cpp" not in out:
                     raise ValueError(f"wrong {name} diagnostic {out[:800]}")
                 record["controls"].append(name)
+        record["automatic"] = not rollback
         record["stage"] = "complete"
     finally:
         write(folder / "record.json", record)

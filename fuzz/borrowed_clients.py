@@ -47,7 +47,7 @@ def controls(folder, record, src, answer):
             raise ValueError(f"{mod}: unexpected rejection")
 
 
-def evidence(folder, record, answer, interleaved):
+def sources(answer, interleaved):
     linked = f"""import Use
 import Theseus.Applications.QueueAPI
 import Theseus.Logic.Normal
@@ -70,9 +70,6 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
   Library.Execution.witness 1400 (by decide +kernel)
 end Campaign
 """
-    for mod, src in (("Linked", linked), ("Witness", witness)):
-        screen(src)
-        lean(folder, record, mod, src)
     checks = (ROOT / "tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     extra = ("[``Framework.Borrowed.Effect.output,``Framework.Borrowed.Effect.pass,"
@@ -125,6 +122,14 @@ theorem wrong : ¬ VerifiedMain program (· = {answer + 1}) (fun _ => False) := 
 end Campaign
 """
     screen(audit.replace(traversal, ""))
+    return linked, witness, audit
+
+
+def evidence(folder, record, answer, interleaved):
+    linked, witness, audit = sources(answer, interleaved)
+    for mod, src in (("Linked", linked), ("Witness", witness)):
+        screen(src)
+        lean(folder, record, mod, src)
     report = lean(folder, record, "Audit", audit)
     if check_axioms(audit, report, "Campaign") != 7:
         raise ValueError("incomplete borrowed-client audit")

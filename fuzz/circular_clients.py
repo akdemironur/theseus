@@ -81,7 +81,7 @@ def controls(folder, record, src, answer):
             raise ValueError(f"{mod}: unexpected rejection")
 
 
-def evidence(folder, record, answer, fifo, refill, loops):
+def sources(answer, fifo, refill, loops):
     linked = f"""import Use
 import Theseus.Library.Ring.Recovery
 import Theseus.Library.Ring.EndRule
@@ -106,9 +106,6 @@ theorem witness : OutcomeOf program (.normal {answer}) :=
   Library.Execution.witness 5000 (by decide +kernel)
 end Campaign
 """
-    for mod, src in (("Linked", linked), ("Witness", witness)):
-        screen(src)
-        lean(folder, record, mod, src)
     checks = (ROOT / "tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- Coverage follows")]
     if loops:
@@ -190,6 +187,14 @@ theorem wrong : ¬ VerifiedMain program (· = {fifo}) (fun _ => False) := by
 end Campaign
 """
     screen(audit.replace(traversal, ""))
+    return linked, witness, audit
+
+
+def evidence(folder, record, answer, fifo, refill, loops):
+    linked, witness, audit = sources(answer, fifo, refill, loops)
+    for mod, src in (("Linked", linked), ("Witness", witness)):
+        screen(src)
+        lean(folder, record, mod, src)
     report = lean(folder, record, "Audit", audit)
     if check_axioms(audit, report, "Campaign") != 7:
         raise ValueError("incomplete circular-client audit")
