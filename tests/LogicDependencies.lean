@@ -1,3 +1,11 @@
+import Theseus.Library.Ring.ObserverSite
+import Theseus.Library.Unique.MoveMethods
+import Theseus.Library.Unique.Apply
+import Theseus.Library.Unique.Links
+import Theseus.Library.Unique.Witness
+import Theseus.Library.IntList.Exchange
+import Theseus.Library.IntList.Calls
+import Theseus.Library.Ring.Witness
 import Theseus.Library.Unique.Transfer
 import Theseus.Library.Unique.Calls
 import Theseus.Library.IntList.Links
@@ -137,7 +145,9 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.IntList.Witness,
+  let separate := [`Theseus.Library.Ring.ObserverSite,
+    `Theseus.Library.Unique.Witness,`Theseus.Library.Ring.Witness,
+    `Theseus.Library.IntList.Witness,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
     `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
     `Theseus.Library.Dynamic.EventWitness,
@@ -347,6 +357,49 @@ run_cmd Lean.Elab.Command.liftCoreM do
       (``Library.Ring.linkWeighted,``Library.Ring.weighted,``Library.Ring.window)] do
     audit s!"Upstream inclusion {link}" [link] (bounded ++ executions ++ [other])
       [``Header.Linked,``Library.Ring.library,client] isolated
+  importBarrier [`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
+    [`Theseus.Library.Unique.Methods,`Theseus.Library.Unique.MoveMethods,`Theseus.Library.Unique.Library,
+     `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
+     `Theseus.Library.Unique.Witness]
+  let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  audit "Replacement at a call" [``Library.Unique.Reset.fresh]
+    (localRules ++ [``Library.Unique.library,``Library.Unique.concrete])
+    [``Indexed.Invocation.unary_change,``Arguments.call2_after,``Library.Dynamic.new_scalar,
+     ``Library.Unique.asset.fresh,``Library.Unique.Reset,``Library.Unique.View.after_new] isolated
+  audit "UniqueInt operations" [``Library.Unique.get_spec,``Library.Unique.release_spec,
+      ``Library.Unique.reset_spec,``Library.Unique.assign_spec,``Library.Unique.self_spec]
+    (localRules ++ [``Library.Unique.programA,``Library.Unique.programB])
+    [``Library.Unique.handle.transfer,``Library.Unique.handle.move,``Library.Unique.asset.apart,
+     ``Library.Unique.handle.exclusive,``Library.Unique.assign,``Library.Unique.assign_self,
+     ``Library.Unique.get,``Library.Unique.release,``Library.Unique.reset,
+     ``Memory.relative_roots,``Header.Linked,``Indexed.Rule.lift,``Step] isolated
+  for (link, client, other, witness, history) in
+    [(``Library.Unique.linkA,``Library.Unique.programA,``Library.Unique.programB,
+      ``Library.Unique.witnessA,``Library.Unique.historyA),
+     (``Library.Unique.linkB,``Library.Unique.programB,``Library.Unique.programA,
+      ``Library.Unique.witnessB,``Library.Unique.historyB)] do
+    audit s!"UniqueInt inclusion {link}" [link] (bounded ++ executions ++ [other])
+      [``Header.Linked,``Library.Unique.library,client] isolated
+    audit s!"UniqueInt disposal {history}" [witness,history]
+      [``VerifiedMain,``adequacy,``explore,other]
+      [``Library.Execution.completed,client,``AllocationTrace.record_sound,``initial_sound]
+  audit "Recursive node ownership" [``Library.IntList.representation.finite,
+      ``Library.IntList.representation.acyclic,``Library.IntList.representation.exchange]
+    localRules [``Library.IntList.representation.ready,``tickets.valid,``tickets.nodup,
+      ``Library.IntList.Chain.finite,``Library.IntList.Edge,``Memory.member,``Memory.load,
+      ``Indexed.heap.exchange] isolated
+  audit "List tests" [``Library.IntList.empty,``Library.IntList.pop_empty]
+    localRules [``Header.Linked,``Eval.pointer_compare,``Library.IntList.Inside.read,``Step] isolated
+  audit "Upstream observations" [``Library.Ring.Counts.size_spec,``Library.Ring.Counts.capacity_spec,
+      ``Library.Ring.Counts.empty_spec,``Library.Ring.Counts.full_spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Header.Linked,``Indexed.Method.observer,``Library.Ring.Counts.read,``Indexed.agreement,``Step] isolated
+  audit "Upstream observer instance" [``Library.Ring.Example.reached,``Library.Ring.Example.issue,
+      ``Library.Ring.Example.empty] [``VerifiedMain,``adequacy,``explore,``Library.Ring.weighted]
+    [``Library.Ring.window,``step_sound,``Reaches,``initial]
+  audit "Upstream reachability" [``Library.Ring.witnessWindow,``Library.Ring.witnessWeighted]
+    [``VerifiedMain,``adequacy,``explore]
+    [``Library.Execution.witness,``Library.Ring.window,``Library.Ring.weighted,``initial_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

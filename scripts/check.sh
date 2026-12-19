@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Dynamic.Client Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
+lake build Theseus.Library.Unique.Apply Theseus.Library.Unique.Move Theseus.Library.Dynamic.Client Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
@@ -51,6 +51,11 @@ python3 tests/unique.py
 .lake/build/bin/theseus import examples/library/unique_int.hpp Theseus/Library/Unique/Library.lean --name Theseus.Library.Unique.library --library
 lake env lean tests/UniqueLayout.lean
 lake env lean tests/UniqueOwnership.lean
+lake env lean tests/UniqueCalls.lean
+lake env lean tests/UniqueAssignment.lean
+lake env lean tests/UniqueMethods.lean
+.lake/build/bin/theseus import examples/library/unique_a.cpp Theseus/Library/Unique/ProgramA.lean --name Theseus.Library.Unique.programA --link examples/library/unique_int.hpp
+.lake/build/bin/theseus import examples/library/unique_b.cpp Theseus/Library/Unique/ProgramB.lean --name Theseus.Library.Unique.programB --link examples/library/unique_int.hpp
 python3 tests/list_import.py
 python3 tests/ring_import.py
 lake env lean tests/ReverseInvariant.lean

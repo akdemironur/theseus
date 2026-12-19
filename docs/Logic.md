@@ -273,3 +273,45 @@ also expose the finite-family ownership transfer used to account for
 the object and its four fields. New keys must be distinct and absent
 from the initial interpretation. Collection must justify preservation
 of every fact outside the retired keys.
+
+## Move-only ownership
+
+Import `Theseus.Library.Unique.Apply` and `Theseus.Library.Unique.Move`
+for the contracts used by the [two](../examples/library/unique_a.cpp)
+[callers](../examples/library/unique_b.cpp) of
+[UniqueInt](../examples/library/unique_int.hpp). The physical class
+layout is absent from those imports. Each contract takes a program and a
+view. A linked header supplies the body proofs in
+[Methods](../Theseus/Library/Unique/Methods.lean) and
+[MoveMethods](../Theseus/Library/Unique/MoveMethods.lean).
+
+A holding is empty or identifies an allocated integer and its value.
+`V.valid` describes the live storage. `V.own` supplies the exclusive
+handle and the separate asset for its optional target. A borrow returns
+the integer permission with a wand to reconstruct ownership, including
+after a write. It leaves the free permission inside the wand.
+`Get` uses only the handle. `Release` returns the old pointer and transfers
+the asset to the caller, leaving a valid empty handle.
+
+| Operation | Effect | New machine slots |
+| --- | --- | ---: |
+| Get | Preserve the handle and its target | 1 |
+| Release | Transfer the asset without freeing it | 2 |
+| Reset | Free the old target if present and take the supplied asset | 2 |
+| Assign from a distinct owner | Free the old destination target, take the source asset and empty the source | 5 |
+| Assign from self | Preserve the original owner and return its reference | 1 |
+
+The slot costs include the synthetic receiver and nested calls. Each
+slot is absent on return, but the append-only store retains its index.
+The client must also budget for argument evaluation. For example,
+`Reset.fresh` needs three slots and proves the same result for either
+order of evaluating the receiver and allocating the integer. It uses
+the successful scalar allocation semantics. The reset contract requires
+a separate asset even when the argument has the same pointer value as
+the old target. [UniqueMethods.lean](../tests/UniqueMethods.lean)
+refutes that precondition for a non-null alias.
+
+The [execution witnesses](../Theseus/Library/Unique/Witness.lean) check
+42 for the move constructor client and 20 for the caught exception.
+They also check ordered acquisition and release with an empty inventory
+before the final transition. These are independent reachability checks.

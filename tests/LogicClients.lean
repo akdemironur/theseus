@@ -1,3 +1,5 @@
+import Theseus.Library.Unique.Apply
+import Theseus.Library.Unique.Move
 import Theseus.Library.Dynamic.Client
 import Theseus.Library.Queue.ClientA
 import Theseus.Library.Queue.ClientB
@@ -18,7 +20,10 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Dynamic.program, `Theseus.Library.Dynamic.library,
+  for name in [`Theseus.Library.Unique.concrete, `Theseus.Library.Unique.assign_spec,
+               `Theseus.Library.Unique.Source.get, `Theseus.Library.Unique.programA,
+               `Theseus.Library.Unique.programB, `Theseus.Library.Unique.Layout,
+               `Theseus.Library.Unique.library, `Theseus.Library.Dynamic.program, `Theseus.Library.Dynamic.library,
                `Theseus.Library.Dynamic.witness, `Theseus.Library.Dynamic.reverse_spec,
                `Theseus.Library.Dynamic.rollbackProgram, `Theseus.AllocationTrace.record,
                `Theseus.Library.Queue.implementation, `Theseus.Library.Queue.concrete,
@@ -35,6 +40,10 @@ run_cmd do
                `Theseus.Logic.bumpMany_witness] do
     if env.contains name then throwError "Implementation or witness {name} visible to clients"
 
+#check Library.Unique.Reset.fresh
+#check Library.Unique.View.borrow
+#check Library.Unique.Assign
+#check Library.Unique.SelfAssign
 #check Indexed.heap.exchange
 #check Library.Dynamic.Client.verify
 #check Library.Queue.ClientA.caller

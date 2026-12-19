@@ -1,3 +1,7 @@
+import Theseus.Logic.Observer
+import Theseus.Logic.PointerTest
+import Theseus.Logic.BatchAgreement
+import Theseus.Logic.Invocation
 import Theseus.Logic.Transfer
 import Theseus.Logic.Batch
 import Theseus.Logic.IndexedMethod
