@@ -1,0 +1,434 @@
+{
+  "application_registrations_and_labels": {
+    "cpp_initializer": [
+      "Theseus.Applications.Restoration.applyAttempt"
+    ],
+    "cpp_ledger": [
+      "Theseus.Applications.Lists.provider",
+      "Theseus.Applications.Owning.provider",
+      "Theseus.Framework.Automatic.Together.provider",
+      "Theseus.Framework.Automatic.WithInt.provider"
+    ],
+    "cpp_operation": [
+      "Theseus.Applications.Lists.clear",
+      "Theseus.Applications.Lists.declare",
+      "Theseus.Applications.Lists.early",
+      "Theseus.Applications.Lists.empty",
+      "Theseus.Applications.Lists.pop",
+      "Theseus.Applications.Lists.push",
+      "Theseus.Applications.Lists.read",
+      "Theseus.Applications.Lists.reverse",
+      "Theseus.Applications.Lists.scalar",
+      "Theseus.Applications.Mixed.Chains.declare",
+      "Theseus.Applications.Mixed.Chains.empty",
+      "Theseus.Applications.Mixed.Chains.push",
+      "Theseus.Applications.Mixed.Owner.empty",
+      "Theseus.Applications.Mixed.Owner.get",
+      "Theseus.Applications.Owning.assign",
+      "Theseus.Applications.Owning.empty",
+      "Theseus.Applications.Owning.fresh",
+      "Theseus.Applications.Owning.get",
+      "Theseus.Applications.Owning.move",
+      "Theseus.Applications.Owning.read",
+      "Theseus.Applications.Owning.resetNew",
+      "Theseus.Applications.Owning.resetNull",
+      "Theseus.Applications.Owning.self",
+      "Theseus.Applications.Owning.take",
+      "Theseus.Framework.Automatic.Class.DefaultCtor.start",
+      "Theseus.Framework.Automatic.Class.IntCall.invoke",
+      "Theseus.Framework.Automatic.Class.Query.inspect",
+      "Theseus.Framework.Automatic.Observation.frame",
+      "Theseus.Framework.Automatic.Observation.silent",
+      "Theseus.Framework.Automatic.WithInt.declare",
+      "Theseus.Framework.Automatic.WithInt.outer",
+      "Theseus.Framework.Automatic.WithInt.read"
+    ],
+    "instance": [
+      "Theseus.Applications.Bounded.instInterfaceSpecListIntPublicAPI",
+      "Theseus.Applications.Circular.Loops.Counter._sizeOf_inst",
+      "Theseus.Applications.Circular.Loops.Scan._sizeOf_inst",
+      "Theseus.Applications.Circular.Slot._sizeOf_inst",
+      "Theseus.Applications.Lists.Binding._sizeOf_inst",
+      "Theseus.Applications.MiniInput.Declarations._sizeOf_inst",
+      "Theseus.Applications.Range.Bounds._sizeOf_inst",
+      "Theseus.Applications.Range.publicReverse",
+      "Theseus.Applications.Reusing.Request._sizeOf_inst",
+      "Theseus.Applications.Seek.original",
+      "Theseus.Applications.SeekClient.Probe._sizeOf_inst",
+      "Theseus.Applications.SeekClient.Request._sizeOf_inst",
+      "Theseus.Applications.SeekClient.interface",
+      "Theseus.Applications.Series.Probe._sizeOf_inst",
+      "Theseus.Applications.Series.Request._sizeOf_inst",
+      "Theseus.Applications.Series.interface",
+      "Theseus.Applications.Slots.Binding._sizeOf_inst",
+      "Theseus.Applications.Slots.Names._sizeOf_inst",
+      "_private.Theseus.Applications.ReusingInput.0.Theseus.Applications.Reusing.instDecidableFits",
+      "_private.Theseus.Applications.SeekClient.Interface.0.Theseus.Applications.SeekClient.instDecidableFits",
+      "_private.Theseus.Applications.Series.Extract.0.Theseus.Applications.Series.instDecidableFits"
+    ]
+  },
+  "comparison_limits": {
+    "heartbeats": 25000000,
+    "lean_threads": 1,
+    "seconds": 240
+  },
+  "development_applications": {
+    "files": 278,
+    "sha256": "7c0e800c1f3a581de4d1771de81348e6cd45ad211b1116c6224eece6ff9b3a7c"
+  },
+  "direct_declarations": 128,
+  "framework": {
+    "files": 144,
+    "sha256": "60f40d9e7eb248651241eae67f2dce79de648de09eea4f6974cdd1b0de07d3f9"
+  },
+  "other_lean_and_pins": {
+    "files": 1156,
+    "sha256": "e26468543910edd8f93ac6b2ccdcfbce3ea36fe878fe25a68bcba2e4ea35124b"
+  },
+  "procedural_registrations": {
+    "Theseus.Applications.ChainCallerRegister": [
+      7,
+      10
+    ],
+    "Theseus.Applications.CircularMode": [
+      37,
+      64,
+      73
+    ],
+    "Theseus.Applications.Mixed.Register": [
+      8
+    ],
+    "Theseus.Applications.OwnerRegistration": [
+      7,
+      10
+    ],
+    "Theseus.Applications.QueuePublic": [
+      94
+    ],
+    "Theseus.Applications.RecoverActivated": [
+      16
+    ],
+    "Theseus.Applications.RestoreActivated": [
+      20
+    ],
+    "Theseus.Applications.RestoreDispatch": [
+      27
+    ],
+    "Theseus.Applications.ReusingInput": [
+      37
+    ],
+    "Theseus.Applications.ReversePublic": [
+      15
+    ],
+    "Theseus.Applications.Seek.Sites": [
+      13
+    ],
+    "Theseus.Applications.SeekClient.Interface": [
+      52,
+      65
+    ],
+    "Theseus.Applications.Series.Extract": [
+      59
+    ],
+    "Theseus.Applications.Series.Interface": [
+      9
+    ],
+    "Theseus.Applications.Spatial": [
+      15,
+      42,
+      70
+    ],
+    "Theseus.Framework.ActivationMode": [
+      30,
+      37,
+      65,
+      71,
+      77,
+      84,
+      94,
+      103,
+      116,
+      129,
+      137,
+      143,
+      149,
+      163,
+      170,
+      193,
+      194,
+      220,
+      228,
+      240,
+      241,
+      243
+    ],
+    "Theseus.Framework.AggregateMode": [
+      8
+    ],
+    "Theseus.Framework.Automatic.Mode": [
+      25,
+      26,
+      72,
+      83,
+      172,
+      189,
+      205,
+      235,
+      252,
+      299,
+      320
+    ],
+    "Theseus.Framework.Automatic.Observation": [
+      19,
+      30
+    ],
+    "Theseus.Framework.Automatic.PublicClass": [
+      89,
+      106
+    ],
+    "Theseus.Framework.Automatic.ScalarMode": [
+      93,
+      96,
+      100,
+      110
+    ],
+    "Theseus.Framework.Automatic.Series": [
+      24,
+      166
+    ],
+    "Theseus.Framework.Automatic.Table": [
+      51,
+      55
+    ],
+    "Theseus.Framework.Automatic.Together": [
+      18
+    ],
+    "Theseus.Framework.BorrowedMode": [
+      62,
+      65,
+      76,
+      103,
+      124,
+      136,
+      163,
+      200
+    ],
+    "Theseus.Framework.BoundaryMode": [
+      39,
+      43,
+      63,
+      91
+    ],
+    "Theseus.Framework.BranchVC": [
+      9
+    ],
+    "Theseus.Framework.Client": [
+      102,
+      169,
+      197,
+      199
+    ],
+    "Theseus.Framework.CompanionMode": [
+      19
+    ],
+    "Theseus.Framework.Construct": [
+      123,
+      132,
+      146
+    ],
+    "Theseus.Framework.Continuation": [
+      9,
+      22,
+      24
+    ],
+    "Theseus.Framework.CountedMode": [
+      75,
+      96
+    ],
+    "Theseus.Framework.DialogueMode": [
+      49
+    ],
+    "Theseus.Framework.Effect": [
+      89,
+      94
+    ],
+    "Theseus.Framework.Expression": [
+      101,
+      104,
+      113
+    ],
+    "Theseus.Framework.FailedMode": [
+      27,
+      42,
+      97,
+      112,
+      141,
+      169,
+      187,
+      208,
+      248,
+      261,
+      275
+    ],
+    "Theseus.Framework.FieldMode": [
+      23,
+      63,
+      86,
+      100,
+      104,
+      105
+    ],
+    "Theseus.Framework.GuardedMode": [
+      50,
+      71,
+      73,
+      114,
+      123
+    ],
+    "Theseus.Framework.IntegralMode": [
+      7,
+      12,
+      19,
+      36
+    ],
+    "Theseus.Framework.LabelMode": [
+      32,
+      57
+    ],
+    "Theseus.Framework.Method": [
+      172,
+      176
+    ],
+    "Theseus.Framework.NestedMode": [
+      7,
+      14,
+      26,
+      61
+    ],
+    "Theseus.Framework.Obligations": [
+      166,
+      177,
+      188
+    ],
+    "Theseus.Framework.Operation": [
+      37,
+      38
+    ],
+    "Theseus.Framework.Order": [
+      397,
+      428
+    ],
+    "Theseus.Framework.OrderedRefMode": [
+      10,
+      12,
+      20,
+      35,
+      56,
+      69,
+      96,
+      136
+    ],
+    "Theseus.Framework.PairConstructor": [
+      246
+    ],
+    "Theseus.Framework.Projection": [
+      63
+    ],
+    "Theseus.Framework.PublishMode": [
+      10,
+      29
+    ],
+    "Theseus.Framework.RangeClient": [
+      139
+    ],
+    "Theseus.Framework.RangeClientMode": [
+      10,
+      56,
+      77,
+      89
+    ],
+    "Theseus.Framework.RangeMode": [
+      97,
+      106,
+      114,
+      133,
+      175,
+      187,
+      201,
+      215,
+      217,
+      222
+    ],
+    "Theseus.Framework.Reference": [
+      55,
+      56,
+      57,
+      58,
+      109,
+      111,
+      128,
+      132,
+      133
+    ],
+    "Theseus.Framework.RenewalMode": [
+      9
+    ],
+    "Theseus.Framework.ScalarFrame": [
+      41
+    ],
+    "Theseus.Framework.Scheduled": [
+      176,
+      200
+    ],
+    "Theseus.Framework.SelectionMode": [
+      10
+    ],
+    "Theseus.Framework.Settle": [
+      65,
+      70
+    ],
+    "Theseus.Framework.SpatialMode": [
+      11,
+      203,
+      205,
+      206,
+      232,
+      233,
+      250,
+      251,
+      269
+    ],
+    "Theseus.Framework.Store": [
+      97,
+      106
+    ],
+    "Theseus.Framework.VCMode": [
+      81,
+      85,
+      89,
+      93,
+      106,
+      115,
+      116,
+      137,
+      138,
+      144
+    ],
+    "Theseus.Framework.WhileMode": [
+      53,
+      56
+    ],
+    "Theseus.Framework.Write": [
+      139
+    ]
+  },
+  "protocol": {
+    "files": 15,
+    "sha256": "0b97275b3246a65a58c09e2fb3e0fbdc13d91cd32da00de2573db8a75f186011"
+  },
+  "public_invocations": 62,
+  "verifier": {
+    "files": 4,
+    "sha256": "cc0d6ad108248c926c2919fcee6db552e47dc2d1fb5d3cc8a90651e37560cc44"
+  }
+}
