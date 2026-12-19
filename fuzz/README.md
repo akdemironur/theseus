@@ -34,7 +34,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --tes
 
 The first Rust command runs 46 tests covering 48 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 48 macro-generated tests used by
+`check_shrinker`. The second runs the 49 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -184,12 +184,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,760 generated draws and 119 fixed cases,
-for 2,879 defined cases and 11,516 native executions. It also checks 204 separate
+A clean default run checks 2,784 generated draws and 122 fixed cases,
+for 2,906 defined cases and 11,624 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 152 ordinary Rust
-tests and 83 ignored tests, including the 48 macro checks above.
+and the explicitly invoked compiler reproductions. There are 155 ordinary Rust
+tests and 84 ignored tests, including the 49 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -221,6 +221,7 @@ tests and 83 ignored tests, including the 48 macro checks above.
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
+| `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
 | `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
 | `cursor_search`, `pointer_search` | 24 + 5 fixed each | First matching position or end in a valid subrange using a class iterator or raw pointer, with one unchanged cell checked per call |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
@@ -354,6 +355,34 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_SEED=986501 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+```
+
+### Dynamic storage and temporary borrows
+
+The [allocation generator](tests/differential/allocation.rs) tracks three
+concurrent allocations. It lends a valid subrange of the first array to
+one or two reverse calls, preserves a separate integer and a spare empty
+array, then restores the borrow and releases all three in one of six
+orders. It also checks that deleting typed null pointers has no storage
+effect. Each caller checks every cell after each call. Shrinking changes
+array contents, extent, subrange, order or number of calls, rebuilding
+all ownership and cleanup obligations from the smaller input.
+
+The model's `--allocations` projection runs separately from the counted
+rule trace. The oracle numbers blocks by first acquisition, compares
+every kind, extent and disposal, and requires zero dynamic blocks at the
+last live state. Parser controls reject missing boundaries, malformed
+release histories and duplicate identities using synthetic events only.
+Three small programs require complete search. Larger draws separately
+report incomplete node searches. These programs assume successful
+allocation and do not treat cutoffs as exceptions.
+
+```sh
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact dynamic_generator allocation_projection_controls
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential dynamic_inventory -- --exact --nocapture
+EPHYRA_REPLAY=20261218:13 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential dynamic_inventory -- --exact --nocapture
+EPHYRA_SEED=986519 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential dynamic_inventory -- --exact --nocapture
 ```
 
 ### First match in a subrange
@@ -874,7 +903,7 @@ compares a completed element and its referent when the next clause throws.
 Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices dynamic_inventory nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
@@ -887,7 +916,8 @@ initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations,
 64 first writes, 27 nested rollbacks, one runtime row-bound control, 17
-slice and four queue cases. The 1,292 exact sets and 61 incomplete node searches reuse
+slice, four queue and nine dynamic inventory cases. The 1,301 exact sets and
+79 incomplete node searches from this selection reuse
 the defined sources above.
 
 ### Traces and coverage

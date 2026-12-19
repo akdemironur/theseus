@@ -3435,3 +3435,123 @@ fn cursor_search() {
 fn pointer_search() {
     linked_search("pointer_search", "pointer_index");
 }
+
+#[path = "differential/allocation.rs"]
+mod allocation;
+
+#[ephyra::generator]
+fn dynamic_domain(case: &allocation::Case) -> bool {
+    allocation::valid(case)
+}
+
+#[ephyra::generator(dynamic_domain)]
+fn dynamic_inputs() -> impl Gen<Value = allocation::Case> {
+    allocation::cases()
+}
+
+#[test]
+fn dynamic_generator() {
+    check_generator(
+        &config("dynamic_generator", 4096),
+        dynamic_inputs(),
+        dynamic_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("dynamic_shrinker", 4096),
+        dynamic_inputs(),
+        dynamic_domain,
+        allocation::weight,
+    )
+    .assert_passed();
+    let mut sources = BTreeSet::new();
+    let mut layouts = BTreeSet::new();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&dynamic_inputs());
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        let (source, word) = allocation::dynamic(&case);
+        sources.insert(source);
+        layouts.insert((case.3, case.4));
+        assert_eq!(word.len(), 7);
+    }
+    assert!(sources.len() > 64);
+    assert_eq!(layouts.len(), 12);
+}
+
+#[test]
+fn allocation_projection_controls() {
+    use allocation::{Event::*, Kind::*, parse};
+    let acquired = "allocation acquire 19 array 0\n";
+    let released = "allocation release 19 array 0\n";
+    let end = "allocation boundary 0\n";
+    assert_eq!(
+        parse(&format!("{acquired}{released}{end}")),
+        Some(vec![
+            Acquire(0, Array(0)),
+            Release(0, Array(0)),
+            Boundary(0)
+        ])
+    );
+    assert_eq!(
+        parse(&format!("{acquired}allocation boundary 1\n")),
+        Some(vec![Acquire(0, Array(0)), Boundary(1)])
+    );
+    for word in [
+        format!("{acquired}{end}"),
+        format!("{acquired}{released}"),
+        format!("{acquired}{released}{released}{end}"),
+        format!("{acquired}{released}{acquired}{released}{end}"),
+        format!("{acquired}allocation release 19 single 1\n{end}"),
+        format!("{end}{acquired}"),
+    ] {
+        assert!(parse(&word).is_none(), "{word}");
+    }
+}
+
+impl Runner {
+    fn check_allocations(&self, source: &str, expected: &[allocation::Event]) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cpp");
+        fs::write(&path, source).unwrap();
+        let mut command = timed(&self.lean);
+        command.env("CLANGXX", &self.clang).arg("--allocations");
+        self.link(&mut command, None);
+        let run = invoke(command.arg(path));
+        assert!(
+            run.status.success() && run.stdout == b"ok 0\n",
+            "{source}\n{run:?}"
+        );
+        let events = String::from_utf8(run.stderr).unwrap();
+        if allocation::parse(&events).as_deref() != Some(expected) {
+            ephyra::signature("dynamic storage history");
+            panic!("{source}\nexpected {expected:?}\nobserved {events}");
+        }
+    }
+}
+
+#[test]
+fn dynamic_inventory() {
+    let runner = Runner::new();
+    for case in [
+        (0, vec![], 0, 0, false),
+        (1, vec![], 0, 5, true),
+        (1, vec![1, 0], 1, 3, false),
+    ] {
+        let (source, events) = allocation::dynamic(&case);
+        runner.compare_all("dynamic boundary", &source, &[0]);
+        runner.check_allocations(&source, &events);
+    }
+    let mut layouts = BTreeSet::new();
+    let report = check(&config("dynamic_inventory", 24), dynamic_inputs(), |case| {
+        let (source, events) = allocation::dynamic(&case);
+        runner.compare_bounded_singleton("dynamic inventory", &source, 0);
+        runner.check_allocations(&source, &events);
+        layouts.insert((case.3, case.4));
+    });
+    eprintln!(
+        "Dynamic release-order and call combinations: {}",
+        layouts.len()
+    );
+    runner.report(report);
+}
