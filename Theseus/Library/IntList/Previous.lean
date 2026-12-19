@@ -75,11 +75,12 @@ private theorem padded_local (n : Nat) :
     exact congrArg (fun blocks => Memory.mk blocks m.scopes) eq
 
 theorem stage.leave :
-    To p (.live (.leave :: k) vs (stage m s ys holes))
+    Stable p (.live (.leave :: k) vs (stage m s ys holes))
       (.live k vs (outer m s (holes+1))) := by
-  change To p _ (.live k vs (Method.padded (base m s) (holes+1)))
-  rw [← padded_local (id := "d8") (a := top ys) (m := base m s) holes]
-  apply Arguments.leave
+  have eq := padded_local (id := "d8") (a := top ys) (m := base m s) holes
+  have ptr : SameInventory (base m s) (localPtr (base m s) "d8" (top ys)) :=
+    PointerLocal.inventory rfl
+  refine Stable.leave ?_ eq ((ptr.trans Method.pad_inventory).symm.trans Method.pad_inventory)
   have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   simp [Memory.actions,stage,Method.padded,localPtr,PointerLocal.place,empty]
 

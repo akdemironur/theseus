@@ -1,5 +1,5 @@
 import Theseus.Logic.GuardLocal
-import Theseus.Logic.PointerTest
+import Theseus.Logic.StableRules
 import Theseus.Library.IntList.Reach
 import Theseus.Library.IntList.Syntax
 import Theseus.Library.Method
@@ -75,25 +75,41 @@ theorem Ready.inside (h : Ready m s xs phase) (active : phase = .live ∨ phase 
     h.transport (fun j mem => Method.prior (h.layout.owned mem)) (Method.runtime h.runtime)
   exact ⟨next.layout.active active,next.field,Method.receiver distinct (by have := h.layout.bound; omega)⟩
 
-theorem Inside.obj (h : Inside m s a phase) (pos : String) :
-    Eval p (Source.objectAt pos) m (.loc s.loc) m := by
+theorem Inside.stable_obj (h : Inside m s a phase) (pos : String) :
+    Stable.Eval p (Source.objectAt pos) m (.loc s.loc) m := by
   obtain ⟨_,name,read⟩ := h.receiver
-  exact Eval.dereference (Eval.cast (Eval.var name) (by decide) read) h.active.designate
+  exact Stable.Eval.dereference (Stable.Eval.cast (Stable.Eval.var name) (by decide) read) h.active.designate
+
+theorem Inside.stable_field (h : Inside m s a phase) (pos : String) :
+    Stable.Eval p (Source.head pos) m (.loc s.field) m :=
+  Stable.Eval.member (h.stable_obj pos) h.active.member
+
+theorem Inside.stable_read (h : Inside m s a phase) (pos : String) :
+    Stable.Eval p (Source.read pos) m (.ptr a) m :=
+  Stable.eval_read (h.stable_field pos) h.head (by intro eq; cases eq)
+
+theorem Inside.stable_write (h : Inside m s a phase) (pos : String) (rhs : Stable.Eval p e m (.ptr b) m) :
+    Stable.Exec p (Source.assign pos (Source.head pos) e) m (put m s.field (s.member (.ptr a)) (.ptr b)) :=
+  Stable.Exec.discard (Stable.eval_assign rhs (h.stable_field pos) h.head)
+
+theorem stable_null (pos : String) : Stable.Eval p (Source.null pos) m (.ptr .null) m :=
+  Stable.Eval.cast Stable.Eval.lit (by decide) rfl
+
+theorem Inside.obj (h : Inside m s a phase) (pos : String) :
+    Eval p (Source.objectAt pos) m (.loc s.loc) m := (h.stable_obj pos).plain
 
 theorem Inside.field (h : Inside m s a phase) (pos : String) :
-    Eval p (Source.head pos) m (.loc s.field) m :=
-  Eval.member (h.obj pos) h.active.member
+    Eval p (Source.head pos) m (.loc s.field) m := (h.stable_field pos).plain
 
 theorem Inside.read (h : Inside m s a phase) (pos : String) :
-    Eval p (Source.read pos) m (.ptr a) m :=
-  eval_read (h.field pos) h.head (by intro eq; cases eq)
+    Eval p (Source.read pos) m (.ptr a) m := (h.stable_read pos).plain
 
 theorem Inside.write (h : Inside m s a phase) (pos : String) (rhs : Eval p e m (.ptr b) m) :
     Exec p (Source.assign pos (Source.head pos) e) m (put m s.field (s.member (.ptr a)) (.ptr b)) :=
   Exec.discard (eval_assign rhs (h.field pos) h.head)
 
 theorem eval_null (pos : String) : Eval p (Source.null pos) m (.ptr .null) m :=
-  Eval.cast Eval.lit (by decide) rfl
+  (stable_null pos).plain
 
 theorem Chain.null_eq (h : Chain m xs) (g : Guarded m)
     (ctx : Inside m s (top xs) phase) (l r : String) :
@@ -106,20 +122,35 @@ theorem Chain.null_eq (h : Chain m xs) (g : Guarded m)
     rw [beq_eq_false_iff_ne.mpr node.nz] at test
     exact test
 
-theorem Chain.null_ne (h : Chain m xs) (g : Guarded m)
+theorem Chain.stable_ne (h : Chain m xs) (g : Guarded m)
     (ctx : Inside m s (top xs) phase) (l r : String) :
-    Eval p (Source.test l "!=" r) m (boolean (!xs.isEmpty)) m := by
+    Stable.Eval p (Source.test l "!=" r) m (boolean (!xs.isEmpty)) m := by
   cases h with
-  | nil => exact Eval.null_ne g rfl (fun _ _ => rfl) (ctx.read l) (eval_null r)
+  | nil => exact Stable.Eval.null_ne g rfl (fun _ _ => rfl) (ctx.stable_read l) (stable_null r)
   | @cons n _ node _ =>
-    have test := Eval.null_ne (p := p) (i := Source.info l .bool) (j := n.root) g rfl
-      (l := Source.read l) (r := Source.null r) (fun _ _ => rfl) (ctx.read l) (eval_null r)
+    have test := Stable.Eval.null_ne (p := p) (i := Source.info l .bool) (j := n.root) g rfl
+      (l := Source.read l) (r := Source.null r) (fun _ _ => rfl) (ctx.stable_read l) (stable_null r)
     rw [bne_iff_ne.mpr node.nz] at test
     exact test
+
+theorem Chain.null_ne (h : Chain m xs) (g : Guarded m)
+    (ctx : Inside m s (top xs) phase) (l r : String) :
+    Eval p (Source.test l "!=" r) m (boolean (!xs.isEmpty)) m :=
+  (h.stable_ne g ctx l r).plain
 
 theorem NodeAt.designate (h : NodeAt m n b) : m.designate (.ptr n.loc) = .ok (.loc n.loc) := by
   simp only [Memory.designate,Memory.deref,h.element,Bind.bind,Except.bind]
   rfl
+
+theorem NodeAt.stable_selected (h : NodeAt m n b) (pos id : String)
+    (ptr : Stable.Eval p (Source.readVar pos id) m (.ptr n.loc) m) :
+    Stable.Eval p (Source.select pos id "d3") m (.loc n.next) m :=
+  Stable.Eval.member (Stable.Eval.dereference ptr h.designate) h.link
+
+theorem NodeAt.stable_next (h : NodeAt m n b) (pos id : String)
+    (ptr : Stable.Eval p (Source.readVar pos id) m (.ptr n.loc) m) :
+    Stable.Eval p (Source.next pos id) m (.ptr b) m :=
+  Stable.eval_read (h.stable_selected pos id ptr) h.next (by intro eq; cases eq)
 
 theorem NodeAt.selected (h : NodeAt m n b) (pos id : String)
     (ptr : Eval p (Source.readVar pos id) m (.ptr n.loc) m) :

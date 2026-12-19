@@ -18,25 +18,37 @@ variable {m out : Memory} {s : Site} {n : Node} {xs : List Node} {phase : Phase}
 theorem Environment.nz (h : Environment m out s) : out.blocks.size ≠ 0 :=
   Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.zero_le _) (Array.getElem?_eq_some_iff.mp h.self.present).choose)
 
+theorem stable_save (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
+    (env : Environment m out s) (space : out.blocks.size < 2^31)
+    (ne : id ≠ "this") (pos : String) :
+    Stable.Exec p (Source.localPtr id (Source.read pos)) out.enter (localPtr out id n.loc) :=
+  PointerLocal.stable_declare space env.nz (((env.place ne _).inside h ok).stable_read pos)
+
 theorem save (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
     (env : Environment m out s) (space : out.blocks.size < 2^31)
     (ne : id ≠ "this") (pos : String) :
     Exec p (Source.localPtr id (Source.read pos)) out.enter (localPtr out id n.loc) :=
-  PointerLocal.declare space env.nz (((env.place ne _).inside h ok).read pos)
+  (stable_save h ok env space ne pos).plain
 
 theorem Ready.headSlot (h : Ready m s (n::xs) phase) :
     Slot m s.field (s.member (.ptr n.loc)) 0 ptrTy .live (.ptr n.loc) := h.field
 
-theorem move_head (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
+theorem stable_move_head (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
     (env : Environment m out s) (ne : id ≠ "this") (lhs rhs : String) :
-    Exec p (Source.assign lhs (Source.head lhs) (Source.next rhs id))
+    Stable.Exec p (Source.assign lhs (Source.head lhs) (Source.next rhs id))
       (localPtr out id n.loc) (localPtr (advance out s n xs) id n.loc) := by
   have inner := env.place ne (PointerLocal.filled id nodeTy n.loc)
   have node := (inner.ready h).first
-  have read := node.read_next (p := p) rhs id (PointerLocal.read env.nz env.self.runtime)
+  have read := node.stable_next (p := p) rhs id (PointerLocal.stable_read env.nz env.self.runtime)
   unfold localPtr advance
   rw [← PointerLocal.commute _ _ _ (env.slot h.headSlot)]
-  exact (inner.inside h ok).write lhs read
+  exact (inner.inside h ok).stable_write lhs read
+
+theorem move_head (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
+    (env : Environment m out s) (ne : id ≠ "this") (lhs rhs : String) :
+    Exec p (Source.assign lhs (Source.head lhs) (Source.next rhs id))
+      (localPtr out id n.loc) (localPtr (advance out s n xs) id n.loc) :=
+  (stable_move_head h ok env ne lhs rhs).plain
 
 theorem dispose (node : NodeAt m n a) (id pos rhs : String) :
     Exec p (Source.dispose pos rhs id)
@@ -50,11 +62,8 @@ theorem dispose (node : NodeAt m n a) (id pos rhs : String) :
   exact Exec.discard (ext.delete (PointerLocal.read nz node.data.runtime))
 
 theorem leave_local :
-    To p (.live (.leave :: k) vs (localPtr m id a)) (.live k vs (Method.padded m 1)) := by
-  rw [← PointerLocal.leave (id := id) (t := nodeTy) (a := a)]
-  apply Arguments.leave
-  have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
-  simp [Memory.actions,localPtr,PointerLocal.place,empty]
+    To p (.live (.leave :: k) vs (localPtr m id a)) (.live k vs (Method.padded m 1)) :=
+  PointerLocal.stable_leave.to
 
 theorem clear_step (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
     (space : m.blocks.size + 1 + holes < 2^31) :
