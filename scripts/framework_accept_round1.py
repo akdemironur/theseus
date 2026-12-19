@@ -9,6 +9,9 @@ from framework_accept_history import E, PROJECT, ROUND, check, digest, read, sam
 STAGES = ("v2-recheck", "v2-assisted")
 SNAPSHOT = "verification/framework-v2.json"
 READERS = [SNAPSHOT, f"{ROUND}/assist.py", f"{ROUND}/test_assessed.py"]
+ASSISTANCE_REPORT = f"{ROUND}/assisted-results.json"
+ASSISTANCE_SHA256 = "1287f12716d59ed6a87f0d6f594b5a45f2c6697914e6ab1e79ff489b80ef0a69"
+READERS.append(ASSISTANCE_REPORT)
 PYTHON = ("python3", "-B")
 METER = "scripts/framework_evaluate.py"
 UNUSED = {"PairedStream24": ["testV", "actW"], "PairedStream28": ["actW"], "PairedStream30": ["testW"]}
@@ -144,6 +147,24 @@ def assessment_reader():
     return H.reader_modules()["assessed"]
 
 
+def compare_assistance(data):
+    # Machine, inspection receipts, stage timings and artifact measurements
+    # belong to their own run. Match the actual cases and charges.
+    path = PROJECT / ASSISTANCE_REPORT
+    same(digest(path), ASSISTANCE_SHA256, "published assistance report")
+    old = read(path)
+    for key in ("proof_inputs", "selection", "implementation", "emitters"):
+        same(data[key], old[key], f"assistance {key}")
+    for mode in ("first", "assisted"):
+        a, b = data[mode], old[mode]
+        for key in ("authored", "groups", "providers", "outcomes", "stage_counts",
+                    "automatic_bodies", "automatic_clients", "planned", "complete"):
+            same(a[key], b[key], f"{mode} {key}")
+        for left, right in zip(a["cases"], b["cases"], strict=True):
+            same({k: v for k, v in left.items() if k != "seconds"},
+                 {k: v for k, v in right.items() if k != "seconds"}, f"{mode} case")
+
+
 def verify_assisted(work, old, src, cli):
     inherit(old, work, False)
     assessment = assessment_reader()
@@ -158,6 +179,7 @@ def verify_assisted(work, old, src, cli):
     validate_totals(report, "assisted")
     data = assessment.summarize(work, checked, report)
     same(read(work / "assessment.json"), data, "billed proof report")
+    compare_assistance(data)
     return report, data
 
 

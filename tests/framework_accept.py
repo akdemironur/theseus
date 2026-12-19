@@ -410,6 +410,21 @@ case inspect
                 with self.assertRaisesRegex(ValueError, "original receipt"):
                     verify()
 
+    def test_assistance_archive(self):
+        data = history.read(history.PROJECT / round1.ASSISTANCE_REPORT)
+        data["assisted"]["cases"][0]["seconds"] += 1
+        round1.compare_assistance(data)
+        for key in ("authored", "proof_inputs", "case"):
+            copy = deepcopy(data)
+            if key == "authored":
+                copy["assisted"]["authored"]["expanded"]["client"]["tokens"] -= 1
+            elif key == "proof_inputs":
+                copy["proof_inputs"] = "changed"
+            else:
+                copy["assisted"]["cases"][0]["outcomes"]["Link"] = "blocked"
+            with self.assertRaisesRegex(ValueError, key):
+                round1.compare_assistance(copy)
+
     def test_round_one_assisted(self):
         roles = dict(history.ROLES, helper=537)
         records = [dict(case=f"Example{i % 39}", module=f"{role}{i}", role=role,

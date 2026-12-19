@@ -52,6 +52,42 @@ tokens. Charging every provider closure independently counts the shared
 modules twice on combined cases, giving 612 files and 847,509 tokens.
 These are new tasks, outside the fixed reduction denominator.
 
+## Development result
+
+**All 39 programs linked with assistance.** The
+[measured results](assisted-results.json) keep the initial attempts and
+the assisted completions separate. On the original engine 17 open callers
+passed. The [unchanged recheck](Recheck.md) passed 36. Neither run
+established an implementation. After supplying the providers and marking
+the method binders as potentially unused, all 39 open callers, links,
+safety results, witnesses and 39 wrong-result controls passed. None earned
+first-attempt credit. Both plans spend 2,820 tokens on caller statements
+and 156 on the invocations. The assisted plan adds the implementation work
+above. The original [native and search observations](InitialResults.md)
+remain separate and unchanged.
+
+| Family | Open callers | Complete | Seconds summed across stages | Median per case | Maximum per case |
+|---|---:|---:|---:|---:|---:|
+| RecordPair | 10 | 10 | 800.15 | 79.60 | 87.84 |
+| Lag | 10 | 10 | 1,338.89 | 130.02 | 151.22 |
+| Ticket | 10 | 10 | 1,253.06 | 125.21 | 134.80 |
+| Combined | 9 | 9 | 1,769.72 | 193.29 | 208.94 |
+
+The evaluator recorded 867 passing groups and 39 matched controls. It
+replayed all 867 positive groups. The 537 helper groups alone consumed
+3,121.68 of 5,161.83 measured stage seconds. They are rechecked against
+the imports of each distinct program. Peak measured stage RSS was
+1,876,312 KiB. The development run used one Lean worker, 25 million
+heartbeats per command and 240 seconds per stage. Other jobs ran
+concurrently. These timings are separate from clean serial acceptance.
+
+The proof engine and CLI matched `34aaf1d` before the sibling diagnostic
+change. The provider files match `9cea17f`. The reader at `cd33b70`
+recomputed the costs. A second read with subprocesses disabled checked
+the raw evidence. The [acceptance stage](../../scripts/framework_accept_round1.py)
+compares each case, proof input, stage count and charge with this archive
+while measuring the frozen v2 build independently.
+
 ## Checking assistance
 
 Keep the original selection and attempts in the same work directory.
@@ -71,6 +107,7 @@ write and then check a separate attribution report.
 ```sh
 python3 -B "$v/assist.py" "$work"
 python3 -B scripts/framework_evaluate.py run "$work/assisted-plan" "$work/assisted" --complete
+python3 -B scripts/framework_evaluate.py check "$work/assisted-plan" "$work/assisted" --complete
 python3 -B "$v/assessed.py" "$work" "$work/assessed.json"
 python3 -B "$v/assessed.py" "$work" "$work/assessed.json" --check
 ```

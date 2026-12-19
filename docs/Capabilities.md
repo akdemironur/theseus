@@ -623,8 +623,11 @@ requires the successful allocation profile. For the original selection,
 the [development recheck](../transfer/round1/Recheck.md) of unchanged
 proofs on v2 closed 36 of 39 open callers and matched all 39 controls.
 All 48 provider groups still had obligations. No unchanged proof linked.
-[Clean reproduction](FrameworkAcceptance.md#rechecking-the-first-selection)
-and the full 906-group assisted check are pending.
+The [assisted development run](../transfer/round1/Assistance.md#development-result)
+completed all 39 programs and all 906 groups. The 33 distinct provider
+files cost 3,259 lines and 46,811 tokens. This work includes manual
+implementation proofs. [Clean reproduction](FrameworkAcceptance.md#rechecking-the-first-selection)
+remains pending.
 [Attribution checks](../transfer/round1/Assistance.md#checking-assistance)
 keep the original ledger, exact caller edits and helper charges visible.
 

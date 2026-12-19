@@ -298,6 +298,9 @@ requirements for clean acceptance. Both receive zero automatic credit.
   and method proofs. Require all 906 groups including 537 helper groups
   and 39 controls. The reader checks the input chain, plan, closure,
   provider cost and outcome records independently of the saved summary.
+  It compares charges and individual cases with the
+  [assisted development results](../transfer/round1/Assistance.md#development-result).
+  Run-specific times and artifact sizes stay in separate ledgers.
 
 ## Extending the gate list
 
