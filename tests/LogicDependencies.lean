@@ -1,3 +1,4 @@
+import Theseus.Framework.VCMode
 import Theseus.Applications.SeekResults
 import Theseus.Applications.RemitExact
 import Theseus.Applications.OwnerClientCompat
@@ -1457,6 +1458,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  audit "Checked ranked annotation" [``Framework.VC.loop,``Framework.VC.advance] localRules
+    [``Framework.Position,``Framework.VC.Preserves,``Framework.Buffer.Runs.annotate,
+     ``Framework.Buffer.Runs.loop,``Framework.Buffer.Holds,``Step] isolated
+  audit "Relational effect" [``Framework.VC.Effects.finish,``Framework.VC.Effects.store] localRules
+    [``Framework.VC.Effects.post,``Framework.VC.Effects.outcome,``Framework.settle,``Indexed.Rule,
+     ``Indexed.write,``Step] isolated
   let priorSearch := [`Theseus.Library.Search.Traversal,`Theseus.Library.Search.Expressions,
     `Theseus.Library.Search.Compare,`Theseus.Library.Search.Call,`Theseus.Library.Search.Engine,
     `Theseus.Library.Search.RawFrame,`Theseus.Library.Search.ObjectFrame,`Theseus.Library.Search.Raw,

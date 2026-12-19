@@ -1,0 +1,142 @@
+# Verification conditions
+
+Import `Theseus.Framework.VCMode` and the native translation. Conditions are
+Lean goals. There is no success path for a theorem with an open condition.
+This interface works with the existing scalar and buffer statements, scoped
+calls and cleanup, and indexed state changes.
+
+## Contracts and effects
+
+`Framework.VC.Effects α` takes any Lean abstract state type. Define
+`requires` on the initial state and memory and `own` as the indexed assertion
+for a state at a memory. Supply `permits`, separate `normal` and
+`exceptional` predicates, the physical `footprint` relation and `events`
+on the added observation word. `budget` bounds the cumulative slots and
+`charge` gives the exact increase in the block array. That increase includes
+expired slots. A claim about storage still live or the absence of allocation
+throughout a run needs its own footprint, event or stability proof.
+
+`S.verifies` quantifies over initial abstract states, stores, continuations
+and stacks. It uses `Indexed.Rule`, so each caller gets its independent frame
+on resumption. `S.statement` checks a position in a definition and
+`S.expression` takes the current expression, including calls. The postcondition
+returns an existential witness owning the new resources. A raised exit must
+satisfy the exceptional predicate.
+
+[The assignment example](../tests/framework/ConditionsStore.lean) uses
+`cpp_vc_store` at a selected integer assignment. `cpp_vc_effect y` verifies
+the proposed successor's resources, transition, exit, footprint, word, budget
+and exact cost. This last tactic also works on an effect postcondition after
+`cpp_settle`. A user can supply ordinary proof terms at any of these goals.
+
+## A loop proof and a repair
+
+[The worked example](../tests/framework/ConditionsLoop.lean) clears an
+arbitrary caller-provided slice from the end. Select a loop with
+`cpp_select% (target.position 0)`. The position proof checks the containing
+definition and top-level index. The rule also checks equality with the
+**whole** current loop. Whitespace changes keep the selection valid. A
+position pointing to a different command fails.
+
+1. Start the buffer contract with `cpp_range_enter target` and introduce the
+   inputs. `cpp_vc_step` takes one rule. `cpp_vc_run` repeats until it has
+   no further step. Both accept an optional list of local contract instances.
+2. At a pre-test loop without a separate increment, use
+   `cpp_vc_loop sweep using (remaining xs) xs.length`. Its seven conditions
+   are initiation, local bindings, cumulative slots, current slice, guard,
+   body and exit. Use `cpp_vc_if condition` to split a buffer branch into a test
+   and both continuations. Scoped bodies use `cpp_scope_enter` and
+   `cpp_vc_run [contracts]` for calls, branches, returns, exceptions and
+   the pending destructor queue.
+3. Apply `cpp_vc_auto` for one attempt on each condition and work through the
+   remaining goals. Signed representability of the index alone leaves
+   `k < xs.length` after the length lemma. Strengthening the invariant to
+   `k ≤ xs.length` before the decrement supplies exactly this fact for
+   the next index. The failed proof and its reproduction are kept separately
+   from the repaired proof in the opt-in campaign.
+4. After stepping the body, `cpp_vc_next k` checks preservation, strict
+   decrease, locals, slots and contents. The last condition needs the list
+   lemma `oneMore`. The proposed alternative that the array never changes is
+   false already for the single cell `[7]`. The kernel checks this refutation.
+
+The rule elaborates through `Buffer.Runs.annotate`. A strict rank is required
+for every continuing path. State may contain existential witnesses and the
+current slice. Sequential loops can start on the exit path. For guards that
+consume resources or stop with positive rank use `While.account`, as in the
+[iterator proof](Search.md). Finite-prefix safety of an enclosing program
+alone does not imply termination.
+
+## Reporting and replay
+
+`cpp_report` emits one JSON object with schema version 1, the number of
+remaining goals in the current focus and their records. Each record has
+`id`, `class`, `rule`, `required`, `span`, `resources`, `assumptions` and
+`goal`. The rule identifies the generating premise and the required field
+suggests an applicable next step. The span gives the first and last imported
+source points available within the selected command. The embedding records
+point locations only. The scan is bounded to 64 constructor levels. Missing
+locations inherit the enclosing command when available. An abstract command
+with no concrete site can have empty endpoints. Resource previews are
+abbreviated. The full target and assumptions remain available in Lean.
+
+```lean
+cpp_report "index.pure.bound"
+cpp_goal "index.pure.bound"
+cpp_replay "index.pure.bound" => rw [lengthOf]; omega
+```
+
+Use the full reported ID, or a unique dotted suffix. Full IDs are paths
+through the proof rather than source coordinates. An unknown or ambiguous
+selector fails. The focused tactic can leave more obligations and all its
+siblings are retained. `cpp_goal` prints a short version for the terminal.
+The separate [branch test](../tests/framework/VCBranch.lean) checks that
+solving one arm cannot finish a theorem with the other arm open.
+
+With `set_option theseus.traceVC true`, rule applications and individual
+`cpp_vc_auto` attempts emit separate records. Count rows with `attempt`
+for solver measurements. The current example checks 12 loop and 7 assignment
+conditions this way. The solver closes 12 of 19 on its first invocation.
+The remaining conditions use domain facts and manual proof steps. All three
+example theorems have handwritten scripts. This is a condition metric only.
+
+## Reproduction
+
+After building the importer, `Theseus.Framework.VCMode` and
+`Theseus.Applications.RestoreContracts`, run
+
+```sh
+python3 -B tests/framework_conditions.py
+lake env lean tests/framework/VCBranch.lean
+```
+
+The static test imports [erase.cpp](../tests/framework/erase.cpp), requires
+stale rejection and checks both a full-ID replay of the failed bound and the
+repair. It also checks a false content invariant, unchanged rank, wrong cost,
+missing frame law, missing destructor and wrong exceptional result. The
+[independent cleanup proof](../tests/framework/ConditionsCleanup.lean)
+assumes public constructor, bump and destructor contracts. Its two exits
+carry the actual event and restored ownership. Dependency and axiom checks
+cover each proof including private helpers.
+
+For an opt-in Ephyra run, set a durable `TMPDIR` to retain the printed run
+directory across restarts.
+
+```sh
+export CXX=g++ CLANGXX=clang++-22
+EPHYRA_TESTS=1 EPHYRA_SEED=470317 EPHYRA_REPLAY=470311:0 python3 -B -u fuzz/condition_proofs.py --boundaries
+```
+
+Each generated caller clears a subrange with independent sentinels. The model
+checks the weighted result against complete exploration, fixed execution and
+four native runs. The proof is open in the input length. The concrete result
+comparison is separate. Cleanup controls use the same restoration function
+and run once per campaign. Loop controls run on every case.
+
+The unmerged comparison is limited to 10 million nodes. On the four-cell
+edge this cut off with result 38. The same limit was reached after reducing
+the typed input from `(3,170,4)` to `(3,0,4)`. The record preserves this
+incomplete result. Only when the fixed, native and observed outputs already
+agree and the diagnostic is exactly a node cutoff does the driver also run
+the range campaign's coalesced comparison at 500,000 nodes. Both the original
+and reduced source completed there with singleton 38. No proof uses either
+explorer.

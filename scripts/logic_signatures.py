@@ -34,6 +34,7 @@ sections = {
     "Applications.SeekClient.callAt": "Automatic aggregate and iterator clients",
     "Framework.Automatic.Frame.nz": "Lexical clients of move-only resources",
     "Framework.Automatic.Expression.ordered": "Composition with a second interface",
+    "Framework.VC.Effects.finish": "Checked transitions and loop conditions",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

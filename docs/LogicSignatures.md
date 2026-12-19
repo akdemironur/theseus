@@ -4198,6 +4198,55 @@ Theseus.Applications.Settlement.exactFirst (o : Outcome) : OutcomeOf Library.Bon
 Theseus.Applications.Settlement.exactSecond (o : Outcome) : OutcomeOf Library.Bonus.paymentAlt o ↔ o = Outcome.normal 36
 ```
 
+## Checked transitions and loop conditions
+
+```lean
+Theseus.Framework.VC.Effects.finish {α : Type} {γ : Iris.GName} {m out : Memory} {x : α} {word : Logic.Word}
+  {e : Logic.Exit} {S : Framework.VC.Effects α} {R : Logic.Assertion} (y : α) (restore : R ⊢ S.own γ y out)
+  (transition : S.permits x y) (result : S.outcome x y e) (footprint : S.footprint x m y out)
+  (events : S.events x y word) (budget : S.charge x y ≤ S.budget x)
+  (cost : out.blocks.size = m.blocks.size + S.charge x y) : R ⊢ S.post γ x m e out word
+
+Theseus.Framework.VC.Effects.store {α : Type} {p : Program} {γ : Iris.GName} {m : Memory} {x : α}
+  (S : Framework.VC.Effects α) {a : Addr} {g : Nat} {old value : Int} {i : Info} {l r : Expr}
+  (lookup : Framework.Designates p m l a) (read : Logic.Eval p r m (Value.num value) m)
+  (after :
+    ∀ (b : Block),
+      Logic.Indexed.Slot m a b g Ty.int Phase.live (Value.num old) →
+        Logic.Indexed.integer γ a g value ⊢
+          S.post γ x m Logic.Exit.fall (Logic.Indexed.put m a b (Value.num value)) []) :
+  Framework.Statement γ p (Stmt.eval (Expr.binary i "=" l r)) m (Logic.Indexed.integer γ a g old) (S.post γ x m)
+
+Theseus.Framework.VC.advance {α : Type} {env : Framework.Buffer.Env} {xs : List Int} {n : Nat}
+  {ann : Framework.Buffer.Loop α} {base : Framework.Buffer.Env} {a : α} (b : α) (preservation : ann.valid b)
+  (progress : ann.rank b < ann.rank a) (locals : env = Framework.Buffer.fill (ann.locals b) base)
+  (cost : n = ann.slots b) (footprint : xs = ann.data b) : Framework.VC.Preserves ann base a env n xs
+
+Theseus.Framework.VC.loop {α : Type} {p : Program} {c : Framework.Buffer.Input} {env : Framework.Buffer.Env}
+  {xs : List Int} {test : Expr} {step : Stmt} {n : Nat} {Q : Framework.Buffer.PostState} {ss : List Stmt}
+  {d : Framework.Definition p} (pos : Framework.Position d) (ann : Framework.Buffer.Loop α) (start : α)
+  (anchor : pos.statement = Stmt.loop test step Stmt.skip true) (initiation : ann.valid start)
+  (locals : env = Framework.Buffer.fill (ann.locals start) env) (cost : n = ann.slots start)
+  (footprint : xs = ann.data start)
+  (guard :
+    ∀ (s : α),
+      ann.valid s →
+        Framework.Buffer.Read p c (Framework.Buffer.fill (ann.locals s) env) (ann.data s) test
+          (boolean (decide (0 < ann.rank s))))
+  (body :
+    ∀ (s : α),
+      ann.valid s →
+        0 < ann.rank s →
+          Framework.Buffer.Runs p c (Framework.Buffer.fill (ann.locals s) env) (ann.slots s) (ann.data s) [step]
+            (Framework.VC.Preserves ann env s))
+  (exit :
+    ∀ (s : α),
+      ann.valid s →
+        ann.rank s = 0 →
+          Framework.Buffer.Runs p c (Framework.Buffer.fill (ann.locals s) env) (ann.slots s) (ann.data s) ss Q) :
+  Framework.Buffer.Runs p c env n xs (Stmt.loop test step Stmt.skip true :: ss) Q
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

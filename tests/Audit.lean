@@ -1,3 +1,4 @@
+import Theseus.Framework.VCMode
 import Theseus.Applications.SeekResults
 import Theseus.Applications.RemitExact
 import Theseus.Applications.OwnerClientCompat
@@ -2141,6 +2142,10 @@ open Theseus
 #print axioms Applications.Settlement.witnessAlt
 #print axioms Applications.Settlement.exactFirst
 #print axioms Applications.Settlement.exactSecond
+#print axioms Framework.VC.Effects.finish
+#print axioms Framework.VC.Effects.store
+#print axioms Framework.VC.advance
+#print axioms Framework.VC.loop
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

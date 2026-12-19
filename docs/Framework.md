@@ -754,3 +754,13 @@ variants. Each needs an open proof, link, reachability and disposal
 evidence. During development the original second caller stopped on
 line 7 at a move in the opposite direction. Selecting two distinct
 positions in either order repaired it. Record this as a retry.
+
+### Working with residual conditions
+
+[Conditions](Conditions.md) walks through `cpp_vc_run`, annotation and
+individual goal replay. A caller can state the normal and exceptional
+postconditions, cost and footprint as Lean predicates in `VC.Effects`.
+The deterministic examples cover assignments, an arbitrary-length loop,
+a branch, cleanup during an exception and a repaired invariant. Use
+`python3 -B tests/framework_conditions.py` to compare the obligations
+before and after the common solver and check the negative controls.
