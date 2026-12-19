@@ -327,3 +327,65 @@ elaborated in both body rows. Avoid summing these overlapping stages or
 inferring a speedup. Repeating the legacy Queue pilot with the updated
 meter passed in 7.813 and 7.712 seconds, including its negative controls
 as a separate untimed check.
+
+## Direct contract follow-up
+
+The [second plan](../verification/measurement-direct.json) measures
+`53092e217884b73afc22aac994d15ccbe00b7117`. It reruns exactly the same
+two tasks and three targets. Keep the first pilot above, including its
+caller regression. This is a subsequent revision on known examples,
+outside the transfer set.
+
+```bash
+set -euo pipefail
+work=$(mktemp -d)
+export THESEUS_PROJECT="$work/project"
+mkdir "$THESEUS_PROJECT"
+git archive 53092e217884b73afc22aac994d15ccbe00b7117 | tar -x -C "$THESEUS_PROJECT"
+(
+  cd "$THESEUS_PROJECT"
+  lake build theseus Theseus.Applications.IncrementLink \
+    Theseus.Applications.DirectLinks Theseus.Logic.ReferenceLink
+)
+cp "$THESEUS_PROJECT/.lake/build/bin/theseus" "$work/theseus"
+export THESEUS="$work/theseus"
+plan=verification/measurement-direct.json
+python3 scripts/framework_measure.py effort --pilot "$plan" > "$work/counts"
+cmp verification/direct-effort.json "$work/counts"
+python3 scripts/framework_measure.py run "$plan" "$work/new" > "$work/run"
+python3 scripts/framework_measure.py report "$plan" "$work/new" > "$work/report"
+cmp "$work/run" "$work/report"
+python3 tests/framework_measure.py --direct "$work/new"
+```
+
+All three fresh elaborations and their repeats passed. This round has
+**one automatic task of two**. The body still uses both handwritten
+adapters. The [direct caller](../Theseus/Applications/ReferenceDirect.lean)
+takes `BumpSpec reference` and closes with `cpp_client`. Both the caller
+and its link exclude the earlier application caller, its adapter and
+the legacy implementation. The body trials still use the original open
+caller for their independent link. All four link paths across the two
+rounds recover the type of `Logic.reference_verified`.
+
+| Caller work | Launch lines / tokens | First pilot | Direct follow-up | Reduction vs launch |
+| --- | ---: | ---: | ---: | ---: |
+| Mechanical | 8 / 77 | 7 / 106 | 3 / 27 | 64.94% |
+| All authored | 12 / 170 | 11 / 199 | 7 / 120 | 29.41% |
+
+The 80% caller target is missed on this family. The [matched report](../verification/direct-effort.json)
+retains the body counts from the first pilot. All shared code in scope now
+costs 11,621 lines / 152,725 tokens, including other framework additions
+between revisions. Specifically, `Framework.Client` grew by 30 lines /
+337 tokens and `Framework.Effect` adds 101 lines / 1,339 tokens. The
+caller needs neither an example-specific registry nor a helper theorem.
+
+| Target | First proof | First adapter | First total | Repeat total | Peak KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `reference_bump` | 0.665 | 0.565 | 6.575 | 7.077 | 1,826,396 |
+| `bump_spec` | 0.665 | — | 6.114 | 5.809 | 1,826,332 |
+| `reference_client` | 0.916 | — | 5.960 | 6.011 | 1,829,828 |
+
+Wall seconds use the same stage definitions, cached dependencies and
+single-worker limits as the first pilot. External work was active. The
+new link module contains three links and three safety corollaries.
+Keep these development timings separate from clean full-corpus timings.

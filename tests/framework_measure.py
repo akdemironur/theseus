@@ -17,6 +17,7 @@ import framework_measure as meter
 
 PILOT = meter.read(ROOT / "verification/measurement-pilot.json")
 REFERENCE = meter.read(ROOT / "verification/measurement-reference.json")
+DIRECT = meter.read(ROOT / "verification/measurement-direct.json")
 INVENTORY = meter.read(meter.INVENTORY)
 
 
@@ -178,6 +179,26 @@ class Controls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "uncharged module"):
             meter.pilot_effort(changed, INVENTORY, ROOT)
 
+    @patch.object(meter, "ROOT", ROOT)
+    def test_followup(self):
+        meter.validate_plan(DIRECT, INVENTORY)
+        for old, new in zip(REFERENCE["cases"], DIRECT["cases"], strict=True):
+            for field in ("id", "target", "shape", "eligible", "imports", "launch_link"):
+                self.assertEqual(old[field], new[field])
+        before = REFERENCE["cases"][-1]["attempts"][0]
+        after = DIRECT["cases"][-1]["attempts"][0]
+        self.assertNotIn("adapter", after)
+        for name in ("claim", "adapter"):
+            self.assertIn(before[name], after["exclude"])
+            self.assertIn(before[name], DIRECT["cases"][-1]["link_exclude"])
+        for mod in ("module", "adapter_module"):
+            self.assertIn(before[mod], after["barrier"])
+            self.assertIn(before[mod], DIRECT["cases"][-1]["link_barrier"])
+        changed = deepcopy(DIRECT)
+        changed["cases"][-1]["attempts"][0]["module"] = before["adapter_module"]
+        with self.assertRaisesRegex(ValueError, "not a common invocation"):
+            meter.validate_plan(changed, INVENTORY)
+
 
 def pilot(directory):
     """Reject edited reports and a genuine link against the wrong caller."""
@@ -218,14 +239,17 @@ def pilot(directory):
     print("Rejected incomplete evidence, false automation, failed audit and wrong source link")
 
 
-def reference(directory):
+def reference(directory, direct=False):
     """Run mutations against the actual checked proof environment after the trial."""
-    report = meter.measure(REFERENCE, INVENTORY, directory, False)
+    plan = DIRECT if direct else REFERENCE
+    report = meter.measure(plan, INVENTORY, directory, False)
     test = unittest.TestCase()
-    test.assertEqual(report["all"]["automatic_tasks"], 0)
+    test.assertEqual(report["all"]["automatic_tasks"], 1 if direct else 0)
     test.assertEqual(report["all"]["common_invocations_closed"], 2)
-    test.assertEqual(report["all"]["completed_with_adapter"], 2)
+    test.assertEqual(report["all"]["completed_with_adapter"], 1 if direct else 2)
     test.assertEqual(report["all"]["completed_tasks"], 2)
+    for row in report["rows"]:
+        test.assertEqual(row["automatic"], direct and row["kind"] == "client")
     tasks = meter.comparison(INVENTORY)
     env = dict(os.environ, LEAN_NUM_THREADS="1")
     env.pop("LEAN_PATH", None)
@@ -233,11 +257,13 @@ def reference(directory):
                                       cwd=meter.ROOT, env=env, text=True).strip()
     for i, field, value, error in (
         (0, "launch_link", "Theseus.Logic.reference_bump", "Type mismatch"),
-        (2, "adapter_module", "Theseus.Applications.ReferenceClient", "wrong trial module"),
+        ((0, "adapter_module", "Theseus.Applications.Increment", "wrong trial module")
+         if direct else
+         (2, "adapter_module", "Theseus.Applications.ReferenceClient", "wrong trial module")),
         (2, "link_exclude", "Theseus.Applications.reference_bump",
          "depends on Theseus.Applications.reference_bump"),
     ):
-        case = deepcopy(REFERENCE["cases"][i])
+        case = deepcopy(plan["cases"][i])
         attempt = case["attempts"][0]
         if field == "link_exclude":
             case[field].append(value)
@@ -258,9 +284,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilot", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--direct", type=Path)
     args = parser.parse_args()
     if args.pilot:
         pilot(args.pilot.resolve())
     if args.reference:
         reference(args.reference.resolve())
+    if args.direct:
+        reference(args.direct.resolve(), direct=True)
     unittest.main(argv=[sys.argv[0]])

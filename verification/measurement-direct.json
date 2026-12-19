@@ -1,0 +1,593 @@
+{
+  "scope": "pilot",
+  "cases": [
+    {
+      "id": "reference.body",
+      "target": "Theseus.Logic.reference_bump",
+      "eligible": true,
+      "shape": "Increment through a reference and load the result",
+      "structure": "launch",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "requires": [
+        "Theseus.Logic.Linked.link",
+        "Theseus.Applications.reference_bump",
+        "Theseus.Applications.bump_spec",
+        "Theseus.Logic.reference_client"
+      ],
+      "attempts": [
+        {
+          "class": "specifications",
+          "module": "Theseus.Applications.Increment",
+          "claim": "Theseus.Applications.increment",
+          "hints": [],
+          "rules": [
+            "Theseus.Framework.Definition.write",
+            "Theseus.Framework.Store.assign",
+            "Theseus.Framework.WriteReturn.ret",
+            "Theseus.Logic.Eval.assign",
+            "Theseus.Logic.ref_entry"
+          ],
+          "exclude": [
+            "Theseus.Logic.reference_bump",
+            "Theseus.Logic.prefix_bump",
+            "Theseus.Logic.bump_body",
+            "Theseus.Logic.bump_entry",
+            "Theseus.Logic.bumpDef",
+            "Theseus.Logic.prefix_body",
+            "Theseus.Logic.bump_spec",
+            "Theseus.Logic.ref_spec",
+            "Theseus.Logic.reference_verified",
+            "Theseus.Logic.reference_client",
+            "Theseus.Logic.VerifiedMain",
+            "Theseus.Applications.referenceCaller",
+            "Theseus.Applications.referenceClient",
+            "Theseus.Applications.referenceVerified",
+            "Theseus.Applications.referenceExact",
+            "Theseus.Applications.referenceDirect"
+          ],
+          "barrier": [
+            "Theseus.Logic.Bump",
+            "Theseus.Logic.PrefixBump",
+            "Theseus.Logic.Link",
+            "Theseus.Logic.ReferenceSteps",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses",
+            "Theseus.Logic.Reference",
+            "Theseus.Applications.IncrementLink",
+            "Theseus.Applications.ClientLinks",
+            "Theseus.Applications.ClientResults",
+            "Theseus.Applications.ReferenceClient",
+            "Theseus.Applications.ReferenceClientAdapter",
+            "Theseus.Applications.DirectLinks",
+            "Theseus.Applications.DirectResults",
+            "Theseus.Applications.ReferenceDirect"
+          ],
+          "adapter": "Theseus.Applications.reference_bump",
+          "adapter_module": "Theseus.Applications.IncrementAdapter"
+        }
+      ],
+      "launch_link": "Theseus.Logic.reference_verified",
+      "launch_module": "Theseus.Logic.ReferenceLink",
+      "link": "Theseus.Applications.implementationVerified",
+      "link_module": "Theseus.Applications.IncrementLink",
+      "link_exclude": [
+        "Theseus.Logic.reference_bump",
+        "Theseus.Logic.prefix_bump",
+        "Theseus.Logic.bump_body",
+        "Theseus.Logic.bump_entry",
+        "Theseus.Logic.bumpDef",
+        "Theseus.Logic.prefix_body",
+        "Theseus.Logic.bump_spec",
+        "Theseus.Logic.ref_spec",
+        "Theseus.Logic.reference_verified",
+        "Theseus.Applications.referenceCaller",
+        "Theseus.Applications.referenceClient",
+        "Theseus.Applications.referenceVerified",
+        "Theseus.Applications.referenceExact"
+      ],
+      "link_barrier": [
+        "Theseus.Logic.Bump",
+        "Theseus.Logic.PrefixBump",
+        "Theseus.Logic.Link",
+        "Theseus.Logic.ReferenceSteps",
+        "Theseus.Logic.ReferenceLink",
+        "Theseus.Logic.Results",
+        "Theseus.Logic.Witnesses",
+        "Theseus.Applications.ReferenceClient",
+        "Theseus.Applications.ReferenceClientAdapter",
+        "Theseus.Applications.ClientLinks",
+        "Theseus.Applications.ClientResults"
+      ]
+    },
+    {
+      "id": "reference.body",
+      "target": "Theseus.Logic.bump_spec",
+      "eligible": true,
+      "shape": "Increment through a reference and load the result",
+      "structure": "launch",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "requires": [
+        "Theseus.Logic.Linked.link",
+        "Theseus.Applications.reference_bump",
+        "Theseus.Applications.bump_spec",
+        "Theseus.Logic.reference_client"
+      ],
+      "attempts": [
+        {
+          "class": "interactive",
+          "module": "Theseus.Applications.IncrementAdapter",
+          "claim": "Theseus.Applications.bump_spec",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.Triple.lift",
+            "Theseus.Logic.write_point",
+            "Theseus.Framework.Write.spec",
+            "Theseus.Logic.Triple.inspect"
+          ],
+          "exclude": [
+            "Theseus.Logic.reference_bump",
+            "Theseus.Logic.prefix_bump",
+            "Theseus.Logic.bump_body",
+            "Theseus.Logic.bump_entry",
+            "Theseus.Logic.bumpDef",
+            "Theseus.Logic.prefix_body",
+            "Theseus.Logic.bump_spec",
+            "Theseus.Logic.ref_spec",
+            "Theseus.Logic.reference_verified",
+            "Theseus.Logic.reference_client",
+            "Theseus.Logic.VerifiedMain",
+            "Theseus.Applications.referenceCaller",
+            "Theseus.Applications.referenceClient",
+            "Theseus.Applications.referenceVerified",
+            "Theseus.Applications.referenceExact",
+            "Theseus.Applications.referenceDirect"
+          ],
+          "barrier": [
+            "Theseus.Logic.Bump",
+            "Theseus.Logic.PrefixBump",
+            "Theseus.Logic.Link",
+            "Theseus.Logic.ReferenceSteps",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses",
+            "Theseus.Logic.Reference",
+            "Theseus.Applications.IncrementLink",
+            "Theseus.Applications.ClientLinks",
+            "Theseus.Applications.ClientResults",
+            "Theseus.Applications.ReferenceClient",
+            "Theseus.Applications.ReferenceClientAdapter",
+            "Theseus.Applications.DirectLinks",
+            "Theseus.Applications.DirectResults",
+            "Theseus.Applications.ReferenceDirect"
+          ]
+        }
+      ],
+      "launch_link": "Theseus.Logic.reference_verified",
+      "launch_module": "Theseus.Logic.ReferenceLink",
+      "link": "Theseus.Applications.implementationVerified",
+      "link_module": "Theseus.Applications.IncrementLink",
+      "link_exclude": [
+        "Theseus.Logic.reference_bump",
+        "Theseus.Logic.prefix_bump",
+        "Theseus.Logic.bump_body",
+        "Theseus.Logic.bump_entry",
+        "Theseus.Logic.bumpDef",
+        "Theseus.Logic.prefix_body",
+        "Theseus.Logic.bump_spec",
+        "Theseus.Logic.ref_spec",
+        "Theseus.Logic.reference_verified",
+        "Theseus.Applications.referenceCaller",
+        "Theseus.Applications.referenceClient",
+        "Theseus.Applications.referenceVerified",
+        "Theseus.Applications.referenceExact"
+      ],
+      "link_barrier": [
+        "Theseus.Logic.Bump",
+        "Theseus.Logic.PrefixBump",
+        "Theseus.Logic.Link",
+        "Theseus.Logic.ReferenceSteps",
+        "Theseus.Logic.ReferenceLink",
+        "Theseus.Logic.Results",
+        "Theseus.Logic.Witnesses",
+        "Theseus.Applications.ReferenceClient",
+        "Theseus.Applications.ReferenceClientAdapter",
+        "Theseus.Applications.ClientLinks",
+        "Theseus.Applications.ClientResults"
+      ]
+    },
+    {
+      "id": "reference.client",
+      "target": "Theseus.Logic.reference_client",
+      "eligible": true,
+      "shape": "Add returned and stored values",
+      "structure": "launch",
+      "imports": [
+        {
+          "source": "examples/reference.cpp",
+          "module": "Theseus.Logic.Programs",
+          "name": "Theseus.Logic.reference",
+          "flags": [],
+          "compare_native": true
+        }
+      ],
+      "program": "Theseus.Logic.reference",
+      "link_task": "reference.link",
+      "requires": [
+        "Theseus.Logic.Linked.link",
+        "Theseus.Applications.reference_bump",
+        "Theseus.Applications.bump_spec",
+        "Theseus.Applications.referenceDirect"
+      ],
+      "attempts": [
+        {
+          "class": "contract",
+          "module": "Theseus.Applications.ReferenceDirect",
+          "claim": "Theseus.Applications.referenceDirect",
+          "hints": [],
+          "rules": [
+            "Theseus.Logic.BumpSpec",
+            "Theseus.Logic.Source.Main.declare",
+            "Theseus.Logic.Source.Finish.ret",
+            "Theseus.Logic.Triple.use",
+            "Theseus.Logic.start_one",
+            "Theseus.Logic.RefEffect",
+            "Theseus.Framework.Client.useEffect",
+            "Theseus.Framework.Client.direct"
+          ],
+          "exclude": [
+            "Theseus.Logic.reference_bump",
+            "Theseus.Logic.prefix_bump",
+            "Theseus.Logic.bump_body",
+            "Theseus.Logic.bump_entry",
+            "Theseus.Logic.bumpDef",
+            "Theseus.Logic.prefix_body",
+            "Theseus.Logic.bump_spec",
+            "Theseus.Logic.ref_spec",
+            "Theseus.Logic.reference_verified",
+            "Theseus.Logic.reference_client",
+            "Theseus.Applications.increment",
+            "Theseus.Applications.reference_bump",
+            "Theseus.Applications.bump_spec",
+            "Theseus.Applications.reference_spec",
+            "Theseus.Applications.referenceCaller",
+            "Theseus.Applications.referenceClient",
+            "Theseus.Applications.referenceVerified",
+            "Theseus.Applications.referenceExact",
+            "Theseus.Applications.signedWrite",
+            "Theseus.Applications.dialWrite"
+          ],
+          "barrier": [
+            "Theseus.Logic.Bump",
+            "Theseus.Logic.PrefixBump",
+            "Theseus.Logic.Link",
+            "Theseus.Logic.ReferenceSteps",
+            "Theseus.Logic.ReferenceLink",
+            "Theseus.Logic.Results",
+            "Theseus.Logic.Witnesses",
+            "Theseus.Logic.Reference",
+            "Theseus.Applications.IncrementLink",
+            "Theseus.Applications.ClientLinks",
+            "Theseus.Applications.ClientResults",
+            "Theseus.Applications.Increment",
+            "Theseus.Applications.IncrementAdapter",
+            "Theseus.Applications.ReferenceClient",
+            "Theseus.Applications.ReferenceClientAdapter",
+            "Theseus.Applications.DirectLinks",
+            "Theseus.Applications.DirectResults",
+            "Theseus.Applications.SignedWrite",
+            "Theseus.Applications.DialWrite"
+          ]
+        }
+      ],
+      "launch_link": "Theseus.Logic.reference_verified",
+      "launch_module": "Theseus.Logic.ReferenceLink",
+      "link": "Theseus.Applications.referenceDirectVerified",
+      "link_module": "Theseus.Applications.DirectLinks",
+      "link_exclude": [
+        "Theseus.Logic.reference_bump",
+        "Theseus.Logic.prefix_bump",
+        "Theseus.Logic.bump_body",
+        "Theseus.Logic.bump_entry",
+        "Theseus.Logic.bumpDef",
+        "Theseus.Logic.prefix_body",
+        "Theseus.Logic.bump_spec",
+        "Theseus.Logic.ref_spec",
+        "Theseus.Logic.reference_verified",
+        "Theseus.Logic.reference_client",
+        "Theseus.Applications.referenceCaller",
+        "Theseus.Applications.referenceClient",
+        "Theseus.Applications.referenceVerified",
+        "Theseus.Applications.referenceExact"
+      ],
+      "link_barrier": [
+        "Theseus.Logic.Bump",
+        "Theseus.Logic.PrefixBump",
+        "Theseus.Logic.Link",
+        "Theseus.Logic.ReferenceSteps",
+        "Theseus.Logic.ReferenceLink",
+        "Theseus.Logic.Results",
+        "Theseus.Logic.Witnesses",
+        "Theseus.Logic.Reference",
+        "Theseus.Applications.ReferenceClient",
+        "Theseus.Applications.ReferenceClientAdapter",
+        "Theseus.Applications.ClientLinks",
+        "Theseus.Applications.ClientResults"
+      ]
+    }
+  ],
+  "charges": {
+    "costs": {
+      "reference.body": [
+        {
+          "path": "Theseus/Logic/Contracts.lean",
+          "category": "spec",
+          "lines": [
+            21,
+            25
+          ]
+        },
+        {
+          "path": "Theseus/Logic/Programs.lean",
+          "category": "generated",
+          "lines": [
+            8,
+            40
+          ]
+        },
+        {
+          "path": "Theseus/Logic/Specs.lean",
+          "category": "spec",
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "path": "Theseus/Applications/Increment.lean",
+          "category": "proof",
+          "lines": [
+            7,
+            9
+          ]
+        },
+        {
+          "path": "Theseus/Applications/IncrementAdapter.lean",
+          "category": "adapter",
+          "lines": [
+            8,
+            9
+          ]
+        },
+        {
+          "path": "Theseus/Applications/IncrementAdapter.lean",
+          "category": "adapter",
+          "lines": [
+            11,
+            15
+          ]
+        }
+      ],
+      "reference.client": [
+        {
+          "path": "Theseus/Logic/Programs.lean",
+          "category": "generated",
+          "lines": [
+            8,
+            40
+          ]
+        },
+        {
+          "path": "Theseus/Logic/Specs.lean",
+          "category": "spec",
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "path": "Theseus/Applications/ReferenceDirect.lean",
+          "category": "proof",
+          "lines": [
+            7,
+            9
+          ]
+        }
+      ]
+    },
+    "shared": [
+      {
+        "path": "Theseus/Declarations.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Select.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/SelectionMode.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Write.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Reference.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Client.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          2,
+          2
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          10,
+          10
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          14,
+          14
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          108,
+          108
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          115,
+          115
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          122,
+          123
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          129,
+          129
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          136,
+          137
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          141,
+          146
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          150,
+          151
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          154,
+          154
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          167,
+          168
+        ]
+      },
+      {
+        "path": "Theseus/Frontend/Import.lean",
+        "category": "shared",
+        "lines": [
+          177,
+          179
+        ]
+      },
+      {
+        "path": "Theseus/Framework/Cleanup.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Effect.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Expression.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Method.lean",
+        "category": "shared"
+      },
+      {
+        "path": "Theseus/Framework/Order.lean",
+        "category": "shared"
+      }
+    ],
+    "files": {
+      "Theseus/Applications/DirectLinks.lean": "f9e58889614e9c0856d8791f6d868692b7c9c6411319f01a2130f400b4cb8fcb",
+      "Theseus/Applications/Increment.lean": "8b0d0dcfe70204e1ab4137005bc389f77a42d062d6e8cf11fb34b184cdf319cc",
+      "Theseus/Applications/IncrementAdapter.lean": "94bbb32aee3bf9ee1f402fcf9124112e3d4922fa06d1de49a706253c28ef3a5d",
+      "Theseus/Applications/IncrementLink.lean": "b502c62de8a2131752e1f30a90430bf6a7a814cbd89ba7a6d40769cce66d3e24",
+      "Theseus/Applications/ReferenceDirect.lean": "221bebf31915cff31e6f46fde5650ba0f220c4c8be5354aed35e56776d24f2f6",
+      "Theseus/Declarations.lean": "8c0b55b0841aa044b9dffda0ba66405ed09680d53ab84ef8d76fd42e0d1eb4b4",
+      "Theseus/Framework.lean": "615c57cc600ea0747a7e5649bf7ed36b80b5f9389b5f9a613fd1e83f25f73ed1",
+      "Theseus/Framework/Cleanup.lean": "0ebf7eb5e3ccd3647e121f46cb5fd78ff46983917c6045c89bdb7c2bb523b100",
+      "Theseus/Framework/Client.lean": "f920f97e71f5185add4d6acd96f119759edfea2a947cd6c44fe5101c55dd36c5",
+      "Theseus/Framework/Effect.lean": "9181ba2d460563da87b039f430ffa59cdc52a6b237e148ac695135856672a5fb",
+      "Theseus/Framework/Expression.lean": "ecf9e78e5e81ca111da2e7b3bd77568eaa3ea2ebbfa82c9f8163dbdf107cc496",
+      "Theseus/Framework/Method.lean": "0ea4629b1f0f6309d853d78b9363be7374808afd927e8bb30d0e14645c1c60da",
+      "Theseus/Framework/Order.lean": "025e06bda12b073f7c17237d4729203b86fdde09c61bc265049b79406f3dca2c",
+      "Theseus/Framework/Reference.lean": "409b2f1a24a6fbc5aeab4958f39d3c91fe517c01ccfabc53e41ca071a5971b2e",
+      "Theseus/Framework/Select.lean": "22b0f08178284425b037fa3053b203ea2fa49101e43b0dfb79f3fe5fdeb5c7e8",
+      "Theseus/Framework/SelectionMode.lean": "550a88c98e8341b740e75af003e3f02a78c9602d4fa4fd0aeece19f92e737e2f",
+      "Theseus/Framework/Write.lean": "93f5b8f33765212ccaa0919d74b39d38154223ceb9371d80f527dcaa339ef989",
+      "Theseus/Frontend/Import.lean": "b512af818ac6ca3a6762d56fce3fcd750aab4ebe5504c7a4fde3ad4cbdfff6c4"
+    }
+  }
+}
