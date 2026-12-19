@@ -1,3 +1,5 @@
+import Theseus.Framework.Store
+import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
 import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
@@ -524,6 +526,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Applications.Restoration.destructor_spec,``Applications.Restoration.guardDispose,
      ``Applications.Restoration.increment,``Framework.Keeps.step,``Framework.Store.assign,
      ``Framework.Dispose.explicit,``Framework.Write.spec,``Guard.attemptPost,``Guard.event] isolated
+  let writes := [``Framework.Take.rule,``Framework.Take.restore,``Indexed.Rule.frame,
+    ``Indexed.Expression.assign,``Indexed.agreement,``Indexed.write,``Indexed.eval_assign]
+  for (root,focusLaw) in [
+      (``Applications.Spatial.prefixStore,``Indexed.slice.focus),
+      (``Applications.Spatial.pointeeStore,``Library.Unique.asset.borrow),
+      (``Applications.Spatial.headStore,``Applications.Spatial.payload)] do
+    audit s!"Spatial update {root}" [root] (bounded ++ executions)
+      (focusLaw :: writes) isolated
+  audit "Borrowed ranges" [``Applications.Spatial.lendRange,``Applications.Spatial.restoreRange]
+    (bounded ++ executions) [``Indexed.slice.split,``Indexed.slice.join,``Framework.Take.pair] isolated
+  audit "Statement write" [``Framework.Statement.framedAssign,``Framework.Designates.subscript]
+    (bounded ++ executions)
+    [``Framework.Take.rule,``Indexed.agreement,``Indexed.eval_assign,``Indexed.eval_subscript,
+     ``Exec.discard,``Indexed.write,``Indexed.Rule.lift] isolated
   audit "Indexed reference output" [``Framework.Output.prove] (bounded ++ executions)
     [``Indexed.Method,``Indexed.Certified.lift,``Library.Method.enter_checked,
      ``Library.Method.leave,``Indexed.agreement,``Indexed.write,``Indexed.Changes.write] isolated

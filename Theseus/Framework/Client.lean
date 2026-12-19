@@ -187,6 +187,18 @@ elab "cpp_client_run" : tactic => focus do
     | assumption | decide +kernel | (unfold Fits; decide +kernel) | rfl | cpp_range))
   setGoals (← (← getGoals).mapM fun g => expose before g)
 
-macro "cpp_client" : tactic => `(tactic| focus (cpp_main; cpp_client_run))
-
 end Theseus.Framework.Client
+
+namespace Theseus.Framework
+open Lean Elab Tactic
+
+/-- A downstream module can handle another client judgment by registering
+    an elaborator. Use throwUnsupportedSyntax for an inapplicable rule. -/
+syntax (name := cppClient) "cpp_client" : tactic
+
+@[tactic cppClient] def scalarClient : Tactic := fun _ => withMainContext do
+  unless (← instantiateMVars (← getMainTarget)).isAppOf ``Logic.VerifiedMain do
+    throwUnsupportedSyntax
+  evalTactic (← `(tactic| focus (cpp_main; cpp_client_run)))
+
+end Theseus.Framework

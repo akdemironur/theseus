@@ -296,3 +296,53 @@ caller model, lifetime predicates and the model lemmas `ctor_owns`,
 intermediate states and stack fragments, argument framing and the
 composition of effects. Count these as application work. This result
 covers the open body. The original proof of the caller remains separate.
+
+## Focusing and restoring a resource
+
+Import `Theseus.Framework.Store`. For example, a caller can pass an
+arbitrary frame `F` and two adjacent slices. After an assignment at
+index `k` in the first slice, the second slice has the same address,
+generation and contents. The [prefix proof](../Theseus/Applications/Spatial.lean)
+uses just the lookup fact `xs[k]? = some x` and the evaluations of the
+two operands.
+
+```lean
+attribute [local cpp_resource] slice.focus
+-- In a proof of Expression for an int assignment
+  cpp_store_int rhs at lhs
+```
+
+The same tactic checks a write through a handle and an update to the
+head of a chain. Each registers its own entailment. For the chain the
+borrow gives one field and a wand that needs the updated field to
+restore the whole representation. No node or deallocation ticket is
+removed. The [tests](../tests/framework/Spatial.lean) also check
+that a borrow cannot supply a deallocation ticket, a different
+generation or phase, or two copies of a cell.
+
+* `Take P Q F` means `P ⊢ Q ∗ F`. Use `cpp_spatial [h]` to solve
+  it, or solve an entailment directly with an empty residual frame.
+  This mode extracts existential witnesses and pure hypotheses,
+  substitutes local equalities and tries arithmetic. `cpp_gather`
+  runs just the resource search. Use `cpp_frame_step step` on an
+  indexed rule or action to inspect the inferred frame in the
+  continuation. The frame must be accounted for on every exit.
+* Search first matches the requested resource in the separating
+  conjunction, traversing left before right. It then tries structural
+  rules including duplication with a `Persistent` instance. Restoration
+  wands precede explicit lemmas, which precede registered lemmas.
+  Supply local laws in argument order to resolve ambiguity. A law
+  must conclude an Iris entailment. Its proposition premises become
+  Lean goals if they cannot be inferred. Search tracks repeated pairs
+  of assertions, bounds recursion at 128 levels and permits eight
+  transformations per path. It is incomplete. Try a more specific
+  lemma or intermediate entailment on failure.
+* Select a top-level statement using `cpp_select% (fn.position 0)`.
+  `pos.atLink link` identifies it in the linked body. For
+  `Statement` at that position, `cpp_step` recognizes an integer
+  assignment from a local load to a variable or a subscript with a
+  literal or local index. It requires lookup, load and range facts.
+  A missing postcondition retains the source site. The theorem
+  applies at the entry of this statement with arbitrary stack and
+  continuation. Reaching that point, lifetime and cleanup of the
+  enclosing scope and the caller's obligations remain separate.

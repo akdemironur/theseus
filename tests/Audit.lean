@@ -1,3 +1,5 @@
+import Theseus.Framework.Store
+import Theseus.Applications.Spatial
 import Theseus.Applications.RestoreLink
 import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
@@ -1476,6 +1478,43 @@ open Theseus
 #print axioms Applications.referenceDirectExact
 #print axioms Applications.signedDirectExact
 #print axioms Applications.dialDirectExact
+#print axioms Framework.Take.self
+#print axioms Framework.Take.nothing
+#print axioms Framework.Take.left
+#print axioms Framework.Take.right
+#print axioms Framework.Take.first
+#print axioms Framework.Take.last
+#print axioms Framework.Take.pair
+#print axioms Framework.Take.before
+#print axioms Framework.Take.after
+#print axioms Framework.Take.facts
+#print axioms Framework.Take.witness
+#print axioms Framework.Take.keep
+#print axioms Framework.Take.use
+#print axioms Framework.Take.finish
+#print axioms Framework.Take.focus
+#print axioms Framework.Take.only
+#print axioms Framework.Take.replace
+#print axioms Framework.Take.existsLeft
+#print axioms Framework.Take.pureLeft
+#print axioms Framework.Take.restore
+#print axioms Framework.Take.repeatable
+#print axioms Framework.Take.rule
+#print axioms Framework.Take.action
+#print axioms Framework.Definition.position
+#print axioms Framework.Position.atLink
+#print axioms Framework.LocalValue.eval
+#print axioms Framework.Designates.localVar
+#print axioms Framework.Designates.subscript
+#print axioms Framework.Statement.assign
+#print axioms Framework.Statement.framedAssign
+#print axioms Framework.evalIndex
+#print axioms Applications.Spatial.prefixStore
+#print axioms Applications.Spatial.restoreRange
+#print axioms Applications.Spatial.lendRange
+#print axioms Applications.Spatial.pointeeStore
+#print axioms Applications.Spatial.payload
+#print axioms Applications.Spatial.headStore
 #print axioms Framework.Provides.empty
 #print axioms Framework.Provides.cons
 #print axioms Framework.Read.weaken

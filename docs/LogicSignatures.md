@@ -311,6 +311,160 @@ Theseus.Applications.signedDirectExact (o : Outcome) : OutcomeOf Applications.si
 Theseus.Applications.dialDirectExact (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
 ```
 
+## Spatial matching, borrows and indexed statements
+
+```lean
+Theseus.Framework.Take.self (P : Logic.Assertion) : Framework.Take P P iprop(emp)
+
+Theseus.Framework.Take.nothing (P : Logic.Assertion) : Framework.Take P iprop(emp) P
+
+Theseus.Framework.Take.left {P Q F : Logic.Assertion} (h : Framework.Take P Q F) (R : Logic.Assertion) :
+  Framework.Take iprop(P ∗ R) Q iprop(F ∗ R)
+
+Theseus.Framework.Take.right {Q R F : Logic.Assertion} (P : Logic.Assertion) (h : Framework.Take R Q F) :
+  Framework.Take iprop(P ∗ R) Q iprop(P ∗ F)
+
+Theseus.Framework.Take.first {P Q : Logic.Assertion} (h : Framework.Take P Q iprop(emp)) (R : Logic.Assertion) :
+  Framework.Take iprop(P ∗ R) Q R
+
+Theseus.Framework.Take.last {Q R : Logic.Assertion} (P : Logic.Assertion) (h : Framework.Take R Q iprop(emp)) :
+  Framework.Take iprop(P ∗ R) Q P
+
+Theseus.Framework.Take.pair {P Q R F G : Logic.Assertion} (h : Framework.Take P Q F) (k : Framework.Take F R G) :
+  Framework.Take P iprop(Q ∗ R) G
+
+Theseus.Framework.Take.before {P Q R F : Logic.Assertion} (law : P ⊢ Q) (h : Framework.Take Q R F) :
+  Framework.Take P R F
+
+Theseus.Framework.Take.after {P Q R F : Logic.Assertion} (h : Framework.Take P Q F) (law : Q ⊢ R) : Framework.Take P R F
+
+Theseus.Framework.Take.facts {φ : Prop} (P : Logic.Assertion) (h : φ) : Framework.Take P iprop(⌜φ⌝) P
+
+Theseus.Framework.Take.witness {P F : Logic.Assertion} {α : Type} {Φ : α → Logic.Assertion} (x : α)
+  (h : Framework.Take P (Φ x) F) : Framework.Take P iprop(∃ a, Φ a) F
+
+Theseus.Framework.Take.keep (P : Logic.Assertion) [Iris.BI.Persistent P] : Framework.Take P P P
+
+Theseus.Framework.Take.use {P Q R F : Logic.Assertion} (h : Framework.Take P Q F) (k : Q ∗ F ⊢ R) : P ⊢ R
+
+Theseus.Framework.Take.finish {P Q : Logic.Assertion} (h : Framework.Take P Q iprop(emp)) : P ⊢ Q
+
+Theseus.Framework.Take.focus {P Q R S F : Logic.Assertion} (h : Framework.Take P Q F) (law : Q ⊢ R ∗ S) :
+  Framework.Take P R iprop(S ∗ F)
+
+Theseus.Framework.Take.only {P Q R S : Logic.Assertion} (h : Framework.Take P Q iprop(emp)) (law : Q ⊢ R ∗ S) :
+  Framework.Take P R S
+
+Theseus.Framework.Take.replace {P Q R S F : Logic.Assertion} (h : Framework.Take P Q F) (law : Q ⊢ R) (k : R ∗ F ⊢ S) :
+  P ⊢ S
+
+Theseus.Framework.Take.existsLeft {R F : Logic.Assertion} {α : Type} {Φ : α → Logic.Assertion}
+  (k : ∀ (x : α), Φ x ∗ F ⊢ R) : (∃ x, Φ x) ∗ F ⊢ R
+
+Theseus.Framework.Take.pureLeft {R F : Logic.Assertion} {φ : Prop} (k : φ → F ⊢ R) : ⌜φ⌝ ∗ F ⊢ R
+
+Theseus.Framework.Take.restore {P Q R F G : Logic.Assertion} {α : Type} {Φ : α → Logic.Assertion} (x : α)
+  (eq : Φ x = iprop(Q -∗ R)) (token : Framework.Take P iprop(∀ t, Φ t) G) (arg : Framework.Take G Q F) :
+  Framework.Take P R F
+
+Theseus.Framework.Take.repeatable {P Q F : Logic.Assertion} [Iris.BI.Persistent Q] (h : Framework.Take P Q F) :
+  Framework.Take P Q iprop(Q ∗ F)
+
+Theseus.Framework.Take.rule {P Q F : Logic.Assertion} {γ : Iris.GName} {p : Program} {m : Memory} {st : State}
+  {k : Code} {vs : Stack} {A B : Logic.Ensures} (step : Logic.Indexed.Rule γ p st m Q k vs A) (h : Framework.Take P Q F)
+  (post : ∀ (r : Logic.Exit) (t : Memory) (v : Logic.Word), A r t v ∗ F ⊢ B r t v) :
+  Logic.Indexed.Rule γ p st m P k vs B
+
+Theseus.Framework.Take.action {P Q R S F : Logic.Assertion} {γ : Iris.GName} {p : Program} {m out : Memory} {st : State}
+  {k : Code} {vs : Stack} {e : Logic.Exit} {w : Logic.Word} (step : Logic.Action γ p st m Q k vs e out w S)
+  (h : Framework.Take P Q F) (post : S ∗ F ⊢ R) : Logic.Action γ p st m P k vs e out w R
+
+Theseus.Framework.Definition.position {p : Program} (d : Framework.Definition p) (index : Nat) :
+  Except (List String) (Framework.Position d)
+
+Theseus.Framework.Position.atLink {p h : Program} {d : Framework.Definition h} (pos : Framework.Position d)
+  (link : Header.Linked h p) : Framework.At p d.key pos.index pos.statement
+
+Theseus.Framework.LocalValue.eval {p : Program} {m : Memory} {id : String} {i k : Info} {v : Value}
+  (h : Framework.LocalValue m id v) : Logic.Eval p (Expr.cast i "LValueToRValue" (Expr.var k id)) m v m
+
+Theseus.Framework.Designates.localVar {p : Program} {m : Memory} {a : Addr} {id : String} {i : Info}
+  (lookup : m.lookup id = Except.ok (Value.loc a)) : Framework.Designates p m (Expr.var i id) a
+
+Theseus.Framework.Designates.subscript {p : Program} {m : Memory} {a : Addr} {n j : Nat} {i : Info} {r b : Expr}
+  (ptr : Logic.Eval p b m (Value.ptr a) m) (idx : Logic.Eval p r m (Value.num ↑j) m)
+  (range : Logic.Indexed.Range m a n) : Framework.Designates p m (Expr.binary i "[]" b r) (Logic.Indexed.advance a j)
+
+Theseus.Framework.Statement.assign {γ : Iris.GName} {p : Program} {m : Memory} {a : Addr} {g : Nat} {i : Info}
+  {l r : Expr} {w : Value} {y : Int} (rhs : Logic.Eval p r m (Value.num y) m) (lhs : Framework.Designates p m l a) :
+  Framework.Statement γ p (Stmt.eval (Expr.binary i "=" l r)) m (Logic.Indexed.cell γ a g Ty.int Phase.live w)
+    fun e out ev =>
+    iprop(⌜e = Logic.Exit.fall ∧ m.write (Value.loc a) (Value.num y) = Except.ok out ∧ ev = []⌝ ∗
+        Logic.Indexed.integer γ a g y)
+
+Theseus.Framework.Statement.framedAssign {γ : Iris.GName} {p : Program} {m : Memory} {a : Addr} {g : Nat} {i : Info}
+  {l r : Expr} {w : Value} {y : Int} {P F : Logic.Assertion} {Q : Logic.Ensures}
+  (rhs : Logic.Eval p r m (Value.num y) m) (lhs : Framework.Designates p m l a)
+  (take : Framework.Take P (Logic.Indexed.cell γ a g Ty.int Phase.live w) F)
+  (post :
+    ∀ (e : Logic.Exit) (out : Memory) (ev : List RollbackTrace.Event),
+      (⌜e = Logic.Exit.fall ∧ m.write (Value.loc a) (Value.num y) = Except.ok out ∧ ev = []⌝ ∗
+            Logic.Indexed.integer γ a g y) ∗
+          F ⊢
+        Q e out ev) :
+  Framework.Statement γ p (Stmt.eval (Expr.binary i "=" l r)) m P Q
+
+Theseus.Framework.evalIndex {p : Program} {m : Memory} {j : Nat} {i : Info} (value : literal i ↑j = Value.num ↑j) :
+  Logic.Eval p (Expr.lit i ↑j) m (Value.num ↑j) m
+
+Theseus.Applications.Spatial.prefixStore {γ : Iris.GName} {p : Program} {i : Info} {m : Memory} {l r : Expr} {a : Addr}
+  {g k : Nat} {x y : Int} {xs ys : List Int} {F : Logic.Assertion} (atIndex : xs[k]? = some x)
+  (rhs : Logic.Eval p r m (Value.num y) m) (lhs : Logic.Eval p l m (Value.loc (Logic.Indexed.advance a k)) m) :
+  Logic.Indexed.Expression γ p (Expr.binary i "=" l r) m
+    iprop(Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys ∗ F ∗ Logic.Indexed.slice γ a g xs)
+    fun e out w =>
+    iprop(⌜e = Logic.Exit.value (Value.loc (Logic.Indexed.advance a k)) ∧
+            m.write (Value.loc (Logic.Indexed.advance a k)) (Value.num y) = Except.ok out ∧ w = []⌝ ∗
+        Logic.Indexed.slice γ a g (xs.set k y) ∗ Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys ∗ F)
+
+Theseus.Applications.Spatial.restoreRange {γ : Iris.GName} {a : Addr} {g : Nat} {xs ys : List Int}
+  {F : Logic.Assertion} :
+  Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys ∗ F ∗ Logic.Indexed.slice γ a g xs ⊢
+    F ∗ Logic.Indexed.slice γ a g (xs ++ ys)
+
+Theseus.Applications.Spatial.lendRange {γ : Iris.GName} {a : Addr} {g : Nat} {xs ys : List Int} {F : Logic.Assertion} :
+  Logic.Indexed.slice γ a g (xs ++ ys) ∗ F ⊢
+    Logic.Indexed.slice γ a g xs ∗ F ∗ Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys
+
+Theseus.Applications.Spatial.pointeeStore {γ : Iris.GName} {p : Program} {i : Info} {m : Memory} {l r : Expr} {j : Nat}
+  {x y : Int} {F : Logic.Assertion} {s : Library.Unique.Site} (rhs : Logic.Eval p r m (Value.num y) m)
+  (lhs : Logic.Eval p l m (Value.loc { block := j }) m) :
+  Logic.Indexed.Expression γ p (Expr.binary i "=" l r) m
+    iprop(Library.Unique.handle γ s (some j) ∗ F ∗ Library.Unique.asset γ (some (j, x))) fun e out w =>
+    iprop(Library.Unique.asset γ (some (j, y)) ∗
+        F ∗
+          ⌜e = Logic.Exit.value (Value.loc { block := j }) ∧
+                m.write (Value.loc { block := j }) (Value.num y) = Except.ok out ∧ w = []⌝ ∗
+            Library.Unique.handle γ s (some j))
+
+Theseus.Applications.Spatial.payload {γ : Iris.GName} {s : Library.IntList.Site} {n : Library.IntList.Node}
+  {tail : List Library.IntList.Node} :
+  Library.IntList.representation γ s (n :: tail) ⊢
+    Logic.Indexed.integer γ n.data 0 n.value ∗
+      ∀ z,
+        Logic.Indexed.integer γ n.data 0 z -∗
+          Library.IntList.representation γ s ({ root := n.root, value := z } :: tail)
+
+Theseus.Applications.Spatial.headStore {γ : Iris.GName} {p : Program} {i : Info} {m : Memory} {l r : Expr} {y : Int}
+  {F : Logic.Assertion} {s : Library.IntList.Site} {n : Library.IntList.Node} {tail : List Library.IntList.Node}
+  (rhs : Logic.Eval p r m (Value.num y) m) (lhs : Logic.Eval p l m (Value.loc n.data) m) :
+  Logic.Indexed.Expression γ p (Expr.binary i "=" l r) m iprop(F ∗ Library.IntList.representation γ s (n :: tail))
+    fun e out w =>
+    iprop(⌜e = Logic.Exit.value (Value.loc n.data) ∧
+            m.write (Value.loc n.data) (Value.num y) = Except.ok out ∧ w = []⌝ ∗
+        Library.IntList.representation γ s ({ root := n.root, value := y } :: tail) ∗ F)
+```
+
 ## Field expressions and reference outputs
 
 ```lean
