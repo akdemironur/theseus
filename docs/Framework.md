@@ -535,3 +535,35 @@ settlement. The application supplies its invariant and the laws for
 moves, partial construction, release and borrow validity. To inspect
 the actual goals with missing premises, see
 [GrowthInterface](../tests/framework/GrowthInterface.lean).
+
+## Guarded updates of a borrowed buffer
+
+Import `Theseus.Framework.GuardedMode` for direct methods that test a
+guard and may return before the update. Use `cpp_guard_invoke` with the
+receiver and then `cpp_guard_run`. The latter repeats
+`cpp_guard_step` for the admitted shapes. It can leave an address,
+a field lookup, a range fact or a changed store for the user to prove.
+A branch returning from an inner block must still unwind the unexecuted
+tail, run the applicable cleanup and resume the calling continuation.
+`MethodRefinement` separates this method execution from the representation
+update. `PairConstructor` and `ScalarDestruction` provide rules for
+initialization and destruction of the supported scalar records.
+
+[QueueActions](../Theseus/Applications/QueueActions.lean) supplies the
+field and array laws of a circular buffer. Push on full and pop on empty
+preserve it. The latter also preserves the output cell. On success
+the proof relates the accessed slot to the abstract front or back and
+accounts for wraparound. The queue borrows the buffer, so destroying
+the queue returns the backing storage to the caller. All five operations
+use the original certified contract, including the transition tickets
+used in the concurrency proof.
+
+Charge the `Queue*` application files, including layout, teardown and
+constructor adapters, to this assisted example. They retain the original
+circular arithmetic, physical representation and ghost resource laws.
+Only the schema of the old record is needed to identify the starting
+storage. The new proofs check the selected bodies in the native header.
+The [comparison](../tests/framework/QueueInterface.lean) checks the
+original signatures. The serial and parallel links reuse the original
+contract clients and independent witnesses. They carry no automatic
+client credit.
