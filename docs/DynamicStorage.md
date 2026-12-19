@@ -67,3 +67,26 @@ invalid deletion and stale access to model-level controls.
 lake build Theseus.Library.Dynamic.Bounds Theseus.Library.Dynamic.Delete
 lake env lean tests/Dynamic.lean
 ```
+
+## Linked dynamic reverse
+
+`examples/library/dynamic_reverse.cpp` allocates five elements, reverses
+the three interior elements through an offset pointer and saves the new
+first interior value. It then deletes the whole array through the original
+pointer and returns the saved value, 30. The header contains the same loop
+as the automatic-storage example, at different source positions.
+
+`Source.lean` checks the header's function body including its locations,
+the independently imported caller's entry, and their link. `Witness.lean`
+exhibits one terminating execution of this import. To reproduce the
+freshness and execution checks from the repository root, run
+
+```sh
+lake build theseus Theseus.Library.Dynamic.Source Theseus.Library.Dynamic.Witness
+cli=.lake/build/bin/theseus
+hdr=examples/library/reverse.hpp
+src=examples/library/dynamic_reverse.cpp
+"$cli" import "$hdr" Theseus/Library/Dynamic/Library.lean --name Theseus.Library.Dynamic.library --library
+"$cli" import "$src" Theseus/Library/Dynamic/Program.lean --name Theseus.Library.Dynamic.program --link "$hdr"
+"$cli" --all --link "$hdr" "$src"
+```
