@@ -7,6 +7,9 @@ and Clang. Both native compilers run at `-std=c++20 -O0` and `-std=c++20 -O2`.
 The `floating_point` property also sets `-ffp-contract=off` at both levels.
 The `publication` property adds `-pthread`. Module builds use the flags below.
 
+The [concurrent FIFO campaign](Concurrent.md) has its own test target for
+scheduled prefixes, exhaustive small histories and native observations.
+
 - A literal returned from `main` must produce that value in all five executions
   ([basic.start.main]). Every compared result is in the range 0 through 255.
 - A reference parameter aliases the caller's object. A value parameter gets a
