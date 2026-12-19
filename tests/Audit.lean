@@ -1,3 +1,15 @@
+import Theseus.Library.Mini.CopyRollback
+import Theseus.Library.Mini.GrowRestore
+import Theseus.Library.Mini.AssignRules
+import Theseus.Library.Mini.MoveRules
+import Theseus.Library.Mini.GrowthRules
+import Theseus.Library.Mini.Sharing
+import Theseus.Library.RefArray.Links
+import Theseus.Library.RefArray.Translation
+import Theseus.Library.RefArray.Operands
+import Theseus.Library.RefArray.Elements
+import Theseus.Library.RefArray.Witness
+import Theseus.Library.Ring.IteratorRules
 import Theseus.Library.Mini.AppendRules
 import Theseus.Library.Mini.DestroyRules
 import Theseus.Library.Mini.GrowthAbort
@@ -2593,6 +2605,138 @@ open Theseus
 #print axioms Library.Search.exactCursor
 #print axioms Library.Search.reject_late
 #print axioms Library.Search.reject_outside
+#print axioms Logic.Segment.reorder
+#print axioms Logic.Segment.call2
+#print axioms Library.Mini.Source.grow_def
+#print axioms Library.Mini.Copy.Passed.snoc
+#print axioms Library.Mini.Copy.Passed.balance
+#print axioms Library.Mini.Copy.Frame.context
+#print axioms Library.Mini.Copy.Frame.advance
+#print axioms Library.Mini.Copy.Progress.prepend
+#print axioms Library.Mini.Copy.Frame.guard
+#print axioms Library.Mini.Copy.Frame.entry
+#print axioms Library.Mini.Copy.call
+#print axioms Library.Mini.Copy.refusal
+#print axioms Library.Mini.Copy.stop
+#print axioms Library.Mini.Copy.increment
+#print axioms Library.Mini.Copy.inc
+#print axioms Library.Mini.Copy.leave
+#print axioms Library.Mini.Copy.extend
+#print axioms Library.Mini.Copy.step
+#print axioms Library.Mini.Copy.traverse
+#print axioms Library.Mini.Copy.loop
+#print axioms Library.Mini.Copy.complete
+#print axioms Library.Mini.Copy.allocation_failure
+#print axioms Library.Mini.Copy.copy_failure
+#print axioms Library.Mini.Copy.dropIndex
+#print axioms Library.Mini.Copy.actions
+#print axioms Library.Mini.Copy.expire
+#print axioms Library.Mini.Copy.Frame.dropTemp
+#print axioms Library.Mini.Copy.Frame.unwind
+#print axioms Library.Mini.Copy.rollback
+#print axioms Library.Mini.Grow.prior
+#print axioms Library.Mini.Grow.ready
+#print axioms Library.Mini.Grow.receiver
+#print axioms Library.Mini.Grow.capacity
+#print axioms Library.Mini.Grow.pointer
+#print axioms Library.Mini.Grow.enterFunction_eq
+#print axioms Library.Mini.Grow.enter
+#print axioms Library.Mini.Grow.Returning.dead
+#print axioms Library.Mini.Grow.Returning.leave
+#print axioms Library.Mini.Grow.Returning.normal
+#print axioms Library.Mini.Grow.Returning.unwind
+#print axioms Library.Mini.Grow.close_kept
+#print axioms Library.Mini.Grow.close_Ready
+#print axioms Library.Mini.Grow.close_plan
+#print axioms Library.Mini.Growth.new_slots
+#print axioms Library.Mini.Growth.assign_step
+#print axioms Library.Mini.Growth.stored_table
+#print axioms Library.Mini.Growth.result_ready
+#print axioms Library.Mini.Growth.result_plan
+#print axioms Library.Mini.Growth.created
+#print axioms Library.Mini.Growth.success
+#print axioms Library.Mini.Growth.issue
+#print axioms Library.Mini.Growth.constructor
+#print axioms Library.Mini.Layout.replan
+#print axioms Library.Mini.sharing
+#print axioms Library.Mini.Source.move_def
+#print axioms Library.Mini.Source.assign_def
+#print axioms Library.Mini.VectorAt.replace
+#print axioms Library.Method.Returning.reclaimed
+#print axioms Library.Method.Returning.returnValue
+#print axioms Library.Mini.Transfer.borrowed
+#print axioms Library.Mini.Transfer.movedFrom
+#print axioms Library.Mini.Transfer.reset
+#print axioms Library.Mini.Transfer.take
+#print axioms Library.Mini.Transfer.transfer
+#print axioms Library.Mini.Transfer.start
+#print axioms Library.Mini.Transfer.self
+#print axioms Library.Mini.Transfer.assign
+#print axioms Library.Mini.Transfer.expired
+#print axioms Library.Mini.Transfer.kept
+#print axioms Library.Mini.Transfer.owners.exchange
+#print axioms Library.Mini.Transfer.assignment
+#print axioms Library.Mini.Transfer.startCtor
+#print axioms Library.Mini.Transfer.construct
+#print axioms Library.Mini.Transfer.moved_exchange
+#print axioms Library.Mini.Transfer.constructor
+#print axioms Library.Ring.at_ref
+#print axioms Library.Ring.deref
+#print axioms Library.Ring.Cursor.move
+#print axioms Library.Ring.Cursor.assert_same
+#print axioms Library.Ring.Cursor.equal
+#print axioms Library.Ring.Cursor.unequal
+#print axioms Library.Ring.View.restore
+#print axioms Library.Ring.Positioned.read
+#print axioms Library.Ring.lend
+#print axioms Library.Ring.deref_spec
+#print axioms Library.Ring.move_spec
+#print axioms Library.Ring.compare_spec
+#print axioms Library.Ring.iteratorOps
+#print axioms Library.Ring.Cursor.unique
+#print axioms Library.Ring.no_past_access
+#print axioms Logic.Iter.Live.index
+#print axioms Logic.Indexed.Slot.same_block
+#print axioms Logic.Indexed.region.update
+#print axioms Logic.Indexed.region.changes
+#print axioms Logic.Indexed.region.exchange
+#print axioms Logic.Indexed.OrdinaryEval.call2
+#print axioms Logic.Indexed.OrdinaryEval.load
+#print axioms Logic.Indexed.OrdinaryEval.assign
+#print axioms Logic.Indexed.OrdinaryEval.discard
+#print axioms Library.RefArray.linkNumbers
+#print axioms Library.RefArray.linkObjects
+#print axioms Library.RefArray.trackedObjects
+#print axioms Library.RefArray.witnessNumbers
+#print axioms Library.RefArray.witnessObjects
+#print axioms Library.RefArray.Selection.distinct
+#print axioms Library.RefArray.selected
+#print axioms Library.RefArray.Matches.link
+#print axioms Library.RefArray.linked
+#print axioms Library.RefArray.reject_mixed_names
+#print axioms Library.RefArray.Number.project
+#print axioms Library.RefArray.Active.project
+#print axioms Library.RefArray.Active.preserve
+#print axioms Library.RefArray.int_instances
+#print axioms Library.RefArray.tracked_instances
+#print axioms Library.RefArray.Handles.exchange
+#print axioms Library.RefArray.Handles.project
+#print axioms Library.RefArray.Handles.preserve
+#print axioms Library.RefArray.ends_exists
+#print axioms Library.RefArray.own.inspect
+#print axioms Library.RefArray.Endpoints.effect
+#print axioms Library.RefArray.Endpoints.different
+#print axioms Library.RefArray.Snapshot.endpoints
+#print axioms Library.RefArray.own.exchange
+#print axioms Library.RefArray.Layout.preserve
+#print axioms Library.RefArray.Source.lit_eval
+#print axioms Library.RefArray.size
+#print axioms Library.RefArray.slot
+#print axioms Library.RefArray.access
+#print axioms Library.RefArray.operations
+#print axioms Library.RefArray.Source.last_eval
+#print axioms Library.RefArray.Operations.call
+#print axioms Library.RefArray.Operations.read
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

@@ -1,3 +1,7 @@
+import Theseus.Library.RefArray.Model
+import Theseus.Library.Mini.GrowthAPI
+import Theseus.Library.Mini.MoveAPI
+import Theseus.Library.Ring.IteratorContract
 import Theseus.Library.Mini.AppendAPI
 import Theseus.Library.Mini.DestroyAPI
 import Theseus.Library.Search.Client
@@ -34,7 +38,11 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.Append.implementation, `Theseus.Library.Mini.destructor,
+  for name in [`Theseus.Library.Mini.Growth.constructor, `Theseus.Library.Mini.Transfer.assignment,
+               `Theseus.Library.Mini.Transfer.constructor, `Theseus.Library.Mini.Copy.loop,
+               `Theseus.Library.Ring.iteratorOps, `Theseus.Library.Ring.iterator, `Theseus.Library.Ring.at_ref,
+               `Theseus.Library.RefArray.library, `Theseus.Library.RefArray.linked, `Theseus.Library.RefArray.operations,
+               `Theseus.Library.Mini.Append.implementation, `Theseus.Library.Mini.destructor,
                `Theseus.Library.Mini.planDestructor, `Theseus.Library.Mini.Append.success,
                `Theseus.Library.Ring.construct_spec, `Theseus.Library.Ring.destroy_spec, `Theseus.Library.Ring.attached,
                `Theseus.Library.Search.verifiedPointer, `Theseus.Library.Search.verifiedCursor,
@@ -132,3 +140,10 @@ example : True := by
 #check Library.Mini.PlanDestructor.use
 #check Library.Search.Caller.verify
 #check Library.Ring.Client.pushMany
+
+#check Library.Mini.Growth.Constructor
+#check Library.Mini.Transfer.Assignment
+#check Library.Mini.Transfer.Constructor
+#check Library.Ring.View.restore
+#check Library.Ring.IteratorOps
+#check Library.RefArray.Handles.exchange

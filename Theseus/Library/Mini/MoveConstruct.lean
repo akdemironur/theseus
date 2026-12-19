@@ -74,7 +74,7 @@ theorem construct (link : Header.Linked library p) (type : i.ty = ty)
     (space : f.bs.size + 6 ≤ 2^31) :
     ∃ out, To p (.live (.exec (stmt f i arg) :: k) vs f.before) (.live k vs out) ∧
       Moved f t out ∧ Ready out f.site r ∧ Ready out t (State.empty r.plan) := by
-  obtain ⟨mid,run,change,donor⟩ := start (k := k) (vs := vs) link type h ref space
+  obtain ⟨mid,run,change,donor⟩ := startCtor (k := k) (vs := vs) link type h ref space
   obtain ⟨finish,post⟩ := publish (k := k) (vs := vs) (p := p) (i := i) h change donor
   exact ⟨_,run.trans finish,post⟩
 

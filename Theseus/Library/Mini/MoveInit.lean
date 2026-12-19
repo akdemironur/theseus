@@ -37,7 +37,7 @@ private theorem initializers (h : Ready f.before t r) :
   exact Arguments.seq.trans ((init .plan "82:46" _ _).trans ((init .data "82:60" _ _).trans
     ((init .count "82:71" _ _).trans ((init .capacity "82:81" _ _).trans Arguments.block))))
 
-theorem start (link : Header.Linked library p) (type : i.ty = ty)
+theorem startCtor (link : Header.Linked library p) (type : i.ty = ty)
     (h : Ready f.before t r) (ref : Eval p arg f.destination (.loc t.loc) f.destination)
     (space : f.bs.size + 6 ≤ 2^31) :
     ∃ mid, To p (.live (.exec (stmt f i arg) :: k) vs f.before) (.live (f.next i k) vs mid) ∧

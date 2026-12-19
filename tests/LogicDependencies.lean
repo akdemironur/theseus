@@ -1,3 +1,15 @@
+import Theseus.Library.Mini.CopyRollback
+import Theseus.Library.Mini.GrowRestore
+import Theseus.Library.Mini.AssignRules
+import Theseus.Library.Mini.MoveRules
+import Theseus.Library.Mini.GrowthRules
+import Theseus.Library.Mini.Sharing
+import Theseus.Library.RefArray.Links
+import Theseus.Library.RefArray.Translation
+import Theseus.Library.RefArray.Operands
+import Theseus.Library.RefArray.Elements
+import Theseus.Library.RefArray.Witness
+import Theseus.Library.Ring.IteratorRules
 import Theseus.Library.Mini.AppendRules
 import Theseus.Library.Mini.DestroyRules
 import Theseus.Library.Mini.GrowthAbort
@@ -203,7 +215,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
+  let separate := [`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
@@ -310,6 +322,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [`Theseus.Library.Search.Library,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Syntax,
      `Theseus.Library.Search.Raw,`Theseus.Library.Search.Objects,`Theseus.Library.Search.Links,
      `Theseus.Library.Search.Link,`Theseus.Library.Search.Witness,`Theseus.Library.Search.Results]
+  importBarrier [`Theseus.Library.Mini.GrowthAPI,`Theseus.Library.Mini.MoveAPI]
+    [`Theseus.Library.Mini.GrowthRules,`Theseus.Library.Mini.MoveRules,`Theseus.Library.Mini.AssignRules,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
+  importBarrier [`Theseus.Library.Ring.IteratorContract]
+    [`Theseus.Library.Ring.Iterator,`Theseus.Library.Ring.IteratorRules,`Theseus.Library.Ring.Library]
+  importBarrier [`Theseus.Library.RefArray.Model]
+    [`Theseus.Library.RefArray.Library,`Theseus.Library.RefArray.Syntax,`Theseus.Library.RefArray.Translation,
+     `Theseus.Library.RefArray.Methods,`Theseus.Library.RefArray.Elements,`Theseus.Library.RefArray.Numbers,
+     `Theseus.Library.RefArray.Objects,`Theseus.Library.RefArray.Witness]
   importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
     [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
      `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
@@ -743,6 +764,39 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Exact search results" [``Library.Search.exactPointer,``Library.Search.exactCursor] [``explore]
     [``Library.Search.verifiedPointer,``Library.Search.verifiedCursor,``Library.Search.witnessPointer,
      ``Library.Search.witnessCursor,``adequacy,``initial_sound]
+  audit "Copy rollback" [``Library.Mini.Copy.rollback,``Library.Mini.Copy.complete,
+      ``Library.Mini.Copy.allocation_failure] (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Copy.loop,``Library.Mini.Copy.traverse,``Library.Mini.Copy.step,
+     ``Library.Mini.Copy.copy_failure,``Library.Mini.Copy.Passed.balance,``Library.Mini.Copy.Frame.unwind,
+     ``Library.Mini.Copy.actions,``Library.Mini.Copy.dropIndex,``Library.Mini.Copy.Frame.dropTemp,
+     ``Library.Mini.destroy,``Library.Mini.Ready.destroy_exact,``Library.Mini.Append.success,
+     ``Library.Mini.Append.denied,``Library.Mini.Append.failed,``Segment.reorder,``Segment.call2,``Step] isolated
+  audit "Temporary growth" [``Library.Mini.Growth.constructor,``Library.Mini.Grow.enter]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Source.grow_def,``Library.Mini.Growth.success,``Library.Mini.Growth.failed_scope,
+     ``Library.Mini.Growth.assign_step,``Library.Mini.Growth.issue,``Library.Mini.Growth.result_ready,
+     ``Library.Catch.issue,``Indexed.assign_after,``Step,``Header.Linked] isolated
+  audit "Vector transfer" [``Library.Mini.Transfer.constructor,``Library.Mini.Transfer.assignment]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Transfer.construct,``Library.Mini.Transfer.moved_exchange,``Library.Mini.Transfer.assign,
+     ``Library.Mini.Transfer.self,``Library.Mini.Transfer.owners.exchange,``Library.Mini.discard,
+     ``Library.Mini.Source.move_def,``Library.Mini.Source.assign_def,``Indexed.Rule.lift,``Step,``Header.Linked] isolated
+  audit "Ring iterator operations" [``Library.Ring.iteratorOps]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.deref_spec,``Library.Ring.move_spec,``Library.Ring.compare_spec,``Library.Ring.at_ref,
+     ``Library.Ring.Cursor.move,``Library.Ring.Cursor.assert_same,``Library.Ring.Cursor.unequal,
+     ``Library.Ring.lend,``Step,``Header.Linked] isolated
+  audit "Reference-array links" [``Library.RefArray.linkNumbers,``Library.RefArray.linkObjects,
+      ``Library.RefArray.trackedObjects,``Library.RefArray.linked] (bounded ++ executions)
+    [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library,
+     ``Library.Mini.library,``Header.Linked] isolated
+  audit "Reference-array witnesses" [``Library.RefArray.witnessNumbers,``Library.RefArray.witnessObjects]
+    [``explore,``adequacy]
+    [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.Execution.witness,``initial_sound]
+  audit "Reference-array methods" [``Library.RefArray.operations,``Library.RefArray.own.exchange]
+    (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library])
+    [``Library.RefArray.size,``Library.RefArray.slot,``Library.RefArray.access,
+     ``Library.RefArray.Handles.project,``Indexed.region.exchange,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

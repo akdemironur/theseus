@@ -69,3 +69,7 @@ example (p : Program) (source : LoopSyntax p "bump_many" "bump")
 #check Arguments.ctor3_last
 #check Indexed.finish_assign
 #check Indexed.assign_after
+#check Segment.reorder
+#check Segment.call2
+#check Indexed.OrdinaryEval.assign
+#check Indexed.region.exchange

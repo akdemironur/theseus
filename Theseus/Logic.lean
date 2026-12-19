@@ -1,3 +1,6 @@
+import Theseus.Logic.JoinedCall
+import Theseus.Logic.RegionExchange
+import Theseus.Logic.OrdinaryEval
 import Theseus.Logic.Assignment
 import Theseus.Logic.CtorArguments
 import Theseus.Logic.SliceDistance

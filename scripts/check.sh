@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Mini.AppendAPI Theseus.Library.Mini.DestroyAPI Theseus.Library.Search.Client \
+lake build Theseus.Library.RefArray.Model Theseus.Library.Mini.GrowthAPI Theseus.Library.Mini.MoveAPI \
+  Theseus.Library.Ring.IteratorContract Theseus.Library.Mini.AppendAPI Theseus.Library.Mini.DestroyAPI Theseus.Library.Search.Client \
   Theseus.Library.Ring.LiteralPush Theseus.Library.Mini.TrackedCreate Theseus.Library.Mini.RemoveAPI Theseus.Library.Search.Contract \
   Theseus.Library.Ring.Client Theseus.Library.Mini.Create Theseus.Library.Mini.NoGrowth \
   Theseus.Library.Mini.TrackedAPI Theseus.Library.Mini.PlanAPI Theseus.Library.Mini.Read \
@@ -74,6 +75,12 @@ lake env lean tests/PointerBatch.lean
 lake env lean tests/MiniRead.lean
 lake env lean tests/MiniObservers.lean
 lake env lean tests/MiniCharge.lean
+lake env lean tests/MiniTransfers.lean
+lake env lean tests/MiniGrowthUse.lean
+lake env lean tests/MiniAssignment.lean
+lake env lean tests/MiniMoveUse.lean
+lake env lean tests/MiniCopy.lean
+lake env lean tests/MiniGrowFrame.lean
 lake env lean tests/ScalarCleanup.lean
 lake env lean tests/MiniDestroyUse.lean
 lake env lean tests/MiniGrowthAbort.lean
@@ -93,6 +100,7 @@ lake env lean tests/MiniLayout.lean
 lake env lean tests/MiniPlan.lean
 python3 tests/mini_import.py
 python3 tests/search_import.py
+python3 tests/ref_array_import.py
 python3 tests/ring_import.py
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
