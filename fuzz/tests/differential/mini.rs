@@ -7,14 +7,15 @@ use std::fmt::Write;
 
 // Initial full capacity, payload seed and a list of (operation, fault).
 // Faults 1..=3 select first, middle or last copy. Faults 4..=6 do the
-// same for allocations, including the pointer table.
+// same for allocations, including the pointer table. For operation 9
+// the second coordinate selects a guard, with both credits observable.
 pub type Case = (u8, i16, Vec<(u8, u8)>);
 
 pub fn cases() -> impl Gen<Value = Case> {
     (
         gens::int(0..=3),
         gens::int(-127..=127),
-        gens::vec((gens::int(0..=8), gens::int(0..=6))).len(1..=5),
+        gens::vec((gens::int(0..=9), gens::int(0..=6))).len(1..=5),
     )
 }
 
@@ -22,7 +23,7 @@ pub fn valid((n, x, ops): &Case) -> bool {
     *n <= 3
         && (-127..=127).contains(x)
         && (1..=5).contains(&ops.len())
-        && ops.iter().all(|(op, fault)| *op <= 8 && *fault <= 6)
+        && ops.iter().all(|(op, fault)| *op <= 9 && *fault <= 6)
 }
 
 pub fn weight((n, x, ops): &Case) -> u64 {
@@ -222,6 +223,49 @@ impl Oracle {
         }
     }
 
+    fn guard(&mut self, selector: u8) {
+        let (call, expected) = match selector {
+            0 => ("v.push_back(other)", 74),
+            1 => ("v.reserve(1048577)", 73),
+            2 => ("v.reserve_move(1048577)", 73),
+            3 => ("v.reserve(-1)", 0),
+            4 => ("v.reserve_move(-1)", 0),
+            5 => ("v.reserve(2147483647)", 73),
+            6 => ("v.reserve_move(2147483647)", 73),
+            _ => unreachable!(),
+        };
+        self.text.push_str("    {\n");
+        if let Some(&(id, _)) = self.vector.items.first() {
+            self.ledger.borrow_single(id);
+            self.text
+                .push_str("      const Tracked* keep = &v.at(0);\n");
+        }
+        if selector == 0 {
+            self.text
+                .push_str("      GrowthPlan q; Tracked other(17,q);\n");
+        }
+        writeln!(
+            self.text,
+            "      p.allocations = 0; p.copies = 1;
+      int status = 0;
+      try {{ {call}; }} catch (int code) {{ status = code; }}
+      if (status != {expected} || p.allocations != 0 || p.copies != 1) return 9;
+      p.allocations = -1; p.copies = -1;"
+        )
+        .unwrap();
+        if selector == 0 {
+            self.text.push_str(
+                "      if (other.value != 17 || q.allocations != -1 || q.copies != -1 || q.destroyed != 0) return 10;\n",
+            );
+        }
+        if let Some(&(id, _)) = self.vector.items.first() {
+            self.ledger.restore(id);
+            self.text
+                .push_str("      if (&v.at(0) != keep) return 4;\n");
+        }
+        self.text.push_str("    }\n");
+    }
+
     fn apply(&mut self, op: u8, x: i16, fault: u8) {
         match op {
             0..=4 => return self.insert(op, x, fault),
@@ -257,6 +301,7 @@ impl Oracle {
             8 => self
                 .text
                 .push_str("    v = static_cast<MiniVector&&>(v);\n"),
+            9 => self.guard(fault),
             _ => unreachable!(),
         }
         self.check();

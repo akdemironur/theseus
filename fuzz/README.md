@@ -316,7 +316,7 @@ tests and 88 ignored tests, including the 53 macro checks above.
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
 | `tracked_moves` | 16 + 4 fixed | Rvalue construction, assignment identity, moved-from reuse, plan identity and saturated counts |
-| `mini_growth` | 24 + 16 fixed | Live prefixes, copy and allocation rollback, self-aliasing append, move growth and retry |
+| `mini_growth` | 24 + 23 fixed | Live prefixes, copy and allocation rollback, self-aliasing append, move growth and retry |
 | `list_traces` | 24 + 10 fixed | Interleaved list operations, ordered prefix drains and early return with live nodes |
 | `unique_transfers` | 24 + 4 fixed | Two owners, release and adoption, move construction and assignment, reset, self-move and caught exceptions |
 | `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
@@ -549,7 +549,14 @@ capacity, destruction count and exact release order, including temporary
 allocations during a failed transfer. A nonempty vector keeps the same
 first element address across failed growth and operations without growth.
 
-The generated fault selector chooses the first, middle or final allocation
+The guard cases keep an existing borrow and arm both counters before
+trying a negative or excessive request or a push from another plan.
+The checks cover both reserve methods, including requests at the largest
+signed 32-bit value. Every guard preserves the credits and the previous
+element identities.
+
+For insertions and growth, the generated fault selector chooses the
+first, middle or final allocation
 or copy in the next operation. Shrinking recomputes the selected position.
 After a failed attempt the client inspects the surviving object, disables
 the failure and retries. Move growth has no copy step, so an armed copy

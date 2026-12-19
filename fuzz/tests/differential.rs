@@ -3967,7 +3967,7 @@ fn mini_generator() {
         shapes.insert(case.2);
     }
     assert!(shapes.len() > 128);
-    assert_eq!(actions.len(), 63);
+    assert_eq!(actions.len(), 70);
 }
 
 #[test]
@@ -3994,6 +3994,7 @@ fn mini_growth() {
     };
     for fault in 0..=6 {
         compare((3, 5, vec![(1, fault)]));
+        compare((2, -11, vec![(6, 0), (9, fault), (1, 0)]));
     }
     compare((2, -2, vec![(4, 5), (7, 0), (2, 1), (4, 1)]));
     compare((0, 4, vec![(0, 1), (7, 4), (7, 3), (8, 0)]));
