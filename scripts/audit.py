@@ -134,6 +134,8 @@ clients.extend(Path("Theseus/Applications") / name for name in (
     "ChainCallerExact.lean",
     "ReverseOriginalLink.lean", "QueueOriginalA.lean", "QueueOriginalB.lean",
     "QueueOriginalLink.lean", "SeekOriginalLink.lean", "ChainOriginalLink.lean",
+    "RestoreOpen.lean", "RestoreTrace.lean", "RecoverOpen.lean", "RecoverTrace.lean",
+    "RestoreNative.lean", "RestoreResults.lean",
     "ChainPublic.lean",
     "RestoreActivated.lean", "RestoreActivatedLink.lean",
     "ReverseCaller.lean", "ReversePublic.lean",

@@ -1,3 +1,5 @@
+import Theseus.Applications.RestoreCompare
+import Theseus.Applications.RestoreExact
 import Theseus.Applications.ReverseOriginalLink
 import Theseus.Applications.QueueOriginalLink
 import Theseus.Applications.SeekOriginalLink
@@ -2337,6 +2339,62 @@ open Theseus
 #print axioms Applications.SeekClient.comparePointer
 #print axioms Applications.SeekClient.compareCursor
 #print axioms Applications.Lists.compare
+#print axioms Framework.Resumption.post
+#print axioms Framework.Resumption.Prove
+#print axioms Framework.Resumption.verified
+#print axioms Framework.Resumption.Begin
+#print axioms Framework.Resumption.Complete
+#print axioms Framework.Resumption.beginMain
+#print axioms Framework.Resumption.Begin.step
+#print axioms Framework.Resumption.Complete.step
+#print axioms Framework.Resumption.Complete.done
+#print axioms Framework.Resumption.Complete.finish
+#print axioms Framework.Resumption.recover
+#print axioms Framework.Resumption.Complete.branch
+#print axioms Framework.Resumption.Complete.ret
+#print axioms Framework.Resumption.Prove.observed
+#print axioms Framework.Resumption.Dispatch
+#print axioms Framework.Resumption.incremented
+#print axioms Framework.Resumption.twice
+#print axioms Framework.Resumption.issueTwice
+#print axioms Framework.Resumption.inc
+#print axioms Framework.Resumption.Begin.increments
+#print axioms Applications.Restoration.AttemptAt
+#print axioms Applications.Restoration.client
+#print axioms Applications.Restoration.pendingInit
+#print axioms Applications.Restoration.livePair
+#print axioms Applications.Restoration.applyAttempt
+#print axioms Applications.Restoration.verify
+#print axioms Applications.Restoration.caller
+#print axioms Applications.Restoration.entries
+#print axioms Applications.Restoration.sample
+#print axioms Applications.Restoration.checked
+#print axioms Applications.Restoration.launch
+#print axioms Applications.Restoration.launchOnce
+#print axioms Applications.Restoration.provided
+#print axioms Applications.Restoration.linked
+#print axioms Applications.Restoration.observed
+#print axioms Applications.Restoration.only
+#print axioms Applications.Restoration.onThrow
+#print axioms Applications.Restoration.onReturn
+#print axioms Applications.Restoration.launchExact
+#print axioms Applications.Restoration.sampleExact
+#print axioms Applications.Restoration.original
+#print axioms Applications.Restoration.Header.unit
+#print axioms Applications.Restoration.Header.mainOf
+#print axioms Applications.Restoration.Header.first
+#print axioms Applications.Restoration.Header.cleanup
+#print axioms Applications.Restoration.Header.Build
+#print axioms Applications.Restoration.Header.Release
+#print axioms Applications.Restoration.Header.atExit
+#print axioms Applications.Restoration.Header.operation
+#print axioms Applications.Restoration.Header.guardDispose
+#print axioms Applications.Restoration.Header.build
+#print axioms Applications.Restoration.Header.release
+#print axioms Applications.Restoration.Header.implementation
+#print axioms Applications.Restoration.Header.provide
+#print axioms Applications.Reach.viaFork
+#print axioms Applications.Reach.viaFork_sound
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

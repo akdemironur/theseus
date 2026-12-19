@@ -790,6 +790,30 @@ evidence. During development the original second caller stopped on
 line 7 at a move in the opposite direction. Selecting two distinct
 positions in either order repaired it. Record this as a retry.
 
+### Checking restored state in a handler
+
+The [second caller](../examples/library/recovered.cpp) passes two
+post-increments to the same call. Each argument must execute as a unit,
+and either one can come first. `cpp_client` applies the registered
+initializer rule and proves all six orders of the three arguments.
+The two possible results are 38 and 193. On the exceptional path the
+handler compares the restored referent with the caught value. The
+impossible return of 255 is eliminated by the checked comparison.
+
+[RestoreOpen](../Theseus/Applications/RestoreOpen.lean) and
+[RecoverOpen](../Theseus/Applications/RecoverOpen.lean) use public
+operation summaries. The stronger continuation proofs also retain the
+destructor event, including on propagation out of the initializer.
+[RestoreResults](../Theseus/Applications/RestoreResults.lean) links the
+changed caller to the separately verified header. The two outcome
+witnesses and the reverse implication are checked separately.
+
+The initializer adapter, source projection and header-specific recovery
+laws are application work. To exercise both caller shapes and check their
+results and cleanup events, run
+`EPHYRA_SEED=20761807 EPHYRA_TESTS=1 python3 fuzz/automatic_guard.py`.
+The opt-in `--boundaries` option adds four fixed inputs.
+
 ### Working with residual conditions
 
 [Conditions](Conditions.md) walks through `cpp_vc_run`, annotation and

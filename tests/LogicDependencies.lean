@@ -1,3 +1,5 @@
+import Theseus.Applications.RestoreCompare
+import Theseus.Applications.RestoreExact
 import Theseus.Applications.ReverseOriginalLink
 import Theseus.Applications.QueueOriginalLink
 import Theseus.Applications.SeekOriginalLink
@@ -304,6 +306,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.BranchWitness,`Theseus.Applications.RecoverWitness,`Theseus.Applications.RestoreExact,
     `Theseus.Applications.ChainCallerWitness,`Theseus.Applications.ChainCallerExact,
     `Theseus.Applications.CircularResults,
     `Theseus.Applications.SeekWitness,`Theseus.Applications.SeekResults,
@@ -949,6 +952,96 @@ private def checkMatched (blocked : List Name) (isolated : NameSet) : CoreM Unit
       (``Applications.SeekClient.comparePointer,``Library.Search.linkPointer,``Library.Search.entryPointer)] do
     audit "Matched search link" [link] blocked [``Applications.SeekClient.verify,
       ``Applications.Seek.implementation,``Applications.Seek.generic,source,entry] isolated
+
+private def checkRecovery (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let ordered := [`Theseus.Framework.Resumption,`Theseus.Framework.OrderedRef,
+    `Theseus.Framework.OrderedRefMode]
+  let earlier := [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
+    `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified,
+    `Theseus.Logic.RestoreMain,`Theseus.Logic.RestoreClient,`Theseus.Logic.RestoreResults,
+    `Theseus.Logic.Bump,`Theseus.Logic.Link,`Theseus.Logic.Witnesses,
+    `Theseus.Applications.RestoreAttempt,`Theseus.Applications.RestoreLink]
+  let baseProvider := [`Theseus.Applications.RestoreActivated,`Theseus.Applications.RestoreActivatedLink,
+    `Theseus.Applications.RestoreLifecycle,`Theseus.Applications.RestoreCleanup]
+  let recovery := [`Theseus.Applications.RecoverContracts,`Theseus.Applications.RecoverActivated,
+    `Theseus.Applications.RecoverLifecycle,`Theseus.Applications.RecoverProvider]
+  let invocation := [`Theseus.Applications.RestoreTrace,`Theseus.Applications.RecoverTrace,
+    `Theseus.Applications.RestoreOpen,`Theseus.Applications.RecoverOpen,
+    `Theseus.Applications.RestoreDispatch]
+  let guardBoundaries := [`Theseus.Applications.RestoreNative,
+    `Theseus.Applications.RestoreCompare,`Theseus.Applications.RestoreResults,
+    `Theseus.Applications.RecoverWitness,`Theseus.Applications.BranchWitness,
+    `Theseus.Applications.RestoreExact]
+  let publicSpec := [`Theseus.Applications.AttemptAt]
+  let source := [`Theseus.Library.Guard.Recovered]
+  importBarrier ordered (earlier ++ [`Theseus.Logic.GuardSpec,`Theseus.Logic.GuardModel,
+    `Theseus.Logic.Programs] ++ header.moduleNames.toList.filter (fun m =>
+      [`Theseus.Applications,`Theseus.Library,`Theseus.Trial].any (·.isPrefixOf m)))
+  importBarrier publicSpec (ordered ++ invocation ++ earlier ++ baseProvider ++ recovery ++ source ++ guardBoundaries)
+  importBarrier invocation (earlier ++ baseProvider ++ recovery ++ guardBoundaries ++
+    [`Theseus.Applications.RestoreContracts,`Theseus.Library.Guard.Library])
+  importBarrier [`Theseus.Applications.RestoreDispatch,`Theseus.Applications.RestoreOpen] source
+  importBarrier [`Theseus.Applications.RecoverOpen] [`Theseus.Applications.RestoreOpen]
+  importBarrier recovery (ordered ++ earlier ++ baseProvider ++ guardBoundaries ++ invocation ++ source)
+  importBarrier [`Theseus.Applications.RecoverActivated]
+    [`Theseus.Applications.RecoverLifecycle,`Theseus.Applications.RecoverProvider]
+  importBarrier [`Theseus.Applications.RestoreResults,`Theseus.Applications.RestoreNative]
+    (earlier ++ (guardBoundaries.erase `Theseus.Applications.RestoreResults).erase `Theseus.Applications.RestoreNative)
+  importBarrier [`Theseus.Applications.RestoreNative] (recovery ++ source ++
+    [`Theseus.Applications.RestoreTrace,`Theseus.Applications.RecoverTrace,`Theseus.Applications.RecoverOpen])
+  importBarrier [`Theseus.Applications.RecoverWitness,`Theseus.Applications.BranchWitness]
+    (earlier ++ baseProvider ++ recovery ++ invocation ++ [`Theseus.Applications.RestoreResults])
+  let guardBan := bounded ++ [`Theseus.Logic.RestoreClient,`Theseus.Logic.restore_via,
+    `Theseus.Logic.restore_main,`Theseus.Logic.restore_client,`Theseus.Logic.restore_entries,
+    `Theseus.Logic.restore_verified,`Theseus.Logic.Guard.attempt_verified,`Theseus.Logic.Guard.attempt_iris,
+    `Theseus.Logic.Guard.attempt_body,`Theseus.Logic.Guard.constructor_body,`Theseus.Logic.Guard.destructor_body,
+    `Theseus.Logic.restore_bump,`Theseus.Applications.Restoration.openAttempt]
+  for mod in header.moduleNames, data in header.moduleData do
+    let roots := data.constants.toList.map (·.name)
+    if ordered.contains mod then
+      audit s!"Ordered initializer rules in {mod}" roots (guardBan ++
+        [`Theseus.Logic.Guard,`Theseus.Logic.restore,`Theseus.Applications,`Theseus.Trial,`Theseus.Library]) [] isolated
+    if (invocation ++ publicSpec ++ recovery ++ [`Theseus.Applications.RestoreResults]).contains mod then
+      audit s!"Restoration application helpers in {mod}" roots guardBan [] isolated
+  let resumed := [``Framework.Resumption.Begin.increments,``Framework.Resumption.issueTwice,
+    ``Framework.Resumption.recover,``Framework.Resumption.Complete.ret,
+    ``Applications.Restoration.applyAttempt,``Applications.Restoration.AttemptAt,``Guard.attemptPost,
+    ``Arguments.call3,``Arguments.catchInt,``Arguments.propagate,``Arguments.initInt,
+    ``Arguments.jumpScope,``Arguments.bypass,``Arguments.endCaught,``Arguments.mainReturn,
+    ``Triple.use,``call_frame,``start_two,``write_point,``agreement,``HasInt.transport,``Guard.event]
+  let openOnly := guardBan ++ executions ++ [``Applications.Restoration.Header.implementation,
+    ``Applications.Restoration.activated,``Applications.Restoration.launch,``Applications.Restoration.linked]
+  audit "Original ordered initializer" [``Applications.Restoration.verify] openOnly
+    (resumed ++ [``Guard.AttemptSpec,``Source.Reads.add,``Source.Reads.sub,``restore]) isolated
+  audit "Launch type directly" [``Applications.Restoration.caller]
+    (``Applications.Restoration.verify :: openOnly)
+    (resumed ++ [``Guard.AttemptSpec,``Framework.Resumption.verified,``restore]) isolated
+  for proof in [``Applications.Restoration.checked,``Applications.Restoration.sample] do
+    audit "Conditional handler" [proof] (``restore :: openOnly)
+      (resumed ++ [``Library.Guard.recovered,``Framework.Resumption.Complete.branch,``Source.Test.lt,
+        ``Source.Reads.mul,``Source.Reads.sub,``Source.Reads.add]) isolated
+  audit "Independent header operation" [``Applications.Restoration.Header.operation]
+    (guardBan ++ executions ++ [``Applications.Restoration.Header.build,``Applications.Restoration.Header.release,
+      ``Applications.Restoration.openActivated,``Library.Guard.recovered,``restore])
+    [``Applications.Restoration.Header.Build,``Applications.Restoration.Header.Release,
+     ``Applications.Restoration.Header.atExit,``Framework.Activation.Body.call,
+     ``Framework.Activation.Body.raise,``Framework.Activation.Cleaning.explicit,``Guard.event] isolated
+  audit "Original linked caller" [``Applications.Restoration.launch,``Applications.Restoration.launchOnce] guardBan
+    [``Applications.Restoration.verify,``Applications.Restoration.activated,``closed_post] isolated
+  audit "Header linked caller" [``Applications.Restoration.linked,``Applications.Restoration.observed]
+    (``restore :: guardBan)
+    [``Applications.Restoration.checked,``Applications.Restoration.Header.operation,
+     ``Applications.Restoration.Header.guardDispose,``Framework.Construction.execute,
+     ``Framework.Dispose.explicit,``Framework.Write.spec,``closed_post] isolated
+  audit "Original continuation type" [``Applications.Restoration.original]
+    (bounded ++ [`Theseus.Logic.RestoreClient.verify,`Theseus.Logic.restore_client])
+    [``RestoreClient.purePost,``Applications.Restoration.verify] isolated
+  audit "Guard and independent result witnesses" [``Applications.Restoration.launchExact,
+      ``Applications.Restoration.sampleExact] []
+    [``Applications.Restoration.launch,``Applications.Restoration.linked,``adequacy,
+     ``restore_throw_witness,``restore_return_witness,``Applications.Restoration.onThrow,
+     ``Applications.Restoration.onReturn]
 
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
@@ -1889,6 +1982,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   checkOwnerClients ownerModules ownerForbidden oldOwner isolated
   checkQueue bounded executions isolated
   checkMatched (bounded ++ executions ++ [``adequacy]) isolated
+  checkRecovery bounded executions isolated
   checkCircular bounded executions isolated
   -- Grow is copy_and_grow. Growth constructs the separate temporary
   -- used by that method. Only the former is being replaced.

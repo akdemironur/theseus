@@ -42,6 +42,7 @@ lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCall
 lake env lean tests/framework/Chain.lean
 lake build Theseus.Applications.ReverseOriginalLink Theseus.Applications.QueueOriginalLink Theseus.Applications.SeekOriginalLink Theseus.Applications.ChainOriginalLink
 lake env lean tests/framework/Matched.lean
+lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py

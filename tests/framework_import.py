@@ -217,6 +217,7 @@ example : Exec stamped body[1]! before before := by
         prove("Reading")
         prove("Ownership")
         prove("ListControls")
+        prove("RestoreControls")
         prove("MixedControls")
         audit()
         # Compare two snapshots at the same path, changing only the assignment.

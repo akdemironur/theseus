@@ -21,6 +21,7 @@ def imports():
     """Each entry fixes the declaration name independently of the generated file."""
     for family, header, clients in (
         ("Tutorial", "award.hpp", (("Program", "points"), ("More", "points_more"))),
+        ("Guard", "restore.hpp", (("Recovered", "recovered"),)),
         ("Queue", "queue.hpp", (("A", "queue_a"), ("B", "queue_b"))),
         ("Dynamic", "reverse.hpp", (("Program", "dynamic_reverse"),)),
         ("Unique", "unique_int.hpp", (("ProgramA", "unique_a"), ("ProgramB", "unique_b"), ("Interleaved", "unique_interleaved"))),

@@ -5339,6 +5339,227 @@ Theseus.Applications.SeekClient.compareCursor : Logic.VerifiedMain Library.Searc
 Theseus.Applications.Lists.compare : Logic.VerifiedMain Library.IntList.program (fun x => x = 42) fun x => False
 ```
 
+## Ordered initializer calls and restored-state handlers
+
+```lean
+Theseus.Framework.Resumption.post (φ : Framework.Resumption.Condition) : Logic.Post
+
+Theseus.Framework.Resumption.Prove (p : Program) (φ : Framework.Resumption.Condition) : Prop
+
+Theseus.Framework.Resumption.verified {p : Program} {Q : Int → Prop} {T : String → Prop}
+  (proof : Framework.Resumption.Prove p fun x o => Logic.allowed Q T o) : Logic.VerifiedMain p Q T
+
+Theseus.Framework.Resumption.Begin (p : Program) (s : State) (φ : Framework.Resumption.Condition) : Prop
+
+Theseus.Framework.Resumption.Complete (p : Program) (s : State) (w : Logic.Word) (φ : Framework.Resumption.Condition) :
+  Prop
+
+Theseus.Framework.Resumption.beginMain {p : Program} {φ : Framework.Resumption.Condition} {body : Stmt}
+  (entry : initial p = State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { })
+  (proof : Framework.Resumption.Begin p (State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { }) φ) :
+  Framework.Resumption.Prove p φ
+
+Theseus.Framework.Resumption.Begin.step {p : Program} {s t : State} {φ : Framework.Resumption.Condition}
+  (path : Logic.To p s t) (rest : Framework.Resumption.Begin p t φ) : Framework.Resumption.Begin p s φ
+
+Theseus.Framework.Resumption.Complete.step {p : Program} {s t : State} {φ : Framework.Resumption.Condition}
+  {w : Logic.Word} (path : Logic.To p s t) (rest : Framework.Resumption.Complete p t w φ) :
+  Framework.Resumption.Complete p s w φ
+
+Theseus.Framework.Resumption.Complete.done {p : Program} {φ : Framework.Resumption.Condition} {w : Logic.Word} {x : Int}
+  (ok : φ w (Outcome.normal x)) : Framework.Resumption.Complete p (State.final (Outcome.normal x)) w φ
+
+Theseus.Framework.Resumption.Complete.finish {p : Program} {s : State} {φ : Framework.Resumption.Condition}
+  {w : Logic.Word} (proof : Framework.Resumption.Complete p s w φ) : ⊢ Logic.wp p s w (Framework.Resumption.post φ)
+
+Theseus.Framework.Resumption.recover {p : Program} {s : State} {φ : Framework.Resumption.Condition} {γ : Iris.GName}
+  {w : Logic.Word} {m : Memory} {a b : Addr} {g h : Nat} {x y : Int}
+  (rest : ∀ (u v : Block), Logic.HasInt m a u x → Logic.HasInt m b v y → Framework.Resumption.Complete p s w φ) :
+  Logic.world γ m ∗ Logic.point γ a g x ∗ Logic.point γ b h y ⊢ Logic.wp p s w (Framework.Resumption.post φ)
+
+Theseus.Framework.Resumption.Complete.branch {p : Program} {φ : Framework.Resumption.Condition} {w : Logic.Word}
+  {m : Memory} {k : Code} {vs : Stack} {e : Expr} {yes no : Stmt} {P : Prop}
+  (test : Logic.Source.Test p (Logic.Source.Access m) e P)
+  (onTrue : P → Framework.Resumption.Complete p (State.live (Instr.exec yes :: k) vs m) w φ)
+  (onFalse : ¬P → Framework.Resumption.Complete p (State.live (Instr.exec no :: k) vs m) w φ) :
+  Framework.Resumption.Complete p (State.live (Instr.exec (Stmt.branch e yes no) :: k) vs m) w φ
+
+Theseus.Framework.Resumption.Complete.ret {p : Program} {φ : Framework.Resumption.Condition} {w : Logic.Word}
+  {m : Memory} {k : Code} {vs : Stack} {x : Int} {e : Expr} (read : Logic.Source.Reads p (Logic.Source.Access m) e x)
+  (rest : Framework.Resumption.Complete p (State.live (Instr.jump Jump.ret :: k) (Value.num x :: vs) m) w φ) :
+  Framework.Resumption.Complete p (State.live (Instr.exec (Stmt.ret (some e)) :: k) vs m) w φ
+
+Theseus.Framework.Resumption.Prove.observed {p : Program} {φ : Framework.Resumption.Condition} {w : Logic.Word}
+  {o : Outcome} (h : Framework.Resumption.Prove p φ)
+  (walk : RollbackTrace.Walk p Policy.all (initial p) w (State.final o)) : φ w o
+
+Theseus.Framework.Resumption.Dispatch (p : Program) (name : String) (site : Info) (k : Code) (vs : Stack)
+  (_refId _countId : String) (a b : Addr) (g h : Nat) (x y : Int) (out : Memory) (φ : Framework.Resumption.Condition) :
+  Prop
+
+Theseus.Framework.Resumption.incremented (v : Block) (y : Int) : Block
+
+Theseus.Framework.Resumption.twice (m : Memory) (b : Addr) (v : Block) (y : Int) : Memory
+
+Theseus.Framework.Resumption.issueTwice {m : Memory} {a b : Addr} {x y : Int} {u v : Block} (γ : Iris.GName)
+  (ref : Logic.HasInt m a u x) (counter : Logic.HasInt m b v y) (apart : a.block ≠ b.block) :
+  Logic.world γ { } ⊢
+    |==>
+      (Logic.world γ (Framework.Resumption.twice m b v y) ∗
+        Logic.point γ a u.generation x ∗ Logic.point γ b v.generation (y + 1 + 1))
+
+Theseus.Framework.Resumption.inc (i j : Info) (id : String) : Expr
+
+Theseus.Framework.Resumption.Begin.increments {p : Program} {m : Memory} {k : Code} {vs : Stack}
+  {φ : Framework.Resumption.Condition} {a b : Addr} {x y : Int} {u v : Block} {site i j l r f : Info}
+  {name refId countId : String} (refAt : m.lookup refId = Except.ok (Value.loc a))
+  (counterAt : m.lookup countId = Except.ok (Value.loc b)) (ref : Logic.HasInt m a u x) (counter : Logic.HasInt m b v y)
+  (apart : a.block ≠ b.block) (ty₁ : i.ty = Ty.int) (ty₂ : l.ty = Ty.int)
+  (first : m.modifiable (Value.loc b) = Except.ok ())
+  (second : (Logic.putInt m b v (y + 1)).modifiable (Value.loc b) = Except.ok ()) (fits₁ : Logic.Fits (y + 1))
+  (fits₂ : Logic.Fits (y + 1 + 1))
+  (dispatch :
+    Framework.Resumption.Dispatch p name site k vs refId countId a b u.generation v.generation x y
+      (Framework.Resumption.twice m b v y) φ) :
+  Framework.Resumption.Begin p
+    (State.live
+      (Instr.eval
+          (Expr.call site name
+            [Expr.var f refId, Framework.Resumption.inc i j countId, Framework.Resumption.inc l r countId]) ::
+        k)
+      vs m)
+    φ
+
+Theseus.Applications.Restoration.AttemptAt (p : Program) : Prop
+
+Theseus.Applications.Restoration.client (id cnt dst : String) (z : Int) : Logic.Guard.Caller
+
+Theseus.Applications.Restoration.pendingInit (i : Info) (dst : String) (k : Code) : Code
+
+Theseus.Applications.Restoration.livePair (m : Memory) (n z : Int) (P : Prop) : Prop
+
+Theseus.Applications.Restoration.applyAttempt {p : Program} {i : Info} {id cnt dst : String} {k : Code} {vs : Stack}
+  {n y : Int} {m : Memory} {φ : Framework.Resumption.Condition} (api : Applications.Restoration.AttemptAt p)
+  (layout : m = (Applications.Restoration.client id cnt dst (y + 1 + 1)).mem n)
+  (safe : escapesCleanup Logic.Guard.ex (Applications.Restoration.pendingInit i dst k) = false) (fits : Logic.Fits n)
+  (room : n < 2147483647) (lo : Logic.Fits y) (hi : Logic.Fits (y + 1))
+  (returned :
+    Applications.Restoration.livePair (Logic.Guard.normal (Applications.Restoration.client id cnt dst (y + 1 + 1)) n) n
+      (y + 1 + 1)
+      (Framework.Resumption.Complete p
+        (Logic.resume (Applications.Restoration.pendingInit i dst k) vs (Logic.Exit.value (Value.num (n + 1)))
+          (Logic.Guard.normal (Applications.Restoration.client id cnt dst (y + 1 + 1)) n))
+        [Logic.Guard.event] φ))
+  (raised :
+    Applications.Restoration.livePair (Logic.Guard.thrown (Applications.Restoration.client id cnt dst (y + 1 + 1)) n) n
+      (y + 1 + 1)
+      ((Logic.Guard.thrown (Applications.Restoration.client id cnt dst (y + 1 + 1)) n).load Logic.Guard.ex.loc =
+          Except.ok (Value.num (n + 1)) →
+        Framework.Resumption.Complete p
+          (Logic.resume (Applications.Restoration.pendingInit i dst k) vs (Logic.Exit.raised Logic.Guard.ex)
+            (Logic.Guard.thrown (Applications.Restoration.client id cnt dst (y + 1 + 1)) n))
+          [Logic.Guard.event] φ)) :
+  Framework.Resumption.Dispatch p Logic.Guard.fn i
+    (Instr.initLocal i { id := dst, ty := Ty.int } (Logic.Guard.addr 3) :: k) vs id cnt Logic.Guard.x
+    (Logic.Guard.addr 2) 0 0 n y m φ
+
+Theseus.Applications.Restoration.verify (api : Logic.Guard.AttemptSpec) (φ : Logic.Word → Outcome → Prop)
+  (onThrow : φ [Logic.Guard.event] (Outcome.normal 79)) (onReturn : φ [Logic.Guard.event] (Outcome.normal 83)) :
+  Framework.Resumption.Prove Logic.restore φ
+
+Theseus.Applications.Restoration.caller (api : Logic.Guard.AttemptSpec) :
+  Logic.VerifiedMain Logic.restore (fun z => z = 79 ∨ z = 83) fun x => False
+
+Theseus.Applications.Restoration.entries (api : Logic.Guard.AttemptSpec) {w : Logic.Word} {o : Outcome}
+  (walk : RollbackTrace.Walk Logic.restore Policy.all (initial Logic.restore) w (State.final o)) :
+  w = [Logic.Guard.event]
+
+Theseus.Applications.Restoration.sample (api : Applications.Restoration.AttemptAt Library.Guard.recovered)
+  (φ : Logic.Word → Outcome → Prop) (onThrow : φ [Logic.Guard.event] (Outcome.normal 38))
+  (onReturn : φ [Logic.Guard.event] (Outcome.normal 193)) : Framework.Resumption.Prove Library.Guard.recovered φ
+
+Theseus.Applications.Restoration.checked (api : Applications.Restoration.AttemptAt Library.Guard.recovered) :
+  Framework.Resumption.Prove Library.Guard.recovered fun w o =>
+    w = [Logic.Guard.event] ∧ (o = Outcome.normal 38 ∨ o = Outcome.normal 193)
+
+Theseus.Applications.Restoration.launch : Logic.VerifiedMain Logic.restore (fun z => z = 79 ∨ z = 83) fun x => False
+
+Theseus.Applications.Restoration.launchOnce {w : Logic.Word} {o : Outcome}
+  (walk : RollbackTrace.Walk Logic.restore Policy.all (initial Logic.restore) w (State.final o)) :
+  w = [Logic.Guard.event]
+
+Theseus.Applications.Restoration.provided : Applications.Restoration.AttemptAt Library.Guard.recovered
+
+Theseus.Applications.Restoration.linked :
+  Logic.VerifiedMain Library.Guard.recovered (fun z => z = 38 ∨ z = 193) fun x => False
+
+Theseus.Applications.Restoration.observed {w : Logic.Word} {o : Outcome}
+  (walk : RollbackTrace.Walk Library.Guard.recovered Policy.all (initial Library.Guard.recovered) w (State.final o)) :
+  w = [Logic.Guard.event] ∧ (o = Outcome.normal 38 ∨ o = Outcome.normal 193)
+
+Theseus.Applications.Restoration.only {p : Program} {x y : Int} {o : Outcome}
+  (proof : Logic.VerifiedMain p (fun z => z = x ∨ z = y) fun x => False) (path : OutcomeOf p o) :
+  o = Outcome.normal x ∨ o = Outcome.normal y
+
+Theseus.Applications.Restoration.onThrow : OutcomeOf Library.Guard.recovered (Outcome.normal 38)
+
+Theseus.Applications.Restoration.onReturn : OutcomeOf Library.Guard.recovered (Outcome.normal 193)
+
+Theseus.Applications.Restoration.launchExact (o : Outcome) :
+  OutcomeOf Logic.restore o ↔ o = Outcome.normal 79 ∨ o = Outcome.normal 83
+
+Theseus.Applications.Restoration.sampleExact (o : Outcome) :
+  OutcomeOf Library.Guard.recovered o ↔ o = Outcome.normal 38 ∨ o = Outcome.normal 193
+
+Theseus.Applications.Restoration.original (api : Logic.Guard.AttemptSpec) (φ : Logic.Word → Outcome → Prop)
+  (onThrow : φ [Logic.Guard.event] (Outcome.normal 79)) (onReturn : φ [Logic.Guard.event] (Outcome.normal 83))
+  (γ : Iris.GName) :
+  Logic.initialWorld γ (initial Logic.restore) ⊢
+    Logic.wp Logic.restore (initial Logic.restore) [] (Logic.RestoreClient.purePost φ)
+
+Theseus.Applications.Restoration.Header.unit (body : Stmt) : Program
+
+Theseus.Applications.Restoration.Header.mainOf (p : Program) : Stmt
+
+Theseus.Applications.Restoration.Header.first (body : Stmt) : Stmt
+
+Theseus.Applications.Restoration.Header.cleanup (body : Stmt) :
+  Framework.Definition (Applications.Restoration.Header.unit body)
+
+Theseus.Applications.Restoration.Header.Build (body : Stmt) : Prop
+
+Theseus.Applications.Restoration.Header.Release (body : Stmt) : Prop
+
+Theseus.Applications.Restoration.Header.atExit {γ : Iris.GName} {src : Memory} {c : Logic.Guard.Caller} {n a b v : Int}
+  {u : Bool} :
+  Applications.Restoration.guardOwn γ src n ⊢ Applications.Restoration.guardOwn γ (Logic.Guard.owed c n a b v u) n
+
+Theseus.Applications.Restoration.Header.operation (body : Stmt) (ctor : Applications.Restoration.Header.Build body)
+  (destroy : Applications.Restoration.Header.Release body)
+  (bump : Logic.BumpSpec (Applications.Restoration.Header.unit body)) :
+  Applications.Restoration.AttemptAt (Applications.Restoration.Header.unit body)
+
+Theseus.Applications.Restoration.Header.guardDispose (body : Stmt) (c : Logic.Guard.Caller) (n a b v : Int) (u : Bool) :
+  Framework.Dispose (Applications.Restoration.Header.unit body) Logic.Guard.dtor (Value.loc Logic.Guard.obj)
+    (Logic.Guard.owed c n a b v u) (Logic.Guard.destroyed c n a b v u) [Logic.Guard.event]
+
+Theseus.Applications.Restoration.Header.build (body : Stmt) : Applications.Restoration.Header.Build body
+
+Theseus.Applications.Restoration.Header.release (body : Stmt) : Applications.Restoration.Header.Release body
+
+Theseus.Applications.Restoration.Header.implementation (body : Stmt) :
+  Applications.Restoration.AttemptAt (Applications.Restoration.Header.unit body)
+
+Theseus.Applications.Restoration.Header.provide (p : Program)
+  (linked : p = Applications.Restoration.Header.unit (Applications.Restoration.Header.mainOf p)) :
+  Applications.Restoration.AttemptAt p
+
+Theseus.Applications.Reach.viaFork (p : Program) (index : Nat) : Nat → State → Option Outcome
+
+Theseus.Applications.Reach.viaFork_sound {p : Program} {index n : Nat} {s : State} {o : Outcome}
+  (h : Applications.Reach.viaFork p index n s = some o) : ∃ t, Reaches p Policy.all s t ∧ Final t o
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean
