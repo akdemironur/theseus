@@ -1,3 +1,4 @@
+import Theseus.Logic.SizeArithmetic
 import Theseus.Logic.Observer
 import Theseus.Logic.PointerTest
 import Theseus.Logic.BatchAgreement

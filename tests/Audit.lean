@@ -1,3 +1,11 @@
+import Theseus.Library.Unique.Leave
+import Theseus.Library.Unique.DestroyMethod
+import Theseus.Library.Unique.Field
+import Theseus.Library.Unique.Publish
+import Theseus.Library.IntList.Pop
+import Theseus.Library.IntList.Clear
+import Theseus.Library.Ring.Removal
+import Theseus.Library.Ring.IncrementRule
 import Theseus.Library.Ring.ObserverSite
 import Theseus.Library.Unique.MoveMethods
 import Theseus.Library.Unique.Apply
@@ -1682,6 +1690,87 @@ open Theseus
 #print axioms Library.Ring.witnessWeighted
 #print axioms Library.Ring.reject_preserved_front
 #print axioms Library.Ring.reject_first_four
+#print axioms Library.Unique.Destructor.run
+#print axioms Library.Unique.Destructor.end_path
+#print axioms Library.Unique.Destructor.end_post
+#print axioms Library.Unique.destroy
+#print axioms Library.Unique.retire
+#print axioms Library.Unique.destroy_spec
+#print axioms Library.Unique.Target.absent
+#print axioms Library.Unique.Target.iff_same
+#print axioms Library.Unique.Flow.refl
+#print axioms Library.Unique.Flow.trans
+#print axioms Library.Unique.Flow.exactly_once
+#print axioms Library.Unique.Flow.still_owned
+#print axioms Library.Unique.Flow.append
+#print axioms Library.Unique.allocated_flow
+#print axioms Library.Unique.Flow.change
+#print axioms Library.Unique.Post.flow
+#print axioms Library.Unique.Destroyed.flow
+#print axioms Library.Unique.Created.flow
+#print axioms Library.Unique.View.private_blocks
+#print axioms Library.Unique.View.away
+#print axioms Library.Unique.View.away_all
+#print axioms Library.Unique.Item.bound
+#print axioms Library.Unique.Item.disjoint
+#print axioms Library.Unique.View.keep
+#print axioms Library.Unique.View.remaining
+#print axioms Library.Unique.Cleared.cons
+#print axioms Library.Unique.Cleared.once
+#print axioms Library.Unique.Cleared.survivor
+#print axioms Library.Unique.Cleared.empty
+#print axioms Library.Unique.Destroy.all
+#print axioms Library.Unique.Fresh.lexical
+#print axioms Library.Unique.View.actions
+#print axioms Library.Unique.View.leave
+#print axioms Library.Unique.Cleared.leave
+#print axioms Library.Unique.Destroy.leave
+#print axioms Library.Unique.Fresh.pending
+#print axioms Library.Unique.Fresh.prior
+#print axioms Library.Unique.Fresh.begin_arg
+#print axioms Library.Unique.Fresh.begin_empty
+#print axioms Library.Unique.Fresh.flow
+#print axioms Library.Unique.Pending.outside
+#print axioms Library.Unique.Pending.created
+#print axioms Library.Unique.Pending.published_ready
+#print axioms Library.Unique.Pending.beginRecord
+#print axioms Library.Unique.Fresh.launch
+#print axioms Library.Unique.Fresh.store
+#print axioms Library.Unique.Fresh.issue
+#print axioms Library.Unique.Pending.covers
+#print axioms Library.Unique.handle.create
+#print axioms Library.Unique.handle.create_move
+#print axioms Library.IntList.erase.dead
+#print axioms Library.IntList.erase.other
+#print axioms Library.IntList.destroy_member
+#print axioms Library.IntList.release_node
+#print axioms Library.IntList.NodeAt.free
+#print axioms Library.IntList.NodeAt.delete
+#print axioms Library.IntList.clear_step
+#print axioms Library.IntList.clear_loop
+#print axioms Library.IntList.clear
+#print axioms Library.IntList.Ready.cleared
+#print axioms Library.IntList.Ready.clear_exact
+#print axioms Library.IntList.Ready.freed_reachable
+#print axioms Library.IntList.cleared.same
+#print axioms Library.IntList.cleared.retired
+#print axioms Library.IntList.Ready.popped
+#print axioms Library.IntList.Ready.pop_freed
+#print axioms Library.IntList.popped.same
+#print axioms Library.IntList.popped.retired
+#print axioms Library.IntList.pop_success
+#print axioms Logic.arithmetic_ulong
+#print axioms Logic.size_add
+#print axioms Logic.size_sub
+#print axioms Logic.size_mod
+#print axioms Logic.Eval.size_inc
+#print axioms Logic.Eval.size_dec
+#print axioms Logic.size_wrap
+#print axioms Logic.size_mod_zero
+#print axioms Library.Ring.increment_back
+#print axioms Library.Ring.Counts.increment_back_spec
+#print axioms Library.Ring.front_ref
+#print axioms Library.Ring.default_pop
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

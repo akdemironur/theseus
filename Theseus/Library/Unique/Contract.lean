@@ -15,6 +15,9 @@ structure View where
   hold : GName → Site → Point → Assertion
   address : ∀ {m s}, live m s → m.address (.loc s.loc) = .ok (.ptr s.loc)
   bound : ∀ {m s}, live m s → s.member < m.blocks.size ∧ s.root < s.member
+  present : ∀ {m s j}, live m s → s.ownsBlock j → ∃ b, m.blocks[j]? = some (some b)
+  active : ∀ {m s}, live m s → ∃ b, m.blocks[s.root]? = some (some b) ∧ b.phase = .live
+  distinct : ∀ {γ s d q r}, hold γ s q ∗ hold γ d r ⊢ ⌜s.root ≠ d.root⌝
   frame : ∀ {m out s}, live m s → (∀ j, s.ownsBlock j → out.blocks[j]? = m.blocks[j]?) →
     live out s
   outside : ∀ {m s j}, live m s → Target m (some j) → ¬s.ownsBlock j

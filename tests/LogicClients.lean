@@ -1,4 +1,4 @@
-import Theseus.Library.Unique.Apply
+import Theseus.Library.Unique.Leave
 import Theseus.Library.Unique.Move
 import Theseus.Library.Dynamic.Client
 import Theseus.Library.Queue.ClientA
@@ -40,6 +40,8 @@ run_cmd do
                `Theseus.Logic.bumpMany_witness] do
     if env.contains name then throwError "Implementation or witness {name} visible to clients"
 
+#check Library.Unique.Destroy.leave
+#check Library.Unique.Flow.exactly_once
 #check Library.Unique.Reset.fresh
 #check Library.Unique.View.borrow
 #check Library.Unique.Assign

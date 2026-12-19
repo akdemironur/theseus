@@ -315,3 +315,27 @@ The [execution witnesses](../Theseus/Library/Unique/Witness.lean) check
 42 for the move constructor client and 20 for the caught exception.
 They also check ordered acquisition and release with an empty inventory
 before the final transition. These are independent reachability checks.
+
+### Scope exit and exactly-once disposal
+
+[Destroy.leave](../Theseus/Library/Unique/Leave.lean) handles a lexical
+scope containing any finite stack of these owners. The caller supplies
+all owners in reverse declaration order and a slot for each receiver.
+The proof computes the real cleanup order from `Memory.actions`. The same
+suffix rule permits a return or a pending exception. Each destructor
+records one entry. [Cleared.empty](../Theseus/Library/Unique/Cleanup.lean)
+uses coverage of the live store to conclude there are no live blocks.
+An exception in flight can instead be kept outside the footprint with
+`Cleared.other`.
+
+[Flow.trans](../Theseus/Library/Unique/Flow.lean) concatenates the lists
+of physical integer identities disposed of by successive calls.
+[Post.flow and Destroyed.flow](../Theseus/Library/Unique/Account.lean)
+derive those lists from the written footprint and the proved post-state,
+including the case of no disposal. The lists have no duplicates.
+For an object present at the start of any such suffix, `Flow.exactly_once`
+proves a count of one when it is no longer live at the end.
+`Flow.still_owned` rules out disposal while the same object remains live.
+[The controls](../tests/UniqueCleanup.lean) check that release followed
+by destruction leaves the transferred object live and that a second
+retirement of the same allocation contradicts the physical facts.

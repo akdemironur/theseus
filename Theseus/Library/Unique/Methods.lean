@@ -16,6 +16,14 @@ def concrete : View where
   hold := handle
   address := Layout.address
   bound := fun l => ⟨l.bound,l.before⟩
+  present := by
+    intro m s j l own
+    rcases own with rfl|rfl
+    · exact ⟨_,l.header⟩
+    · obtain ⟨_,h⟩ := l.member
+      exact ⟨_,h⟩
+  active := fun l => ⟨_,l.header,rfl⟩
+  distinct := handle.exclusive
   frame := Layout.preserve
   outside := Layout.outside
   separate := Layout.separate

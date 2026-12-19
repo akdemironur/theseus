@@ -1,3 +1,11 @@
+import Theseus.Library.Unique.Leave
+import Theseus.Library.Unique.DestroyMethod
+import Theseus.Library.Unique.Field
+import Theseus.Library.Unique.Publish
+import Theseus.Library.IntList.Pop
+import Theseus.Library.IntList.Clear
+import Theseus.Library.Ring.Removal
+import Theseus.Library.Ring.IncrementRule
 import Theseus.Library.Ring.ObserverSite
 import Theseus.Library.Unique.MoveMethods
 import Theseus.Library.Unique.Apply
@@ -357,7 +365,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
       (``Library.Ring.linkWeighted,``Library.Ring.weighted,``Library.Ring.window)] do
     audit s!"Upstream inclusion {link}" [link] (bounded ++ executions ++ [other])
       [``Header.Linked,``Library.Ring.library,client] isolated
-  importBarrier [`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
+  importBarrier [`Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
     [`Theseus.Library.Unique.Methods,`Theseus.Library.Unique.MoveMethods,`Theseus.Library.Unique.Library,
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness]
@@ -400,6 +408,23 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Upstream reachability" [``Library.Ring.witnessWindow,``Library.Ring.witnessWeighted]
     [``VerifiedMain,``adequacy,``explore]
     [``Library.Execution.witness,``Library.Ring.window,``Library.Ring.weighted,``initial_sound]
+  audit "Lexical ownership" [``Library.Unique.Destroy.leave,``Library.Unique.Cleared.once]
+    (localRules ++ [``Library.Unique.library,``Library.Unique.concrete])
+    [``Library.Unique.Destroy.all,``Library.Unique.View.away_all,``Library.Unique.View.remaining,
+     ``Library.Unique.Flow.trans,``Library.Unique.Flow.exactly_once,``Library.Unique.Cleared.leave,
+     ``Memory.actions,``Memory.leave,``Step] isolated
+  audit "UniqueInt teardown" [``Library.Unique.destroy_spec]
+    (localRules ++ [``Library.Unique.programA,``Library.Unique.programB])
+    [``Library.Unique.Destructor.run,``Library.Unique.Destructor.end_path,``Library.Unique.retire,
+     ``Indexed.heap.exchange,``Header.Linked,``Indexed.Rule.lift,``Step] isolated
+  audit "List release" [``Library.IntList.clear,``Library.IntList.pop_success,
+      ``Library.IntList.Ready.clear_exact] localRules
+    [``Library.IntList.NodeAt.delete,``Library.IntList.release_node,
+     ``Library.IntList.clear_step,``Header.Linked,``Step] isolated
+  audit "Upstream element and update" [``Library.Ring.front_ref,
+      ``Library.Ring.Counts.increment_back_spec,``Library.Ring.default_pop]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Header.Linked,``Library.Ring.increment_back,``Eval.size_inc,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
