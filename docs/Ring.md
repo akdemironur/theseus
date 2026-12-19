@@ -13,6 +13,7 @@ the four-cell client.
 
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
+lake build Theseus.Library.Ring.ObserverSite
 python3 tests/ring_import.py
 ```
 
@@ -83,9 +84,30 @@ still sees the first four elements and forces return code 30. The
 [bounded deque campaign](../fuzz/README.md#overwriting-ring-clients)
 checks both push overloads, overwrites, iteration and reuse.
 
+## Observer rules
+
+[Four open invocation segments](../Theseus/Library/Ring/Observers.lean)
+prove the selected `size`, `capacity`, `empty` and `full` bodies for
+any program with the shared link certificate. They take an ordinary
+continuation with room for one receiver slot. Each segment covers
+all permitted argument and operand orders and exits the actual
+`noexcept` barrier. The method retires its private slot. The original
+memory prefix and the caller's scopes remain unchanged.
+
+The [generic observer rule](../Theseus/Logic/Observer.lean) lifts
+such a segment to an indexed Iris method over an arbitrary state.
+The [count view](../Theseus/Library/Ring/CountRules.lean) uses two
+live unsigned-long cell tickets. Its `Counts.size_spec`,
+`Counts.capacity_spec`, `Counts.empty_spec` and `Counts.full_spec`
+return both tickets and preserve an arbitrary independent resource.
+They do not inspect the backing slice. The [application](../Theseus/Library/Ring/ObserverSite.lean)
+checks a path from the imported window client's entry to its first
+`empty()` call. It recovers the field bindings and live tickets,
+establishes count 0 and capacity 3 and refutes count 1 there.
+
 Both clients reached their expected result under `--all` but exhausted
-the 500,000 and 10,000,000 node budgets. These checks leave the method
-proofs, assertion unreachability, opaque client proofs and adequacy
+the 500,000 and 10,000,000 node budgets. The remaining methods,
+assertion unreachability, opaque client proofs and adequacy are
 open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
