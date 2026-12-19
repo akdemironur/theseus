@@ -1,0 +1,56 @@
+import SeriesControls
+import SeriesLink
+import SeriesWitness
+import Lean
+
+open Lean Theseus Theseus.Logic Theseus.Framework.Automatic
+
+-- DEPENDENCY CHECKS
+
+namespace Series
+
+theorem exactList (o : Outcome) : OutcomeOf list o ↔ o = .normal 23 :=
+  ⟨verified.only,fun eq => eq.symm ▸ reached⟩
+
+theorem wrongStamp : ¬ VerifiedMain stamp (· = 43) (fun _ => False) := by
+  intro bad
+  exact (by decide : (42 : Int) ≠ 43) (Outcome.normal.inj (bad.only observed))
+
+set_option maxHeartbeats 25000000
+run_cmd Lean.Elab.Command.liftCoreM do
+  let denied := [`Theseus.Applications.Mixed.ClassProviders,`Theseus.Applications.ChainAPI,
+    `Theseus.Library.IntList.Library,`Theseus.Applications.Mixed.ClassClients,
+    `Theseus.Applications.Mixed.ClassLink,`Theseus.Applications.Mixed.Link,`Theseus.Applications.Mixed.Witness]
+  importBarrier [`SeriesOpen,`SeriesControls] (`SeriesLink :: `SeriesWitness :: `Theseus.Library.Execution :: denied)
+  importBarrier [`SeriesLink] [`SeriesControls,`SeriesWitness]
+  importBarrier [`SeriesWitness] (`SeriesOpen :: `SeriesControls :: `SeriesLink :: denied)
+  let blocked := [``Theseus.run,``Theseus.explore,``Theseus.traverse,``OutcomeOf,``observed,``reached,
+    ``Applications.Nodes.implementation,``Applications.Mixed.Chains.laws,``Library.IntList.library]
+  let common := [``Class.Cursor.verify,``Class.Cursor.fold,``Class.Cursor.advance,``Class.Cursor.command,
+    ``Class.Cursor.resume,``Class.DefaultCtor.start,``Class.IntCall.invoke,``Class.Query.inspect,
+    ``Table.Destructor.cleanup]
+  audit "direct" [``Series.direct] (``Class.Cursor.choose :: blocked) (``stamp :: ``Class.Cursor.finish :: common)
+  audit "branch" [``branch] (``Class.Cursor.finish :: blocked) (``Series.list :: ``Class.Cursor.choose :: common)
+  audit "budget" [``exactBudget] blocked (``Class.Cursor.finish :: ``priced :: common)
+  audit "cost" [``counts] blocked [``runCalls,``Class.Cursor.fold,``Class.Cursor.beginAt,``statements,``stamp]
+  audit "provider" [``verified] [``Theseus.run,``OutcomeOf,``reached,``Series.direct]
+    [``branch,``linked,``Applications.Nodes.implementation,``Applications.Mixed.Chains.laws,``Complete.verified]
+  audit "safety" [``safe] [``reached,``Theseus.run] [``verified,``adequacy]
+  audit "observations" [``observed,``reached] [``VerifiedMain,``branch,``Series.direct]
+    [``stamp,``Series.list,``Library.Execution.witness,``OutcomeOf]
+  audit "exact" [``exactList] [] [``verified,``reached,``VerifiedMain.only]
+  audit "refuted" [``wrongStamp] [``Series.direct] [``observed,``VerifiedMain.only]
+
+#print axioms direct
+#print axioms branch
+#print axioms counts
+#print axioms exactBudget
+#print axioms linked
+#print axioms verified
+#print axioms safe
+#print axioms observed
+#print axioms reached
+#print axioms exactList
+#print axioms wrongStamp
+
+end Series

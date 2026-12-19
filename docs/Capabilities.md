@@ -8,8 +8,10 @@ Start with [a new application](#a-new-application) or look up a construct in
 [ownership and cleanup](#ownership-and-cleanup),
 [loops and verification conditions](#loops-and-verification-conditions),
 [modular clients](#modular-clients) or [concurrency](#concurrency).
-[Reproduction and limits](#reproduction-and-limits) explains which checks
-support each claim.
+For a new class see [provider obligations and calls](#stateful-class-contracts).
+[Transfer trials](#transfer-trials) separates the original failures,
+repairs and pending measurements. [Reproduction and limits](#reproduction-and-limits)
+covers the checks, trust boundary and search limits.
 
 Import `Theseus.Framework` for reference rules and simple clients. Add the
 indicated rule modules as needed. The proof target is the actual imported
@@ -27,6 +29,12 @@ An [execution witness](../Theseus/Library/Execution.lean) supplies the
 existence direction of an exact result. One witness per allowed result
 rules out vacuity without restricting evaluation order. General termination
 would require a separate proof.
+
+Follow the evidence only as far as each entry goes. An expression,
+segment or contract with a supplied continuation establishes a local
+rule. A complete client also needs the real entry, provider laws, link
+and adequacy. An unsolved Lean goal shows where a proof stopped. Only
+a contradiction or a counterexample establishes that a claim is false.
 
 ## A new application
 
@@ -127,6 +135,15 @@ available source points, premises, required fact and resources. Select a
 full ID or a unique suffix. Sibling goals survive replay. The invariant
 that the whole array is unchanged already fails on `[7]`.
 
+For repeated proof paths, [the reporting tactics](../Theseus/Framework/Obligations.lean)
+assign distinct goal IDs at first inspection, skipping reserved IDs.
+[Two calls on one list](../tests/framework/ReplaySiblings.lean) leave
+independent authorization premises from `cpp_client`. Solve the query
+before the push with `cpp_replay`. The push retains its ID and source
+position. Run `python3 -B tests/framework_replay_goals.py` to check both
+orders, a rejected selector, reserved names and sibling preservation.
+This is an open proof with explicit permissions for both calls.
+
 ## Functions and expressions
 
 * **Machine-width integers.** The [conversion rules](../Theseus/Framework/Integral.lean)
@@ -173,6 +190,21 @@ per-step evidence in addition to the charge.
 | Registered local objects, final observation, return or integer catch. Supply abstract object laws and teardown costs. | [`cpp_client` dispatch](../Theseus/Framework/Automatic/Mode.lean) uses [`Complete.verified`](../Theseus/Framework/Automatic/Ledger.lean), [`Run.ret` and `Run.raise`](../Theseus/Framework/Automatic/Finish.lean) and [`Destructor.cleanup`](../Theseus/Framework/Automatic/Drops.lean). | [Empty ledger](../tests/framework/Reading.lean), [missing and ambiguous providers](../tests/framework/Ownership.lean) and [mixed owner client](#owners-and-exceptions). Run `python3 tests/framework_import.py` and `lake env lean tests/framework/Cycle.lean`. |
 | Leave a scope or propagate an exception. Supply the pending destruction list and disposal law for each object. | [`Drain.run`, `Scopes.run` and `Scopes.action`](../Theseus/Framework/Cleanup.lean) compare actual actions and compose destructor words. | [Restoration](../Theseus/Applications/RestoreCleanup.lean) tracks the saved referent on both exits. `lake env lean tests/framework/Cleanup.lean` checks [cleanup controls](../tests/framework/Cleanup.lean). |
 
+**Array deletion from an owner.** For a selected destructor containing
+`delete[]`, supply a live record and pointer member, a nullable array
+base with [`Disposable`](../Theseus/Framework/Disposal.lean) at its
+actual length, one spare slot and a batch covering the retiring blocks.
+`cpp_field_step` and [`ScalarMember.finalizer`](../Theseus/Framework/Discharge.lean)
+give the physical path. [`Expired.revoke`](../Theseus/Framework/Expired.lean)
+consumes the tickets. [The generated proof](../fuzz/disposal.py) gives
+`Campaign.dispose` and `retire` for arbitrary linked programs, then
+`applied` for the imported one. It records one destructor entry and
+expiry of the root, member and any owned array. Scalar eligibility leaves
+the array premise open. `disjoint` proves incompatibility for nonnull
+blocks. Null permits both policies. [The replay](../fuzz/Disposal.md)
+varies normal and return exits and checks a separate main witness and
+allocation trace. The universal proof covers destruction only.
+
 **Failure before registration.** For a direct construction with an integer
 reference and an integer catch, supply the destruction order, failed
 receivers, restored value and result to [`cpp_unwind`](Framework.md#construction-failure-before-registration).
@@ -217,6 +249,18 @@ premises. The surrounding proof still has to establish entry and connect
 the continuation. A `break`, `return` or throwing body needs a different
 rule from this normal `while` traversal.
 
+For `WhileSearch.scan`, supply the cursor operations, remaining suffix,
+room and an ordinary continuation. The result carries the first match,
+test cost and scope release. For `WhileDrain.clear`, supply a guarded
+chain in its live or destroying phase and enough space for each removal.
+The result is an empty chain with every original node slot retired.
+[The generated pair](../fuzz/WhileVCs.md) moves both headers, links
+each to a probe and checks the two independent `OutcomeOf` witnesses.
+The driver requires 32 labeled conditions per pair, six discharged on
+the initial solver pass. The other 26 need assistance. It removes and
+replays the cursor decrease proof at the relocated increment. These
+witnesses do not establish universal safety for the probe callers.
+
 * **Callback in a counted loop.** [CountedMode](../Theseus/Framework/CountedMode.lean)
   selects the count, reference and callback. The [invariant](../tests/framework/CountedBody.lean)
   describes the updated cell after each prefix. The [open caller](../tests/framework/CountedClient.lean)
@@ -228,12 +272,10 @@ rule from this normal `while` traversal.
 
 ## Modular clients
 
-[Public class contracts](PublicClass.md) specify authorization, transitions
-and costs separately from spatial validity. The [class clients](../Theseus/Applications/Mixed/ClassClients.lean)
-use the same fixed programs as the heterogeneous inventory tests with
-a smaller import closure. These are alternative proofs of two callers.
 [Development clients](Clients.md) records the fixed application set
-and separately lists algorithmic and assisted uses.
+and separately lists algorithmic and assisted uses. [The source audit](FrameworkSurface.md)
+shows which declarations, registrations and supporting rules each
+script uses. A short invocation can depend on substantial custom work.
 
 The [mixed inventory rules](Framework.md#combining-ownership-with-integer-locals)
 frame an integer across a list update or a handle query. The
@@ -244,13 +286,91 @@ Check [both exit orders](../tests/framework/Deferred.lean), the
 [links and safety proofs](../Theseus/Applications/Mixed/Link.lean) and
 [wrong results](../tests/framework/Mixed.lean) with the commands in the guide.
 
-Look for the public assumptions in the **open** modules and the discharge of
-those assumptions in the **links**. `cpp_client` selects a rule for the
-current judgment. Some applications supply a substantial custom rule, source
-schema or interpreter. A short client invocation gives no measure of the
-work required for that support. [Matched types](../tests/framework/Matched.lean),
-[dependency checks](../tests/LogicDependencies.lean) and the
-[work accounting](FrameworkCosts.md) address different parts of that question.
+Compare assumptions in the **open** modules with the proofs supplied
+by the **links**. [Matched types](../tests/framework/Matched.lean),
+[dependency checks](../tests/LogicDependencies.lean) and
+[work accounting](FrameworkCosts.md) address different parts of that review.
+
+### Stateful class contracts
+
+Start with a [public model](../Theseus/Applications/Mixed/ClassModels.lean).
+Give `Class.Shape` the declaration keys, initial state, owned slots
+and construction and destruction charges. Give `Unary` and `Observer`
+the allowed states, results and costs, with a state update for the
+mutator. The [contract guide](PublicClass.md) explains the supported
+default constructor, integer argument and const nullary query. These
+operations complete normally with an empty event word.
+
+* **Implement the contract.** For an arbitrary program and
+  `link : Header.Linked library p`, use `cpp_enter using link` on the
+  existential interface. [`Class.assemble`](../Theseus/Framework/Automatic/PublicClass.lean)
+  leaves `view`, `cleanup`, `initial`, `update` and `inspect`. Supply one
+  `Realization` with spatial validity and stability outside the footprint,
+  then the destructor, constructor and two method laws for that same view.
+  [Introduction and operation rules](../Theseus/Framework/Automatic/Composition.lean)
+  require exact charges and preservation of unrelated state. For an
+  existing table, [`Class.Embeds`](../Theseus/Framework/Automatic/Restriction.lean)
+  transports its laws through a proved inclusion.
+* **Call through the public interface.** [`fromList` and `fromOwner`](../Theseus/Applications/Mixed/ClassClients.lean)
+  run `cpp_client` given only an abstract realization and applicable laws.
+  [Provider adapters](../Theseus/Applications/Mixed/ClassProviders.lean)
+  discharge them at [the links](../Theseus/Applications/Mixed/ClassLink.lean).
+  [Separate witnesses](../Theseus/Applications/Mixed/Witness.lean)
+  give exact answers 41 and 42 for [the list](../examples/library/list_value.cpp)
+  and [the empty owner](../examples/library/unique_value.cpp).
+  These reuse the fixed mixed callers above. Run
+  `lake env lean tests/framework/PublicClass.lean` for the
+  [denied insertion and wrong observation](../tests/framework/PublicClass.lean).
+* **Two inventories.** Give `cpp_client` both destructor laws via
+  [`Together`](../Theseus/Framework/Automatic/Together.lean) and the
+  relevant method laws. [Table sums](../Theseus/Framework/Automatic/Union.lean)
+  retain lexical order and disjoint ownership. Use `Together.withInt`
+  for scalar locals. [The open examples](../tests/framework/Together.lean)
+  reverse declaration order and check early cleanup, a wrong answer
+  and ambiguous injections. Automatic lookup tries up to three nested
+  injections. Run `python3 -B tests/framework_together.py` for the
+  [linked list proof and exact result](../tests/framework/TogetherLink.lean.in).
+  In that native unit the second table stays empty. The two-live-class
+  examples here assume an entry.
+
+### Returning and composing calls
+
+* **Return with a live object.** `cpp_client` uses
+  [`Expression.literalInt`](../Theseus/Framework/Automatic/Gate.lean)
+  after checking the converted literal. For an early return in a fresh
+  nested block, [`WithInt.outer`](../Theseus/Framework/Automatic/ScalarMode.lean)
+  checks the nearest binding and reads its live integer fragment.
+  Both preserve the inventory until cleanup. [The two generated families](../fuzz/MixedLocals.md#returning-with-a-live-object)
+  vary the guard and declaration order. Older scalars survive explicit
+  destructors and retire at scope expiration.
+* **Any finite call prefix on one object.** With the four public laws,
+  `cpp_series storage start push test` uses [`Class.Cursor.verify`](../Theseus/Framework/Automatic/Series.lean).
+  The fold checks the receiver, keys, integer range, preconditions and
+  cumulative room at each statement. `resume` composes that prefix with
+  a proved continuation. `finish` or `choose` accounts for the last
+  observation and destructor, returning an integer or branching between
+  two literals. The [generated list proof](../fuzz/MixedLocals.md#checking-arbitrary-call-prefixes)
+  interleaves discarded observations with an insertion. Its additional
+  open theorem `folded` earns no extra case credit.
+
+In both modes [the driver](../fuzz/mixed_locals.py) links the ordinary
+`client` proof, derives `verified`, checks independent reachability and
+allocation evidence, and refutes the next integer using the witness.
+Missing contracts and changed answers also exercise residual goals.
+The series link uses the ordinary proof. The second proof is checked
+separately at the same open type. See [focused replays](#focused-replays).
+
+Run `python3 -B tests/framework_series.py` for
+[both open `cpp_series` paths](../tests/framework/SeriesOpen.lean).
+A [two-insertion list caller](../tests/framework/series_list.cpp) uses
+`choose`. Its [link and prefix safety](../tests/framework/SeriesLink.lean)
+use `Nodes.implementation` directly. A [Stamp variant](../tests/framework/series_stamp.cpp)
+returns the integer query via `finish` under assumed operation laws.
+[Controls](../tests/framework/SeriesControls.lean) check the exact last
+available slot, insufficient room during the prefix or cleanup, an obsolete
+key, a denied second update and a wrong answer. [Independent witnesses](../tests/framework/SeriesWitness.lean)
+support [the exact list result 23 and rejection of 43 for Stamp](../tests/framework/SeriesAudit.lean.in).
+The Stamp proof remains conditional on a provider.
 
 ### Values and borrows
 
@@ -452,14 +572,81 @@ worker. Neither fairness nor termination follows.
   [contract-only dispatch](../fuzz/FifoUse.lean), aliased-output
   rejection and witnessed exclusions.
 
+## Transfer trials
+
+These are self-authored applications selected after each engine freeze.
+The authors knew the development corpus. The second selection also
+followed the first trial. [The evaluator](FrameworkEvaluation.md) separates
+an open caller from complete first-attempt credit. The latter needs the
+implementation, client, link, safety proof, independent witness and
+paired control. Rechecks and assistance cannot recover that credit.
+
+### Original v1 results
+
+The [v1 snapshot](FrameworkFreeze.md) precedes [the first selection](../transfer/round1/README.md).
+Seven fixed programs and 32 generated ones cover the three interfaces
+below and [a redemption caller using two of them](../transfer/round1/paired/redeem.cpp).
+The [original plan](../transfer/round1/attempt.py) tries
+`cpp_verify using link` for each provider and `cpp_client` in a separate
+module. The link must supply the same realization for every operation,
+then use `Complete.verified`. Safety requires `NormalResult`.
+The independent checks are `OutcomeOf` and rejection of the next integer.
+
+[The published results](../transfer/round1/InitialResults.md) record
+**0 of 39 complete cases**, 17 open caller successes and 20 intended
+rejections. All 48 provider attempts failed across three distinct
+claims. Every link and safety check was blocked. All 39 execution
+witnesses passed, as did fixed runs, complete coalesced exploration,
+allocation checks and 156 native observations. None supplies a missing
+provider proof. See [first-run commands](../transfer/round1/FirstPass.md#commands-for-the-first-run)
+and [reproduction](../transfer/round1/InitialResults.md#reproduction)
+for all 369 groups, the three reduced failures and a separate synthetic
+wrong-target reduction on the historical engine.
+
+The [second engine](FrameworkFreezeV2.md) exposes the five provider
+obligations, handles both [return forms](#returning-and-composing-calls)
+and supports independent replay of colliding goal paths. Three other
+failures concerned unused public parameters. The assisted caller template
+marks every method binder as potentially unused and keeps every premise.
+The [assisted plan](../transfer/round1/Assistance.md) also charges the
+representation, implementation proofs and shared pointer laws in full.
+
+| Source policy and callers | Interactive implementation and arbitrary admitted call prefixes |
+| --- | --- |
+| [Two inline cells, ties preserve both](../transfer/round1/record/spec.md). [Tie and decline](../transfer/round1/record/record_a.cpp) and [two histories](../transfer/round1/record/record_b.cpp). | [`recordProvider` and `recordHistory`](../transfer/round1/assisted/record/RecordBody.lean) package array publication, mutation, observation and retirement. |
+| [Two dynamic identities with ordered eviction](../transfer/round1/lag/spec.md). [Short window](../transfer/round1/lag/lag_a.cpp) and [repeated payloads](../transfer/round1/lag/lag_b.cpp). | [`lagProvider` and `lagHistory`](../transfer/round1/assisted/lag/LagBody.lean) track the retained allocation through a role change and release survivors on destruction. |
+| [Positive replacement, cancellation at zero, rejection below zero](../transfer/round1/ticket/spec.md). [Recovery](../transfer/round1/ticket/ticket_a.cpp) and [replacement under a frame](../transfer/round1/ticket/ticket_b.cpp). | [`ticketProvider` and `ticketHistory`](../transfer/round1/assisted/ticket/TicketBody.lean) track acquisition before retirement, transfer from the local pointer and final release. |
+
+Each history uses `Cursor.resume` with a checked fold and a proved suffix.
+The append-only slot bound includes retired blocks. Dynamic allocation
+requires the successful allocation profile. For the original selection,
+the [development recheck](../transfer/round1/Recheck.md) of unchanged
+proofs on v2 closed 36 of 39 open callers and matched all 39 controls.
+All 48 provider groups still had obligations. No unchanged proof linked.
+[Clean reproduction](FrameworkAcceptance.md#rechecking-the-first-selection)
+and the full 906-group assisted check are pending.
+[Attribution checks](../transfer/round1/Assistance.md#checking-assistance)
+keep the original ledger, exact caller edits and helper charges visible.
+
+### Second selection
+
+The [v2 freeze](FrameworkFreezeV2.md) precedes [BandLatch, Echo, Deposit
+and Pricing](../transfer/round2/README.md). Their policies, independent
+predictions, fixed callers and generated draws are frozen. [The first
+attempt plan](../transfer/round2/FirstPass.md) specifies 39 programs and
+908 groups. It charges provider proofs as interactive from the outset.
+The open callers use only `cpp_client`. **Results pending.** The plan
+establishes neither successful proof counts nor the two-implementation
+transfer target.
+
 ## Reproduction and limits
 
-The [framework freeze](FrameworkFreeze.md) pins the engine, contract
-registry, scoring rules and limits used for independent applications.
-Check it with the [snapshot command](FrameworkFreeze.md#reproduce-the-boundary).
-
-The [clean reproduction driver](FrameworkAcceptance.md) records separate
-launch and current builds, matched trials, reports and kernel replays.
+Use the [snapshot command](FrameworkFreeze.md#reproduce-the-boundary)
+in each pinned engine export with its own snapshot. The
+[clean reproduction driver](FrameworkAcceptance.md) separates launch,
+historical and current builds, matched trials, reports and kernel replays.
+At the second plan freeze the full clean run and second selection stages
+are pending. A successful prefix covers only its listed stages.
 
 Run the focused commands from the root with the pinned toolchain and a
 current `lake build`. [The deterministic suite](../scripts/check.sh)
@@ -498,24 +685,43 @@ lake env lean tests/Audit.lean | python3 scripts/audit.py
   contradiction.
 * **Measurement.** Use the [launch inventory](FrameworkInventory.md),
   [comparison protocol](FrameworkProtocol.md), [proof measurements](FrameworkMeasurement.md),
-  [handwritten and shared costs](FrameworkCosts.md) and [stress tests](Stress.md).
+  [handwritten and shared costs](FrameworkCosts.md), [stress tests](Stress.md)
+  and [their development results](StressResults.md).
   Keep first attempts, annotations, supplied laws, assisted completions,
   replay and timing separate. A condition discharged automatically is
-  only one step of a proof.
+  only one step of a proof. The [development comparison](FrameworkCosts.md#search-after-removing-fixed-source-locations)
+  reports median mechanical token reductions of 58.29% for bodies and
+  26.60% for callers. The body median cleared the 50% target and the
+  caller median missed 80%. Including the matched mathematical input gives
+  reductions of 51.83% and 25.37%. The separate whole-module comparison
+  gave 47.06% and 23.64%. Final serial measurements are pending.
 
 The [selected clients](../fuzz/SelectedClients.md), [Guard](../fuzz/GuardComparison.md)
 and [FIFO](../fuzz/FifoClients.md) guides describe the comparison proofs.
 The [replay procedure](GeneratedReplay.md) explains how to check independent
-generated roots with conflicting module names.
+generated roots with conflicting module names. The [planned checks](FrameworkAcceptance.md#what-the-stages-check)
+cover 21 fixed tasks with 27 targets per arm, 309 frozen inputs on each
+arm and 96 additional framework draws. The [extension checks](FrameworkAcceptance.md#additional-capability-checks)
+have separate denominators. [The D1 comparison](../DISAGREEMENTS.md)
+retains the native discrepancy and requires the full modeled outcome set.
+
+### Focused replays
 
 [Ephyra](Ephyra.md) runs on explicit request. The following opt-in commands
-select one previously recorded case per family. For other shapes and
-seeds see [the proof campaigns](../fuzz/README.md).
+select recorded points. Both mixed modes also include their two fixed
+edges. Keep the printed evidence directories. See [the proof campaigns](../fuzz/README.md)
+for other shapes and seeds.
 
 ```sh
+cargo build --locked --manifest-path fuzz/Cargo.toml --example proofs
+export CXX=g++ CLANGXX=clang++-22 LEAN_NUM_THREADS=1
 python3 -B fuzz/range_clients.py --frozen --point 20261218:0
 python3 -B fuzz/search_launch.py --frozen --point 20261218:0
 python3 -B fuzz/fifo_launch.py --frozen --point 20261218:0
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --returns --boundaries
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --series --boundaries
+EPHYRA_REPLAY=84025101:0 EPHYRA_TESTS=0 python3 -B fuzz/while_vcs.py
+EPHYRA_REPLAY=84025201:1 EPHYRA_TESTS=0 python3 -B fuzz/disposal.py
 ```
 
 Compare native samples by membership and complete bounded searches by

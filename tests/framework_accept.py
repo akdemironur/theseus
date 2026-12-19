@@ -25,6 +25,18 @@ def tiny(name, step):
 
 
 class Acceptance(unittest.TestCase):
+    def test_ordinary_series(self):
+        with TemporaryDirectory() as temp:
+            log = Path(temp) / "ordinary.log"
+            prior = "two traversals with reuse and equal payloads reached exactly 0"
+            series = "Checked both cpp_series exits, five rejections, counts, list link, witnesses and replay"
+            log.write_text(prior + "\n" + series)
+            plan.check_ordinary_extensions(log, "owners")
+            for lines in ([prior], [series], [prior, series, series]):
+                log.write_text("\n".join(lines))
+                with self.assertRaisesRegex(ValueError, "missing or repeated ordinary"):
+                    plan.check_ordinary_extensions(log, "owners")
+
     def test_historical_checkout(self):
         # Two clean exports, both built from the same pinned package sources.
         archives, packages = {}, []

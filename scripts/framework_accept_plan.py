@@ -1046,7 +1046,9 @@ def check_ordinary_extensions(log, group):
             "While checks ", "Verified loop, assignment, both exits and controls ",
             "nested paths, lexical exits, bounds, wrong result and replay checked at two locations",
             "Checked decreasing callback, open client, link, witness and six controls"],
-        "owners": ["two traversals with reuse and equal payloads reached exactly 0"],
+        "owners": [
+            "two traversals with reuse and equal payloads reached exactly 0",
+            "Checked both cpp_series exits, five rejections, counts, list link, witnesses and replay"],
     }
     if group in required:
         text = log.read_text()

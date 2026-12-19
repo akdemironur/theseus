@@ -40,6 +40,11 @@ separately in `rule_tests`. None can contain the common invocations. In
 `Scoped.lean`, the synthetic shadow primitive after the client tests is a
 parser control. The scanner checks that the client invocations precede it.
 
+With the [call-sequence controls](../tests/framework_series.py) in the
+suite, the same 21 tasks and 27 target rows now cover 128 declarations
+and 62 public invocations including the additional applications and links.
+The scan also checks 44 additional fixture files and 58 registrations.
+
 ## Registrations and support
 
 The query imports the built application and framework modules and reuses

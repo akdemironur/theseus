@@ -155,3 +155,7 @@ export EPHYRA_REPLAY=71026803:0 EPHYRA_SEED=84025705 EPHYRA_TESTS=1
 python3 -B fuzz/mixed_locals.py --series
 python3 -B fuzz/mixed_locals.py --series --report "$evidence"
 ```
+
+The same replay with `EPHYRA_TESTS=0` and `--series --boundaries`
+checked two replays and four boundary rows. All six shapes passed on the
+first attempt, with 48 axiom reports, 16 controls and 24 native observations.
