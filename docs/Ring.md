@@ -361,6 +361,22 @@ outside those three allocations. The [source regression](../Theseus/Library/Ring
 identifies the entire weighted traversal and distinguishes the two
 forms of materialization.
 
+## Front and back
+
+[The source definitions](../Theseus/Library/Ring/EndSource.lean)
+use begin and end respectively. [The position proof](../Theseus/Library/Ring/EndPosition.lean)
+shows that back decrements the temporary end exactly once before
+dereference. [Both calls](../Theseus/Library/Ring/EndCall.lean)
+destroy their temporary before returning a glvalue into the backing
+range. The receiver, constructor, iterator movement when needed and
+dereference use 18 slots for front and 20 for back. The normalization
+base is adopted at offset 14 or 16 respectively. Neither leaves an
+allocation behind. The [shared spatial rules](../Theseus/Library/Ring/EndRule.lean)
+require a successful logical lookup, hand out the actual cell ticket
+and preserve the view through the same loan as iterator dereference.
+[The linked contracts](../Theseus/Library/Ring/LinkedAPI.lean) use one
+[API](../Theseus/Library/Ring/API.lean) for both hand clients.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -373,6 +389,6 @@ proofs.
 
 ## Remaining obligations
 
-Front and back, opaque client proofs and adequacy are open. The owning ring, custom poppers,
+Whole opaque client proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
