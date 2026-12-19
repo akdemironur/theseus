@@ -44,6 +44,8 @@ EXTENSIONS = {
         extension("argument_orders --report-d1", "argument_orders", "427007:1", 71952104,
                   "orders", "Program Body Evidence Audit", 6, "Wrong")],
     "ownership": [
+        extension("disposal", "dynamic", "84025201:1", 71952128, "array",
+                  "Library Body Program Link Witness Audit", 6, "Wrong"),
         extension("effect_clients", "effect_clients", "549223:0", 71952105,
                   "effect", "Program Library Body Caller Link Evidence Audit", 7, "Limit"),
         extension("borrowed", "effect_clients", "489101:0", 71952106,
@@ -101,7 +103,7 @@ EXTENSIONS = {
 # failed elaborations. The two moved headers and two changed increments do
 # not run natively. D1 observations are retained as mismatches.
 EXTENSION_TOTALS = {
-    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [6, 24, 32, 10],
+    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
     "conditions": [8, 32, 41, 20], "exceptions": [14, 56, 58, 0],
     "collections": [10, 40, 66, 0], "owners": [16, 64, 80, 8],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
@@ -626,8 +628,45 @@ def transcript(step, status=0):
     return step["stdout"] + step["stderr"]
 
 
+def check_disposal(row, folder):
+    case = row["case"]
+    s, n, k = case["shape"], case["n"], case["k"]
+    require(row["variant"] == "array" and row["automatic"] is False and row["assisted"] is True
+            and row["coalesced"] is True and 0 <= s < 12 and 0 <= n <= 240 and 0 <= k <= 5,
+            "array destruction class")
+    index = s % k if k else None
+    answer = n + (index if k else 6)
+    require(row["spec"] == dict(index=index, allowed=[answer], events=[
+        ["acquire", "array", k], ["release", "array", k], ["boundary", 0]]), "array model")
+    require(re.fullmatch(rf"allocation acquire ([1-9][0-9]*) array {k}\n"
+                         rf"allocation release \1 array {k}\nallocation boundary 0\n",
+                         row["allocations"]), "array retirement identity")
+    header, caller = folder / "adjust.hpp", folder / "case.cpp"
+    require(not header.is_symlink() and digest(header) == row["header_sha256"]
+            and row["caller_sha256"] == digest(caller), "changed array sources")
+    commands = row["commands"]
+    for module in ("Library", "Program"):
+        src = folder / (module + ".lean")
+        require(row["header_sha256"] in src.read_text() and digest(src) == row[module + "_sha256"]
+                and transcript(commands["stale-" + module], 1).startswith("Missing or stale translation ")
+                and commands["read-" + module]["status"] == 0, "changed array imports")
+    line, col = next((i, line.index("delete[]") + 1)
+                     for i, line in enumerate(header.read_text().splitlines(), 1) if "delete[]" in line)
+    site = f"adjust.hpp:{line}:{col}"
+    wrong = transcript(commands["Wrong"], 1)
+    require(site == row["control_site"] and site in wrong and wrong.count("error:") == 2
+            and "error: Tactic `assumption` failed" in wrong and "error: unsolved goals" in wrong
+            and "target : Disposable m false Ty.int 1 q" in wrong
+            and "⊢ Disposable (Library.OneField.ending m (samples id root member)) true" in wrong,
+            "array policy rejection")
+    require(sorted(transcript(commands["kernel"]).splitlines()) == sorted("replaying " + mod for mod in
+            ("Library", "Body", "Program", "Link", "Witness", "Audit")), "array replay")
+
+
 def extension_observations(driver, row, folder, point):
     spec, commands = row["spec"], row.get("commands", {})
+    if driver == "disposal":
+        check_disposal(row, folder)
     if driver == "scoped_clients":
         for tag, history in zip(("CXX-O0", "CXX-O2", "CLANGXX-O0", "CLANGXX-O2"), row["native"], strict=True):
             out = transcript(commands[tag], spec["exit"])
@@ -780,6 +819,9 @@ def extension_summary(driver, folder, points, records, outcomes):
                 and data["proof_passed"] == names and data["passed"] == [p for p in names if p not in bad],
                 "order discrepancy inventory")
         return
+    if driver == "disposal":
+        require(data["planned"] == [[kind, point, obj(f)["case"]] for kind, point, f in
+                zip(("replay", "draw"), points, records, strict=True)], "array draw labels")
     if driver == "mixed_locals":
         require(data["origins"] == dict(replay=2, draw=2) and data["controls"] == 14
                 and data["automatic"] == data["first_closed"] == data["planned"] == n, "mixed totals")
@@ -948,6 +990,10 @@ def extensions(c, group):
     generators = sorted({e["stream"] if e["stream"] in STREAMS else "proofs" for e in entries})
     c.call("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml",
            *(arg for gen in generators for arg in ("--example", gen)))
+    if group == "ownership":
+        check = c.call(*PY, "fuzz/disposal.py", "--check")
+        require("Disposal generator, eligibility, replay and shrink checks passed"
+                in check.read_text().splitlines(), "disposal generator")
     if group == "owners":
         check = c.call(*PY, "fuzz/mixed_locals.py", "--check")
         require("mixed locals generator, branch variation, shrinker and replay passed"

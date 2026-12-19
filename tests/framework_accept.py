@@ -287,13 +287,13 @@ case inspect
     def test_extension_inventory(self):
         groups = plan.EXTENSIONS
         entries = [e for rows in groups.values() for e in rows]
-        self.assertEqual(len({e["seed"] for e in entries}), 27)
+        self.assertEqual(len({e["seed"] for e in entries}), 28)
         self.assertFalse(set(str(e["seed"]) for e in entries)
                          & ({e["replay"].split(":")[0] for e in entries} | set(plan.SEEDS) | {str(plan.FRESH)}))
         self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
                          ["extension-" + k for k in groups])
         self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
-        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [88, 336, 433, 78])
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [90, 344, 445, 80])
         for group, rows in groups.items():
             counts = [0]*4
             for item in rows:
