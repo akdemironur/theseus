@@ -1,3 +1,5 @@
+import Theseus.Applications.CircularOriginalLink
+import Theseus.Applications.CircularResults
 import Theseus.Framework.VCMode
 import Theseus.Applications.SeekResults
 import Theseus.Applications.RemitExact
@@ -295,6 +297,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.CircularResults,
     `Theseus.Applications.SeekWitness,`Theseus.Applications.SeekResults,
     `Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact,
     `Theseus.Applications.OwnerWitness,`Theseus.Applications.OwnerExact,
@@ -371,6 +374,109 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
     ``Theseus.explore,``Theseus.traverse]) [decl "program",``initial_sound,``Theseus.run]
   audit s!"{ns} result" [decl "exact_result"] excluded
     [decl "only",witness,``adequacy,``initial_sound]
+
+private def checkCircular (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let support := [`Theseus.Library.Reverse.ClientArray,`Theseus.Library.Queue.ClientArray,
+    `Theseus.Library.Dynamic.Storage,`Theseus.Library.ScalarExit,
+    `Theseus.Library.Ring.Public,`Theseus.Library.Ring.Contract,
+    `Theseus.Library.Ring.Automatic,`Theseus.Library.Ring.Lifetime,
+    `Theseus.Library.Ring.Provision,
+    `Theseus.Library.Ring.RecoveryContract,`Theseus.Library.Ring.IteratorContract,
+    `Theseus.Library.Ring.Ends,`Theseus.Library.Ring.IteratorResult,
+    `Theseus.Library.Ring.IteratorLifetime,`Theseus.Library.Ring.Dispatch,
+    `Theseus.Library.Ring.IteratorCreation,`Theseus.Library.Ring.API,
+    `Theseus.Applications.CircularBase,`Theseus.Applications.CircularFrame,
+    `Theseus.Applications.CircularExit,`Theseus.Applications.CircularFocus,
+    `Theseus.Applications.CircularStart,`Theseus.Applications.CircularRead,
+    `Theseus.Library.ScalarTemporary,`Theseus.Applications.CircularTemporary,
+    `Theseus.Library.ReservedInt,`Theseus.Applications.CircularSave,
+    `Theseus.Applications.CircularReturn,`Theseus.Applications.CircularCounter,
+    `Theseus.Applications.CircularIndex,`Theseus.Applications.CircularInsert,
+    `Theseus.Applications.CircularFill,`Theseus.Library.Ring.IteratorSyntax,
+    `Theseus.Library.Method,`Theseus.Library.Padding,
+    `Theseus.Library.Ring.IteratorLeave,`Theseus.Library.Ring.IteratorDispatch,
+    `Theseus.Library.Ring.IteratorDereference,`Theseus.Applications.CircularProduct,
+    `Theseus.Applications.CircularAccumulate,`Theseus.Applications.CircularTraverse,
+    `Theseus.Applications.CircularClose,`Theseus.Applications.CircularFold,
+    `Theseus.Applications.CircularRegisters,`Theseus.Applications.CircularLoops,
+    `Theseus.Applications.CircularMode]
+  let source := [`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
+  let clients := [`Theseus.Applications.CircularWindow,`Theseus.Applications.CircularWeighted]
+  let privateModules := header.moduleNames.toList.filter fun m =>
+    [`Theseus.Library,`Theseus.Trial,`Theseus.Applications].any (·.isPrefixOf m) &&
+      !(support ++ source ++ clients).contains m
+  importBarrier [`Theseus.Applications.CircularMode] (privateModules ++ clients ++ source)
+  importBarrier clients privateModules
+  importBarrier [`Theseus.Applications.CircularWindow]
+    [`Theseus.Applications.CircularWeighted,`Theseus.Library.Ring.Weighted]
+  importBarrier [`Theseus.Applications.CircularWeighted]
+    [`Theseus.Applications.CircularWindow,`Theseus.Library.Ring.Window]
+  clientBoundary clients
+  let legacy := [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.Caller,
+    `Theseus.Library.Ring.WeightedProof,`Theseus.Library.Ring.WindowProof,
+    `Theseus.Library.Ring.ClientRules,`Theseus.Library.Ring.WeightedLoop,
+    `Theseus.Library.Ring.ClientStart,`Theseus.Library.Ring.ClientEval,
+    `Theseus.Library.Ring.IteratorClient,`Theseus.Library.Ring.IteratorGuard,
+    `Theseus.Library.Ring.WeightedVerified,`Theseus.Library.Ring.WindowVerified,
+    `Theseus.Library.Ring.Implementation,`Theseus.Library.Ring.Results]
+  importBarrier [`Theseus.Applications.CircularLink] (`Theseus.Library.Ring.Witness :: legacy)
+  importBarrier [`Theseus.Applications.CircularResults] legacy
+  -- Keep the launch type comparison separate. The original Entry
+  -- schemas come from the earlier syntax modules, never their proofs.
+  let previous := [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.WeightedProof,
+    `Theseus.Library.Ring.WindowProof,`Theseus.Library.Ring.WeightedVerified,
+    `Theseus.Library.Ring.WindowVerified,`Theseus.Library.Ring.Results,
+    `Theseus.Library.Ring.Witness,`Theseus.Applications.CircularLink]
+  let matched := [`Theseus.Applications.CircularOriginalWindow,
+    `Theseus.Applications.CircularOriginalWeighted]
+  importBarrier matched (previous ++ source ++ clients ++ [`Theseus.Library.Ring.Implementation,
+    `Theseus.Library.Ring.Library,`Theseus.Library.Ring.Links])
+  importBarrier [`Theseus.Applications.CircularOriginalLink] previous
+  clientBoundary matched
+  let excluded := bounded ++ executions ++ [``adequacy,``Library.Ring.Client.callerWindow,
+    ``Library.Ring.Client.callerWeighted,``Library.Ring.Client.verifyWindow,
+    ``Library.Ring.Client.verifyWeighted]
+  for (caller,link,site) in [
+    (``Applications.Circular.originalWindow,``Applications.Circular.compareWindow,``Library.Ring.Client.entryWindowBody),
+    (``Applications.Circular.originalWeighted,``Applications.Circular.compareWeighted,``Library.Ring.Client.entryWeightedBody)] do
+    audit s!"Open span compatibility {caller}" [caller] (``Library.Ring.implementation :: excluded)
+      [``Library.Ring.Client.Provided,``Applications.Circular.start,``VerifiedMain] isolated
+    audit s!"Compatible span implementation {link}" [link] excluded
+      [caller,site,``Library.Ring.implementation,``Linked.link] isolated
+  let mut blocked := bounded ++ executions ++ [``Library.Ring.api,``Library.Ring.concrete,
+    ``Library.Ring.attached,``Library.Ring.library,``Library.Ring.recover,``adequacy]
+  for mod in header.moduleNames, data in header.moduleData do
+    if legacy.contains mod then
+      blocked := data.constants.foldl (fun acc c => c.name :: acc) blocked
+  let common := [``Applications.Circular.start,``Applications.Circular.arguments,
+    ``Applications.Circular.destroy,``Applications.Circular.sweep,
+    ``Framework.Buffer.Caller.cleanup,``Indexed.retire_array,
+    ``Library.Ring.API,``Library.Ring.Recover,``Library.Ring.Client.loadLoan,``VerifiedMain,``Step]
+  let window := [``Framework.Dialogue.Run.branch,``Framework.Dialogue.Run.statement,
+    ``Framework.Dialogue.Read.disjoin,``Framework.Dialogue.Read.unequal,``Applications.Circular.ask,
+    ``Applications.Circular.materialize,``Applications.Circular.takeFirst,``Applications.Circular.inspectEnd,
+    ``Applications.Circular.save,``Applications.Circular.savedReturn,``Library.Ring.Client.remove,
+    ``Library.Ring.Client.read,``Library.Ring.window]
+  let weighted := [``Applications.Circular.Loops.rangeLoop,``Applications.Circular.Loops.iteration,
+    ``Applications.Circular.Loops.declare,``Applications.Circular.Loops.visit,
+    ``Applications.Circular.Loops.visitAll,``Applications.Circular.Loops.product,
+    ``Applications.Circular.Loops.registerReturn,``Library.Ring.Client.append,
+    ``Library.Ring.Client.compareEnd,``Library.Ring.Client.readAt,``Library.Ring.Client.moveNext,
+    ``Library.Ring.weighted]
+  audit "Span observer and overwrite" [``Applications.Circular.callerWindow]
+    (``Library.Ring.weighted :: blocked) (common ++ window) isolated
+  audit "Span traversal and lvalue pushes" [``Applications.Circular.callerWeighted]
+    (``Library.Ring.window :: blocked) (common ++ weighted) isolated
+  for (caller,linked,sourceLink,result,witness) in [
+      (``Applications.Circular.callerWindow,``Applications.Circular.automaticWindow,``Library.Ring.linkWindow,
+        ``Applications.Circular.windowExact,``Library.Ring.witnessWindow),
+      (``Applications.Circular.callerWeighted,``Applications.Circular.automaticWeighted,``Library.Ring.linkWeighted,
+        ``Applications.Circular.weightedExact,``Library.Ring.witnessWeighted)] do
+    audit s!"Header resolution for {caller}" [linked] (bounded ++ executions ++ [``adequacy])
+      [``Library.Ring.api,``Library.Ring.recover,caller,sourceLink,``Header.Linked] isolated
+    audit s!"Exact span result {result}" [result] [``Theseus.explore]
+      [linked,witness,``VerifiedMain.only,``adequacy,``initial_sound]
 
 private def checkQueue (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
@@ -680,7 +786,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let scopedMethods := [`Theseus.Framework.MethodBlock]
   let scopedExtras := [`Theseus.Framework.LastPointer,`Theseus.Framework.SilentMethod,
     `Theseus.Framework.GuardedLocal,`Theseus.Framework.FinalCall]
-  let borrowed := [`Theseus.Framework.Borrowed,`Theseus.Framework.BorrowedState,
+  let borrowed := [
+    `Theseus.Framework.Dialogue,`Theseus.Framework.DialogueTests,`Theseus.Framework.DialogueMode,
+    `Theseus.Framework.Borrowed,`Theseus.Framework.BorrowedState,
     `Theseus.Framework.BorrowedMove,`Theseus.Framework.BorrowedSweep,
     `Theseus.Framework.BorrowedExit,`Theseus.Framework.BorrowedStart,
     `Theseus.Framework.BorrowedBirth,`Theseus.Framework.BorrowedEffects,
@@ -1573,6 +1681,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Applications.Owner.implementation,``Library.Unique.concrete] isolated
   checkOwnerClients ownerModules ownerForbidden oldOwner isolated
   checkQueue bounded executions isolated
+  checkCircular bounded executions isolated
   -- Grow is copy_and_grow. Growth constructs the separate temporary
   -- used by that method. Only the former is being replaced.
   let priorGrowth := header.moduleNames.toList.filter fun mod =>

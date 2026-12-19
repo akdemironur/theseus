@@ -48,28 +48,6 @@ def endValue (atCall : String) (side : End) : Expr :=
   .cast ⟨.int,.prvalue,atCall⟩ "LValueToRValue"
     (.call ⟨.int,.lvalue,atCall⟩ side.name [self atCall "d17" false])
 
-theorem loadLoan {γ : GName} {s : Site} {d : Addr} {out : Memory}
-    {post : Post} {hist : Logic.Word} {k : Code} {vs : Stack} {R : Assertion}
-    (next : heap γ out ∗ V.own s n γ xs ∗ R ⊢ wp p (.live k (.num x :: vs) out) hist post)
-    (atCall : String) :
-    heap γ out ∗ V.loan s n γ xs d x ∗ R ⊢
-      wp p (.live (.cast ⟨.int,.prvalue,atCall⟩ "LValueToRValue" :: k) (.loc d :: vs) out)
-        hist post := by
-  unfold View.loan
-  iintro ⟨H,⟨T,K⟩,R⟩
-  ihave %fact := Indexed.agreement $$ [$H $T]
-  obtain ⟨b,cell⟩ := fact
-  have step : To p (.live (.cast ⟨.int,.prvalue,atCall⟩ "LValueToRValue" :: k)
-      (.loc d :: vs) out) (.live k (.num x :: vs) out) := by
-    refine Segment.one ?_ rfl
-    let i : Info := ⟨.int,.prvalue,atCall⟩
-    change [applyCast i "LValueToRValue" k (.loc d :: vs) out] = _
-    have ok := cell.load (by intro bad; cases bad)
-    simp [applyCast,Theseus.pop,i,castValue,ok,Bind.bind,Except.bind,checked]
-    rfl
-  ihave B := K $$ T
-  iapply step.wp next $$ [$H $B $R]
-
 theorem inspectEnd (side : End) (spec : BorrowEnd p V side) (atCall : String)
     (h : xs[side.index xs.length]? = some x) :
     Evaluates p V n xs xs (endValue atCall side) (.num x) side.cost := by

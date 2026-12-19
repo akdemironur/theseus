@@ -4247,6 +4247,694 @@ Theseus.Framework.VC.loop {α : Type} {p : Program} {c : Framework.Buffer.Input}
   Framework.Buffer.Runs p c env n xs (Stmt.loop test step Stmt.skip true :: ss) Q
 ```
 
+## Automatic span clients and checked iterator folds
+
+```lean
+Theseus.Applications.Circular.callerWindow {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I}
+  (entry : initial p = initial Library.Ring.window) (library : Library.Ring.API p V A I L)
+  (recover : Library.Ring.Recover V A) : Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Applications.Circular.callerWeighted {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I}
+  (entry : initial p = initial Library.Ring.weighted) (method : isMethod p Library.Ring.unequalName = true)
+  (library : Library.Ring.API p V A I L) (recover : Library.Ring.Recover V A) :
+  Logic.VerifiedMain p (fun x => x = 50) fun x => False
+
+Theseus.Applications.Circular.originalWindow {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {file : String}
+  (entry : Library.Ring.Client.Entry p file 3 (Library.Ring.Client.Window.tail file))
+  (library : Library.Ring.Client.Provided p V A I L) : Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Applications.Circular.originalWeighted {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {file : String}
+  (entry : Library.Ring.Client.Entry p file 4 (Library.Ring.Client.Weighted.tail file))
+  (method : isMethod p Library.Ring.unequalName = true) (library : Library.Ring.Client.Provided p V A I L) :
+  Logic.VerifiedMain p (fun x => x = 50) fun x => False
+
+Theseus.Applications.Circular.compareWindow : Logic.VerifiedMain Library.Ring.window (fun x => x = 20) fun x => False
+
+Theseus.Applications.Circular.compareWeighted :
+  Logic.VerifiedMain Library.Ring.weighted (fun x => x = 50) fun x => False
+
+Theseus.Applications.Circular.automaticWindow : Logic.VerifiedMain Library.Ring.window (fun x => x = 20) fun x => False
+
+Theseus.Applications.Circular.automaticWeighted :
+  Logic.VerifiedMain Library.Ring.weighted (fun x => x = 50) fun x => False
+
+Theseus.Applications.Circular.normalWindow : Logic.NormalResult Library.Ring.window 20
+
+Theseus.Applications.Circular.normalWeighted : Logic.NormalResult Library.Ring.weighted 50
+
+Theseus.Applications.Circular.windowExact (o : Outcome) : OutcomeOf Library.Ring.window o ↔ o = Outcome.normal 20
+
+Theseus.Applications.Circular.weightedExact (o : Outcome) : OutcomeOf Library.Ring.weighted o ↔ o = Outcome.normal 50
+
+Theseus.Applications.Circular.rejectFull : ¬Logic.VerifiedMain Library.Ring.window (fun x => x = 3) fun x => False
+
+Theseus.Applications.Circular.rejectPrefix : ¬Logic.VerifiedMain Library.Ring.weighted (fun x => x = 30) fun x => False
+
+Theseus.Framework.Dialogue.Run.next {α β : Type} {p : Program} {d : Framework.Dialogue.Protocol α β} {x y : α} {r : β}
+  {a n : Nat} {answer : Int} {ss : List Stmt} {s : Stmt} (head : Framework.Dialogue.Do p d x s y a)
+  (room : n + a ≤ 2 ^ 31) (tail : Framework.Dialogue.Run p d y r (n + a) ss answer) :
+  Framework.Dialogue.Run p d x r n (s :: ss) answer
+
+Theseus.Framework.Dialogue.Run.branch {α β : Type} {p : Program} {d : Framework.Dialogue.Protocol α β} {x y : α} {r : β}
+  {e : Expr} {a n : Nat} {answer : Int} {ss : List Stmt} {failure : Stmt}
+  (guard : Framework.Dialogue.Read p d x e (Value.num 0) y a) (room : n + a ≤ 2 ^ 31)
+  (tail : Framework.Dialogue.Run p d y r (n + a) ss answer) :
+  Framework.Dialogue.Run p d x r n (Stmt.branch e failure Stmt.skip :: ss) answer
+
+Theseus.Framework.Dialogue.Read.negate {α β : Type} {p : Program} {d : Framework.Dialogue.Protocol α β} {x y : α}
+  {e : Expr} {a : Nat} (run : Framework.Dialogue.Read p d x e (Value.num 1) y a) {i : Info} :
+  Framework.Dialogue.Read p d x (Expr.unary i "!" false e) (Value.num 0) y a
+
+Theseus.Framework.Dialogue.Read.disjoin {α β : Type} {p : Program} {d : Framework.Dialogue.Protocol α β} {x y z : α}
+  {e f : Expr} {a b : Nat} (l : Framework.Dialogue.Read p d x e (Value.num 0) y a)
+  (r : Framework.Dialogue.Read p d y f (Value.num 0) z b) {i : Info} :
+  Framework.Dialogue.Read p d x (Expr.binary i "||" e f) (Value.num 0) z (a + b)
+
+Theseus.Framework.Dialogue.Read.unequal {α β : Type} {p : Program} {d : Framework.Dialogue.Protocol α β} {x y : α}
+  {e f : Expr} {a : Nat} {v : Int} (l : Framework.Dialogue.Read p d x e (Value.num v) y a)
+  (r : ∀ (m : Memory), Logic.Eval p f m (Value.num v) m) {i : Info}
+  (ordinary : binaryCode i "!=" e f = [Instr.eval e, Instr.eval f, Instr.binary i "!=" false])
+  (flat : callTree? (Expr.binary i "!=" e f) = none) (scalar : Scalar.region? p i "!=" e f = none) :
+  Framework.Dialogue.Read p d x (Expr.binary i "!=" e f) (Value.num 0) y a
+
+Theseus.Framework.Dialogue.noRegion {p : Program} {i : Info} {e f : Expr}
+  (h : ∀ (t : Scalar.Term), ¬Scalar.Form p e t) : Scalar.region? p i "!=" e f = none
+
+Theseus.Framework.Dialogue.literalInt {p : Program} {v : Int} {loc : String} (fit : Logic.Fits v) (m : Memory) :
+  Logic.Eval p (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := loc } v) m (Value.num v) m
+
+Theseus.Framework.Dialogue.literalUnsigned {p : Program} {v : Int} {loc pos : String} (fit : Logic.Fits v)
+  (nonnegative : 0 ≤ v) (m : Memory) :
+  Logic.Eval p
+    (Expr.cast { ty := Ty.ulong, cat := Cat.prvalue, atLoc := pos } "IntegralCast"
+      (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := loc } v))
+    m (Value.num v) m
+
+Theseus.Framework.Dialogue.Run.statement {p : Program} {e : Expr} {α β : Type} {d : Framework.Dialogue.Protocol α β}
+  {x y : α} {r : β} {a n : Nat} {ss : List Stmt} {answer : Int} (head : Framework.Dialogue.Do p d x (Stmt.eval e) y a)
+  (room : n + a ≤ 2 ^ 31) (tail : Framework.Dialogue.Run p d y r (n + a) ss answer) :
+  Framework.Dialogue.Run p d x r n (Stmt.eval e :: ss) answer
+
+Theseus.Applications.Circular.Base.receiver {u o : String} {n : Nat} {m : Memory}
+  (ctx : Applications.Circular.Base u o n m) :
+  m.lookup o = Except.ok (Value.loc (Applications.Circular.fresh u o n).site.loc)
+
+Theseus.Applications.Circular.Base.built {u o : String} {n : Nat} {m : Memory}
+  (made : (Applications.Circular.fresh u o n).Constructed m) : Applications.Circular.Base u o n m
+
+Theseus.Applications.Circular.range {u o : String} {n : Nat} :
+  Logic.Indexed.Range (Applications.Circular.fresh u o n).before (Applications.Circular.fresh u o n).base n
+
+Theseus.Applications.Circular.direct {u o : String} {n : Nat} :
+  Logic.Indexed.Range.direct (Applications.Circular.fresh u o n).before (Applications.Circular.fresh u o n).base
+
+Theseus.Applications.Circular.Base.cover {u o : String} {n : Nat} {m : Memory}
+  (ctx : Applications.Circular.Base u o n m) : Applications.Circular.Covers u o n [] m
+
+Theseus.Applications.Circular.Covers.after {u o : String} {n cost : Nat} {m out : Memory} {W : Nat → Prop}
+  {ids : List Nat} (h : Applications.Circular.Covers u o n ids m) (step : Logic.Indexed.Changes m out cost W) :
+  Applications.Circular.Covers u o n ids out
+
+Theseus.Applications.Circular.Covers.add {u o : String} {n : Nat} {m out : Memory} {ids : List Nat}
+  (h : Applications.Circular.Covers u o n ids m) (size : out.blocks.size = m.blocks.size + 1)
+  (same : ∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) :
+  Applications.Circular.Covers u o n (m.blocks.size :: ids) out
+
+Theseus.Applications.Circular.Scalar.after {j cost : Nat} {m out : Memory} {W : Nat → Prop}
+  (h : Applications.Circular.Scalar j m) (step : Logic.Indexed.Changes m out cost W) :
+  Applications.Circular.Scalar j out
+
+Theseus.Applications.Circular.Scalar.lt {j : Nat} {m : Memory} (h : Applications.Circular.Scalar j m) :
+  j < m.blocks.size
+
+Theseus.Applications.Circular.Scalar.other {j : Nat} {m : Memory} {i : Nat} (h : Applications.Circular.Scalar i m)
+  (diff : i ≠ j) : Applications.Circular.Scalar i (Library.Dynamic.released m j)
+
+Theseus.Applications.Circular.Covers.retire {u o : String} {n j : Nat} {m : Memory} {ids : List Nat}
+  (h : Applications.Circular.Covers u o n (j :: ids) m) (s : Applications.Circular.Scalar j m) :
+  Applications.Circular.Covers u o n ids (Library.Dynamic.released m j)
+
+Theseus.Applications.Circular.Covers.pending {u o : String} {n : Nat} {m : Memory}
+  (h : Applications.Circular.Covers u o n [] m)
+  (scope :
+    ∃ names ids,
+      m.scopes = [{ names := names, owned := ids ++ [2, 1], exits := [("", Value.loc { block := 2 })] }, { }] ∧
+        ∀ (i : Nat), i ∈ ids → m.blocks[i]? = some none) :
+  Applications.Circular.Pending u o n m
+
+Theseus.Applications.Circular.keep {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String} {n : Nat}
+  {m out : Memory} (recover : Library.Ring.Recover V A) (held : A.held (Applications.Circular.fresh u o n) m)
+  (live : V.live (Applications.Circular.fresh u o n).site n m)
+  (same : ∀ (j : Nat), j ≤ 8 → out.blocks[j]? = m.blocks[j]?) (rt : out.constantFloor = none) :
+  A.held (Applications.Circular.fresh u o n) out ∧ V.live (Applications.Circular.fresh u o n).site n out
+
+Theseus.Applications.Circular.Scalar.keepRing {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String}
+  {n j : Nat} {m : Memory} (s : Applications.Circular.Scalar j m) (recover : Library.Ring.Recover V A)
+  (held : A.held (Applications.Circular.fresh u o n) m) (live : V.live (Applications.Circular.fresh u o n).site n m) :
+  A.held (Applications.Circular.fresh u o n) (Library.Dynamic.released m j) ∧
+    V.live (Applications.Circular.fresh u o n).site n (Library.Dynamic.released m j)
+
+Theseus.Applications.Circular.Scalar.release {j : Nat} {m : Memory} {γ : Iris.GName} {x : Int}
+  (s : Applications.Circular.Scalar j m) (rt : m.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.ownedInt γ j x ⊢
+    |==> Logic.Indexed.heap γ (Library.Dynamic.released m j)
+
+Theseus.Applications.Circular.Scalar.leave {p : Program} {j : Nat} {m : Memory} {k : Code} {vs : Stack}
+  (s : Applications.Circular.Scalar j m) :
+  Logic.To p (State.live (Instr.destroy "" (Value.loc { block := j }) :: k) vs m)
+    (State.live k vs (Library.Dynamic.released m j))
+
+Theseus.Applications.Circular.Base.pending {u o : String} {n : Nat} {m : Memory}
+  (ctx : Applications.Circular.Base u o n m) : Applications.Circular.Pending u o n m
+
+Theseus.Applications.Circular.Pending.cleaned {u o : String} {n : Nat} {m out : Memory} {cells : List Int}
+  (h : Applications.Circular.Pending u o n m)
+  (gone : Library.Ring.Destroyed (Applications.Circular.fresh u o n) m out) :
+  Framework.Buffer.Caller.ScopeOK (Applications.Circular.survivors out) [{ id := "", slot := 1, data := cells }]
+
+Theseus.Applications.Circular.Pending.leave {u o : String} {n : Nat} {m out : Memory}
+  (h : Applications.Circular.Pending u o n m)
+  (gone : Library.Ring.Destroyed (Applications.Circular.fresh u o n) m out) :
+  out.leave = (Applications.Circular.survivors out).leave
+
+Theseus.Applications.Circular.sweep {p : Program} {u o : String} {n : Nat} {m out : Memory} {γ : Iris.GName}
+  {answer : Int} {hist : Logic.Word} {cells : List Int} (h : Applications.Circular.Pending u o n m)
+  (gone : Library.Ring.Destroyed (Applications.Circular.fresh u o n) m out) (size : cells.length = n) :
+  Logic.Indexed.heap γ out ∗
+      Logic.Indexed.slice γ (Applications.Circular.fresh u o n).base 0 cells ∗
+        Logic.Indexed.owner γ 1 Storage.auto Ty.int n ⊢
+    Logic.wp p (State.live Applications.Circular.expiry [Value.num answer] out) hist (Framework.Borrowed.post answer)
+
+Theseus.Applications.Circular.destroy {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String}
+  {n : Nat} {m : Memory} {γ : Iris.GName} {xs : List Int} {answer : Int} {hist : Logic.Word}
+  (api : Library.Ring.Spec p V A) (h : Applications.Circular.Pending u o n m)
+  (held : A.held (Applications.Circular.fresh u o n) m) (live : V.live (Applications.Circular.fresh u o n).site n m) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.rights u o V γ n xs ⊢
+    Logic.wp p (State.live Applications.Circular.destroyCode [Value.num answer] m) hist (Framework.Borrowed.post answer)
+
+Theseus.Applications.Circular.localActions {A : Library.Ring.Attachment} {u o : String} {n : Nat} {m : Memory}
+  {ids : List Nat} {names : List (String × Addr)}
+  (listing : m.scopes = [{ names := names, owned := ids ++ [2, 1], exits := [("", Value.loc { block := 2 })] }, { }])
+  (held : A.held (Applications.Circular.fresh u o n) m)
+  (all : ∀ (j : Nat), j ∈ ids → Applications.Circular.Scalar j m) : m.actions = Applications.Circular.preceding ids
+
+Theseus.Applications.Circular.localLeave {p : Program} {m : Memory} {ids : List Nat}
+  (actions : m.actions = Applications.Circular.preceding ids) (x : Int) :
+  Logic.To p (State.live Applications.Circular.returning [Value.num x] m)
+    (State.live (Applications.Circular.destroyAll ids) [Value.num x] m)
+
+Theseus.Applications.Circular.Saved.after {u o t : String} {n j cost : Nat} {m out : Memory} {W : Nat → Prop}
+  (saved : Applications.Circular.Saved u o t n j m) (step : Logic.Indexed.Changes m out cost W) :
+  Applications.Circular.Saved u o t n j out
+
+Theseus.Applications.Circular.Ready.after {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String}
+  {n cost : Nat} {m out : Memory} {W : Nat → Prop} (r : Applications.Circular.Ready V A u o n m)
+  (active : V.live (Applications.Circular.fresh u o n).site n out) (step : Logic.Indexed.Changes m out cost W) :
+  Applications.Circular.Ready V A u o n out
+
+Theseus.Applications.Circular.decay {p : Program} {u o : String} {n : Nat} {m : Memory}
+  (ambient : (Applications.Circular.fresh u o n).Ambient m) (pos : 0 < n) (distinct : u ≠ o) (l : String) :
+  Logic.Eval p (Applications.Circular.base u n l) m (Value.ptr (Applications.Circular.fresh u o n).base) m
+
+Theseus.Applications.Circular.arguments {p : Program} {u o : String} {n : Nat} {l q w z : String} (distinct : u ≠ o)
+  (pos : 0 < n) (size : n ≤ 2 ^ 30) :
+  (Applications.Circular.fresh u o n).Arguments p n (Applications.Circular.base u n l)
+    (Expr.binary { ty := Ty.int.ptr, cat := Cat.prvalue, atLoc := w } "+" (Applications.Circular.base u n q)
+      (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := z } ↑n))
+
+Theseus.Applications.Circular.start {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o l : String}
+  {n : Nat} {answer : Int} {tail : List Stmt} {i : Info} {left right : Expr} (api : Library.Ring.Spec p V A)
+  (entry :
+    initial p =
+      State.live
+        [Instr.exec
+            (Stmt.block
+              (Logic.Indexed.Automatic.Site.zeros u l n ::
+                (Applications.Circular.fresh u o n).stmt i left right :: tail)),
+          Instr.endCall "main" Ty.int]
+        [] { })
+  (record : i.ty = Ty.record Library.Ring.ringName)
+  (args : (Applications.Circular.fresh u o n).Arguments p n left right) (pos : 0 < n) (size : n ≤ 2 ^ 30)
+  (next : Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) [] none 12 tail answer) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Applications.Circular.ask {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String}
+  {n : Nat} {xs : List Int} (api : Library.Ring.Operations p V) (op : Library.Ring.Query) (atCall : String) :
+  Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) xs (Library.Ring.Client.query atCall o op)
+    (Library.Ring.Query.answer n xs.length op) xs 1
+
+Theseus.Applications.Circular.takeFirst {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {u o : String} {n : Nat} {xs : List Int} {x : Int} (api : Library.Ring.Operations p V) (atCall : String) :
+  Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) (x :: xs) (Library.Ring.Client.pop atCall o)
+    (Value.num x) xs 12
+
+Theseus.Applications.Circular.inspectEnd {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {u o : String} {n : Nat} {xs : List Int} {x : Int} (side : Library.Ring.End) (spec : Library.Ring.BorrowEnd p V side)
+  (atCall : String) (h : xs[Library.Ring.End.index xs.length side]? = some x) :
+  Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) xs (Applications.Circular.endValue atCall o side)
+    (Value.num x) xs side.cost
+
+Theseus.Applications.Circular.outside {V : Library.Ring.View} {A : Library.Ring.Attachment} {n : Nat}
+  {f : Library.Ring.Fresh} {m : Memory} (held : A.held f m) (live : V.live f.site n m) :
+  f.site.outside (Library.ScalarTemporary.addr m)
+
+Theseus.Applications.Circular.callLiteral {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {n : Nat}
+  {f : Library.Ring.Fresh} {m : Memory} {x : Int} {γ : Iris.GName} {k : Code} {vs : Stack} {id : String}
+  (api : Library.Ring.Operations p V) (held : A.held f m) (live : V.live f.site n m)
+  (name : m.lookup id = Except.ok (Value.loc f.site.loc)) (phase : Logic.Object.Ordinary k) (xs : List Int)
+  (fit : Logic.Fits x) (room : m.blocks.size + 1 + Library.Ring.pushCost n xs ≤ 2 ^ 31) (loc arg : String) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Applications.Circular.literalCall loc arg id x) :: k) vs m.enter)
+    m.enter (V.own f.site n γ xs) k vs fun e out ev =>
+    iprop(V.afterPush f.site n γ xs (Library.ScalarTemporary.addr m) 0 x (Library.ScalarTemporary.active m x) e out ev ∗
+        Logic.Indexed.owner γ m.blocks.size Storage.auto Ty.int 1)
+
+Theseus.Applications.Circular.pushLiteral {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {n : Nat}
+  {f : Library.Ring.Fresh} {m : Memory} {x : Int} {γ : Iris.GName} {k : Code} {vs : Stack} {id : String}
+  (api : Library.Ring.Operations p V) (recover : Library.Ring.Recover V A) (held : A.held f m)
+  (live : V.live f.site n m) (name : m.lookup id = Except.ok (Value.loc f.site.loc)) (phase : Logic.Object.Ordinary k)
+  (xs : List Int) (fit : Logic.Fits x) (room : m.blocks.size + 1 + Library.Ring.pushCost n xs ≤ 2 ^ 31)
+  (loc arg : String) :
+  Logic.Indexed.Rule γ p (State.live (Instr.exec (Applications.Circular.literalPush loc arg id x) :: k) vs m) m
+    (V.own f.site n γ xs) k vs fun e out ev =>
+    iprop(⌜e = Logic.Exit.fall ∧
+            ev = Library.Ring.pushEvents (Library.ScalarTemporary.active m x) n xs ∧
+              V.live f.site n out ∧
+                A.held f out ∧
+                  Logic.Indexed.Changes m out (1 + Library.Ring.pushCost n xs) (Library.Ring.pushWrites f.site n xs)⌝ ∗
+        V.own f.site n γ (Library.Ring.Model.window n xs x))
+
+Theseus.Applications.Circular.materialize {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {n : Nat}
+  {x : Int} {u o l q : String} (api : Library.Ring.Operations p V) (recover : Library.Ring.Recover V A) {xs : List Int}
+  (fit : Logic.Fits x) :
+  Framework.Dialogue.Do p (Applications.Circular.focus V A u o n) xs (Applications.Circular.literalPush l q o x)
+    (Library.Ring.Model.window n xs x) (1 + Library.Ring.pushCost n xs)
+
+Theseus.Applications.Circular.save {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o t : String}
+  {n cost budget : Nat} {xs ys : List Int} {x answer : Int} {ss : List Stmt} {i : Info} {key : String}
+  {args : List Expr} (recover : Library.Ring.Recover V A) (ne : t ≠ o)
+  (test :
+    Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) xs (Expr.call i key args) (Value.num x) ys cost)
+  (room : budget + 1 + cost ≤ 2 ^ 31)
+  (next :
+    Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) ys (some { id := t, index := budget, value := x })
+      (budget + 1 + cost) ss answer) :
+  Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) xs none budget
+    (Applications.Circular.store t (Expr.call i key args) :: ss) answer
+
+Theseus.Applications.Circular.finish {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment} {u o : String}
+  {n : Nat} {m : Memory} {γ : Iris.GName} {xs : List Int} {answer : Int} {hist : Logic.Word}
+  (api : Library.Ring.Spec p V A) (ctx : Applications.Circular.Base u o n m)
+  (held : A.held (Applications.Circular.fresh u o n) m) (live : V.live (Applications.Circular.fresh u o n).site n m) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.rights u o V γ n xs ⊢
+    Logic.wp p (State.live Applications.Circular.returning [Value.num answer] m) hist (Framework.Borrowed.post answer)
+
+Theseus.Applications.Circular.returnValue {p : Program} {t : String} {j : Nat} {m : Memory} {x : Int} {b : Block}
+  (name : m.lookup t = Except.ok (Value.loc { block := j }))
+  (slot : Logic.Indexed.Slot m { block := j } b 0 Ty.int Phase.live (Value.num x)) (pos : String) :
+  Logic.To p (State.live (Framework.Borrowed.code [Applications.Circular.localReturn pos t]) [] m)
+    (State.live Applications.Circular.returning [Value.num x] m)
+
+Theseus.Applications.Circular.savedReturn {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {u o t l : String} {n j budget : Nat} {xs : List Int} {x answer : Int} (api : Library.Ring.Spec p V A)
+  (recover : Library.Ring.Recover V A) (equal : x = answer) :
+  Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) xs (some { id := t, index := j, value := x }) budget
+    [Applications.Circular.localReturn l t] answer
+
+Theseus.Applications.Circular.readReturn {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {u o : String} {n cost budget : Nat} {xs ys : List Int} {answer : Int} {e : Expr} (api : Library.Ring.Spec p V A)
+  (read : Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) xs e (Value.num answer) ys cost)
+  (room : budget + cost ≤ 2 ^ 31) :
+  Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) xs none budget [Stmt.ret (some e)] answer
+
+Theseus.Applications.Circular.Loops.inc {p : Program} {m : Memory} {i : Nat} {b : Block} {x : Int} {id : String}
+  (op arg : String) (name : m.lookup id = Except.ok (Value.loc { block := i }))
+  (slot : Logic.Indexed.Slot m { block := i } b 0 Ty.int Phase.live (Value.num x)) (fits : Logic.Fits (x + 1)) :
+  Logic.Exec p (Applications.Circular.Loops.increment op arg id) m
+    (Logic.Indexed.put m { block := i } b (Value.num (x + 1)))
+
+Theseus.Applications.Circular.Loops.test {p : Program} {m : Memory} {i : Nat} {b : Block} {x : Int}
+  (f : Applications.Circular.Loops.Counter) (upper : Logic.Fits f.hi)
+  (name : m.lookup f.t = Except.ok (Value.loc { block := i }))
+  (slot : Logic.Indexed.Slot m { block := i } b 0 Ty.int Phase.live (Value.num x)) :
+  Logic.Eval p (Applications.Circular.Loops.guardExpr f) m (Value.num (if x ≤ f.hi then 1 else 0)) m
+
+Theseus.Applications.Circular.Loops.Filling.after {f : Applications.Circular.Loops.Counter} {m out : Memory}
+  {n j d : Nat} {W : Nat → Prop} (h : Applications.Circular.Loops.Filling f n j m)
+  (step : Logic.Indexed.Changes m out d W) : Applications.Circular.Loops.Filling f n j out
+
+Theseus.Applications.Circular.Loops.Filling.name {f : Applications.Circular.Loops.Counter} {m : Memory} {n j : Nat}
+  (h : Applications.Circular.Loops.Filling f n j m) : m.lookup f.t = Except.ok (Value.loc { block := j })
+
+Theseus.Applications.Circular.Loops.Filling.ring {f : Applications.Circular.Loops.Counter} {m : Memory} {n j : Nat}
+  (h : Applications.Circular.Loops.Filling f n j m) :
+  m.lookup f.o = Except.ok (Value.loc (Applications.Circular.fresh f.u f.o n).site.loc)
+
+Theseus.Applications.Circular.Loops.Filling.outside {f : Applications.Circular.Loops.Counter} {m : Memory} {n j : Nat}
+  (h : Applications.Circular.Loops.Filling f n j m) :
+  (Applications.Circular.fresh f.u f.o n).site.outside { block := j }
+
+Theseus.Applications.Circular.Loops.scopesRestored {m out : Memory} {d : Nat} {W : Nat → Prop}
+  (step : Logic.Indexed.Changes m.enter out d W) :
+  Logic.Indexed.Changes m (Applications.Circular.Loops.restoreScope m out) d W
+
+Theseus.Applications.Circular.Loops.closeBody {p : Program} {m out : Memory} {d : Nat} {W : Nat → Prop} {k : Code}
+  {vs : Stack} (step : Logic.Indexed.Changes m.enter out d W) :
+  Logic.To p (State.live (Instr.leave :: k) vs out) (State.live k vs (Applications.Circular.Loops.restoreScope m out))
+
+Theseus.Applications.Circular.Loops.Filling.leave {f : Applications.Circular.Loops.Counter} {p : Program} {m : Memory}
+  {n j : Nat} {k : Code} {vs : Stack} (h : Applications.Circular.Loops.Filling f n j m) :
+  Logic.To p (State.live (Instr.leave :: k) vs m) (State.live k vs (Applications.Circular.Loops.finished f n j m))
+
+Theseus.Applications.Circular.Loops.Filling.close {f : Applications.Circular.Loops.Counter} {m : Memory} {n j : Nat}
+  (h : Applications.Circular.Loops.Filling f n j m) :
+  Applications.Circular.Base f.u f.o n (Applications.Circular.Loops.finished f n j m)
+
+Theseus.Applications.Circular.Loops.Filling.keep {f : Applications.Circular.Loops.Counter} {V : Library.Ring.View}
+  {A : Library.Ring.Attachment} {m : Memory} {n j : Nat} (h : Applications.Circular.Loops.Filling f n j m)
+  (recover : Library.Ring.Recover V A) (held : A.held (Applications.Circular.fresh f.u f.o n) m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m) :
+  A.held (Applications.Circular.fresh f.u f.o n) (Applications.Circular.Loops.finished f n j m) ∧
+    V.live (Applications.Circular.fresh f.u f.o n).site n (Applications.Circular.Loops.finished f n j m)
+
+Theseus.Applications.Circular.Loops.enter {p : Program} {m : Memory} {n j : Nat} {x : Int}
+  (f : Applications.Circular.Loops.Counter) (upper : Logic.Fits f.hi) {b : Block}
+  (h : Applications.Circular.Loops.Filling f n j m)
+  (slot : Logic.Indexed.Slot m { block := j } b 0 Ty.int Phase.live (Value.num x)) (le : x ≤ f.hi) (tail : List Stmt) :
+  Logic.To p (State.live (Applications.Circular.Loops.head f tail) [] m)
+    (State.live
+      (Instr.eval (Applications.Circular.Loops.insertCall f) ::
+        Instr.drop :: Instr.leave :: Applications.Circular.Loops.again f tail)
+      [] m.enter)
+
+Theseus.Applications.Circular.Loops.backEdge {p : Program} {m : Memory} {n j : Nat} {x : Int}
+  (f : Applications.Circular.Loops.Counter) {b : Block} (h : Applications.Circular.Loops.Filling f n j m)
+  (slot : Logic.Indexed.Slot m { block := j } b 0 Ty.int Phase.live (Value.num x)) (fits : Logic.Fits (x + 1))
+  (tail : List Stmt) :
+  Logic.To p (State.live (Applications.Circular.Loops.again f tail) [] m)
+    (State.live (Applications.Circular.Loops.head f tail) [] (Logic.Indexed.put m { block := j } b (Value.num (x + 1))))
+
+Theseus.Applications.Circular.Loops.iteration {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {m : Memory} {n j : Nat} {γ : Iris.GName} {x : Int} {xs : List Int} (api : Library.Ring.Operations p V)
+  (recover : Library.Ring.Recover V A) (f : Applications.Circular.Loops.Counter) (upper : Logic.Fits f.hi)
+  (tail : List Stmt) (hist : Logic.Word) (Φ : Logic.Post) (h : Applications.Circular.Loops.Filling f n j m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m)
+  (held : A.held (Applications.Circular.fresh f.u f.o n) m) (le : x ≤ f.hi) (fits : Logic.Fits (x + 1))
+  (room : m.blocks.size + Library.Ring.pushCost n xs ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (ev : Logic.Word),
+      Applications.Circular.Loops.Filling f n j out →
+        V.live (Applications.Circular.fresh f.u f.o n).site n out →
+          A.held (Applications.Circular.fresh f.u f.o n) out →
+            out.blocks.size = m.blocks.size + Library.Ring.pushCost n xs →
+              Logic.Indexed.heap γ out ∗
+                  Applications.Circular.Loops.carried f V γ n j (Library.Ring.Model.window n xs x) (x + 1) ⊢
+                Logic.wp p (State.live (Applications.Circular.Loops.head f tail) [] out) ev Φ) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.Loops.carried f V γ n j xs x ⊢
+    Logic.wp p (State.live (Applications.Circular.Loops.head f tail) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.complete {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {m : Memory} {n j : Nat} {γ : Iris.GName} {x : Int} {xs : List Int} (api : Library.Ring.Operations p V)
+  (recover : Library.Ring.Recover V A) (f : Applications.Circular.Loops.Counter) (tail : List Stmt) (hist : Logic.Word)
+  (Φ : Logic.Post) (h : Applications.Circular.Loops.Filling f n j m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m)
+  (held : A.held (Applications.Circular.fresh f.u f.o n) m) (r : Nat) (pos : Logic.Fits x) (top : Logic.Fits f.hi)
+  (limit : Logic.Fits (f.hi + 1)) (last : x + ↑r = f.hi + 1)
+  (room : m.blocks.size + Applications.Circular.Loops.spent n r xs x ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (ev : Logic.Word),
+      Applications.Circular.Base f.u f.o n out →
+        V.live (Applications.Circular.fresh f.u f.o n).site n out →
+          A.held (Applications.Circular.fresh f.u f.o n) out →
+            out.blocks.size = m.blocks.size + Applications.Circular.Loops.spent n r xs x →
+              Logic.Indexed.heap γ out ∗
+                  Applications.Circular.rights f.u f.o V γ n (Applications.Circular.Loops.insertMany n r xs x) ⊢
+                Logic.wp p (State.live (Framework.Borrowed.code tail) [] out) ev Φ) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.Loops.carried f V γ n j xs x ⊢
+    Logic.wp p (State.live (Applications.Circular.Loops.head f tail) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.fill {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {m : Memory} {n : Nat} {γ : Iris.GName} {xs : List Int} (api : Library.Ring.Operations p V)
+  (recover : Library.Ring.Recover V A) (f : Applications.Circular.Loops.Counter) (tail : List Stmt) (hist : Logic.Word)
+  (Φ : Logic.Post) (ctx : Applications.Circular.Base f.u f.o n m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m)
+  (held : A.held (Applications.Circular.fresh f.u f.o n) m) (ne : f.o ≠ f.t) (pos : Logic.Fits f.lo)
+  (top : Logic.Fits f.hi) (limit : Logic.Fits (f.hi + 1)) (order : f.lo ≤ f.hi + 1)
+  (room :
+    m.blocks.size + 1 + Applications.Circular.Loops.spent n (Applications.Circular.Loops.rounds f.lo f.hi) xs f.lo ≤
+      2 ^ 31)
+  (next :
+    ∀ (out : Memory) (ev : Logic.Word),
+      Applications.Circular.Base f.u f.o n out →
+        V.live (Applications.Circular.fresh f.u f.o n).site n out →
+          A.held (Applications.Circular.fresh f.u f.o n) out →
+            out.blocks.size =
+                m.blocks.size + 1 +
+                  Applications.Circular.Loops.spent n (Applications.Circular.Loops.rounds f.lo f.hi) xs f.lo →
+              Logic.Indexed.heap γ out ∗
+                  Applications.Circular.rights f.u f.o V γ n
+                    (Applications.Circular.Loops.insertMany n (Applications.Circular.Loops.rounds f.lo f.hi) xs f.lo) ⊢
+                Logic.wp p (State.live (Framework.Borrowed.code tail) [] out) ev Φ) :
+  Logic.Indexed.heap γ m ∗ Applications.Circular.rights f.u f.o V γ n xs ⊢
+    Logic.wp p (State.live (Framework.Borrowed.code (Applications.Circular.Loops.filling f :: tail)) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.rangeLoop {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {n : Nat} {xs : List Int} {u o t init check stop inc idx op arg : String} {lo hi : Int} {budget : Nat}
+  {ss : List Stmt} {answer : Int} (api : Library.Ring.Operations p V) (recover : Library.Ring.Recover V A) (ne : o ≠ t)
+  (pos : Logic.Fits lo) (top : Logic.Fits hi) (limit : Logic.Fits (hi + 1)) (order : lo ≤ hi + 1)
+  (room : budget + 1 + Applications.Circular.Loops.spent n (Applications.Circular.Loops.rounds lo hi) xs lo ≤ 2 ^ 31)
+  (next :
+    Framework.Dialogue.Run p (Applications.Circular.focus V A u o n)
+      (Applications.Circular.Loops.insertMany n (Applications.Circular.Loops.rounds lo hi) xs lo) none
+      (budget + 1 + Applications.Circular.Loops.spent n (Applications.Circular.Loops.rounds lo hi) xs lo) ss answer) :
+  Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) xs none budget
+    (Applications.Circular.Loops.filling
+        { u := u, o := o, t := t, lo := lo, hi := hi, init := init, check := check, stop := stop, inc := inc,
+          idx := idx, op := op, arg := arg } ::
+      ss)
+    answer
+
+Theseus.Applications.Circular.Loops.addFinish {p : Program} {m : Memory} {b : Block} {a : Nat} {y z : Int} {k : Code}
+  {vs : Stack} (f : Applications.Circular.Loops.Scan) (dest : String)
+  (name : m.lookup f.z = Except.ok (Value.loc { block := a }))
+  (slot : Logic.Indexed.Slot m { block := a } b 0 Ty.int Phase.live (Value.num z)) (fits : Logic.Fits (z + y)) :
+  Logic.To p (State.live (Applications.Circular.Loops.addCode f dest k) (Value.num y :: vs) m)
+    (State.live k vs (Logic.Indexed.put m { block := a } b (Value.num (z + y))))
+
+Theseus.Applications.Circular.Loops.product {p : Program} {V : Library.Ring.View} {I : Library.Ring.IteratorView}
+  {m : Memory} {b : Block} {it : Library.Ring.IteratorResult} {s : Library.Ring.Site} {n j a : Nat} {xs : List Int}
+  {x w : Int} {γ : Iris.GName} {k : Code} {vs : Stack} {hist : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion}
+  (f : Applications.Circular.Loops.Scan) (api : Library.Ring.IteratorOps p V I) (live : V.live s n m)
+  (active : I.live it.site m) (name : m.lookup f.it = Except.ok (Value.loc it.site.loc)) (valid : xs[j]? = some x)
+  (weight : m.lookup f.w = Except.ok (Value.loc { block := a }))
+  (slot : Logic.Indexed.Slot m { block := a } b 0 Ty.int Phase.live (Value.num w)) (fit : Logic.Fits (w * x))
+  (phase : Logic.Object.Ordinary k) (room : m.blocks.size + 10 ≤ 2 ^ 31) (pos op atVar : String)
+  (next :
+    ∀ (out : Memory),
+      (Logic.Indexed.Changes m out 10 fun x => False) →
+        Logic.Indexed.heap γ out ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
+          Logic.wp p (State.live k (Value.num (w * x) :: vs) out) (hist ++ Library.Ring.derefEvents m) Φ) :
+  Logic.Indexed.heap γ m ∗ V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ R ⊢
+    Logic.wp p (State.live (Instr.eval (Applications.Circular.Loops.multiply f pos op atVar) :: k) vs m) hist Φ
+
+Theseus.Applications.Circular.Loops.openBody {p : Program} {m : Memory} {k : Code}
+  (f : Applications.Circular.Loops.Scan) :
+  Logic.To p (State.live (Instr.exec (Applications.Circular.Loops.body f) :: k) [] m)
+    (State.live (Instr.eval (Applications.Circular.Loops.term f) :: Applications.Circular.Loops.pending f k) [] m.enter)
+
+Theseus.Applications.Circular.Loops.storeTerm {p : Program} {m : Memory} {a b : Nat} {x w z : Int} {γ : Iris.GName}
+  {k : Code} {hist : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {mid : Memory}
+  (f : Applications.Circular.Loops.Scan) (step : Logic.Indexed.Changes m.enter mid 10 fun x => False)
+  (weight : m.lookup f.w = Except.ok (Value.loc { block := a }))
+  (result : m.lookup f.z = Except.ok (Value.loc { block := b })) (rt : m.constantFloor = none)
+  (sum : Logic.Fits (z + w * x)) (more : Logic.Fits (w + 1))
+  (next :
+    ∀ (out : Memory),
+      (Logic.Indexed.Changes m out 10 fun x => True) →
+        Logic.Indexed.heap γ out ∗ Applications.Circular.Loops.registers γ a b (w + 1) (z + w * x) ∗ R ⊢
+          Logic.wp p (State.live k [] out) hist Φ) :
+  Logic.Indexed.heap γ mid ∗ Applications.Circular.Loops.registers γ a b w z ∗ R ⊢
+    Logic.wp p (State.live (Applications.Circular.Loops.pending f k) [Value.num (w * x)] mid) hist Φ
+
+Theseus.Applications.Circular.Loops.accumulateTerm {p : Program} {V : Library.Ring.View} {I : Library.Ring.IteratorView}
+  {L : Library.Ring.IteratorLifetime I} {m : Memory} {it : Library.Ring.IteratorResult} {s : Library.Ring.Site}
+  {n j a b : Nat} {xs : List Int} {x w z : Int} {γ : Iris.GName} {k : Code} {hist : Logic.Word} {Φ : Logic.Post}
+  {R : Logic.Assertion} (api : Library.Ring.IteratorOps p V I) (f : Applications.Circular.Loops.Scan)
+  (live : V.live s n m) (held : L.held it m) (name : m.lookup f.it = Except.ok (Value.loc it.site.loc))
+  (valid : xs[j]? = some x) (weight : m.lookup f.w = Except.ok (Value.loc { block := a }))
+  (result : m.lookup f.z = Except.ok (Value.loc { block := b })) (fit : Logic.Fits (w * x))
+  (sum : Logic.Fits (z + w * x)) (more : Logic.Fits (w + 1)) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 10 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      (Logic.Indexed.Changes m out 10 fun x => True) →
+        Logic.Indexed.heap γ out ∗
+            V.own s n γ xs ∗
+              I.own it.site γ s.loc j ∗ Applications.Circular.Loops.registers γ a b (w + 1) (z + w * x) ∗ R ⊢
+          Logic.wp p (State.live k [] out) (hist ++ Library.Ring.derefEvents m.enter) Φ) :
+  Logic.Indexed.heap γ m ∗
+      V.own s n γ xs ∗ I.own it.site γ s.loc j ∗ Applications.Circular.Loops.registers γ a b w z ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Applications.Circular.Loops.body f) :: k) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.Names.after {f : Applications.Circular.Loops.Scan} {m out : Memory}
+  {n a b cost : Nat} {it : Library.Ring.IteratorResult} {W : Nat → Prop}
+  (h : Applications.Circular.Loops.Names f n a b it m) (step : Logic.Indexed.Changes m out cost W) :
+  Applications.Circular.Loops.Names f n a b it out
+
+Theseus.Applications.Circular.Loops.visitAll {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {m : Memory} {n a b j : Nat}
+  {it : Library.Ring.IteratorResult} {k : Code} {γ : Iris.GName} {hist : Logic.Word} {Φ : Logic.Post}
+  {R : Logic.Assertion} {xs ys : List Int} {w z last answer : Int} (api : Library.Ring.Iterators p V I L)
+  (recover : Library.Ring.Recover V A) (method : isMethod p Library.Ring.unequalName = true)
+  (f : Applications.Circular.Loops.Scan) (phase : Logic.Object.Ordinary k)
+  (names : Applications.Circular.Loops.Names f n a b it m) (held : A.held (Applications.Circular.fresh f.u f.o n) m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m) (tracked : L.held it m) (valid : j ≤ xs.length)
+  (remaining : List.drop j xs = ys) (ok : Applications.Circular.Loops.Sum w z ys last answer)
+  (room : m.blocks.size + (21 * ys.length + 10) ≤ 2 ^ 31)
+  (next :
+    ∀ (final : Memory) (h : Logic.Word),
+      (Logic.Indexed.Changes m final (21 * ys.length + 10) fun x => True) →
+        Logic.Indexed.heap γ final ∗
+            V.own (Applications.Circular.fresh f.u f.o n).site n γ xs ∗
+              I.own it.site γ (Applications.Circular.fresh f.u f.o n).site.loc xs.length ∗
+                Applications.Circular.Loops.registers γ a b last answer ∗ R ⊢
+          Logic.wp p (State.live k [] final) h Φ) :
+  Logic.Indexed.heap γ m ∗
+      V.own (Applications.Circular.fresh f.u f.o n).site n γ xs ∗
+        I.own it.site γ (Applications.Circular.fresh f.u f.o n).site.loc j ∗
+          Applications.Circular.Loops.registers γ a b w z ∗ R ⊢
+    Logic.wp p (State.live (Applications.Circular.Loops.checkNext f k) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.outside {f : Applications.Circular.Loops.Scan} {m : Memory} (i : Nat)
+  (lt : i < m.blocks.size) : ¬(Applications.Circular.Loops.cursor f m).owns i
+
+Theseus.Applications.Circular.Loops.closed {f : Applications.Circular.Loops.Scan} {m mid out final : Memory}
+  {cost : Nat} {W : Nat → Prop} (made : Applications.Circular.Loops.installed f m mid)
+  (step : Logic.Indexed.Changes mid out cost W) (gone : (Applications.Circular.Loops.cursor f m).Destroyed out final) :
+  Logic.Indexed.Changes m (Applications.Circular.Loops.restoreScope m final) (7 + cost) fun x => True
+
+Theseus.Applications.Circular.Loops.expire {f : Applications.Circular.Loops.Scan} {m mid out final : Memory}
+  {cost : Nat} {W : Nat → Prop} (made : Applications.Circular.Loops.installed f m mid)
+  (step : Logic.Indexed.Changes mid out cost W) (gone : (Applications.Circular.Loops.cursor f m).Destroyed out final) :
+  final.leave = Applications.Circular.Loops.restoreScope m final
+
+Theseus.Applications.Circular.Loops.exit {f : Applications.Circular.Loops.Scan} {p : Program} {V : Library.Ring.View}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {m mid out : Memory} {cost : Nat}
+  {W : Nat → Prop} {γ : Iris.GName} {k : Code} {hist : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion}
+  {parent : Addr} {j : Nat} {vs : Stack} (api : Library.Ring.Iterators p V I L) (rt : m.constantFloor = none)
+  (made : Applications.Circular.Loops.installed f m mid) (tracked : L.held (Applications.Circular.Loops.cursor f m) mid)
+  (step : Logic.Indexed.Changes mid out cost W)
+  (next :
+    ∀ (after : Memory),
+      (Logic.Indexed.Changes m after (7 + cost) fun x => True) →
+        Logic.Indexed.heap γ after ∗ R ⊢ Logic.wp p (State.live k vs after) hist Φ) :
+  Logic.Indexed.heap γ out ∗
+      (I.own (Applications.Circular.Loops.cursor f m).site γ parent j ∗
+          (Applications.Circular.Loops.cursor f m).storage γ) ∗
+        R ⊢
+    Logic.wp p (State.live (Instr.leave :: k) vs out) hist Φ
+
+Theseus.Applications.Circular.Loops.Sum.fold {xs : List Int} {w z last answer : Int}
+  (h : Applications.Circular.Loops.Sum w z xs last answer) :
+  List.foldl Applications.Circular.Loops.update (w, z) xs = (last, answer)
+
+Theseus.Applications.Circular.Loops.namesAfter {f : Applications.Circular.Loops.Scan} {m out : Memory} {n a b : Nat}
+  (sep : f.OK) (made : Applications.Circular.Loops.installed f m out)
+  (ring : m.lookup f.o = Except.ok (Value.loc (Applications.Circular.fresh f.u f.o n).site.loc))
+  (weight : m.lookup f.w = Except.ok (Value.loc { block := a }))
+  (result : m.lookup f.z = Except.ok (Value.loc { block := b })) :
+  Applications.Circular.Loops.Names f n a b (Applications.Circular.Loops.cursor f m) out
+
+Theseus.Applications.Circular.Loops.foldAll {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {m : Memory} {n a b : Nat} {k : Code}
+  {γ : Iris.GName} {hist : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion} {xs : List Int} {w z last answer : Int}
+  (api : Library.Ring.Iterators p V I L) (recover : Library.Ring.Recover V A)
+  (method : isMethod p Library.Ring.unequalName = true) (f : Applications.Circular.Loops.Scan) (sep : f.OK)
+  (phase : Logic.Object.Ordinary k) (held : A.held (Applications.Circular.fresh f.u f.o n) m)
+  (live : V.live (Applications.Circular.fresh f.u f.o n).site n m)
+  (ring : m.lookup f.o = Except.ok (Value.loc (Applications.Circular.fresh f.u f.o n).site.loc))
+  (weight : m.lookup f.w = Except.ok (Value.loc { block := a }))
+  (result : m.lookup f.z = Except.ok (Value.loc { block := b }))
+  (ok : Applications.Circular.Loops.Sum w z xs last answer)
+  (room : m.blocks.size + (7 + (21 * xs.length + 10)) ≤ 2 ^ 31)
+  (next :
+    ∀ (final : Memory) (h : Logic.Word),
+      (Logic.Indexed.Changes m final (7 + (21 * xs.length + 10)) fun x => True) →
+        Logic.Indexed.heap γ final ∗
+            V.own (Applications.Circular.fresh f.u f.o n).site n γ xs ∗
+              Applications.Circular.Loops.registers γ a b last answer ∗ R ⊢
+          Logic.wp p (State.live k [] final) h Φ) :
+  Logic.Indexed.heap γ m ∗
+      V.own (Applications.Circular.fresh f.u f.o n).site n γ xs ∗ Applications.Circular.Loops.registers γ a b w z ∗ R ⊢
+    Logic.wp p (State.live (Instr.exec (Applications.Circular.Loops.traversal f) :: k) [] m) hist Φ
+
+Theseus.Applications.Circular.Loops.Locals.after {u o wId zId : String} {m out : Memory} {n a b cost : Nat}
+  {W : Nat → Prop} (l : Applications.Circular.Loops.Locals u o wId zId n a b m)
+  (step : Logic.Indexed.Changes m out cost W) : Applications.Circular.Loops.Locals u o wId zId n a b out
+
+Theseus.Applications.Circular.Loops.Locals.ring {u o wId zId : String} {m : Memory} {n a b : Nat}
+  (l : Applications.Circular.Loops.Locals u o wId zId n a b m) :
+  m.lookup o = Except.ok (Value.loc (Applications.Circular.fresh u o n).site.loc)
+
+Theseus.Applications.Circular.Loops.Locals.weightName {u o wId zId : String} {m : Memory} {n a b : Nat}
+  (l : Applications.Circular.Loops.Locals u o wId zId n a b m) : m.lookup wId = Except.ok (Value.loc { block := a })
+
+Theseus.Applications.Circular.Loops.Locals.resultName {u o wId zId : String} {m : Memory} {n a b : Nat}
+  (l : Applications.Circular.Loops.Locals u o wId zId n a b m) : m.lookup zId = Except.ok (Value.loc { block := b })
+
+Theseus.Applications.Circular.Loops.declare {u o wId zId : String} {p : Program} {V : Library.Ring.View}
+  {A : Library.Ring.Attachment} {n : Nat} {xs : List Int} {w z answer : Int} {budget : Nat} {ss : List Stmt}
+  {wInit zInit : String} (nw : o ≠ wId) (nz : o ≠ zId) (apart : wId ≠ zId) (weight : Logic.Fits w)
+  (total : Logic.Fits z) (room : budget + 2 ≤ 2 ^ 31)
+  (next : Applications.Circular.Loops.WithPair p V A u o wId zId n xs w z (budget + 2) ss answer) :
+  Framework.Dialogue.Run p (Applications.Circular.focus V A u o n) xs none budget
+    (Logic.Indexed.Automatic.Site.localInt wId wInit w :: Logic.Indexed.Automatic.Site.localInt zId zInit z :: ss)
+    answer
+
+Theseus.Applications.Circular.Loops.registerReturn {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {n budget : Nat} {xs : List Int} {u o wId zId l : String} {w z answer : Int} (api : Library.Ring.Spec p V A)
+  (recover : Library.Ring.Recover V A) (correct : z = answer) :
+  Applications.Circular.Loops.WithPair p V A u o wId zId n xs w z budget [Applications.Circular.localReturn l zId]
+    answer
+
+Theseus.Applications.Circular.Loops.visit {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {I : Library.Ring.IteratorView} {L : Library.Ring.IteratorLifetime I} {n budget : Nat} {xs : List Int}
+  {u o wId zId : String} {w z answer : Int} {ss : List Stmt}
+  {it beginPos left testOp right stepOp stepArg dest factor star elem inc incArg : String}
+  (api : Library.Ring.Iterators p V I L) (recover : Library.Ring.Recover V A)
+  (method : isMethod p Library.Ring.unequalName = true) (distinct : o ≠ it) (away : wId ≠ it) (freshId : zId ≠ it)
+  (ok :
+    Applications.Circular.Loops.Sum w z xs (List.foldl Applications.Circular.Loops.update (w, z) xs).fst
+      (List.foldl Applications.Circular.Loops.update (w, z) xs).snd)
+  (room : budget + (7 + (21 * xs.length + 10)) ≤ 2 ^ 31)
+  (next :
+    Applications.Circular.Loops.WithPair p V A u o wId zId n xs
+      (List.foldl Applications.Circular.Loops.update (w, z) xs).fst
+      (List.foldl Applications.Circular.Loops.update (w, z) xs).snd (budget + (7 + (21 * xs.length + 10))) ss answer) :
+  Applications.Circular.Loops.WithPair p V A u o wId zId n xs w z budget
+    (Applications.Circular.Loops.traversal
+        { u := u, o := o, w := wId, z := zId, it := it, beginPos := beginPos, left := left, testOp := testOp,
+          right := right, stepOp := stepOp, stepArg := stepArg, dest := dest, factor := factor, star := star,
+          elem := elem, inc := inc, incArg := incArg } ::
+      ss)
+    answer
+
+Theseus.Applications.Circular.noMethod {p : Program} {i : Info} {name pos id : String} {r : Bool} (t : Scalar.Term) :
+  ¬Scalar.Form p (Expr.call i name [Library.Ring.Client.self pos id r]) t
+
+Theseus.Applications.Circular.noEnd {p : Program} {pos id : String} {side : Library.Ring.End} (t : Scalar.Term) :
+  ¬Scalar.Form p (Applications.Circular.endValue pos id side) t
+
+Theseus.Applications.Circular.inspect {p : Program} {V : Library.Ring.View} {A : Library.Ring.Attachment}
+  {xs : List Int} {n : Nat} {u o pos : String} (side : Library.Ring.End) (spec : Library.Ring.BorrowEnd p V side)
+  (someValue : xs[Library.Ring.End.index xs.length side]?.isSome = true) :
+  Framework.Dialogue.Read p (Applications.Circular.focus V A u o n) xs (Applications.Circular.endValue pos o side)
+    (Value.num (xs[Library.Ring.End.index xs.length side]?.getD 0)) xs side.cost
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

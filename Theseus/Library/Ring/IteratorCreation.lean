@@ -1,5 +1,5 @@
 import Theseus.Library.Ring.IteratorLifetime
-import Theseus.Library.Ring.ClientRules
+import Theseus.Library.Ring.Dispatch
 
 /-! Calls returning iterators expose their declaration and cleanup sites.
 In the condition of the weighted loop the end temporary binds to a

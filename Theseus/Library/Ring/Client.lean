@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.Provision
 import Theseus.Library.Ring.ClientRules
 import Theseus.Library.Ring.WindowProof
 import Theseus.Library.Ring.WeightedProof
@@ -5,13 +6,6 @@ import Theseus.Library.Ring.WeightedProof
 /-! Open uses of the paired operations. The same interface handles
 non-full, capacity-one and longer full windows. -/
 namespace Theseus.Library.Ring.Client
-
-/-- Both hand clients consume the same interface. Recover allows the
-caller to end unrelated lifetimes while retaining the borrow. -/
-structure Provided (p : Program) (V : View) (A : Attachment) (I : IteratorView)
-    (L : IteratorLifetime I) : Prop where
-  operations : API p V A I L
-  recover : Recover V A
 
 theorem callerWindow {p : Program} {V : View} {A : Attachment} {I : IteratorView}
     {L : IteratorLifetime I} {file : String} (entry : Entry p file 3 (Window.tail file))

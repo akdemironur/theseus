@@ -1,4 +1,4 @@
-import Theseus.Library.Ring.Caller
+import Theseus.Library.Ring.RecoveryContract
 import Theseus.Library.Ring.Attachment
 
 /-! Reestablish pure liveness after unrelated temporary destruction.

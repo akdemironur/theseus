@@ -186,6 +186,9 @@ python3 tests/mini_import.py
 python3 tests/search_import.py
 python3 tests/ref_array_import.py
 python3 tests/ring_import.py
+lake build Theseus.Applications.CircularResults Theseus.Applications.CircularOriginalLink
+lake env lean tests/framework/CircularOpen.lean
+python3 -B fuzz/circular_clients.py --fixture
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean

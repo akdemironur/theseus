@@ -125,6 +125,8 @@ clients.extend(Path("Theseus/Applications") / name for name in (
     "OwnerClientA.lean", "OwnerClientB.lean", "OwnerClientC.lean", "OwnerClientLink.lean",
     "OwnerClientCompat.lean", "OwnerRegistration.lean",
     "Remit.lean", "Credit.lean", "RemitLink.lean", "RemitExact.lean",
+    "CircularOriginalWindow.lean", "CircularOriginalWeighted.lean", "CircularOriginalLink.lean",
+    "CircularWindow.lean", "CircularWeighted.lean", "CircularLink.lean", "CircularResults.lean",
     "ChainLifetime.lean",
     "QueuePublic.lean", "QueueCallerA.lean", "QueueCallerB.lean", "QueueCallerLink.lean",
     "ChainPublic.lean",

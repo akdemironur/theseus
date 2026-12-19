@@ -1,4 +1,4 @@
-import Theseus.Library.Ring.Client
+import Theseus.Library.Ring.Provision
 import Theseus.Library.Ring.EndRule
 import Theseus.Library.Ring.Recovery
 

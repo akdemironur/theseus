@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.Client
 import Theseus.Library.Ring.Implementation
 import Theseus.Library.Ring.Links
 import Theseus.Library.Ring.WindowSite

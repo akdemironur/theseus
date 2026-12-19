@@ -764,3 +764,25 @@ The deterministic examples cover assignments, an arbitrary-length loop,
 a branch, cleanup during an exception and a repaired invariant. Use
 `python3 -B tests/framework_conditions.py` to compare the obligations
 before and after the common solver and check the negative controls.
+
+### Pinned external circular buffer
+
+[The span guide](../fuzz/Circular.md) explains how to supply the
+operation and recovery contracts. The caller sees no implementation.
+`CircularWindow` and `CircularWeighted` use only the initial state of
+each native unit. For comparison, `CircularOriginalWindow` and
+`CircularOriginalWeighted` keep the launch entry schemas, including
+their arbitrary filename and paired public provider. The launch
+`Client.Provided` declaration now lives in `Ring.Provision`. Both
+pairs of open proofs use `cpp_client` and are linked independently
+to the same previously verified header. Only the comparison pair
+needs the old entry schemas. The type checks are in
+[CircularOpen](../tests/framework/CircularOpen.lean).
+
+Count the `Circular*` rules, operator and iterator dispatch and the
+retained entry support as application work. The initial window script
+left six shape and endpoint obligations. The loop rules for the weighted
+case use the prefix and accumulator laws described in the guide. Report
+those supplied laws separately from the final closed invocation.
+The linked answers are 20 and 50. The independent refill fixture returns
+14 and contradicts the alternative full-buffer result 13.
