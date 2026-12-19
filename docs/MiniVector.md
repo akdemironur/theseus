@@ -63,6 +63,27 @@ reachability of that result along one execution. The allocation check
 compares the identities of tables and elements before state erasure.
 It requires the final live inventory to be empty.
 
+[history.cpp](../examples/library/history.cpp) shares the first
+client's declaration and push rules. It saves the address of the first
+element, then uses only the vector as growth can invalidate that address.
+It catches an over-limit request, grows by moving, clears and grows again.
+The final capacity is 19. [History.verify](../Theseus/Library/Mini/HistoryClient.lean)
+covers arbitrary scripts of representable nonnegative literal reservations,
+clears, size reads and capacity reads after the two pushes. It assumes both
+charge counters are disabled throughout, so modeled charge failures are
+excluded for this client. The limit check remains active.
+
+[Trace.capacity](../Theseus/Library/Mini/HighWater.lean) shows that
+the final capacity is the largest in-limit request or the initial
+capacity of two, whichever is larger. For a script of length `n` the
+budget of `95 + slots 2 n + 2*n` bounds all machine storage, including
+teardown. `History.complete` requires reclamation of all live storage
+before the final jump. [History.clientNormal](../Theseus/Library/Mini/HistoryClientLink.lean)
+gives safety and the result for every reachable finite prefix of the
+imported client. An [independent witness](../Theseus/Library/Mini/HistoryWitness.lean)
+supplies reachability. [History.reject_previous](../Theseus/Library/Mini/HistoryResults.lean)
+uses that witness to reject the postcondition that retains capacity 12.
+
 ```sh
 lake build theseus Theseus.Library.Mini.Links Theseus.Library.Mini.Witness
 python3 tests/mini_import.py
@@ -369,8 +390,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.Mini.HistoryExchange Theseus.Library.CatchBlock
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory MiniExchangeUse MiniExchange CatchBlock; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.Mini.HistoryExchange Theseus.Library.Mini.HistoryResults Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory MiniExchangeUse MiniExchange MiniHighWater CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```

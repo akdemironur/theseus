@@ -52,3 +52,26 @@ moved = build(6, 3)
 destroy(grown)
 destroy(moved)
 assert list(events) == ["allocation boundary 0"], run
+
+# The independent history client also grows after clearing both elements.
+source = INPUT / "history.cpp"
+subprocess.run([CLI, "import", source, OUTPUT / "HistoryProgram.lean",
+                "--name", NS + ".historyProgram", "--link", HEADER], check=True)
+run = subprocess.run([CLI, "--allocations", "--link", HEADER, source], text=True,
+                     capture_output=True, check=True)
+assert run.stdout == "ok 19\n", run
+events = iter(run.stderr.splitlines())
+acquired = set()
+first = build(1, 1)
+old = build(2, 2)
+destroy(first)
+grown = build(7, 2)
+destroy(old)
+# The rejected move to 1048577 must leave the grown table untouched.
+moved = build(12, 2)
+destroy(grown)
+destroy(moved[1:])
+empty = build(19, 0)
+destroy(moved[:1])
+destroy(empty)
+assert list(events) == ["allocation boundary 0"], run
