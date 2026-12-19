@@ -84,7 +84,7 @@ theorem construct (link : Header.Linked library p) (nz : f.bs.size ≠ 0)
   refine ⟨after f,?_,facts⟩
   intro k vs
   refine (RecordLocal.beginCtor (f.reserve_record planCls space)).trans ?_
-  refine (RecordLocal.noArgs (by simp [ctorCode,planCtorName])).trans ?_
+  refine (RecordLocal.noArgs (by simp [ctorCode])).trans ?_
   refine (launch link nz rt space type).trans ((body nz rt _ _).trans ?_)
   refine To.step (u := .live (.leave :: .barrier :: .drop :: next f i k)
     (.unit :: vs) (frame f 3)) rfl rfl ?_
