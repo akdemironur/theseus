@@ -1,4 +1,5 @@
 import Theseus.Frontend
+import Theseus.Frontend.Specializations
 
 /-! Opt-in header-only translation units. Clang elaborates the header
 independently and in the actual caller. Never splice the two inputs. -/
@@ -111,6 +112,8 @@ private def expand (s : Source) (path : String) : Nat → String → Json → Ch
     | "UsingDecl" | "UsingShadowDecl" | "NamespaceAliasDecl" =>
       checkAttributes s j
       return []
+    | "ClassTemplateDecl" => Specializations.classes s scope j
+    | "ClassTemplatePartialSpecializationDecl" => return []
     | "CXXRecordDecl" =>
       if (str j "name").isEmpty then s.reject j "anonymous class in linked header"
       return [j.setObjVal! "name" (.str (scope ++ str j "name"))]

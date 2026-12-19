@@ -144,3 +144,35 @@ Named namespace support moves both ring probes above to the
 The [namespace regression](../tests/header_import.py) uses two classes
 named `Cell` and two functions named `add`. The imported program and GCC
 15.2 and Clang 22.1 at both optimization levels returned 42.
+
+## Class and member template selection
+
+The [concrete class reader](../Theseus/Frontend/Specializations.lean)
+visits complete Clang specializations. It retains substituted type and
+integral arguments in the qualified class key, including signedness
+in the type parameter. It uses the compiler's selected method and
+constructor IDs, mangled names, full types, field order, and bodies.
+A dependent pattern, an unused method without a body or a declaration
+stub supplies no executable definition. Parameter packs, virtual
+functions in class templates and friend functions are excluded.
+
+The [example header](../tests/header/fixed.hpp) uses class templates
+with an unsigned capacity and a member function template. A header
+function instantiates the three required class types and their selected
+operations independently of the [caller](../tests/header/fixed.cpp).
+The caller instantiates them again, using indices within each initialized
+array. The [regression](../tests/header_import.py) checks the complete
+link in Lean, including the member-template lookup, and rejects a new
+capacity or a new member-template argument selected only by the caller.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/fixed.hpp tests/header/fixed.cpp
+python3 tests/header_import.py
+```
+
+The complete model result is 42. All four GCC 15.2 and Clang 22.1
+observations at C++20 `-O0` and `-O2` agreed. This is an import and
+execution test. It does not prove behavior for arbitrary element types.
+Without a separate source to select instantiations, both ring clients
+now fail the declaration compatibility check. Their instantiated
+specializations are missing from the standalone header.

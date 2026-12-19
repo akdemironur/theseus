@@ -180,4 +180,30 @@ int main() {
     check(library, "anonymous namespace")
     header.write_text(original + "struct Cell;\n")
     check(library, "incomplete record")
+
+    # One compiler-selected implementation per concrete instantiation.
+    header.write_bytes(Path("tests/header/fixed.hpp").read_bytes())
+    fixed = Path("tests/header/fixed.cpp").read_text().replace('"fixed.hpp"', '<math/policy.hpp>')
+    source.write_text(fixed)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+    run("--all", "--link", header, "--include", include, source, stdout="complete\nok 42")
+    code = "import Theseus.Header\n" + "\n".join(
+        cmd[2].read_text().removeprefix("import Theseus.Syntax\n") for cmd in [library, client])
+    proof = """
+open Theseus
+theorem linked : Header.Linked Demo.lib Demo.client := by
+  constructor <;> first | rfl | decide
+example : Demo.lib.records.map Record.name =
+    ["tables::Fixed<int, 2>", "tables::Fixed<int, 3>", "tables::Fixed<bool, 2>"] := rfl
+example : Demo.client.funcs.find? (·.name == "_ZNK6tables5FixedIiLj3EE2atIiEEiT_") =
+    some Demo.lib.funcs[3]! := linked.function rfl
+"""
+    subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True,
+                   env=env, input=code + proof)
+    source.write_text(fixed.replace("int, 3", "int, 4"))
+    check(client, "Incompatible header declarations")
+    source.write_text(fixed.replace("b.at(1)", "b.at(1u)"))
+    check(client, "Incompatible header declarations")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")
