@@ -5,7 +5,7 @@ with arbitrary admissible values, call counts and interior aliases. -/
 namespace Theseus.Library.RefArray.Caller
 
 theorem verify {α : Type} {p : Program} {d : Template} {g : File} {E : Element α}
-    {V : View α} {mid : List Bool} {choice : Bool} {pre : List Stmt} {a b : Int}
+    {V : View α} {mid : List Bool} {choice : Bool} {pre} {a b : Int}
     (entry : Entry p d g E mid pre) (req : Request d g mid choice)
     (prep : Prepared p d g E pre a b) (spec : Spec p d V E) (setup : Setup p d V E) :
     Logic.VerifiedMain p (· = pick a b choice) (fun _ => False) :=

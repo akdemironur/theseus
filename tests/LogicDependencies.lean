@@ -1,3 +1,10 @@
+import Theseus.Library.Mini.GrowRules
+import Theseus.Library.Mini.TrackedMoveRules
+import Theseus.Library.Mini.RelocateSyntax
+import Theseus.Library.RefArray.Results
+import Theseus.Library.Ring.LinkedAPI
+import Theseus.Library.Ring.History
+import Theseus.Library.Ring.WindowVerified
 import Theseus.Library.Mini.GrowAttempt
 import Theseus.Library.Mini.LocalDestroy
 import Theseus.Library.PointerArray
@@ -223,7 +230,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
+  let separate := [`Theseus.Library.RefArray.Results,`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
@@ -335,7 +342,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
   importBarrier [`Theseus.Library.Ring.IteratorContract]
     [`Theseus.Library.Ring.Iterator,`Theseus.Library.Ring.IteratorRules,`Theseus.Library.Ring.Library]
-  importBarrier [`Theseus.Library.RefArray.Model]
+  importBarrier [`Theseus.Library.Mini.GrowAPI,`Theseus.Library.Mini.TrackedMoveAPI]
+    [`Theseus.Library.Mini.GrowRules,`Theseus.Library.Mini.GrowRun,`Theseus.Library.Mini.TrackedMoveRules,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
+  importBarrier [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.History]
+    [`Theseus.Library.Ring.EndRule,`Theseus.Library.Ring.Concrete,`Theseus.Library.Ring.CallerSites,
+     `Theseus.Library.Ring.Borrow,`Theseus.Library.Ring.Destruction,`Theseus.Library.Ring.Implementation,
+     `Theseus.Library.Ring.Library,`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
+  importBarrier [`Theseus.Library.RefArray.Client,`Theseus.Library.RefArray.Model]
     [`Theseus.Library.RefArray.Library,`Theseus.Library.RefArray.Syntax,`Theseus.Library.RefArray.Translation,
      `Theseus.Library.RefArray.Methods,`Theseus.Library.RefArray.Elements,`Theseus.Library.RefArray.Numbers,
      `Theseus.Library.RefArray.Objects,`Theseus.Library.RefArray.Witness]
@@ -833,6 +847,46 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library,
      ``Library.RefArray.concrete,``Library.RefArray.algorithm,``Library.RefArray.implementation])
     [``Library.RefArray.Trace.invoke,``Library.RefArray.Spec,``Indexed.Rule] isolated
+  audit "Tracked moves" [``Library.Mini.Tracked.Transfer.assignment,``Library.Mini.Tracked.Transfer.constructor]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Tracked.Transfer.assign,``Library.Mini.Tracked.Transfer.self,
+     ``Library.Mini.Tracked.Transfer.branch,``Library.Mini.Tracked.Build.new_move,
+     ``Library.Mini.Tracked.reset,``Step,``Header.Linked] isolated
+  audit "Copy growth contract" [``Library.Mini.Grow.implementation]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Grow.run,``Library.Mini.Grow.fill,``Library.Mini.Grow.last_failed,
+     ``Library.Mini.Grow.last_success,``Library.Mini.Grow.no_table,``Library.Mini.Transfer.Commit.finish,
+     ``Library.Mini.Grow.Completed.update,``Library.Mini.Grow.RolledBack.update,
+     ``Library.Mini.Copy.loop,``Step,``Header.Linked] isolated
+  audit "Generic array caller" [``Library.RefArray.Caller.verify]
+    (bounded ++ executions ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library,
+     ``Library.RefArray.concrete,``Library.RefArray.algorithm,``Library.RefArray.implementation])
+    [``Library.RefArray.Caller.execute,``Library.RefArray.Caller.close,``Library.RefArray.Caller.Pair.run,
+     ``Library.RefArray.Caller.exchange_many,``Library.RefArray.Spec,``VerifiedMain,``Step] isolated
+  audit "Scalar and tracked array links" [``Library.RefArray.verifiedNumbers,``Library.RefArray.verifiedObjects]
+    (bounded ++ executions ++ [``adequacy])
+    [``Library.RefArray.Caller.verify,``Library.RefArray.implementation,``Library.RefArray.numberEntry,
+     ``Library.RefArray.objectEntry,``Library.RefArray.linkNumbers,``Library.RefArray.linkObjects,
+     ``Library.RefArray.Caller.Objects.Context.finish,``Library.RefArray.Caller.Numbers.exit] isolated
+  audit "Generic array safety" [``Library.RefArray.safeNumbers,``Library.RefArray.safeObjects] bounded
+    [``Library.RefArray.verifiedNumbers,``Library.RefArray.verifiedObjects,``adequacy,``Step] isolated
+  audit "Exact array results" [``Library.RefArray.exactNumbers,``Library.RefArray.exactObjects] [``explore]
+    [``Library.RefArray.verifiedNumbers,``Library.RefArray.verifiedObjects,``Library.RefArray.witnessNumbers,
+     ``Library.RefArray.witnessObjects,``adequacy,``initial_sound]
+  audit "Ring endpoints" [``Library.Ring.api] (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.end_spec,``Library.Ring.End.invoke,``Library.Ring.End.cleanup,
+     ``Library.Ring.IteratorResult.leave,``Library.Ring.iteratorOps,``Step,``Header.Linked] isolated
+  audit "Window and generated history" [``Library.Ring.Client.callerWindow,``Library.Ring.Client.verifyHistory]
+    (bounded ++ executions ++ [``Library.Ring.window,``Library.Ring.weighted,``Library.Ring.library,
+     ``Library.Ring.concrete,``Library.Ring.implementation,``Library.Ring.api])
+    [``Library.Ring.Client.verifyWindow,``Library.Ring.Client.Window.save,``Library.Ring.Client.Window.checkEnds,
+     ``Library.Ring.Client.pushMany,``Library.Ring.Client.finalPop,``Library.Ring.Client.sweep,
+     ``Library.Ring.API,``VerifiedMain,``Step] isolated
+  audit "Linked window" [``Library.Ring.verifiedWindow] (bounded ++ executions ++ [``adequacy])
+    [``Library.Ring.Client.callerWindow,``Library.Ring.implementation,``Library.Ring.linkWindow,
+     ``Library.Ring.Client.entryWindowBody,``Library.Ring.api] isolated
+  audit "Window prefixes" [``Library.Ring.safeWindow,``Library.Ring.onlyWindow] bounded
+    [``Library.Ring.verifiedWindow,``adequacy,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

@@ -14,18 +14,20 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 3,028 audited results and seventeen proof scripts. The allowlist is unchanged. |
+| Lean | 3,237 audited results and eighteen proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
-| Exploration | 222 CLI checks, 1,412 differential exact sets, 29 coalesced exact sets and 160 incomplete node searches. |
-| Serial differential | 2,900 generated draws across 69 properties plus 166 fixed cases. The 3,066 defined cases yielded 12,264 native executions. |
+| Exploration | 222 CLI checks, 1,412 differential exact sets, 49 coalesced exact sets and 160 incomplete node searches. |
+| Serial differential | 2,916 generated draws across 70 properties plus 170 fixed cases. The 3,086 defined cases yielded 12,344 native executions. |
 | Model diagnostics | 204 UB and 13 termination checks. |
-| Rust suite | 166 passing tests and 89 ignored in the final invocation. |
-| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,886,737 transitions. |
+| Rust suite | 168 passing tests and 90 ignored in the final invocation. |
+| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,909,654 transitions. |
 
-The differential rows and trace table were reproduced at `ca710ab` with
-a pinned CLI and a fresh regression directory. The [reference-array
+The differential rows and trace table were reproduced at `4816d02` with
+a pinned CLI and a fresh regression directory. The [tracked moves
+property](fuzz/tests/differential/tracked.rs) added 16 generated and
+four fixed cases, all with complete coalesced comparisons. The [reference-array
 property](fuzz/tests/differential/ref_array.rs) accounts for 16 complete
 coalesced comparisons. The [cursor traces](fuzz/tests/differential/search.rs)
 added 29 complete DFS comparisons. The [MiniVector
@@ -185,8 +187,8 @@ again | 2611
 aggregate | 1402
 alloc | 82
 allocateArray | 339
-applyBinary | 79884
-applyUnary | 92943
+applyBinary | 80963
+applyUnary | 94522
 arrayAt | 46
 arrayCopy | 125
 arrayDecl | 615
@@ -198,22 +200,22 @@ arrayItem | 740
 arrayMissing | 0
 attachElement | 4801
 attempt | 779
-barrier | 15871
+barrier | 16152
 baseCast | 1062
 baseInit | 624
-beginCtor | 9935
-binary | 88492
+beginCtor | 10035
+binary | 89934
 bind | 950
-bindOuter | 819
-block | 45171
-branch | 31800
+bindOuter | 879
+block | 45504
+branch | 32305
 brk | 31
 buildRow | 637
-call | 16152
+call | 16213
 callOrder | 0
-cast | 186804
+cast | 188886
 catchException | 726
-choose | 44879
+choose | 45747
 cleanup | 1305
 commitClass | 381
 commitPlacement | 143
@@ -221,9 +223,9 @@ commitReference | 149
 commitUnion | 158
 cond | 702
 constDecl | 80
-construct | 8573
+construct | 8673
 cont | 22
-convert | 186898
+convert | 188980
 convertBase | 1062
 copyBegin | 125
 copyClass | 1757
@@ -233,75 +235,75 @@ copyRowsDone | 28
 copyScalar | 874
 copyScalarDone | 57
 ctorOrder | 0
-decl | 10798
+decl | 10898
 defaultArray | 112
 defaultField | 369
 defaultRows | 38
 defaults | 190
-deleteObj | 1167
-destroy | 32047
-destroyMembers | 32543
-discard | 26643
-drop | 40491
+deleteObj | 1227
+destroy | 32447
+destroyMembers | 32943
+discard | 26914
+drop | 40922
 endCatch | 651
 endClass | 110
 endInt | 90
-endObject | 32532
+endObject | 32932
 endReceiver | 190
-evalField | 23060
-expire | 81698
+evalField | 23300
+expire | 82332
 extended | 224
-fall | 17574
-field | 68421
+fall | 17734
+field | 69570
 fieldDefault | 168
-fieldInit | 19868
+fieldInit | 20108
 fillTail | 1311
-finish | 3066
+finish | 3086
 finishClass | 77
 fpLit | 149
-free | 1167
+free | 1227
 handler | 33
-heapObject | 482
-initField | 22117
+heapObject | 542
+initField | 22357
 initList | 13
-initLocal | 9672
+initLocal | 9772
 initModule | 24
 initRow | 400
 initUnit | 48
 interleave | 0
-invoke | 16012
+invoke | 16073
 isConstant | 58
-jump | 32673
-leave | 81722
+jump | 32835
+leave | 82356
 listRows | 87
-lit | 78577
+lit | 79432
 loop | 1226
 markExtension | 224
-member | 68430
+member | 69579
 missPublication | 0
 nestedOrder | 0
 newArray | 339
-newObj | 601
+newObj | 661
 onePastEq | 0
 pack | 13
 place | 186
 placeClass | 476
 placeDefault | 40
-promote | 1285
+promote | 1345
 publish | 11
 publishArray | 174
-push | 1777
+push | 1837
 raise | 686
 rangeBegin | 11
 rangeDone | 10
 rangeItem | 30
 recordArray | 27
 recordMember | 323
-register | 10786
+register | 10886
 replayCalls | 145
 restoreConstant | 80
 resumeScalar | 0
-ret | 15401
+ret | 15482
 retVoid | 86
 rethrow | 69
 retireClass | 195
@@ -312,19 +314,19 @@ saveCall | 0
 scalarMember | 525
 scalarNext | 0
 scalarOrder | 0
-seq | 40711
-skip | 26948
+seq | 41032
+skip | 27361
 specialization | 250
 startArray | 159
 storeItem | 6985
 terminate | 5
 throwValue | 678
-unary | 92957
+unary | 94536
 uninit | 213
 unionAssign | 82
 unionDecl | 97
 unionRead | 139
 unwindCleanup | 3342
 valueConstruct | 353
-var | 139395
+var | 141240
 virtualCall | 135

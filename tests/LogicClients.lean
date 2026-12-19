@@ -1,3 +1,7 @@
+import Theseus.Library.RefArray.Client
+import Theseus.Library.Ring.History
+import Theseus.Library.Mini.GrowAPI
+import Theseus.Library.Mini.TrackedMoveAPI
 import Theseus.Library.RefArray.Trace
 import Theseus.Library.Ring.IteratorCreation
 import Theseus.Library.Mini.GrowModel
@@ -41,7 +45,11 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.LocalPlan.construct, `Theseus.Library.Mini.LocalTracked.construct,
+  for name in [`Theseus.Library.Mini.Grow.implementation, `Theseus.Library.Mini.Tracked.Transfer.assignment,
+               `Theseus.Library.Mini.Tracked.Transfer.constructor, `Theseus.Library.Ring.api,
+               `Theseus.Library.Ring.window, `Theseus.Library.Ring.implementation,
+               `Theseus.Library.RefArray.verifiedNumbers, `Theseus.Library.RefArray.verifiedObjects,
+               `Theseus.Library.Mini.LocalPlan.construct, `Theseus.Library.Mini.LocalTracked.construct,
                `Theseus.Library.Mini.Grow.attempt, `Theseus.Library.Ring.IteratorResult.endpoint,
                `Theseus.Library.Ring.IteratorResult.iterators, `Theseus.Library.RefArray.generic,
                `Theseus.Library.RefArray.implementation, `Theseus.Library.RefArray.algorithm,
@@ -160,3 +168,10 @@ example : True := by
 #check Library.RefArray.Trace.run
 #check Library.Ring.Iterators
 #check Library.Mini.Grow.Completed.invalidates
+
+#check Library.RefArray.Caller.verify
+#check Library.Ring.Client.verifyHistory
+#check Library.Ring.Client.callerWindow
+#check Library.Mini.Grow.Spec
+#check Library.Mini.Tracked.Transfer.Assignment
+#check Library.Mini.Tracked.Transfer.Constructor
