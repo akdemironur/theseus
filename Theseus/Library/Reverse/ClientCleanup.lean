@@ -97,6 +97,27 @@ def issued (γ : GName) : Objects → Assertion
   | (j,xs) :: rest => iprop(owner γ j .auto .int xs.length ∗
     slice γ ⟨j,0⟩ 0 xs ∗ issued γ rest)
 
+/-- Retire one automatic region. The caller supplies the rule for its
+typed contents and the cleanup of any earlier declarations. -/
+private theorem cleanup_cons {xs F : Assertion} {t : Ty}
+    (h : Footprint m (j::ids))
+    (retire : ∀ c, Allocation m j c .auto t n →
+      ∀ out : Memory, out.blocks[j]? = some none →
+      (∀ k : Nat, k ≠ j → out.blocks[k]? = m.blocks[k]?) → out.constantFloor = none →
+      iprop(heap γ m ∗ owner γ j .auto t n ∗ xs ⊢ |==> heap γ out))
+    (rest : ∀ out, Footprint out ids →
+      iprop(heap γ out ∗ F ⊢ |==> (heap γ out.leave ∗ ⌜Empty out.leave ∧ out.leave.scopes = [{}]⌝))) :
+    heap γ m ∗ owner γ j .auto t n ∗ xs ∗ F ⊢
+      |==> (heap γ m.leave ∗ ⌜Empty m.leave ∧ m.leave.scopes = [{}]⌝) := by
+  obtain ⟨names, eq⟩ := h.scopes
+  iintro ⟨W,O,S,F⟩
+  ihave %own := owner_agreement $$ [$W $O]
+  obtain ⟨b,hb⟩ := own
+  rw [h.step hb.present eq]
+  have retire := retire b hb (pop m j ids names) (popped hb.present) other rfl
+  imod retire $$ [$W $O $S] with W
+  iapply rest _ (h.pop hb.present) $$ [$W $F]
+
 theorem cleanup {objects : Objects} (h : Footprint m (objects.map Prod.fst)) :
     heap γ m ∗ issued γ objects ⊢ |==> (heap γ m.leave ∗ ⌜Empty m.leave ∧ m.leave.scopes = [{}]⌝) := by
   induction objects generalizing m with
@@ -116,29 +137,36 @@ theorem cleanup {objects : Objects} (h : Footprint m (objects.map Prod.fst)) :
     exact ⟨clean,by simp [Memory.leave,eq]⟩
   | cons o rest ih =>
     obtain ⟨j,xs⟩ := o
-    obtain ⟨names, eq⟩ := h.scopes
-    simp only [List.map_cons] at h eq
-    simp only [issued]
-    iintro ⟨W,O,S,F⟩
-    ihave %own := owner_agreement $$ [$W $O]
-    obtain ⟨b,hb⟩ := own
-    rw [h.step hb.present eq]
-    have retire := retire_array (γ := γ) (xs := xs) (g := 0)
-      (out := pop m j (rest.map Prod.fst) names) hb (popped hb.present) other rfl
-    imod retire $$ [$W $O $S] with W
-    iapply ih (h.pop hb.present) $$ [$W $F]
+    exact cleanup_cons h (fun _ a _ => retire_array a) (fun _ => ih)
 
-theorem finish {p : Program} {answer : Int} {e : Expr} {objects : Objects}
-    (h : Footprint m (objects.map Prod.fst)) (val : Eval p e m (.num answer) m) :
-    heap γ m ∗ issued γ objects ⊢
-      wp p (.live (code [.ret (some e)]) [] m) [] (result answer) := by
+abbrev Locals := List (Nat × Ty × List Value)
+
+def regions (γ : GName) : Locals → Assertion
+  | [] => iprop(emp)
+  | (j,t,vs) :: rest => iprop(owner γ j .auto t vs.length ∗
+    region γ ⟨j,0⟩ 0 t vs ∗ regions γ rest)
+
+/-- Cleanup for mixed scalar types, including a pointer whose pointee
+has already been deleted. The pointer value is never dereferenced. -/
+theorem cleanup_regions {objects : Locals} (h : Footprint m (objects.map Prod.fst)) :
+    heap γ m ∗ regions γ objects ⊢ |==> (heap γ m.leave ∗ ⌜Empty m.leave ∧ m.leave.scopes = [{}]⌝) := by
+  induction objects generalizing m with
+  | nil => exact cleanup (objects := []) h
+  | cons o rest ih =>
+    obtain ⟨j,t,vs⟩ := o
+    exact cleanup_cons h (fun _ a _ => retire_region a) (fun _ => ih)
+
+private theorem finish_with {p : Program} {answer : Int} {e : Expr} {P : Assertion}
+    (h : Footprint m ids) (val : Eval p e m (.num answer) m)
+    (clean : heap γ m ∗ P ⊢ |==> (heap γ m.leave ∗ ⌜Empty m.leave ∧ m.leave.scopes = [{}]⌝)) :
+    heap γ m ∗ P ⊢ wp p (.live (code [.ret (some e)]) [] m) [] (result answer) := by
   obtain ⟨names,eq⟩ := h.scopes
   have noActions : m.actions = [] := by simp [Memory.actions,eq,Memory.interleaveExits]
   apply To.wp (Arguments.ret val)
   apply To.wp (Arguments.jumpScope noActions)
   refine BIBase.Entails.trans ?_ wp_update
   iintro H
-  imod cleanup h $$ H with ⟨W,%clean⟩
+  imod clean $$ H with ⟨W,%clean⟩
   imodintro
   have noOuter : m.leave.actions = [] := by
     simp [Memory.actions,clean.2,Memory.interleaveExits]
@@ -147,5 +175,17 @@ theorem finish {p : Program} {answer : Int} {e : Expr} {objects : Objects}
   unfold result results
   ipureintro
   rfl
+
+theorem finish {p : Program} {answer : Int} {e : Expr} {objects : Objects}
+    (h : Footprint m (objects.map Prod.fst)) (val : Eval p e m (.num answer) m) :
+    heap γ m ∗ issued γ objects ⊢
+      wp p (.live (code [.ret (some e)]) [] m) [] (result answer) :=
+  finish_with h val (cleanup h)
+
+theorem finish_regions {p : Program} {answer : Int} {e : Expr} {objects : Locals}
+    (h : Footprint m (objects.map Prod.fst)) (val : Eval p e m (.num answer) m) :
+    heap γ m ∗ regions γ objects ⊢
+      wp p (.live (code [.ret (some e)]) [] m) [] (result answer) :=
+  finish_with h val (cleanup_regions h)
 
 end Theseus.Library.Reverse.Client
