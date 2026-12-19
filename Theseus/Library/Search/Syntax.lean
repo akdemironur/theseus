@@ -1,4 +1,4 @@
-import Theseus.Library.Search.Public
+import Theseus.Library.Search.RangeLayout
 
 /-! A single pair of algorithm bodies and four iterator operators,
 parameterized by the template arguments and local declaration names.
@@ -36,10 +36,6 @@ def var (pos id : String) (t : Ty) := Expr.var (info pos t .lvalue) id
 def load (pos : String) (t : Ty) (e : Expr) := Expr.cast (info pos t) "LValueToRValue" e
 def field (pos : String) (t : Ty) (e : Expr) (id : String) :=
   Expr.member (info pos t .lvalue) e id
-
-def rangeRecord : Record :=
-  {name := d.rangeName,fields := [⟨d.firstField,.uint,false⟩,
-    ⟨d.lastField,.uint,false⟩,⟨d.keyField,d.elem,false⟩]}
 
 def cursorRecord : Record :=
   {name := d.cls,fields := [⟨d.posField,d.ptr,false⟩]}
