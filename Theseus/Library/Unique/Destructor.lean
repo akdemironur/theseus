@@ -1,4 +1,5 @@
 import Theseus.Library.Unique.Reset
+import Theseus.Library.OneField
 
 /-! Enter the explicit destructor exactly once. Its body runs with a
 destroying class object and a live pointer field. On normal return only
@@ -48,47 +49,15 @@ private theorem inside (h : Ready m s q) :
   unfold Site.loc at root
   simp [Memory.element,Memory.storageAt,Site.loc,h.layout.nz,root,ending,Site.header]
 
-private def tail (s : Site) (k : Code) :=
-  Instr.drop :: .destroyMembers (.loc s.loc) :: .barrier :: k
+def single (s : Site) : OneField.Site := ⟨cls,s.id,"d0",s.root,s.member⟩
 
 private theorem first (link : Header.Linked library p) (h : Ready m s q)
     (room : m.blocks.size + 1 ≤ 2^31) :
     Segment p (.live (.destroy dtorName (.loc s.loc) :: k) vs m)
-      (.live (.exec Source.destroy.body :: .endCall dtorName .void :: .barrier :: tail s k)
+      (.live (.exec Source.destroy.body :: .endCall dtorName .void :: .barrier :: OneField.tail (single s) k)
         vs (Method.frame cls s.loc .none (during m s))) [.entered ⟨s.loc,0,dtorName⟩] := by
-  have storage : m.storageAt s.loc = .ok s.header := by
-    simp [Memory.storageAt,Site.loc,h.layout.nz,h.layout.header]
-  have beginLife : m.beginDestruction (.loc s.loc) = .ok (during m s) := by
-    simp only [Memory.beginDestruction,storage,Bind.bind,Except.bind]
-    rfl
-  have valid : missingReplacement m (.loc s.loc) = none := by
-    simp [missingReplacement,Site.loc,h.layout.header,Site.header]
-  have address : (during m s).address (.loc s.loc) = .ok (.ptr s.loc) := by
-    simp only [Memory.address,(active h.layout).element]
-    rfl
-  have noexcept : p.funcs.any (fun f => f.name == dtorName && f.nonThrowing) = true :=
-    List.any_eq_true.mpr ⟨_,List.mem_of_find?_eq_some (Source.destroy_def link),rfl⟩
-  have enter := Method.enterFunction_eq (arg := .none) (a := s.loc) (cls := cls)
-    (fn := dtorName) (result := .void) (code := Source.destroy.body) (barrier := true)
-    (m := during m s) (setup := []) (k := tail s k) (vs := vs) (Source.destroy_def link)
-    h.runtime (by rw [size]; exact room) trivial (active h.layout).recordName
-  refine Segment.one ?_ ?_
-  · change [autoDestroy p dtorName (.loc s.loc) k vs m] = _
-    simp only [autoDestroy,valid,destroyObject,show dtorName.isEmpty = false by rfl,
-      Bool.false_eq_true,↓reduceIte,beginLife,noexcept,address,Bind.bind,Except.bind]
-    change [(match enterFunction p dtorName (.ptr s.loc :: Method.Arg.none.values)
-      (tail s k) vs (during m s) [] with
-      | .ok u => u
-      | .error f => .final (.fault f))] = _
-    rw [enter]
-    rfl
-  · have lt : s.root < (during m s).blocks.size := by
-      rw [size]; exact Nat.lt_trans h.layout.before h.layout.bound
-    have root : (Method.frame cls s.loc .none (during m s)).blocks[s.root]? =
-        some (some (ending s)) := (Method.prior (arg := .none) lt).trans (header h.layout)
-    unfold Site.loc at root
-    simp only [RollbackTrace.observe,Site.loc,h.layout.header,root]
-    rfl
+  exact OneField.enter (s := single s) (body := Source.destroy.body) (name := dtorName)
+    (Source.destroy_def link) rfl h.layout.nz h.layout.header h.runtime room
 
 theorem run (link : Header.Linked library p) (h : Ready m s q)
     (room : m.blocks.size + 1 ≤ 2^31) :

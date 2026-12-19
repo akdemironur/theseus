@@ -41,52 +41,8 @@ private theorem teardown (l : Layout m s) {cur : Memory}
     (field : cur.blocks[s.member]? = some (some (s.image q))) :
     To p (.live (.destroyMembers (.loc s.loc) :: k) vs cur)
       (.live k vs (clear (finishMember cur s q) s)) := by
-  let next := finishMember cur s q
-  let tail := Instr.endObject (.loc s.loc) :: k
-  have lt := (Array.getElem?_eq_some_iff.mp field).choose
-  have own : cur.blocks[s.field.block]? = some (some (s.image q)) := field
-  have nz : s.field.block ≠ 0 := Nat.ne_of_gt (Nat.zero_lt_of_lt l.before)
-  have valid : missingReplacement cur (.loc s.field) = none := by
-    simp [missingReplacement,own,Site.image,Site.block]
-  have ok : cur.implicitDestruction (.loc s.field) = .ok cur := by
-    simp only [Memory.implicitDestruction,Memory.storageAt,own,nz,↓reduceIte,Bind.bind,Except.bind]
-    rfl
-  refine To.step (u := .live (.destroy "" (.loc s.field) :: tail) vs cur) ?_ rfl ?_
-  · change [State.live (memberCode (.loc s.loc) cur ++ k) vs cur] = _
-    simp only [memberCode,Memory.memberActions,Site.loc,root,ending,Site.header,
-      Memory.fieldActions,List.reverse_cons,List.reverse_nil,List.nil_append,
-      List.filterMap_cons,List.filterMap_nil,Bind.bind,Option.bind,Pure.pure,own]
-    rfl
-  refine To.step (u := .live (.destroyMembers (.loc s.field) :: tail) vs cur) ?_ ?_ ?_
-  · change [autoDestroy p "" (.loc s.field) tail vs cur] = _
-    simp [autoDestroy,valid,destroyObject,ok]
-  · simp [RollbackTrace.observe,own]
-  refine To.step (u := .live (.endObject (.loc s.field) :: tail) vs cur) ?_ rfl ?_
-  · change [State.live (memberCode (.loc s.field) cur ++ tail) vs cur] = _
-    simp only [memberCode,Memory.memberActions,own]
-    rfl
-  refine To.step (u := .live tail vs next) ?_ rfl ?_
-  · change [State.live tail vs (cur.finishDestruction (.loc s.field))] = _
-    simp only [Memory.finishDestruction,own]
-    rfl
-  have hdr : next.blocks[s.root]? = some (some (ending s)) := by
-    simp [next,finishMember,Ne.symm (Nat.ne_of_lt l.before),root]
-  have last : (next.blocks.setIfInBounds s.root none)[s.member]? = some (some (ended s q)) := by
-    simp [next,finishMember,Nat.ne_of_lt l.before,lt]
-  have len : next.blocks.size = cur.blocks.size := by simp [next,finishMember]
-  have depth : ∃ t, next.blocks.size = t+1+1 := by
-    have := l.before
-    exact ⟨next.blocks.size-2,by omega⟩
-  obtain ⟨t,n⟩ := depth
-  refine Segment.one ?_ rfl
-  change [State.live k vs (next.finishDestruction (.loc s.loc))] = _
-  simp only [Memory.finishDestruction,Site.loc,hdr]
-  change [State.live k vs ⟨Memory.retire next.blocks.size next.blocks s.root,next.scopes⟩] = _
-  rw [n,Memory.retire,hdr]
-  change [State.live k vs
-    ⟨Memory.retire (t+1) (next.blocks.setIfInBounds s.root none) s.member,next.scopes⟩] = _
-  rw [Memory.retire,last]
-  rfl
+  exact OneField.teardown (s := single s) (t := .ptr .int) (v := ptr q)
+    l.before root field rfl
 
 theorem end_path (h : Ready m s q) :
     To p (.live (.destroyMembers (.loc s.loc) :: .barrier :: k) vs (after m s q))

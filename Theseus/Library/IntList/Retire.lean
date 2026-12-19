@@ -1,4 +1,5 @@
 import Theseus.Library.IntList.Access
+import Theseus.Library.OneField
 
 /-! End scalar members in reverse order while retaining their storage.
 Only the complete node's end instruction releases all three blocks. -/
@@ -37,23 +38,7 @@ theorem destroy_member (nz : a.block ≠ 0)
     (scalar : Memory.scalarElement t = true) :
     To p (.live (.destroy "" (.loc a) :: k) vs m)
       (.live k vs (replace m a.block (ended (memberBlock root offset t v)))) := by
-  have valid : missingReplacement m (.loc a) = none := by
-    simp [missingReplacement,present,memberBlock]
-  have ok : m.implicitDestruction (.loc a) = .ok m := by
-    simp only [Memory.implicitDestruction,Memory.storageAt,present,nz,↓reduceIte,
-      Bind.bind,Except.bind]
-    cases t <;> first | rfl | cases scalar
-  refine To.step (u := .live (.destroyMembers (.loc a) :: k) vs m) ?_ ?_ ?_
-  · change [autoDestroy p "" (.loc a) k vs m] = _
-    simp [autoDestroy,valid,destroyObject,ok]
-  · simp [RollbackTrace.observe,present]
-  refine To.step (u := .live (.endObject (.loc a) :: k) vs m) ?_ rfl ?_
-  · change [State.live (memberCode (.loc a) m ++ k) vs m] = _
-    simp only [memberCode,Memory.memberActions,present]; rfl
-  refine Segment.one ?_ rfl
-  change [State.live k vs (m.finishDestruction (.loc a))] = _
-  simp only [Memory.finishDestruction,present]
-  rfl
+  exact OneField.destroy_member (root := root) (offset := offset) (v := v) nz present scalar
 
 def Node.dying (n : Node) : Block := {n.header with phase := .destroying}
 
