@@ -1,3 +1,4 @@
+import Theseus.Logic.Assignment
 import Theseus.Library.IntList.PushFrame
 
 /-! The assignment's right operand performs the whole new-expression.
@@ -7,18 +8,6 @@ open Logic Logic.Indexed
 
 variable {m out : Memory} {s : Site} {xs : List Node} {x : Int} {p : Program}
   {i : Info} {k : Code} {vs stack : Stack} {order : List Nat}
-
-private theorem assign_after {l r : Expr} {a : Addr} {b : Block} {g : Nat} {t : Ty} {v w : Value}
-    (rhs : Eval p r m v out) (lhs : Eval p l out (.loc a) out)
-    (slot : Slot out a b g t .live w) : Eval p (.binary i "=" l r) m (.loc a) (put out a b v) := by
-  intro k vs
-  refine To.step (u := .live (.eval r :: .eval l :: .binary i "=" true :: k) vs m) rfl rfl ?_
-  refine (rhs _ _).trans ((lhs _ _).trans (Segment.one ?_ rfl))
-  change [applyBinary i "=" true k (.loc a :: v :: vs) out] = _
-  have ok : binaryOp out i.ty "=" (.loc a) v = .ok (put out a b v, .loc a) := by
-    simp [binaryOp,show isAssign "=" = true by rfl,slot.modifiable,slot.write,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-  simp [applyBinary,operands,ok]
 
 private theorem argument (h : Ready m s xs) :
     Eval p (Source.readVar "17:28" "d5" .int) (build m s xs x).mem.enter
