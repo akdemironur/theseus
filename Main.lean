@@ -1,21 +1,25 @@
 import Theseus.Frontend.Import
 import Theseus.Frontend.Modules
 import Theseus.Observation
+import Theseus.AllocationTrace
 import Theseus
 import Std.Data.HashSet
 
 open Theseus
 
-def traceRules (p : Program) : Nat → State → IO Unit
+def traceRules (p : Program) (rules allocations : Bool) : Nat → State → IO Unit
   | 0, _ => pure ()
   | fuel + 1, s => do
     if let some (label, next) := step p s then
-      IO.eprintln s!"rule {label}"
-      traceRules p fuel next
+      if rules then IO.eprintln s!"rule {label}"
+      if allocations then
+        for event in AllocationTrace.observe s next do IO.eprintln event.render
+      traceRules p rules allocations fuel next
 
 private structure Options where
   fuel : Nat := 100000
   trace : Bool := false
+  allocations : Bool := false
   all : Bool := false
   query : Option Int := none
   nodes : Option Nat := none
@@ -64,14 +68,14 @@ private def report (r : Exploration) (query : Option Int) (linked : Bool) : IO U
   return if r.complete then 0 else 6
 
 private def usage :=
-  "usage: theseus [--fuel N] [--trace | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
+  "usage: theseus [--fuel N] [[--trace] [--allocations] | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
     "[--module name.cppm | [--include DIR ...] [--instantiate SOURCE] --link HEADER] file.cpp\n" ++
     "--query N implies --all and checks a normal integer result in the model.\n" ++
     Frontend.Import.usage
 
 private def execute (path : String) (opts : Options)
     (modulePath : Option String := none) : IO UInt32 := do
-  if (opts.trace && opts.all) || (!opts.all && (opts.nodes.isSome || opts.arity.isSome)) then
+  if ((opts.trace || opts.allocations) && opts.all) || (!opts.all && (opts.nodes.isSome || opts.arity.isSome)) then
     IO.eprintln usage
     return 1
   if opts.link.isNone && (!opts.includes.isEmpty || opts.instantiate.isSome) then IO.eprintln usage; return 1
@@ -89,7 +93,8 @@ private def execute (path : String) (opts : Options)
     if opts.all then
       return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6))
         opts.query opts.link.isSome
-    if opts.trace then traceRules p opts.fuel (initial p)
+    if opts.trace || opts.allocations then
+      traceRules p opts.trace opts.allocations opts.fuel (initial p)
     match run p opts.fuel (initial p) with
     | some o =>
       let (line, code) := formatOutcome o
@@ -100,6 +105,7 @@ private def execute (path : String) (opts : Options)
 private def parseArgs (opts : Options) : List String → IO UInt32
   | ["--help"] => do IO.println usage; return 0
   | "--trace" :: rest => parseArgs {opts with trace := true} rest
+  | "--allocations" :: rest => parseArgs {opts with allocations := true} rest
   | "--all" :: rest => parseArgs {opts with all := true} rest
   | "--query" :: n :: rest => do
     if opts.query.isSome then IO.eprintln "duplicate query"; return 1

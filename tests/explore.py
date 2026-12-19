@@ -191,7 +191,8 @@ def main():
     report(tiny, set(), "--nodes", "10", cutoff="nodes")
     report("examples/modules/main.cpp", {42}, "--module", "examples/modules/counter.cppm")
     report("examples/publication.cpp", {0, 42})
-    for flags in [("--trace", "--all"), ("--nodes", "7"), ("--arity", "1"),
+    for flags in [("--trace", "--all"), ("--allocations", "--all"),
+                  ("--query", "1", "--allocations"), ("--nodes", "7"), ("--arity", "1"),
                   ("--all", "--arity", "8"), ("--all", "--nodes", "-1"), ("--all",)]:
         run(1, *flags, *([] if flags == ("--all",) else [tiny]))
 
@@ -288,6 +289,33 @@ def main():
         assert not any(line.startswith("model ") for line in lines), lines
         # A truncated result can include several independent cutoff reasons.
         report(args, set(), "--arity", "0", "--fuel", "10", cutoff="fuel arity")
+    with tempfile.TemporaryDirectory() as folder:
+        src = Path(folder) / "allocation.cpp"
+
+        def trace(status, *args):
+            nonlocal checks
+            out = subprocess.run([CLI, *args, src], cwd=ROOT, capture_output=True,
+                                 text=True, timeout=10)
+            assert out.returncode == status and out.stdout == ("fuel\n" if status == 4 else "ok 42\n"), out
+            checks += 1
+            return out.stderr.splitlines()
+
+        src.write_text("int main(){int* p=new int[0];int* q=new int(42);"
+                       "int z=*q;delete[] p;delete q;return z;}")
+        events = trace(0, "--allocations")
+        array, scalar, released, freed, boundary = events
+        assert array.startswith("allocation acquire ") and array.endswith(" array 0"), events
+        assert scalar.startswith("allocation acquire ") and scalar.endswith(" single 1"), events
+        assert released == array.replace("acquire", "release"), events
+        assert freed == scalar.replace("acquire", "release") and boundary == "allocation boundary 0", events
+        mixed = trace(0, "--trace", "--allocations")
+        assert [e for e in mixed if e.startswith("rule ")] == trace(0, "--trace")
+        assert [e for e in mixed if e.startswith("allocation ")] == events
+        assert not trace(4, "--allocations", "--fuel", "1")
+        # Machine-only control. Reaching final does not release storage.
+        src.write_text("int main(){int* p=new int(42);return *p;}")
+        allocated, live = trace(0, "--allocations")
+        assert allocated.startswith("allocation acquire ") and live == "allocation boundary 1"
     print(f"Exploration passed {checks} CLI checks")
 
 

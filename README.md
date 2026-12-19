@@ -83,12 +83,23 @@ lake build
 .lake/build/bin/theseus --trace examples/rollback_reference.cpp  # first destructor uses its reference
 .lake/build/bin/theseus --trace examples/empty_rows.cpp   # allocation and deletion, no constructor
 .lake/build/bin/theseus --trace examples/heap_prefix.cpp  # n++ precedes both initializers
+.lake/build/bin/theseus --allocations examples/empty_rows.cpp
 .lake/build/bin/theseus --fuel 1 examples/return.cpp  # fuel, status 4
 ```
 
 The default limit is 100,000 transitions. Each `--trace` line on stderr names
 one executed rule. Standard output reports the program result independently
 of the CLI's process status.
+
+`--allocations` reports dynamic storage changes on stderr in a fixed run.
+Combine it with `--trace` to see the corresponding rules. Each
+`allocation acquire` or `allocation release` line gives the machine block
+number, `single` or `array`, and the extent in elements. An
+`allocation boundary N` line counts dynamic blocks remaining in the
+last live state before a final outcome. A fuel cutoff has no boundary.
+The [projection proofs](Theseus/Library/Dynamic/Events.lean) connect
+these observations to actual stores. Ownership transfers that retain
+the same storage produce no allocation event.
 
 | Output | Status | Meaning |
 | --- | ---: | --- |
@@ -204,7 +215,7 @@ admits both argument orders. See the [C++20 rules and the array defect resolutio
 
 The last two options require `--all` or `--query`. A call beyond the arity limit
 keeps its fixed schedule and marks the search incomplete. `--trace`
-is for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
+and `--allocations` are for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
 It does not establish coverage of every order permitted by the C++ standard.
 
 ## Query a normal result
