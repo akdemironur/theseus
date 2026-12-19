@@ -4,6 +4,7 @@ import re
 
 import framework_accept_history as H
 import framework_accept_round1 as R
+import framework_paired_clients as paired
 import framework_transfer_report as report
 from framework_accept_history import check, digest, read, same
 
@@ -11,11 +12,16 @@ ROUND = report.ROUND
 INITIAL = "0b9445fcae517a3cf1bfb3c7a530b6d824c38dde0379c8fda4dd1c481e8551b4"
 SELECTION = "d8ac1edcf6af9faac17afba65789021ef62a08fb3068b5d22e35576d4751c54c"
 STAGES = ("v2-transfer", "v2-nested")
-CURRENT_STAGES = ("v3-nested",)
+CURRENT_STAGES = ("v3-nested", "v3-fresh-paired")
 REPLAYS = [f"{ROUND}/{n}.py" for n in ("paired_regression", "prior")]
 READERS = [*REPLAYS, "fuzz/examples/transfer2.rs", f"{ROUND}/selection.json", f"{ROUND}/initial.json",
            f"{ROUND}/initial-results.json", f"{ROUND}/draws.json"]
 READERS += [f"{ROUND}/{s}.py" for s in ("inputs", "attempt", "predictions", "streams", "generators")]
+READERS.extend([*paired.INPUTS, "tests/framework_paired_clients.py"])
+# The paired-case reader obtains headers, model declarations and prose
+# directly from the trusted sources. Pin the entire input set up front.
+READERS += [f"{ROUND}/{path}" for path in ("paired/pricing.hpp", "paired/spec.md",
+            "array/band_latch.hpp", "array/Contract.lean", "lifetime/deposit.hpp", "lifetime/Contract.lean")]
 DISCOVERED = (f"{ROUND}/*/oracle.py", f"{ROUND}/providers/**/*")
 GENERATED = {
     "array": dict(replayed=6, boundaries=2, candidates=69, sources=8, shapes=8),
@@ -106,3 +112,15 @@ def nested(c, repaired):
             c.call(*PY, current / script, op, *params, *flags,
                    THESEUS_PROJECT=c.src)
     return verify_nested(old, pairs, prior, repaired, c.src, cli)
+
+
+def fresh_paired(c):
+    path = c.out / "fresh"
+    logs = [c.call(*PY, "scripts/framework_paired_clients.py", op, path) for op in ("run", "check")]
+    tests = c.call(*PY, "tests/framework_paired_clients.py", path)
+    check(re.search(r"^Ran 7 tests in [0-9.]+s\s+OK\s*\Z", tests.read_text(), re.M),
+          "missing paired evidence controls")
+    report = paired.check(path, c.src, c.done["current-build"] / "theseus")
+    for log in logs:
+        same(json.loads(log.read_text().splitlines()[-1]), report, "paired post-repair validation")
+    return dict(**report, summary=digest(path / "summary.json"))

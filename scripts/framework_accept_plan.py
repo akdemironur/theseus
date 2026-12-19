@@ -174,7 +174,8 @@ def inventory():
                 historical=dict(revision=history.REVISION, snapshot=V1_SNAPSHOT,
                                 outcomes=history.OUTCOMES, roles=history.ROLES, cases=39, native=156),
                 historical_v2=dict(revision=REVISION_V2, tree=TREE_V2, stages=list(V2_STAGES)),
-                round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED),
+                round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED,
+                               current=list(round2.CURRENT_STAGES), fresh_paired=round2.paired.EXPECTED),
                 round_one=dict(snapshot=round1.SNAPSHOT, current=list(round1.CURRENT_STAGES),
                                recheck=round1.RECHECK,
                                assisted=round1.ASSISTED, recheck_open=36, assisted_open=39),
@@ -1324,6 +1325,8 @@ def evaluation_controls(c):
 def execute(name, c):
     if name in round1.CURRENT_STAGES:
         return round1.current(c, name)
+    if name == "v3-fresh-paired":
+        return round2.fresh_paired(c)
     if name in ("v2-nested", "v3-nested"):
         return round2.nested(c, name == "v3-nested")
     if name == "v2-transfer":

@@ -22,9 +22,13 @@ with space for multiple builds and hundreds of generated proof directories.
 A small memory-backed temporary directory can fill up. The example uses a
 sibling of the checkout. Keep it at the same absolute path when resuming.
 No campaign is scheduled.
+The driver records the literal tool search path. Keep it the same on
+every invocation. The example uses the pinned tools under Elan, Cargo
+and the system directories, without temporary session directories.
 
 ```bash
 set -euo pipefail
+export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
 python3 -B scripts/framework_accept.py plan
 python3 -B tests/framework_accept.py
 work=$(mktemp -d "$(dirname "$PWD")/theseus-run.XXXXXXXX")
@@ -335,6 +339,12 @@ inputs and a different public interface. Each requires 45 groups.
 The original stage must reproduce the unresolved call and premature
 control failure. The current stage checks completion at the same
 contract and the exact false equality left by the control.
+
+The proposed `v3-fresh-paired` stage checks [another six draws](../transfer/round2/PairedClients.md)
+and an explicit replay, a typed reduction and a neighboring funded case.
+Require 80 groups across the nine cases, six taken early returns, nine
+matched controls, 36 native observations and seven corruption checks.
+These draws use the repaired providers and receive zero first credit.
 
 ## Extending the gate list
 

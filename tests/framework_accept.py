@@ -288,6 +288,24 @@ class Acceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "second published report"):
                 r.joined(None, None, None, f)
 
+    def test_fresh_pairs(self):
+        name = "v3-fresh-paired"
+        self.assertIn(name, plan.STAGES)
+        self.assertNotIn(name, plan.V2_STAGES)
+        self.assertNotIn(name, history.STAGES)
+        self.assertIn("scripts/framework_paired_clients.py", driver.DRIVERS)
+        self.assertIn("transfer/round2/assist.py", driver.DRIVERS)
+        for path in ("paired/pricing.hpp", "paired/spec.md", "array/band_latch.hpp", "array/Contract.lean",
+                     "lifetime/deposit.hpp", "lifetime/Contract.lean"):
+            self.assertIn(f"transfer/round2/{path}", driver.DRIVERS)
+        totals = plan.inventory()["round_two"]["fresh_paired"]
+        self.assertEqual([totals[k] for k in ("clients", "early", "native", "modules", "controls")],
+                         [9, 6, 36, 80, 9])
+        with patch.object(plan.round2, "fresh_paired") as job:
+            step = object()
+            plan.execute(name, step)
+            job.assert_called_once_with(step)
+
     def test_nested_stages(self):
         self.assertIn("v2-nested", plan.V2_STAGES)
         self.assertNotIn("v3-nested", plan.V2_STAGES)
