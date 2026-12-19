@@ -43,17 +43,29 @@ theorem safeSuffix (g : File) (a : Input) :
   | nil => exact ⟨fun _ _ => rfl,fun _ => rfl,fun _ => rfl⟩
   | cons _ _ ih => exact ⟨ih.1,ih.2.1,ih.2.2⟩
 
-theorem complete (entry : Entry p g a) (ok : Valid g a) (spec : Spec p c) :
-    Complete p a.answer := by
-  intro γ Φ last
+/-- Main entry shared by the rollback and history scripts. The caller
+chooses every statement following the local declarations. -/
+theorem enterScript {γ : GName} {Φ : Post} (rest : List Stmt)
+    (entry : initial p = .live [.exec (.block (prologue g a ++ rest)),.endCall "main" .int] [] {})
+    (spec : Spec p c) (ok : Valid g a)
+    (next : starts p c γ g a (rest.map Instr.exec ++ [.leave,.endCall "main" .int]) Φ) :
+    initialWorld γ (initial p) ⊢ wp p (initial p) [] Φ := by
   rw [entry]
   apply To.wp Arguments.block
   refine BIBase.Entails.trans of_scalar ?_
   refine BIBase.Entails.trans (heap.transport (m := {}) (out := ({} : Memory).enter)
     (fun _ _ present => present) rfl) ?_
-  simp only [script,List.map_append,List.append_assoc,List.map_cons,List.map_nil,
+  rw [List.map_append,List.append_assoc]
+  exact start spec ok next
+
+theorem complete (entry : Entry p g a) (ok : Valid g a) (spec : Spec p c) :
+    Complete p a.answer := by
+  intro γ Φ last
+  unfold Entry script at entry
+  simp only [List.append_assoc] at entry
+  refine enterScript _ entry spec ok ?_
+  simp only [List.map_append,List.append_assoc,List.map_cons,List.map_nil,
     List.cons_append,List.nil_append]
-  apply start spec ok
   intro d m h room x y
   have ⟨ord,safe,free⟩ := safeSuffix g a
   refine fill spec ok h x y ?_ ?_ room ?_

@@ -35,6 +35,19 @@ variable {p : Program} {c : Views} {g : File} {a : Input} {d : Owners} {q : Stat
   {m : Memory} {γ : GName} {b : Budget} {ptr : Saved} {w : Word} {Φ : Post}
   {pos : String} {R : Assertion} {lines : List Line} {borrow : Append.SourceView}
 
+def afterFill (g : File) (lines : List Line) (pos : String) :=
+  Instr.exec (save g) :: suffix g lines pos
+
+theorem enter (calls : Caller.Spec p c) (entry : Entry p g a lines pos) (ok : Valid g a)
+    (next : starts p c γ g a ((pushes g).map Instr.exec ++ afterFill g lines pos) Φ) :
+    initialWorld γ (initial p) ⊢ wp p (initial p) [] Φ := by
+  unfold Entry main at entry
+  simp only [List.append_assoc] at entry
+  refine enterScript _ entry calls ok ?_
+  simp only [List.map_append,List.append_assoc,List.map_cons,List.map_nil,
+    List.cons_append,List.nil_append]
+  exact next
+
 theorem returnCapacity (spec : Caller.Spec p c) (ok : Valid g a)
     (h : Frame c g d (some ptr) q m) (room : m.blocks.size + 1 ≤ 2^31)
     (next : ∀ out, Frame c g d (some ptr) q out → out.blocks.size = m.blocks.size+1 →

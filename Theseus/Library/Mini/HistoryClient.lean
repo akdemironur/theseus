@@ -17,17 +17,10 @@ theorem complete (entry : Entry p g a lines pos) (ok : Valid g a)
     (calls : Caller.Spec p c) (spec : Spec p c.v c.pv borrow) :
     Complete p (output lines) := by
   intro γ Φ last
-  rw [entry]
-  apply To.wp Arguments.block
-  refine BIBase.Entails.trans of_scalar ?_
-  refine BIBase.Entails.trans (heap.transport (m := {}) (out := ({} : Memory).enter)
-    (fun _ _ present => present) rfl) ?_
-  simp only [main,List.map_append,List.append_assoc,List.map_cons,List.map_nil,
-    List.cons_append,List.nil_append]
-  apply start calls ok
+  apply enter calls entry ok
   intro d m h bound x y
   have ⟨ord,safe',_⟩ := safe g lines pos m
-  refine fill calls ok h x y (k := .exec (save g) :: suffix g lines pos) ord safe' bound ?_
+  refine fill calls ok h x y (k := afterFill g lines pos) ord safe' bound ?_
   intro q u word initial pair size
   obtain ⟨item,view,_⟩ := pair.first
   apply Saved.captureFirst calls ok initial view ord (by omega)
