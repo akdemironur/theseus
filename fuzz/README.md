@@ -1507,7 +1507,8 @@ python3 -uB fuzz/framework_campaign.py run "$work/pilot" --frozen --point 202612
 python3 -uB fuzz/framework_campaign.py check "$work/pilot" --frozen --point 20261218:0
 ```
 
-The full and fresh sequences below are proposed acceptance commands.
+The full frozen run and its independent check passed at `fadd2f89`.
+The fresh seed below remains reserved for clean acceptance.
 Keep the original checkout, CLI and campaign directory available for
 reimport. Choose a new directory for each run.
 
@@ -1525,6 +1526,22 @@ and checked report. See the [scalar proofs](../docs/Framework.md#a-counted-callb
 For [kernel replay](../docs/GeneratedReplay.md) use the unique child
 directory under each group. The check mode compares regenerated reports
 with the retained files. It does not rerun the proof search.
+
+The isolated development run took 2 h 46 min 03 s and its check took
+13 min 29 s (maximum RSS 7,952,008 and 663,708 KiB). Other jobs were
+running on the host. These times measure the whole campaign, including
+imports, observations and controls. The 309 rows span 308 source hashes
+and 138 normalized shapes.
+
+| Driver | Rows | Automatic clients | Automatic bodies | Assisted bodies | Native | Controls | Audit reports |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FIFO | 21 | 21 | 0 | 0 | 84 | 57 | 412 |
+| Guard | 17 | 17 | 0 | 17 | 68 | 51 | 255 |
+| Reverse | 20 | 20 | 0 | 20 | 80 | 52 | 200 |
+| Scalar | 71 | 71 | 71 | 0 | 284 | 24 | 613 |
+| Search | 23 | 23 | 0 | 0 | 92 | 110 | 299 |
+| Selected | 157 | 97 | 0 | 0 | 628 | 172 | 1288 |
+| Total | 309 | 249 | 71 | 37 | 1236 | 466 | 3067 |
 
 The full denominator is 309 rows. Three assisted families account for 60
 rows. Of 71 top-level scalar body attempts, 19 take an explicit invariant
