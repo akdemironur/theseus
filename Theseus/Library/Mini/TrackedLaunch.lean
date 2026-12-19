@@ -56,43 +56,49 @@ theorem copy_start (link : Header.Linked library p) (plan : PlanAt f.m f.q b)
     (m := f.started) (vs := vs) (Source.trackedCopy_def link) rt ?_ ⟨_,orig.element⟩ obj.recordName
   simpa [started,Method.Arg.cost,x] using room
 
+theorem direct_entry_at {place : Placement} {g : Build place} (next : Code) (link : Header.Linked library p) (plan : PlanAt g.m g.q b)
+    (room : g.x.root + 5 ≤ 2^31) :
+    enterFunction p trackedCtorName [.ptr g.x.loc,.num g.value,.loc g.q.loc]
+          (.drop :: next) vs g.started =
+      .ok (.live (.exec Source.trackedCtor.body :: .endCall trackedCtorName .void :: .barrier :: .drop :: next) vs (g.frame .direct 0)) := by
+  have nz := positive plan
+  have rt := plan.destroyed.runtime
+  have obj := g.direct 0 nz rt
+  have runtime : g.started.inConstant = false := by
+    have ok : g.started.constantFloor = none := rt
+    simp [Memory.inConstant,ok]
+  let one := Method.frame trackedCls g.x.loc .none g.started
+  let two := Method.frame trackedCls g.x.loc (.val "d3" g.value) g.started
+  have first : bindParam g.started.enter ⟨"this",.ptr trackedTy,false⟩ (.ptr g.x.loc) =
+      .ok one := by
+    have limit : ¬ g.started.blocks.size ≥ 2^31 := by simp [started]; change g.m.blocks.size+5 ≤ 2^31 at room; omega
+    simp [bindParam,Memory.bind,Memory.reserve,Memory.enter,limit,-size,Bind.bind,Except.bind,
+      Pure.pure,Except.pure]
+    rfl
+  have second : bindParam one ⟨"d3",.int,false⟩ (.num g.value) = .ok two := by
+    have count : one.blocks.size = g.started.blocks.size+1 := Method.frame_size
+    have limit : ¬ one.blocks.size ≥ 2^31 := by rw [count]; simp [started]; change g.m.blocks.size+5 ≤ 2^31 at room; omega
+    simp [bindParam,Memory.bind,Memory.reserve,limit,Bind.bind,Except.bind,Pure.pure,Except.pure]
+    rw [count]
+    rfl
+  have old := plan.layout.direct.transport (out := g.started)
+    (g.prior 0 _ (Array.getElem?_eq_some_iff.mp plan.layout.direct.present).choose) rt
+  have dest : two.element g.q.loc = .ok (g.q.header .live) :=
+    (old.transport (out := two) (Method.prior (cls := trackedCls) (a := g.x.loc)
+      (arg := .val "d3" g.value) (Array.getElem?_eq_some_iff.mp old.present).choose) rt).element
+  have third : bindParam two ⟨"d4",planTy,true⟩ (.loc g.q.loc) = .ok (g.frame .direct 0) := by
+    simp [bindParam,Memory.bind,dest,Bind.bind,Except.bind]
+    rfl
+  have className : g.started.recordName (.ptr g.x.loc) = .ok trackedCls := obj.recordName
+  simp [enterFunction,Source.trackedCtor_def link,Source.trackedCtor,Source.receiver,runtime,className,
+    List.foldlM,first,second,third,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
 theorem direct_entry (link : Header.Linked library p) (plan : PlanAt f.m f.q b)
     (room : f.x.root + 5 ≤ 2^31) :
     enterFunction p trackedCtorName [.ptr f.x.loc,.num f.value,.loc f.q.loc]
           (.drop :: f.publish i k) vs f.started =
-      .ok (.live (.exec Source.trackedCtor.body :: f.endDirect i k) vs (f.frame .direct 0)) := by
-  have nz := positive plan
-  have rt := plan.destroyed.runtime
-  have obj := f.direct 0 nz rt
-  have runtime : f.started.inConstant = false := by
-    have ok : f.started.constantFloor = none := rt
-    simp [Memory.inConstant,ok]
-  let one := Method.frame trackedCls f.x.loc .none f.started
-  let two := Method.frame trackedCls f.x.loc (.val "d3" f.value) f.started
-  have first : bindParam f.started.enter ⟨"this",.ptr trackedTy,false⟩ (.ptr f.x.loc) =
-      .ok one := by
-    have limit : ¬ f.started.blocks.size ≥ 2^31 := by simp [started]; change f.m.blocks.size+5 ≤ 2^31 at room; omega
-    simp [bindParam,Memory.bind,Memory.reserve,Memory.enter,limit,-size,Bind.bind,Except.bind,
-      Pure.pure,Except.pure]
-    rfl
-  have second : bindParam one ⟨"d3",.int,false⟩ (.num f.value) = .ok two := by
-    have count : one.blocks.size = f.started.blocks.size+1 := Method.frame_size
-    have limit : ¬ one.blocks.size ≥ 2^31 := by rw [count]; simp [started]; change f.m.blocks.size+5 ≤ 2^31 at room; omega
-    simp [bindParam,Memory.bind,Memory.reserve,limit,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [count]
-    rfl
-  have old := plan.layout.direct.transport (out := f.started)
-    (f.prior 0 _ (Array.getElem?_eq_some_iff.mp plan.layout.direct.present).choose) rt
-  have dest : two.element f.q.loc = .ok (f.q.header .live) :=
-    (old.transport (out := two) (Method.prior (cls := trackedCls) (a := f.x.loc)
-      (arg := .val "d3" f.value) (Array.getElem?_eq_some_iff.mp old.present).choose) rt).element
-  have third : bindParam two ⟨"d4",planTy,true⟩ (.loc f.q.loc) = .ok (f.frame .direct 0) := by
-    simp [bindParam,Memory.bind,dest,Bind.bind,Except.bind]
-    rfl
-  have className : f.started.recordName (.ptr f.x.loc) = .ok trackedCls := obj.recordName
-  simp [enterFunction,Source.trackedCtor_def link,Source.trackedCtor,Source.receiver,runtime,className,
-    List.foldlM,first,second,third,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  rfl
+      .ok (.live (.exec Source.trackedCtor.body :: f.endDirect i k) vs (f.frame .direct 0)) :=
+  direct_entry_at _ link plan room
 
 theorem direct_start {arg : Expr} (link : Header.Linked library p) (plan : PlanAt f.m f.q b)
     (room : f.x.root + 5 ≤ 2^31)

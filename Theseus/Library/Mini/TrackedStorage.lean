@@ -6,7 +6,11 @@ scope before transferring it to dynamic storage. The two scalar
 members occupy distinct slots from the start of construction. -/
 namespace Theseus.Library.Mini.Tracked
 
-structure Build where
+/-- A new-expression uses a fresh temporary scope. For a declaration the
+placement instead records the local name and the enclosing runtime scope. -/
+abbrev Placement := Option (String × Scope)
+
+structure Build (placement : Placement := none) where
   m : Memory
   q : Plan
   value : Int
@@ -14,11 +18,12 @@ structure Build where
 namespace Build
 open Logic Logic.Indexed
 
-variable (f : Build)
+variable {place : Placement} (f : Build place)
 
 def planPtr := Ty.ptr planTy
 def x : Item := ⟨f.m.blocks.size,f.value⟩
-def temporary : Block := {f.x.header .live with storage := .auto, destructor := none}
+def temporary : Block :=
+  {f.x.header .live with storage := .auto, destructor := none, localDecl := place.map Prod.fst}
 def building : Block := {f.temporary with phase := .constructing}
 def pending (offset : Nat) (t : Ty) : Block :=
   {storage := .member, size := 1, ty := some t, phase := .reserved,
@@ -30,7 +35,8 @@ def pointer (k : Nat) := if k < 2 then f.pending 8 planPtr else
 def blocks (root : Block) (k : Nat) :=
   ((f.m.blocks.push (some root)).push (some (f.payload k))).push (some (f.pointer k))
 
-def owned : Scope := {owned := [f.x.root]}
+def owned : Scope :=
+  {(place.map Prod.snd).getD {owned := [f.x.root]} with constantStart := none}
 def stage (k : Nat) : Memory := ⟨f.blocks f.building k,f.owned :: f.m.scopes⟩
 abbrev started := f.stage 0
 def complete := Method.padded (f.stage 2) 2

@@ -12,7 +12,9 @@ inductive Origin
 
 namespace Build
 
-def frame (f : Build) (o : Origin) (n : Nat) : Memory :=
+variable {place : Placement}
+
+def frame (f : Build place) (o : Origin) (n : Nat) : Memory :=
   match o with
   | .ref id src => Method.frame trackedCls f.x.loc (.record id trackedCls src.loc) (f.stage n)
   | .direct =>
@@ -20,7 +22,7 @@ def frame (f : Build) (o : Origin) (n : Nat) : Memory :=
     let sc := Method.scope (.val "d3" f.value) (f.stage n).blocks.size
     ⟨mem.blocks,{sc with names := ("d4",f.q.loc) :: sc.names} :: (f.stage n).scopes⟩
 
-variable {f : Build} {p : Program} {o : Origin} {y : Item} {id : String}
+variable {f : Build place} {p : Program} {o : Origin} {y : Item} {id : String}
 
 theorem frame_prior (n : Nat) (j : Nat) (lt : j < f.m.blocks.size) :
     (f.frame o n).blocks[j]? = f.m.blocks[j]? := by

@@ -6,7 +6,7 @@ namespace Theseus.Library.Mini.Tracked
 open Logic Logic.Indexed
 
 variable {m : Memory} {p : Program} {src : Item} {q : Plan} {id s : String}
-  {b : Budget} {f : Build}
+  {b : Budget} {place : Placement} {f : Build place}
 
 theorem Members.read_value (h : Members m q src) (name : m.lookup id = .ok (.loc src.loc)) :
     Eval p (Source.sourceLoad s id Source.value) m (.num src.value) m := by
