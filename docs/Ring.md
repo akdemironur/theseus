@@ -1,0 +1,83 @@
+# The selected ring-span-lite library
+
+The [upstream pin and declaration inventory](LibraryProbes.md) identify
+v0.7.0 at `b56600428d882f90e891bc15e0676d6c62f79a2d` and the
+[Boost license](../third_party/ring-span-lite/LICENSE.txt). The
+[header](../third_party/ring-span-lite/include/nonstd/ring_span.hpp)
+is unchanged. Both callers use `<nonstd/ring_span.hpp>`, a positive
+capacity, zero-initialized caller storage and the default popper.
+The default template flag `CapacityIsPowerOf2` is false even for
+the four-cell client.
+
+## Reproduce
+
+```sh
+lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout
+python3 tests/ring_import.py
+```
+
+The [test driver](../tests/ring_import.py) validates the header and
+license digests before importing. Pass `--write` to regenerate all
+three modules and then check them again. The Python-free equivalent
+for read-only imports and execution is
+
+```sh
+set -e
+root=third_party/ring-span-lite
+(cd "$root" && sha256sum -c SHA256SUMS)
+h="$root/include/nonstd/ring_span.hpp"
+dir=Theseus/Library/Ring
+bin=.lake/build/bin/theseus
+set -- --include "$root/include" --instantiate examples/library/ring_selection.cpp
+"$bin" import "$h" "$dir/Library.lean" --name Theseus.Library.Ring.library --library "$@"
+"$bin" import examples/library/window.cpp "$dir/Window.lean" --name Theseus.Library.Ring.window --link "$h" "$@"
+"$bin" import examples/library/weighted.cpp "$dir/Weighted.lean" --name Theseus.Library.Ring.weighted --link "$h" "$@"
+"$bin" --link "$h" "$@" examples/library/window.cpp
+"$bin" --link "$h" "$@" examples/library/weighted.cpp
+```
+
+Clang 22.1.2 elaborates C++20 for `x86_64-pc-linux-gnu`. Each
+generated module records the version, flags, selected declaration
+digest, input bytes by SHA-256 and all 206 transitive system files
+by digest on the tested installation. Changing the target environment
+can require a reviewed refresh. The controls check an appended header
+comment, disabled assertions and a capacity-four specialization with
+the final template argument changed to true, all on isolated copies.
+An unchanged isolated copy must pass first. A separate configuration
+probe verifies the default nonstd implementation, enabled assertions,
+no tweak file, empty member layout and concrete default arguments.
+Clang warns about a redundant qualifier in the unused upstream
+`operator[]` at line 993.
+
+## Checked boundary
+
+The [selector](../examples/library/ring_selection.cpp) asks Clang for
+the union of both clients' instantiations. Its function is excluded
+from the [generated library](../Theseus/Library/Ring/Library.lean).
+The [importer](HeaderImport.md) checks signatures and the bodies in
+each independent client against the selection. The [link theorems](../Theseus/Library/Ring/Links.lean)
+then compare the complete shared prefix of functions and records,
+constant flags, entry point, absence of globals and uniqueness of
+identities in the kernel.
+
+| Checked evidence in `Theseus.Library.Ring` | Scope |
+| --- | --- |
+| `linkWindow`, `linkWeighted` | Both executables use the same imported library of 28 functions and 8 records. |
+| `ring_layout`, `iterator_layout` | The imported span has size 32 with alignment 8 and offsets 0, 8, 16, 24 and 0. The iterator has size 16 with alignment 8 and offsets 0 and 8. |
+| `popper_layout`, `popper_identity` | The standalone popper has size and alignment 1. In a fresh span reservation the pointer and empty popper have distinct block IDs at offset 0. |
+| Fixed execution | [Window](../examples/library/window.cpp) returns 20. [Weighted](../examples/library/weighted.cpp) returns 50. |
+
+The [layout proofs](../Theseus/Library/Ring/Layout.lean) use the
+actual memory layout and reservation operations. The test driver
+independently checks Clang's layout dump. Clang resolves constrained
+overloads and templates. The modeled system primitives are the
+reference-preserving `std::move`, the trivial boolean tags,
+checked assignment traits and the failing branch of `assert`.
+The three assertion sites remain in the deep embedding.
+
+Both clients reached their expected result under `--all` but exhausted
+the 500,000 and 10,000,000 node budgets. These checks leave the method
+proofs, assertion unreachability, opaque client proofs, adequacy and
+independent kernel witnesses open. The owning ring, custom poppers,
+const iterators, alternative specializations and other APIs are
+outside the selected scope.
