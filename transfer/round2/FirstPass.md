@@ -27,7 +27,7 @@ Require 39 cases and 908 groups, including 539 helpers, 48 applications
 of three provider claims and 39 negative controls. Keep all blocked
 dependencies. An open caller alone cannot earn automatic credit.
 
-## Planned execution
+## Execution
 
 Use [the input commands](README.md#reproduce-the-inputs), then continue
 in that shell. Keep all logs. Finish both ledgers before reading any
@@ -45,3 +45,4 @@ python3 -B transfer/round1/observations.py check "$work/frozen" "$work/observati
 These commands record unsuccessful groups as well. An exit code of
 zero means the measurement completed. Only the checked group outcomes
 can establish success.
+See the [first results](InitialResults.md) for all 908 outcomes.

@@ -638,9 +638,11 @@ and Pricing](../transfer/round2/README.md). Their policies, independent
 predictions, fixed callers and generated draws are frozen. [The first
 attempt plan](../transfer/round2/FirstPass.md) specifies 39 programs and
 908 groups. It charges provider proofs as interactive from the outset.
-The open callers use only `cpp_client`. **Results pending.** The plan
-establishes neither successful proof counts nor the two-implementation
-transfer target.
+The open callers use only `cpp_client`. On the
+[first pass](../transfer/round2/InitialResults.md), 36 open callers
+passed. Ten linked automatically, all for Deposit. This misses the
+two-implementation transfer target. The report distinguishes helper
+elaboration failures from the three nested return obligations.
 
 ## Reproduction and limits
 
