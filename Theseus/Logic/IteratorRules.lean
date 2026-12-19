@@ -100,6 +100,30 @@ theorem borrow.lookup (atIndex : xs[i]? = some x) :
   ipureintro
   exact slot
 
+theorem borrow.slots :
+    heap γ m ∗ borrow γ p xs ⊢
+      ⌜∀ i x, xs[i]? = some x →
+        ∃ b, Slot m (p.owner.addr (p.index+i)) b p.owner.generation p.owner.ty .live x⌝ := by
+  induction xs generalizing p with
+  | nil => iintro _; ipureintro; simp
+  | cons y ys ih =>
+    unfold borrow at ih ⊢
+    rw [region]
+    iintro ⟨W,X,H⟩
+    ihave %here := Indexed.agreement $$ [$W $X]
+    have tail := ih (p := p.next)
+    change iprop(heap γ m ∗ region γ (advance p.addr 1) p.owner.generation p.owner.ty ys ⊢ _) at tail
+    ihave %later := tail $$ [$W $H]
+    ipureintro
+    intro j v index
+    cases j with
+    | zero =>
+      cases Option.some.inj index
+      exact here
+    | succ j =>
+      rw [show p.index+(j+1) = p.next.index+j by simp [Position.next]; omega]
+      exact later j v index
+
 theorem borrow.split (γ : GName) (p : Position) (xs ys : List Value) :
     borrow γ p (xs ++ ys) ⊢ borrow γ p xs ∗ borrow γ ⟨p.owner,p.index+xs.length⟩ ys :=
   region.split xs ys

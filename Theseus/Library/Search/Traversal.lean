@@ -1,3 +1,4 @@
+import Theseus.Library.Search.Cost
 import Theseus.Library.Search.Syntax
 import Theseus.Library.Padding
 import Theseus.Logic.ManyRules
@@ -7,31 +8,6 @@ suffix. The end test short-circuits before dereference. Every successful
 advance consumes exactly one element of the mathematical suffix. -/
 namespace Theseus.Library.Search
 open Logic
-
-def Mode.extra : Mode → Nat → Nat
-  | .raw, _ => 0
-  | .object, n => n
-
-/-- Slots for two calls in inequality, a dereference if not at end,
-and an increment only on a mismatch. -/
-def tests (key : Int) : List Int → Nat
-  | [] => 2
-  | x :: xs => if x = key then 3 else 4 + tests key xs
-
-theorem tests_bound (key : Int) (xs : List Int) : tests key xs ≤ 4 * xs.length + 3 := by
-  induction xs with
-  | nil => simp [tests]
-  | cons x xs ih => rw [tests,List.length_cons]; split <;> omega
-
-theorem tests_seek (key : Int) (xs : List Int) :
-    tests key xs = 4 * seek key xs + (if seek key xs = xs.length then 2 else 3) := by
-  induction xs with
-  | nil => simp [tests,seek]
-  | cons x xs ih =>
-    by_cases h : x = key
-    · simp [h,tests,seek]
-    · simp only [tests,seek,h,↓reduceIte,List.length_cons,ih]
-      split <;> split <;> omega
 
 def Query (p : Program) (e : Expr) (m : Memory) (v : Value) (out : Memory) :=
   ∀ k vs, Object.Ordinary k →

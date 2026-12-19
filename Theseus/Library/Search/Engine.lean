@@ -6,21 +6,6 @@ and returns the first absolute index with the exact storage cost. -/
 namespace Theseus.Library.Search
 open Logic Logic.Indexed
 
-def Mode.width : Mode → Nat
-  | .raw => 2
-  | .object => 4
-
-def Mode.slots (mode : Mode) (key : Int) (xs : List Int) :=
-  mode.width + mode.extra (tests key xs)
-
-def Mode.room (mode : Mode) (n : Nat) := mode.width + mode.extra (4*n + 3)
-
-theorem Mode.slots_le (mode : Mode) (key : Int) (xs : List Int) :
-    mode.slots key xs ≤ mode.room xs.length := by
-  cases mode
-  · exact Nat.le_refl _
-  · exact Nat.add_le_add_left (tests_bound key xs) _
-
 variable {d : Template}
 
 structure Engine (p : Program) (w : Window d) (n : Names) (mode : Mode) (m : Memory)
