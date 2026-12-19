@@ -37,7 +37,9 @@ private def checkBinary (s : Source) (idx : Index) (i : Info) (j x y : Json) :
   let op := str j "opcode"
   if kind j == "CompoundAssignOperator" then
     for key in ["computeLHSType", "computeResultType"] do
-      let t ← readTy s idx j 32 (str (field j key) "qualType")
+      let type := field j key
+      let name := (field type "desugaredQualType").getStr?.toOption.getD (str type "qualType")
+      let t ← readTy s idx j 32 name
       unless t == i.ty do s.reject j "compound assignment with promoted left operand"
   if arithmeticOps.contains op then
     let (rx, wx) := accesses 512 x

@@ -172,6 +172,10 @@ private def aggregateTail (s : Source) (idx : Index) (owner : String)
 
 def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Func) := do
   let name := str r "name"
+  let aliases := Aliases.forRecord r
+  if aliases.any (fun (a, _) => !a.contains "<" && idx.records.contains a) then
+    s.reject r "class alias shadows a global record"
+  let idx := {idx with aliases := aliases ++ idx.aliases}
   if name.isEmpty || str r "tagUsed" == "union" then
     s.reject r "anonymous record or union"
   let some cls := idx.classes.lookup name | s.reject r "missing class information"

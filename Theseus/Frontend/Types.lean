@@ -1,4 +1,4 @@
-import Theseus.Frontend.Clang
+import Theseus.Frontend.Aliases
 import Theseus.Syntax
 
 namespace Theseus.Frontend
@@ -191,6 +191,7 @@ structure Index where
   linkedHeader : Bool := false
   /-- Clang declaration ID and function type for checked std::move builtins. -/
   stdMoves : List (String × String) := []
+  aliases : Aliases.Map := []
   extending : Option String := none
   /-- Do not infer a missing lifetime annotation across a disputed
       class prvalue comma expression. -/
@@ -274,6 +275,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let (unionDecls, records) := defsOfClasses.partition (fun j => str j "tagUsed" == "union")
   let unions ← unionDecls.mapM fun r => do pure (str r "name", ← unionFields s r)
   let names := records.map (str · "name")
+  let spellings := (names ++ records.filterMap Aliases.spelling?).eraseDups
   let aggregates := records.filterMap fun r =>
     if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
   let mut classes := []
@@ -282,7 +284,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let nested := records.filterMap fun r =>
     if !(field r "bases").isNull ||
         (children r).any (fun f => kind f == "FieldDecl" &&
-          (recordName? names (unqualify (((qual f).splitOn "[").headD ""))).isSome)
+          (recordName? spellings (unqualify (((qual f).splitOn "[").headD ""))).isSome)
     then some (str r "name") else none
   let arrayOwners := records.filterMap fun r =>
     if (children r).any (fun f => kind f == "FieldDecl" && (qual f).endsWith "]" &&
@@ -315,6 +317,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     constantUses := decls.flatMap (constantReads 1024)
     testsConstant := decls.any (observesConstant 1024)
     records := names
+    aliases := records.flatMap Aliases.global
     aggregates
     classes
     nested, arrayOwners
@@ -353,6 +356,8 @@ private def readType (s : Source) (idx : Index) (j : Json) : Nat → Bool → St
     | "double" => return .float64
     | "void" => return .void
     | _ =>
+      let target ← Aliases.resolve s idx.aliases j name
+      if target != name then return ← readType s idx j depth false target
       if let some n := stdArraySize idx name then return .array .int n
       -- Under address-of, Clang can spell the pointee as the library's
       -- value_type alias even though operator[] itself is desugared to int.
@@ -397,7 +402,7 @@ def arrayFill (loc : String) (ctor : Option Expr) : Ty → Expr
   | t => .lit ⟨t, .prvalue, loc⟩ 0
 
 def binding (s : Source) (idx : Index) (j : Json) : Check Param := do
-  let (name, isRef) := splitReference (qual j)
+  let (name, isRef) := splitReference (← Aliases.resolve s idx.aliases j (qual j))
   let ty ← readTy s idx j 32 name
   return ⟨str j "id", ty, isRef⟩
 

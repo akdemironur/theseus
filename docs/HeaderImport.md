@@ -294,3 +294,27 @@ GCC 15.2 and Clang 22.1 at both optimization levels returned 42.
 The controls reject postfix increment and a comparison with an
 incrementing receiver. The upstream probes now require resolution
 of the nested `ring_type` alias at line 1101.
+
+### Concrete aliases
+
+The [alias reader](../Theseus/Frontend/Aliases.lean) keeps class
+typedefs and type aliases from the instantiated declaration. It uses
+Clang's desugared types and follows the underlying type nodes for
+reference and pointer aliases. This handles a reference result written
+through a trait typedef while retaining the callee's lvalue result.
+Alias names are local to each instantiation. A class's own alias may
+use a shorter spelling with default template arguments only when its
+record node points to the same declaration ID. The complete argument
+list remains in the imported class key. Conflicting alias resolutions
+and shadowing by a local alias are rejected.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/aliases.hpp tests/header/aliases.cpp
+```
+
+The [header](../tests/header/aliases.hpp) uses two concrete element
+types, a default boolean argument, a trait, and member functions
+returning references. The [caller](../tests/header/aliases.cpp)
+returns 42 in complete model exploration and all four C++20 compiler
+runs. Both upstream imports now reach the enabled `assert` in the
+iterator equality operator at line 1060.

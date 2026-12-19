@@ -66,6 +66,8 @@ private def unionAssignment? (s : Source) (idx : Index) (j : Json) : Check (Opti
 private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   checkAttributes s j
   if kind j == "TypeAliasDecl" || kind j == "TypedefDecl" then
+    if (idx.aliases.lookup (str j "name")).isSome then
+      s.reject j "local declaration shadows a class alias"
     let _ ← readTy s idx j 32 (qual j)
     return .skip
   unless kind j == "VarDecl" do s.reject j "unsupported declaration"
@@ -238,7 +240,7 @@ def resultType (s : Source) (idx : Index) (j : Json) : Check Ty := do
   let (ret, args) := functionParts j
   if args.startsWith "(*" || args.startsWith "(&" then
     s.reject j "unsupported function result declarator"
-  let (name, isRef) := splitReference ret
+  let (name, isRef) := splitReference (← Aliases.resolve s idx.aliases j ret.trimAscii.toString)
   let ty ← readTy s idx j 32 name
   if let .record _ := ty then
     unless isRef do s.reject j "record return by value"

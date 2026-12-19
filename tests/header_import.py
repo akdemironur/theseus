@@ -310,4 +310,20 @@ theorem linked : Theseus.Header.Linked Demo.lib Demo.client := by
     check(client, "comparison requires a fixed receiver")
     header.write_text(operators.replace("operator++()", "operator++(int)"))
     check(library, "unsupported class function")
+
+    aliases = Path("tests/header/aliases.hpp").read_text()
+    header.write_text(aliases)
+    source.write_text(Path("tests/header/aliases.cpp").read_text().replace('"aliases.hpp"',
+                                                                            '<math/policy.hpp>'))
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        generated = cmd[2].read_text()
+        assert "view::Cell<int, false>" in generated
+        assert "view::Cell<unsigned int, false>" in generated
+    run("--all", "--link", header, "--include", include, source, stdout="complete\nok 42")
+    header.write_text(aliases.replace("return *p;", "using target = bool; return *p;"))
+    check(library, "local declaration shadows a class alias")
+    header.write_text("struct target {};\n" + aliases)
+    check(library, "class alias shadows a global record")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

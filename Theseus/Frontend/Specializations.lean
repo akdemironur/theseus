@@ -65,6 +65,9 @@ def classes (s : Source) (scope : String) (j : Json) : Check (List Json) := do
     let keys ← (params.zip args).mapM (fun (param, arg) => argument s param arg)
     let name := scope ++ str j "name" ++ "<" ++ String.intercalate ", " keys ++ ">"
     let record := (c.setObjVal! "kind" (.str "CXXRecordDecl")).setObjVal! "name" (.str name)
+    let aliases := (children c).filter (fun d => ["TypedefDecl", "TypeAliasDecl"].contains (kind d))
+    for d in aliases do checkAttributes s d
+    let record := record.setObjVal! "concreteAliases" (.arr aliases.toArray)
     out := out.push (record.setObjVal! "inner" (.arr (← members s c).toArray))
   return out.toList
 
