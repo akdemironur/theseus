@@ -36,7 +36,7 @@ def prediction(c, family):
                 steps_in_final_guard=2 if c.call == 1 else 1)
 
 
-def source(c, family):
+def source(c, family, returns=False):
     lists = family == "list"
     name = ("items" if lists else "holder") + str(c.style)
     result = f"score{c.style}"
@@ -55,16 +55,22 @@ def source(c, family):
     cond = (test, f"({test}) || ({test})", f"({test}) && ({test})")[c.call]
     if c.scopes & 1:
         cond = f"!(!({cond}))"
-    lines.extend([f"if ({cond}) return 250;", f"return {result};"])
+    if returns and c.order >= 2:
+        lines.extend([f"if (!({cond})) return {result};", "return 250;"])
+    else:
+        value = str(c.n + (17 if lists else 1)) if returns else result
+        lines.extend([f"if ({cond}) return 250;", f"return {value};"])
     spaces = " " * (1 + c.style % 5)
     gap = "\n" * (1 + c.style // 8)
     body = "\n".join(spaces + line for line in lines)
     return f'#include "{HEADERS[family]}"{gap}int main() {{\n{body}\n}}\n'
 
 
-def planned(kind, point, c, family):
+def planned(kind, point, c, family, returns=False):
     spec = prediction(c, family)
-    cpp = source(c, family)
+    if returns:
+        spec["return_form"] = "outer" if c.order >= 2 else "literal"
+    cpp = source(c, family, returns)
     shape = re.sub(r"\d+", "#", " ".join(cpp.split()))
     return dict(origin=kind, point=point, case=dict(c._asdict(), family=family),
                 eligible=True, spec=spec, source_sha256=digest(cpp), structure_sha256=digest(shape),
@@ -182,7 +188,8 @@ end Campaign
 """
 
 
-def audit(family, answer, gate):
+def audit(family, answer, gate, form):
+    read_rule = {None:"Scalar.read", "outer":"WithInt.outer", "literal":"Expression.literalInt"}[form]
     model = "Nodes" if family == "list" else "Owner"
     view = "Chains" if family == "list" else "Owner"
     required = "``Framework.Automatic.Class.DefaultCtor.start,``Framework.Automatic.Class.Query.inspect"
@@ -224,7 +231,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Applications.Lists.scalar,`Theseus.Applications.Lists.read,
     `Theseus.Applications.Mixed.waiting,`Theseus.Applications.Mixed.token]
   audit "open" [``client] (`Theseus.Applications.Owner :: `Theseus.Applications.Nodes :: banned)
-    [``program,``Framework.Automatic.Scalar.declare,``Framework.Automatic.Scalar.read,
+    [``program,``Framework.Automatic.Scalar.declare,``Framework.Automatic.{read_rule},
      ``Framework.Automatic.Table.Introduction.liftWith,``Framework.Automatic.Table.Operation.liftWith,
      ``Framework.Automatic.Scalar.cleanupTail,``Framework.Automatic.Scalar.discharge,
      ``Framework.Automatic.Table.Destructor.sum,``Framework.Automatic.Run.branch,{required}]
@@ -258,7 +265,7 @@ def prepare(work, row, c, probes):
     header = HEADERS[family]
     (work / header).parent.mkdir(parents=True)
     shutil.copyfile(ROOT / header, work / header)
-    (work / "case.cpp").write_text(source(c, family))
+    (work / "case.cpp").write_text(source(c, family, "return_form" in row["spec"]))
     link = ["--link", header]
     row["stage"] = "translation"
     program = translate(work, probes, [*link, "--declarations"])
@@ -273,7 +280,8 @@ def units(row, program):
     family = row["case"]["family"]
     answer, = row["spec"]["allowed"]
     return dict(Program=program, Open=open_claim(family, answer), Link=link_claim(family, answer),
-                Witness=witness(family, answer), Audit=audit(family, answer, row["case"]["call"] != 0))
+                Witness=witness(family, answer), Audit=audit(family, answer, row["case"]["call"] != 0,
+                                                            row["spec"].get("return_form")))
 
 
 def negatives(row):
@@ -359,9 +367,12 @@ def generator_checks():
         while smaller := next(c.smaller(), None):
             for family in HEADERS:
                 prediction(smaller, family)
-                if planned("draw", "", c, family)["structure_sha256"] != planned(
-                        "draw", "", smaller, family)["structure_sha256"]:
-                    raise ValueError("shrinker changed structure")
+                for returns in (False, True):
+                    a = planned("draw", "", c, family, returns)
+                    b = planned("draw", "", smaller, family, returns)
+                    if (a["structure_sha256"], a["spec"].get("return_form")) != (
+                            b["structure_sha256"], b["spec"].get("return_form")):
+                        raise ValueError("shrinker changed structure")
             c = smaller
         if c.style or c.n:
             raise ValueError("incomplete shrink")
@@ -412,7 +423,7 @@ def validate(work, tasks):
             new = Path(temp) / name
             (new / header).parent.mkdir(parents=True)
             shutil.copyfile(ROOT / header, new / header)
-            (new / "case.cpp").write_text(source(c, family))
+            (new / "case.cpp").write_text(source(c, family, "return_form" in expected["spec"]))
             for key in (header, "case.cpp"):
                 require((new / key).read_bytes() == (folder / key).read_bytes(), "source drift")
             program = translate(new, False, ["--link", header, "--declarations"])
@@ -449,6 +460,7 @@ def validate(work, tasks):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--boundaries", action="store_true", help="add both endpoint layouts")
+    parser.add_argument("--returns", action="store_true", help="early read of an outer local or final literal")
     parser.add_argument("--check", action="store_true", help="only check generator and shrinker")
     parser.add_argument("--report", type=Path, help="validate saved results for the same selection")
     args = parser.parse_args()
@@ -467,7 +479,7 @@ def main():
         print("mixed locals generator, branch variation, shrinker and replay passed")
         return
     batch = draws(args.boundaries)
-    tasks = [(planned(k, point, c, f), c) for k, point, c in batch for f in HEADERS]
+    tasks = [(planned(k, point, c, f, args.returns), c) for k, point, c in batch for f in HEADERS]
     if args.report:
         print(json.dumps(validate(args.report.resolve(), tasks), sort_keys=True))
         return

@@ -1920,6 +1920,7 @@ open Theseus
 #print axioms Framework.Automatic.Scalar.cleanup
 #print axioms Framework.Automatic.WithInt.declare
 #print axioms Framework.Automatic.WithInt.read
+#print axioms Framework.Automatic.WithInt.outer
 #print axioms Applications.Mixed.Chains.declare
 #print axioms Applications.Mixed.Chains.act
 #print axioms Applications.Mixed.Chains.push
@@ -2254,6 +2255,8 @@ open Theseus
 #print axioms Framework.Automatic.Expression.gate
 #print axioms Framework.Automatic.Expression.negate
 #print axioms Framework.Automatic.Local.literalInt
+#print axioms Framework.Automatic.Expression.ofSilent
+#print axioms Framework.Automatic.Expression.literalInt
 #print axioms Framework.Automatic.Expression.ordered
 #print axioms Framework.Automatic.computeAdd
 #print axioms Framework.Automatic.Observation.silent

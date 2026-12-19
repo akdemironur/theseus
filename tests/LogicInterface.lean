@@ -116,3 +116,10 @@ example {α : Type} {L : Ledger α} {xs ys : List α} {n cost : Nat}
     (first : Expression L p xs n a (boolean false) ys cost) :
     Expression L p xs n (.binary i "&&" a b) (boolean false) ys cost :=
   Expression.gate false first .short
+
+-- Even with a known source literal the machine conversion must be justified.
+open Framework.Automatic in
+example {α : Type} {L : Ledger α} {xs : List α} {n : Nat}
+    {p : Program} {i : Info} {z : Int} (same : literal i z = .num z) :
+    Expression L p xs n (.lit i z) (.num z) xs 0 :=
+  Expression.literalInt same

@@ -56,3 +56,27 @@ python3 -B fuzz/mixed_locals.py --boundaries --report "$evidence"
 These settings request one replay, one new draw and two fixed edges,
 for eight clients. To isolate one draw use `EPHYRA_REPLAY=71026817:0`
 and `EPHYRA_TESTS=0` without `--boundaries`. No run is scheduled.
+
+## Returning with a live object
+
+The `--returns` variation uses the same two provider proofs. With the
+object first, the caller returns a final integer literal. With the score
+first, the inverted condition takes the early return and reads the
+outer score across an empty nested scope. The short-circuit operands
+and the abstract answer are unchanged. The audit requires the applicable
+rule in the proof term, either `Expression.literalInt` or `WithInt.outer`.
+The former requires equality after C++ literal conversion. The latter
+checks lexical lookup and obtains the value from the live Iris fragment.
+Neither rule changes the inventory. Each path invokes cleanup.
+
+```sh
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --returns --boundaries
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --returns --boundaries --report "$evidence"
+EPHYRA_SEED=84023211 EPHYRA_TESTS=1 python3 -B fuzz/mixed_locals.py --returns
+```
+
+Use the first output line from the first command for `evidence`. The
+replay and both edges gave six complete cases across six shapes.
+The fresh draw gave two more. All eight had direct caller proofs, with
+56 audited claims, 28 controls and 32 GCC and Clang observations in total.
+The original mode also passed two fresh clients at seed 84023212.

@@ -693,6 +693,13 @@ private def checkMixed (bounded executions : List Name) (isolated : NameSet) : C
     for mod in header.moduleNames, data in header.moduleData do
       if mod == name then
         audit s!"Class interface {name}" (data.constants.toList.map (·.name)) hidden [] isolated
+  audit "Read an outer integer after entering an empty scope"
+    [``Framework.Automatic.WithInt.outer] hidden
+    [``Framework.Automatic.Table.accessed,``Framework.Automatic.Edit.before,
+     ``Logic.Indexed.agreement,``Logic.Indexed.eval_read,``Memory.enter] isolated
+  audit "Silent expression in an arbitrary caller ledger"
+    [``Framework.Automatic.Expression.literalInt] hidden
+    [``Framework.Automatic.Expression.ofSilent,``Logic.Indexed.Rule.lift,``Eval.lit] isolated
   let publicRules := common ++ [``Framework.Automatic.Class.DefaultCtor.start,
     ``Framework.Automatic.Class.Query.inspect,``Framework.Automatic.WithInt.read,
     ``Framework.Automatic.WithInt.declare]

@@ -2798,6 +2798,16 @@ Theseus.Framework.Automatic.WithInt.read {α : Type} {p : Program} {T : Framewor
   Framework.Automatic.WithInt p T →
     Framework.Automatic.Scalar.table.Operation p id { id := id, root := j, value := x } n
       (Expr.cast i "LValueToRValue" (Expr.var l id)) (Value.num x) { id := id, root := j, value := x } 0
+
+Theseus.Framework.Automatic.WithInt.outer {α : Type} {p : Program} {T : Framework.Automatic.Table α} {n j : Nat}
+  {x : Int} {id : String} {i l : Info} :
+  Framework.Automatic.WithInt p T →
+    ∀ {xs zs : List (α ⊕ Framework.Automatic.Scalar.Item)}
+      (cut :
+        Framework.Automatic.Edit (T.sum Framework.Automatic.Scalar.table).id id
+          (Sum.inr { id := id, root := j, value := x }) (Sum.inr { id := id, root := j, value := x }) xs zs zs xs),
+      Framework.Automatic.Local (Framework.Automatic.Scalar.ledger T) p xs n
+        (Expr.cast i "LValueToRValue" (Expr.var l id)) x
 ```
 
 ## Heterogeneous automatic objects
@@ -4677,6 +4687,14 @@ Theseus.Framework.Automatic.Expression.negate {α : Type} {L : Framework.Automat
 
 Theseus.Framework.Automatic.Local.literalInt {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs : List α}
   {n : Nat} {i : Info} {x : Int} (ok : literal i x = Value.num x) : Framework.Automatic.Local L p xs n (Expr.lit i x) x
+
+Theseus.Framework.Automatic.Expression.ofSilent {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs : List α} {n : Nat} {e : Expr} {w : Value} (eval : Framework.Automatic.Silent p e w) :
+  Framework.Automatic.Expression L p xs n e w xs 0
+
+Theseus.Framework.Automatic.Expression.literalInt {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs : List α} {n : Nat} {i : Info} {x : Int} (ok : literal i x = Value.num x) :
+  Framework.Automatic.Expression L p xs n (Expr.lit i x) (Value.num x) xs 0
 ```
 
 ## Composition with a second interface

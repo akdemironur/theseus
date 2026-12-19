@@ -78,6 +78,24 @@ theorem Expression.negate (test : Expression L p xs n e (boolean b) ys a) :
   ipureintro
   exact ⟨rfl,rfl,after⟩
 
+/-- Lift a memory-preserving evaluation into the caller ledger, keeping
+all resources and recording no allocation or exit. -/
+theorem Expression.ofSilent (eval : Silent p e w) :
+    Expression L p xs n e w xs 0 := by
+  intro m rest γ k vs before _
+  refine Rule.lift (out := m) (exit := .value w) (eval m before.runtime k vs) ?_
+  iintro ⟨W,X⟩
+  imodintro
+  unfold result
+  iframe W X
+  ipureintro
+  exact ⟨rfl,rfl,before⟩
+
+theorem Expression.literalInt {x : Int} (ok : literal i x = .num x) :
+    Expression L p xs n (.lit i x) (.num x) xs 0 := by
+  rw [← ok]
+  exact ofSilent (fun _ _ => Eval.lit)
+
 theorem Local.literalInt {x : Int} (ok : literal i x = .num x) :
     Local L p xs n (.lit i x) x := by
   intro m rest γ h

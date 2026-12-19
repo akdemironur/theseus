@@ -101,5 +101,33 @@ variable {α : Type} {p : Program} {T : Table α} {n j : Nat} {x : Int}
     Scalar.table.Operation p id ⟨id,j,x⟩ n (.cast i "LValueToRValue" (.var l id))
       (.num x) ⟨id,j,x⟩ 0 := Scalar.read
 
+open Logic.Indexed Iris Iris.BI
+local bi (IProp CppGF)
+
+/-- The block for an early return adds one empty scope. Look up the
+nearest binding before entry and use its integer fragment in the new
+scope. No other stored value or destructor contract is inspected. -/
+@[cpp_operation] theorem outer (_ : WithInt p T) {xs zs : List (α ⊕ Scalar.Item)}
+    (cut : Edit (T.sum Scalar.table).id id (.inr ⟨id,j,x⟩) (.inr ⟨id,j,x⟩) xs zs zs xs) :
+    Local (Scalar.ledger T) p xs n (.cast i "LValueToRValue" (.var l id)) x := by
+  intro m rest γ before
+  have lookup : m.enter.lookup id = .ok (.loc ⟨j,0⟩) :=
+    Table.accessed (Table.forget before) cut
+  have borrow : (Scalar.ledger T).resources γ xs ⊢ Scalar.resource γ ⟨id,j,x⟩ := by
+    change iprop(Table.packedWith (T.sum Scalar.table) (Scalar.scheduled T) γ xs ⊢ _)
+    refine BIBase.Entails.trans Table.separateWith ?_
+    refine BIBase.Entails.trans (sep_mono_right (Table.perm (T := T.sum Scalar.table) cut.before)) ?_
+    simp only [Table.bundle,Table.sum,Sum.elim,Scalar.table]
+    iintro ⟨-,A,-⟩
+    iexact A
+  unfold Scalar.resource at borrow
+  iintro ⟨W,P⟩
+  ihave ⟨-,X⟩ := borrow $$ P
+  ihave %fact := Indexed.agreement $$ [$W $X]
+  obtain ⟨b,slot⟩ := fact
+  ipureintro
+  have same : Slot m.enter ⟨j,0⟩ b 0 .int .live (.num x) := { slot with }
+  exact eval_read (Eval.var lookup) same (by intro eq; cases eq)
+
 end WithInt
 end Theseus.Framework.Automatic

@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.ScalarMode
 import Theseus.Framework.Automatic.Mode
 import Theseus.Library.Concurrent.FifoClient
 import Theseus.Library.Concurrent.CellClient
@@ -208,5 +209,7 @@ example : True := by
 
 #check Framework.Automatic.Provider.clean
 #check Framework.Automatic.Expression.gate
+#check Framework.Automatic.Expression.literalInt
+#check Framework.Automatic.WithInt.outer
 #check Framework.Automatic.Run.inner
 #check Framework.Automatic.Complete.verified

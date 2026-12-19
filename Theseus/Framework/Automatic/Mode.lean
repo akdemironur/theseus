@@ -214,6 +214,7 @@ macro "cpp_automatic_rule" : tactic =>
     | apply Right.short
     | apply Right.more
     | apply Expression.negate
+    | apply Expression.literalInt
     | apply Local.literalInt
     | apply Expression.ordered (op := "+")
     | apply Expression.binary
