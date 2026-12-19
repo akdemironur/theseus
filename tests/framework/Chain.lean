@@ -1,5 +1,7 @@
+import Theseus.Applications.ChainLifetime
+import Theseus.Applications.ChainOutput
 import Theseus.Applications.ChainPublic
-import Theseus.Library.IntList.Clear
+import Theseus.Library.IntList.Implementation
 
 /- Only the comparison imports the previous bodies. -/
 namespace Theseus
@@ -37,4 +39,27 @@ example {m : Memory} {n : Node} {xs : List Node}
     ¬m.blocks.size + IntList.Action.clear.cost (n::xs) ≤ 2^31 := by
   simp only [IntList.Action.cost,List.length_cons]
   omega
+
+example : type_of% (@IntList.reverse_stable) := @stableTurn
+example : type_of% (@IntList.reverse_no_allocation) := @reverseSilent
+example : type_of% (@IntList.reverse) := @reversePath
+example : type_of% (@IntList.pop_success) := @takeItem
+example : type_of% (@IntList.pop_empty) := by
+  intro p m s a i order args vs k
+  exact @noItem m s a p i order k args vs
+example : type_of% (@IntList.construct) := @make
+example : type_of% (@IntList.construct_spec) := @Nodes.construct
+example : type_of% (@IntList.destroy) := by
+  intro p m s xs k vs
+  exact @endPath m s xs k vs p
+example : type_of% (@IntList.destroy_spec) := @Nodes.destroy
+
+example {p : Program} (link : Header.Linked library p) (a : Addr) (g : Nat) (old : Int) :
+    Offers p (.pop a g old) := Nodes.pop link a g old
+
+example {s : Site} {n : Node} {xs : List Node} {g : Nat} {old : Int} :
+    ¬(IntList.Action.pop n.data g old).valid s (n::xs) := by
+  intro disjoint
+  exact disjoint (.inr ⟨n,List.mem_cons_self,by simp [Node.data,Node.owns]⟩)
+
 end Theseus

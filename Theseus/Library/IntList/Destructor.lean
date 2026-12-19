@@ -1,4 +1,4 @@
-import Theseus.Library.IntList.Automatic
+import Theseus.Library.IntList.Closing
 import Theseus.Library.IntList.Clear
 
 /-! The destructor calls the linked clear method during destruction.
@@ -7,32 +7,9 @@ of the caller tail. -/
 namespace Theseus.Library.IntList.Destructor
 open Logic
 
-def single (s : Site) : OneField.Site := ⟨cls,s.id,"d4",s.root,s.root+1⟩
-def during (m : Memory) (s : Site) := OneField.ending m (single s)
-def after (m : Memory) (s : Site) (xs : List Node) :=
-  Method.padded (drain (during m s) s xs) (xs.length+1+1)
 def tail (s : Site) (k : Code) := OneField.tail (single s) k
 
 variable {p : Program} {m : Memory} {s : Site} {xs : List Node} {k : Code} {vs : Stack}
-
-@[simp] theorem during_size : (during m s).blocks.size = m.blocks.size := by
-  simp [during,OneField.ending,OneField.replace]
-
-theorem ready (h : Ready m s xs) : Ready (during m s) s xs .destroying := by
-  have lt : s.root < m.blocks.size := Nat.lt_trans (Nat.lt_succ_self _) h.layout.bound
-  refine ⟨h.nz,?_,h.field.transport ?_ h.runtime,h.chain.transport ?_ h.runtime,h.sep,h.distinct⟩
-  · simp [during,OneField.ending,OneField.replace,single,lt]
-    rfl
-  · simp [during,OneField.ending,OneField.replace,single,Site.field]
-  · intro j hj
-    have ne : s.root ≠ j := by
-      rintro rfl
-      exact h.distinct _ (by simp [Site.owns]) hj
-    simp [during,OneField.ending,OneField.replace,single,ne]
-
-theorem guarded (h : Ready m s xs) (g : Guarded m) : Guarded (during m s) := by
-  simpa only [Guarded,during,OneField.ending,OneField.replace,single,
-    Array.getElem?_setIfInBounds_ne h.nz] using g
 
 private theorem drain_frame (h : Ready m s xs .destroying) :
     drain (localMem s .none m) s xs = localMem s .none (drain m s xs) := by

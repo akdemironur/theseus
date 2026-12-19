@@ -3,6 +3,8 @@ import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
 import Theseus.Applications.Growth.Body
 import Theseus.Applications.GrowthLink
+import Theseus.Applications.ChainLifetime
+import Theseus.Applications.ChainOutput
 import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
@@ -1448,6 +1450,28 @@ open Theseus
 #print axioms Applications.Nodes.emptyPath
 #print axioms Applications.Nodes.clear
 #print axioms Applications.Nodes.empty
+#print axioms Framework.While.stable
+#print axioms Framework.parked.leave
+#print axioms Framework.parked.slot
+#print axioms Framework.parked.updated
+#print axioms Framework.Silent.next
+#print axioms Framework.Silent.localPointer
+#print axioms Framework.Definition.stableMethod
+#print axioms Framework.NullTest.stable
+#print axioms Framework.Definition.localReturn
+#print axioms Framework.Guarded.pointerReturn
+#print axioms Framework.Definition.finalCall
+#print axioms Applications.Nodes.stableTurn
+#print axioms Applications.Nodes.reverseSilent
+#print axioms Applications.Nodes.reversePath
+#print axioms Applications.Nodes.reverse
+#print axioms Applications.Nodes.noItem
+#print axioms Applications.Nodes.takeItem
+#print axioms Applications.Nodes.pop
+#print axioms Applications.Nodes.make
+#print axioms Applications.Nodes.endPath
+#print axioms Applications.Nodes.construct
+#print axioms Applications.Nodes.destroy
 #print axioms Applications.Rebuild.temp_size
 #print axioms Applications.Rebuild.table_index
 #print axioms Applications.Rebuild.no_table

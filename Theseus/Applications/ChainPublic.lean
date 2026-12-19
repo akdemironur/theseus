@@ -1,4 +1,5 @@
 import Theseus.Applications.ChainClear
+import Theseus.Applications.ChainTurn
 
 namespace Theseus.Applications.Nodes
 open Framework Library Library.IntList
@@ -18,5 +19,12 @@ theorem empty (linked : Header.Linked library p) : Offers p .empty := by
     (fun _ _ => rfl) (fun ready => ready.pad 1) (fun _ => empty_effect)
   intro m s xs ready guard _ room i k order args vs given dispatch
   exact emptyPath linked ready guard given dispatch room
+
+theorem reverse (linked : Header.Linked library p) : Offers p .reverse := by
+  apply realize (op := .reverse) reversed (fun _ bad => bad) (fun _ _ => rfl)
+    (fun ready => ready.reverse) (fun ready => ready.reverse_effect)
+  intro m s xs ready guard _ room i k order args vs given dispatch
+  simp only [IntList.Action.cost] at room
+  exact reversePath linked ready guard given dispatch (by omega)
 
 end Theseus.Applications.Nodes

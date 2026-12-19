@@ -632,3 +632,29 @@ Count all `Seek` modules as assisted work. The interface comparison
 includes the previous generic and selected theorem types and a mixed
 specialization control. Run `lake env lean tests/framework/SearchBody.lean`
 after building both implementations.
+
+### Traversal without allocation and reference output
+
+[ChainTurn](../Theseus/Applications/ChainTurn.lean) maintains separate
+pending and reversed chains. `While.stable` and `Definition.stableMethod`
+require per-step inventory preservation, including evaluation of the
+test in both orders and retirement of the temporary pointer in every
+iteration. `Nodes.reverseSilent` excludes even a temporary allocation
+or release at any step before the caller resumes. The list order is the
+reverse of the original sequence of nodes, including identities.
+
+[ChainOutput](../Theseus/Applications/ChainOutput.lean) accounts for
+a separate output cell at the same generation. The empty case preserves
+the value. The other path writes the payload before deleting the old
+head. The public postcondition recovers the shortened list, the updated
+cell and exact release of that node. Its disjointness premise rules out
+the output being a field of that node.
+
+[ChainLifetime](../Theseus/Applications/ChainLifetime.lean) uses
+`cpp_publish` for the null head. `Definition.finalCall` checks a
+destructor with one receiver call. It keeps the destructor-entry event
+and the pending dispatch context. The method uses the new clearing proof.
+The `Closing` module factors out the existing physical effects and initial
+ticket issuance for use in both paths. Charge the `Chain*` instance
+files and those representation laws to the list. The interface and
+earlier body comparisons are in [Chain](../tests/framework/Chain.lean).
