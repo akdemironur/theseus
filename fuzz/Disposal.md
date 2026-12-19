@@ -57,9 +57,19 @@ premise. `Campaign.disjoint` proves the two policies incompatible for a
 nonnull block. Null admits both premises. No mismatched deletion is
 executed.
 
+Two further controls test nonnull allocations, including zero-length
+arrays. `MissingOwner` drops only the dynamic array owner key from
+the batch and leaves `Covers` unsolved. The proof `missingOwner` derives
+a contradiction from the omitted key and the valid allocation.
+`OmittedRelease` drops the array from the claimed retirement set.
+That claim would preserve the array as an unrelated block. The proof
+`omittedRelease` uses the imported destructor effect to show the
+same entry is absent. The driver checks the Lean goals and the clean
+reader also compares the control and audit sources.
+
 The concrete main has a separate reachability witness. This campaign
 does not give a universal proof of main or automatic client credit.
 `Audit` checks dependency paths to [the physical rule](../Theseus/Framework/Disposal.lean)
 and [ticket retirement](../Theseus/Framework/Expired.lean), separates
-the witness from the open theorem and checks six axiom reports. Each
+the witness from the open theorem and checks eight axiom reports. Each
 case replays all six positive modules with `leanchecker`.

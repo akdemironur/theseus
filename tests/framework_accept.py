@@ -711,6 +711,15 @@ case inspect
         with self.assertRaises(ValueError):
             check(changed)
 
+    def test_disposal_inventory(self):
+        self.assertTrue(set(plan.DISPOSAL_READERS) <= set(driver.DRIVERS))
+        proof = plan.disposal_reader()
+        self.assertEqual(list(proof.OWNERSHIP_CONTROLS), ["MissingOwner", "OmittedRelease"])
+        self.assertEqual(proof.audit().count("#print axioms "), 8)
+        for name in proof.OWNERSHIP_CONTROLS:
+            with self.assertRaisesRegex(ValueError, "unexpected " + name):
+                proof.check_control(name, "error: Tactic `assumption` failed")
+
     def test_renewal_frame(self):
         cell = "cell γ a (b.generation + 1)"
         owner = " ∗ owner γ a.block Storage.auto Ty.int 1"
@@ -734,7 +743,7 @@ case inspect
         self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
                          ["extension-" + k for k in groups])
         self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
-        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 525, 98])
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 529, 102])
         for group, rows in groups.items():
             counts = [0]*4
             for item in rows:

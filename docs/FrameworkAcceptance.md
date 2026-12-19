@@ -188,7 +188,7 @@ coalesced search retry.
 |---|---|---:|---:|---:|---:|
 | sources | [Source selection](../fuzz/SourceViews.md), moved reference-array methods and integral conversions | 12 | 40 | 40 | 8 |
 | orders | Both parameter orders and rejection of a singleton answer | 2 | 8 | 12 | 2 |
-| ownership | [Effects](../fuzz/EffectClients.md), [borrowing](../fuzz/Borrowed.md) and lifetime renewal plus [array disposal](../fuzz/Disposal.md) | 8 | 32 | 44 | 18 |
+| ownership | [Effects](../fuzz/EffectClients.md), [borrowing](../fuzz/Borrowed.md) and lifetime renewal plus [array disposal](../fuzz/Disposal.md) | 8 | 32 | 48 | 22 |
 | conditions | Loop, effect and cleanup obligations, [two framed writes](../tests/framework/ConditionsStore.lean), nested branches, [two range proofs](../fuzz/RangeProofs.md) and [effectful while loops](../fuzz/WhileVCs.md) | 12 | 48 | 61 | 24 |
 | exceptions | Three constructor unwind positions, ordinary and constructor calls with catch or termination | 14 | 56 | 58 | 0 |
 | collections | Overlapping ranges, [queue calls](../fuzz/BorrowedClients.md), direct and counted [ring traversal](../fuzz/Circular.md) | 10 | 40 | 66 | 0 |
@@ -196,7 +196,7 @@ coalesced search retry.
 | contracts | Guard, [search](../fuzz/SearchClients.md), guarded histories and assisted rollback | 14 | 56 | 84 | 26 |
 | growth | [Growth body](../fuzz/GrowthBody.md) and altered increment | 4 | 8 | 4 | 2 |
 | workers | [Scoped workers](../fuzz/ScopedClients.md), schedules and native release histories | 2 | 8 | 16 | 2 |
-| Total | 31 selectors | 102 | 392 | 525 | 98 |
+| Total | 31 selectors | 102 | 392 | 529 | 102 |
 
 `plan` publishes the drivers, arguments, points, seed assignments and
 module names under `extensions`. Each selector uses a recorded development
@@ -207,6 +207,11 @@ and a member conversion. Each stage can resume independently after the
 previous successful prefix. Every command starts with its own empty
 regression directory. Several drivers also isolate regressions under
 their own temporary root.
+
+The ownership counts include two extra array refutations and two
+rejected array claims per draw. Each renewal also checks three ways
+of violating ticket conservation. The earlier rehearsal totals below
+describe the original controls before those additions.
 
 The controller compares the submitted cases with a second invocation
 of the locked generator. It checks the embedded source digest, module

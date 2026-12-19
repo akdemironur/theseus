@@ -34,7 +34,7 @@ DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
            "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
            "scripts/framework_accept_round2.py", "scripts/framework_transfer_report.py",
            "scripts/framework_vc_inventory.py",
-           *history.READERS, *round1.READERS, *round2.READERS)
+           *history.READERS, *round1.READERS, *round2.READERS, *plan.DISPOSAL_READERS)
 # E.groups reserves root module names. The transfer readers enumerate
 # oracle sources and provider directories, including any extra entries.
 DISCOVERED = ("*.lean", f"{history.ROUND}/*/oracle.py", f"{history.ROUND}/assisted/**/*",

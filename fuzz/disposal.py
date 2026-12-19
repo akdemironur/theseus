@@ -105,7 +105,96 @@ theorem disjoint {m : Memory} {j n : Nat} (array : Disposable m true .int n (som
   cases Option.some.inj (Option.some.inj (a.present.symm.trans b.present))
   cases a.storage.symm.trans b.storage
 
+-- An array still has a storage key when its extent is zero.
+theorem missingOwner {m : Memory} {xs : Batch} {j n : Nat} {s : Library.OneField.Site}
+    (target : Disposable m true .int n (some j)) (missing : ownerKey j ∉ xs.map Prod.fst) :
+    ¬ Covers m xs (fun i => ScalarMember.owns s i ∨ some j = some i) := by
+  intro covers
+  obtain ⟨_,allocation,_⟩ := target j rfl
+  exact missing (covers _ _ (Valid.allocation allocation) (.inr rfl))
+
+-- Omitting the array from the retirement set would frame it through deletion.
+theorem omittedRelease {p : Program} {m : Memory} {id : String} {root member n j : Nat}
+    (link : Header.Linked library p)
+    (live : ScalarMember.Live m (samples id root member) (.ptr .int) (.ptr (baseAddress (some j))))
+    (target : Disposable m true .int n (some j)) (room : m.blocks.size + 1 ≤ 2^31) :
+    let t := samples id root member
+    let out := ScalarMember.result m t (.ptr .int) (.ptr (baseAddress (some j))) (some j)
+    ¬ Expired m out 1 (ScalarMember.owns t) := by
+  intro t out short
+  obtain ⟨_,allocation,_⟩ := target j rfl
+  have bound := (Array.getElem?_eq_some_iff.mp allocation.present).choose
+  have kept := short.other j bound (fun owned => live.excludes target owned rfl)
+  have gone := (dispose link live target room).2.expired j (.inr rfl)
+  cases Option.some.inj (gone.symm.trans (kept.trans allocation.present))
+
 """
+
+OPEN = """import Body
+namespace Campaign
+open Theseus Theseus.Framework Theseus.Logic Theseus.Logic.Indexed Views
+"""
+
+MISSING_OWNER = OPEN + """open Iris Iris.BI
+local bi (IProp CppGF)
+
+example {p : Program} {m : Memory} {id : String} {root member n j : Nat}
+    {γ : GName} {xs : Batch} {k : Code} {vs : Stack}
+    (link : Header.Linked library p)
+    (live : ScalarMember.Live m (samples id root member) (.ptr .int) (.ptr (baseAddress (some j))))
+    (target : Disposable m true .int n (some j)) (room : m.blocks.size + 1 ≤ 2^31)
+    (full : Covers m ((ownerKey j, .owner (.dynamic true) .int n) :: xs)
+      (fun i => ScalarMember.owns (samples id root member) i ∨ some j = some i))
+    (missing : ownerKey j ∉ xs.map Prod.fst) :
+    let t := samples id root member
+    Rule γ p (.live (.destroy destructor.key (.loc t.loc) :: k) vs m) m (tickets γ xs) k vs
+      (fun e out w => iprop(⌜e = .fall ∧ w = [.entered ⟨t.loc,0,destructor.key⟩] ∧
+        Expired m out 1 (fun i => ScalarMember.owns t i ∨ some j = some i)⌝)) := by
+  intro t
+  refine retire link live target room ?_
+  assumption
+end Campaign
+"""
+
+OMITTED_RELEASE = OPEN + """
+example {p : Program} {m : Memory} {id : String} {root member n j : Nat}
+    (link : Header.Linked library p)
+    (live : ScalarMember.Live m (samples id root member) (.ptr .int) (.ptr (baseAddress (some j))))
+    (target : Disposable m true .int n (some j)) (room : m.blocks.size + 1 ≤ 2^31) :
+    let t := samples id root member
+    let out := ScalarMember.result m t (.ptr .int) (.ptr (baseAddress (some j))) (some j)
+    Dispose p destructor.key (.loc t.loc) m out [.entered ⟨t.loc,0,destructor.key⟩] ∧
+    Expired m out 1 (ScalarMember.owns t) := by
+  intro t out
+  obtain ⟨path,inventory⟩ := dispose link live target room
+  refine ⟨path,?_⟩
+  assumption
+end Campaign
+"""
+
+OWNERSHIP_CONTROLS = {"MissingOwner": MISSING_OWNER, "OmittedRelease": OMITTED_RELEASE}
+
+
+def check_control(module, log):
+    line = OWNERSHIP_CONTROLS[module].splitlines().index("  assumption") + 1
+    diagnostic = f"{module}.lean:{line}:2: error: Tactic `assumption` failed"
+    inventory = "fun j_1 => ScalarMember.owns (samples id root member) j_1 ∨ some j = some j_1"
+    if module == "MissingOwner":
+        context = ("full : Covers m ((ownerKey j, Entry.owner (Storage.dynamic true) Ty.int n) :: xs) "
+                   "fun i => ScalarMember.owns (samples id root member) i ∨ some j = some i "
+                   "missing : ¬ownerKey j ∈ List.map Prod.fst xs")
+        goal = "⊢ Covers m xs " + inventory
+    else:
+        context = ("inventory : Expired m (ScalarMember.result m (samples id root member) Ty.int.ptr "
+                   "(Value.ptr (baseAddress (some j))) (some j)) 1 " + inventory)
+        goal = "⊢ Expired m out 1 (ScalarMember.owns t)"
+    flat = " ".join(log.split())
+    if (log.count("error:") != 1 or "warning:" in log or log.count("⊢") != 1
+            or not log.partition("\n")[0].endswith(diagnostic)
+            or "target : Disposable m true Ty.int n (some j)" not in flat
+            or context not in flat or not flat.endswith(goal)):
+        raise ValueError(f"unexpected {module} rejection")
+
 
 LINK = """import Body
 import Program
@@ -161,6 +250,10 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Views.library,``Header.Linked.function,``ScalarMember.finalizer,``MethodBody.delete,
      ``Disposable.eval,``ScalarMember.Live.discharge]
   audit "retire" [``Campaign.retire] banned [``Campaign.dispose,``Expired.revoke,``Indexed.heap.exchange]
+  audit "missing owner" [``Campaign.missingOwner] banned
+    [``Indexed.Covers,``Indexed.Valid.allocation,``Logic.ownerKey]
+  audit "omitted release" [``Campaign.omittedRelease] banned
+    [``Campaign.dispose,``Expired.expired,``Expired.other,``ScalarMember.Live.excludes,``Disposable.eval]
   audit "application" [``Campaign.applied] banned
     [``Campaign.retire,``Campaign.linked,``Views.program,``Views.library]
   audit "witness" [``Campaign.witness] [``Campaign.retire,``Campaign.dispose,``Segment,``wp]
@@ -168,6 +261,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
 namespace Campaign
 #print axioms dispose
 #print axioms disjoint
+#print axioms missingOwner
+#print axioms omittedRelease
 #print axioms retire
 #print axioms linked
 #print axioms applied
@@ -201,6 +296,10 @@ def exercise(folder, origin, point, c):
                 "active : Disposable (Library.OneField.ending m (samples id root member)) false",
                 "⊢ Disposable (Library.OneField.ending m (samples id root member)) true")):
             raise ValueError("wrong policy control failed unexpectedly")
+        record["ownership_controls"] = []
+        for mod, code in OWNERSHIP_CONTROLS.items():
+            check_control(mod, lean(folder, record, mod, code, status=1))
+            record["ownership_controls"].append(mod)
         lean(folder, record, "Program")
         lean(folder, record, "Link", LINK)
         lean(folder, record, "Witness", witness(spec["allowed"][0]))

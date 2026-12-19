@@ -47,7 +47,7 @@ EXTENSIONS = {
                   "orders", "Program Body Evidence Audit", 6, "Wrong")],
     "ownership": [
         extension("disposal", "dynamic", "84025201:1", 71952128, "array",
-                  "Library Body Program Link Witness Audit", 6, "Wrong"),
+                  "Library Body Program Link Witness Audit", 8, "Wrong MissingOwner OmittedRelease"),
         extension("effect_clients", "effect_clients", "549223:0", 71952105,
                   "effect", "Program Library Body Caller Link Evidence Audit", 7, "Limit"),
         extension("borrowed", "effect_clients", "489101:0", 71952106,
@@ -113,7 +113,7 @@ EXTENSIONS = {
 # failed elaborations. The two moved headers and two changed increments do
 # not run natively. D1 observations are retained as mismatches.
 EXTENSION_TOTALS = {
-    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 18],
+    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 48, 22],
     "conditions": [12, 48, 61, 24], "exceptions": [14, 56, 58, 0],
     "collections": [10, 40, 66, 0], "owners": [24, 96, 140, 16],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
@@ -727,6 +727,13 @@ def transcript(step, status=0):
     return step["stdout"] + step["stderr"]
 
 
+DISPOSAL_READERS = ["fuzz/source_views.py", "fuzz/disposal.py", "tests/LogicDependencies.lean"]
+
+
+def disposal_reader():
+    return history.load_readers(history.PROJECT, [*history.FUZZ_READERS, *DISPOSAL_READERS[:2]])["disposal"]
+
+
 def check_disposal(row, folder):
     case = row["case"]
     s, n, k = case["shape"], case["n"], case["k"]
@@ -744,6 +751,13 @@ def check_disposal(row, folder):
     require(not header.is_symlink() and digest(header) == row["header_sha256"]
             and row["caller_sha256"] == digest(caller), "changed array sources")
     commands = row["commands"]
+    proof = disposal_reader()
+    require(row["ownership_controls"] == list(proof.OWNERSHIP_CONTROLS), "array control inventory")
+    for name, code in proof.OWNERSHIP_CONTROLS.items():
+        require((folder / f"{name}.lean").read_text() == code, "array ownership control changed")
+        proof.check_control(name, transcript(commands[name], 1))
+    require((folder / "Body.lean").read_text() == proof.BODY + proof.EXCLUSION + proof.RULE
+            and (folder / "Audit.lean").read_text() == proof.audit(), "array proof or audit changed")
     for module in ("Library", "Program"):
         src = folder / (module + ".lean")
         require(row["header_sha256"] in src.read_text() and digest(src) == row[module + "_sha256"]
