@@ -435,6 +435,9 @@ worker. Neither fairness nor termination follows.
 
 ## Reproduction and limits
 
+The [clean reproduction driver](FrameworkAcceptance.md) records separate
+launch and current builds, matched trials, reports and kernel replays.
+
 Run the focused commands from the root with the pinned toolchain and a
 current `lake build`. [The deterministic suite](../scripts/check.sh)
 orders the prerequisites, native freshness checks, compatibility tests
