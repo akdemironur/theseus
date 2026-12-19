@@ -3,7 +3,7 @@
 ## Current measurements
 
 The launch inventory at `8772193` contained 3,985 audited results and 23
-proof scripts. The framework audit below includes the range migration.
+proof scripts. The framework audit below includes range and protected operation proofs.
 The serial trace comes from the same fixed seed at `656ea04`, before
 the proof-only changes. Recheck both with the combined command below.
 
@@ -19,7 +19,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 4,248 audited results and 44 proof scripts. The allowlist is unchanged. |
+| Lean | 4,301 audited results and 56 proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |

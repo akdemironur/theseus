@@ -113,6 +113,9 @@ clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in 
 clients.extend(Path("Theseus/Library") / p for p in (
     "Mini/HistoryClient.lean", "Concurrent/CellClient.lean", "Concurrent/FifoClient.lean"))
 clients.extend(Path("Theseus/Applications") / name for name in (
+    "CellContract.lean", "CellImplementation.lean", "CellCompat.lean", "CellClient.lean", "CellProgram.lean",
+    "CellLink.lean", "CellNativeLink.lean", "StrideContract.lean", "StrideImplementation.lean", "StrideRuntime.lean",
+    "StrideClient.lean", "StrideLink.lean",
     "Reverse.lean", "ReverseNative.lean", "ReverseCompat.lean",
     "Award.lean", "Penalty.lean", "Increment.lean", "IncrementAdapter.lean", "Prefix.lean",
     "ReferenceClient.lean", "ReferenceClientAdapter.lean", "AwardClient.lean", "PenaltyClient.lean",

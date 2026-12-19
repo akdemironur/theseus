@@ -1,3 +1,4 @@
+import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
 import Theseus.Framework.Store
@@ -1480,6 +1481,59 @@ open Theseus
 #print axioms Applications.referenceDirectExact
 #print axioms Applications.signedDirectExact
 #print axioms Applications.dialDirectExact
+#print axioms Framework.Definition.operation
+#print axioms Framework.Scoped.exclusive
+#print axioms Framework.Scoped.live
+#print axioms Framework.Scoped.slot
+#print axioms Framework.Scoped.write
+#print axioms Framework.Scoped.Invocation.run
+#print axioms Framework.Scoped.method
+#print axioms Framework.Scoped.linear
+#print axioms Framework.Scoped.joined
+#print axioms Framework.Scoped.init
+#print axioms Framework.Scoped.cleanup
+#print axioms Framework.Scoped.verify
+#print axioms Framework.Scoped.Checked.prove
+#print axioms Applications.Protected.signed
+#print axioms Applications.Protected.implementation
+#print axioms Applications.Protected.method
+#print axioms Applications.Protected.verify
+#print axioms Applications.Protected.linked
+#print axioms Applications.Protected.verified
+#print axioms Applications.Protected.Native.caller
+#print axioms Applications.Protected.Native.linked
+#print axioms Applications.Protected.Native.verified
+#print axioms Applications.Stride.implementation
+#print axioms Applications.Stride.caller
+#print axioms Applications.Stride.linked
+#print axioms Applications.Stride.verified
+#print axioms Framework.Scoped.progress
+#print axioms Framework.Scoped.afterJoins
+#print axioms Framework.Scoped.cross
+#print axioms Framework.Scoped.release
+#print axioms Framework.Scoped.teardown
+#print axioms Framework.Scoped.guarantees
+#print axioms Framework.Scoped.Checked.guarantees
+#print axioms Applications.Protected.checked
+#print axioms Applications.Protected.safety
+#print axioms Applications.Protected.progress
+#print axioms Applications.Protected.afterJoins
+#print axioms Applications.Protected.only
+#print axioms Applications.Protected.Native.safe
+#print axioms Applications.Stride.safe
+#print axioms Applications.Overlap.witness
+#print axioms Applications.Overlap.increment
+#print axioms Applications.Overlap.three
+#print axioms Applications.Protected.Witness.blocked
+#print axioms Applications.Protected.Witness.reaches
+#print axioms Applications.Protected.reject_overflow
+#print axioms Applications.Protected.reject_lost
+#print axioms Applications.Protected.exactResult
+#print axioms Applications.exact_of_seen
+#print axioms Applications.Protected.Native.exactResult
+#print axioms Applications.Stride.exactResult
+#print axioms Applications.Stride.reject_wrong
+#print axioms Applications.Stride.reject_order
 #print axioms Framework.Buffer.Frame.start
 #print axioms Framework.Buffer.Frame.enter
 #print axioms Framework.Buffer.Frame.runtimeNow

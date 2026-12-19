@@ -311,6 +311,305 @@ Theseus.Applications.signedDirectExact (o : Outcome) : OutcomeOf Applications.si
 Theseus.Applications.dialDirectExact (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
 ```
 
+## Protected operations and concurrent clients
+
+```lean
+Theseus.Framework.Definition.operation {p : Program} {name id : String} {f : Int → Int} {ss : List Stmt}
+  (d : Framework.Definition p) (key : d.key = Logic.refName name)
+  (shape :
+    d.fn =
+      { name := Logic.refName name, params := [{ id := id, ty := Ty.int, isRef := true }], result := Ty.int,
+        body := Stmt.block ss })
+  (free : id ≠ "this") (direct : isVirtual (Logic.refName name) = false)
+  (body : ∀ (x : Int), Logic.Fits x → Logic.Source.Body p id x ss (f x) (f x)) : Framework.Operation p name f
+
+Theseus.Framework.Scoped.exclusive {id : String} {x : Int} {γ : Iris.GName} {y : Int} {m u : Memory} :
+  (Framework.Scoped.resources id).shared γ x m ∗ (Framework.Scoped.resources id).shared γ y u ⊢ False
+
+Theseus.Framework.Scoped.live (id : String) (x : Int) :
+  Logic.HasInt (Framework.Scoped.store id x) (Framework.Scoped.site id).addr ((Framework.Scoped.site id).liveInt x) x
+
+Theseus.Framework.Scoped.slot (id : String) (x : Int) :
+  Logic.Indexed.Slot (Framework.Scoped.store id x) (Framework.Scoped.site id).addr
+    ((Framework.Scoped.site id).liveInt x) 0 Ty.int Phase.live (Value.num x)
+
+Theseus.Framework.Scoped.write (id : String) (x y : Int) :
+  Logic.putInt (Framework.Scoped.store id x) (Framework.Scoped.site id).addr ((Framework.Scoped.site id).liveInt x) y =
+    Framework.Scoped.store id y
+
+Theseus.Framework.Scoped.Invocation.run {id name : String} {f : Int → Int} {x : Int} {p : Program}
+  (s : Framework.Scoped.Invocation) (spec : Framework.Operation p name f) (ok : Logic.Fits x) :
+  Logic.To p (s.enter id name (Framework.Scoped.store id x))
+    (State.live [] [Value.num (f x)] (Framework.Scoped.store id (f x)))
+
+Theseus.Framework.Scoped.method {O : Type} {id name : String} {f : Int → Int} {n : Int} {p : Program}
+  (atOp : Bool → O → Framework.Scoped.Invocation) (spec : Framework.Operation p name f)
+  (closed : ∀ (x : Int), Logic.Fits x → Logic.Fits (f x)) :
+  Library.Concurrent.Implements p (Framework.Scoped.worker id name atOp) (Framework.Scoped.model f n)
+    (Framework.Scoped.resources id)
+
+Theseus.Framework.Scoped.linear {O : Type} {d : Framework.Scoped.Layout O} {f : Int → Int} {x n : Int}
+  {ws : Library.Concurrent.Workers O Int} {h : Library.Concurrent.Log O Int}
+  (tr : Library.Concurrent.Trace (d.source n) (Framework.Scoped.model f n) ws h x) :
+  Framework.Scoped.iterate f (Library.Concurrent.remaining ws) x = Framework.Scoped.iterate f d.count n ∧
+    List.filterMap Framework.Scoped.committed h ++ Framework.Scoped.future f (Library.Concurrent.remaining ws) x =
+      Framework.Scoped.future f d.count n
+
+Theseus.Framework.Scoped.joined {O : Type} {d : Framework.Scoped.Layout O} {f : Int → Int} {x n : Int}
+  {ws : Library.Concurrent.Workers O Int} {h : Library.Concurrent.Log O Int}
+  (tr : Library.Concurrent.Trace (d.source n) (Framework.Scoped.model f n) ws h x)
+  (complete : ∀ (t : Bool), (ws t).complete) :
+  x = Framework.Scoped.iterate f d.count n ∧
+    List.filterMap Framework.Scoped.committed h = Framework.Scoped.future f d.count n
+
+Theseus.Framework.Scoped.init {O : Type} {d : Framework.Scoped.Layout O} {f : Int → Int} {n : Int} {p : Program}
+  {γ : Iris.GName} (ok : Logic.Fits n) :
+  Logic.world γ { } ⊢
+    |==>
+      ∃ u,
+        ⌜Logic.To p (d.source n).setup (State.live [] [] u) ∧
+              (Framework.Scoped.model f n).room (Library.Concurrent.remaining (d.source n).workers) u⌝ ∗
+          (Framework.Scoped.resources d.id).both γ n (d.source n).workers u
+
+Theseus.Framework.Scoped.cleanup {O : Type} {d : Framework.Scoped.Layout O} {x n : Int} {p : Program} {γ : Iris.GName}
+  {m : Memory} {ws : Library.Concurrent.Workers O Int} :
+  (Framework.Scoped.resources d.id).both γ x ws m ⊢
+    |==>
+      (⌜Logic.To p ((d.source n).finish m) (State.live Framework.Scoped.returning [Value.num x] m.leave) ∧
+            Framework.Scoped.Empty m.leave ∧ m.leave.scopes = [{ }]⌝ ∗
+        Logic.Indexed.heap γ m.leave)
+
+Theseus.Framework.Scoped.verify {O : Type} {d : Framework.Scoped.Layout O} {f : Int → Int} {n : Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop} (entry : initial p = (d.source n).main) (ok : Logic.Fits n)
+  (impl :
+    Library.Concurrent.Implements p (d.source n).toInterface (Framework.Scoped.model f n)
+      (Framework.Scoped.resources d.id))
+  (post :
+    ∀ (h : Library.Concurrent.Log O Int),
+      List.filterMap Framework.Scoped.committed h = Framework.Scoped.future f d.count n →
+        Q h (Framework.Scoped.iterate f d.count n)) :
+  Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q
+
+Theseus.Framework.Scoped.Checked.prove {p : Program} {b : Framework.Scoped.ABI} {f : Int → Int} {Q : Int → Prop}
+  (w : Framework.Scoped.Checked p b) (op : Framework.Operation p b.operation f)
+  (closed : ∀ (x : Int), Logic.Fits x → Logic.Fits (f x)) (first : Logic.Fits w.plan.start)
+  (last : Q (Framework.Scoped.iterate f (w.plan.layout b).count w.plan.start)) : w.Correct f Q
+
+Theseus.Applications.Protected.signed (x : Int) (ok : Logic.Fits x) : Logic.Fits (Applications.Protected.effect x)
+
+Theseus.Applications.Protected.implementation {p : Program} (link : Header.Linked Library.Concurrent.Cell.library p) :
+  Framework.Operation p "bump" Applications.Protected.effect
+
+Theseus.Applications.Protected.method {p : Program} {loc : Library.Concurrent.Guard.Loc} {n : Int}
+  (spec : Library.Concurrent.Cell.Spec p) :
+  Library.Concurrent.Implements p (Library.Concurrent.Cell.source loc n).toInterface (Library.Concurrent.Cell.model n)
+    Applications.Protected.resources
+
+Theseus.Applications.Protected.verify {p : Program} {loc : Library.Concurrent.Guard.Loc} {n : Int}
+  (entry : Library.Concurrent.Cell.Entry p loc n) (ok : Logic.Fits n) (spec : Library.Concurrent.Cell.Spec p) :
+  Library.Concurrent.Verified p (Library.Concurrent.Cell.source loc n) (Library.Concurrent.Cell.model n)
+    Applications.Protected.resources (Applications.Protected.post n)
+
+Theseus.Applications.Protected.linked : Header.Linked Library.Concurrent.Cell.library Library.Concurrent.Cell.program
+
+Theseus.Applications.Protected.verified :
+  Library.Concurrent.Verified Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+    (Library.Concurrent.Cell.model 0) Applications.Protected.resources (Applications.Protected.post 0)
+
+Theseus.Applications.Protected.Native.caller
+  (spec : Framework.Operation Library.Concurrent.Cell.program "bump" Applications.Protected.effect) :
+  Applications.Protected.Native.client.Correct Applications.Protected.effect fun x => x = 2
+
+Theseus.Applications.Protected.Native.linked :
+  Header.Linked Library.Concurrent.Cell.library Library.Concurrent.Cell.program
+
+Theseus.Applications.Protected.Native.verified :
+  Applications.Protected.Native.client.Correct Applications.Protected.effect fun x => x = 2
+
+Theseus.Applications.Stride.implementation {p : Program} (link : Header.Linked Applications.Stride.library p) :
+  Framework.Operation p "stride" Applications.Stride.effect
+
+Theseus.Applications.Stride.caller
+  (spec : Framework.Operation Applications.Stride.program "stride" Applications.Stride.effect) :
+  Applications.Stride.client.Correct Applications.Stride.effect fun x => x = 13
+
+Theseus.Applications.Stride.linked : Header.Linked Applications.Stride.library Applications.Stride.program
+
+Theseus.Applications.Stride.verified : Applications.Stride.client.Correct Applications.Stride.effect fun x => x = 13
+
+Theseus.Framework.Scoped.progress {O : Type} {d : Framework.Scoped.Layout O} {n : Int} {f : Int → Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop} {s : Library.Concurrent.Pool O Int}
+  (good : Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q)
+  (path :
+    Library.Concurrent.Path p (d.source n) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.running s)) :
+  Library.Concurrent.Enabled p (d.source n) s ∧
+    List.filterMap Framework.Scoped.committed s.log <+: Framework.Scoped.future f d.count n
+
+Theseus.Framework.Scoped.afterJoins {O : Type} {d : Framework.Scoped.Layout O} {n : Int} {f : Int → Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop} {h : Library.Concurrent.Log O Int}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (good : Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q)
+  (path :
+    Library.Concurrent.Path p (d.source n) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  List.filterMap Framework.Scoped.committed h = Framework.Scoped.future f d.count n
+
+Theseus.Framework.Scoped.cross {p : Program} {u : State} {o : Outcome} {t : State} {w : List RollbackTrace.Event}
+  (seg : Logic.Segment p u t w) (run : Reaches p Policy.all u (State.final o)) :
+  Reaches p Policy.all u t ∧ Reaches p Policy.all t (State.final o)
+
+Theseus.Framework.Scoped.release {O : Type} {d : Framework.Scoped.Layout O} {n : Int} {f : Int → Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop} {h : Library.Concurrent.Log O Int}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (good : Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q)
+  (path :
+    Library.Concurrent.Path p (d.source n) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es u)) :
+  Framework.Scoped.Released p d n f h es u
+
+Theseus.Framework.Scoped.teardown {O : Type} {d : Framework.Scoped.Layout O} {n : Int} {f : Int → Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop} {h : Library.Concurrent.Log O Int}
+  {es : List Library.Concurrent.Race.Event} {o : Outcome}
+  (good : Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q)
+  (path :
+    Library.Concurrent.Path p (d.source n) (Library.Concurrent.Machine.boot (initial p))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  Framework.Scoped.Retired p (d.source n) h es o (Framework.Scoped.iterate f d.count n)
+
+Theseus.Framework.Scoped.guarantees {O : Type} {d : Framework.Scoped.Layout O} {n : Int} {f : Int → Int} {p : Program}
+  {Q : Library.Concurrent.Log O Int → Int → Prop}
+  (good : Library.Concurrent.Verified p (d.source n) (Framework.Scoped.model f n) (Framework.Scoped.resources d.id) Q) :
+  Framework.Scoped.Guarantees p (d.source n) (Framework.Scoped.model f n) Q (Framework.Scoped.future f d.count n)
+    (Framework.Scoped.iterate f d.count n)
+
+Theseus.Framework.Scoped.Checked.guarantees {f : Int → Int} {p : Program} {b : Framework.Scoped.ABI}
+  {w : Framework.Scoped.Checked p b} {z : Int} {obs : List Int} (good : w.Correct f fun x => x = z)
+  (steps : Framework.Scoped.future f (w.plan.layout b).count w.plan.start = obs)
+  (result : Framework.Scoped.iterate f (w.plan.layout b).count w.plan.start = z) : w.Guarantees f obs z
+
+Theseus.Applications.Protected.checked :
+  Framework.Scoped.Guarantees Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+    (Library.Concurrent.Cell.model 0) (Applications.Protected.post 0) [1, 2] 2
+
+Theseus.Applications.Protected.safety {m : Library.Concurrent.Machine Unit Int}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program)) m) :
+  Library.Concurrent.Safe Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Cell.model 0) (Applications.Protected.post 0) m ∧
+    ¬Library.Concurrent.Race.DataRace m.events
+
+Theseus.Applications.Protected.progress {s : Library.Concurrent.Pool Unit Int}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.running s)) :
+  Library.Concurrent.Enabled Library.Concurrent.Cell.program Library.Concurrent.Cell.config s ∧
+    List.filterMap Framework.Scoped.committed s.log <+: [1, 2]
+
+Theseus.Applications.Protected.afterJoins {h : Library.Concurrent.Log Unit Int}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish h es u)) :
+  List.filterMap Framework.Scoped.committed h = [1, 2]
+
+Theseus.Applications.Protected.only {h : Library.Concurrent.Log Unit Int} {es : List Library.Concurrent.Race.Event}
+  {o : Outcome}
+  (path :
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish h es (State.final o))) :
+  o = Outcome.normal 2
+
+Theseus.Applications.Protected.Native.safe :
+  Applications.Protected.Native.client.Guarantees Applications.Protected.effect [1, 2] 2
+
+Theseus.Applications.Stride.safe : Applications.Stride.client.Guarantees Applications.Stride.effect [9, 11, 13] 13
+
+Theseus.Applications.Overlap.witness {p : Program} {b : Framework.Scoped.ABI} (w : Framework.Scoped.Checked p b)
+  {schedule : List Bool} {events : Library.Concurrent.Log Unit Int} {z : Int}
+  (eq :
+    Option.map (fun r => (List.map Applications.Overlap.project r.log, r.exit))
+        (Applications.Overlap.sample w schedule) =
+      some (events, z)) :
+  Applications.Overlap.seen w events z
+
+Theseus.Applications.Overlap.increment (first : Bool) :
+  Applications.Overlap.seen Applications.Protected.Native.client (Applications.Overlap.firstPair first 1 2) 2
+
+Theseus.Applications.Overlap.three (first : Bool) :
+  Applications.Overlap.seen Applications.Stride.client
+    (Applications.Overlap.firstPair first 9 11 ++
+      [Library.Concurrent.Event.call true 1 0 (), Library.Concurrent.Event.commit true 1 13,
+        Library.Concurrent.Event.ret true 1 13])
+    13
+
+Theseus.Applications.Protected.Witness.blocked (t : Bool) :
+  Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.running (Applications.Protected.Witness.holding t)) ∧
+    (Applications.Protected.Witness.holding t).blocked !t ∧
+      ∃ b,
+        Step Library.Concurrent.Cell.program Policy.all (Applications.Protected.Witness.holding t).current b ∧
+          Library.Concurrent.Tick Library.Concurrent.Cell.program Library.Concurrent.Cell.config.toInterface
+            (Applications.Protected.Witness.holding t) ((Applications.Protected.Witness.holding t).access t b)
+
+Theseus.Applications.Protected.Witness.reaches (t : Bool) :
+  ∃ es,
+    Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+      (Library.Concurrent.Machine.finish (Applications.Overlap.firstPair t 1 2) es (State.final (Outcome.normal 2)))
+
+Theseus.Applications.Protected.reject_overflow : ¬Applications.Protected.post 2147483646 [] (2147483646 + 2)
+
+Theseus.Applications.Protected.reject_lost (r : Library.Concurrent.Resources Int) :
+  ¬Library.Concurrent.Verified Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+      (Library.Concurrent.Cell.model 0) r fun x z => z = 1
+
+Theseus.Applications.Protected.exactResult (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path Library.Concurrent.Cell.program Library.Concurrent.Cell.config
+        (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal 2
+
+Theseus.Applications.exact_of_seen {p : Program} {b : Framework.Scoped.ABI} {c : Framework.Scoped.Checked p b}
+  {f : Int → Int} {xs : List Int} {n : Int} {events : Library.Concurrent.Log Unit Int} (ok : c.Guarantees f xs n)
+  (seen : Applications.Overlap.seen c events n) (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path p c.config (Library.Concurrent.Machine.boot (initial p))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal n
+
+Theseus.Applications.Protected.Native.exactResult (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path Library.Concurrent.Cell.program Applications.Protected.Native.client.config
+        (Library.Concurrent.Machine.boot (initial Library.Concurrent.Cell.program))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal 2
+
+Theseus.Applications.Stride.exactResult (o : Outcome) :
+  (∃ h es,
+      Library.Concurrent.Path Applications.Stride.program Applications.Stride.client.config
+        (Library.Concurrent.Machine.boot (initial Applications.Stride.program))
+        (Library.Concurrent.Machine.finish h es (State.final o))) ↔
+    o = Outcome.normal 13
+
+Theseus.Applications.Stride.reject_wrong :
+  ¬Applications.Stride.client.Correct Applications.Stride.effect fun x => x = 11
+
+Theseus.Applications.Stride.reject_order {h : Library.Concurrent.Log Framework.Scoped.Invocation Int}
+  {es : List Library.Concurrent.Race.Event} {u : State}
+  (path :
+    Library.Concurrent.Path Applications.Stride.program Applications.Stride.client.config
+      (Library.Concurrent.Machine.boot (initial Applications.Stride.program))
+      (Library.Concurrent.Machine.finish h es u)) :
+  List.filterMap Framework.Scoped.committed h ≠ [11, 9, 13]
+```
+
 ## Mutable ranges with scoped locals and ranked loops
 
 ```lean

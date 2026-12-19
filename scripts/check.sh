@@ -9,6 +9,8 @@ lake build Theseus.Framework Theseus.Applications.ReferenceClientAdapter \
 lake env lean tests/framework/Effect.lean
 lake env lean tests/framework/Client.lean
 # Check open clients in an environment with no implementation proofs.
+lake build Theseus.Applications.CellClient Theseus.Applications.StrideClient
+lake env lean tests/framework/Scoped.lean
 lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.CellClient \
   Theseus.Library.Mini.Client Theseus.Library.Mini.HistoryClient \
   Theseus.Library.Mini.HistoryExchange Theseus.Library.Mini.FailureObserved \
@@ -39,6 +41,9 @@ lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean
 lake env lean tests/framework/RangeInterface.lean
+.lake/build/bin/theseus import tests/framework/stride.hpp Theseus/Applications/StrideHeader.lean --name Theseus.Applications.Stride.library --library
+.lake/build/bin/theseus import tests/framework/stride.cpp Theseus/Applications/StrideProgram.lean --name Theseus.Applications.Stride.program --link tests/framework/stride.hpp --external _Z10enter_roomv --external _Z9exit_roomv --external _Z11launch_tickRi --external _Z11launch_pairRi --external _Z9wait_tickv --external _Z9wait_pairv
+lake env lean tests/framework/ScopedInterface.lean
 lake env lean tests/framework/RestoreInterface.lean
 python3 tests/axiom_report.py
 lake env lean tests/Audit.lean | python3 scripts/audit.py

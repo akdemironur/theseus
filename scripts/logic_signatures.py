@@ -26,6 +26,7 @@ sections = {
     "Framework.Definition.name": "Declaration selection and source verification",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
+    "Framework.Definition.operation": "Protected operations and concurrent clients",
     "Framework.Buffer.Frame.start": "Mutable ranges with scoped locals and ranked loops",
     "Framework.Take.self": "Spatial matching, borrows and indexed statements",
     "Framework.Provides.empty": "Field expressions and reference outputs",

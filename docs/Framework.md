@@ -395,3 +395,12 @@ verified client. Reachability uses a separate witness. The
 the original open schema and result types. The schema proof and the
 native proof are audited separately and neither imports the earlier
 body proof. Both are assisted.
+
+## Scope guards and two workers
+
+Use the [operation contract](../Theseus/Framework/Operation.lean) for
+a canonical reference to one signed integer. The operation returns
+its new value. The [protected client tutorial](Scoped.md) shows how
+to use `cpp_workers%` and `cpp_client` with imported wrappers, one
+mutex and two successful starts and joins. It also describes the
+runtime assumptions, release histories and independent witnesses.

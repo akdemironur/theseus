@@ -1,3 +1,4 @@
+import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
 import Theseus.Framework.Store
@@ -275,7 +276,9 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Applications.ReverseResults,
+  let separate := [
+    `Theseus.Applications.ScopedWitness,`Theseus.Applications.CellWitness,`Theseus.Applications.ScopedResults,
+    `Theseus.Applications.ReverseResults,
     `Theseus.Applications.DirectResults, `Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
     `Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
     `Theseus.Library.Mini.Results,`Theseus.Library.Dynamic.InventoryWitness,
@@ -355,7 +358,21 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Logic.Bump, `Theseus.Logic.PrefixBump, `Theseus.Logic.Link,
     `Theseus.Logic.Tutorial, `Theseus.Logic.Results, `Theseus.Logic.Witnesses,
     `Theseus.Logic.GuardModel, `Theseus.Logic.CounterModel, `Theseus.Logic.CounterMethods]
-  importBarrier (shared.erase `Theseus.Framework.Method) (applications ++ examples)
+  -- These modules only reuse generic concurrency rules and automatic
+  -- storage judgments. No example operation, scheduler or worker proofs.
+  let pool := [`Theseus.Framework.Critical,`Theseus.Framework.Parallel,`Theseus.Framework.Scheduled]
+  let protocols := [`Theseus.Library.Concurrent.Protocol,`Theseus.Library.Concurrent.Contract,
+    `Theseus.Library.Concurrent.Machine,`Theseus.Library.Concurrent.Race,
+    `Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray]
+  importBarrier (((shared.erase `Theseus.Framework.Method).erase `Theseus.Framework.ParallelResult).filter (!pool.contains ·))
+    (applications ++ examples)
+  importBarrier pool (applications.filter (!protocols.contains ·) ++ examples)
+  let adequacyModules := protocols ++ [`Theseus.Library.Concurrent.Adequacy,
+    `Theseus.Library.Concurrent.Boundary,`Theseus.Library.Concurrent.Invariant,
+    `Theseus.Library.Concurrent.Lock,`Theseus.Library.Concurrent.MachineRace,
+    `Theseus.Library.Concurrent.Preservation,`Theseus.Library.Concurrent.Progress,
+    `Theseus.Library.Concurrent.RaceHB,`Theseus.Library.Concurrent.Recovery,`Theseus.Library.Concurrent.WP]
+  importBarrier [`Theseus.Framework.ParallelResult] (applications.filter (!adequacyModules.contains ·) ++ examples)
   -- Only these two generic library modules provide the direct receiver and
   -- argument binding rules. Neither imports a library implementation.
   let direct := [`Theseus.Library.Method, `Theseus.Library.Direct]
@@ -490,6 +507,82 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
     `Theseus.TraceCheck, `Theseus.RollbackCheck]
   let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
+  let oldCellModules := [`Theseus.Library.Concurrent.CellBody,`Theseus.Library.Concurrent.CellClient,
+    `Theseus.Library.Concurrent.CellLink,`Theseus.Library.Concurrent.CellMethod,
+    `Theseus.Library.Concurrent.CellRules,`Theseus.Library.Concurrent.CellSafety,
+    `Theseus.Library.Concurrent.CellWitness,`Theseus.Library.Concurrent.CellResults]
+  let protectedClients := [`Theseus.Applications.CellClient,`Theseus.Applications.CellProgram,
+    `Theseus.Applications.StrideRuntime,`Theseus.Applications.StrideClient]
+  let protectedBodies := [`Theseus.Applications.CellImplementation,`Theseus.Applications.StrideImplementation]
+  let protectedLinks := [`Theseus.Applications.CellNativeLink,`Theseus.Applications.StrideLink]
+  let protectedAPI := [`Theseus.Applications.CellContract,`Theseus.Applications.StrideContract]
+  let protectedCompat := [`Theseus.Applications.CellCompat,`Theseus.Applications.CellLink]
+  let protectedHeaders := [`Theseus.Library.Concurrent.CellLibrary,`Theseus.Applications.StrideHeader]
+  let protectedPrograms := [`Theseus.Library.Concurrent.CellProgram,`Theseus.Applications.StrideProgram]
+  let priorPool := oldCellModules ++ [`Theseus.Library.Concurrent.CellSyntax,
+    `Theseus.Library.Concurrent.CellEntry,`Theseus.Library.Concurrent.Scheduler,
+    `Theseus.Library.Concurrent.ScheduleWorkers]
+  importBarrier protectedCompat oldCellModules
+  importBarrier protectedLinks priorPool
+  importBarrier protectedAPI (priorPool ++ protectedHeaders ++ protectedPrograms)
+  importBarrier protectedBodies (priorPool ++ protectedClients ++ protectedPrograms)
+  importBarrier protectedClients (priorPool ++ protectedBodies ++ protectedHeaders)
+  clientBoundary (protectedAPI ++ protectedBodies ++ protectedClients ++ protectedCompat ++ protectedLinks)
+  let mut oldCell := bounded ++ executions
+  for mod in header.moduleNames, data in header.moduleData do
+    if oldCellModules.contains mod then
+      oldCell := data.constants.foldl (fun seen c => c.name :: seen) oldCell
+  for mod in header.moduleNames, data in header.moduleData do
+    if (protectedAPI ++ protectedBodies ++ protectedClients ++ protectedCompat ++ protectedLinks).contains mod then
+      audit s!"Independent protected helper {mod}" (data.constants.toList.map (·.name)) oldCell [] isolated
+  let bodyBan := oldCell ++ [``Library.Concurrent.Cell.program,``Applications.Stride.program]
+  let callerBan := oldCell ++ [``Applications.Protected.implementation,``Applications.Stride.implementation,
+    ``Library.Concurrent.Cell.library,``Applications.Stride.library]
+  audit "Open protected scalar interface" [``Applications.Protected.method,``Applications.Protected.verify]
+    (callerBan ++ bodyBan) [``Framework.Scoped.method,``Framework.Scoped.verify,``Indexed.write,
+     ``Framework.Scoped.Invocation.run,``Framework.Scoped.init,``Framework.Scoped.cleanup] isolated
+  audit "Protected compatibility" [``Applications.Protected.verified] oldCell
+    [``Applications.Protected.verify,``Applications.Protected.implementation,``Library.Concurrent.Cell.entry] isolated
+  for (impl,lib,action,call,src,link) in [
+      (``Applications.Protected.implementation,``Library.Concurrent.Cell.library,``Source.Updates.inc,
+       ``Applications.Protected.Native.caller,``Library.Concurrent.Cell.program,``Applications.Protected.Native.verified),
+      (``Applications.Stride.implementation,``Applications.Stride.library,``Source.Updates.assign,
+       ``Applications.Stride.caller,``Applications.Stride.program,``Applications.Stride.verified)] do
+    audit s!"Protected body {impl}" [impl] bodyBan [lib,action,``Framework.Definition.operation,
+      ``Framework.Definition.link,``Source.Body.invoke,``Source.Body.branch,``Step] isolated
+    audit s!"Protected client {call}" [call] callerBan
+      [src,``Framework.Scoped.Entry,``Framework.Scoped.Checked.prove,``Framework.Scoped.method,
+       ``Framework.Scoped.linear,``Framework.Scoped.init,``Framework.Scoped.cleanup,``Indexed.retire_array] isolated
+    audit s!"Protected link {link}" [link] oldCell [impl,call,``Header.Linked] isolated
+  let workerWitnesses := [`Theseus.Applications.ScopedWitness,`Theseus.Applications.CellWitness]
+  let workerSafety := [`Theseus.Applications.WorkerSafety,`Theseus.Applications.CellSafety]
+  importBarrier workerSafety (oldCellModules ++ workerWitnesses ++ [`Theseus.Library.Concurrent.Scheduler])
+  importBarrier workerWitnesses
+    (oldCellModules ++ protectedBodies ++ protectedLinks ++ workerSafety ++ [`Theseus.Applications.CellClient,
+     `Theseus.Applications.StrideClient,`Theseus.Applications.CellLink,`Theseus.Applications.CellCompat])
+  importBarrier [`Theseus.Applications.ScopedResults] oldCellModules
+  let noPrevious := oldCell.filter (!executions.contains ·)
+  for (name,link) in [(``Applications.Protected.checked,``Applications.Protected.verified),
+      (``Applications.Protected.Native.safe,``Applications.Protected.Native.verified),
+      (``Applications.Stride.safe,``Applications.Stride.verified)] do
+    audit s!"Protected safety and teardown {name}" [name] noPrevious
+      [link,``Framework.Scoped.progress,``Framework.Scoped.afterJoins,``Framework.Scoped.teardown,
+       ``Library.Concurrent.Verified.adequacy,``Library.Concurrent.Verified.prefix,
+       ``Library.Concurrent.Verified.recover,``Library.Concurrent.Path.raceFree] isolated
+  let noProofs := noPrevious ++ [``Library.Concurrent.Verified,``Framework.Operation,``adequacy]
+  for overlap in [``Applications.Overlap.increment,``Applications.Overlap.three,
+      ``Applications.Protected.Witness.reaches] do
+    audit s!"Protected overlap {overlap}" [overlap] noProofs [``Library.Concurrent.Scheduler.run]
+  audit "Blocked worker" [``Applications.Protected.Witness.blocked] noProofs
+    [``Library.Concurrent.Scheduler.grant,``Library.Concurrent.Tick.instruction]
+  for (result,safe,witness) in [
+      (``Applications.Protected.Native.exactResult,``Applications.Protected.Native.safe,``Applications.Overlap.increment),
+      (``Applications.Stride.exactResult,``Applications.Stride.safe,``Applications.Overlap.three),
+      (``Applications.Protected.exactResult,``Applications.Protected.checked,``Applications.Protected.Witness.reaches)] do
+    audit s!"Protected outcomes {result}" [result] noPrevious [safe,witness]
+  audit "Wrong release order" [``Applications.Stride.reject_order] noPrevious [``Applications.Stride.safe] isolated
+  audit "Wrong protected response" [``Applications.Stride.reject_wrong]
+    (``Applications.Stride.verified :: noPrevious) [``Applications.Overlap.three,``Library.Concurrent.Verified.outcome]
   let rangeOld := [`Theseus.Library.Reverse.Body,`Theseus.Library.Reverse.Call,
     `Theseus.Library.Reverse.Expressions,`Theseus.Library.Reverse.Memory,`Theseus.Library.Reverse.Local,
     `Theseus.Library.Reverse.Steps,`Theseus.Library.Reverse.Link,`Theseus.Library.Reverse.Results]
