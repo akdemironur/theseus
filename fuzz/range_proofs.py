@@ -13,6 +13,7 @@ from source_views import digest, run as command, setup, write
 
 sys.path.insert(0, str(ROOT / "tests"))
 from framework_range import FIX, verify
+sys.path.remove(str(ROOT / "tests"))
 
 
 def prediction(c, kind):

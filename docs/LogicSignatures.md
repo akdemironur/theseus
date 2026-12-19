@@ -610,6 +610,201 @@ Theseus.Applications.Stride.reject_order {h : Library.Concurrent.Log Framework.S
   List.filterMap Framework.Scoped.committed h ≠ [11, 9, 13]
 ```
 
+## Automatic clients over local arrays
+
+```lean
+Theseus.Framework.Buffer.Caller.pointOther {m : Memory} {ds : Framework.Buffer.Caller.Ledger}
+  {d : Framework.Buffer.Caller.Object} {j : Nat} (diff : j ≠ d.slot) :
+  (Framework.Buffer.Caller.point d ds m).blocks[j]? = m.blocks[j]?
+
+Theseus.Framework.Buffer.Caller.pointGone {m : Memory} {ds : Framework.Buffer.Caller.Ledger}
+  {d : Framework.Buffer.Caller.Object} {b : Block} (cell : m.blocks[d.slot]? = some (some b)) :
+  (Framework.Buffer.Caller.point d ds m).blocks[d.slot]? = some none
+
+Theseus.Framework.Buffer.Caller.ScopeOK.remove {m : Memory} {ds : Framework.Buffer.Caller.Ledger}
+  {d : Framework.Buffer.Caller.Object} {b : Block} (s : Framework.Buffer.Caller.ScopeOK m (d :: ds))
+  (cell : m.blocks[d.slot]? = some (some b)) :
+  Framework.Buffer.Caller.ScopeOK (Framework.Buffer.Caller.point d ds m) ds ∧
+    m.leave = (Framework.Buffer.Caller.point d ds m).leave
+
+Theseus.Framework.Buffer.Caller.cleanup {m : Memory} {ds : Framework.Buffer.Caller.Ledger} {γ : Iris.GName}
+  (s : Framework.Buffer.Caller.ScopeOK m ds) :
+  Logic.Indexed.heap γ m ∗ Framework.Buffer.Caller.Holdings γ ds ⊢
+    |==>
+      (Logic.Indexed.heap γ m.leave ∗
+        ⌜m.leave.scopes = [{ }] ∧ ∀ (j : Nat) (b : Block), m.leave.blocks[j]? ≠ some (some b)⌝)
+
+Theseus.Framework.Buffer.Caller.finish {p : Program} {m : Memory} {ds : Framework.Buffer.Caller.Ledger} {γ : Iris.GName}
+  {answer : Int} {e : Expr} (s : Framework.Buffer.Caller.ScopeOK m ds) (read : Logic.Eval p e m (Value.num answer) m) :
+  Logic.Indexed.heap γ m ∗ Framework.Buffer.Caller.Holdings γ ds ⊢
+    Logic.wp p (State.live (Framework.Buffer.Caller.code [Stmt.ret (some e)]) [] m) []
+      (Logic.results (fun x => x = answer) fun x => False)
+
+Theseus.Framework.Buffer.Caller.Ownership {ds : Framework.Buffer.Caller.Ledger} {γ : Iris.GName} {xs : List Int}
+  {id : String} :
+  Framework.Buffer.Caller.Owned γ id ds xs ⊢ Framework.Buffer.Caller.Holdings γ (Framework.Buffer.Caller.table id ds xs)
+
+Theseus.Framework.Buffer.Caller.Ready.lookup {m : Memory} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {n : Nat} {key : String} (r : Framework.Buffer.Caller.Ready m id ds xs n) {a : Addr}
+  (hit : List.lookup key (Framework.Buffer.Caller.lexical (Framework.Buffer.Caller.table id ds xs)).names = some a) :
+  m.lookup key = Except.ok (Value.loc a)
+
+Theseus.Framework.Buffer.Caller.Ready.range {m : Memory} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {n k i : Nat} (r : Framework.Buffer.Caller.Ready m id ds xs n) (bound : i + k ≤ xs.length) :
+  Logic.Indexed.Range m { block := Framework.Buffer.Caller.home id, index := i } k
+
+Theseus.Framework.Buffer.Caller.Ready.after {m out : Memory} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {n k i : Nat} {ys : List Int} (r : Framework.Buffer.Caller.Ready m id ds xs n)
+  (step : Framework.Buffer.Footprint m out { block := Framework.Buffer.Caller.home id, index := i } k)
+  (eq : ys.length = xs.length) : Framework.Buffer.Caller.Ready out id ds ys (n + k)
+
+Theseus.Framework.Buffer.Caller.verify {p : Program} {answer : Int} {ss : List Stmt}
+  (entry : initial p = State.live [Instr.exec (Stmt.block ss), Instr.endCall "main" Ty.int] [] { })
+  (body : Framework.Buffer.Caller.Main p ss answer) : Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Framework.Buffer.Caller.Main.array {p : Program} {answer : Int} {ss : List Stmt} {info : Info} {param : Param}
+  {es : List Expr}
+  (cert :
+    Stmt.seq [Stmt.arrayDecl param (Expr.initList info es)] =
+      Logic.Indexed.Automatic.Site.statement param.id info.atLoc (Framework.Buffer.Caller.sites es)
+        (Framework.Buffer.Caller.contents es))
+  (size : (Framework.Buffer.Caller.contents es).length < 2 ^ 32)
+  (positive : 0 < (Framework.Buffer.Caller.contents es).length)
+  (fits : ∀ (z : Int), z ∈ Framework.Buffer.Caller.contents es → Logic.Fits z)
+  (continueWith :
+    Framework.Buffer.Caller.ClientPlan p param.id [] (Framework.Buffer.Caller.contents es)
+      (Framework.Buffer.Caller.home param.id + 1) ss answer) :
+  Framework.Buffer.Caller.Main p (Stmt.seq [Stmt.arrayDecl param (Expr.initList info es)] :: ss) answer
+
+Theseus.Framework.Buffer.Caller.ClientPlan.bind {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {answer : Int} {n : Nat} {key : String} {x : Int} {ss : List Stmt} {info : Info} (room : n < 2 ^ 31)
+  (literal : literal info x = Value.num x)
+  (next : Framework.Buffer.Caller.ClientPlan p id ({ id := key, slot := n, data := [x] } :: ds) xs (n + 1) ss answer) :
+  Framework.Buffer.Caller.ClientPlan p id ds xs n
+    (Stmt.seq [Stmt.decl { id := key, ty := Ty.int } (Expr.lit info x)] :: ss) answer
+
+Theseus.Framework.Buffer.Caller.known {m : Memory} {ds : Framework.Buffer.Caller.Ledger} {γ : Iris.GName} :
+  Logic.Indexed.heap γ m ∗ Framework.Buffer.Caller.Holdings γ ds ⊢ ⌜Framework.Buffer.Caller.Known m ds⌝
+
+Theseus.Framework.Buffer.Caller.Observe.literal {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {x : Int} {info : Info} (correct : literal info x = Value.num x) :
+  Framework.Buffer.Caller.Observe p id ds xs (Expr.lit info x) x
+
+Theseus.Framework.Buffer.Caller.Observe.localVar {p : Program} {ds : Framework.Buffer.Caller.Ledger}
+  {d : Framework.Buffer.Caller.Object} {xs : List Int} {id key : String} {x : Int} {info lhs : Info}
+  (found : List.find? (fun d => key == d.id) ds = some d) (name : Framework.Buffer.Caller.Lookup id ds xs key d.slot)
+  (value : d.data[0]? = some x) :
+  Framework.Buffer.Caller.Observe p id ds xs (Expr.cast info "LValueToRValue" (Expr.var lhs key)) x
+
+Theseus.Framework.Buffer.Caller.Ready.decay {p : Program} {m : Memory} {ds : Framework.Buffer.Caller.Ledger}
+  {xs : List Int} {id : String} {n : Nat} {info lhs : Info} (ready : Framework.Buffer.Caller.Ready m id ds xs n)
+  (name : Framework.Buffer.Caller.Lookup id ds xs id (Framework.Buffer.Caller.home id)) (pos : 0 < xs.length)
+  (ty : info.ty = Ty.int.ptr) :
+  Logic.Eval p (Expr.cast info "ArrayToPointerDecay" (Expr.var lhs id)) m
+    (Value.ptr { block := Framework.Buffer.Caller.home id }) m
+
+Theseus.Framework.Buffer.Caller.Observe.cell {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {x z : Int} {e : Expr} {i : Nat} {info lhs rhs a : Info}
+  (name : Framework.Buffer.Caller.Lookup id ds xs id (Framework.Buffer.Caller.home id)) (ty : rhs.ty = Ty.int.ptr)
+  (index : Framework.Buffer.Caller.Observe p id ds xs e x) (offset : x = ↑i) (hit : xs[i]? = some z) :
+  Framework.Buffer.Caller.Observe p id ds xs
+    (Expr.cast info "LValueToRValue" (Expr.binary a "[]" (Expr.cast rhs "ArrayToPointerDecay" (Expr.var lhs id)) e)) z
+
+Theseus.Framework.Buffer.Caller.Observe.binary {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {x y z : Int} {l r : Expr} {info : Info} {op : String}
+  (left : Framework.Buffer.Caller.Observe p id ds xs l x) (right : Framework.Buffer.Caller.Observe p id ds xs r y)
+  (order : binaryCode info op l r = [Instr.eval l, Instr.eval r, Instr.binary info op false])
+  (flat : callTree? (Expr.binary info op l r) = none) (scalarOp : Scalar.region? p info op l r = none)
+  (plain : isAssign op = false) (pair : (op == ",") = false)
+  (safe : integerOp info.ty op x y = Except.ok (Value.num z)) :
+  Framework.Buffer.Caller.Observe p id ds xs (Expr.binary info op l r) z
+
+Theseus.Framework.Buffer.Caller.Observe.orFalse {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {l r : Expr} {info : Info} (left : Framework.Buffer.Caller.Observe p id ds xs l 0)
+  (right : Framework.Buffer.Caller.Observe p id ds xs r 0) :
+  Framework.Buffer.Caller.Observe p id ds xs (Expr.binary info "||" l r) 0
+
+Theseus.Framework.Buffer.Caller.ClientPlan.guard {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {answer : Int} {e : Expr} {n : Nat} {ss : List Stmt} {fail : Stmt}
+  (test : Framework.Buffer.Caller.Observe p id ds xs e 0)
+  (rest : Framework.Buffer.Caller.ClientPlan p id ds xs n ss answer) :
+  Framework.Buffer.Caller.ClientPlan p id ds xs n (Stmt.branch e fail Stmt.skip :: ss) answer
+
+Theseus.Framework.Buffer.Caller.ClientPlan.finish {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {answer x : Int} {e : Expr} {n : Nat} (read : Framework.Buffer.Caller.Observe p id ds xs e x)
+  (post : x = answer) : Framework.Buffer.Caller.ClientPlan p id ds xs n [Stmt.ret (some e)] answer
+
+Theseus.Framework.Buffer.Caller.Pointer.first {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {info lhs : Info} (name : Framework.Buffer.Caller.Lookup id ds xs id (Framework.Buffer.Caller.home id))
+  (pos : 0 < xs.length) (ty : info.ty = Ty.int.ptr) :
+  Framework.Buffer.Caller.Pointer p id ds xs (Expr.cast info "ArrayToPointerDecay" (Expr.var lhs id)) 0
+
+Theseus.Framework.Buffer.Caller.Pointer.add {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {x : Int} {info lhs rhs : Info} {idx : Expr}
+  (name : Framework.Buffer.Caller.Lookup id ds xs id (Framework.Buffer.Caller.home id)) (pos : 0 < xs.length)
+  (ty : lhs.ty = Ty.int.ptr) (read : Framework.Buffer.Caller.Observe p id ds xs idx x)
+  (orders :
+    ∀ (k : List Instr) (vs : List Value) (m : Memory),
+      CoreLife.outgoing p
+          (State.live
+            (Instr.eval (Expr.binary info "+" (Expr.cast lhs "ArrayToPointerDecay" (Expr.var rhs id)) idx) :: k) vs m) =
+        [State.live
+            (Instr.eval (Expr.cast lhs "ArrayToPointerDecay" (Expr.var rhs id)) ::
+              Instr.eval idx :: Instr.binary info "+" false :: k)
+            vs m,
+          State.live
+            (Instr.eval idx ::
+              Instr.eval (Expr.cast lhs "ArrayToPointerDecay" (Expr.var rhs id)) :: Instr.binary info "+" true :: k)
+            vs m]) :
+  Framework.Buffer.Caller.Pointer p id ds xs
+    (Expr.binary info "+" (Expr.cast lhs "ArrayToPointerDecay" (Expr.var rhs id)) idx) x
+
+Theseus.Framework.Buffer.Caller.ClientPlan.call {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id fn : String} {answer x y : Int} {arg len : Expr} {n : Nat} {info : Info} {ss : List Stmt}
+  {domain : List Int → Prop} {cost : Nat → Nat} {f : List Int → List Int}
+  (spec : Framework.Buffer.Contract p fn domain cost f) (base : Framework.Buffer.Caller.Pointer p id ds xs arg x)
+  (length : Framework.Buffer.Caller.Observe p id ds xs len y) (low : 0 ≤ x) (size : 0 ≤ y)
+  (bound : x.toNat + y.toNat ≤ xs.length) (valid : domain (Framework.Buffer.Caller.part xs x.toNat y.toNat))
+  (same : (f (Framework.Buffer.Caller.part xs x.toNat y.toNat)).length = y.toNat) (room : n + cost y.toNat ≤ 2 ^ 31)
+  (rest :
+    Framework.Buffer.Caller.ClientPlan p id ds (Framework.Buffer.Caller.patch xs x.toNat y.toNat f) (n + cost y.toNat)
+      ss answer) :
+  Framework.Buffer.Caller.ClientPlan p id ds xs n (Stmt.eval (Expr.call info fn [arg, len]) :: ss) answer
+
+Theseus.Framework.Buffer.Caller.Pointer.literal {p : Program} {ds : Framework.Buffer.Caller.Ledger} {xs : List Int}
+  {id : String} {x : Int} {lhs rhs idx : Info} {loc : String}
+  (name : Framework.Buffer.Caller.Lookup id ds xs id (Framework.Buffer.Caller.home id)) (pos : 0 < xs.length)
+  (ty : lhs.ty = Ty.int.ptr) (read : literal idx x = Value.num x) :
+  Framework.Buffer.Caller.Pointer p id ds xs
+    (Expr.binary { ty := Ty.int.ptr, cat := Cat.prvalue, atLoc := loc } "+"
+      (Expr.cast lhs "ArrayToPointerDecay" (Expr.var rhs id)) (Expr.lit idx x))
+    x
+
+Theseus.Framework.Buffer.Caller.contractOf {p : Program} {fn : String} {S : Prop} {domain : List Int → Prop}
+  {cost : Nat → Nat} {update : List Int → List Int} [Framework.Buffer.Caller.Interface S p fn domain cost update]
+  (s : S) : Framework.Buffer.Contract p fn domain cost update
+
+Theseus.Framework.Buffer.Caller.natural (x : Int) (h : 0 ≤ x) : x = ↑x.toNat
+
+Theseus.Applications.Range.fromSpec {p : Program} {fn : String} (proof : Library.Reverse.Spec p fn) :
+  Framework.Buffer.Contract p fn (fun xs => xs.length ≤ 2147483647) Library.Reverse.cost List.reverse
+
+Theseus.Applications.Range.caller (spec : Library.Reverse.Spec Library.Reverse.program "_Z7reversePii") :
+  Logic.VerifiedMain Library.Reverse.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Range.automated : Logic.VerifiedMain Library.Reverse.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Range.reachable (s : State)
+  (path : Reaches Library.Reverse.program Policy.all (initial Library.Reverse.program) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step Library.Reverse.program Policy.all s t
+  | State.final (Outcome.normal n), path => n = 42
+  | State.final (Outcome.terminated reason), path => False
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Applications.Range.automatedResult (o : Outcome) : OutcomeOf Library.Reverse.program o ↔ o = Outcome.normal 42
+```
+
 ## Mutable ranges with scoped locals and ranked loops
 
 ```lean

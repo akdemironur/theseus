@@ -437,3 +437,40 @@ reject absent and duplicate contracts and leave a false return
 postcondition at line 8 with the taken branch condition. Run
 `python3 tests/framework_import.py` after building to check the
 native import, proof, controls and dependency closure together.
+
+## Calling a range operation
+
+Import `Theseus.Framework.RangeClientMode`. The public
+[Interface](../Theseus/Framework/RangeClient.lean) maps a proposition
+to a proved range contract for a specific program and function. Supply
+that proposition as a local hypothesis. The [reverse instance](../Theseus/Applications/ReversePublic.lean)
+converts the public specification to the framework's footprint and cost
+notation. It needs no access to the body.
+
+```lean
+theorem caller (spec : Spec program "_Z7reversePii") :
+    VerifiedMain program (· = 42) (fun _ => False) := by
+  cpp_client
+```
+
+The tactic checks the array declaration, scalar initializers, calls,
+observations, guard conditions, final expression and scope cleanup in
+the imported entry. A call needs a unique applicable local contract.
+The checked rule splits off the chosen subrange and restores a single
+slice after the call. Its updated contents become the next call's
+input. The [overlapping example](../tests/framework/range_overlap.cpp)
+first reverses elements 0 through 3, then 2 through 5. An array borrow
+ends before its cells can participate in the next borrow. This client
+mode supports literal arrays and indices, base and offset pointers,
+integer reads and binary operations, and return-on-error guards whose
+conditions are proved false. It does not split an arbitrary unknown
+condition or infer a loop invariant.
+
+The [native client](../Theseus/Applications/ReverseCaller.lean) imports
+the public contract adapter and program only. Its
+[link](../Theseus/Applications/ReverseCallerLink.lean) uses the new
+native implementation. Only the separate
+[compatibility test](../tests/framework/RangeOpen.lean) imports the old
+caller to recover its exact type, including symbolic entry information.
+The test checks the proof term for dependencies on the old caller,
+statement script and implementation.

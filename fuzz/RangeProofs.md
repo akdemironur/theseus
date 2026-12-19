@@ -69,3 +69,34 @@ kept the residual and the repaired proof. On the integrated engine at
 witnesses and 16 native runs in four classes. All four plain searches
 exhausted nodes and the coalesced runs completed. The driver does not
 claim a new open client proof.
+
+## Application checks
+
+Run `python3 fuzz/range_clients.py --fixture` to check two overlapping
+calls, the independent frozen open type adapter, and the missing,
+ambiguous and wrong-answer controls. This deterministic test imports
+the original reverse definition with a separately authored main.
+
+For typed draws use the same locked generator as the body campaign.
+
+```sh
+EPHYRA_SEED=491221 EPHYRA_TESTS=1 python3 fuzz/range_clients.py
+EPHYRA_SEED=491245 EPHYRA_TESTS=1 python3 fuzz/range_clients.py
+EPHYRA_SEED=491257 EPHYRA_TESTS=1 python3 fuzz/range_clients.py
+```
+
+Each input exercises a reverse and a two-pass contract, with one or two
+calls. The new caller checks a suffix sentinel after each operation
+and reads a retained integer and an array element on return. The
+caller proof is checked with the public contract before loading the
+body. The driver audits the link, exact result and separate reachability
+proof. The body remains assisted. Generated variants of this caller
+count as one client structure.
+
+Seeds 491221, 491245 and 491257 each passed both generated clients.
+After adding an explicit check of the common invocation, the overlapping
+case and fresh seed 491263 also passed. For 491257 and 491263 the reverse
+case completed directly and the two-pass case returned a node cutoff
+before completing with coalescing. Each seed also checked eight native
+runs, two assisted implementations and two witnesses. These are
+development results outside the frozen task denominator.

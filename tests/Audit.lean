@@ -1,3 +1,4 @@
+import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
@@ -1535,6 +1536,38 @@ open Theseus
 #print axioms Applications.Stride.exactResult
 #print axioms Applications.Stride.reject_wrong
 #print axioms Applications.Stride.reject_order
+#print axioms Framework.Buffer.Caller.pointOther
+#print axioms Framework.Buffer.Caller.pointGone
+#print axioms Framework.Buffer.Caller.ScopeOK.remove
+#print axioms Framework.Buffer.Caller.cleanup
+#print axioms Framework.Buffer.Caller.finish
+#print axioms Framework.Buffer.Caller.Ownership
+#print axioms Framework.Buffer.Caller.Ready.lookup
+#print axioms Framework.Buffer.Caller.Ready.range
+#print axioms Framework.Buffer.Caller.Ready.after
+#print axioms Framework.Buffer.Caller.verify
+#print axioms Framework.Buffer.Caller.Main.array
+#print axioms Framework.Buffer.Caller.ClientPlan.bind
+#print axioms Framework.Buffer.Caller.known
+#print axioms Framework.Buffer.Caller.Observe.literal
+#print axioms Framework.Buffer.Caller.Observe.localVar
+#print axioms Framework.Buffer.Caller.Ready.decay
+#print axioms Framework.Buffer.Caller.Observe.cell
+#print axioms Framework.Buffer.Caller.Observe.binary
+#print axioms Framework.Buffer.Caller.Observe.orFalse
+#print axioms Framework.Buffer.Caller.ClientPlan.guard
+#print axioms Framework.Buffer.Caller.ClientPlan.finish
+#print axioms Framework.Buffer.Caller.Pointer.first
+#print axioms Framework.Buffer.Caller.Pointer.add
+#print axioms Framework.Buffer.Caller.ClientPlan.call
+#print axioms Framework.Buffer.Caller.Pointer.literal
+#print axioms Framework.Buffer.Caller.contractOf
+#print axioms Framework.Buffer.Caller.natural
+#print axioms Applications.Range.fromSpec
+#print axioms Applications.Range.caller
+#print axioms Applications.Range.automated
+#print axioms Applications.Range.reachable
+#print axioms Applications.Range.automatedResult
 #print axioms Framework.Buffer.Frame.start
 #print axioms Framework.Buffer.Frame.enter
 #print axioms Framework.Buffer.Frame.runtimeNow

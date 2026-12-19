@@ -1,3 +1,4 @@
+import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
@@ -278,6 +279,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.ReverseCallerResult,
     `Theseus.Applications.ScopedWitness,`Theseus.Applications.CellWitness,`Theseus.Applications.ScopedResults,
     `Theseus.Applications.ReverseResults,
     `Theseus.Applications.DirectResults, `Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
@@ -366,8 +368,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Concurrent.Machine,`Theseus.Library.Concurrent.Race,
     `Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray]
   let members := [`Theseus.Framework.Method,`Theseus.Framework.ReceiverField]
-  importBarrier (((shared.filter (!members.contains ·)).erase `Theseus.Framework.ParallelResult).filter (!pool.contains ·))
-    (applications ++ examples)
+  let arrayInfrastructure := [`Theseus.Framework.RangeLocals,`Theseus.Framework.RangeReads,
+    `Theseus.Framework.RangeClient,`Theseus.Framework.RangeClientMode]
+  let special := members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
+  -- Reverse.ClientArray consists of generic automatic storage rules.
+  importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
   importBarrier pool (applications.filter (!protocols.contains ·) ++ examples)
   let adequacyModules := protocols ++ [`Theseus.Library.Concurrent.Adequacy,
     `Theseus.Library.Concurrent.Boundary,`Theseus.Library.Concurrent.Invariant,
@@ -620,6 +626,36 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Applications.Range.reverseNative,``Library.Reverse.Client.caller] isolated
   audit "Range result" [``Applications.Range.exact_result] [``Library.Reverse.verified]
     [``Applications.Range.verified,``Library.Reverse.witness]
+  let arrayClients := [`Theseus.Applications.ReversePublic,`Theseus.Applications.ReverseCaller]
+  clientBoundary arrayClients
+  importBarrier arrayClients (rangeOld ++ rangeBodies ++
+    (rangeClients.erase `Theseus.Library.Reverse.ClientArray) ++
+    [`Theseus.Library.Reverse.Instance,`Theseus.Library.Reverse.Syntax,`Theseus.Library.Reverse.Witness,
+     `Theseus.Applications.ReverseLink,`Theseus.Applications.ReverseResults,
+     `Theseus.Applications.ReverseCallerLink,`Theseus.Applications.ReverseCallerResult])
+  importBarrier [`Theseus.Applications.ReverseCallerLink] (rangeOld ++
+    [`Theseus.Library.Reverse.Client,`Theseus.Applications.ReverseLink,`Theseus.Library.Reverse.Witness])
+  let callerRules := [``Framework.Buffer.Caller.verify,``Framework.Buffer.Caller.Main.array,
+    ``Framework.Buffer.Caller.ClientPlan.guard,``Framework.Buffer.Caller.ClientPlan.bind,
+    ``Framework.Buffer.Caller.ClientPlan.call,``Framework.Buffer.Caller.ClientPlan.finish,
+    ``Framework.Buffer.Caller.cleanup,``Framework.Buffer.Caller.contractOf,
+    ``Framework.Buffer.Caller.Observe.cell,``Framework.Buffer.Caller.Observe.localVar,
+    ``Indexed.retire_array,``Indexed.fresh_array,``Indexed.slice.split,``Indexed.slice.join,
+    ``Applications.Range.fromSpec]
+  audit "Automatic range caller" [``Applications.Range.caller]
+    (priorRange ++ [``Applications.Range.implementation,``Applications.Range.reverseNative])
+    callerRules isolated
+  audit "Two replacement proofs" [``Applications.Range.automated]
+    (bounded ++ [``Library.Reverse.implementation,``Library.Reverse.Client.caller,
+      ``Applications.Range.verified,``Library.Reverse.verified])
+    [``Applications.Range.reverseNative,``Applications.Range.caller] isolated
+  audit "Independent automatic range result" [``Applications.Range.automatedResult]
+    [``Library.Reverse.exact_result,``Applications.Range.exact_result]
+    [``Applications.Range.automated,``Library.Reverse.witness,``VerifiedMain.only]
+  for mod in header.moduleNames, data in header.moduleData do
+    if arrayClients.contains mod then
+      audit s!"Range client helpers in {mod}" (data.constants.toList.map (·.name))
+        (priorRange ++ [``Applications.Range.implementation,``Applications.Range.reverseNative]) [] isolated
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
   for mod in header.moduleNames, data in header.moduleData do

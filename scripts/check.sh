@@ -9,7 +9,7 @@ lake build Theseus.Framework Theseus.Applications.ReferenceClientAdapter \
 lake env lean tests/framework/Effect.lean
 lake env lean tests/framework/Client.lean
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Applications.CellClient Theseus.Applications.StrideClient
+lake build Theseus.Applications.CellClient Theseus.Applications.StrideClient Theseus.Applications.ReverseCaller
 lake env lean tests/framework/Scoped.lean
 lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.CellClient \
   Theseus.Library.Mini.Client Theseus.Library.Mini.HistoryClient \
@@ -41,7 +41,9 @@ lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean
 lake env lean tests/framework/RangeInterface.lean
+lake env lean tests/framework/RangeOpen.lean
 python3 tests/framework_range.py
+python3 fuzz/range_clients.py --fixture
 .lake/build/bin/theseus import tests/framework/stride.hpp Theseus/Applications/StrideHeader.lean --name Theseus.Applications.Stride.library --library
 .lake/build/bin/theseus import tests/framework/stride.cpp Theseus/Applications/StrideProgram.lean --name Theseus.Applications.Stride.program --link tests/framework/stride.hpp --external _Z10enter_roomv --external _Z9exit_roomv --external _Z11launch_tickRi --external _Z11launch_pairRi --external _Z9wait_tickv --external _Z9wait_pairv
 lake env lean tests/framework/ScopedInterface.lean
