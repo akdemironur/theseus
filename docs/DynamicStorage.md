@@ -125,3 +125,40 @@ of every element. The [split permission test](../tests/Slice.lean) checks
 the same conclusion with two adjacent borrows. The zero-length instance
 of `Allocated.borrow_cannot_delete` excludes freeing an empty array with
 its empty slice alone.
+
+## Verifying a dynamic reverse client
+
+[Client.verify](../Theseus/Library/Dynamic/Client.lean) accepts a linked
+entry, distinct local identifiers, three lists of representable integers,
+a signed length bound and an indexed lookup in the expected result. Its
+only callee premise is `Reverse.Spec`. The subrange may be empty, even at
+one past the last element. Returning an element requires a valid index in
+the full recombined array.
+
+The proof groups the declaration and initialization together,
+then follows the other four statements in order.
+
+1. `start` executes the declaration. The physical `new_array` rule and
+   `Allocated.issue` account for the dynamic block, while `fresh_region`
+   accounts for the automatic pointer.
+2. `invoke` uses the shared `Reverse.Client.invoke_expr` rule to split off
+   the middle slice. It keeps the full allocation ticket, both neighboring
+   slices and the pointer outside the callee. The contract reverses only
+   the borrowed slice and the rule rejoins the three pieces.
+3. `save` looks up a readable cell with the returned slice, proves the
+   subscript read and initializes a fresh automatic integer.
+4. `dispose` passes the full slice and array owner to `delete_rule`.
+   `finish` loads the saved integer and retires both automatic objects
+   via `finish_regions`. The closed scope proof checks that every live
+   block has been accounted for after the earlier deletion.
+
+`Link.lean` instantiates the abstract caller with the exact header
+implementation. `safe` excludes faults, termination by exception and stuck
+states from every reachable outcome. `Results.lean` combines this with the
+independent witness to characterize the set of outcomes as exactly normal
+return of 30.
+
+```sh
+lake build Theseus.Library.Dynamic.Results
+lake env lean tests/DynamicLink.lean
+```
