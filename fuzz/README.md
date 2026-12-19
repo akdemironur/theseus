@@ -1491,3 +1491,48 @@ controls. The launch report checks the recorded kernel replay roots.
 These are evidence checks. Run fresh kernel replay separately. The
 FIFO report counts a complete search only when both scripts have one
 operation. It checks the scheduled histories separately on every row.
+
+### Combined comparison
+
+The [campaign](framework_campaign.py) runs six drivers serially. It checks
+each result independently, then compares the union of family, draw, origin,
+source, specification and shape against the [frozen manifest](../verification/draws.tsv).
+One pilot uses a single recorded draw from each of 16 families.
+
+```sh
+work=$(mktemp -d)
+export THESEUS="$PWD/.lake/build/bin/theseus" LEAN_NUM_THREADS=1
+export CXX=g++ CLANGXX=clang++-22
+python3 -uB fuzz/framework_campaign.py run "$work/pilot" --frozen --point 20261218:0
+python3 -uB fuzz/framework_campaign.py check "$work/pilot" --frozen --point 20261218:0
+```
+
+The full and fresh sequences below are proposed acceptance commands.
+Keep the original checkout, CLI and campaign directory available for
+reimport. Choose a new directory for each run.
+
+```sh
+python3 -uB fuzz/framework_campaign.py run "$work/comparison" --frozen
+python3 -uB fuzz/framework_campaign.py check "$work/comparison" --frozen
+python3 -uB fuzz/framework_campaign.py run "$work/new" --seed 71849361 --tests 6
+python3 -uB fuzz/framework_campaign.py check "$work/new" --seed 71849361 --tests 6
+```
+
+Each group contains its own evidence directory, command record, log
+and checked report. See the [scalar proofs](../docs/Framework.md#a-counted-callback-and-a-framed-caller),
+[Guard](GuardComparison.md), [Reverse](RangeProofs.md), [Search](SearchClients.md),
+[FIFO](FifoClients.md) and [eight selected families](SelectedClients.md).
+For [kernel replay](../docs/GeneratedReplay.md) use the unique child
+directory under each group. The check mode compares regenerated reports
+with the retained files. It does not rerun the proof search.
+
+The full denominator is 309 rows. Three assisted families account for 60
+rows. Of 71 top-level scalar body attempts, 19 take an explicit invariant
+and require separate callback proofs. Guard and Reverse have assisted
+body proofs. Additional release proofs are a separate count. Repeated
+instantiations and aliases of one provider do not count as new body
+algorithms. `report.json` preserves all per-case records including
+source overlap with launch. A driver failure leaves its evidence in place,
+records the group in `failures.json` and fails the combined run. Recheck
+the original planned set after fixing the cause. For a single-family edge
+use the corresponding driver directly.

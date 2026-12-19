@@ -38,6 +38,7 @@ lake build
 python3 tests/framework_measure.py
 python3 -B tests/framework_cost.py
 python3 -B tests/framework_replay.py
+python3 -B tests/framework_campaign.py
 python3 tests/framework_audit.py
 lake build Theseus.Applications.ChainResult
 lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCallerExact
