@@ -2,14 +2,13 @@
 
 ## Current measurements
 
-The launch inventory at `8772193` contained 3,985 audited results and 23
-proof scripts. The framework audit below includes range, protected operation and scope proofs.
-The serial trace comes from the same fixed seed at `656ea04`, before
-the proof-only changes. Recheck both with the combined command below.
+The serial run at `34aaf1d` measured both the updated proof inventory
+and the trace, reproducing the fixed-policy counts at `656ea04`.
 
-Measured on 2026-12-19 for C++20 on x86-64 Linux with Lean 4.37.1, GCC 15.2.0,
-Clang 22.1.2 and Ephyra 0.0.1. Reproduce the serial comparison and the
-deterministic inventory together from the repository root.
+The run spanned 2026-12-19 and 2026-12-20. It used C++20 on x86-64 Linux
+with Lean 4.37.1, GCC 15.2.0, Clang 22.1.2 and Ephyra 0.0.1. Reproduce
+the serial comparison and deterministic inventory together from the
+repository root.
 
 ```sh
 log=$(mktemp)
@@ -19,7 +18,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 5,628 audited results and 149 proof scripts. The allowlist is unchanged. |
+| Lean | 5,639 audited results and 149 proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
@@ -81,7 +80,8 @@ no cases to these totals.
 The [checker](fuzz/coverage.py) reads this section and the measured rule
 table. It uses the last Rust run for both the draws and the traces. A
 differential-only log checks the proof inventory against the source.
-A full log also checks the reported audit count and the CLI results. See
+A full log also checks the reported declaration and proof script counts and
+the CLI results. See
 [the proof boundary](DESIGN.md) and [the disagreement log](DISAGREEMENTS.md).
 
 ## Supported slices
@@ -185,8 +185,8 @@ complete UB detection.
 
 ## Measured Step rules
 
-The passing 2026-12-19 serial run exercised **136 of 139 fixed-policy rules**
-in **1,886,737 transitions**. The `finishClass` guard ran 77 times.
+The serial run completed on 2026-12-20 exercised **136 of 139 fixed-policy rules**
+in **1,923,964 transitions**. The `finishClass` guard ran 77 times.
 Escaping cleanup exceptions end in their originating rule, so counting
 `terminate` steps alone would miss some termination outcomes. The `arrayMissing` guard covers a malformed
 array AST that the frontend cannot produce. It has a direct Lean derivation

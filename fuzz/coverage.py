@@ -63,7 +63,7 @@ def verify_record(log, run, table, covered, total, counts):
     """Compare a clean serial campaign with the checked-in measurements."""
     record = (ROOT / "COVERAGE.md").read_text()
     summary = section(record, "Current measurements")
-    _, separator, published = section(record, "Measured Step rules").partition("Rule | Hits\n")
+    description, separator, published = section(record, "Measured Step rules").partition("Rule | Hits\n")
     if not separator or published.strip() != table.strip():
         sys.exit("Rule table differs from COVERAGE.md. Run without --check to inspect the counts")
     audits = (ROOT / "tests" / "Audit.lean").read_text()
@@ -79,6 +79,12 @@ def verify_record(log, run, table, covered, total, counts):
         f"{len(theorems):,} audited results",
         *campaign_metrics(run, counts["finish"]),
     ]
+    # Validate the prose accompanying the per-rule table independently.
+    for metric in metrics[:2]:
+        if not re.search(r"(?<![\d,])" + re.escape(metric) + r"\b", description):
+            sys.exit(f"Step summary is missing the measured value {metric!r}")
+    for scripts in re.findall(r"^Audited \d+ declarations and (\d+) C\+\+ proof scripts$", log, re.M):
+        metrics.append(f"{int(scripts):,} proof scripts")
     for suite, label in (("memory", "memory"), ("float", "floating-point"), ("Choices", "Lean")):
         source = (ROOT / "tests" / f"{suite}.lean").read_text()
         guards = len(re.findall(r"^#guard\s", source, re.MULTILINE))

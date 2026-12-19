@@ -28,7 +28,7 @@ Exploration passed 5 CLI checks
 """ + GENERATOR + RUN
 RECORD = """## Current measurements
 
-3 of 3 fixed-policy rules in 9 transitions. 1 audited results.
+3 of 3 fixed-policy rules in 9 transitions. 1 audited results and 1 proof scripts.
 1 memory guards, 2 floating-point guards, 3 Lean guards.
 2 generated draws across 1 properties plus 1 fixed cases. 3 defined cases.
 1 differential exact sets, 3 coalesced exact sets and 1 incomplete node searches.
@@ -41,6 +41,8 @@ RECORD = """## Current measurements
 1 audited results. 3 defined cases.
 
 ## Measured Step rules
+
+Covered **3 of 3 fixed-policy rules** in **9 transitions**.
 
 Rule | Hits
 --- | ---:
@@ -83,6 +85,11 @@ def main():
             check(FULL, 1, metric)
         record.write_text(RECORD)
         check(FULL.replace("Audited 1", "Audited 2"), 1, "Audit.lean")
+        check(FULL.replace("1 C++ proof scripts", "2 C++ proof scripts"), 1, "2 proof scripts")
+        for metric in ("9 transitions", "3 of 3 fixed-policy rules"):
+            record.write_text(RECORD.replace(f"**{metric}**", "**stale**"))
+            check(FULL, 1, "Step summary")
+        record.write_text(RECORD)
         # An earlier test's finish step cannot pad a changed trace.
         prior = GENERATOR.replace("test result:", 'Lean rule hits {"finish": 1}\ntest result:')
         check(prior + RUN.replace('"finish": 3', '"finish": 2'), 1, "Rule table")
