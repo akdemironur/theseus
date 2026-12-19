@@ -1,3 +1,8 @@
+import Theseus.Logic.ArrayOwnership
+import Theseus.Library.Reverse.Contract
+import Theseus.Library.Reverse.ClientArray
+import Theseus.Library.Reverse.Instance
+import Theseus.Library.Reverse.Steps
 import Theseus.Library.Queue.Links
 import Theseus.Library.QueueArithmetic
 import Theseus.Library.Reverse.Program
@@ -1291,6 +1296,39 @@ open Theseus
 #print axioms Logic.Indexed.Rule.lift
 #print axioms Logic.Indexed.Expression.read
 #print axioms Logic.Indexed.Expression.assign
+#print axioms Logic.Indexed.eval_subscript
+#print axioms Logic.Indexed.exec_decl_cast
+#print axioms Logic.Indexed.Range.sub
+#print axioms Logic.Indexed.Range.offset
+#print axioms Logic.Indexed.Range.one_past
+#print axioms Logic.Indexed.past_end
+#print axioms Logic.Indexed.slice.empty
+#print axioms Logic.Indexed.slice.singleton
+#print axioms Logic.Indexed.slice.split
+#print axioms Logic.Indexed.slice.join
+#print axioms Logic.Indexed.slice.focus
+#print axioms Logic.Indexed.slice.lookup
+#print axioms Logic.Indexed.slice.disjoint
+#print axioms Logic.Indexed.slice.update
+#print axioms Logic.Indexed.fresh_array
+#print axioms Logic.Indexed.retire_array
+#print axioms Logic.Indexed.Automatic.Site.execute
+#print axioms Logic.Indexed.Automatic.Site.allocation
+#print axioms Logic.Indexed.Automatic.Site.slot
+#print axioms Library.Reverse.matches_program
+#print axioms Library.Reverse.source_valid
+#print axioms Library.Reverse.Invariant.start
+#print axioms Library.Reverse.Invariant.bounds
+#print axioms Library.Reverse.Invariant.step
+#print axioms Library.Reverse.Invariant.exit
+#print axioms Library.Reverse.Invariant.test_arithmetic
+#print axioms Library.Reverse.Invariant.step_arithmetic
+#print axioms Library.Reverse.At.test
+#print axioms Library.Reverse.At.after
+#print axioms Library.Reverse.exec_init
+#print axioms Library.Reverse.exec_body
+#print axioms Library.Reverse.after_base
+#print axioms Library.Reverse.after_size
 #print axioms Header.Linked.function
 #print axioms Header.Linked.record
 #print axioms Header.Linked.constant

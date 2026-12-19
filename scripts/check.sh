@@ -28,6 +28,10 @@ python3 tests/library_probes.py
 python3 tests/header_import.py
 python3 tests/queue_import.py
 lake env lean tests/QueueModel.lean
+lake env lean tests/Subscript.lean
+lake env lean tests/Slice.lean
+lake env lean tests/ReverseInvariant.lean
+lake env lean tests/ReverseSteps.lean
 .lake/build/bin/theseus import examples/library/reverse.cpp Theseus/Library/Reverse/Program.lean --name Theseus.Library.Reverse.program
 python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py

@@ -14,18 +14,25 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 1,313 audited results and nine proof scripts. The allowlist is unchanged. |
+| Lean | 1,418 audited results and nine proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
-| Exploration | 175 CLI checks, 1,271 differential exact sets and 10 incomplete node searches. |
-| Serial differential | 2,656 generated draws across 58 properties plus 93 fixed cases. The 2,749 defined cases yielded 10,996 native executions. |
+| Exploration | 175 CLI checks, 1,292 differential exact sets and 61 incomplete node searches. |
+| Serial differential | 2,712 generated draws across 60 properties plus 109 fixed cases. The 2,821 defined cases yielded 11,284 native executions. |
 | Model diagnostics | 204 UB and 13 termination checks. |
-| Rust suite | 145 passing tests and 80 ignored in the final invocation. |
-| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,014,998 transitions. |
+| Rust suite | 149 passing tests and 82 ignored in the final invocation. |
+| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,475,007 transitions. |
 
-The [local initialization follow-up](docs/LocalInit.md) resolved all ten
-node cutoffs with kernel-checked proofs. These totals retain the actual
+The library run used the CLI at `ea45a8e` with the two new properties
+through `32b58d9`. The [reverse generator](fuzz/tests/differential/reverse.rs)
+produced 32 distinct draws across 23 storage, call and extent combinations.
+Including ten fixed cases, 17 comparisons were complete and 25 reached the
+node limit. The [queue generator](fuzz/tests/differential/queue.rs) produced
+24 distinct operation shapes and checked 185 generated prefixes. With six
+fixed cases it gave four complete comparisons and 26 node cutoffs.
+The [local initialization follow-up](docs/LocalInit.md) covers the ten
+remaining cutoffs with kernel-checked proofs. These totals retain the actual
 bounded search results. The separate generated proof campaign contributes
 no cases to these totals.
 The [checker](fuzz/coverage.py) reads this section and the measured rule
@@ -136,7 +143,7 @@ complete UB detection.
 ## Measured Step rules
 
 The passing 2026-12-19 serial run exercised **136 of 139 fixed-policy rules**
-in **1,014,998 transitions**. The `finishClass` guard ran 77 times.
+in **1,475,007 transitions**. The `finishClass` guard ran 77 times.
 Escaping cleanup exceptions end in their originating rule, so counting
 `terminate` steps alone would miss some termination outcomes. The `arrayMissing` guard covers a malformed
 array AST that the frontend cannot produce. It has a direct Lean derivation
@@ -155,15 +162,15 @@ not measure every branch of a primitive or include hand-built AST proofs.
 Rule | Hits
 --- | ---:
 abortPlacement | 38
-again | 2019
+again | 2116
 aggregate | 1212
 alloc | 7
-allocateArray | 171
-applyBinary | 39113
-applyUnary | 41728
+allocateArray | 192
+applyBinary | 66183
+applyUnary | 67861
 arrayAt | 46
 arrayCopy | 125
-arrayDecl | 266
+arrayDecl | 499
 arrayDone | 701
 arrayFill | 2456
 arrayFor | 11
@@ -175,19 +182,19 @@ attempt | 716
 barrier | 8778
 baseCast | 864
 baseInit | 624
-beginCtor | 7883
-binary | 42909
+beginCtor | 8304
+binary | 73892
 bind | 830
 bindOuter | 755
-block | 24700
-branch | 10335
+block | 34258
+branch | 26561
 brk | 31
 buildRow | 637
-call | 3200
+call | 9754
 callOrder | 0
-cast | 97132
+cast | 145034
 catchException | 676
-choose | 16909
+choose | 37201
 cleanup | 354
 commitClass | 381
 commitPlacement | 143
@@ -195,9 +202,9 @@ commitReference | 149
 commitUnion | 158
 cond | 587
 constDecl | 80
-construct | 6310
+construct | 6731
 cont | 22
-convert | 97226
+convert | 145128
 convertBase | 864
 copyBegin | 125
 copyClass | 1757
@@ -207,54 +214,54 @@ copyRowsDone | 28
 copyScalar | 874
 copyScalarDone | 57
 ctorOrder | 0
-decl | 7170
+decl | 8226
 defaultArray | 112
 defaultField | 369
 defaultRows | 38
 defaults | 190
-deleteObj | 261
-destroy | 24659
-destroyMembers | 25131
-discard | 15676
-drop | 26990
+deleteObj | 282
+destroy | 26972
+destroyMembers | 27444
+discard | 19252
+drop | 31220
 endCatch | 601
 endClass | 110
 endInt | 90
-endObject | 25120
+endObject | 27433
 endReceiver | 190
-evalField | 18414
-expire | 44503
+evalField | 20098
+expire | 61108
 extended | 224
-fall | 13141
-field | 39739
+fall | 13618
+field | 53677
 fieldDefault | 168
-fieldInit | 15726
-fillTail | 821
-finish | 2749
+fieldInit | 17410
+fillTail | 1075
+finish | 2821
 finishClass | 77
 fpLit | 149
-free | 261
+free | 282
 handler | 20
 heapObject | 122
-initField | 17471
+initField | 19155
 initList | 13
-initLocal | 6174
+initLocal | 7230
 initModule | 24
 initRow | 400
 initUnit | 48
 interleave | 0
-invoke | 3060
+invoke | 9614
 isConstant | 58
-jump | 9743
-leave | 44527
+jump | 23603
+leave | 61132
 listRows | 87
-lit | 38586
-loop | 226
+lit | 66088
+loop | 282
 markExtension | 224
-member | 39748
+member | 53686
 missPublication | 0
 nestedOrder | 0
-newArray | 171
+newArray | 192
 newObj | 152
 onePastEq | 0
 pack | 13
@@ -263,19 +270,19 @@ placeClass | 476
 placeDefault | 40
 promote | 606
 publish | 11
-publishArray | 33
-push | 1271
+publishArray | 54
+push | 1504
 raise | 636
 rangeBegin | 11
 rangeDone | 10
 rangeItem | 30
 recordArray | 27
 recordMember | 323
-register | 8357
+register | 8778
 replayCalls | 144
 restoreConstant | 80
 resumeScalar | 0
-ret | 4379
+ret | 10949
 retVoid | 23
 rethrow | 69
 retireClass | 195
@@ -286,19 +293,19 @@ saveCall | 0
 scalarMember | 525
 scalarNext | 0
 scalarOrder | 0
-seq | 21782
-skip | 8048
+seq | 29782
+skip | 22166
 specialization | 161
 startArray | 159
-storeItem | 4711
+storeItem | 6552
 terminate | 5
 throwValue | 628
-unary | 41742
+unary | 67875
 uninit | 213
 unionAssign | 82
 unionDecl | 97
 unionRead | 139
 unwindCleanup | 2902
 valueConstruct | 142
-var | 72926
+var | 109952
 virtualCall | 135

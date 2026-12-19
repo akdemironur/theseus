@@ -196,3 +196,33 @@ second token for the same address, even with a different type.
   and returns the destination glvalue. These rules assume read-only
   expression evaluation for their operands. Their machine derivations
   cover all modeled orders through `Eval` and `Segment`.
+
+## Contiguous integer borrows
+
+[Slice](../Theseus/Logic/Slice.lean) represents the list starting at the
+supplied address. `slice.split xs ys` and `slice.join xs ys` move the
+boundary by `xs.length`. Given `xs[i]? = some x`, `slice.focus` exposes
+the ith integer and a linear continuation which accepts any replacement
+and gives the updated list. `slice.update` also changes the physical
+store. `slice.disjoint` excludes an overlap at any pair of valid indices.
+
+The empty predicate owns no cells. Pass `Range m a n` separately for
+pointer arithmetic. This requires non-null storage even for zero length
+and permits a range starting at the one-past pointer. `Range.one_past`
+justifies computing the end. `past_end` exhibits the fault for a load
+at the end of the allocation. A shorter subrange can end at a live
+neighbor which requires its own permission.
+
+[Array ownership](../Theseus/Logic/ArrayOwnership.lean) separates the
+storage ticket from the borrow. `fresh_array` requires a fresh block,
+all its slot facts and preservation of earlier blocks. `retire_array`
+takes the entire list and the owner and requires evidence of physical
+retirement. Neither update on its own proves that a C++ function executed
+a deletion. The [regression](../tests/Slice.lean) issues two cells,
+checks recombination and rejects a one-cell overlap.
+
+The [reverse interface](../Theseus/Library/Reverse/Contract.lean) specifies
+a borrowed subrange and two pure arguments. Each call needs space for
+two parameters, the left index and one temporary slot per swapped pair.
+Its postcondition records the exact growth and retirement of all these
+slots together with the reversed borrow.

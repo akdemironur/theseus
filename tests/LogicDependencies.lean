@@ -1,3 +1,7 @@
+import Theseus.Library.Reverse.Contract
+import Theseus.Library.Reverse.ClientArray
+import Theseus.Library.Reverse.Instance
+import Theseus.Library.Reverse.Steps
 import Theseus.Library.Queue.Links
 import Theseus.Library.QueueArithmetic
 import Theseus.Library.Reverse.Program
@@ -223,6 +227,17 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
     [``wp,``Step,``Indexed.heap,``Indexed.agreement,``Indexed.Slot.frame,``Indexed.write,
      ``inventory.update,``Indexed.wrong_generation,``Memory.changeScalar,``Memory.initScalar] isolated
+  importBarrier [`Theseus.Library.Reverse.Contract] [`Theseus.Library.Reverse.Program,
+    `Theseus.Library.Reverse.Steps,`Theseus.Library.Reverse.Memory,`Theseus.Library.Reverse.Instance]
+  audit "Slice transfer" [``Indexed.fresh_array,``Indexed.retire_array,``Indexed.slice.update,
+      ``Indexed.slice.disjoint,``Indexed.Range.one_past]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Indexed.owner,``Indexed.slice,``inventory.issue,``inventory.retire,``Indexed.slice.focus,
+     ``Indexed.write,``Indexed.exclusive,``Memory.offset] isolated
+  audit "Reverse iteration" [``Library.Reverse.exec_body,``Library.Reverse.At.test]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Reverse.program])
+    [``Indexed.eval_subscript,``Indexed.eval_assign,``Indexed.eval_read,``Segment,``Step,
+      ``Library.Reverse.Invariant.step,``Library.Reverse.Invariant.test_arithmetic] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,

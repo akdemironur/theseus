@@ -273,6 +273,170 @@ Theseus.Logic.Indexed.Expression.assign {p : Program} {m : Memory} {a : Addr} {t
         Logic.Indexed.cell γ a g t Phase.live v)
 ```
 
+## Subscripts, slices and array ownership
+
+```lean
+Theseus.Logic.Indexed.eval_subscript {p : Program} {m : Memory} {a : Addr} {b : Block} {g j : Nat} {w : Value}
+  {info : Info} {l r : Expr} (ptr : Logic.Eval p l m (Value.ptr a) m) (idx : Logic.Eval p r m (Value.num ↑j) m)
+  (cell : Logic.Indexed.Slot m { block := a.block, index := a.index + j } b g Ty.int Phase.live w)
+  (scalar : b.elements = none) :
+  Logic.Eval p (Expr.binary info "[]" l r) m (Value.loc { block := a.block, index := a.index + j }) m
+
+Theseus.Logic.Indexed.exec_decl_cast {p : Program} {m : Memory} {a : Addr} {info : Info} {l : Expr} {mid out : Memory}
+  {id cast : String} {v : Value} (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, a))
+  (read : Logic.Eval p (Expr.cast info cast l) mid v mid) (init : mid.initScalar a v = Except.ok out) :
+  Logic.Exec p (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.cast info cast l)]) m out
+
+Theseus.Logic.Indexed.Range.sub {a : Addr} {i j n : Nat} {m : Memory} (r : Logic.Indexed.Range m a n) (h : i + j ≤ n) :
+  Logic.Indexed.Range m (Logic.Indexed.advance a i) j
+
+Theseus.Logic.Indexed.Range.offset {a : Addr} {i n : Nat} {m : Memory} (r : Logic.Indexed.Range m a n) (le : i ≤ n) :
+  m.offset (Value.ptr a) ↑i = Except.ok (Value.ptr (Logic.Indexed.advance a i))
+
+Theseus.Logic.Indexed.Range.one_past {a : Addr} {n : Nat} {m : Memory} (r : Logic.Indexed.Range m a n) :
+  m.offset (Value.ptr a) ↑n = Except.ok (Value.ptr (Logic.Indexed.advance a n))
+
+Theseus.Logic.Indexed.past_end {a : Addr} {n : Nat} {m : Memory} {b : Block} (nz : a.block ≠ 0)
+  (hb : m.blocks[a.block]? = some (some b)) (endOfBlock : a.index + n = b.size) :
+  m.load (Value.loc (Logic.Indexed.advance a n)) = Except.error (Fault.ub "out-of-bounds access")
+
+Theseus.Logic.Indexed.slice.empty {γ : Iris.GName} {a : Addr} {g : Nat} : Logic.Indexed.slice γ a g [] = iprop(emp)
+
+Theseus.Logic.Indexed.slice.singleton {γ : Iris.GName} {a : Addr} {g : Nat} {x : Int} :
+  Logic.Indexed.slice γ a g [x] ⊣⊢ Logic.Indexed.integer γ a g x
+
+Theseus.Logic.Indexed.slice.split {γ : Iris.GName} {a : Addr} {g : Nat} (xs ys : List Int) :
+  Logic.Indexed.slice γ a g (xs ++ ys) ⊢
+    Logic.Indexed.slice γ a g xs ∗ Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys
+
+Theseus.Logic.Indexed.slice.join {γ : Iris.GName} {a : Addr} {g : Nat} (xs ys : List Int) :
+  Logic.Indexed.slice γ a g xs ∗ Logic.Indexed.slice γ (Logic.Indexed.advance a xs.length) g ys ⊢
+    Logic.Indexed.slice γ a g (xs ++ ys)
+
+Theseus.Logic.Indexed.slice.focus {γ : Iris.GName} {a : Addr} {g i : Nat} {xs : List Int} {x : Int}
+  (atIndex : xs[i]? = some x) :
+  Logic.Indexed.slice γ a g xs ⊢
+    Logic.Indexed.integer γ (Logic.Indexed.advance a i) g x ∗
+      ∀ y, Logic.Indexed.integer γ (Logic.Indexed.advance a i) g y -∗ Logic.Indexed.slice γ a g (xs.set i y)
+
+Theseus.Logic.Indexed.slice.lookup {γ : Iris.GName} {a : Addr} {g i : Nat} {m : Memory} {xs : List Int} {x : Int}
+  (atIndex : xs[i]? = some x) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ a g xs ⊢
+    ⌜∃ b, Logic.Indexed.Slot m (Logic.Indexed.advance a i) b g Ty.int Phase.live (Value.num x)⌝
+
+Theseus.Logic.Indexed.slice.disjoint {γ : Iris.GName} {a d : Addr} {g g' i j : Nat} {xs ys : List Int}
+  (hi : i < xs.length) (hj : j < ys.length) :
+  Logic.Indexed.slice γ a g xs ∗ Logic.Indexed.slice γ d g' ys ⊢ ⌜Logic.Indexed.advance a i ≠ Logic.Indexed.advance d j⌝
+
+Theseus.Logic.Indexed.slice.update {γ : Iris.GName} {a : Addr} {g i : Nat} {m : Memory} {b : Block} {xs : List Int}
+  {x : Int} (atIndex : xs[i]? = some x)
+  (h : Logic.Indexed.Slot m (Logic.Indexed.advance a i) b g Ty.int Phase.live (Value.num x)) (y : Int) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ a g xs ⊢
+    |==>
+      (Logic.Indexed.heap γ (Logic.Indexed.put m (Logic.Indexed.advance a i) b (Value.num y)) ∗
+        Logic.Indexed.slice γ a g (xs.set i y))
+
+Theseus.Logic.Indexed.fresh_array {γ : Iris.GName} {m out : Memory} {j g : Nat} {b : Block} {kind : Storage}
+  {xs : List Int} (fresh : m.blocks[j]? = none) (alloc : Logic.Indexed.Allocation out j b kind Ty.int xs.length)
+  (contents :
+    ∀ (i : Nat) (x : Int),
+      xs[i]? = some x → Logic.Indexed.Slot out { block := j, index := i } b g Ty.int Phase.live (Value.num x))
+  (pres : ∀ (k : Nat) (c : Block), m.blocks[k]? = some (some c) → out.blocks[k]? = some (some c))
+  (runtime : out.constantFloor = none) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        Logic.Indexed.owner γ j kind Ty.int xs.length ∗ Logic.Indexed.slice γ { block := j } g xs)
+
+Theseus.Logic.Indexed.retire_array {γ : Iris.GName} {m out : Memory} {j g : Nat} {b : Block} {kind : Storage}
+  {xs : List Int} (alloc : Logic.Indexed.Allocation m j b kind Ty.int xs.length)
+  (_released : out.blocks[j]? = some none) (pres : ∀ (k : Nat), k ≠ j → out.blocks[k]? = m.blocks[k]?)
+  (runtime : out.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.owner γ j kind Ty.int xs.length ∗ Logic.Indexed.slice γ { block := j } g xs ⊢
+    |==> Logic.Indexed.heap γ out
+
+Theseus.Logic.Indexed.Automatic.Site.execute {s : Logic.Indexed.Automatic.Site} {xs : List Int} {p : Program}
+  {loc : String} {pos : Nat → String} (nz : s.blocks.size ≠ 0) (room : s.blocks.size < 2 ^ 31)
+  (size : xs.length < 2 ^ 32) (positive : 0 < xs.length) (fits : ∀ (z : Int), z ∈ xs → Logic.Fits z) :
+  Logic.Exec p (Logic.Indexed.Automatic.Site.statement s.id loc pos xs) s.before (s.after xs)
+
+Theseus.Logic.Indexed.Automatic.Site.allocation {s : Logic.Indexed.Automatic.Site} (nz : s.blocks.size ≠ 0)
+  (xs : List Int) :
+  Logic.Indexed.Allocation (s.after xs) s.blocks.size (Logic.Indexed.Automatic.Site.result xs) Storage.auto Ty.int
+    xs.length
+
+Theseus.Logic.Indexed.Automatic.Site.slot {s : Logic.Indexed.Automatic.Site} {x : Int} {xs : List Int} {i : Nat}
+  (nz : s.blocks.size ≠ 0) (runtime : s.before.constantFloor = none) (h : xs[i]? = some x) :
+  Logic.Indexed.Slot (s.after xs) { block := s.blocks.size, index := i } (Logic.Indexed.Automatic.Site.result xs) 0
+    Ty.int Phase.live (Value.num x)
+```
+
+## Reverse input and loop invariant
+
+```lean
+Theseus.Library.Reverse.matches_program : Library.Reverse.source.Matches Library.Reverse.program
+
+Theseus.Library.Reverse.source_valid : Library.Reverse.source.Valid
+
+Theseus.Library.Reverse.Invariant.start {α : Type} (xs : List α) : Library.Reverse.Invariant xs xs 0 xs.length
+
+Theseus.Library.Reverse.Invariant.bounds {α : Type} {xs ys : List α} {i n : Nat}
+  (h : Library.Reverse.Invariant xs ys i n) :
+  ys.length = xs.length ∧ i ≤ n ∧ i + n = xs.length ∧ i + Library.Reverse.variant i n = xs.length / 2
+
+Theseus.Library.Reverse.Invariant.step {α : Type} {xs ys : List α} {i n : Nat} (h : Library.Reverse.Invariant xs ys i n)
+  (active : 0 < Library.Reverse.variant i n) :
+  i < n - 1 ∧
+    n - 1 < ys.length ∧
+      Library.Reverse.variant (i + 1) (n - 1) + 1 = Library.Reverse.variant i n ∧
+        ∃ x y,
+          ys[i]? = some x ∧
+            ys[n - 1]? = some y ∧ Library.Reverse.Invariant xs ((ys.set i y).set (n - 1) x) (i + 1) (n - 1)
+
+Theseus.Library.Reverse.Invariant.exit {α : Type} {xs ys : List α} {i n : Nat} (h : Library.Reverse.Invariant xs ys i n)
+  (done : Library.Reverse.variant i n = 0) : ys = xs.reverse
+
+Theseus.Library.Reverse.Invariant.test_arithmetic {α : Type} {xs ys : List α} {i n : Nat}
+  (h : Library.Reverse.Invariant xs ys i n) (limit : xs.length ≤ 2147483647) :
+  integerOp Ty.int "-" (↑n) 1 = Except.ok (Value.num (↑n - 1)) ∧
+    integerOp Ty.int "<" (↑i) (↑n - 1) = Except.ok (boolean (decide (0 < Library.Reverse.variant i n)))
+
+Theseus.Library.Reverse.Invariant.step_arithmetic {α : Type} {xs ys : List α} {i n : Nat}
+  (h : Library.Reverse.Invariant xs ys i n) (limit : xs.length ≤ 2147483647)
+  (active : 0 < Library.Reverse.variant i n) :
+  integerOp Ty.int "-" (↑n) 1 = Except.ok (Value.num ↑(n - 1)) ∧
+    integerOp Ty.int "+" (↑i) 1 = Except.ok (Value.num ↑(i + 1))
+
+Theseus.Library.Reverse.At.test {s : Library.Reverse.Source} {p : Program} {m : Memory} {v : Library.Reverse.Vars}
+  {i n : Nat} {bi bn : Block} {xs ys : List Int} (h : Library.Reverse.At s m v i n bi bn)
+  (inv : Library.Reverse.Invariant xs ys i n) (limit : xs.length ≤ 2147483647) :
+  Logic.Eval p s.test m (boolean (decide (0 < Library.Reverse.variant i n))) m
+
+Theseus.Library.Reverse.At.after {s : Library.Reverse.Source} {m : Memory} {v : Library.Reverse.Vars} {i n : Nat}
+  {bi bn : Block} (h : Library.Reverse.At s m v i n bi bn) (b : Block) (x y : Int) :
+  Library.Reverse.At s (Library.Reverse.after m v i n bi bn b x y) v (i + 1) (n - 1)
+    (Library.Reverse.written bi v.i ↑(i + 1)) (Library.Reverse.written bn v.n ↑(n - 1))
+
+Theseus.Library.Reverse.exec_init {p : Program} {m : Memory} (s : Library.Reverse.Source)
+  (room : m.blocks.size < 2 ^ 31) (nz : m.blocks.size ≠ 0) :
+  Logic.Exec p s.init m.enter (Library.Reverse.localMem m s.iId (Library.Reverse.initialized s.iId 0))
+
+Theseus.Library.Reverse.exec_body {s : Library.Reverse.Source} {p : Program} {m : Memory} {v : Library.Reverse.Vars}
+  {i n g : Nat} {bi bn b : Block} {xs ys : List Int} {x y : Int} (h : Library.Reverse.At s m v i n bi bn)
+  (room : m.blocks.size < 2 ^ 31) (inv : Library.Reverse.Invariant xs ys i n) (limit : xs.length ≤ 2147483647)
+  (active : 0 < Library.Reverse.variant i n) (lhs : Logic.Indexed.Slot m (v.loc i) b g Ty.int Phase.live (Value.num x))
+  (rhs : Logic.Indexed.Slot m (v.loc (n - 1)) b g Ty.int Phase.live (Value.num y)) (scalar : b.elements = none) :
+  Logic.Exec p s.body m (Library.Reverse.after m v i n bi bn b x y)
+
+Theseus.Library.Reverse.after_base {s : Library.Reverse.Source} {m : Memory} {v : Library.Reverse.Vars} {i n : Nat}
+  {bi bn b : Block} {x y : Int} (old : m.blocks[v.base.block]? = some (some b))
+  (h : Library.Reverse.At s m v i n bi bn) :
+  (Library.Reverse.after m v i n bi bn b x y).blocks[v.base.block]? = some (some (Library.Reverse.swapped v i n b x y))
+
+Theseus.Library.Reverse.after_size {m : Memory} {v : Library.Reverse.Vars} {i n : Nat} {bi bn b : Block} {x y : Int} :
+  (Library.Reverse.after m v i n bi bn b x y).blocks.size = m.blocks.size + 1
+```
+
 ## Header linkage and FIFO model
 
 ```lean

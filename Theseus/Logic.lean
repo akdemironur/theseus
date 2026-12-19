@@ -1,3 +1,4 @@
+import Theseus.Logic.ArrayOwnership
 import Theseus.Logic.IndexedRules
 import Theseus.Logic.Subscript
 import Theseus.Logic.Ownership

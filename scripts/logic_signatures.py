@@ -24,6 +24,8 @@ Regenerate after building with
 sections = {
     "Logic.allocate": "Interpretation and adequacy",
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
+    "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",
+    "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Header.Linked.function": "Header linkage and FIFO model",
     "Logic.Triple.lift": "Composition and source rules",
     "Logic.bump_body": "Integer contracts and shared loop",
