@@ -17,7 +17,8 @@ lake build Theseus.Library.Ring.Constructor Theseus.Library.Ring.Destruction
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.CallerSites Theseus.Library.Ring.Recovery
 lake build Theseus.Library.Ring.WindowVerified Theseus.Library.Ring.WeightedVerified
-lake build Theseus.Library.Ring.Results
+lake build Theseus.Library.Ring.Results Theseus.Library.Ring.MixedSources
+lake env lean tests/RingMixedSources.lean
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
 lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
@@ -220,11 +221,29 @@ finite legal sequence of pushes, pops, end reads, count queries and
 complete visits. Its starting point is a live attached ring named
 `d17`, with a separate frame, arbitrary operand stack and ordinary
 continuation. A push uses either a representable literal temporary
-or a distinct borrowed integer cell selected by `sources`. The
-continuation gets the new abstract sequence, the frame, and each
+or a separate borrowed integer cell. This rule selects the source by
+value. The continuation gets the new abstract sequence, the frame, and each
 query, end read and pop result on the stack. A visit reads the values
 in order and discards each value after returning the borrow. Iterator
 storage expires before the next command.
+
+[Client.Mixed.sequence](../Theseus/Library/Ring/MixedSources.lean)
+chooses each argument independently. A command gives the position,
+the logical operation and, for a push from an lvalue, the name of the
+source. The caller must be able to lend the current value of each
+named argument from its frame, outside the ring and backing storage.
+A named push returns that loan before the next command. A literal
+push needs one additional slot for its temporary.
+
+[RingMixedSources](../tests/RingMixedSources.lean) fills a one-cell
+ring from a variable, overwrites it with a literal of the same value,
+then overwrites again from the original variable. A complete traversal
+and a pop leave the ring empty. The open caller recovers the variable
+and observes the popped value, 11. The checked cost is 98 slots,
+including 38 for traversal. Controls rule out arguments that alias the
+receiver or backing storage. The [native comparison](../fuzz/tests/differential/ring.rs)
+also uses a literal and a variable both holding 1 in a capacity-three
+trace.
 
 The [instruction contexts and budget](../Theseus/Library/Ring/Mixed.lean)
 account for each new slot including temporaries and each length-dependent
