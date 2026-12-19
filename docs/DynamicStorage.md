@@ -1,0 +1,69 @@
+# Dynamic int storage
+
+The physical rules under `Theseus.Library.Dynamic` derive execution
+segments of the [existing memory model](Memory.md). They use ordinary
+throwing allocation forms with a fresh positive block identity. The
+allocator succeeds within the machine's bounds. A request must be for
+fewer than 2³² elements, and there must be fewer than 2³¹ blocks at
+reservation. Environmental allocation failure is outside this model.
+
+## Successful allocation
+
+| Rule | Covered syntax | Observation |
+| --- | --- | --- |
+| `new_scalar_uninit` | `new int` | one live indeterminate slot |
+| `new_scalar` | `new int(x)` | one slot with the evaluated value |
+| `new_uninit` | `new int[n]` | n live indeterminate slots |
+| `new_array` | `new int[n]{...}` | explicit values followed by zeros |
+
+Each theorem starts at the expression. The caller supplies a normal
+evaluation of any bound and of the scalar initializer in the incoming
+store. The array rule accepts any list of clauses with a proof of
+`Clauses`, meaning each clause evaluates to its specified value without
+changing the store, in every store. `Clauses.literals` supplies that proof
+for representable integer literals. The initializer type's extent may
+differ from the runtime bound.
+
+`new_uninit` requires a continuation satisfying `Normal`. The allocation
+instruction checks for a propagating exception in its result. An
+uninitialized array returns directly into the supplied continuation.
+An initialized array instead starts with an explicit clause or a suffix
+fill. The normal value destinations used by C++ declarations meet this
+requirement.
+
+The uninitialized, scalar and initialized-array results have separate
+`Allocated` proofs. These give exactly one appended dynamic block, the
+previous scopes, storage kind and extent, and a family of indexed slots.
+Indeterminate slots allow a first write. Reads require initialized values.
+A zero-length array has no slots. Its base is still a non-null allocation
+identity, equal to its one-past pointer.
+
+## Failure and reclamation
+
+`invalid_length` and `invalid_throws` cover a negative bound and a bound
+shorter than the explicit prefix. A fresh length exception bypasses all
+initializer expressions. The latter rule asks that the exception does
+not escape cleanup of another exception. `cutoff` shows a valid bound at
+the machine limit yields the unsupported result. It establishes no C++
+allocation failure behavior.
+
+For initialized arrays the active scope must exclude the fresh storage
+identity from its existing owned list (`Scoped`). The machine adds
+provisional ownership while building the prefix. `rollback` proves
+retirement on scope exit while that provisional block is still present.
+Successful publication removes the provisional entry. Exceptional
+execution of arbitrary initializer expressions needs a separate proof of
+the path to cleanup.
+
+`delete` checks the allocation base, dynamic form, scalar extent when
+applicable, and the `Plain` shape needed for a release with no destructor,
+secondary whole-array view or recursively owned storage. `released_at`,
+`released_other` and `released_stale` show the precise effect and failure
+of subsequent access. `delete_null` covers both delete forms and changes
+nothing after evaluation of its pointer operand. The tests restrict
+invalid deletion and stale access to model-level controls.
+
+```sh
+lake build Theseus.Library.Dynamic.Bounds Theseus.Library.Dynamic.Delete
+lake env lean tests/Dynamic.lean
+```
