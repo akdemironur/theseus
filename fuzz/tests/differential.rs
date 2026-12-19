@@ -3555,3 +3555,84 @@ fn dynamic_inventory() {
     );
     runner.report(report);
 }
+
+#[path = "differential/unique.rs"]
+mod unique;
+
+#[ephyra::generator]
+fn unique_domain(case: &unique::Case) -> bool {
+    unique::valid(case)
+}
+
+#[ephyra::generator(unique_domain)]
+fn unique_inputs() -> impl Gen<Value = unique::Case> {
+    unique::cases()
+}
+
+#[test]
+fn unique_generator() {
+    check_generator(
+        &config("unique_generator", 4096),
+        unique_inputs(),
+        unique_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("unique_shrinker", 4096),
+        unique_inputs(),
+        unique_domain,
+        unique::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&unique_inputs());
+    let mut shapes = BTreeSet::new();
+    let mut actions = BTreeSet::new();
+    for seed in 0..256 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        assert_eq!(unique::render(&case), unique::render(&case));
+        for &op in &case.2 {
+            actions.insert((case.1, op));
+        }
+        shapes.insert((case.1, case.2));
+    }
+    assert!(shapes.len() > 128);
+    assert_eq!(actions.len(), 28);
+}
+
+#[test]
+fn unique_transfers() {
+    let runner = Runner::new().with_header("../examples/library/unique_int.hpp");
+    for case in [
+        (42, false, vec![(false, 2)]),
+        (10, true, vec![(false, 4), (false, 0), (false, 3)]),
+        (20, true, vec![(false, 1), (true, 4)]),
+        (30, false, vec![(true, 6), (true, 5)]),
+    ] {
+        let (source, events) = unique::render(&case);
+        // The three-action boundary also checks both owners after each call.
+        // Complete the search even when the usual 500k nodes are insufficient.
+        runner.compare("unique boundary", &source, &[0]);
+        runner.require_complete(
+            "unique boundary",
+            &source,
+            &[0],
+            runner.explore_with_limits(&source, 8_000_000, 3_000),
+        );
+        runner.check_allocations(&source, &events);
+    }
+    let mut actions = BTreeSet::new();
+    let report = check(&config("unique_transfers", 24), unique_inputs(), |case| {
+        let (source, events) = unique::render(&case);
+        runner.compare_bounded_singleton("unique ownership", &source, 0);
+        runner.check_allocations(&source, &events);
+        for &op in &case.2 {
+            actions.insert((case.1, op));
+        }
+    });
+    eprintln!(
+        "Unique exit, destination and action combinations: {}",
+        actions.len()
+    );
+    runner.report(report);
+}

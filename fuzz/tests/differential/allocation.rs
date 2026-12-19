@@ -41,6 +41,21 @@ impl Inventory {
         assert!(start <= extent && n <= extent - start && self.loans.insert(id));
     }
 
+    pub fn borrow_single(&mut self, id: usize) {
+        assert_eq!(self.owned[&id], Kind::Single);
+        assert!(self.loans.insert(id));
+    }
+
+    pub fn check_owners(&self, owners: &[Option<usize>]) {
+        assert!(self.loans.is_empty());
+        let live = owners.iter().flatten().copied().collect::<Vec<_>>();
+        assert_eq!(live.len(), self.owned.len());
+        assert_eq!(
+            live.into_iter().collect::<BTreeSet<_>>(),
+            self.owned.keys().copied().collect()
+        );
+    }
+
     pub fn restore(&mut self, id: usize) {
         assert!(self.loans.remove(&id));
     }
