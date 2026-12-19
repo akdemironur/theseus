@@ -9,6 +9,8 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from math import ceil, isfinite
+from statistics import fmean, median
 from time import monotonic
 
 from comparison_cases import DENOMINATORS, spec_hash
@@ -42,6 +44,70 @@ def expected(seed, tests, point):
                 for origin, key, c in draws(family)]
 
 
+ASSISTED = {"mini", "dynamic", "refarray"}
+MERGED = {"ring", "refarray", "history", "mini"}
+SCALAR = {"reference", "branch", "framed", "loop"}
+
+
+def check_rows(group, report):
+    """Reconcile proof classes per source before summing across drivers."""
+    counts = Counter()
+    for r in report["records"]:
+        family = r["family"]
+        expected = "scalar" if family in SCALAR else family if family in DRIVERS else "selected"
+        same(group, expected, "wrong driver for family")
+        if group in ("scalar", "guard"):
+            loop = family == "loop"
+            first = {"caller": True}
+            if group == "guard":
+                first["client"] = True
+                same(r["cut_class"], "assisted", "release class")
+                same(r["body_class"], "assisted", "guard body class")
+            else:
+                first["implementation"] = True
+                if loop:
+                    first["increment"] = True
+                same(r["body_class"], "annotated" if loop else "specification-only", "body class")
+            same(r["first"], first, "first attempts")
+        else:
+            same(r["automatic_client"], family not in ASSISTED, "invocation class")
+        probes = r["controls"]
+        if group == "selected":
+            require(type(probes) is int and probes >= 0, "invalid control count")
+        else:
+            require(type(probes) is list, "missing control names")
+        require(type(r["audited"]) is int and r["audited"] > 0, "missing proof audit")
+        counts["controls"] += probes if group == "selected" else len(probes)
+        counts["audited"] += r["audited"]
+        counts["automatic_clients"] += family not in ASSISTED
+        counts["automatic_bodies"] += group == "scalar"
+        counts["annotated_bodies"] += family == "loop"
+        counts["callback_bodies"] += family == "loop"
+        counts["assisted_bodies"] += group in ("guard", "reverse")
+        counts["assisted_cuts"] += group == "guard"
+        if family == "fifo":
+            require(type(r["schedules"]) is int and r["schedules"] > 0, "missing schedules")
+            require(type(r["complete_search"]) is bool, "missing schedule search status")
+            counts["schedules"] += r["schedules"]
+        else:
+            same(r.get("complete_search", True), True, "incomplete sequential search")
+            same(r.get("schedules", 0), 0, "spurious schedule")
+        counts["complete_searches"] += r.get("complete_search", True)
+    for key, value in counts.items():
+        same(report.get(key, 0), value, f"{group} {key}")
+    return counts
+
+
+def durations(rows):
+    """Per-case elapsed time. Drivers have different shared setup costs."""
+    times = [r.get("wall_s", r.get("elapsed")) for r in rows]
+    require(all(type(t) in (float, int) and isfinite(t) and t > 0 for t in times), "invalid case time")
+    high = max(times)
+    return dict(n=len(times), mean=fmean(times), median=median(times),
+                p95=sorted(times)[ceil(.95 * len(times)) - 1], maximum=high,
+                slowest=[r["point"] for t, r in zip(times, rows, strict=True) if t == high])
+
+
 def combine(parts, wanted, full):
     same(sorted(parts), sorted(DRIVERS), "driver set")
     require(wanted and len({r[:3] for r in wanted}) == len(wanted), "empty or duplicate plan")
@@ -53,11 +119,8 @@ def combine(parts, wanted, full):
         same(report["passed"], len(rows), group + " successes")
         same(report["complete_frozen"], full, group + " frozen coverage")
         same(report["native"], 4 * len(rows), group + " native")
-        require(all(r["audited"] > 0 for r in rows), group + " unaudited proof")
-        for field in ("passed", "automatic_clients", "automatic_bodies", "callback_bodies",
-                      "annotated_bodies", "assisted_bodies", "assisted_cuts", "controls",
-                      "audited", "native", "complete_searches", "schedules"):
-            counts[field] += report.get(field, 0)
+        counts.update(check_rows(group, report))
+        counts.update(passed=len(rows), native=4*len(rows))
         for r in rows:
             union.append((r["family"], r["point"], r["origin"], *(r[k] for k in HASHES)))
     same(sorted(union), sorted(wanted), "families, draws, origins or digests")
@@ -72,11 +135,23 @@ def combine(parts, wanted, full):
     same(counts["assisted_cuts"], families["guard"], "assisted release obligations")
     require(len(union) - families["fifo"] <= counts["complete_searches"] <= len(union),
             "incomplete companion searches")
+    merged = sum(families[f] for f in MERGED)
+    concurrent = families["fifo"]
+    serial = len(union) - concurrent
+    searches = dict(depth_first=serial - merged, coalesced=merged, concurrent=concurrent,
+                    exhaustive_concurrent=counts["complete_searches"] - serial,
+                    scheduled_histories=counts["schedules"])
+    if full:
+        same(searches, dict(depth_first=210, coalesced=78, concurrent=21,
+                            exhaustive_concurrent=4, scheduled_histories=34), "frozen execution modes")
+    elapsed = {f: durations([r for part in parts.values() for r in part["records"] if r["family"] == f])
+               for f in families}
     known = {r[3] for r in manifest()}
     return dict(complete_frozen=full, planned=len(wanted), families=dict(families),
                 sources=len({r[3] for r in union}), shapes=len({(r[0], r[5]) for r in union}),
                 overlapping_launch_draws=sum(r[3] in known for r in union),
-                assisted_clients=assisted, totals=dict(counts), parts=parts)
+                assisted_clients=assisted, totals=dict(counts), searches=searches,
+                elapsed_by_family_s=elapsed, parts=parts)
 
 
 def validate(group, directory, seed, tests):

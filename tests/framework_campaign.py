@@ -21,10 +21,25 @@ class Denominator(unittest.TestCase):
             records = [dict(family=f, point=k, origin=o, audited=1, source_sha256=src,
                             spec_sha256=spec, structure_sha256=shape)
                        for f, k, o, src, spec, shape in self.manifest if f in families]
+            for i, row in enumerate(records):
+                family = row["family"]
+                row.update(elapsed=0.25 + i, controls=0 if group == "selected" else [])
+                if group == "guard":
+                    row.update(body_class="assisted", cut_class="assisted", first=dict(caller=True, client=True))
+                elif group == "scalar":
+                    row.update(body_class="annotated" if family == "loop" else "specification-only",
+                               first=dict(caller=True, implementation=True))
+                    if family == "loop":
+                        row["first"]["increment"] = True
+                else:
+                    row.update(automatic_client=family not in ("mini", "dynamic", "refarray"))
+                if group == "fifo":
+                    row.update(schedules=1+int(i < 13), complete_search=i < 4)
             n = len(records)
             sizes = Counter(row["family"] for row in records)
             self.parts[group] = dict(planned=n, passed=n, records=records, complete_frozen=True,
-                                     native=4*n, complete_searches=n-sizes["fifo"],
+                                     native=4*n, complete_searches=4 if group == "fifo" else n,
+                                     audited=n, controls=0, schedules=34 if group == "fifo" else 0,
                                      automatic_clients=n-sum(sizes[f] for f in ("mini","dynamic","refarray")),
                                      automatic_bodies=n if group == "scalar" else 0,
                                      annotated_bodies=sizes["loop"], callback_bodies=sizes["loop"],
@@ -34,6 +49,26 @@ class Denominator(unittest.TestCase):
         report = suite.combine(self.parts, self.manifest, True)
         self.assertEqual((report["planned"], report["sources"], report["shapes"]), (309, 308, 138))
         self.assertEqual(report["totals"]["automatic_clients"], 249)
+
+    def test_unchanged_totals(self):
+        rows = self.parts["selected"]["records"]
+        yes = next(r for r in rows if r["family"] == "queue")
+        no = next(r for r in rows if r["family"] == "dynamic")
+        yes["automatic_client"], no["automatic_client"] = False, True
+        with self.assertRaisesRegex(ValueError, "invocation class"):
+            suite.combine(self.parts, self.manifest, True)
+
+    def test_bad_evidence(self):
+        for group, key, value in (("guard", "cut_class", "automatic"),
+                                  ("scalar", "first", {"caller": True}),
+                                  ("fifo", "schedules", 0), ("fifo", "complete_search", 1),
+                                  ("reverse", "elapsed", float("nan")),
+                                  ("search", "complete_search", False),
+                                  ("selected", "controls", -1)):
+            parts = deepcopy(self.parts)
+            parts[group]["records"][0][key] = value
+            with self.assertRaises(ValueError, msg=key):
+                suite.combine(parts, self.manifest, True)
 
     def test_bad_row(self):
         for name, value in (("origin", "replay"), ("point", "edge-19"), ("audited", 0),

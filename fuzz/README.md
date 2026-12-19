@@ -1537,6 +1537,17 @@ records the group in `failures.json` and fails the combined run. Recheck
 the original planned set after fixing the cause. For a single-family edge
 use the corresponding driver directly.
 
+The checker reconstructs proof classes from each driver and family,
+then compares the per-row evidence with the group totals. Swapping
+an assisted caller and an automatic one fails even if the counts match.
+For the frozen corpus, `searches` distinguishes 210 depth-first and 78
+coalesced sequential comparisons from 21 FIFO comparisons. Four FIFO
+searches finish exhaustively. The scheduled checks exercise 34 histories.
+`elapsed_by_family_s` reports the per-case mean, median, nearest-rank
+95th percentile, maximum and slowest replay points. Timers cover different
+amounts of driver setup work. Use the matched proof measurements for
+comparisons of elaboration time.
+
 ### Short-circuit owners and the traversal budget
 
 The [gated owner campaign](automatic_owner.py) uses the same public
