@@ -158,12 +158,69 @@ the clean run and the working tree was
   overlap. The FIFO property checked eight sources, eight histories,
   124 scheduled prefixes and 32 native observations separately.
 
-During a separate check of the original workspace, Cargo accepted an
-old test executable after the [interrupted build](LibraryChecks.md#interrupted-checks-and-reliable-replay).
-`--no-run` passed but `--list` exited on signal 11. The binary had only
-8 MiB of disk blocks for a 131,666,080-byte file. After isolating it,
-Cargo detected a corrupt incremental dependency graph and rebuilt.
-The new 258-test list matched the clean checkout byte for byte.
-`tracked_moves` replay `623231:0` and its four fixed cases passed.
-This was an infrastructure failure. The clean checkout had its own target
-directory throughout.
+## Generated proofs on 2026-12-19
+
+All three campaigns exited successfully. Each of the 309 cases imported,
+linked and passed its kernel proof and dependency audit on the first
+attempt in this reproduction. No case needed a manual edit, no eligible
+input remained unproved and no model-only test is counted here.
+The driver generated 221 separate open library callers, including 201
+that linked a header. The remaining 88 cases use the original scalar,
+loop and guard interfaces. The 1,236 native runs are four observations
+per case.
+
+| Seed | Draws | Extra boundaries | Distinct sources | Shapes | Audited | Witnesses | Controls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20261218 | 96 | 0 | 96 | 58 | 96 | 105 | 71 |
+| 8731209 | 96 | 0 | 96 | 66 | 96 | 103 | 71 |
+| 20261219 | 48 | 69 | 117 | 86 | 117 | 131 | 71 |
+| Combined | 240 | 69 | 308 | 138 | 309 | 339 | 213 |
+
+Distinct sources count generated C++ files by SHA-256. The same guard
+with saved value 97 occurred twice. The [report](../fuzz/proof_report.py)
+counts each family's normalized structures separately. The 240 draws
+cover 239 sources and 114 shapes. The 69 fixed cases cover 69 sources
+and 63 shapes, some shared with the draws.
+
+| Family | Cases | Sources | Shapes | Witnesses | Controls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| reference | 17 | 17 | 5 | 17 | 15 |
+| branch | 18 | 18 | 4 | 18 | 0 |
+| framed | 17 | 17 | 5 | 17 | 6 |
+| loop | 19 | 19 | 2 | 19 | 3 |
+| guard | 17 | 16 | 1 | 34 | 3 |
+| reverse | 20 | 20 | 13 | 20 | 12 |
+| queue | 20 | 20 | 18 | 20 | 15 |
+| dynamic | 21 | 21 | 12 | 21 | 15 |
+| unique | 19 | 19 | 5 | 19 | 15 |
+| list | 19 | 19 | 4 | 19 | 15 |
+| search | 23 | 23 | 8 | 23 | 21 |
+| ring | 20 | 20 | 6 | 20 | 18 |
+| refarray | 20 | 20 | 14 | 20 | 24 |
+| mini | 19 | 19 | 4 | 19 | 18 |
+| history | 19 | 19 | 19 | 19 | 18 |
+| fifo | 21 | 21 | 18 | 34 | 15 |
+
+All 288 sequential outcome sets matched exactly, including 78 using
+coalescing. The 17 [guard clients](../DISAGREEMENTS.md#d2--two-allowed-argument-orders)
+have two witnesses each. The 21 concurrent clients provided 34 scheduled
+paths, one per permitted size per case. The four one-command pairs
+also matched exhaustive sets totaling 36 histories. Longer scripts
+checked selected paths and the symbolic proof. No exhaustive scheduler
+claim is made for those scripts. See [D72](../DISAGREEMENTS.md#d72--the-first-worker-launched-can-acquire-the-mutex-last)
+for the permitted mutex orders.
+
+The [driver](../fuzz/proof_campaign.py) paired controls with the first
+draw of each applicable family. The 114 import rejections cover stale
+sources, edited identifiers, headers, nested dependencies and selection
+files. The other 99 are checked proof controls. The generated ring proofs
+use literal pushes followed by a pop. The [hand proofs](Ring.md) and
+[trace checks](../fuzz/tests/differential/ring.rs) additionally cover
+named values, observation, drainage, reuse and traversal across wrap.
+
+On the matching five-family corpus, `d6a2bdd` and `2eba136` each checked
+60 draws, 59 sources, 15 shapes, 60 complete model sets, 240 native
+observations, 60 proofs, 72 witnesses and 18 controls. Every pair matched
+the criteria above. These current cases are already included in the
+combined table. The [serial Rust measurements](../COVERAGE.md#current-measurements)
+use a separate denominator and retain their incomplete searches.
