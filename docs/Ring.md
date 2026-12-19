@@ -294,11 +294,30 @@ identify the exact shared statement shapes in the window and weighted
 clients and the four literal pushes in the window.
 [Client.pushMany](../Theseus/Library/Ring/LiteralPush.lean) handles
 any finite list of representable literals with sufficient allocation
-budget. It evaluates each call in both permitted orders, accounts for
-the [temporary](../Theseus/Library/ScalarTemporary.lean) and its
+budget. The proof establishes the receiver both before and after
+argument materialization. The machine evaluates the receiver first on
+direct member calls. The proof accounts for the [temporary](../Theseus/Library/ScalarTemporary.lean) and its
 retirement, and supplies the updated logical sequence and exact
 remaining storage count to the continuation. This proof still requires
 a separate proof of the caller's continuation.
+
+## Iterator operations
+
+The [cursor](../Theseus/Library/Ring/Iterator.lean) retains both scalar
+subobjects, including their generation numbers and a pointer to the
+parent span. [Dereference](../Theseus/Library/Ring/Dereference.lean)
+requires a logical position strictly below the current size. It uses
+[at_](../Theseus/Library/Ring/At.lean) and the normalization proofs to
+return the address at physical position `(head + index) % capacity`.
+The combined call consumes ten slots and observes one base adoption.
+[Prefix movement](../Theseus/Library/Ring/IteratorMove.lean) returns
+the same iterator by reference, updates only the index and permits
+incrementing up to the one-past position or decrementing from it.
+[Equality and inequality](../Theseus/Library/Ring/IteratorEquality.lean)
+prove that the enabled assertion succeeds for iterators of the same
+parent before comparing their indices. Equality uses one slot and
+inequality uses two. The proofs cover arbitrary such iterator values
+at the invocation boundary, including a borrowed second operand.
 
 ## Complete finite searches
 
@@ -312,7 +331,7 @@ proofs.
 
 ## Remaining obligations
 
-The iterator methods, front and back, comparison assertions, opaque client
-proofs and adequacy are open. The owning ring, custom poppers,
+Iterator construction, spatial iterator rules, front and back, opaque
+client proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

@@ -3,7 +3,7 @@ import Theseus.Library.ScalarTemporary
 
 /-! Caller-side rule for the int&& overload. The operand temporary
 is disjoint from the borrowed cells and the six private allocations.
-Both allowed operand orders enter the same public contract. -/
+The same public contract applies even if the argument is evaluated first. -/
 noncomputable section
 namespace Theseus.Library.Ring.Client
 open Logic Logic.Indexed Iris Iris.BI ScalarTemporary
