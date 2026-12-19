@@ -209,6 +209,24 @@ with disabled charge limits. Failure keeps the old storage and all
 borrows. The element failure postcondition records retirement of the
 temporary and every member of its prefix.
 
+### Public growth rule
+
+`Grow.implementation` in `GrowRules` proves `Grow.Spec` from `GrowAPI`.
+An initial table refusal returns the original plan. Otherwise `Enough`
+checks the remaining allocation and copy counters against the complete
+requested length. Its true branch returns the new representation and
+the debited plan with the old elements' destructor count. Its false
+branch returns the original representation, the partial charges and
+destructor count, and the exception rights. `Catch.exchange` proves
+the underlying update for any covered batch and a fresh exception,
+including one below later cleanup slots.
+
+`tests/MiniGrowUse.lean` imports the public specification only. Both
+tests pass an element of the old sequence as the final argument. On
+success the client recovers the appended value and rules out the old
+identity. On failure it uses the old borrow and frames the exception
+rights through the continuation.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -226,8 +244,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRun
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
