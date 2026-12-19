@@ -24,16 +24,30 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 | Rust suite | 168 passing tests and 90 ignored in the final invocation. |
 | [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,923,964 transitions. |
 
-The differential rows and trace table were reproduced at `dbc911c` with
-a pinned CLI and a fresh regression directory. Seven more MiniVector
-guard cases reached the node budget. The [tracked moves
-property](fuzz/tests/differential/tracked.rs) added 16 generated and
+The full run at `2eba136` reproduced the differential rows and trace
+table measured at `dbc911c` using a pinned CLI and a fresh regression
+directory. All 55 sequential generator macro checks passed separately.
+The unobserved fixed-policy rules were `arrayMissing`, `resumeScalar`
+and `saveCall`. See the [clean reproduction](docs/LibraryReproduction.md)
+for commands, fresh seeds and the separate generated proof measurements.
+
+The [concurrent target](fuzz/Concurrent.md) passed its generator macro
+check and all five ordinary tests. Eight generated and four fixed cases
+gave 12 distinct sources, 11 distinct histories, 204 scheduled prefixes
+and 48 native observations. For the one-command pairs, 48 cases covered
+12,288 schedules. The Lean runner matched 396 complete histories.
+The Rust scheduler and independent checker compared 1,092 visible prefixes.
+These observations do not contribute to the sequential trace table.
+
+The [tracked moves property](fuzz/tests/differential/tracked.rs)
+added 16 generated and
 four fixed cases, all with complete coalesced comparisons. The [reference-array
 property](fuzz/tests/differential/ref_array.rs) accounts for 16 complete
 coalesced comparisons. The [cursor traces](fuzz/tests/differential/search.rs)
 added 29 complete DFS comparisons. The [MiniVector
-property](fuzz/tests/differential/mini.rs) added 24 generated and 16 fixed
-cases with eight complete comparisons and 32 node cutoffs. The list property added
+property](fuzz/tests/differential/mini.rs) checked 24 generated and 23 fixed
+cases with eight complete comparisons and 39 node cutoffs, including
+the seven additional guard cases since `4816d02`. The list property added
 34 histories, with four complete prefix comparisons and 30 node cutoffs.
 The eight generated ring histories checked 37 prefixes against a deque.
 One companion scheduling comparison completed and two reached the node
@@ -44,8 +58,10 @@ independently establish reachability of 20 and 50.
 The dynamic inventory and
 ownership transfer properties added 55 histories with exactly checked
 allocation and disposal events. Of the corresponding scheduling searches,
-20 completed and 35 reached their node budgets. The two first-match
-properties added 58 complete comparisons against a list oracle, including
+20 completed and 35 reached their node budgets. Each first-match
+property produced 24 distinct clients and 19 specialization and range
+shapes. Including boundary inputs, the two properties added 58 complete
+comparisons against a list oracle, including
 empty ranges, repeated values and absent keys. The proof and CLI counts
 include subsequent checked changes. The [reverse generator](fuzz/tests/differential/reverse.rs)
 produced 32 distinct draws across 23 storage, call and extent combinations.
