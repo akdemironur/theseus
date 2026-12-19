@@ -89,16 +89,18 @@ EPHYRA_SEED=883235 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py refarray --jobs
 EPHYRA_SEED=883236 EPHYRA_TESTS=2 EPHYRA_REPLAY=883235:1 python3 fuzz/proof_campaign.py refarray --boundaries --jobs 2
 EPHYRA_SEED=883252 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py mini
 EPHYRA_REPLAY=883252:0 EPHYRA_SEED=883253 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py mini --boundaries
+EPHYRA_SEED=20270214 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py history
+EPHYRA_REPLAY=20270214:0 EPHYRA_SEED=20270215 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py history --boundaries
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique`, `list`, `search`, `ring`, `refarray` or `mini`, or omit the property to run all families.
+`dynamic`, `unique`, `list`, `search`, `ring`, `refarray`, `mini` or `history`, or omit the property to run all families.
 Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
 worker with `--jobs` can use several GiB, especially on framed calls.
-The driver runs `mini` cases one at a time with other workers idle
+The driver runs `mini` and `history` cases one at a time with other workers idle
 because the independent kernel witness has a large memory footprint.
 
 The driver prints its private temporary directory first. It pins a copy
@@ -139,6 +141,21 @@ trace to the machine run is tested through the CLI. Complete search uses
 `--coalesce`, 500,000 nodes and 10,000 steps per path. Controls alter the
 source, declaration ID and header and reject an incorrect result, a
 non-failing copy budget and reuse of a stale borrow after growth.
+
+The [history family](proof_history.py) exercises the same header via
+[arbitrary histories](../docs/MiniVector.md#arbitrary-histories-with-caught-failures).
+It mixes size and capacity observations, clear, copy and move growth,
+small reservations and an over-limit request, each with its own handler.
+The two ordinary growth requests always exceed the current capacity.
+An optional third request grows after either a clear or another reserve.
+Shrinking preserves the method sequence and the rejection site.
+The open proof checks every capacity prefix against a Python oracle,
+then links the method contracts and proves the returned capacity.
+The client reclaims both the local sources and the vector before its
+final return. The trace check, witness and complete search use the
+same limits and evidence as `mini`. In addition to freshness checks,
+the controls reject a changed handler identity, zero as the final
+capacity and the rejected length as a returned value.
 
 The [refarray family](proof_refarray.py) verifies exchanges on two or
 four references to integers or tracked objects. A draw fixes the type,

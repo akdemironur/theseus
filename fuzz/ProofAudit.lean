@@ -6,7 +6,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
         mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen ||
-        mod == `RingOpen || mod == `RefarrayOpen || mod == `MiniOpen then
+        mod == `RingOpen || mod == `RefarrayOpen || mod == `MiniOpen || mod == `HistoryOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -16,7 +16,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `MiniOpen then
+  if header.moduleNames.contains `HistoryOpen then
+    audit "history body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Mini.implementation,`Campaign.header,`Theseus.Header.Linked,
+       `Theseus.Library.Mini.History.implementation,`Theseus.Library.Mini.Push.implementation,
+       `Theseus.Library.Mini.Reserve.implementation,`Theseus.Library.Mini.Relocate.implementation,
+       `Theseus.Library.Mini.destructor]
+    audit "history caller" [caller] (body :: `Theseus.Library.Mini.implementation ::
+      `Theseus.Library.Mini.History.implementation :: `Theseus.Library.Mini.concrete ::
+      `Theseus.Library.Mini.library :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Mini.History.verify,`Theseus.Library.Mini.History.sequence,
+       `Theseus.Library.Mini.History.command_rule,`Theseus.Library.Mini.History.rollback,
+       `Theseus.Library.Mini.History.Trace.capacity,`Theseus.Library.Mini.Caller.fill,
+       `Theseus.Library.Mini.Caller.close,`Theseus.Library.EmptyScope.reclaimed,``VerifiedMain]
+  else if header.moduleNames.contains `MiniOpen then
     audit "vector body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Mini.implementation,`Campaign.header,`Theseus.Header.Linked,
        `Theseus.Library.Mini.Push.implementation,`Theseus.Library.Mini.Reserve.implementation,
