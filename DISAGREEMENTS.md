@@ -2870,6 +2870,55 @@ Neither is an adopted change to C++20. This profile uses the explicit
 start, join and mutex synchronization clauses above. It assumes no
 independent atomic coherence rule for the mutex or scheduling fairness.
 
+### Recurrence in the library reproduction
+
+The clean run at `2eba136` used the same C++20 profile, flags,
+compilers and [runtime](examples/library/parallel_runtime.cpp).
+These are all inputs with more than one permitted final size in the
+three proof batches. Each set is both the independent prediction and
+the set of sizes witnessed by fixed Theseus schedules. Exact event logs
+were checked for each witness. GCC and Clang columns give `-O0 / -O2`.
+
+| Input | Capacity | Workers | Sizes | GCC | Clang |
+| --- | ---: | --- | --- | --- | --- |
+| `20261218:1` | 3 | `20`, `032` | {1, 2} | 2 / 2 | 2 / 2 |
+| `20261218:4` | 1 | `33`, `230` | {0, 1} | 0 / 0 | 0 / 0 |
+| `20261218:5` | 3 | `332`, `10` | {2, 3} | 2 / 2 | 2 / 2 |
+| `8731209:1` | 3 | `03`, `102` | {1, 2} | 2 / 2 | 2 / 1 |
+| `20261219:1` | 1 | `01`, `300` | {0, 1} | 0 / 0 | 0 / 0 |
+| `20261219:2` | 3 | `010`, `033` | {1, 2} | 2 / 2 | 2 / 2 |
+| Boundary 2 | 3 | `0`, `2` | {0, 1} | 1 / 1 | 1 / 1 |
+| Boundary 3 | 1 | `1`, `0` | {0, 1} | 0 / 0 | 0 / 0 |
+| Boundary 4 | 2 | `111`, `000` | {0, 1, 2} | 0 / 0 | 0 / 0 |
+| Boundary 5 | 3 | `333`, `000` | {0, 1, 2, 3} | 0 / 0 | 0 / 0 |
+
+At `8731209:1` the left worker can pop first, keeping 123, then
+push 3. The right worker pushes 1, removes 3 and pushes 2. That leaves
+two items. If the right worker first pushes 1, the left can remove it
+and push 3. The right then removes 3 and pushes 2, leaving one item.
+All three pushes fit. Before the right worker tries to pop, it has
+already pushed 1. Either that item is still present, so the right pop
+succeeds, or the left pop has already succeeded. Thus one or two pops
+succeed. The one-push, one-pop minimum above
+isolates the same scheduling choice.
+
+For each row the [oracle](fuzz/proof_fifo.py) branches on the next
+worker with commands remaining. An enabled push appends if there is room
+and otherwise leaves the sequence unchanged. A pop removes the oldest
+item if present and otherwise preserves the output. Following both
+branches to exhaustion enumerates all order-preserving serializations.
+This is complete for the size calculation. The scheduler enumerated
+all visible histories for boundaries 2 and 3, ten each. Longer scripts
+use selected paths and the arbitrary-prefix refinement proof. The same
+C++20 clauses and defect resolutions apply. No guarantee of worker
+priority or change to the oracle is warranted.
+
+```sh
+EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py fifo
+EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py fifo
+EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py fifo --boundaries
+```
+
 ### Reproduction
 
 Run from the root after `lake build`. The exact native choices may vary.
