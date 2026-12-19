@@ -288,6 +288,26 @@ class Acceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "second published report"):
                 r.joined(None, None, None, f)
 
+    def test_current_freeze(self):
+        name = "v3-snapshot"
+        stages = plan.STAGES
+        self.assertLess(stages.index("v2-nested"), stages.index(name))
+        self.assertLess(stages.index(name), stages.index("v3-round1-recheck"))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log = root / "checked"
+            step = SimpleNamespace(src=driver.HERE, call=lambda *args: log)
+            log.write_text("Matched the source, proof registry, public verifier and comparison protocol\n")
+            self.assertEqual(plan.execute(name, step), dict(snapshot=plan.inventory()["snapshot_v3"]))
+            log.write_text("")
+            with self.assertRaisesRegex(ValueError, "missing v3"):
+                plan.execute(name, step)
+            step.src = root
+            (root / "verification").mkdir()
+            (root / "verification/framework-v3.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "changed v3"):
+                plan.execute(name, step)
+
     def test_fresh_pairs(self):
         name = "v3-fresh-paired"
         self.assertIn(name, plan.STAGES)
