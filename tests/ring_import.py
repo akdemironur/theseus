@@ -78,6 +78,9 @@ def check(name, write):
     if expected is not None:
         result = subprocess.check_output([CLI, "--link", HEADER, *OPTIONS, source], text=True)
         assert result == f"ok {expected}\n", result
+        explored = subprocess.check_output(
+            [CLI, "--all", "--coalesce", "--link", HEADER, *OPTIONS, source], text=True)
+        assert explored == f"complete\nok {expected}\n", explored
 
 
 def controls(directory):
@@ -119,4 +122,4 @@ if __name__ == "__main__":
         check(name, args.write)
     with tempfile.TemporaryDirectory() as tmp:
         controls(Path(tmp))
-    print("Pinned ring imports, layout, fixed executions and three controls passed")
+    print("Pinned ring imports, layout, fixed and complete executions and three controls passed")

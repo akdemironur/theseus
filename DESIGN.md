@@ -217,6 +217,18 @@ One or zero movable arguments
 never require a permutation choice. Neither budget measures host time
 or memory within shared primitives.
 
+The optional [breadth-first search](Theseus/Coalesce.lean) uses the same
+successor function and charges one node per job removed. It checks new
+jobs against pending jobs with the same fuel. The [comparison](Theseus/StateMatch.lean)
+can succeed only by producing an equality proof for the complete state,
+including continuation, values, scopes, blocks and the tree shape of each
+cell map. A different shape or a comparison depth over 256 can retain
+redundant work. No inconclusive comparison drops a job.
+`coalesce_sound` covers every observation even on an incomplete search.
+`coalesce_complete` covers every finite outcome when all jobs finish
+without a cutoff. `coalesce_matches` proves equality of membership
+with any complete depth-first run when both finish.
+
 Each reached final state contributes an observation, including faults
 and termination. The CLI prints distinct lines in discovery order.
 `complete` means every job finished and every expansion was covered.

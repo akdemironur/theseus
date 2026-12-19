@@ -15,7 +15,7 @@ the four-cell client.
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
-lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples
+lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
 python3 tests/ring_import.py
 ```
 
@@ -37,6 +37,8 @@ set -- --include "$root/include" --instantiate examples/library/ring_selection.c
 "$bin" import examples/library/weighted.cpp "$dir/Weighted.lean" --name Theseus.Library.Ring.weighted --link "$h" "$@"
 "$bin" --link "$h" "$@" examples/library/window.cpp
 "$bin" --link "$h" "$@" examples/library/weighted.cpp
+"$bin" --all --coalesce --link "$h" "$@" examples/library/window.cpp
+"$bin" --all --coalesce --link "$h" "$@" examples/library/weighted.cpp
 ```
 
 Clang 22.1.2 elaborates C++20 for `x86_64-pc-linux-gnu`. Each
@@ -220,10 +222,19 @@ and 40. Each has the same physical backing values `[40,20,30]` and
 retains the caller's allocation ticket. Each leaves the subsequent
 client continuation open.
 
+## Complete finite searches
+
+Both clients reached the expected result in the default depth-first
+order but exhausted the 500,000 and 10,000,000 node budgets.
+[Coalescing](../Theseus/Coalesce.lean) equal pending machine states
+at the same depth completes both searches within 500,000 nodes.
+The only modeled results are 20 and 50 respectively. These executable
+checks complement the independent witnesses and symbolic operation
+proofs.
+
 ## Remaining obligations
 
-Both clients reached their expected result under `--all` but exhausted
-the 500,000 and 10,000,000 node budgets. The constructor, iterator methods,
+The constructor, iterator methods,
 front and back, constructor and comparison assertions, opaque client
 proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are

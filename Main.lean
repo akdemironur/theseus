@@ -1,6 +1,7 @@
 import Theseus.Frontend.Import
 import Theseus.Frontend.Modules
 import Theseus.Observation
+import Theseus.Coalesce
 import Theseus.AllocationTrace
 import Theseus
 import Std.Data.HashSet
@@ -21,6 +22,7 @@ private structure Options where
   trace : Bool := false
   allocations : Bool := false
   all : Bool := false
+  coalescing : Bool := false
   query : Option Int := none
   nodes : Option Nat := none
   arity : Option Nat := none
@@ -68,14 +70,15 @@ private def report (r : Exploration) (query : Option Int) (linked : Bool) : IO U
   return if r.complete then 0 else 6
 
 private def usage :=
-  "usage: theseus [--fuel N] [[--trace] [--allocations] | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
+  "usage: theseus [--fuel N] [[--trace] [--allocations] | (--all | --query N) [--coalesce] [--nodes N] [--arity 0..7]] " ++
     "[--module name.cppm | [--include DIR ...] [--instantiate SOURCE] --link HEADER] file.cpp\n" ++
     "--query N implies --all and checks a normal integer result in the model.\n" ++
     Frontend.Import.usage
 
 private def execute (path : String) (opts : Options)
     (modulePath : Option String := none) : IO UInt32 := do
-  if ((opts.trace || opts.allocations) && opts.all) || (!opts.all && (opts.nodes.isSome || opts.arity.isSome)) then
+  if ((opts.trace || opts.allocations) && opts.all) ||
+      (!opts.all && (opts.coalescing || opts.nodes.isSome || opts.arity.isSome)) then
     IO.eprintln usage
     return 1
   if opts.link.isNone && (!opts.includes.isEmpty || opts.instantiate.isSome) then IO.eprintln usage; return 1
@@ -91,7 +94,8 @@ private def execute (path : String) (opts : Options)
     return 2
   | .ok p =>
     if opts.all then
-      return ← report (explore p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6))
+      let search := if opts.coalescing then coalesce else explore
+      return ← report (search p (opts.nodes.getD 500000) opts.fuel (opts.arity.getD 6))
         opts.query opts.link.isSome
     if opts.trace || opts.allocations then
       traceRules p opts.trace opts.allocations opts.fuel (initial p)
@@ -106,6 +110,7 @@ private def parseArgs (opts : Options) : List String → IO UInt32
   | ["--help"] => do IO.println usage; return 0
   | "--trace" :: rest => parseArgs {opts with trace := true} rest
   | "--allocations" :: rest => parseArgs {opts with allocations := true} rest
+  | "--coalesce" :: rest => parseArgs {opts with coalescing := true} rest
   | "--all" :: rest => parseArgs {opts with all := true} rest
   | "--query" :: n :: rest => do
     if opts.query.isSome then IO.eprintln "duplicate query"; return 1

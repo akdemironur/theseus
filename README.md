@@ -218,6 +218,14 @@ keeps its fixed schedule and marks the search incomplete. `--trace`
 and `--allocations` are for single runs. Completeness applies to [the modeled choices](DESIGN.md#how-does-bounded-exploration-work).
 It does not establish coverage of every order permitted by the C++ standard.
 
+`--coalesce` selects a [breadth-first search](Theseus/Coalesce.lean)
+with `--all` or `--query`. It merges pending jobs at equal depth only
+after checking equality of the entire machine state. The result order
+and the observations reached before a cutoff can differ from the
+default depth-first search. Complete searches agree on the outcome set.
+Use this option when repeated choices reach the same continuation, as
+in the [ring clients](docs/Ring.md).
+
 ## Query a normal result
 
 `--query N` asks about the signed return value of main before any

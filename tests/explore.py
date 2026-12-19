@@ -196,8 +196,33 @@ def main():
                   ("--all", "--arity", "8"), ("--all", "--nodes", "-1"), ("--all",)]:
         run(1, *flags, *([] if flags == ("--all",) else [tiny]))
 
+    # Coalescing only drops pending states whose complete stacks and stores
+    # compare equal at the same depth. Discovery order may differ.
+    for path in [args, nested, delayed, converted, "tests/converted_throw.cpp",
+                 "examples/order_fault_left.cpp", "examples/order_fault_right.cpp",
+                 "examples/publication.cpp", "examples/class_order.cpp",
+                 "tests/placement_reference_pending.cpp", "tests/class_copy_order.cpp",
+                 "examples/whole_array_equality.cpp", normal, escape]:
+        dfs = run(0, "--all", path)
+        bfs = run(0, "--all", "--coalesce", path)
+        assert bfs[0] == dfs[0] == "complete" and sorted(bfs[1:]) == sorted(dfs[1:])
+    query(delayed, 1, "reachable", "--coalesce")
+    query(delayed, 3, "excluded", "--coalesce")
+    query(nested, 27, "reachable", "--coalesce", "--arity", "2", cutoff="arity")
+    query(args, 10, "inconclusive", "--coalesce", "--nodes", "0", cutoff="nodes")
+    query(args, 10, "inconclusive", "--coalesce", "--fuel", "0", cutoff="fuel")
+    report(tiny, {42}, "--coalesce", "--fuel", "10", "--nodes", "11")
+    report(tiny, set(), "--coalesce", "--fuel", "9", cutoff="fuel")
+    report(tiny, set(), "--coalesce", "--nodes", "10", cutoff="nodes")
+    run(1, "--coalesce", tiny)
+    run(1, "--trace", "--coalesce", tiny)
+
     with tempfile.TemporaryDirectory() as directory:
         src = Path(directory) / "search.cpp"
+        src.write_text("int sum(int x,int y){return x+y;}"
+                       "int main(){int x=34;int i=0;while(i<8){x=sum(x,1);++i;}return x;}")
+        report(src, {42}, "--nodes", "2000", cutoff="nodes")
+        report(src, {42}, "--nodes", "2000", "--coalesce")
         src.write_text("int main(){return -1;}")
         query(src, -1, "reachable")
         query(src, 255, "excluded")
