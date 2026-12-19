@@ -71,3 +71,15 @@ does not infer these representation laws or the loop invariant. Public
 interface checks, missing transfers, pending cleanup and incorrect posts
 are exercised by `tests/framework/GrowthInterface.lean`. See
 [changed-header replay](../fuzz/GrowthBody.md) for opt-in execution and proof tests.
+
+## What the two callers use
+
+The reserve and push wrappers in the original public implementation call
+the stronger path lemma `Grow.run`. They use the three
+[branch consequences](../Theseus/Library/Mini/GrowConsequences.lean)
+moved verbatim from lines 14–80 of the launch `GrowRules.lean`. This
+keeps the predecessor theorem `Grow.implementation` out of the environment
+for both the rollback and the paired history link. The wrappers remain
+library work. Neither caller constitutes a second proof of the growth
+body. The separate growth measurement uses `Rebuild.implementation`
+without the path lemma, those consequences or the original wrappers.

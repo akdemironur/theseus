@@ -1,6 +1,6 @@
 import Theseus.Logic.WordSegment
 import Theseus.Library.Mini.Wrapper
-import Theseus.Library.Mini.GrowRules
+import Theseus.Library.Mini.GrowConsequences
 import Theseus.Library.ThreeArguments
 
 /-! Compose the outer method's control transfer with the private call,

@@ -1093,7 +1093,7 @@ private def checkRecovery (bounded executions : List Name) (isolated : NameSet) 
 private def checkSeries (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
   let abstractModules := header.moduleNames.toList.filter ((`Theseus.Applications.Series).isPrefixOf ·)
-  let former := [`Theseus.Library.Mini.ClientRules,`Theseus.Library.Mini.Client,
+  let former := [`Theseus.Library.Mini.GrowRules,`Theseus.Library.Mini.ClientRules,`Theseus.Library.Mini.Client,
     `Theseus.Library.Mini.ClientSource,`Theseus.Library.Mini.ClientLink,`Theseus.Library.Mini.HistoryPair,
     `Theseus.Library.Mini.HistoryScript,`Theseus.Library.Mini.HighWater,
     `Theseus.Library.Mini.HistoryClientFrame,`Theseus.Library.Mini.HistoryClient,
@@ -1149,7 +1149,7 @@ private def checkSeries (bounded executions : List Name) (isolated : NameSet) : 
       [source,``Framework.Companion.verify,``Framework.Companion.read,``Framework.ResultGuard.returnAt,
        ``Framework.Sites.collect,``Applications.Series.interface,``Applications.Series.runLines,
        ``Applications.Series.observe,``Applications.Series.finalObservation,``Library.Mini.Caller.close] exclude
-    audit s!"History proof {verified}" [verified] (bounded ++ executions ++ [``adequacy])
+    audit s!"History proof {verified}" [verified] (bounded ++ executions ++ [``adequacy,``Library.Mini.Grow.implementation])
       [client,source,``Library.Mini.implementation,``Library.Mini.History.implementation,``Header.Linked] exclude
     audit s!"History prefixes {safe}" [safe] bounded [verified,``Step,``adequacy] exclude
     audit s!"History execution {witness}" [witness] [``VerifiedMain,``adequacy,client,verified]
@@ -1161,7 +1161,7 @@ private def checkReusing (bounded executions : List Name) (isolated : NameSet) :
   let inputs := [`Theseus.Applications.MiniInput,`Theseus.Applications.Reusing,
     `Theseus.Applications.ReusingInput]
   let clients := `Theseus.Applications.ReusingOpen :: inputs
-  let old := [`Theseus.Library.Mini.Client,`Theseus.Library.Mini.ClientRules,
+  let old := [`Theseus.Library.Mini.GrowRules,`Theseus.Library.Mini.Client,`Theseus.Library.Mini.ClientRules,
     `Theseus.Library.Mini.ClientRollback,`Theseus.Library.Mini.ClientReuse,
     `Theseus.Library.Mini.ClientLink,`Theseus.Library.Mini.HistoryClient,
     `Theseus.Library.Mini.HistoryClientLink,`Theseus.Library.Mini.Witness,
@@ -1193,7 +1193,7 @@ private def checkReusing (bounded executions : List Name) (isolated : NameSet) :
      ``Framework.Sites.collect,``Library.Mini.program] isolated
   for (proof,src) in [(``Applications.Reusing.verified,``Applications.Reusing.caller),
       (``Applications.Reusing.compare,``Library.Mini.clientEntry)] do
-    audit "Linked relocation" [proof] blocked [src,``Applications.Reusing.verify,
+    audit "Linked relocation" [proof] (``Library.Mini.Grow.implementation :: blocked) [src,``Applications.Reusing.verify,
       ``Library.Mini.linked,``Library.Mini.implementation] isolated
   audit "Relocation safety" [``Applications.Reusing.safe] bounded
     [``Applications.Reusing.verified,``adequacy,``Step] isolated
