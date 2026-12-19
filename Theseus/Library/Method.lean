@@ -198,6 +198,24 @@ theorem enterFunction_eq {barrier : Bool} {setup : Code}
       bind (cls := cls) (a := a) room valid,Bind.bind,Except.bind,Pure.pure,Except.pure]
   rfl
 
+theorem invoke_eq {barrier : Bool} {order : List Nat} {args : Stack}
+    (plain : isVirtual fn = false)
+    (defn : p.funcs.find? (·.name == fn) =
+      some ⟨fn,⟨"this",.ptr (.record cls),false⟩ :: arg.params,result,code,barrier⟩)
+    (phase : dispatchPhase m (.loc a) k = .loc a) (ok : m.constantFloor = none)
+    (room : m.blocks.size + arg.cost ≤ 2^31) (valid : arg.valid m)
+    (root : m.mostDerived (.ptr a) = .ok (.loc a))
+    (check : m.checkCall (.loc a) = .ok ()) (className : m.recordName (.ptr a) = .ok cls)
+    (hd : gather order args = (.ptr a :: arg.values,vs)) :
+    CoreLife.outgoing p (.live (.invoke i fn order :: k) args m) =
+      [.live (.exec code :: .endCall fn result :: (if barrier then .barrier :: k else k)) vs (frame cls a arg m)] := by
+  have method : isMethod p fn = true := by simp [isMethod,defn]
+  have enter := enterFunction_eq (arg := arg) (setup := []) (k := k) (vs := vs)
+    defn ok room valid className
+  change [(dispatch p (.invoke i fn order) k args m).2] = _
+  simp [dispatch,plain,invoke,hd,method,enter,checked,pop,root,phase,check,
+    Bind.bind,Except.bind]
+
 theorem enter_checked {barrier : Bool} {order : List Nat} {args : Stack}
     (plain : isVirtual fn = false)
     (defn : p.funcs.find? (·.name == fn) =
@@ -208,14 +226,8 @@ theorem enter_checked {barrier : Bool} {order : List Nat} {args : Stack}
     (check : m.checkCall (.loc a) = .ok ()) (className : m.recordName (.ptr a) = .ok cls)
     (hd : gather order args = (.ptr a :: arg.values,vs)) :
     To p (.live (.invoke i fn order :: k) args m)
-      (.live (.exec code :: .endCall fn result :: (if barrier then .barrier :: k else k)) vs (frame cls a arg m)) := by
-  have method : isMethod p fn = true := by simp [isMethod,defn]
-  have enter := enterFunction_eq (arg := arg) (setup := []) (k := k) (vs := vs)
-    defn ok room valid className
-  refine Segment.one ?_ rfl
-  change [(dispatch p (.invoke i fn order) k args m).2] = _
-  simp [dispatch,plain,invoke,hd,method,enter,checked,pop,root,phase,check,
-    Bind.bind,Except.bind]
+      (.live (.exec code :: .endCall fn result :: (if barrier then .barrier :: k else k)) vs (frame cls a arg m)) :=
+  Segment.one (invoke_eq (arg := arg) plain defn phase ok room valid root check className hd) rfl
 
 theorem enter {order : List Nat} {args : Stack}
     (plain : isVirtual fn = false)
@@ -282,9 +294,8 @@ theorem leave :
 receiver parameter's lifetime ends. -/
 def padded (m : Memory) (n : Nat) : Memory := {m with blocks := Object.holes m.blocks n}
 
-theorem leave_padded (count : arg.cost = 1) (n : Nat) :
-    To p (.live (.leave :: k) vs (padded (frame cls a arg m) n))
-      (.live k vs (padded m (n+1))) := by
+theorem leave_padded_eq (count : arg.cost = 1) (n : Nat) :
+    (padded (frame cls a arg m) n).leave = padded m (n+1) := by
   let bs := m.blocks.push (some (self cls a))
   let mem := Memory.mk (Object.holes bs n) m.scopes
   have expired : (padded (frame cls a arg m) n).leave = release mem m.blocks.size := by
@@ -305,7 +316,12 @@ theorem leave_padded (count : arg.cost = 1) (n : Nat) :
   unfold mem at expired
   simp only [set] at expired
   change _ = padded m (n+1) at expired
-  rw [← expired]
+  exact expired
+
+theorem leave_padded (count : arg.cost = 1) (n : Nat) :
+    To p (.live (.leave :: k) vs (padded (frame cls a arg m) n))
+      (.live k vs (padded m (n+1))) := by
+  rw [← leave_padded_eq (cls := cls) (a := a) count]
   apply To.leave
   have empty : ∀ ids, Memory.interleaveExits ids [] = [] := by intro ids; cases ids <;> rfl
   simp [Memory.actions,padded,frame,scope,empty]
