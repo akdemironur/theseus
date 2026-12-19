@@ -29,6 +29,35 @@ STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "
 # never produce a green full run.
 PENDING = ["transfer", "extensions"]
 RUST = [[1, 0, 5], [5, 1, 0], [55, 0, 203], [168, 90, 0]]
+# Explicit launch inventories guard against a zero-test run or a changed
+# case replacing another while preserving the aggregate count.
+ORDINARY = (
+    "frontend: 46 translation checks, 1 low-fuel check, 9 lifetime executions, "
+    "4 rollback histories, 334 object and exception executions, 12 template, constant and "
+    "floating executions, 4 library executions, 177 rejection checks passed",
+    "CLI passed 67 single-file examples, 1 module example, 131 saved regressions, "
+    "18 trace/fuel checks and 207 other probes",
+    "Exploration passed 222 CLI checks",
+)
+CONTROL_NAMES = {
+    "reference": "stale_source edited_id return cell range",
+    "branch": "",
+    "framed": "stale alias",
+    "loop": "wrong_invariant",
+    "guard": "omitted_outcome",
+    "reverse": "stale_source edited_id wrong_cell_result wrong_callee",
+    "queue": "stale_source edited_id stale_header wrong_fifo_result changed_receiver",
+    "dynamic": "stale_source edited_id stale_header wrong_result wrong_extent",
+    "unique": "stale_source edited_id stale_header wrong_result extra_release",
+    "list": "stale_source edited_id stale_header wrong_result aliased_output",
+    "search": "stale_source edited_id stale_header stale_selection wrong_result wrong_capacity foreign_end",
+    "ring": "stale_source edited_id stale_header stale_selection reject_on_full stale_element",
+    "refarray": "stale_source edited_id stale_header stale_ref_array stale_mini_vector "
+                "wrong_result wrong_capacity foreign_dictionary",
+    "mini": "stale_source edited_id stale_header wrong_result no_copy_failure stale_borrow",
+    "history": "stale_source edited_id stale_header wrong_result uncaught_limit edited_handler",
+    "fifo": "stale_source edited_id stale_header wrong_size aliased_output",
+}
 PY = ["python3", "-B"]
 METER = "scripts/framework_measure.py"
 CHECKER = "scripts/framework_replay.py"
@@ -39,7 +68,7 @@ def inventory():
                 launch=SEEDS, boundaries=69, proof_inputs=309, fresh_seed=FRESH,
                 fresh_per_family=6, fresh_inputs=96, rust_pass_ignore_filtered=RUST,
                 arms=ARMS, tasks=21, targets=27, repetitions=["fresh", "repeat"],
-                stress=40, generated_replay=[618, 96])
+                stress=40, generated_replay=[618, 96], ordinary=list(ORDINARY), controls=CONTROL_NAMES)
 
 
 def require(ok, reason):
@@ -156,8 +185,9 @@ def suite(c, fuzz):
     claims = re.findall(r"^#print axioms (\S+)", (c.src / "tests/Audit.lean").read_text(), re.M)
     require(len(audits) == 1 and int(audits[0][0]) == len(set(claims)) > 0
             and int(audits[0][1]) > 0, "ordinary audit inventory")
-    for marker in ("frontend: ", "CLI passed ", "Exploration passed "):
-        require(sum(s.startswith(marker) for s in text.splitlines()) == 1, f"missing {marker}")
+    for marker, expected in zip(("frontend: ", "CLI passed ", "Exploration passed "), ORDINARY, strict=True):
+        require([s for s in text.splitlines() if s.startswith(marker)] == [expected],
+                f"changed ordinary inventory {marker}")
     result = dict(claims=len(set(claims)), scripts=int(audits[0][1]))
     if fuzz:
         rows = re.findall(r"^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored; "
@@ -246,6 +276,23 @@ def legacy_run(folder):
     return path
 
 
+def launch_controls(row):
+    if row["kind"] == "draw" and row["index"] == "0":
+        return CONTROL_NAMES[row["family"]].split()
+    return []
+
+
+def validate_controls(expected, results):
+    count = 0
+    for row, result in zip(expected, results, strict=True):
+        names = launch_controls(row)
+        require(result["controls"] == names,
+                f"launch controls changed for {row['family']} {row['kind']} {row['index']}")
+        count += len(names)
+    require(count == 71, "launch controls")
+    return count
+
+
 def launch(c, seed):
     c.call(*PY, "fuzz/proof_campaign.py", *(["--boundaries"] if seed == "20261219" else []),
            EPHYRA_SEED=seed, EPHYRA_TESTS=SEEDS[seed])
@@ -262,8 +309,8 @@ def launch(c, seed):
                 == row["spec_sha256"] and hash_text(record["structure"]) == row["structure_sha256"]
                 and record["stage"] == "complete" and record["after"] == "pass"
                 and len(record["native"]) == 4 and "error" not in record, f"mismatch {row}")
-    require(sum(len(r["controls"]) for r in results) == 71, "launch controls")
-    return dict(cases=len(results), controls=71, witnesses=sum(r["witnesses"] for r in results))
+    count = validate_controls(expected, results)
+    return dict(cases=len(results), controls=count, witnesses=sum(r["witnesses"] for r in results))
 
 
 def framework(c, fresh):

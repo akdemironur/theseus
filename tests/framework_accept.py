@@ -5,12 +5,14 @@ import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import framework_accept as driver
 import framework_accept_plan as plan
+import logic_tutorial
 
 
 def tiny(name, step):
@@ -29,6 +31,53 @@ class Acceptance(unittest.TestCase):
             self.assertLess(plan.STAGES.index("replay-" + group), plan.STAGES.index("aggregate"))
         for group in plan.GROUPS:
             self.assertLess(plan.STAGES.index("fresh-replay-" + group), plan.STAGES.index("fresh-aggregate"))
+
+    def test_tutorial_builds_interface_imports(self):
+        built = set()
+
+        def stop(argv, **options):
+            if argv[:3] == ("lake", "--no-cache", "build"):
+                built.update(argv[3:])
+            if argv[-1] == "tests/LogicInterface.lean":
+                raise StopIteration
+
+        with (TemporaryDirectory() as temp, patch.object(logic_tutorial, "run", stop),
+              patch.object(logic_tutorial, "print", create=True), self.assertRaises(StopIteration)):
+            logic_tutorial.reproduce(Path.cwd(), Path(temp))
+        for line in Path("tests/LogicInterface.lean").read_text().splitlines():
+            if line.startswith("import Theseus."):
+                self.assertIn(line.split()[1], built)
+
+    def test_ordinary_counts(self):
+        with TemporaryDirectory() as temp:
+            work = Path(temp)
+            (work / "tests").mkdir()
+            (work / "tests/Audit.lean").write_text("#print axioms foo\n")
+            c = SimpleNamespace(src=work, call=lambda *args: work / "ordinary.log")
+            lines = ["Audited 1 declarations and 1 C++ proof scripts", *plan.ORDINARY]
+            (work / "ordinary.log").write_text("\n".join(lines))
+            self.assertEqual(plan.suite(c, False)["claims"], 1)
+            for i, text in enumerate(("frontend: 0", "CLI passed 0", "Exploration passed 0"), 1):
+                changed = list(lines)
+                changed[i] = text
+                (work / "ordinary.log").write_text("\n".join(changed))
+                with self.assertRaisesRegex(ValueError, "changed ordinary inventory"):
+                    plan.suite(c, False)
+
+    def test_control_assignment(self):
+        self.assertEqual(set(plan.CONTROL_NAMES), set(plan.DENOMINATORS))
+        for seed in plan.SEEDS:
+            rows = [r for r in plan.manifest(Path.cwd()) if r["seed"] == seed]
+            results = [{"controls": plan.launch_controls(r)} for r in rows]
+            self.assertEqual(plan.validate_controls(rows, results), 71)
+            controls = results[0]["controls"]
+            controls[-1] = controls[0]
+            with self.assertRaisesRegex(ValueError, "launch controls changed"):
+                plan.validate_controls(rows, results)
+        first = dict(family="reference", index="0", kind="draw")
+        self.assertIn("range", plan.launch_controls(first))
+        self.assertEqual(plan.launch_controls(dict(first, kind="edge")), [])
+        self.assertEqual(plan.launch_controls(dict(first, index="1")), [])
 
     def test_environment(self):
         injected = ("EPHYRA_REPLAY", "EPHYRA_TESTS", "EPHYRA_REGRESSIONS_DIR", "EPHYRA_SEED",
@@ -83,6 +132,28 @@ class Acceptance(unittest.TestCase):
             (root / record["path"] / "000.log").write_text("modified")
             with self.assertRaisesRegex(ValueError, "changed evidence"):
                 driver.prefix(state, root, driver.Tree())
+
+    def test_retained_failures(self):
+        def fail_once(name, step):
+            if step.record["path"] == "000-probe":
+                step.call(sys.executable, "-I", "-c", "raise SystemExit(1)")
+            return tiny(name, step)
+
+        for interrupted in (False, True):
+            with (TemporaryDirectory() as temp, patch.object(plan, "STAGES", ["probe"]),
+                  patch.object(plan, "execute", fail_once), patch.object(driver, "validate_sources")):
+                root = Path(temp)
+                (root / "current").mkdir()
+                state = dict(attempts=[], finished=False, pending=[])
+                with self.assertRaisesRegex(ValueError, "failed or changed command"):
+                    driver.run(root, state, driver.Tree(), None, False)
+                if interrupted:
+                    state["attempts"][0] = dict(path="000-probe", stage="probe", status="running", commands=[])
+                self.assertEqual(driver.run(root, state, driver.Tree(), None, False), 0)
+                self.assertEqual(state["attempts"][0]["status"], "failed")
+                (root / "000-probe/000.log").write_text("changed")
+                with self.assertRaisesRegex(ValueError, "changed evidence"):
+                    driver.run(root, state, driver.Tree(), None, True)
 
     def test_failure(self):
         with TemporaryDirectory() as temp:

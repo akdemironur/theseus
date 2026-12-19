@@ -250,6 +250,7 @@ class Step:
             Path(settings["EPHYRA_REGRESSIONS_DIR"]).mkdir()
             entry = dict(expected, started=time())
             self.record["commands"].append(entry)
+            write(self.out / "commands.json", self.record["commands"])
             print("+", " ".join(args), flush=True)
             start = monotonic()
             with log.open("xb") as f:
@@ -278,17 +279,34 @@ class Step:
         return result
 
 
+def retain_failure(work, record, tree, message):
+    # A killed driver may leave a command with no recorded exit status.
+    # Preserve the evidence available when the interruption is observed.
+    folder = work / record["path"]
+    folder.mkdir(exist_ok=True)
+    check(not folder.is_symlink(), f"indirect failed stage {folder}")
+    commands = folder / "commands.json"
+    if not commands.exists():
+        write(commands, [])
+    record.update(status="failed", error=message, commands=read(commands), seal=tree.snapshot(folder))
+
+
 def prefix(state, work, tree):
     done = {}
     for i, record in enumerate(state["attempts"]):
         check(len(done) < len(plan.STAGES), "extra attempted stage")
         name = plan.STAGES[len(done)]
         check(record["stage"] == name and record["path"] == f"{i:03}-{name}", "skipped stage")
-        if record["status"] in ("failed", "running"):
+        if record["status"] == "running":
+            check(i + 1 == len(state["attempts"]), "unfinished attempt before retry")
             continue
         folder = work / record["path"]
-        check(record["status"] == "ok" and tree.snapshot(folder) == record["seal"],
-              f"changed evidence for {name}")
+        check(tree.snapshot(folder) == record.get("seal"), f"changed evidence for {name}")
+        if record["status"] == "failed":
+            check(isinstance(record.get("error"), str) and
+                  read(folder / "commands.json") == record["commands"], "changed failed attempt")
+            continue
+        check(record["status"] == "ok", f"invalid status for {name}")
         check(Step(work, record, done, True).execute(name) == record["result"], f"stale result {name}")
         done[name] = folder
     check(state["finished"] == (len(done) == len(plan.STAGES)), "inconsistent completion")
@@ -302,6 +320,9 @@ def run(work, state, tree, through, verify):
     print(f"Revalidated {len(done)} previous stages, none counted as new runs.", flush=True)
     if not verify:
         limit = len(plan.STAGES) if through is None else plan.STAGES.index(through)+1
+        if state["attempts"] and state["attempts"][-1]["status"] == "running":
+            retain_failure(work, state["attempts"][-1], tree, "interrupted before checkpoint")
+            write(ledger, state)
         for name in plan.STAGES[len(done):limit]:
             record = dict(stage=name, path=f"{len(state['attempts']):03}-{name}",
                           status="running", commands=[])
@@ -316,7 +337,7 @@ def run(work, state, tree, through, verify):
                 done[name] = step.out
                 state["finished"] = len(done) == len(plan.STAGES)
             except BaseException as exc:
-                record.update(status="failed", error=str(exc))
+                retain_failure(work, record, tree, str(exc))
                 raise
             finally:
                 write(ledger, state)

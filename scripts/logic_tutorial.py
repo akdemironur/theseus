@@ -43,9 +43,15 @@ def reproduce(root, tmp):
     path = str(tmp / "Reference.lean")
     translate("examples/reference.cpp", path, "Demo.program", write=True)
     check("lake", "env", "lean", path)
-    build("Theseus.Framework")
-    build("Theseus.Logic.Tutorial")
-    check("lake", "env", "lean", "tests/LogicInterface.lean")
+    # Lean expects each imported module to have an object already. A clean
+    # tutorial must also build the extensions used by the interface tests.
+    interface = "tests/LogicInterface.lean"
+    imports = [line.split()[1] for line in (root / interface).read_text().splitlines()
+               if line.startswith("import Theseus.")]
+    if not imports:
+        raise ValueError("missing tutorial imports")
+    build(*imports, "Theseus.Logic.Tutorial")
+    check("lake", "env", "lean", interface)
     # Check a fresh import and the committed translation independently.
     # Regeneration writes only to the temporary tutorial directory.
     header = "examples/library/award.hpp"
