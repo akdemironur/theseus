@@ -22,6 +22,7 @@ struct Runner {
     hits: RefCell<BTreeMap<String, usize>>,
     exact_sets: Cell<usize>,
     node_cutoffs: Cell<usize>,
+    header: Option<PathBuf>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
 }
@@ -168,6 +169,7 @@ impl Runner {
             hits: RefCell::default(),
             exact_sets: Cell::default(),
             node_cutoffs: Cell::default(),
+            header: None,
             extra: &[],
             gcc_o2_extra: &[],
         }
@@ -178,6 +180,26 @@ impl Runner {
         self
     }
 
+    fn with_header(mut self, path: &str) -> Self {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        self.header = Some(path.canonicalize().expect("missing library header"));
+        self
+    }
+
+    fn link(&self, command: &mut Command, interface: Option<&Path>) {
+        if let Some(header) = &self.header {
+            assert!(interface.is_none());
+            command
+                .arg("--include")
+                .arg(header.parent().unwrap())
+                .arg("--link")
+                .arg(header);
+        }
+        if let Some(module) = interface {
+            command.arg("--module").arg(module);
+        }
+    }
+
     fn interpret(&self, source: &Path) -> Output {
         self.interpret_files(source, None)
     }
@@ -185,9 +207,7 @@ impl Runner {
     fn interpret_files(&self, source: &Path, interface: Option<&Path>) -> Output {
         let mut command = timed(&self.lean);
         command.env("CLANGXX", &self.clang).arg("--trace");
-        if let Some(module) = interface {
-            command.arg("--module").arg(module);
-        }
+        self.link(&mut command, interface);
         let output = invoke(command.arg(source));
         let mut hits = self.hits.borrow_mut();
         for line in String::from_utf8_lossy(&output.stderr).lines() {
@@ -235,9 +255,7 @@ impl Runner {
             "--fuel",
             &fuel.to_string(),
         ]);
-        if let Some(module) = interface {
-            cmd.arg("--module").arg(module);
-        }
+        self.link(&mut cmd, interface);
         cmd.arg(path);
         cmd
     }
@@ -246,9 +264,13 @@ impl Runner {
     // after the fixed result has been reached. Require that exact witness,
     // reject any extra outcome, and count these separately from exact sets.
     fn compare_bounded_singleton(&self, family: &str, source: &str, expected: u8) {
-        self.compare(family, source, &[expected]);
         // The exact four-element trace needs over 2,400 fixed steps.
-        let output = self.explore_with_limits(source, 500_000, 3_000);
+        self.compare_singleton_with_fuel(family, source, expected, 3_000);
+    }
+
+    fn compare_singleton_with_fuel(&self, family: &str, source: &str, expected: u8, fuel: usize) {
+        self.compare(family, source, &[expected]);
+        let output = self.explore_with_limits(source, 500_000, fuel);
         if output.status.code() == Some(6) && singleton_cutoff(&output.stdout, expected) {
             self.node_cutoffs.set(self.node_cutoffs.get() + 1);
         } else {
@@ -296,6 +318,9 @@ impl Runner {
                     let binary = dir.path().join(format!("run{i}"));
                     let source = &path;
                     let mut flags = self.extra.to_vec();
+                    if let Some(header) = &self.header {
+                        flags.extend(["-I", header.parent().unwrap().to_str().unwrap()]);
+                    }
                     if i == 1 {
                         flags.extend_from_slice(self.gcc_o2_extra);
                     }
@@ -3243,6 +3268,77 @@ fn reverse_slices() {
     });
     eprintln!(
         "Reverse draws: {} distinct sources, {} storage/call/extent combinations",
+        sources.len(),
+        shapes.len()
+    );
+    runner.report(report);
+}
+
+#[path = "differential/queue.rs"]
+mod queue;
+
+#[ephyra::generator]
+fn queue_domain(case: &queue::Case) -> bool {
+    queue::valid(case)
+}
+
+#[ephyra::generator(queue_domain)]
+fn queue_inputs() -> impl Gen<Value = queue::Case> {
+    queue::cases()
+}
+
+#[test]
+fn queue_generator() {
+    check_generator(
+        &config("queue_generator", 4096),
+        queue_inputs(),
+        queue_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("queue_shrinker", 4096),
+        queue_inputs(),
+        queue_domain,
+        queue::weight,
+    )
+    .assert_passed();
+
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&queue_inputs());
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        sources.insert(queue::source(&case));
+        shapes.insert(queue::shape(&case));
+    }
+    assert!(sources.len() > 64 && shapes.len() > 64);
+}
+
+#[test]
+fn queue_traces() {
+    let runner = Runner::new().with_header("../examples/library/queue.hpp");
+    for source in queue::SMALL {
+        runner.compare_all("small queues", source, &[0]);
+    }
+    runner.compare_all("full queue", &queue::full(false), &[0]);
+    runner.compare_all("full queue acceptance control", &queue::full(true), &[2]);
+    for boundary in queue::boundaries() {
+        runner.compare_singleton_with_fuel("queue boundary", &queue::source(&boundary), 0, 100_000);
+    }
+
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let mut prefixes = 0;
+    let report = check(&config("queue_traces", 24), queue_inputs(), |case| {
+        let source = queue::source(&case);
+        runner.compare_singleton_with_fuel("disjoint queues", &source, 0, 100_000);
+        sources.insert(source);
+        shapes.insert(queue::shape(&case));
+        prefixes += case.4.len();
+    });
+    eprintln!(
+        "Queue draws: {} distinct sources, {} operation shapes, {prefixes} prefixes",
         sources.len(),
         shapes.len()
     );

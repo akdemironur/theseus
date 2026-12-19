@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 44 tests covering 46 named generators. Each
+The first Rust command runs 45 tests covering 47 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 46 macro-generated tests used by
+`check_shrinker`. The second runs the 47 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -138,12 +138,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,688 generated draws and 103 fixed cases,
-for 2,791 defined cases and 11,164 native executions. It also checks 204 separate
+A clean default run checks 2,712 generated draws and 109 fixed cases,
+for 2,821 defined cases and 11,284 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 147 ordinary Rust
-tests and 81 ignored tests, including the 46 macro checks above.
+and the explicitly invoked compiler reproductions. There are 149 ordinary Rust
+tests and 82 ignored tests, including the 47 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -175,6 +175,7 @@ tests and 81 ignored tests, including the 46 macro checks above.
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
+| `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
 | `combinations` | 24 | Aliasing across scopes, method calls from recursive functions, dynamic arrays, pointer casts in functions and unspecified pointer equality |
 | `heap_cleanup` | 8 | One dynamically allocated record and cleanup at delete |
@@ -306,6 +307,48 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_SEED=986501 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+```
+
+### Borrowed FIFO clients
+
+The [queue generator](tests/differential/queue.rs) emits separate
+translation units with a real `#include "queue.hpp"`. Both Theseus
+execution modes use `--include` and `--link` with the
+[library header](../examples/library/queue.hpp). Native compilations
+use the same include directory with `-I`.
+
+Choose two capacities from 1 to 4, an initial offset and a gap from
+0 to 2 each, and keep one trailing sentinel. Both queues borrow
+disjoint ranges of one initialized array. Each has a distinct output
+cell. Generate 1 to 12 interleaved pushes and pops with signed 16-bit
+payloads promoted to `int`. The largest index sum is 6 and both divisors
+are positive. Each call is sequenced before observations of its effects.
+Shrinking a capacity or removing an operation regenerates every
+dependent expectation. Both full and empty attempts are legal.
+
+Each fresh prefix compares every Boolean, both output cells and both
+sizes with two independent Rust sequences. The caller drains both
+queues in FIFO order and retries an empty pop on each. Once both
+borrows end, it compares every storage slot and sentinel. A separate
+cursor advances only on accepted pushes and predicts those physical
+writes. The expected pop values come entirely from the sequences.
+The first failing prefix gives the exit code. All prefixes passing
+gives zero. Fixed traces exercise retries and repeated wraps.
+
+Four small comparisons require complete exploration, including
+adjacent slices and a false prediction that a full push succeeds.
+Its positive partner checks rejection and pops the original element.
+The wrong observer must return 2. Longer traces use 100,000 fuel and
+500,000 nodes, requiring a complete singleton or an explicitly counted
+node cutoff with the same sole witness. These executions complement
+the [sequence and arithmetic proofs](../docs/Circular.md).
+
+```sh
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential queue_generator -- --exact
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential queue_traces -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential queue_traces -- --exact --nocapture
+EPHYRA_SEED=986509 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential queue_traces -- --exact --nocapture
 ```
 
 ### Lifetime observations
@@ -756,7 +799,7 @@ compares a completed element and its referent when the next clause throws.
 Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact reverse_slices nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
@@ -768,8 +811,8 @@ programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations,
-64 first writes, 27 nested rollbacks, one runtime row-bound control and 17
-slice cases. The 1,288 exact sets and 35 incomplete node searches reuse
+64 first writes, 27 nested rollbacks, one runtime row-bound control, 17
+slice and four queue cases. The 1,292 exact sets and 61 incomplete node searches reuse
 the defined sources above.
 
 ### Traces and coverage
