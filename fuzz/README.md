@@ -82,10 +82,12 @@ EPHYRA_SEED=997497 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py search --bounda
 EPHYRA_REPLAY=997497:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py search
 EPHYRA_SEED=20270120 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py ring --boundaries --jobs 2
 EPHYRA_REPLAY=20270120:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py ring
+EPHYRA_SEED=883235 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py refarray --jobs 2
+EPHYRA_SEED=883236 EPHYRA_TESTS=2 EPHYRA_REPLAY=883235:1 python3 fuzz/proof_campaign.py refarray --boundaries --jobs 2
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique`, `list`, `search` or `ring`, or omit the property to run all families.
+`dynamic`, `unique`, `list`, `search`, `ring` or `refarray`, or omit the property to run all families.
 Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
@@ -112,6 +114,20 @@ path. As in other families a cutoff fails the check. Controls cover source,
 declaration, header and selection freshness, an incorrect full-buffer rejection
 policy and the stale pre-overwrite sequence. Five fixed cases include one-slot
 replacement, wrapping an entire buffer and the largest generated client.
+
+The [refarray family](proof_refarray.py) verifies exchanges on two or
+four references to integers or tracked objects. A draw fixes the type,
+extent, interior aliases, zero through three exchanges, and a valid read
+index. Shrinking keeps this structure while reducing the two payloads.
+The model records object identity at each slot after every prefix,
+including when distinct objects hold equal values. Lean checks the
+entire prefix list, the private slot count, the open caller, both
+specialization dictionaries and an independent witness. The five fixed
+cases cover all four selections. The first case also checks edits to
+the source, declaration ID, selection header and both nested headers,
+a wrong result, an incompatible capacity and a foreign declaration
+dictionary. Complete search uses `--coalesce`, 500,000 nodes and 2,000
+steps per path.
 
 The [search family](proof_search.py) selects signed or unsigned elements,
 two or four cells and either a pointer or a class iterator. An Ephyra draw

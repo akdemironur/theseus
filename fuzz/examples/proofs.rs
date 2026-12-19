@@ -16,6 +16,8 @@ fn inputs(family: &str) -> BoxGen<Case> {
         "ring" => BoxGen::new((gens::int(0..=7), gens::int(0..=240), gens::int(1..=4))),
         "queue" => BoxGen::new((gens::int(0..=191), gens::int(0..=240), gens::int(1..=4))),
         "search" => BoxGen::new((gens::int(0..=7), gens::int(0..=255), gens::int(0..=124))),
+        // Shape fixes the type, extent, swaps, read index and interior aliases.
+        "refarray" => BoxGen::new((gens::int(0..=255), gens::int(0..=240), gens::int(0..=240))),
         "list" => BoxGen::new((gens::int(0..=3), gens::int(0..=230), gens::int(0..=8))),
         "unique" => BoxGen::new((gens::int(0..=5), gens::int(0..=240), gens::int(0..=7))),
         "dynamic" => BoxGen::new((gens::int(0..=11), gens::int(0..=240), gens::int(0..=5))),
@@ -35,6 +37,7 @@ fn domain(family: &str, &(s, n, k): &Case) -> bool {
         "ring" => s < 8 && n <= 240 && (1..=4).contains(&k),
         "queue" => s < 192 && n <= 240 && (1..=4).contains(&k),
         "search" => s < 8 && k < 125,
+        "refarray" => n <= 240 && k <= 240,
         "list" => s < 4 && n <= 230 && k <= 8,
         "unique" => s < 6 && n <= 240 && k <= 7,
         "dynamic" => s < 12 && n <= 240 && k <= 5,

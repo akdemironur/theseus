@@ -18,6 +18,7 @@ import proof_guard
 import proof_list
 import proof_loop
 import proof_queue
+import proof_refarray
 import proof_reverse
 import proof_ring
 import proof_scalar
@@ -28,10 +29,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
            "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search,
-           "ring": proof_ring.Ring}
+           "ring": proof_ring.Ring, "refarray": proof_refarray.RefArray}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
            "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER,
-           "ring": proof_ring.HEADER}
+           "ring": proof_ring.HEADER, "refarray": proof_refarray.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -46,6 +47,7 @@ BOUNDARIES = {
     "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
     "ring": [(0, 0, 1), (4, 240, 4), (1, 27, 1), (6, 5, 3), (3, 240, 4)],
+    "refarray": [(0, 0, 0), (13, 1, 240), (22, 7, 40), (171, 239, 10), (255, 240, 240)],
     "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
     "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
 }
@@ -114,6 +116,8 @@ class Case:
         keywords = {"int", "return", "if", "else", "while", "throw", "catch", "try", "struct"}
         if self.family == "search":
             keywords.update(("pointer_index", "cursor_index", "unsigned"))
+        if self.family == "refarray":
+            keywords.update(("Tracked", "x", "y", "exchange_ends"))
         return re.sub(r'\w+', lambda m: m[0] if m[0] in keywords else "N" if m[0].isdigit()
                       else "v", " ".join(self.render("source").split()))
 
@@ -159,6 +163,13 @@ def generator_checks(env):
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
+        if family == "refarray":
+            records = [c.spec() for c in samples]
+            if (len({r["selection"] for r in records}) != 4
+                    or len({tuple(r["middle"]) for r in records}) != 5
+                    or {r["calls"] for r in records} != set(range(4))
+                    or {r["index"] for r in records} != set(range(4))):
+                raise ValueError("missing reference type, extent, alias or call pattern")
         if family == "search":
             records = [c.spec() for c in samples]
             types = {(r["selection"],r["mode"]) for r in records}
@@ -207,7 +218,7 @@ def draws(family):
             zip(ids, stream("draw", family), strict=True)]
 
 
-def translate(folder, negative, link=()):
+def translate(folder, negative, link=(), nested=()):
     # The production importer retains 'case.cpp' independently of the seed.
     for name in (".lake", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
         (folder / name).symlink_to(ROOT / name)
@@ -224,6 +235,9 @@ def translate(folder, negative, link=()):
         header = folder / link[1]
         if sha256(header.read_bytes()).hexdigest() not in lean:
             raise ValueError("linked translation missing header digest")
+    for path in nested:
+        if sha256(path.read_bytes()).hexdigest() not in lean:
+            raise ValueError(f"linked translation missing digest for {path}")
     if "--instantiate" in link:
         selection = folder / link[link.index("--instantiate") + 1]
         if sha256(selection.read_bytes()).hexdigest() not in lean:
@@ -232,6 +246,7 @@ def translate(folder, negative, link=()):
         edits = [(src, cpp + "// new revision\n"), (program, lean.replace('"d0"', '"d999"', 1))]
         if link:
             edits.append((header, header.read_text() + "// new header revision\n"))
+        edits.extend((path, path.read_text() + "// new nested revision\n") for path in nested)
         if "--instantiate" in link:
             edits.append((selection, selection.read_text() + "// new selection revision\n"))
         for path, edited in edits:
@@ -284,9 +299,10 @@ def execute(folder, allowed, record, nodes=500000, link=()):
                     ["boundary", 0]] != record["spec"]["events"]):
             raise ValueError(f"unexpected allocation history {history}")
     ring = record["case"]["family"] == "ring"
-    search = ["--coalesce"] if ring else []
+    coalesced = ring or record["case"]["family"] == "refarray"
+    search = ["--coalesce"] if coalesced else []
     fuel = 5000 if ring else 2000
-    record.update(coalesced=ring, fuel=fuel)
+    record.update(coalesced=coalesced, fuel=fuel)
     result = subprocess.run([os.environ["THESEUS"], "--all", *search, "--nodes", str(nodes),
                              "--fuel", str(fuel), *link, "case.cpp"], cwd=folder,
                             capture_output=True, text=True, timeout=30)
@@ -307,6 +323,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "refarray":
+        program = ("import RefarrayOpen\nimport Theseus.Library.RefArray.Construction\n"
+                   "import Theseus.Logic.Normal\n")
     if c.family == "ring":
         program = ("import RingOpen\nimport Theseus.Library.Ring.EndRule\n"
                    "import Theseus.Library.Ring.Recovery\nimport Theseus.Logic.Normal\n")
@@ -351,6 +370,9 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "refarray":
+        text += f"example : states = {json.dumps(c.spec()['states'])} := prefixes\n"
+        text += f"example : file.tail.cost = {c.spec()['private_slots']} := cost\n"
     if c.family == "ring":
         text += f"""example :
     valuesPushed.scanl (Theseus.Library.Ring.Model.window capacityN) [] =
@@ -434,7 +456,7 @@ def exercise(base, old, case, controls, info):
         cpp = case.render("source")
         (base/"case.cpp").write_text(cpp)
         info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
-        link = ()
+        link, nested = (), []
         if case.family in HEADERS:
             if case.family == "ring":
                 proof_ring.pin(ROOT)
@@ -444,6 +466,13 @@ def exercise(base, old, case, controls, info):
             shutil.copy2(ROOT / header, path)
             info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
             link = ("--link", header)
+            if case.family == "refarray":
+                info["nested_sha256"] = {}
+                for name in proof_refarray.NESTED:
+                    shutil.copy2(ROOT / name, base / name)
+                    nested.append(base / name)
+                    info["nested_sha256"][name] = sha256((base / name).read_bytes()).hexdigest()
+                link += ("--include", proof_refarray.INCLUDE)
             if case.family in ("search", "ring"):
                 selection = (proof_ring if case.family == "ring" else proof_search).SELECTION
                 (base / selection).parent.mkdir(parents=True, exist_ok=True)
@@ -453,11 +482,12 @@ def exercise(base, old, case, controls, info):
                            else str(path.parent.relative_to(base)))
                 link += ("--include", include, "--instantiate", selection)
         test_import = controls and (case.family == "reference" or case.family in LIBRARY)
-        program = translate(base, test_import, link)
+        program = translate(base, test_import, link, nested)
         if test_import:
             info["controls"].extend(["stale_source", "edited_id"])
             if link:
                 info["controls"].append("stale_header")
+            info["controls"].extend("stale_" + path.stem for path in nested)
             if "--instantiate" in link:
                 info["controls"].append("stale_selection")
         info.update(stage="execution")
@@ -465,7 +495,7 @@ def exercise(base, old, case, controls, info):
         # through many operand orders. Still require complete exploration.
         nodes = 100_000_000 if case.family == "list" else (
             10_000_000 if case.family in LIBRARY else 500_000)
-        if case.family == "ring":
+        if case.family in ("refarray", "ring"):
             nodes = 500_000
         execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:

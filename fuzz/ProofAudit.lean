@@ -6,7 +6,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
         mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen ||
-        mod == `RingOpen then
+        mod == `RingOpen || mod == `RefarrayOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -16,7 +16,19 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `RingOpen then
+  if header.moduleNames.contains `RefarrayOpen then
+    audit "reference array body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.RefArray.generic,`Theseus.Library.RefArray.algorithm,
+       `Theseus.Library.RefArray.operations,`Theseus.Library.RefArray.setup_link,
+       `Theseus.Library.RefArray.selected,`Campaign.header,`Theseus.Header.Linked]
+    audit "reference array caller" [caller] (body :: `Theseus.Library.RefArray.implementation ::
+      `Theseus.Library.RefArray.generic :: `Theseus.Library.RefArray.concrete ::
+      `Theseus.Library.RefArray.library :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.RefArray.Caller.verify,`Theseus.Library.RefArray.Caller.exchange_many,
+       `Theseus.Library.RefArray.Caller.access,`Theseus.Library.RefArray.Caller.close,
+       `Theseus.Library.RefArray.Caller.reclaimed,`Theseus.Logic.Indexed.Invocation.template1,
+       ``VerifiedMain]
+  else if header.moduleNames.contains `RingOpen then
     audit "ring body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Ring.api,`Campaign.header,`Theseus.Header.Linked,
        `Theseus.Library.Ring.construct_spec,`Theseus.Library.Ring.push_spec,
