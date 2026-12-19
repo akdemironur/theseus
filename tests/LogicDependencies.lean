@@ -1,3 +1,18 @@
+import Theseus.Library.CatchBlock
+import Theseus.Library.Mini.ClientSave
+import Theseus.Library.Mini.ClientSource
+import Theseus.Library.Mini.ClientStart
+import Theseus.Library.Mini.ClientTests
+import Theseus.Library.Mini.CounterRules
+import Theseus.Library.Mini.LocalRules
+import Theseus.Library.Mini.PushRules
+import Theseus.Library.Mini.RelocateRules
+import Theseus.Library.Mini.ReserveRules
+import Theseus.Library.RefArray.Client
+import Theseus.Library.RefArray.ObjectStart
+import Theseus.Library.Ring.MixedHistory
+import Theseus.Library.Ring.Results
+import Theseus.Library.Unique.Guard
 import Theseus.Library.Mini.GrowRules
 import Theseus.Library.Mini.TrackedMoveRules
 import Theseus.Library.Mini.RelocateSyntax
@@ -230,7 +245,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.RefArray.Results,`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
+  let separate := [`Theseus.Library.Ring.Results,`Theseus.Library.RefArray.Results,`Theseus.Library.RefArray.Witness,`Theseus.Library.Search.Results,`Theseus.Library.Mini.Witness,`Theseus.Library.Search.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
@@ -342,10 +357,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
   importBarrier [`Theseus.Library.Ring.IteratorContract]
     [`Theseus.Library.Ring.Iterator,`Theseus.Library.Ring.IteratorRules,`Theseus.Library.Ring.Library]
+  importBarrier [`Theseus.Library.Mini.ClientStart,`Theseus.Library.Mini.ClientTests,
+                 `Theseus.Library.Mini.ClientSave,`Theseus.Library.Mini.RelocateAPI]
+    [`Theseus.Library.Mini.PushRules,`Theseus.Library.Mini.ReserveRules,`Theseus.Library.Mini.RelocateRules,
+     `Theseus.Library.Mini.CounterRules,`Theseus.Library.Mini.LocalRules,`Theseus.Library.Mini.ClientSource,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
   importBarrier [`Theseus.Library.Mini.GrowAPI,`Theseus.Library.Mini.TrackedMoveAPI]
     [`Theseus.Library.Mini.GrowRules,`Theseus.Library.Mini.GrowRun,`Theseus.Library.Mini.TrackedMoveRules,
      `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
-  importBarrier [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.History]
+  importBarrier [`Theseus.Library.Ring.Client,`Theseus.Library.Ring.History,`Theseus.Library.Ring.MixedHistory]
     [`Theseus.Library.Ring.EndRule,`Theseus.Library.Ring.Concrete,`Theseus.Library.Ring.CallerSites,
      `Theseus.Library.Ring.Borrow,`Theseus.Library.Ring.Destruction,`Theseus.Library.Ring.Implementation,
      `Theseus.Library.Ring.Library,`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted]
@@ -847,6 +867,35 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (localRules ++ [``Library.RefArray.objects,``Library.RefArray.numbers,``Library.RefArray.library,
      ``Library.RefArray.concrete,``Library.RefArray.algorithm,``Library.RefArray.implementation])
     [``Library.RefArray.Trace.invoke,``Library.RefArray.Spec,``Indexed.Rule] isolated
+  audit "Wrong plan" [``Library.Mini.Push.mismatch] (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Push.check,``Library.Mini.Push.deny,``Library.Mini.reject_unchanged,``Step,``Header.Linked] isolated
+  audit "Reserve and push" [``Library.Mini.Reserve.implementation,``Library.Mini.Push.implementation]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Push.available,``Library.Mini.Push.excessive,
+     ``Library.Mini.Push.growth,``Library.Mini.Reserve.short,``Library.Mini.Reserve.excessive,
+     ``Library.Mini.Wrapper.call,``Library.Mini.Grow.run,``Library.Mini.Append.stored,``Step,``Header.Linked] isolated
+  audit "Reserve with moves" [``Library.Mini.Relocate.implementation]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Relocate.run,``Library.Mini.Relocate.no_table,``Library.Mini.Relocate.preallocate,
+     ``Library.Mini.Relocate.move_loop,``Library.Mini.Relocate.allocate_one,``Library.Mini.Relocate.step,
+     ``Library.Mini.Relocate.complete,``Library.Mini.Relocate.rollback,``Library.Mini.Relocate.Success.rule,
+     ``Library.Mini.Relocate.Failure.rule,``Library.Mini.Ready.replace,``Step,``Header.Linked] isolated
+  audit "Weighted and mixed ring clients" [``Library.Ring.Client.callerWeighted,``Library.Ring.Client.Mixed.history]
+    (bounded ++ executions ++ [``Library.Ring.window,``Library.Ring.weighted,``Library.Ring.library,
+     ``Library.Ring.concrete,``Library.Ring.implementation,``Library.Ring.api])
+    [``Library.Ring.Client.verifyWeighted,``Library.Ring.Client.Weighted.fill,``Library.Ring.Client.Weighted.foldAll,
+     ``Library.Ring.Client.Weighted.visitAll,``Library.Ring.Client.Weighted.iteration,``Library.Ring.Client.Weighted.exit,
+     ``Library.Ring.Client.Weighted.accumulateTerm,``Library.Ring.Client.Weighted.finish,``Library.Ring.Client.readAt,
+     ``Library.Ring.Client.moveNext,``Library.Ring.Client.compareEnd,``Library.Ring.Client.Mixed.invoke,
+     ``Library.Ring.Client.Scan.execute,``Library.Ring.API,``VerifiedMain,``Step] isolated
+  audit "Linked weighted client" [``Library.Ring.verifiedWeighted] (bounded ++ executions ++ [``adequacy])
+    [``Library.Ring.Client.callerWeighted,``Library.Ring.implementation,``Library.Ring.linkWeighted,
+     ``Library.Ring.Client.entryWeightedBody,``Library.Ring.api] isolated
+  audit "Weighted prefixes" [``Library.Ring.safeWeighted,``Library.Ring.onlyWeighted] bounded
+    [``Library.Ring.verifiedWeighted,``adequacy,``Step] isolated
+  audit "Exact ring results" [``Library.Ring.window_iff,``Library.Ring.weighted_iff] [``explore]
+    [``Library.Ring.verifiedWindow,``Library.Ring.verifiedWeighted,``Library.Ring.witnessWindow,
+     ``Library.Ring.witnessWeighted,``adequacy,``initial_sound]
   audit "Tracked moves" [``Library.Mini.Tracked.Transfer.assignment,``Library.Mini.Tracked.Transfer.constructor]
     (localRules ++ [``Library.Mini.program])
     [``Library.Mini.Tracked.Transfer.assign,``Library.Mini.Tracked.Transfer.self,

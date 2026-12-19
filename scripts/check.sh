@@ -3,7 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.RefArray.Client Theseus.Library.Ring.History Theseus.Library.Mini.GrowAPI \
+lake build Theseus.Library.Ring.MixedHistory Theseus.Library.Mini.ClientTests \
+  Theseus.Library.Mini.ClientStart Theseus.Library.Mini.ClientSave Theseus.Library.Mini.RelocateAPI \
+  Theseus.Library.RefArray.Client Theseus.Library.Ring.History Theseus.Library.Mini.GrowAPI \
   Theseus.Library.Mini.TrackedMoveAPI Theseus.Library.RefArray.Trace Theseus.Library.Ring.IteratorCreation Theseus.Library.Mini.GrowModel \
   Theseus.Library.RefArray.Model Theseus.Library.Mini.GrowthAPI Theseus.Library.Mini.MoveAPI \
   Theseus.Library.Ring.IteratorContract Theseus.Library.Mini.AppendAPI Theseus.Library.Mini.DestroyAPI Theseus.Library.Search.Client \
@@ -77,6 +79,13 @@ lake env lean tests/PointerBatch.lean
 lake env lean tests/MiniRead.lean
 lake env lean tests/MiniObservers.lean
 lake env lean tests/MiniCharge.lean
+lake env lean tests/CatchBlock.lean
+lake env lean tests/MiniPreallocate.lean
+lake env lean tests/MiniPushRun.lean
+lake env lean tests/MiniPushUse.lean
+lake env lean tests/MiniRelocateLoop.lean
+lake env lean tests/MiniRelocateUse.lean
+lake env lean tests/MiniReserveRun.lean
 lake env lean tests/MiniTrackedMoves.lean
 lake env lean tests/MiniGrowLast.lean
 lake env lean tests/MiniGrowRun.lean

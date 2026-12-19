@@ -1,7 +1,7 @@
 import Theseus.Library.Ring.WeightedBody
 
 /-! Invariant for a traversal from any valid position to the end.
-Each transition checks one new product and partial sum. End tests
+Each transition checks one new product and running sum. End tests
 retire ten slots each and no loan survives a step. -/
 noncomputable section
 namespace Theseus.Library.Ring.Client.Weighted

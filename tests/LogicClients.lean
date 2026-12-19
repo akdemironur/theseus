@@ -1,3 +1,8 @@
+import Theseus.Library.Ring.MixedHistory
+import Theseus.Library.Mini.ClientStart
+import Theseus.Library.Mini.ClientTests
+import Theseus.Library.Mini.ClientSave
+import Theseus.Library.Mini.RelocateAPI
 import Theseus.Library.RefArray.Client
 import Theseus.Library.Ring.History
 import Theseus.Library.Mini.GrowAPI
@@ -45,7 +50,10 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.Grow.implementation, `Theseus.Library.Mini.Tracked.Transfer.assignment,
+  for name in [`Theseus.Library.Mini.Push.implementation, `Theseus.Library.Mini.Reserve.implementation,
+               `Theseus.Library.Mini.Relocate.implementation, `Theseus.Library.Mini.clientEntry,
+               `Theseus.Library.Ring.verifiedWeighted, `Theseus.Library.Ring.weighted_iff,
+               `Theseus.Library.Mini.Grow.implementation, `Theseus.Library.Mini.Tracked.Transfer.assignment,
                `Theseus.Library.Mini.Tracked.Transfer.constructor, `Theseus.Library.Ring.api,
                `Theseus.Library.Ring.window, `Theseus.Library.Ring.implementation,
                `Theseus.Library.RefArray.verifiedNumbers, `Theseus.Library.RefArray.verifiedObjects,
