@@ -32,6 +32,8 @@ lake env lean tests/QueueModel.lean
 lake env lean tests/Method.lean
 lake env lean tests/QueueContract.lean
 lake env lean tests/QueueLayout.lean
+lake env lean tests/QueueCalls.lean
+lake env lean tests/QueueMethods.lean
 lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
 lake env lean tests/ReverseInvariant.lean

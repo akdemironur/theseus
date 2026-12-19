@@ -1,3 +1,5 @@
+import Theseus.Library.Queue.Methods
+import Theseus.Library.Queue.ClientMethods
 import Theseus.Library.Method
 import Theseus.Library.Queue.Access
 import Theseus.Library.Queue.Frame
@@ -1441,6 +1443,37 @@ open Theseus
 #print axioms Library.Queue.Layout.member
 #print axioms Library.Queue.Inside.field
 #print axioms Library.Queue.Inside.read
+#print axioms Library.Queue.Inside.tail
+#print axioms Library.Queue.Inside.nextHead
+#print axioms Library.Queue.Inside.index
+#print axioms Library.Queue.Inside.fillCell
+#print axioms Library.Queue.Inside.increase
+#print axioms Library.Queue.Inside.copy
+#print axioms Library.Queue.Inside.advance
+#print axioms Library.Queue.Inside.decrease
+#print axioms Library.Queue.Ready.pushed
+#print axioms Library.Queue.Ready.popped
+#print axioms Library.Queue.size
+#print axioms Library.Queue.push_full
+#print axioms Library.Queue.push_success
+#print axioms Library.Queue.pop_empty
+#print axioms Library.Queue.pop_success
+#print axioms Library.Queue.representation.exclusive
+#print axioms Library.Queue.representation.disjoint
+#print axioms Library.Queue.fields.ready
+#print axioms Library.Queue.fields.push
+#print axioms Library.Queue.fields.pop
+#print axioms Library.Queue.push_update
+#print axioms Library.Queue.pop_update
+#print axioms Library.Queue.push_changes
+#print axioms Library.Queue.pop_changes
+#print axioms Library.Queue.size_spec
+#print axioms Library.Queue.push_spec
+#print axioms Library.Queue.pop_spec
+#print axioms Library.Queue.Client.Context.after
+#print axioms Library.Queue.Client.Context.actions
+#print axioms Library.Queue.Client.Test.resume
+#print axioms Library.Queue.Client.perform
 #print axioms Logic.Triple.lift
 #print axioms Logic.Triple.use
 #print axioms Logic.Triple.inspect

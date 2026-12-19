@@ -63,3 +63,31 @@ lake env lean tests/Method.lean
 lake env lean tests/QueueLayout.lean
 lake env lean tests/QueueCalls.lean
 ```
+
+## Hiding the circular buffer
+
+The [representation](../Theseus/Library/Queue/Representation.lean)
+ties the logical list to a physical list of exactly the specified
+capacity. It owns the entire borrowed slice, including unused cells,
+and the separate storage and value permissions for the object and
+members. `representation.disjoint` rejects any overlap between borrows,
+even at an unused cell. A distinct output reference may share a block
+with the borrowed range if it is outside that range. The proof derives
+the four field values from Iris agreement at every call.
+
+[Mutation](../Theseus/Library/Queue/Mutation.lean) accounts for the
+permissions consumed and returned by each machine write. Push updates
+one borrowed cell and the count. Pop updates the caller's output, the
+head and the count. `Changes` transports the allocation shape and
+composes the changes with the retirement of method parameters.
+[Methods](../Theseus/Library/Queue/Methods.lean) proves `push_spec`,
+`pop_spec` and `size_spec` from the header link, for the same concrete
+view. The unchanged branches have an empty write set and preserve
+the whole borrow. No client proof or executable entry occurs in these
+derivations. [QueueMethods](../tests/QueueMethods.lean) applies each
+result at both links and rejects the shared-spare-cell case.
+
+```sh
+lake build Theseus.Library.Queue.Methods Theseus.Library.Queue.Links
+lake env lean tests/QueueMethods.lean
+```

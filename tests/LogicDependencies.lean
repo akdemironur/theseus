@@ -1,3 +1,5 @@
+import Theseus.Library.Queue.Methods
+import Theseus.Library.Queue.ClientMethods
 import Theseus.Library.Method
 import Theseus.Library.Queue.Access
 import Theseus.Library.Queue.Frame
@@ -286,6 +288,22 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Method execution" [``Library.Method.enter,``Library.Method.leave,``Library.Queue.Inside.read]
     (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
     [``Segment,``Step,``bindParam,``Library.Queue.Layout.member,``Indexed.eval_read] isolated
+  importBarrier [`Theseus.Library.Queue.ClientMethods]
+    [`Theseus.Library.Queue.Layout,`Theseus.Library.Queue.Representation,`Theseus.Library.Queue.Methods,
+      `Theseus.Library.Queue.Library,`Theseus.Library.Queue.Links,`Theseus.Library.QueueModel]
+  importBarrier [`Theseus.Library.Queue.Methods]
+    [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Queue.ClientMethods]
+  audit "Linked FIFO methods" [``Library.Queue.size_spec,``Library.Queue.push_spec,``Library.Queue.pop_spec]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy,``Library.Queue.clientA,``Library.Queue.clientB])
+    [``Library.Queue.concrete,``Library.Queue.representation,``Library.Queue.fields.ready,
+     ``Library.Queue.push_update,``Library.Queue.pop_update,``Library.Queue.push_full,``Library.Queue.pop_empty,
+     ``Library.Queue.push_success,``Library.Queue.pop_success,``Library.Queue.size,``Header.Linked.function,
+     ``Library.Queue.Source.push_def,``Library.Queue.Source.pop_def,``Library.Queue.Source.size_def,
+     ``Library.Circular.Represents.append,``Library.Circular.Represents.advance,``Indexed.Rule.lift,
+     ``Indexed.write,``Indexed.slice.update,``Indexed.Changes.write,``Library.Method.enter,``Library.Method.leave] isolated
+  audit "FIFO call sites" [``Library.Queue.Client.perform]
+    (bounded ++ executions ++ [``Library.Queue.concrete,``Library.Queue.library,``Library.Queue.Ready])
+    [``Library.Queue.Spec,``Indexed.Apply.use,``Indexed.Method.unary,``Library.Queue.Client.Test.resume] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,

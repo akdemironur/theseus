@@ -37,6 +37,7 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/ReverseInvariant.lean"), Path("tests/ReverseSteps.lean"),
           Path("tests/ReverseCall.lean"), Path("tests/ReverseLink.lean"),
           Path("tests/Indexed.lean"), Path("tests/QueueModel.lean"),
+          Path("tests/QueueCalls.lean"), Path("tests/QueueMethods.lean"),
           Path("tests/QueueLayout.lean"), Path("tests/Method.lean"), Path("tests/QueueContract.lean"),
           *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]

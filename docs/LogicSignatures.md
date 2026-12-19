@@ -986,6 +986,209 @@ Theseus.Library.Queue.Inside.read {p : Program} {m : Memory} {s : Library.Queue.
   Logic.Eval p (Library.Queue.Source.readField site f.id f.ty) m (f.value s q) m
 ```
 
+## FIFO implementation and source call sites
+
+```lean
+Theseus.Library.Queue.Inside.tail {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {n : Nat} {xs : List Int} (h : Library.Queue.Inside m s q) (rep : Library.Circular.Represents q n xs)
+  (limit : n ≤ 1073741824) (room : xs.length < n) :
+  Logic.Eval p Library.Queue.Source.tail m (Value.num ↑(Library.Circular.slot q.capacity q.head q.count)) m
+
+Theseus.Library.Queue.Inside.nextHead {p : Program} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int} (h : Library.Queue.Inside m s q)
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (nonempty : 0 < xs.length) :
+  Logic.Eval p Library.Queue.Source.nextHead m (Value.num ↑q.advance.head) m
+
+Theseus.Library.Queue.Inside.index {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {g j : Nat} {y : Int} {b : Block} (h : Library.Queue.Inside m s q) {e : Expr} (site : String)
+  (idx : Logic.Eval p e m (Value.num ↑j) m) (cell : Logic.Indexed.Slot m (s.cell j) b g Ty.int Phase.live (Value.num y))
+  (scalar : b.elements = none) : Logic.Eval p (Library.Queue.Source.index site e) m (Value.loc (s.cell j)) m
+
+Theseus.Library.Queue.Inside.fillCell {p : Program} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {n g : Nat} {xs : List Int} {x y : Int} {b : Block} (h : Library.Queue.Inside m s q)
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (room : xs.length < n)
+  (value : Logic.Eval p (Library.Queue.Source.readVar "15:39" "d6") m (Value.num x) m)
+  (cell :
+    Logic.Indexed.Slot m (s.cell (Library.Circular.slot q.capacity q.head q.count)) b g Ty.int Phase.live (Value.num y))
+  (scalar : b.elements = none) : Logic.Exec p Library.Queue.Source.fill m (Library.Queue.fill m s q b x)
+
+Theseus.Library.Queue.Inside.increase {p : Program} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int} (h : Library.Queue.Inside m s q)
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (room : xs.length < n) :
+  Logic.Exec p Library.Queue.Source.increase m (Library.Queue.store m s q Library.Queue.Field.count (q.count + 1))
+
+Theseus.Library.Queue.Inside.copy {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {g j : Nat} {x y : Int} {b c : Block} {a : Addr} (h : Library.Queue.Inside m s q)
+  (out : m.lookup "d7" = Except.ok (Value.loc a)) (target : Logic.Indexed.Slot m a c j Ty.int Phase.live (Value.num y))
+  (cell : Logic.Indexed.Slot m (s.cell q.head) b g Ty.int Phase.live (Value.num x)) (scalar : b.elements = none) :
+  Logic.Exec p Library.Queue.Source.copy m (Logic.Indexed.put m a c (Value.num x))
+
+Theseus.Library.Queue.Inside.advance {p : Program} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int} (h : Library.Queue.Inside m s q)
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (nonempty : 0 < xs.length) :
+  Logic.Exec p Library.Queue.Source.advance m (Library.Queue.store m s q Library.Queue.Field.head q.advance.head)
+
+Theseus.Library.Queue.Inside.decrease {p : Program} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int} (h : Library.Queue.Inside m s (Library.Queue.moved q))
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (nonempty : 0 < xs.length) :
+  Logic.Exec p Library.Queue.Source.decrease m
+    (Library.Queue.store m s (Library.Queue.moved q) Library.Queue.Field.count q.advance.count)
+
+Theseus.Library.Queue.Ready.pushed {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  (h : Library.Queue.Ready m s q) (b : Block) (x : Int) :
+  Library.Queue.Ready (Library.Queue.pushAfter m s q b x) s (q.append x)
+
+Theseus.Library.Queue.Ready.popped {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {a : Addr}
+  (h : Library.Queue.Ready m s q) (outside : s.outside a) (c : Block) (x : Int) :
+  Library.Queue.Ready (Library.Queue.popAfter m s q a c x) s q.advance
+
+Theseus.Library.Queue.size {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {i : Info} {order : List Nat} {stack vs : Stack} {k : Code} {n : Nat} {xs : List Int}
+  (link : Header.Linked Library.Queue.library p) (h : Library.Queue.Ready m s q)
+  (rep : Library.Circular.Represents q n xs) (hd : gather order stack = ([Value.ptr s.loc], vs))
+  (phase : Logic.Object.Ordinary k) (space : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Queue.sizeName order :: k) stack m)
+    (State.live k (Value.num ↑xs.length :: vs) (Library.Queue.retired m 1))
+
+Theseus.Library.Queue.push_full {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {i : Info} {order : List Nat} {stack vs : Stack} {k : Code} {n : Nat} {xs : List Int} {x : Int}
+  (link : Header.Linked Library.Queue.library p) (h : Library.Queue.Ready m s q)
+  (rep : Library.Circular.Represents q n xs) (full : xs.length = n)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.num x], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Queue.pushName order :: k) stack m)
+    (State.live k (Value.num 0 :: vs) (Library.Queue.retired m 2))
+
+Theseus.Library.Queue.push_success {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {i : Info} {order : List Nat} {stack vs : Stack} {k : Code} {n g : Nat} {xs : List Int} {x y : Int} {b : Block}
+  (link : Header.Linked Library.Queue.library p) (h : Library.Queue.Ready m s q)
+  (rep : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (room : xs.length < n)
+  (cell :
+    Logic.Indexed.Slot m (s.cell (Library.Circular.slot q.capacity q.head q.count)) b g Ty.int Phase.live (Value.num y))
+  (scalar : b.elements = none) (hd : gather order stack = ([Value.ptr s.loc, Value.num x], vs))
+  (phase : Logic.Object.Ordinary k) (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Queue.pushName order :: k) stack m)
+    (State.live k (Value.num 1 :: vs) (Library.Queue.pushAfter m s q b x))
+
+Theseus.Library.Queue.pop_empty {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {i : Info} {order : List Nat} {stack vs : Stack} {k : Code} {n j : Nat} {y : Int} {a : Addr} {c : Block}
+  (link : Header.Linked Library.Queue.library p) (h : Library.Queue.Ready m s q)
+  (rep : Library.Circular.Represents q n []) (target : Logic.Indexed.Slot m a c j Ty.int Phase.live (Value.num y))
+  (hd : gather order stack = ([Value.ptr s.loc, Value.loc a], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Queue.popName order :: k) stack m)
+    (State.live k (Value.num 0 :: vs) (Library.Queue.retired m 1))
+
+Theseus.Library.Queue.pop_success {p : Program} {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int}
+  {i : Info} {order : List Nat} {stack vs : Stack} {k : Code} {n g j : Nat} {xs : List Int} {x y : Int} {a : Addr}
+  {b c : Block} (link : Header.Linked Library.Queue.library p) (h : Library.Queue.Ready m s q)
+  (rep : Library.Circular.Represents q n (x :: xs)) (limit : n ≤ 1073741824)
+  (cell : Logic.Indexed.Slot m (s.cell q.head) b g Ty.int Phase.live (Value.num x)) (scalar : b.elements = none)
+  (target : Logic.Indexed.Slot m a c j Ty.int Phase.live (Value.num y)) (outside : s.outside a)
+  (hd : gather order stack = ([Value.ptr s.loc, Value.loc a], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.Queue.popName order :: k) stack m)
+    (State.live k (Value.num 1 :: vs) (Library.Queue.popAfter m s q a c x))
+
+Theseus.Library.Queue.representation.exclusive {s : Library.Queue.Site} {n g : Nat} {γ : Iris.GName} {g' n' : Nat}
+  {xs ys : List Int} : Library.Queue.representation s g n γ xs ∗ Library.Queue.representation s g' n' γ ys ⊢ False
+
+Theseus.Library.Queue.representation.disjoint {s : Library.Queue.Site} {n g : Nat} {γ : Iris.GName}
+  {t : Library.Queue.Site} {g' n' i j : Nat} {xs ys : List Int} (hi : i < n) (hj : j < n') :
+  Library.Queue.representation s g n γ xs ∗ Library.Queue.representation t g' n' γ ys ⊢
+    ⌜Logic.Indexed.advance s.base i ≠ Logic.Indexed.advance t.base j⌝
+
+Theseus.Library.Queue.fields.ready {s : Library.Queue.Site} {m : Memory} {q : Library.Circular.Buffer Int}
+  {γ : Iris.GName} (layout : Library.Queue.Layout m s) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ⊢ ⌜Library.Queue.Ready m s q⌝
+
+Theseus.Library.Queue.fields.push {γ : Iris.GName} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} (ready : Library.Queue.Ready m s q) (x : Int) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Queue.store m s q Library.Queue.Field.count (q.count + 1)) ∗
+        Library.Queue.fields γ s (q.append x))
+
+Theseus.Library.Queue.fields.pop {γ : Iris.GName} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} (ready : Library.Queue.Ready m s q) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ⊢
+    |==>
+      (Logic.Indexed.heap γ
+          (Library.Queue.store (Library.Queue.store m s q Library.Queue.Field.head q.advance.head) s
+            (Library.Queue.moved q) Library.Queue.Field.count q.advance.count) ∗
+        Library.Queue.fields γ s q.advance)
+
+Theseus.Library.Queue.push_update {γ : Iris.GName} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {g : Nat} {y : Int} {b : Block} (ready : Library.Queue.Ready m s q)
+  (atIndex : q.cells[Library.Circular.slot q.capacity q.head q.count]? = some y)
+  (target :
+    Logic.Indexed.Slot m (s.cell (Library.Circular.slot q.capacity q.head q.count)) b g Ty.int Phase.live (Value.num y))
+  (x : Int) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ∗ Logic.Indexed.slice γ s.base g q.cells ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Queue.pushAfter m s q b x) ∗
+        Library.Queue.fields γ s (q.append x) ∗ Logic.Indexed.slice γ s.base g (q.append x).cells)
+
+Theseus.Library.Queue.pop_update {γ : Iris.GName} {m : Memory} {s : Library.Queue.Site}
+  {q : Library.Circular.Buffer Int} {h : Nat} {y : Int} {a : Addr} {c : Block} (ready : Library.Queue.Ready m s q)
+  (target : Logic.Indexed.Slot m a c h Ty.int Phase.live (Value.num y)) (outside : s.outside a) (x : Int) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ∗ Library.Queue.output a h y γ ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Queue.popAfter m s q a c x) ∗
+        Library.Queue.fields γ s q.advance ∗ Library.Queue.output a h x γ)
+
+Theseus.Library.Queue.push_changes {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {n g : Nat}
+  {xs : List Int} {y : Int} {b : Block} (ready : Library.Queue.Ready m s q) (room : xs.length < n)
+  (target :
+    Logic.Indexed.Slot m (s.cell (Library.Circular.slot q.capacity q.head q.count)) b g Ty.int Phase.live (Value.num y))
+  (x : Int) : Logic.Indexed.Changes m (Library.Queue.pushAfter m s q b x) 2 (Library.Queue.pushWrites s n xs)
+
+Theseus.Library.Queue.pop_changes {m : Memory} {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {h : Nat}
+  {y : Int} {a : Addr} {c : Block} (ready : Library.Queue.Ready m s q)
+  (target : Logic.Indexed.Slot m a c h Ty.int Phase.live (Value.num y)) (outside : s.outside a) (x : Int)
+  (xs : List Int) :
+  Logic.Indexed.Changes m (Library.Queue.popAfter m s q a c x) 1 (Library.Queue.popWrites s a (x :: xs))
+
+Theseus.Library.Queue.size_spec {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.Size p Library.Queue.concrete
+
+Theseus.Library.Queue.push_spec {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.Push p Library.Queue.concrete
+
+Theseus.Library.Queue.pop_spec {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.Pop p Library.Queue.concrete
+
+Theseus.Library.Queue.Client.Context.after {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j cost : Nat}
+  {m out : Memory} {W : Nat → Prop} (h : Library.Queue.Client.Context d s j m)
+  (step : Logic.Indexed.Changes m out cost W) : Library.Queue.Client.Context d s j out
+
+Theseus.Library.Queue.Client.Context.actions {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j n : Nat}
+  {m : Memory} {V : Library.Queue.View} {b : Block} (h : Library.Queue.Client.Context d s j m) (live : V.live s n m)
+  (present : m.blocks[j]? = some (some b)) :
+  m.actions = (if d.outFirst = true then [] else [("", Value.loc { block := j })]) ++ [("", Value.loc s.loc)]
+
+Theseus.Library.Queue.Client.Test.resume {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site}
+  {j n : Nat} {m : Memory} {t : Library.Queue.Client.Test} {xs : List Int} {old : Int} {k : Code} {b : Block}
+  (valid : t.ok n xs old = true) (ctx : Library.Queue.Client.Context d s j m)
+  (cell : Logic.Indexed.Slot m { block := j } b 0 Ty.int Phase.live (Value.num (t.value xs old))) :
+  Logic.To p (State.live (t.tail d k) [boolean t.accepted] m) (State.live k [] m)
+
+Theseus.Library.Queue.Client.perform {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site}
+  {j n : Nat} {m : Memory} {V : Library.Queue.View} {t : Library.Queue.Client.Test} {xs : List Int} {old : Int}
+  {γ : Iris.GName} {k : Code} {Φ : Logic.Post} (spec : Library.Queue.Spec p V) (live : V.live s n m)
+  (ctx : Library.Queue.Client.Context d s j m) (ok : Logic.Object.Ordinary k) (valid : t.ok n xs old = true)
+  (room : m.blocks.size + t.cost ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      V.live s n out →
+        Library.Queue.Client.Context d s j out →
+          out.blocks.size = m.blocks.size + t.cost →
+            Logic.Indexed.heap γ out ∗ Library.Queue.Client.rights γ V s n j (t.after n xs) (t.value xs old) ⊢
+              Logic.wp p (State.live k [] out) [] Φ) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.Client.rights γ V s n j xs old ⊢
+    Logic.wp p (State.live (Instr.exec (t.statement d) :: k) [] m) [] Φ
+```
+
 ## Composition and source rules
 
 ```lean
