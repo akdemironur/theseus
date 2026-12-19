@@ -15,10 +15,12 @@ from tempfile import mkdtemp
 
 import proof_guard
 import proof_loop
+import proof_reverse
 import proof_scalar
 
 ROOT = Path(__file__).resolve().parents[1]
-FAMILIES = ("reference", "branch", "framed", "loop", "guard")
+BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
+FAMILIES = BASELINE_FAMILIES + ("reverse",)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
     "reference": [(1, 2, 1), (3, 20, 7)],
@@ -26,6 +28,7 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
 }
 
 
@@ -45,6 +48,8 @@ class Case:
     k: int
 
     def render(self, what, baseline=False):
+        if self.family == "reverse":
+            return getattr(proof_reverse.Reverse(self.shape, self.n, self.k), what)()
         if self.family == "guard":
             return getattr(proof_guard, what)(self.n)
         if self.family == "loop":
@@ -55,6 +60,8 @@ class Case:
     def spec(self):
         # Compute using mathematical integers before translation or execution.
         f, s, n, k = self.family, self.shape, self.n, self.k
+        if f == "reverse":
+            return self.render("spec")
         if f == "guard":
             if s or k or n == 40 or not 1 <= n <= 126:
                 raise ValueError(self)
@@ -114,6 +121,9 @@ def generator_checks(env):
             raise ValueError(f"low source diversity in {family}")
         if family == "branch" and {c.k % 3 for c in samples} != {0, 1, 2}:
             raise ValueError("missing threshold position")
+        if family == "reverse" and ({c.shape for c in samples} != set(range(10))
+                                    or {c.k for c in samples} != set(range(5))):
+            raise ValueError("missing reverse layout or length")
         if family == "loop" and {(c.shape, c.k) for c in samples} != {
                 (s, k) for s in range(2) for k in range(4)}:
             raise ValueError("missing loop boundary")
@@ -171,14 +181,14 @@ def translate(folder, negative):
     return lean
 
 
-def execute(folder, allowed, record):
+def execute(folder, allowed, record, nodes=500000):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
     fixed = checked(os.environ["THESEUS"], "case.cpp", cwd=folder)
-    result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", "500000",
+    result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", str(nodes),
                              "--fuel", "2000", "case.cpp"], cwd=folder, capture_output=True,
                             text=True, timeout=30)
-    record.update(fixed=fixed, search=result.stdout, search_status=result.returncode,
+    record.update(nodes=nodes, fixed=fixed, search=result.stdout, search_status=result.returncode,
                   diagnostics=result.stderr)
     native = list(map(int, checked(BINARY, "native", "case.cpp", cwd=folder).splitlines()))
     record["native"] = native
@@ -194,6 +204,8 @@ def execute(folder, allowed, record):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "reverse":
+        program = "import ReverseOpen\nimport Theseus.Library.Reverse.Body\n"
     return ("import Theseus.Logic\n" + extra.get(c.family, "") + program
             + "\nnamespace Campaign\nopen Theseus Theseus.Logic\n"
             + (ROOT / "fuzz/Normal.lean").read_text()
@@ -250,6 +262,12 @@ def lean(root, folder, name, content, support):
 
 def verify(c, program, folder, root, support, baseline, controls):
     folder.mkdir()
+    if c.family == "reverse":
+        source = proof_reverse.Reverse(c.shape, c.n, c.k).open_client(program)
+        screen(source)
+        opened = lean(root, folder, "ReverseOpen", source, support)
+        if opened.returncode != 0:
+            raise ValueError(f"{folder}/ReverseOpen.log\n{opened.stdout[:2000]}")
     proof = client(c, program, baseline)
     screen(proof)
     result = lean(root, folder, "Client", proof, support)
@@ -281,12 +299,13 @@ def exercise(base, old, case, controls, info):
         cpp = case.render("source")
         (base/"case.cpp").write_text(cpp)
         info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
-        test_import = controls and case.family == "reference"
+        test_import = controls and case.family in ("reference", "reverse")
         program = translate(base, test_import)
         if test_import:
             info["controls"].extend(["stale_source", "edited_id"])
         info.update(stage="execution")
-        execute(base, info["spec"]["allowed"], info)
+        nodes = 10000000 if case.family == "reverse" else 500000
+        execute(base, info["spec"]["allowed"], info, nodes)
         if old:
             info.update(stage="before")
             info["before"] = verify(case, program, base/"before", old, base.parent/"old",
@@ -348,7 +367,9 @@ def main():
     checked("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml", "--example", "proofs")
     if args.check:
         return generator_checks({k: v for k, v in os.environ.items() if not k.startswith("EPHYRA_")})
-    families = [args.property] if args.property else FAMILIES
+    if old and args.property and args.property not in BASELINE_FAMILIES:
+        p.error("the pre-repair interface has no reverse contract")
+    families = [args.property] if args.property else (BASELINE_FAMILIES if old else FAMILIES)
     batches = [draws(f) for f in families]
     tasks = [item for row in zip(*batches, strict=True) for item in row]
     if args.boundaries:

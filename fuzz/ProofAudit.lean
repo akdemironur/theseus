@@ -4,7 +4,7 @@ set_option maxHeartbeats 40000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
-    if mod == `Client || mod == `GuardFamily then
+    if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
@@ -13,9 +13,16 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  audit "body" [body] (caller :: ``VerifiedMain :: exclusion) [p,``point]
-  audit "open client" [caller] (body :: `Campaign.increment :: `Theseus.Logic.Guard.attempt_verified
-    :: `Theseus.Logic.Guard.attempt_body :: exclusion) [p,``Triple.use,``VerifiedMain]
+  if header.moduleNames.contains `ReverseOpen then
+    audit "reverse body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Reverse.implementation,`Theseus.Logic.Indexed.slice]
+    audit "reverse caller" [caller] (body :: `Theseus.Library.Reverse.implementation :: exclusion)
+      [p,`Theseus.Library.Reverse.Client.generated,`Theseus.Logic.Indexed.Rule.frame,
+       `Theseus.Logic.Indexed.Rule.use,`Theseus.Logic.Indexed.retire_array,``VerifiedMain]
+  else
+    audit "body" [body] (caller :: ``VerifiedMain :: exclusion) [p,``point]
+    audit "open client" [caller] (body :: `Campaign.increment :: `Theseus.Logic.Guard.attempt_verified
+      :: `Theseus.Logic.Guard.attempt_body :: exclusion) [p,``Triple.use,``VerifiedMain]
   audit "closed" [``Campaign.verified] exclusion [p,caller,body,``Linked.close,``wp,``world]
   audit "adequacy" [``Campaign.safe] bounded [``Campaign.verified,``adequacy]
   let independent := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]

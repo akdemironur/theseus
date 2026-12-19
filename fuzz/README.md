@@ -62,16 +62,18 @@ The [one-off measurements](../docs/Ephyra.md) use a separate Ephyra
 as above. Run from the repository root.
 
 ```sh
+lake build Theseus.Library.Reverse.ClientGenerated Theseus.Library.Reverse.Body
 lake build
 python3 fuzz/proof_campaign.py --check
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
 EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
 EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py --boundaries
 EPHYRA_REPLAY=8731209:5 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py reference
+EPHYRA_SEED=386059 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py reverse --boundaries
 ```
 
-Select `reference`, `branch`, `framed`, `loop` or `guard`, or omit the
-property for all five. Draw counts are per property. The first case of
+Select `reference`, `branch`, `framed`, `loop`, `guard` or `reverse`, or omit the
+property for all six. Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -86,6 +88,28 @@ samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
 
+The `reverse` family varies the active length from zero to four, the array
+contents, optional prefix and suffix, one or two calls, and the index read
+by the caller. It includes an empty range at one past the end. Each input
+has a nonempty array and a readable return cell. The independent oracle
+reverses a Python list slice at each call. Shrinking retains the layout,
+number of calls and empty, singleton or multi-element class. These bounds
+apply to test generation. The open caller theorem quantifies over arbitrary
+prefixes, middles, suffixes and readable indices under the stated integer
+and allocation bounds.
+
+The driver keeps the function from `examples/library/reverse.cpp` unchanged.
+It translates the generated file and checks the source positions and
+syntax in Lean. `ReverseOpen.lean` establishes the caller from the public
+contract before the link module imports the body proof. The dependency
+audit requires the framed call, cleanup, open caller and real implementation.
+The witness runs independently. Negative controls refute a changed result
+and callee identity, then check stale source and edited import rejection.
+The search budget for these cases is ten million nodes to cover two calls
+of length four. Inconclusive search still fails the campaign.
+
+The historical `--before` comparison covers the original five families,
+since that checkout predates the reverse rules.
 To compare the pre-repair interface with the current version, build a
 separate baseline from the identified revision. The following reuses
 the pinned Lake package checkouts.
