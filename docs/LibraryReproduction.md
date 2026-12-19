@@ -146,9 +146,14 @@ the clean run and the working tree was
   header clients returning 42 and 72, including the stale-score control.
 * The ordinary suite passed. It checked 3,985 declarations and 23 proof
   scripts, the exact signatures, dependency boundaries and the existing
-  CLI regressions. Rust formatting, Clippy with warnings denied and
-  generator, diversity, shrink and replay checks for all 16 proof
-  families passed.
+  CLI regressions. A new `tests/Audit.olean` passed the same axiom check.
+  `leanchecker --fresh -v tests.Audit` then replayed it and its imports
+  from an empty kernel environment and exited with status 0. The allowed
+  axioms remain `propext`, `Classical.choice` and `Quot.sound`.
+* Rust formatting, Clippy with warnings denied and generator, diversity,
+  shrink and replay checks for all 16 proof families passed. The complete
+  serial comparison at seed 20261218 passed. The [measured rule table](../COVERAGE.md#measured-step-rules),
+  outcome counts and proof inventory matched `coverage.py --check`.
 * Seed 20261220 gave 48 draws across twelve sequential properties,
   with four distinct draws per property and zero discards. The 84 fixed
   cases brought this to 132 defined cases and 528 native observations.
