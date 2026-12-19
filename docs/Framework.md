@@ -1,5 +1,7 @@
 # Proving properties of imported source
 
+See the [capability index](Capabilities.md) for a map of the public rules, examples, assumptions and checks.
+
 Build with `lake build`. Import a header using the native command.
 The first invocation writes the generated module. The second checks it
 without changing the file.

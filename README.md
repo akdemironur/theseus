@@ -32,6 +32,8 @@ proof side. The ordinary `Theseus` import and CLI remain independent of Iris.
 See [source-directed proofs](docs/Framework.md) for checked declaration selection,
 step-by-step verification and the current support limits.
 
+Use the [capability index](docs/Capabilities.md) to verify an external application, extend a contract or trace a source feature through its proof rules, linked callers and replay tests.
+
 ## Verify a library and its callers
 
 The [library index](docs/LibraryVerification.md) links the C++ inputs,

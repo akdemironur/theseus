@@ -110,3 +110,5 @@ combine existence with universal safety. A separate
 original Cell theorem types, including the open protected method and
 blocked-worker witness. The [opt-in campaign](../fuzz/ScopedClients.md)
 checks additional generated layouts and actual native release histories.
+
+The protected integer needs a worker reference frame and a main allocation ticket. Its worker-local Iris assertion is empty. For a worker retaining an independent output cell across calls, see the [FIFO resources](../Theseus/Library/Concurrent/FifoMethod.lean) and [concurrent link](../Theseus/Applications/QueueParallel.lean). That link supplies the new segment-carrying queue implementation to the existing worker contract. It reuses [FIFO refinement](../Theseus/Library/Concurrent/FifoRefinement.lean) on every finite prefix and proves cleanup on termination. The [exact outcome theorem](../Theseus/Applications/QueueResults.lean) preserves both normal results, 0 and 1. FIFO-specific capacity and linearization laws apply to this client. The scalar clients above prove their own exact release projection.
