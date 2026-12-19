@@ -296,6 +296,15 @@ The controls reject postfix increment and a comparison with an
 incrementing receiver. The upstream probes now require resolution
 of the nested `ring_type` alias at line 1101.
 
+For [move assignment](../tests/header/assignment.hpp), the linked
+reader also accepts `destination = static_cast<T&&>(source)` between
+fixed objects of the same type. C++ sequences the right operand
+before the left. Both operands here only designate existing objects,
+so passing the receiver first in the model has no observable effect.
+The [caller](../tests/header/assignment.cpp) checks the moved-from
+state and self-assignment. Its complete result is 42. A function
+call in either operand of the assignment is rejected.
+
 ### Concrete aliases
 
 The [alias reader](../Theseus/Frontend/Aliases.lean) keeps class

@@ -334,7 +334,7 @@ def defaultName (name : String) := "default." ++ name
 def linkedOperator (name : String) (arity : Nat) : Bool :=
   name == "operator()" ||
   (arity == 0 && ["operator*", "operator++", "operator--"].contains name) ||
-  (arity == 1 && ["operator==", "operator!="].contains name)
+  (arity == 1 && ["operator==", "operator!=", "operator="].contains name)
 
 def stdArraySize (idx : Index) (t : String) : Option Nat := do
   let t := unqualify t

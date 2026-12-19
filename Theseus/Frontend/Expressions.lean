@@ -571,6 +571,16 @@ private def readExpr (s : Source) (idx : Index) :
       let some fn := idx.methods.lookup (str target "id")
         | s.reject j "unresolved member operator"
       let base ← sub a
+      -- In assignment notation the right operand precedes the left.
+      -- Both must designate fixed objects without side effects, so the
+      -- method-call evaluation of this before the argument is immaterial.
+      if name == "operator=" then
+        let [rhs] := args | s.reject j "expected an assignment source"
+        let [src] := children rhs | s.reject rhs "expected a direct xvalue assignment source"
+        unless fixedReceiver depth a && kind rhs == "CXXStaticCastExpr" &&
+            str rhs "castKind" == "NoOp" && str rhs "valueCategory" == "xvalue" &&
+            fixedReceiver depth src && (← info s idx rhs).ty == base.info.ty do
+          s.reject j "move assignment requires fixed objects and a direct xvalue cast"
       let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
       return .call i fn (ptr :: (← args.mapM sub))
     | "InitListExpr", xs | "CXXParenListInitExpr", xs =>

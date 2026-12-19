@@ -350,4 +350,17 @@ model assertion reachable
 C++ coverage unassessed""")
     header.write_text(assertion + 'inline void bad() { __assert_fail("x", "file", 1, "fn"); }\n')
     check(library, "expected a direct call")
+    assignment = Path("tests/header/assignment.hpp").read_text()
+    header.write_text(assignment)
+    calls = Path("tests/header/assignment.cpp").read_text().replace('"assignment.hpp"',
+                                                                    '<math/policy.hpp>')
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        assert "_ZN5ValueaSEOS_" in cmd[2].read_text()
+    run("--all", *link, stdout="complete\nok 42")
+    for change in [calls.replace("b =", "pick(b) ="), calls.replace(">(a)", ">(pick(a))")]:
+        source.write_text(change)
+        check(client, "move assignment requires fixed objects")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")
