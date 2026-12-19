@@ -28,6 +28,7 @@ sections = {
     "Applications.Rebuild.temp_size": "Copy growth, exceptional rollback and commit",
     "Framework.Guarded.step": "Bounded FIFO methods on a borrowed buffer",
     "Framework.PrivatePointer.slot": "Owned and borrowed pointer members",
+    "Applications.Seek.generic": "First match with pointers and record iterators",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

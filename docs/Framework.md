@@ -603,3 +603,32 @@ publication, layout and asset laws belong to the original application.
 the rules on a non-owning cursor and an array owner. Its deliberately
 incorrect return exposes the pointer equality at the original C++ site.
 Run `python3 tests/framework_import.py` to regenerate these fixtures.
+
+## Searching with two iterator representations
+
+`Theseus.Framework.CostedWhile` gives `While.account` for a guard that
+can change the store, stop early, or both. Supply the invariant, a
+natural rank, the remaining cost and the result preserved by each
+advance. The `checked` relation records what is known after the test.
+A false guard can finish at positive rank. A true guard requires an
+actual body execution with a smaller rank, the same result, and an
+exact equality between the slots spent and the reduction in remaining
+cost. The final test also counts. `Guard.andSkip` discharges the short
+circuit without a spurious read through a past-the-end iterator.
+
+[Seek](../Theseus/Applications/Seek/Body.lean) verifies the original
+open first-match contract with both pointer and record-iterator
+operations. It uses the original `Matches` predicate and representation
+and operator laws. In particular the cursor implementation pays for
+calls, temporary object storage and destruction. The generic proof
+is independent of any concrete header. The linked
+[selection](../Theseus/Applications/Seek/Selected.lean) projects
+formal and local names from the imported definitions and checks the
+dictionary for the chosen specialization. It still requires the
+original syntax schema, including expression sites. Reformatting that
+changes a required site can invalidate the dictionary proof.
+
+Count all `Seek` modules as assisted work. The interface comparison
+includes the previous generic and selected theorem types and a mixed
+specialization control. Run `lake env lean tests/framework/SearchBody.lean`
+after building both implementations.

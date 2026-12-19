@@ -1,3 +1,4 @@
+import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
 import Theseus.Applications.QueueResults
 import Theseus.Applications.Growth.Body
@@ -1150,6 +1151,59 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  let priorSearch := [`Theseus.Library.Search.Traversal,`Theseus.Library.Search.Expressions,
+    `Theseus.Library.Search.Compare,`Theseus.Library.Search.Call,`Theseus.Library.Search.Engine,
+    `Theseus.Library.Search.RawFrame,`Theseus.Library.Search.ObjectFrame,`Theseus.Library.Search.Raw,
+    `Theseus.Library.Search.Objects,`Theseus.Library.Search.Implementation,`Theseus.Library.Search.Translation,
+    `Theseus.Library.Search.Client,`Theseus.Library.Search.ClientStart,`Theseus.Library.Search.ClientCleanup,
+    `Theseus.Library.Search.ClientRules,`Theseus.Library.Search.Link,`Theseus.Library.Search.Results,
+    `Theseus.Library.Search.Witness]
+  let seekModules := header.moduleNames.toList.filter ((`Theseus.Applications.Seek).isPrefixOf ·)
+  importBarrier seekModules (priorSearch ++ [`Theseus.Library.Search.ClientSyntax,
+    `Theseus.Library.Search.Cursor,`Theseus.Library.Search.Pointer,`Theseus.Library.Search.Links])
+  importBarrier [`Theseus.Applications.Seek.Body] [`Theseus.Library.Search.Library,
+    `Theseus.Applications.Seek.Selected]
+  let mut seekRoots := []
+  let mut seekDefs : Std.HashMap Name ConstantInfo := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if seekModules.contains mod then
+      for c in data.constants do
+        seekRoots := c.name :: seekRoots
+        seekDefs := seekDefs.insert c.name c
+  -- The same reduction lemmas are generated in each isolated proof.
+  -- Require an identical declaration in the new, independently imported modules.
+  let generatedSeek := [
+    `Theseus.Library.LocalAggregate.Site.named.eq_1,`Theseus.Library.LocalAggregate.Site.scheduled.eq_1,
+    `Theseus.Library.Search.Frame.ptrValue.eq_1,`Theseus.Library.Search.Frame.site.eq_1,
+    `Theseus.Library.Search.Frame.stage.eq_1,`Theseus.Library.Search.Frame.started.eq_1,
+    `Theseus.Library.Search.Mode.extra.eq_1,`Theseus.Library.Search.Mode.extra.eq_2,
+    `Theseus.Library.Search.Mode.extra.match_1.congr_eq_1,`Theseus.Library.Search.Mode.extra.match_1.congr_eq_2,
+    `Theseus.Library.Search.Mode.room.eq_1,`Theseus.Library.Search.Mode.width.eq_1,
+    `Theseus.Library.Search.Mode.width.eq_2,`Theseus.Library.Search.Mode.width.match_1.congr_eq_1,
+    `Theseus.Library.Search.Mode.width.match_1.congr_eq_2,`Theseus.Library.Search.Source.algorithm.eq_1,
+    `Theseus.Library.Search.Source.info.eq_1,`Theseus.Library.Search.Template.ptr.eq_1,
+    `Theseus.Library.Search.Window.pos.eq_1]
+  let mut excludeSeek := isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if priorSearch.contains mod then
+      for c in data.constants do
+        if generatedSeek.contains c.name then
+          if let some fresh := seekDefs[c.name]? then
+            if c.type == fresh.type && c.value? (allowOpaque := true) == fresh.value? (allowOpaque := true) then
+              continue
+        excludeSeek := excludeSeek.insert c.name
+  audit "First match including private helpers" seekRoots localRules [] excludeSeek
+  audit "Open first match" [``Applications.Seek.generic]
+    (``Library.Search.library :: localRules)
+    [``Library.Search.Matches,``Library.Search.Layout,``Library.Search.Spec,``Indexed.Invocation.observed,
+     ``Applications.Seek.Raw.dictionary,``Applications.Seek.Objects.dictionary,
+     ``Applications.Seek.Operations.traverse,``Framework.While.account,
+     ``Framework.Guard.andSkip,``Framework.Guard.andThen,``Framework.Guard.unequal,``Framework.Guard.inBlock,
+     ``Library.Search.dereference,``Library.Search.increment,``Library.Search.equal,``Library.Search.unequal,
+     ``Step] excludeSeek
+  audit "Selected first match" [``Applications.Seek.implementation] localRules
+    [``Header.Linked,``Library.Search.library,``Applications.Seek.generic,``Applications.Seek.symbols,
+     ``Framework.definition,``Framework.Part.formal,``Framework.Part.binding] excludeSeek
   let ownerModules := [`Theseus.Applications.OwnerModel,`Theseus.Applications.OwnerEffects,
     `Theseus.Applications.OwnerInvariants,`Theseus.Applications.OwnerBasic,
     `Theseus.Applications.OwnerEnd,`Theseus.Applications.OwnerNested,

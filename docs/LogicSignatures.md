@@ -2301,6 +2301,456 @@ Theseus.Applications.Owner.exactType {p : Program} (link : Header.Linked Library
   Library.Unique.Spec p Library.Unique.concrete
 ```
 
+## First match with pointers and record iterators
+
+```lean
+Theseus.Applications.Seek.generic {d : Library.Search.Template} {δ : Library.Search.Symbols} {p : Program}
+  (checked : Library.Search.Matches p d δ) (layout : Library.Search.Layout d) : Library.Search.Spec p d
+
+Theseus.Applications.Seek.suffix {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {γ : Iris.GName} {xs : List Int} (inputs : Library.Search.Inputs w m) (length : w.first + xs.length = w.last) :
+  Logic.Indexed.heap γ m ∗ Library.Search.values γ w w.first xs ⊢ ⌜Library.Search.Suffix w m w.first xs⌝
+
+Theseus.Applications.Seek.Objects.name {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (fresh : n.Fresh) :
+  (Applications.Seek.Objects.localAt w n m i count).lookup n.it =
+    Except.ok (Value.loc (Applications.Seek.Objects.left w n m).cursor.loc)
+
+Theseus.Applications.Seek.Objects.stop {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} :
+  (Applications.Seek.Objects.localAt w n m i count).lookup n.stop =
+    Except.ok (Value.loc (Applications.Seek.Objects.right w n m i).cursor.loc)
+
+Theseus.Applications.Seek.Objects.read {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh) :
+  have mid := Applications.Seek.Objects.localAt w n m i count;
+  Logic.Eval p (Applications.Seek.resultPtr d n Library.Search.Mode.object) mid (Value.ptr (w.owner.addr i)) mid
+
+Theseus.Applications.Seek.Objects.updated {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  Logic.Indexed.put (Applications.Seek.Objects.localAt w n m i count)
+      (Applications.Seek.Objects.left w n m).cursor.field
+      ((Applications.Seek.Objects.left w n m).ptrValue d (w.owner.addr i)) (Value.ptr (w.owner.addr (i + 1))) =
+    Applications.Seek.Objects.localAt w n m (i + 1) count
+
+Theseus.Applications.Seek.Objects.span {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) (le : i ≤ w.last) :
+  Logic.Iter.Span (Applications.Seek.Objects.localAt w n m i count) (w.pos i) (w.pos w.last)
+
+Theseus.Applications.Seek.Objects.receiver {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (base pos : String) :
+  have mid := Applications.Seek.Objects.localAt w n m i count;
+  Logic.Eval p (Library.Search.Source.address d base (Library.Search.Source.asConst d pos n.it)) mid
+    (Value.ptr (Applications.Seek.Objects.left w n m).cursor.loc) mid
+
+Theseus.Applications.Seek.Objects.compare {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} {δ : Library.Search.Symbols}
+  (checked : Library.Search.Matches p d δ) (inputs : Library.Search.Inputs w m) (fresh : n.Fresh) (le : i ≤ w.last)
+  (room : (Applications.Seek.Objects.localAt w n m i count).blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.Indexed.OrdinaryEval p (Library.Search.Source.more d n Library.Search.Mode.object)
+    (Applications.Seek.Objects.localAt w n m i count) (boolean (i != w.last))
+    (Library.Method.padded (Applications.Seek.Objects.localAt w n m i count) 2)
+
+Theseus.Applications.Seek.Objects.current {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} {δ : Library.Search.Symbols}
+  (checked : Library.Search.Matches p d δ) (inputs : Library.Search.Inputs w m) (fresh : n.Fresh) (lt : i < w.last)
+  (room : (Applications.Seek.Objects.localAt w n m i count).blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.OrdinaryEval p (Library.Search.Source.current d n Library.Search.Mode.object)
+    (Applications.Seek.Objects.localAt w n m i count) (Value.loc (w.owner.addr i))
+    (Library.Method.padded (Applications.Seek.Objects.localAt w n m i count) 1)
+
+Theseus.Applications.Seek.Objects.move {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} {δ : Library.Search.Symbols}
+  (checked : Library.Search.Matches p d δ) (inputs : Library.Search.Inputs w m) (fresh : n.Fresh) (lt : i < w.last)
+  (room : (Applications.Seek.Objects.localAt w n m i count).blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.OrdinaryEval p (Library.Search.Source.step d n Library.Search.Mode.object)
+    (Applications.Seek.Objects.localAt w n m i count).enter
+    (Value.loc (Applications.Seek.Objects.left w n m).cursor.loc)
+    (Applications.Seek.Objects.localAt w n m (i + 1) (count + 1)).enter
+
+Theseus.Applications.Seek.Objects.dictionary {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {δ : Library.Search.Symbols} (checked : Library.Search.Matches p d δ)
+  (layout : Library.Search.Layout d) (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (space : m.blocks.size + 4 ≤ 2 ^ 31) :
+  Applications.Seek.Operations p w n Library.Search.Mode.object m (Applications.Seek.Objects.active w n m)
+
+Theseus.Applications.Seek.Objects.dispatch {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {p : Program} {k : Code} {vs : Stack} {info : Info} {δ : Library.Search.Symbols} {order : List Nat} {stack : Stack}
+  {xs : List Int} (checked : Library.Search.Matches p d δ) (layout : Library.Search.Layout d)
+  (data : Library.Search.Suffix w m w.first xs) (hd : gather order stack = ([Value.loc w.base, Value.loc w.range], vs))
+  (phase : Logic.Object.Ordinary k) (space : m.blocks.size + Library.Search.Mode.object.room xs.length ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke info (d.fn Library.Search.Mode.object) order :: k) stack m)
+    (State.live k (Value.num ↑(w.first + Library.Search.seek w.key xs) :: vs)
+      (Library.Method.padded m (Library.Search.Mode.object.slots w.key xs)))
+
+Theseus.Applications.Seek.Objects.size {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i : Nat} :
+  (Applications.Seek.Objects.active w n m i).blocks.size = m.blocks.size + 4
+
+Theseus.Applications.Seek.Objects.prior {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i j : Nat} (lt : j < m.blocks.size) :
+  (Applications.Seek.Objects.active w n m i).blocks[j]? = m.blocks[j]?
+
+Theseus.Applications.Seek.Objects.runtime {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i : Nat} (rt : m.constantFloor = none) :
+  (Applications.Seek.Objects.active w n m i).constantFloor = none
+
+Theseus.Applications.Seek.Objects.bound {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i : Nat} (fresh : n.Fresh) :
+  Applications.Seek.Bound w n (Applications.Seek.Objects.active w n m i)
+
+Theseus.Applications.Seek.Objects.first {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {p : Program} {δ : Library.Search.Symbols}
+  (checked : Library.Search.Matches p d δ) (layout : Library.Search.Layout d) (fresh : n.Fresh)
+  (inputs : Library.Search.Inputs w m) (space : m.blocks.size + 4 ≤ 2 ^ 31) :
+  Logic.Exec p (Library.Search.Source.init d n Library.Search.Mode.object) (Applications.Seek.params w n m).enter
+    ((Applications.Seek.Objects.left w n m).after d (w.owner.addr w.first))
+
+Theseus.Applications.Seek.Objects.second {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {p : Program} {δ : Library.Search.Symbols}
+  (checked : Library.Search.Matches p d δ) (layout : Library.Search.Layout d) (fresh : n.Fresh)
+  (inputs : Library.Search.Inputs w m) (space : m.blocks.size + 4 ≤ 2 ^ 31) :
+  Logic.Exec p (Library.Search.Source.finish d n Library.Search.Mode.object)
+    ((Applications.Seek.Objects.left w n m).after d (w.owner.addr w.first))
+    (Applications.Seek.Objects.active w n m w.first)
+
+Theseus.Applications.Seek.Objects.start {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {p : Program} {δ : Library.Search.Symbols} {k : Code} {vs : Stack}
+  (checked : Library.Search.Matches p d δ) (layout : Library.Search.Layout d) (fresh : n.Fresh)
+  (inputs : Library.Search.Inputs w m) (space : m.blocks.size + 4 ≤ 2 ^ 31) :
+  Logic.To p
+    (State.live (Applications.Seek.entry d n Library.Search.Mode.object k) vs (Applications.Seek.params w n m).enter)
+    (State.live
+      (Applications.Seek.testCode d n Library.Search.Mode.object ++
+        Applications.Seek.tail d n Library.Search.Mode.object k)
+      vs (Applications.Seek.Objects.active w n m w.first))
+
+Theseus.Applications.Seek.Objects.lhs {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  have f := Applications.Seek.Objects.left w n m;
+  Library.Search.CursorAt (Applications.Seek.Objects.localAt w n m i count) d f.cursor (w.pos i)
+    ((f.shape d).header Phase.live) (f.ptrValue d (w.owner.addr i))
+
+Theseus.Applications.Seek.Objects.rhs {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  have f := Applications.Seek.Objects.right w n m i;
+  Library.Search.CursorAt (Applications.Seek.Objects.localAt w n m i count) d f.cursor (w.pos w.last)
+    ((f.shape d).header Phase.live) (f.ptrValue d (w.owner.addr w.last))
+
+Theseus.Applications.Seek.Objects.scopes {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} :
+  (Applications.Seek.Objects.localAt w n m i count).scopes =
+    Applications.Seek.Objects.scope n m.blocks.size :: (Applications.Seek.params w n m).scopes
+
+Theseus.Applications.Seek.Objects.actions {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  (Applications.Seek.Objects.localAt w n m i count).actions =
+    [("", Value.loc (Applications.Seek.Objects.right w n m i).cursor.loc),
+      ("", Value.loc (Applications.Seek.Objects.left w n m).cursor.loc)]
+
+Theseus.Applications.Seek.Objects.pop {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} :
+  { blocks := Logic.Object.holes m.blocks (count + 2 + 2),
+        scopes := (Applications.Seek.Objects.localAt w n m i count).scopes }.leave =
+    Library.Method.padded (Applications.Seek.params w n m) (4 + count)
+
+Theseus.Applications.Seek.Objects.leave {d : Library.Search.Template} {w : Library.Search.Window d}
+  {n : Library.Search.Names} {m : Memory} {i count : Nat} {p : Program} {k : Code} {vs : Stack}
+  (inputs : Library.Search.Inputs w m) :
+  Logic.To p (State.live (Instr.leave :: k) vs (Applications.Seek.Objects.localAt w n m i count))
+    (State.live k vs (Library.Method.padded (Applications.Seek.params w n m) (4 + count)))
+
+Theseus.Applications.Seek.Bound.pad {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {extra : Nat} (h : Applications.Seek.Bound w n m) :
+  Applications.Seek.Bound w n (Library.Method.padded m extra)
+
+Theseus.Applications.Seek.Bound.decay {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} (h : Applications.Seek.Bound w n m) (inputs : Library.Search.Inputs w m)
+  (pos : String) : Logic.Eval p (Library.Search.Source.decay d n pos) m (Value.ptr w.base) m
+
+Theseus.Applications.Seek.Bound.read {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {t : Ty} {id : String} {b : Block} {x : Int}
+  (h : Applications.Seek.Bound w n m) (obj : Library.Method.Direct m w.range b d.rangeName)
+  (member : Library.Search.MemberAt m b id t x) (pos : String) :
+  Logic.Eval p (Library.Search.Source.readField d n pos t id) m (Value.num x) m
+
+Theseus.Applications.Seek.Bound.key {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} (h : Applications.Seek.Bound w n m) (inputs : Library.Search.Inputs w m)
+  (pos : String) : Logic.Eval p (Library.Search.Source.readField d n pos d.elem d.keyField) m (Value.num w.key) m
+
+Theseus.Applications.Seek.Bound.offset {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {id : String} {b : Block} {i : Nat} (h : Applications.Seek.Bound w n m)
+  (inputs : Library.Search.Inputs w m) (obj : Library.Method.Direct m w.range b d.rangeName)
+  (field : Library.Search.MemberAt m b id Ty.uint ↑i) (le : i ≤ w.owner.size) (pos fromPos : String) :
+  Logic.Eval p (Library.Search.Source.endpoint d n pos fromPos id) m (Value.ptr (w.owner.addr i)) m
+
+Theseus.Applications.Seek.Bound.first {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} (h : Applications.Seek.Bound w n m) (inputs : Library.Search.Inputs w m)
+  (pos fromPos : String) :
+  Logic.Eval p (Library.Search.Source.endpoint d n pos fromPos d.firstField) m (Value.ptr (w.owner.addr w.first)) m
+
+Theseus.Applications.Seek.Bound.last {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} (h : Applications.Seek.Bound w n m) (inputs : Library.Search.Inputs w m)
+  (pos fromPos : String) :
+  Logic.Eval p (Library.Search.Source.endpoint d n pos fromPos d.lastField) m (Value.ptr (w.owner.addr w.last)) m
+
+Theseus.Applications.Seek.convert_uint {i : Nat} (lt : i < 2 ^ 32) : convert Ty.uint ↑i = Value.num ↑i
+
+Theseus.Applications.Seek.Bound.result {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {i : Nat} {mode : Library.Search.Mode} (h : Applications.Seek.Bound w n m)
+  (inputs : Library.Search.Inputs w m) (le : i ≤ w.owner.size)
+  (read : Logic.Eval p (Applications.Seek.resultPtr d n mode) m (Value.ptr (w.owner.addr i)) m) :
+  Logic.Eval p (Library.Search.Source.resultExpr d n mode) m (Value.num ↑i) m
+
+Theseus.Applications.Seek.padInputs {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {extra : Nat} (h : Library.Search.Inputs w m) : Library.Search.Inputs w (Library.Method.padded m extra)
+
+Theseus.Applications.Seek.padSuffix {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory} {i : Nat}
+  {xs : List Int} {extra : Nat} (h : Library.Search.Suffix w m i xs) :
+  Library.Search.Suffix w (Library.Method.padded m extra) i xs
+
+Theseus.Applications.Seek.mismatch {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {i : Nat} {x : Int} {xs : List Int} {mode : Library.Search.Mode}
+  (h : Library.Search.Suffix w m i (x :: xs)) (bound : Applications.Seek.Bound w n m)
+  (current :
+    Logic.Indexed.OrdinaryEval p (Library.Search.Source.current d n mode) m (Value.loc (w.owner.addr i))
+      (Library.Method.padded m (mode.extra 1))) :
+  Logic.Indexed.OrdinaryEval p (Library.Search.Source.mismatch d n mode) m (boolean (x != w.key))
+    (Library.Method.padded m (mode.extra 1))
+
+Theseus.Applications.Seek.implementation {p : Program} (link : Header.Linked Library.Search.library p)
+  (c : Library.Search.Selection) : Library.Search.Spec p c.template
+
+Theseus.Applications.Seek.Raw.current {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  Logic.Indexed.Slot (Applications.Seek.Raw.localAt w n m i count) (Applications.Seek.Raw.it m)
+    (Library.PointerLocal.filled n.it d.elem (w.owner.addr i)) 0 d.ptr Phase.live (Value.ptr (w.owner.addr i))
+
+Theseus.Applications.Seek.Raw.last {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  Logic.Indexed.Slot (Applications.Seek.Raw.localAt w n m i count) (Applications.Seek.Raw.stop m)
+    (Library.PointerLocal.filled n.stop d.elem (w.owner.addr w.last)) 0 d.ptr Phase.live
+    (Value.ptr (w.owner.addr w.last))
+
+Theseus.Applications.Seek.Raw.name {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (fresh : n.Fresh) :
+  (Applications.Seek.Raw.localAt w n m i count).lookup n.it = Except.ok (Value.loc (Applications.Seek.Raw.it m))
+
+Theseus.Applications.Seek.Raw.read {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (site : String) :
+  have mid := Applications.Seek.Raw.localAt w n m i count;
+  Logic.Eval p (Library.Search.Source.raw d site n.it) mid (Value.ptr (w.owner.addr i)) mid
+
+Theseus.Applications.Seek.Raw.read_stop {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (site : String) :
+  have mid := Applications.Seek.Raw.localAt w n m i count;
+  Logic.Eval p (Library.Search.Source.raw d site n.stop) mid (Value.ptr (w.owner.addr w.last)) mid
+
+Theseus.Applications.Seek.Raw.updated {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  Logic.Indexed.put (Applications.Seek.Raw.localAt w n m i count) (Applications.Seek.Raw.it m)
+      (Library.PointerLocal.filled n.it d.elem (w.owner.addr i)) (Value.ptr (w.owner.addr (i + 1))) =
+    Applications.Seek.Raw.localAt w n m (i + 1) count
+
+Theseus.Applications.Seek.Raw.active_inputs {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i count : Nat} (inputs : Library.Search.Inputs w m) :
+  Library.Search.Inputs w (Applications.Seek.Raw.localAt w n m i count)
+
+Theseus.Applications.Seek.Raw.increment {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (lt : i < w.last) :
+  Logic.Indexed.OrdinaryEval p (Library.Search.Source.step d n Library.Search.Mode.raw)
+    (Applications.Seek.Raw.localAt w n m i count).enter (Value.loc (Applications.Seek.Raw.it m))
+    (Applications.Seek.Raw.localAt w n m (i + 1) count).enter
+
+Theseus.Applications.Seek.Raw.dictionary {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Applications.Seek.Operations p w n Library.Search.Mode.raw m (Applications.Seek.Raw.active w n m)
+
+Theseus.Applications.Seek.Raw.dispatch {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {p : Program} {k : Code} {vs : Stack} {info : Info} {δ : Library.Search.Symbols} {order : List Nat} {stack : Stack}
+  {xs : List Int} (checked : Library.Search.Matches p d δ) (data : Library.Search.Suffix w m w.first xs)
+  (hd : gather order stack = ([Value.loc w.base, Value.loc w.range], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke info (d.fn Library.Search.Mode.raw) order :: k) stack m)
+    (State.live k (Value.num ↑(w.first + Library.Search.seek w.key xs) :: vs) (Library.Method.padded m 2))
+
+Theseus.Applications.Seek.facts {n : Library.Search.Names} (h : n.Fresh) :
+  n.values ≠ n.range ∧ n.values ≠ n.it ∧ n.values ≠ n.stop ∧ n.range ≠ n.it ∧ n.range ≠ n.stop ∧ n.it ≠ n.stop
+
+Theseus.Applications.Seek.pair {d : Library.Search.Template} {w : Library.Search.Window d} {n : Library.Search.Names}
+  {m : Memory} {bs : Array (Option Block)} {sc : Scope} {a b : Addr} (h : n.Fresh)
+  (names : sc.names = [(n.stop, b), (n.it, a)]) : Applications.Seek.Bound w n (Applications.Seek.localFrame w n m bs sc)
+
+Theseus.Applications.Seek.single {d : Library.Search.Template} {w : Library.Search.Window d} {n : Library.Search.Names}
+  {m : Memory} {bs : Array (Option Block)} {sc : Scope} {a : Addr} (h : n.Fresh) (names : sc.names = [(n.it, a)]) :
+  Applications.Seek.Bound w n (Applications.Seek.localFrame w n m bs sc)
+
+Theseus.Applications.Seek.Raw.size {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i : Nat} : (Applications.Seek.Raw.active w n m i).blocks.size = m.blocks.size + 2
+
+Theseus.Applications.Seek.Raw.prior {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i j : Nat} {b : Block} (lt : j < m.blocks.size) :
+  (Applications.Seek.Raw.stage w n m i b).blocks[j]? = m.blocks[j]?
+
+Theseus.Applications.Seek.Raw.runtime {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i : Nat} {b : Block} (rt : m.constantFloor = none) :
+  (Applications.Seek.Raw.stage w n m i b).constantFloor = none
+
+Theseus.Applications.Seek.Raw.bound {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {i : Nat} {b : Block} (fresh : n.Fresh) :
+  Applications.Seek.Bound w n (Applications.Seek.Raw.stage w n m i b)
+
+Theseus.Applications.Seek.Raw.first {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} (fresh : n.Fresh) (inputs : Library.Search.Inputs w m)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.Exec p (Library.Search.Source.init d n Library.Search.Mode.raw) (Applications.Seek.params w n m).enter
+    (Applications.Seek.Raw.once w n m (Library.PointerLocal.filled n.it d.elem (w.owner.addr w.first)))
+
+Theseus.Applications.Seek.Raw.second {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} (fresh : n.Fresh) (inputs : Library.Search.Inputs w m)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.Exec p (Library.Search.Source.finish d n Library.Search.Mode.raw)
+    (Applications.Seek.Raw.once w n m (Library.PointerLocal.filled n.it d.elem (w.owner.addr w.first)))
+    (Applications.Seek.Raw.active w n m w.first)
+
+Theseus.Applications.Seek.Raw.start {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {k : Code} {vs : Stack} (fresh : n.Fresh)
+  (inputs : Library.Search.Inputs w m) (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p
+    (State.live (Applications.Seek.entry d n Library.Search.Mode.raw k) vs (Applications.Seek.params w n m).enter)
+    (State.live
+      (Applications.Seek.testCode d n Library.Search.Mode.raw ++ Applications.Seek.tail d n Library.Search.Mode.raw k)
+      vs (Applications.Seek.Raw.active w n m w.first))
+
+Theseus.Applications.Seek.Raw.leave {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} {k : Code} {vs : Stack} :
+  Logic.To p (State.live (Instr.leave :: k) vs (Library.Method.padded (Applications.Seek.Raw.active w n m i) count))
+    (State.live k vs (Library.Method.padded (Applications.Seek.params w n m) (2 + count)))
+
+Theseus.Applications.Seek.distinct (c : Library.Search.Selection) : (Applications.Seek.symbols c).Fresh
+
+Theseus.Applications.Seek.selected (c : Library.Search.Selection) :
+  Library.Search.Matches Library.Search.library c.template (Applications.Seek.symbols c)
+
+Theseus.Applications.Seek.instantiated {p : Program} (link : Header.Linked Library.Search.library p)
+  (c : Library.Search.Selection) : Library.Search.Matches p c.template (Applications.Seek.symbols c)
+
+Theseus.Applications.Seek.reject_mixed_names :
+  ¬Library.Search.Matches Library.Search.library Library.Search.Selection.int2.template
+      (Applications.Seek.symbols Library.Search.Selection.uint2)
+
+Theseus.Applications.Seek.bindings {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} (h : n.Fresh) (site : Scope) (bs : Array (Option Block))
+  (clear : List.lookup n.values site.names = none) (apart : List.lookup n.range site.names = none) :
+  Applications.Seek.Bound w n (Applications.Seek.localFrame w n m bs site)
+
+Theseus.Applications.Seek.launch {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program} {m : Memory}
+  {n : Library.Search.Names} {mode : Library.Search.Mode} {i : Info} {order : List Nat} {k : Code} {stack vs : Stack}
+  (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (code : List.find? (fun x => x.name == d.fn mode) p.funcs = some (Library.Search.Source.algorithm d n mode))
+  (hd : gather order stack = ([Value.loc w.base, Value.loc w.range], vs)) :
+  Logic.To p (State.live (Instr.invoke i (d.fn mode) order :: k) stack m)
+    (State.live (Applications.Seek.entry d n mode k) vs (Applications.Seek.params w n m).enter)
+
+Theseus.Applications.Seek.finish_call {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {k : Code} {vs : Stack} {count : Nat}
+  {v : Value} :
+  Logic.To p
+    (State.live (Instr.jump Jump.ret :: Instr.endCall (d.fn mode) Ty.uint :: k) (v :: vs)
+      (Library.Method.padded (Applications.Seek.params w n m) count))
+    (State.live k (v :: vs) (Library.Method.padded m count))
+
+Theseus.Applications.Seek.return_value {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {k : Code} {vs : Stack} {j : Nat} {xs : List Int}
+  (bound : Applications.Seek.Bound w n m) (suffix : Library.Search.Suffix w m j xs)
+  (read : Logic.Eval p (Applications.Seek.resultPtr d n mode) m (Value.ptr (w.owner.addr j)) m) :
+  Logic.To p (State.live (Applications.Seek.tail d n mode k) vs m)
+    (State.live (Instr.leave :: Instr.jump Jump.ret :: Instr.endCall (d.fn mode) Ty.uint :: k) (Value.num ↑j :: vs) m)
+
+Theseus.Applications.Seek.Operations.inputs {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory} {i count : Nat}
+  {xs : List Int} (ops : Applications.Seek.Operations p w n mode m F) (atStart : Library.Search.Suffix w m i xs) :
+  Library.Search.Suffix w (Library.Method.padded (F i) count) i xs
+
+Theseus.Applications.Seek.Operations.inspect {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory}
+  (ops : Applications.Seek.Operations p w n mode m F) (a : Applications.Seek.Operations.Position) (cur : Memory)
+  (ready : Applications.Seek.Operations.inv w m F mode a cur) :
+  ∃ b v,
+    Applications.Seek.Operations.Tested mode w.key a cur b v ∧
+      Logic.Indexed.OrdinaryEval p (Library.Search.Source.test d n mode) cur (boolean b) v
+
+Theseus.Applications.Seek.Operations.next {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory}
+  (ops : Applications.Seek.Operations p w n mode m F) (a : Applications.Seek.Operations.Position) (u v : Memory)
+  (ready : Applications.Seek.Operations.inv w m F mode a u)
+  (tested : Applications.Seek.Operations.Tested mode w.key a u true v) :
+  ∃ b out,
+    Framework.CheckedExec p (Library.Search.Source.loopBody d n mode) v out ∧
+      Applications.Seek.Operations.inv w m F mode b out ∧
+        b.snd.length < a.snd.length ∧
+          Applications.Seek.Operations.answer w.key b = Applications.Seek.Operations.answer w.key a ∧
+            out.blocks.size + mode.extra (Library.Search.tests w.key b.snd) =
+              u.blocks.size + mode.extra (Library.Search.tests w.key a.snd)
+
+Theseus.Applications.Seek.Operations.stop {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {mode : Library.Search.Mode} {F : Nat → Memory} (a : Applications.Seek.Operations.Position) (u v : Memory)
+  (ready : Applications.Seek.Operations.inv w m F mode a u)
+  (tested : Applications.Seek.Operations.Tested mode w.key a u false v) :
+  Applications.Seek.Operations.live w m F (Applications.Seek.Operations.answer w.key a) v ∧
+    v.blocks.size = u.blocks.size + mode.extra (Library.Search.tests w.key a.snd)
+
+Theseus.Applications.Seek.Operations.traverse {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory} {xs : List Int} {k : Code}
+  {vs : Stack} (ops : Applications.Seek.Operations p w n mode m F) (data : Library.Search.Suffix w m w.first xs)
+  (space : m.blocks.size + mode.room xs.length ≤ 2 ^ 31) (phase : Logic.Object.Ordinary k) :
+  Logic.To p (State.live (Applications.Seek.entry d n mode k) vs (Applications.Seek.params w n m).enter)
+    (State.live k (Value.num ↑(w.first + Library.Search.seek w.key xs) :: vs)
+      (Library.Method.padded m (mode.slots w.key xs)))
+
+Theseus.Framework.Guard.andSkip {p : Program} {e rhs : Expr} {i : Info} {m mid : Memory}
+  (left : Logic.Indexed.OrdinaryEval p e m (boolean false) mid) :
+  Logic.Indexed.OrdinaryEval p (Expr.binary i "&&" e rhs) m (boolean false) mid
+
+Theseus.Framework.Guard.andThen {p : Program} {e rhs : Expr} {i : Info} {m mid out : Memory} {hit : Bool}
+  (left : Logic.Indexed.OrdinaryEval p e m (boolean true) mid)
+  (right : Logic.Indexed.OrdinaryEval p rhs mid (boolean hit) out) :
+  Logic.Indexed.OrdinaryEval p (Expr.binary i "&&" e rhs) m (boolean hit) out
+
+Theseus.Framework.Guard.inBlock {p : Program} {e : Expr} {m out : Memory} {v : Value}
+  (run : Logic.Indexed.OrdinaryEval p e m.enter v out.enter) : Framework.CheckedExec p (Stmt.block [Stmt.eval e]) m out
+
+Theseus.Framework.Guard.unequal {p : Program} {m out : Memory} {l r : Expr} {info : Info} {x y : Int}
+  (first : Logic.Indexed.OrdinaryEval p l m (Value.num x) out) (key : Logic.Eval p r m (Value.num y) m)
+  (later : Logic.Eval p r out (Value.num y) out) (plan : callTree? l = none)
+  (flat : ∀ (term : Scalar.Term), ¬Scalar.Form p r term) :
+  Logic.Indexed.OrdinaryEval p (Expr.binary info "!=" l r) m (boolean (x != y)) out
+
+Theseus.Framework.While.account {α β : Type} {p : Program} {test : Expr} {body : Stmt} {k : Code} {vs : Stack}
+  {m : Memory} {x : α} (inv : α → Memory → Prop) (rank cost : α → Nat) (result : α → β)
+  (checked : α → Memory → Bool → Memory → Prop) (done : β → Memory → Prop) (phase : Logic.Object.Ordinary k)
+  (start : inv x m)
+  (guard : ∀ (a : α) (u : Memory), inv a u → ∃ b v, checked a u b v ∧ Logic.Indexed.OrdinaryEval p test u (boolean b) v)
+  (advance :
+    ∀ (a : α) (u v : Memory),
+      inv a u →
+        checked a u true v →
+          ∃ b w,
+            Framework.CheckedExec p body v w ∧
+              inv b w ∧ rank b < rank a ∧ result b = result a ∧ w.blocks.size + cost b = u.blocks.size + cost a)
+  (exit :
+    ∀ (a : α) (u v : Memory),
+      inv a u → checked a u false v → done (result a) v ∧ v.blocks.size = u.blocks.size + cost a) :
+  ∃ out,
+    done (result x) out ∧
+      out.blocks.size = m.blocks.size + cost x ∧
+        Logic.To p (State.live (loopTest test body Stmt.skip ++ k) vs m) (State.live k vs out)
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean
