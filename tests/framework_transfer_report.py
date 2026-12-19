@@ -73,6 +73,24 @@ class Scoring(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.verify(data)
 
+    def test_separate_trials(self):
+        for version, helpers in ((2, 539), (3, 540)):
+            self.assertEqual(T.trial(version), f"v{version}-initial")
+            self.assertEqual(T.VERSIONS[version], dict(T.H.ROLES, helper=helpers))
+        for key in (True, 1, 3.0, 4, None):
+            with self.assertRaisesRegex(ValueError, "unknown transfer protocol"):
+                T.trial(key)
+
+    def test_shared_providers(self):
+        files = dict(TicketObserve=1, LagFresh=2, LagIncoming=3)
+        self.assertEqual(T.shared_files(files, "dynamic", 3), dict(LagFresh=2, LagIncoming=3))
+        self.assertEqual(T.shared_files(files, "dynamic", 2), files)
+        for version in (2, 3):
+            self.assertEqual(T.shared_files(files, "lifetime", version), files)
+            self.assertEqual(T.shared_files(files, "array", version), {})
+            with self.assertRaisesRegex(ValueError, "unknown physical provider"):
+                T.shared_files(files, "paired", version)
+
     def test_hidden_work(self):
         for name in ("Provider", "Caller"):
             data = sample()

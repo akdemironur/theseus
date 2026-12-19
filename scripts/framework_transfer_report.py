@@ -13,6 +13,25 @@ PARTS = {"array": ("array",), "dynamic": ("dynamic",), "lifetime": ("lifetime",)
          "paired": ("array", "lifetime")}
 ORDERS = {"array": 10, "dynamic": 10, "lifetime": 10, "paired": 9}
 FIRST_ROLES = dict(H.ROLES, helper=539)
+THIRD_ROLES = dict(H.ROLES, helper=540)
+VERSIONS = {2: FIRST_ROLES, 3: THIRD_ROLES}
+
+
+def trial(version):
+    check(type(version) is int and version in VERSIONS, "unknown transfer protocol")
+    return f"v{version}-initial"
+
+
+def shared_files(files, part, version):
+    trial(version)
+    if part == "array":
+        return {}
+    check(part in {"dynamic", "lifetime"}, "unknown physical provider")
+    shared = dict(files)
+    if version == 3 and part == "dynamic":
+        # The two-field short-circuit test has its own charged proof.
+        del shared["TicketObserve"]
+    return shared
 
 
 def score(plan, report, cases, mode, expected_roles):
@@ -59,7 +78,7 @@ def score(plan, report, cases, mode, expected_roles):
     return by_case
 
 
-def providers(source, attempt, cases, folder):
+def providers(source, attempt, cases, folder, *, version=2):
     """Bill even blocked helpers. Check both the byte copy and each claim's entire import cone."""
     charged = R.assessment_reader()
     shared = source / H.ROUND / "assisted/shared"
@@ -88,8 +107,7 @@ def providers(source, attempt, cases, folder):
             root = part.title() + "Body"
             cone = charged.closure(units, root)
             expected = dict(files[part])
-            if part in ("dynamic", "lifetime"):
-                expected.update(files["shared"])
+            expected.update(shared_files(files["shared"], part, version))
             check(cone == expected.keys() | {"Library", part.title()+"Model"}, f"cross-provider use {key}/{root}")
             same({k: billed[k] for k in expected}, expected, f"proof bytes {key}/{root}")
             by_part[part].extend(expected.values())
@@ -130,11 +148,12 @@ def deprecations(folder, rows):
     same(dict(hits), {"ArrayObserve": 19, "DynamicBranch": 10}, "deprecation count")
 
 
-def summarize(source, work, cases, attempt, report, observations, mode, expected_roles):
+def summarize(source, work, cases, attempt, report, observations, mode, expected_roles, *, version=2):
+    same(report["round"], trial(version), "report trial")
     check(len(cases) == 39 and dict(Counter(c["family"] for c in cases.values())) == ORDERS, "case counts")
     directory = work / mode
     rows = score(attempt, report, cases, mode, expected_roles)
-    if mode in ("first", "recheck"):
+    if version == 2 and mode in ("first", "recheck"):
         deprecations(directory, rows)
     native = {r["case"]: r for r in observations["records"]}
     check(native.keys() == cases.keys() and len(observations["records"]) == 39, "missing observations")
@@ -157,14 +176,14 @@ def summarize(source, work, cases, attempt, report, observations, mode, expected
                             native=o["native"], observed=o["complete"], seconds=sum(r["wall_s"] for r in groups.values())))
     families = {f: family_cost([k for k, c in cases.items() if c["family"] == f], attempt, rows, stages)
                 for f in ORDERS}
-    root = source / ROUND
+    root = source / f"transfer/round{version}"
     emitters = [root / s for s in ("inputs.py", "attempt.py", "streams.py", "predictions.py", "generators.py")]
     emitters.extend(root / family / "oracle.py" for family in ORDERS)
-    emitters.append(source / "fuzz/examples/transfer2.rs")
+    emitters.append(source / f"fuzz/examples/transfer{version}.rs")
     if mode == "assisted":
         emitters.append(root / "assist.py")
     folder = work / "assisted-providers" if mode == "assisted" else root / "providers"
-    billing = providers(source, attempt, cases, folder)
+    billing = providers(source, attempt, cases, folder, version=version)
     return dict(round=report["round"], mode=mode, proof=digest(directory / "summary.json"),
                 inputs=digest(directory / "inputs.json"), machine=digest(directory / "machine.json"),
                 summary=family_cost(list(cases), attempt, rows, stages), seconds=report["wall_s"],
@@ -187,15 +206,15 @@ def comparable(data):
                 families={k: aggregate(g) for k, g in data["families"].items()})
 
 
-def selection(work, source, expected):
+def selection(work, source, expected, *, version=2):
     """Pin the materialized selection and proof plan before looking at any outcomes."""
-    doc = source / ROUND
+    doc = source / f"transfer/round{version}"
     frozen = work / "frozen"
     saved = E.attempt_keys(work / "attempt")
     evidence = H.readers()[0]
     identifier = evidence.identifier
     meta = read(frozen / "sources/cases.json")
-    check(meta["round"] == "v2-initial" and len(meta["cases"]) == 39, "wrong round")
+    check(meta["round"] == trial(version) and len(meta["cases"]) == 39, "wrong round")
     cases = {c["id"]: c for c in meta["cases"]}
     check(len(cases) == 39 and len({c["shape"] for c in cases.values()}) == 36, "case or shape drift")
     same(read(frozen / "engine.json"), expected, "selection engine")
@@ -219,15 +238,15 @@ def selection(work, source, expected):
     return cases, saved
 
 
-def validate_first(source, cli, work):
+def validate_first(source, cli, work, *, version=2):
     expected = H.engine(source, cli)
-    cases, plan = selection(work, source, expected)
+    cases, plan = selection(work, source, expected, version=version)
     first = work / "first"
     same(read(first / "inputs.json")["attempt"], plan, "first attempt")
     report = H.evaluate(first, source, cli, expected=expected)
-    same(report["round"], "v2-initial", "trial name")
+    same(report["round"], trial(version), "trial name")
     observations = H.observed(work, expected, trial=report["round"])
-    return summarize(source, work, cases, plan, report, observations, "first", FIRST_ROLES)
+    return summarize(source, work, cases, plan, report, observations, "first", VERSIONS[version], version=version)
 
 
 def main():
@@ -236,8 +255,9 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--compare", type=Path, help="published measurements for the same trial")
+    parser.add_argument("--version", type=int, choices=VERSIONS, default=2)
     args = parser.parse_args()
-    data = validate_first(H.PROJECT, E.CLI, args.work.resolve())
+    data = validate_first(H.PROJECT, E.CLI, args.work.resolve(), version=args.version)
     if not args.check:
         check(not args.output.exists(), "refusing to overwrite a report")
         E.write(args.output, data)
