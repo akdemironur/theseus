@@ -77,7 +77,7 @@ theorem foldAll (api : Iterators p V I L) (recover : Recover V A)
   simp only [it,cursor] at visit
   iapply launch.wp (visit ?_) $$ [$H $B $T $W $D $R]
   intro out h changed
-  have close := exit (γ := γ) (parent := (fresh n).site.loc) (j := xs.length)
+  have close := exit (vs := []) (γ := γ) (parent := (fresh n).site.loc) (j := xs.length)
     (k := k) (hist := h) (Φ := Φ)
     (R := iprop(V.own (fresh n).site n γ xs ∗ registers γ a b last answer ∗ R))
     api (V.range live).runtime made track changed (fun final bill => next final h bill)

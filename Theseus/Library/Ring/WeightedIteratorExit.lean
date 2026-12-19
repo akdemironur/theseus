@@ -55,12 +55,12 @@ theorem expire (made : installed m mid) (step : Changes mid out cost W)
   rw [same]
   rfl
 
-theorem exit (api : Iterators p V I L) (rt : m.constantFloor = none)
+theorem exit {vs : Stack} (api : Iterators p V I L) (rt : m.constantFloor = none)
     (made : installed m mid) (tracked : L.held (cursor m) mid) (step : Changes mid out cost W)
     (next : ∀ after, Changes m after (7+cost) (fun _ => True) →
-      iprop(heap γ after ∗ R ⊢ wp p (.live k [] after) hist Φ)) :
+      iprop(heap γ after ∗ R ⊢ wp p (.live k vs after) hist Φ)) :
     heap γ out ∗ (I.own (cursor m).site γ parent j ∗ (cursor m).storage γ) ∗ R ⊢
-      wp p (.live (.leave :: k) [] out) hist Φ := by
+      wp p (.live (.leave :: k) vs out) hist Φ := by
   let promoted : IteratorResult := ⟨m.blocks,m.scopes,.named "d21"⟩
   have listing : out.scopes = promoted.scheduled :: promoted.rest :=
     step.scopes.trans made.1
@@ -70,11 +70,11 @@ theorem exit (api : Iterators p V I L) (rt : m.constantFloor = none)
   have held := L.changed tracked step
   have active := L.active held
   apply To.wp (IteratorResult.leave listing active)
-  refine api.retire (cursor m) γ out parent j (.expire :: k) [] held runtime hist Φ R ?_
+  refine api.retire (cursor m) γ out parent j (.expire :: k) vs held runtime hist Φ R ?_
   intro e final ev
   iintro ⟨H,%facts,R⟩
   obtain ⟨rfl,rfl,gone⟩ := facts
-  have expired : To p (.live (.expire :: k) [] final) (.live k [] (restoreScope m final)) := by
+  have expired : To p (.live (.expire :: k) vs final) (.live k vs (restoreScope m final)) := by
     rw [← expire made step gone]
     exact Segment.one rfl rfl
   have transfer : heap γ final ⊢ heap γ (restoreScope m final) :=

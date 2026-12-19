@@ -214,6 +214,26 @@ capacity one, drainage and reuse, and both client windows.
 `Indices.full_step` links the imported rotation helper to the new
 metadata required by the model.
 
+[Client.Mixed.history](../Theseus/Library/Ring/MixedHistory.lean)
+composes the imported method contracts in the machine WP for any
+finite legal sequence of pushes, pops, end reads, count queries and
+complete visits. Its starting point is a live attached ring named
+`d17`, with a separate frame, arbitrary operand stack and ordinary
+continuation. A push uses either a representable literal temporary
+or a distinct borrowed integer cell selected by `sources`. The
+continuation gets the new abstract sequence, the frame, and each
+query, end read and pop result on the stack. A visit reads the values
+in order and discards each value after returning the borrow. Iterator
+storage expires before the next command.
+
+The [instruction contexts and budget](../Theseus/Library/Ring/Mixed.lean)
+account for each new slot including temporaries and each length-dependent
+scan. The proof assumes the resulting block count fits the machine
+limit and the selected inequality operator has its imported method
+classification. `Client.Mixed.reuse` checks a capacity-one sequence
+that overwrites, iterates, drains, inspects, refills and reads both ends.
+The two whole-client proofs below use their actual imported bodies.
+
 ## Overwrite proof
 
 [Overload.push](../Theseus/Library/Ring/Push.lean) handles the real
