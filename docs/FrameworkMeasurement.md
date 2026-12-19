@@ -145,9 +145,18 @@ all local helpers, transitive required and forbidden names and the final
 link to the named translation. A replacement must exclude its predecessor
 modules from the open proof. Only the later audit imports the predecessors
 for a kernel check against `type_of% (@original)`. If the types differ,
-name a proved `adapter` in the link module that supplies the old type from
-the audited claim. The audit excludes the old proofs from the candidate,
-adapter and link dependency paths. Maintain the full project audits too.
+name a proved `adapter` and separate `adapter_module` supplying the old
+type from the audited claim. Rebuild and profile it between the proof and
+link stages. Include that module in the open import barrier. Check all
+open helpers and require both the claim and the adapter in the actual link.
+
+For migrations use `launch_link` and `launch_module` from the corresponding
+legacy row. Keep the original frozen import recipe and exclusions. The
+audit checks the new link against that old type, requires retained roles
+or their measured replacements, and excludes the predecessor proofs from
+the candidate, adapter and link dependency paths. Keep the project audits
+as an independent check. In particular, require the project audit to
+inspect framework-wide imports and other uncaptured dependencies too.
 
 Use `contract` for clients and `specifications` for bodies with the
 [declared inputs](FrameworkProtocol.md). Strict automatic scoring requires
@@ -212,3 +221,109 @@ per-root audit requires those dependencies and rejects `finalPop`.
 The same window translation and corrected audit passed on replay. This
 was a plan error. No C++ behavior or theorem changed. The preflight
 provides no fresh proof timing.
+
+## Reference migration pilot
+
+The [plan](../verification/measurement-reference.json) measures the
+implementation and client in project revision
+`c1418abb0d3e6ae18b7cd9726129f3b5a396e37d`. Use the meter from the
+revision introducing this plan. Later edits to the measured framework
+will change the hashes. Use an export to replay the earlier measurement.
+
+```bash
+set -euo pipefail
+work=$(mktemp -d)
+export THESEUS_PROJECT="$work/project"
+mkdir "$THESEUS_PROJECT"
+git archive c1418abb0d3e6ae18b7cd9726129f3b5a396e37d | tar -x -C "$THESEUS_PROJECT"
+(
+  cd "$THESEUS_PROJECT"
+  lake build theseus Theseus.Applications.IncrementLink \
+    Theseus.Applications.ClientLinks Theseus.Logic.ReferenceLink
+)
+cp "$THESEUS_PROJECT/.lake/build/bin/theseus" "$work/theseus"
+export THESEUS="$work/theseus"
+plan=verification/measurement-reference.json
+python3 scripts/framework_measure.py effort --pilot "$plan" > "$work/counts"
+cmp verification/reference-effort.json "$work/counts"
+python3 scripts/framework_measure.py run "$plan" "$work/new" > "$work/run"
+python3 scripts/framework_measure.py report "$plan" "$work/new" > "$work/report"
+cmp "$work/run" "$work/report"
+python3 tests/framework_measure.py --reference "$work/new"
+```
+
+The [matched counts](../verification/reference-effort.json) cover **2 of
+21 tasks and 3 of 27 theorem targets**. There is one source and one
+family. All other comparison tasks remain in the full denominator. This
+pilot gives no full-corpus reduction or automation rate.
+
+| Target | First measured open invocation | Work to recover the launch judgment | Exact link |
+| --- | --- | --- | --- |
+| `reference_bump` | `increment` by `cpp_verify` | Handwritten binder adapter | New body with original caller |
+| `bump_spec` | Interactive | Handwritten lifting proof using `Write.spec` | New body with original caller |
+| `reference_client` | `referenceCaller` by `cpp_client` | Handwritten `BumpSpec` adapter | New caller with new body |
+
+All three targets passed fresh and repeated elaboration. The two common
+invocations closed their normalized claims without hints. Both needed
+adapters. The frozen first-pass score is **zero automatic tasks**, two
+completed tasks and no retries. These are first invocations in the pinned
+measurement after development. Preserve the earlier development history
+separately. Each recorded row identifies the claim and proof file digest.
+
+Both link paths require `Linked.link`, the new `reference_bump` and the
+new `bump_spec`. Each proves exactly the type of the launch
+`reference_verified`. The measured caller link also requires the new
+adapter. Its open proof cannot import either implementation. The launch
+implementation is banned from both link paths. The controls change the
+link type, misidentify the adapter module and forbid the actual linked
+implementation. Each fails its intended check.
+
+| Role | Measure | Launch lines / tokens | Replacement lines / tokens | Token reduction |
+| --- | --- | ---: | ---: | ---: |
+| Body | Mechanical | 70 / 1,261 | 10 / 155 | 87.71% |
+| Body | All authored | 79 / 1,472 | 19 / 366 | 75.14% |
+| Caller | Mechanical | 8 / 77 | 7 / 106 | −37.66% |
+| Caller | All authored | 12 / 170 | 11 / 199 | −17.06% |
+
+Count whole theorem declarations as in the frozen ranges. The new body
+cost includes 41 tokens for the normalized proof and 114 for the two
+adapter declarations. The caller costs 55 tokens for its normalized
+theorem and 51 for the adapter. The adapter and an explicit quantified
+contract outweigh the shorter caller script. Both sides retain the
+original contract charges and the same 33 generated lines / 628 tokens.
+Each link is separately two lines / 25 tokens. One historical link and
+two replacement links are present. The unused `reference_spec` convenience
+corollary is another line / 9 tokens outside the measured dependency
+paths, as is the original `ref_spec`.
+
+Shared code rises from 9,876 lines / 130,806 tokens to 10,537 lines /
+138,269 tokens. Charge all framework modules in that revision, the
+declaration data type and the 24 added or rewritten frontend import lines.
+The 661 lines / 7,463 tokens are gross additions to the measured scope,
+including changed lines in a file outside the launch shared list.
+
+### Observed stage times
+
+Wall seconds include native generation, freshness, equality inputs,
+translation, proof, adapter when present, link and audit. First proof
+and adapter columns give individual file wall times. The last column is
+peak resident memory across the pair of runs.
+
+| Arm | Target | First proof | First adapter | First total | Repeat total | Peak KiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Launch | `reference_bump` | 0.665 | — | 4.957 | 4.957 | 1,830,060 |
+| New | `reference_bump` | 0.665 | 0.565 | 6.876 | 7.379 | 1,834,220 |
+| Launch | `bump_spec` | 0.565 | — | 5.207 | 5.158 | 1,830,096 |
+| New | `bump_spec` | 0.515 | — | 6.065 | 5.559 | 1,834,264 |
+| Launch | `reference_client` | 3.070 | — | 7.463 | 7.764 | 1,830,312 |
+| New | `reference_client` | 0.916 | 0.515 | 7.827 | 8.582 | 1,848,484 |
+
+Launch observations are from the full launch run with the meter at
+`8388358`. The new pilot used an export with Lake-checked cached dependencies,
+one worker, the protocol limits and overlapping external work. The new
+audits do more checks. The new client link module also includes four
+other links and five adequacy corollaries. The body adapter module is
+elaborated in both body rows. Avoid summing these overlapping stages or
+inferring a speedup. Repeating the legacy Queue pilot with the updated
+meter passed in 7.813 and 7.712 seconds, including its negative controls
+as a separate untimed check.

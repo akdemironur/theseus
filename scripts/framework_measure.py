@@ -18,6 +18,7 @@ import tokenize
 
 PROJECT = Path(__file__).resolve().parents[1]
 INVENTORY = PROJECT / "verification/inventory.json"
+LEGACY = PROJECT / "verification/measurement-legacy.json"
 # A built source export need not contain this later measurement harness.
 ROOT = Path(os.environ.get("THESEUS_PROJECT", PROJECT)).resolve()
 SECONDS = 240
@@ -247,8 +248,44 @@ def link_sources(case, task, inventory):
     check(link and link["kind"] == "link" and set(task["sources"]) <= set(link["sources"]),
           "unrelated link task")
     if not case.get("link_fixture"):
-        check(case["link"] in link["theorems"], "wrong link for task")
+        check(case.get("launch_link", case["link"]) in link["theorems"], "wrong link for task")
     return link["sources"]
+
+
+def migration(case, attempt, plan, tasks):
+    """Keep the same frozen recipe and dependencies of every retained role."""
+    legacy = next(c for c in read(LEGACY)["cases"]
+                  if (c["id"], c["target"]) == (case["id"], case["target"]))
+    original = legacy["attempts"][0]
+    for field in ("eligible", "shape", "imports", "program", "link_task"):
+        check(case.get(field) == legacy[field], f"changed launch {field}")
+    check(case.get("launch_link") == legacy["link"]
+          and case.get("launch_module") == legacy["link_module"]
+          and case["link"] != case["launch_link"], "wrong launch link")
+    for field in ("exclude", "barrier"):
+        check(set(original[field]) <= set(attempt[field]), f"lost launch {field}")
+    if "adapter" in attempt:
+        check(attempt.get("adapter_module") and attempt["adapter"] != attempt["claim"]
+              and attempt["adapter_module"] not in (attempt["module"], case["link_module"]),
+              "adapter needs a separate open module")
+    else:
+        check("adapter_module" not in attempt, "missing adapter theorem")
+    # A link can retain its original caller or use an audited replacement.
+    # A replaced implementation must disappear even when measuring a caller.
+    replacements = {c["target"]: c["attempts"][0].get("adapter", c["attempts"][0]["claim"])
+                    for c in plan["cases"] if c.get("launch_link") == case["launch_link"]}
+    for name in legacy["requires"]:
+        check(name in case["requires"] or replacements.get(name) in case["requires"],
+              f"missing launch dependency {name}")
+    check(case["launch_module"] in case.get("link_barrier", [])
+          and case["launch_link"] in case.get("link_exclude", []), "missing old link ban")
+    check(set(tasks[case["id"]]["theorems"]) <= set(case["link_exclude"]),
+          "missing old theorem ban")
+    for other in plan["cases"]:
+        if (other.get("launch_link") == case["launch_link"]
+                and tasks[other["id"]]["kind"] == "body"):
+            check(other["target"] in case["link_exclude"]
+                  and other["target"] not in case["requires"], "missing old body ban")
 
 
 def validate_plan(plan, inventory):
@@ -288,12 +325,14 @@ def validate_plan(plan, inventory):
                   and attempt["exclude"] and isinstance(attempt["hints"], list),
                   "missing classification or dependency policy")
             if mode == "legacy":
-                check(attempt["claim"] == case["target"] and "adapter" not in attempt,
+                check(attempt["claim"] == case["target"] and "adapter" not in attempt
+                      and "launch_link" not in case,
                       "wrong legacy theorem")
             else:
                 for rel in task["modules"]:
                     module = ".".join(Path(rel).with_suffix("").parts)
                     check(module in attempt["barrier"], f"missing predecessor barrier: {module}")
+                migration(case, attempt, plan, tasks)
             if mode in {"contract", "specifications"}:
                 check((mode == "contract") == (task["kind"] == "client")
                       and not attempt["hints"] and not i, "invalid automatic input")
@@ -304,6 +343,38 @@ def validate_plan(plan, inventory):
                 check(explicit_invocation(proof.read_text(), attempt["claim"], task["kind"]),
                       f"not a common invocation: {proof}")
     return tasks
+
+
+def pilot_effort(plan, inventory, baseline_root):
+    """Report only complete selected bundles without changing the full denominator."""
+    tasks = validate_plan(plan, inventory)
+    check(plan["scope"] == "pilot", "expected a pilot plan")
+    ids = {c["id"] for c in plan["cases"]}
+    targets = {(c["id"], c["target"]) for c in plan["cases"]}
+    check(targets == {(k, name) for k in ids for name in tasks[k]["theorems"]},
+          "incomplete pilot bundle")
+    selected = dict(inventory, tasks=[t for k, t in tasks.items() if k in ids])
+    charges = plan["charges"]
+    for case in plan["cases"]:
+        costs = charges["costs"][case["id"]]
+        for a in case["attempts"]:
+            for mod in [a["module"]] + ([a["adapter_module"]] if "adapter" in a else []):
+                check(any(c["path"] == str(module_file(mod)) and c["category"] in MECHANICAL
+                          for c in costs), f"uncharged module: {mod}")
+                check(str(module_file(mod)) in charges["files"], f"unfrozen proof: {mod}")
+        for entry in tasks[case["id"]]["cost"]:
+            if entry["category"] in ("spec", "generated"):
+                check(entry in costs, f"missing launch charge: {entry['path']}")
+    check(not charges["files"].keys() & inventory["files"].keys(),
+          "cannot replace a frozen input in pilot charges")
+    overlay = dict(charges, files={**inventory["files"], **charges["files"]},
+                   shared=inventory["shared"] + charges["shared"])
+    before = effort(selected, baseline_root)
+    after = effort(selected, ROOT, overlay)
+    return {"scope": "pilot", "selected_tasks": len(ids), "selected_targets": len(targets),
+            "comparison_tasks": len(tasks),
+            "comparison_targets": sum(len(t["theorems"]) for t in tasks.values()),
+            "before": before, "after": after, "matched": reductions(before, after)}
 
 
 def audit_source(case, attempt, task):
@@ -320,20 +391,35 @@ def audit_source(case, attempt, task):
     claim, link = attempt["claim"], case["link"]
     programs = [(i["name"], i["module"]) for i in case["imports"]]
     declarations = ", ".join(f"(`{name}, `{module})" for name, module in programs)
-    links = names([claim, *(name for name, _ in programs), *case["requires"]])
+    replacement = attempt.get("adapter", claim)
+    links = names(dict.fromkeys([claim, replacement, *(name for name, _ in programs),
+                                *case["requires"]]))
     banned = list(attempt["exclude"])
     old = []
     predecessors = ""
     adapter_check = ""
+    link_check = ""
+    extra = ""
+    barrier = [mod]
+    helper_policy = "[]"
+    link_barrier = ""
     if attempt["class"] != "legacy":
-        old = task["theorems"]
-        banned.extend(old)
+        old = case["link_exclude"]
+        banned.extend(task["theorems"])
         predecessors = "".join("import " + ".".join(Path(file).with_suffix("").parts) + "\n"
                                for file in task["modules"])
+        predecessors += f'import {case["launch_module"]}\n'
+        link_check = f'example : type_of% (@{case["launch_link"]}) := @{link}\n'
+        link_barrier = f'  importBarrier [`{link_mod}] {names(case["link_barrier"])}\n'
+        # Other declarations in a link file may prove adequacy. The link
+        # itself still cannot consume adequacy, reachability or a witness.
+        helper_policy = (f'(if mod == `{link_mod} then {names(old)} '
+                         f'else {names(banned)} ++ bounded)')
         if "adapter" in attempt:
+            barrier.append(attempt["adapter_module"])
+            extra = f', (`{replacement}, `{attempt["adapter_module"]})'
             roots = names([attempt["adapter"]])
             adapter_check = (f'  audit "adapter" {roots} ({names(banned)} ++ bounded) [`{claim}]\n')
-    replacement = attempt.get("adapter", claim)
     imports = ""
     equalities = ""
     for i, entry in enumerate(case["imports"]):
@@ -346,7 +432,7 @@ import {link_mod}
 open Lean
 {traversal}
 
-{equalities}example : type_of% (@{case["target"]}) := @{replacement}
+{equalities}{link_check}example : type_of% (@{case["target"]}) := @{replacement}
 
 set_option maxHeartbeats {HEARTBEATS}
 run_cmd Lean.Elab.Command.liftCoreM do
@@ -357,14 +443,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let bounded := [`Theseus.run, `Theseus.explore, `Theseus.traverse, `Theseus.Steps,
     `Theseus.OutcomeOf, `Theseus.Reaches, `Theseus.Logic.adequacy,
     `Theseus.CoreLife.Accepted, `Theseus.CoreLife.ground, `Theseus.Library.Concurrent.Scheduler]
-  for (root, mod) in [(`{claim}, `{mod}), (`{link}, `{link_mod})] do
+  for (root, mod) in [(`{claim}, `{mod}), (`{link}, `{link_mod}){extra}] do
     let some idx := env.getModuleIdxFor? root | throwError "missing trial theorem"
     unless env.header.moduleNames[idx.toNat]! == mod do throwError "wrong trial module"
     let some (.thmInfo _) := env.checked.get.find? root | throwError "expected theorem"
     let helpers := env.header.moduleData[idx.toNat]!.constants.toList.map (·.name)
-    audit "all helpers" helpers [] []
-  importBarrier [`{mod}] {names(attempt["barrier"])}
-  audit "open" [`{claim}] ({names(banned)} ++ bounded) {names(attempt["rules"])}
+    audit "all helpers" helpers {helper_policy} []
+  importBarrier {names(barrier)} {names(attempt["barrier"])}
+{link_barrier}  audit "open" [`{claim}] ({names(banned)} ++ bounded) {names(attempt["rules"])}
 {adapter_check}  audit "link" [`{link}] ({names(old)} ++ bounded) {links}
   IO.println "checked {claim} => {link} @ {case['program']}"
 """
@@ -400,6 +486,8 @@ def commands(case, attempt):
                                           f"{{out}}/Native{i}.olean", module], f"Native{i}.olean"
     modules = [(f"translation-{i}", entry["module"]) for i, entry in enumerate(case["imports"])]
     modules.append(("proof", attempt["module"]))
+    if "adapter" in attempt:
+        modules.append(("adapter", attempt["adapter_module"]))
     if case["link_module"] != attempt["module"]:
         modules.append(("link", case["link_module"]))
     for stage, mod in modules:
@@ -407,7 +495,7 @@ def commands(case, attempt):
         fixture = stage == "link" and case.get("link_fixture")
         opts = ["--profile", "-Dtrace.profiler=true", "-Dtrace.profiler.useHeartbeats=true",
                 "-Dtrace.profiler.threshold=100000",
-                f"-Dtrace.profiler.output={{out}}/{stage}.json"] if stage in ("proof", "link") else []
+                f"-Dtrace.profiler.output={{out}}/{stage}.json"] if stage in ("proof", "adapter", "link") else []
         if attempt["class"] != "legacy":
             opts.append(f"-DmaxHeartbeats={HEARTBEATS}")
             source = (PROJECT if fixture else ROOT) / file
@@ -466,7 +554,7 @@ def execute(folder, stage, command, artifact, env, cli):
            "peak_kib": int(rss[-1]) if rss and rss[-1].isdigit() else None}
     if artifact and proc.returncode == 0:
         row.update(artifact=digest(folder / artifact), bytes=(folder / artifact).stat().st_size)
-    if stage in ("proof", "link"):
+    if stage in ("proof", "adapter", "link"):
         row.update(profile(log.read_text(errors="replace")))
         trace = folder / (stage + ".json")
         if trace.exists():
@@ -516,7 +604,7 @@ def checked(folder, case, attempt, task):
         if stage.startswith("freshness-"):
             filename = cmd[3].format(out=folder)
             check(text.strip() == f"Checked {cmd[2]} as {cmd[5]} in {filename}", "wrong translation")
-        if stage in ("proof", "link"):
+        if stage in ("proof", "adapter", "link"):
             check(row["self_seconds"] == profile(text)["self_seconds"]
                   and digest(folder / (stage + ".json")) == row["heartbeat_profile"],
                   f"missing profile: {stage}")
@@ -549,6 +637,11 @@ def summary(rows, scope):
             "completed_tasks": len(attempted - failed),
             "automatic_tasks": len(attempted - manual),
         }
+        if any("common_invocation" in row for row in batch):
+            result[subset]["common_invocations_closed"] = sum(
+                bool(r.get("common_invocation")) for r in batch)
+            result[subset]["completed_with_adapter"] = sum(
+                bool(r.get("adapter")) and not r["failure"] for r in batch)
     for label in ("fresh", "repeat"):
         values = [r for r in rows if r["pass"] == label]
         result[label] = {}
@@ -563,6 +656,11 @@ def measure(plan, inventory, destination, execute_trials):
     tasks = validate_plan(plan, inventory)
     cli = Path(os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus")).resolve()
     files = {}
+    if "charges" in plan:
+        pilot_effort(plan, inventory, ROOT)
+        for rel, wanted in plan["charges"]["files"].items():
+            files[rel] = digest(path(ROOT, rel))
+            check(files[rel] == wanted, f"changed measured file: {rel}")
     for case in plan["cases"]:
         task = tasks[case["id"]]
         for name in link_sources(case, task, inventory) + task["modules"]:
@@ -570,6 +668,9 @@ def measure(plan, inventory, destination, execute_trials):
             check(files[name] == inventory["files"][name], f"changed source: {name}")
         mods = [i["module"] for i in case["imports"]] + [case["link_module"]]
         mods.extend(attempt["module"] for attempt in case["attempts"])
+        mods.extend(a["adapter_module"] for a in case["attempts"] if "adapter" in a)
+        if "launch_module" in case:
+            mods.append(case["launch_module"])
         for mod in mods:
             rel = str(module_file(mod))
             if mod == case["link_module"] and case.get("link_fixture"):
@@ -577,7 +678,9 @@ def measure(plan, inventory, destination, execute_trials):
                 check(files[rel] == case["link_fixture"], f"changed link fixture: {rel}")
                 continue
             files[rel] = digest(ROOT / rel)
-            if all(a["class"] == "legacy" for a in case["attempts"]):
+            if (all(a["class"] == "legacy" for a in case["attempts"])
+                    or mod == case.get("launch_module")
+                    or mod in [i["module"] for i in case["imports"]]):
                 check(files[rel] == inventory["files"][rel], f"changed legacy input: {rel}")
     inputs = {"plan": plan, "files": files, "inventory": digest(INVENTORY),
               "harness": digest(Path(__file__)), "baseline": inventory["baseline"]}
@@ -602,6 +705,8 @@ def measure(plan, inventory, destination, execute_trials):
                 if execute_trials:
                     folder.mkdir()
                     modules = [entry["module"] for entry in case["imports"]]
+                    if "adapter" in attempt:
+                        modules.append(attempt["adapter_module"])
                     build_overlay(folder, [*modules, attempt["module"], case["link_module"]])
                     (folder / "Trial.lean").write_text(audit_source(case, attempt, task))
                     stages = []
@@ -612,16 +717,21 @@ def measure(plan, inventory, destination, execute_trials):
                             break
                     write(folder / "stages.json", stages)
                 outcome, failure, stages = checked(folder, case, attempt, task)
-                automatic = (not j and outcome == "complete proof" and
-                             attempt["class"] in {"contract", "specifications"})
+                common = (not j and outcome == "complete proof" and
+                          attempt["class"] in {"contract", "specifications"})
                 row = {key: task[key] for key in ("id", "kind", "capability", "family")}
                 row.update({key: case[key] for key in ("target", "eligible", "shape", "structure")})
                 row.update({"sources": ",".join(files[name] for name in task["sources"]),
                             "attempt": j, "pass": label, "class": attempt["class"],
-                            "automatic": automatic, "outcome": outcome, "failure": failure,
+                            "automatic": common and "adapter" not in attempt,
+                            "outcome": outcome, "failure": failure,
                             "wall_s": sum(stage["wall_s"] for stage in stages),
                             "peak_kib": max((s["peak_kib"] for s in stages if s["peak_kib"]),
                                             default=None)})
+                if attempt["class"] != "legacy":
+                    row.update(claim=attempt["claim"], common_invocation=common,
+                               proof_sha256=files[str(module_file(attempt["module"]))],
+                               adapter=attempt.get("adapter"))
                 rows.append(row)
     result = summary(rows, plan["scope"])
     if execute_trials:
@@ -637,13 +747,17 @@ def main():
     count = actions.add_parser("effort")
     count.add_argument("--baseline-source", type=Path, default=ROOT)
     count.add_argument("--replacement", type=Path)
+    count.add_argument("--pilot", type=Path)
     for name in ("run", "report"):
         action = actions.add_parser(name)
         action.add_argument("plan", type=Path)
         action.add_argument("directory", type=Path)
     args = parser.parse_args()
     inventory = read(INVENTORY)
-    if args.action == "effort":
+    if args.action == "effort" and args.pilot:
+        check(not args.replacement, "use a full replacement or a pilot")
+        result = pilot_effort(read(args.pilot), inventory, args.baseline_source)
+    elif args.action == "effort":
         result = effort(inventory, args.baseline_source)
         if args.replacement:
             after = effort(inventory, ROOT, read(args.replacement))

@@ -1,0 +1,623 @@
+{
+  "after": {
+    "baseline": "8772193d19f1f150ca49e62bc7a63001c370762a",
+    "capability": {
+      "body": {
+        "reference update": {
+          "adapter": {
+            "lines": 7,
+            "tokens": 114
+          },
+          "authored": {
+            "lines": 19,
+            "tokens": 366
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 10,
+            "tokens": 155
+          },
+          "proof": {
+            "lines": 3,
+            "tokens": 41
+          },
+          "spec": {
+            "lines": 9,
+            "tokens": 211
+          }
+        }
+      },
+      "client": {
+        "reference update": {
+          "adapter": {
+            "lines": 3,
+            "tokens": 51
+          },
+          "authored": {
+            "lines": 11,
+            "tokens": 199
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 7,
+            "tokens": 106
+          },
+          "proof": {
+            "lines": 4,
+            "tokens": 55
+          },
+          "spec": {
+            "lines": 4,
+            "tokens": 93
+          }
+        }
+      }
+    },
+    "combined": {
+      "adapter": {
+        "lines": 10,
+        "tokens": 165
+      },
+      "authored": {
+        "lines": 26,
+        "tokens": 472
+      },
+      "generated": {
+        "lines": 33,
+        "tokens": 628
+      },
+      "mechanical": {
+        "lines": 17,
+        "tokens": 261
+      },
+      "proof": {
+        "lines": 7,
+        "tokens": 96
+      },
+      "spec": {
+        "lines": 9,
+        "tokens": 211
+      }
+    },
+    "exclusive": {
+      "reference.body": {
+        "adapter": {
+          "lines": 7,
+          "tokens": 114
+        },
+        "authored": {
+          "lines": 15,
+          "tokens": 273
+        },
+        "mechanical": {
+          "lines": 10,
+          "tokens": 155
+        },
+        "proof": {
+          "lines": 3,
+          "tokens": 41
+        },
+        "spec": {
+          "lines": 5,
+          "tokens": 118
+        }
+      },
+      "reference.client": {
+        "adapter": {
+          "lines": 3,
+          "tokens": 51
+        },
+        "authored": {
+          "lines": 7,
+          "tokens": 106
+        },
+        "mechanical": {
+          "lines": 7,
+          "tokens": 106
+        },
+        "proof": {
+          "lines": 4,
+          "tokens": 55
+        }
+      }
+    },
+    "family": {
+      "body": {
+        "Reference": {
+          "adapter": {
+            "lines": 7,
+            "tokens": 114
+          },
+          "authored": {
+            "lines": 19,
+            "tokens": 366
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 10,
+            "tokens": 155
+          },
+          "proof": {
+            "lines": 3,
+            "tokens": 41
+          },
+          "spec": {
+            "lines": 9,
+            "tokens": 211
+          }
+        }
+      },
+      "client": {
+        "Reference": {
+          "adapter": {
+            "lines": 3,
+            "tokens": 51
+          },
+          "authored": {
+            "lines": 11,
+            "tokens": 199
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 7,
+            "tokens": 106
+          },
+          "proof": {
+            "lines": 4,
+            "tokens": 55
+          },
+          "spec": {
+            "lines": 4,
+            "tokens": 93
+          }
+        }
+      }
+    },
+    "infrastructure": {
+      "shared": {
+        "lines": 10537,
+        "tokens": 138269
+      }
+    },
+    "per_task_tokens": {
+      "body": {
+        "authored": {
+          "max": 366,
+          "mean": 366,
+          "median": 366,
+          "min": 366,
+          "n": 1
+        },
+        "mechanical": {
+          "max": 155,
+          "mean": 155,
+          "median": 155,
+          "min": 155,
+          "n": 1
+        }
+      },
+      "client": {
+        "authored": {
+          "max": 199,
+          "mean": 199,
+          "median": 199,
+          "min": 199,
+          "n": 1
+        },
+        "mechanical": {
+          "max": 106,
+          "mean": 106,
+          "median": 106,
+          "min": 106,
+          "n": 1
+        }
+      }
+    },
+    "tasks": {
+      "reference.body": {
+        "adapter": {
+          "lines": 7,
+          "tokens": 114
+        },
+        "authored": {
+          "lines": 19,
+          "tokens": 366
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 10,
+          "tokens": 155
+        },
+        "proof": {
+          "lines": 3,
+          "tokens": 41
+        },
+        "spec": {
+          "lines": 9,
+          "tokens": 211
+        }
+      },
+      "reference.client": {
+        "adapter": {
+          "lines": 3,
+          "tokens": 51
+        },
+        "authored": {
+          "lines": 11,
+          "tokens": 199
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 7,
+          "tokens": 106
+        },
+        "proof": {
+          "lines": 4,
+          "tokens": 55
+        },
+        "spec": {
+          "lines": 4,
+          "tokens": 93
+        }
+      }
+    }
+  },
+  "before": {
+    "baseline": "8772193d19f1f150ca49e62bc7a63001c370762a",
+    "capability": {
+      "body": {
+        "reference update": {
+          "adapter": {
+            "lines": 10,
+            "tokens": 196
+          },
+          "authored": {
+            "lines": 79,
+            "tokens": 1472
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 70,
+            "tokens": 1261
+          },
+          "proof": {
+            "lines": 60,
+            "tokens": 1065
+          },
+          "spec": {
+            "lines": 9,
+            "tokens": 211
+          }
+        }
+      },
+      "client": {
+        "reference update": {
+          "authored": {
+            "lines": 12,
+            "tokens": 170
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 8,
+            "tokens": 77
+          },
+          "proof": {
+            "lines": 8,
+            "tokens": 77
+          },
+          "spec": {
+            "lines": 4,
+            "tokens": 93
+          }
+        }
+      }
+    },
+    "combined": {
+      "adapter": {
+        "lines": 10,
+        "tokens": 196
+      },
+      "authored": {
+        "lines": 87,
+        "tokens": 1549
+      },
+      "generated": {
+        "lines": 33,
+        "tokens": 628
+      },
+      "mechanical": {
+        "lines": 78,
+        "tokens": 1338
+      },
+      "proof": {
+        "lines": 68,
+        "tokens": 1142
+      },
+      "spec": {
+        "lines": 9,
+        "tokens": 211
+      }
+    },
+    "exclusive": {
+      "reference.body": {
+        "adapter": {
+          "lines": 10,
+          "tokens": 196
+        },
+        "authored": {
+          "lines": 75,
+          "tokens": 1379
+        },
+        "mechanical": {
+          "lines": 70,
+          "tokens": 1261
+        },
+        "proof": {
+          "lines": 60,
+          "tokens": 1065
+        },
+        "spec": {
+          "lines": 5,
+          "tokens": 118
+        }
+      },
+      "reference.client": {
+        "authored": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "mechanical": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "proof": {
+          "lines": 8,
+          "tokens": 77
+        }
+      }
+    },
+    "family": {
+      "body": {
+        "Reference": {
+          "adapter": {
+            "lines": 10,
+            "tokens": 196
+          },
+          "authored": {
+            "lines": 79,
+            "tokens": 1472
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 70,
+            "tokens": 1261
+          },
+          "proof": {
+            "lines": 60,
+            "tokens": 1065
+          },
+          "spec": {
+            "lines": 9,
+            "tokens": 211
+          }
+        }
+      },
+      "client": {
+        "Reference": {
+          "authored": {
+            "lines": 12,
+            "tokens": 170
+          },
+          "generated": {
+            "lines": 33,
+            "tokens": 628
+          },
+          "mechanical": {
+            "lines": 8,
+            "tokens": 77
+          },
+          "proof": {
+            "lines": 8,
+            "tokens": 77
+          },
+          "spec": {
+            "lines": 4,
+            "tokens": 93
+          }
+        }
+      }
+    },
+    "infrastructure": {
+      "shared": {
+        "lines": 9876,
+        "tokens": 130806
+      }
+    },
+    "per_task_tokens": {
+      "body": {
+        "authored": {
+          "max": 1472,
+          "mean": 1472,
+          "median": 1472,
+          "min": 1472,
+          "n": 1
+        },
+        "mechanical": {
+          "max": 1261,
+          "mean": 1261,
+          "median": 1261,
+          "min": 1261,
+          "n": 1
+        }
+      },
+      "client": {
+        "authored": {
+          "max": 170,
+          "mean": 170,
+          "median": 170,
+          "min": 170,
+          "n": 1
+        },
+        "mechanical": {
+          "max": 77,
+          "mean": 77,
+          "median": 77,
+          "min": 77,
+          "n": 1
+        }
+      }
+    },
+    "tasks": {
+      "reference.body": {
+        "adapter": {
+          "lines": 10,
+          "tokens": 196
+        },
+        "authored": {
+          "lines": 79,
+          "tokens": 1472
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 70,
+          "tokens": 1261
+        },
+        "proof": {
+          "lines": 60,
+          "tokens": 1065
+        },
+        "spec": {
+          "lines": 9,
+          "tokens": 211
+        }
+      },
+      "reference.client": {
+        "authored": {
+          "lines": 12,
+          "tokens": 170
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "proof": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "spec": {
+          "lines": 4,
+          "tokens": 93
+        }
+      }
+    }
+  },
+  "comparison_targets": 27,
+  "comparison_tasks": 21,
+  "matched": {
+    "family": {
+      "body": {
+        "median": {
+          "authored": 0.751358695652174,
+          "mechanical": 0.8770816812053925
+        },
+        "rows": {
+          "Reference": {
+            "authored": {
+              "after": 366,
+              "before": 1472,
+              "reduction": 0.751358695652174
+            },
+            "mechanical": {
+              "after": 155,
+              "before": 1261,
+              "reduction": 0.8770816812053925
+            }
+          }
+        }
+      },
+      "client": {
+        "median": {
+          "authored": -0.17058823529411765,
+          "mechanical": -0.37662337662337664
+        },
+        "rows": {
+          "Reference": {
+            "authored": {
+              "after": 199,
+              "before": 170,
+              "reduction": -0.17058823529411765
+            },
+            "mechanical": {
+              "after": 106,
+              "before": 77,
+              "reduction": -0.37662337662337664
+            }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "reference.body": {
+        "authored": {
+          "after": 366,
+          "before": 1472,
+          "reduction": 0.751358695652174
+        },
+        "mechanical": {
+          "after": 155,
+          "before": 1261,
+          "reduction": 0.8770816812053925
+        }
+      },
+      "reference.client": {
+        "authored": {
+          "after": 199,
+          "before": 170,
+          "reduction": -0.17058823529411765
+        },
+        "mechanical": {
+          "after": 106,
+          "before": 77,
+          "reduction": -0.37662337662337664
+        }
+      }
+    }
+  },
+  "scope": "pilot",
+  "selected_targets": 3,
+  "selected_tasks": 2
+}

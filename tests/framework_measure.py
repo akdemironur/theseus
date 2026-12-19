@@ -9,12 +9,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import framework_measure as meter
 
 PILOT = meter.read(ROOT / "verification/measurement-pilot.json")
+REFERENCE = meter.read(ROOT / "verification/measurement-reference.json")
 INVENTORY = meter.read(meter.INVENTORY)
 
 
@@ -136,6 +138,46 @@ class Controls(unittest.TestCase):
         self.assertEqual(result["all"]["automatic_tasks"], 0)
         self.assertEqual(result["all"]["first"], {"unresolved obligation": 1})
 
+    @patch.object(meter, "ROOT", ROOT)
+    def test_migration(self):
+        meter.validate_plan(REFERENCE, INVENTORY)
+        for case in REFERENCE["cases"]:
+            attempt = case["attempts"][0]
+            steps = [stage for stage, _, _ in meter.commands(case, attempt)]
+            self.assertEqual("adapter" in steps, "adapter" in attempt)
+            if "adapter" in steps:
+                self.assertLess(steps.index("proof"), steps.index("adapter"))
+                self.assertLess(steps.index("adapter"), steps.index("link"))
+        for field, message in (("exclude", "lost launch exclude"),
+                               ("barrier", "lost launch barrier"),
+                               ("adapter_module", "separate open module")):
+            changed = deepcopy(REFERENCE)
+            attempt = changed["cases"][0]["attempts"][0]
+            if field == "exclude":
+                attempt[field].remove("Theseus.Logic.reference_client")
+            elif field == "barrier":
+                attempt[field].remove("Theseus.Logic.Witnesses")
+            else:
+                attempt[field] = attempt["module"]
+            with self.assertRaisesRegex(ValueError, message):
+                meter.validate_plan(changed, INVENTORY)
+        for field, dep, message in (("requires", "Theseus.Applications.bump_spec",
+                                    "missing launch dependency"),
+                                   ("link_exclude", "Theseus.Logic.reference_bump",
+                                    "missing old body ban")):
+            changed = deepcopy(REFERENCE)
+            changed["cases"][-1][field].remove(dep)
+            with self.assertRaisesRegex(ValueError, message):
+                meter.validate_plan(changed, INVENTORY)
+        changed = deepcopy(REFERENCE)
+        changed["cases"] = changed["cases"][:1]
+        with self.assertRaisesRegex(ValueError, "incomplete pilot bundle"):
+            meter.pilot_effort(changed, INVENTORY, ROOT)
+        changed = deepcopy(REFERENCE)
+        changed["charges"]["costs"]["reference.client"].pop()
+        with self.assertRaisesRegex(ValueError, "uncharged module"):
+            meter.pilot_effort(changed, INVENTORY, ROOT)
+
 
 def pilot(directory):
     """Reject edited reports and a genuine link against the wrong caller."""
@@ -176,10 +218,49 @@ def pilot(directory):
     print("Rejected incomplete evidence, false automation, failed audit and wrong source link")
 
 
+def reference(directory):
+    """Run mutations against the actual checked proof environment after the trial."""
+    report = meter.measure(REFERENCE, INVENTORY, directory, False)
+    test = unittest.TestCase()
+    test.assertEqual(report["all"]["automatic_tasks"], 0)
+    test.assertEqual(report["all"]["common_invocations_closed"], 2)
+    test.assertEqual(report["all"]["completed_with_adapter"], 2)
+    test.assertEqual(report["all"]["completed_tasks"], 2)
+    tasks = meter.comparison(INVENTORY)
+    env = dict(os.environ, LEAN_NUM_THREADS="1")
+    env.pop("LEAN_PATH", None)
+    ambient = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                      cwd=meter.ROOT, env=env, text=True).strip()
+    for i, field, value, error in (
+        (0, "launch_link", "Theseus.Logic.reference_bump", "Type mismatch"),
+        (2, "adapter_module", "Theseus.Applications.ReferenceClient", "wrong trial module"),
+        (2, "link_exclude", "Theseus.Applications.reference_bump",
+         "depends on Theseus.Applications.reference_bump"),
+    ):
+        case = deepcopy(REFERENCE["cases"][i])
+        attempt = case["attempts"][0]
+        if field == "link_exclude":
+            case[field].append(value)
+        elif field in case:
+            case[field] = value
+        else:
+            attempt[field] = value
+        code = meter.audit_source(case, attempt, tasks[case["id"]])
+        env["LEAN_PATH"] = f"{directory / f'{i:03d}-0-fresh'}:{ambient}"
+        result = subprocess.run(["lean", "-j1", "--stdin"], input=code, text=True, env=env,
+                                cwd=meter.ROOT, capture_output=True, timeout=meter.SECONDS)
+        test.assertNotEqual(result.returncode, 0)
+        test.assertIn(error, result.stdout)
+    print("Rejected a changed link type, wrong adapter module and prohibited implementation")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilot", type=Path)
+    parser.add_argument("--reference", type=Path)
     args = parser.parse_args()
     if args.pilot:
         pilot(args.pilot.resolve())
+    if args.reference:
+        reference(args.reference.resolve())
     unittest.main(argv=[sys.argv[0]])
