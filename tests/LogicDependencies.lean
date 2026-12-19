@@ -1,5 +1,6 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
+import Theseus.Applications.AbortExact
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
@@ -313,6 +314,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact,
     `Theseus.Applications.SeriesWitness,`Theseus.Applications.SeriesResults,
     `Theseus.Applications.ReusingResult,
     `Theseus.Applications.BranchWitness,`Theseus.Applications.RecoverWitness,`Theseus.Applications.RestoreExact,
@@ -1201,6 +1203,56 @@ private def checkReusing (bounded executions : List Name) (isolated : NameSet) :
   audit "Relocation witness" [``Applications.Reusing.exactResult,``Applications.Reusing.rejectEarly] []
     [``Applications.Reusing.verified,``Library.Mini.witness,``VerifiedMain.only]
 
+private def checkFailedConstruction (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  do
+    let source := [`Theseus.Library.Recovery.Child,`Theseus.Library.Recovery.Body]
+    let shared := [`Theseus.Framework.FailedMembers,`Theseus.Framework.FailedScope,
+      `Theseus.Framework.FailedCtor,`Theseus.Framework.FailedDispose,`Theseus.Framework.FailedMode]
+    let openProofs := [`Theseus.Applications.AbortChild,`Theseus.Applications.AbortBody]
+    let downstream := [`Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact]
+    let earlier := [`Theseus.LifetimeFailure,`Theseus.LifetimeResults,`Theseus.LifetimeForest,
+      `Theseus.Logic.Guard,`Theseus.Logic.GuardLifecycle,`Theseus.Logic.RestoreClient,
+      `Theseus.Logic.RestoreVerified,`Theseus.Logic.Witnesses,`Theseus.Logic.Programs]
+    importBarrier shared (earlier ++ header.moduleNames.toList.filter (fun m =>
+      [`Theseus.Applications,`Theseus.Library,`Theseus.Trial].any (·.isPrefixOf m)))
+    importBarrier source (shared ++ earlier ++ openProofs ++ downstream)
+    importBarrier openProofs (earlier ++ downstream ++ [`Theseus.Examples])
+    importBarrier [`Theseus.Applications.AbortChild]
+      [`Theseus.Applications.AbortBody,`Theseus.Library.Recovery.Body]
+    importBarrier [`Theseus.Applications.AbortBody]
+      [`Theseus.Applications.AbortChild,`Theseus.Library.Recovery.Child]
+    importBarrier [`Theseus.Applications.AbortWitness] (shared ++ earlier ++ openProofs)
+    clientBoundary openProofs
+    for mod in header.moduleNames, data in header.moduleData do
+      let roots := data.constants.toList.map (·.name)
+      if shared.contains mod then
+        audit s!"Partial construction rules {mod}" roots
+          (bounded ++ [`Theseus.Library,`Theseus.Applications,`Theseus.Trial,`Theseus.Logic.Guard]) [] isolated
+      if openProofs.contains mod then
+        audit s!"Constructor throw {mod}" roots (bounded ++ executions) [] isolated
+    let core := [``Framework.Failure.Unwind.abort,``Framework.Failure.Aborted.resume,
+      ``Framework.Failure.Aborted.excluded,``Framework.Failure.Pending.checked,
+      ``Framework.Failure.Completed.checked,``Framework.Failure.Retire.explicit,
+      ``Framework.Failure.Build.publish,``Framework.Failure.Build.raise,
+      ``Framework.Failure.Build.child,``Framework.Failure.Handler.ready,
+      ``Framework.Failure.Begin.borrow,``Framework.Failure.readRestored,
+      ``Framework.Drain.members,``Framework.Dispose.explicit,``Arguments.catchInt,
+      ``Arguments.endCaught,``Arguments.mainReturn,``Action.lift,``Action.use,``change_point,
+      ``agreement,``HasInt.transport,``Eval.assign]
+    audit "Failed member" [``Applications.Recovery.childFailure] (bounded ++ executions)
+      (``Library.Recovery.child :: ``Framework.Failure.Pending.skip :: ``Source.Reads.add :: core) isolated
+    audit "Failed constructor body" [``Applications.Recovery.bodyFailure] (bounded ++ executions)
+      (``Library.Recovery.body :: ``Source.Reads.sub :: core) isolated
+    audit "Independent handler witnesses" [``Applications.Recovery.childReached,
+        ``Applications.Recovery.bodyReached] [``Segment,``VerifiedMain,``wp,`Theseus.Framework]
+      [``OutcomeOf,``initial_sound]
+    audit "Reachable handler and exclusion" [``Applications.Recovery.childExact,
+        ``Applications.Recovery.bodyExact] []
+      [``Applications.Recovery.childFailure,``Applications.Recovery.bodyFailure,
+       ``Applications.Recovery.childReached,``Applications.Recovery.bodyReached,
+       ``Framework.Failure.Verified.observed,``Framework.Failure.Verified.main,``adequacy,``closed_post]
+
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 50000000 in
@@ -2025,6 +2077,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
   checkSeries bounded executions isolated
+  checkFailedConstruction bounded executions isolated
   checkReusing bounded executions isolated
   audit "Source-selected placement" [``Framework.Renewal.renew] localRules
     [``Framework.Renewal.evaluate,``Framework.Renewal.published,``Indexed.transition,``Indexed.init_slot,

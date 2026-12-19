@@ -1,5 +1,6 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
+import Theseus.Applications.AbortExact
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
@@ -2160,6 +2161,74 @@ open Theseus
 #print axioms Applications.Settlement.witnessAlt
 #print axioms Applications.Settlement.exactFirst
 #print axioms Applications.Settlement.exactSecond
+#print axioms Framework.Failure.job
+#print axioms Framework.Failure.eligible
+#print axioms Framework.Failure.Completed
+#print axioms Framework.Failure.Pending
+#print axioms Framework.Failure.Completed.checked
+#print axioms Framework.Failure.Pending.checked
+#print axioms Framework.Failure.Aborted
+#print axioms Framework.Failure.Aborted.actions
+#print axioms Framework.Failure.Aborted.excluded
+#print axioms Framework.Failure.Retire
+#print axioms Framework.Failure.Retire.drain
+#print axioms Framework.Failure.Aborted.resume
+#print axioms Framework.Failure.Cuts
+#print axioms Framework.Failure.Cuts.pre
+#print axioms Framework.Failure.TracePost
+#print axioms Framework.Failure.word
+#print axioms Framework.Failure.Build
+#print axioms Framework.Failure.Unwind
+#print axioms Framework.Failure.Build.step
+#print axioms Framework.Failure.Build.adopt
+#print axioms Framework.Failure.Build.failed
+#print axioms Framework.Failure.Unwind.step
+#print axioms Framework.Failure.Unwind.abort
+#print axioms Framework.Failure.Unwind.caught
+#print axioms Framework.Failure.Expect
+#print axioms Framework.Failure.names
+#print axioms Framework.Failure.Inventory
+#print axioms Framework.Failure.Reclaimed
+#print axioms Framework.Failure.Reclaimed.atSlot
+#print axioms Framework.Failure.Handler
+#print axioms Framework.Failure.Handler.ready
+#print axioms Framework.Failure.Checkpoint
+#print axioms Framework.Failure.Checkpoint.pre
+#print axioms Framework.Failure.Verified
+#print axioms Framework.Failure.Begin
+#print axioms Framework.Failure.beginMain
+#print axioms Framework.Failure.Begin.step
+#print axioms Framework.Failure.Begin.borrow
+#print axioms Framework.Failure.Verified.main
+#print axioms Framework.Failure.Verified.observed
+#print axioms Framework.Failure.Build.localObject
+#print axioms Framework.Failure.Build.child
+#print axioms Framework.Failure.Build.scalar
+#print axioms Framework.Failure.Build.fall
+#print axioms Framework.Failure.Build.drop
+#print axioms Framework.Failure.Build.register
+#print axioms Framework.Failure.Build.barrier
+#print axioms Framework.Failure.Build.publish
+#print axioms Framework.Failure.Build.raise
+#print axioms Framework.Failure.Retire.explicit
+#print axioms Framework.Failure.overwrite
+#print axioms Framework.Failure.Build.enter
+#print axioms Framework.Failure.Unwind.escaping
+#print axioms Framework.Failure.resumed
+#print axioms Framework.Failure.evaluate
+#print axioms Framework.Failure.receive
+#print axioms Framework.Failure.release
+#print axioms Framework.Failure.leaving
+#print axioms Framework.Failure.readRestored
+#print axioms Framework.Failure.expected
+#print axioms Applications.Recovery.childFailure
+#print axioms Applications.Recovery.bodyFailure
+#print axioms Applications.Recovery.childReached
+#print axioms Applications.Recovery.bodyReached
+#print axioms Applications.Recovery.Exactly
+#print axioms Applications.Recovery.exactOf
+#print axioms Applications.Recovery.childExact
+#print axioms Applications.Recovery.bodyExact
 #print axioms Framework.VC.Plan.run
 #print axioms Framework.VC.Effects.finish
 #print axioms Framework.VC.Effects.store

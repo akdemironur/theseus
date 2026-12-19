@@ -45,6 +45,7 @@ lake build Theseus.Applications.OwnerLaunch
 lake env lean tests/framework/Cycle.lean
 lake env lean tests/framework/OwnerLaunchControls.lean
 lake env lean tests/framework/Matched.lean
+lake build Theseus.Applications.AbortExact
 lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
 .lake/build/bin/theseus import tests/framework/history_guard.cpp Theseus/Applications/HistoryGuard.lean --name Theseus.Applications.historyGuard --link examples/library/mini_vector.hpp --include examples/library
 lake build Theseus.Applications.SeriesResults Theseus.Applications.ReusingResult

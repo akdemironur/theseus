@@ -888,3 +888,56 @@ the separate assisted proof of two failed reserves and a successful retry.
 its indexed cell while retaining a separate frame. [Conditions](Conditions.md)
 covers nested branches, including replay of a single arithmetic obligation
 with its branch hypotheses.
+
+## Construction failure before registration
+
+The module `Theseus.Framework.FailedMode` supplies `cpp_unwind`. Its goal
+`Framework.Failure.Verified p ⟨entered, failed, restored, answer⟩` lists
+the completed members in destructor order, failed receivers from inner
+to outer, the value of a borrowed integer on arrival at the handler,
+and the final result. The two lists contain class names. Their actual
+destructor keys come from the imported program.
+
+`Applications.AbortChild` proves that the first child restores 40 when
+the second throws 2. The third has not started. Neither the failed
+child nor the parent enters its destructor. In `Applications.AbortBody`
+both members complete before the constructor body throws. The destructor
+of the younger child writes 8 before the older one restores 31.
+Catching 7 then returns 24. Only the target proposition and
+`cpp_unwind` occur in each proof.
+
+The proof follows the actual declaration, construction and publication
+steps. At a pending registration `Aborted` checks the constructing,
+unpublished receiver. `Pending` scans reserved or ended slots and
+`Completed` identifies the live prefix. The resulting queue is proved
+equal to the machine member actions. `Retire` consumes the queue using
+verified destructor calls and resumes the same exception. A
+`Checkpoint` records the pre-handler cut, storage reclamation up to the
+live exception, the original generation of the restored integer, the
+framed update and an Iris action. The argument to the handler uses that
+permission. `Verified.main` yields the program WP and
+`Verified.observed` fixes the word of adoptions followed by reverse
+entries for every finite completion, excluding failed receivers.
+The witness module uses a separate execution proof. The exact result
+module combines existence with the WP.
+
+The automatic path supports a direct local construction with one
+integer reference, direct class member initializers, an integer throw,
+normally finishing leaf destructors with empty bodies or an assignment
+through a reference, and a returning integer catch by value. It covers
+both implicit nonthrowing and explicitly potentially throwing
+destructor signatures. It does not cover arbitrary bases, delegating
+constructors, throwing destructor bodies, placement construction or
+array rollback. Inspect residual member inventory, restored value,
+handler result or continuation goals. The paired controls are in
+`tests/framework/UnwindControls.lean`.
+
+An opt-in property varies the throw position and saved and caught
+values. It reuses only the Ephyra Guard integer draw. Each draw makes
+three native imports, three automatic proofs and three independent
+witnesses, with exhaustive small-program and four native checks per
+case. No run is scheduled.
+
+```sh
+EPHYRA_SEED=6041217 EPHYRA_TESTS=1 EPHYRA_REPLAY=6041214:0 python3 fuzz/member_unwind.py --boundaries
+```

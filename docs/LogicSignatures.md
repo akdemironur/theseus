@@ -4198,6 +4198,349 @@ Theseus.Applications.Settlement.exactFirst (o : Outcome) : OutcomeOf Library.Bon
 Theseus.Applications.Settlement.exactSecond (o : Outcome) : OutcomeOf Library.Bonus.paymentAlt o ↔ o = Outcome.normal 36
 ```
 
+## Unwinding partially constructed records
+
+```lean
+Theseus.Framework.Failure.job (t : RollbackTrace.Ticket) : String × Value
+
+Theseus.Framework.Failure.eligible (m : Memory) (xs : List RollbackTrace.Ticket) : Prop
+
+Theseus.Framework.Failure.Completed (m : Memory) : List Member → List RollbackTrace.Ticket → Prop
+
+Theseus.Framework.Failure.Pending (m : Memory) : List Member → List RollbackTrace.Ticket → Prop
+
+Theseus.Framework.Failure.Completed.checked {m : Memory} {fs : List Member} {ts : List RollbackTrace.Ticket}
+  (h : Framework.Failure.Completed m fs ts) :
+  m.fieldActions fs.reverse = List.map Framework.Failure.job ts ∧ Framework.Failure.eligible m ts
+
+Theseus.Framework.Failure.Pending.checked {m : Memory} {fs : List Member} {ts : List RollbackTrace.Ticket}
+  (h : Framework.Failure.Pending m fs ts) :
+  m.fieldActions fs.reverse = List.map Framework.Failure.job ts ∧ Framework.Failure.eligible m ts
+
+Theseus.Framework.Failure.Aborted (m : Memory) (a : Addr) (b : Block) (ts : List RollbackTrace.Ticket) : Prop
+
+Theseus.Framework.Failure.Aborted.actions {m : Memory} {ts : List RollbackTrace.Ticket} {a : Addr} {b : Block}
+  (h : Framework.Failure.Aborted m a b ts) : m.memberActions (Value.loc a) = List.map Framework.Failure.job ts
+
+Theseus.Framework.Failure.Aborted.excluded {m : Memory} {ts : List RollbackTrace.Ticket} {a : Addr} {b : Block}
+  (h : Framework.Failure.Aborted m a b ts) (t : RollbackTrace.Ticket) (mem : t ∈ ts) : t.addr.block ≠ a.block
+
+Theseus.Framework.Failure.Retire (p : Program) : List RollbackTrace.Ticket → Memory → Memory → Prop
+
+Theseus.Framework.Failure.Retire.drain {p : Program} {m out : Memory} {ts : List RollbackTrace.Ticket}
+  (h : Framework.Failure.Retire p ts m out) :
+  Framework.Drain p (List.map Framework.Failure.job ts) m out (List.map RollbackTrace.Event.entered ts)
+
+Theseus.Framework.Failure.Aborted.resume {p : Program} {m out : Memory} {ts : List RollbackTrace.Ticket} {a : Addr}
+  {b : Block} {d : String} {k : Code} {vs : Stack} {ex : ExceptionObject} (h : Framework.Failure.Aborted m a b ts)
+  (dispose : Framework.Failure.Retire p ts m out) :
+  Logic.Segment p (State.live (Instr.propagate ex :: Instr.drop :: Instr.register d (Value.loc a) :: k) vs m)
+    (State.live (Instr.propagate ex :: k) vs (out.finishDestruction (Value.loc a)))
+    (List.map RollbackTrace.Event.entered ts)
+
+Theseus.Framework.Failure.Cuts (p : Program) (s : State) (lost : List RollbackTrace.Ticket) : Prop
+
+Theseus.Framework.Failure.Cuts.pre {p : Program} {s t : State} {lost : List RollbackTrace.Ticket}
+  {w : List RollbackTrace.Event} (h : Framework.Failure.Cuts p t lost) (path : Logic.Segment p s t w) :
+  Framework.Failure.Cuts p s lost
+
+Theseus.Framework.Failure.TracePost : Type
+
+Theseus.Framework.Failure.word (pending : List RollbackTrace.Ticket) : Logic.Word
+
+Theseus.Framework.Failure.Build (p : Program) (s : State) (pending : List RollbackTrace.Ticket)
+  (Q : Framework.Failure.TracePost) : Prop
+
+Theseus.Framework.Failure.Unwind (p : Program) (s : State) (pending : List RollbackTrace.Ticket)
+  (Q : List RollbackTrace.Ticket → State → Prop) : Prop
+
+Theseus.Framework.Failure.Build.step {p : Program} {s t : State} {Q : Framework.Failure.TracePost}
+  {xs : List RollbackTrace.Ticket} (path : Logic.To p s t) (rest : Framework.Failure.Build p t xs Q) :
+  Framework.Failure.Build p s xs Q
+
+Theseus.Framework.Failure.Build.adopt {p : Program} {s t : State} {Q : Framework.Failure.TracePost}
+  {xs : List RollbackTrace.Ticket} {item : RollbackTrace.Ticket}
+  (path : Logic.Segment p s t [RollbackTrace.Event.adopted item]) (rest : Framework.Failure.Build p t (item :: xs) Q) :
+  Framework.Failure.Build p s xs Q
+
+Theseus.Framework.Failure.Build.failed {p : Program} {s : State} {Q : Framework.Failure.TracePost}
+  {xs : List RollbackTrace.Ticket} {out : Memory} {k : Code} {vs : Stack} {ex : ExceptionObject}
+  (path : Logic.To p s (State.live (Instr.propagate ex :: k) vs out))
+  (release : Framework.Failure.Unwind p (State.live (Instr.propagate ex :: k) vs out) xs (Q xs)) :
+  Framework.Failure.Build p s xs Q
+
+Theseus.Framework.Failure.Unwind.step {p : Program} {s t : State} {R : List RollbackTrace.Ticket → State → Prop}
+  {xs : List RollbackTrace.Ticket} (path : Logic.To p s t) (rest : Framework.Failure.Unwind p t xs R) :
+  Framework.Failure.Unwind p s xs R
+
+Theseus.Framework.Failure.Unwind.abort {p : Program} {R : List RollbackTrace.Ticket → State → Prop}
+  {xs ys : List RollbackTrace.Ticket} {m out : Memory} {k : Code} {vs : Stack} {b : Block} {d : String}
+  {ex : ExceptionObject} {a : Addr} {all : List RollbackTrace.Ticket} (broken : Framework.Failure.Aborted m a b xs)
+  (debt : all = xs ++ ys) (cleanup : Framework.Failure.Retire p xs m out)
+  (rest :
+    Framework.Failure.Unwind p (State.live (Instr.propagate ex :: k) vs (out.finishDestruction (Value.loc a))) ys
+      fun lost => R ({ addr := a, generation := b.generation, dtor := d } :: lost)) :
+  Framework.Failure.Unwind p (State.live (Instr.propagate ex :: Instr.drop :: Instr.register d (Value.loc a) :: k) vs m)
+    all R
+
+Theseus.Framework.Failure.Unwind.caught {p : Program} {R : List RollbackTrace.Ticket → State → Prop} {m : Memory}
+  {k : Code} {vs : Stack} {ex : ExceptionObject} {hs : Handlers} {saved : Stack}
+  (ready : R [] (State.live (Instr.propagate ex :: Instr.handler hs saved :: k) vs m)) :
+  Framework.Failure.Unwind p (State.live (Instr.propagate ex :: Instr.handler hs saved :: k) vs m) [] R
+
+Theseus.Framework.Failure.Expect : Type
+
+Theseus.Framework.Failure.names (p : Program) (cs : List String) : List String
+
+Theseus.Framework.Failure.Inventory (p : Program) (goal : Framework.Failure.Expect)
+  (xs lost : List RollbackTrace.Ticket) : Prop
+
+Theseus.Framework.Failure.Reclaimed (m out : Memory) (ex : ExceptionObject) : Prop
+
+Theseus.Framework.Failure.Reclaimed.atSlot {m out : Memory} {ex : ExceptionObject}
+  (h : Framework.Failure.Reclaimed m out ex) {j : Nat} (lo : m.blocks.size ≤ j) (hi : j < out.blocks.size)
+  (other : (ex.loc == Value.loc { block := j }) = false) : out.blocks[j]? = some none
+
+Theseus.Framework.Failure.Handler (p : Program) (goal : Framework.Failure.Expect) (m : Memory) (x : Addr) (g : Nat) :
+  Framework.Failure.TracePost
+
+Theseus.Framework.Failure.Handler.ready {p : Program} {xs : List RollbackTrace.Ticket} {m out : Memory} {k : Code}
+  {vs : Stack} {x : Addr} {b : Block} {ex : ExceptionObject} {goal : Framework.Failure.Expect} {g : Nat} {n : Int}
+  {lost : List RollbackTrace.Ticket} {hs : Handlers} {saved : Stack}
+  (order : Framework.Failure.Inventory p goal xs lost) (restored : Logic.HasInt out x b n) (value : n = goal.restored)
+  (generation : b.generation = g) (reclaimed : Framework.Failure.Reclaimed m out ex) (frame : Logic.Preserves m out x)
+  (tail :
+    ∀ (c : Block),
+      Logic.HasInt out x c n →
+        Logic.To p (State.live (Instr.propagate ex :: Instr.handler hs saved :: k) vs out)
+          (State.final (Outcome.normal goal.answer))) :
+  Framework.Failure.Handler p goal m x g xs lost (State.live (Instr.propagate ex :: Instr.handler hs saved :: k) vs out)
+
+Theseus.Framework.Failure.Checkpoint (p : Program) (s : State) (goal : Framework.Failure.Expect)
+  (xs : List RollbackTrace.Ticket) : Prop
+
+Theseus.Framework.Failure.Checkpoint.pre {p : Program} {s t : State} {xs : List RollbackTrace.Ticket}
+  {goal : Framework.Failure.Expect} (h : Framework.Failure.Checkpoint p t goal xs) (path : Logic.To p s t) :
+  Framework.Failure.Checkpoint p s goal xs
+
+Theseus.Framework.Failure.Verified (p : Program) (goal : Framework.Failure.Expect) : Prop
+
+Theseus.Framework.Failure.Begin (p : Program) (s : State) (goal : Framework.Failure.Expect) : Prop
+
+Theseus.Framework.Failure.beginMain {p : Program} {goal : Framework.Failure.Expect} {body : Stmt}
+  (entry : initial p = State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { })
+  (proof : Framework.Failure.Begin p (State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { }) goal) :
+  Framework.Failure.Verified p goal
+
+Theseus.Framework.Failure.Begin.step {p : Program} {s t : State} {goal : Framework.Failure.Expect}
+  (path : Logic.To p s t) (rest : Framework.Failure.Begin p t goal) : Framework.Failure.Begin p s goal
+
+Theseus.Framework.Failure.Begin.borrow {p : Program} {m : Memory} {k : Code} {vs : Stack} {x : Addr} {b : Block}
+  {goal : Framework.Failure.Expect} {i arg : Info} {ctor id : String} {target : Param} {z : Int}
+  (reference : m.lookup id = Except.ok (Value.loc x)) (live : Logic.HasInt m x b z)
+  (proof :
+    Framework.Failure.Build p
+      (State.live (Instr.exec (Stmt.decl target (Expr.construct i ctor [Expr.var arg id])) :: k) vs m) []
+      (Framework.Failure.Handler p goal m x b.generation)) :
+  Framework.Failure.Begin p
+    (State.live (Instr.exec (Stmt.decl target (Expr.construct i ctor [Expr.var arg id])) :: k) vs m) goal
+
+Theseus.Framework.Failure.Verified.main {p : Program} {goal : Framework.Failure.Expect}
+  (proof : Framework.Failure.Verified p goal) : Logic.VerifiedMain p (fun x => x = goal.answer) fun x => False
+
+Theseus.Framework.Failure.Verified.observed {p : Program} {goal : Framework.Failure.Expect} {w : Logic.Word}
+  {o : Outcome} (proof : Framework.Failure.Verified p goal)
+  (walk : RollbackTrace.Walk p Policy.all (initial p) w (State.final o)) :
+  ∃ xs lost,
+    Framework.Failure.Inventory p goal xs lost ∧
+      Framework.Failure.Cuts p (initial p) lost ∧
+        Framework.Failure.Checkpoint p (initial p) goal xs ∧
+          w = Framework.Failure.word xs ∧
+            o = Outcome.normal goal.answer ∧ ∀ (u : RollbackTrace.Ticket), u ∈ lost → ¬RollbackTrace.Event.entered u ∈ w
+
+Theseus.Framework.Failure.Build.localObject {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m out : Memory} {k : Code} {vs : Stack} {ctor : String} {i : Info} {arg : Expr}
+  {f : Param} {a : Addr}
+  (reserve :
+    startLocal f (Expr.construct i ctor [arg]) k vs m =
+      State.live (Instr.eval (Expr.construct i ctor [arg]) :: Instr.initLocal i f a :: k) vs out)
+  (next :
+    Framework.Failure.Build p
+      (State.live (Instr.eval (Expr.construct i ctor [arg]) :: Instr.initLocal i f a :: k) vs out) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.exec (Stmt.decl f (Expr.construct i ctor [arg])) :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Build.child {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m : Memory} {k : Code} {vs : Stack} {ctor : String} {i : Info} {arg : Expr}
+  {f : Param}
+  (direct : setupField f (Expr.construct i ctor [arg]) = Instr.evalField none f (Expr.construct i ctor [arg]))
+  (next :
+    Framework.Failure.Build p
+      (State.live (Instr.eval (Expr.construct i ctor [arg]) :: Instr.initField i none f :: k) vs m) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.exec (Stmt.fieldInit f (Expr.construct i ctor [arg])) :: k) vs m) pending
+    Q
+
+Theseus.Framework.Failure.Build.scalar {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m out : Memory} {k : Code} {vs : Stack} {id : String} {arg : Expr}
+  {isRef : Bool} {v obj : Value} (value : Logic.Eval p arg m v m)
+  (simple :
+    ∀ (k : Code) (vs : Stack),
+      evalField none { id := id, ty := Ty.int, isRef := isRef } arg k vs m =
+        State.live (Instr.eval arg :: Instr.initField arg.info none { id := id, ty := Ty.int, isRef := isRef } :: k) vs
+          m)
+  (receiver : fieldOwner m none = Except.ok obj)
+  (write : m.initField obj { id := id, ty := Ty.int, isRef := isRef } v = Except.ok out)
+  (next : Framework.Failure.Build p (State.live k vs out) pending Q) :
+  Framework.Failure.Build p
+    (State.live (Instr.exec (Stmt.fieldInit { id := id, ty := Ty.int, isRef := isRef } arg) :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Build.fall {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m : Memory} {k : Code} {vs : Stack} {name : String} (ordinary : name ≠ "main")
+  (quiet : m.actions = []) (next : Framework.Failure.Build p (State.live k (Value.unit :: vs) m.leave) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.endCall name Ty.void :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Build.drop {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m : Memory} {k : Code} {vs : Stack} {v : Value}
+  (next : Framework.Failure.Build p (State.live k vs m) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.drop :: k) (v :: vs) m) pending Q
+
+Theseus.Framework.Failure.Build.register {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m : Memory} {k : Code} {vs : Stack} {d : String} {v : Value}
+  (next : Framework.Failure.Build p (State.live k (v :: vs) (m.onExit d v)) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.register d v :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Build.barrier {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m : Memory} {k : Code} {vs : Stack}
+  (next : Framework.Failure.Build p (State.live k vs m) pending Q) :
+  Framework.Failure.Build p (State.live (Instr.barrier :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Build.publish {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m out : Memory} {k : Code} {vs : Stack} {name d : String} {i : Info}
+  {f : Param} {a : Addr} {b : Block} {target : Value} (ty : f.ty = Ty.record name) (owned : f.isRef = false)
+  (receiver : fieldOwner m none = Except.ok target) (adopt : m.initField target f (Value.loc a) = Except.ok out)
+  (present : out.blocks[a.block]? = some (some b)) (named : b.destructor = some d)
+  (next :
+    Framework.Failure.Build p (State.live k vs out) ({ addr := a, generation := b.generation, dtor := d } :: pending)
+      Q) :
+  Framework.Failure.Build p (State.live (Instr.initField i none f :: k) (Value.loc a :: vs) m) pending Q
+
+Theseus.Framework.Failure.Build.raise {p : Program} {Q : Framework.Failure.TracePost}
+  {pending : List RollbackTrace.Ticket} {m out : Memory} {k : Code} {vs : Stack} {i : Info} {e : Expr} {n : Int}
+  {v : Value} (read : Logic.Source.Reads p (Logic.Source.Access m) e n) (ty : e.info.ty = Ty.int)
+  (runtime : m.inConstant = false) (alloc : m.newException Ty.int (Value.num n) = Except.ok (out, v))
+  (allowed : escapesCleanup { ty := Ty.int, loc := v } (Instr.drop :: k) = false)
+  (release :
+    Framework.Failure.Unwind p (State.live (Instr.propagate { ty := Ty.int, loc := v } :: Instr.drop :: k) vs out)
+      pending (Q pending)) :
+  Framework.Failure.Build p (State.live (Instr.exec (Stmt.eval (Expr.raise i (some e))) :: k) vs m) pending Q
+
+Theseus.Framework.Failure.Retire.explicit {p : Program} {m mid out : Memory} {xs : List RollbackTrace.Ticket} {a : Addr}
+  {b : Block} {g : Nat} (f : Framework.Definition p) (present : m.blocks[a.block]? = some (some b))
+  (live : b.phase = Phase.live) (generation : b.generation = g) (_dtor : b.destructor = some f.key)
+  (named : f.key.isEmpty = false) (notMain : (f.key != "main") = true)
+  (launch :
+    ∀ (k : Code) (vs : Stack),
+      autoDestroy p f.key (Value.loc a) k vs m =
+        State.live
+          (Instr.exec f.fn.body ::
+            Instr.endCall f.key Ty.void ::
+              Framework.barrier f.fn.nonThrowing
+                (Instr.drop :: Instr.destroyMembers (Value.loc a) :: Framework.barrier f.fn.nonThrowing k))
+          vs (Framework.destroying m a b))
+  (body : Logic.Exec p f.fn.body (Framework.destroying m a b) mid) (quiet : mid.actions = [])
+  (leaf : mid.leave.memberActions (Value.loc a) = [])
+  (rest : Framework.Failure.Retire p xs (mid.leave.finishDestruction (Value.loc a)) out) :
+  Framework.Failure.Retire p ({ addr := a, generation := g, dtor := f.key } :: xs) m out
+
+Theseus.Framework.Failure.overwrite {p : Program} {m : Memory} {x : Addr} {b : Block} {i : Info} {lhs rhs : Expr}
+  {old z : Int} (value : Logic.Source.Reads p (Logic.Source.Access m.enter) rhs z)
+  (dest : Logic.Eval p lhs m.enter (Value.loc x) m.enter) (valid : Logic.HasInt m.enter x b old) :
+  Logic.Exec p (Stmt.seq [Stmt.block [Stmt.eval (Expr.binary i "=" lhs rhs)]]) m (Logic.putInt m.enter x b z).leave
+
+Theseus.Framework.Failure.Build.enter {p : Program} {m out : Memory} {k code : Code} {vs stack : Stack} {arg : Expr}
+  {v : Value} {i : Info} {d : String} {xs : List RollbackTrace.Ticket} {Q : Framework.Failure.TracePost}
+  (read : Logic.Eval p arg m v m) (launch : launchCtor p i d [0] k (v :: vs) m false = State.live code stack out)
+  (next : Framework.Failure.Build p (State.live code stack out) xs Q) :
+  Framework.Failure.Build p (State.live (Instr.eval (Expr.construct i d [arg]) :: k) vs m) xs Q
+
+Theseus.Framework.Failure.Unwind.escaping {p : Program} {m : Memory} {k rest : Code} {vs : Stack} {ex : ExceptionObject}
+  {xs : List RollbackTrace.Ticket} {R : List RollbackTrace.Ticket → State → Prop}
+  (scan : nextUnwind ex k = UnwindTarget.cleanup [Instr.leave] rest) (empty : m.actions = [])
+  (next : Framework.Failure.Unwind p (State.live (Instr.propagate ex :: rest) vs m.leave) xs R) :
+  Framework.Failure.Unwind p (State.live (Instr.propagate ex :: k) vs m) xs R
+
+Theseus.Framework.Failure.resumed {p : Program} {m : Memory} {k rest : Code} {vs : Stack}
+  (scan : unwind Jump.ret k = Instr.leave :: Instr.jump Jump.ret :: rest) (empty : m.actions = []) :
+  Logic.To p (State.live (Instr.jump Jump.ret :: k) vs m) (State.live (Instr.jump Jump.ret :: rest) vs m.leave)
+
+Theseus.Framework.Failure.evaluate {p : Program} {m : Memory} {k : Code} {vs : Stack} {e : Expr} {z : Int} {s : State}
+  (read : Logic.Source.Reads p (Logic.Source.Access m) e z)
+  (tail : Logic.To p (State.live (Instr.jump Jump.ret :: k) (Value.num z :: vs) m) s) :
+  Logic.To p (State.live (Instr.exec (Stmt.ret (some e)) :: k) vs m) s
+
+Theseus.Framework.Failure.receive {p : Program} {ex : ExceptionObject} {m out : Memory} {id : String} {body : List Stmt}
+  {v : Value} {k : Code} {vs saved : Stack} {s : State} (ty : ex.ty = Ty.int) (read : m.load ex.loc = Except.ok v)
+  (bind : m.enter.bind id false v (some Ty.int) = Except.ok out)
+  (tail :
+    Logic.To p
+      (State.live (List.map Instr.exec body ++ Instr.leave :: Instr.leave :: Instr.endCatch ex :: k) saved out.enter)
+      s) :
+  Logic.To p
+    (State.live (Instr.propagate ex :: Instr.handler [(some { id := id, ty := Ty.int }, Stmt.block body)] saved :: k) vs
+      m)
+    s
+
+Theseus.Framework.Failure.release {p : Program} {ex : ExceptionObject} {m out : Memory} {k : Code} {vs : Stack}
+  {s : State}
+  (done : releaseException ex (Instr.jump Jump.ret :: k) vs m = State.live (Instr.jump Jump.ret :: k) vs out)
+  (tail : Logic.To p (State.live (Instr.jump Jump.ret :: k) vs out) s) :
+  Logic.To p (State.live (Instr.jump Jump.ret :: Instr.endCatch ex :: k) vs m) s
+
+Theseus.Framework.Failure.leaving {p : Program} {m : Memory} {k rest : Code} {vs : Stack} {s : State}
+  (scan : unwind Jump.ret k = Instr.leave :: Instr.jump Jump.ret :: rest) (empty : m.actions = [])
+  (tail : Logic.To p (State.live (Instr.jump Jump.ret :: rest) vs m.leave) s) :
+  Logic.To p (State.live (Instr.jump Jump.ret :: k) vs m) s
+
+Theseus.Framework.Failure.readRestored {p : Program} {m out : Memory} {a : Addr} {b : Block} {n : Int} {i j : Info}
+  {id : String} (borrow : Logic.HasInt out a b n) (lookup : m.lookup id = Except.ok (Value.loc a))
+  (same : m.blocks[a.block]? = out.blocks[a.block]?) (runtime : m.constantFloor = none) :
+  Logic.Source.Reads p (Logic.Source.Access m) (Expr.cast i "LValueToRValue" (Expr.var j id)) n
+
+Theseus.Framework.Failure.expected {p : Program} {m : Memory} {n result : Int} (empty : m.actions = [])
+  (answer : n = result) :
+  Logic.To p (State.live [Instr.jump Jump.ret, Instr.endCall "main" Ty.int] [Value.num n] m)
+    (State.final (Outcome.normal result))
+```
+
+## Member and constructor body failures
+
+```lean
+Theseus.Applications.Recovery.childFailure :
+  Framework.Failure.Verified Library.Recovery.child
+    { entered := ["Reset"], failed := ["Refuse", "Batch"], restored := 40, answer := 42 }
+
+Theseus.Applications.Recovery.bodyFailure :
+  Framework.Failure.Verified Library.Recovery.body
+    { entered := ["Inner", "Outer"], failed := ["NestedPair"], restored := 31, answer := 24 }
+
+Theseus.Applications.Recovery.childReached : OutcomeOf Library.Recovery.child (Outcome.normal 42)
+
+Theseus.Applications.Recovery.bodyReached : OutcomeOf Library.Recovery.body (Outcome.normal 24)
+
+Theseus.Applications.Recovery.Exactly (p : Program) (goal : Framework.Failure.Expect) : Prop
+
+Theseus.Applications.Recovery.exactOf {p : Program} {goal : Framework.Failure.Expect}
+  (proof : Framework.Failure.Verified p goal) (witness : OutcomeOf p (Outcome.normal goal.answer)) :
+  Applications.Recovery.Exactly p goal
+
+Theseus.Applications.Recovery.childExact :
+  Applications.Recovery.Exactly Library.Recovery.child
+    { entered := ["Reset"], failed := ["Refuse", "Batch"], restored := 40, answer := 42 }
+
+Theseus.Applications.Recovery.bodyExact :
+  Applications.Recovery.Exactly Library.Recovery.body
+    { entered := ["Inner", "Outer"], failed := ["NestedPair"], restored := 31, answer := 24 }
+```
+
 ## Explicit guard effects and loop cleanup
 
 ```lean

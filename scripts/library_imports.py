@@ -43,6 +43,8 @@ def imports():
             name = "client" + module if family == "Queue" else module[0].lower() + module[1:]
             yield family, module, CPP / f"{file}.cpp", name, ["--link", src, *flags]
 
+    yield "Recovery", "Child", CPP / "member_failure.cpp", "child", []
+    yield "Recovery", "Body", CPP / "body_failure.cpp", "body", []
     yield "Reverse", "Program", CPP / "reverse.cpp", "program", []
     yield "Dynamic", "RollbackProgram", CPP / "array_rollback.cpp", "rollbackProgram", []
     yield "Concurrent", "CellLibrary", CPP / "cell.hpp", "Cell.library", ["--library"]
