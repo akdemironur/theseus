@@ -5,6 +5,7 @@ import os
 import shutil
 from pathlib import Path
 import py_compile
+import re
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -25,6 +26,35 @@ def tiny(name, step):
 
 
 class Acceptance(unittest.TestCase):
+    def test_standalone_imports(self):
+        # The initial open-interface checks run before the full library build.
+        root = Path(__file__).resolve().parents[1]
+        sequence = (root / "scripts/check.sh").read_text().replace("\\\n", " ")
+        seen, checked = set(), set()
+
+        def imports(path):
+            return set(re.findall(r"^(?:public )?import (Theseus(?:\.\w+)*)\b",
+                                  (root / path).read_text(), re.M))
+
+        def build(name):
+            if name in seen:
+                return
+            seen.add(name)
+            for dep in imports(name.replace(".", "/") + ".lean"):
+                build(dep)
+
+        for line in sequence.splitlines():
+            if line == "lake build":
+                break
+            if line.startswith("lake build "):
+                for mod in line.split()[2:]:
+                    build(mod)
+            elif line.startswith("lake env lean "):
+                path = line.split()[-1]
+                self.assertFalse(imports(path) - seen, f"unbuilt imports for {path}")
+                checked.add(path)
+        self.assertTrue({"tests/LogicClients.lean", "tests/LogicInterface.lean"} <= checked)
+
     def test_ordinary_series(self):
         with TemporaryDirectory() as temp:
             log = Path(temp) / "ordinary.log"

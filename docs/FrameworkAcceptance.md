@@ -138,6 +138,15 @@ on failed submissions. The two other open callers exercise public storage
 and method contracts. Their native translations, contract modules and
 callers are replayed independently. These are development checks only.
 
+The standalone [ordinary script](../scripts/check.sh) checks the open
+interfaces before the default full build. An export of `f722ae7` with no
+project build products failed at the first import in `tests/LogicClients.lean`.
+The one-line reproducer was `import Theseus.Framework.Automatic.Series`.
+Building that module before the early checks also provides `ScalarMode`.
+The [standalone import test](../tests/framework_accept.py) checks the
+transitive imports of the early targets so a preceding full build cannot
+hide this ordering error.
+
 ## Additional capability checks
 
 These ten stages are **planned final checks**. The counts are requirements.

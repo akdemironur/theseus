@@ -29,7 +29,7 @@ lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.Cell
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
-lake build Theseus.Framework.Automatic.Mode Theseus.Framework.BoundaryMode
+lake build Theseus.Framework.Automatic.Mode Theseus.Framework.BoundaryMode Theseus.Framework.Automatic.Series
 lake env lean tests/LogicClients.lean
 lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
@@ -100,7 +100,7 @@ lake env lean tests/framework/Mixed.lean
 lake build Theseus.Applications.Mixed.ClassLink
 lake env lean tests/framework/PublicClass.lean
 python3 -B tests/framework_replay_goals.py
-lake build Theseus.Framework.Automatic.Together Theseus.Framework.Automatic.Series
+lake build Theseus.Framework.Automatic.Together
 python3 -B tests/framework_together.py
 python3 -B tests/framework_series.py
 python3 -B tests/framework_slot_sites.py
