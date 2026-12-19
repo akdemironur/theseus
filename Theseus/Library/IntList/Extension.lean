@@ -1,5 +1,6 @@
 import Theseus.Library.IntList.Environment
 import Theseus.Library.IntList.Delete
+import Theseus.Library.Padding
 
 /-! Writes and releases below the current stack frame commute with
 entering that frame. Expired iteration locals remain absent. -/
@@ -10,29 +11,20 @@ variable {m : Memory} {s : Site} {arg : Method.Arg} {d a : Addr} {id : String}
   {n : Node} {j g : Nat} {b : Block} {t : Ty} {v w : Value} {count : Nat}
 
 @[simp] theorem padded_size :
-    (Method.padded m count).blocks.size = m.blocks.size + count := Object.holes_size _ _
+    (Method.padded m count).blocks.size = m.blocks.size + count := Method.padded_size
 
 @[simp] theorem place_size :
     (PointerLocal.place m id b).blocks.size = m.blocks.size + 1 := Array.size_push _
 
 @[simp] theorem enter_size : m.enter.blocks.size = m.blocks.size := rfl
 
-@[simp] theorem frame_size : (Method.frame cls a arg m).blocks.size = m.blocks.size + arg.cost := by
-  cases arg <;> simp [Method.frame,Method.Arg.attach,Method.Arg.cost,Nat.add_assoc]
+@[simp] theorem frame_size : (Method.frame cls a arg m).blocks.size = m.blocks.size + arg.cost :=
+  Method.frame_size
 
 @[simp] theorem put_size : (put m d b w).blocks.size = m.blocks.size := by simp [put]
 
 theorem put_pad (h : Slot m d b g t .live v) :
-    put (Method.padded m count) d b w = Method.padded (put m d b w) count := by
-  induction count with
-  | zero => rfl
-  | succ count ih =>
-    have lt := (Array.getElem?_eq_some_iff.mp h.present).choose
-    have lt' : d.block < (Object.holes m.blocks count).size := by rw [Object.holes_size]; omega
-    have eq := congrArg Memory.blocks ih
-    simp only [put,Method.padded,Array.setIfInBounds,lt,lt',↓reduceDIte] at eq
-    simp [put,Method.padded,Object.holes,Array.setIfInBounds,Array.set_push,lt,lt',
-      Nat.lt_succ_of_lt lt',eq]
+    put (Method.padded m count) d b w = Method.padded (put m d b w) count := Method.put_pad h
 
 theorem put_frame (h : Slot m d b g t .live v) :
     put (Method.frame cls s.loc arg m) d b w = Method.frame cls s.loc arg (put m d b w) := by
