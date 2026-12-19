@@ -2,8 +2,15 @@
 # Build, audit, and run deterministic checks. Pass --fuzz for the differential suite.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Check open clients in an environment with no implementation proofs.
+lake build Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
+  Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
+lake env lean tests/LogicClients.lean
+sha256sum -c --quiet docs/LogicVersion.sha256
 lake build
 lake env lean tests/Audit.lean | python3 scripts/audit.py
+python3 scripts/logic_signatures.py | diff -u docs/LogicSignatures.md -
+lake env lean tests/LogicDependencies.lean
 lake env lean tests/LifetimeDependencies.lean
 lake env lean tests/LifetimeChecks.lean
 lake env lean tests/Choices.lean
@@ -13,6 +20,10 @@ lake env lean tests/memory.lean
 lake env lean tests/float.lean
 lake env lean tests/concurrency.lean
 lake env lean --run tests/frontend.lean
+python3 scripts/logic_fixtures.py
+python3 tests/logic_fixtures.py
+python3 tests/logic_import.py
+python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py
 python3 tests/fixtures.py
 python3 tests/cli.py

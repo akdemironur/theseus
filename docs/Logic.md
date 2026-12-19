@@ -1,0 +1,167 @@
+# Verifying C++20 programs with Iris-Lean
+
+Start with the [checked tutorial](LogicTutorial.md). The public module is
+[`Theseus.Logic`](../Theseus/Logic.lean). It exports the proof rules
+without importing fixture programs, linked applications or witnesses.
+The tutorial imports its translation separately. For exact types see
+[the Lean signatures](LogicSignatures.md). The ordinary interpreter
+entry point remains [`Theseus`](../Theseus.lean).
+
+The design follows [VST](https://vst.cs.princeton.edu/) in giving
+source-level reasoning rules a soundness argument against the operational
+semantics. Like [BRiCk](https://skylabsai.github.io/BRiCk/), the design
+separates translation from compositional reasoning about C++ constructs
+in Iris. The semantic endpoint here is the existing Theseus small-step
+model for C++20 on x86-64 Linux. There is no compiler correctness claim.
+
+## Results
+
+Each row has a closed proof for every finite prefix, plus independent
+execution witnesses. Each `VerifiedMain` uses `fun _ => False` for allowed
+termination reasons. Each exact result is an equivalence for `OutcomeOf`.
+
+| Program | Open client | Closed proof | Exact normal results |
+|---|---|---|---|
+| [reference.cpp](../examples/reference.cpp) | [reference_client](../Theseus/Logic/Reference.lean) | [reference_verified](../Theseus/Logic/ReferenceLink.lean) | [82](../Theseus/Logic/Results.lean) |
+| [bump_many.cpp](../tests/fixtures/logic/bump_many.cpp) | [many_spec and many_client](../Theseus/Logic/LoopClient.lean) | [bumpMany_verified](../Theseus/Logic/LoopLink.lean) | [42](../Theseus/Logic/Results.lean) |
+| [bump_many_prefix.cpp](../tests/fixtures/logic/bump_many_prefix.cpp) | [same two theorems](../Theseus/Logic/LoopClient.lean) | [bumpManyPrefix_verified](../Theseus/Logic/LoopLink.lean) | [42](../Theseus/Logic/Results.lean) |
+| [restore.cpp](../tests/fixtures/logic/restore.cpp) | [restore_client](../Theseus/Logic/RestoreClient.lean) | [restore_verified](../Theseus/Logic/RestoreVerified.lean) | [79 or 83](../Theseus/Logic/RestoreResults.lean) |
+| [counter.cpp](../tests/fixtures/logic/counter.cpp) | [advance_client](../Theseus/Logic/CounterClient.lean) and [main_client](../Theseus/Logic/CounterMain.lean) | [counter_verified](../Theseus/Logic/CounterLink.lean) | [42](../Theseus/Logic/Results.lean) |
+| [penalty.cpp](../Theseus/Trial/penalty.cpp) | [Trial.caller](../Theseus/Trial/Client.lean) | `Trial.verified` | [27](../Theseus/Trial/Witness.lean) |
+| [meter.cpp](../Theseus/Trial/Tariff/meter.cpp) | [Trial.Tariff.caller](../Theseus/Trial/Tariff/Client.lean) | `Trial.Tariff.verified` | [72](../Theseus/Trial/Tariff/Witness.lean) |
+| [dial.cpp](../Theseus/Trial/Dial/dial.cpp) | [Trial.Dial.caller](../Theseus/Trial/Dial/Client.lean) | `Trial.Dial.verified` | [15](../Theseus/Trial/Dial/Witness.lean) |
+
+## Exact safety theorem
+
+In namespace `Theseus.Logic`, with `Iris` and `Iris.BI` open, the
+[definition and theorem](../Theseus/Logic/WP.lean) have the following types.
+
+```lean
+def VerifiedMain (p : Program) (Q : Int → Prop) (T : String → Prop) : Prop :=
+  ∀ γ, initialWorld γ (initial p) ⊢ wp p (initial p) [] (results Q T)
+
+theorem adequacy {p : Program} {Q : Int → Prop} {T : String → Prop}
+    (h : VerifiedMain p Q T) (s : State) (path : Reaches p .all (initial p) s) :
+    match s with
+    | .live .. => ∃ t, Step p .all s t
+    | .final (.normal n) => Q n
+    | .final (.terminated r) => T r
+    | .final (.fault _) => False
+```
+
+There are no other hypotheses. To use an application theorem, apply
+`adequacy reference_verified s path`, for example. The live case follows
+from machine progress. The final case needs the Iris proof. A caught
+exception remains a live control transfer. Modeled termination is a
+separate final outcome. Both modeled undefined behavior and unsupported
+operations are faults. The theorem states safety and partial correctness.
+A witness establishes that a result is possible. Neither statement
+requires termination of every execution.
+
+### Why it covers every order
+
+The index of `wp` is an actual `State` and a word of
+[`RollbackTrace`](../Theseus/RollbackTrace.lean) events. A live state
+contains the full instruction continuation, operand stack and `Memory`.
+There is no erasure or reconstruction of those components. The
+contractive functional `pre` uses a basic update. At a live state it
+requires a successor and, for **every** `Step p .all s t`, the later
+of the same WP with `observe s t` appended. A final state requires the
+postcondition on the word and outcome. A program state, including one
+inside cleanup, is never implicitly switched to a deterministic policy.
+
+The optional [one-instruction interface](../Theseus/CoreRules.lean)
+has the two-way theorem
+`CoreLife.mem_outgoing : t ∈ outgoing p s ↔ Step p .all s t`.
+It uses the actual choice arity at that instruction. [Segment.next](../Theseus/Logic/Segment.lean)
+requires all successors to reach the specified open continuation with
+the same observation word. Rules can also produce distinct continuations
+by applying `wp_next` or using [Branches](../Theseus/Logic/Branches.lean).
+A supplied reachability proof acquires observations by `observed`.
+`RollbackTrace.Walk.reaches` removes them again.
+
+`wp_walk` inducts on the supplied finite observed path, obtaining a
+finite number of later modalities. `closed_post` allocates the initial
+ghost map by `allocate`, specializes the universally quantified proof
+and uses Iris update elimination, later soundness and pure soundness.
+No execution budget is chosen in the verification. For a missing main
+the actual initial state is already a fault. Its initial world is
+allocatable, so this cannot be discharged vacuously.
+
+## What a client owns
+
+[Heap.lean](../Theseus/Logic/Heap.lean) instantiates Iris with an
+authoritative ghost map from block number to lifetime generation and
+signed value. A name `γ` identifies one map. `world γ m` owns the
+authority and a proof of `Models m σ` for every issued entry.
+`point γ a g n` owns the exclusive fragment and requires index zero.
+Authority and fragment together give a live initialized one-cell int,
+its physical block, generation, successful load and modifiability
+under runtime evaluation. Arithmetic bounds use the separate `Fits`
+predicate. The model can leave unrelated or reserved blocks unissued.
+
+* `exclusive` rules out two owners even with different claimed values
+  or generations. A reference parameter aliases the address without
+  allocating a second cell or permission.
+* `fresh_point` needs physical freshness. `write_point` updates authority
+  and fragment together. `write_frame` preserves any disjoint assertion.
+  `end_point` consumes the fragment on retirement. `stale` and
+  `wrong_generation` reject a tombstone or mismatched generation.
+* The exact-state WP holds the entire memory as a semantic index.
+  The spatial interpretation is used at [triple](../Theseus/Logic/Hoare.lean)
+  and [action](../Theseus/Logic/Action.lean) boundaries. A multi-step
+  rule must prove every intervening machine step and justify the
+  corresponding resource transfer at its boundary. There is no claim
+  that the issued map mirrors every transient storage edit.
+* A class view or guard obligation adds physical facts about the root,
+  fields and lexical action. [Counter](LogicCounter.md) owns the field
+  permission. The view provides an addressable location.
+  The representation supplies the exact header and generation, and the
+  method proofs extract these from the representation. [Restore](LogicRestore.md) owns the saved member separately
+  from the external cell.
+
+## Composing calls and exits
+
+`ExprWP` and `StmtWP` quantify over the surrounding control and operand
+stacks. `Call` concerns a real invocation with a live continuation. Its
+postcondition receives an exit, the resulting memory and the events
+added by the call. `resume` distinguishes fallthrough, an expression
+value, a pending return and a propagating exception. A final state
+retains only the outcome, so resource transfer happens before that
+state. [Composition](../Theseus/Logic/Composition.lean) proves the
+sequence and return rules, including the one-step correspondence for
+skipping pending code during unwinding.
+
+`Triple.use` supplies the continuation, `Triple.consequence` adjusts
+preconditions and postconditions and `Triple.frame` retains a resource
+on every exit. `Call.handle` makes both call exits explicit. The
+[linking proof](../Theseus/Logic/Linking.lean) discharges a finite
+environment in order. A new body can use earlier proofs. To see the
+actual discharges, inspect [the loop link](../Theseus/Logic/LoopLink.lean),
+[the guard link](../Theseus/Logic/RestoreVerified.lean) and
+[the class link](../Theseus/Logic/CounterLink.lean).
+
+For a sequence of unary calls, [Source.Resume](../Theseus/Logic/Caller.lean)
+retains the referent, generation, ghost map and a user-selected frame.
+`init_world` uses the machine's `Memory.initScalar_effect` to show that
+the result variable was reserved, so initializing it preserves the
+issued cells. `Resume.call` uses `Memory.reserveLocal_preserves` before
+reapplying a contract. `Resume.finish` opens the frame and `Reads.kept`
+uses its agreement proof for a direct return. The [dial caller](../Theseus/Trial/Dial/Client.lean)
+uses this sequence twice on one location.
+
+## Scope of the interface
+
+The [tutorial](LogicTutorial.md) specifies the supported scalar and
+branch shapes. [The counted loop](LogicLoop.md) has a symbolic iteration
+count and a user-supplied invariant. The general expression, action and
+exit rules also support proofs with more detailed syntax and layout
+evidence. The specialized restore and counter main lemmas check the
+particular translations, including their scopes and allocation layouts.
+Moving those clients to a different layout can require new evidence.
+The proof mode is interactive. Dynamic allocation, recursive heap
+structures, general placement replacement, smart pointers, concurrency
+and verification of arbitrary C++ are outside this release.
+
+See [the input boundary](LogicFixtures.md), [the independent trials](LogicTrial.md)
+and [the audit](LogicAudit.md) for commands, trust assumptions and checks.

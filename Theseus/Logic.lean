@@ -1,0 +1,12 @@
+import Theseus.Logic.Ownership
+import Theseus.Logic.MainMode
+import Theseus.Logic.LoopSyntax
+import Theseus.Logic.CounterAPI
+import Theseus.Logic.Exits
+import Theseus.Logic.GuardLocal
+import Theseus.Logic.PreInc
+import Theseus.Run
+
+/-! Public C++ proof rules. Implementation proofs, linked clients and
+execution witnesses live in separate modules. The interpreter does not
+import this module. See docs/LogicTutorial.md for a complete example. -/

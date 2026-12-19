@@ -1,0 +1,673 @@
+# Program logic signatures
+
+These are Lean's inferred types for the program logic entries in
+[Audit.lean](../tests/Audit.lean). The last three tests instantiate
+the public frame rule inside the audit module. All preceding names
+are exported by the indicated project modules. See [the guide](Logic.md)
+for the contract definitions, assumptions and client files.
+
+Regenerate after building with
+`python3 scripts/logic_signatures.py > docs/LogicSignatures.md`.
+
+## Interpretation and adequacy
+
+```lean
+Theseus.Logic.allocate (m : Memory) : ⊢ |==> ∃ γ, Logic.world γ m
+
+Theseus.Logic.exclusive (γ : Iris.GName) (a : Addr) (g g' : Nat) (n n' : Int) :
+  Logic.point γ a g n ∗ Logic.point γ a g' n' ⊢ False
+
+Theseus.Logic.agreement (γ : Iris.GName) (m : Memory) (a : Addr) (g : Nat) (n : Int) :
+  Logic.world γ m ∗ Logic.point γ a g n ⊢ ⌜∃ b, Logic.HasInt m a b n ∧ b.generation = g⌝
+
+Theseus.Logic.world.transport {m out : Memory} {γ : Iris.GName}
+  (tr : ∀ (j : Nat) (b : Block) (n : Int), Logic.HasInt m { block := j } b n → Logic.HasInt out { block := j } b n) :
+  Logic.world γ m ⊢ Logic.world γ out
+
+Theseus.Logic.point_access {m : Memory} {a : Addr} {g : Nat} {n : Int} {γ : Iris.GName} :
+  Logic.world γ m ∗ Logic.point γ a g n ⊢
+    ⌜m.load (Value.loc a) = Except.ok (Value.num n) ∧ m.modifiable (Value.loc a) = Except.ok ()⌝
+
+Theseus.Logic.fresh_point {γ : Iris.GName} {m m' : Memory} {a : Addr} {b : Block} {n : Int} (h : Logic.HasInt m' a b n)
+  (new : m.blocks[a.block]? = none) (pres : Logic.Preserves m m' a) :
+  Logic.world γ m ⊢ |==> (Logic.world γ m' ∗ Logic.point γ a b.generation n)
+
+Theseus.Logic.write_frame {m : Memory} {a : Addr} {n : Int} {b : Block} {γ : Iris.GName} (h : Logic.HasInt m a b n)
+  (z : Int) (R : Logic.Assertion) :
+  Logic.world γ m ∗ Logic.point γ a b.generation n ∗ R ⊢
+    |==> (Logic.world γ (Logic.putInt m a b z) ∗ Logic.point γ a b.generation z ∗ R)
+
+Theseus.Logic.end_point {γ : Iris.GName} {m m' : Memory} {a : Addr} {n : Int} {g : Nat}
+  (_dead : m'.blocks[a.block]? = some none) (pres : Logic.Preserves m m' a) :
+  Logic.world γ m ∗ Logic.point γ a g n ⊢ |==> Logic.world γ m'
+
+Theseus.Logic.stale {γ : Iris.GName} {m : Memory} {a : Addr} {n : Int} {g : Nat}
+  (dead : m.blocks[a.block]? = some none) : Logic.world γ m ∗ Logic.point γ a g n ⊢ False
+
+Theseus.Logic.wrong_generation {m : Memory} {a : Addr} {g : Nat} {n : Int} {b : Block} {γ : Iris.GName}
+  (slot : m.blocks[a.block]? = some (some b)) (ne : g ≠ b.generation) : Logic.world γ m ∗ Logic.point γ a g n ⊢ False
+
+Theseus.Logic.wp_unfold {p : Program} {s : State} {w : Logic.Word} {Φ : Logic.Post} :
+  Logic.wp p s w Φ = Logic.pre p Φ (fun t v => Logic.wp p t v Φ) s w
+
+Theseus.Logic.wp_next {p : Program} {w : Logic.Word} {Φ : Logic.Post} {P : Logic.Assertion} {k : Code} {vs : Stack}
+  {m : Memory}
+  (h :
+    ∀ (t : State),
+      Step p Policy.all (State.live k vs m) t → P ⊢ Logic.wp p t (w ++ RollbackTrace.observe (State.live k vs m) t) Φ) :
+  P ⊢ Logic.wp p (State.live k vs m) w Φ
+
+Theseus.Logic.wp_walk {p : Program} {s : State} {w v : Logic.Word} {Φ : Logic.Post} {o : Outcome} {φ : Prop}
+  (path : RollbackTrace.Walk p Policy.all s v (State.final o)) (post : Φ (w ++ v) o ⊢ ⌜φ⌝) :
+  ∃ n, Logic.wp p s w Φ ⊢ ▷^[n] ⌜φ⌝
+
+Theseus.Logic.closed_post {p : Program} {v : Logic.Word} {Φ : Logic.Post} {o : Outcome} {φ : Prop}
+  (h : ∀ (γ : Iris.GName), Logic.initialWorld γ (initial p) ⊢ Logic.wp p (initial p) [] Φ)
+  (path : RollbackTrace.Walk p Policy.all (initial p) v (State.final o)) (post : Φ v o ⊢ ⌜φ⌝) : φ
+
+Theseus.Logic.adequacy {p : Program} {Q : Int → Prop} {T : String → Prop} (h : Logic.VerifiedMain p Q T) (s : State)
+  (path : Reaches p Policy.all (initial p) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step p Policy.all s t
+  | State.final (Outcome.normal n), path => Q n
+  | State.final (Outcome.terminated r), path => T r
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Logic.VerifiedMain.outcome {p : Program} {o : Outcome} {Q : Int → Prop} {T : String → Prop}
+  (h : Logic.VerifiedMain p Q T) (path : OutcomeOf p o) : Logic.allowed Q T o
+
+Theseus.Logic.VerifiedMain.only {p : Program} {o : Outcome} {z : Int}
+  (h : Logic.VerifiedMain p (fun x => x = z) fun x => False) (path : OutcomeOf p o) : o = Outcome.normal z
+
+Theseus.Logic.Segment.wp {p : Program} {s t : State} {w v : Logic.Word} {Φ : Logic.Post} {P : Logic.Assertion}
+  (path : Logic.Segment p s t v) (rest : P ⊢ Logic.wp p t (w ++ v) Φ) : P ⊢ Logic.wp p s w Φ
+
+Theseus.Logic.Segment.factor {p : Program} {s t : State} {v w : List RollbackTrace.Event} {o : Outcome}
+  (h : Logic.Segment p s t w) (run : RollbackTrace.Walk p Policy.all s v (State.final o)) :
+  RollbackTrace.Walk p Policy.all s w t ∧ ∃ rest, v = w ++ rest ∧ RollbackTrace.Walk p Policy.all t rest (State.final o)
+```
+
+## Composition and source rules
+
+```lean
+Theseus.Logic.Triple.lift {p : Program} {γ : Iris.GName} {m m' : Memory} {k : Code} {vs : Stack} {s : State}
+  {P : Logic.Assertion} {Q : Logic.Ensures} {v : Logic.Word} {e : Logic.Exit}
+  (path : Logic.Segment p s (Logic.resume k vs e m') v)
+  (resources : Logic.world γ m ∗ P ⊢ |==> (Logic.world γ m' ∗ Q e m' v)) : Logic.Triple γ p s m P k vs Q
+
+Theseus.Logic.Triple.use {p : Program} {γ : Iris.GName} {m : Memory} {k : Code} {vs : Stack} {s : State}
+  {P : Logic.Assertion} {Q : Logic.Ensures} {w : Logic.Word} {Φ : Logic.Post} (proof : Logic.Triple γ p s m P k vs Q)
+  (next :
+    ∀ (e : Logic.Exit) (m' : Memory) (v : Logic.Word),
+      Logic.world γ m' ∗ Q e m' v ⊢ Logic.wp p (Logic.resume k vs e m') (w ++ v) Φ) :
+  Logic.world γ m ∗ P ⊢ Logic.wp p s w Φ
+
+Theseus.Logic.Triple.inspect {p : Program} {γ : Iris.GName} {m : Memory} {k : Code} {vs : Stack} {s : State}
+  {P : Logic.Assertion} {Q : Logic.Ensures} {φ : Prop} (read : Logic.world γ m ∗ P ⊢ ⌜φ⌝)
+  (proof : φ → Logic.Triple γ p s m P k vs Q) : Logic.Triple γ p s m P k vs Q
+
+Theseus.Logic.Triple.frame {p : Program} {γ : Iris.GName} {m : Memory} {k : Code} {vs : Stack} {s : State}
+  {P : Logic.Assertion} {Q : Logic.Ensures} (proof : Logic.Triple γ p s m P k vs Q) (R : Logic.Assertion) :
+  Logic.Triple γ p s m iprop(P ∗ R) k vs fun e out v => iprop(Q e out v ∗ R)
+
+Theseus.Logic.Triple.consequence {p : Program} {γ : Iris.GName} {m : Memory} {k : Code} {vs : Stack} {s : State}
+  {P P' : Logic.Assertion} {Q Q' : Logic.Ensures} (proof : Logic.Triple γ p s m P k vs Q) (pre' : P' ⊢ P)
+  (post' : ∀ (e : Logic.Exit) (out : Memory) (v : Logic.Word), Q e out v ⊢ Q' e out v) : Logic.Triple γ p s m P' k vs Q'
+
+Theseus.Logic.Action.bind {γ : Iris.GName} {p : Program} {s : State} {m mid out : Memory} {P Q R : Logic.Assertion}
+  {k k' : Code} {vs vs' : Stack} {e e' : Logic.Exit} {u v : Logic.Word} (a : Logic.Action γ p s m P k vs e mid u Q)
+  (b : Logic.Action γ p (Logic.resume k vs e mid) mid Q k' vs' e' out v R) :
+  Logic.Action γ p s m P k' vs' e' out (u ++ v) R
+
+Theseus.Logic.Call.handle {γ : Iris.GName} {p : Program} {i : Info} {name : String} {order : List Nat} {args vs : Stack}
+  {m : Memory} {P : Logic.Assertion} {k : Code} {w : Logic.Word} {Φ : Logic.Post}
+  {normal : Value → Memory → Logic.Word → Logic.Assertion}
+  {raised : ExceptionObject → Memory → Logic.Word → Logic.Assertion}
+  (spec : Logic.Call γ p i name order args m P k vs (Logic.exits normal raised)) (R : Logic.Assertion)
+  (onReturn :
+    ∀ (r : Value) (out : Memory) (v : Logic.Word),
+      Logic.world γ out ∗ normal r out v ∗ R ⊢ Logic.wp p (Logic.resume k vs (Logic.Exit.value r) out) (w ++ v) Φ)
+  (onThrow :
+    ∀ (ex : ExceptionObject) (out : Memory) (v : Logic.Word),
+      Logic.world γ out ∗ raised ex out v ∗ R ⊢ Logic.wp p (Logic.resume k vs (Logic.Exit.raised ex) out) (w ++ v) Φ) :
+  Logic.world γ m ∗ P ∗ R ⊢ Logic.wp p (State.live (Instr.invoke i name order :: k) args m) w Φ
+
+Theseus.Logic.ExprWP.load {p : Program} {m : Memory} {a : Addr} {g : Nat} {n : Int} {i : Info} {l : Expr}
+  {γ : Iris.GName} (arg : Logic.Eval p l m (Value.loc a) m) :
+  Logic.ExprWP γ p (Expr.cast i "LValueToRValue" l) m (Logic.point γ a g n) fun e out v =>
+    iprop(⌜e = Logic.Exit.value (Value.num n) ∧ out = m ∧ v = []⌝ ∗ Logic.point γ a g n)
+
+Theseus.Logic.ExprWP.assign {p : Program} {m : Memory} {a : Addr} {g : Nat} {n z : Int} {i : Info} {l r : Expr}
+  {γ : Iris.GName} (rhs : Logic.Eval p r m (Value.num z) m) (lhs : Logic.Eval p l m (Value.loc a) m) :
+  Logic.ExprWP γ p (Expr.binary i "=" l r) m (Logic.point γ a g n) fun e out v =>
+    iprop(⌜e = Logic.Exit.value (Value.loc a) ∧ (∃ b, Logic.HasInt m a b n ∧ out = Logic.putInt m a b z) ∧ v = []⌝ ∗
+        Logic.point γ a g z)
+
+Theseus.Logic.ExprWP.frame {γ : Iris.GName} {p : Program} {m : Memory} {P : Logic.Assertion} {Q : Logic.Ensures}
+  {e : Expr} (expr : Logic.ExprWP γ p e m P Q) (R : Logic.Assertion) :
+  Logic.ExprWP γ p e m iprop(P ∗ R) fun e out v => iprop(Q e out v ∗ R)
+
+Theseus.Logic.StmtWP.seq {γ : Iris.GName} {p : Program} {m : Memory} {P : Logic.Assertion} {Q : Logic.Ensures}
+  {s t : Stmt} {M : Memory → Logic.Word → Logic.Assertion} (first : Logic.StmtWP γ p s m P (Logic.sequencePost M Q))
+  (next : ∀ (mid : Memory) (u : Logic.Word), Logic.StmtWP γ p t mid (M mid u) fun e out v => Q e out (u ++ v)) :
+  Logic.StmtWP γ p (Stmt.seq [s, t]) m P Q
+
+Theseus.Logic.StmtWP.branch {γ : Iris.GName} {p : Program} {m : Memory} {P : Logic.Assertion} {Q : Logic.Ensures}
+  {s t : Stmt} {e : Expr} {b : Bool} (test : Logic.Eval p e m (boolean b) m) (yes : b = true → Logic.StmtWP γ p s m P Q)
+  (no : b = false → Logic.StmtWP γ p t m P Q) : Logic.StmtWP γ p (Stmt.branch e s t) m P Q
+
+Theseus.Logic.StmtWP.ret {γ : Iris.GName} {p : Program} {m : Memory} {P : Logic.Assertion} {Q : Logic.Ensures}
+  {e : Expr} (expr : Logic.ExprWP γ p e m P (Logic.returnPost Q)) : Logic.StmtWP γ p (Stmt.ret (some e)) m P Q
+
+Theseus.Logic.StmtWP.frame {γ : Iris.GName} {p : Program} {m : Memory} {P : Logic.Assertion} {Q : Logic.Ensures}
+  {s : Stmt} (stmt : Logic.StmtWP γ p s m P Q) (R : Logic.Assertion) :
+  Logic.StmtWP γ p s m iprop(P ∗ R) fun e out v => iprop(Q e out v ∗ R)
+
+Theseus.Logic.wp_loop_head {p : Program} {test : Expr} {body inc : Stmt} {k : Code} {vs : Stack} {m : Memory} {n : Nat}
+  {w : Logic.Word} {Φ : Logic.Post} (I : Nat → Memory → Prop) (P : Nat → Memory → Logic.Assertion)
+  (zero : ∀ (m : Memory), I 0 m → P 0 m ⊢ Logic.wp p (State.live (loopTest test body inc ++ k) vs m) w Φ)
+  (positive :
+    ∀ (r : Nat) (m : Memory),
+      I (r + 1) m →
+        Logic.To p (State.live (loopTest test body inc ++ k) vs m) (State.live (loopBody test body inc ++ k) vs m))
+  (preserve :
+    ∀ (r : Nat) (m : Memory),
+      I (r + 1) m →
+        (∀ (m' : Memory), I r m' → P r m' ⊢ Logic.wp p (State.live (loopTest test body inc ++ k) vs m') w Φ) →
+          P (r + 1) m ⊢ Logic.wp p (State.live (loopBody test body inc ++ k) vs m) w Φ)
+  (h : I n m) : P n m ⊢ Logic.wp p (State.live (loopTest test body inc ++ k) vs m) w Φ
+
+Theseus.Logic.call_frame {γ : Iris.GName} {p : Program} {i : Info} {name : String} {order : List Nat} {args vs : Stack}
+  {m : Memory} {P : Logic.Assertion} {k : Code} {Q : Logic.Ensures}
+  (proof : Logic.Call γ p i name order args m P k vs Q) (R : Logic.Assertion) :
+  Logic.Call γ p i name order args m iprop(P ∗ R) k vs fun e out v => iprop(Q e out v ∗ R)
+
+Theseus.Logic.Linked.close {E goal : Prop} (env : Logic.Linked E) (client : E → goal) : goal
+
+Theseus.Logic.RefSpec.prove {p : Program} {name id : String} {n z r : Int} {ss : List Stmt}
+  (lookup :
+    List.find? (fun x => x.name == Logic.refName name) p.funcs =
+      some
+        { name := Logic.refName name, params := [{ id := id, ty := Ty.int, isRef := true }], result := Ty.int,
+          body := Stmt.block ss })
+  (free : id ≠ "this") (direct : isVirtual (Logic.refName name) = false) (body : Logic.Source.Body p id n ss z r) :
+  Logic.RefSpec p name n z r
+
+Theseus.Logic.RefSpec.frame {p : Program} {name : String} {n z r : Int} (spec : Logic.RefSpec p name n z r)
+  (γ : Iris.GName) (i : Info) (k : Code) (vs : Stack) (m : Memory) (a : Addr) (g : Nat) (hc : Logic.Canonical m a n)
+  (R : Logic.Assertion) :
+  Logic.Call γ p i (Logic.refName name) [0] (Value.loc a :: vs) m iprop(Logic.point γ a g n ∗ R) k vs fun e out v =>
+    iprop(Logic.refPost γ a g m n z r e out v ∗ R)
+
+Theseus.Logic.Source.Body.branch {id : String} {n z r : Int} {p : Program} {yes no : Stmt} {ss : List Stmt} {e : Expr}
+  {P : Prop} (test : Logic.Source.Test p (Logic.Source.single id n) e P)
+  (hit : P → Logic.Source.Body p id n (yes :: ss) z r) (miss : ¬P → Logic.Source.Body p id n (no :: ss) z r) :
+  Logic.Source.Body p id n (Stmt.branch e yes no :: ss) z r
+
+Theseus.Logic.Source.Updates.assign {id : String} {n z : Int} {p : Program} {i j : Info} {e : Expr}
+  (rhs : Logic.Source.Reads p (Logic.Source.single id n) e z) :
+  Logic.Source.Updates p id n (Stmt.eval (Expr.binary i "=" (Expr.var j id) e)) z
+
+Theseus.Logic.Source.Updates.inc {id : String} {n : Int} {p : Program} {i j : Info} {post : Bool} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) :
+  Logic.Source.Updates p id n (Stmt.eval (Expr.unary i "++" post (Expr.var j id))) (n + 1)
+
+Theseus.Logic.Source.Updates.dec {id : String} {n : Int} {p : Program} {i j : Info} {post : Bool} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n - 1)) :
+  Logic.Source.Updates p id n (Stmt.eval (Expr.unary i "--" post (Expr.var j id))) (n - 1)
+
+Theseus.Logic.Source.Body.retInc {id : String} {n : Int} {p : Program} {i j cast : Info} (ty : i.ty = Ty.int)
+  (bound : Logic.Fits (n + 1)) :
+  Logic.Source.Body p id n [Stmt.ret (some (Expr.cast cast "LValueToRValue" (Expr.unary i "++" false (Expr.var j id))))]
+    (n + 1) (n + 1)
+
+Theseus.Logic.Source.Main.call {p : Program} {id name x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z r answer : Int} {ss : List Stmt} {b : Block} (spec : Logic.RefSpec p name n z r)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n)
+  (shape : b.cells = ∅.insert 0 (Value.num n))
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num r) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a b.generation z Logic.Source.Kept.empty ss answer) :
+  Logic.Source.Main p m
+    (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i (Logic.refName name) [Expr.var j x])] :: ss) answer
+
+Theseus.Logic.Source.Main.callFrame {p : Program} {id name x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z r answer : Int} {ss : List Stmt} {b c : Block} (spec : Logic.RefSpec p name n z r)
+  (localVar : Logic.Source.Local) {P : Iris.GName → Addr → Nat → Int → Logic.Assertion}
+  (rep : Logic.Source.Represents P localVar.value)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n)
+  (shape : b.cells = ∅.insert 0 (Value.num n)) (framed : Logic.HasInt mid localVar.addr c localVar.value)
+  (ne : a.block ≠ localVar.addr.block) (init : (Logic.putInt mid a b z).initScalar d (Value.num r) = Except.ok dest)
+  (rest :
+    Logic.Source.Resume p dest a b.generation z (Logic.Source.Kept.localInt localVar c.generation rep) ss answer) :
+  Logic.Source.Main p m
+    (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i (Logic.refName name) [Expr.var j x])] :: ss) answer
+
+Theseus.Logic.Source.init_world {m dest : Memory} {d : Addr} {r : Int} {γ : Iris.GName}
+  (init : m.initScalar d (Value.num r) = Except.ok dest) : Logic.world γ m ⊢ Logic.world γ dest
+
+Theseus.Logic.Source.Resume.call {p : Program} {id name x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z r answer : Int} {ss : List Stmt} {b : Block} {F : Logic.Source.Kept} {g : Nat} {v : Int}
+  (spec : Logic.RefSpec p name v z r) (value : n = v)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d)) (runtime : mid.constantFloor = none)
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n) (same : b.generation = g)
+  (shape : b.cells = ∅.insert 0 (Value.num n))
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num r) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a g z F ss answer) :
+  Logic.Source.Resume p m a g n F
+    (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i (Logic.refName name) [Expr.var j x])] :: ss) answer
+
+Theseus.Logic.Source.Resume.finish {p : Program} {m : Memory} {a : Addr} {n answer : Int} {ss : List Stmt}
+  {F : Logic.Source.Kept} {g : Nat} (rest : F.fact m → Logic.Source.Finish p m ss answer) :
+  Logic.Source.Resume p m a g n F ss answer
+
+Theseus.Logic.Source.Reads.kept {p : Program} {id : String} {i j : Info} {m : Memory} {a : Addr} {n : Int} {cgen : Nat}
+  (ok : ∃ cell, Logic.HasInt m a cell n ∧ cell.generation = cgen) (lookup : m.lookup id = Except.ok (Value.loc a)) :
+  Logic.Source.Reads p (Logic.Source.Access m) (Expr.cast i "LValueToRValue" (Expr.var j id)) n
+
+Theseus.Logic.Source.Finish.ret {p : Program} {m : Memory} {z answer : Int} {e : Expr}
+  (read : Logic.Source.Reads p (Logic.Source.Access m) e z) (eq : z = answer) (empty : m.actions = [])
+  (outer : m.leave.actions = []) : Logic.Source.Finish p m [Stmt.ret (some e)] answer
+```
+
+## Integer contracts and shared loop
+
+```lean
+Theseus.Logic.bump_body {p : Program} {id file : String}
+  (defn : List.find? (fun x => x.name == "_Z4bumpRi") p.funcs = some (Logic.bumpDef id file)) (method : id ≠ "this") :
+  Logic.Bump p
+
+Theseus.Logic.prefix_body {p : Program} {id file : String}
+  (defn : List.find? (fun x => x.name == "_Z4bumpRi") p.funcs = some (Logic.prefixDef id file)) (method : id ≠ "this") :
+  Logic.Bump p
+
+Theseus.Logic.bump_spec {p : Program} (body : Logic.Bump p) : Logic.BumpSpec p
+
+Theseus.Logic.reference_bump : Logic.Bump Logic.reference
+
+Theseus.Logic.many_bump : Logic.Bump Logic.bumpMany
+
+Theseus.Logic.restore_bump : Logic.Bump Logic.restore
+
+Theseus.Logic.prefix_bump : Logic.Bump Logic.bumpManyPrefix
+
+Theseus.Logic.reference_client (spec : Logic.BumpSpec Logic.reference) :
+  Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Logic.reference_verified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Logic.many_body (h : Logic.Bump Logic.bumpMany) : Logic.Many
+
+Theseus.Logic.counted_loop {p : Program} {d : Logic.ManyProof.Source} {n count z : Int} (defn : d.Matches p)
+  (fits : Logic.Fits n) (nonneg : 0 ≤ count) (bound : count ≤ 2147483647) (I : Nat → Int) (start : I count.toNat = n)
+  (finish : I 0 = z) (step : ∀ (r : Nat), ↑(r + 1) ≤ count → Logic.RefEffect p d.callee (I (r + 1)) (I r)) :
+  Logic.CountEffect p d.fn n count z
+
+Theseus.Logic.counted_main {p : Program} {d : Logic.IntClients.MainSource} {z : Int} {Q : Int → Prop}
+  (defn : d.Matches p) (nfit : Logic.Fits d.n) (kfit : Logic.Fits d.k) (effect : Logic.CountEffect p d.fn d.n d.k z)
+  (fits : Logic.Fits (z + d.k)) (ret : Q (z + d.k)) : Logic.VerifiedMain p Q fun x => False
+
+Theseus.Logic.LoopSyntax.check {p : Program} {fn callee : String} (direct : isVirtual (Logic.countedName fn) = false)
+  (plain : (Logic.loopMeta p fn).x ≠ "this") (distinct : (Logic.loopMeta p fn).x ≠ (Logic.loopMeta p fn).count)
+  (code : (Logic.loopSource p fn callee direct plain distinct).Matches p) : Logic.LoopSyntax p fn callee
+
+Theseus.Logic.LoopMainSyntax.check {p : Program} {fn : String} {n k : Int}
+  (xc : (Logic.mainMeta p).x ≠ (Logic.mainMeta p).count) (xy : (Logic.mainMeta p).x ≠ (Logic.mainMeta p).result)
+  (cy : (Logic.mainMeta p).count ≠ (Logic.mainMeta p).result)
+  (code : (Logic.countMainSource p fn n k xc xy cy).Matches p) : Logic.LoopMainSyntax p fn n k
+
+Theseus.Logic.many_spec {p : Program} (source : Logic.LoopSyntax p "bump_many" "bump") (bump : Logic.BumpSpec p) :
+  Logic.ManySpec p
+
+Theseus.Logic.many_client {p : Program} (source : Logic.LoopMainSyntax p "bump_many" 38 2) (loop : Logic.ManySpec p) :
+  Logic.VerifiedMain p (fun z => z = 42) fun x => False
+
+Theseus.Logic.loop_spec : Logic.ManySpec Logic.bumpMany
+
+Theseus.Logic.prefix_loop_spec : Logic.ManySpec Logic.bumpManyPrefix
+
+Theseus.Logic.bumpMany_verified : Logic.VerifiedMain Logic.bumpMany (fun x => x = 42) fun x => False
+
+Theseus.Logic.bumpManyPrefix_verified : Logic.VerifiedMain Logic.bumpManyPrefix (fun x => x = 42) fun x => False
+```
+
+## RAII and exceptions
+
+```lean
+Theseus.Logic.Segment.enterDestructor {p : Program} {k code : Code} {vs stack : Stack} {m out : Memory} {a : Addr}
+  {name : String} {before after : Block} (present : m.blocks[a.block]? = some (some before))
+  (live : before.phase = Phase.live) (named : name.isEmpty = false)
+  (launch : autoDestroy p name (Value.loc a) k vs m = State.live code stack out)
+  (still : out.blocks[a.block]? = some (some after)) (during : after.phase = Phase.destroying) :
+  Logic.Segment p (State.live (Instr.destroy name (Value.loc a) :: k) vs m) (State.live code stack out)
+    [RollbackTrace.Event.entered { addr := a, generation := before.generation, dtor := name }]
+
+Theseus.Logic.To.raiseInt {p : Program} {k : Code} {vs : Stack} {i : Info} {m mid out : Memory} {v : Value} {e : Expr}
+  {n : Int} (arg : Logic.Eval p e m (Value.num n) mid) (ty : e.info.ty = Ty.int) (runtime : mid.inConstant = false)
+  (alloc : mid.newException Ty.int (Value.num n) = Except.ok (out, v))
+  (allowed : escapesCleanup { ty := Ty.int, loc := v } k = false) :
+  Logic.To p (State.live (Instr.eval (Expr.raise i (some e)) :: k) vs m)
+    (State.live (Instr.propagate { ty := Ty.int, loc := v } :: k) vs out)
+
+Theseus.Logic.Arguments.catchInt {p : Program} {m out : Memory} {v : Value} {s : Stmt} {k : Code} {vs saved : Stack}
+  {id : String} {ex : ExceptionObject} (ty : ex.ty = Ty.int) (read : m.load ex.loc = Except.ok v)
+  (bind : m.enter.bind id false v (some Ty.int) = Except.ok out) :
+  Logic.To p (State.live (Instr.propagate ex :: Instr.handler [(some { id := id, ty := Ty.int }, s)] saved :: k) vs m)
+    (State.live (Instr.exec s :: Instr.leave :: Instr.endCatch ex :: k) saved out)
+
+Theseus.Logic.Arguments.call3 {p : Program} {m mid out : Memory} {i : Info} {ref first second : Expr} {f : String}
+  {k : Code} {vs : Stack} {C : State → Prop} {u v w : Value} (compose : ∀ (s t : State), Logic.To p s t → C t → C s)
+  (split :
+    (∀ (u : State),
+        Step p Policy.all (State.live (Instr.eval (Expr.call i f [ref, first, second]) :: k) vs m) u → C u) →
+      C (State.live (Instr.eval (Expr.call i f [ref, first, second]) :: k) vs m))
+  (before : Logic.Eval p ref m u m) (between : Logic.Eval p ref mid u mid) (after : Logic.Eval p ref out u out)
+  (f₀ : Logic.Eval p first m v mid) (s₀ : Logic.Eval p second m v mid) (f₁ : Logic.Eval p first mid w out)
+  (s₁ : Logic.Eval p second mid w out)
+  (post :
+    ∀ (order : List Nat) (args : Stack),
+      gather order args = ([u, v, w], vs) ∨ gather order args = ([u, w, v], vs) →
+        C (State.live (Instr.invoke i f order :: k) args out)) :
+  C (State.live (Instr.eval (Expr.call i f [ref, first, second]) :: k) vs m)
+
+Theseus.Logic.Guard.constructor_body : Logic.Guard.Constructor
+
+Theseus.Logic.Guard.destructor_body : Logic.Guard.Destructor
+
+Theseus.Logic.Guard.constructor_spec (body : Logic.Guard.Constructor) : Logic.Guard.ConstructorSpec
+
+Theseus.Logic.Guard.destructor_spec (body : Logic.Guard.Destructor) : Logic.Guard.DestructorSpec
+
+Theseus.Logic.Guard.ObligationAt.fields {l : Logic.Guard.Layout} {m : Memory} {n : Int}
+  (h : Logic.Guard.ObligationAt l m n) :
+  m.member (Value.loc (Logic.Guard.addr l.root)) "d2" = Except.ok (Value.loc l.ref) ∧
+    m.member (Value.loc (Logic.Guard.addr l.root)) "d3" = Except.ok (Value.loc (Logic.Guard.addr l.copy))
+
+Theseus.Logic.Guard.GuardRep.exclusive {γ : Iris.GName} {l : Logic.Guard.Layout} {n : Int} {m : Memory}
+  {l' : Logic.Guard.Layout} {n' : Int} {m' : Memory} (same : l.copy = l'.copy) :
+  Logic.Guard.GuardRep γ l m n ∗ Logic.Guard.GuardRep γ l' m' n' ⊢ False
+
+Theseus.Logic.Guard.GuardRep.invalidated {γ : Iris.GName} {l : Logic.Guard.Layout} {n : Int} {m out : Memory}
+  (dead : out.blocks[l.copy]? = some none) : Logic.world γ out ∗ Logic.Guard.GuardRep γ l m n ⊢ False
+
+Theseus.Logic.Guard.GuardRep.after_write {γ : Iris.GName} {l : Logic.Guard.Layout} {n : Int} {m : Memory} (b : Block)
+  (v : Int) : Logic.Guard.GuardRep γ l m n ⊢ Logic.Guard.GuardRep γ l (Logic.putInt m l.ref b v) n
+
+Theseus.Logic.Guard.guard_after_bump (c : Logic.Guard.Caller) (n a b : Int) (γ : Iris.GName) :
+  Logic.Guard.guardOwn γ (Logic.Guard.localMem c n a b n Logic.Guard.reserved) n ⊢
+    Logic.Guard.guardOwn γ (Logic.Guard.localMem c n a b (n + 1) Logic.Guard.reserved) n
+
+Theseus.Logic.Guard.guard_invalidated (c : Logic.Guard.Caller) (n a b v : Int) (u : Bool) (γ : Iris.GName) :
+  Logic.world γ (Logic.Guard.destroyed c n a b v u) ∗ Logic.Guard.guardOwn γ (Logic.Guard.owed c n a b v u) n ⊢ False
+
+Theseus.Logic.Guard.attempt_iris (ctor : Logic.Guard.ConstructorSpec) (dtor : Logic.Guard.DestructorSpec)
+  (bump : Logic.BumpSpec Logic.restore) : Logic.Guard.AttemptSpec
+
+Theseus.Logic.Guard.attempt_machine : Logic.Guard.Attempt
+
+Theseus.Logic.Guard.attempt_prefix (spec : Logic.Guard.Attempt) (i : Info) (order : List Nat) (args : Stack) (k : Code)
+  (vs : Stack) (c : Logic.Guard.Caller) (n a b : Int)
+  (argsOK : gather order args = ([Value.loc Logic.Guard.x, Value.num a, Value.num b], vs))
+  (allowed : escapesCleanup Logic.Guard.ex k = false) (fit : Logic.Fits n) (room : n < 2147483647) (ha : Logic.Fits a)
+  (hb : Logic.Fits b) {v : List RollbackTrace.Event} {u : State}
+  (run :
+    RollbackTrace.Walk Logic.restore Policy.all (State.live (Instr.invoke i Logic.Guard.fn order :: k) args (c.mem n)) v
+      u) :
+  v = [] ∧ Logic.Segment Logic.restore u (Logic.Guard.resume c n a b k vs) [Logic.Guard.event] ∨
+    v = [Logic.Guard.event] ∧ Logic.To Logic.restore u (Logic.Guard.resume c n a b k vs) ∨
+      RollbackTrace.Walk Logic.restore Policy.all (State.live (Instr.invoke i Logic.Guard.fn order :: k) args (c.mem n))
+          [Logic.Guard.event] (Logic.Guard.resume c n a b k vs) ∧
+        ∃ rest,
+          v = [Logic.Guard.event] ++ rest ∧
+            RollbackTrace.Walk Logic.restore Policy.all (Logic.Guard.resume c n a b k vs) rest u
+
+Theseus.Logic.Guard.attempt_complete (spec : Logic.Guard.Attempt) (i : Info) (order : List Nat) (args : Stack)
+  (k : Code) (vs : Stack) (c : Logic.Guard.Caller) (n a b : Int)
+  (argsOK : gather order args = ([Value.loc Logic.Guard.x, Value.num a, Value.num b], vs))
+  (allowed : escapesCleanup Logic.Guard.ex k = false) (fit : Logic.Fits n) (room : n < 2147483647) (ha : Logic.Fits a)
+  (hb : Logic.Fits b) {v : List RollbackTrace.Event} {o : Outcome}
+  (run :
+    RollbackTrace.Walk Logic.restore Policy.all (State.live (Instr.invoke i Logic.Guard.fn order :: k) args (c.mem n)) v
+      (State.final o)) :
+  ∃ code stack m rest,
+    RollbackTrace.Walk Logic.restore Policy.all (State.live (Instr.invoke i Logic.Guard.fn order :: k) args (c.mem n))
+        [Logic.Guard.event] (State.live code stack m) ∧
+      v = [Logic.Guard.event] ++ rest ∧
+        RollbackTrace.Walk Logic.restore Policy.all (State.live code stack m) rest (State.final o) ∧
+          m.load (Value.loc Logic.Guard.x) = Except.ok (Value.num n) ∧
+            m.blocks[Logic.Guard.obj.block]? = some none ∧
+              m.blocks[Logic.Guard.saved.block]? = some none ∧
+                if a < b then
+                  code = Instr.propagate Logic.Guard.ex :: k ∧
+                    stack = vs ∧ m.load Logic.Guard.ex.loc = Except.ok (Value.num (n + 1))
+                else code = k ∧ stack = Value.num (n + 1) :: vs
+
+Theseus.Logic.Guard.attempt_verified : Logic.Guard.AttemptSpec
+
+Theseus.Logic.RestoreClient.calculate {m : Memory} {id here there last : String} {y : Addr} {n z i : Int}
+  (hx : m.lookup "d9" = Except.ok (Value.loc Logic.Guard.x))
+  (lx : m.load (Value.loc Logic.Guard.x) = Except.ok (Value.num n)) (hy : m.lookup id = Except.ok (Value.loc y))
+  (ly : m.load (Value.loc y) = Except.ok (Value.num z))
+  (hi : m.lookup "d10" = Except.ok (Value.loc Logic.RestoreClient.counter))
+  (li : m.load (Value.loc Logic.RestoreClient.counter) = Except.ok (Value.num i)) (sumOK : Logic.Fits (n + z))
+  (addOK : Logic.Fits (n + z + i)) (subOK : Logic.Fits (n + z - i)) :
+  Logic.Eval Logic.restore (Logic.RestoreClient.answer "+" id here there last) m (Value.num (n + z + i)) m ∧
+    Logic.Eval Logic.restore (Logic.RestoreClient.answer "-" id here there last) m (Value.num (n + z - i)) m
+
+Theseus.Logic.restore_client (h : Logic.Guard.AttemptSpec) :
+  Logic.VerifiedMain Logic.restore (fun z => z = 79 ∨ z = 83) fun x => False
+
+Theseus.Logic.restore_verified : Logic.VerifiedMain Logic.restore (fun z => z = 79 ∨ z = 83) fun x => False
+
+Theseus.Logic.restore_exactly_once {w : Logic.Word} {o : Outcome}
+  (walk : RollbackTrace.Walk Logic.restore Policy.all (initial Logic.restore) w (State.final o)) :
+  w = [Logic.Guard.event]
+```
+
+## Class representation and clients
+
+```lean
+Theseus.Logic.Counter.representation (γ : Iris.GName) (c : Logic.Counter.Site) (n : Int) (d : Nat) (sc : List Scope) :
+  have m := c.mem n d sc;
+  Logic.world γ m ∗ Logic.Counter.CounterRep γ c n ⊢
+    ⌜m.blocks[c.root]? = some (some (Logic.Counter.owner c.id c.value c.gen)) ∧
+        m.member (Value.loc (Logic.Counter.addr c.root)) "d1" = Except.ok (Value.loc (Logic.Counter.addr c.value)) ∧
+          Logic.HasInt m (Logic.Counter.addr c.value) (Logic.Counter.member c.root c.gen n) n ∧
+            m.load (Value.loc (Logic.Counter.addr c.value)) = Except.ok (Value.num n)⌝
+
+Theseus.Logic.Counter.CounterRep.exclusive (γ : Iris.GName) (c : Logic.Counter.Site) (n z : Int) :
+  Logic.Counter.CounterRep γ c n ∗ Logic.Counter.CounterRep γ c z ⊢ False
+
+Theseus.Logic.Object.invoke_ref {p : Program} {fn : String} {c : Logic.Object.View} {n z : Int} {d : Nat} {k : Code}
+  {sc : List Scope} {i : Info} {γ : Iris.GName} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post}
+  (call : Logic.Object.RefCall p fn c n z d) (frame : Logic.Assertion) (ordinary : Logic.Object.Ordinary k)
+  (runtime : Logic.Object.Runtime sc) (room : c.slots + d ≤ 2 ^ 31)
+  (next :
+    Logic.world γ (c.mem z d sc) ∗ c.own γ z ∗ frame ⊢
+      Logic.wp p (State.live k (Value.num z :: vs) (c.mem z d sc)) w Φ) :
+  Logic.world γ (c.mem n 0 sc) ∗ c.own γ n ∗ frame ⊢
+    Logic.wp p (State.live (Instr.invoke i fn [0] :: k) (Value.loc c.loc :: vs) (c.mem n 0 sc)) w Φ
+
+Theseus.Logic.Object.add_method {p : Program} {fn : String} {c : Logic.Object.View} {n y : Int} {d : Nat} {k : Code}
+  {sc : List Scope} {i j : Info} {γ : Iris.GName} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post} {R : Logic.Assertion}
+  {x r : Int} {left arg : Expr} (spec : Logic.Object.Method p fn c n y (Value.num r)) (fits : Logic.Fits (x + r))
+  (ty : i.ty = Ty.int)
+  (plan :
+    CoreLife.outgoing p
+        (State.live (Instr.eval (Expr.binary i "+" left (Expr.call j fn [arg])) :: k) vs (c.mem n d sc)) =
+      [State.live (Instr.eval left :: Instr.eval (Expr.call j fn [arg]) :: Instr.binary i "+" false :: k) vs
+          (c.mem n d sc),
+        State.live (Instr.eval (Expr.call j fn [arg]) :: Instr.eval left :: Instr.binary i "+" true :: k) vs
+          (c.mem n d sc)])
+  (before : Logic.Eval p left (c.mem n d sc) (Value.num x) (c.mem n d sc))
+  (after : Logic.Eval p left (c.mem y (d + 1) sc) (Value.num x) (c.mem y (d + 1) sc))
+  (receiver : Logic.Eval p arg (c.mem n d sc) (Value.ptr c.loc) (c.mem n d sc)) (ok : Logic.Object.Ordinary k)
+  (runtime : Logic.Object.Runtime sc) (room : c.slots + d < 2 ^ 31)
+  (next :
+    Logic.world γ (c.mem y (d + 1) sc) ∗ c.own γ y ∗ R ⊢
+      Logic.wp p (State.live k (Value.num (x + r) :: vs) (c.mem y (d + 1) sc)) w Φ) :
+  Logic.world γ (c.mem n d sc) ∗ c.own γ n ∗ R ⊢
+    Logic.wp p (State.live (Instr.eval (Expr.binary i "+" left (Expr.call j fn [arg])) :: k) vs (c.mem n d sc)) w Φ
+
+Theseus.Logic.Counter.ctor_spec : Logic.Counter.CtorSpec
+
+Theseus.Logic.Counter.inc_spec (c : Logic.Counter.Site) : Logic.Counter.IncSpec Logic.counter c.view
+
+Theseus.Logic.Counter.read_spec (c : Logic.Counter.Site) : Logic.Counter.ReadSpec Logic.counter c.view
+
+Theseus.Logic.Counter.advance_client {c : Logic.Object.View} (bump : Logic.Counter.IncSpec Logic.counter c)
+  (get : Logic.Counter.ReadSpec Logic.counter c) : Logic.Counter.AdvanceSpec Logic.counter c
+
+Theseus.Logic.Counter.advance_framed (c : Logic.Counter.Site) (n : Int) (lo : Logic.Fits n) (hi : Logic.Fits (n + 2))
+  (γ : Iris.GName) (R : Logic.Assertion) (i : Info) (k : Code) (vs : Stack) (sc : List Scope)
+  (quiet : Logic.Object.Ordinary k) (runtime : Logic.Object.Runtime sc) (room : c.view.slots + 3 ≤ 2 ^ 31) :
+  Logic.Call γ Logic.counter i Logic.Counter.advance [0] (Value.loc c.view.loc :: vs) (c.mem n 0 sc)
+    iprop(Logic.Counter.CounterRep γ c n ∗ R) k vs fun e out w =>
+    iprop(c.view.post γ (n + 2) 3 sc (Value.num (n + 2)) e out w ∗ R)
+
+Theseus.Logic.Counter.Main.values_after_call (γ : Iris.GName) (n m z : Int) :
+  Logic.world γ (Logic.Counter.Main.advanced n m z) ∗
+      Logic.Counter.CounterRep γ (Logic.Counter.Main.c n m) z ∗
+        Logic.Counter.CounterRep γ (Logic.Counter.Main.other n) m ⊢
+    ⌜(Logic.Counter.Main.advanced n m z).load (Value.loc (Logic.Counter.addr (Logic.Counter.Main.c n m).value)) =
+          Except.ok (Value.num z) ∧
+        (Logic.Counter.Main.advanced n m z).load (Value.loc (Logic.Counter.addr (Logic.Counter.Main.other n).value)) =
+          Except.ok (Value.num m)⌝
+
+Theseus.Logic.Counter.Main.close_scope {γ : Iris.GName} {Φ : Logic.Post} {n m z : Int} (r : Int)
+  (ret : ⊢ Φ [] (Outcome.normal r)) :
+  Logic.world γ (Logic.Counter.Main.doneReading n m z) ∗
+      Logic.Counter.CounterRep γ (Logic.Counter.Main.readSite n m z) m ∗
+        Logic.Counter.CounterRep γ (Logic.Counter.Main.c n m) z ∗ Logic.point γ (Logic.Counter.Main.y n m) 0 z ⊢
+    Logic.wp Logic.counter (State.live Logic.Counter.Main.postRead [Value.num r] (Logic.Counter.Main.doneReading n m z))
+      [] Φ
+
+Theseus.Logic.Counter.main_client (make : Logic.Counter.CtorSpec)
+  (step : ∀ (c : Logic.Counter.Site), Logic.Counter.AdvanceSpec Logic.counter c.view)
+  (get : ∀ (c : Logic.Counter.Site), Logic.Counter.ReadSpec Logic.counter c.view) :
+  Logic.VerifiedMain Logic.counter (fun x => x = 42) fun x => False
+
+Theseus.Logic.counter_verified : Logic.VerifiedMain Logic.counter (fun x => x = 42) fun x => False
+```
+
+## Tutorial and independent programs
+
+```lean
+Theseus.Logic.Tutorial.implementation : Logic.Tutorial.Spec Logic.reference
+
+Theseus.Logic.Tutorial.caller (spec : Logic.Tutorial.Spec Logic.reference) :
+  Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Logic.Tutorial.verified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Trial.implementation : Trial.Spec
+
+Theseus.Trial.fee_rep (n : Int) (nonnegative : 0 ≤ n) : Logic.Source.Represents Trial.BaseFee n
+
+Theseus.Trial.caller (spec : Trial.Spec) : Logic.VerifiedMain Trial.program (fun x => x = 27) fun x => False
+
+Theseus.Trial.verified : Logic.VerifiedMain Trial.program (fun x => x = 27) fun x => False
+
+Theseus.Trial.witness : OutcomeOf Trial.program (Outcome.normal 27)
+
+Theseus.Trial.exact_result (o : Outcome) : OutcomeOf Trial.program o ↔ o = Outcome.normal 27
+
+Theseus.Trial.Tariff.implementation : Trial.Tariff.Spec
+
+Theseus.Trial.Tariff.credit_rep (n : Int) (valid : 0 ≤ n ∧ n ≤ 20) : Logic.Source.Represents Trial.Tariff.Credit n
+
+Theseus.Trial.Tariff.caller (spec : Trial.Tariff.Spec) :
+  Logic.VerifiedMain Trial.Tariff.program (fun x => x = 72) fun x => False
+
+Theseus.Trial.Tariff.verified : Logic.VerifiedMain Trial.Tariff.program (fun x => x = 72) fun x => False
+
+Theseus.Trial.Tariff.witness : OutcomeOf Trial.Tariff.program (Outcome.normal 72)
+
+Theseus.Trial.Tariff.exact_result (o : Outcome) : OutcomeOf Trial.Tariff.program o ↔ o = Outcome.normal 72
+
+Theseus.Trial.Dial.implementation : Trial.Dial.Spec Trial.Dial.program
+
+Theseus.Trial.Dial.pack (n : Int) (lo : 1 ≤ n) (hi : n ≤ 12) : Logic.Source.Represents Trial.Dial.MarkerRep n
+
+Theseus.Trial.Dial.caller (spec : Trial.Dial.Spec Trial.Dial.program) :
+  Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Trial.Dial.verified : Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Trial.Dial.only {o : Outcome} (path : OutcomeOf Trial.Dial.program o) : o = Outcome.normal 15
+
+Theseus.Trial.Dial.witness : OutcomeOf Trial.Dial.program (Outcome.normal 15)
+
+Theseus.Trial.Dial.exact_result (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
+```
+
+## Witnesses and exact outcome sets
+
+```lean
+Theseus.Logic.reference_witness : OutcomeOf Logic.reference (Outcome.normal 82)
+
+Theseus.Logic.bumpMany_witness : OutcomeOf Logic.bumpMany (Outcome.normal 42)
+
+Theseus.Logic.bumpManyPrefix_witness : OutcomeOf Logic.bumpManyPrefix (Outcome.normal 42)
+
+Theseus.Logic.counter_witness : OutcomeOf Logic.counter (Outcome.normal 42)
+
+Theseus.Logic.restore_throw_witness : OutcomeOf Logic.restore (Outcome.normal 79)
+
+Theseus.Logic.restore_return_witness : OutcomeOf Logic.restore (Outcome.normal 83)
+
+Theseus.Logic.reference_exact (o : Outcome) : OutcomeOf Logic.reference o ↔ o = Outcome.normal 82
+
+Theseus.Logic.bumpMany_exact (o : Outcome) : OutcomeOf Logic.bumpMany o ↔ o = Outcome.normal 42
+
+Theseus.Logic.bumpManyPrefix_exact (o : Outcome) : OutcomeOf Logic.bumpManyPrefix o ↔ o = Outcome.normal 42
+
+Theseus.Logic.counter_exact (o : Outcome) : OutcomeOf Logic.counter o ↔ o = Outcome.normal 42
+
+Theseus.Logic.restore_exact (o : Outcome) : OutcomeOf Logic.restore o ↔ o = Outcome.normal 79 ∨ o = Outcome.normal 83
+
+Theseus.Logic.orderFault_normal : OutcomeOf Logic.orderFault (Outcome.normal 42)
+
+Theseus.Logic.orderFault_fault :
+  OutcomeOf Logic.orderFault
+    (Outcome.fault (Fault.ub "examples/order_fault_right.cpp:8:22: division or remainder by zero"))
+
+Theseus.Logic.orderFault_unsafe (Q : Int → Prop) (T : String → Prop) : ¬Logic.VerifiedMain Logic.orderFault Q T
+
+Theseus.Logic.overflow_same_bump : Logic.overflow.funcs.head? = Logic.reference.funcs.head?
+
+Theseus.Logic.overflow_witness :
+  OutcomeOf Logic.overflow (Outcome.fault (Fault.ub "examples/reference.cpp:1:24: signed integer overflow"))
+
+Theseus.Logic.overflow_unsafe (Q : Int → Prop) (T : String → Prop) : ¬Logic.VerifiedMain Logic.overflow Q T
+```
+
+## Explicit arbitrary frames in the audit
+
+```lean
+Theseus.Logic.bump_with_frame {p : Program} (spec : Logic.BumpSpec p) (γ : Iris.GName) (R : Logic.Assertion) (i : Info)
+  (k : Code) (vs : Stack) (m : Memory) (a : Addr) (g : Nat) (n : Int) (fits : Logic.Fits n) (room : n < 2147483647) :
+  Logic.Call γ p i (Logic.refName "bump") [0] (Value.loc a :: vs) m iprop(Logic.point γ a g n ∗ R) k vs fun e out w =>
+    iprop(Logic.intPost γ a g (n + 1) (fun dst => ∃ b, Logic.HasInt m a b n ∧ dst = Logic.putInt m a b (n + 1)) e out
+          w ∗
+        R)
+
+Theseus.Logic.loop_with_frame {p : Program} (spec : Logic.ManySpec p) (γ : Iris.GName) (R : Logic.Assertion) (i : Info)
+  (order : List Nat) (args : Stack) (k : Code) (vs : Stack) (m : Memory) (a : Addr) (g : Nat) (n count : Int)
+  (argsOK : gather order args = ([Value.loc a, Value.num count], vs)) (shape : Logic.Canonical m a n)
+  (space : m.blocks.size < 2 ^ 31) (fits : Logic.Fits n) (lo : 0 ≤ count) (hi : count ≤ 2147483647)
+  (total : Logic.Fits (n + count)) :
+  Logic.Call γ p i (Logic.countedName "bump_many") order args m iprop(Logic.point γ a g n ∗ R) k vs fun e out w =>
+    iprop(Logic.intPost γ a g (n + count) (fun dst => ∃ b, Logic.HasInt m a b n ∧ dst = Logic.manyOut m a b (n + count))
+          e out w ∗
+        R)
+
+Theseus.Logic.attempt_with_frame (γ : Iris.GName) (R : Logic.Assertion) (i : Info) (order : List Nat) (args : Stack)
+  (k : Code) (vs : Stack) (c : Logic.Guard.Caller) (n a b : Int)
+  (argsOK : gather order args = ([Value.loc Logic.Guard.x, Value.num a, Value.num b], vs))
+  (safe : escapesCleanup Logic.Guard.ex k = false) (fits : Logic.Fits n) (room : n < 2147483647) (ha : Logic.Fits a)
+  (hb : Logic.Fits b) :
+  Logic.Call γ Logic.restore i Logic.Guard.fn order args (c.mem n) iprop(Logic.point γ Logic.Guard.x c.generation n ∗ R)
+    k vs fun e out w => iprop(Logic.Guard.attemptPost γ c n a b e out w ∗ R)
+```

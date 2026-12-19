@@ -6,6 +6,15 @@ it using a small-step machine. The CLI never generates or runs native object
 code for your input. Differential tests separately build generated, defined
 programs.
 
+## Verify a function in Lean
+
+The [program logic tutorial](docs/LogicTutorial.md) checks a C++ reference
+function, frames caller resources and links a proof of main. See the
+[verification guide](docs/Logic.md) for Iris adequacy, the shared loop
+and class clients, RAII and exceptions, the [independent applications](docs/LogicTrial.md)
+and the [audit](docs/LogicAudit.md). Use `import Theseus.Logic` on the
+proof side. The ordinary `Theseus` import and CLI remain independent of Iris.
+
 ## Try it
 
 Install Lean through Elan and put Clang's C++ driver on PATH. The repository

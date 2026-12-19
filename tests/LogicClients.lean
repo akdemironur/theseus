@@ -1,0 +1,42 @@
+import Lean
+import Theseus.Logic
+import Theseus.Logic.CounterClient
+import Theseus.Logic.CounterMain
+import Theseus.Logic.LoopClient
+import Theseus.Logic.Reference
+import Theseus.Logic.RestoreClient
+
+/- Verify the abstract clients before building the implementation modules.
+A cached object file for a proof cannot make that proof available here. -/
+open Lean Theseus Theseus.Logic
+
+run_cmd do
+  let env ← getEnv
+  for name in [`Theseus.Logic.bump_body, `Theseus.Logic.prefix_body,
+               `Theseus.Logic.Counter.ctor_spec, `Theseus.Logic.Counter.inc_spec,
+               `Theseus.Logic.Counter.read_spec, `Theseus.Logic.Guard.attempt_body,
+               `Theseus.Logic.reference_verified, `Theseus.Logic.restore_exact,
+               `Theseus.Logic.bumpMany_witness] do
+    if env.contains name then throwError "Implementation or witness {name} visible to clients"
+
+#check many_spec
+#check many_client
+#check reference_client
+#check Counter.advance_client
+#check Counter.main_client
+#check restore_client
+
+-- Same complete proof, with just the requested source function changed.
+example : True := by
+  have _valid : cpp_ref reference "bump" [40 ↦ 41] returns 41 := by
+    cpp_function
+    cpp_store
+    · cpp_range
+    cpp_return <;> rfl
+  fail_if_success
+    have _invalid : cpp_ref reference "wrong" [40 ↦ 41] returns 41 := by
+      cpp_function
+      cpp_store
+      · cpp_range
+      cpp_return <;> rfl
+  trivial

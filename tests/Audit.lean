@@ -1,3 +1,11 @@
+import Theseus.Logic.ReferenceSteps
+import Theseus.Logic.Tutorial
+import Theseus.Logic.Many
+import Theseus.Logic.RestoreResults
+import Theseus.Logic.Results
+import Theseus.Trial.Witness
+import Theseus.Trial.Tariff.Witness
+import Theseus.Trial.Dial.Witness
 import Theseus.CoreLifetime
 import Theseus.RepairJoin
 import Theseus.FixtureLifetime
@@ -1216,3 +1224,201 @@ open Theseus
 #print axioms Fixture.rootAlias_sound
 #print axioms Fixture.verified
 #print axioms Fixture.witness
+
+-- Iris interpretation, adequacy and open C++ rules
+#print axioms Logic.allocate
+#print axioms Logic.exclusive
+#print axioms Logic.agreement
+#print axioms Logic.world.transport
+#print axioms Logic.point_access
+#print axioms Logic.fresh_point
+#print axioms Logic.write_frame
+#print axioms Logic.end_point
+#print axioms Logic.stale
+#print axioms Logic.wrong_generation
+#print axioms Logic.wp_unfold
+#print axioms Logic.wp_next
+#print axioms Logic.wp_walk
+#print axioms Logic.closed_post
+#print axioms Logic.adequacy
+#print axioms Logic.VerifiedMain.outcome
+#print axioms Logic.VerifiedMain.only
+#print axioms Logic.Segment.wp
+#print axioms Logic.Segment.factor
+#print axioms Logic.Triple.lift
+#print axioms Logic.Triple.use
+#print axioms Logic.Triple.inspect
+#print axioms Logic.Triple.frame
+#print axioms Logic.Triple.consequence
+#print axioms Logic.Action.bind
+#print axioms Logic.Call.handle
+#print axioms Logic.ExprWP.load
+#print axioms Logic.ExprWP.assign
+#print axioms Logic.ExprWP.frame
+#print axioms Logic.StmtWP.seq
+#print axioms Logic.StmtWP.branch
+#print axioms Logic.StmtWP.ret
+#print axioms Logic.StmtWP.frame
+#print axioms Logic.wp_loop_head
+#print axioms Logic.call_frame
+#print axioms Logic.Linked.close
+#print axioms Logic.RefSpec.prove
+#print axioms Logic.RefSpec.frame
+#print axioms Logic.Source.Body.branch
+#print axioms Logic.Source.Updates.assign
+#print axioms Logic.Source.Updates.inc
+#print axioms Logic.Source.Updates.dec
+#print axioms Logic.Source.Body.retInc
+#print axioms Logic.Source.Main.call
+#print axioms Logic.Source.Main.callFrame
+#print axioms Logic.Source.init_world
+#print axioms Logic.Source.Resume.call
+#print axioms Logic.Source.Resume.finish
+#print axioms Logic.Source.Reads.kept
+#print axioms Logic.Source.Finish.ret
+
+-- Shared implementation and the abstract loop
+#print axioms Logic.bump_body
+#print axioms Logic.prefix_body
+#print axioms Logic.bump_spec
+#print axioms Logic.reference_bump
+#print axioms Logic.many_bump
+#print axioms Logic.restore_bump
+#print axioms Logic.prefix_bump
+#print axioms Logic.reference_client
+#print axioms Logic.reference_verified
+#print axioms Logic.many_body
+#print axioms Logic.counted_loop
+#print axioms Logic.counted_main
+#print axioms Logic.LoopSyntax.check
+#print axioms Logic.LoopMainSyntax.check
+#print axioms Logic.many_spec
+#print axioms Logic.many_client
+#print axioms Logic.loop_spec
+#print axioms Logic.prefix_loop_spec
+#print axioms Logic.bumpMany_verified
+#print axioms Logic.bumpManyPrefix_verified
+
+-- Guard and exception handling
+#print axioms Logic.Segment.enterDestructor
+#print axioms Logic.To.raiseInt
+#print axioms Logic.Arguments.catchInt
+#print axioms Logic.Arguments.call3
+#print axioms Logic.Guard.constructor_body
+#print axioms Logic.Guard.destructor_body
+#print axioms Logic.Guard.constructor_spec
+#print axioms Logic.Guard.destructor_spec
+#print axioms Logic.Guard.ObligationAt.fields
+#print axioms Logic.Guard.GuardRep.exclusive
+#print axioms Logic.Guard.GuardRep.invalidated
+#print axioms Logic.Guard.GuardRep.after_write
+#print axioms Logic.Guard.guard_after_bump
+#print axioms Logic.Guard.guard_invalidated
+#print axioms Logic.Guard.attempt_iris
+#print axioms Logic.Guard.attempt_machine
+#print axioms Logic.Guard.attempt_prefix
+#print axioms Logic.Guard.attempt_complete
+#print axioms Logic.Guard.attempt_verified
+#print axioms Logic.RestoreClient.calculate
+#print axioms Logic.restore_client
+#print axioms Logic.restore_verified
+#print axioms Logic.restore_exactly_once
+
+-- Abstract object client and concrete links
+#print axioms Logic.Counter.representation
+#print axioms Logic.Counter.CounterRep.exclusive
+#print axioms Logic.Object.invoke_ref
+#print axioms Logic.Object.add_method
+#print axioms Logic.Counter.ctor_spec
+#print axioms Logic.Counter.inc_spec
+#print axioms Logic.Counter.read_spec
+#print axioms Logic.Counter.advance_client
+#print axioms Logic.Counter.advance_framed
+#print axioms Logic.Counter.Main.values_after_call
+#print axioms Logic.Counter.Main.close_scope
+#print axioms Logic.Counter.main_client
+#print axioms Logic.counter_verified
+
+-- Tutorial and independent applications
+#print axioms Logic.Tutorial.implementation
+#print axioms Logic.Tutorial.caller
+#print axioms Logic.Tutorial.verified
+#print axioms Trial.implementation
+#print axioms Trial.fee_rep
+#print axioms Trial.caller
+#print axioms Trial.verified
+#print axioms Trial.witness
+#print axioms Trial.exact_result
+#print axioms Trial.Tariff.implementation
+#print axioms Trial.Tariff.credit_rep
+#print axioms Trial.Tariff.caller
+#print axioms Trial.Tariff.verified
+#print axioms Trial.Tariff.witness
+#print axioms Trial.Tariff.exact_result
+#print axioms Trial.Dial.implementation
+#print axioms Trial.Dial.pack
+#print axioms Trial.Dial.caller
+#print axioms Trial.Dial.verified
+#print axioms Trial.Dial.only
+#print axioms Trial.Dial.witness
+#print axioms Trial.Dial.exact_result
+
+-- Witnesses, exact sets and model-only refutations
+#print axioms Logic.reference_witness
+#print axioms Logic.bumpMany_witness
+#print axioms Logic.bumpManyPrefix_witness
+#print axioms Logic.counter_witness
+#print axioms Logic.restore_throw_witness
+#print axioms Logic.restore_return_witness
+#print axioms Logic.reference_exact
+#print axioms Logic.bumpMany_exact
+#print axioms Logic.bumpManyPrefix_exact
+#print axioms Logic.counter_exact
+#print axioms Logic.restore_exact
+#print axioms Logic.orderFault_normal
+#print axioms Logic.orderFault_fault
+#print axioms Logic.orderFault_unsafe
+#print axioms Logic.overflow_same_bump
+#print axioms Logic.overflow_witness
+#print axioms Logic.overflow_unsafe
+
+-- Explicit checks of the user-supplied spatial frames. This test module
+-- is downstream of the implementation and is never a premise of a link.
+noncomputable section
+namespace Theseus.Logic
+open Iris Iris.BI
+local bi (IProp CppGF)
+
+theorem bump_with_frame {p : Program} (spec : BumpSpec p) (γ : GName) (R : Assertion)
+    (i : Info) (k : Code) (vs : Stack) (m : Memory) (a : Addr) (g : Nat) (n : Int)
+    (fits : Fits n) (room : n < 2147483647) :
+    Call γ p i (refName "bump") [0] (.loc a :: vs) m iprop(point γ a g n ∗ R) k vs
+      (fun e out w => iprop(intPost γ a g (n+1)
+        (fun dst => ∃ b, HasInt m a b n ∧ dst = putInt m a b (n+1)) e out w ∗ R)) := by
+  cpp_frame (spec γ i k vs m a g n fits room) with R
+
+theorem loop_with_frame {p : Program} (spec : ManySpec p) (γ : GName) (R : Assertion)
+    (i : Info) (order : List Nat) (args : Stack) (k : Code) (vs : Stack) (m : Memory)
+    (a : Addr) (g : Nat) (n count : Int)
+    (argsOK : gather order args = ([.loc a,.num count],vs))
+    (shape : Canonical m a n) (space : m.blocks.size < 2^31)
+    (fits : Fits n) (lo : 0 ≤ count) (hi : count ≤ 2147483647) (total : Fits (n+count)) :
+    Call γ p i (countedName "bump_many") order args m iprop(point γ a g n ∗ R) k vs
+      (fun e out w => iprop(intPost γ a g (n+count)
+        (fun dst => ∃ b, HasInt m a b n ∧ dst = manyOut m a b (n+count)) e out w ∗ R)) := by
+  cpp_frame (spec n count fits lo hi total γ i order args k vs m a g argsOK shape space) with R
+
+theorem attempt_with_frame (γ : GName) (R : Assertion) (i : Info) (order : List Nat)
+    (args : Stack) (k : Code) (vs : Stack) (c : Guard.Caller) (n a b : Int)
+    (argsOK : gather order args = ([.loc Guard.x,.num a,.num b],vs))
+    (safe : escapesCleanup Guard.ex k = false)
+    (fits : Fits n) (room : n < 2147483647) (ha : Fits a) (hb : Fits b) :
+    Call γ restore i Guard.fn order args (c.mem n) iprop(point γ Guard.x c.generation n ∗ R) k vs
+      (fun e out w => iprop(Guard.attemptPost γ c n a b e out w ∗ R)) := by
+  cpp_frame (Guard.attempt_verified γ i order args k vs c n a b argsOK safe fits room ha hb) with R
+
+end Theseus.Logic
+end
+#print axioms Logic.bump_with_frame
+#print axioms Logic.loop_with_frame
+#print axioms Logic.attempt_with_frame

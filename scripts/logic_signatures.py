@@ -1,0 +1,44 @@
+"""Print the types Lean infers in the program logic part of the audit."""
+from pathlib import Path
+import re
+import subprocess
+
+source = Path("tests/Audit.lean").read_text()
+# Keep every import and the three explicit frame tests, omitting legacy
+# print commands. Reuse the actual audit names and check them in Lean.
+source = re.sub(r"^#print axioms (?!Logic\.|Trial\.).*\n", "", source, flags=re.M)
+source = source.replace("#print axioms ", "#check ")
+result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=source,
+                        check=True, stdout=subprocess.PIPE)
+print("""# Program logic signatures
+
+These are Lean's inferred types for the program logic entries in
+[Audit.lean](../tests/Audit.lean). The last three tests instantiate
+the public frame rule inside the audit module. All preceding names
+are exported by the indicated project modules. See [the guide](Logic.md)
+for the contract definitions, assumptions and client files.
+
+Regenerate after building with
+`python3 scripts/logic_signatures.py > docs/LogicSignatures.md`.
+""")
+sections = {
+    "Logic.allocate": "Interpretation and adequacy",
+    "Logic.Triple.lift": "Composition and source rules",
+    "Logic.bump_body": "Integer contracts and shared loop",
+    "Logic.Segment.enterDestructor": "RAII and exceptions",
+    "Logic.Counter.representation": "Class representation and clients",
+    "Logic.Tutorial.implementation": "Tutorial and independent programs",
+    "Logic.reference_witness": "Witnesses and exact outcome sets",
+    "Logic.bump_with_frame": "Explicit arbitrary frames in the audit",
+}
+for line in result.stdout.splitlines():
+    if line.startswith("Theseus."):
+        name = line.removeprefix("Theseus.").split()[0]
+        if name in sections:
+            if name != "Logic.allocate":
+                print("```\n")
+            print("## " + sections[name] + "\n\n```lean")
+        elif name:
+            print()
+    print(line)
+print("```")

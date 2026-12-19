@@ -26,3 +26,39 @@ for source in Path("Theseus").glob("*.lean"):
         continue
     if re.search(r"\b(?:sorry|admit|partial|unsafe|axiom)\b", source.read_text()):
         sys.exit(f"check forbidden declaration or proof placeholder in {source}")
+
+# The proof tree is separate from the IO frontend and the legacy checks.
+# Lean also traverses all definitions, including private ones, in
+# tests/LogicDependencies.lean. Keep this source scan independent of imports.
+logic = Path("Theseus/Logic")
+trial = Path("Theseus/Trial")
+proofs = [Path("Theseus/Logic.lean"), *logic.rglob("*.lean"), *trial.rglob("*.lean"),
+          Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
+for source in proofs:
+    if re.search(r"\b(?:sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by)\b"
+                 r"|\bofReduce(?:Bool|Nat)\b", source.read_text()):
+        sys.exit(f"check forbidden declaration or proof shortcut in {source}")
+
+# Surface restrictions apply to the scripts a user writes, separately from
+# the trusted-by-proof rules and the mechanically checked layout modules.
+clients = [logic / f"{module}.lean" for module in
+           ("Reference", "LoopClient", "CounterClient", "CounterMain", "RestoreClient", "Tutorial")]
+clients.extend(sorted(trial.rglob("Client.lean")))
+machine = re.compile(
+    r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
+    r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"
+    r"bindRef|putInt|HasInt|Expr|Stmt|Func|Scope|mkAddr|guard_next|guard_block)\b"
+    r'|"(?:d\d+|0x[\da-fA-F]+|[^"]*:\d+:\d+)"|\.blocks?\b|#\[|⟨\s*\d+\s*,\s*\d+\s*⟩')
+for source in clients:
+    match = machine.search(source.read_text())
+    if match:
+        sys.exit(f"machine detail {match[0]!r} in public proof script {source}")
+    if source.is_relative_to(trial):
+        mod = ".".join(source.parent.parts)
+        contents = source.read_text()
+        imports = re.findall(r"^[ \t]*(?:public\s+)?import\s+(.+)$", contents, re.M)
+        if not (0 < contents.find("theorem caller ") < contents.find("theorem implementation ")):
+            sys.exit(f"abstract caller must elaborate before the body proof in {source}")
+        if imports != ["Theseus.Logic", f"{mod}.Program"]:
+            sys.exit(f"independent client imports changed in {source}")
+print(f"Audited {len(expected)} declarations and {len(clients)} C++ proof scripts")

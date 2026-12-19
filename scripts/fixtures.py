@@ -17,17 +17,26 @@ SOURCE = Path("tests/fixtures/lifetime")
 TARGET = Path("Theseus/FixturePrograms.lean")
 
 
-def alpha_rename(src):
+def alpha_rename(src, *, require_ids=True):
     # The frontend gives each declaration an opaque Clang identity. Replace
     # equal ID tokens by equal names in first-occurrence order. Fail closed
     # if an input already uses one of the new names or leaves a raw ID.
     names = {}
-    if re.search(r'"d[0-9]+"', src):
-        raise ValueError("Fixture name collides with a normalized declaration ID")
-    src = re.sub(r'"0x[0-9a-fA-F]+"',
-                 lambda m: names.setdefault(m[0], f'"d{len(names)}"'), src)
-    if "0x" in src or not names:
-        raise ValueError("Unrecognized or missing Clang declaration IDs")
+
+    def rename(match):
+        token = match[0]
+        if re.fullmatch(r'"d[0-9]+"', token):
+            raise ValueError("Fixture name collides with a normalized declaration ID")
+        if re.fullmatch(r'"0x[0-9a-fA-F]+"', token):
+            return names.setdefault(token, f'"d{len(names)}"')
+        # Keep paths (including escaped quotes) opaque to ID normalization.
+        if "0x" in token and not re.search(r':\d+:\d+"$', token):
+            raise ValueError("Unrecognized Clang declaration ID")
+        return token
+
+    src = re.sub(r'"(?:[^"\\]|\\.)*"', rename, src)
+    if require_ids and not names:
+        raise ValueError("Missing Clang declaration IDs")
     return src
 
 

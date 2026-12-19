@@ -1,0 +1,330 @@
+import Theseus.Logic.ReferenceSteps
+import Lean
+import Theseus.Logic
+import Theseus.Logic.CounterLink
+import Theseus.Trial.Witness
+import Theseus.Trial.Tariff.Witness
+import Theseus.Trial.Dial.Witness
+import Theseus.Logic.Many
+import Theseus.Logic.Tutorial
+import Theseus.Logic.RestoreResults
+import Theseus.Logic.Results
+
+/-!
+Dependency regression checks for the logic and its clients. Follow both
+types and proof terms, including opaque definitions and constructor types.
+Selecting declarations by module includes private helpers and reopened
+namespaces. These checks detect dependencies on the listed implementations.
+They cannot decide whether arbitrary Lean code implements a search.
+-/
+open Lean Theseus Theseus.Logic
+
+private def dependencies (env : Environment) (roots : List Name) : CoreM NameSet := do
+  let mut seen : NameSet := {}
+  let mut todo := roots
+  while let c :: more := todo do
+    todo := more
+    if seen.contains c then continue
+    seen := seen.insert c
+    let some info := env.checked.get.find? c | throwError "unknown declaration {c}"
+    todo := info.type.getUsedConstants.toList ++ todo
+    if let some value := info.value? (allowOpaque := true) then
+      todo := value.getUsedConstants.toList ++ todo
+    if let .inductInfo ind := info then todo := ind.ctors ++ todo
+  return seen
+
+private def audit (label : String) (roots banned required : List Name)
+    (isolated : NameSet := {}) : CoreM Unit := do
+  if roots.isEmpty then throwError "{label} has no declarations to check"
+  let env ← getEnv
+  let used ← dependencies env roots
+  for c in used do
+    if let some (.axiomInfo _) := env.checked.get.find? c then
+      unless [``propext,``Classical.choice,``Quot.sound].contains c do
+        throwError "{label} depends on unexpected axiom {c}"
+    if isolated.contains c || banned.any (·.isPrefixOf c) then
+      throwError "{label} depends on {c}"
+  for c in required do
+    unless used.contains c do throwError "{label} no longer uses {c}"
+
+/-- Check the imported modules too. An unused implementation proof would
+escape a test following just the proof terms. -/
+private def importBarrier (roots forbidden : List Name) : CoreM Unit := do
+  let header := (← getEnv).header
+  let mut imports : Std.HashMap Name (Array Import) := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    imports := imports.insert mod data.imports
+  let mut seen : NameSet := {}
+  let mut todo := roots
+  while let mod :: rest := todo do
+    todo := rest
+    if seen.contains mod then continue
+    seen := seen.insert mod
+    if forbidden.contains mod then
+      throwError "abstract clients {roots} import implementation or witness module {mod}"
+    let some direct := imports[mod]? | throwError "missing module {mod}"
+    for imp in direct do
+      todo := imp.module :: todo
+
+/-- A public tactic elaborates implicit program syntax and memory
+arguments. Check that the generated client proof uses a public rule.
+Direct Step inversion and private instruction rules belong in that rule.
+Source text checks in scripts/audit.py complement this test. -/
+private def clientBoundary (clients : List Name) : CoreM Unit := do
+  let header := (← getEnv).header
+  let machine := [``Step, ``CoreLife.mem_outgoing, ``CoreLife.outgoing, ``Segment, ``To,
+    ``wp_next, ``wp_end, ``wp_walk, ``closed_post, ``Triple.lift, ``Action.lift]
+  for mod in header.moduleNames, data in header.moduleData do
+    if !clients.contains mod then continue
+    for c in data.constants do
+      let mut direct := c.type.getUsedConstants
+      if let some val := c.value? (allowOpaque := true) then
+        direct := direct ++ val.getUsedConstants
+      for dep in direct do
+        if machine.any (·.isPrefixOf dep) then
+          throwError "client {c.name} directly uses {dep}"
+
+/-- Coverage follows source modules even for declarations placed in an
+unrelated namespace. Traverse subdirectories too, so adding another client
+or internal implementation requires including its import in this test. -/
+private def checkCoverage (mods : Array Name) : CoreM Unit := do
+  let mut todo : List (System.FilePath × Name) :=
+    [("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial)]
+  while let (dir, parent) :: more := todo do
+    todo := more
+    if !(← dir.isDir) then continue
+    for file in ← dir.readDir do
+      if ← file.path.isDir then
+        todo := (file.path, Name.str parent file.fileName) :: todo
+      else if file.path.extension == some "lean" then
+        let mod := Name.str parent (file.path.fileStem.getD "")
+        unless mods.contains mod do
+          throwError "logic module {mod} missing from dependency audit"
+
+private def modules : CoreM (List Name × NameSet) := do
+  let header := (← getEnv).header
+  checkCoverage header.moduleNames
+  let separate := [`Theseus.Logic.Witnesses, `Theseus.Logic.Results,
+    `Theseus.Logic.RestoreResults, `Theseus.Trial.Witness,`Theseus.Trial.Tariff.Witness,
+    `Theseus.Trial.Dial.Witness]
+  let mut universal := []
+  let mut isolated : NameSet := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if !(`Theseus.Logic).isPrefixOf mod && !(`Theseus.Trial).isPrefixOf mod then continue
+    for c in data.constants do
+      if separate.contains mod then
+        isolated := isolated.insert c.name
+      else
+        -- Traversing the constructors of Policy necessarily discovers
+        -- fixed. Reject its actual use in these declarations instead.
+        let fixed := fun (e : Lean.Expr) => e.getUsedConstants.contains ``Policy.fixed
+        if fixed c.type || (c.value? (allowOpaque := true)).any fixed then
+          throwError "{c.name} directly selects the fixed policy"
+        universal := c.name :: universal
+  return (universal, isolated)
+
+/-- Require independent proofs for each new translation unit. In
+particular, its caller uses the published specification. Only linking
+may use the implementation, and only the reverse implication of the
+result theorem needs a closed reduction. -/
+private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
+    (isolated : NameSet) (operations : List Name := [``Source.Reads.mul])
+    (callerSteps : List Name := []) : CoreM Unit := do
+  let decl := Name.str ns
+  let spec := decl "Spec"
+  let body := decl "implementation"
+  let caller := decl "caller"
+  let witness := decl "witness"
+  let localOnly := excluded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  audit s!"{ns} contract" [spec,rep] localOnly
+    [``RefSpec,``refPost,``point] isolated
+  audit s!"{ns} body" [body] localOnly
+    ([spec,decl "program",``RefSpec.prove,``Source.Body.branch,
+      ``Source.Updates.assign,``Source.Body.ret] ++ operations) isolated
+  audit s!"{ns} caller" [caller] (body :: excluded)
+    ([spec,pack,``Source.Main.callFrame,``Triple.frame,``agreement,``Source.Kept.localInt,
+      ``Source.init_world,``Source.Resume.finish,``Source.Reads.kept] ++ callerSteps) isolated
+  audit s!"{ns} link" [decl "only"] excluded
+    [decl "verified",body,caller,``Linked.close,``adequacy] isolated
+  audit s!"{ns} witness" [witness] (excluded ++ [``VerifiedMain,``adequacy,``Triple,``Segment,
+    ``Theseus.explore,``Theseus.traverse]) [decl "program",``initial_sound,``Theseus.run]
+  audit s!"{ns} result" [decl "exact_result"] excluded
+    [decl "only",witness,``adequacy,``initial_sound]
+
+set_option maxHeartbeats 50000000
+run_cmd Lean.Elab.Command.liftCoreM do
+  let (universal, isolated) ← modules
+  let clients := [`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
+    `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
+    `Theseus.Trial.Dial.Client]
+  clientBoundary (`Theseus.Logic.CounterMain :: `Theseus.Logic.RestoreClient :: clients)
+  importBarrier [`Theseus.Logic,`Theseus.Logic.LoopClient,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
+    `Theseus.Trial.Dial.Client]
+    [`Theseus.Logic.Programs,`Theseus.Logic.ManyInstance,`Theseus.Logic.ReferenceSteps,
+     `Theseus.Logic.GuardSpec,`Theseus.Logic.GuardModel]
+  importBarrier [`Theseus.Logic] [`Theseus.Trial.Program,`Theseus.Trial.Tariff.Program,`Theseus.Trial.Dial.Program]
+  importBarrier [`Theseus.Logic.CounterMain]
+    [`Theseus.Logic.CounterClient,`Theseus.Logic.CounterMethods,`Theseus.Logic.CounterConstructor,
+     `Theseus.Logic.Witnesses,`Theseus.Logic.Results]
+  importBarrier (`Theseus.Logic :: `Theseus.Logic.RestoreClient :: clients)
+    [`Theseus.Logic.Bump,`Theseus.Logic.PrefixBump,`Theseus.Logic.Many,`Theseus.Logic.Link,`Theseus.Logic.LoopLink,
+     `Theseus.Logic.CounterModel,`Theseus.Logic.GuardLifecycle,`Theseus.Logic.GuardActions,
+     `Theseus.Logic.Witnesses,`Theseus.Logic.RestoreResults,`Theseus.Logic.Results,`Theseus.Trial.Witness,`Theseus.Trial.Tariff.Witness,
+    `Theseus.Trial.Dial.Witness]
+  importBarrier [`Theseus.Trial.Dial.Client]
+    [`Theseus.Trial.Tariff.Client,`Theseus.Trial.Tariff.Program]
+  importBarrier [`Theseus.Trial.Tariff.Client, `Theseus.Trial.Dial.Client]
+    [`Theseus.Trial.Client,`Theseus.Trial.Program,`Theseus.Trial.Witness]
+  let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
+    `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
+    `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
+    `Theseus.TraceCheck, `Theseus.RollbackCheck]
+  let executions := [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, `Theseus.Ledger.Walk]
+  audit "Universal proofs" universal bounded
+    [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
+  -- A witness reconstructed without the known search functions must not
+  -- be used to prove verification either. Check each close separately.
+  for proof in [``reference_verified,``bumpMany_verified,``bumpManyPrefix_verified,
+                ``counter_verified,``restore_verified,``Tutorial.verified,
+                ``Trial.verified,``Trial.Tariff.verified,``Trial.Dial.verified] do
+    audit s!"Closed proof {proof}" [proof] (bounded ++ executions ++ [``adequacy])
+      [``VerifiedMain,``wp,``world,``Triple.use] isolated
+  audit "Local contracts" [``Bump,``Many,``Guard.Attempt,``Guard.Constructor,``Guard.Destructor,``Eval,``Exec]
+    (bounded ++ executions ++ [``initial, ``VerifiedMain, ``adequacy])
+    [``Segment,``Step,``RollbackTrace.observe,``HasInt,``Guard.Obligation] isolated
+  audit "Iris contracts" [``ExprWP,``StmtWP,``Call,``Action]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Triple,``cont,``wp,``world,``Step] isolated
+  audit "Public function specifications" [``BumpSpec,``ManySpec,``Guard.AttemptSpec,
+     ``Guard.ConstructorSpec,``Guard.DestructorSpec,``RefSpec,
+     ``Counter.AdvanceSpec,``Counter.IncSpec,``Counter.ReadSpec,``Counter.CtorSpec]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy,``Bump,``Many,``Guard.Attempt])
+    [``Call,``point,``intPost,``Guard.attemptPost,``Guard.event] isolated
+  audit "Permission operations"
+    [``exclusive,``agreement,``fresh_point,``write_point,``end_point,``stale,
+     ``point_access,``wrong_generation,``write_frame]
+    (bounded ++ executions ++ [``initial,``wp])
+    [``point,``world,``Models,``Iris.ghost_map_elem_ne,``Iris.ghost_map_lookup,
+     ``Iris.ghost_map_update,``Iris.ghost_map_delete,``Iris.ghost_map_insert] isolated
+  audit "Public source rules"
+    [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
+     ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
+     ``Source.Updates.inc,``Source.Updates.dec,``Source.Body.retInc,``Source.Resume.call]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Triple.frame,``Triple.use,``Triple.lift,``Triple.inspect,``agreement,``write_point,
+     ``sequencePost,``returnPost,``exits,``ref_entry,``Eval.assign,``Eval.load,
+     ``Eval.preinc,``Eval.dec,``Eval.postinc,``Memory.initScalar_effect,``Memory.reserveLocal_preserves] isolated
+  audit "Closed verification" [``VerifiedMain] (bounded ++ executions ++ [``adequacy])
+    [``wp,``pre,``Step,``RollbackTrace.observe,``world,``Models,``initial,``allowed] isolated
+  audit "Adequacy" [``adequacy] bounded
+    [``VerifiedMain,``closed_post,``Theseus.Logic.allocate,``wp_walk,``Iris.pure_soundness,``Iris.laterN_soundness] isolated
+  for (proof, program) in [(``reference_bump,``reference),(``many_bump,``bumpMany),
+                           (``restore_bump,``restore)] do
+    audit s!"Assignment implementation {proof}" [proof] (``prefix_body :: bounded)
+      [``bump_body,program,``Eval.assign] isolated
+  audit "Prefix implementation" [``prefix_bump] (``bump_body :: bounded)
+    [``prefix_body,``bumpManyPrefix,``Eval.preinc,``ref_entry] isolated
+  audit "Symbolic loop" [``many_body] (``bump_body :: bounded)
+    [``Bump,``ManyProof.Caller.Inv,``To.whileRule,``ManyProof.Caller.preserve] isolated
+  let concrete := [``bump_body,``prefix_body,``bumpMany,``bumpManyPrefix,``many_body]
+  audit "Loop resource invariant" [``counted_loop] (concrete ++ bounded)
+    [``RefEffect,``CountEffect,``ManyProof.Caller.InvOwn,``ManyProof.Caller.call_many,
+     ``ManyProof.Caller.head_wp,``ManyProof.Caller.body_wp,``ManyProof.Caller.write_count,
+     ``ManyProof.Caller.add_local,``ManyProof.Caller.drop_local,``wp_loop_head,``Triple.use,``call_frame] isolated
+  audit "Integer callers"
+    [``IntClients.ref_start,``IntClients.ref_end,``IntClients.many_via,``IntClients.many_end]
+    [``bump_body,``prefix_body,``bumpMany,``bumpManyPrefix,``many_body,``ManyProof.Caller.call_many]
+    [``reference,``IntClients.MainSource.Matches,``Arguments.call2,``IntClients.many_count] isolated
+  audit "Abstract reference caller" [``reference_client]
+    [``bump_body,``prefix_body,``bump_spec,``ref_spec]
+    [``BumpSpec,``RefSpec,``Source.Main.call,``Source.Finish.ret,``Triple.use] isolated
+  audit "Linked reference" [``reference_verified] bounded
+    [``reference_client,``bump_spec,``reference_bump,``Linked.link] isolated
+  audit "Shared symbolic loop" [``many_spec] (``bump_spec :: concrete)
+    [``LoopSyntax,``counted_loop,``BumpSpec.applyAt,``ManySpec] isolated
+  audit "Shared loop caller" [``many_client] (``many_spec :: ``bump_spec :: concrete)
+    [``LoopMainSyntax,``ManySpec,``counted_main,``IntClients.many_via,``IntClients.many_end,
+     ``start_two,``Triple.use,``Triple.frame,``agreement] isolated
+  let shared := [``Linked.link,``many_client,``many_spec,``bump_spec,``LoopSyntax.check,``LoopMainSyntax.check,
+    ``loopMeta,``mainMeta]
+  audit "Assignment link" [``bumpMany_verified] [``prefix_body,``bumpManyPrefix]
+    ([``assignment_loop,``assignment_main,``assignment_spec,``bump_body] ++ shared) isolated
+  audit "Prefix link" [``bumpManyPrefix_verified] [``bump_body,``bumpMany]
+    ([``prefix_loop,``prefix_main,``prefix_spec,``prefix_body] ++ shared) isolated
+  audit "Symbolic guard" [``Guard.attempt_body] (``bump_body :: bounded)
+    [``Bump,``Guard.attempt_link,``Guard.constructor_body,``Guard.destructor_body,``Guard.discharge] isolated
+  audit "Guard resources" [``Guard.update_attempt,``Guard.guard_invalidated] bounded
+    [``Guard.guardOwn,``Guard.own_guard,``Guard.consume_guard,``write_point,``end_point,``stale] isolated
+  audit "Abstract RAII body" [``Guard.attempt_iris]
+    [``Guard.constructor_body,``Guard.destructor_body,``bump_body,``Guard.attempt_link]
+    [``Guard.ConstructorSpec,``Guard.DestructorSpec,``BumpSpec,``Action.bind,``Action.frame,
+     ``Guard.cleanup_path,``To.raiseInt,``Guard.guard_after_bump,``Guard.GuardRep.after_write] isolated
+  audit "Guard obligation" [``Guard.destructor_spec] (bounded ++ executions)
+    [``Triple.inspect,``Guard.GuardRep,``Guard.ObligationAt,``Guard.consume_guard] isolated
+  audit "Guard prefixes" [``Guard.attempt_prefix] bounded
+    [``Segment.prefix,``Guard.Attempt,``RollbackTrace.Walk,``Guard.event] isolated
+  audit "Restore caller" [``restore_main]
+    [``Guard.attempt_body,``Guard.attempt_link,``Guard.constructor_body,``Guard.destructor_body,``bump_body]
+    [``Guard.Attempt,``Arguments.call3,``RestoreClient.caught,``RestoreClient.returned] isolated
+  audit "Iris restore client" [``restore_client,``restore_entries]
+    [``Guard.Attempt,``Guard.attempt_body,``Guard.attempt_link,``Guard.constructor_body,``Guard.destructor_body,
+     ``Guard.update_attempt,``bump_body,``restore_main]
+    [``Guard.AttemptSpec,``Guard.attempt_cases,``Call.handle,``Triple.use,``call_frame,``start_two,
+     ``RestoreClient.calculate,``Source.Reads.add,``Source.Reads.sub,
+     ``RestoreClient.increment_permission,``write_point,``agreement,``restore_via,``RestoreClient.caught_from,
+     ``RestoreClient.returned_from,``closed_post] isolated
+  audit "Linked guard" [``restore_only,``restore_exactly_once] bounded
+    [``adequacy,``restore_entries,``Guard.attempt_iris,``Guard.constructor_body,``Guard.destructor_body,
+     ``Segment.enterDestructor,``Guard.restore_assignment,``Guard.consume_guard,``Linked.close] isolated
+  for proof in [``Counter.inc_spec,``Counter.read_spec] do
+    audit s!"Open Counter predicate {proof}" [proof] (bounded ++ executions)
+      [``Counter.representation,``Counter.Site.Header,``Triple.inspect,``Counter.CounterRep] isolated
+  audit "Counter operations" [``Counter.ctor_spec,``Counter.inc_spec,``Counter.read_spec]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy,``Counter.advance_client])
+    [``Counter.CounterRep,``Counter.Fresh.construct,``Counter.Fresh.establish,``Exec.intField,
+     ``Eval.preinc,``Counter.Site.update_resources,``fresh_point,``write_point] isolated
+  audit "Abstract advance" [``Counter.advance_client]
+    [``Counter.CounterRep,``Counter.Site,``Counter.inc_spec,
+     ``Counter.read_spec,``Counter.ctor_spec]
+    [``Object.function,``Object.method_then,``Object.return_method,``Object.use_method,``Triple.frame,
+     ``Counter.IncSpec,``Counter.ReadSpec,``Counter.AdvanceSpec] isolated
+  audit "Counter caller" [``Counter.main_client]
+    [``Counter.ctor_spec,``Counter.inc_spec,``Counter.read_spec,``Counter.advance_client]
+    [``Counter.CtorSpec,``Counter.AdvanceSpec,``Counter.ReadSpec,``Counter.CounterRep,``Triple.frame,
+     ``Counter.Main.construct_c,``Counter.Main.construct_other,``Object.invoke_ref,``Object.add_method,
+     ``Counter.Main.both_orders,``Counter.Main.close_scope,``Counter.Main.pop_y,``Counter.Main.pop_other,
+     ``Counter.Main.pop_c,``Object.use_method,``end_point] isolated
+  audit "Linked counter" [``counter_verified] bounded
+    [``Counter.ctor_spec,``Counter.inc_spec,``Counter.read_spec,``Counter.advance_client,
+     ``Counter.main_client,``Linked.link] isolated
+  let bodies := [``bump_body,``prefix_body,``many_spec,``reference_client,``Guard.attempt_iris,``Counter.advance_client]
+  audit "Tutorial caller" [``Tutorial.caller] (``Tutorial.implementation :: bodies)
+    [``Tutorial.Spec,``Source.Main.call,``Source.Finish.ret] isolated
+  audit "Tutorial link" [``Tutorial.only] bodies
+    [``Tutorial.verified,``Tutorial.implementation,``Tutorial.caller,``Linked.close,``RefSpec.prove,
+     ``Source.Updates.assign,``Source.Body.ret,``adequacy] isolated
+  let inputs := [``reference,``orderFault,``bumpMany,``bumpManyPrefix,``restore,``Theseus.Logic.counter]
+  auditTrial `Theseus.Trial ``Trial.BaseFee ``Trial.fee_rep (inputs ++ bodies) executions isolated
+  auditTrial `Theseus.Trial.Tariff ``Trial.Tariff.Credit ``Trial.Tariff.credit_rep
+    (``Trial.program :: inputs ++ bodies) executions isolated
+  auditTrial `Theseus.Trial.Dial ``Trial.Dial.MarkerRep ``Trial.Dial.pack
+    (``Trial.Tariff.program :: ``Trial.program :: inputs ++ bodies) executions isolated
+    [``Source.Reads.add,``Source.Reads.sub] [``Source.Resume.call,``Memory.reserveLocal_preserves]
+  audit "Witness and result modules" isolated.toList [] []
+  let noVerify := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
+  for (witness, program) in [(``reference_witness,``reference),(``bumpMany_witness,``bumpMany),
+      (``bumpManyPrefix_witness,``bumpManyPrefix),(``counter_witness,``Theseus.Logic.counter),
+      (``restore_throw_witness,``restore),(``orderFault_normal,``orderFault),(``overflow_witness,``overflow)] do
+    audit s!"Default witness {witness}" [witness] noVerify [program,``initial_sound,``Theseus.run]
+  for (witness, program) in [(``restore_return_witness,``restore),(``orderFault_fault,``orderFault)] do
+    audit s!"Alternate witness {witness}" [witness] noVerify
+      [program,``successors_sound,``run_sound,``Theseus.run]
+  audit "Exact restore outcomes" [``restore_exact] []
+    [``restore_only,``adequacy,``restore_throw_witness,``restore_return_witness]
+  for (result, proof, witness) in [(``reference_exact,``reference_verified,``reference_witness),
+      (``bumpMany_exact,``bumpMany_verified,``bumpMany_witness),
+      (``bumpManyPrefix_exact,``bumpManyPrefix_verified,``bumpManyPrefix_witness),
+      (``counter_exact,``counter_verified,``counter_witness)] do
+    audit s!"Exact result {result}" [result] [] [proof,``adequacy,witness]
+  for (proof, fault) in [(``orderFault_unsafe,``orderFault_fault),(``overflow_unsafe,``overflow_witness)] do
+    audit s!"Unsafe program {proof}" [proof] [] [fault,``VerifiedMain.outcome,``adequacy]
