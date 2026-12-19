@@ -190,6 +190,28 @@ in the derived set. The model and oracle retain both choices, unchanged
 by the proof-mode repairs. There is no outstanding interpretation for
 these cases.
 
+The [library reproduction](docs/LibraryReproduction.md#opt-in-campaigns)
+at `2eba136` repeated this choice on all 17 guard inputs. For each
+saved value `n` below, the original oracle, complete search and two
+kernel witnesses gave exactly `{2*n - 1, 2*n + 3}`. Fixed Theseus and
+Clang 22.1.2 selected the lower value. GCC 15.2.0 selected the higher
+value. Both optimization levels agreed within each compiler on the
+same C++20 Linux LP64 profile. The same derivation and defect resolutions
+above apply. No change was needed.
+
+| Seed and zero-based points | Saved values in draw order |
+| --- | --- |
+| 20261218, 0 through 5 | 110, 97, 25, 67, 52, 9 |
+| 8731209, 0 through 5 | 120, 80, 97, 81, 56, 63 |
+| 20261219, 0 through 2 | 95, 36, 121 |
+| Guard boundaries 0 and 1 | 1, 126 |
+
+```sh
+EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py guard
+EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py guard
+EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py guard --boundaries
+```
+
 ## D3 · Comparing a one-past pointer with another object's address
 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
