@@ -4,16 +4,28 @@ set_option maxHeartbeats 40000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
-    if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen then
+    if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
+        mod == `DynamicOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
-    `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
+    `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
+    `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
     `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples, `Theseus.Logic.restore]
   let exclusion := bounded ++ [``Reaches, ``OutcomeOf, ``RollbackTrace.Walk, ``adequacy]
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `QueueOpen then
+  if header.moduleNames.contains `DynamicOpen then
+    audit "dynamic body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Dynamic.reverse_spec,`Theseus.Library.Reverse.implementation,
+       `Campaign.header,`Theseus.Header.Linked]
+    audit "dynamic caller" [caller] (body :: `Theseus.Library.Reverse.implementation ::
+      `Theseus.Library.Dynamic.reverse_spec :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Dynamic.Client.verify,`Theseus.Library.Dynamic.new_array,
+       `Theseus.Library.Dynamic.array_allocated,`Theseus.Library.Dynamic.Allocated.issue,
+       `Theseus.Library.Reverse.Client.invoke_expr,`Theseus.Library.Dynamic.delete_rule,
+       `Theseus.Library.Reverse.Client.cleanup_regions,``VerifiedMain]
+  else if header.moduleNames.contains `QueueOpen then
     audit "queue body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Queue.implementation,`Campaign.header,`Theseus.Header.Linked]
     audit "queue caller" [caller] (body :: `Theseus.Library.Queue.implementation ::
@@ -34,6 +46,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "adequacy" [``Campaign.safe] bounded [``Campaign.verified,``adequacy]
   let independent := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
   audit "fixed witness" [``Campaign.witness] independent [p,``initial_sound,``Theseus.run]
+  if header.moduleNames.contains `DynamicOpen then
+    audit "allocation witness" [`Campaign.disposal] independent [p,``Theseus.run,
+      `Theseus.AllocationTrace.record_sound,`Theseus.AllocationTrace.observe,`Theseus.step_sound]
   if header.moduleNames.contains `GuardFamily then
     audit "alternate witness" [`Campaign.witness2] independent [p,``successors_sound,``Theseus.run]
     audit "resumption" [`Campaign.observed] bounded

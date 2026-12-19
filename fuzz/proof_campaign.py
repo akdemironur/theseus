@@ -13,6 +13,7 @@ import subprocess
 import sys
 from tempfile import mkdtemp
 
+import proof_dynamic
 import proof_guard
 import proof_loop
 import proof_queue
@@ -21,7 +22,9 @@ import proof_scalar
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
-FAMILIES = BASELINE_FAMILIES + ("reverse", "queue")
+LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic}
+HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER}
+FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
     "reference": [(1, 2, 1), (3, 20, 7)],
@@ -29,6 +32,7 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
     "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
     "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
 }
@@ -50,11 +54,10 @@ class Case:
     k: int
 
     def library(self):
-        renderer = {"queue": proof_queue.Queue, "reverse": proof_reverse.Reverse}
-        return renderer[self.family](self.shape, self.n, self.k)
+        return LIBRARY[self.family](self.shape, self.n, self.k)
 
     def render(self, what, baseline=False):
-        if self.family in ("reverse", "queue"):
+        if self.family in LIBRARY:
             return getattr(self.library(), what)()
         if self.family == "guard":
             return getattr(proof_guard, what)(self.n)
@@ -66,7 +69,7 @@ class Case:
     def spec(self):
         # Compute using mathematical integers before translation or execution.
         f, s, n, k = self.family, self.shape, self.n, self.k
-        if f in ("reverse", "queue"):
+        if f in LIBRARY:
             return self.render("spec")
         if f == "guard":
             if s or k or n == 40 or not 1 <= n <= 126:
@@ -137,6 +140,9 @@ def generator_checks(env):
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
+        if family == "dynamic" and ({c.shape for c in samples} != set(range(12))
+                                    or {c.k for c in samples} != set(range(6))):
+            raise ValueError("missing dynamic array layout or length")
         if family == "loop" and {(c.shape, c.k) for c in samples} != {
                 (s, k) for s in range(2) for k in range(4)}:
             raise ValueError("missing loop boundary")
@@ -181,7 +187,7 @@ def translate(folder, negative, link=()):
         raise ValueError("incomplete translation")
     checked(*cmd, cwd=folder)
     if link:
-        header = folder / proof_queue.HEADER
+        header = folder / link[1]
         if sha256(header.read_bytes()).hexdigest() not in lean:
             raise ValueError("linked translation missing header digest")
     if negative:
@@ -205,6 +211,19 @@ def execute(folder, allowed, record, nodes=500000, link=()):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
     fixed = checked(os.environ["THESEUS"], *link, "case.cpp", cwd=folder)
+    if "events" in record["spec"]:
+        history = subprocess.run([os.environ["THESEUS"], "--allocations", *link, "case.cpp"],
+                                 cwd=folder, capture_output=True, text=True, timeout=30)
+        record["allocations"] = history.stderr
+        # Identify the released block by its first acquisition, independent
+        # of temporary block numbers. Reject any extra events or diagnostics.
+        match = re.fullmatch(r"allocation acquire ([1-9][0-9]*) array ([0-9]+)\n"
+                             r"allocation release \1 array \2\nallocation boundary 0\n",
+                             history.stderr)
+        if (history.returncode or history.stdout != fixed or not match
+                or [["acquire", "array", int(match[2])], ["release", "array", int(match[2])],
+                    ["boundary", 0]] != record["spec"]["events"]):
+            raise ValueError(f"unexpected allocation history {history}")
     result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", str(nodes),
                              "--fuel", "2000", *link, "case.cpp"], cwd=folder, capture_output=True,
                             text=True, timeout=30)
@@ -224,6 +243,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "dynamic":
+        program = ("import DynamicOpen\nimport Theseus.Library.Dynamic.Link\n"
+                   "import Theseus.Library.Dynamic.EventWitness\n")
     if c.family == "queue":
         program = "import QueueOpen\nimport Theseus.Library.Queue.Implementation\n"
     if c.family == "reverse":
@@ -253,6 +275,13 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "dynamic":
+        extent = len(c.spec()["inputs"])
+        text += f"""
+example : ∃ j, AllocationTrace.Projection program .all (initial program)
+    [.acquire ⟨j,true,{extent}⟩, .release ⟨j,true,{extent}⟩, .boundary []]
+    (.final (.normal {allowed[0]})) := disposal
+"""
     if c.family == "branch":
         text += "#check both_arms\n"
     text += "set_option maxHeartbeats 4000000\nset_option maxRecDepth 32768\n"
@@ -284,7 +313,7 @@ def lean(root, folder, name, content, support):
 
 def verify(c, program, folder, root, support, baseline, controls):
     folder.mkdir()
-    if c.family in ("reverse", "queue"):
+    if c.family in LIBRARY:
         name = c.family.capitalize() + "Open"
         source = c.library().open_client(program)
         screen(source)
@@ -323,20 +352,21 @@ def exercise(base, old, case, controls, info):
         (base/"case.cpp").write_text(cpp)
         info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
         link = ()
-        if case.family == "queue":
-            path = base / proof_queue.HEADER
+        if case.family in HEADERS:
+            header = HEADERS[case.family]
+            path = base / header
             path.parent.mkdir(parents=True)
-            shutil.copy2(ROOT / proof_queue.HEADER, path)
+            shutil.copy2(ROOT / header, path)
             info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
-            link = ("--link", proof_queue.HEADER)
-        test_import = controls and case.family in ("reference", "reverse", "queue")
+            link = ("--link", header)
+        test_import = controls and (case.family == "reference" or case.family in LIBRARY)
         program = translate(base, test_import, link)
         if test_import:
             info["controls"].extend(["stale_source", "edited_id"])
             if link:
                 info["controls"].append("stale_header")
         info.update(stage="execution")
-        nodes = 10000000 if case.family in ("reverse", "queue") else 500000
+        nodes = 10000000 if case.family in LIBRARY else 500000
         execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
             info.update(stage="before")
@@ -400,7 +430,7 @@ def main():
     if args.check:
         return generator_checks({k: v for k, v in os.environ.items() if not k.startswith("EPHYRA_")})
     if old and args.property and args.property not in BASELINE_FAMILIES:
-        p.error("the pre-repair interface has no reverse or queue contract")
+        p.error("the pre-repair interface has none of the library contracts")
     families = [args.property] if args.property else (BASELINE_FAMILIES if old else FAMILIES)
     batches = [draws(f) for f in families]
     tasks = [item for row in zip(*batches, strict=True) for item in row]

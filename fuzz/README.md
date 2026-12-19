@@ -72,10 +72,11 @@ EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py --boundaries
 EPHYRA_REPLAY=8731209:5 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py reference
 EPHYRA_SEED=386059 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py reverse --boundaries
 EPHYRA_SEED=386167 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py queue --boundaries
+EPHYRA_SEED=386179 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py dynamic --boundaries
 ```
 
-Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse` or `queue`, or omit
-the property for all seven. Draw counts are per property. The first case of
+Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue` or `dynamic`,
+or omit the property for all eight. Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -130,8 +131,25 @@ axioms, checks a separate witness, and requires complete search within ten
 million nodes. Controls include a stale header as well as stale source,
 an edited translation, a changed receiver and an incorrect postcondition.
 
+The `dynamic` family links each new caller against the unchanged
+`examples/library/reverse.hpp`. Each caller allocates a nonempty integer
+array, reverses a subrange of length zero through five, saves one result
+and deletes the array. The twelve layouts vary the offset, adjacent frames
+and observed cell. They include a one-past empty range. Shrinking preserves
+the layout and distinguishes empty, singleton and longer ranges.
+
+`DynamicOpen.lean` uses the public reverse contract. Its dependency audit
+requires array allocation, ownership transfer, the borrowed call, release
+and local cleanup. The implementation and caller meet at a checked header
+link. The driver compares fixed and complete results with the list oracle
+and all four native runs, and separately checks the CLI storage history.
+An independent Lean witness shows that one execution acquires and releases
+the same array of the predicted extent with an empty final live inventory.
+Controls reject a wrong result, a different extent for the fixed history,
+stale source or header and an edited translation.
+
 The historical `--before` comparison covers the original five families,
-since that checkout predates the reverse and queue rules.
+since that checkout predates the library rules.
 To compare the pre-repair interface with the current version, build a
 separate baseline from the identified revision. The following reuses
 the pinned Lake package checkouts.
