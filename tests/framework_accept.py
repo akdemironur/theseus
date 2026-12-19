@@ -118,8 +118,8 @@ class Acceptance(unittest.TestCase):
                     plan.check_ordinary_extensions(log, "owners")
 
     def test_historical_checkout(self):
-        # Two clean exports, both built from the same pinned package sources.
-        archives, packages = {}, []
+        # Three clean exports with the same dependency sources as the current checkout.
+        archives, packages, ancestors = {}, [], []
         with TemporaryDirectory() as temp:
             work = Path(temp)
             current = work / "current"
@@ -130,12 +130,16 @@ class Acceptance(unittest.TestCase):
                 if args == ("rev-parse", "HEAD"):
                     return "head"
                 if args[0] == "rev-parse":
-                    return {driver.BASE: driver.TREE, history.REVISION: history.TREE}[args[1].split("^")[0]]
+                    return {driver.BASE: driver.TREE, history.REVISION: history.TREE,
+                            plan.REVISION_V2: plan.TREE_V2}[args[1].split("^")[0]]
+                if args[0] == "merge-base":
+                    self.assertEqual(args[1:], ("--is-ancestor", args[2], "head"))
+                    ancestors.append(args[2])
                 if args[0] == "archive":
                     target = Path(args[-2])
                     archives[target.name] = args[-1]
                     with driver.tarfile.open(target, "w") as tar:
-                        tar.add(current / "marker", "marker")
+                        tar.add(current / "marker", args[-1])
                 return ""
 
             def pin(src, *_):
@@ -148,18 +152,39 @@ class Acceptance(unittest.TestCase):
                 tree = driver.Tree()
                 state = driver.initialize(work, work, tree)
                 readers.assert_called_once_with(current)
-                self.assertEqual(archives, {"v1.tar": history.REVISION, "launch.tar": driver.BASE})
-                self.assertEqual(packages, ["current", "launch", "v1"])
-                self.assertEqual(len(state["builds"]), 3)
+                self.assertEqual(archives, {"v1.tar": history.REVISION, "launch.tar": driver.BASE,
+                                            "v2.tar": plan.REVISION_V2})
+                self.assertCountEqual(ancestors, archives.values())
+                self.assertEqual(packages, ["current", "launch", "v1", "v2"])
+                self.assertEqual(len(state["builds"]), 4)
+                self.assertEqual(len(state["sources"]), 4)
                 readers.reset_mock()
                 driver.validate_sources(work, state, tree, saved=True)
                 readers.assert_called_once_with(current)
-                (work / "v1/marker").write_text("modified")
-                with self.assertRaisesRegex(ValueError, "source drift"):
+                for version in ("launch", "v1", "v2"):
+                    with self.assertRaisesRegex(ValueError, "wrong ledger"):
+                        driver.validate_sources(work, dict(state, **{version: "different"}), tree, saved=True)
+                    marker = work / version / state[version]
+                    self.assertEqual(marker.read_text(), "checkout")
+                    marker.write_text("modified")
+                    with self.assertRaisesRegex(ValueError, "source drift"):
+                        driver.validate_sources(work, state, tree, saved=True)
+                    marker.write_text("checkout")
+                    archive = work / (version + ".tar")
+                    saved = archive.read_bytes()
+                    archive.write_bytes(b"stale")
+                    with self.assertRaisesRegex(ValueError, version + " archive"):
+                        driver.validate_sources(work, state, tree, saved=True)
+                    archive.write_bytes(saved)
+                with (patch.object(driver, "packages", lambda p: {"pin": "bad"} if p.name == "v2" else pin(p)),
+                      self.assertRaisesRegex(ValueError, "pin drift")):
                     driver.validate_sources(work, state, tree, saved=True)
-                (work / "v1.tar").write_bytes(b"stale")
-                with self.assertRaisesRegex(ValueError, "v1 archive"):
+                (work / "v2/.lake").mkdir()
+                (work / "v2/.lake/marker").write_text("build")
+                with self.assertRaisesRegex(ValueError, "build products changed"):
                     driver.validate_sources(work, state, tree, saved=True)
+                driver.validate_sources(work, state, tree, saved=False)
+                driver.validate_sources(work, state, tree, saved=True)
 
     def test_reader_inventory(self):
         with TemporaryDirectory() as temp:
@@ -238,25 +263,68 @@ class Acceptance(unittest.TestCase):
         for module in history.reader_modules().values():
             self.assertIn(str(Path(module.__file__).relative_to(driver.HERE)), driver.DRIVERS)
 
+    def test_historical_pins(self):
+        with TemporaryDirectory() as temp:
+            work = Path(temp)
+            step = driver.Step(work, dict(stage="pins", path="pins", commands=[]), {}, False)
+            with (patch.object(step, "call") as call, patch.object(plan, "manifest", return_value=[])):
+                plan.execute("pins", step)
+            self.assertEqual([c.kwargs["cwd"] for c in call.call_args_list if c.args[0] == "sha256sum"],
+                             [work / name / "third_party/ring-span-lite"
+                              for name in ("current", "launch", "v1", "v2")])
+
+    def test_second_selection(self):
+        r = plan.round2
+        self.assertLess(plan.STAGES.index("v2-assisted"), plan.STAGES.index("v2-transfer"))
+        self.assertIn("v2-transfer", plan.V2_STAGES)
+        self.assertEqual(plan.inventory()["round_two"]["initial"], r.INITIAL)
+        with patch.object(r, "transfer", return_value="sentinel") as transfer:
+            step = object()
+            self.assertEqual(plan.execute("v2-transfer", step), "sentinel")
+            transfer.assert_called_once_with(step)
+        with TemporaryDirectory() as tmp:
+            f = Path(tmp) / "changed.json"
+            f.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "second published report"):
+                r.joined(None, None, None, f)
+
     def test_historical_jobs(self):
         self.assertEqual([k for k in plan.STAGES if k in history.STAGES], list(history.STAGES))
         self.assertEqual(plan.inventory()["historical"]["revision"], history.REVISION)
+        v2 = plan.inventory()["historical_v2"]
+        self.assertEqual((v2["revision"], v2["tree"]), (plan.REVISION_V2, plan.TREE_V2))
+        self.assertEqual([k for k in plan.STAGES if k in plan.V2_STAGES], v2["stages"])
+        self.assertFalse(set(plan.V2_STAGES) & set(history.STAGES))
+        self.assertLess(plan.STAGES.index("v1-controls"), plan.STAGES.index("v2-build"))
+        self.assertLess(plan.STAGES.index("v2-build"), plan.STAGES.index("v2-recheck"))
         with TemporaryDirectory() as temp:
             work = Path(temp)
-            for name in ("v1", "current"):
+            done = {}
+            for name in ("launch", "current", "v1", "v2"):
                 (work / name).mkdir()
-            done = {"current-build": work / "new", "v1-build": work / "old"}
-            for stage in [*history.STAGES, "ordinary"]:
+                stage = name + "-build"
+                step = driver.Step(work, dict(stage=stage, path=stage, commands=[]), done, False)
+                with patch.object(plan, "build") as build:
+                    plan.execute(stage, step)
+                    build.assert_called_once_with(step, work / name)
+                log = step.call(sys.executable, "-I", "-c", "import os; print(os.environ.get('THESEUS'))")
+                self.assertEqual(log.read_text().strip(), "None")
+                done[stage] = step.out
+            for stage in (*history.STAGES[1:], *plan.V2_STAGES[1:], "ordinary"):
                 record = dict(stage=stage, path=stage, commands=[])
-                old = stage != "ordinary"
+                name = "v1" if stage in history.STAGES else "current" if stage == "ordinary" else "v2"
                 step = driver.Step(work, record, done, False)
                 log = step.call(sys.executable, "-I", "-c", "import os; print(os.environ['THESEUS'])")
-                self.assertEqual(step.src, work / ("v1" if old else "current"))
-                self.assertEqual(log.read_text().strip(), str(work / ("old" if old else "new") / "theseus"))
-                record["commands"][0]["code"] = False
-                with (self.assertRaisesRegex(ValueError, "failed or changed command"),
-                      patch.object(driver.subprocess, "Popen", side_effect=AssertionError("reran command"))):
-                    driver.Step(work, record, done, True).call(*record["commands"][0]["argv"])
+                self.assertEqual(step.src, work / name)
+                self.assertEqual(log.read_text().strip(), str(work / (name + "-build") / "theseus"))
+                cmd = record["commands"][0]
+                with patch.object(driver.subprocess, "Popen", side_effect=AssertionError("reran command")):
+                    self.assertEqual(driver.Step(work, record, done, True).call(*cmd["argv"]), log)
+                    for bad in (dict(code=False), dict(cwd=str(work / "launch")),
+                                dict(settings=dict(cmd["settings"], THESEUS="other"))):
+                        record["commands"][0] = dict(cmd, **bad)
+                        with self.assertRaisesRegex(ValueError, "failed or changed command"):
+                            driver.Step(work, record, done, True).call(*cmd["argv"])
 
     def test_historical_counts(self):
         published = Path(history.ROUND) / "initial-results.json"
@@ -307,6 +375,24 @@ class Acceptance(unittest.TestCase):
                         {"timeout": True}, {"log": "changed"}):
                 with self.assertRaises(ValueError):
                     inspect(dict(row, **bad))
+
+    def test_v2_recheck(self):
+        with TemporaryDirectory() as temp:
+            work = Path(temp)
+            done = {"v2-build": work / "v2-build", "v1-transfer": work / "first"}
+            (work / "check").mkdir()
+            step = driver.Step(work, dict(stage="v2-recheck", path="check", commands=[]), done, True)
+            snapshot = step.src / round1.SNAPSHOT
+            snapshot.parent.mkdir(parents=True)
+            snapshot.write_text("second")
+            log = work / "checked"
+            log.write_text("Matched the source, proof registry, public verifier and comparison protocol\n")
+            with (patch.object(round1, "PROJECT", step.src),
+                  patch.object(step, "call", return_value=log),
+                  patch.object(history, "engine", side_effect=StopIteration) as engine,
+                  self.assertRaises(StopIteration)):
+                plan.execute("v2-recheck", step)
+            engine.assert_called_once_with(step.src, work / "v2-build/theseus")
 
     def test_round_one_copies(self):
         self.assertIn(round1.SNAPSHOT, driver.DRIVERS)
@@ -447,12 +533,13 @@ case inspect
                 commands.append(args[2:])
                 return test_log
             commands = []
-            c = SimpleNamespace(done={"current-build": root, "v1-transfer": root / "original"},
+            c = SimpleNamespace(done={"v2-build": root / "v2-build", "v1-transfer": root / "original"},
                                 src=root, out=root, replay=True, call=record)
             with (patch.object(round1, "inherit", side_effect=AssertionError("unexpected copy")),
-                  patch.object(round1, "verify_assisted", side_effect=StopIteration),
+                  patch.object(round1, "verify_assisted", side_effect=StopIteration) as verify,
                   self.assertRaises(StopIteration)):
                 round1.assisted(c)
+            verify.assert_called_once_with(root, root / "original", c.src, root / "v2-build/theseus")
             self.assertEqual([c[0] for c in commands], [
                 "transfer/round1/test_assessed.py", "transfer/round1/assist.py",
                 round1.METER, round1.METER, "transfer/round1/assessed.py", "transfer/round1/assessed.py"])

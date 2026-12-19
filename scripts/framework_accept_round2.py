@@ -1,0 +1,77 @@
+"""Reproduce the second selection without reducing the denominator after a failure."""
+import json
+import re
+
+import framework_accept_history as H
+import framework_accept_round1 as R
+import framework_transfer_report as report
+from framework_accept_history import check, digest, read, same
+
+ROUND = report.ROUND
+INITIAL = "0b9445fcae517a3cf1bfb3c7a530b6d824c38dde0379c8fda4dd1c481e8551b4"
+SELECTION = "d8ac1edcf6af9faac17afba65789021ef62a08fb3068b5d22e35576d4751c54c"
+STAGES = ("v2-transfer",)
+READERS = ["fuzz/examples/transfer2.rs", f"{ROUND}/selection.json", f"{ROUND}/initial.json",
+           f"{ROUND}/initial-results.json", f"{ROUND}/draws.json"]
+READERS += [f"{ROUND}/{s}.py" for s in ("inputs", "attempt", "predictions", "streams", "generators")]
+DISCOVERED = (f"{ROUND}/*/oracle.py", f"{ROUND}/providers/**/*")
+GENERATED = {
+    "array": dict(replayed=6, boundaries=2, candidates=69, sources=8, shapes=8),
+    "dynamic": dict(replayed=6, boundaries=2, candidates=66, sources=8, shapes=8),
+    "lifetime": dict(replayed=6, boundaries=2, candidates=65, sources=8, shapes=7),
+    "paired": dict(replayed=6, boundaries=2, candidates=65, sources=8, shapes=6),
+}
+PY = ("python3", "-B")
+READER = "scripts/framework_transfer_report.py"
+
+
+def generators(work, gen, replay):
+    # Cargo progress and the report share one transcript.
+    same(json.loads(gen.read_text().splitlines()[-1]), GENERATED, "second generator inventory")
+    row = work / "source/PairedStream29"
+    prediction = read(row / "prediction.json")
+    source = (row / "PairedStream29.cpp").read_text()
+    selection = prediction.pop("selection")
+    same([selection["family"], selection["point"], prediction.pop("eligible")],
+         ["paired", "83712509:5", True], "second selection replay")
+    body = source + json.dumps(prediction, sort_keys=True) + "\n"
+    log = replay.read_text()
+    check(log.endswith(body) and log.count(source) == 1, "changed second generator replay")
+    return dict(generator=GENERATED, replay=selection)
+
+
+def joined(work, source, cli, published):
+    same(digest(published), INITIAL, "second published report")
+    same(digest(source / ROUND / "selection.json"), SELECTION, "second source selection")
+    data = report.validate_first(source, cli, work)
+    same(read(work / "combined.json"), data, "second report")
+    same(report.comparable(read(published)), report.comparable(data), "second selection outcomes")
+    return data
+
+
+def transfer(c):
+    work = c.out
+    source = c.src
+    doc = source / ROUND
+    published = doc / "initial-results.json"
+    tests = c.call(*PY, "tests/framework_transfer_report.py")
+    check(re.search(r"^Ran 5 tests in [0-9.]+s\s+OK\s*\Z", tests.read_text(), re.M),
+          "missing second report controls")
+    gen = c.call(*PY, f"{ROUND}/generators.py")
+    replay = c.call(*PY, f"{ROUND}/generators.py", "--replay", "paired", "5")
+    c.call(*PY, f"{ROUND}/inputs.py", work)
+    c.call(*PY, f"{ROUND}/attempt.py", work)
+    draws = generators(work, gen, replay)
+    proofs = [c.call(*PY, R.METER, op, work / "attempt", work / "first") for op in ("run", "check")]
+    native = [c.call(*PY, f"{H.ROUND}/observations.py", op, work / "frozen", work / "observations")
+              for op in ("run", "check")]
+    for flags in ([], ["--check"]):
+        c.call(*PY, READER, work, work / "combined.json", "--compare", published, *flags)
+    data = joined(work, source, c.done["v2-build"] / "theseus", published)
+    proof = read(work / "first/summary.json")
+    R.stdout(proofs, proof)
+    R.stdout(native, read(work / "observations/summary.json"))
+    return dict(**draws, outcomes=proof["outcomes"], groups=proof["groups"],
+                open_callers=data["summary"]["open"], automatic=data["summary"]["automatic"],
+                complete=data["summary"]["complete"], billing=data["billing"],
+                observations=data["observations"], combined=digest(work / "combined.json"))

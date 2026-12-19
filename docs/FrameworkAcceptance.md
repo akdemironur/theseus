@@ -2,20 +2,20 @@
 
 [The acceptance driver](../scripts/framework_accept.py) is opt-in. It
 runs heavy checks one at a time. A full run can take many hours and
-needs substantial disk space for three builds, generated modules, native
+needs substantial disk space for four builds, generated modules, native
 observations, fresh replay and logs. Use an otherwise idle Linux host
 with the [launch toolchain and profile](FrameworkProtocol.md). Check the
 [trust boundary](LogicAudit.md) before running either a checkout or its
 compiled proof objects.
 
-**The second selection still needs its own stages.** The [stage list](../scripts/framework_accept_plan.py)
-includes the historical trial, its controls, a recheck and the assisted
-proofs. An unrestricted run or check returns
+The [stage list](../scripts/framework_accept_plan.py) includes the
+original trials of both frozen engines and the first assisted proofs.
+The current engine still needs the later transfer stages. An unrestricted run or check returns
 status 2 until every pending gate has been implemented and passed.
 
 ## Start and resume
 
-Run at the root of a Git checkout with the launch commit in its ancestry
+Run at the root of a Git checkout with the launch, v1 and v2 commits in its ancestry
 and the reproduction scripts committed. The driver selects HEAD. Use a
 new output directory outside that checkout. Choose a persistent volume
 with space for multiple builds and hundreds of generated proof directories.
@@ -64,8 +64,10 @@ proceeding. Keep the entire output directory, including failed attempts.
 * The current arm is a detached clean clone. The legacy arm uses a Git
   archive of `8772193d19f1f150ca49e62bc7a63001c370762a`, checked against
   the frozen tree. A separate archive of `d7a1194` supplies the v1 engine
-  and the original measurement scripts. The original working tree contributes no untracked
-  files, previous project builds or generated answers. All three verify
+  and the original measurement scripts. The v2 archive uses the
+  [plan's revision and tree pins](../scripts/framework_accept_plan.py).
+  The original working tree contributes no untracked files, previous
+  project builds or generated answers. All four trees verify
   the Lean and Cargo pins and both upstream ring files. The initial
   builds are cold project and dependency builds. Subsequent measurements
   use those dependencies, new output directories and pinned CLI copies.
@@ -95,7 +97,7 @@ proceeding. Keep the entire output directory, including failed attempts.
   `resume` performs those same checks on the successful prefix, then
   creates a new attempt directory for each remaining stage. Previous
   successes retain their original timings. Never count them again.
-* A stopped stage can be retried only if all three trees, including build
+* A stopped stage can be retried only if all four trees, including build
   outputs, still match the checkpoint. Ensure no interrupted jobs remain
   active. If a partial build, a source edit or a toolchain change invalidates
   the checkpoint, preserve the evidence and restart in a new directory.
@@ -106,7 +108,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 
 | Group | Evidence |
 |---|---|
-| All three builds | Pinned dependency sources, independent Iris and project builds, version manifests and CLI digests |
+| All four builds | Pinned dependency sources, independent Iris and project builds, version manifests and CLI digests |
 | Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and the verifier's Lake dependency lookup, both award examples and the [external tutorial](Tutorial.md) on a PATH without Python |
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
@@ -285,8 +287,9 @@ check still gives zero first-attempt linked cases.
 
 ## Rechecking the first selection
 
-The [two subsequent stages](../scripts/framework_accept_round1.py) use
-the same sources on the [second engine](FrameworkFreezeV2.md). These are
+After the v1 controls, `v2-build` builds the archived [second engine](FrameworkFreezeV2.md)
+and saves its CLI. The [two subsequent stages](../scripts/framework_accept_round1.py)
+use that archive and CLI on the same first-round sources. These are
 requirements for clean acceptance. Both receive zero automatic credit.
 
 * `v2-recheck` requires the original proof bytes. It expects 36 open
@@ -301,6 +304,19 @@ requirements for clean acceptance. Both receive zero automatic credit.
   It compares charges and individual cases with the
   [assisted development results](../transfer/round1/Assistance.md#development-result).
   Run-specific times and artifact sizes stay in separate ledgers.
+
+## Second transfer on the archived engine
+
+The proposed serial stage [`v2-transfer`](../scripts/framework_accept_round2.py)
+uses the full source tree at `0b2d9377` with its own build products and
+the [second selection](../transfer/round2/InitialResults.md). It checks
+the streams, explicit replay and generation of all 39 inputs and proof
+plans. It runs the proof and observation checks, then joins the two
+ledgers. A fresh reader reconstructs the entire result and compares the
+published records after excluding machine and timing fields. The stage
+requires 908 groups, 429 observation stages, 36 open callers and 10
+complete cases. A new success in this archive also invalidates the
+comparison. Run subsequent repairs as distinct stages.
 
 ## Extending the gate list
 

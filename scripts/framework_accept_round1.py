@@ -1,4 +1,4 @@
-"""Round-one recheck and billed assistance on the current engine. Neither earns first credit."""
+"""Round-one recheck and billed assistance on the archived v2 engine. Neither earns first credit."""
 from collections import Counter
 import re
 import shutil
@@ -122,9 +122,9 @@ def stdout(logs, report):
 
 
 def recheck(c):
-    old, cli = c.done["v1-transfer"], c.done["current-build"] / "theseus"
+    old, cli = c.done["v1-transfer"], c.done["v2-build"] / "theseus"
     snapshot = c.src / SNAPSHOT
-    same(digest(snapshot), digest(PROJECT / SNAPSHOT), "current snapshot")
+    same(digest(snapshot), digest(PROJECT / SNAPSHOT), "v2 snapshot")
     checked = c.call(*PYTHON, "scripts/framework_snapshot.py", "--check", snapshot)
     check(checked.read_text().splitlines().count(
         "Matched the source, proof registry, public verifier and comparison protocol") == 1,
@@ -184,7 +184,7 @@ def verify_assisted(work, old, src, cli):
 
 
 def assisted(c):
-    old, cli = c.done["v1-transfer"], c.done["current-build"] / "theseus"
+    old, cli = c.done["v1-transfer"], c.done["v2-build"] / "theseus"
     work = c.out
     if not c.replay:
         inherit(old, work, True)

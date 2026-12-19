@@ -1,4 +1,4 @@
-"""Explicit, serial reproduction on a clean checkout with independent launch and v1 exports."""
+"""Serial reproduction on a clean checkout with independent launch, v1 and v2 exports."""
 import argparse
 import fcntl
 import hashlib
@@ -17,9 +17,13 @@ from time import monotonic, time
 import framework_accept_history as history
 import framework_accept_plan as plan
 import framework_accept_round1 as round1
+import framework_accept_round2 as round2
 
 BASE = "8772193d19f1f150ca49e62bc7a63001c370762a"
 TREE = "7716ae9739a6b70f55f986ab6747018e0e2a593e"
+EXPORTS = (("launch", BASE, TREE, "archive"),
+           ("v1", history.REVISION, history.TREE, "v1_archive"),
+           ("v2", plan.REVISION_V2, plan.TREE_V2, "v2_archive"))
 TOOLS = {"lean": "6be762c4573d467cf3159beda61a8e74cc269a36", "lake": "4.37.1",
          "rustc": "1.100.1", "cargo": "1.100.1", "python3": "3.14.4", "g++": "15.2.0",
          "clang++-22": "22.1.2", "git": "git version", "rustfmt": "rustfmt", "cargo-clippy": "clippy"}
@@ -28,11 +32,13 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
         "Qq": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e"}
 DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
            "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
+           "scripts/framework_accept_round2.py", "scripts/framework_transfer_report.py",
            "scripts/framework_vc_inventory.py",
-           *history.READERS, *round1.READERS)
+           *history.READERS, *round1.READERS, *round2.READERS)
 # E.groups reserves root module names. The transfer readers enumerate
 # oracle sources and provider directories, including any extra entries.
-DISCOVERED = ("*.lean", f"{history.ROUND}/*/oracle.py", f"{history.ROUND}/assisted/**/*")
+DISCOVERED = ("*.lean", f"{history.ROUND}/*/oracle.py", f"{history.ROUND}/assisted/**/*",
+              *round2.DISCOVERED)
 HERE = Path(__file__).resolve().parents[1]
 
 
@@ -197,47 +203,57 @@ def packages(src, cache=None):
                                         "third_party/ring-span-lite/SHA256SUMS")}
 
 
+def sources(root):
+    return root / "current", *(root / name for name, *_ in EXPORTS)
+
+
 def initialize(root, cache, tree):
     revision = git(HERE, "rev-parse", "HEAD")
-    src, launch, v1 = root / "current", root / "launch", root / "v1"
+    folders = sources(root)
+    src = folders[0]
     clone(root, HERE, src, revision)
     git(src, "remote", "remove", "origin")
     validate_readers(src)
-    for dest, commit, pinned in ((launch, BASE, TREE), (v1, history.REVISION, history.TREE)):
-        check(git(src, "rev-parse", commit + "^{tree}") == pinned, f"wrong {dest.name} tree")
+    exports = {}
+    for name, commit, pinned, receipt in EXPORTS:
+        dest = root / name
+        check(git(src, "rev-parse", commit + "^{tree}") == pinned, f"wrong {name} tree")
         git(src, "merge-base", "--is-ancestor", commit, revision)
-        archive = root / (dest.name + ".tar")
+        archive = root / (name + ".tar")
         git(src, "archive", "--format=tar", "-o", str(archive), commit)
         dest.mkdir()
         with tarfile.open(archive) as tar:
             tar.extractall(dest, filter="data")
-    for folder in (src, launch, v1):
+        exports[name], exports[receipt] = commit, digest(archive)
+    for folder in folders:
         check(not any((folder / p).exists() for p in (".lake", "fuzz/target"))
               and not list(folder.rglob("*.olean")), f"unexpected build products {folder}")
-    pins = [packages(d, cache) for d in (src, launch, v1)]
-    check(pins[0] == pins[1] == pins[2], "different pinned inputs across arms")
-    return dict(schema=2, checkout=str(root), revision=revision, launch=BASE, pins=pins[0],
-                v1=history.REVISION, v1_archive=digest(root / "v1.tar"),
-                archive=digest(root / "launch.tar"), machine=identity(src),
-                sources=[tree.snapshot(d, sources=True) for d in (src, launch, v1)],
-                builds=[tree.snapshot(d) for d in (src, launch, v1)], plan=plan.inventory(),
+    pins = [packages(d, cache) for d in folders]
+    check(all(p == pins[0] for p in pins), "different pinned inputs across arms")
+    return dict(schema=3, checkout=str(root), revision=revision, pins=pins[0],
+                **exports, machine=identity(src),
+                sources=[tree.snapshot(d, sources=True) for d in folders],
+                builds=[tree.snapshot(d) for d in folders], plan=plan.inventory(),
                 pending=plan.PENDING, attempts=[], finished=False)
 
 
 def validate_sources(root, state, tree, *, saved):
-    src, old, v1 = root / "current", root / "launch", root / "v1"
-    check(state["schema"] == 2 and state["v1"] == history.REVISION
-          and state["checkout"] == str(root) and state["launch"] == BASE
+    folders = sources(root)
+    src = folders[0]
+    check(state["schema"] == 3 and state["checkout"] == str(root)
+          and all(state[name] == commit for name, commit, *_ in EXPORTS)
           and state["pending"] == plan.PENDING, "wrong ledger")
     history.same(state["plan"], plan.inventory(), "stage inventory")
-    check(digest(root / "v1.tar") == state["v1_archive"], "v1 archive changed")
-    check(digest(root / "launch.tar") == state["archive"], "launch archive changed")
+    for name, _, _, receipt in EXPORTS:
+        archive = root / (name + ".tar")
+        check(archive.is_file() and not archive.is_symlink() and digest(archive) == state[receipt],
+              f"{name} archive changed")
     check(state["revision"] == git(src, "rev-parse", "HEAD") and
           not git(src, "status", "--porcelain", "--untracked-files=all"), "source checkout drift")
     validate_readers(src)
-    check(all(packages(d) == state["pins"] for d in (src, old, v1)), "pin drift")
-    check([tree.snapshot(d, sources=True) for d in (src, old, v1)] == state["sources"], "source drift")
-    observed = [tree.snapshot(d) for d in (src, old, v1)]
+    check(all(packages(d) == state["pins"] for d in folders), "pin drift")
+    check([tree.snapshot(d, sources=True) for d in folders] == state["sources"], "source drift")
+    observed = [tree.snapshot(d) for d in folders]
     if saved:
         history.same(identity(src), state["machine"], "toolchain, environment or machine drift")
         check(observed == state["builds"], "build products changed since the last checkpoint")
@@ -247,10 +263,10 @@ def validate_sources(root, state, tree, *, saved):
 
 class Step:
     def __init__(self, work, record, done, replay):
-        self.v1 = work / "v1"
-        self.historical = record.get("stage") in history.STAGES
-        self.src = self.v1 if self.historical else work / "current"
-        self.launch = work / "launch"
+        current, self.launch, self.v1, self.v2 = sources(work)
+        stage = record.get("stage")
+        self.src = (self.v1 if stage in history.STAGES else self.v2 if stage in plan.V2_STAGES
+                    else self.launch if stage == "launch-build" else current)
         self.out = work / record["path"]
         self.record = record
         self.done = done
@@ -283,7 +299,7 @@ class Step:
         log = self.out / f"{i:03}.log"
         settings = dict(TMPDIR=str(self.out / "tmp"),
                         EPHYRA_REGRESSIONS_DIR=str(self.out / f"regressions-{i}"))
-        built = "v1-build" if self.historical else "current-build"
+        built = self.src.name + "-build"
         if built in self.done:
             settings["THESEUS"] = str(self.done[built] / "theseus")
         settings.update({k: str(v) for k, v in options.items()})
