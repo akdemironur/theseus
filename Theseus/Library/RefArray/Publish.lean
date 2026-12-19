@@ -1,4 +1,4 @@
-import Theseus.Library.RefArray.Local
+import Theseus.Library.RefArray.Ownership
 
 /-! An arbitrary automatic pointer array supplies storage for one
 aggregate. The client keeps its allocation ticket while the array
@@ -13,7 +13,7 @@ variable {α : Type} {p : Program} {V : View α} {f : Local} {d : Template} {E :
   {k : Code} {vs : Stack} {R : Assertion} {Φ : Post}
 
 def Local.receipt (γ : GName) (f : Local) (d : Template) :=
-  owner γ f.extent .auto d.ptr d.capacity
+  iprop(owner γ f.extent .auto d.ptr d.capacity ∗ tickets γ (f.entries d))
 
 structure Initial (p : Program) (f : Local) (d : Template) (E : Element α)
     (xs : List α) (es : List Expr) : Prop where
@@ -48,16 +48,15 @@ theorem Initial.issue (setup : Setup p d V E) (h : Initial p f d E xs es) :
   rw [setup.borrow]
   change iprop(heap γ f.data.before ⊢ |==> (heap γ (f.after d (storage d E xs)) ∗
     region γ f.data.addr 0 (.ptr d.type) (xs.map (Value.ptr ∘ E.loc)) ∗
-    owner γ f.data.blocks.size .auto (.ptr d.type) d.capacity))
+    owner γ f.data.blocks.size .auto (.ptr d.type) d.capacity ∗ tickets γ (f.entries d)))
   iintro W
   imod grant $$ W with ⟨W,O,S⟩
+  have object := Local.issue_entries (γ := γ) (b := storage d E xs) (d := d) h.runtime
+  change iprop(heap γ (Pointers.after f.data d.type (xs.map E.loc)) ⊢ |==>
+    (heap γ (f.after d (storage d E xs)) ∗ tickets γ (f.entries d))) at object
+  imod object $$ W with ⟨W,T⟩
   imodintro
-  isplitl [W]
-  · iapply heap.transport (m := Pointers.after f.data d.type (xs.map E.loc)) (out := f.after d (storage d E xs)) _
-      (Local.runtime h.runtime) $$ W
-    intro j c here
-    exact (f.installed d _ j (Array.getElem?_eq_some_iff.mp here).choose).trans here
-  · iframe
+  iframe
 
 theorem Initial.publish (setup : Setup p d V E) (h : Initial p f d E xs es)
     (arr loc useAt : String)
