@@ -92,6 +92,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and the verifier's Lake dependency lookup, both award examples and the [external tutorial](Tutorial.md) on a PATH without Python |
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
+| Evaluator controls | Match the complete [v1 snapshot](FrameworkFreeze.md) and check six development reports, including blocked groups, hidden dependencies and unchanged rechecks. Validate two separate stateful open callers and eight module replay invocations |
 | Central replay | New `tests.Audit` object and complete resolved import inventory, including every framework and application module, followed by `leanchecker --fresh` |
 | Synthetic replay | Two intentionally conflicting synthetic cases, a fresh root, and rejection of altered or incomplete evidence |
 | Differential | Serial `scripts/check.sh --fuzz` with seed 20261218, four exact Rust invocation counts and `fuzz/coverage.py --check` against the full log |
@@ -108,6 +109,16 @@ inventory requires a new reviewed revision and a new run. Keep prior draws
 and timings separate. If the coverage check fails, inspect the serial log
 before updating any published measurement. The driver never changes
 published tables in the source tree.
+
+The `evaluation-controls` stage runs the three [development fixtures](FrameworkEvaluation.md)
+in fresh directories. The smoke test checks its initial result, two failed
+submissions, an assisted completion and an unchanged recheck. The interface
+fixture checks two initial cases together, with three body groups, two
+direct callers and a charged mathematical law. The controller compares
+the per-module statuses, first-attempt credit and evidence hashes, even
+on failed submissions. The two other open callers exercise public storage
+and method contracts. Their native translations, contract modules and
+callers are replayed independently. These are development checks only.
 
 ## Additional capability checks
 

@@ -105,6 +105,7 @@ EXTENSION_TOTALS = {
 }
 
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
+          "evaluation-controls",
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -956,7 +957,127 @@ def extensions(c, group):
     return dict(**counts, batches=batches)
 
 
+V1_SNAPSHOT = "d973a599eb6d420a9b8e326759cf045e6620fca1506b3207493339dcf5e45099"
+
+
+def evaluation_claims(label, report):
+    """Check each role and point separately. A repaired proof earns no first-pass credit."""
+    common = dict(Library="header", Program="program", Proof="body", Caller="client",
+                  Link="link", Safety="safety", Witness="witness", Wrong="control")
+    cases = {"Sample": common}
+    failed = {}
+    if label == "interfaces":
+        cases = {"Pair": dict(common, Contract="contract", Bonus="body", Compose="law"),
+                 "Thermometer": dict(common, Contract="contract")}
+    elif label in ("negative", "rejected"):
+        failed = dict(Link="blocked", Safety="blocked")
+        if label == "negative":
+            failed.update(Proof="unresolved obligation", Witness="failed audit")
+        else:
+            common["Bridge"] = "helper"
+            failed["Caller"] = "failed audit"
+    else:
+        require(label in ("first", "assisted", "recheck"), "unexpected control")
+    mode = ("first" if label in ("first", "interfaces") else
+            "recheck" if label == "recheck" else "assisted")
+    expected = {}
+    for case, modules in cases.items():
+        for module, role in modules.items():
+            status = "matched control" if role == "control" else failed.get(module, "pass")
+            automatic = mode == "first" and (role == "client" or (role == "body" and case != "Thermometer"))
+            expected[case, module] = role, status, automatic
+    rows = report["records"]
+    require(len(rows) == len(expected), f"control group count {label}")
+    unseen = expected.copy()
+    for row in rows:
+        key = row["case"], row["module"]
+        require(key in unseen, f"repeated or unexpected control group {key}")
+        role, status, auto = unseen.pop(key)
+        require((row["role"], row["status"]) == (role, status) and
+                row["automatic"] is auto and row["complete_case"] is (not failed),
+                f"wrong control result {label} {key}")
+    totals = dict(round="development", mode=mode, planned=len(cases), complete=0 if failed else len(cases),
+                  groups=len(rows), roles=dict(Counter(x[0] for x in expected.values())),
+                  outcomes=dict(Counter(x[1] for x in expected.values())),
+                  automatic_clients=sum(r == "client" and auto for r, _, auto in expected.values()),
+                  automatic_bodies=sum(r == "body" and auto for r, _, auto in expected.values()))
+    actual = {key: report[key] for key in totals}
+    require(json.dumps(actual, sort_keys=True) == json.dumps(totals, sort_keys=True),
+            f"invalid control totals {label}")
+    return totals
+
+
+def evaluation_classes(folder, log):
+    """Two open checks only. Their providers are verified by the ordinary Lean suite."""
+    cases = ("IntList", "Unique")
+    markers = [f"Checked native import, contract, open client and replay for {case}" for case in cases]
+    require(log.read_text().splitlines() == markers, "open class checks")
+    inputs = obj(folder / "inputs.json")
+    require([c["id"] for c in inputs["cases"]] == list(cases) and set(inputs["groups"]) == set(cases),
+            "class fixture inventory")
+    modules = {"Library": "header", "Program": "program", "Contract": "contract", "Caller": "client"}
+    expected = {f"{case}/{mod}" for case in cases for mod in modules}
+    require({str(f.parent.relative_to(folder)) for f in folder.glob("*/*/stages.json")} == expected,
+            "class stage inventory")
+    for case in cases:
+        groups = inputs["groups"][case]
+        require({m: g["role"] for m, g in groups.items()} == modules and
+                groups["Caller"]["level"] == "contract" and groups["Caller"]["judgment"] == "complete" and
+                groups["Caller"]["closure"] == ["Contract", "Program"],
+                "class group roles")
+        for mod, role in modules.items():
+            base = folder / case / mod
+            rows = obj(base / "stages.json")
+            names = (["import", "freshness-import", "translation", "kernel"] if role in ("header", "program")
+                     else ["proof", "audit", "kernel"])
+            require([r["stage"] for r in rows] == names, f"missing class stage {case}/{mod}")
+            for r in rows:
+                require(r["timeout"] is False and type(r["returncode"]) is int and r["returncode"] == 0
+                        and r["log"] == digest(base / (r["stage"] + ".log")), f"failed class stage {case}/{mod}")
+            targets = [mod, "Inspect"] if "audit" in names else [mod]
+            require(rows[-1]["command"] == ["/usr/bin/env", "-C", "{out}", "leanchecker", *targets],
+                    "class kernel targets")
+            artifacts = {"import": mod + ".lean", "translation": mod + ".olean",
+                         "proof": mod + ".olean", "audit": "Inspect.olean"}
+            for r in rows:
+                if r["stage"] in artifacts:
+                    require(r["artifact"] == digest(base / artifacts[r["stage"]]),
+                            f"changed class artifact {case}/{mod}")
+    return dict(open_callers=len(cases), groups=len(expected), kernel_replays=len(expected))
+
+
+def evaluation_controls(c):
+    snapshot = c.src / "verification/framework-v1.json"
+    require(digest(snapshot) == V1_SNAPSHOT, "changed v1 snapshot")
+    matched = c.call(*PY, "scripts/framework_snapshot.py", "--check", snapshot)
+    require(matched.read_text().splitlines().count(
+        "Matched the source, proof registry, public verifier and comparison protocol") == 1,
+        "missing v1 snapshot check")
+    smoke, interfaces, classes = [c.out / k for k in ("smoke", "interfaces", "classes")]
+    sample = c.call(*PY, "scripts/evaluation_smoke.py", smoke, "--test")
+    cases = c.call(*PY, "scripts/evaluation_interfaces.py", interfaces, "--test")
+    opened = c.call(*PY, "scripts/evaluation_classes.py", classes)
+    for log, labels in ((sample, "scalar blank empty duplicate denominator credit number status stopped "
+                         "control link audit replay input different indirect"), (cases, "instance omit assistance")):
+        require(re.findall(r"^rejected (\w+)", log.read_text(), re.M) == labels.split(),
+                "missing evaluator rejection")
+    reports = {}
+    for label in ("first", "negative", "rejected", "assisted", "recheck", "interfaces"):
+        folder = interfaces / "results" if label == "interfaces" else smoke / label
+        report = obj(folder / "summary.json")
+        reports[label] = evaluation_claims(label, report)
+        for row in report["records"]:
+            stage = folder / row["case"] / row["module"]
+            if row["status"] == "blocked":
+                require(row["ledger"] is None and not any(stage.iterdir()), "blocked control ran")
+            else:
+                require(row["ledger"] == digest(stage / "stages.json"), "changed control ledger")
+    return dict(snapshot=V1_SNAPSHOT, reports=reports, classes=evaluation_classes(classes, opened))
+
+
 def execute(name, c):
+    if name == "evaluation-controls":
+        return evaluation_controls(c)
     if name.startswith("extension-"):
         return extensions(c, name.removeprefix("extension-"))
     if name == "pins":

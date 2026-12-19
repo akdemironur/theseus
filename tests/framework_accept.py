@@ -23,6 +23,7 @@ def tiny(name, step):
 
 class Acceptance(unittest.TestCase):
     def test_inventory(self):
+        self.assertIn("evaluation-controls", plan.STAGES)
         self.assertEqual(len(plan.STAGES), len(set(plan.STAGES)))
         self.assertEqual(len(plan.manifest(Path.cwd())), 309)
         self.assertEqual(len(list(plan.extra_imports())), 12)
@@ -189,6 +190,80 @@ class Acceptance(unittest.TestCase):
                 save(rows[:i] + rows[i+1:])
                 with self.assertRaises(ValueError):
                     plan.check_slot(folder, draw, entry)
+
+    def test_evaluator_totals(self):
+        roles = dict(Library="header", Program="program", Proof="body", Caller="client",
+                     Link="link", Safety="safety", Witness="witness", Wrong="control")
+        rows = [dict(case="Sample", module=k, role=v, complete_case=True,
+                     status="matched control" if k == "Wrong" else "pass",
+                     automatic=k in ("Proof", "Caller")) for k, v in roles.items()]
+        first = dict(round="development", mode="first", planned=1, complete=1, groups=8,
+                     roles=dict.fromkeys(roles.values(), 1), automatic_bodies=1, automatic_clients=1,
+                     outcomes={"matched control": 1, "pass": 7}, records=rows)
+        self.assertEqual(plan.evaluation_claims("first", first)["complete"], 1)
+        for key, bad in (("planned", True), ("automatic_clients", 2), ("complete", 0),
+                         ("records", rows[:-1]), ("records", rows[:-1] + rows[:1])):
+            with self.assertRaises(ValueError, msg=key):
+                plan.evaluation_claims("first", dict(first, **{key: bad}))
+        retry = deepcopy(first)
+        retry.update(mode="recheck", automatic_clients=0, automatic_bodies=0)
+        with self.assertRaises(ValueError):
+            plan.evaluation_claims("recheck", retry)
+        for row in retry["records"]:
+            row["automatic"] = False
+        self.assertEqual(plan.evaluation_claims("recheck", retry)["automatic_clients"], 0)
+        failures = dict(Proof="unresolved obligation", Witness="failed audit", Link="blocked", Safety="blocked")
+        retry.update(mode="assisted", complete=0, outcomes={"matched control": 1, "pass": 3, "blocked": 2,
+                                                          "unresolved obligation": 1, "failed audit": 1})
+        for row in retry["records"]:
+            row.update(complete_case=False, status=failures.get(row["module"], row["status"]))
+        self.assertEqual(plan.evaluation_claims("negative", retry)["complete"], 0)
+        rows = {r["module"]: r for r in retry["records"]}
+        rows["Proof"]["status"], rows["Witness"]["status"] = "failed audit", "unresolved obligation"
+        with self.assertRaises(ValueError):
+            plan.evaluation_claims("negative", retry)
+
+    def test_evaluator_class_replay(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log = root / "checked.log"
+            cases = ["IntList", "Unique"]
+            log.write_text("".join(f"Checked native import, contract, open client and replay for {c}\n"
+                                   for c in cases))
+            groups = dict(Library=dict(role="header"), Program=dict(role="program"),
+                          Contract=dict(role="contract"), Caller=dict(role="client", level="contract",
+                          judgment="complete", closure=["Contract", "Program"]))
+            data = dict(cases=[dict(id=c) for c in cases], groups=dict.fromkeys(cases, groups))
+            (root / "inputs.json").write_text(json.dumps(data))
+            for case in cases:
+                for mod in groups:
+                    target = root / case / mod
+                    target.mkdir(parents=True)
+                    native = mod in ("Library", "Program")
+                    stages = (["import", "freshness-import", "translation", "kernel"] if native else
+                              ["proof", "audit", "kernel"])
+                    for artifact in (mod + ".olean", mod + ".lean" if native else "Inspect.olean"):
+                        (target / artifact).write_bytes(b"fixture")
+                    rows = []
+                    for tag in stages:
+                        sample = target / (tag + ".log")
+                        sample.write_bytes(b"fixture")
+                        rows.append(dict(stage=tag, timeout=False, returncode=0,
+                                         log=plan.digest(sample), artifact=plan.digest(sample)))
+                    targets = [mod] if native else [mod, "Inspect"]
+                    rows[-1]["command"] = ["/usr/bin/env", "-C", "{out}", "leanchecker", *targets]
+                    record = target / "stages.json"
+                    record.write_text(json.dumps(rows))
+            self.assertEqual(plan.evaluation_classes(root, log)["kernel_replays"], 8)
+            for bad in (rows[:-1], rows[:-1] + [dict(rows[-1], returncode=1)],
+                        rows[:-1] + [dict(rows[-1], command=rows[-1]["command"][:-1])]):
+                record.write_text(json.dumps(bad))
+                with self.assertRaises(ValueError):
+                    plan.evaluation_classes(root, log)
+            record.write_text(json.dumps(rows))
+            (target / "Caller.olean").write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                plan.evaluation_classes(root, log)
 
     def test_tutorial_builds_interface_imports(self):
         built = set()
