@@ -66,6 +66,17 @@ proceeding. Keep the entire output directory, including failed attempts.
   builds are cold project and dependency builds. Subsequent measurements
   use those dependencies, new output directories and pinned CLI copies.
   OS and installed toolchain caches are outside this comparison.
+* Keep the local acceptance scripts and their in-process readers at the
+  selected revision. Unset `THESEUS_PROJECT`. Before starting and at each
+  source check, the driver compares those files with the clean clone.
+  It includes the first-round selection, invocation and published results,
+  all assisted provider files, every oracle matched by the reports and
+  the imported emitter modules. It also checks top-level Lean files
+  because the evaluator reserves their module names. An added module,
+  missing file or indirect path in these inventories stops the run.
+  Transfer readers load the listed source files with temporary import
+  names so another round's `inputs`, `streams` or `paired.oracle` cannot
+  supply them. Neither proof archives nor run directories supply readers.
 * The driver records version strings, host resources, the environment,
   input hashes, arguments, exit status, elapsed time, peak child RSS and
   evidence digests in `ledger.json` and the numbered stage directories.

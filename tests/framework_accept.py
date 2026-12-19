@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 from pathlib import Path
+import py_compile
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -20,7 +21,7 @@ import logic_tutorial
 
 def tiny(name, step):
     log = step.call(sys.executable, "-I", "-c", "print('probe')")
-    return {"stage": name, "line": log.read_text().strip()}
+    return {"stage": name, "line": log.read_text().strip(), "count": 1}
 
 
 class Acceptance(unittest.TestCase):
@@ -50,20 +51,100 @@ class Acceptance(unittest.TestCase):
                 return {"pin": "same"}
 
             with (patch.object(driver, "git", git), patch.object(driver, "packages", pin),
-                  patch.object(driver, "DRIVERS", ()), patch.object(driver, "clone"),
+                  patch.object(driver, "validate_readers") as readers, patch.object(driver, "clone"),
                   patch.object(driver, "identity", return_value={})):
                 tree = driver.Tree()
                 state = driver.initialize(work, work, tree)
+                readers.assert_called_once_with(current)
                 self.assertEqual(archives, {"v1.tar": history.REVISION, "launch.tar": driver.BASE})
                 self.assertEqual(packages, ["current", "launch", "v1"])
                 self.assertEqual(len(state["builds"]), 3)
+                readers.reset_mock()
                 driver.validate_sources(work, state, tree, saved=True)
+                readers.assert_called_once_with(current)
                 (work / "v1/marker").write_text("modified")
                 with self.assertRaisesRegex(ValueError, "source drift"):
                     driver.validate_sources(work, state, tree, saved=True)
                 (work / "v1.tar").write_bytes(b"stale")
                 with self.assertRaisesRegex(ValueError, "v1 archive"):
                     driver.validate_sources(work, state, tree, saved=True)
+
+    def test_reader_inventory(self):
+        with TemporaryDirectory() as temp:
+            local, clean = Path(temp) / "local", Path(temp) / "clean"
+            trial = Path(history.ROUND)
+            helper = trial / "assisted/shared/Model.lean"
+            for rel in (*driver.DRIVERS, "Theseus.lean", helper):
+                path = local / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("committed")
+            shutil.copytree(local, clean)
+            driver.compare_reader_inputs(local, clean)
+            for rel in (trial / "initial.json", trial / "selection.json", trial / "initial-results.json",
+                        trial / "paired/oracle.py", "fuzz/proof_mini.py", helper):
+                path = local / rel
+                self.assertTrue(path.is_file())
+                path.write_text("edited")
+                with self.assertRaisesRegex(ValueError, "uncommitted reader"):
+                    driver.compare_reader_inputs(local, clean)
+                path.write_text("committed")
+            for rel in ("Caller.lean", trial / "extra/oracle.py", helper.parent / "Another.lean"):
+                path = local / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("extra")
+                with self.assertRaisesRegex(ValueError, "inventory drift"):
+                    driver.compare_reader_inputs(local, clean)
+                path.unlink()
+            (local / helper).unlink()
+            (local / helper).symlink_to(clean / helper)
+            with self.assertRaisesRegex(ValueError, "indirect reader"):
+                driver.compare_reader_inputs(local, clean)
+            with patch.object(history.E, "ROOT", clean), self.assertRaisesRegex(ValueError, "evaluator root"):
+                driver.validate_readers(clean)
+
+    def test_isolated_readers(self):
+        saved = sys.path[:]
+        other = {name: object() for name in ("streams", "inputs", "paired", "paired.oracle")}
+        with TemporaryDirectory() as temp, patch.dict(sys.modules, other):
+            rounds = []
+            for label in ("one", "two"):
+                root = Path(temp) / label
+                (root / "paired").mkdir(parents=True)
+                (root / "paired/__init__.py").write_text("raise AssertionError('shadow package')")
+                (root / "paired/oracle.py").write_text(f"label = '{label}'")
+                source = root / "streams.py"
+                source.write_text("label = 'old'")
+                stamp = source.stat().st_mtime_ns
+                py_compile.compile(str(source), doraise=True,
+                                   invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)
+                source.write_text(f"label = '{label}'")
+                os.utime(source, ns=(stamp, stamp))
+                (root / "inputs.py").write_text("import streams, sys\nfrom paired import oracle\n"
+                                                "sys.path.insert(0, 'leak')\n")
+                readers = history.load_readers(root, ["streams.py", "paired/oracle.py", "inputs.py"])
+                rounds.append(readers["inputs"])
+            for item, label in zip(rounds, ("one", "two"), strict=True):
+                self.assertEqual((item.streams.label, item.oracle.label), (label, label))
+            (root / "inputs.py").write_text("import sys\nsys.path.clear()\nraise ValueError('incomplete')")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                history.load_readers(root, ["inputs.py"])
+            self.assertEqual(sys.path, saved)
+            for key, value in other.items():
+                self.assertIs(sys.modules[key], value)
+
+    def test_reader_origins(self):
+        with patch.object(driver, "compare_reader_inputs") as compare:
+            driver.validate_readers(driver.HERE)
+            compare.assert_called_once_with(driver.HERE, driver.HERE)
+        with patch.object(driver.subprocess, "Popen", side_effect=AssertionError("ran a process")):
+            evidence, regression, streams = history.readers()
+            assessment = round1.assessment_reader()
+        self.assertIs(assessment.E, history.E)
+        self.assertIs(regression.E, history.E)
+        self.assertEqual(assessment.HERE, streams.HERE)
+        self.assertIs(assessment.distribution, evidence.distribution)
+        for module in history.reader_modules().values():
+            self.assertIn(str(Path(module.__file__).relative_to(driver.HERE)), driver.DRIVERS)
 
     def test_historical_jobs(self):
         self.assertEqual([k for k in plan.STAGES if k in history.STAGES], list(history.STAGES))
@@ -657,6 +738,14 @@ case inspect
                     driver.run(root, state, driver.Tree(), "next", True)
             self.assertEqual(driver.run(root, state, driver.Tree(), None, False), 2)
             self.assertTrue(state["finished"])
+            changed = deepcopy(state)
+            changed["finished"] = 1
+            with self.assertRaisesRegex(ValueError, "completion"):
+                driver.prefix(changed, root, driver.Tree())
+            changed = deepcopy(state)
+            changed["attempts"][0]["result"]["count"] = True
+            with self.assertRaisesRegex(ValueError, "stale result"):
+                driver.prefix(changed, root, driver.Tree())
             for field, bad in (("stage", "next"), ("status", "failed"), ("result", {})):
                 changed = deepcopy(state)
                 changed["attempts"][0][field] = bad

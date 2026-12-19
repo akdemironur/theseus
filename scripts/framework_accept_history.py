@@ -2,10 +2,13 @@
 from collections import Counter
 from functools import lru_cache
 from hashlib import file_digest
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 import json
 from pathlib import Path
 import shutil
 import sys
+from types import ModuleType
 
 import framework_evaluate as E
 from framework_measure import PROJECT, check
@@ -20,11 +23,19 @@ OUTCOMES = {"blocked": 78, "matched control": 20, "pass": 182, "unclassified fai
 ROLES = dict(body=48, client=39, contract=48, control=39, header=39, link=39, program=39,
              safety=39, witness=39)
 HELPERS = ("framework_measure.py", "framework_stress.py", "axiom_report.py")
-READERS = ["scripts/" + f for f in ("framework_evaluate.py", *HELPERS)]
-READERS += [f"{ROUND}/{m}.py" for m in
-            ("evidence", "inputs", "observations", "regression", "predictions", "attempt", "streams")]
-READERS += [f"{ROUND}/{m}/oracle.py" for m in ("record", "lag", "ticket", "paired")]
-READERS += ["fuzz/comparison_validation.py", "fuzz/proof_campaign.py", "fuzz/examples/transfer.rs"]
+SCRIPT_READERS = ["scripts/" + f for f in ("framework_evaluate.py", *HELPERS)]
+# In dependency order. comparison_validation imports proof_campaign, which
+# in turn imports each of these emitters, including proof_mini before proof_history.
+FUZZ_READERS = [f"fuzz/proof_{m}.py" for m in
+                ("dynamic", "fifo", "guard", "list", "loop", "mini", "history", "queue",
+                 "refarray", "reverse", "ring", "scalar", "search", "unique", "campaign")]
+FUZZ_READERS += ["fuzz/comparison_validation.py"]
+ROUND_READERS = [f"{ROUND}/{m}/oracle.py" for m in ("record", "lag", "ticket", "paired")]
+ROUND_READERS += [f"{ROUND}/{m}.py" for m in
+                  ("streams", "predictions", "inputs", "attempt", "regression", "observations",
+                   "evidence", "assessed")]
+READERS = [*SCRIPT_READERS, *FUZZ_READERS, *ROUND_READERS, "fuzz/examples/transfer.rs",
+           f"{ROUND}/selection.json", f"{ROUND}/initial.json", f"{ROUND}/initial-results.json"]
 
 
 def digest(path):
@@ -45,21 +56,61 @@ def same(actual, expected, label):
           json.dumps(expected, sort_keys=True, allow_nan=False), f"changed {label}")
 
 
-@lru_cache(maxsize=1)
-def readers():
-    # Import from the trusted driver project only. Never extend the import
-    # path with the historical export, case directories or archived proofs.
-    original = sys.path[:]
+class ReaderLoader(SourceFileLoader):
+    def get_code(self, fullname):
+        # -B prevents writes, but a timestamp-matched pyc can still be read.
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
+def load_readers(project, files):
+    """Load the listed project sources in order with temporary bare aliases.
+
+    The serial driver can host different rounds with names like inputs,
+    streams and paired.oracle. Never import from a run or a proof archive.
+    """
+    original, saved, missing, modules = sys.path[:], {}, object(), {}
+
+    def bind(name, value):
+        check(name not in saved, f"duplicate reader {name}")
+        saved[name] = sys.modules.get(name, missing)
+        sys.modules[name] = value
+
     try:
-        sys.path.insert(0, str(PROJECT / ROUND))
-        import evidence
-        import regression
-        import streams
-        check(evidence.HERE == PROJECT / ROUND and Path(regression.__file__).parent == evidence.HERE,
-              "wrong transfer readers")
-        return evidence, regression, streams
+        for rel in files:
+            path = project / rel
+            check(path.is_relative_to(project) and path.suffix == ".py" and
+                  path.resolve() == path and path.is_file(), f"unexpected reader {rel}")
+            name = path.stem
+            if name == "oracle":
+                family = path.parent.name
+                bind(family, ModuleType(family))
+                name = family + ".oracle"
+            loader = ReaderLoader(name, str(path))
+            module = module_from_spec(spec_from_loader(name, loader))
+            bind(name, module)
+            if path.stem == "oracle":
+                sys.modules[family].oracle = module
+            loader.exec_module(module)
+            modules[name] = module
+            sys.path[:] = original
+        return modules
     finally:
         sys.path[:] = original
+        for name, value in saved.items():
+            if value is missing:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = value
+
+
+@lru_cache(maxsize=1)
+def reader_modules():
+    return load_readers(PROJECT, [*FUZZ_READERS, *ROUND_READERS])
+
+
+def readers():
+    loaded = reader_modules()
+    return loaded["evidence"], loaded["regression"], loaded["streams"]
 
 
 def engine(src, cli):

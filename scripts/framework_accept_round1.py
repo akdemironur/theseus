@@ -1,16 +1,14 @@
 """Round-one recheck and billed assistance on the current engine. Neither earns first credit."""
 from collections import Counter
-from pathlib import Path
 import re
 import shutil
-import sys
 
 import framework_accept_history as H
 from framework_accept_history import E, PROJECT, ROUND, check, digest, read, same
 
 STAGES = ("v2-recheck", "v2-assisted")
 SNAPSHOT = "verification/framework-v2.json"
-READERS = [SNAPSHOT, f"{ROUND}/assessed.py", f"{ROUND}/assist.py", f"{ROUND}/test_assessed.py"]
+READERS = [SNAPSHOT, f"{ROUND}/assist.py", f"{ROUND}/test_assessed.py"]
 PYTHON = ("python3", "-B")
 METER = "scripts/framework_evaluate.py"
 UNUSED = {"PairedStream24": ["testV", "actW"], "PairedStream28": ["actW"], "PairedStream30": ["testW"]}
@@ -143,15 +141,7 @@ def recheck(c):
 
 
 def assessment_reader():
-    # All imports are from the trusted driver project, never the run directory.
-    original = sys.path[:]
-    try:
-        sys.path.insert(0, str(PROJECT / ROUND))
-        import assessed
-        check(Path(assessed.__file__).parent == PROJECT / ROUND, "unexpected assessment reader")
-        return assessed
-    finally:
-        sys.path[:] = original
+    return H.reader_modules()["assessed"]
 
 
 def verify_assisted(work, old, src, cli):

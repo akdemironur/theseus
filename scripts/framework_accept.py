@@ -29,6 +29,9 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
 DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
            "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
            *history.READERS, *round1.READERS)
+# E.groups reserves root module names. The transfer readers enumerate
+# oracle sources and provider directories, including any extra entries.
+DISCOVERED = ("*.lean", f"{history.ROUND}/*/oracle.py", f"{history.ROUND}/assisted/**/*")
 HERE = Path(__file__).resolve().parents[1]
 
 
@@ -40,6 +43,32 @@ def check(ok, msg):
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def compare_reader_inputs(project, src):
+    def inventory(root):
+        return {str(p.relative_to(root)) for pattern in DISCOVERED for p in root.glob(pattern)}
+
+    local, expected = inventory(project), inventory(src)
+    check(local == expected, f"reader inventory drift: {sorted(local ^ expected)}")
+    for rel in sorted(set(DRIVERS) | expected):
+        a, b = project / rel, src / rel
+        check(all(p.resolve() == p and not p.is_symlink() for p in (a, b)), f"indirect reader input {rel}")
+        if rel not in DRIVERS and b.is_dir():
+            check(a.is_dir(), f"wrong reader directory {rel}")
+        else:
+            check(a.is_file() and b.is_file() and digest(a) == digest(b), f"uncommitted reader input {rel}")
+
+
+def validate_readers(src):
+    check(history.PROJECT == history.E.ROOT == history.E.M.ROOT == HERE,
+          "unexpected evaluator root, unset THESEUS_PROJECT")
+    for rel in DRIVERS:
+        if not rel.startswith("scripts/") or not rel.endswith(".py"):
+            continue
+        module = sys.modules[__name__ if rel == "scripts/framework_accept.py" else Path(rel).stem]
+        check(Path(module.__file__).absolute() == HERE / rel, f"unexpected reader origin {rel}")
+    compare_reader_inputs(HERE, src)
 
 
 def write(path, data):
@@ -172,8 +201,7 @@ def initialize(root, cache, tree):
     src, launch, v1 = root / "current", root / "launch", root / "v1"
     clone(root, HERE, src, revision)
     git(src, "remote", "remove", "origin")
-    for rel in DRIVERS:
-        check(digest(HERE / rel) == digest(src / rel), f"uncommitted driver {rel}")
+    validate_readers(src)
     for dest, commit, pinned in ((launch, BASE, TREE), (v1, history.REVISION, history.TREE)):
         check(git(src, "rev-parse", commit + "^{tree}") == pinned, f"wrong {dest.name} tree")
         git(src, "merge-base", "--is-ancestor", commit, revision)
@@ -199,17 +227,18 @@ def validate_sources(root, state, tree, *, saved):
     src, old, v1 = root / "current", root / "launch", root / "v1"
     check(state["schema"] == 2 and state["v1"] == history.REVISION
           and state["checkout"] == str(root) and state["launch"] == BASE
-          and state["plan"] == plan.inventory() and state["pending"] == plan.PENDING, "wrong ledger")
+          and state["pending"] == plan.PENDING, "wrong ledger")
+    history.same(state["plan"], plan.inventory(), "stage inventory")
     check(digest(root / "v1.tar") == state["v1_archive"], "v1 archive changed")
     check(digest(root / "launch.tar") == state["archive"], "launch archive changed")
     check(state["revision"] == git(src, "rev-parse", "HEAD") and
           not git(src, "status", "--porcelain", "--untracked-files=all"), "source checkout drift")
-    check(all(digest(HERE / p) == digest(src / p) for p in DRIVERS), "run the matching driver")
+    validate_readers(src)
     check(all(packages(d) == state["pins"] for d in (src, old, v1)), "pin drift")
     check([tree.snapshot(d, sources=True) for d in (src, old, v1)] == state["sources"], "source drift")
     observed = [tree.snapshot(d) for d in (src, old, v1)]
     if saved:
-        check(identity(src) == state["machine"], "toolchain, environment or machine drift")
+        history.same(identity(src), state["machine"], "toolchain, environment or machine drift")
         check(observed == state["builds"], "build products changed since the last checkpoint")
     else:
         state["builds"] = observed
@@ -287,7 +316,7 @@ class Step:
     def execute(self, name):
         result = plan.execute(name, self)
         check(self.index == len(self.record["commands"]) > 0
-              and read(self.out / "commands.json") == self.record["commands"],
+              and history.E.same_json(read(self.out / "commands.json"), self.record["commands"]),
               f"inconsistent command history {name}")
         return result
 
@@ -314,15 +343,15 @@ def prefix(state, work, tree):
             check(i + 1 == len(state["attempts"]), "unfinished attempt before retry")
             continue
         folder = work / record["path"]
-        check(tree.snapshot(folder) == record.get("seal"), f"changed evidence for {name}")
+        check(history.E.same_json(tree.snapshot(folder), record.get("seal")), f"changed evidence for {name}")
         if record["status"] == "failed":
             check(isinstance(record.get("error"), str) and
-                  read(folder / "commands.json") == record["commands"], "changed failed attempt")
+                  history.E.same_json(read(folder / "commands.json"), record["commands"]), "changed failed attempt")
             continue
         check(record["status"] == "ok", f"invalid status for {name}")
-        check(Step(work, record, done, True).execute(name) == record["result"], f"stale result {name}")
+        history.same(Step(work, record, done, True).execute(name), record["result"], f"stale result {name}")
         done[name] = folder
-    check(state["finished"] == (len(done) == len(plan.STAGES)), "inconsistent completion")
+    check(state["finished"] is (len(done) == len(plan.STAGES)), "inconsistent completion")
     return done
 
 
