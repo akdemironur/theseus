@@ -14,6 +14,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored;
 RUN = """running 4 tests
 ephyra: ok, 2 tests passed
 Lean exact outcome sets 1
+Lean coalesced exact sets 3
 Lean incomplete node searches 1
 Lean rule hits {"finish": 3}
 4 UB cases, Lean rule hits {"load": 4}
@@ -30,7 +31,7 @@ RECORD = """## Current measurements
 3 of 3 fixed-policy rules in 9 transitions. 1 audited results.
 1 memory guards, 2 floating-point guards, 3 Lean guards.
 2 generated draws across 1 properties plus 1 fixed cases. 3 defined cases.
-1 differential exact sets and 1 incomplete node searches.
+1 differential exact sets, 3 coalesced exact sets and 1 incomplete node searches.
 4 UB and 2 termination checks. 3 passing tests and 1 ignored.
 6 checks passed. 1 single-file examples, 2 saved regressions, 3 fuel or trace checks and 4 additional probes.
 5 CLI checks.
@@ -93,6 +94,7 @@ def main():
             ("2 tests passed", "1 tests passed"), ("1 low-fuel", "2 low-fuel"),
             ("3 trace/fuel", "2 trace/fuel"), ("4 other probes", "2 other probes"),
             ("sets 1", "sets 2"), ("searches 1", "searches 0"),
+            ("coalesced exact sets 3", "coalesced exact sets 1"),
             ("3 passed; 0 failed", "2 passed; 0 failed"), ('"load": 4', '"load": 5'),
         ]:
             assert old in FULL

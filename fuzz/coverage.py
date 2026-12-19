@@ -36,6 +36,7 @@ def campaign_metrics(run, finished):
         return sum(map(int, re.findall(pattern, run, re.MULTILINE)))
 
     exact = total(r"^Lean exact outcome sets (\d+)$")
+    coalesced = total(r"^Lean coalesced exact sets (\d+)$")
     cutoffs = total(r"^Lean incomplete node searches (\d+)$")
     ub = total(r"^(\d+) UB cases, Lean rule hits ")
     termination = total(r"^(\d+) termination cases, Lean rule hits ")
@@ -44,6 +45,7 @@ def campaign_metrics(run, finished):
         f"{finished:,} defined cases",
         f"{ub} UB and {termination} termination checks",
         f"{exact:,} differential exact sets",
+        f"{coalesced:,} coalesced exact sets",
         f"{cutoffs:,} incomplete node searches",
         f"{result[1]} passing tests and {result[2]} ignored",
     ]

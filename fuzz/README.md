@@ -567,8 +567,11 @@ the full push to leave 11 in place returns one after inserting 22.
 Two fixed traces exercise repeated overwrite, non-power-of-two wrap,
 draining and reuse. The empty-construction companion requires a
 complete outcome set. Both longer fixed traces count node cutoffs
-separately. All fixed and generated inputs check the fixed policy
-and four native runs.
+separately. All fixed and generated inputs check the fixed policy,
+four native runs and a complete coalesced search with 100,000 fuel
+and 500,000 nodes. Each coalesced run must contain just the expected
+outcome. The coverage log reports those exact sets in a separate
+counter from the depth-first controls.
 
 ```sh
 (cd third_party/ring-span-lite && sha256sum -c SHA256SUMS)

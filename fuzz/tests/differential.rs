@@ -3403,11 +3403,43 @@ fn ring_traces() {
         .with_header("../third_party/ring-span-lite/include/nonstd/ring_span.hpp")
         .with_include("../third_party/ring-span-lite/include")
         .with_selector("../examples/library/ring_selection.cpp");
+    // Preserve the ordinary depth-first controls and account separately for
+    // the complete breadth-first comparisons over all generated clients.
+    let coalesced = Cell::new(0);
+    let exact = |source: &str, expected: u8| {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cpp");
+        fs::write(&path, source).unwrap();
+        let mut cmd = timed(&runner.lean);
+        cmd.env("CLANGXX", &runner.clang).args([
+            "--all",
+            "--coalesce",
+            "--nodes",
+            "500000",
+            "--fuel",
+            "100000",
+        ]);
+        runner.link(&mut cmd, None);
+        let output = invoke(cmd.arg(&path));
+        if !output.status.success()
+            || !output.stderr.is_empty()
+            || !exact_outcomes(&output.stdout, &[expected])
+        {
+            ephyra::signature("ring coalesced search");
+            panic!("{source}\nexpected complete set [{expected}], Theseus --coalesce {output:?}");
+        }
+        coalesced.set(coalesced.get() + 1);
+    };
     runner.compare_all("empty ring", ring::EMPTY, &[0]);
+    exact(ring::EMPTY, 0);
     runner.compare("full ring", &ring::full(false), &[0]);
+    exact(&ring::full(false), 0);
     runner.compare("full ring rejection control", &ring::full(true), &[1]);
+    exact(&ring::full(true), 1);
     for case in ring::boundaries() {
-        runner.compare_singleton_with_fuel("ring boundary", &ring::source(&case), 0, 100_000);
+        let source = ring::source(&case);
+        runner.compare_singleton_with_fuel("ring boundary", &source, 0, 100_000);
+        exact(&source, 0);
     }
     let mut sources = BTreeSet::new();
     let mut shapes = BTreeSet::new();
@@ -3415,10 +3447,12 @@ fn ring_traces() {
     let report = check(&config("ring_traces", 8), ring_inputs(), |case| {
         let source = ring::source(&case);
         runner.compare("overwriting ring", &source, &[0]);
+        exact(&source, 0);
         sources.insert(source);
         shapes.insert(ring::shape(&case));
         prefixes += case.1.len() + 1;
     });
+    eprintln!("Lean coalesced exact sets {}", coalesced.get());
     eprintln!(
         "Ring draws: {} distinct sources, {} shapes, {prefixes} prefixes",
         sources.len(),
