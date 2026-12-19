@@ -46,6 +46,8 @@ sections = {
     "Library.Unique.Caller.discard": "Assignment, reset and release into a new owner",
     "Library.IntList.Destructor.run": "List ownership and arbitrary call streams",
     "Library.Ring.rotate": "Upstream index changes and overwrite model",
+    "Library.Catch.issue": "Exception ownership, handler return and linked cleanup",
+    "Library.ScalarExit.destroy": "Scalar teardown, list callers and MiniVector linkage",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",

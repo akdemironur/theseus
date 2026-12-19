@@ -1,3 +1,6 @@
+import Theseus.Library.Mini.Links
+import Theseus.Library.Mini.Witness
+import Theseus.Library.IntList.ClientStart
 import Theseus.Library.Unique.UseAdopt
 import Theseus.Library.IntList.Implementation
 import Theseus.Library.IntList.Trace
@@ -1909,6 +1912,33 @@ open Theseus
 #print axioms Library.Ring.Model.visit
 #print axioms Library.Ring.Model.no_empty_pop
 #print axioms Library.Ring.Model.reuse
+#print axioms Library.Catch.issue
+#print axioms Library.Catch.prior
+#print axioms Library.Catch.retire
+#print axioms Library.Catch.bind
+#print axioms Library.Catch.leave
+#print axioms Library.Catch.release
+#print axioms Library.Catch.read_param
+#print axioms Library.Catch.return_value
+#print axioms Library.Unique.Caller.handle
+#print axioms Library.Unique.Caller.unwind
+#print axioms Library.Unique.Caller.read_throw
+#print axioms Library.Unique.Caller.second
+#print axioms Library.Unique.Client.second_owner
+#print axioms Library.Unique.Client.callerB
+#print axioms Library.Unique.completeB
+#print axioms Library.Unique.verifiedB
+#print axioms Library.Unique.safeB
+#print axioms Library.Unique.onlyB
+#print axioms Library.Unique.exactB
+#print axioms Library.Unique.reject_old_destination
+#print axioms Library.ScalarExit.destroy
+#print axioms Library.IntList.Caller.declared
+#print axioms Library.IntList.Caller.Pair.after
+#print axioms Library.IntList.Caller.Complete.verified
+#print axioms Library.IntList.Caller.start
+#print axioms Library.Mini.linked
+#print axioms Library.Mini.witness
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

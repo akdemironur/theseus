@@ -1,3 +1,6 @@
+import Theseus.Library.Mini.Links
+import Theseus.Library.Mini.Witness
+import Theseus.Library.IntList.ClientStart
 import Theseus.Library.Unique.UseAdopt
 import Theseus.Library.IntList.Implementation
 import Theseus.Library.IntList.Trace
@@ -164,7 +167,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
+  let separate := [`Theseus.Library.Mini.Witness,
+    `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
@@ -487,6 +491,25 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Ring head movement" [``Library.Ring.Indices.rotate_spec,``Library.Ring.Indices.advance_spec]
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Library.Ring.rotate,``Library.Ring.increment_front,``Header.Linked,``Step] isolated
+  audit "Open exceptional owner client" [``Library.Unique.Client.callerB] ownerBanned
+    [``Library.Unique.Spec,``Library.Unique.Caller.second,``Library.Unique.Caller.Complete.verified,
+     ``Library.Unique.Caller.empty,``Library.Unique.Caller.make,``Library.Unique.Caller.check,
+     ``Library.Unique.Caller.assign,``Library.Unique.Caller.self,``Library.Unique.Caller.take,
+     ``Library.Unique.Caller.fresh,``Library.Unique.Caller.clear,``Library.Unique.Destroy.leave,
+     ``Library.Unique.Cleared.survivor,``Library.Catch.issue,``Library.Catch.retire,
+     ``Library.Catch.return_value,``Arguments.catchInt,``Arguments.endCaught,``VerifiedMain,``wp] isolated
+  audit "Linked exceptional ownership" [``Library.Unique.verifiedB]
+    (bounded ++ executions ++ [``Library.Unique.programA,``adequacy])
+    [``Library.Unique.Client.callerB,``Library.Unique.entryB,``Library.Unique.implementation,
+     ``Library.Unique.linkB,``Library.Unique.programB,``VerifiedMain] isolated
+  audit "Exceptional ownership prefixes" [``Library.Unique.safeB] bounded
+    [``Library.Unique.verifiedB,``adequacy,``Step] isolated
+  audit "Exact exceptional ownership result" [``Library.Unique.exactB] [``explore]
+    [``Library.Unique.verifiedB,``Library.Unique.witnessB,``adequacy,``initial_sound]
+  audit "MiniVector linkage" [``Library.Mini.linked] (bounded ++ executions)
+    [``Header.Linked,``Library.Mini.program,``Library.Mini.library] isolated
+  audit "MiniVector reachability" [``Library.Mini.witness] [``VerifiedMain,``explore,``adequacy]
+    [``Library.Mini.program,``Library.Execution.witness,``initial_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

@@ -3318,6 +3318,148 @@ Theseus.Library.Ring.Model.reuse :
       Library.Circular.Represents q 1 [30]
 ```
 
+## Exception ownership, handler return and linked cleanup
+
+```lean
+Theseus.Library.Catch.issue {m : Memory} {γ : Iris.GName} {x : Int} (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ (Library.Dynamic.install m (Library.Dynamic.Rollback.errorBlock x)) ∗
+        Library.Catch.rights γ m.blocks.size x)
+
+Theseus.Library.Catch.prior {m : Memory} {j : Nat} (lt : j < m.blocks.size) :
+  (Library.Catch.padded m).blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Catch.retire {m : Memory} {γ : Iris.GName} {j : Nat} {x : Int} (nz : j ≠ 0)
+  (present : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x))) (rt : m.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗ Library.Catch.rights γ j x ⊢
+    |==> Logic.Indexed.heap γ (Library.Dynamic.released (Library.Catch.padded m) j)
+
+Theseus.Library.Catch.bind {m : Memory} {x : Int} {id : String} (space : m.blocks.size < 2 ^ 31) :
+  m.enter.bind id false (Value.num x) (some Ty.int) = Except.ok (Library.Catch.caught m id x)
+
+Theseus.Library.Catch.leave {m : Memory} {x : Int} {id : String} :
+  (Library.Catch.caught m id x).leave = Library.Catch.padded m
+
+Theseus.Library.Catch.release {m : Memory} {j : Nat} {x : Int} {k : Code} {vs : Stack}
+  (present : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x)))
+  (free : held (Library.Catch.object j) (Instr.jump Jump.ret :: k) = false) :
+  releaseException (Library.Catch.object j) (Instr.jump Jump.ret :: k) vs m =
+    State.live (Instr.jump Jump.ret :: k) vs (Library.Dynamic.released m j)
+
+Theseus.Library.Catch.read_param {m : Memory} {p : Program} {x : Int} {id pos : String} (nz : m.blocks.size ≠ 0) :
+  Logic.Eval p (Library.Catch.read id pos) (Library.Catch.caught m id x).enter (Value.num x)
+    (Library.Catch.caught m id x).enter
+
+Theseus.Library.Catch.return_value {m : Memory} {p : Program} {j : Nat} {x : Int} {id pos : String} {k : Code}
+  {vs : Stack} (present : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x))) (nz : j ≠ 0)
+  (space : m.blocks.size < 2 ^ 31) (free : held (Library.Catch.object j) (Instr.jump Jump.ret :: k) = false) :
+  Logic.To p
+    (State.live (Instr.propagate (Library.Catch.object j) :: Instr.handler (Library.Catch.handler id pos) vs :: k) [] m)
+    (State.live (Instr.jump Jump.ret :: k) (Value.num x :: vs) (Library.Dynamic.released (Library.Catch.padded m) j))
+
+Theseus.Library.Unique.Caller.handle {p : Program} {γ : Iris.GName} {m : Memory} {xs : List Library.Unique.Item}
+  {post : Logic.Post} {x : Int} {j : Nat} {f : Library.Unique.Caller.File}
+  (finish : Library.Unique.Caller.Finish p γ x post) (sc : m.scopes = [{ }, { }]) (nz : j ≠ 0)
+  (live : m.blocks[j]? = some (some (Library.Dynamic.Rollback.errorBlock x)))
+  (only : ∀ (l : Nat) (b : Block), m.blocks[l]? = some (some b) → l = j) (space : m.blocks.size < 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ Library.Catch.rights γ j x ⊢
+    Logic.wp p (State.live (Instr.propagate (Library.Catch.object j) :: Library.Unique.Caller.pending f) [] m)
+      (Library.Unique.entries xs) post
+
+Theseus.Library.Unique.Caller.unwind {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs : List Library.Unique.Item} {post : Logic.Post} {x : Int} {f : Library.Unique.Caller.File} {i : Info}
+  (finish : Library.Unique.Caller.Finish p γ x post) (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V [{ }, { }] m xs) (space : m.blocks.size + xs.length + 2 ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ V.items γ xs ⊢
+    Logic.wp p
+      (State.live (Instr.throwValue i Ty.int :: Instr.drop :: Instr.leave :: Library.Unique.Caller.pending f)
+        [Value.num x] m)
+      [] post
+
+Theseus.Library.Unique.Caller.read_throw {p : Program} {V : Library.Unique.View} {γ : Iris.GName} {m : Memory}
+  {xs : List Library.Unique.Item} {post : Logic.Post} {x : Int} {j : Nat} {f : Library.Unique.Caller.File}
+  {s : Library.Unique.Site} {i : Info} {pos call : String} (finish : Library.Unique.Caller.Finish p γ x post)
+  (spec : Library.Unique.Spec p V)
+  (c : Library.Unique.Caller.Context V [{ }, { }] m ({ site := s, held := some (j, x) } :: xs))
+  (bound : m.lookup s.id = Except.ok (Value.loc s.loc)) (space : m.blocks.size + xs.length + 4 ≤ 2 ^ 31) :
+  Library.Unique.Caller.Goal p V γ m ({ site := s, held := some (j, x) } :: xs)
+    (Instr.exec (Stmt.eval (Expr.raise i (some (Library.Unique.Caller.read pos call s.id)))) ::
+      Instr.leave :: Library.Unique.Caller.pending f)
+    post
+
+Theseus.Library.Unique.Caller.second {p : Program} {V : Library.Unique.View} {x y z : Int}
+  {f : Library.Unique.Caller.File} (spec : Library.Unique.Spec p V) (entry : Library.Unique.Caller.EntryB p f x y z)
+  (ab : f.a ≠ f.b) (ac : f.a ≠ f.c) (bc : f.b ≠ f.c) (fx : Logic.Fits x) (fy : Logic.Fits y) (fz : Logic.Fits z) :
+  Library.Unique.Caller.Complete p y
+
+Theseus.Library.Unique.Client.second_owner {p : Program} {V : Library.Unique.View}
+  (entry : Library.Unique.Caller.EntryB p Library.Unique.Client.secondFile 10 20 22) (spec : Library.Unique.Spec p V) :
+  Library.Unique.Caller.Complete p 20
+
+Theseus.Library.Unique.Client.callerB {p : Program} {V : Library.Unique.View}
+  (entry : Library.Unique.Caller.EntryB p Library.Unique.Client.secondFile 10 20 22) (spec : Library.Unique.Spec p V) :
+  Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Library.Unique.completeB : Library.Unique.Caller.Complete Library.Unique.programB 20
+
+Theseus.Library.Unique.verifiedB : Logic.VerifiedMain Library.Unique.programB (fun x => x = 20) fun x => False
+
+Theseus.Library.Unique.safeB : Logic.NormalResult Library.Unique.programB 20
+
+Theseus.Library.Unique.onlyB {o : Outcome} (path : OutcomeOf Library.Unique.programB o) : o = Outcome.normal 20
+
+Theseus.Library.Unique.exactB (o : Outcome) : OutcomeOf Library.Unique.programB o ↔ o = Outcome.normal 20
+
+Theseus.Library.Unique.reject_old_destination :
+  ¬Logic.VerifiedMain Library.Unique.programB (fun x => x = 10) fun x => False
+```
+
+## Scalar teardown, list callers and MiniVector linkage
+
+```lean
+Theseus.Library.ScalarExit.destroy {p : Program} {j : Nat} {b : Block} {m : Memory} {k : Code} {vs : Stack}
+  (simple : Library.ScalarExit.Simple b) (nz : j ≠ 0) (present : m.blocks[j]? = some (some b)) :
+  Logic.To p (State.live (Instr.destroy "" (Value.loc { block := j }) :: k) vs m)
+    (State.live k vs (Library.Dynamic.released m j))
+
+Theseus.Library.IntList.Caller.declared {f : Library.IntList.Caller.File} {m out : Memory} {V : Library.IntList.View}
+  {z : Int} (names : f.Distinct) (one : Library.IntList.Created (Library.IntList.Caller.first f) m)
+  (left : V.live m (Library.IntList.Caller.first f).site [])
+  (two : Library.IntList.Created (Library.IntList.Caller.second f m) out)
+  (right : V.live out (Library.IntList.Caller.second f m).site []) :
+  have loc := Library.IntList.Caller.cell f m out;
+  Library.IntList.Caller.Context V (loc.install (loc.liveInt z)) f (Library.IntList.Caller.positions f m out) [] []
+
+Theseus.Library.IntList.Caller.Pair.after {V : Library.IntList.View} {m out : Memory} {j : Nat}
+  {s t : Library.IntList.Site} {xs ys : List Library.IntList.Node} {a : Library.IntList.Action}
+  (c : Library.IntList.Caller.Pair V m j s t xs ys) (live : V.live out s (a.next m xs))
+  (step : Library.IntList.Effect m out s xs a) (extra : ∀ (i : Nat), a.extra i → i = j) :
+  Library.IntList.Caller.Pair V out j s t (a.next m xs) ys
+
+Theseus.Library.IntList.Caller.Complete.verified {p : Program} {answer : Int}
+  (run : Library.IntList.Caller.Complete p answer) : Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.IntList.Caller.start {p : Program} {V : Library.IntList.View} {γ : Iris.GName}
+  {f : Library.IntList.Caller.File} {old : Int} {post : Logic.Post} {k : Code} (spec : Library.IntList.Spec p V)
+  (names : f.Distinct) (fits : Logic.Fits old)
+  (next :
+    ∀ (out : Memory) (r : Library.IntList.Caller.Places),
+      Library.IntList.Caller.Context V out f r [] [] →
+        out.blocks.size = 1 + 3 + 3 + 1 → Library.IntList.Caller.Goal p V γ out f r [] [] old k post) :
+  Logic.initialWorld γ (State.live [] [] { }) ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec (f.constructor 4 f.a) :: Instr.exec (f.constructor 5 f.b) :: Instr.exec (f.output old) :: k) []
+        { }.enter)
+      [] post
+
+Theseus.Library.Mini.linked : Header.Linked Library.Mini.library Library.Mini.program
+
+Theseus.Library.Mini.witness : OutcomeOf Library.Mini.program (Outcome.normal 42)
+```
+
 ## Reverse input and loop invariant
 
 ```lean
