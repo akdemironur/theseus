@@ -63,6 +63,10 @@ Run the [source replay property](SourceViews.md) separately to exercise
 renaming, scope changes, overloaded functions and incorrect updates against
 the same open proof. The property is opt-in.
 
+The [framed client property](EffectClients.md) generates linked bodies and
+independent callers with equal-valued locals in distinct storage. It also
+measures a series of one to sixteen calls and replays an unmet precondition.
+
 Run the separate [argument order property](argument_orders.py) to compare
 the two allowed parameter initializations, the callee result and the final
 local. Each case also checks an open callee proof, all caller outcomes,
