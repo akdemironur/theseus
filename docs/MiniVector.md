@@ -265,6 +265,45 @@ even if the handler calls methods with their own local slots. The
 caller must exclude an enclosing continuation retaining the same
 exception. `tests/CatchBlock.lean` checks the resulting framed rule.
 
+### Preallocation and destructive transfer
+
+[`Relocate.Spec`](../Theseus/Library/Mini/RelocateAPI.lean) is the
+contract of [`reserve_move`](../examples/library/mini_vector.hpp#L127).
+[`Relocate.implementation`](../Theseus/Library/Mini/RelocateRules.lean)
+proves it over any linked program. The same signed length checks as
+`reserve` run first. Let `s` be the old size. For growth the proof
+requires the same bound of at most `2^31` total blocks after reserving
+`9*s + 26` more slots. The copy counter is unrestricted.
+
+| Allocation credits | Result | New slots including retired storage |
+| --- | --- | --- |
+| Zero | Table refusal with 71 and no destructor entry | 11 |
+| Positive `i+1` with `i < s` | Refusal with 71 after constructing `i` destinations | `15 + 8*i` |
+| Negative or greater than `s` | Success with fresh identities and the requested capacity | `16 + 9*s` |
+
+`Relocate.preallocate` proves the first loop using the original
+vector's length as its bound. Each iteration charges the plan, constructs
+a zero-valued object and fills the next spare pointer slot. On failure
+`Relocate.rollback` returns the old ownership including every borrow,
+proves that the temporary owns no surviving block, and records its
+destructor followed by the reverse prefix with no duplicate entry.
+The exception object survives until the caller handles it.
+
+`Relocate.move_loop` binds the two references on each iteration and
+uses the [tracked assignment proof](Tracked.md). Its invariant records
+the destination prefix, the zeroed source prefix and the remaining
+source suffix. The index advances once per moved element.
+`Relocate.complete` then invokes the vector move assignment, releases
+the old dynamic footprint and destroys the empty temporary.
+`Grow.Completed.invalidates` excludes every old element identity
+from the published vector. These proofs use the actual nonthrowing
+operations and the same assumption of successful physical allocation
+within the stated bound as copy growth.
+
+`MiniPreallocate` checks an arbitrary refusal index. `MiniRelocateLoop`
+rejects retaining a nonzero moved value. `MiniRelocateUse` applies the
+linked public rule at both failure sites and on successful growth.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -282,8 +321,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.CatchBlock
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun CatchBlock; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
