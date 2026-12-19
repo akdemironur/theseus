@@ -15,6 +15,7 @@ structure Symbols.Fresh (s : Symbols) : Prop where
   index : s.index ≠ "this"
   offset : s.offset ≠ "this"
   tmp : s.tmp ≠ s.arg
+  arg : s.arg ≠ "this"
 
 namespace Source
 variable (d : Template)
