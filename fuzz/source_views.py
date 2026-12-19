@@ -140,7 +140,7 @@ def run(folder, record, stage, *args, status=0, env=None):
     return proc.stdout + proc.stderr
 
 
-def translate(folder, record, prior):
+def translate(folder, record, prior, *, declarations=False):
     for path in (".lake", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
         (folder / path).symlink_to(ROOT / path)
     cli = os.environ["THESEUS"]
@@ -148,6 +148,8 @@ def translate(folder, record, prior):
                                   ("case.cpp", "Program", "program", ["--link", "adjust.hpp"])):
         dst = folder / f"{mod}.lean"
         cmd = [cli, "import", src, dst.name, "--name", f"Views.{name}", *flags]
+        if declarations:
+            cmd.append("--declarations")
         if prior:
             # An existing translation cannot be reused even for a type-preserving edit.
             shutil.copyfile(prior / dst.name, dst)
@@ -173,14 +175,23 @@ def translate(folder, record, prior):
         record[f"{mod}_sha256"] = digest(saved)
 
 
-def execute(folder, record):
+def execute(folder, record, *, retry_nodes=None):
     cli = os.environ["THESEUS"]
     args = ["--link", "adjust.hpp", "case.cpp"]
     fixed = run(folder, record, "fixed", cli, *args)
-    complete = run(folder, record, "all", cli, "--all", "--fuel", "2000",
-                   "--nodes", "500000", *args)
     answer, = record["spec"]["allowed"]
     expected = f"ok {answer}\n"
+    try:
+        complete = run(folder, record, "all", cli, "--all", "--fuel", "2000",
+                       "--nodes", "500000", *args)
+    except ValueError:
+        attempt = record["commands"]["all"]
+        if (retry_nodes is None or attempt["status"] != 6 or attempt["stderr"]
+                or attempt["stdout"] not in ("incomplete nodes\n", "incomplete nodes\n" + expected)):
+            raise
+        record["incomplete_nodes"] = 500000
+        complete = run(folder, record, "retry-all", cli, "--all", "--fuel", "2000",
+                       "--nodes", str(retry_nodes), *args)
     if fixed != expected or complete != "complete\n" + expected:
         raise ValueError("model observations disagree with prediction")
     record["complete"] = True
