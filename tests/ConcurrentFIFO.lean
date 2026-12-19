@@ -25,6 +25,10 @@ example : Refines 1 Witness.delayedLog := by
   obtain ⟨_,path⟩ := Witness.delayed
   exact linearizable path
 
+example (path : Path program parallel (.boot (initial program)) b) :
+    ∃ xs, History.Linearizes 1 (History.visible (project b.log)) [] xs :=
+  (linearizable path).visible
+
 example (n : Int) :
     ¬ Verified program parallel (model 1) (resources Setup.parallel Queue.concrete)
       (fun _ z => z = n) := reject_deterministic _ n
@@ -37,6 +41,18 @@ example : ¬∃ h es, Path program parallel (.boot (initial program))
 example (xs : List Int) : ¬History.Linearizes 1 Witness.changed [] xs :=
   Witness.reject_changed xs
 
+example {o : Outcome} (path : Path program parallel (.boot (initial program))
+    (.finish h es (.final o))) :
+    ∃ m z, Path program parallel (.boot (initial program))
+        (.finish h es (.live Setup.last [.num z] m)) ∧
+      ¬ ∃ j : Nat, ∃ b : Block, m.blocks[j]? = some (some b) := by
+  obtain ⟨m,z,empty,_,_,reach,_⟩ := clean path
+  refine ⟨m,z,reach,?_⟩
+  rintro ⟨j,b,occupied⟩
+  exact empty.1 j b occupied
+
+#print axioms Verified.recover
+#print axioms clean
 #print axioms verify
 #print axioms Entry.afterJoins
 #print axioms verified

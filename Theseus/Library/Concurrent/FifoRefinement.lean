@@ -39,6 +39,11 @@ theorem refinement (proof : Verified p (source cfg ops) (model cfg.n) r (Result 
   obtain ⟨_,xs,tr⟩ := trace proof path
   exact ⟨xs,(history tr).1,(history tr).2,capacity tr,linearizes tr,conservation tr⟩
 
+theorem Refines.visible {n : Nat} (refined : Refines n h) :
+    ∃ xs, History.Linearizes n (History.visible (project h)) [] xs := by
+  obtain ⟨xs,_,_,_,explanation,_⟩ := refined
+  exact ⟨xs,History.visible_iff.mpr explanation⟩
+
 theorem completed (proof : Verified p (source cfg ops) (model cfg.n) r (Result cfg.n))
     (path : Path p (source cfg ops) (.boot (initial p)) (.finish h es u)) :
     (∀ t, h.filterMap (callFor t) = ops t) ∧

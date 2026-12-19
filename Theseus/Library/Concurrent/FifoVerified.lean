@@ -1,4 +1,5 @@
 import Theseus.Library.Concurrent.FifoExtract
+import Theseus.Library.Concurrent.FifoCleanup
 import Theseus.Library.Concurrent.FifoLink
 import Theseus.Library.Queue.Implementation
 
@@ -30,6 +31,12 @@ theorem finished (path : Path program parallel (.boot (initial program)) (.finis
     (∀ i op, History.Event.call i op ∈ project h → ∃ a, History.Event.ret i a ∈ project h) :=
   ⟨entry.afterJoins verified path,
     (completed (cfg := Setup.parallel) (ops := parallelOps) verified path).2⟩
+
+theorem clean (path : Path program parallel (.boot (initial program)) (.finish h es (.final o))) :
+    ∃ m z, Setup.Clean m ∧ Result 1 h z ∧ o = .normal z ∧
+      Path program parallel (.boot (initial program)) (.finish h es (.live Setup.last [.num z] m)) ∧
+      Reaches program .all (.live Setup.last [.num z] m) (.final o) :=
+  teardown (cfg := Setup.parallel) (ops := parallelOps) (Queue.certified link) verified path
 
 theorem only (path : Path program parallel (.boot (initial program)) (.finish h es (.final o))) :
     o = .normal 0 ∨ o = .normal 1 := by
