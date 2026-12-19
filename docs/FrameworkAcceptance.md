@@ -170,7 +170,7 @@ replay.
 Each of the two moved-header cases checks three methods at four selections
 without executing a client natively. The two incorrect growth increments
 stop at the intended body obligation. These four rows account for the
-difference between 88 rows and 84 sets of four native observations.
+difference between 102 rows and 98 sets of four native observations.
 The rejection column counts failed Lean elaborations required by the
 drivers, excluding stale import checks and proved mathematical refutations.
 Axiom counts include links, witnesses and refutations. The numbers do not

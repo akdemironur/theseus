@@ -111,7 +111,7 @@ def evaluate(folder, src, cli, *, expected=None):
     return report
 
 
-def observed(work, expected):
+def observed(work, expected, *, trial="v1-initial"):
     """Recheck the 429 original stages including commands and compiler artifacts, in read mode."""
     obs = readers()[0].observations
     folder = work / "observations"
@@ -140,7 +140,7 @@ def observed(work, expected):
     check(len(rows) == 39 and all(r["complete"] for r in rows)
           and Counter(s["status"] for r in rows for s in r["stages"].values()) == {"pass": 429},
           "incomplete observations")
-    result = dict(round="v1-initial", planned=39, complete=39, fixed=39, inventory=39,
+    result = dict(round=trial, planned=39, complete=39, fixed=39, inventory=39,
                   complete_searches=39, native=156, failed_cases=[], outcomes={"pass": 429},
                   pins=digest(folder / "pins.json"), records=rows)
     same(read(folder / "summary.json"), result, "native summary")
