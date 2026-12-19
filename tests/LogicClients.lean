@@ -1,3 +1,5 @@
+import Theseus.Library.Mini.PlanAPI
+import Theseus.Library.Mini.Read
 import Theseus.Library.Unique.Client
 import Theseus.Library.IntList.Client
 import Theseus.Library.IntList.Trace
@@ -21,7 +23,9 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.IntList.verified, `Theseus.Library.IntList.witness,
+  for name in [`Theseus.Library.Mini.concretePlan, `Theseus.Library.Mini.charge_rule,
+               `Theseus.Library.Mini.observers, `Theseus.Library.Mini.library, `Theseus.Library.Mini.program,
+               `Theseus.Library.IntList.verified, `Theseus.Library.IntList.witness,
                `Theseus.Library.IntList.program, `Theseus.Library.IntList.library,
                `Theseus.Library.IntList.concrete, `Theseus.Library.IntList.implementation, `Theseus.Library.IntList.invoke_spec,
                `Theseus.Library.Unique.verifiedA, `Theseus.Library.Unique.witnessA,

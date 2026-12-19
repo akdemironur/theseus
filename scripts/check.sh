@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Unique.Client Theseus.Library.IntList.Trace Theseus.Library.IntList.Client \
+lake build Theseus.Library.Mini.PlanAPI Theseus.Library.Mini.Read \
+  Theseus.Library.Unique.Client Theseus.Library.IntList.Trace Theseus.Library.IntList.Client \
   Theseus.Library.Dynamic.Client Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
@@ -66,6 +67,10 @@ lake env lean tests/ListLink.lean
 .lake/build/bin/theseus import examples/library/unique_a.cpp Theseus/Library/Unique/ProgramA.lean --name Theseus.Library.Unique.programA --link examples/library/unique_int.hpp
 .lake/build/bin/theseus import examples/library/unique_b.cpp Theseus/Library/Unique/ProgramB.lean --name Theseus.Library.Unique.programB --link examples/library/unique_int.hpp
 python3 tests/list_import.py
+lake env lean tests/PointerBatch.lean
+lake env lean tests/MiniRead.lean
+lake env lean tests/MiniObservers.lean
+lake env lean tests/MiniCharge.lean
 lake env lean tests/MiniStorage.lean
 lake env lean tests/MiniLayout.lean
 lake env lean tests/MiniPlan.lean

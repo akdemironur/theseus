@@ -17,6 +17,10 @@ inductive Charge where
   | copy
   deriving DecidableEq, Repr
 
+def Charge.name : Charge → String
+  | .allocation => allocationName
+  | .copy => copyName
+
 def Charge.code : Charge → Int
   | .allocation => 71
   | .copy => 72

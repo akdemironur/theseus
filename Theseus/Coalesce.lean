@@ -75,7 +75,7 @@ private theorem final_reaches : Reaches p .all (.final a) (.final b) ↔ b = a :
   · rintro rfl
     exact .refl
 
-/-- Soundness holds even for a partial result. Completeness requires
+/-- Soundness holds even when the search stops early. Completeness requires
 the absence of every cutoff, including the successor arity limit. -/
 private theorem invariant (p : Program) (arity n : Nat) (todo : Jobs) (r : Exploration)
     (o : Outcome) :

@@ -35,6 +35,8 @@ trial = Path("Theseus/Trial")
 proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/UniqueCalls.lean"), Path("tests/UniqueMethods.lean"), Path("tests/UniqueAssignment.lean"),
           Path("tests/UniqueCleanup.lean"), Path("tests/UniqueDestruction.lean"),
+          Path("tests/PointerBatch.lean"), Path("tests/MiniRead.lean"),
+          Path("tests/MiniObservers.lean"), Path("tests/MiniCharge.lean"),
           Path("tests/MiniStorage.lean"), Path("tests/MiniLayout.lean"), Path("tests/MiniPlan.lean"),
           Path("tests/ListLink.lean"), Path("tests/ListDestruction.lean"), Path("tests/PointerTable.lean"),
           Path("tests/UniqueLink.lean"), Path("tests/UniqueConstructor.lean"), Path("tests/ListConstructor.lean"),

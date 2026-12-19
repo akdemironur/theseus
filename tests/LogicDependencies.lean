@@ -1,3 +1,11 @@
+import Theseus.Coalesce
+import Theseus.Library.Mini.PlanRules
+import Theseus.Library.Mini.Read
+import Theseus.Library.Mini.Observers
+import Theseus.Library.Search.Model
+import Theseus.Library.Search.Lifetime
+import Theseus.Library.Search.Translation
+import Theseus.Library.Search.Operators
 import Theseus.Library.Mini.Allocation
 import Theseus.Library.Mini.PlanOwnership
 import Theseus.Library.Mini.TrackedOwnership
@@ -260,7 +268,10 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [`Theseus.Trial.Tariff.Client,`Theseus.Trial.Tariff.Program]
   importBarrier [`Theseus.Trial.Tariff.Client, `Theseus.Trial.Dial.Client]
     [`Theseus.Trial.Client,`Theseus.Trial.Program,`Theseus.Trial.Witness]
-  let bounded := [``AllocationTrace.record,``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
+  importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
+    [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
+     `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
+  let bounded := [`Theseus.coalesce,`Theseus.Coalesce,`Theseus.StateMatch,``AllocationTrace.record,``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
     `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
     `Theseus.TraceCheck, `Theseus.RollbackCheck]
@@ -584,6 +595,22 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Library.Ring.Reached.window_pop_second,``Library.Ring.Reached.window_pop_last]
     [``explore,``VerifiedMain,``adequacy] [``Library.Ring.window,``Library.Ring.Reached.path,
      ``Library.Ring.pop_spec,``Indexed.issue_checked,``step_sound]
+  audit "Plan calls and exception transfer" [``Library.Mini.charge_rule]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Charge.definition,``Library.Mini.Charge.success,``Library.Mini.Charge.exception,
+     ``Library.Mini.budget.exchange,``Library.Mini.budget.read,``Indexed.eval_subtract,``Indexed.eval_compound,
+     ``Library.Catch.issue,``To.raiseInt,``Arguments.propagate,``Indexed.Rule.lift,``Header.Linked,``Step] isolated
+  audit "Vector observers" [``Library.Mini.observers,``Library.Mini.representation.exchange]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Backing.at_result,``Library.Mini.Inside.loadData,``Library.Mini.representation.read,``Library.Mini.resources.covers,
+     ``Library.Method.observe,``Indexed.heap.exchange,``Header.Linked,``Step] isolated
+  audit "Array cursor invalidation" [``Library.Search.reallocate] localRules
+    [``Library.Dynamic.new_array,``Library.Dynamic.free_typed,``Library.Dynamic.released_at,
+     ``Iter.Live.retired,``Step] isolated
+  audit "Iterator operators" [``Library.Search.dereference,``Library.Search.equal,
+      ``Library.Search.increment,``Library.Search.unequal] localRules
+    [``Library.Method.enter,``Eval.pointer_compare,``Iter.Span.increment,``Iter.Span.dereference,
+     ``Library.Search.CursorAt.read,``Arguments.call2,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

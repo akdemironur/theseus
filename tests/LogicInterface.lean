@@ -54,3 +54,12 @@ example (p : Program) (source : LoopSyntax p "bump_many" "bump")
   · intro r within
     rw [callee, show n + k - (r : Int) = n + k - (↑(r+1) : Int) + 1 by omega]
     exact inc (n + k - ↑(r+1)) (by cpp_range) (by cpp_range)
+
+-- The generic rules are exported without importing container bodies.
+#check Indexed.eval_compound
+#check Indexed.eval_increase
+#check Indexed.eval_subtract
+#check Iter.Span.dereference
+#check Iter.Span.increment
+#check Iter.borrow.retired
+#check Iter.borrow.replaced

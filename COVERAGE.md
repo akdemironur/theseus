@@ -14,24 +14,26 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 2,316 audited results and fifteen proof scripts. The allowlist is unchanged. |
+| Lean | 2,437 audited results and fifteen proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
-| Exploration | 182 CLI checks, 1,383 differential exact sets and 160 incomplete node searches. |
+| Exploration | 222 CLI checks, 1,383 differential exact sets, 13 coalesced exact sets and 160 incomplete node searches. |
 | Serial differential | 2,864 generated draws across 67 properties plus 157 fixed cases. The 3,021 defined cases yielded 12,084 native executions. |
 | Model diagnostics | 204 UB and 13 termination checks. |
 | Rust suite | 163 passing tests and 88 ignored in the final invocation. |
 | [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,869,896 transitions. |
 
-The differential rows and trace table were measured at `dca828f` with
+The DFS comparisons and trace table were measured at `dca828f` with
 a pinned CLI and a fresh regression directory. The [MiniVector
 property](fuzz/tests/differential/mini.rs) added 24 generated and 16 fixed
 cases with eight complete comparisons and 32 node cutoffs. The list property added
 34 histories, with four complete prefix comparisons and 30 node cutoffs.
 The eight generated ring histories checked 37 prefixes against a deque.
 One companion scheduling comparison completed and two reached the node
-budget. The [two ring witnesses](Theseus/Library/Ring/Witness.lean)
+budget. The same seed at `5f6332e` completed all 13 ring comparisons
+with coalescing enabled, including the five fixed cases. These count
+separately from the DFS comparisons. The [two ring witnesses](Theseus/Library/Ring/Witness.lean)
 independently establish reachability of 20 and 50.
 The dynamic inventory and
 ownership transfer properties added 55 histories with exactly checked

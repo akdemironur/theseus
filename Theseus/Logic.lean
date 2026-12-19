@@ -1,3 +1,5 @@
+import Theseus.Logic.Compound
+import Theseus.Logic.IteratorRules
 import Theseus.Logic.Normal
 import Theseus.Logic.ObservedInvocation
 import Theseus.Logic.WordSegment
