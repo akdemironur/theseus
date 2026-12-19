@@ -112,7 +112,7 @@ EXTENSIONS = {
 EXTENSION_TOTALS = {
     "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
     "conditions": [12, 48, 57, 24], "exceptions": [14, 56, 58, 0],
-    "collections": [10, 40, 66, 0], "owners": [24, 96, 138, 16],
+    "collections": [10, 40, 66, 0], "owners": [24, 96, 140, 16],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
 }
 
@@ -570,7 +570,7 @@ def variant_plan(entry, i, variant):
     elif driver == "mixed_locals":
         path = f"{2*i + int(variant == 'unique'):03d}-{variant}/result.json"
         if variant == "list" and "--series" in entry["script"]:
-            reports += 1
+            reports += 2
         if i == 0:
             reject += ["Wrong", "Missing"]
     elif driver in ("search_clients", "history_clients", "growth_body"):
@@ -602,7 +602,7 @@ def check_extension_input(entry, row, values, point, variant):
                 form = ("outer" if expected["order"] >= 2 else "literal") if "--returns" in entry["script"] else None
                 series = "--series" in entry["script"] and variant == "list"
                 require(row["spec"].get("return_form") == form and row["spec"].get("series", False) is series
-                        and row["audited"] == (8 if series else 7), "mixed mode drift")
+                        and row["audited"] == (9 if series else 7), "mixed mode drift")
         else:
             expected = dict(family=stream, shape=values[0], n=values[1], k=values[2])
     require(json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),

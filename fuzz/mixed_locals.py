@@ -147,13 +147,19 @@ end Campaign
 """
 
 
-def link_claim(family, answer):
+def link_claim(family, answer, series=False):
     if family == "list":
         name, module, method = "IntList", "ChainAPI", "Nodes"
         model, laws, args = "Chains", "storage,start,call,test", "storage start call test"
     else:
         name, module, method = "Unique", "Owner", "Owner"
         model, laws, args = "Owner", "storage,start,test", "storage start test"
+    alternate = f"""
+theorem foldedVerified : Logic.VerifiedMain program (· = {answer}) (fun _ => False) := by
+  have api := Applications.{method}.implementation linked
+  obtain ⟨{laws}⟩ := Applications.Mixed.{model}.laws api
+  exact (folded {args}).verified
+""" if series else ""
     return f"""import Open
 import Theseus.Applications.{module}
 import Theseus.Applications.Mixed.ClassProviders
@@ -171,7 +177,7 @@ theorem complete : Complete program {answer} := by
 
 theorem verified : Logic.VerifiedMain program (· = {answer}) (fun _ => False) :=
   complete.verified
-
+{alternate}
 end Campaign
 """
 
@@ -231,7 +237,11 @@ def audit(family, answer, gate, form, series):
     [``program,``Framework.Automatic.Class.Cursor.verify,``Framework.Automatic.Class.Cursor.command,
      ``Framework.Automatic.Class.Cursor.choose,``Framework.Automatic.Class.Cursor.fold,
      ``Framework.Automatic.Class.Cursor.resume,``Framework.Automatic.Table.Destructor.cleanup]
+  audit "series link" [``foldedVerified] (``client :: ``complete :: ``verified :: banned)
+    [``folded,``linked,``Applications.Nodes.implementation,``Applications.Mixed.Chains.laws,
+     ``Framework.Automatic.Complete.verified]
 """ if series else ""
+    fold_reports = "#print axioms folded\n#print axioms foldedVerified" if series else ""
     text = f"""import Link
 import Witness
 import Lean
@@ -278,7 +288,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``program,``AllocationTrace.Projection,``AllocationTrace.record_sound]
   audit "negative" [``wrong] [``complete,``verified] [``witness]
 
-{("#print axioms folded" if series else "")}
+{fold_reports}
 #print axioms client
 #print axioms linked
 #print axioms complete
@@ -314,13 +324,13 @@ def units(row, program):
     family = row["case"]["family"]
     answer, = row["spec"]["allowed"]
     series = row["spec"].get("series", False)
-    return dict(Program=program, Open=open_claim(family, answer, series=series), Link=link_claim(family, answer),
+    return dict(Program=program, Open=open_claim(family, answer, series=series), Link=link_claim(family, answer, series),
                 Witness=witness(family, answer), Audit=audit(family, answer, row["case"]["call"] != 0 and
                     not series, row["spec"].get("return_form"), series))
 
 
 def count(row):
-    return 8 if row["spec"].get("series") else 7
+    return 9 if row["spec"].get("series") else 7
 
 
 def negatives(row):

@@ -129,3 +129,29 @@ claims, 16 controls and 24 native observations. The fresh draw passed
 both clients with 15 audited claims, 12 controls and eight native results.
 There is still just one case per program. The additional proof contributes
 no extra first-attempt credit.
+
+### Independent link for the fold
+
+The later series check also derives `foldedVerified` from the full
+IntList implementation and the public laws. The dependency audit requires
+the fold theorem, actual header link, implementation, laws and adequacy
+adapter. It excludes the ordinary caller and its two closed proofs. This
+adds one axiom report for each list program. The earlier figures above
+precede this extra check.
+
+On the first such run, the four programs passed. Reproducing the report
+then detected a formatting change to the generator with `changed mixed
+plans`. Restoring the exact recorded generator digest for that report
+verified 32 axiom checks, 14 controls and 16 native observations. Keep the
+generator unchanged between the two commands, including whitespace.
+
+Replay and a fresh draw at 84025705 passed the same counts using the
+final script. Each batch contains two list and two unique-owner cases.
+The two list cases have both links. The example below uses the path
+printed by the first command as `evidence`.
+
+```sh
+export EPHYRA_REPLAY=71026803:0 EPHYRA_SEED=84025705 EPHYRA_TESTS=1
+python3 -B fuzz/mixed_locals.py --series
+python3 -B fuzz/mixed_locals.py --series --report "$evidence"
+```
