@@ -12,7 +12,7 @@ the four-cell client.
 ## Reproduce
 
 ```sh
-lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout
+lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
 python3 tests/ring_import.py
 ```
 
@@ -65,7 +65,7 @@ identities in the kernel.
 | `linkWindow`, `linkWeighted` | Both executables use the same imported library of 28 functions and 8 records. |
 | `ring_layout`, `iterator_layout` | The imported span has size 32 with alignment 8 and offsets 0, 8, 16, 24 and 0. The iterator has size 16 with alignment 8 and offsets 0 and 8. |
 | `popper_layout`, `popper_identity` | The standalone popper has size and alignment 1. In a fresh span reservation the pointer and empty popper have distinct block IDs at offset 0. |
-| Fixed execution | [Window](../examples/library/window.cpp) returns 20. [Weighted](../examples/library/weighted.cpp) returns 50. |
+| `witnessWindow`, `witnessWeighted` | From the respective initial state there is a path to normal 20 in [window](../examples/library/window.cpp) and to normal 50 in [weighted](../examples/library/weighted.cpp). |
 
 The [layout proofs](../Theseus/Library/Ring/Layout.lean) use the
 actual memory layout and reservation operations. The test driver
@@ -75,9 +75,17 @@ reference-preserving `std::move`, the trivial boolean tags,
 checked assignment traits and the failing branch of `assert`.
 The three assertion sites remain in the deep embedding.
 
+The [kernel witnesses](../Theseus/Library/Ring/Witness.lean) use the
+fixed execution and its soundness theorem. The window result refutes
+the prediction that a full push preserves 10 at the front and forces
+return code 3. The weighted result refutes the prediction that iteration
+still sees the first four elements and forces return code 30. The
+[bounded deque campaign](../fuzz/README.md#overwriting-ring-clients)
+checks both push overloads, overwrites, iteration and reuse.
+
 Both clients reached their expected result under `--all` but exhausted
 the 500,000 and 10,000,000 node budgets. These checks leave the method
-proofs, assertion unreachability, opaque client proofs, adequacy and
-independent kernel witnesses open. The owning ring, custom poppers,
+proofs, assertion unreachability, opaque client proofs and adequacy
+open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
