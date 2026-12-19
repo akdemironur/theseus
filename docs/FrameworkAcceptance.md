@@ -305,6 +305,17 @@ requirements for clean acceptance. Both receive zero automatic credit.
   [assisted development results](../transfer/round1/Assistance.md#development-result).
   Run-specific times and artifact sizes stay in separate ledgers.
 
+The current engine repeats each first-round plan after the historical stages.
+`v3-round1-recheck` uses the original v1 attempt and its first ledger.
+All 369 outcomes must match the v2 recheck, including the 78 blocked groups
+and the 39 controls. `v3-round1-assisted` uses the archived 906-group
+plan unchanged. It requires 39 complete cases with all helper, link,
+safety, witness and control checks. The evaluator binds this recheck
+to the v2 assisted ledger, which retains its receipt for the original v1
+attempt. Each new report carries zero automatic credit. The reader
+checks the current engine, commands, proof bytes and individual outcomes
+again without executing saved commands.
+
 ## Second transfer on the archived engine
 
 The proposed serial stage [`v2-transfer`](../scripts/framework_accept_round2.py)

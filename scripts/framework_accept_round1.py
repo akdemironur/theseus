@@ -1,4 +1,4 @@
-"""Round-one recheck and billed assistance on the archived v2 engine. Neither earns first credit."""
+"""Round-one assistance and exact rechecks on the archived and current engines."""
 from collections import Counter
 import re
 import shutil
@@ -7,6 +7,7 @@ import framework_accept_history as H
 from framework_accept_history import E, PROJECT, ROUND, check, digest, read, same
 
 STAGES = ("v2-recheck", "v2-assisted")
+CURRENT_STAGES = ("v3-round1-recheck", "v3-round1-assisted")
 SNAPSHOT = "verification/framework-v2.json"
 READERS = [SNAPSHOT, f"{ROUND}/assist.py", f"{ROUND}/test_assessed.py"]
 ASSISTANCE_REPORT = f"{ROUND}/assisted-results.json"
@@ -201,3 +202,49 @@ def assisted(c):
     return dict(results=validate_totals(report, "assisted"), receipt=data["prior"],
                 assistance=data["proof_inputs"], report=digest(work / "assessment.json"),
                 open_callers=39, provider_cost=data["assisted"]["providers"]["case_files"])
+
+
+def compare_current(report, reference, mode):
+    """The earlier stage has already verified all its outcomes and proof classes.
+    Compare each group independently of engine-specific cost and artifact data."""
+    expected = dict(validate_totals(reference, mode), mode="recheck")
+    same({k: report[k] for k in expected}, expected, "current round-one totals")
+
+    def claims(data):
+        measured = {"profile_units", "wall_s", "peak_kib", "artifact_bytes", "ledger"}
+        return [{k: v for k, v in r.items() if k not in measured} for r in data["records"]]
+
+    same(claims(report), claims(reference), "current round-one outcomes")
+    return expected
+
+
+def current(c, name):
+    """Recheck both exact plans. Never regenerate the assisted plan on the current engine."""
+    check(name in CURRENT_STAGES, "unknown round-one recheck")
+    old = c.done["v1-transfer"]
+    cli = c.done["current-build"] / "theseus"
+    assisted = name == "v3-round1-assisted"
+    if assisted:
+        previous = c.done["v2-assisted"]
+        plan, prior = previous / "assisted-plan", previous / "assisted"
+        reference = prior
+    else:
+        plan, prior = old / "attempt", old / "first"
+        reference = c.done["v2-recheck"] / "recheck"
+    folder = c.out / "recheck"
+    logs = [c.call(*PYTHON, METER, op, plan, folder, "--recheck", prior,
+                   *(["--complete"] if assisted else [])) for op in ("run", "check")]
+    if assisted:
+        info = read(folder / "inputs.json")
+        same(info["recheck"], receipt(prior), "assisted receipt")
+        same(info["attempt"], read(prior / "inputs.json")["attempt"], "assisted proof groups")
+        same(info["attempt"]["previous"], receipt(old / "first"), "original receipt")
+        same(tree(folder / "archive"), tree(plan), "assisted proof bytes")
+        report = H.evaluate(folder, c.src, cli)
+    else:
+        report = verify_recheck(folder, old, c.src, cli, H.engine(c.src, cli))
+    stdout(logs, report)
+    mode = "assisted" if assisted else "recheck"
+    totals = compare_current(report, read(reference / "summary.json"), mode)
+    return dict(results=totals, receipt=receipt(prior), reference=receipt(reference),
+                plan=digest(plan / "attempt.json"), report=digest(folder / "summary.json"))

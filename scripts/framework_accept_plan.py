@@ -122,7 +122,7 @@ REVISION_V2 = "0b2d9377ab65facc1f657feb02f921f6bc5116d6"
 TREE_V2 = "299b38fc18dbded03c0e721a57a87a055464ab0e"
 V2_STAGES = ("v2-build", *round1.STAGES, *round2.STAGES)
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
-          *history.STAGES, *V2_STAGES, *round2.CURRENT_STAGES,
+          *history.STAGES, *V2_STAGES, *round1.CURRENT_STAGES, *round2.CURRENT_STAGES,
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -175,7 +175,8 @@ def inventory():
                                 outcomes=history.OUTCOMES, roles=history.ROLES, cases=39, native=156),
                 historical_v2=dict(revision=REVISION_V2, tree=TREE_V2, stages=list(V2_STAGES)),
                 round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED),
-                round_one=dict(snapshot=round1.SNAPSHOT, recheck=round1.RECHECK,
+                round_one=dict(snapshot=round1.SNAPSHOT, current=list(round1.CURRENT_STAGES),
+                               recheck=round1.RECHECK,
                                assisted=round1.ASSISTED, recheck_open=36, assisted_open=39),
                 launch=SEEDS, boundaries=69, proof_inputs=309, fresh_seed=FRESH,
                 fresh_per_family=6, fresh_inputs=96, rust_pass_ignore_filtered=RUST,
@@ -1321,6 +1322,8 @@ def evaluation_controls(c):
 
 
 def execute(name, c):
+    if name in round1.CURRENT_STAGES:
+        return round1.current(c, name)
     if name in ("v2-nested", "v3-nested"):
         return round2.nested(c, name == "v3-nested")
     if name == "v2-transfer":

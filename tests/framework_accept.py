@@ -427,6 +427,57 @@ class Acceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "linked evidence"):
                 round1.inherit(old, new, False)
 
+    def test_current_round_one(self):
+        self.assertEqual(plan.inventory()["round_one"]["current"], list(round1.CURRENT_STAGES))
+        self.assertEqual(round1.CURRENT_STAGES, ("v3-round1-recheck", "v3-round1-assisted"))
+        self.assertFalse(set(round1.CURRENT_STAGES) & set(plan.V2_STAGES))
+        self.assertLess(plan.STAGES.index("v2-assisted"), plan.STAGES.index("v3-round1-recheck"))
+        with (TemporaryDirectory() as temp,
+              patch.object(driver.subprocess, "Popen", side_effect=AssertionError("ran a process"))):
+            work = Path(temp)
+            done = {s: work / s for s in ("current-build", "v1-transfer", "v2-recheck", "v2-assisted")}
+            old = done["v1-transfer"]
+            origin = done["v2-assisted"]
+            prior = origin / "assisted"
+            for f in (old / "first", prior, origin / "assisted-plan"):
+                f.mkdir(parents=True)
+                driver.write(f / "summary.json", {})
+            driver.write(old / "first/inputs.json", {})
+            data = dict(previous=round1.receipt(old / "first"), groups={})
+            driver.write(prior / "inputs.json", dict(attempt=data))
+            driver.write(origin / "assisted-plan/attempt.json", data)
+            for name in round1.CURRENT_STAGES:
+                out = work / name
+                (out / "recheck/archive").mkdir(parents=True)
+                c = driver.Step(work, dict(stage=name, path=name, commands=[]), done, True)
+                self.assertEqual(c.src, work / "current")
+                initial = name == "v3-round1-recheck"
+                args = (old / "attempt", out / "recheck", "--recheck", old / "first") if initial else (
+                    origin / "assisted-plan", out / "recheck", "--recheck", prior, "--complete")
+                if not initial:
+                    driver.write(out / "recheck/inputs.json", dict(attempt=data, recheck=round1.receipt(prior)))
+                    shutil.copytree(origin / "assisted-plan", out / "recheck/archive", dirs_exist_ok=True)
+                with (patch.object(c, "call") as call, patch.object(history, "engine", return_value={}),
+                      patch.object(round1, "verify_recheck", side_effect=StopIteration) as first,
+                      patch.object(history, "evaluate", side_effect=StopIteration) as assisted,
+                      self.assertRaises(StopIteration)):
+                    plan.execute(name, c)
+                self.assertEqual([a.args for a in call.call_args_list],
+                                 [(*round1.PYTHON, round1.METER, op, *args) for op in ("run", "check")])
+                cli = done["current-build"] / "theseus"
+                if initial:
+                    first.assert_called_once_with(out / "recheck", old, c.src, cli, {})
+                    continue
+                assisted.assert_called_once_with(out / "recheck", c.src, cli)
+                for file, reason in ((out / "recheck/archive/attempt.json", "assisted proof bytes"),
+                                     (prior / "summary.json", "assisted receipt"),
+                                     (old / "first/summary.json", "original receipt")):
+                    saved = file.read_bytes()
+                    file.write_text("changed")
+                    with patch.object(c, "call"), self.assertRaisesRegex(ValueError, reason):
+                        plan.execute(name, c)
+                    file.write_bytes(saved)
+
     def test_round_one_recheck(self):
         # Model the selected v1 groups. Keep every blocked link, control,
         # provider goal and unused-binder error at its designated case.
@@ -489,6 +540,7 @@ case inspect
 
             with patch.object(history, "evaluate", return_value=report):
                 self.assertEqual(verify()["groups"], 369)
+                self.assertEqual(round1.compare_current(verify(), report, "recheck")["complete"], 0)
                 for role, key, bad in (("link", "blocked", []), ("body", "residuals", 4),
                                        ("client", "automatic", True), ("control", "stage", "kernel")):
                     row = next(r for r in records if r["role"] == role)
@@ -532,6 +584,17 @@ case inspect
                       automatic_bodies=0, automatic_clients=0, roles=roles,
                       outcomes=round1.ASSISTED, records=records)
         self.assertEqual(round1.validate_totals(report, "assisted")["groups"], 906)
+        again = deepcopy(dict(report, mode="recheck"))
+        again["records"][0].update(wall_s=1, peak_kib=24, ledger="new", profile_units=17)
+        self.assertEqual(round1.compare_current(again, report, "assisted")["complete"], 39)
+        for bad in (dict(automatic_clients=39), dict(mode="assisted"), dict(records=again["records"][:-1])):
+            with self.assertRaises(ValueError):
+                round1.compare_current(dict(again, **bad), report, "assisted")
+        for bad in (dict(stage="audit"), dict(automatic=True), dict(level="contract"),
+                    dict(status="matched control"), dict(residuals=1)):
+            altered = [dict(again["records"][0], **bad), *again["records"][1:]]
+            with self.assertRaisesRegex(ValueError, "round-one outcomes"):
+                round1.compare_current(dict(again, records=altered), report, "assisted")
         for bad in ({"automatic_clients": True}, {"automatic_bodies": 48}, {"mode": "first"},
                     {"complete": 0}, {"roles": dict(roles, helper=536)}, {"records": records[:-1]}):
             with self.assertRaises(ValueError):
