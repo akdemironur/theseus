@@ -53,7 +53,8 @@ EXTENSIONS = {
         extension("borrowed", "effect_clients", "489101:0", 71952106,
                   "borrow", "Program Library Body Link Evidence Audit", 4, "Duplicate"),
         extension("renewals", "effect_clients", "71024117:0", 71952107, "renew",
-                  "Program Site Body Repair RenewalEntry Witness Audit", 5, "Missing Reserved Stale")],
+                  "Program Site Body Repair RenewalEntry Witness Audit", 5,
+                  "Missing Reserved Stale WithoutOwner LostOwner Duplicate")],
     "conditions": [
         extension("condition_proofs", "reverse", "470327:0", 71952108, "conditions",
                   "Program Clearing SlotUpdate Releasing Check", 9, "Cost Incorrect Rank Replay Weak"),
@@ -112,7 +113,7 @@ EXTENSIONS = {
 # failed elaborations. The two moved headers and two changed increments do
 # not run natively. D1 observations are retained as mismatches.
 EXTENSION_TOTALS = {
-    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
+    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 18],
     "conditions": [12, 48, 61, 24], "exceptions": [14, 56, 58, 0],
     "collections": [10, 40, 66, 0], "owners": [24, 96, 140, 16],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
@@ -841,6 +842,28 @@ def check_invocation(script, series):
         require(re.search(r":=\s*by\s+cpp_client\s+end\s+\w+\s*$", script), "changed caller invocation")
 
 
+def renewal_rejection(name, log):
+    packets = [json.loads(line) for line in log.splitlines() if line.startswith('{"obligations":')]
+    require(log.count("error:") == 1 and "error: unsolved goals" in log
+            and len(packets) == 1 and packets[0]["schema"] == packets[0]["remaining"] == 1
+            and len(packets[0]["obligations"]) == 1, "renewal rejection")
+    goal = packets[0]["obligations"][0]
+    route = {"Reserved": "ready", "Missing": "take"}.get(name, "restore")
+    require(goal["id"] == "renew." + route and goal["class"] == (
+        "lifetime" if name == "Reserved" else "footprint") and
+        goal["span"]["first"].startswith("case.cpp:") and goal["assumptions"] and goal["resources"],
+        "renewal obligation")
+    if route != "restore":
+        return
+    left, sep, right = " ".join(goal["goal"].split()).partition(" ⊢ ")
+    owner = "owner γ a.block Storage.auto Ty.int 1"
+    counts = {"WithoutOwner": (0, 1), "LostOwner": (1, 0), "Duplicate": (1, 2), "Stale": (1, 1)}
+    require(sep and (left.count(owner), right.count(owner)) == counts[name]
+            and "cell γ a (b.generation + 1)" in left and
+            ("cell γ a b.generation" if name == "Stale" else "cell γ a (b.generation + 1)") in right,
+            "changed renewal frame")
+
+
 def extension_proofs(driver, folder, row, modules, reject, reports):
     from axiom_report import check_axioms
     source, program = folder / "case.cpp", folder / "Program.lean"
@@ -881,6 +904,8 @@ def extension_proofs(driver, folder, row, modules, reject, reports):
             log = (folder / stem.with_suffix(".log")).read_text()
         if name in reject:
             require("error:" in log and not binary.exists(), f"missing diagnostic {name}")
+            if driver == "renewals":
+                renewal_rejection(name, log)
             if driver == "growth_body":
                 require("Syntax.rhs" in log and "Eval.lit" in log, "changed increment diagnostic")
             continue

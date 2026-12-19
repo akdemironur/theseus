@@ -63,6 +63,11 @@ def body(spec, control=''):
     held = f' ∗ cell γ a b.generation .int {phase} {value(old)}'
     if control == 'Missing':
         held = ''
+    ticket = ' ∗ owner γ a.block .auto .int 1'
+    supplied = '' if control == 'WithoutOwner' else ticket
+    returned = '' if control == 'LostOwner' else ticket
+    if control == 'Duplicate':
+        returned += ticket
     result = value(new)
     binders, resume = '', ''
     if control == 'Repair':
@@ -87,8 +92,8 @@ theorem {control or 'operation'} {{γ : GName}} {{m : Memory}} {{id : String}}
     (binding : m.lookup selected.name = .ok (.loc a))
     (phase : b.phase = {phase}) {binders} :
     Renewal.Proves selected γ m id a b.generation {result}
-      iprop(F ∗ owner γ a.block .auto .int 1{held})
-      iprop(cell γ a {generation} .int .live {result} ∗ F ∗ owner γ a.block .auto .int 1) := by
+      iprop(F{supplied}{held})
+      iprop(cell γ a {generation} .int .live {result} ∗ F{returned}) := by
   cpp_vc_renew slot{resume}
 
 end Campaign
@@ -166,6 +171,7 @@ def report(log, name, kind):
             or row['class'] != kind or not row['span']['first'].startswith('case.cpp:')
             or not row['resources'] or not row['assumptions'] or not row['goal']):
         raise ValueError('unexpected obligation '+str(packet))
+    return row
 
 
 def exercise(folder, item, fixture, negative):
@@ -194,13 +200,22 @@ def exercise(folder, item, fixture, negative):
             if mod == 'Repair':
                 report(log, 'prepare', 'initializer')
         for mod, name, kind in [('Missing', 'take', 'footprint'), ('Stale', 'restore', 'footprint'),
-                                ('Reserved', 'ready', 'lifetime')]:
+                                ('Reserved', 'ready', 'lifetime'),
+                                ('WithoutOwner', 'restore', 'footprint'),
+                                ('LostOwner', 'restore', 'footprint'),
+                                ('Duplicate', 'restore', 'footprint')]:
             code = body(spec, mod)
             screen(code)
             log = lean(folder, record, mod, code, status=1)
             if log.count('error:') != 1 or 'error: unsolved goals' not in log:
                 raise ValueError('unexpected rejection '+log[:500])
-            report(log, name, kind)
+            pending = report(log, name, kind)
+            ticket_counts = {'WithoutOwner': (0, 1), 'LostOwner': (1, 0), 'Duplicate': (1, 2)}
+            if mod in ticket_counts:
+                sides = pending['goal'].split('⊢')
+                if (tuple(s.count('owner γ a.block') for s in sides) != ticket_counts[mod]
+                        or any(s.count('cell γ a (b.generation + 1)') != 1 for s in sides)):
+                    raise ValueError('wrong ownership residual '+mod)
         code = audit()
         output = lean(folder, record, 'Audit', code)
         if check_axioms(code, output, 'Campaign') != 5:

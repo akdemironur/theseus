@@ -711,6 +711,20 @@ case inspect
         with self.assertRaises(ValueError):
             check(changed)
 
+    def test_renewal_frame(self):
+        cell = "cell γ a (b.generation + 1)"
+        owner = " ∗ owner γ a.block Storage.auto Ty.int 1"
+        for name, before, after in (("LostOwner", 1, 0), ("WithoutOwner", 0, 1), ("Duplicate", 1, 2)):
+            row = dict(id="renew.restore", span=dict(first="case.cpp:5:3"), resources="slot",
+                       assumptions=["binding"], goal=f"{cell}{owner * before} ⊢ {cell}{owner * after}")
+            row["class"] = "footprint"
+            text = json.dumps(dict(obligations=[row], schema=1, remaining=1)) + "\nerror: unsolved goals"
+            plan.renewal_rejection(name, text)
+            for changed in (text.replace("owner", "cell"), text.replace("restore", "take"),
+                            text.replace("unsolved goals", "unknown identifier")):
+                with self.assertRaises(ValueError):
+                    plan.renewal_rejection(name, changed)
+
     def test_extension_inventory(self):
         groups = plan.EXTENSIONS
         entries = [e for rows in groups.values() for e in rows]
@@ -720,7 +734,7 @@ case inspect
         self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
                          ["extension-" + k for k in groups])
         self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
-        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 525, 92])
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 525, 98])
         for group, rows in groups.items():
             counts = [0]*4
             for item in rows:

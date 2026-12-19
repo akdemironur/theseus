@@ -90,6 +90,12 @@ phase and payload, then allocates an empty ghost inventory and issues
 the distinct owner and element keys. A second witness reaches the claimed
 outcome. The open expression proof imports neither witness. The test also
 replays an incomplete initializer proof, checks the dependency and axiom
-reports, and requires the stale, missing and reserved controls to leave their
-specific obligations. Only the stale permission has a separate contradiction
-proof. These expression tests receive no full body or client credit.
+reports, and checks six rejected claims. Removing the element yields
+`renew.take`, while a reserved object yields `renew.ready`. The other
+four leave `renew.restore`. One asks for the old generation. The other
+three preserve the new element and change just the allocation ticket.
+They demand a ticket without supplying it, discard a supplied ticket or
+demand two copies. Both the driver and the clean reader check the
+ticket counts on each side of the entailment. Only the stale permission
+has a separate contradiction proof. A residual goal by itself shows
+the limits of the tactic. These tests receive no body or client credit.
