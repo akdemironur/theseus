@@ -17,6 +17,7 @@ lake build Theseus.Library.Ring.Constructor Theseus.Library.Ring.Destruction
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.CallerSites Theseus.Library.Ring.Recovery
 lake build Theseus.Library.Ring.WindowVerified Theseus.Library.Ring.WeightedVerified
+lake build Theseus.Library.Ring.Results
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
 lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
@@ -77,6 +78,7 @@ identities in the kernel.
 | `witnessWindow`, `witnessWeighted` | From the respective initial state there is a path to normal 20 in [window](../examples/library/window.cpp) and to normal 50 in [weighted](../examples/library/weighted.cpp). |
 | `verifiedWindow`, `safeWindow`, `onlyWindow` | Every reachable live state can step, every final state is normal 20. |
 | `verifiedWeighted`, `safeWeighted`, `onlyWeighted` | Every reachable live state can step, every final state is normal 50. |
+| [`window_iff`, `weighted_iff`](../Theseus/Library/Ring/Results.lean) | For any outcome `o`, `OutcomeOf window o ↔ o = .normal 20` and `OutcomeOf weighted o ↔ o = .normal 50`. |
 
 The [layout proofs](../Theseus/Library/Ring/Layout.lean) use the
 actual memory layout and reservation operations. The test driver
