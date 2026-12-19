@@ -194,6 +194,7 @@ open Theseus
 #print axioms normal_observed_iff
 #print axioms ub_observed_iff
 #print axioms unsupported_observed_iff
+#print axioms assertion_observed_iff
 #print axioms assess_reachable
 #print axioms assess_excluded_iff
 #print axioms evidence_persists
