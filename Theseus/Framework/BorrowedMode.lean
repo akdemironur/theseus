@@ -140,12 +140,33 @@ theorem contractOf {S : Prop} [Interface S α p api] (proof : S) : Contract p ap
 
 open Lean Meta Elab Tactic
 
+/-- Reduce only the concrete state threaded from the last transition.
+Keep the program, specifications and borrowed payloads (including symbolic
+replication counts) intact. A definitional equality check links the smaller
+state to the unmodified proof rule. -/
+private def compact : Lean.Expr → MetaM Lean.Expr
+  | ds@(.app (.app ctor a) tail) => do
+    if !ds.isAppOf ``List.cons then return ds
+    let value ← if a.isAppOf ``Asset.object then reduce a else pure a
+    return mkApp2 ctor value (← compact tail)
+  | ds => pure ds
+
+private def compactState (goal : Lean.Expr) : TacticM Unit := do
+  let mut args := goal.getAppArgs
+  args := args.set! 3 (← reduce args[3]!)
+  args := args.set! 4 (← reduce args[4]!)
+  args := args.set! 5 (← compact args[5]!)
+  let target := mkAppN goal.getAppFn args
+  if target != goal then
+    replaceMainGoal [← (← getMainGoal).change target]
+
 elab "cpp_borrow_next" : tactic => withMainContext do
   let goal ← instantiateMVars (← getMainTarget)
   let args := goal.getAppArgs
   if goal.isAppOf ``Plan || goal.isAppOf ``Effect then
     if args[4]!.hasExprMVar || args[5]!.hasExprMVar then throwUnsupportedSyntax
     if goal.isAppOf ``Plan then
+      compactState goal
       evalTactic (← `(tactic| cpp_borrow_plan))
     else
       let info ← mkAppM ``Theseus.Expr.info #[args[6]!]
