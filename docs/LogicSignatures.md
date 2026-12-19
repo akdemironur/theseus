@@ -6392,6 +6392,19 @@ Theseus.Framework.Automatic.Run.inner {α : Type} {L : Framework.Automatic.Ledge
   (cleanup : Framework.Automatic.Cleanup L p xs d) (space : n + d ≤ 2 ^ 31) :
   Framework.Automatic.Run L p Framework.Automatic.End.normal xs n (Stmt.block [Stmt.ret (some e)] :: ss) x
 
+Theseus.Framework.Automatic.Table.Operation.returning {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} {n cost : Nat} {a b : α} {xs ys zs : List β} {e : Expr}
+  {v : Value} {key : String} {ready : List β → Prop} (op : T.Operation p key a n e v b cost) (h : T.Inclusion S f)
+  (cut : Framework.Automatic.Edit S.id key (f a) (f b) xs zs zs ys) (same : S.scope xs = S.scope ys)
+  (apart : S.separate ys) (order : ready ys) : Framework.Automatic.Returning (S.bookWith ready) p xs n e v ys cost
+
+Theseus.Framework.Automatic.Run.innerCall {β : Type} {L : Framework.Automatic.Ledger β} {p : Program} {n cost d : Nat}
+  {xs ys : List β} {ss : List Stmt} {x z : Int} {i : Info} {name : String} {args : List Expr}
+  (read : Framework.Automatic.Returning L p xs n (Expr.call i name args) (Value.num z) ys cost) (answer : z = x)
+  (cleanup : Framework.Automatic.Cleanup L p ys d) (space : n + cost + d ≤ 2 ^ 31) :
+  Framework.Automatic.Run L p Framework.Automatic.End.normal xs n
+    (Stmt.block [Stmt.ret (some (Expr.call i name args))] :: ss) x
+
 Theseus.Applications.Lists.payload_iff {xs : List Library.IntList.Node} {j : Nat} :
   j ∈ Applications.Lists.payload xs ↔ Library.IntList.inside xs j
 

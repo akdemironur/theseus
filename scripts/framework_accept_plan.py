@@ -122,7 +122,7 @@ REVISION_V2 = "0b2d9377ab65facc1f657feb02f921f6bc5116d6"
 TREE_V2 = "299b38fc18dbded03c0e721a57a87a055464ab0e"
 V2_STAGES = ("v2-build", *round1.STAGES, *round2.STAGES)
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
-          *history.STAGES, *V2_STAGES,
+          *history.STAGES, *V2_STAGES, *round2.CURRENT_STAGES,
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -1321,6 +1321,8 @@ def evaluation_controls(c):
 
 
 def execute(name, c):
+    if name in ("v2-nested", "v3-nested"):
+        return round2.nested(c, name == "v3-nested")
     if name == "v2-transfer":
         return round2.transfer(c)
     if name == "v2-recheck":

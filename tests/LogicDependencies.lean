@@ -703,6 +703,12 @@ private def checkMixed (bounded executions : List Name) (isolated : NameSet) : C
      ``Framework.Automatic.Table.Operation.lift,``Framework.Automatic.Table.Destructor.cleanup,
      ``Framework.Automatic.Run.branch,``Framework.Automatic.Run.inner,
      ``Framework.Automatic.Run.ret,``Framework.Automatic.Run.normal] isolated
+  audit "Method at a nested return"
+    [``Framework.Automatic.Table.Operation.returning,``Framework.Automatic.Run.innerCall] hidden
+    [``Framework.Automatic.Table.transactWith,``Framework.Automatic.Table.accessed,
+     ``Framework.Automatic.Table.Inclusion.patch,``Framework.Automatic.Frame.update,
+     ``Framework.Automatic.earlyJump,``Logic.Indexed.heap.transport,``Logic.Arguments.jumpScope,
+     ``Memory.enter,``Memory.leave,``Step] isolated
   audit "Read an outer integer after entering an empty scope"
     [``Framework.Automatic.WithInt.outer] hidden
     [``Framework.Automatic.Table.accessed,``Framework.Automatic.Edit.before,

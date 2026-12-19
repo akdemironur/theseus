@@ -288,6 +288,17 @@ class Acceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "second published report"):
                 r.joined(None, None, None, f)
 
+    def test_nested_stages(self):
+        self.assertIn("v2-nested", plan.V2_STAGES)
+        self.assertNotIn("v3-nested", plan.V2_STAGES)
+        self.assertLess(plan.STAGES.index("v2-transfer"), plan.STAGES.index("v2-nested"))
+        self.assertLess(plan.STAGES.index("v2-nested"), plan.STAGES.index("v3-nested"))
+        for name, repaired in (("v2-nested", False), ("v3-nested", True)):
+            with patch.object(plan.round2, "nested") as nested:
+                step = object()
+                plan.execute(name, step)
+                nested.assert_called_once_with(step, repaired)
+
     def test_historical_jobs(self):
         self.assertEqual([k for k in plan.STAGES if k in history.STAGES], list(history.STAGES))
         self.assertEqual(plan.inventory()["historical"]["revision"], history.REVISION)

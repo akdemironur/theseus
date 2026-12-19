@@ -2578,6 +2578,8 @@ open Theseus
 #print axioms Framework.Automatic.Table.transact
 #print axioms Framework.Automatic.earlyJump
 #print axioms Framework.Automatic.Run.inner
+#print axioms Framework.Automatic.Table.Operation.returning
+#print axioms Framework.Automatic.Run.innerCall
 #print axioms Applications.Lists.payload_iff
 #print axioms Applications.Lists.Cell.nz
 #print axioms Applications.Lists.Binding.owns

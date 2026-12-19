@@ -343,6 +343,15 @@ operations complete normally with an empty event word.
   Both preserve the inventory until cleanup. [The two generated families](../fuzz/MixedLocals.md#returning-with-a-live-object)
   vary the guard and declaration order. Older scalars survive explicit
   destructors and retire at scope expiration.
+* **Return a method result from a branch.** For a block containing just
+  `return x.read();`, [`Run.innerCall`](../Theseus/Framework/Automatic/Nested.lean)
+  asks for a `Returning` judgment. The selected `Table.Operation` proves
+  the evaluation in the fresh empty scope. Its patch updates the receiver
+  and charges fresh storage. The jump pops this scope before cleanup of
+  the new outer inventory. The rule accepts a direct call yielding a
+  number in a normal function exit. It does not synthesize arbitrary
+  statements before that return or a throwing method. See the
+  [failure and replays](../transfer/round2/Returns.md).
 * **Any finite call prefix on one object.** With the four public laws,
   `cpp_series storage start push test` uses [`Class.Cursor.verify`](../Theseus/Framework/Automatic/Series.lean).
   The fold checks the receiver, keys, integer range, preconditions and

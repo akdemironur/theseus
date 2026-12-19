@@ -318,6 +318,13 @@ requires 908 groups, 429 observation stages, 36 open callers and 10
 complete cases. A new success in this archive also invalidates the
 comparison. Run subsequent repairs as distinct stages.
 
+The proposed `v2-nested` and `v3-nested` stages use the same
+[early returns](../transfer/round2/Returns.md), including smaller
+inputs and a different public interface. Each requires 45 groups.
+The original stage must reproduce the unresolved call and premature
+control failure. The current stage checks completion at the same
+contract and the exact false equality left by the control.
+
 ## Extending the gate list
 
 Implement the transfer procedure in the public stage plan once its

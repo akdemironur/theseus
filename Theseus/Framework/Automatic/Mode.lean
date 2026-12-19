@@ -1,6 +1,6 @@
 import Theseus.Framework.Automatic.Read
 import Theseus.Framework.Automatic.Gate
-import Theseus.Framework.Automatic.Composition
+import Theseus.Framework.Automatic.Nested
 import Theseus.Framework.Client
 import Lean.LabelAttribute
 
@@ -125,7 +125,8 @@ private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
     if decl.isImplementationDetail || decl.toExpr == api || !(← isProp decl.type) then continue
     if let some name := decl.type.getAppFn.constName? then
       params := params.push (name,decl.toExpr)
-  let candidates ← if kind == ``Command || kind == ``Expression then do
+  let expression := kind == ``Expression || kind == ``Returning
+  let candidates ← if kind == ``Command || expression then do
     let binding := (← instantiateMVars (← getMainTarget)).getAppArgs[0]!
     pure (#[← `(Table.Inclusion.refl _)] ++ (← paths binding 3))
   else pure #[]
@@ -134,7 +135,7 @@ private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
     let decl ← getConstInfo label
     let (args,bis,result) ← forallMetaTelescope decl.type
     let lift := kind == ``Command && result.isAppOf ``Table.Introduction ||
-      kind == ``Expression && result.isAppOf ``Table.Operation
+      expression && result.isAppOf ``Table.Operation
     unless lift || result.isAppOf kind do continue
     let some i := bis.findIdx? (·.isExplicit) | continue
     let some name := (← inferType args[i]!).getAppFn.constName? | continue
@@ -147,7 +148,8 @@ private def applyOperation (api : Lean.Expr) (kind : Name) : TacticM Unit := do
       let mut attempts := #[call]
       if lift then
         let rule ← Term.exprToSyntax (← mkConstWithFreshMVarLevels
-          (if kind == ``Command then ``Table.Introduction.liftWith else ``Table.Operation.liftWith))
+          (if kind == ``Command then ``Table.Introduction.liftWith
+           else if kind == ``Returning then ``Table.Operation.returning else ``Table.Operation.liftWith))
         -- Resolve the table by unification with the actual provider. A sum
         -- may have two matching sides. Check them independently, including
         -- lexical lookup, and leave all non-structural premises as goals.
@@ -171,7 +173,7 @@ elab "cpp_apply_operation" : tactic => focus do
   withMainContext do
     let target ← instantiateMVars (← getMainTarget)
     let some kind := target.getAppFn.constName? | throwError "expected an automatic client goal"
-    unless [``Cleanup,``Command,``Expression,``Silent,``Local].contains kind do
+    unless [``Cleanup,``Command,``Expression,``Returning,``Silent,``Local].contains kind do
       throwError "expected an operation"
     let index := if kind == ``Silent then 0 else 2
     let some (api,pkg) ← contract target.getAppArgs[index]! | throwError "missing public contract"
@@ -202,6 +204,7 @@ elab "cpp_source_cases" : tactic => withMainContext do
 
 macro "cpp_automatic_rule" : tactic =>
   `(tactic| first
+    | apply Run.innerCall
     | apply Run.inner
     | apply Run.ret
     | apply Run.raise
@@ -261,7 +264,7 @@ but cannot require itself on the same input. Branches have separate paths. -/
 private def operationKey (g : MVarId) : MetaM (Option (Name × Lean.Expr)) := g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let some kind := ty.getAppFn.constName? | return none
-  unless [``Command,``Expression,``Local,``Silent].contains kind do return none
+  unless [``Command,``Expression,``Returning,``Local,``Silent].contains kind do return none
   let arg := if kind == ``Silent then 1 else 5
   let src := ty.getAppArgs[arg]!
   return some (kind,← whnf src)

@@ -10,8 +10,10 @@ from framework_accept_history import check, digest, read, same
 ROUND = report.ROUND
 INITIAL = "0b9445fcae517a3cf1bfb3c7a530b6d824c38dde0379c8fda4dd1c481e8551b4"
 SELECTION = "d8ac1edcf6af9faac17afba65789021ef62a08fb3068b5d22e35576d4751c54c"
-STAGES = ("v2-transfer",)
-READERS = ["fuzz/examples/transfer2.rs", f"{ROUND}/selection.json", f"{ROUND}/initial.json",
+STAGES = ("v2-transfer", "v2-nested")
+CURRENT_STAGES = ("v3-nested",)
+REPLAYS = [f"{ROUND}/{n}.py" for n in ("paired_regression", "prior")]
+READERS = [*REPLAYS, "fuzz/examples/transfer2.rs", f"{ROUND}/selection.json", f"{ROUND}/initial.json",
            f"{ROUND}/initial-results.json", f"{ROUND}/draws.json"]
 READERS += [f"{ROUND}/{s}.py" for s in ("inputs", "attempt", "predictions", "streams", "generators")]
 DISCOVERED = (f"{ROUND}/*/oracle.py", f"{ROUND}/providers/**/*")
@@ -75,3 +77,32 @@ def transfer(c):
                 open_callers=data["summary"]["open"], automatic=data["summary"]["automatic"],
                 complete=data["summary"]["complete"], billing=data["billing"],
                 observations=data["observations"], combined=digest(work / "combined.json"))
+
+
+def verify_nested(attempt, pairs, prior, repaired, source, cli):
+    modules = H.load_readers(H.PROJECT, [f"{ROUND}/streams.py", *REPLAYS])
+    engine = H.engine(source, cli)
+    rows = modules["paired_regression"].replay(attempt, pairs, False, repaired, src=source, engine=engine)
+    example = modules["prior"].replay(prior, False, repaired, src=source, engine=engine)
+    same({k: len(v) for k, v in rows["results"].items()}, dict(original=3, typed=2, reduced=3),
+         "nested return cases")
+    check(len(example["units"]) == 5 and sum(len(v["units"]) for group in rows["results"].values()
+                                             for v in group.values()) == 40, "nested groups")
+    return dict(repaired=repaired, groups=45, paired=digest(pairs / "summary.json"),
+                prior=digest(prior / "summary.json"))
+
+
+def nested(c, repaired):
+    old = c.done["v2-transfer"] / "attempt"
+    cli = c.done["current-build" if repaired else "v2-build"] / "theseus"
+    current = c.done["current-build"].parent / "current"
+    controls = c.call(*PY, current / ROUND / "test_paired_regression.py")
+    check(re.search(r"^Ran 2 tests in [0-9.]+s\s+OK\s*\Z", controls.read_text(), re.M),
+          "missing nested controls")
+    flags = ["--repaired"] if repaired else []
+    pairs, prior = c.out / "pairs", c.out / "prior"
+    for script, params in zip(REPLAYS, [[old, pairs], [prior]], strict=True):
+        for op in ("run", "check"):
+            c.call(*PY, current / script, op, *params, *flags,
+                   THESEUS_PROJECT=c.src)
+    return verify_nested(old, pairs, prior, repaired, c.src, cli)
