@@ -66,11 +66,28 @@ def source(c, family, returns=False):
     return f'#include "{HEADERS[family]}"{gap}int main() {{\n{body}\n}}\n'
 
 
-def planned(kind, point, c, family, returns=False):
+def render(c, family, spec):
+    if not spec.get("series"):
+        return source(c, family, "return_form" in spec)
+    # Discarded observer calls exercise both sides of the mutation.
+    name = f"queue{c.style}"
+    actions = [f"{name}.empty();"] * c.order
+    actions += [f"{name}.push_front({c.n + 50});"]
+    actions += [f"{name}.empty();"] * (c.scopes + c.call)
+    actions += [f"if ({name}.empty()) return 250;", f"return {17+c.n};"]
+    lines = [f"IntList {name};", *actions]
+    body = "\n".join(" " * (1 + c.style % 5) + line for line in lines)
+    return f'#include "{HEADERS[family]}"\nint main() {{\n{body}\n}}\n'
+
+
+def planned(kind, point, c, family, returns=False, series=False):
     spec = prediction(c, family)
     if returns:
         spec["return_form"] = "outer" if c.order >= 2 else "literal"
-    cpp = source(c, family, returns)
+    if series and family == "list":
+        spec.update(series=True, precheck=bool(c.order), steps_in_final_guard=1,
+                    operations=c.order + c.scopes + c.call + 2)
+    cpp = render(c, family, spec)
     shape = re.sub(r"\d+", "#", " ".join(cpp.split()))
     return dict(origin=kind, point=point, case=dict(c._asdict(), family=family),
                 eligible=True, spec=spec, source_sha256=digest(cpp), structure_sha256=digest(shape),
@@ -97,7 +114,7 @@ def draws(boundaries):
     return cases
 
 
-def open_claim(family, answer, missing=False):
+def open_claim(family, answer, missing=False, series=False):
     model = "Chains" if family == "list" else "Owner"
     args = ""
     if not missing:
@@ -105,7 +122,15 @@ def open_claim(family, answer, missing=False):
             args = " (push : Class.IntCall program V Chains.insert)"
         test = "Chains.vacant" if family == "list" else "Owner.target"
         args += f" (test : Class.Query program V {test})"
-    return f"""import Program
+    extra = "import Theseus.Framework.Automatic.Series\n" if series else ""
+    second = f"""
+theorem folded {{V : Class.Realization Chains.shape}}
+    (storage : WithInt program (Class.table V))
+    (start : Class.DefaultCtor program V){args} :
+    Complete program {answer} := by
+  cpp_series storage start push test
+""" if series else ""
+    return f"""{extra}import Program
 import Theseus.Applications.Mixed.ClassModels
 
 namespace Campaign
@@ -117,7 +142,7 @@ theorem client {{V : Class.Realization {model}.shape}}
     (start : Class.DefaultCtor program V){args} :
     Complete program {answer} := by
   cpp_client
-
+{second}
 end Campaign
 """
 
@@ -188,7 +213,7 @@ end Campaign
 """
 
 
-def audit(family, answer, gate, form):
+def audit(family, answer, gate, form, series):
     read_rule = {None:"Scalar.read", "outer":"WithInt.outer", "literal":"Expression.literalInt"}[form]
     model = "Nodes" if family == "list" else "Owner"
     view = "Chains" if family == "list" else "Owner"
@@ -197,6 +222,16 @@ def audit(family, answer, gate, form):
         required += ",``Framework.Automatic.Class.IntCall.invoke"
     if gate:
         required += ",``Framework.Automatic.Expression.gate"
+    storage = ("``Framework.Automatic.Scalar.cleanupTail,``Framework.Automatic.Expression.literalInt,"
+               if series else
+               f"``Framework.Automatic.Scalar.declare,``Framework.Automatic.{read_rule},"
+               "``Framework.Automatic.Scalar.cleanupTail,``Framework.Automatic.Scalar.discharge,"
+               "``Framework.Automatic.Table.Destructor.sum,")
+    extra = """  audit "series" [``folded] (`Theseus.Applications.Owner :: `Theseus.Applications.Nodes :: ``client :: banned)
+    [``program,``Framework.Automatic.Class.Cursor.verify,``Framework.Automatic.Class.Cursor.command,
+     ``Framework.Automatic.Class.Cursor.choose,``Framework.Automatic.Class.Cursor.fold,
+     ``Framework.Automatic.Class.Cursor.resume,``Framework.Automatic.Table.Destructor.cleanup]
+""" if series else ""
     text = f"""import Link
 import Witness
 import Lean
@@ -231,11 +266,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Applications.Lists.scalar,`Theseus.Applications.Lists.read,
     `Theseus.Applications.Mixed.waiting,`Theseus.Applications.Mixed.token]
   audit "open" [``client] (`Theseus.Applications.Owner :: `Theseus.Applications.Nodes :: banned)
-    [``program,``Framework.Automatic.Scalar.declare,``Framework.Automatic.{read_rule},
-     ``Framework.Automatic.Table.Introduction.liftWith,``Framework.Automatic.Table.Operation.liftWith,
-     ``Framework.Automatic.Scalar.cleanupTail,``Framework.Automatic.Scalar.discharge,
-     ``Framework.Automatic.Table.Destructor.sum,``Framework.Automatic.Run.branch,{required}]
-  audit "complete" [``complete] banned
+    [``program,{storage}``Framework.Automatic.Table.Introduction.liftWith,
+     ``Framework.Automatic.Table.Operation.liftWith,``Framework.Automatic.Run.branch,{required}]
+{extra}  audit "complete" [``complete] banned
     [``client,``linked,``Applications.{model}.implementation,``Applications.Mixed.{view}.laws,
      ``Framework.Automatic.Table.Inclusion.invoke,``Framework.Automatic.Table.Inclusion.drop]
   audit "result" [``verified] banned [``complete,``Framework.Automatic.Complete.verified]
@@ -245,6 +278,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``program,``AllocationTrace.Projection,``AllocationTrace.record_sound]
   audit "negative" [``wrong] [``complete,``verified] [``witness]
 
+{("#print axioms folded" if series else "")}
 #print axioms client
 #print axioms linked
 #print axioms complete
@@ -265,7 +299,7 @@ def prepare(work, row, c, probes):
     header = HEADERS[family]
     (work / header).parent.mkdir(parents=True)
     shutil.copyfile(ROOT / header, work / header)
-    (work / "case.cpp").write_text(source(c, family, "return_form" in row["spec"]))
+    (work / "case.cpp").write_text(render(c, family, row["spec"]))
     link = ["--link", header]
     row["stage"] = "translation"
     program = translate(work, probes, [*link, "--declarations"])
@@ -279,9 +313,14 @@ def prepare(work, row, c, probes):
 def units(row, program):
     family = row["case"]["family"]
     answer, = row["spec"]["allowed"]
-    return dict(Program=program, Open=open_claim(family, answer), Link=link_claim(family, answer),
-                Witness=witness(family, answer), Audit=audit(family, answer, row["case"]["call"] != 0,
-                                                            row["spec"].get("return_form")))
+    series = row["spec"].get("series", False)
+    return dict(Program=program, Open=open_claim(family, answer, series=series), Link=link_claim(family, answer),
+                Witness=witness(family, answer), Audit=audit(family, answer, row["case"]["call"] != 0 and
+                    not series, row["spec"].get("return_form"), series))
+
+
+def count(row):
+    return 8 if row["spec"].get("series") else 7
 
 
 def negatives(row):
@@ -311,7 +350,7 @@ def prove(work, row, program, probes):
             row["automatic"] = True
         if name == "Audit":
             row["audited"] = check_axioms(text, proc.stdout, "Campaign")
-            if row["audited"] != 7:
+            if row["audited"] != count(row):
                 raise ValueError("incomplete audit")
             row["controls"].append("wrong answer refuted")
     if probes:
@@ -360,6 +399,7 @@ def generator_checks():
     for i, case in enumerate(cases):
         for family in HEADERS:
             planned("draw", str(i), case, family)
+            planned("draw", str(i), case, family, series=True)
     for i in (0, 1, 31):
         c = cases[i]
         if stream("draw", REPLAY=f"71026803:{i}", TESTS=0) != [c]:
@@ -367,9 +407,9 @@ def generator_checks():
         while smaller := next(c.smaller(), None):
             for family in HEADERS:
                 prediction(smaller, family)
-                for returns in (False, True):
-                    a = planned("draw", "", c, family, returns)
-                    b = planned("draw", "", smaller, family, returns)
+                for returns, series in ((False,False), (True,False), (False,True)):
+                    a = planned("draw", "", c, family, returns, series)
+                    b = planned("draw", "", smaller, family, returns, series)
                     if (a["structure_sha256"], a["spec"].get("return_form")) != (
                             b["structure_sha256"], b["spec"].get("return_form")):
                         raise ValueError("shrinker changed structure")
@@ -423,7 +463,7 @@ def validate(work, tasks):
             new = Path(temp) / name
             (new / header).parent.mkdir(parents=True)
             shutil.copyfile(ROOT / header, new / header)
-            (new / "case.cpp").write_text(source(c, family, "return_form" in expected["spec"]))
+            (new / "case.cpp").write_text(render(c, family, expected["spec"]))
             for key in (header, "case.cpp"):
                 require((new / key).read_bytes() == (folder / key).read_bytes(), "source drift")
             program = translate(new, False, ["--link", header, "--declarations"])
@@ -437,7 +477,7 @@ def validate(work, tasks):
                 same([data["object_sha256"], data["bytes"], data["log_sha256"], data["source_sha256"]],
                      [sha256(binary).hexdigest(), len(binary), digest(log), digest(text)], unit)
                 if unit == "Audit":
-                    same([check_axioms(text, log, "Campaign"), row["audited"]], [7, 7], "proof inventory")
+                    same([check_axioms(text, log, "Campaign"), row["audited"]], [count(expected)] * 2, "proof inventory")
             controls = ["wrong answer refuted"]
             if i < len(HEADERS):
                 controls = ["stale source", "edited translation", "stale header", *controls, *negatives(row)]
@@ -460,10 +500,13 @@ def validate(work, tasks):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--boundaries", action="store_true", help="add both endpoint layouts")
+    parser.add_argument("--series", action="store_true", help="also prove an arbitrary list-call fold")
     parser.add_argument("--returns", action="store_true", help="early read of an outer local or final literal")
     parser.add_argument("--check", action="store_true", help="only check generator and shrinker")
     parser.add_argument("--report", type=Path, help="validate saved results for the same selection")
     args = parser.parse_args()
+    if args.series and args.returns:
+        parser.error("choose one return grammar")
     if args.check and args.report:
         parser.error("choose one check mode")
     work = Path(mkdtemp(prefix="mixed-locals-")).resolve()
@@ -479,7 +522,7 @@ def main():
         print("mixed locals generator, branch variation, shrinker and replay passed")
         return
     batch = draws(args.boundaries)
-    tasks = [(planned(k, point, c, f, args.returns), c) for k, point, c in batch for f in HEADERS]
+    tasks = [(planned(k, point, c, f, args.returns, args.series), c) for k, point, c in batch for f in HEADERS]
     if args.report:
         print(json.dumps(validate(args.report.resolve(), tasks), sort_keys=True))
         return
@@ -496,7 +539,7 @@ def main():
     totals = summarize(records, failures)
     write(work / "summary.json", totals)
     print(json.dumps(totals, sort_keys=True), flush=True)
-    if failures or totals["passed"] != 2*len(batch) or totals["audited"] != 7*len(tasks):
+    if failures or totals["passed"] != 2*len(batch) or totals["audited"] != sum(count(t) for t, _ in tasks):
         raise SystemExit("incomplete mixed locals campaign")
 
 

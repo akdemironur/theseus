@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
@@ -693,6 +694,15 @@ private def checkMixed (bounded executions : List Name) (isolated : NameSet) : C
     for mod in header.moduleNames, data in header.moduleData do
       if mod == name then
         audit s!"Class interface {name}" (data.constants.toList.map (·.name)) hidden [] isolated
+  audit "Arbitrary class operation sequences"
+    [``Framework.Automatic.Class.Cursor.verify,``Framework.Automatic.Class.Cursor.finish,
+     ``Framework.Automatic.Class.Cursor.choose] hidden
+    [``Framework.Automatic.Class.Cursor.fold,``Framework.Automatic.Class.Cursor.advance,
+     ``Framework.Automatic.Class.Cursor.command,``Framework.Automatic.Class.Cursor.resume,
+     ``Framework.Automatic.Class.IntCall.invoke,``Framework.Automatic.Class.Query.inspect,
+     ``Framework.Automatic.Table.Operation.lift,``Framework.Automatic.Table.Destructor.cleanup,
+     ``Framework.Automatic.Run.branch,``Framework.Automatic.Run.inner,
+     ``Framework.Automatic.Run.ret,``Framework.Automatic.Run.normal] isolated
   audit "Read an outer integer after entering an empty scope"
     [``Framework.Automatic.WithInt.outer] hidden
     [``Framework.Automatic.Table.accessed,``Framework.Automatic.Edit.before,
@@ -1564,6 +1574,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
   let integers := [`Theseus.Framework.Automatic.Scalar,`Theseus.Framework.Automatic.Deferred,
     `Theseus.Framework.Automatic.Together,
+    `Theseus.Framework.Automatic.Series,
     `Theseus.Framework.Automatic.PublicClass,`Theseus.Framework.Automatic.Restriction,
     `Theseus.Framework.Automatic.ScalarMode]
   importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)

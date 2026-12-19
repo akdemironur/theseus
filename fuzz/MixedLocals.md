@@ -80,3 +80,52 @@ replay and both edges gave six complete cases across six shapes.
 The fresh draw gave two more. All eight had direct caller proofs, with
 56 audited claims, 28 controls and 32 GCC and Clang observations in total.
 The original mode also passed two fresh clients at seed 84023212.
+
+## Checking arbitrary call prefixes
+
+Use `--series` for a list client with detached reads on either side of a
+single insertion. The two counts come from the draw. An observer returns
+a boolean, the insertion always succeeds under the stated allocation
+assumption, and neither discarding nor testing the boolean changes the
+list. The final emptiness test must be false. The independent prediction
+requires the original matched acquisition and release. The companion
+handle client remains in the ordinary mode.
+
+In addition to the usual automatic caller, each list case has a second
+open proof via [Class.Cursor.verify](../Theseus/Framework/Automatic/Series.lean).
+It works over *any* length of matching source, including multiple mutations.
+The proof consumes the actual statements with a checked fold. It derives
+the current state and next slot from public operations. It checks lookup,
+argument range, every allowed predicate and charge, then destructor space
+on the selected return. The user supplies the four public contracts.
+No script supplies the method order, receiver identity or intermediate values.
+
+```lean
+  cpp_series storage start push test
+```
+
+The tactic handles a single default-constructed object, a prefix of
+integer-literal mutations or discarded const observations on the same
+receiver, then an integer observation or a boolean selecting an early
+literal return and a final literal. The declared operation laws remain
+responsible for other argument orders and effects within each method.
+The general continuation theorem `Class.Cursor.resume` permits a separately
+proved suffix and any valid initial cursor. It promises no unbounded
+supply of storage.
+
+```sh
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --series --boundaries
+EPHYRA_REPLAY=71026803:0 EPHYRA_TESTS=0 python3 -B fuzz/mixed_locals.py --series --boundaries --report "$evidence"
+EPHYRA_SEED=84023977 EPHYRA_TESTS=1 python3 -B fuzz/mixed_locals.py --series
+```
+
+During development the first replay closed both caller goals and failed
+the list dependency audit. The draft incorrectly required the plain-table
+cleanup theorem in the heterogeneous client. Even with no detached reads,
+one insertion and one terminal test reproduced the failure. The checks now
+require the mixed cleanup in the ordinary caller and plain cleanup in the
+folded proof. Replay with the two edges passed six clients, 45 audited
+claims, 16 controls and 24 native observations. The fresh draw passed
+both clients with 15 audited claims, 12 controls and eight native results.
+There is still just one case per program. The additional proof contributes
+no extra first-attempt credit.

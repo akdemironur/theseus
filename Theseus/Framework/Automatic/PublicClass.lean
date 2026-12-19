@@ -89,3 +89,24 @@ structure Query (p : Program) (V : Realization D) (op : Observer σ) : Prop wher
 attribute [cpp_operation] DefaultCtor.start IntCall.invoke Query.inspect
 
 end Theseus.Framework.Automatic.Class
+
+namespace Theseus.Framework.Automatic.Class
+
+/-- An existential class goal still requires a concrete representation.
+The four obligations share exactly one witness and linked program. -/
+theorem assemble {σ : Type} {D : Shape σ} {op : Unary σ} {obs : Observer σ}
+    {h p : Program} (_link : Header.Linked h p) (view : Realization D)
+    (cleanup : WithInt p (table view)) (initial : DefaultCtor p view)
+    (update : IntCall p view op) (inspect : Query p view obs) :
+    ∃ V : Realization D, WithInt p (table V) ∧ DefaultCtor p V ∧ IntCall p V op ∧ Query p V obs :=
+  ⟨view,cleanup,initial,update,inspect⟩
+
+open Lean Meta Elab Tactic
+
+@[tactic cppEnterUsing] def enterClass : Tactic := fun stx => withMainContext do
+  let_expr Exists domain _ := ← instantiateMVars (← getMainTarget) | throwUnsupportedSyntax
+  unless domain.isAppOf ``Realization do throwUnsupportedSyntax
+  let link : Term := ⟨stx[2]⟩
+  evalTactic (← `(tactic| refine assemble $link ?view ?cleanup ?initial ?update ?inspect))
+
+end Theseus.Framework.Automatic.Class

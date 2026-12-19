@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.ScalarMode
 import Theseus.Framework.Automatic.Mode
 import Theseus.Library.Concurrent.FifoClient
@@ -211,5 +212,8 @@ example : True := by
 #check Framework.Automatic.Expression.gate
 #check Framework.Automatic.Expression.literalInt
 #check Framework.Automatic.WithInt.outer
+#check Framework.Automatic.Class.Cursor.verify
+#check Framework.Automatic.Class.Cursor.finish
+#check Framework.Automatic.Class.Cursor.choose
 #check Framework.Automatic.Run.inner
 #check Framework.Automatic.Complete.verified

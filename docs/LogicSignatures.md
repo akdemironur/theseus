@@ -2808,6 +2808,86 @@ Theseus.Framework.Automatic.WithInt.outer {α : Type} {p : Program} {T : Framewo
           (Sum.inr { id := id, root := j, value := x }) (Sum.inr { id := id, root := j, value := x }) xs zs zs xs),
       Framework.Automatic.Local (Framework.Automatic.Scalar.ledger T) p xs n
         (Expr.cast i "LValueToRValue" (Expr.var l id)) x
+
+Theseus.Framework.Automatic.Class.assemble {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {op : Framework.Automatic.Class.Unary σ} {obs : Framework.Automatic.Class.Observer σ} {h p : Program}
+  (_link : Header.Linked h p) (view : Framework.Automatic.Class.Realization D)
+  (cleanup : Framework.Automatic.WithInt p (Framework.Automatic.Class.table view))
+  (initial : Framework.Automatic.Class.DefaultCtor p view) (update : Framework.Automatic.Class.IntCall p view op)
+  (inspect : Framework.Automatic.Class.Query p view obs) :
+  ∃ V,
+    Framework.Automatic.WithInt p (Framework.Automatic.Class.table V) ∧
+      Framework.Automatic.Class.DefaultCtor p V ∧
+        Framework.Automatic.Class.IntCall p V op ∧ Framework.Automatic.Class.Query p V obs
+
+Theseus.Framework.Automatic.Class.Cursor.order {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  (V : Framework.Automatic.Class.Realization D) (a : Framework.Automatic.Class.Object σ) :
+  (Framework.Automatic.Class.table V).ordered [a]
+
+Theseus.Framework.Automatic.Class.Cursor.command {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {op : Framework.Automatic.Class.Unary σ} {obs : Framework.Automatic.Class.Observer σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} {id : String} {root : Nat} {s t : Framework.Automatic.Class.Cursor σ}
+  {c : Stmt} (change : Framework.Automatic.Class.IntCall p V op) (read : Framework.Automatic.Class.Query p V obs)
+  (ok : Framework.Automatic.Class.Cursor.advance D op obs id s c = some t) :
+  s.next ≤ t.next ∧
+    Framework.Automatic.Command (Framework.Automatic.Class.table V).book p [s.binding id root] s.next c
+      [t.binding id root] (t.next - s.next)
+
+Theseus.Framework.Automatic.Class.Cursor.resume {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {op : Framework.Automatic.Class.Unary σ} {obs : Framework.Automatic.Class.Observer σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} {id : String} {root : Nat} {z : Int}
+  {s t : Framework.Automatic.Class.Cursor σ} {ss tail : List Stmt} {last : Framework.Automatic.End}
+  (change : Framework.Automatic.Class.IntCall p V op) (read : Framework.Automatic.Class.Query p V obs)
+  (ok : Framework.Automatic.Class.Cursor.fold D op obs id s ss = some t)
+  (rest : Framework.Automatic.Run (Framework.Automatic.Class.table V).book p last [t.binding id root] t.next tail z) :
+  Framework.Automatic.Run (Framework.Automatic.Class.table V).book p last [s.binding id root] s.next (ss ++ tail) z
+
+Theseus.Framework.Automatic.Class.Cursor.verify {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {op : Framework.Automatic.Class.Unary σ} {obs : Framework.Automatic.Class.Observer σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} {id : String} {z : Int} {t : Framework.Automatic.Class.Cursor σ}
+  {ss tail : List Stmt} {i : Info} (start : Framework.Automatic.Class.DefaultCtor p V)
+  (change : Framework.Automatic.Class.IntCall p V op) (read : Framework.Automatic.Class.Query p V obs)
+  (entry :
+    Framework.Automatic.Entry p
+      (Stmt.seq [Stmt.decl { id := id, ty := Ty.record D.name } (Expr.construct i D.ctor [])] :: (ss ++ tail)))
+  (ty : i.ty = Ty.record D.name) (room : 1 + D.reserve ≤ 2 ^ 31)
+  (ok : Framework.Automatic.Class.Cursor.fold D op obs id (Framework.Automatic.Class.Cursor.beginAt D 1) ss = some t)
+  (rest :
+    Framework.Automatic.Run (Framework.Automatic.Class.table V).book p Framework.Automatic.End.normal [t.binding id 1]
+      t.next tail z) :
+  Framework.Automatic.Complete p z
+
+Theseus.Framework.Automatic.Class.Cursor.observe {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {obs : Framework.Automatic.Class.Observer σ} {p : Program} {V : Framework.Automatic.Class.Realization D} {id : String}
+  {root : Nat} {s : Framework.Automatic.Class.Cursor σ} {i l : Info} {pos arg : String}
+  (read : Framework.Automatic.Class.Query p V obs) (ok : obs.allowed s.state = true)
+  (room : s.next + obs.cost s.state ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Framework.Automatic.Class.table V).book p [s.binding id root] s.next
+    (Framework.Automatic.Class.Cursor.finalRead D obs id i l pos arg) (obs.result s.state) [s.binding id root]
+    (obs.cost s.state)
+
+Theseus.Framework.Automatic.Class.Cursor.finish {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {obs : Framework.Automatic.Class.Observer σ} {p : Program} {V : Framework.Automatic.Class.Realization D} {id : String}
+  {root : Nat} {z : Int} {s : Framework.Automatic.Class.Cursor σ} {i l : Info} {pos arg : String}
+  (clean : Framework.Automatic.WithInt p (Framework.Automatic.Class.table V))
+  (read : Framework.Automatic.Class.Query p V obs) (ok : obs.allowed s.state = true)
+  (answer : obs.result s.state = Value.num z) (room : s.next + obs.cost s.state + D.cleanup s.state ≤ 2 ^ 31) :
+  Framework.Automatic.Run (Framework.Automatic.Class.table V).book p Framework.Automatic.End.normal [s.binding id root]
+    s.next [Stmt.ret (some (Framework.Automatic.Class.Cursor.finalRead D obs id i l pos arg))] z
+
+Theseus.Framework.Automatic.Class.Cursor.choose {σ : Type} {D : Framework.Automatic.Class.Shape σ}
+  {obs : Framework.Automatic.Class.Observer σ} {p : Program} {V : Framework.Automatic.Class.Realization D} {id : String}
+  {root : Nat} {s : Framework.Automatic.Class.Cursor σ} {i l : Info} {pos arg : String} {b : Bool} {yes no : Int}
+  {a d : Info} (clean : Framework.Automatic.WithInt p (Framework.Automatic.Class.table V))
+  (read : Framework.Automatic.Class.Query p V obs) (ok : obs.allowed s.state = true)
+  (answer : obs.result s.state = boolean b) (first : literal a yes = Value.num yes)
+  (second : literal d no = Value.num no) (room : s.next + obs.cost s.state + D.cleanup s.state ≤ 2 ^ 31) :
+  Framework.Automatic.Run (Framework.Automatic.Class.table V).book p Framework.Automatic.End.normal [s.binding id root]
+    s.next
+    [Stmt.branch (Framework.Automatic.Class.Cursor.finalRead D obs id i l pos arg)
+        (Stmt.block [Stmt.ret (some (Expr.lit a yes))]) Stmt.skip,
+      Stmt.ret (some (Expr.lit d no))]
+    (if b = true then yes else no)
 ```
 
 ## Heterogeneous automatic objects

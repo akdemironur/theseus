@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
@@ -1921,6 +1922,14 @@ open Theseus
 #print axioms Framework.Automatic.WithInt.declare
 #print axioms Framework.Automatic.WithInt.read
 #print axioms Framework.Automatic.WithInt.outer
+#print axioms Framework.Automatic.Class.assemble
+#print axioms Framework.Automatic.Class.Cursor.order
+#print axioms Framework.Automatic.Class.Cursor.command
+#print axioms Framework.Automatic.Class.Cursor.resume
+#print axioms Framework.Automatic.Class.Cursor.verify
+#print axioms Framework.Automatic.Class.Cursor.observe
+#print axioms Framework.Automatic.Class.Cursor.finish
+#print axioms Framework.Automatic.Class.Cursor.choose
 #print axioms Applications.Mixed.Chains.declare
 #print axioms Applications.Mixed.Chains.act
 #print axioms Applications.Mixed.Chains.push

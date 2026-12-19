@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Series
 import Theseus.Framework.BoundaryMode
 import Theseus.Framework.Automatic.Gate
 import Theseus.Framework
@@ -123,3 +124,21 @@ example {α : Type} {L : Ledger α} {xs : List α} {n : Nat}
     {p : Program} {i : Info} {z : Int} (same : literal i z = .num z) :
     Expression L p xs n (.lit i z) (.num z) xs 0 :=
   Expression.literalInt same
+
+-- An implementation package must use a common realization. A link for
+-- another program cannot discharge this goal.
+open Framework.Automatic in
+example {σ : Type} {D : Class.Shape σ} {action : Class.Unary σ} {ask : Class.Observer σ}
+    {h p other : Program} (link : Header.Linked h p) (_foreign : Header.Linked h other)
+    (view : Class.Realization D) (cleanup : WithInt p (Class.table view))
+    (start : Class.DefaultCtor p view) (update : Class.IntCall p view action)
+    (inspect : Class.Query p view ask) :
+    ∃ V : Class.Realization D, WithInt p (Class.table V) ∧ Class.DefaultCtor p V ∧
+      Class.IntCall p V action ∧ Class.Query p V ask := by
+  fail_if_success cpp_enter using _foreign
+  cpp_enter using link
+  case view => exact view
+  case cleanup => exact cleanup
+  case initial => exact start
+  case update => exact update
+  case inspect => exact inspect
