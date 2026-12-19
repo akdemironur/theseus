@@ -1,5 +1,6 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
+import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
@@ -2159,6 +2160,7 @@ open Theseus
 #print axioms Applications.Settlement.witnessAlt
 #print axioms Applications.Settlement.exactFirst
 #print axioms Applications.Settlement.exactSecond
+#print axioms Framework.VC.Plan.run
 #print axioms Framework.VC.Effects.finish
 #print axioms Framework.VC.Effects.store
 #print axioms Framework.VC.advance

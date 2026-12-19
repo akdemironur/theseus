@@ -1,5 +1,6 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
+import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
@@ -2030,6 +2031,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Indexed.Rule.lift,``Memory.changeScalar_gap] isolated
   audit "Replacement invalidates the old ticket" [``Framework.Renewal.Published.stale] localRules
     [``Indexed.wrong_generation,``Memory.intSlot_iff] isolated
+  audit "While with a memory-changing guard" [``Framework.VC.Plan.run] localRules
+    [``Framework.VC.LoopSite,``Framework.VC.Plan.Advanced,``Framework.VC.Traversal,
+     ``Framework.CheckedExec,``Framework.While.account,``Step] isolated
   audit "Checked ranked annotation" [``Framework.VC.loop,``Framework.VC.advance] localRules
     [``Framework.Position,``Framework.VC.Preserves,``Framework.Buffer.Runs.annotate,
      ``Framework.Buffer.Runs.loop,``Framework.Buffer.Holds,``Step] isolated

@@ -55,6 +55,9 @@ lake env lean tests/framework/Reusing.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py
+lake build Theseus.Framework.WhileMode Theseus.Applications.Seek.Traversal \
+  Theseus.Applications.Seek.Selected Theseus.Applications.ChainAccess Theseus.Library.IntList.Library
+python3 -B tests/framework_while.py
 lake build Theseus.Framework.RenewalMode Theseus.Framework.BranchVC
 python3 -B tests/framework_branch_vcs.py
 python3 -B fuzz/renewals.py --fixture

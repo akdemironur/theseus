@@ -34,6 +34,7 @@ sections = {
     "Applications.SeekClient.callAt": "Automatic aggregate and iterator clients",
     "Framework.Automatic.Frame.nz": "Lexical clients of move-only resources",
     "Framework.Automatic.Expression.ordered": "Composition with a second interface",
+    "Framework.VC.Plan.run": "Explicit guard effects and loop cleanup",
     "Framework.VC.Effects.finish": "Checked transitions and loop conditions",
     "Applications.Circular.callerWindow": "Automatic span clients and checked iterator folds",
     "Framework.Fallthrough.resume": "Nested scope exit and conditional fallthrough",

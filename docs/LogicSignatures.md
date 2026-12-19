@@ -4198,6 +4198,32 @@ Theseus.Applications.Settlement.exactFirst (o : Outcome) : OutcomeOf Library.Bon
 Theseus.Applications.Settlement.exactSecond (o : Outcome) : OutcomeOf Library.Bonus.paymentAlt o ↔ o = Outcome.normal 36
 ```
 
+## Explicit guard effects and loop cleanup
+
+```lean
+Theseus.Framework.VC.Plan.run {α β : Type} {p : Program} {test : Expr} {step : Stmt} {m : Memory} {k : Code}
+  {vs : Stack} {post cleanup : β → Memory → Prop} {expected : β} {allowance : Nat} {d : Framework.Definition p}
+  (pos : Framework.VC.LoopSite d) (P : Framework.VC.Plan α β) (start : α)
+  (anchor : pos.statement = Stmt.loop test step Stmt.skip true) (phase : Logic.Object.Ordinary k)
+  (initiation : P.valid start m) (footprint : P.footprint start m) (initialValue : P.value start = expected)
+  (initialCost : P.slots start = allowance) (room : m.blocks.size + allowance ≤ 2 ^ 31)
+  (guard :
+    ∀ (a : α) (u : Memory),
+      P.Live a u → ∃ flag v, P.tested a u flag v ∧ Logic.Indexed.OrdinaryEval p test u (boolean flag) v)
+  (body : ∀ (a : α) (u v : Memory), P.Seen a u true v → ∃ b w, Framework.CheckedExec p step v w ∧ P.move a u v b w)
+  (preservation : ∀ (a : α) (u v : Memory) (b : α) (w : Memory), P.Advanced a u v b w → P.valid b w)
+  (frame : ∀ (a : α) (u v : Memory) (b : α) (w : Memory), P.Advanced a u v b w → P.footprint b w)
+  (progress : ∀ (a : α) (u v : Memory) (b : α) (w : Memory), P.Advanced a u v b w → P.rank b < P.rank a)
+  (result : ∀ (a : α) (u v : Memory) (b : α) (w : Memory), P.Advanced a u v b w → P.value b = P.value a)
+  (cost :
+    ∀ (a : α) (u v : Memory) (b : α) (w : Memory),
+      P.Advanced a u v b w → w.blocks.size + P.slots b = u.blocks.size + P.slots a)
+  (exit : ∀ (a : α) (u v : Memory), P.Seen a u false v → post (P.value a) v)
+  (release : ∀ (a : α) (u v : Memory), P.Seen a u false v → cleanup (P.value a) v)
+  (finalCost : ∀ (a : α) (u v : Memory), P.Seen a u false v → v.blocks.size = u.blocks.size + P.slots a) :
+  Framework.VC.Traversal p (Stmt.loop test step Stmt.skip true) m k vs expected allowance post cleanup
+```
+
 ## Checked transitions and loop conditions
 
 ```lean

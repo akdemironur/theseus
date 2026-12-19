@@ -162,3 +162,65 @@ maximum of one and the input. Run this campaign explicitly.
 EPHYRA_SEED=71024401 EPHYRA_TESTS=1 python3 -B fuzz/branch_vcs.py --boundaries
 EPHYRA_REPLAY=71024401:0 EPHYRA_SEED=71024431 EPHYRA_TESTS=1 python3 -B fuzz/branch_vcs.py
 ```
+
+## Loops with memory effects
+
+Import `Theseus.Framework.WhileMode` for `Framework.VC.Traversal`. The caller
+fixes the program, statement, initial memory, continuation, stack, result,
+exact block charge, postcondition and cleanup property. The conclusion
+exhibits the final memory and a terminating `To` segment into that continuation,
+with both properties and the charge. The charge counts retired slots too.
+The enclosing proof still has to reach the loop with its entry conditions.
+
+Select an existing `Position` or use `cpp_select% (loopSite method index)`
+for a method translated with one outer sequence. The tactic checks equality
+with the actual pre-test loop, including the body and an empty increment.
+Write a `Plan α β` for arbitrary abstract state and result types. Separate
+`valid` and `footprint` describe facts and owned state. The `tested` relation
+may change memory, and `move` describes a continuing transition. State
+`rank`, `slots` and `value` separately. A successful guard may terminate
+the loop with positive rank. A continuing iteration must strictly decrease
+rank, preserve the result and balance exact remaining slots, including
+the cost of the guard. The final test must account for its own changes.
+
+```lean
+  cpp_vc_step [site, plan, initial]
+  cpp_report
+  cpp_vc_auto
+  cpp_goal "while.progress"
+```
+
+The equivalent explicit form is `cpp_vc_while site using plan initial`.
+Both elaborate through `Plan.run` and `While.account`. The 16 goals cover
+dispatch phase, initiation, initial footprint, value, cost and room, guard
+evaluation, body execution, preservation of facts, footprint and result,
+progress, cumulative cost, exit, cleanup and final guard cost. The guard
+and body obligations use ordinary dispatch for arbitrary continuations.
+The rule covers normal completion of each body and a false-test exit.
+A throwing body, return or break needs a different control rule.
+
+[Iterator search](../tests/framework/WhileSearch.lean) stops on an early
+match or exhaustion and proves a scope-leave path for the selected result.
+It assumes the iterator operation laws and reuses guard and stop lemmas.
+The dependency check forbids the earlier continuation and traversal proofs.
+[Node reclamation](../tests/framework/WhileDrain.lean) selects the loop
+inside `IntList::clear`. Its postcondition identifies every released block
+in the actual output memory. It uses the node delete rule and physical
+layout laws. Each proof closes 3 of 16 obligations on the first automatic
+pass. The other 13 use named replay.
+
+The [replay test](../tests/framework_while.py) removes the node-count
+invariant and obtains `r = xs.length` at `while.exit.nil`. Replaying the
+printed ID reproduces the same open condition. Restoring
+`paid + pending.length = cap` proves the exit fact. Insisting that the paid
+count stays zero instead leaves `r + 1 = 0` at `while.preservation.first`.
+A zero search rank leaves `0 < 0`, and omitting the guard-miss fact in the
+accounting proof leaves a conditional charge. The test checks both native
+imports, exact diagnostic spans, stale selection rejection, closure and
+axioms. Run it from the repository root.
+
+```sh
+lake build theseus Theseus.Framework.WhileMode Theseus.Applications.Seek.Traversal \
+  Theseus.Applications.Seek.Selected Theseus.Applications.ChainAccess Theseus.Library.IntList.Library
+python3 -B tests/framework_while.py
+```
