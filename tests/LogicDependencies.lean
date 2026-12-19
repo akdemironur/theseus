@@ -1,3 +1,9 @@
+import Theseus.Library.Unique.Results
+import Theseus.Library.IntList.Reverse
+import Theseus.Library.IntList.Accounting
+import Theseus.Library.IntList.Construct
+import Theseus.Library.IntList.NodeTransfer
+import Theseus.Library.Ring.NormalizeRule
 import Theseus.Library.Unique.Leave
 import Theseus.Library.Unique.DestroyMethod
 import Theseus.Library.Unique.Field
@@ -153,7 +159,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Ring.ObserverSite,
+  let separate := [`Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Ring.Witness,
     `Theseus.Library.IntList.Witness,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
@@ -212,7 +218,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -365,7 +371,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
       (``Library.Ring.linkWeighted,``Library.Ring.weighted,``Library.Ring.window)] do
     audit s!"Upstream inclusion {link}" [link] (bounded ++ executions ++ [other])
       [``Header.Linked,``Library.Ring.library,client] isolated
-  importBarrier [`Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
+  importBarrier [`Theseus.Library.Unique.Client,`Theseus.Library.Unique.Leave,`Theseus.Library.Unique.Apply,`Theseus.Library.Unique.Move]
     [`Theseus.Library.Unique.Methods,`Theseus.Library.Unique.MoveMethods,`Theseus.Library.Unique.Library,
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness]
@@ -425,6 +431,37 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Library.Ring.Counts.increment_back_spec,``Library.Ring.default_pop]
     (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
     [``Header.Linked,``Library.Ring.increment_back,``Eval.size_inc,``Step] isolated
+  audit "Owner constructors" [``Library.Unique.implementation] (localRules ++
+      [``Library.Unique.programA,``Library.Unique.programB])
+    [``Library.Unique.empty,``Library.Unique.adopt,``Library.Unique.move,``Library.Unique.move_spec,
+     ``Library.Unique.handle.create_move,``Library.Unique.Fresh.store,``Library.Unique.Fresh.launch,
+     ``Library.Unique.get_spec,``Library.Unique.release_spec,``Library.Unique.assign_spec,
+     ``Library.Unique.reset_spec,``Library.Unique.self_spec,``Library.Unique.destroy_spec,
+     ``Library.OneField.teardown,``Indexed.heap.exchange,``Header.Linked,``Step] isolated
+  let ownerBanned := bounded ++ executions ++ [``Library.Unique.implementation,
+    ``Library.Unique.programA,``Library.Unique.programB,``Library.Unique.library,
+    ``Library.Unique.concrete,``Library.Unique.Layout,``adequacy]
+  audit "Open move construction client" [``Library.Unique.Client.callerA] ownerBanned
+    [``Library.Unique.Spec,``Library.Unique.Caller.Complete.verified,
+     ``Library.Unique.Adopt.fresh,``Library.Unique.Move.declare,``Library.Unique.Caller.read_get,
+     ``Library.Unique.Caller.check_get,``Library.Unique.Destroy.leave,
+     ``Library.Unique.Cleared.empty,``Library.Unique.Fresh.issue,``VerifiedMain,``wp] isolated
+  audit "Linked move construction" [``Library.Unique.verifiedA]
+    (bounded ++ executions ++ [``Library.Unique.programB,``adequacy])
+    [``Library.Unique.Client.callerA,``Library.Unique.entryA,``Library.Unique.implementation,
+     ``Library.Unique.linkA,``Library.Unique.programA,``VerifiedMain] isolated
+  audit "Move construction prefixes" [``Library.Unique.safeA] bounded
+    [``Library.Unique.verifiedA,``adequacy,``Step] isolated
+  audit "Exact move construction result" [``Library.Unique.exactA] [``explore]
+    [``Library.Unique.verifiedA,``Library.Unique.witnessA,``adequacy,``initial_sound]
+  audit "List construction and reversal" [``Library.IntList.reverse,
+      ``Library.IntList.Build.make,``Library.IntList.construct] localRules
+    [``Library.IntList.reverse_step,``Library.IntList.Build.transfer,
+     ``Library.IntList.Build.init,``Header.Linked,``Step] isolated
+  audit "Upstream normalization" [``Library.Ring.Counts.normalize_spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Header.Linked,``Library.Ring.normalize,``Library.Ring.modulo,
+     ``Library.Ring.Tag.construct,``Library.Ring.Tag.leave,``Arguments.call3_last,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

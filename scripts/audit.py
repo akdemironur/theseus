@@ -35,6 +35,7 @@ trial = Path("Theseus/Trial")
 proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/UniqueCalls.lean"), Path("tests/UniqueMethods.lean"), Path("tests/UniqueAssignment.lean"),
           Path("tests/UniqueCleanup.lean"), Path("tests/UniqueDestruction.lean"),
+          Path("tests/UniqueLink.lean"), Path("tests/UniqueConstructor.lean"), Path("tests/ListConstructor.lean"),
           Path("tests/UniqueLayout.lean"), Path("tests/UniqueOwnership.lean"),
           Path("tests/DynamicLink.lean"), Path("tests/DynamicRollback.lean"),
           Path("tests/Dynamic.lean"), Path("tests/DynamicRules.lean"), Path("Theseus/AllocationTrace.lean"),

@@ -1,0 +1,20 @@
+import Theseus.Library.Unique.Client
+import Theseus.Library.Unique.ClientEntry
+import Theseus.Library.Unique.Implementation
+import Theseus.Logic.Normal
+
+namespace Theseus.Library.Unique
+open Logic
+
+theorem completeA : Caller.Complete programA 42 :=
+  Client.first_owner entryA (implementation linkA)
+
+theorem verifiedA : VerifiedMain programA (· = 42) (fun _ => False) :=
+  Client.callerA entryA (implementation linkA)
+
+theorem safeA : NormalResult programA 42 := verifiedA.normal
+
+theorem onlyA {o : Outcome} (path : OutcomeOf programA o) : o = .normal 42 :=
+  verifiedA.only path
+
+end Theseus.Library.Unique

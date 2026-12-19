@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Unique.Leave Theseus.Library.Unique.Move \
+lake build Theseus.Library.Unique.Client Theseus.Library.IntList.Accounting \
   Theseus.Library.Dynamic.Client Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
@@ -57,6 +57,9 @@ lake env lean tests/UniqueAssignment.lean
 lake env lean tests/UniqueMethods.lean
 lake env lean tests/UniqueDestruction.lean
 lake env lean tests/UniqueCleanup.lean
+lake env lean tests/UniqueConstructor.lean
+lake env lean tests/UniqueLink.lean
+lake env lean tests/ListConstructor.lean
 .lake/build/bin/theseus import examples/library/unique_a.cpp Theseus/Library/Unique/ProgramA.lean --name Theseus.Library.Unique.programA --link examples/library/unique_int.hpp
 .lake/build/bin/theseus import examples/library/unique_b.cpp Theseus/Library/Unique/ProgramB.lean --name Theseus.Library.Unique.programB --link examples/library/unique_int.hpp
 python3 tests/list_import.py

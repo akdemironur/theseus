@@ -1,3 +1,9 @@
+import Theseus.Library.Unique.Results
+import Theseus.Library.IntList.Reverse
+import Theseus.Library.IntList.Accounting
+import Theseus.Library.IntList.Construct
+import Theseus.Library.IntList.NodeTransfer
+import Theseus.Library.Ring.NormalizeRule
 import Theseus.Library.Unique.Leave
 import Theseus.Library.Unique.DestroyMethod
 import Theseus.Library.Unique.Field
@@ -1771,6 +1777,89 @@ open Theseus
 #print axioms Library.Ring.Counts.increment_back_spec
 #print axioms Library.Ring.front_ref
 #print axioms Library.Ring.default_pop
+#print axioms Logic.VerifiedMain.normal
+#print axioms Logic.Segment.lead
+#print axioms Logic.Segment.follow
+#print axioms Logic.Segment.emit
+#print axioms Logic.EvalWord.constructOne
+#print axioms Logic.Arguments.call3_last
+#print axioms Logic.Indexed.Invocation.observed
+#print axioms Library.RecordLocal.beginCtor
+#print axioms Library.RecordLocal.noArgs
+#print axioms Library.RecordLocal.finish
+#print axioms Library.OneField.enter
+#print axioms Library.OneField.destroy_member
+#print axioms Library.OneField.teardown
+#print axioms Library.Unique.Fresh.complete
+#print axioms Library.Unique.Fresh.prepare
+#print axioms Library.Unique.empty
+#print axioms Library.Unique.adopt
+#print axioms Library.Unique.Fresh.staged
+#print axioms Library.Unique.Fresh.initializeMove
+#print axioms Library.Unique.move
+#print axioms Library.Unique.empty_spec
+#print axioms Library.Unique.adopt_spec
+#print axioms Library.Unique.move_spec
+#print axioms Library.Unique.implementation
+#print axioms Library.Unique.View.reserve
+#print axioms Library.Unique.Empty.declare
+#print axioms Library.Unique.Adopt.fresh
+#print axioms Library.Unique.Move.declare
+#print axioms Library.Unique.Spec.readopt
+#print axioms Library.Unique.Caller.read_get
+#print axioms Library.Unique.Caller.check_get
+#print axioms Library.Unique.Caller.Context.post
+#print axioms Library.Unique.Caller.Context.read
+#print axioms Library.Unique.Caller.Context.created
+#print axioms Library.Unique.Caller.Context.declared
+#print axioms Library.Unique.Caller.Context.empty
+#print axioms Library.Unique.Caller.Context.make
+#print axioms Library.Unique.Caller.Context.move
+#print axioms Library.Unique.Caller.Complete.verified
+#print axioms Library.Unique.Caller.leave_return
+#print axioms Library.Unique.Caller.read_return
+#print axioms Library.Unique.Caller.perm
+#print axioms Library.Unique.Caller.make
+#print axioms Library.Unique.Caller.check
+#print axioms Library.Unique.Caller.move
+#print axioms Library.Unique.Caller.first
+#print axioms Library.Unique.Client.first_owner
+#print axioms Library.Unique.Client.callerA
+#print axioms Library.Unique.entryA
+#print axioms Library.Unique.entryB
+#print axioms Library.Unique.completeA
+#print axioms Library.Unique.verifiedA
+#print axioms Library.Unique.safeA
+#print axioms Library.Unique.onlyA
+#print axioms Library.Unique.exactA
+#print axioms Library.Unique.reject_owning_source
+#print axioms Library.IntList.Turn.ready
+#print axioms Library.IntList.Turn.writes
+#print axioms Library.IntList.Ready.reverse
+#print axioms Library.IntList.Ready.reverse_changes
+#print axioms Library.IntList.reverse_step
+#print axioms Library.IntList.reverse_loop
+#print axioms Library.IntList.reverse
+#print axioms Library.IntList.Action.refinement
+#print axioms Library.IntList.Effect.existing
+#print axioms Library.IntList.Effect.fresh
+#print axioms Library.IntList.Effect.no_orphans
+#print axioms Library.IntList.History.refinement
+#print axioms Library.IntList.History.size
+#print axioms Library.IntList.History.no_orphans
+#print axioms Library.IntList.History.teardown
+#print axioms Library.IntList.construct
+#print axioms Library.IntList.Build.make
+#print axioms Library.IntList.Build.launch
+#print axioms Library.IntList.Build.init
+#print axioms Library.IntList.Build.transfer
+#print axioms Library.Ring.Tag.construct
+#print axioms Library.Ring.Tag.leave
+#print axioms Library.Ring.modulo
+#print axioms Library.Ring.normalize_call
+#print axioms Library.Ring.normalize
+#print axioms Library.Ring.normalize_events
+#print axioms Library.Ring.Counts.normalize_spec
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

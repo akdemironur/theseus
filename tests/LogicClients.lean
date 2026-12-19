@@ -1,5 +1,5 @@
-import Theseus.Library.Unique.Leave
-import Theseus.Library.Unique.Move
+import Theseus.Library.Unique.Client
+import Theseus.Library.IntList.Accounting
 import Theseus.Library.Dynamic.Client
 import Theseus.Library.Queue.ClientA
 import Theseus.Library.Queue.ClientB
@@ -20,7 +20,8 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Unique.concrete, `Theseus.Library.Unique.assign_spec,
+  for name in [`Theseus.Library.Unique.verifiedA, `Theseus.Library.Unique.witnessA,
+               `Theseus.Library.Unique.implementation, `Theseus.Library.Unique.concrete, `Theseus.Library.Unique.assign_spec,
                `Theseus.Library.Unique.Source.get, `Theseus.Library.Unique.programA,
                `Theseus.Library.Unique.programB, `Theseus.Library.Unique.Layout,
                `Theseus.Library.Unique.library, `Theseus.Library.Dynamic.program, `Theseus.Library.Dynamic.library,
@@ -42,6 +43,8 @@ run_cmd do
 
 #check Library.Unique.Destroy.leave
 #check Library.Unique.Flow.exactly_once
+#check Library.Unique.Client.callerA
+#check Library.IntList.History.no_orphans
 #check Library.Unique.Reset.fresh
 #check Library.Unique.View.borrow
 #check Library.Unique.Assign

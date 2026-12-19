@@ -339,3 +339,26 @@ proves a count of one when it is no longer live at the end.
 [The controls](../tests/UniqueCleanup.lean) check that release followed
 by destruction leaves the transferred object live and that a second
 retirement of the same allocation contradicts the physical facts.
+
+### Move construction client
+
+[Spec](../Theseus/Library/Unique/Spec.lean) collects the three constructors
+and six usage and cleanup rules. [Implementation](../Theseus/Library/Unique/Implementation.lean)
+fills the record for any program linked to the header.
+[Declare](../Theseus/Library/Unique/Declare.lean) and
+[Readopt](../Theseus/Library/Unique/Readopt.lean) start with a C++ local
+declaration. The root is reserved first. A constructor argument can allocate
+or release storage before the member exists. The slot costs including the
+root are three for default construction, five for adoption from scalar
+new, five for move construction, and six for adoption from release.
+
+[Caller.first](../Theseus/Library/Unique/First.lean) proves the first
+client for every representable initializer. It uses 14 additional slots
+including both observations and final destruction. The caller invokes
+the supplied return continuation with a live store satisfying
+`Caller.reclaimed`. The [public script](../Theseus/Library/Unique/Client.lean)
+specializes this proof to 42. [ClientEntry](../Theseus/Library/Unique/ClientEntry.lean)
+checks the source terms, including locations, against the two generated
+programs. [Link](../Theseus/Library/Unique/Link.lean) derives `verifiedA`
+and `safeA` independently of execution. Only [Results](../Theseus/Library/Unique/Results.lean)
+needs the witness to derive the reverse implication of `exactA`.

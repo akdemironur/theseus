@@ -1,3 +1,6 @@
+import Theseus.Logic.Normal
+import Theseus.Logic.ObservedInvocation
+import Theseus.Logic.WordSegment
 import Theseus.Logic.SizeArithmetic
 import Theseus.Logic.Observer
 import Theseus.Logic.PointerTest
