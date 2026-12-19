@@ -404,3 +404,34 @@ The [upstream layout probe](LibraryProbes.md) reports size 32,
 alignment 8, offsets 0, 8, 16 and 24 for the scalar fields, and
 offset 0 for the empty popper. Both ring imports now reach the
 iterator-valued result of `begin()` at line 619.
+
+### Direct class results
+
+A selected parameterless method can return a flat, trivially copyable
+class with scalar fields through a single `return T(args...);`. The
+frontend requires a trivial destructor, excludes bases and reference
+fields, and rejects constructors and field initializers that use
+`this`. The restriction prevents the constructor from publishing an
+address that might differ after a trivial register transfer.
+
+For a named destination the control machine moves the reserved
+object into the return expression's scope. The kernel theorem
+`Theseus.returnStorage_named` gives that transition for arbitrary
+caller frames. For a materialization or a discarded value, the
+constructor creates a fresh object. Registration follows successful
+construction. The three successive scope exits transfer the result
+with its cleanup to the caller. The exception barrier, if present,
+surrounds all three exits. Named return value optimization and
+nontrivial class transfers are outside this rule.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/result.hpp tests/header/result.cpp
+python3 tests/header_import.py
+```
+
+The [client](../tests/header/result.cpp) checks a named iterator,
+a reference with extended lifetime, a discarded result and immediate
+dereference. Complete exploration and both compilers at both optimization
+levels return 42. Controls reject an additional statement, a constructor
+using `this` and a nontrivial destructor. Both upstream probes reach the
+computed exception specification of `push_back` at line 716.

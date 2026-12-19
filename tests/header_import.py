@@ -411,4 +411,21 @@ example : reserved = some (2, 3, some (0, 0)) := by decide +kernel
     for change in [calls.replace("b =", "pick(b) ="), calls.replace(">(a)", ">(pick(a))")]:
         source.write_text(change)
         check(client, "move assignment requires fixed objects")
+
+    result = Path("tests/header/result.hpp").read_text()
+    header.write_text(result)
+    calls = Path("tests/header/result.cpp").read_text().replace('"result.hpp"',
+                                                                '<math/policy.hpp>')
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        generated = cmd[2].read_text()
+        assert "_ZN4Pair5firstEv" in generated and "_ZN4Pair6secondEv" in generated
+    run("--all", *link, stdout="complete\nok 42")
+    for change in [result.replace("return Item(data, 0);", "int i = 0; return Item(data, i);"),
+                   result.replace("offset(index) {}", "offset(index) { (void)this; }"),
+                   result.replace("int *p;", "int *p; ~Item() {}")]:
+        header.write_text(change)
+        check(library, "record return by value")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

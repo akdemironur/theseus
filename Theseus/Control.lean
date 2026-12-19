@@ -884,12 +884,66 @@ def constructorBody (p : Program) (i : Info) (ctor : String) (r : Record) (obj :
       | _ => throw (.unsupported "implicit constructor arguments")
     enterFunction p fn ((← m.address obj) :: args) (.drop :: next) rest m setup
 
+/-- A sole direct constructor return has three scopes to leave: the
+    return expression, the body block and the call's parameter scope. -/
+def directResult? : Code → Option (String × Code)
+  | .leave :: .jump .ret :: .leave :: .endCall _ (.record name) :: k => some (name, k)
+  | _ => none
+
+def scalarMember (x : Param) : Bool :=
+  match x.ty with
+  | .record _ | .array .. | .void => false
+  | _ => !x.isRef
+
+/-- Transfer the reserved result object, leaving its name in the caller.
+    While its constructor runs it has one owner, the return expression.
+    On success the register instruction schedules its cleanup, then each
+    promotion moves that responsibility one scope towards the caller.
+    The original barrier remains around all callee cleanup. -/
+def returnStorage (m : Memory) (k : Code) : Checked (Memory × Option Addr) := do
+  let expr :: body :: params :: caller :: rest := m.scopes
+    | throw (.unsupported "missing return scopes")
+  let tail := match k with | .barrier :: tail => tail | _ => k
+  match constructionSite tail with
+  | .initLocal _ ⟨_, .record _, false⟩ a :: _ =>
+    unless caller.owned.contains a.block do throw (.unsupported "caller does not own return slot")
+    let inner := { expr with owned := a.block :: expr.owned }
+    let outer := { caller with owned := caller.owned.erase a.block }
+    return ({m with scopes := inner :: body :: params :: outer :: rest}, some a)
+  | .cast _ "MaterializeTemporaryExpr" :: _ | .leave :: .drop :: _ | .drop :: _ =>
+    return (m, none)
+  | _ => throw (.unsupported "unsupported class return destination")
+
+/-- The named site keeps all unrelated scopes and bindings. A successful
+    handoff transfers only the reserved slot and schedules no cleanup yet. -/
+theorem returnStorage_named (m : Memory) (expr body params caller : Scope)
+    (rest : List Scope) (i : Info) (x name : String) (a : Addr) (k : Code)
+    (scopes : m.scopes = expr :: body :: params :: caller :: rest)
+    (owned : a.block ∈ caller.owned) :
+    returnStorage m (.initLocal i ⟨x, .record name, false⟩ a :: k) =
+      .ok ({m with scopes := {expr with owned := a.block :: expr.owned} :: body ::
+        params :: {caller with owned := caller.owned.erase a.block} :: rest}, some a) := by
+  simp [returnStorage, scopes, constructionSite, owned, pure, Except.pure]
+
+def returnObject (p : Program) (i : Info) (ctor : String) (r : Record)
+    (args rest : Stack) (k : Code) (m : Memory) (valueInit : Bool) : Checked State := do
+  let some (name, tail) := directResult? k | throw (.unsupported "missing return continuation")
+  unless r.name == name && r.fields.all scalarMember && r.dtor.isNone do
+    throw (.unsupported "expected a flat trivial class result")
+  let (m, slot) ← returnStorage m tail
+  let (m, obj) ← m.beginRecord r.fields (some i.ty) p.records none none valueInit slot
+  let next := Instr.register "" obj :: .promote i :: .leave :: .promote i :: .leave ::
+    .promote i :: .leave :: tail
+  constructorBody p i ctor r obj args rest next m
+
 def constructObject (p : Program) (i : Info) (ctor : String) (order : List Nat)
     (k : Code) (vs : Stack) (m : Memory) (valueInit : Bool := false) : State :=
   checked i do
     let .record name := i.ty | throw (.unsupported "constructor result type")
     let some r := p.records.find? (·.name == name) | throw (.unsupported "missing class definition")
     let (args, rest) := gather order vs
+    if (directResult? k).isSome && r.fields.any scalarMember then
+      return ← returnObject p i ctor r args rest k m valueInit
     let site := constructionSite k
     let pre := valueInit || (← inheritedZero m site)
     let (m, obj) ← m.beginRecord r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site) pre (← recordDestination m site)

@@ -132,9 +132,15 @@ theorem launch_ctor (vs : Stack) (ty : i.ty = .record n)
   have enter := method_entry (.drop :: .register (r.dtor.getD "") (.loc a) :: k)
     vs func runtime room valid present bound plain tag (.inl phase)
   have setup := record_rows (i := i) (m := mid) (obj := .loc a) r.fields fields
+  have noScalar : r.fields.any scalarMember = false := by
+    apply List.any_eq_false.mpr
+    intro f hf
+    obtain ⟨t, ht⟩ := fields f hf
+    simp [scalarMember, ht]
   have gather0 : gather [] vs = ([], vs) := by simp [gather]
   simp only [launchCtor, fresh, constructObject, ty, record, site, arr, base, pre, dest,
-    gather0, Bind.bind, Except.bind, Bool.false_or, begun, constructorBody, setup]
+    gather0, noScalar, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
+    Bind.bind, Except.bind, Bool.false_or, begun, constructorBody, setup]
   change checked i (if (ctorFn fn).isEmpty then _ else _) = _
   simp only [named, Bool.false_eq_true, ↓reduceIte, addr]
   exact congrArg (checked i) enter

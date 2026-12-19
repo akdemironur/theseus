@@ -70,6 +70,7 @@ structure ClassInfo where
   /-- Check the original field qualifications and types before erasure,
       after the complete record index is available. -/
   fields : List Json := []
+  directResult : Bool := false
   simpleExceptionCopy : Bool := false
   /-- Includes an implicit destructor if a source call selected it. -/
   destructorId : Option String := none
@@ -113,6 +114,10 @@ private def methodKey (m : Json) : String :=
 def deletedMember (m : Json) : Bool :=
   flag m "explicitlyDeleted" || str m "explicitlyDefaulted" == "deleted"
 
+private def mentionsThis : Nat → Json → Bool
+  | 0, _ => true
+  | n+1, j => kind j == "CXXThisExpr" || (children j ++ filler j).any (mentionsThis n)
+
 /-- Base definitions precede derived definitions in this single-unit fragment.
     Merge the virtual closures of direct bases from left to right, placing each
     virtual base after the bases needed to construct it. -/
@@ -149,6 +154,14 @@ private def classInfo (s : Source) (previous : List (String × ClassInfo)) (r : 
   -- JSON "simple" is CXXRecordDecl::hasSimpleCopyConstructor. Requiring
   -- an implicit trivial const copy avoids inferring access or explicitness.
   let data := field r "definitionData"
+  -- Restrict class-valued results to flat trivial transfers where a
+  -- register temporary cannot change an observed constructor address.
+  if !fields.isEmpty && flag data "isTriviallyCopyable" &&
+      flag (field data "dtor") "trivial" && c.direct.isEmpty && c.virtualBases.isEmpty &&
+      c.virtuals.isEmpty && !c.virtualDtor && c.members.all (fun (_, ref) => !ref) &&
+      !(children r).any (fun d => ["FieldDecl", "CXXConstructorDecl"].contains (kind d) &&
+        mentionsThis 1024 d) then
+    c := {c with directResult := true}
   let copy := field data "copyCtor"
   if c.direct.isEmpty && c.virtualBases.isEmpty && flag copy "simple" &&
       flag copy "hasConstParam" && flag copy "trivial" && !flag copy "userDeclared" &&

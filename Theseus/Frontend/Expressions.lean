@@ -705,6 +705,8 @@ private def mayMaterialize (idx : Index) : Nat → Json → Bool
   | 0, _ => true
   | n + 1, j =>
     ["CXXConstructExpr", "CXXTemporaryObjectExpr", "MaterializeTemporaryExpr", "ExprWithCleanups"].contains (kind j) ||
+    (idx.linkedHeader && kind j == "CXXMemberCallExpr" && str j "valueCategory" == "prvalue" &&
+      idx.records.contains (qual j)) ||
     (kind j == "CXXDefaultInitExpr" && (children j).isEmpty) ||
     ((aggregateForm? j).isSome && idx.records.contains (qual j)) ||
     (children j ++ filler j).any (mayMaterialize idx n)

@@ -259,14 +259,24 @@ def parameters (s : Source) (idx : Index) (j : Json) :
     pure param
   return (params, xs.drop ps.length)
 
+private def directMethodResult (idx : Index) (j : Json) (name : String) : Bool := Id.run do
+  unless idx.linkedHeader && kind j == "CXXMethodDecl" && !idx.nested.contains name &&
+      !idx.arrayOwners.contains name && (idx.classes.lookup name).any (·.directResult) do
+    return false
+  let [body] := children j | return false
+  let [ret] := children body | return false
+  let [ctor] := children ret | return false
+  return kind body == "CompoundStmt" && kind ret == "ReturnStmt" &&
+    kind ctor == "CXXTemporaryObjectExpr" && str ctor "valueCategory" == "prvalue"
+
 def resultType (s : Source) (idx : Index) (j : Json) : Check Ty := do
   let (ret, args) := functionParts j
   if args.startsWith "(*" || args.startsWith "(&" then
     s.reject j "unsupported function result declarator"
   let (name, isRef) := splitReference (← Aliases.resolve s idx.aliases j ret.trimAscii.toString)
   let ty ← readTy s idx j 32 name
-  if let .record _ := ty then
-    unless isRef do s.reject j "record return by value"
+  if let .record owner := ty then
+    unless isRef || directMethodResult idx j owner do s.reject j "record return by value"
   return ty
 
 /-- Clang writes simple exception specifications, including the implicit
