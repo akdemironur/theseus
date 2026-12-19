@@ -284,16 +284,30 @@ case inspect
         for group in plan.GROUPS:
             self.assertLess(plan.STAGES.index("fresh-replay-" + group), plan.STAGES.index("fresh-aggregate"))
 
+    def test_mixed_calls_and_series(self):
+        early = "namespace Campaign\ntheorem client : Claim := by cpp_client\n"
+        extra = "theorem folded : Claim := by cpp_series storage start push test\n"
+        ordinary, dual = early + "end Campaign", early + extra + "end Campaign"
+        plan.check_invocation(ordinary, False)
+        plan.check_invocation(dual, True)
+        for bad in (ordinary, dual.replace("folded : Claim", "folded : True"),
+                    dual.replace("cpp_client", "exact answer"), dual.replace("push test", "push"),
+                    dual.replace("cpp_series", "cpp_client"), dual.replace("cpp_client", "simp cpp_client")):
+            with self.assertRaisesRegex(ValueError, "invocation"):
+                plan.check_invocation(bad, True)
+        with self.assertRaisesRegex(ValueError, "invocation"):
+            plan.check_invocation(dual, False)
+
     def test_extension_inventory(self):
         groups = plan.EXTENSIONS
         entries = [e for rows in groups.values() for e in rows]
-        self.assertEqual(len({e["seed"] for e in entries}), 29)
+        self.assertEqual(len({e["seed"] for e in entries}), 31)
         self.assertFalse(set(str(e["seed"]) for e in entries)
                          & ({e["replay"].split(":")[0] for e in entries} | set(plan.SEEDS) | {str(plan.FRESH)}))
         self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
                          ["extension-" + k for k in groups])
         self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
-        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [94, 360, 461, 84])
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [102, 392, 519, 92])
         for group, rows in groups.items():
             counts = [0]*4
             for item in rows:

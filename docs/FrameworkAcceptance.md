@@ -137,15 +137,15 @@ increase the number of successful frozen comparison or transfer cases.
 | conditions | Loop, effect and cleanup obligations, nested branches, [two range proofs](../fuzz/RangeProofs.md) and [effectful while loops](../fuzz/WhileVCs.md) | 12 | 48 | 57 | 24 |
 | exceptions | Three constructor unwind positions, ordinary and constructor calls with catch or termination | 14 | 56 | 58 | 0 |
 | collections | Overlapping ranges, [queue calls](../fuzz/BorrowedClients.md), direct and counted [ring traversal](../fuzz/Circular.md) | 10 | 40 | 66 | 0 |
-| owners | Unique and list variants, combined payment, short-circuit calls and [mixed locals](../fuzz/MixedLocals.md) | 16 | 64 | 80 | 8 |
+| owners | Unique and list variants, combined payment, short-circuit calls and [mixed locals](../fuzz/MixedLocals.md) with ordinary returns, early returns and arbitrary call sequences | 24 | 96 | 138 | 16 |
 | contracts | Guard, [search](../fuzz/SearchClients.md), guarded histories and assisted rollback | 14 | 56 | 84 | 26 |
 | growth | [Growth body](../fuzz/GrowthBody.md) and altered increment | 4 | 8 | 4 | 2 |
 | workers | [Scoped workers](../fuzz/ScopedClients.md), schedules and native release histories | 2 | 8 | 16 | 2 |
-| Total | 29 selectors | 94 | 360 | 461 | 84 |
+| Total | 31 selectors | 102 | 392 | 519 | 92 |
 
 `plan` publishes the drivers, arguments, points, seed assignments and
 module names under `extensions`. Each selector uses a recorded development
-point and one new draw at index zero, with seeds 71952101 through 71952129
+point and one new draw at index zero, with seeds 71952101 through 71952131
 reserved for final acceptance. Keep these draws unused during development.
 Variants have separate rows. For example, one draw exercises a reference
 and a member conversion. Each stage can resume independently after the

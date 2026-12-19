@@ -82,6 +82,10 @@ EXTENSIONS = {
                   "original", OWNER, 4),
         extension("automatic_owner --family list --variant gated", "list", "71026023:0", 71952120,
                   "gated", OWNER + " Refute", 5, "Wrong"),
+        extension("mixed_locals --returns", "source_views", "71026803:0", 71952130,
+                  "list unique", "Program Open Link Witness Audit", 7),
+        extension("mixed_locals --series", "source_views", "71026803:0", 71952131,
+                  "list unique", "Program Open Link Witness Audit", 7),
         extension("mixed_locals", "source_views", "71026803:0", 71952121,
                   "list unique", "Program Open Link Witness Audit", 7)],
     "contracts": [
@@ -108,7 +112,7 @@ EXTENSIONS = {
 EXTENSION_TOTALS = {
     "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [8, 32, 44, 12],
     "conditions": [12, 48, 57, 24], "exceptions": [14, 56, 58, 0],
-    "collections": [10, 40, 66, 0], "owners": [16, 64, 80, 8],
+    "collections": [10, 40, 66, 0], "owners": [24, 96, 138, 16],
     "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
 }
 
@@ -565,6 +569,8 @@ def variant_plan(entry, i, variant):
         path, status = f"{i}/application.json", "Final"
     elif driver == "mixed_locals":
         path = f"{2*i + int(variant == 'unique'):03d}-{variant}/result.json"
+        if variant == "list" and "--series" in entry["script"]:
+            reports += 1
         if i == 0:
             reject += ["Wrong", "Missing"]
     elif driver in ("search_clients", "history_clients", "growth_body"):
@@ -593,6 +599,10 @@ def check_extension_input(entry, row, values, point, variant):
             expected = dict(zip(STREAMS[stream].split(), values, strict=True))
             if driver == "mixed_locals":
                 expected["family"] = variant
+                form = ("outer" if expected["order"] >= 2 else "literal") if "--returns" in entry["script"] else None
+                series = "--series" in entry["script"] and variant == "list"
+                require(row["spec"].get("return_form") == form and row["spec"].get("series", False) is series
+                        and row["audited"] == (8 if series else 7), "mixed mode drift")
         else:
             expected = dict(family=stream, shape=values[0], n=values[1], k=values[2])
     require(json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),
@@ -730,6 +740,22 @@ def extension_observations(driver, row, folder, point):
     return category
 
 
+def check_invocation(script, series):
+    if series:
+        # Both public proofs must have exactly the same type. The report
+        # also regenerates the entire file, including its imports.
+        require(script.count("theorem ") == 2, "changed invocation count")
+        _, first, second = script.split("theorem ")
+        left, _, ordinary = first.partition(":=")
+        right, _, folded = second.partition(":=")
+        require(left.startswith("client ") and right == "folded " + left.removeprefix("client ")
+                and ordinary.split() == ["by", "cpp_client"]
+                and folded.split() == "by cpp_series storage start push test end Campaign".split(),
+                "changed series or caller invocation")
+    else:
+        require(re.search(r":=\s*by\s+cpp_client\s+end\s+\w+\s*$", script), "changed caller invocation")
+
+
 def extension_proofs(driver, folder, row, modules, reject, reports):
     from axiom_report import check_axioms
     source, program = folder / "case.cpp", folder / "Program.lean"
@@ -740,7 +766,7 @@ def extension_proofs(driver, folder, row, modules, reject, reports):
         mod = "Use" if driver in CLIENTS else ("Caller" if driver in {"search_clients", "history_clients"}
                                                 else "Open")
         script = (folder / (mod + ".lean")).read_text()
-        require(re.search(r":=\s*by\s+cpp_client\s+end\s+\w+\s*$", script), "changed caller invocation")
+        check_invocation(script, driver == "mixed_locals" and row["spec"].get("series", False))
     commands = dict(row.get("commands", {}))
     if driver == "branch_vcs":
         branch = obj(folder / "record.json")
@@ -974,7 +1000,7 @@ def extension_batch(c, entry, base):
     if driver == "while_vcs":
         return paired_while(c, entry, base, env, values, points, folder)
     if driver == "mixed_locals":
-        report = c.call(*PY, "fuzz/mixed_locals.py", "--report", folder, **env)
+        report = c.call(*PY, "fuzz/mixed_locals.py", *args, "--report", folder, **env)
         require(json.loads(report.read_text().splitlines()[-1]) == obj(folder / "summary.json"),
                 "mixed independent report")
     modules = rejected = reports = 0
