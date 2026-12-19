@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 43 tests covering 45 named generators. Each
+The first Rust command runs 44 tests covering 46 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 45 macro-generated tests used by
+`check_shrinker`. The second runs the 46 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -138,12 +138,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,656 generated draws and 93 fixed cases,
-for 2,749 defined cases and 10,996 native executions. It also checks 204 separate
+A clean default run checks 2,688 generated draws and 103 fixed cases,
+for 2,791 defined cases and 11,164 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 145 ordinary Rust
-tests and 80 ignored tests, including the 45 macro checks above.
+and the explicitly invoked compiler reproductions. There are 147 ordinary Rust
+tests and 81 ignored tests, including the 46 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -174,6 +174,7 @@ tests and 80 ignored tests, including the 45 macro checks above.
 | `nested_call_orders` | 64 + 1 fixed | Unary chains under addition and subtraction, returned references and pointers, independent exact sets |
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
+| `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
 | `combinations` | 24 | Aliasing across scopes, method calls from recursive functions, dynamic arrays, pointer casts in functions and unspecified pointer equality |
 | `heap_cleanup` | 8 | One dynamically allocated record and cleanup at delete |
@@ -266,6 +267,46 @@ separated fields and declaration order between actual member pointers
 The object examples use explicit special
 members and observable destruction on block exit or at the end of a full
 expression [class.copy.ctor], [class.dtor], [class.temporary].
+
+### Reversing borrowed slices
+
+The [generator](tests/differential/reverse.rs) specializes the caller of
+[reverse.cpp](../examples/library/reverse.cpp), retaining its definition.
+Draw a prefix and suffix of zero to two sentinels each and zero to seven
+signed 32-bit values. Choose automatic or dynamic storage and one or two
+calls. A completely empty automatic input gets a spare suffix cell.
+The dynamic case assumes successful allocation and always deletes the
+original pointer, including for a zero-length allocation. This measures
+access to the live array. The observed integer cannot certify reclamation.
+
+All cells are initialized before either call. For a slice of length
+`n`, the initial pointer offset plus `n` is at most the extent.
+An empty slice can start one past the end. The condition `i < n - 1`
+admits a swap only when both indices are in bounds and distinct after
+decrementing `n`. All index arithmetic stays between −1 and 11.
+Pointer addition stays within the same array
+([expr.add/4](https://timsong-cpp.github.io/cppwp/n4861/expr.add#4)).
+The argument expressions read no mutable shared state. The swaps copy
+values without doing arithmetic on them.
+
+Rust reverses only the active sublist. The generated caller compares
+every cell and a separate automatic object after each call. The second
+comparison uses the original contents. Success returns zero. The first
+mismatch returns its check number, at most 24. A synthetic control
+predicts that the first reversal was the identity. The Ephyra shrinker
+retains distinct endpoints and reduces the five-element slice to
+`[0, -1]`. The correct observers return zero on both inputs. The wrong
+observers must return 3 and 1 respectively. The minimum and four small
+companions require complete search. Other cases require either a complete
+singleton set or an explicitly counted node cutoff with that sole witness.
+
+```sh
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_generator -- --exact
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+EPHYRA_SEED=986501 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+```
 
 ### Lifetime observations
 
@@ -715,7 +756,7 @@ compares a completed element and its referent when the next clause throws.
 Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact reverse_slices nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With
@@ -727,8 +768,9 @@ programs, 65 nested call cases, 67 union cases, 67 conversion cases,
 initializations, 66 dynamic arrays, three rollback controls, 65 scalar
 placements, 64 placements through references, 66 direct class replacements,
 64 class replacements through references, 65 nested replacements, 54 local initializations,
-64 first writes, 27 nested rollbacks and one runtime row-bound control. The 1,271 exact
-sets and 10 incomplete node searches reuse the defined sources above.
+64 first writes, 27 nested rollbacks, one runtime row-bound control and 17
+slice cases. The 1,288 exact sets and 35 incomplete node searches reuse
+the defined sources above.
 
 ### Traces and coverage
 

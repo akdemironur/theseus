@@ -3138,3 +3138,113 @@ fn array_rollback_order() {
         &[42],
     );
 }
+
+#[path = "differential/reverse.rs"]
+mod reverse;
+
+#[ephyra::generator]
+fn reverse_domain(case: &reverse::Case) -> bool {
+    reverse::valid(case)
+}
+
+#[ephyra::generator(reverse_domain)]
+fn reverse_inputs() -> impl Gen<Value = reverse::Case> {
+    reverse::cases()
+}
+
+#[test]
+fn reverse_generator() {
+    check_generator(
+        &config("reverse_generator", 4096),
+        reverse_inputs(),
+        reverse_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("reverse_shrinker", 4096),
+        reverse_inputs(),
+        reverse_domain,
+        reverse::weight,
+    )
+    .assert_passed();
+
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&reverse_inputs());
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        sources.insert(reverse::source(&case, false));
+        shapes.insert((case.3, case.4, case.1.len().min(2)));
+    }
+    assert!(sources.len() > 64);
+    assert_eq!(shapes.len(), 12);
+}
+
+// Synthetic wrong postcondition. Keep distinct endpoints while reducing the
+// input, then check the first mismatching cell on both original and minimum.
+fn reverse_control(runner: &Runner) {
+    let original = (2, vec![17, 42, 42, 6, -5], 1, false, false);
+    let mut minimum = original.clone();
+    while let Some(next) = reverse_inputs()
+        .shrink_candidates(&minimum)
+        .into_iter()
+        .find(|c| c.1.first() != c.1.last())
+    {
+        assert!(reverse_domain(&next) && reverse::weight(&next) < reverse::weight(&minimum));
+        minimum = next;
+    }
+    assert_eq!((minimum.0, minimum.1.len(), minimum.2), (0, 2, 0));
+    for case in [&original, &minimum] {
+        let positive = reverse::source(case, false);
+        let wrong = reverse::source(case, true);
+        if case == &minimum {
+            runner.compare_all("reverse minimum", &positive, &[0]);
+            runner.compare_all("reverse identity control", &wrong, &[1]);
+        } else {
+            runner.compare_bounded_singleton("reverse original", &positive, 0);
+            runner.compare_bounded_singleton("reverse identity control", &wrong, case.0 + 1);
+        }
+    }
+    eprintln!("Synthetic identity reduction {original:?} -> {minimum:?}");
+}
+
+#[test]
+fn reverse_slices() {
+    let runner = Runner::new();
+    for case in [
+        (1, vec![], 0, false, true),
+        (0, vec![], 0, true, false),
+        (0, vec![i32::MIN], 1, false, false),
+        (1, vec![8, -7], 1, false, false),
+    ] {
+        runner.compare_all("reverse small", &reverse::source(&case, false), &[0]);
+    }
+    for case in [
+        (1, vec![i32::MAX, 0, i32::MIN], 2, true, true),
+        (2, vec![1, -1, 0, 0, 2, -1], 1, false, true),
+    ] {
+        runner.compare_bounded_singleton("reverse twice", &reverse::source(&case, false), 0);
+    }
+    reverse_control(&runner);
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let report = check(&config("reverse_slices", 32), reverse_inputs(), |case| {
+        let source = reverse::source(&case, false);
+        let family = match (case.3, case.4) {
+            (false, false) => "reverse automatic",
+            (false, true) => "reverse automatic twice",
+            (true, false) => "reverse dynamic",
+            (true, true) => "reverse dynamic twice",
+        };
+        runner.compare_bounded_singleton(family, &source, 0);
+        sources.insert(source);
+        shapes.insert(reverse::shape(&case));
+    });
+    eprintln!(
+        "Reverse draws: {} distinct sources, {} storage/call/extent combinations",
+        sources.len(),
+        shapes.len()
+    );
+    runner.report(report);
+}
