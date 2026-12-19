@@ -13,7 +13,8 @@ the four-cell client.
 
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
-lake build Theseus.Library.Ring.ObserverSite
+lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
+lake build Theseus.Library.Ring.Removal Theseus.Library.Ring.NormalizeRule
 python3 tests/ring_import.py
 ```
 
@@ -122,6 +123,21 @@ a live backing range and the value read by the default popper through
 the xvalue cast. Both check invocation and scope exit and account
 for the retired receiver slot. The popper borrows the element
 reference without allocating a second parameter slot.
+
+The [normalization proof](../Theseus/Library/Ring/Normalize.lean)
+uses the [actual modulo overload](../Theseus/Library/Ring/Modulo.lean)
+for all positive capacities. It checks all six argument orders and
+[constructs](../Theseus/Library/Ring/TagConstruct.lean) the
+`bool_constant<false>` temporary, projects its base and copies the
+base into the `integral_constant` parameter object. The
+[cleanup proof](../Theseus/Library/Ring/TagCleanup.lean) accounts for
+all seven new storage slots. Four are the receiver and index parameters
+of the two calls. Three are the derived object, its base and the
+separate copy. The lifetime projection records one adoption at the
+fresh base address even though the destructor is trivial.
+[Counts.normalize_spec](../Theseus/Library/Ring/NormalizeRule.lean)
+borrows just the capacity ticket and preserves this event in the
+[invocation postcondition](../Theseus/Logic/ObservedInvocation.lean).
 
 ## Remaining obligations
 
