@@ -99,3 +99,37 @@ comments, edited call targets, changed flags, wrong header selection,
 unresolved calls, incompatible signatures, conflicting method bodies
 and missing or misplaced entry points. Both importer modes run without
 Python on the command path.
+
+## Borrowed queue and upstream probes
+
+The checked-in [library](../Theseus/Library/Queue/Library.lean) and
+[client A](../Theseus/Library/Queue/A.lean) and
+[client B](../Theseus/Library/Queue/B.lean) use exactly these options.
+The [link proofs](../Theseus/Library/Queue/Links.lean) are
+`Theseus.Library.Queue.linkA` and `Theseus.Library.Queue.linkB`.
+Use the read-only check below after `lake build theseus`.
+
+```sh
+python3 tests/queue_import.py
+lake build Theseus.Library.Queue.Links
+```
+
+Fixed execution returned 0 and 20 respectively. Both explorations with
+`--all` at the default node budget observed these results with
+`incomplete nodes` (status 6). They cannot exclude additional results.
+
+At `ea45a8e`, both [pinned ring-span-lite probes](LibraryProbes.md)
+advanced past the include restriction to the namespace at
+`ring_span.hpp:292:11`. Reproduce on that revision using the
+following commands. A status 1 with `NamespaceDecl` is an unsupported
+translation. There is no execution or verification claim for this stage.
+
+```sh
+(cd third_party/ring-span-lite && sha256sum -c SHA256SUMS)
+inc=third_party/ring-span-lite/include
+out=$(mktemp -d)
+for source in window weighted; do
+  .lake/build/bin/theseus import "examples/library/$source.cpp" "$out/$source.lean" \
+    --name "Demo.$source" --include "$inc" --link "$inc/nonstd/ring_span.hpp" --write
+done
+```
