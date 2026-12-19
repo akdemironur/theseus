@@ -694,6 +694,43 @@ includes the previous generic and selected theorem types and a mixed
 specialization control. Run `lake env lean tests/framework/SearchBody.lean`
 after building both implementations.
 
+### Reference-array observers
+
+[Slots.Selected](../Theseus/Applications/Slots/Selected.lean) applies the
+same `cpp_sites%` and `cpp_match_definition` to the three methods of the
+reference array. It reads the pointer field and parameter identities from
+the selected class and overloads. The older template supplies class names,
+type arguments, signatures and syntax shapes. Its labels act as keys.
+The [observer laws](../Theseus/Applications/Slots/Body.lean) admit arbitrary
+programs satisfying these lookups and arbitrary representations meeting
+`Layout`. They require room for one slot on `size` and two on `slot` or
+`at`. Slot access needs an in-range index. Referent access additionally needs
+live `Handles` and a `Snapshot` proving what each slot holds. Method results
+preserve the pointer identities, including aliases. The proof is assisted
+development work. It covers the three observers only. The original
+exchange algorithm, executable clients and their audits remain separate.
+
+From a built checkout run
+
+```sh
+lake build theseus Theseus.Applications.Slots.Selected Theseus.Library.RefArray.Methods
+lake env lean tests/framework/Slots.lean
+python3 -B tests/framework_slot_sites.py
+```
+
+The final command shifts an included header, regenerates and checks both
+native translations, proves the linked methods for integer and tracked
+elements at capacities two and four, then replays the generated modules in
+`leanchecker`. Returning zero in place of the capacity fails the definition
+equality. Loading a fixed slot instead of the indexed slot changes the
+expression structure and fails the label association. These are unresolved
+proofs. To replay a generated development variant with Ephyra, opt in with
+
+```sh
+python3 fuzz/source_views.py --check
+python3 -B tests/framework_slot_sites.py --point 376117:9
+```
+
 ### Traversal without allocation and reference output
 
 [ChainTurn](../Theseus/Applications/ChainTurn.lean) maintains separate

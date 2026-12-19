@@ -2612,6 +2612,38 @@ Theseus.Applications.Owner.exactType {p : Program} (link : Header.Linked Library
   Library.Unique.Spec p Library.Unique.concrete
 ```
 
+## Projection of reference-array observers
+
+```lean
+Theseus.Applications.Slots.size {p : Program} {m : Memory} {s : Library.RefArray.Site} {d : Library.RefArray.Template}
+  {n : Applications.Slots.Names} (checked : Applications.Slots.Checked p d n) (h : Library.RefArray.Layout m d s) :
+  Applications.Slots.Returns p m s d.sizeFn [] 1 (Value.num ↑d.capacity)
+
+Theseus.Applications.Slots.slot {p : Program} {m : Memory} {s : Library.RefArray.Site} {d : Library.RefArray.Template}
+  {n : Applications.Slots.Names} {j : Nat} (checked : Applications.Slots.Checked p d n)
+  (h : Library.RefArray.Layout m d s) (bound : j < d.capacity) :
+  Applications.Slots.Returns p m s d.slotFn [Value.num ↑j] 2 (Value.loc (s.addr j))
+
+Theseus.Applications.Slots.access {p : Program} {m : Memory} {s : Library.RefArray.Site} {d : Library.RefArray.Template}
+  {n : Applications.Slots.Names} {α : Type} {E : Library.RefArray.Element α} {xs : List α} {x : α} {j : Nat}
+  (checked : Applications.Slots.Checked p d n) (h : Library.RefArray.Layout m d s)
+  (ok : Library.RefArray.Handles m d s E xs) (read : Library.RefArray.Snapshot m s E xs) (atIndex : xs[j]? = some x) :
+  Applications.Slots.Returns p m s d.atFn [Value.num ↑j] 2 (Value.loc (E.loc x))
+
+Theseus.Applications.Slots.methods {p : Program} {d : Library.RefArray.Template} {n : Applications.Slots.Names}
+  (checked : Applications.Slots.Checked p d n) : Applications.Slots.Methods p d
+
+Theseus.Applications.Slots.original {p : Program} {d : Library.RefArray.Template} {δ : Library.RefArray.Symbols}
+  (h : Library.RefArray.Matches p d δ) : Applications.Slots.Methods p d
+
+Theseus.Applications.Slots.selected (c : Library.RefArray.Selection) :
+  Applications.Slots.Checked Library.RefArray.library (Applications.Slots.bindingFor c).template
+    (Applications.Slots.args c)
+
+Theseus.Applications.Slots.implementation {p : Program} (link : Header.Linked Library.RefArray.library p)
+  (c : Library.RefArray.Selection) : Applications.Slots.Methods p (Applications.Slots.bindingFor c).template
+```
+
 ## First match with pointers and record iterators
 
 ```lean

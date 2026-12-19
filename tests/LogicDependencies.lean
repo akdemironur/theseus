@@ -27,6 +27,7 @@ import Theseus.Applications.OwnerClientCompat
 import Theseus.Applications.OwnerExact
 import Theseus.Framework.Automatic.Observation
 import Theseus.Applications.QueueCallerResults
+import Theseus.Applications.Slots.Selected
 import Theseus.Applications.Seek.ImplementationAt
 import Theseus.Applications.Seek.Implementation
 import Theseus.Applications.OwnerCompat
@@ -607,6 +608,30 @@ private def checkQueue (bounded executions : List Name) (isolated : NameSet) : C
       [``Applications.Bounded.implementation,caller,``Header.Linked] isolated
     audit s!"FIFO answer {result}" [result] (qNoClient ++ (noOldQueue.filter (!bounded.contains ·)))
       [verified,witness,``VerifiedMain.only]
+
+private def checkSlots (localRules : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let observers := [`Theseus.Applications.Slots.Body,`Theseus.Applications.Slots.Selected]
+  let common := [`Theseus.Library.RefArray.Library,`Theseus.Library.RefArray.Layout,
+    `Theseus.Library.RefArray.Model,`Theseus.Library.RefArray.Public,`Theseus.Library.RefArray.Syntax]
+  let forbidden := header.moduleNames.toList.filter fun n =>
+    ((`Theseus.Library.RefArray).isPrefixOf n && !common.contains n) ||
+    ((`Theseus.Applications).isPrefixOf n && !observers.contains n)
+  importBarrier observers forbidden
+  importBarrier [`Theseus.Applications.Slots.Body] [`Theseus.Library.RefArray.Library]
+  let bans := localRules ++ [``Library.RefArray.operations,``Library.RefArray.size,
+    ``Library.RefArray.slot,``Library.RefArray.access,``Library.RefArray.implementation]
+  for name in header.moduleNames, data in header.moduleData do
+    if observers.contains name then
+      audit s!"All {name}" (data.constants.toList.map (·.name)) bans [] isolated
+  audit "Open slot observers" [``Applications.Slots.original] (``Library.RefArray.library :: bans)
+    [``Library.RefArray.Matches,``Applications.Slots.methods,``Applications.Slots.size,
+     ``Applications.Slots.slot,``Applications.Slots.access,``Library.RefArray.Handles.project,
+     ``Framework.Sites.function,``Library.Method.enter,``Iter.Live.index,``Step] isolated
+  audit "Relocated slot observers" [``Applications.Slots.implementation] bans
+    [``Applications.Slots.selected,``Applications.Slots.methods,``Applications.Slots.args,
+     ``Library.RefArray.library,``Header.Linked,``Framework.layout,``Framework.Layout.member,
+     ``Framework.definition,``Framework.Part.formal,``Step] isolated
 
 private def checkSeekClients (seekModules priorSearch bounded executions : List Name)
     (isolated excludeSeek : NameSet) : CoreM Unit := do
@@ -2196,6 +2221,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Counted client" [``Framework.Counted.call,``Framework.Counted.pending]
     (bounded ++ executions ++ [``adequacy,``counted_loop_canonical,`Theseus.Logic.many_client_at])
     [``CountEffect,``counted_main,``Triple.use,``VerifiedMain,``wp,``world] isolated
+  checkSlots localRules isolated
   checkSeries bounded executions isolated
   checkFailedConstruction bounded executions isolated
   checkIntegral bounded executions isolated

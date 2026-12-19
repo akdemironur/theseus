@@ -382,6 +382,14 @@ and [reference-array](../Theseus/Library/RefArray/Results.lean) proofs.
 Run `python3 tests/dynamic.py` and `python3 tests/ref_array_import.py` for
 the corresponding native fixtures.
 
+The [open observer proofs](../Theseus/Applications/Slots/Body.lean) and
+[selected reference-array methods](../Theseus/Applications/Slots/Selected.lean)
+exercise the same site projection as Search. They preserve slot and referent
+identity, even when multiple slots designate the same live object. The
+[compatibility check](../tests/framework/Slots.lean) proves equivalence with
+the original three method laws. See [the moved-header test](Framework.md#reference-array-observers)
+for the reduced scope, exact assumptions and two rejection controls.
+
 ## Concurrency
 
 The [thread machine](ThreadMachine.md) quantifies over admitted finite

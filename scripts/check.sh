@@ -89,6 +89,9 @@ lake build Theseus.Applications.SeekResults
 lake env lean tests/framework/SearchInterface.lean
 lake env lean tests/framework/SearchClient.lean
 python3 -B tests/framework_search_sites.py
+lake build Theseus.Applications.Slots.Selected Theseus.Library.RefArray.Methods
+lake env lean tests/framework/Slots.lean
+python3 -B tests/framework_slot_sites.py
 lake build Theseus.Applications.OwnerClientCompat Theseus.Applications.OwnerExact Theseus.Applications.RemitExact
 lake build Theseus.Applications.OwnerCompat
 lake build Theseus.Applications.QueueResults
