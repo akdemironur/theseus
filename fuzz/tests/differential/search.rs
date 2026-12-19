@@ -51,24 +51,30 @@ pub fn expected(case: &Case) -> u8 {
         .map_or(last, |k| first + k as u8)
 }
 
+fn literal(unsigned: bool, x: u8) -> String {
+    if unsigned {
+        format!("{x}u")
+    } else {
+        (i32::from(x) - 2).to_string()
+    }
+}
+
+fn values(case: &Case) -> String {
+    let (unsigned, n, _, _) = shape(case);
+    case.2[..n as usize]
+        .iter()
+        .map(|x| literal(unsigned, *x))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub fn source(case: &Case, method: &str) -> String {
     let (unsigned, n, first, last) = shape(case);
     let ty = if unsigned { "unsigned" } else { "int" };
-    let literal = |x: &u8| {
-        if unsigned {
-            format!("{x}u")
-        } else {
-            (i32::from(*x) - 2).to_string()
-        }
-    };
-    let values = case.2[..n as usize]
-        .iter()
-        .map(literal)
-        .collect::<Vec<_>>()
-        .join(", ");
-    let key = literal(&case.4);
+    let values = values(case);
+    let key = literal(unsigned, case.4);
     let watch = case.5 % n;
-    let original = literal(&case.2[watch as usize]);
+    let original = literal(unsigned, case.2[watch as usize]);
     format!(
         "#include \"search.hpp\"\nint main() {{\n\
          {ty} a[{n}] = {{{values}}};\n\
@@ -87,4 +93,33 @@ pub fn boundaries() -> [Case; 5] {
         (true, true, vec![0, 1, 2, 3], (0, 4), 3, 2),
         (false, true, vec![0, 1, 2, 3], (0, 4), 4, 3),
     ]
+}
+
+// A direct iterator trace with a const endpoint, independent of the loop
+// body. The walk stops early on some inputs and reaches end on others.
+// Position comparison is valid at end. Dereference and increment are not.
+pub fn trace(case: &Case) -> (String, u8) {
+    let (unsigned, n, first, last) = shape(case);
+    let ty = if unsigned { "unsigned" } else { "int" };
+    let values = values(case);
+    let cursor = format!("search::Cursor<{ty}, {n}>");
+    let mut code = format!(
+        "#include \"search.hpp\"\nint main() {{\n\
+         {ty} a[{n}] = {{{values}}};\n\
+         {cursor} it{{a + {first}}};\n\
+         const {cursor} end{{a + {last}}};\n"
+    );
+    let distance = (last - first).min(if case.4 == 4 { 4 } else { case.5 });
+    for i in first..first + distance {
+        code.push_str(&format!(
+            "if (*it != {}) return 98;\n++it;\n",
+            literal(unsigned, case.2[i as usize])
+        ));
+    }
+    let at = first + distance;
+    let eq = if at == last { "!=" } else { "==" };
+    code.push_str(&format!(
+        "if (end {eq} it) return 99;\nreturn int(it.pos - a);\n}}\n"
+    ));
+    (code, at)
 }

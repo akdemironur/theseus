@@ -20,14 +20,15 @@ import proof_loop
 import proof_queue
 import proof_reverse
 import proof_scalar
+import proof_search
 import proof_unique
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
-           "unique": proof_unique.Unique, "list": proof_list.IntList}
+           "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
-           "unique": proof_unique.HEADER, "list": proof_list.HEADER}
+           "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -36,6 +37,8 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "search": [(0, 0, 12), (1, 0, 2), (2, 0, 9), (3, 228, 104),
+               (4, 1, 27), (5, 1, 7), (6, 228, 79), (7, 228, 79)],
     "list": [(0, 0, 1), (1, 230, 8), (2, 42, 0), (3, 5, 2)],
     "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
@@ -105,6 +108,8 @@ class Case:
 
     def structure(self):
         keywords = {"int", "return", "if", "else", "while", "throw", "catch", "try", "struct"}
+        if self.family == "search":
+            keywords.update(("pointer_index", "cursor_index", "unsigned"))
         return re.sub(r'\w+', lambda m: m[0] if m[0] in keywords else "N" if m[0].isdigit()
                       else "v", " ".join(self.render("source").split()))
 
@@ -146,6 +151,15 @@ def generator_checks(env):
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
+        if family == "search":
+            records = [c.spec() for c in samples]
+            types = {(r["selection"],r["mode"]) for r in records}
+            if (len(types) != 8 or not any(r["first"] == r["last"] for r in records)
+                    or not any(r["inputs"][r["first"]:r["last"]].count(r["key"]) > 1 for r in records)
+                    or not any(r["first"] == r["allowed"][0] < r["last"] for r in records)
+                    or not any(r["first"] < r["allowed"][0] == r["last"]-1 for r in records)
+                    or not any(r["first"] < r["allowed"][0] == r["last"] for r in records)):
+                raise ValueError("missing search selection, endpoint, repeat or miss")
         if family == "list" and ({c.shape for c in samples} != set(range(4))
                                  or {c.k for c in samples} != set(range(9))):
             raise ValueError("missing list reversal, reuse or equal payload")
@@ -202,10 +216,16 @@ def translate(folder, negative, link=()):
         header = folder / link[1]
         if sha256(header.read_bytes()).hexdigest() not in lean:
             raise ValueError("linked translation missing header digest")
+    if "--instantiate" in link:
+        selection = folder / link[link.index("--instantiate") + 1]
+        if sha256(selection.read_bytes()).hexdigest() not in lean:
+            raise ValueError("linked translation missing selection digest")
     if negative:
         edits = [(src, cpp + "// new revision\n"), (program, lean.replace('"d0"', '"d999"', 1))]
         if link:
             edits.append((header, header.read_text() + "// new header revision\n"))
+        if "--instantiate" in link:
+            edits.append((selection, selection.read_text() + "// new selection revision\n"))
         for path, edited in edits:
             original = path.read_text()
             path.write_text(edited)
@@ -274,6 +294,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "search":
+        program = ("import SearchOpen\nimport Theseus.Library.Search.Implementation\n"
+                   "import Theseus.Logic.Normal\n")
     if c.family == "list":
         program = ("import ListOpen\nimport Theseus.Library.IntList.Implementation\n"
                    "import Theseus.Library.Dynamic.EventWitness\nimport Theseus.Logic.Normal\n")
@@ -398,12 +421,19 @@ def exercise(base, old, case, controls, info):
             shutil.copy2(ROOT / header, path)
             info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
             link = ("--link", header)
+            if case.family == "search":
+                selection = proof_search.SELECTION
+                shutil.copy2(ROOT / selection, base / selection)
+                info["selection_sha256"] = sha256((base / selection).read_bytes()).hexdigest()
+                link += ("--include", str(path.parent.relative_to(base)), "--instantiate", selection)
         test_import = controls and (case.family == "reference" or case.family in LIBRARY)
         program = translate(base, test_import, link)
         if test_import:
             info["controls"].extend(["stale_source", "edited_id"])
             if link:
                 info["controls"].append("stale_header")
+            if "--instantiate" in link:
+                info["controls"].append("stale_selection")
         info.update(stage="execution")
         # A second traversal after clear and reuse reaches the same answers
         # through many operand orders. Still require complete exploration.

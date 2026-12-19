@@ -14,6 +14,7 @@ fn inputs(family: &str) -> BoxGen<Case> {
         }
         "loop" => BoxGen::new((gens::int(0..=1), gens::int(0..=249), gens::int(0..=3))),
         "queue" => BoxGen::new((gens::int(0..=191), gens::int(0..=240), gens::int(1..=4))),
+        "search" => BoxGen::new((gens::int(0..=7), gens::int(0..=255), gens::int(0..=124))),
         "list" => BoxGen::new((gens::int(0..=3), gens::int(0..=230), gens::int(0..=8))),
         "unique" => BoxGen::new((gens::int(0..=5), gens::int(0..=240), gens::int(0..=7))),
         "dynamic" => BoxGen::new((gens::int(0..=11), gens::int(0..=240), gens::int(0..=5))),
@@ -31,6 +32,7 @@ fn domain(family: &str, &(s, n, k): &Case) -> bool {
     match family {
         "loop" => s < 2 && n <= 249 && k <= 3 && n.checked_add(2 * k).is_some(),
         "queue" => s < 192 && n <= 240 && (1..=4).contains(&k),
+        "search" => s < 8 && k < 125,
         "list" => s < 4 && n <= 230 && k <= 8,
         "unique" => s < 6 && n <= 240 && k <= 7,
         "dynamic" => s < 12 && n <= 240 && k <= 5,

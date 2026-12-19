@@ -3491,13 +3491,20 @@ fn search_generator() {
     let sample = |seed| ephyra::Source::new(seed, 32).draw(&search_inputs());
     let mut sources = BTreeSet::new();
     let mut shapes = BTreeSet::new();
+    let mut walks = BTreeSet::new();
     for seed in 0..128 {
         let case = sample(seed);
         assert_eq!(case, sample(seed));
+        let (_, _, first, last) = search::shape(&case);
+        let (trace, at) = search::trace(&case);
+        assert!((first..=last).contains(&at));
+        assert_eq!(trace.matches("++it;").count(), usize::from(at - first));
+        walks.insert((at == last, at > first));
         sources.insert(search::source(&case, "cursor_index"));
         shapes.insert(search::shape(&case));
     }
     assert!(sources.len() > 64 && shapes.len() > 24);
+    assert_eq!(walks.len(), 4);
 }
 
 fn linked_search(name: &str, method: &str) {
@@ -3527,6 +3534,26 @@ fn linked_search(name: &str, method: &str) {
         sources.len(),
         shapes.len()
     );
+    runner.report(report);
+}
+
+#[test]
+fn cursor_trace() {
+    let runner = Runner::new()
+        .with_header("../examples/library/search.hpp")
+        .with_selector("../examples/library/search_selection.cpp");
+    let compare = |case: &search::Case| {
+        let (source, position) = search::trace(case);
+        runner.compare("cursor_trace", &source, &[position]);
+        let result = runner.explore_with_limits(&source, 4_000_000, 2_000);
+        runner.require_complete("cursor_trace", &source, &[position], result);
+    };
+    for case in search::boundaries() {
+        compare(&case);
+    }
+    let report = check(&config("cursor_trace", 24), search_inputs(), |case| {
+        compare(&case);
+    });
     runner.report(report);
 }
 

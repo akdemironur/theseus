@@ -77,10 +77,13 @@ EPHYRA_SEED=623135 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py unique --bounda
 EPHYRA_REPLAY=623134:0 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py unique
 EPHYRA_SEED=623146 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py list --boundaries
 EPHYRA_REPLAY=623146:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py list
+EPHYRA_SEED=997497 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py search --boundaries
+EPHYRA_REPLAY=997497:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py search
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique` or `list`, or omit the property to run all families. Draw counts are per property. The first case of
+`dynamic`, `unique`, `list` or `search`, or omit the property to run all families.
+Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -94,6 +97,19 @@ the entire denominator before elaboration. Each subdirectory contains
 samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
+
+The [search family](proof_search.py) selects signed or unsigned elements,
+two or four cells and either a pointer or a class iterator. An Ephyra draw
+supplies four two-bit values, endpoints and a key. Shrinking preserves the
+selection and orders the endpoints within the chosen array. The generator
+models operations from the first position through equality at the end or
+a matching dereference. It checks the resulting index against a separate
+first-match oracle and the retired-slot count against the Lean contract.
+The open proof borrows just the interval and frames both sides. Eight
+boundaries exercise the selection matrix, including an empty interval,
+a repeated hit and a miss. In addition to source, declaration and header
+freshness, controls cover a stale selection unit, a wrong capacity, an end
+from a different array and a wrong result.
 
 The [list family](proof_list.py) generates two independently owned
 lists and a separate output. It checks an empty pop before insertion.
@@ -274,6 +290,7 @@ tests and 88 ignored tests, including the 53 macro checks above.
 | `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
 | `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
 | `ring_traces` | 8 + 5 fixed | Positive-capacity upstream rings, both push overloads, overwrite, draining, reuse, all observations and iteration at every prefix |
+| `cursor_trace` | 24 + 5 fixed | Ordered dereferences and increments strictly before a const end, then equality or inequality and a position check |
 | `cursor_search`, `pointer_search` | 24 + 5 fixed each | First matching position or end in a valid subrange using a class iterator or raw pointer, with one unchanged cell checked per call |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
 | `combinations` | 24 | Aliasing across scopes, method calls from recursive functions, dynamic arrays, pointer casts in functions and unspecified pointer equality |
@@ -536,14 +553,16 @@ two endpoints after reduction modulo the capacity plus one. Empty
 ranges and one-past endpoints are valid. Only increments and reads
 strictly before the endpoint are permitted. Each family includes
 five fixed inputs for empty ranges, duplicates, a proper subrange,
-a match at the last element and a miss. Search uses a four-million-node
-budget and fuel 2,000. A cutoff fails the test. These preliminary
-specializations cover two scalar types. A nontrivial element type
-and a generic proof remain separate obligations.
+a match at the last element and a miss. A third family, `cursor_trace`,
+emits a direct walk of zero through four increments, checks each
+dereferenced value and compares against a const end. It may stop early.
+These three tests use four million nodes and fuel 2,000. A cutoff fails
+the test. The search family in the generated proof campaign separately
+checks the shared Lean theorem for both scalar types.
 
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential search_generator -- --exact
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact cursor_search pointer_search --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact cursor_search pointer_search cursor_trace --test-threads=1 --nocapture
 ```
 
 ### Overwriting ring clients

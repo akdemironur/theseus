@@ -5,7 +5,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
-        mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen then
+        mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -15,7 +15,17 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `ListOpen then
+  if header.moduleNames.contains `SearchOpen then
+    audit "search body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Search.implementation,`Campaign.header,`Theseus.Header.Linked,
+       `Theseus.Library.Search.Raw.run,`Theseus.Library.Search.Objects.run,
+       `Theseus.Library.Search.Traversal.run]
+    audit "search caller" [caller] (body :: `Theseus.Library.Search.implementation ::
+      `Theseus.Library.Search.generic :: `Theseus.Library.Search.library :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Search.Caller.verify,`Theseus.Library.Search.Spec.framed,
+       `Theseus.Library.Search.Caller.cleanup,`Theseus.Library.Search.Caller.reclaimed,
+       `Theseus.Logic.Indexed.Invocation.template2,``VerifiedMain]
+  else if header.moduleNames.contains `ListOpen then
     audit "list body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.IntList.implementation,`Campaign.header,`Theseus.Header.Linked]
     audit "list caller" [caller] (body :: `Theseus.Library.IntList.implementation ::
