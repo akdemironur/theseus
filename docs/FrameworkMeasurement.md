@@ -389,3 +389,11 @@ Wall seconds use the same stage definitions, cached dependencies and
 single-worker limits as the first pilot. External work was active. The
 new link module contains three links and three safety corollaries.
 Keep these development timings separate from clean full-corpus timings.
+
+## Scaling measurements
+
+Use the [deterministic stress driver](Stress.md) for the four development
+series. Each row pairs a source and open proof with a separate link,
+safety check, outcome witness, dependency checks and negative control.
+The default deterministic suite runs the depth-two row and evidence
+corruption tests. Full measurements are separate from that check.
