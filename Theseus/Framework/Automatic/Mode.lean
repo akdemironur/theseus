@@ -1,4 +1,5 @@
 import Theseus.Framework.Automatic.Read
+import Theseus.Framework.Automatic.Early
 import Theseus.Framework.Automatic.Edit
 import Theseus.Framework.Client
 import Lean.LabelAttribute
@@ -30,7 +31,7 @@ theorem null {p : Program} {i j : Info} {n : Int}
   fun m => Eval.cast Eval.lit (by decide) (proof m)
 
 private def position : List Stmt → String
-  | .seq [.decl _ e] :: _ | .eval e :: _ | .branch e .. :: _ | .ret (some e) :: _ => e.info.atLoc
+  | .block [.ret (some e)] :: _ | .seq [.decl _ e] :: _ | .eval e :: _ | .branch e .. :: _ | .ret (some e) :: _ => e.info.atLoc
   | _ => ""
 
 open Lean Meta Elab Tactic
@@ -57,11 +58,33 @@ private def parameters (source : Lean.Expr) : MetaM (Array (Name × Lean.Expr)) 
       out := out.push (key,proof)
   return out
 
+private def fact (goal proof : Lean.Expr) (depth : Nat) : MetaM (Option Lean.Expr) := do
+  let ty ← inferType proof
+  if ← isDefEq goal ty then return some proof
+  if goal.isAppOf ``Ne && ty.isAppOf ``Ne then
+    let other ← mkAppM ``Ne.symm #[proof]
+    if ← isDefEq goal (← inferType other) then return some other
+  let depth+1 := depth | return none
+  unless (← whnf ty).isAppOf ``And do return none
+  if let some h ← fact goal (← mkAppM ``And.left #[proof]) depth then return some h
+  fact goal (← mkAppM ``And.right #[proof]) depth
+
+elab "cpp_given" : tactic => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  unless !target.hasExprMVar && (target.isAppOf ``Fits || target.isAppOf ``Ne) do
+    throwError "expected a range or distinctness premise"
+  for decl in ← getLCtx do
+    if decl.isImplementationDetail || !(← isProp decl.type) then continue
+    if let some proof ← fact target decl.toExpr 8 then
+      closeMainGoalUsing `cpp_given (fun _ _ => pure proof)
+      return
+  throwError "no matching fact"
+
 macro "cpp_edit_slot" : tactic =>
   `(tactic| (
     repeat' first
       | (apply Edit.here; focus rfl)
-      | (apply Edit.there; case' miss => exact of_decide_eq_true rfl)))
+      | (apply Edit.there; case' miss => first | exact of_decide_eq_true rfl | cpp_given)))
 
 private def slots : TacticM Unit := do
   let goals ← getGoals
@@ -115,7 +138,7 @@ elab "cpp_apply_operation" : tactic => focus do
   withMainContext do
     let target ← instantiateMVars (← getMainTarget)
     let some kind := target.getAppFn.constName? | throwError "expected an automatic client goal"
-    unless [``Cleanup,``Command,``Expression,``Silent].contains kind do
+    unless [``Cleanup,``Command,``Expression,``Silent,``Local].contains kind do
       throwError "expected an operation"
     let index := if kind == ``Silent then 0 else 2
     let some (api,pkg) ← contract target.getAppArgs[index]! | throwError "missing public contract"
@@ -125,8 +148,28 @@ elab "cpp_apply_operation" : tactic => focus do
     else
       applyOperation api kind
 
+/-- A parameterized native client can contain a conditional list of
+statements. Split the selector only when no concrete source rule can
+inspect the next statement, preserving both branches in the proof. -/
+elab "cpp_source_cases" : tactic => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  let_expr Run _ _ _ _ _ _ ss answer := target | throwError "expected a client block"
+  let some test := ss.find? fun e =>
+    e.isAppOfArity ``Eq 3 && e.getAppArgs[0]!.isConstOf ``Bool &&
+    e.getAppArgs[1]!.hasFVar && !e.getAppArgs[1]!.hasExprMVar &&
+    !e.getAppArgs[1]!.hasLooseBVars && e.getAppArgs[2]!.isConstOf ``Bool.true
+    | throwError "no unresolved boolean source selector"
+  let b := test.getAppArgs[1]!
+  if let some expanded ← unfoldDefinition? answer then
+    if expanded.find? (· == b) |>.isSome then
+      let g ← getMainGoal
+      replaceMainGoal [← g.change (mkApp target.appFn! expanded)]
+  let input ← Term.exprToSyntax b
+  evalTactic (← `(tactic| cases ($input)))
+
 macro "cpp_automatic_rule" : tactic =>
   `(tactic| first
+    | apply Run.inner
     | apply Run.ret
     | apply Run.raise
     | apply Run.branch
@@ -142,7 +185,9 @@ macro "cpp_automatic_rule" : tactic =>
     | exact ⟨rfl,rfl⟩
     | rfl
     | exact of_decide_eq_true rfl
-    | (unfold Fits; exact of_decide_eq_true rfl))
+    | (unfold Fits; exact of_decide_eq_true rfl)
+    | cpp_given
+    | cpp_source_cases)
 
 elab "cpp_automatic_step" : tactic => withMainContext do
   let g ← getMainGoal

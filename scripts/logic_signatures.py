@@ -37,6 +37,7 @@ sections = {
     "Framework.VC.Effects.finish": "Checked transitions and loop conditions",
     "Applications.Circular.callerWindow": "Automatic span clients and checked iterator folds",
     "Framework.Fallthrough.resume": "Nested scope exit and conditional fallthrough",
+    "Framework.Automatic.Table.symm": "Mixed scalar and object lifetimes in list clients",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

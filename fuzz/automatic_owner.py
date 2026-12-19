@@ -1,9 +1,10 @@
-"""Opt-in replay of the Unique grammar with strict cpp_client and optional composition.
+"""Opt-in replay of the Unique and IntList grammars with strict cpp_client and optional composition.
 
 For each Ephyra draw the public source and expected result determine the open
 claim. The same caller can include a pure second library in the result. It adds
 five to the observed payload in either operand order, preserving ownership
-and disposal inventory. The largest return is 240 + 7 + 5, within one byte.
+and disposal inventory. The largest returns are 240 + 7 + 5 for payment and
+230 + 3 * 8 for lists, within one byte.
 Pending owners remain alive until the value has been read or thrown.
 """
 from argparse import ArgumentParser
@@ -18,6 +19,7 @@ from time import monotonic
 from proof_campaign import (BOUNDARIES, Case, ROOT, check_axioms, checked, draws,
                             execute, lean, screen, translate, write)
 from proof_unique import HEADER, Unique
+from proof_list import HEADER as LIST_HEADER, IntList
 
 SUPPORT = ROOT / ".lake/build/lib/lean"
 LIB = Path(__file__).resolve().parents[1] / "examples/library"
@@ -38,15 +40,16 @@ class Payment(Unique):
         return source.replace(".get();", ".get() + bonus();")
 
 
-def open_claim(answer, mixed):
+def open_claim(answer, mixed, lists):
+    api, model = ('ChainCallerRegister', 'IntList') if lists else ('OwnerRegistration', 'Unique')
     interface = "import Theseus.Framework.Automatic.Observation\n" if mixed else ""
     target = 'def award := cpp_select% (select program_declarations (.free "bonus"))\n' if mixed else ""
     credit = " (credit : Observation program award.key 5)" if mixed else ""
     return f"""import Program
-import Theseus.Applications.OwnerRegistration
+import Theseus.Applications.{api}
 {interface}
 namespace Campaign
-open Theseus Theseus.Library.Unique Theseus.Framework Theseus.Framework.Automatic
+open Theseus Theseus.Library.{model} Theseus.Framework Theseus.Framework.Automatic
 {target}
 theorem client {{V : View}} (owners : Spec program V){credit} :
     Complete program {answer} := by
@@ -55,24 +58,40 @@ end Campaign
 """
 
 
-def linkage(answer, implementation):
+def linkage(answer, implementation, lists):
+    api, model, provider = ('ChainAPI', 'IntList', 'Nodes') if lists else ('Owner', 'Unique', 'Owner')
     body = "import Theseus.Applications.Credit\n" if implementation else ""
     credit = f" (Applications.Credit.{implementation} award rfl)" if implementation else ""
     return f"""import Open
-import Theseus.Applications.Owner
+import Theseus.Applications.{api}
 {body}
 namespace Campaign
-open Theseus Theseus.Library.Unique
+open Theseus Theseus.Library.{model}
 theorem header : Header.Linked library program := by
   constructor <;> first | rfl | decide
 
 theorem verified : Logic.VerifiedMain program (· = {answer}) (fun _ => False) :=
-  (client (Applications.Owner.implementation header){credit}).verified
+  (client (Applications.{provider}.implementation header){credit}).verified
 end Campaign
 """
 
 
 def record_proof(library, answer):
+    if isinstance(library, IntList):
+        return f"""import Program
+import Theseus.Library.Execution
+import Theseus.Library.Dynamic.EventWitness
+namespace Campaign
+open Theseus Theseus.Library Theseus.AllocationTrace
+set_option maxRecDepth 32768
+set_option maxHeartbeats 8000000
+private theorem fixed : run program 2000 (initial program) = some (.normal {answer}) :=
+  Execution.completed 2000 (by decide +kernel)
+theorem witness : OutcomeOf program (.normal {answer}) := initial_sound fixed
+
+{library.inventory_proof()}
+end Campaign
+"""
     inventory = "order_witness" if library.caught else "moved_witness"
     return f"""import Program
 import Theseus.Library.Execution
@@ -95,6 +114,14 @@ def audit(library, answer, implementation):
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     op = ", ``Framework.Automatic.Observation.silent, ``Framework.Automatic.computeAdd" if implementation else ""
     body = f", ``Applications.Credit.{implementation}" if implementation else ""
+    if isinstance(library, IntList):
+        required = """``Library.IntList.Spec,``Applications.Lists.pop,``Applications.Lists.discharge,
+     ``Framework.Automatic.Table.transact,``Framework.Automatic.Run.inner"""
+        provider = "Nodes"
+    else:
+        required = f"""``Library.Unique.Spec,``Applications.Owning.read,``Applications.Owning.cleanup,
+     ``Framework.Automatic.Frame.update{op}"""
+        provider = "Owner"
     report = f"""import Link
 import Witness
 import Lean
@@ -108,7 +135,10 @@ set_option maxHeartbeats 10000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   let old := [`Theseus.Library.Unique.Client,`Theseus.Library.Unique.Methods,
-    `Theseus.Library.Unique.Implementation,`Theseus.Library.Unique.Link,`Theseus.Library.Unique.Results]
+    `Theseus.Library.Unique.Implementation,`Theseus.Library.Unique.Link,`Theseus.Library.Unique.Results,
+    `Theseus.Library.IntList.Client,`Theseus.Library.IntList.ClientSyntax,`Theseus.Library.IntList.ClientScript,
+    `Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,`Theseus.Library.IntList.Trace,
+    `Theseus.Library.IntList.Link,`Theseus.Library.IntList.Results,`Theseus.Applications.ChainLink]
   let privateModules := header.moduleNames.toList.filter fun m =>
     m.toString.startsWith "Theseus.Applications.Owner" && ![
       `Theseus.Applications.OwnerRegistration,`Theseus.Applications.OwnerLedger,
@@ -116,17 +146,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
       `Theseus.Applications.OwnerUpdate,`Theseus.Applications.OwnerDeclare,
       `Theseus.Applications.OwnerTransfer].contains m
   importBarrier [`Open] (privateModules ++ old ++ [`Witness,`Link,`Theseus.Applications.Credit,
-    `Theseus.Library.Unique.Library,`Theseus.Library.Unique.Layout,`Theseus.Library.Unique.Record])
+    `Theseus.Library.Unique.Library,`Theseus.Library.Unique.Layout,`Theseus.Library.Unique.Record,
+    `Theseus.Applications.ChainAPI,`Theseus.Library.IntList.Library,`Theseus.Library.IntList.View,
+    `Theseus.Library.IntList.Representation,`Theseus.Library.IntList.Program])
   importBarrier [`Link] (`Witness :: old)
-  importBarrier [`Witness] [`Open,`Link,`Theseus.Applications.Owner,`Theseus.Applications.OwnerRegistration]
+  importBarrier [`Witness] [`Open,`Link,`Theseus.Applications.Owner,`Theseus.Applications.OwnerRegistration,
+    `Theseus.Applications.ChainAPI,`Theseus.Applications.ChainCallerRegister]
   let banned := [`Theseus.run,`Theseus.explore,`Theseus.traverse,`Theseus.OutcomeOf,
     `Theseus.Library.Unique.implementation,`Theseus.Library.Unique.Caller,`Theseus.Library.Unique.Client,
-    `Theseus.Logic.adequacy,`Theseus.RollbackTrace.Walk]
-  audit "open" [``client] (`Theseus.Applications.Owner :: `Theseus.Applications.Credit :: banned)
-    [``program,``Library.Unique.Spec,``Applications.Owning.read,``Applications.Owning.cleanup,
-     ``Framework.Automatic.Frame.update{op}]
+    `Theseus.Logic.adequacy,`Theseus.RollbackTrace.Walk,`Theseus.Library.IntList.implementation,
+    `Theseus.Library.IntList.Caller,`Theseus.Library.IntList.Client]
+  audit "open" [``client] (`Theseus.Applications.Owner :: `Theseus.Applications.Nodes :: `Theseus.Applications.Credit :: banned)
+    [``program,{required}]
   audit "link" [``verified] banned
-    [``client,``header,``Applications.Owner.implementation,``Framework.Automatic.Complete.verified{body}]
+    [``client,``header,``Applications.{provider}.implementation,``Framework.Automatic.Complete.verified{body}]
   audit "inventory" [``disposal,``witness] [``wp,``VerifiedMain,``Segment]
     [``Library.Execution.completed,``AllocationTrace.Projection,``OutcomeOf]
 #print axioms client
@@ -149,9 +182,10 @@ def exercise(work, kind, point, case, variant):
     cpp = library.source()
     storage = work / "examples/library"
     storage.mkdir(parents=True)
-    shutil.copy2(ROOT / HEADER, work / HEADER)
+    lists = case.family == 'list'
+    header = LIST_HEADER if lists else HEADER
+    shutil.copy2(ROOT / header, work / header)
     nested = []
-    header = HEADER
     if implementation:
         (storage / variant).mkdir()
         bonus = storage / variant / "bonus.hpp"
@@ -167,9 +201,11 @@ def exercise(work, kind, point, case, variant):
         program = translate(work, False, [*link, "--declarations"], nested)
         metadata["program"] = sha256(program.encode()).hexdigest()
         metadata["stage"] = "execution"
-        execute(work, spec["allowed"], metadata, link=link)
-        for name, content in (("Program", program), ("Open", open_claim(answer, implementation)),
-                              ("Link", linkage(answer, implementation)),
+        # A second reversal after reuse needs the list campaign's full node budget.
+        nodes = 100_000_000 if lists else 500_000
+        execute(work, spec["allowed"], metadata, nodes=nodes, link=link)
+        for name, content in (("Program", program), ("Open", open_claim(answer, implementation, lists)),
+                              ("Link", linkage(answer, implementation, lists)),
                               ("Witness", record_proof(library, answer)),
                               ("Checks", audit(library, answer, implementation))):
             metadata["stage"] = name
@@ -190,8 +226,11 @@ def exercise(work, kind, point, case, variant):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--variant", choices=["original", *IMPLEMENTATIONS, "all"], default="original")
+    parser.add_argument("--family", choices=["unique", "list"], default="unique")
     parser.add_argument("--boundaries", action="store_true")
     options = parser.parse_args()
+    if options.family == "list" and options.variant != "original":
+        parser.error("list clients use the original IntList interface")
     folder = Path(mkdtemp(prefix="automatic-owner-")).resolve()
     print(folder, flush=True)
     os.environ.setdefault("LEAN_NUM_THREADS", "1")
@@ -202,9 +241,9 @@ def main():
     cli = Path(os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus"))
     os.environ["THESEUS"] = str(shutil.copy2(cli, folder / "theseus"))
     checked("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml", "--example", "proofs")
-    inputs = draws("unique")
+    inputs = draws(options.family)
     if options.boundaries:
-        inputs += [("edge", str(i), Case("unique", *v)) for i, v in enumerate(BOUNDARIES["unique"])]
+        inputs += [("edge", str(i), Case(options.family, *v)) for i, v in enumerate(BOUNDARIES[options.family])]
     if not inputs:
         parser.error("no cases requested")
     variants = ["original", *IMPLEMENTATIONS] if options.variant == "all" else [options.variant]

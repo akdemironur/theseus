@@ -62,7 +62,7 @@ theorem Frame.update (h : Frame L xs rest n m)
     · exact patch.live _ used
     have valid := h.live a (first.mem_iff.mpr (List.mem_append_right _ untouched))
     exact L.preserve valid (fun j owned => patch.idle j (L.bound valid owned)
-      (fun touched => separate j touched ⟨a,untouched,owned⟩))
+      (fun touched => separate j touched ⟨a,untouched,owned⟩)) zero rt
   · intro j b live
     apply Ledger.owns_perm last.symm
     rw [Ledger.owns_append]

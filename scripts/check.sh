@@ -38,6 +38,7 @@ lake build
 python3 tests/framework_measure.py
 python3 tests/framework_audit.py
 lake build Theseus.Applications.ChainResult
+lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCallerExact
 lake env lean tests/framework/Chain.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean

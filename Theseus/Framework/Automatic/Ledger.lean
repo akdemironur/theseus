@@ -19,7 +19,8 @@ structure Ledger (α : Type) where
   unit : ∀ γ, resources γ [] = iprop(emp)
   bound : ∀ {m a j}, valid m a → support a j → j < m.blocks.size
   present : ∀ {m a j}, valid m a → support a j → ∃ b, m.blocks[j]? = some (some b)
-  preserve : ∀ {m out a}, valid m a → (∀ j, support a j → out.blocks[j]? = m.blocks[j]?) → valid out a
+  preserve : ∀ {m out a}, valid m a → (∀ j, support a j → out.blocks[j]? = m.blocks[j]?) →
+    out.blocks[0]? = some none → out.constantFloor = none → valid out a
 
 variable {α : Type} {L : Ledger α} {p : Program} {m out : Memory} {rest : List Scope}
   {xs ys : List α} {n cost : Nat} {i : Info} {s : Stmt} {ss : List Stmt}

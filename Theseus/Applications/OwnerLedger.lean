@@ -24,7 +24,7 @@ def interface (V : View) : Ledger Item where
     · have active : Target m (some j) := eq ▸ ok.2
       obtain ⟨b,h,_⟩ := active
       exact ⟨_,h.present⟩
-  preserve := fun h same => V.keep h same
+  preserve := fun h same _ _ => V.keep h same
 
 variable {p : Program} {V : View} {γ : GName} {m out : Memory} {rest : List Scope}
   {xs ys us vs zs : List Item} {n cost : Nat} {s d : Site} {h r : Holding}

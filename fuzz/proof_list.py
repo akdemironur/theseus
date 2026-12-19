@@ -122,7 +122,7 @@ end Campaign
                 f"    AllocationTrace.Projection program .all (initial program)\n"
                 f"      [{','.join(trace)},.boundary []] (.final (.normal {self.spec()['allowed'][0]}))")
 
-    def proof(self):
+    def inventory_proof(self):
         events, names, distinct = self.word()
         pattern, variables, matches = [], [], []
         for action, i in events:
@@ -134,6 +134,22 @@ end Campaign
                 variables.append(f"r{i}")
                 matches.append(f"r{i} = ⟨b{i},false,1⟩")
         facts = [f"h{i}" for i in range(len(distinct))]
+        return f"""private def ordered : List Event → Bool
+  | [{','.join(pattern)},.boundary []] => decide ({' ∧ '.join(distinct + matches)})
+  | _ => false
+
+theorem disposal : {self.projection()} := by
+  have sound := record_sound (mode := .all) fixed
+  have tested : ordered (record program 2000 (initial program)) = true := by decide +kernel
+  unfold ordered at tested
+  split at tested
+  · rename_i {' '.join(variables)} eq
+    obtain ⟨{','.join(facts + ['rfl']*len(matches))}⟩ := of_decide_eq_true tested
+    rw [eq] at sound
+    exact ⟨{','.join(names + facts)},sound⟩
+  · contradiction"""
+
+    def proof(self):
         answer, = self.spec()["allowed"]
         return f"""
 open Theseus.Library.IntList Theseus.AllocationTrace
@@ -156,20 +172,7 @@ private theorem fixed : run program 2000 (initial program) = some (.normal {answ
 
 theorem witness : OutcomeOf program (.normal {answer}) := initial_sound fixed
 
-private def ordered : List Event → Bool
-  | [{','.join(pattern)},.boundary []] => decide ({' ∧ '.join(distinct + matches)})
-  | _ => false
-
-theorem disposal : {self.projection()} := by
-  have sound := record_sound (mode := .all) fixed
-  have tested : ordered (record program 2000 (initial program)) = true := by decide +kernel
-  unfold ordered at tested
-  split at tested
-  · rename_i {' '.join(variables)} eq
-    obtain ⟨{','.join(facts + ['rfl']*len(matches))}⟩ := of_decide_eq_true tested
-    rw [eq] at sound
-    exact ⟨{','.join(names + facts)},sound⟩
-  · contradiction
+{self.inventory_proof()}
 
 #print axioms caller
 #print axioms implementation

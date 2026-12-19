@@ -216,6 +216,7 @@ example : Exec stamped body[1]! before before := by
         generate("Thermometer", FIX / "thermometer.cpp", "--link", FIX / "thermometer.hpp")
         prove("Reading")
         prove("Ownership")
+        prove("ListControls")
         prove("MixedControls")
         audit()
         # Compare two snapshots at the same path, changing only the assignment.

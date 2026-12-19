@@ -129,6 +129,7 @@ theorem unwind (finish : Finish p γ x Q) (current : Frame L xs [{},{}] n m)
     fun _ lt => by simp [thrown,install,Array.getElem?_push,Nat.ne_of_lt lt]
   have live : ∀ a ∈ xs, L.valid (thrown m x) a :=
     fun a ha => L.preserve (current.live a ha) (fun _ w => prior _ (L.bound (current.live a ha) w))
+      ((prior 0 (Nat.pos_of_ne_zero current.nz)).trans current.zero) current.runtime
   have fresh : ¬L.owns xs m.blocks.size := by
     rintro ⟨a,ha,w⟩
     exact (Nat.lt_irrefl _) (L.bound (current.live a ha) w)

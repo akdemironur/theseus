@@ -667,6 +667,33 @@ ticket issuance for use in both paths. Charge the `Chain*` instance
 files and those representation laws to the list. The interface and
 earlier body comparisons are in [Chain](../tests/framework/Chain.lean).
 
+### Lists interleaved with output references
+
+[This caller](../examples/library/list_interleaved.cpp) declares a scalar
+between two list objects. It tests a failed pop, reverses the first list,
+then returns early while both lists own nodes. The result is 17. The
+[open proof](../Theseus/Applications/ChainCallerSample.lean) uses one
+`cpp_client` with the public list contract. The [registration](../Theseus/Applications/ChainCallerRegister.lean)
+supplies the binding interpretation and the available operation rules.
+Its sibling [generic proof](../Theseus/Applications/ChainCallerGeneric.lean)
+accepts arbitrary legal inputs in the original file schema.
+
+`Automatic.Table` pairs each source binding with its entire private
+footprint, validity condition, resource assertion and destruction cost.
+An operation may borrow a scalar and a list together only after proving
+separation from the other live items and from each other. Lookup order
+can change temporarily. After the call the frame is restored in lexical
+order. The cleanup proof checks the actual interleaved exits, even on an
+early return. [ListControls](../tests/framework/ListControls.lean) rejects
+overlapping footprints and keeps a wrong answer at the final read.
+
+Run `EPHYRA_SEED=20761607 EPHYRA_TESTS=1 python3 fuzz/automatic_owner.py --family list`
+to replay the generated open client, link, outcome and lifetime inventory.
+The four boundary shapes are available through `--boundaries`. The list
+variant uses the original list campaign's 100 million node cap. Its first
+trial at the owner's 500,000 node cap was inconclusive on a clear, reuse
+and double reversal, even for the reduced zero-payload case.
+
 ### Clients with borrowed storage
 
 [BorrowedClients](../fuzz/BorrowedClients.md) describes the protocol

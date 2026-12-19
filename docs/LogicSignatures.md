@@ -4954,6 +4954,362 @@ Theseus.Framework.Fallthrough.branch {id : String} {n z r : Int} {p : Program} {
   Framework.Fallthrough p id n (Stmt.branch e yes no) ss z r
 ```
 
+## Mixed scalar and object lifetimes in list clients
+
+```lean
+Theseus.Framework.Automatic.Table.symm {α : Type} {T : Framework.Automatic.Table α} : Std.Symm T.apart
+
+Theseus.Framework.Automatic.Table.unpack {α : Type} {T : Framework.Automatic.Table α} {xs : List α} {γ : Iris.GName} :
+  T.packed γ xs ⊢ ⌜T.separate xs ∧ T.ordered xs⌝ ∗ T.bundle γ xs
+
+Theseus.Framework.Automatic.Table.pack {α : Type} {T : Framework.Automatic.Table α} {xs : List α} {γ : Iris.GName}
+  (disjoint : T.separate xs) (order : T.ordered xs) : T.bundle γ xs ⊢ T.packed γ xs
+
+Theseus.Framework.Automatic.Table.perm {α : Type} {T : Framework.Automatic.Table α} {xs ys : List α} {γ : Iris.GName}
+  (permutation : xs.Perm ys) : T.bundle γ xs ⊢ T.bundle γ ys
+
+Theseus.Framework.Automatic.Table.arrange {α : Type} {T : Framework.Automatic.Table α} {xs ys zs : List α}
+  (disjoint : T.separate xs) (permutation : xs.Perm (ys ++ zs)) : Framework.Automatic.Separate T.book ys zs
+
+Theseus.Framework.Automatic.Table.extract {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs ys : List α} {n : Nat} {a : α} (permutation : xs.Perm (a :: ys))
+  (ok : Framework.Automatic.Frame T.book xs rest n m) : T.valid m a
+
+Theseus.Framework.Automatic.Table.lookup {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs : List α} {n : Nat} {a : α} {id : String} (ok : Framework.Automatic.Frame T.book xs rest n m)
+  (bound : List.lookup id (T.scope xs).names = some (T.loc a)) : m.lookup id = Except.ok (Value.loc (T.loc a))
+
+Theseus.Framework.Automatic.Table.binding {α : Type} {T : Framework.Automatic.Table α} {xs ys zs : List α} {a b : α}
+  {id : String} {ws : List α} (cut : Framework.Automatic.Edit T.id id a b xs ys zs ws) :
+  List.lookup id (T.scope xs).names = some (T.loc a)
+
+Theseus.Framework.Automatic.Table.accessed {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs ys zs : List α} {n : Nat} {a b : α} {id : String} {ws : List α}
+  (ok : Framework.Automatic.Frame T.book xs rest n m) (cut : Framework.Automatic.Edit T.id id a b xs ys zs ws) :
+  m.lookup id = Except.ok (Value.loc (T.loc a))
+
+Theseus.Framework.Automatic.Table.Cleared.cons {α : Type} {T : Framework.Automatic.Table α} {m mid out : Memory}
+  {xs : List α} {a : α} (head : T.Step a m mid) (tail : T.Cleared xs mid out) : T.Cleared (a :: xs) m out
+
+Theseus.Framework.Automatic.Table.remaining {α : Type} {T : Framework.Automatic.Table α} {m out : Memory} {xs : List α}
+  {a : α} (valid : ∀ (b : α), b ∈ xs → T.valid m b) (disjoint : ∀ (b : α), b ∈ xs → T.apart a b)
+  (first : T.Step a m out) (b : α) : b ∈ xs → T.valid out b
+
+Theseus.Framework.Automatic.Table.Destructor.all {α : Type} {T : Framework.Automatic.Table α} {p : Program} {m : Memory}
+  {xs : List α} {γ : Iris.GName} {k : Code} {vs : Stack} (spec : T.Destructor p)
+  (live : ∀ (a : α), a ∈ xs → T.valid m a) (apart : T.separate xs) (room : m.blocks.size + T.charge xs ≤ 2 ^ 31) :
+  Logic.Indexed.Rule γ p (State.live (T.code xs ++ k) vs m) m (T.bundle γ xs) k vs fun e out x =>
+    iprop(⌜e = Logic.Exit.fall ∧ T.Cleared xs m out⌝)
+
+Theseus.Framework.Automatic.Table.actions {α : Type} {T : Framework.Automatic.Table α} {m : Memory} {rest : List Scope}
+  {xs : List α} (live : ∀ (a : α), a ∈ xs → T.valid m a) (scope : m.scopes = T.scope xs :: rest)
+  (order : T.ordered xs) : m.actions = List.map T.entry xs
+
+Theseus.Framework.Automatic.Table.exit {α : Type} {T : Framework.Automatic.Table α} {p : Program} {m : Memory}
+  {rest : List Scope} {xs : List α} {k : Code} {vs : Stack} (live : ∀ (a : α), a ∈ xs → T.valid m a)
+  (scope : m.scopes = T.scope xs :: rest) (order : T.ordered xs) :
+  Logic.To p (State.live (Instr.leave :: k) vs m) (State.live (T.code xs ++ Instr.expire :: k) vs m)
+
+Theseus.Framework.Automatic.Table.leaveGone {m : Memory} {rest : List Scope} {sc : Scope}
+  (scope : m.scopes = sc :: rest) (gone : ∀ (i : Nat), i ∈ sc.owned → ∀ (b : Block), m.blocks[i]? ≠ some (some b)) :
+  m.leave = { blocks := m.blocks, scopes := rest }
+
+Theseus.Framework.Automatic.Table.Cleared.leave {α : Type} {T : Framework.Automatic.Table α} {m out : Memory}
+  {rest : List Scope} {xs : List α} (done : T.Cleared xs m out) (scope : m.scopes = T.scope xs :: rest) :
+  out.leave = { blocks := out.blocks, scopes := rest }
+
+Theseus.Framework.Automatic.Table.Destructor.cleanup {α : Type} {T : Framework.Automatic.Table α} {p : Program}
+  {xs : List α} (spec : T.Destructor p) : Framework.Automatic.Cleanup T.book p xs (T.charge xs)
+
+Theseus.Framework.Automatic.Table.split {α : Type} {T : Framework.Automatic.Table α} {xs ys : List α} {γ : Iris.GName} :
+  T.bundle γ (xs ++ ys) ⊢ T.bundle γ xs ∗ T.bundle γ ys
+
+Theseus.Framework.Automatic.Table.join {α : Type} {T : Framework.Automatic.Table α} {xs ys : List α} {γ : Iris.GName} :
+  T.bundle γ xs ∗ T.bundle γ ys ⊢ T.bundle γ (xs ++ ys)
+
+Theseus.Framework.Automatic.Table.transact {α : Type} {T : Framework.Automatic.Table α} {p : Program} {m : Memory}
+  {rest : List Scope} {xs ys zs : List α} {n : Nat} {γ : Iris.GName} {k : Code} {vs : Stack} {old new : List α}
+  {cost : Nat} {s : State} {e : Logic.Exit} (ok : Framework.Automatic.Frame T.book xs rest n m)
+  (before : xs.Perm (old ++ zs)) (after : ys.Perm (new ++ zs)) (disjoint : T.separate ys) (order : T.ordered ys)
+  (operation :
+    T.separate old → Logic.Indexed.Rule γ p s m (T.bundle γ old) k vs (T.effect old new ys m rest cost γ e)) :
+  Logic.Indexed.Rule γ p s m (T.book.resources γ xs) k vs (Framework.Automatic.result T.book ys rest (n + cost) γ e)
+
+Theseus.Framework.Automatic.earlyJump {p : Program} {m : Memory} {vs : Stack} (ss : List Stmt) :
+  Logic.To p
+    (State.live (Instr.jump Jump.ret :: (List.map Instr.exec ss ++ Framework.Automatic.End.normal.suffix)) vs m)
+    (State.live (Instr.leave :: Instr.jump Jump.ret :: Framework.Automatic.endCall) vs m)
+
+Theseus.Framework.Automatic.Run.inner {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs : List α}
+  {n d : Nat} {x z : Int} {e : Expr} {ss : List Stmt} (read : Framework.Automatic.Local L p xs n e z) (answer : z = x)
+  (cleanup : Framework.Automatic.Cleanup L p xs d) (space : n + d ≤ 2 ^ 31) :
+  Framework.Automatic.Run L p Framework.Automatic.End.normal xs n (Stmt.block [Stmt.ret (some e)] :: ss) x
+
+Theseus.Applications.Lists.payload_iff {xs : List Library.IntList.Node} {j : Nat} :
+  j ∈ Applications.Lists.payload xs ↔ Library.IntList.inside xs j
+
+Theseus.Applications.Lists.Cell.nz {m : Memory} {j : Nat} (cell : Applications.Lists.Cell m j) : j ≠ 0
+
+Theseus.Applications.Lists.Binding.owns {s : Library.IntList.Site} {xs : List Library.IntList.Node} {j : Nat} :
+  j ∈ (Applications.Lists.Binding.chain s xs).owned ↔ Library.IntList.footprint s xs j
+
+Theseus.Applications.Lists.Binding.contains (a : Applications.Lists.Binding) : a.root ∈ a.owned
+
+Theseus.Applications.Lists.Binding.active {V : Library.IntList.View} {m : Memory} {a : Applications.Lists.Binding}
+  (h : Applications.Lists.Binding.valid V m a) : ∃ b, m.blocks[a.root]? = some (some b) ∧ b.phase = Phase.live
+
+Theseus.Applications.Lists.Binding.present {V : Library.IntList.View} {m : Memory} {j : Nat}
+  {a : Applications.Lists.Binding} (h : Applications.Lists.Binding.valid V m a) (mem : j ∈ a.owned) :
+  ∃ b, m.blocks[j]? = some (some b)
+
+Theseus.Applications.Lists.Binding.keep {V : Library.IntList.View} {m out : Memory} {a : Applications.Lists.Binding}
+  (h : Applications.Lists.Binding.valid V m a) (same : ∀ (j : Nat), j ∈ a.owned → out.blocks[j]? = m.blocks[j]?)
+  (zero : out.blocks[0]? = some none) (rt : out.constantFloor = none) : Applications.Lists.Binding.valid V out a
+
+Theseus.Applications.Lists.gone {V : Library.IntList.View} {m out : Memory} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} (done : Library.IntList.Destroyed s xs m out) (zero : out.blocks[0]? = some none) :
+  (Applications.Lists.table V).Step (Applications.Lists.Binding.chain s xs) m out
+
+Theseus.Applications.Lists.released {V : Library.IntList.View} {m : Memory} {j : Nat} {x : Int} {id : String}
+  (cell : Applications.Lists.Cell m j) :
+  (Applications.Lists.table V).Step (Applications.Lists.Binding.output id j x) m (Library.Dynamic.released m j)
+
+Theseus.Applications.Lists.discharge {V : Library.IntList.View} {p : Program} (destroy : Library.IntList.Destroy p V) :
+  (Applications.Lists.table V).Destructor p
+
+Theseus.Applications.Lists.introduced {V : Library.IntList.View} {m out : Memory} {a : Applications.Lists.Binding}
+  {cost : Nat} (valid : (Applications.Lists.table V).valid out a) (size : out.blocks.size = m.blocks.size + cost)
+  (same : ∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?)
+  (owned : ∀ (j : Nat) (b : Block), m.blocks.size ≤ j → out.blocks[j]? = some (some b) → j ∈ a.owned) :
+  Framework.Automatic.Patch (Applications.Lists.table V).book [] [a] m out cost
+
+Theseus.Applications.Lists.schedule {V : Library.IntList.View} {m : Memory} {n : Nat} {rest : List Scope}
+  {us : List Applications.Lists.Binding} (ok : Framework.Automatic.Frame (Applications.Lists.table V).book us rest n m)
+  (id : String) :
+  { bs := m.blocks, id := id, sc := (Applications.Lists.table V).scope us, rest := rest }.scheduled =
+    (Applications.Lists.table V).scope (Applications.Lists.instanceAt id n :: us)
+
+Theseus.Applications.Lists.declare {V : Library.IntList.View} {p : Program} {n : Nat} {i : Info} {id : String}
+  {us : List Applications.Lists.Binding} (construct : Library.IntList.Construct p V)
+  (disjoint : (Applications.Lists.table V).separate (Applications.Lists.instanceAt id n :: us))
+  (order : (Applications.Lists.table V).ordered (Applications.Lists.instanceAt id n :: us))
+  (type : i.ty = Library.IntList.ty) (space : n + 3 ≤ 2 ^ 31) :
+  Framework.Automatic.Command (Applications.Lists.table V).book p us n
+    (Stmt.seq [Stmt.decl { id := id, ty := Library.IntList.ty } (Expr.construct i Library.IntList.ctorName [])])
+    (Applications.Lists.instanceAt id n :: us) 3
+
+Theseus.Applications.Lists.scalar {V : Library.IntList.View} {p : Program} {n : Nat} {x : Int} {id pos : String}
+  {us : List Applications.Lists.Binding} :
+  Library.IntList.Spec p V →
+    ∀ (disjoint : (Applications.Lists.table V).separate (Applications.Lists.Binding.output id n x :: us))
+      (order : (Applications.Lists.table V).ordered (Applications.Lists.Binding.output id n x :: us))
+      (fit : Logic.Fits x) (room : n < 2 ^ 31),
+      Framework.Automatic.Command (Applications.Lists.table V).book p us n
+        (Stmt.seq
+          [Stmt.decl { id := id, ty := Ty.int } (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := pos } x)])
+        (Applications.Lists.Binding.output id n x :: us) 1
+
+Theseus.Applications.Lists.update {m : Memory} {xs : List Library.IntList.Node} {n : Nat} {op : Library.IntList.Action}
+  (size : m.blocks.size = n) : op.next m xs = Applications.Lists.updated op n xs
+
+Theseus.Applications.Lists.remains {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {j : Nat}
+  {op : Library.IntList.Action} (prior : Library.IntList.footprint s xs j) (paid : ¬op.reclaimed xs j) :
+  Library.IntList.footprint s (op.next m xs) j
+
+Theseus.Applications.Lists.patch {V : Library.IntList.View} {m out : Memory} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {us ws : List Applications.Lists.Binding} {op : Library.IntList.Action}
+  (size : m.blocks.size = n) (change : Library.IntList.Effect m out s xs op) (live : V.live out s (op.next m xs))
+  (valid : ∀ (a : Applications.Lists.Binding), a ∈ ws → (Applications.Lists.table V).valid out a)
+  (extra : ∀ (j : Nat), op.extra j → (Applications.Lists.table V).book.owns us j)
+  (kept : ∀ (j : Nat), (Applications.Lists.table V).book.owns us j → (Applications.Lists.table V).book.owns ws j) :
+  Framework.Automatic.Patch (Applications.Lists.table V).book (Applications.Lists.Binding.chain s xs :: us)
+    (Applications.Lists.Binding.chain s (Applications.Lists.updated op n xs) :: ws) m out (op.cost xs)
+
+Theseus.Applications.Lists.receiver {V : Library.IntList.View} {p : Program} {m : Memory} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {l : Info} {id pos : String} {rest : List Scope}
+  {us ws : List Applications.Lists.Binding}
+  (ok : Framework.Automatic.Frame (Applications.Lists.table V).book us rest n m) (live : V.live m s xs)
+  {b : Applications.Lists.Binding} {bs cs : List Applications.Lists.Binding}
+  (selected : Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs) b us bs cs ws) :
+  Logic.Eval p (Applications.Lists.recv id pos l) m (Value.ptr s.loc) m
+
+Theseus.Applications.Lists.simple {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {id : String} {e : Expr} {us ws rs : List Applications.Lists.Binding}
+  {op : Library.IntList.Action}
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs)
+      (Applications.Lists.Binding.chain s (Applications.Lists.updated op n xs)) us rs rs ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (plain : ∀ (j : Nat), ¬op.extra j) (input : ∀ (γ : Iris.GName), op.input γ = iprop(emp))
+  (perform :
+    ∀ {m : Memory} {rest : List Scope} (γ : Iris.GName) (k : Code) (vs : List Value),
+      Framework.Automatic.Frame (Applications.Lists.table V).book us rest n m →
+        Logic.Object.Ordinary k →
+          V.live m s xs →
+            Logic.Indexed.Rule γ p (State.live (Instr.eval e :: k) vs m) m iprop(V.own γ s xs ∗ op.input γ) k vs
+              (Library.IntList.post V γ m s xs op)) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n e (op.result xs) ws (op.cost xs)
+
+Theseus.Applications.Lists.push {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {x : Int} {i l : Info} {id arg pos : String}
+  {us ws rs : List Applications.Lists.Binding} (invoke : Library.IntList.Invoke p V)
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs)
+      (Applications.Lists.Binding.chain s ({ root := n + 2, value := x } :: xs)) us rs rs ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (fit : Logic.Fits x) (space : n + 8 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i Library.IntList.pushName
+      [Applications.Lists.recv id pos l, Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := arg } x])
+    Value.unit ws 8
+
+Theseus.Applications.Lists.action {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {i l : Info} {id pos : String} {us ws rs : List Applications.Lists.Binding}
+  (invoke : Library.IntList.Invoke p V) (op : Library.IntList.Action) (plain : ∀ (j : Nat), ¬op.extra j)
+  (input : ∀ (γ : Iris.GName), op.input γ = iprop(emp)) (valid : op.valid s xs) (args : op.args s = [Value.ptr s.loc])
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs)
+      (Applications.Lists.Binding.chain s (Applications.Lists.updated op n xs)) us rs rs ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (space : n + op.cost xs ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i op.name [Applications.Lists.recv id pos l]) (op.result xs) ws (op.cost xs)
+
+Theseus.Applications.Lists.reverse {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {i l : Info} {id pos : String} {us ws rs : List Applications.Lists.Binding}
+  (invoke : Library.IntList.Invoke p V)
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs) (Applications.Lists.Binding.chain s xs.reverse)
+      us rs rs ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (space : n + (xs.length + 2) ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i Library.IntList.reverseName [Applications.Lists.recv id pos l]) Value.unit ws (xs.length + 2)
+
+Theseus.Applications.Lists.clear {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {i l : Info} {id pos : String} {us ws rs : List Applications.Lists.Binding}
+  (invoke : Library.IntList.Invoke p V)
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs) (Applications.Lists.Binding.chain s []) us rs rs
+      ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (space : n + (xs.length + 1) ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i Library.IntList.clearName [Applications.Lists.recv id pos l]) Value.unit ws (xs.length + 1)
+
+Theseus.Applications.Lists.empty {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n : Nat} {i l : Info} {id arg pos : String}
+  {us ws rs : List Applications.Lists.Binding} (invoke : Library.IntList.Invoke p V)
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs) (Applications.Lists.Binding.chain s xs) us rs rs
+      ws)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (space : n + 1 ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i Library.IntList.emptyName
+      [Expr.unary { ty := Library.IntList.ty.ptr, cat := Cat.prvalue, atLoc := pos } "&" false
+          (Expr.cast { ty := Library.IntList.ty, cat := Cat.lvalue, atLoc := arg } "NoOp" (Expr.var l id))])
+    (boolean xs.isEmpty) ws 1
+
+Theseus.Applications.Lists.maintained {m out : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {j : Nat} {old : Int} (cell : Applications.Lists.Cell m j) (outside : ¬Library.IntList.footprint s xs j)
+  (change : Library.IntList.Effect m out s xs (Applications.Lists.popped j old)) : Applications.Lists.Cell out j
+
+Theseus.Applications.Lists.pop {V : Library.IntList.View} {p : Program} {s : Library.IntList.Site}
+  {xs : List Library.IntList.Node} {n j : Nat} {old : Int} {i l t : Info} {id arg pos : String}
+  {us ws rs before after saved : List Applications.Lists.Binding} (invoke : Library.IntList.Invoke p V)
+  (first :
+    Applications.Lists.Focus id (Applications.Lists.Binding.chain s xs) (Applications.Lists.Binding.chain s xs.tail) us
+      before after ws)
+  (second :
+    Applications.Lists.Focus arg (Applications.Lists.Binding.output arg j old)
+      (Applications.Lists.Binding.output arg j ((Library.IntList.values xs).headD old)) before rs rs after)
+  (dest :
+    Applications.Lists.Focus arg (Applications.Lists.Binding.output arg j old)
+      (Applications.Lists.Binding.output arg j old) us saved saved us)
+  (names : (Applications.Lists.table V).scope us = (Applications.Lists.table V).scope ws)
+  (disjoint : (Applications.Lists.table V).separate ws) (order : (Applications.Lists.table V).ordered ws)
+  (space : n + (Applications.Lists.popped j old).cost xs ≤ 2 ^ 31) :
+  Framework.Automatic.Expression (Applications.Lists.table V).book p us n
+    (Expr.call i Library.IntList.popName [Applications.Lists.recv id pos l, Expr.var t arg]) (boolean !xs.isEmpty) ws
+    ((Applications.Lists.popped j old).cost xs)
+
+Theseus.Applications.Lists.access {V : Library.IntList.View} {p : Program} {m : Memory} {n j : Nat} {x : Int}
+  {i l : Info} {id : String} {γ : Iris.GName} {rest : List Scope} {us rs : List Applications.Lists.Binding}
+  (cut :
+    Applications.Lists.Focus id (Applications.Lists.Binding.output id j x) (Applications.Lists.Binding.output id j x) us
+      rs rs us)
+  (ok : Framework.Automatic.Frame (Applications.Lists.table V).book us rest n m) :
+  Logic.Indexed.heap γ m ∗ (Applications.Lists.table V).book.resources γ us ⊢
+    ⌜Logic.Eval p (Applications.Lists.readAt i l id) m (Value.num x) m ∧
+        Logic.Eval p (Applications.Lists.readAt i l id) m.enter (Value.num x) m.enter⌝
+
+Theseus.Applications.Lists.read {V : Library.IntList.View} {p : Program} {n j : Nat} {x : Int} {i l : Info}
+  {id : String} {us rs : List Applications.Lists.Binding} :
+  Library.IntList.Spec p V →
+    ∀
+      (cut :
+        Applications.Lists.Focus id (Applications.Lists.Binding.output id j x)
+          (Applications.Lists.Binding.output id j x) us rs rs us),
+      Framework.Automatic.Expression (Applications.Lists.table V).book p us n (Applications.Lists.readAt i l id)
+        (Value.num x) us 0
+
+Theseus.Applications.Lists.early {V : Library.IntList.View} {p : Program} {n j : Nat} {x : Int} {i l : Info}
+  {id : String} {us rs : List Applications.Lists.Binding} :
+  Library.IntList.Spec p V →
+    ∀
+      (cut :
+        Applications.Lists.Focus id (Applications.Lists.Binding.output id j x)
+          (Applications.Lists.Binding.output id j x) us rs rs us),
+      Framework.Automatic.Local (Applications.Lists.table V).book p us n (Applications.Lists.readAt i l id) x
+
+Theseus.Applications.Lists.first {V : Library.IntList.View} (lists : Library.IntList.Spec Library.IntList.program V) :
+  Framework.Automatic.Complete Library.IntList.program 42
+
+Theseus.Applications.Lists.second {V : Library.IntList.View}
+  (lists : Library.IntList.Spec Library.IntList.interleaved V) :
+  Framework.Automatic.Complete Library.IntList.interleaved 17
+
+Theseus.Applications.Lists.complete {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Framework.Automatic.Complete p u.answer
+
+Theseus.Applications.Lists.verify {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Logic.VerifiedMain p (fun x => x = u.answer) fun x => False
+
+Theseus.Applications.Lists.original {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Library.IntList.Caller.Complete p u.answer
+
+Theseus.Applications.Lists.link : Header.Linked Library.IntList.library Library.IntList.interleaved
+
+Theseus.Applications.Lists.full : Framework.Automatic.Complete Library.IntList.program 42
+
+Theseus.Applications.Lists.other : Framework.Automatic.Complete Library.IntList.interleaved 17
+
+Theseus.Applications.Lists.verified : Logic.VerifiedMain Library.IntList.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Lists.verifiedOther :
+  Logic.VerifiedMain Library.IntList.interleaved (fun x => x = 17) fun x => False
+
+Theseus.Applications.Lists.safe : Logic.NormalResult Library.IntList.program 42
+
+Theseus.Applications.Lists.safeOther : Logic.NormalResult Library.IntList.interleaved 17
+
+Theseus.Applications.Lists.reachable : OutcomeOf Library.IntList.interleaved (Outcome.normal 17)
+
+Theseus.Applications.Lists.exactFirst (o : Outcome) : OutcomeOf Library.IntList.program o ↔ o = Outcome.normal 42
+
+Theseus.Applications.Lists.exactOther (o : Outcome) : OutcomeOf Library.IntList.interleaved o ↔ o = Outcome.normal 17
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

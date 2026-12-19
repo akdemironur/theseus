@@ -1,3 +1,5 @@
+import Theseus.Applications.ChainCallerCompat
+import Theseus.Applications.ChainCallerExact
 import Theseus.Applications.CircularOriginalLink
 import Theseus.Applications.CircularResults
 import Theseus.Framework.VCMode
@@ -298,6 +300,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.ChainCallerWitness,`Theseus.Applications.ChainCallerExact,
     `Theseus.Applications.CircularResults,
     `Theseus.Applications.SeekWitness,`Theseus.Applications.SeekResults,
     `Theseus.Applications.RemitWitness,`Theseus.Applications.RemitExact,
@@ -745,6 +748,172 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
   audit "Both payment results" [``Applications.Settlement.exactFirst,``Applications.Settlement.exactSecond]
     [``Library.Unique.implementation] [``Applications.Settlement.verified,``Applications.Settlement.verifiedAlt,
       ``Applications.Settlement.witness,``Applications.Settlement.witnessAlt,``VerifiedMain.only]
+
+private def checkLists (bounded executions localRules pairs : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let listState := [`Theseus.Library.IntList.Addition,`Theseus.Library.IntList.PushResult,
+    `Theseus.Library.IntList.Closing,`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
+    `Theseus.Library.IntList.Removal,`Theseus.Library.IntList.Drain,
+    `Theseus.Library.IntList.Effects,`Theseus.Library.IntList.Turn]
+  -- Allow only data, abstract interfaces, representation lemmas, physical
+  -- transports and the scalar node delete rule. New body or caller files
+  -- must never become available just by choosing an unlisted module name.
+  let listFoundation := listState ++ [`Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,
+    `Theseus.Library.IntList.Action,`Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract,
+    `Theseus.Library.IntList.Layout,`Theseus.Library.IntList.Reach,`Theseus.Library.IntList.Ownership,
+    `Theseus.Library.IntList.Representation,`Theseus.Library.IntList.Exchange,
+    `Theseus.Library.IntList.Environment,`Theseus.Library.IntList.Retire,`Theseus.Library.IntList.Delete,
+    `Theseus.Library.IntList.Extension,`Theseus.Library.IntList.Detach]
+  let originalList := header.moduleNames.toList.filter fun mod =>
+    (`Theseus.Library.IntList).isPrefixOf mod && !listFoundation.contains mod
+  let nodeRules := [`Theseus.Applications.ChainCursor,`Theseus.Applications.ChainLaw,`Theseus.Applications.ChainAccess]
+  let methods := nodeRules ++ [`Theseus.Applications.ChainPair,`Theseus.Applications.ChainInsert,
+    `Theseus.Applications.ChainAPI,`Theseus.Applications.ChainTurn,`Theseus.Applications.ChainPop,
+    `Theseus.Applications.ChainOutput,`Theseus.Applications.ChainBirth,`Theseus.Applications.ChainEnd,
+    `Theseus.Applications.ChainLifetime,`Theseus.Applications.ChainClear,`Theseus.Applications.ChainPublic]
+  let oldMethods := originalList.erase `Theseus.Library.IntList.Library
+  importBarrier nodeRules originalList
+  importBarrier methods oldMethods
+  -- Unfolding shared definitions independently generates these equations
+  -- in both branches. Check the complete proof expressions in this case.
+  let generatedListEq := [`Theseus.Library.IntList.prepend.eq_1,`Theseus.Library.IntList.pushed.eq_1,
+    `Theseus.Library.IntList.Fresh.before.eq_1,
+    `Theseus.Library.IntList.Fresh.named.eq_1,`Theseus.Library.IntList.Fresh.scheduled.eq_1,
+    `Theseus.Library.IntList.Fresh.site.eq_1,`Theseus.Library.IntList.ctorName.eq_1,
+    `Theseus.Library.OneField.tail.eq_1,`Theseus.ctorCode.eq_1]
+  let mut methodDefs : Std.HashMap Name ConstantInfo := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if methods.contains mod || listState.contains mod || pairs.contains mod then
+      for c in data.constants do methodDefs := methodDefs.insert c.name c
+  let mut oldListDecls := isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if oldMethods.contains mod then
+      for c in data.constants do
+        if generatedListEq.contains c.name then
+          if let some again := methodDefs[c.name]? then
+            if c.type == again.type && c.value? (allowOpaque := true) == again.value? (allowOpaque := true) then
+              continue
+        oldListDecls := oldListDecls.insert c.name
+  for mod in header.moduleNames, data in header.moduleData do
+    if methods.contains mod then
+      audit s!"List method helpers {mod}" (data.constants.toList.map (·.name)) localRules [] oldListDecls
+  let methodFacts := [``Framework.Definition.link,``Header.Linked.function,``Applications.Nodes.realize,
+    ``Library.IntList.representation.exchange,``wp]
+  audit "List iteration and disposal" [``Applications.Nodes.clear] localRules
+    (methodFacts ++ [``Framework.While.consume,``Framework.While.prove,``Framework.Flow.withPointer,
+      ``Framework.ReceiverField.write,``Framework.Definition.voidMethod,``Framework.NullTest.nonempty,
+      ``Library.IntList.NodeAt.delete,``Library.IntList.Ready.clear_effect]) oldListDecls
+  audit "List observation" [``Applications.Nodes.empty] localRules
+    (methodFacts ++ [``Framework.Definition.observe,``Framework.ReceiverField.read,
+      ``Framework.NullTest.vacant,``Library.IntList.empty_effect]) oldListDecls
+  audit "List reversal" [``Applications.Nodes.reverse] localRules
+    (methodFacts ++ [``Framework.While.stable,``Framework.Silent.localPointer,``Framework.parked.updated,
+      ``Framework.Definition.stableMethod,``Library.IntList.Ready.reverse_effect]) oldListDecls
+  audit "No intermediate allocation" [``Applications.Nodes.reverseSilent] localRules
+    [``Applications.Nodes.stableTurn,``Stable.silent,``AllocationTrace.observe] oldListDecls
+  audit "List output" [``Applications.Nodes.pop] localRules
+    [``Framework.Guarded.early,``Framework.Guarded.allow,``Framework.Definition.localReturn,
+     ``Framework.Guarded.pointerReturn,``Library.IntList.Ready.pop_effect,``Library.IntList.NodeAt.delete,
+     ``Library.IntList.representation.exchange,``Indexed.write,``wp] oldListDecls
+  audit "List constructor" [``Applications.Nodes.construct] localRules
+    [``Framework.Destination.build,``Header.Linked.record,``Library.IntList.issue,``wp] oldListDecls
+  audit "List destructor" [``Applications.Nodes.destroy] localRules
+    [``Framework.Definition.finalCall,``Applications.Nodes.clearPath,``Library.OneField.teardown,
+     ``Library.IntList.representation.retire,``wp] oldListDecls
+  audit "List insertion" [``Applications.Nodes.push] localRules
+    (methodFacts ++ [``Framework.Definition.mutator,``Framework.Pair.Allocation.make,``Library.Initializer.two,
+      ``Framework.Pair.Allocation.transfer,``Framework.Pair.Selected.ofLink,``Indexed.assign_after,
+      ``Library.IntList.Ready.push_effect]) oldListDecls
+  audit "Complete list implementation" [``Applications.Nodes.implementation] localRules
+    [``Applications.Nodes.construct,``Applications.Nodes.destroy,``Applications.Nodes.invoke,``Framework.While.stable,
+     ``Applications.Nodes.push,``Applications.Nodes.pop,``Applications.Nodes.clear,``Applications.Nodes.reverse,
+     ``Applications.Nodes.empty,``Library.IntList.representation.exchange,``wp] oldListDecls
+  let previousList := [`Theseus.Library.IntList.Link,`Theseus.Library.IntList.Results,
+    `Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
+    `Theseus.Library.IntList.Push,`Theseus.Library.IntList.Reverse,`Theseus.Library.IntList.Clear,
+    `Theseus.Library.IntList.Construct,`Theseus.Library.IntList.Destruct]
+  importBarrier [`Theseus.Applications.ChainLink,`Theseus.Applications.ChainResult] previousList
+  let oldImplementation := [``Library.IntList.implementation,``Library.IntList.invoke_spec,
+    ``Library.IntList.verified,``Library.IntList.complete,``Library.IntList.entry]
+  audit "New list provider with original client" [``Applications.Nodes.verified,``Applications.Nodes.complete]
+    (oldImplementation ++ bounded ++ executions ++ [``adequacy])
+    [``Applications.Nodes.implementation,``Library.IntList.Client.verify,``Library.IntList.linked,
+     ``Applications.Nodes.launch] isolated
+  audit "New provider prefixes" [``Applications.Nodes.safe] (oldImplementation ++ bounded)
+    [``Applications.Nodes.verified,``adequacy,``Step] isolated
+  audit "List provider and independent witness" [``Applications.Nodes.answer] (``explore :: oldImplementation)
+    [``Applications.Nodes.verified,``Library.IntList.witness,``VerifiedMain.only]
+  let listInputs := [`Theseus.Library.IntList.ClientSyntax,`Theseus.Library.IntList.Program,
+    `Theseus.Library.IntList.Interleaved]
+  let listPublic := [`Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,
+    `Theseus.Library.IntList.Action,`Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract]
+  let listBlocked := header.moduleNames.toList.filter fun mod =>
+    (`Theseus.Library.IntList).isPrefixOf mod && !listPublic.contains mod && !listInputs.contains mod
+  let listCalls := [`Theseus.Applications.ChainCallerModel,`Theseus.Applications.ChainCallerFinish,
+    `Theseus.Applications.ChainCallerEntry,`Theseus.Applications.ChainCallerAction,
+    `Theseus.Applications.ChainCallerPop,`Theseus.Applications.ChainCallerRead,
+    `Theseus.Applications.ChainCallerRegister]
+  let listPrograms := [`Theseus.Applications.ChainCallerGeneric,`Theseus.Applications.ChainCallerOpen,
+    `Theseus.Applications.ChainCallerSample]
+  let listBoundaries := [`Theseus.Applications.ChainCallerCompat,`Theseus.Applications.ChainCallerNative,
+    `Theseus.Applications.ChainCallerWitness,`Theseus.Applications.ChainCallerExact,
+    `Theseus.Applications.ChainLink,`Theseus.Applications.ChainResult]
+  let blockedCalls := methods ++ listBlocked ++ listBoundaries
+  importBarrier listCalls (blockedCalls ++ listPrograms ++ listInputs)
+  for mod in listPrograms, input in listInputs do
+    importBarrier [mod] (blockedCalls ++ listPrograms.erase mod ++ listInputs.erase input)
+  let oldCallers := header.moduleNames.toList.filter fun mod =>
+    mod.toString.startsWith "Theseus.Library.IntList.Client"
+  importBarrier [`Theseus.Applications.ChainCallerNative]
+    (previousList ++ oldCallers ++ [`Theseus.Applications.ChainCallerGeneric,
+      `Theseus.Applications.ChainCallerCompat,`Theseus.Applications.ChainCallerWitness,
+      `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Trace,`Theseus.Applications.ChainLink])
+  importBarrier [`Theseus.Applications.ChainCallerWitness]
+    (previousList ++ oldCallers ++ methods ++ listCalls ++ listPrograms)
+  clientBoundary (listPrograms ++ [`Theseus.Applications.ChainCallerRegister,
+    `Theseus.Applications.ChainCallerCompat,`Theseus.Applications.ChainCallerNative])
+  let noOldCalls := oldImplementation ++ bounded ++ executions ++ [``adequacy,
+    `Theseus.Library.IntList.Client,`Theseus.Library.IntList.Caller.script,
+    `Theseus.Library.IntList.Caller.Context,`Theseus.Library.IntList.Caller.Pair,
+    `Theseus.Applications.Nodes.verified,`Theseus.Applications.Nodes.complete,
+    `Theseus.Applications.Nodes.launch]
+  let abstractLists := noOldCalls ++ [`Theseus.Applications.Nodes,`Theseus.Library.IntList.concrete,
+    `Theseus.Library.IntList.representation,`Theseus.Library.IntList.library]
+  for mod in header.moduleNames, data in header.moduleData do
+    if listCalls.contains mod || listPrograms.contains mod || mod == `Theseus.Applications.ChainCallerCompat then
+      audit s!"Independent list client {mod}" (data.constants.toList.map (·.name)) abstractLists [] isolated
+  let throughList := [``Library.IntList.Spec,``Applications.Lists.declare,``Applications.Lists.scalar,
+    ``Applications.Lists.push,``Applications.Lists.pop,``Applications.Lists.reverse,``Applications.Lists.early,
+    ``Applications.Lists.discharge,``Framework.Automatic.Table.transact,``Framework.Automatic.Frame.update,
+    ``Framework.Automatic.Table.accessed,``Framework.Automatic.Table.Destructor.all,
+    ``Framework.Automatic.Table.Destructor.cleanup,``Framework.Automatic.Table.actions,
+    ``Framework.Automatic.Run.inner,``Framework.Automatic.Run.branch,``Library.ScalarExit.destroy,
+    ``Indexed.retire_array,``Indexed.Automatic.Site.declareInt,``Indexed.Automatic.Site.intIssue,``Indexed.agreement]
+  audit "Automatic symbolic list family" [``Applications.Lists.complete] abstractLists
+    (``Library.IntList.Caller.Entry :: ``Applications.Lists.clear :: throughList) isolated
+  audit "Unchanged list family interface" [``Applications.Lists.original,``Applications.Lists.verify] abstractLists
+    [``Library.IntList.Caller.Complete,``Applications.Lists.complete,``Framework.Automatic.Complete.verified] isolated
+  audit "Automatic initial list client" [``Applications.Lists.first]
+    (`Theseus.Library.IntList.Caller :: abstractLists) (``Library.IntList.program :: throughList) isolated
+  audit "Interleaved list clients" [``Applications.Lists.second]
+    (`Theseus.Library.IntList.Caller :: abstractLists)
+    (``Library.IntList.interleaved :: ``Applications.Lists.empty :: ``Applications.Lists.clear :: throughList) isolated
+  audit "Independent list linking" [``Applications.Lists.verified,``Applications.Lists.verifiedOther]
+    noOldCalls [``Applications.Lists.first,``Applications.Lists.second,``Applications.Nodes.implementation,
+      ``Library.IntList.linked,``Applications.Lists.link,``Framework.Automatic.Complete.verified] isolated
+  audit "List outcome prefixes" [``Applications.Lists.safe,``Applications.Lists.safeOther]
+    (oldImplementation ++ bounded) [``Applications.Lists.verified,``Applications.Lists.verifiedOther,
+      ``adequacy,``Step] isolated
+  audit "Independent list witness" [``Applications.Lists.reachable] [``wp,``VerifiedMain,``Segment]
+    [``Library.Execution.completed,``OutcomeOf]
+  audit "Both list observations" [``Applications.Lists.exactFirst,``Applications.Lists.exactOther]
+    oldImplementation [``Applications.Lists.verified,``Applications.Lists.verifiedOther,
+      ``Library.IntList.witness,``Applications.Lists.reachable,``VerifiedMain.only]
+  importBarrier listState originalList
+  for mod in header.moduleNames, data in header.moduleData do
+    if listState.contains mod then
+      audit s!"List representation {mod}" (data.constants.toList.map (·.name))
+        (bounded ++ executions ++ [``Segment,``wp,``VerifiedMain,``Library.IntList.implementation]) [] isolated
 
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
@@ -1872,103 +2041,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Indexed.retire_region,``wp,``Step] isolated
   -- Physical shape and frame effects have no dependency on the old
   -- header translation, syntax adapters, method bodies or caller.
-  let listState := [`Theseus.Library.IntList.Addition,`Theseus.Library.IntList.PushResult,
-    `Theseus.Library.IntList.Closing,`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
-    `Theseus.Library.IntList.Removal,`Theseus.Library.IntList.Drain,
-    `Theseus.Library.IntList.Effects,`Theseus.Library.IntList.Turn]
-  -- Allow only data, abstract interfaces, representation lemmas, physical
-  -- transports and the scalar node delete rule. New body or caller files
-  -- must never become available just by choosing an unlisted module name.
-  let listFoundation := listState ++ [`Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,
-    `Theseus.Library.IntList.Action,`Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract,
-    `Theseus.Library.IntList.Layout,`Theseus.Library.IntList.Reach,`Theseus.Library.IntList.Ownership,
-    `Theseus.Library.IntList.Representation,`Theseus.Library.IntList.Exchange,
-    `Theseus.Library.IntList.Environment,`Theseus.Library.IntList.Retire,`Theseus.Library.IntList.Delete,
-    `Theseus.Library.IntList.Extension,`Theseus.Library.IntList.Detach]
-  let originalList := header.moduleNames.toList.filter fun mod =>
-    (`Theseus.Library.IntList).isPrefixOf mod && !listFoundation.contains mod
-  let nodeRules := [`Theseus.Applications.ChainCursor,`Theseus.Applications.ChainLaw,`Theseus.Applications.ChainAccess]
-  let methods := nodeRules ++ [`Theseus.Applications.ChainPair,`Theseus.Applications.ChainInsert,
-    `Theseus.Applications.ChainAPI,`Theseus.Applications.ChainTurn,`Theseus.Applications.ChainPop,
-    `Theseus.Applications.ChainOutput,`Theseus.Applications.ChainBirth,`Theseus.Applications.ChainEnd,
-    `Theseus.Applications.ChainLifetime,`Theseus.Applications.ChainClear,`Theseus.Applications.ChainPublic]
-  let oldMethods := originalList.erase `Theseus.Library.IntList.Library
-  importBarrier nodeRules originalList
-  importBarrier methods oldMethods
-  -- Unfolding shared definitions independently generates these equations
-  -- in both branches. Check the complete proof expressions in this case.
-  let generatedListEq := [`Theseus.Library.IntList.prepend.eq_1,`Theseus.Library.IntList.pushed.eq_1,
-    `Theseus.Library.IntList.Fresh.before.eq_1,
-    `Theseus.Library.IntList.Fresh.named.eq_1,`Theseus.Library.IntList.Fresh.scheduled.eq_1,
-    `Theseus.Library.IntList.Fresh.site.eq_1,`Theseus.Library.IntList.ctorName.eq_1,
-    `Theseus.Library.OneField.tail.eq_1,`Theseus.ctorCode.eq_1]
-  let mut methodDefs : Std.HashMap Name ConstantInfo := {}
-  for mod in header.moduleNames, data in header.moduleData do
-    if methods.contains mod || listState.contains mod || pairs.contains mod then
-      for c in data.constants do methodDefs := methodDefs.insert c.name c
-  let mut oldListDecls := isolated
-  for mod in header.moduleNames, data in header.moduleData do
-    if oldMethods.contains mod then
-      for c in data.constants do
-        if generatedListEq.contains c.name then
-          if let some again := methodDefs[c.name]? then
-            if c.type == again.type && c.value? (allowOpaque := true) == again.value? (allowOpaque := true) then
-              continue
-        oldListDecls := oldListDecls.insert c.name
-  for mod in header.moduleNames, data in header.moduleData do
-    if methods.contains mod then
-      audit s!"List method helpers {mod}" (data.constants.toList.map (·.name)) localRules [] oldListDecls
-  let methodFacts := [``Framework.Definition.link,``Header.Linked.function,``Applications.Nodes.realize,
-    ``Library.IntList.representation.exchange,``wp]
-  audit "List iteration and disposal" [``Applications.Nodes.clear] localRules
-    (methodFacts ++ [``Framework.While.consume,``Framework.While.prove,``Framework.Flow.withPointer,
-      ``Framework.ReceiverField.write,``Framework.Definition.voidMethod,``Framework.NullTest.nonempty,
-      ``Library.IntList.NodeAt.delete,``Library.IntList.Ready.clear_effect]) oldListDecls
-  audit "List observation" [``Applications.Nodes.empty] localRules
-    (methodFacts ++ [``Framework.Definition.observe,``Framework.ReceiverField.read,
-      ``Framework.NullTest.vacant,``Library.IntList.empty_effect]) oldListDecls
-  audit "List reversal" [``Applications.Nodes.reverse] localRules
-    (methodFacts ++ [``Framework.While.stable,``Framework.Silent.localPointer,``Framework.parked.updated,
-      ``Framework.Definition.stableMethod,``Library.IntList.Ready.reverse_effect]) oldListDecls
-  audit "No intermediate allocation" [``Applications.Nodes.reverseSilent] localRules
-    [``Applications.Nodes.stableTurn,``Stable.silent,``AllocationTrace.observe] oldListDecls
-  audit "List output" [``Applications.Nodes.pop] localRules
-    [``Framework.Guarded.early,``Framework.Guarded.allow,``Framework.Definition.localReturn,
-     ``Framework.Guarded.pointerReturn,``Library.IntList.Ready.pop_effect,``Library.IntList.NodeAt.delete,
-     ``Library.IntList.representation.exchange,``Indexed.write,``wp] oldListDecls
-  audit "List constructor" [``Applications.Nodes.construct] localRules
-    [``Framework.Destination.build,``Header.Linked.record,``Library.IntList.issue,``wp] oldListDecls
-  audit "List destructor" [``Applications.Nodes.destroy] localRules
-    [``Framework.Definition.finalCall,``Applications.Nodes.clearPath,``Library.OneField.teardown,
-     ``Library.IntList.representation.retire,``wp] oldListDecls
-  audit "List insertion" [``Applications.Nodes.push] localRules
-    (methodFacts ++ [``Framework.Definition.mutator,``Framework.Pair.Allocation.make,``Library.Initializer.two,
-      ``Framework.Pair.Allocation.transfer,``Framework.Pair.Selected.ofLink,``Indexed.assign_after,
-      ``Library.IntList.Ready.push_effect]) oldListDecls
-  audit "Complete list implementation" [``Applications.Nodes.implementation] localRules
-    [``Applications.Nodes.construct,``Applications.Nodes.destroy,``Applications.Nodes.invoke,``Framework.While.stable,
-     ``Applications.Nodes.push,``Applications.Nodes.pop,``Applications.Nodes.clear,``Applications.Nodes.reverse,
-     ``Applications.Nodes.empty,``Library.IntList.representation.exchange,``wp] oldListDecls
-  let previousList := [`Theseus.Library.IntList.Link,`Theseus.Library.IntList.Results,
-    `Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
-    `Theseus.Library.IntList.Push,`Theseus.Library.IntList.Reverse,`Theseus.Library.IntList.Clear,
-    `Theseus.Library.IntList.Construct,`Theseus.Library.IntList.Destruct]
-  importBarrier [`Theseus.Applications.ChainLink,`Theseus.Applications.ChainResult] previousList
-  let oldImplementation := [``Library.IntList.implementation,``Library.IntList.invoke_spec,
-    ``Library.IntList.verified,``Library.IntList.complete,``Library.IntList.entry]
-  audit "New list provider with original client" [``Applications.Nodes.verified,``Applications.Nodes.complete]
-    (oldImplementation ++ bounded ++ executions ++ [``adequacy])
-    [``Applications.Nodes.implementation,``Library.IntList.Client.verify,``Library.IntList.linked,
-     ``Applications.Nodes.launch] isolated
-  audit "New provider prefixes" [``Applications.Nodes.safe] (oldImplementation ++ bounded)
-    [``Applications.Nodes.verified,``adequacy,``Step] isolated
-  audit "List provider and independent witness" [``Applications.Nodes.answer] (``explore :: oldImplementation)
-    [``Applications.Nodes.verified,``Library.IntList.witness,``VerifiedMain.only]
-  importBarrier listState originalList
-  for mod in header.moduleNames, data in header.moduleData do
-    if listState.contains mod then
-      audit s!"List representation {mod}" (data.constants.toList.map (·.name))
-        (bounded ++ executions ++ [``Segment,``wp,``VerifiedMain,``Library.IntList.implementation]) [] isolated
+  checkLists bounded executions localRules pairs isolated
   importBarrier [`Theseus.Library.IntList.Client,`Theseus.Library.IntList.Trace]
     [`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
      `Theseus.Library.IntList.Library,`Theseus.Library.IntList.Program,

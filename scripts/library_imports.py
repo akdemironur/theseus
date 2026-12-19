@@ -24,7 +24,7 @@ def imports():
         ("Queue", "queue.hpp", (("A", "queue_a"), ("B", "queue_b"))),
         ("Dynamic", "reverse.hpp", (("Program", "dynamic_reverse"),)),
         ("Unique", "unique_int.hpp", (("ProgramA", "unique_a"), ("ProgramB", "unique_b"), ("Interleaved", "unique_interleaved"))),
-        ("IntList", "int_list.hpp", (("Program", "list"),)),
+        ("IntList", "int_list.hpp", (("Program", "list"), ("Interleaved", "list_interleaved"))),
         ("Mini", "mini_vector.hpp", (("Program", "vector"), ("HistoryProgram", "history"))),
         ("RefArray", "ref_array_instances.hpp", (("Numbers", "ref_a"), ("Objects", "ref_b"))),
         ("Search", "search.hpp", (("Pointer", "search_pointer"), ("Cursor", "search_cursor"))),
