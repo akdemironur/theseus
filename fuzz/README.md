@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 45 tests covering 47 named generators. Each
+The first Rust command runs 46 tests covering 48 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 47 macro-generated tests used by
+`check_shrinker`. The second runs the 48 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -162,12 +162,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,712 generated draws and 109 fixed cases,
-for 2,821 defined cases and 11,284 native executions. It also checks 204 separate
+A clean default run checks 2,760 generated draws and 119 fixed cases,
+for 2,879 defined cases and 11,516 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 149 ordinary Rust
-tests and 82 ignored tests, including the 47 macro checks above.
+and the explicitly invoked compiler reproductions. There are 152 ordinary Rust
+tests and 83 ignored tests, including the 48 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -200,6 +200,7 @@ tests and 82 ignored tests, including the 47 macro checks above.
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
 | `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
+| `cursor_search`, `pointer_search` | 24 + 5 fixed each | First matching position or end in a valid subrange using a class iterator or raw pointer, with one unchanged cell checked per call |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
 | `combinations` | 24 | Aliasing across scopes, method calls from recursive functions, dynamic arrays, pointer casts in functions and unspecified pointer equality |
 | `heap_cleanup` | 8 | One dynamically allocated record and cleanup at delete |
@@ -331,6 +332,34 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_REPLAY=20261218:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
 EPHYRA_SEED=986501 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential reverse_slices -- --exact --nocapture
+```
+
+### First match in a subrange
+
+The [search generator](tests/differential/search.rs) emits clients
+of [two function templates](../examples/library/search.hpp) using a
+[common selection](../examples/library/search_selection.cpp). Both
+families use the same generator and Rust slice oracle. Use the same
+seed for paired inputs. Each client makes one call and compares one
+selected cell with its original value, returning 99 on a mutation.
+The model must report the complete singleton set containing the
+absolute index of the first match or the subrange's upper endpoint.
+Each native compiler run must return the same value.
+
+Each array has two or four initialized elements of type `int` or
+`unsigned`. The signed mapping shifts values down by two. Sort the
+two endpoints after reduction modulo the capacity plus one. Empty
+ranges and one-past endpoints are valid. Only increments and reads
+strictly before the endpoint are permitted. Each family includes
+five fixed inputs for empty ranges, duplicates, a proper subrange,
+a match at the last element and a miss. Search uses a four-million-node
+budget and fuel 2,000. A cutoff fails the test. These preliminary
+specializations cover two scalar types. A nontrivial element type
+and a generic proof remain separate obligations.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential search_generator -- --exact
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact cursor_search pointer_search --test-threads=1 --nocapture
 ```
 
 ### Borrowed FIFO clients

@@ -23,6 +23,7 @@ struct Runner {
     exact_sets: Cell<usize>,
     node_cutoffs: Cell<usize>,
     header: Option<PathBuf>,
+    selector: Option<PathBuf>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
 }
@@ -170,6 +171,7 @@ impl Runner {
             exact_sets: Cell::default(),
             node_cutoffs: Cell::default(),
             header: None,
+            selector: None,
             extra: &[],
             gcc_o2_extra: &[],
         }
@@ -186,6 +188,13 @@ impl Runner {
         self
     }
 
+    fn with_selector(mut self, path: &str) -> Self {
+        assert!(self.header.is_some());
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        self.selector = Some(path.canonicalize().expect("missing template selector"));
+        self
+    }
+
     fn link(&self, command: &mut Command, interface: Option<&Path>) {
         if let Some(header) = &self.header {
             assert!(interface.is_none());
@@ -194,6 +203,9 @@ impl Runner {
                 .arg(header.parent().unwrap())
                 .arg("--link")
                 .arg(header);
+            if let Some(selector) = &self.selector {
+                command.arg("--instantiate").arg(selector);
+            }
         }
         if let Some(module) = interface {
             command.arg("--module").arg(module);
@@ -3343,4 +3355,83 @@ fn queue_traces() {
         shapes.len()
     );
     runner.report(report);
+}
+
+#[path = "differential/search.rs"]
+mod search;
+
+fn search_domain(case: &search::Case) -> bool {
+    search::valid(case)
+}
+
+#[ephyra::generator(search_domain)]
+fn search_inputs() -> impl Gen<Value = search::Case> {
+    search::cases()
+}
+
+#[test]
+fn search_generator() {
+    check_generator(
+        &config("search_generator", 4096),
+        search_inputs(),
+        search_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("search_shrinker", 4096),
+        search_inputs(),
+        search_domain,
+        search::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&search_inputs());
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        sources.insert(search::source(&case, "cursor_index"));
+        shapes.insert(search::shape(&case));
+    }
+    assert!(sources.len() > 64 && shapes.len() > 24);
+}
+
+fn linked_search(name: &str, method: &str) {
+    let runner = Runner::new()
+        .with_header("../examples/library/search.hpp")
+        .with_selector("../examples/library/search_selection.cpp");
+    let compare = |case: &search::Case| {
+        let expected = [search::expected(case)];
+        let source = search::source(case, method);
+        runner.compare(method, &source, &expected);
+        let result = runner.explore_with_limits(&source, 4_000_000, 2_000);
+        runner.require_complete(method, &source, &expected, result);
+    };
+    for case in search::boundaries() {
+        assert!(search::valid(&case));
+        compare(&case);
+    }
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let report = check(&config(name, 24), search_inputs(), |case| {
+        compare(&case);
+        sources.insert(search::source(&case, method));
+        shapes.insert(search::shape(&case));
+    });
+    eprintln!(
+        "Search draws: {} distinct clients, {} specialization and range shapes",
+        sources.len(),
+        shapes.len()
+    );
+    runner.report(report);
+}
+
+#[test]
+fn cursor_search() {
+    linked_search("cursor_search", "cursor_index");
+}
+
+#[test]
+fn pointer_search() {
+    linked_search("pointer_search", "pointer_index");
 }

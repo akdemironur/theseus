@@ -18,6 +18,10 @@ private def nodeType : Nat → Json → Option String
     match kind j, children j with
     | "BuiltinType", [] | "RecordType", [] => some (qual j)
     | "SubstTemplateTypeParmType", [x] | "TypedefType", [x] => nodeType n x
+    | "QualType", [x] =>
+      guard (str j "qualifiers" == "const")
+      let ty ← nodeType n x
+      return if ty.endsWith "*" then ty ++ "const" else "const " ++ ty
     | "TemplateSpecializationType", xs =>
       let last ← xs.getLast?
       guard (kind last == "RecordType")
