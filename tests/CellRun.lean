@@ -1,5 +1,4 @@
-import Theseus.Library.Concurrent.CellLink
-import Theseus.Library.Concurrent.CellWitness
+import Theseus.Library.Concurrent.CellResults
 
 /-! Test all invocation, acquisition, release and reply choices for two
 one-call workers. Each granted protected computation explores ordinary
@@ -45,9 +44,27 @@ example : ¬ Entry program position 1 := changed_initial 1 (by decide)
 example : post 253 [] 255 := rfl
 example : post 2147483646 [] 2147483647 := rfl
 example : post 2147483647 [] 2147483647 := rfl
+example (t : Bool) :
+    (Witness.holding t).blocked (!t) ∧ Enabled program config (Witness.holding t) ∧
+      ¬Race.DataRace (Witness.holding t).events := by
+  obtain ⟨path,blocked,_⟩ := Witness.blocked t
+  exact ⟨blocked,(progress path).1,(safety path).2⟩
+
+example : ¬ ∃ h es, Path program config (.boot (initial program))
+    (.finish h es (.final (.normal 1))) := by
+  rw [exactResult]
+  intro bad
+  cases bad
 
 #print axioms Witness.reaches
+#print axioms Witness.blocked
+#print axioms launch
 #print axioms verified
 #print axioms exclusive
+#print axioms progress
+#print axioms afterJoins
+#print axioms safety
+#print axioms exactResult
+#print axioms reject_lost
 
 end Theseus.Library.Concurrent.Cell.Test
