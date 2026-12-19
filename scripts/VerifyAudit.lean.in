@@ -1,0 +1,87 @@
+import AppLink
+import Witness
+import Lean
+import Theseus.Logic
+
+namespace CheckedApplication
+open App Lean Theseus Theseus.Logic
+
+theorem reached : OutcomeOf program (.normal (@ANSWER@)) := App.witness
+
+theorem exactResult (o : Outcome) : OutcomeOf program o ↔ o = .normal (@ANSWER@) :=
+  ⟨verified.only,fun h => h.symm ▸ reached⟩
+
+private def origin (env : Environment) (name expected : Name) : CoreM Unit := do
+  let some idx := env.getModuleIdxFor? name | throwError "unavailable declaration {name}"
+  let actual := env.header.moduleNames[idx.toNat]!
+  unless actual == expected do
+    throwError "{name} is in {actual}, expected {expected}"
+
+/-- Reject cross-imports including through otherwise unused helpers. -/
+private def checkImports (env : Environment) (root : Name) (banned : List Name) : CoreM Unit := do
+  let mut imports : Std.HashMap Name (Array Import) := {}
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    imports := imports.insert mod data.imports
+  let mut seen : NameSet := {}
+  let mut todo := [root]
+  while let mod :: more := todo do
+    todo := more
+    if seen.contains mod then continue
+    seen := seen.insert mod
+    if banned.contains mod then throwError "{root} imports forbidden module {mod}"
+    let some direct := imports[mod]? | throwError "missing evidence module {mod}"
+    for imp in direct do todo := imp.module :: todo
+
+/-- Traverse types, opaque and ordinary bodies and generated constructors. -/
+private def audit (env : Environment) (roots blocked need : List Name) : CoreM Unit := do
+  let mut seen : NameSet := {}
+  let mut todo := roots
+  while let name :: more := todo do
+    todo := more
+    if seen.contains name then continue
+    seen := seen.insert name
+    if blocked.any (·.isPrefixOf name) then throwError "{roots} depends on forbidden {name}"
+    let some info := env.checked.get.find? name | throwError "missing declaration {name}"
+    if let .axiomInfo _ := info then
+      unless [``propext,``Classical.choice,``Quot.sound].contains name do
+        throwError "unapproved assumption {name} in {roots}"
+    todo := info.type.getUsedConstants.toList ++ todo
+    if let some value := info.value? (allowOpaque := true) then
+      todo := value.getUsedConstants.toList ++ todo
+    if let .inductInfo ind := info then todo := ind.ctors ++ todo
+  for name in need do
+    unless seen.contains name do throwError "{roots} missing required dependency {name}"
+
+set_option maxHeartbeats 25000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← getEnv
+  for (decl,mod) in [(``App.library,`AppLibrary),(``App.program,`AppProgram),
+      (``App.Spec,`Contract),(``App.implementation,`Body),(``App.caller,`Client),
+      (``App.witness,`Witness),(``verified,`AppLink)] do
+    origin env decl mod
+  checkImports env `Contract [`AppProgram,`AppLibrary,`Body,`Client,`Witness,`AppLink]
+  checkImports env `Body [`AppProgram,`Client,`Witness,`AppLink]
+  checkImports env `Client [`AppLibrary,`Body,`Witness,`AppLink]
+  checkImports env `Witness [`AppLibrary,`Contract,`Body,`Client,`AppLink]
+  let bounded := [`Theseus.coalesce,`Theseus.Coalesce,`Theseus.StateMatch,`Theseus.AllocationTrace.record,
+    `Theseus.run,`Theseus.traverse,`Theseus.explore,`Theseus.Steps,`Theseus.RollbackTrace.record,
+    `Theseus.CoreLife.ground,`Theseus.CoreLife.Accepted,`Theseus.CoreLife.Examples,`Theseus.Fixture,
+    `Theseus.Lifetime,`Theseus.Examples,`Theseus.TraceCheck,`Theseus.RollbackCheck]
+  let universal := bounded ++ [``Reaches,``OutcomeOf,``RollbackTrace.Walk,`Theseus.Ledger.Walk,
+    ``App.witness,``adequacy]
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    if [`Contract,`Body,`Client,`Witness].contains mod then
+      let blocked := if mod == `Witness then [] else universal
+      audit env (data.constants.toList.map (·.name)) blocked []
+  audit env [``App.Spec] (``App.program :: ``App.library :: universal) []
+  audit env [``App.implementation] (``App.caller :: ``App.program :: universal)
+    [``App.library,``App.Spec,``Header.Linked]
+  audit env [``App.caller] (``App.implementation :: ``App.library :: universal)
+    [``App.Spec,``App.program,``VerifiedMain]
+  audit env [``verified] universal [``header,``App.implementation,``App.caller,``Header.Linked]
+  audit env [``safe] (``App.witness :: bounded) [``verified,``adequacy]
+  audit env [``App.witness] [``verified,``App.implementation,``App.caller,``VerifiedMain,
+    ``adequacy,``wp,``Theseus.explore,``Theseus.traverse] [``App.program,``OutcomeOf]
+  audit env [``exactResult] [``Theseus.explore] [``App.witness,``verified,``adequacy]
+
+end CheckedApplication

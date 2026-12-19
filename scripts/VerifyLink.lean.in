@@ -1,0 +1,26 @@
+import AppLibrary
+import AppProgram
+import Body
+import Client
+import Theseus.Header
+import Theseus.Logic.Normal
+
+namespace CheckedApplication
+open App Theseus Theseus.Logic
+
+theorem header : Header.Linked library program := by
+  constructor <;> first | rfl | decide
+
+theorem provider {p : Program} (h : Header.Linked library p) : Spec p :=
+  App.implementation h
+
+theorem openCaller (s : Spec program) :
+    VerifiedMain program (· = (@ANSWER@)) (fun _ => False) :=
+  App.caller s
+
+theorem verified : VerifiedMain program (· = (@ANSWER@)) (fun _ => False) :=
+  openCaller (provider header)
+
+theorem safe : NormalResult program (@ANSWER@) := verified.normal
+
+end CheckedApplication

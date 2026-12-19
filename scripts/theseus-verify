@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# External single-header verification. All Lean products are private to this run.
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+theseus-verify import HEADER SOURCE [OPTIONS]
+theseus-verify [check|report] HEADER SOURCE INTEGER [OPTIONS]
+theseus-verify report --unit UNIT HEADER SOURCE [OPTIONS]
+theseus-verify interactive UNIT HEADER SOURCE [OPTIONS]
+
+OPTIONS are --include DIR, --instantiate SELECTOR, --external SYMBOL.
+UNIT is Contract, Body, Client, or Witness.
+Only import writes AppLibrary.lean and AppProgram.lean in the current directory.
+check needs Contract.lean, Body.lean, Client.lean and Witness.lean.
+report emits one JSON object per block of unsolved Lean goals.
+interactive checks one unit with normal Lean diagnostics, without certification.
+HELP
+}
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+mode=check
+unit=
+case ${1:-} in
+    --help|-h) usage; exit 0 ;;
+    import|check|report) mode=$1; shift ;;
+    interactive)
+        mode=interactive; unit=${2:-}
+        case $unit in Contract|Body|Client|Witness) ;; *) fail 'expected a Lean unit' ;; esac
+        shift 2 ;;
+esac
+if [[ $mode == report && ${1:-} == --unit ]]; then
+    unit=${2:-}
+    case $unit in Contract|Body|Client|Witness) ;; *) fail 'expected a Lean unit' ;; esac
+    shift 2
+fi
+[[ $# -ge 2 ]] || { usage >&2; exit 1; }
+header=$1; source=$2; shift 2
+if [[ $mode == check || $mode == report && -z $unit ]]; then
+    answer=${1:-}
+    [[ $answer =~ ^(0|-?[1-9][0-9]*)$ ]] || fail 'expected an integer result'
+    shift
+fi
+shared=()
+external=()
+while [[ $# -gt 0 ]]; do
+    [[ $# -ge 2 && -n $2 ]] || fail "missing value for $1"
+    case $1 in
+        --include|--instantiate) shared+=("$1" "$2") ;;
+        --external) external+=("$1" "$2") ;;
+        *) fail "invalid option $1" ;;
+    esac
+    shift 2
+done
+
+scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+repo=$(cd -- "$scripts/.." && pwd -P)
+engine="$repo/.lake/build/bin/theseus"
+[[ -x $engine ]] || fail 'build theseus first'
+export ELAN_TOOLCHAIN
+ELAN_TOOLCHAIN=$(<"$repo/lean-toolchain")
+unset LEAN_PATH
+deps=$(cd -- "$repo" && lake env printenv LEAN_PATH)
+export LEAN_NUM_THREADS=1 LEAN_PATH="$deps"
+
+translate() {
+    timeout 240 "$engine" import "$header" AppLibrary.lean --name App.library --library "${shared[@]}" "$@"
+    timeout 240 "$engine" import "$source" AppProgram.lean --name App.program --link "$header" \
+        "${shared[@]}" "${external[@]}" "$@"
+}
+
+if [[ $mode == import ]]; then
+    translate --write
+    translate
+    exit 0
+fi
+translate >/dev/null
+if [[ -z $unit ]]; then
+    for file in Contract.lean Body.lean Client.lean Witness.lean; do
+        [[ -f $file ]] || fail "missing required evidence $file"
+    done
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+work=$(cd -- "$work" && pwd -P)
+export LEAN_PATH="$work:$deps"
+declare -a inputs=()
+open_goals=0
+
+compile() {
+    local module=$1 file="$1.lean" status=0
+    if [[ $module != AppLink && $module != AppAudit ]]; then
+        [[ -f $file ]] || fail "missing required evidence $file"
+        cp -- "$file" "$work/$file"
+        inputs+=("$file")
+    fi
+    local flags=(-j1 -DmaxHeartbeats=25000000 -DwarningAsError=true -R "$work" -o "$work/$module.olean")
+    if [[ $mode == report ]]; then
+        timeout 240 lean "${flags[@]}" --json "$work/$file" >"$work/messages" || status=$?
+        if [[ $status -ne 0 ]]; then
+            [[ $status == 1 ]] || fail "$module failed with status $status"
+            status=0
+            timeout 240 lean --run "$scripts/VerifyReport.lean" "$module" "$work/messages" || status=$?
+            [[ $status == 2 ]] || exit 1
+            open_goals=1
+        fi
+    else
+        timeout 240 lean "${flags[@]}" "$work/$file"
+    fi
+}
+
+# Compile the two proof arms independently. Only AppLink can use both.
+if [[ -n $unit ]]; then
+    case $unit in
+        Body) compile Contract; [[ $open_goals == 0 ]] || exit 2; compile AppLibrary ;;
+        Client) compile Contract; [[ $open_goals == 0 ]] || exit 2; compile AppProgram ;;
+        Witness) compile AppProgram ;;
+    esac
+    compile "$unit"
+    [[ $open_goals == 0 ]] || exit 2
+    if [[ $mode == interactive ]]; then printf 'Interactive check of %s only\n' "$unit"; fi
+    exit 0
+fi
+
+compile Contract
+[[ $open_goals == 0 ]] || exit 2
+compile AppLibrary
+compile Body
+compile AppProgram
+compile Client
+if [[ $open_goals == 0 ]]; then
+    sed "s/@ANSWER@/$answer/g" "$scripts/VerifyLink.lean.in" >"$work/AppLink.lean"
+    compile AppLink
+fi
+compile Witness
+[[ $open_goals == 0 ]] || exit 2
+sed "s/@ANSWER@/$answer/g" "$scripts/VerifyAudit.lean.in" >"$work/AppAudit.lean"
+compile AppAudit
+[[ $open_goals == 0 ]] || exit 2
+
+# Replay the eight newly elaborated units on top of their checked imports.
+timeout 240 leanchecker AppLibrary AppProgram Contract Body Client AppLink Witness AppAudit >&2
+for file in "${inputs[@]}"; do
+    cmp -s -- "$file" "$work/$file" || fail "input changed during verification: $file"
+done
+translate >/dev/null
+if [[ $mode == check ]]; then
+    printf 'Verified %s with result %s, including link, safety, witness and dependency audit\n' "$source" "$answer"
+fi

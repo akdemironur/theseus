@@ -786,3 +786,13 @@ case use the prefix and accumulator laws described in the guide. Report
 those supplied laws separately from the final closed invocation.
 The linked answers are 20 and 50. The independent refill fixture returns
 14 and contradicts the alternative full-buffer result 13.
+
+### Verifying an external application
+
+[External verification commands](Verify.md) describes the single-header
+workflow with the native importer, a public contract and independently
+checked implementation, caller and witness. The default command requires
+all evidence, checks translation freshness and runs the kernel replay.
+Use `report --unit Client` for unsolved Lean goals while working on a caller.
+Run `bash tests/framework_driver.sh` for two verified inputs and controls
+including a private helper using the evaluator.

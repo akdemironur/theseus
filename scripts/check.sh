@@ -42,6 +42,8 @@ lake env lean tests/framework/Chain.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py
+lake build theseus Theseus.Framework Theseus.Framework.VCMode Theseus.Library.Execution Theseus.Logic
+bash tests/framework_driver.sh
 lake build Theseus.Applications.Seek.Implementation
 lake env lean tests/framework/SearchBody.lean
 .lake/build/bin/theseus import tests/framework/search_guarded.cpp Theseus/Applications/SeekGuarded.lean --name Theseus.Applications.SeekClient.guardedProgram --link examples/library/search.hpp --include examples/library --instantiate examples/library/search_selection.cpp
