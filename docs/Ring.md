@@ -16,6 +16,7 @@ lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseu
 lake build Theseus.Library.Ring.Constructor Theseus.Library.Ring.Destruction
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.CallerSites Theseus.Library.Ring.Recovery
+lake build Theseus.Library.Ring.WindowVerified Theseus.Library.Ring.WeightedVerified
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
 lake build Theseus.Library.Ring.ModelTests Theseus.Library.Ring.PushExamples Theseus.Library.Ring.PopExamples
@@ -75,6 +76,7 @@ identities in the kernel.
 | `popper_layout`, `popper_identity` | The standalone popper has size and alignment 1. In a fresh span reservation the pointer and empty popper have distinct block IDs at offset 0. |
 | `witnessWindow`, `witnessWeighted` | From the respective initial state there is a path to normal 20 in [window](../examples/library/window.cpp) and to normal 50 in [weighted](../examples/library/weighted.cpp). |
 | `verifiedWindow`, `safeWindow`, `onlyWindow` | Every reachable live state can step, every final state is normal 20. |
+| `verifiedWeighted`, `safeWeighted`, `onlyWeighted` | Every reachable live state can step, every final state is normal 50. |
 
 The [layout proofs](../Theseus/Library/Ring/Layout.lean) use the
 actual memory layout and reservation operations. The test driver
@@ -423,6 +425,42 @@ derives `VerifiedMain window (· = 20) (fun _ => False)` and
 This includes exclusion of assertion failure and unexpected termination
 for all finite executions. Reachability uses the separate witness.
 
+## The weighted traversal
+
+The [second caller](../Theseus/Library/Ring/Client.lean) takes the same
+`Client.Provided` as the first. The [entry check](../Theseus/Library/Ring/WeightedSite.lean)
+compares the complete statement list. The [member check](../Theseus/Library/Ring/WeightedVerified.lean)
+proves `isMethod weighted unequalName = true`. This fact fixes the order of
+the receiver and the explicit argument in the deep embedding.
+
+1. [The first loop](../Theseus/Library/Ring/WeightedFill.lean)
+   retains the integer ticket for `i` through the const-reference
+   call. Increment occurs after the call and the loop scope retires
+   the storage of `i`. The checked logical result is
+   `insertMany 4 6 [] 1 = [3,4,5,6]`.
+2. [The second loop](../Theseus/Library/Ring/WeightedTraversal.lean)
+   maintains the suffix `xs.drop j` for any admissible input sequence.
+   A [comparison](../Theseus/Library/Ring/IteratorGuard.lean)
+   constructs and retires a fresh end iterator. A successful test
+   gives `j < xs.length` before dereference. The [body](../Theseus/Library/Ring/WeightedBody.lean)
+   accounts for both multiplication orders, returns the loan and
+   updates the result and weight before advancing the named iterator.
+   [Sum.fold](../Theseus/Library/Ring/WeightedFold.lean) connects
+   the checked signed arithmetic to a left fold. For the four
+   elements the partial sums are 3, 11, 26 and 50, with final weight 5.
+3. [Iterator cleanup](../Theseus/Library/Ring/WeightedIteratorExit.lean)
+   retires the named iterator and its fields. [The return proof](../Theseus/Library/Ring/WeightedProof.lean)
+   reads the result, retires both accumulator objects, returns the
+   backing slice through the destructor and expires the array.
+
+The traversal consumes seven slots for the declaration, 21 per
+element and ten for the last comparison. The entire program fits
+within 224 slots, allowing the more expensive full case for every
+insertion. The [linked proof](../Theseus/Library/Ring/WeightedVerified.lean)
+derives `VerifiedMain weighted (· = 50) (fun _ => False)` and
+`NormalResult weighted 50` from [the shared implementation](../Theseus/Library/Ring/Implementation.lean).
+Neither hand client's universal result uses bounded execution.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -433,8 +471,8 @@ The only modeled results are 20 and 50 respectively. These executable
 checks complement the independent witnesses and symbolic operation
 proofs.
 
-## Remaining obligations
+## Scope
 
-The weighted client's whole-program proof is open. The owning ring, custom poppers,
+The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

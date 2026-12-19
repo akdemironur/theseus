@@ -1,5 +1,6 @@
 import Theseus.Library.Ring.ClientRules
 import Theseus.Library.Ring.WindowProof
+import Theseus.Library.Ring.WeightedProof
 
 /-! Open uses of the paired operations. The same interface handles
 non-full, capacity-one and longer full windows. -/
@@ -16,6 +17,12 @@ theorem callerWindow {p : Program} {V : View} {A : Attachment} {I : IteratorView
     {L : IteratorLifetime I} {file : String} (entry : Entry p file 3 (Window.tail file))
     (library : Provided p V A I L) : Logic.VerifiedMain p (· = 20) (fun _ => False) :=
   verifyWindow library.operations library.recover entry
+
+theorem callerWeighted {p : Program} {V : View} {A : Attachment} {I : IteratorView}
+    {L : IteratorLifetime I} {file : String} (entry : Entry p file 4 (Weighted.tail file))
+    (method : isMethod p unequalName = true)
+    (library : Provided p V A I L) : Logic.VerifiedMain p (· = 50) (fun _ => False) :=
+  verifyWeighted library.operations library.recover method entry
 
 variable {p : Program} {V : View} (api : Operations p V)
 include api
