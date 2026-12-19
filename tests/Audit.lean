@@ -1,3 +1,6 @@
+import Theseus.Library.Dynamic.Bounds
+import Theseus.Library.Dynamic.Delete
+import Theseus.Library.Dynamic.Events
 import Theseus.Library.Queue.Results
 import Theseus.Library.Queue.History
 import Theseus.Library.Queue.Methods
@@ -1333,6 +1336,59 @@ open Theseus
 #print axioms Logic.Indexed.Automatic.Site.execute
 #print axioms Logic.Indexed.Automatic.Site.allocation
 #print axioms Logic.Indexed.Automatic.Site.slot
+#print axioms Logic.Indexed.region.split
+#print axioms Logic.Indexed.region.join
+#print axioms Logic.Indexed.region.focus
+#print axioms Logic.Indexed.region.numbers
+#print axioms Logic.Indexed.fresh_region
+#print axioms Logic.Indexed.retire_region
+#print axioms Logic.Indexed.stale_owner
+#print axioms Logic.Indexed.borrow_cannot_free
+#print axioms Library.Dynamic.Plain.update
+#print axioms Library.Dynamic.Plain.expire
+#print axioms Library.Dynamic.installed
+#print axioms Library.Dynamic.Allocated.size
+#print axioms Library.Dynamic.Allocated.prior
+#print axioms Library.Dynamic.Allocated.preserve
+#print axioms Library.Dynamic.Allocated.range
+#print axioms Library.Dynamic.Allocated.end_pointer
+#print axioms Library.Dynamic.released_at
+#print axioms Library.Dynamic.released_other
+#print axioms Library.Dynamic.released_size
+#print axioms Library.Dynamic.released_stale
+#print axioms Library.Dynamic.uninit_allocated
+#print axioms Library.Dynamic.scalar_allocated
+#print axioms Library.Dynamic.new_scalar
+#print axioms Library.Dynamic.new_scalar_uninit
+#print axioms Library.Dynamic.Normal.enter
+#print axioms Library.Dynamic.new_uninit
+#print axioms Library.Dynamic.Clauses.length
+#print axioms Library.Dynamic.Clauses.literals
+#print axioms Library.Dynamic.values_length
+#print axioms Library.Dynamic.array_allocated
+#print axioms Library.Dynamic.reserve
+#print axioms Library.Dynamic.store
+#print axioms Library.Dynamic.finish
+#print axioms Library.Dynamic.publish
+#print axioms Library.Dynamic.Clauses.items
+#print axioms Library.Dynamic.new_array
+#print axioms Library.Dynamic.length_exception
+#print axioms Library.Dynamic.invalid_length
+#print axioms Library.Dynamic.invalid_throws
+#print axioms Library.Dynamic.cutoff
+#print axioms Library.Dynamic.rollback
+#print axioms Library.Dynamic.free
+#print axioms Library.Dynamic.delete
+#print axioms Library.Dynamic.delete_null
+#print axioms AllocationTrace.token_iff
+#print axioms AllocationTrace.mem_iff
+#print axioms AllocationTrace.acquire_iff
+#print axioms AllocationTrace.release_iff
+#print axioms AllocationTrace.erasure
+#print axioms AllocationTrace.boundary_empty
+#print axioms AllocationTrace.Projection.reaches
+#print axioms AllocationTrace.Projection.fixed
+#print axioms AllocationTrace.projection_iff
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

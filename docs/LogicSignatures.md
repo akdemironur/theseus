@@ -412,6 +412,228 @@ Theseus.Logic.Indexed.Automatic.Site.slot {s : Logic.Indexed.Automatic.Site} {x 
     Ty.int Phase.live (Value.num x)
 ```
 
+## Live scalar regions and dynamic storage
+
+```lean
+Theseus.Logic.Indexed.region.split {γ : Iris.GName} {a : Addr} {g : Nat} {t : Ty} (vs ys : List Value) :
+  Logic.Indexed.region γ a g t (vs ++ ys) ⊢
+    Logic.Indexed.region γ a g t vs ∗ Logic.Indexed.region γ (Logic.Indexed.advance a vs.length) g t ys
+
+Theseus.Logic.Indexed.region.join {γ : Iris.GName} {a : Addr} {g : Nat} {t : Ty} (vs ys : List Value) :
+  Logic.Indexed.region γ a g t vs ∗ Logic.Indexed.region γ (Logic.Indexed.advance a vs.length) g t ys ⊢
+    Logic.Indexed.region γ a g t (vs ++ ys)
+
+Theseus.Logic.Indexed.region.focus {γ : Iris.GName} {a : Addr} {g i : Nat} {vs : List Value} {t : Ty} {x : Value}
+  (atIndex : vs[i]? = some x) :
+  Logic.Indexed.region γ a g t vs ⊢
+    Logic.Indexed.cell γ (Logic.Indexed.advance a i) g t Phase.live x ∗
+      ∀ y,
+        Logic.Indexed.cell γ (Logic.Indexed.advance a i) g t Phase.live y -∗ Logic.Indexed.region γ a g t (vs.set i y)
+
+Theseus.Logic.Indexed.region.numbers {γ : Iris.GName} {a : Addr} {g : Nat} (ys : List Int) :
+  Logic.Indexed.region γ a g Ty.int (List.map Value.num ys) = Logic.Indexed.slice γ a g ys
+
+Theseus.Logic.Indexed.fresh_region {γ : Iris.GName} {m out : Memory} {j g : Nat} {b : Block} {kind : Storage} {t : Ty}
+  {vs : List Value} (fresh : m.blocks[j]? = none) (alloc : Logic.Indexed.Allocation out j b kind t vs.length)
+  (contents :
+    ∀ (i : Nat) (x : Value), vs[i]? = some x → Logic.Indexed.Slot out { block := j, index := i } b g t Phase.live x)
+  (pres : ∀ (k : Nat) (c : Block), m.blocks[k]? = some (some c) → out.blocks[k]? = some (some c))
+  (runtime : out.constantFloor = none) :
+  Logic.Indexed.heap γ m ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        Logic.Indexed.owner γ j kind t vs.length ∗ Logic.Indexed.region γ { block := j } g t vs)
+
+Theseus.Logic.Indexed.retire_region {γ : Iris.GName} {m out : Memory} {j g : Nat} {b : Block} {kind : Storage} {t : Ty}
+  {vs : List Value} (alloc : Logic.Indexed.Allocation m j b kind t vs.length) (_released : out.blocks[j]? = some none)
+  (pres : ∀ (k : Nat), k ≠ j → out.blocks[k]? = m.blocks[k]?) (runtime : out.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.owner γ j kind t vs.length ∗ Logic.Indexed.region γ { block := j } g t vs ⊢
+    |==> Logic.Indexed.heap γ out
+
+Theseus.Logic.Indexed.stale_owner {γ : Iris.GName} {m : Memory} {j : Nat} {kind : Storage} {t : Ty} {n : Nat}
+  (dead : m.blocks[j]? = some none) : Logic.Indexed.heap γ m ∗ Logic.Indexed.owner γ j kind t n ⊢ False
+
+Theseus.Logic.Indexed.borrow_cannot_free {m out : Memory} {j : Nat} {kind : Storage} {t : Ty} {dead : Memory} {n : Nat}
+  {P : Iris.GName → Logic.Assertion}
+  (issue :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ m ⊢ |==> (Logic.Indexed.heap γ out ∗ Logic.Indexed.owner γ j kind t n ∗ P γ))
+  (gone : dead.blocks[j]? = some none) :
+  ¬∀ (γ : Iris.GName), Logic.Indexed.heap γ out ∗ P γ ⊢ |==> Logic.Indexed.heap γ dead
+
+Theseus.Library.Dynamic.Plain.update {b : Block} (h : Library.Dynamic.Plain b) (cells : Std.TreeMap Nat Value compare) :
+  Library.Dynamic.Plain
+    { storage := b.storage, phase := b.phase, localDecl := b.localDecl, owedAt := b.owedAt, generation := b.generation,
+      ty := b.ty, size := b.size, fill := b.fill, cells := cells, scalarPrefix := b.scalarPrefix,
+      variants := b.variants, fields := b.fields, position := b.position, destructor := b.destructor,
+      recordBytes := b.recordBytes, elements := b.elements, pending := b.pending, arraySite := b.arraySite,
+      rowSite := b.rowSite, whole := b.whole, derivedRoot := b.derivedRoot, zeroed := b.zeroed }
+
+Theseus.Library.Dynamic.Plain.expire {m : Memory} {j : Nat} {b : Block} (h : Library.Dynamic.Plain b)
+  (present : m.blocks[j]? = some (some b)) : m.expire j = Library.Dynamic.released m j
+
+Theseus.Library.Dynamic.installed (m : Memory) (b : Block) :
+  (Library.Dynamic.install m b).blocks[m.blocks.size]? = some (some b)
+
+Theseus.Library.Dynamic.Allocated.size {m out : Memory} {arr : Bool} {n : Nat} {xs : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n xs) : out.blocks.size = m.blocks.size + 1
+
+Theseus.Library.Dynamic.Allocated.prior {m out : Memory} {arr : Bool} {n : Nat} {xs : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n xs) (k : Nat) (lt : k < m.blocks.size) : out.blocks[k]? = m.blocks[k]?
+
+Theseus.Library.Dynamic.Allocated.preserve {m out : Memory} {arr : Bool} {n : Nat} {xs : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n xs) (k : Nat) (b : Block) (atBlock : m.blocks[k]? = some (some b)) :
+  out.blocks[k]? = some (some b)
+
+Theseus.Library.Dynamic.Allocated.range {m out : Memory} {arr : Bool} {n : Nat} {xs : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n xs) : Logic.Indexed.Range out (Library.Dynamic.addr m) n
+
+Theseus.Library.Dynamic.Allocated.end_pointer {m out : Memory} {arr : Bool} {n : Nat} {xs : Option (List Int)}
+  (h : Library.Dynamic.Allocated m out arr n xs) :
+  out.load (Value.loc (Logic.Indexed.advance (Library.Dynamic.addr m) n)) =
+    Except.error (Fault.ub "out-of-bounds access")
+
+Theseus.Library.Dynamic.released_at {m : Memory} {j : Nat} {b : Block} (present : m.blocks[j]? = some (some b)) :
+  (Library.Dynamic.released m j).blocks[j]? = some none
+
+Theseus.Library.Dynamic.released_other {j : Nat} (m : Memory) {k : Nat} (ne : k ≠ j) :
+  (Library.Dynamic.released m j).blocks[k]? = m.blocks[k]?
+
+Theseus.Library.Dynamic.released_size (m : Memory) (j : Nat) :
+  (Library.Dynamic.released m j).blocks.size = m.blocks.size
+
+Theseus.Library.Dynamic.released_stale {m : Memory} {j : Nat} {b : Block} (nz : j ≠ 0)
+  (present : m.blocks[j]? = some (some b)) (i : Nat) :
+  (Library.Dynamic.released m j).load (Value.loc { block := j, index := i }) =
+    Except.error (Fault.ub "object outside its lifetime")
+
+Theseus.Library.Dynamic.uninit_allocated {m : Memory} (arr : Bool) (n : Nat) (nz : m.blocks.size ≠ 0)
+  (rt : m.constantFloor = none) :
+  Library.Dynamic.Allocated m (Library.Dynamic.install m (Library.Dynamic.uninit arr n)) arr n none
+
+Theseus.Library.Dynamic.scalar_allocated {m : Memory} (x : Int) (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none) :
+  Library.Dynamic.Allocated m (Library.Dynamic.install m (Library.Dynamic.scalar x)) false 1 (some [x])
+
+Theseus.Library.Dynamic.new_scalar {m : Memory} {i : Info} {e : Expr} {x : Int} {p : Program} (type : i.ty = Ty.int.ptr)
+  (arg : Logic.Eval p e m (Value.num x) m) (room : m.blocks.size < 2 ^ 31) :
+  Logic.Eval p (Expr.newObj i none (some e)) m (Value.ptr (Library.Dynamic.addr m))
+    (Library.Dynamic.install m (Library.Dynamic.scalar x))
+
+Theseus.Library.Dynamic.new_scalar_uninit {m : Memory} {i : Info} {p : Program} (type : i.ty = Ty.int.ptr)
+  (room : m.blocks.size < 2 ^ 31) :
+  Logic.Eval p (Expr.newObj i none none) m (Value.ptr (Library.Dynamic.addr m))
+    (Library.Dynamic.install m (Library.Dynamic.uninit false 1))
+
+Theseus.Library.Dynamic.Normal.enter {k : Code} (normal : Library.Dynamic.Normal k) (vs : Stack) (m : Memory) :
+  enterUnwind (State.live k vs m) = State.live k vs m
+
+Theseus.Library.Dynamic.new_uninit {m : Memory} {i : Info} {e : Expr} {n : Nat} {p : Program} {k : Code} {vs : Stack}
+  (type : i.ty = Ty.int.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m) (room : m.blocks.size < 2 ^ 31)
+  (size : n < 2 ^ 32) (normal : Library.Dynamic.Normal k) :
+  Logic.To p (State.live (Instr.eval (Expr.newObj i (some e) none) :: k) vs m)
+    (State.live k (Value.ptr (Library.Dynamic.addr m) :: vs)
+      (Library.Dynamic.install m (Library.Dynamic.uninit true n)))
+
+Theseus.Library.Dynamic.Clauses.length {es : List Expr} {xs : List Int} {p : Program}
+  (h : Library.Dynamic.Clauses p es xs) : es.length = xs.length
+
+Theseus.Library.Dynamic.Clauses.literals {xs : List Int} {p : Program} (pos : Nat → String) (j : Nat)
+  (fits : ∀ (z : Int), z ∈ xs → Logic.Fits z) :
+  Library.Dynamic.Clauses p (Logic.Indexed.Automatic.Site.literals pos j xs) xs
+
+Theseus.Library.Dynamic.values_length {xs : List Int} {n : Nat} (space : xs.length ≤ n) :
+  (Library.Dynamic.values n xs).length = n
+
+Theseus.Library.Dynamic.array_allocated {m : Memory} {xs : List Int} {n : Nat} (space : xs.length ≤ n)
+  (nz : m.blocks.size ≠ 0) (rt : m.constantFloor = none) :
+  Library.Dynamic.Allocated m (Library.Dynamic.install m (Library.Dynamic.array n xs)) true n
+    (some (Library.Dynamic.values n xs))
+
+Theseus.Library.Dynamic.reserve {m : Memory} {n : Nat} (scope : Library.Dynamic.Scoped m)
+  (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  m.reserveScalarArray Ty.int n =
+    Except.ok (Library.Dynamic.staged m (Library.Dynamic.building n 0 ∅), Library.Dynamic.addr m)
+
+Theseus.Library.Dynamic.store {m : Memory} {n j : Nat} {x : Int} {cells : Logic.Indexed.Automatic.Map}
+  (nz : m.blocks.size ≠ 0) (lt : j < n) :
+  (Library.Dynamic.staged m (Library.Dynamic.building n j cells)).initItem { block := m.blocks.size, index := j }
+      (Value.num x) =
+    Except.ok (Library.Dynamic.staged m (Library.Dynamic.building n (j + 1) (Std.TreeMap.insert cells j (Value.num x))))
+
+Theseus.Library.Dynamic.finish {m : Memory} {n j : Nat} {cells : Logic.Indexed.Automatic.Map} (nz : m.blocks.size ≠ 0)
+  (le : j ≤ n) :
+  (Library.Dynamic.staged m (Library.Dynamic.building n j cells)).fillScalarTail (Library.Dynamic.addr m) j
+      (Value.num 0) =
+    Except.ok (Library.Dynamic.staged m (Library.Dynamic.complete n j cells))
+
+Theseus.Library.Dynamic.publish {m : Memory} {n j : Nat} {cells : Logic.Indexed.Automatic.Map}
+  (scope : Library.Dynamic.Scoped m) (nz : m.blocks.size ≠ 0) :
+  (Library.Dynamic.staged m (Library.Dynamic.complete n j cells)).releaseScalarArray (Library.Dynamic.addr m) =
+    Except.ok (Library.Dynamic.install m (Library.Dynamic.complete n j cells))
+
+Theseus.Library.Dynamic.Clauses.items {m : Memory} {es : List Expr} {xs : List Int} {n j : Nat} {p : Program}
+  {cells : Logic.Indexed.Automatic.Map} (clauses : Library.Dynamic.Clauses p es xs) (nz : m.blocks.size ≠ 0)
+  (space : j + xs.length ≤ n) (i : Info) (k : Code) (vs : Stack) :
+  Logic.To p
+    (State.live (scalarItems i (Library.Dynamic.addr m) Ty.int j es k) vs
+      (Library.Dynamic.staged m (Library.Dynamic.building n j cells)))
+    (State.live k vs
+      (Library.Dynamic.staged m
+        (Library.Dynamic.complete n (j + xs.length) (Logic.Indexed.Automatic.Site.initialized j cells xs))))
+
+Theseus.Library.Dynamic.new_array {m : Memory} {i ai : Info} {e : Expr} {es : List Expr} {xs : List Int} {n t : Nat}
+  {p : Program} (type : i.ty = Ty.int.ptr) (bound : Logic.Eval p e m (Value.num ↑n) m) (elem : ai.ty = Ty.int.array t)
+  (clauses : Library.Dynamic.Clauses p es xs) (space : xs.length ≤ n) (scope : Library.Dynamic.Scoped m)
+  (nz : m.blocks.size ≠ 0) (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32) :
+  Logic.Eval p (Expr.newObj i (some e) (some (Expr.initList ai es))) m (Value.ptr (Library.Dynamic.addr m))
+    (Library.Dynamic.install m (Library.Dynamic.array n xs))
+
+Theseus.Library.Dynamic.length_exception {m : Memory} (room : m.blocks.size < 2 ^ 31) :
+  m.newLengthException =
+    Except.ok (Library.Dynamic.install m Library.Dynamic.exceptionBlock, Value.loc (Library.Dynamic.addr m))
+
+Theseus.Library.Dynamic.invalid_length {m : Memory} {p : Program} {i : Info} {bound : Expr} {init : Option Expr}
+  {request : ArrayRequest} {z : Int} {k : Code} {vs : Stack} (value : Logic.Eval p bound m (Value.num z) m)
+  (checkedInit : arrayRequest i init = Except.ok request) (short : z < ↑request.count) (rt : m.constantFloor = none)
+  (room : m.blocks.size < 2 ^ 31) :
+  Logic.To p (State.live (Instr.eval (Expr.newObj i (some bound) init) :: k) vs m)
+    (enterUnwind
+      (State.live (Instr.propagate (Library.Dynamic.exception m) :: k) vs
+        (Library.Dynamic.install m Library.Dynamic.exceptionBlock)))
+
+Theseus.Library.Dynamic.invalid_throws {m : Memory} {p : Program} {i : Info} {bound : Expr} {init : Option Expr}
+  {request : ArrayRequest} {z : Int} {k : Code} {vs : Stack} (value : Logic.Eval p bound m (Value.num z) m)
+  (checkedInit : arrayRequest i init = Except.ok request) (short : z < ↑request.count) (rt : m.constantFloor = none)
+  (room : m.blocks.size < 2 ^ 31) (safe : ¬EscapesCleanup (Library.Dynamic.exception m) k) :
+  Logic.To p (State.live (Instr.eval (Expr.newObj i (some bound) init) :: k) vs m)
+    (State.live (Instr.propagate (Library.Dynamic.exception m) :: k) vs
+      (Library.Dynamic.install m Library.Dynamic.exceptionBlock))
+
+Theseus.Library.Dynamic.cutoff {m : Memory} {p : Program} {i : Info} {bound : Expr} {n : Nat} {k : Code} {vs : Stack}
+  (type : i.ty = Ty.int.ptr) (value : Logic.Eval p bound m (Value.num ↑n) m)
+  (limit : 2 ^ 32 ≤ n ∨ 2 ^ 31 ≤ m.blocks.size) :
+  Logic.To p (State.live (Instr.eval (Expr.newObj i (some bound) none) :: k) vs m)
+    (checked i (Except.error (Fault.unsupported "abstract allocation limit")))
+
+Theseus.Library.Dynamic.rollback {m : Memory} {n : Nat} (scope : Library.Dynamic.Scoped m) (j : Nat)
+  (cells : Logic.Indexed.Automatic.Map) :
+  (Library.Dynamic.staged m (Library.Dynamic.building n j cells)).leave.blocks[m.blocks.size]? = some none
+
+Theseus.Library.Dynamic.free {m : Memory} {j n : Nat} {b : Block} {arr : Bool} {i : Info} {p : Program} {k : Code}
+  {vs : Stack} (a : Logic.Indexed.Allocation m j b (Storage.dynamic arr) Ty.int n) (plain : Library.Dynamic.Plain b)
+  (single : arr = false → n = 1) :
+  Logic.To p (State.live (Instr.free i arr :: k) (Value.ptr { block := j } :: vs) m)
+    (State.live k (Value.unit :: vs) (Library.Dynamic.released m j))
+
+Theseus.Library.Dynamic.delete {m start : Memory} {j n : Nat} {b : Block} {arr : Bool} {i : Info} {p : Program}
+  {e : Expr} (ptr : Logic.Eval p e start (Value.ptr { block := j }) m)
+  (a : Logic.Indexed.Allocation m j b (Storage.dynamic arr) Ty.int n) (plain : Library.Dynamic.Plain b)
+  (single : arr = false → n = 1) : Logic.Eval p (Expr.deleteObj i arr e) start Value.unit (Library.Dynamic.released m j)
+
+Theseus.Library.Dynamic.delete_null {m start : Memory} {arr : Bool} {i : Info} {p : Program} {e : Expr}
+  (ptr : Logic.Eval p e start (Value.ptr Addr.null) m) : Logic.Eval p (Expr.deleteObj i arr e) start Value.unit m
+```
+
 ## Reverse input and loop invariant
 
 ```lean

@@ -71,4 +71,24 @@ example : start.load (.loc ⟨1,2⟩) = .error (.ub "out-of-bounds access") :=
 
 example : heap γ finish ∗ integer γ ⟨1,1⟩ 0 8 ⊢ False := stale rfl
 
+-- An initialized prefix and a writable, indeterminate tail can coexist.
+example (γ : GName) (a : Addr) (g : Nat) (x : Int) :
+    region γ a g .int [.num x,.uninit] ⊢
+      slice γ a g [x] ∗ region γ (advance a 1) g .int [.uninit] :=
+  region.split [.num x] [.uninit]
+
+-- Splitting and rejoining do not mint the missing deallocation authority.
+example : ¬ ∀ γ, iprop(heap γ start ∗ slice γ ⟨1,0⟩ 0 [8] ∗
+    slice γ ⟨1,1⟩ 0 [8] ⊢ |==> heap γ finish) := by
+  intro bad
+  apply borrow_cannot_free (m := {}) (out := start) (dead := finish) (j := 1)
+    (n := 2) (t := .int) (kind := .auto) (P := fun γ => slice γ ⟨1,0⟩ 0 [8,8])
+    (fun _ => grant) rfl
+  intro γ
+  iintro ⟨W,X⟩
+  have split : slice γ ⟨1,0⟩ 0 [8,8] ⊢ slice γ ⟨1,0⟩ 0 [8] ∗ slice γ ⟨1,1⟩ 0 [8] :=
+    slice.split [8] [8]
+  ihave ⟨L,R⟩ := split $$ X
+  iapply bad γ $$ [$W $L $R]
+
 end Theseus.Logic.Indexed

@@ -25,6 +25,7 @@ sections = {
     "Logic.allocate": "Interpretation and adequacy",
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
     "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",
+    "Logic.Indexed.region.split": "Live scalar regions and dynamic storage",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",

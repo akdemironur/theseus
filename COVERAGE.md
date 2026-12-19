@@ -14,11 +14,11 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 1,576 audited results and twelve proof scripts. The allowlist is unchanged. |
+| Lean | 1,629 audited results and twelve proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
-| Exploration | 175 CLI checks, 1,292 differential exact sets and 61 incomplete node searches. |
+| Exploration | 182 CLI checks, 1,292 differential exact sets and 61 incomplete node searches. |
 | Serial differential | 2,712 generated draws across 60 properties plus 109 fixed cases. The 2,821 defined cases yielded 11,284 native executions. |
 | Model diagnostics | 204 UB and 13 termination checks. |
 | Rust suite | 149 passing tests and 82 ignored in the final invocation. |

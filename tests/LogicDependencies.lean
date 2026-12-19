@@ -1,3 +1,6 @@
+import Theseus.Library.Dynamic.Bounds
+import Theseus.Library.Dynamic.Delete
+import Theseus.Library.Dynamic.Events
 import Theseus.Library.Queue.Results
 import Theseus.Library.Queue.History
 import Theseus.Library.Queue.Methods
@@ -249,6 +252,20 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
     [``Indexed.owner,``Indexed.slice,``inventory.issue,``inventory.retire,``Indexed.slice.focus,
      ``Indexed.write,``Indexed.exclusive,``Memory.offset] isolated
+  audit "Live scalar regions" [``Indexed.fresh_region,``Indexed.retire_region,
+      ``Indexed.borrow_cannot_free,``Indexed.slice.focus,``Indexed.slice.join,``Indexed.slice.split]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Indexed.region,``Indexed.region.focus,``Indexed.region.split,``Indexed.region.join,
+     ``Indexed.stale_owner,``Iris.pure_soundness,``inventory.issue,``inventory.retire] isolated
+  audit "Allocation and release" [``Library.Dynamic.new_scalar,``Library.Dynamic.new_scalar_uninit,
+      ``Library.Dynamic.new_uninit,``Library.Dynamic.new_array,``Library.Dynamic.delete,
+      ``Library.Dynamic.delete_null,``Library.Dynamic.rollback,``Library.Dynamic.invalid_throws,
+      ``Library.Dynamic.cutoff] (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``Step,``Segment,``Memory.leave_dynamic_array,``Library.Dynamic.Clauses.items,
+     ``Library.Dynamic.free,``short_array_throws,``Library.Dynamic.Plain.expire] isolated
+  audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
+      ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
+    [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated
   audit "Reverse iteration" [``Library.Reverse.exec_body,``Library.Reverse.At.test]
     (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Reverse.program])
     [``Indexed.eval_subscript,``Indexed.eval_assign,``Indexed.eval_read,``Segment,``Step,

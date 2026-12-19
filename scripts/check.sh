@@ -42,6 +42,7 @@ lake env lean tests/QueueHistory.lean
 lake env lean tests/QueueLink.lean
 lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
+lake env lean tests/Dynamic.lean
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
 lake env lean tests/ReverseCall.lean
