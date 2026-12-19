@@ -13,6 +13,7 @@ the four-cell client.
 
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
+lake build Theseus.Library.Ring.Constructor
 lake build Theseus.Library.Ring.Client Theseus.Library.Ring.Operations
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
 lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
@@ -88,6 +89,27 @@ return code 3. The weighted result refutes the prediction that iteration
 still sees the first four elements and forces return code 30. The
 [bounded deque campaign](../fuzz/README.md#overwriting-ring-clients)
 checks both push overloads, overwrites, iteration and reuse.
+
+## Automatic construction
+
+[Fresh.exec](../Theseus/Library/Ring/Constructor.lean) proves the
+[imported pointer-pair constructor](../Theseus/Library/Ring/CtorSource.lean)
+for a direct contiguous range of positive length at most 2^32.
+The [pointer rules](../Theseus/Logic/SliceDistance.lean) require a
+strict bound for the address taken through the first pointer. The
+one-past pointer is only subtracted, giving a representable signed LP64
+difference and an exact conversion to the unsigned capacity field.
+The [argument rule](../Theseus/Logic/CtorArguments.lean) checks all six
+evaluation orders with the default popper materialized once.
+The [member proof](../Theseus/Library/Ring/CtorBody.lean) initializes
+the data pointer, size zero, capacity, front index zero and a separate
+empty member. The enabled constructor assertion takes its left branch
+because the selected template parameter is false. The computation
+therefore skips the power-of-two helper at every capacity.
+The statement reserves ten slots. On return the ring and five members
+remain live, the default argument and three scalar parameters have
+retired, and all prior blocks are unchanged. The adoption of the empty
+member is the single lifetime observation.
 
 ## Observer rules
 
@@ -257,8 +279,8 @@ proofs.
 
 ## Remaining obligations
 
-The constructor, iterator methods,
-front and back, constructor and comparison assertions, opaque client
+The spatial construction and release rules, iterator methods,
+front and back, comparison assertions, opaque client
 proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.
