@@ -918,6 +918,65 @@ Theseus.Applications.Range.exact_result (o : Outcome) : OutcomeOf Library.Revers
 
 Theseus.Applications.Range.wrong_result {z : Int} (ne : z ≠ 42) :
   ¬Logic.VerifiedMain Library.Reverse.program (fun x => x = z) fun x => False
+
+Theseus.Framework.ReceiverField.ofDirect {m : Memory} {a d : Addr} {id cls : String} {b : Block} {member : Member}
+  (h : Library.Method.Direct m a b cls) (found : List.find? (fun x => x.id == id) b.fields = some member)
+  (binding : member.binding = some d)
+  (receiver : ∃ x, m.lookup "this" = Except.ok (Value.loc x) ∧ m.load (Value.loc x) = Except.ok (Value.ptr a)) :
+  Framework.ReceiverField m a d id
+
+Theseus.Framework.ReceiverField.inside {m : Memory} {a d : Addr} {id cls : String} {b : Block}
+  {arg : Library.Method.Arg} {member : Member} (h : Library.Method.Direct m a b cls)
+  (found : List.find? (fun x => x.id == id) b.fields = some member) (binding : member.binding = some d)
+  (valid : arg.distinct) : Framework.ReceiverField (Library.Method.body cls a arg m) a d id
+
+Theseus.Framework.ReceiverField.stableSelf {m : Memory} {a d : Addr} {id : String} {p : Program} {i j k : Info}
+  (h : Framework.ReceiverField m a d id) :
+  Logic.Stable.Eval p (Expr.unary i "*" false (Expr.cast j "LValueToRValue" (Expr.var k "this"))) m (Value.loc a) m
+
+Theseus.Framework.ReceiverField.stableProject {m : Memory} {a d : Addr} {id : String} {p : Program} {i j k l : Info}
+  (h : Framework.ReceiverField m a d id) :
+  Logic.Stable.Eval p (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id) m
+    (Value.loc d) m
+
+Theseus.Framework.ReceiverField.stableRead {m : Memory} {a d : Addr} {id : String} {p : Program} {c : Block} {g : Nat}
+  {ty : Ty} {v : Value} {i j k l r : Info} (h : Framework.ReceiverField m a d id)
+  (cell : Logic.Indexed.Slot m d c g ty Phase.live v) (readable : v ≠ Value.uninit) :
+  Logic.Stable.Eval p
+    (Expr.cast r "LValueToRValue"
+      (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id))
+    m v m
+
+Theseus.Framework.ReceiverField.stableWrite {m : Memory} {a d : Addr} {id : String} {p : Program} {c : Block} {g : Nat}
+  {ty : Ty} {v z : Value} {i j k l r : Info} {e : Expr} (h : Framework.ReceiverField m a d id)
+  (cell : Logic.Indexed.Slot m d c g ty Phase.live v) (rhs : Logic.Stable.Eval p e m z m) :
+  Logic.Stable.Exec p
+    (Stmt.eval
+      (Expr.binary r "=" (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id)
+        e))
+    m (Logic.Indexed.put m d c z)
+
+Theseus.Framework.ReceiverField.project {m : Memory} {a d : Addr} {id : String} {p : Program} {i j k l : Info}
+  (h : Framework.ReceiverField m a d id) :
+  Logic.Eval p (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id) m
+    (Value.loc d) m
+
+Theseus.Framework.ReceiverField.read {m : Memory} {a d : Addr} {id : String} {p : Program} {c : Block} {g : Nat}
+  {ty : Ty} {v : Value} {i j k l r : Info} (h : Framework.ReceiverField m a d id)
+  (cell : Logic.Indexed.Slot m d c g ty Phase.live v) (readable : v ≠ Value.uninit) :
+  Logic.Eval p
+    (Expr.cast r "LValueToRValue"
+      (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id))
+    m v m
+
+Theseus.Framework.ReceiverField.write {m : Memory} {a d : Addr} {id : String} {p : Program} {c : Block} {g : Nat}
+  {ty : Ty} {v z : Value} {i j k l r : Info} {e : Expr} (h : Framework.ReceiverField m a d id)
+  (cell : Logic.Indexed.Slot m d c g ty Phase.live v) (rhs : Logic.Eval p e m z m) :
+  Logic.Exec p
+    (Stmt.eval
+      (Expr.binary r "=" (Expr.member i (Expr.unary j "*" false (Expr.cast k "LValueToRValue" (Expr.var l "this"))) id)
+        e))
+    m (Logic.Indexed.put m d c z)
 ```
 
 ## Spatial matching, borrows and indexed statements
@@ -1505,6 +1564,193 @@ Theseus.Applications.Restoration.increment (n : Int) (fits : Logic.Fits n) (room
 Theseus.Applications.Restoration.bump : Logic.BumpSpec Logic.restore
 
 Theseus.Applications.Restoration.attempt_verified : Logic.Guard.AttemptSpec
+```
+
+## Activation frames and ordered cleanup
+
+```lean
+Theseus.Framework.Activation.grant {m out : Memory} {a : Addr} {b : Block} {n : Int} {γ : Iris.GName}
+  (fresh : Framework.Activation.Vacant m a) (live : Logic.HasInt out a b n) (kept : Logic.Preserves m out a) :
+  Logic.world γ m ⊢ |==> (Logic.world γ out ∗ Logic.point γ a b.generation n)
+
+Theseus.Framework.Activation.Supply.empty {m out : Memory} {γ : Iris.GName} {K : List Framework.Activation.Held → Prop}
+  (kept : Logic.Preserves m out Addr.null) (tail : K []) : Framework.Activation.Supply γ m out [] K
+
+Theseus.Framework.Activation.Supply.cons {m out : Memory} {b : Block} {n : Int} {γ : Iris.GName} {ids : List Nat}
+  {K : List Framework.Activation.Held → Prop} {j : Nat} (live : Logic.HasInt out { block := j } b n)
+  (fresh : Framework.Activation.Vacant (Framework.Activation.vacancy out { block := j }) { block := j })
+  (kept : Logic.Preserves (Framework.Activation.vacancy out { block := j }) out { block := j })
+  (tail :
+    Framework.Activation.Supply γ m (Framework.Activation.vacancy out { block := j }) ids fun hs =>
+      K ({ address := { block := j }, generation := b.generation, value := n } :: hs)) :
+  Framework.Activation.Supply γ m out (j :: ids) K
+
+Theseus.Framework.Activation.Retire.empty {m out : Memory} {γ : Iris.GName} (kept : Logic.Preserves m out Addr.null) :
+  Framework.Activation.Retire γ m out []
+
+Theseus.Framework.Activation.Retire.cons {m out : Memory} {a : Addr} {n : Int} {g : Nat}
+  {hs : List Framework.Activation.Held} {γ : Iris.GName} (dead : out.blocks[a.block]? = some none)
+  (retired : (Framework.Activation.vacancy m a).blocks[a.block]? = some none)
+  (kept : Logic.Preserves m (Framework.Activation.vacancy m a) a)
+  (tail : Framework.Activation.Retire γ (Framework.Activation.vacancy m a) out hs) :
+  Framework.Activation.Retire γ m out ({ address := a, generation := g, value := n } :: hs)
+
+Theseus.Framework.Activation.thenAct {p : Program} {γ : Iris.GName} {m out : Memory} {s : State} {P R : Logic.Assertion}
+  {Q : Logic.Ensures} {u : Logic.Word} {k rest : Code} {vs stack : Stack} {exit : Logic.Exit}
+  (step : Logic.Action γ p s m P rest stack exit out u R)
+  (next : Logic.Triple γ p (Logic.resume rest stack exit out) out R k vs (Framework.Activation.prepended u Q)) :
+  Logic.Triple γ p s m P k vs Q
+
+Theseus.Framework.Activation.sequence {p : Program} {γ : Iris.GName} {m out : Memory} {s t : State}
+  {P S : Logic.Assertion} {Q : Logic.Ensures} {k : Code} {vs : Stack} (step : Logic.To p s t)
+  (update : Logic.world γ m ∗ P ⊢ |==> (Logic.world γ out ∗ S)) (next : Logic.Triple γ p t out S k vs Q) :
+  Logic.Triple γ p s m P k vs Q
+
+Theseus.Framework.Activation.silent {p : Program} {γ : Iris.GName} {m : Memory} {s t : State} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs : Stack} (step : Logic.To p s t) (next : Logic.Triple γ p t m P k vs Q) :
+  Logic.Triple γ p s m P k vs Q
+
+Theseus.Framework.Activation.enter {p : Program} {γ : Iris.GName} {i : Info} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs stack : Stack} {order : List Nat} {args : Stack} (d : Framework.Definition p)
+  (gathered : gather order stack = (args, vs)) (shape : d.fn.body = Stmt.block (Framework.Activation.block d))
+  (free : isMethod p d.key = false) (direct : isVirtual d.key = false) (throwing : d.fn.nonThrowing = false)
+  (ok :
+    enterFunction p d.key args k vs m =
+      Except.ok
+        (State.live (Instr.exec d.fn.body :: Instr.endCall d.key d.fn.result :: k) vs
+          (Framework.Activation.entry d args m)))
+  (body :
+    Framework.Activation.Supply γ m (Framework.Activation.entry d args m).enter
+      (Framework.Activation.owned (Framework.Activation.entry d args m)) fun hs =>
+      Framework.Activation.Body γ { callee := d, k := k, stack := vs } (Framework.Activation.block d)
+        (Framework.Activation.entry d args m).enter P hs Q) :
+  Logic.Call γ p i d.key order stack m P k vs Q
+
+Theseus.Framework.Activation.Body.statement {p : Program} {γ : Iris.GName} {m out : Memory} {P R : Logic.Assertion}
+  {Q : Logic.Ensures} {u : Logic.Word} {c : Framework.Activation.Context p} {ss : List Stmt}
+  {hs : List Framework.Activation.Held} {st : Stmt}
+  (step :
+    ∀ (k : List Instr) (vs : List Value),
+      Logic.Action γ p (State.live (Instr.exec st :: k) vs m) m P k vs Logic.Exit.fall out u R)
+  (next : Framework.Activation.Body γ c ss out R hs (Framework.Activation.prepended u Q)) :
+  Framework.Activation.Body γ c (st :: ss) m P hs Q
+
+Theseus.Framework.Activation.Body.skip {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  (next : Framework.Activation.Body γ c ss m P hs Q) : Framework.Activation.Body γ c (Stmt.skip :: ss) m P hs Q
+
+Theseus.Framework.Activation.Body.branch {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  {e : Expr} {yes no : Stmt} {C : Prop} (test : Logic.Source.Test p (Logic.Source.Access m) e C)
+  (onTrue : C → Framework.Activation.Body γ c (yes :: ss) m P hs Q)
+  (onFalse : ¬C → Framework.Activation.Body γ c (no :: ss) m P hs Q) :
+  Framework.Activation.Body γ c (Stmt.branch e yes no :: ss) m P hs Q
+
+Theseus.Framework.Activation.Body.call {p : Program} {γ : Iris.GName} {m : Memory} {P F : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  {a : Addr} {g : Nat} {n z : Int} {b slot : Block} (site : Framework.CallLocal) (spec : Logic.RefEffect p site.key n z)
+  (part : Framework.Take P (Logic.point γ a g n) F)
+  (space : m.reserveLocal site.target = Except.ok (Framework.Activation.reserve site m))
+  (kept : Logic.Preserves m (Framework.Activation.reserve site m).fst Addr.null)
+  (arg :
+    Logic.Eval p site.arg (Framework.Activation.reserve site m).fst (Value.loc a)
+      (Framework.Activation.reserve site m).fst)
+  (live : Logic.HasInt (Framework.Activation.reserve site m).fst a b n)
+  (init :
+    have mid := Logic.putInt (Framework.Activation.reserve site m).fst a b z;
+    mid.initScalar (Framework.Activation.reserve site m).snd (Value.num z) =
+      Except.ok (Framework.Activation.installed mid (Framework.Activation.reserve site m).snd z))
+  (fresh :
+    Framework.Activation.Vacant (Logic.putInt (Framework.Activation.reserve site m).fst a b z)
+      (Framework.Activation.reserve site m).snd)
+  (result :
+    Logic.HasInt
+      (Framework.Activation.installed (Logic.putInt (Framework.Activation.reserve site m).fst a b z)
+        (Framework.Activation.reserve site m).snd z)
+      (Framework.Activation.reserve site m).snd slot z)
+  (frame :
+    Logic.Preserves (Logic.putInt (Framework.Activation.reserve site m).fst a b z)
+      (Framework.Activation.installed (Logic.putInt (Framework.Activation.reserve site m).fst a b z)
+        (Framework.Activation.reserve site m).snd z)
+      (Framework.Activation.reserve site m).snd)
+  (next :
+    Framework.Activation.Body γ c ss
+      (Framework.Activation.installed (Logic.putInt (Framework.Activation.reserve site m).fst a b z)
+        (Framework.Activation.reserve site m).snd z)
+      iprop(Logic.point γ a g z ∗ F)
+      ({ address := (Framework.Activation.reserve site m).snd, generation := slot.generation, value := z } :: hs) Q) :
+  Framework.Activation.Body γ c (site.source :: ss) m P hs Q
+
+Theseus.Framework.Activation.Body.ret {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  {e : Expr} {n : Int} (read : Logic.Source.Reads p (Logic.Source.Access m) e n)
+  (next : unwind Jump.ret (c.code ss) = Instr.leave :: Instr.jump Jump.ret :: c.ret)
+  (clean : Framework.Activation.Cleaning γ c (Framework.Activation.Pending.returns (Value.num n)) m.actions m P hs Q) :
+  Framework.Activation.Body γ c (Stmt.ret (some e) :: ss) m P hs Q
+
+Theseus.Framework.Activation.Body.bracedRet {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  {e : Expr} {n : Int} (read : Logic.Source.Reads p (Logic.Source.Access m.enter) e n)
+  (next : unwind Jump.ret (c.code ss) = Instr.leave :: Instr.jump Jump.ret :: c.ret)
+  (clean : Framework.Activation.Cleaning γ c (Framework.Activation.Pending.returns (Value.num n)) m.actions m P hs Q) :
+  Framework.Activation.Body γ c (Stmt.block [Stmt.ret (some e)] :: ss) m P hs Q
+
+Theseus.Framework.Activation.readNoOp {p : Program} {i : Info} {m : Memory} {id : String} {j cast : Info} {n : Int}
+  {a : Addr} (lookup : m.lookup id = Except.ok (Value.loc a)) (load : m.load (Value.loc a) = Except.ok (Value.num n)) :
+  Logic.Source.Reads p (Logic.Source.Access m) (Expr.cast i "LValueToRValue" (Expr.cast cast "NoOp" (Expr.var j id))) n
+
+Theseus.Framework.Activation.Body.raise {p : Program} {γ : Iris.GName} {i : Info} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {ss : List Stmt} {hs : List Framework.Activation.Held}
+  {e : Expr} {n : Int} (read : Logic.Source.Reads p (Logic.Source.Access m.enter) e n) (ty : e.info.ty = Ty.int)
+  (runtime : m.enter.inConstant = false)
+  (alloc : m.enter.newException Ty.int (Value.num n) = Except.ok (Framework.Activation.exception m n))
+  (safe : escapesCleanup (Framework.Activation.raised m n) (Instr.drop :: Instr.leave :: c.code ss) = false)
+  (empty : (Framework.Activation.exception m n).fst.actions = [])
+  (next : nextUnwind (Framework.Activation.raised m n) (c.code ss) = UnwindTarget.cleanup [Instr.leave] c.ret)
+  (frame : Logic.Preserves m (Framework.Activation.exception m n).fst.leave Addr.null)
+  (clean :
+    Framework.Activation.Cleaning γ c (Framework.Activation.Pending.throws (Framework.Activation.raised m n))
+      (Framework.Activation.exception m n).fst.leave.actions (Framework.Activation.exception m n).fst.leave P hs Q) :
+  Framework.Activation.Body γ c (Stmt.block [Stmt.eval (Expr.raise i (some e))] :: ss) m P hs Q
+
+Theseus.Framework.Activation.Cleaning.explicit {p : Program} {γ : Iris.GName} {m mid out : Memory}
+  {P S R : Logic.Assertion} {Q : Logic.Ensures} {u : Logic.Word} {c : Framework.Activation.Context p}
+  {hs : List Framework.Activation.Held} {xs : List (String × Value)} {d : String} {obj : Value}
+  {pend : Framework.Activation.Pending}
+  (step :
+    ∀ (k : List Instr) (vs : List Value),
+      Logic.Action γ p (State.live (Instr.destroy d obj :: k) vs mid) mid S k vs Logic.Exit.fall out u R)
+  (queue : xs = (d, obj) :: xs.tail) (input : m = mid) (ready : P ⊢ S)
+  (next : Framework.Activation.Cleaning γ c pend xs.tail out R hs (Framework.Activation.prepended u Q)) :
+  Framework.Activation.Cleaning γ c pend xs m P hs Q
+
+Theseus.Framework.Activation.Cleaning.scalar {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {hs : List Framework.Activation.Held}
+  {xs : List (String × Value)} {pend : Framework.Activation.Pending} {a : Addr} {g : Nat} {n : Int}
+  (queue : xs = ("", Value.loc a) :: xs.tail) (valid : missingReplacement m (Value.loc a) = none)
+  (plain : m.implicitDestruction (Value.loc a) = Except.ok m) (leaf : m.memberActions (Value.loc a) = [])
+  (dead : (m.finishDestruction (Value.loc a)).blocks[a.block]? = some none)
+  (frame : Logic.Preserves m (m.finishDestruction (Value.loc a)) a)
+  (next : Framework.Activation.Cleaning γ c pend xs.tail (m.finishDestruction (Value.loc a)) P hs Q) :
+  Framework.Activation.Cleaning γ c pend xs m P ({ address := a, generation := g, value := n } :: hs) Q
+
+Theseus.Framework.Activation.Cleaning.done {p : Program} {γ : Iris.GName} {m : Memory} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {c : Framework.Activation.Context p} {hs : List Framework.Activation.Held}
+  {xs : List (String × Value)} {pend : Framework.Activation.Pending} (queue : xs = []) (quiet : m.leave.actions = [])
+  (release : Framework.Activation.Retire γ m m.leave.leave hs) (post : P ⊢ Q pend.result m.leave.leave []) :
+  Framework.Activation.Cleaning γ c pend xs m P hs Q
+
+Theseus.Framework.Activation.atLength {m out : Memory} {a : Addr} (n : Nat) (size : m.blocks.size = n)
+  (runtime : out.constantFloor = none) (kept : Framework.Keeps m out a n) : Logic.Preserves m out a
+
+Theseus.Applications.Restoration.restoreGuard {γ : Iris.GName} {src : Memory} {c : Logic.Guard.Caller} {n a b v : Int}
+  {u : Bool} :
+  Applications.Restoration.guardOwn γ src n ⊢ Applications.Restoration.guardOwn γ (Logic.Guard.owed c n a b v u) n
+
+Theseus.Applications.Restoration.openActivated (ctor : Applications.Restoration.ConstructorSpec)
+  (destroy : Applications.Restoration.DestructorSpec) (bump : Logic.BumpSpec Logic.restore) : Logic.Guard.AttemptSpec
+
+Theseus.Applications.Restoration.activated : Logic.Guard.AttemptSpec
 ```
 
 ## Two argument orders with effects

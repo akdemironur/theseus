@@ -1,3 +1,4 @@
+import Theseus.Applications.RestoreActivatedLink
 import Theseus.FixturePrograms
 import Theseus.Applications.RestoreLink
 import Theseus.Logic.GuardActions
@@ -19,6 +20,9 @@ example : Guard.Destructor → Guard.DestructorSpec := destructor_spec
 example : Guard.ConstructorSpec → Guard.DestructorSpec → BumpSpec restore → Guard.AttemptSpec :=
   openAttempt
 example : Guard.AttemptSpec := attempt_verified
+example : Guard.ConstructorSpec → Guard.DestructorSpec → BumpSpec restore → Guard.AttemptSpec :=
+  openActivated
+example : Guard.AttemptSpec := activated
 
 end RestoreInterface
 

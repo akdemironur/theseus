@@ -7,13 +7,23 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Reaches, `Theseus.RollbackTrace.Walk, `Theseus.Logic.adequacy,
     `Theseus.Applications, `Theseus.Examples, `Theseus.Trial, `Theseus.Logic.Witnesses]
   for mod in header.moduleNames, data in header.moduleData do
-    if [`Construction, `Output, `Order].contains mod then
+    if [`Construction, `Activation, `Output, `Order].contains mod then
       audit s!"all helpers in {mod}" (data.constants.toList.map (·.name))
         (if mod == `Order then [] else banned) []
+  let activation := [``checks.selectmax,``RefEffect,``Framework.Activation.enter,
+    ``Framework.Activation.Body.call,``Framework.Activation.Body.branch,
+    ``Framework.Activation.Body.ret,``Framework.Activation.Body.bracedRet,
+    ``Framework.Activation.Cleaning.done,``Framework.Activation.Supply.cons,
+    ``Framework.Activation.Retire.cons,``Framework.CallLocal.effect,``Action.frame,``end_point]
+  for claim in [``checks.adjustOpen,``checks.adjustPaused] do
+    audit "opaque nested return" [claim] (``Framework.Write.spec :: ``checks.adjustChecked :: banned) activation
+  audit "linked nested return" [``checks.adjustChecked] banned
+    (``checks.adjustOpen :: ``Framework.Write.spec :: ``Framework.WriteBody.preinc :: activation)
   audit "live initializer and pending destructor" [``checks.stampPrefix] banned
     [``checks.stamped, ``Framework.Construction.execute, ``Framework.Construction.field,
      ``Exec.intField, ``To.register]
   let rule := [``Framework.Output.prove, ``Framework.OutputBody.assign, ``Framework.Returning.invoke,
+    ``Framework.ReceiverField.read, ``Framework.ReceiverField.inside,
     ``Framework.Projected.read, ``Framework.Read.member, ``Framework.Read.variable,
     ``Header.Linked.function, ``Header.Linked.record, ``Indexed.Certified.lift, ``Indexed.write]
   audit "addition" [``checks.addDelta] banned (``checks.stamp :: ``Framework.Read.add :: rule)
@@ -35,6 +45,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``checks.set_lr, ``VerifiedMain.only]
 
 namespace checks
+#print axioms adjustOpen
+#print axioms adjustPaused
+#print axioms adjustChecked
 #print axioms stampPrefix
 #print axioms addDelta
 #print axioms difference

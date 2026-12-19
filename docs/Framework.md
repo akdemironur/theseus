@@ -404,3 +404,36 @@ its new value. The [protected client tutorial](Scoped.md) shows how
 to use `cpp_workers%` and `cpp_client` with imported wrappers, one
 mutex and two successful starts and joins. It also describes the
 runtime assumptions, release histories and independent witnesses.
+
+## Entering and cleaning up a function scope
+
+Import `Theseus.Framework.ActivationMode` for the
+[activation rules](../Theseus/Framework/Activation.lean). A proof
+supplies the argument gathering equality and the applicable call,
+constructor and destructor contracts. For example, the
+[second Guard proof](../Theseus/Applications/RestoreActivated.lean)
+supplies a constructor, the reference update and one destructor
+instance for each exit. A local spatial lemma reestablishes the model's
+destructor precondition. The [link](../Theseus/Applications/RestoreActivatedLink.lean)
+supplies the contracts after the proof has checked both paths.
+The earlier assisted proof remains available for comparison.
+
+Use `cpp_scope gathered [step n room]` to enter and run a body that
+calls the given effect. An explicit `cpp_scope_enter gathered` and
+`cpp_scope_step [step n room]` allow inspection after a single rule.
+Use `cpp_scope_resume` on each resulting branch. The tactic tracks the
+pending return or exception, preserves the event prefix through nested
+calls, and retires the owned locals at the end of each scope. On a
+missing or ambiguous contract the corresponding call stays unresolved.
+The current automation requires concrete frame lengths for automatic
+preservation checks and the supported source patterns for nested
+calls, branching and cleanup.
+
+The [second header](../tests/framework/select_max.hpp) increments a
+reference, then returns the larger of the result and a floor. Its
+[checks](../tests/framework/Activation.lean) give the signed bounds
+and use a single caller cell. They test stepping one branch at a time,
+reject absent and duplicate contracts and leave a false return
+postcondition at line 8 with the taken branch condition. Run
+`python3 tests/framework_import.py` after building to check the
+native import, proof, controls and dependency closure together.

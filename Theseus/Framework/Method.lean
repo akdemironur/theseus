@@ -1,3 +1,4 @@
+import Theseus.Framework.ReceiverField
 import Theseus.Framework.Expression
 import Theseus.Framework.Reference
 import Theseus.Library.Direct
@@ -43,8 +44,7 @@ theorem Projected.read (h : Projected c cls key m b)
     (Place.field key).read p (body cls c.root arg m) x := by
   obtain ⟨f,found,bind⟩ := h.field
   intro i j k l u
-  exact eval_read (Eval.member (h.object.self ok) (h.object.inside.member found bind))
-    (slot value) (by intro h; cases h)
+  exact (ReceiverField.inside h.object found bind ok).read (slot value) (by intro h; cases h)
 
 theorem referenceRead (h : Slot m a q g .int .live (.num n)) :
     (Place.localVar id).read p (body cls c.root (.ref id a) m) n :=

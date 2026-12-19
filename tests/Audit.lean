@@ -1,3 +1,4 @@
+import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
@@ -1592,6 +1593,15 @@ open Theseus
 #print axioms Applications.Range.only
 #print axioms Applications.Range.exact_result
 #print axioms Applications.Range.wrong_result
+#print axioms Framework.ReceiverField.ofDirect
+#print axioms Framework.ReceiverField.inside
+#print axioms Framework.ReceiverField.stableSelf
+#print axioms Framework.ReceiverField.stableProject
+#print axioms Framework.ReceiverField.stableRead
+#print axioms Framework.ReceiverField.stableWrite
+#print axioms Framework.ReceiverField.project
+#print axioms Framework.ReceiverField.read
+#print axioms Framework.ReceiverField.write
 #print axioms Framework.Take.self
 #print axioms Framework.Take.nothing
 #print axioms Framework.Take.left
@@ -1705,6 +1715,30 @@ open Theseus
 #print axioms Applications.Restoration.increment
 #print axioms Applications.Restoration.bump
 #print axioms Applications.Restoration.attempt_verified
+#print axioms Framework.Activation.grant
+#print axioms Framework.Activation.Supply.empty
+#print axioms Framework.Activation.Supply.cons
+#print axioms Framework.Activation.Retire.empty
+#print axioms Framework.Activation.Retire.cons
+#print axioms Framework.Activation.thenAct
+#print axioms Framework.Activation.sequence
+#print axioms Framework.Activation.silent
+#print axioms Framework.Activation.enter
+#print axioms Framework.Activation.Body.statement
+#print axioms Framework.Activation.Body.skip
+#print axioms Framework.Activation.Body.branch
+#print axioms Framework.Activation.Body.call
+#print axioms Framework.Activation.Body.ret
+#print axioms Framework.Activation.Body.bracedRet
+#print axioms Framework.Activation.readNoOp
+#print axioms Framework.Activation.Body.raise
+#print axioms Framework.Activation.Cleaning.explicit
+#print axioms Framework.Activation.Cleaning.scalar
+#print axioms Framework.Activation.Cleaning.done
+#print axioms Framework.Activation.atLength
+#print axioms Applications.Restoration.restoreGuard
+#print axioms Applications.Restoration.openActivated
+#print axioms Applications.Restoration.activated
 #print axioms Framework.Order.Pair.ofEval
 #print axioms Framework.Order.wp_call
 #print axioms Framework.Order.wp_eval

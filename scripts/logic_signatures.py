@@ -28,6 +28,7 @@ sections = {
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",
     "Framework.Buffer.Frame.start": "Mutable ranges with scoped locals and ranked loops",
+    "Framework.Activation.grant": "Activation frames and ordered cleanup",
     "Framework.Take.self": "Spatial matching, borrows and indexed statements",
     "Framework.Provides.empty": "Field expressions and reference outputs",
     "Framework.ExecList.run": "Scope cleanup and destruction",

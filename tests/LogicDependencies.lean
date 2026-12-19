@@ -1,3 +1,4 @@
+import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
 import Theseus.Applications.ReverseCompat
 import Theseus.Applications.ReverseResults
@@ -364,7 +365,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let protocols := [`Theseus.Library.Concurrent.Protocol,`Theseus.Library.Concurrent.Contract,
     `Theseus.Library.Concurrent.Machine,`Theseus.Library.Concurrent.Race,
     `Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray]
-  importBarrier (((shared.erase `Theseus.Framework.Method).erase `Theseus.Framework.ParallelResult).filter (!pool.contains ·))
+  let members := [`Theseus.Framework.Method,`Theseus.Framework.ReceiverField]
+  importBarrier (((shared.filter (!members.contains ·)).erase `Theseus.Framework.ParallelResult).filter (!pool.contains ·))
     (applications ++ examples)
   importBarrier pool (applications.filter (!protocols.contains ·) ++ examples)
   let adequacyModules := protocols ++ [`Theseus.Library.Concurrent.Adequacy,
@@ -376,7 +378,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   -- Only these two generic library modules provide the direct receiver and
   -- argument binding rules. Neither imports a library implementation.
   let direct := [`Theseus.Library.Method, `Theseus.Library.Direct]
-  importBarrier [`Theseus.Framework.Method] (applications.filter (!direct.contains ·) ++ examples)
+  importBarrier members (applications.filter (!direct.contains ·) ++ examples)
   importBarrier [`Theseus.Applications.RestoreCleanup]
     [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
      `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified]
@@ -626,7 +628,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
         (bounded ++ [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
          `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix])
         [] isolated
-  let restoration := [`Theseus.Applications.RestoreContracts,`Theseus.Applications.RestoreCleanup,
+  let restoration := [`Theseus.Applications.RestoreActivated,`Theseus.Applications.RestoreActivatedLink,
+    `Theseus.Applications.RestoreContracts,`Theseus.Applications.RestoreCleanup,
     `Theseus.Applications.RestoreLifecycle,`Theseus.Applications.RestoreAttempt,
     `Theseus.Applications.RestoreLink]
   importBarrier restoration
@@ -642,6 +645,26 @@ run_cmd Lean.Elab.Command.liftCoreM do
   for mod in header.moduleNames, data in header.moduleData do
     if restoration.contains mod then
       audit s!"Restoration helpers in {mod}" (data.constants.toList.map (·.name)) priorRestore [] isolated
+  importBarrier [`Theseus.Applications.RestoreActivated,`Theseus.Applications.RestoreActivatedLink]
+    [`Theseus.Applications.RestoreAttempt,`Theseus.Applications.RestoreLink]
+  importBarrier [`Theseus.Applications.RestoreActivated]
+    [`Theseus.Applications.RestoreCleanup,`Theseus.Applications.RestoreLifecycle,
+     `Theseus.Applications.RestoreActivatedLink,`Theseus.Applications.Increment]
+  audit "Source-directed activation with three opaque contracts" [``Applications.Restoration.openActivated]
+    (priorRestore ++ [`Theseus.Applications.Restoration.openAttempt,`Theseus.Applications.Restoration.attempt_verified,
+      ``Applications.Restoration.constructor_body,``Applications.Restoration.guardDispose])
+    [``Guard.AttemptSpec,``BumpSpec,``Applications.Restoration.ConstructorSpec,
+     ``Applications.Restoration.DestructorSpec,``Applications.Restoration.restoreGuard,
+     ``Framework.Activation.enter,``Framework.Activation.Body.statement,``Framework.Activation.Body.call,
+     ``Framework.Activation.Body.branch,``Framework.Activation.Body.raise,``Framework.Activation.Body.ret,
+     ``Framework.Activation.Cleaning.scalar,``Framework.Activation.Cleaning.explicit,
+     ``Framework.Activation.Cleaning.done,``Framework.Activation.Retire.cons,``Framework.Activation.Supply.cons,
+     ``Framework.CallLocal.effect,``Framework.Keeps.step,``Action.frame,``end_point,``initialize_point] isolated
+  audit "Independent activation link" [``Applications.Restoration.activated]
+    (priorRestore ++ [`Theseus.Applications.Restoration.openAttempt,`Theseus.Applications.Restoration.attempt_verified])
+    [``Applications.Restoration.openActivated,``Applications.Restoration.constructor_spec,
+     ``Applications.Restoration.destructor_spec,``Applications.Restoration.guardDispose,
+     ``Framework.Store.assign,``Framework.Write.spec,``Guard.attemptPost,``Guard.event] isolated
   audit "Construction with independent lookup" [``Applications.Restoration.buildGuard] priorRestore
     [``Framework.Construction.execute,``Framework.Construction.field,``Framework.construction,
      ``To.constructOne,``Exec.intField,``To.register] isolated
