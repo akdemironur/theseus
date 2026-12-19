@@ -63,13 +63,13 @@ def prove(module):
 def audit():
     checks = Path("tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+    src = ("import Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
            traversal + (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
-    assert check_axioms(src, result.stdout, "checks") == 12
+    assert check_axioms(src, result.stdout, "checks") == 13
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -184,6 +184,18 @@ open Theseus.Framework checks
             stamp = generate("Stamp", header, "--library")
             linked = generate("Stamped", caller, "--link", header)
 
+        prove("Construction")
+        omitted = """import Construction
+open Theseus Theseus.Logic checks
+example : Exec stamped body[1]! before before := by
+  cpp_construct
+"""
+        error = subprocess.run(lean, text=True, input=omitted, capture_output=True, env=env)
+        line, = [i for i, text in enumerate(caller.read_text().splitlines(), 1)
+                 if "Stamp stamp(" in text]
+        assert error.returncode == 1 and error.stdout.count("error:") == 1, error
+        assert all(s in error.stdout for s in (
+            "unsolved goals", "case install.", "case done.", f"stamp.cpp:{line}:")), error
         prove("Output")
         audit()
         # Compare two snapshots at the same path, changing only the assignment.

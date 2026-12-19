@@ -1,3 +1,4 @@
+import Theseus.Applications.RestoreLink
 import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
 import Theseus.Framework.Order
@@ -1518,6 +1519,39 @@ open Theseus
 #print axioms Applications.Restoration.guardDispose
 #print axioms Applications.Restoration.release
 #print axioms Applications.Restoration.finish
+#print axioms Framework.construction
+#print axioms Framework.Construction.execute
+#print axioms Framework.Construction.sequence
+#print axioms Framework.Construction.empty
+#print axioms Framework.Construction.field
+#print axioms Framework.Keeps.empty
+#print axioms Framework.Keeps.step
+#print axioms Framework.Keeps.all
+#print axioms Framework.keepWorld
+#print axioms Framework.Definition.enterBlock
+#print axioms Framework.callLocal
+#print axioms Framework.CallLocal.effect
+#print axioms Framework.Drain.until
+#print axioms Framework.Drain.untilJump
+#print axioms Framework.Drain.untilRaise
+#print axioms Framework.branch
+#print axioms Framework.throwBlock
+#print axioms Applications.Restoration.buildGuard
+#print axioms Applications.Restoration.constructor_body
+#print axioms Applications.Restoration.destructor_body
+#print axioms Applications.Restoration.constructor_spec
+#print axioms Applications.Restoration.destructor_spec
+#print axioms Applications.Restoration.retire
+#print axioms Applications.Restoration.route
+#print axioms Applications.Restoration.finishPath
+#print axioms Applications.Restoration.enterAction
+#print axioms Applications.Restoration.callAction
+#print axioms Applications.Restoration.toCleanup
+#print axioms Applications.Restoration.finishAction
+#print axioms Applications.Restoration.openAttempt
+#print axioms Applications.Restoration.increment
+#print axioms Applications.Restoration.bump
+#print axioms Applications.Restoration.attempt_verified
 #print axioms Framework.Order.Pair.ofEval
 #print axioms Framework.Order.wp_call
 #print axioms Framework.Order.wp_eval

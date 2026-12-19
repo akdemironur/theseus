@@ -7,9 +7,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Reaches, `Theseus.RollbackTrace.Walk, `Theseus.Logic.adequacy,
     `Theseus.Applications, `Theseus.Examples, `Theseus.Trial, `Theseus.Logic.Witnesses]
   for mod in header.moduleNames, data in header.moduleData do
-    if [`Output, `Order].contains mod then
+    if [`Construction, `Output, `Order].contains mod then
       audit s!"all helpers in {mod}" (data.constants.toList.map (·.name))
-        (if mod == `Output then banned else []) []
+        (if mod == `Order then [] else banned) []
+  audit "live initializer and pending destructor" [``checks.stampPrefix] banned
+    [``checks.stamped, ``Framework.Construction.execute, ``Framework.Construction.field,
+     ``Exec.intField, ``To.register]
   let rule := [``Framework.Output.prove, ``Framework.OutputBody.assign, ``Framework.Returning.invoke,
     ``Framework.Projected.read, ``Framework.Read.member, ``Framework.Read.variable,
     ``Header.Linked.function, ``Header.Linked.record, ``Indexed.Certified.lift, ``Indexed.write]
@@ -32,6 +35,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``checks.set_lr, ``VerifiedMain.only]
 
 namespace checks
+#print axioms stampPrefix
 #print axioms addDelta
 #print axioms difference
 #print axioms decimal

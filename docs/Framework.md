@@ -263,3 +263,36 @@ construction. The reversed event word is contradictory. These are
 open transition checks, with no reachability claim for the fixtures.
 The rules here require a completing destructor. Escaping exceptions
 require a separate rule for the actual context and barriers.
+
+## Automatic objects and abstract cleanup
+
+With [Construct](../Theseus/Framework/Construct.lean), `cpp_construct`
+proves an `Exec` judgment for an automatic record initialized by a direct
+one-argument constructor. It checks reservation, argument evaluation,
+dispatch, individual integer or reference fields, an empty constructor
+body, the call barrier and destructor registration. The proposed
+intermediate stores have no authority on their own. The proof checks
+every transition, including a successful field write. An unchanged store
+claim leaves registration and completion goals tagged with the source
+site. [Stamp](../tests/framework/Construction.lean) checks the live
+prefix from initial, including the old local and pending destructor.
+
+[Route](../Theseus/Framework/Route.lean) supports a different use of the
+same machinery. It enters a selected block and can suspend cleanup
+before an opaque destructor. `cpp_preserve` proves scalar preservation
+by checking each old slot against the exception address, the new store
+or an inactive phase or type. [The Guard proof](../Theseus/Applications/RestoreAttempt.lean)
+assumes only the construction, destruction and reference contracts.
+It keeps the two argument permissions until the last step. The
+[link](../Theseus/Applications/RestoreLink.lean) supplies the new proofs
+of all three contracts. The result is the original `Guard.AttemptSpec`,
+including its cleanup observation and the original restriction on the
+caller continuation. [Compatibility checks](../tests/framework/RestoreInterface.lean)
+test the old propositions in a separate module.
+
+This is still an assisted proof. It uses the existing Guard layout,
+caller model, lifetime predicates and the model lemmas `ctor_owns`,
+`dtor_ready` and `restored`. The application supplies explicit
+intermediate states and stack fragments, argument framing and the
+composition of effects. Count these as application work. This result
+covers the open body. The original proof of the caller remains separate.

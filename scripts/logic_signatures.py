@@ -28,6 +28,7 @@ sections = {
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Provides.empty": "Field expressions and reference outputs",
     "Framework.ExecList.run": "Scope cleanup and destruction",
+    "Framework.construction": "Construction, local calls and restoration",
     "Framework.Order.Pair.ofEval": "Two argument orders with effects",
     "Logic.cellKey.inj": "Scalar permission rules",
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",

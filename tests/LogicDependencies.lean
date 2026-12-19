@@ -1,3 +1,4 @@
+import Theseus.Applications.RestoreLink
 import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
 import Theseus.Framework.Order
@@ -492,6 +493,37 @@ run_cmd Lean.Elab.Command.liftCoreM do
         (bounded ++ [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
          `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix])
         [] isolated
+  let restoration := [`Theseus.Applications.RestoreContracts,`Theseus.Applications.RestoreCleanup,
+    `Theseus.Applications.RestoreLifecycle,`Theseus.Applications.RestoreAttempt,
+    `Theseus.Applications.RestoreLink]
+  importBarrier restoration
+    [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
+     `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified,
+     `Theseus.Logic.RestoreClient,`Theseus.Logic.Bump,`Theseus.Logic.Link,`Theseus.Logic.Witnesses]
+  importBarrier [`Theseus.Applications.RestoreContracts,`Theseus.Applications.RestoreAttempt]
+    [`Theseus.Applications.RestoreCleanup,`Theseus.Applications.RestoreLifecycle,
+     `Theseus.Applications.RestoreLink,`Theseus.Applications.Increment]
+  let priorRestore := bounded ++ executions ++ [``Guard.constructor_body,``Guard.destructor_body,
+    ``Guard.constructor_spec,``Guard.destructor_spec,``Guard.attempt_iris,``Guard.attempt_body,
+    ``Guard.attempt_verified,``restore_bump,``restore_client,``restore_verified]
+  for mod in header.moduleNames, data in header.moduleData do
+    if restoration.contains mod then
+      audit s!"Restoration helpers in {mod}" (data.constants.toList.map (·.name)) priorRestore [] isolated
+  audit "Construction with independent lookup" [``Applications.Restoration.buildGuard] priorRestore
+    [``Framework.Construction.execute,``Framework.Construction.field,``Framework.construction,
+     ``To.constructOne,``Exec.intField,``To.register] isolated
+  audit "Restoration with three opaque contracts" [``Applications.Restoration.openAttempt]
+    (priorRestore ++ [``Applications.Restoration.constructor_body,``Applications.Restoration.guardDispose,
+      ``Applications.Restoration.increment])
+    [``Applications.Restoration.ConstructorSpec,``Applications.Restoration.DestructorSpec,
+     ``Guard.AttemptSpec,``BumpSpec,``Framework.Definition.enterBlock,``Framework.CallLocal.effect,
+     ``Framework.Drain.untilJump,``Framework.Drain.untilRaise,``Framework.throwBlock,``Framework.branch,
+     ``Action.bind,``Action.frame,``end_point,``fresh_point] isolated
+  audit "Independent Guard link" [``Applications.Restoration.attempt_verified] priorRestore
+    [``Applications.Restoration.openAttempt,``Applications.Restoration.constructor_spec,
+     ``Applications.Restoration.destructor_spec,``Applications.Restoration.guardDispose,
+     ``Applications.Restoration.increment,``Framework.Keeps.step,``Framework.Store.assign,
+     ``Framework.Dispose.explicit,``Framework.Write.spec,``Guard.attemptPost,``Guard.event] isolated
   audit "Indexed reference output" [``Framework.Output.prove] (bounded ++ executions)
     [``Indexed.Method,``Indexed.Certified.lift,``Library.Method.enter_checked,
      ``Library.Method.leave,``Indexed.agreement,``Indexed.write,``Indexed.Changes.write] isolated

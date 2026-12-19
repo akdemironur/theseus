@@ -540,6 +540,210 @@ Theseus.Applications.Restoration.finish (c : Logic.Guard.Caller) (n a b : Int) (
     [Logic.Guard.event]
 ```
 
+## Construction, local calls and restoration
+
+```lean
+Theseus.Framework.construction (p : Program) (s : Stmt) : Except (List String) (Framework.Construction p)
+
+Theseus.Framework.Construction.execute {p : Program} {m built out : Memory} {v : Value} (c : Framework.Construction p)
+  (start :
+    ∀ (k : Code) (vs : Stack),
+      startLocal c.localVar (Expr.construct c.info c.key [c.arg]) k vs m =
+        State.live
+          (Instr.eval (Expr.construct c.info c.key [c.arg]) :: Instr.initLocal c.info c.localVar (c.slot m).snd :: k) vs
+          (c.slot m).fst)
+  (arg : Logic.Eval p c.arg (c.slot m).fst v (c.slot m).fst)
+  (launch :
+    ∀ (k : List Instr) (vs : List Value),
+      launchCtor p c.info c.key [0] (Instr.initLocal c.info c.localVar (c.slot m).snd :: k) (v :: vs) (c.slot m).fst
+          false =
+        State.live (Instr.exec c.ctor.fn.body :: c.continuation (c.slot m).snd k) vs (c.receiver m v))
+  (body : Logic.Exec p c.ctor.fn.body (c.receiver m v) built) (notMain : c.ctor.key ≠ "main")
+  (release : built.actions = []) (install : built.leave.onExit c.dtor (Value.loc (c.slot m).snd) = out)
+  (done :
+    ∀ (k : Code) (vs : List Value),
+      finishLocal c.info c.localVar (c.slot m).snd k (Value.loc (c.slot m).snd :: vs) out = State.live k vs out) :
+  Logic.Exec p c.source m out
+
+Theseus.Framework.Construction.sequence {p : Program} {m out : Memory} {ss : List Stmt}
+  (steps : Framework.ExecList p ss m out) : Logic.Exec p (Stmt.seq ss) m out
+
+Theseus.Framework.Construction.empty {p : Program} {m : Memory} : Logic.Exec p (Stmt.block []) m m
+
+Theseus.Framework.Construction.field {p : Program} {m out : Memory} {e : Expr} {id : String} {isRef : Bool}
+  {ss : List Stmt} (read : Logic.Eval p e m (Framework.Construction.input m e) m)
+  (plan :
+    ∀ (k : Code) (vs : Stack),
+      evalField none { id := id, ty := Ty.int, isRef := isRef } e k vs m =
+        State.live (Instr.eval e :: Instr.initField e.info none { id := id, ty := Ty.int, isRef := isRef } :: k) vs m)
+  (ok :
+    Framework.Construction.initResult m { id := id, ty := Ty.int, isRef := isRef } (Framework.Construction.input m e) =
+      Except.ok
+        (Framework.Construction.initialized m { id := id, ty := Ty.int, isRef := isRef }
+          (Framework.Construction.input m e)))
+  (tail :
+    Framework.ExecList p ss
+      (Framework.Construction.initialized m { id := id, ty := Ty.int, isRef := isRef }
+        (Framework.Construction.input m e))
+      out) :
+  Framework.ExecList p (Stmt.fieldInit { id := id, ty := Ty.int, isRef := isRef } e :: ss) m out
+
+Theseus.Framework.Keeps.empty {m out : Memory} {a : Addr} : Framework.Keeps m out a 0
+
+Theseus.Framework.Keeps.step {m out : Memory} {a : Addr} {n : Nat}
+  (slot : a.block = n ∨ out.blocks[n]? = m.blocks[n]? ∨ Framework.activeInt m.blocks[n]? = false)
+  (previous : Framework.Keeps m out a n) : Framework.Keeps m out a (n + 1)
+
+Theseus.Framework.Keeps.all {m out : Memory} {a : Addr} (runtime : out.constantFloor = none)
+  (h : Framework.Keeps m out a m.blocks.size) : Logic.Preserves m out a
+
+Theseus.Framework.keepWorld {γ : Iris.GName} {m out : Memory} (h : Logic.Preserves m out Addr.null) :
+  Logic.world γ m ⊢ Logic.world γ out
+
+Theseus.Framework.Definition.enterBlock {p : Program} {i : Info} {m out : Memory} {vs : Stack} {k : Code}
+  {args stack : Stack} {order : List Nat} {ss : List Stmt} (d : Framework.Definition p)
+  (shape : d.fn.body = Stmt.block ss) (free : isMethod p d.key = false) (direct : isVirtual d.key = false)
+  (gathered : gather order stack = (args, vs))
+  (entry :
+    enterFunction p d.key args k vs m =
+      Except.ok
+        (State.live (Instr.exec d.fn.body :: Instr.endCall d.key d.fn.result :: Framework.barrier d.fn.nonThrowing k) vs
+          out)) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) stack m)
+    (State.live
+      (List.map Instr.exec ss ++ Instr.leave :: Instr.endCall d.key d.fn.result :: Framework.barrier d.fn.nonThrowing k)
+      vs out.enter)
+
+Theseus.Framework.callLocal (s : Stmt) : Except (List String) Framework.CallLocal
+
+Theseus.Framework.CallLocal.effect {p : Program} {m mid : Memory} {vs : Stack} {k : Code} {n : Int} {a : Addr}
+  {γ : Iris.GName} {g : Nat} {b : Block} {z : Int} {slot : Addr} (site : Framework.CallLocal)
+  (body : Logic.RefEffect p site.key n z) (reserve : m.reserveLocal site.target = Except.ok (mid, slot))
+  (kept : Logic.Preserves m mid Addr.null) (argument : Logic.Eval p site.arg mid (Value.loc a) mid)
+  (live : Logic.HasInt mid a b n) :
+  Logic.Action γ p (State.live (Instr.exec site.source :: k) vs m) m (Logic.point γ a g n)
+    (Instr.initLocal site.info site.target slot :: k) vs (Logic.Exit.value (Value.num z)) (Logic.putInt mid a b z) []
+    (Logic.point γ a g z)
+
+Theseus.Framework.Drain.until {p : Program} {m out : Memory} {vs : Stack} {k : Code} {xs ys : List (String × Value)}
+  {u : Logic.Word} (h : Framework.Drain p xs m out u) (order : m.actions = xs ++ ys) :
+  Logic.Segment p (State.live (Instr.leave :: k) vs m) (State.live (Framework.pendingCode ys k) vs out) u
+
+Theseus.Framework.Drain.untilJump {p : Program} {m out : Memory} {vs : Stack} {k rest : Code}
+  {xs ys : List (String × Value)} {u : Logic.Word} (h : Framework.Drain p xs m out u) (order : m.actions = xs ++ ys)
+  (next : unwind Jump.ret k = Instr.leave :: rest) :
+  Logic.Segment p (State.live (Instr.jump Jump.ret :: k) vs m) (State.live (Framework.pendingCode ys rest) vs out) u
+
+Theseus.Framework.Drain.untilRaise {p : Program} {m out : Memory} {vs : Stack} {k rest : Code}
+  {xs ys : List (String × Value)} {u : Logic.Word} {ex : ExceptionObject} (h : Framework.Drain p xs m out u)
+  (order : m.actions = xs ++ ys) (next : nextUnwind ex k = UnwindTarget.cleanup [Instr.leave] rest) :
+  Logic.Segment p (State.live (Instr.propagate ex :: k) vs m)
+    (State.live (Framework.pendingCode ys (Instr.propagate ex :: rest)) vs out) u
+
+Theseus.Framework.branch {p : Program} {m : Memory} {vs : Stack} {k : Code} {e : Expr} {yes no : Stmt} {P : Prop}
+  [Decidable P] {t : State} (test : Logic.Source.Test p (Logic.Source.Access m) e P)
+  (left : P → Logic.To p (State.live (Instr.exec yes :: k) vs m) t)
+  (right : ¬P → Logic.To p (State.live (Instr.exec no :: k) vs m) t) :
+  Logic.To p (State.live (Instr.exec (Stmt.branch e yes no) :: k) vs m) t
+
+Theseus.Framework.throwBlock {p : Program} {i : Info} {m out : Memory} {vs : Stack} {k : Code} {v : Value} {e : Expr}
+  {n : Int} (read : Logic.Eval p e m.enter (Value.num n) m.enter) (ty : e.info.ty = Ty.int)
+  (runtime : m.enter.inConstant = false) (alloc : m.enter.newException Ty.int (Value.num n) = Except.ok (out, v))
+  (safe : escapesCleanup { ty := Ty.int, loc := v } (Instr.drop :: Instr.leave :: k) = false)
+  (empty : out.actions = []) :
+  Logic.To p (State.live (Instr.exec (Stmt.block [Stmt.eval (Expr.raise i (some e))]) :: k) vs m)
+    (State.live (Instr.propagate { ty := Ty.int, loc := v } :: k) vs out.leave)
+
+Theseus.Applications.Restoration.buildGuard (c : Logic.Guard.Caller) (n a b : Int) :
+  Logic.Exec Logic.restore Applications.Restoration.statements[0]! (Applications.Restoration.entering c n a b).enter
+    (Logic.Guard.constructed c n a b)
+
+Theseus.Applications.Restoration.constructor_body : Applications.Restoration.Constructor
+
+Theseus.Applications.Restoration.destructor_body : Applications.Restoration.Destructor
+
+Theseus.Applications.Restoration.constructor_spec (body : Applications.Restoration.Constructor) :
+  Applications.Restoration.ConstructorSpec
+
+Theseus.Applications.Restoration.destructor_spec (body : Applications.Restoration.Destructor) :
+  Applications.Restoration.DestructorSpec
+
+Theseus.Applications.Restoration.retire (c : Logic.Guard.Caller) (n a b : Int) (u : Bool) :
+  Framework.Drain Logic.restore [("", Value.loc Applications.Restoration.resultSlot)]
+    (Applications.Restoration.installed c n a b u) (Logic.Guard.owed c n a b (n + 1) u) []
+
+Theseus.Applications.Restoration.route (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack)
+  (safe : escapesCleanup Logic.Guard.ex k = false) :
+  Logic.To Logic.restore
+    (State.live
+      (Instr.initLocal Applications.Restoration.call.info Applications.Restoration.call.target
+          Applications.Restoration.resultSlot ::
+        Applications.Restoration.rest 2 k)
+      (Value.num (n + 1) :: vs) (Logic.Guard.localMem c n a b (n + 1) Logic.Guard.reserved))
+    (Applications.Restoration.resumeCleanup c n a b k vs (decide (a < b)))
+
+Theseus.Applications.Restoration.finishPath (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack) (u : Bool) :
+  Logic.To Logic.restore
+    (State.live (Applications.Restoration.after k u) (Applications.Restoration.values n vs u)
+      (Logic.Guard.destroyed c n a b (n + 1) u))
+    (Logic.resume k vs (Applications.Restoration.outcome n u) (Applications.Restoration.resumed c n u))
+
+Theseus.Applications.Restoration.enterAction (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack)
+  (γ : Iris.GName) (i : Info) (order : List Nat) (stack : Stack)
+  (gathered : gather order stack = ([Value.loc Logic.Guard.x, Value.num a, Value.num b], vs)) :
+  Logic.Action γ Logic.restore (State.live (Instr.invoke i Logic.Guard.fn order :: k) stack (c.mem n)) (c.mem n)
+    (Logic.point γ Logic.Guard.x c.generation n) (Applications.Restoration.rest 0 k) vs Logic.Exit.fall
+    (Applications.Restoration.entering c n a b).enter []
+    iprop(Logic.point γ Logic.Guard.x c.generation n ∗ Applications.Restoration.parameters γ a b)
+
+Theseus.Applications.Restoration.callAction (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack)
+  (γ : Iris.GName) (bump : Logic.BumpSpec Logic.restore) (fits : Logic.Fits n) (room : n < 2147483647) :
+  Logic.Action γ Logic.restore (State.live (Applications.Restoration.rest 1 k) vs (Logic.Guard.constructed c n a b))
+    (Logic.Guard.constructed c n a b) (Logic.point γ Logic.Guard.x c.generation n)
+    (Instr.initLocal Applications.Restoration.call.info Applications.Restoration.call.target
+        Applications.Restoration.resultSlot ::
+      Applications.Restoration.rest 2 k)
+    vs (Logic.Exit.value (Value.num (n + 1))) (Logic.Guard.localMem c n a b (n + 1) Logic.Guard.reserved) []
+    (Logic.point γ Logic.Guard.x c.generation (n + 1))
+
+Theseus.Applications.Restoration.toCleanup (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack)
+  (γ : Iris.GName) (safe : escapesCleanup Logic.Guard.ex k = false) :
+  have u := decide (a < b);
+  Logic.Action γ Logic.restore
+    (State.live
+      (Instr.initLocal Applications.Restoration.call.info Applications.Restoration.call.target
+          Applications.Restoration.resultSlot ::
+        Applications.Restoration.rest 2 k)
+      (Value.num (n + 1) :: vs) (Logic.Guard.localMem c n a b (n + 1) Logic.Guard.reserved))
+    (Logic.Guard.localMem c n a b (n + 1) Logic.Guard.reserved)
+    iprop(Logic.point γ Logic.Guard.x c.generation (n + 1) ∗
+        Applications.Restoration.guardOwn γ (Logic.Guard.constructed c n a b) n)
+    (Instr.destroy Logic.Guard.dtor (Value.loc Logic.Guard.obj) :: Applications.Restoration.after k u)
+    (Applications.Restoration.values n vs u) Logic.Exit.fall (Logic.Guard.owed c n a b (n + 1) u) []
+    iprop(Logic.point γ Logic.Guard.x c.generation (n + 1) ∗
+        Applications.Restoration.guardOwn γ (Logic.Guard.owed c n a b (n + 1) u) n)
+
+Theseus.Applications.Restoration.finishAction (c : Logic.Guard.Caller) (n a b : Int) (k : Code) (vs : Stack)
+  (γ : Iris.GName) (u : Bool) :
+  Logic.Action γ Logic.restore
+    (State.live (Applications.Restoration.after k u) (Applications.Restoration.values n vs u)
+      (Logic.Guard.destroyed c n a b (n + 1) u))
+    (Logic.Guard.destroyed c n a b (n + 1) u)
+    iprop(Logic.point γ Logic.Guard.x c.generation n ∗ Applications.Restoration.parameters γ a b) k vs
+    (Applications.Restoration.outcome n u) (Applications.Restoration.resumed c n u) []
+    (Logic.point γ Logic.Guard.x c.generation n)
+
+Theseus.Applications.Restoration.openAttempt (ctor : Applications.Restoration.ConstructorSpec)
+  (dtor : Applications.Restoration.DestructorSpec) (bump : Logic.BumpSpec Logic.restore) : Logic.Guard.AttemptSpec
+
+Theseus.Applications.Restoration.increment (n : Int) (fits : Logic.Fits n) (room : n < 2147483647) :
+  Framework.Write Logic.restore "bump" n (n + 1) (n + 1)
+
+Theseus.Applications.Restoration.bump : Logic.BumpSpec Logic.restore
+
+Theseus.Applications.Restoration.attempt_verified : Logic.Guard.AttemptSpec
+```
+
 ## Two argument orders with effects
 
 ```lean
