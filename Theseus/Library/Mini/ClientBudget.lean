@@ -1,3 +1,4 @@
+import Theseus.Library.Mini.CopyCredits
 import Theseus.Library.Mini.ClientPair
 
 /-! Count exactly the successful prefix of each failed call. The
@@ -12,21 +13,6 @@ def Input.beforeMove (a : Input) : Budget := ⟨(a.placeholders+1 : Nat),-1,a.af
 def Input.moved (a : Input) : Budget := ⟨0,-1,a.afterMove⟩
 
 variable {g : File} {a : Input} {r : Grow.Refusal} {q : State} {b : Budget}
-
-theorem destruction_bill (b : Budget) (xs : List Item)
-    (fit : b.destroyed+xs.length ≤ 2147483647) :
-    counted b xs = {b with destroyed := b.destroyed+xs.length} := by
-  unfold counted
-  rw [← List.length_reverse] at fit ⊢
-  generalize xs.reverse = list at *
-  induction list generalizing b with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.length_cons,Int.natCast_add,Int.natCast_one,List.foldl_cons] at fit ⊢
-    have before : b.destroyed < 2147483647 := by omega
-    rw [Budget.record, ite_eq_left before, ih _ (by simp only; omega)]
-    simp only [Budget.mk.injEq]
-    exact ⟨trivial,trivial,by omega⟩
 
 theorem partialBill {i n : Nat} (bill : Copy.Passed ⟨-1,n,1⟩ i b) :
     b = ⟨-1,(n : Int)-i,1⟩ ∧ i ≤ n := by

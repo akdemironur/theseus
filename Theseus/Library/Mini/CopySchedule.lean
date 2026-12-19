@@ -1,3 +1,4 @@
+import Theseus.Library.Mini.CopyCredits
 import Theseus.Library.Mini.CopyLoop
 
 /-! The credit counters determine the first refusal, independently
@@ -8,19 +9,6 @@ open Logic
 
 variable {p : Program} {m : Memory} {s t : Site} {q u : State} {j n d : Nat} {b c : Budget}
   {k : Code} {vs : Stack}
-
-def Debited (a : Int) (n : Nat) (z : Int) :=
-  a < 0 ∧ z = a ∨ 0 ≤ a ∧ 0 ≤ z ∧ z = a - n
-
-theorem Passed.balance (h : Passed b n c) :
-    Debited b.allocations n c.allocations ∧ Debited b.copies n c.copies ∧
-      c.destroyed = b.destroyed := by
-  induction h with
-  | nil => unfold Debited; omega
-  | @step b c n a x _ ih =>
-    by_cases pos : 0 < b.allocations <;> by_cases more : 0 < b.copies <;>
-      simp only [Append.nextBudget,Budget.spend,Budget.left,Budget.replace,Debited,pos,more,
-        ite_true,ite_false] at ih ⊢ <;> omega
 
 variable (link : Header.Linked library p) (f : Frame m s q t u j b)
     (phase : Object.Ordinary k) (safe : ∀ i, escapesCleanup (Catch.object i) k = false)

@@ -61,7 +61,8 @@ and linked result witness are in
 [Theseus/Library/Mini](../Theseus/Library/Mini/). `Mini.witness` proves
 reachability of that result along one execution. The allocation check
 compares the identities of tables and elements before state erasure.
-It requires the final live inventory to be empty.
+It requires the final live inventory to be empty. The [rollback client](MiniCaller.md)
+includes the public proof script, implementation link and safety proof.
 
 [history.cpp](../examples/library/history.cpp) shares the first
 client's declaration and push rules. It saves the address of the first
@@ -360,6 +361,20 @@ representable literal reservations, independent of the failure schedule.
 and rules out code 74 under the same-plan contract. `MiniHistory` tests
 the linked implementation.
 
+[History.observe_failure](../Theseus/Library/Mini/FailureObserved.lean)
+checks the public destruction counter after a growing copy reservation
+throws and the caller catches the exception by value. Select any index
+`i` below the old size and a new capacity within the implementation
+limit. With allocation charges disabled, `i` copy credits lead to code
+72. With copy charges disabled, `i + 1` allocation credits lead to code
+71 because the table consumes the first credit. The read returns the
+old destruction count plus `i`, assuming this sum fits in a signed int.
+The temporary vector destructor runs once and its completed prefix is
+released in reverse order, without duplicate entries. Every new slot
+has expired and the saved references are still readable.
+[MiniFailureIndex](../tests/MiniFailureIndex.lean) uses this rule from
+the public contract and rejects both a shifted index and a wrong code.
+
 [History.exchange](../Theseus/Library/Mini/HistoryExchange.lean)
 composes a history on the destination, xvalue move assignment from a
 separate donor, and a history on the moved-from donor. The two vectors
@@ -390,8 +405,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.Mini.HistoryExchange Theseus.Library.Mini.HistoryResults Theseus.Library.CatchBlock
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory MiniExchangeUse MiniExchange MiniHighWater CatchBlock; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.Mini.HistoryExchange Theseus.Library.Mini.HistoryResults Theseus.Library.Mini.CopySchedule Theseus.Library.Mini.FailureObserved Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory MiniExchangeUse MiniExchange MiniHighWater MiniFailureIndex CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```

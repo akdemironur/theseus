@@ -38,7 +38,7 @@ private theorem reserve_update {move : Bool} {n : Nat}
     | reserve gt le =>
       rw [show _ = unlimited d from paid bill]
       exact ⟨by unfold request;split <;> omega,counted_unlimited _ _⟩
-  | copyFail _ _ _ _ bill no =>
+  | copyFail _ _ _ _ _ bill no =>
     rw [show _ = unlimited d from paid bill] at no
     cases no with
     | allocation zero | copy _ zero => exact absurd zero (by change (-1 : Int) ≠ 0;decide)

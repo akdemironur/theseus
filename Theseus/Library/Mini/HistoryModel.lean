@@ -61,7 +61,8 @@ inductive Step (base : Nat) : Op → State → Budget → State → Budget → R
       u.size = Grow.count q last → u.contents = Grow.desired q last → u.cap = n →
       Step base op q b u (counted paid q.items) (ok (releases q.items ++ [(copyTemp base).entry]))
   | copyFail {op q n last} {b : Budget} {u : State} {paid d code final} :
-      Copying q op n last → b.allocations ≠ 0 → u.size < Grow.count q last →
+      Copying q op n last → b.allocations ≠ 0 →
+      ((copyTemp base).entry :: releases u.items).Nodup → u.size < Grow.count q last →
       u.contents = q.contents.take u.size → Copy.Passed (b.spend .allocation) u.size paid →
       Copy.Refused paid d code final →
       Step base op q b q (counted final u.items) (fail code ((copyTemp base).entry :: releases u.items))
@@ -115,7 +116,7 @@ theorem Step.legal (h : Step base a q b u c r) (ok : b.Legal) : c.Legal := by
   | fast => exact (ok.spend _).spend _
   | fastFail _ s => exact denied s ok
   | copied _ _ s _ _ _ => exact counted_legal (passed s (ok.spend _)) _
-  | copyFail _ _ _ _ s d => exact counted_legal (denied d (passed s (ok.spend _))) _
+  | copyFail _ _ _ _ _ s d => exact counted_legal (denied d (passed s (ok.spend _))) _
   | moveFail _ _ nz no len _ _ =>
     unfold Relocate.Enough at no
     exact counted_legal (pay (by omega)) _

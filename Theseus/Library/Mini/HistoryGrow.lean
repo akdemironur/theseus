@@ -36,11 +36,11 @@ theorem copied (mode : Copying q a n last) :
       (by omega) live plan $$ V
   · dsimp only [Grow.refusedCopy,Grow.events]
     iintro ⟨%r,%facts,V,E⟩
-    obtain ⟨rfl,rfl,_,lt,contents,passed,stop,back,_,live,plan⟩ := facts
-    rw [temp]
+    obtain ⟨rfl,rfl,unique,lt,contents,passed,stop,back,_,live,plan⟩ := facts
+    rw [temp] at unique ⊢
     have cost := refused_bound stop
     simp only [Grow.Refusal.budget] at *
-    iapply error_post (.copyFail mode charged lt contents passed stop) back (by omega) live plan $$ [$V $E]
+    iapply error_post (.copyFail mode charged unique lt contents passed stop) back (by omega) live plan $$ [$V $E]
 
 theorem reserve {k : Int} :
     Refines (Reserve.post v pv γ m s q b k) (post v pv γ m s q b (.reserve false k)) := by
