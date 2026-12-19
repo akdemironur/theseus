@@ -467,3 +467,35 @@ An unmodeled trait expression and a namespace alias named `std` are
 rejected. Both selected upstream clients now import. Fixed executions
 return 20 and 50. Exploration reached those results but exhausted both
 the 500,000 and 10,000,000 node budgets.
+
+## Client calls implemented by a runtime
+
+A proof for an extended machine can import explicit primitive calls from a
+client with `--link HEADER --external SYMBOL`. Repeat the option for each
+Clang mangled identity. For example, the two functions that operate on the
+mutex in [parallel.cpp](../examples/library/parallel.cpp) appear below.
+
+```sh
+.lake/build/bin/theseus import examples/library/parallel.cpp \
+  Theseus/Library/Concurrent/Program.lean --name Theseus.Library.Concurrent.program \
+  --link examples/library/queue.hpp \
+  --external _Z10lock_mutexv --external _Z12unlock_mutexv \
+  --external _Z11start_firstR8IntQueueRi --external _Z12start_secondR8IntQueueRi \
+  --external _Z10join_firstv --external _Z11join_secondv
+```
+
+Only a used, single, explicit `extern void` declaration in the client
+qualifies. Parameters must be lvalue references. The usual attribute,
+type and direct call checks still apply. Each mangled name must identify
+a declaration without a definition. The included library must close
+under the ordinary rules. The option list is part of the saved metadata.
+
+The generated term contains the calls and omits bodies for these
+symbols. The sequential CLI requires closed linkage. A proof about an
+extended machine must match the symbols, arguments and call contexts
+and give operational rules for these calls. Correspondence to the
+[separate native runtime](../examples/library/parallel_runtime.cpp)
+is an explicit assumption. Its source is outside the imported translation
+unit. The [regression](../tests/parallel_import.py) checks the saved
+translation, a fresh import and rejections for mismatched signatures,
+identities and source changes.

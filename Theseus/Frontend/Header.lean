@@ -224,8 +224,28 @@ private def headerIndex (s : Source) (decls : List (Source × Json)) (files : Li
     linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions, assignmentTraits
     pathSources, hasOverlap := Selection.hasOverlap decls}
 
+/-- Only explicitly named declarations in the client may denote operations
+implemented by a surrounding semantics. No body is supplied to the interpreter.
+The ordinary parameter and attribute checks still run in readPart. -/
+private def externalIndex (idx : Index) (caller : List (Source × Json))
+    (symbols : List String) : Check Index := do
+  unless distinct symbols do throw "Duplicate external symbol"
+  for name in symbols do
+    let [(s, j)] := caller.filter (fun (_, d) =>
+      kind d == "FunctionDecl" && str d "mangledName" == name)
+      | throw s!"Expected one client declaration for external symbol {name}"
+    unless name.startsWith "_Z" && str j "storageClass" == "extern" &&
+        flag j "isUsed" && !idx.definitions.contains name && !flag j "variadic" &&
+        !flag j "inline" && !flag j "constexpr" &&
+        (functionParts j).1.trimAscii == "void".toSlice &&
+        (children j).all (fun p => kind p == "ParmVarDecl" &&
+          (qual p).endsWith "&" && !(qual p).endsWith "&&" && (children p).isEmpty) do
+      s.reject j "expected a used external void declaration with only lvalue reference arguments"
+  return {idx with definitions := symbols ++ idx.definitions}
+
 private def translate (root : Source) (files : List File) (defs : List (Source × Json))
-    (client : Option Source) (unit : List (Source × Json)) (selected : Bool) :
+    (client : Option Source) (unit : List (Source × Json)) (selected : Bool)
+    (symbols : List String) :
     Check (Program × Program × Program × Program) := do
   let (caller, included) := unit.partition (fun d => client.any (·.path == d.1.path))
   for (s, j) in unit do
@@ -251,7 +271,7 @@ private def translate (root : Source) (files : List File) (defs : List (Source �
   if standalone.funcs.isEmpty && standalone.records.isEmpty then throw "No library definitions"
   let idx ← headerIndex (client.getD root) unit files
   let library ← readPart idx included
-  let extra ← readPart idx caller
+  let extra ← readPart (← externalIndex idx caller symbols) caller
   let expected ← if selected then Selection.restrict standalone library else pure standalone
   let linked := if selected then standalone else library
   let program : Program := {
@@ -286,7 +306,7 @@ private def preprocessing (u : UnitFiles) : IO String := do
   return text.trimAscii.toString ++ "\n"
 
 def read (path : String) (link : Option String) (includes : List String)
-    (instantiate : Option String) : IO Translation := do
+    (instantiate : Option String) (symbols : List String := []) : IO Translation := do
   let compiler ← findClang
   let cwd := (← IO.currentDir).toString
   let entry := (← IO.FS.realPath path).toString
@@ -326,7 +346,7 @@ def read (path : String) (link : Option String) (includes : List String)
       else pure input
     else pure defs
   let (standalone, expected, library, program) ← IO.ofExcept
-    (translate main.source u.files defs (link.map fun _ => source.source) unit instantiate.isSome)
+    (translate main.source u.files defs (link.map fun _ => source.source) unit instantiate.isSome symbols)
   let version ← IO.Process.output {cmd := compiler, args := #["--version"]}
   unless version.exitCode == 0 do throw (IO.userError "Clang version unavailable")
   let labels := roots.zipIdx.map fun (root, i) =>
@@ -337,6 +357,7 @@ def read (path : String) (link : Option String) (includes : List String)
   let signatures := reprStr (defs.map (fun d => (d.1.path, identity d.2)))
   let options := if instantiate.isSome then options ++ " --instantiate " ++
       (selectionFiles.head?.map (·.source.path)).getD "" else options
+  let options := options ++ String.join (symbols.map (" --external " ++ ·))
   return {standalone, expected, library, program, files := u.files ++ selectionFiles ++ u.system, options, signatures}
 
 end Theseus.Frontend.Header

@@ -39,6 +39,7 @@ python3 tests/logic_import.py
 python3 tests/library_probes.py
 python3 tests/header_import.py
 python3 tests/queue_import.py
+python3 tests/parallel_import.py
 lake env lean tests/QueueModel.lean
 lake env lean tests/Method.lean
 lake env lean tests/QueueContract.lean
