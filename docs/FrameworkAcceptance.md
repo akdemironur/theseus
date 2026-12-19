@@ -147,6 +147,20 @@ The [standalone import test](../tests/framework_accept.py) checks the
 transitive imports of the early targets so a preceding full build cannot
 hide this ordering error.
 
+The original generated proof campaigns rerun the legacy scripts against the
+current checkout. They preserve each selected C++ input and prediction, and
+apply the [strengthened dependency audit](../fuzz/ProofAudit.lean). The
+fixed legacy timing arm uses the launch archive and its own CLI. Each generated
+group's CLI copy must match the current build, and its recorded revision
+must match the detached checkout. All 309 legacy rows must also identify the
+current [API manifest](LogicVersion.sha256) by digest.
+
+For [generated replay](GeneratedReplay.md) the 618 paired cases require
+856 legacy and 2,144 framework module checks. The separate 96 cases
+require 678 checks. Shared support modules count once per case using
+them. The aggregate must name the same case reports in order, with the
+same inputs, digests and counts.
+
 ## Additional capability checks
 
 These ten stages are **planned final checks**. The counts are requirements.

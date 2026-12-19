@@ -764,6 +764,64 @@ case inspect
                 with self.assertRaisesRegex(ValueError, "changed ordinary inventory"):
                     plan.suite(c, False)
 
+    def test_generated_provenance(self):
+        with TemporaryDirectory() as temp:
+            src = Path(temp)
+            build, work = src / "build", src / "proofs"
+            for folder in (build, work, src / "docs", src / ".git"):
+                folder.mkdir()
+            rev = "a" * 40
+            (src / ".git/HEAD").write_text(rev + "\n")
+            (src / "docs/LogicVersion.sha256").write_bytes(b"api")
+            for d in (build, work):
+                (d / "theseus").write_bytes(b"current")
+            pin = dict(cli=plan.hash_text("current"), revision=rev, ephyra="0.0.1")
+            old = dict(pin, api=plan.hash_text("api"))
+            rows = [dict(versions=old), dict(versions=old)]
+            self.assertEqual(plan.proof_origin(src, build, work, legacy=rows), old)
+            for key in old:
+                bad = [rows[0], dict(versions={**old, key: "different"})]
+                with self.assertRaisesRegex(ValueError, "provenance"):
+                    plan.proof_origin(src, build, work, legacy=bad)
+            (work / "versions.json").write_text(json.dumps(pin))
+            self.assertEqual(plan.proof_origin(src, build, work), pin)
+            (work / "versions.json").write_text(json.dumps(dict(pin, revision="archive")))
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                plan.proof_origin(src, build, work)
+            (work / "theseus").write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "CLI differs"):
+                plan.proof_origin(src, build, work, legacy=rows)
+
+    def test_generated_replay_inventory(self):
+        with TemporaryDirectory() as temp:
+            def report(name, kind, count, modules):
+                d = Path(temp).resolve() / name
+                d.mkdir(exist_ok=True)
+                source = d / "summary.json"
+                source.write_text(json.dumps(dict(kind=kind, input=name, passed=count,
+                                                  module_count=modules, complete=True)))
+                return dict(path=str(d), sha256=plan.digest(source), kind=kind, input=name,
+                            count=count, modules=modules)
+
+            def check(items, total, fresh=False):
+                paths = [Path(r["path"]) for r in items]
+                plan.replay_reports(dict(reports=items, module_count=total), paths, fresh)
+
+            launch = report("a", "launch", 309, 856)
+            old = report("b", "framework", 309, 2144)
+            new = report("c", "framework", 96, 678)
+            check([launch, old], 3000)
+            check([new], 678, True)
+            with self.assertRaisesRegex(ValueError, "wrong generated replay report"):
+                check([dict(new, sha256="different")], 678, True)
+            with self.assertRaisesRegex(ValueError, "replay inventory"):
+                check([new], 677, True)
+            # Keeping the sum cannot substitute a missing module in one arm.
+            short = report("d", "launch", 309, 855)
+            long = report("e", "framework", 309, 2145)
+            with self.assertRaisesRegex(ValueError, "replay inventory"):
+                check([short, long], 3000)
+
     def test_control_assignment(self):
         self.assertEqual(set(plan.CONTROL_NAMES), set(plan.DENOMINATORS))
         for seed in plan.SEEDS:

@@ -410,11 +410,30 @@ def validate_controls(expected, results):
     return count
 
 
+def proof_origin(src, build, folder, *, legacy=None):
+    """Both generated arms use the current detached checkout, including the legacy scripts."""
+    copy = folder / "theseus"
+    revision = (src / ".git/HEAD").read_text().strip()
+    require(re.fullmatch(r"[a-f0-9]{40}", revision), "expected detached generated campaign checkout")
+    origin = dict(cli=digest(build / "theseus"), revision=revision, ephyra="0.0.1")
+    require(copy.is_file() and not copy.is_symlink() and digest(copy) == origin["cli"],
+            "generated campaign CLI differs from current build")
+    if legacy is not None:
+        origin["api"] = digest(src / "docs/LogicVersion.sha256")
+        versions = [row["versions"] for row in legacy]
+    else:
+        versions = [obj(folder / "versions.json")]
+    require(versions and all(v.get(k) == want for v in versions for k, want in origin.items()),
+            "wrong generated campaign provenance")
+    return origin
+
+
 def launch(c, seed):
     c.call(*PY, "fuzz/proof_campaign.py", *(["--boundaries"] if seed == "20261219" else []),
            EPHYRA_SEED=seed, EPHYRA_TESTS=SEEDS[seed])
     folder = legacy_run(c.out)
     results = obj(folder / "results.json")
+    origin = proof_origin(c.src, c.done["current-build"], folder, legacy=results)
     expected = [r for r in manifest(c.src) if r["seed"] == seed]
     for record, row in zip(results, expected, strict=True):
         case = record["case"]
@@ -427,7 +446,8 @@ def launch(c, seed):
                 and record["stage"] == "complete" and record["after"] == "pass"
                 and len(record["native"]) == 4 and "error" not in record, f"mismatch {row}")
     count = validate_controls(expected, results)
-    return dict(cases=len(results), controls=count, witnesses=sum(r["witnesses"] for r in results))
+    return dict(cases=len(results), controls=count, origin=origin,
+                witnesses=sum(r["witnesses"] for r in results))
 
 
 def framework(c, fresh):
@@ -442,6 +462,8 @@ def framework(c, fresh):
             and data["complete_frozen"] == (not fresh) and data["totals"]["passed"] == n
             and data["planned"] == n and data["totals"]["native"] == 4*n,
             "incomplete generated campaign")
+    for group in GROUPS:
+        proof_origin(c.src, c.done["current-build"], one_dir(out / group))
     return {k: v for k, v in data.items() if k != "parts"}
 
 
@@ -461,9 +483,28 @@ def replay(c, group, fresh):
     return dict(cases=n, modules=result["module_count"])
 
 
+def replay_reports(data, paths, fresh):
+    """Match the checked inputs by path and digest, including shared modules per case."""
+    expected = {"framework": (96, 678)} if fresh else {"launch": (309, 856), "framework": (309, 2144)}
+    cases, modules = Counter(), Counter()
+    for d, item in zip(paths, data["reports"], strict=True):
+        source = d / "summary.json"
+        prior = obj(source)
+        kind = prior["kind"]
+        require(prior["complete"] and item == dict(
+            path=str(d.resolve()), sha256=digest(source), kind=kind, input=prior["input"],
+            count=prior["passed"], modules=prior["module_count"]), "wrong generated replay report")
+        cases[kind] += item["count"]
+        modules[kind] += item["modules"]
+    require(dict(cases) == {k: n for k, (n, _) in expected.items()}
+            and dict(modules) == {k: m for k, (_, m) in expected.items()}
+            and data["module_count"] == sum(modules.values()), "generated replay inventory")
+
+
 def aggregate(c, fresh):
     groups = GROUPS if fresh else REPLAY
-    args = [c.done[("fresh-" if fresh else "") + "replay-" + g] / "checked" for g in groups]
+    paths = [c.done[("fresh-" if fresh else "") + "replay-" + g] / "checked" for g in groups]
+    args = list(paths)
     if not fresh:
         args += ["--require-framework", "--require-launch"]
     out = c.out / "checked"
@@ -471,6 +512,7 @@ def aggregate(c, fresh):
     data = obj(out / "summary.json")
     require(data["complete"] and data["fresh"] and not data["failures"]
             and data["passed"] == (96 if fresh else 618), "aggregate replay incomplete")
+    replay_reports(data, paths, fresh)
     if fresh:
         expected = sorted((family, f"{FRESH}:{i}") for family in DENOMINATORS for i in range(6))
         actual = sorted((row["family"], row["point"]) for item in args
