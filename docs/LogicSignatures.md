@@ -1189,6 +1189,276 @@ Theseus.Library.Queue.Client.perform {p : Program} {d : Library.Queue.Client.Lay
     Logic.wp p (State.live (Instr.exec (t.statement d) :: k) [] m) [] Φ
 ```
 
+## Record ownership, FIFO histories and independent clients
+
+```lean
+Theseus.Logic.Batch.issue {xs : Logic.Batch} {γ : Iris.GName} {P Q : Logic.Facts}
+  (unique : (List.map Prod.fst xs).Nodup) (valid : ∀ (k : Logic.Key) (e : Logic.Entry), (k, e) ∈ xs → Q k e)
+  (fresh : ∀ (k : Logic.Key) (e : Logic.Entry), P k e → ¬k ∈ List.map Prod.fst xs)
+  (preserve : ∀ (k : Logic.Key) (e : Logic.Entry), P k e → Q k e) :
+  Logic.inventory γ P ⊢ |==> (Logic.inventory γ Q ∗ Logic.tickets γ xs)
+
+Theseus.Logic.Batch.retire {xs : Logic.Batch} {γ : Iris.GName} {P Q : Logic.Facts}
+  (preserve : ∀ (k : Logic.Key) (e : Logic.Entry), P k e → ¬k ∈ List.map Prod.fst xs → Q k e) :
+  Logic.inventory γ P ∗ Logic.tickets γ xs ⊢ |==> Logic.inventory γ Q
+
+Theseus.Library.Initializer.scalar {p : Program} {m mid out : Memory} {e : Expr} {target v : Value} {t : Ty}
+  {id : String} (arg : Logic.Eval p e m v mid) (ty : Memory.scalarElement t = true)
+  (simple :
+    ∀ (k : Code) (vs : Stack),
+      evalField none { id := id, ty := t } e k vs m =
+        State.live (Instr.eval e :: Instr.initField e.info none { id := id, ty := t } :: k) vs m)
+  (receiver : fieldOwner mid none = Except.ok target)
+  (write : mid.initField target { id := id, ty := t } v = Except.ok out) :
+  Logic.Exec p (Stmt.fieldInit { id := id, ty := t } e) m out
+
+Theseus.Library.Initializer.two {p : Program} {m out : Memory} {l r : Expr} {x y : Value} {ctor : String} {i : Info}
+  {k code : Code} {vs stack : Stack} (left : Logic.Eval p l m x m) (right : Logic.Eval p r m y m)
+  (launch :
+    ∀ (order : List Nat) (args : Stack),
+      gather order args = ([x, y], vs) → launchCtor p i ctor order k args m false = State.live code stack out) :
+  Logic.To p (State.live (Instr.eval (Expr.construct i ctor [l, r]) :: k) vs m) (State.live code stack out)
+
+Theseus.Library.Queue.Fresh.reserve {f : Library.Queue.Fresh} (budget : f.bs.size + 8 ≤ 2 ^ 31) :
+  f.before.reserveLocal f.binding = Except.ok (f.destination, f.site.loc)
+
+Theseus.Library.Queue.Fresh.start {f : Library.Queue.Fresh} {n : Nat} {p : Program}
+  (r : Logic.Indexed.Range f.before f.base n) (budget : f.bs.size + 8 ≤ 2 ^ 31) :
+  f.destination.beginRecord Library.Queue.Source.record.fields (some Library.Queue.ty) p.records none none false
+      (some f.site.loc) =
+    Except.ok (f.started, Value.loc f.site.loc)
+
+Theseus.Library.Queue.Fresh.init {f : Library.Queue.Fresh} {n : Nat} (r : Logic.Indexed.Range f.before f.base n)
+  (u : Library.Queue.Field) :
+  (f.stage n (u.number - 1)).initField (Value.loc f.site.loc) { id := u.id, ty := u.ty }
+      (u.value f.site (Library.Circular.Buffer.borrow [] n)) =
+    Except.ok (f.stage n u.number)
+
+Theseus.Library.Queue.Fresh.init_body {p : Program} {f : Library.Queue.Fresh} {n : Nat}
+  (r : Logic.Indexed.Range f.before f.base n) : Logic.Exec p Library.Queue.Source.ctor.body (f.stage n 0) (f.stage n 4)
+
+Theseus.Library.Queue.Fresh.launch {p : Program} {f : Library.Queue.Fresh} {n : Nat}
+  (link : Header.Linked Library.Queue.library p) (r : Logic.Indexed.Range f.before f.base n)
+  (budget : f.bs.size + 8 ≤ 2 ^ 31) {i : Info} (type : i.ty = Library.Queue.ty) (k : Code) (vs : Stack)
+  (order : List Nat) (args : Stack) (hd : gather order args = ([Value.ptr f.base, Value.num ↑n], vs)) :
+  launchCtor p i Library.Queue.ctorName order (Instr.initLocal i f.binding f.site.loc :: k) args f.destination false =
+    State.live (Instr.exec Library.Queue.Source.ctor.body :: f.continuation i k) vs (f.stage n 0)
+
+Theseus.Library.Queue.Fresh.exec {p : Program} {f : Library.Queue.Fresh} {n : Nat} {i : Info} {arg cap : Expr}
+  (link : Header.Linked Library.Queue.library p) (type : i.ty = Library.Queue.ty)
+  (value : Logic.Eval p arg f.destination (Value.ptr f.base) f.destination)
+  (count : Logic.Eval p cap f.destination (Value.num ↑n) f.destination) (r : Logic.Indexed.Range f.before f.base n)
+  (budget : f.bs.size + 8 ≤ 2 ^ 31) : Logic.Exec p (f.stmt i arg cap) f.before (f.after n)
+
+Theseus.Library.Queue.Fresh.constructed (f : Library.Queue.Fresh) (n : Nat) : Library.Queue.Constructed f (f.after n)
+
+Theseus.Library.Queue.Fresh.ready {f : Library.Queue.Fresh} {n : Nat} (r : Logic.Indexed.Range f.before f.base n)
+  (cells : List Int) : Library.Queue.Ready (f.after n) f.site (Library.Circular.Buffer.borrow cells n)
+
+Theseus.Library.Queue.Fresh.after_range {f : Library.Queue.Fresh} {n : Nat}
+  (r : Logic.Indexed.Range f.before f.base n) : Logic.Indexed.Range (f.after n) f.base n
+
+Theseus.Library.Queue.Layout.destroy {p : Program} {k : Code} {vs : Stack} {m : Memory} {s : Library.Queue.Site}
+  (l : Library.Queue.Layout m s) :
+  ∃ out,
+    Logic.To p (State.live (Instr.destroy "" (Value.loc s.loc) :: k) vs m) (State.live k vs out) ∧
+      Library.Queue.Destroyed s m out
+
+Theseus.Library.Queue.recordTickets.own {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {γ : Iris.GName} :
+  Logic.tickets γ (Library.Queue.recordTickets s q) ⊣⊢ Library.Queue.fields γ s q ∗ Library.Queue.storage γ s
+
+Theseus.Library.Queue.recordTickets.unique {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} :
+  (List.map Prod.fst (Library.Queue.recordTickets s q)).Nodup
+
+Theseus.Library.Queue.recordTickets.mem {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {k : Logic.Key} :
+  k ∈ List.map Prod.fst (Library.Queue.recordTickets s q) ↔ s.ownsBlock k.fst ∧ k.snd ≤ 1 ∧ (k.fst = s.root → k.snd = 0)
+
+Theseus.Library.Queue.recordTickets.valid {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {m : Memory}
+  {k : Logic.Key} {e : Logic.Entry} (h : Library.Queue.Ready m s q) (mem : (k, e) ∈ Library.Queue.recordTickets s q) :
+  Logic.Indexed.Valid m k e
+
+Theseus.Library.Queue.recordTickets.complete {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {m : Memory}
+  {k : Logic.Key} {e : Logic.Entry} (l : Library.Queue.Layout m s) (ok : Logic.Indexed.Valid m k e)
+  (inside : s.ownsBlock k.fst) : k ∈ List.map Prod.fst (Library.Queue.recordTickets s q)
+
+Theseus.Library.Queue.recordTickets.issue {q : Library.Circular.Buffer Int} {γ : Iris.GName} {out : Memory}
+  {f : Library.Queue.Fresh} (init : Library.Queue.Constructed f out) (ready : Library.Queue.Ready out f.site q) :
+  Logic.Indexed.heap γ f.before ⊢
+    |==> (Logic.Indexed.heap γ out ∗ Library.Queue.fields γ f.site q ∗ Library.Queue.storage γ f.site)
+
+Theseus.Library.Queue.recordTickets.retire {s : Library.Queue.Site} {q : Library.Circular.Buffer Int} {γ : Iris.GName}
+  {m out : Memory} (l : Library.Queue.Layout m s) (d : Library.Queue.Destroyed s m out)
+  (runtime : out.constantFloor = none) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.fields γ s q ∗ Library.Queue.storage γ s ⊢ |==> Logic.Indexed.heap γ out
+
+Theseus.Library.Queue.construct_spec {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.Construct p Library.Queue.concrete
+
+Theseus.Library.Queue.return_borrow {s : Library.Queue.Site} {n g : Nat} {m out : Memory} {γ : Iris.GName}
+  {xs : List Int} (live : Library.Queue.Live s n m) (destroyed : Library.Queue.Destroyed s m out) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.representation s g n γ xs ⊢
+    |==>
+      (Logic.Indexed.heap γ out ∗
+        ∃ cells, ⌜cells.length = n ∧ Logic.Indexed.Range out s.base n⌝ ∗ Logic.Indexed.slice γ s.base g cells)
+
+Theseus.Library.Queue.destroy_spec (p : Program) : Library.Queue.Destroy p Library.Queue.concrete
+
+Theseus.Library.Queue.implementation {p : Program} (link : Header.Linked Library.Queue.library p) :
+  Library.Queue.Spec p Library.Queue.concrete
+
+Theseus.Library.Queue.Trace.ordinary {p : Program} {V : Library.Queue.View} {s : Library.Queue.Site} {n : Nat}
+  {a : Addr} {sc : List Scope} {k : Code} (d : Library.Queue.Trace.Inputs p V s n a sc) (ok : Logic.Object.Ordinary k)
+  (ops : List Library.Queue.Trace.Op) : Logic.Object.Ordinary (List.flatMap d.code ops ++ k)
+
+Theseus.Library.Queue.Trace.run {p : Program} {V : Library.Queue.View} {s : Library.Queue.Site} {n g h : Nat} {a : Addr}
+  {sc : List Scope} {m : Memory} {γ : Iris.GName} {k : Code} {vs : Stack} {w : Logic.Word} {Φ : Logic.Post}
+  {R : Logic.Assertion} {xs : List Int} {old : Int} {ops : List Library.Queue.Trace.Op} (spec : Library.Queue.Spec p V)
+  (d : Library.Queue.Trace.Inputs p V s n a sc) (live : V.live s n m) (scope : m.scopes = sc) (outside : s.outside a)
+  (ok : Logic.Object.Ordinary k) (legal : Library.Queue.Trace.Legal n xs old ops)
+  (room : m.blocks.size + Library.Queue.Trace.budget ops ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      V.live s n out →
+        Logic.Indexed.Changes m out (Library.Queue.Trace.budget ops) (Library.Queue.Trace.area s a) →
+          have result := Library.history (Library.Fifo.step n) xs ops;
+          Logic.Indexed.heap γ out ∗
+              V.own s g n γ result.snd ∗
+                Library.Queue.output a h (List.foldl Library.Queue.Trace.current old result.fst) γ ∗ R ⊢
+            Logic.wp p (State.live k (List.foldl Library.Queue.Trace.record vs result.fst) out) w Φ) :
+  Logic.Indexed.heap γ m ∗ V.own s g n γ xs ∗ Library.Queue.output a h old γ ∗ R ⊢
+    Logic.wp p (State.live (List.flatMap d.code ops ++ k) vs m) w Φ
+
+Theseus.Library.Queue.Client.start {p : Program} {d : Library.Queue.Client.Layout} {n : Nat} {answer : Int}
+  {ss : List Stmt}
+  (entry : initial p = State.live [Instr.exec (Stmt.block (d.array n :: ss)), Instr.endCall "main" Ty.int] [] { })
+  (pos : 0 < n) (size : n ≤ 2 ^ 30)
+  (next :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ (d.values n) ∗
+          Logic.Indexed.slice γ (Logic.Indexed.Automatic.Site.addr d.dataSite) 0 (List.replicate n 0) ∗
+            Logic.Indexed.owner γ d.dataSite.blocks.size Storage.auto Ty.int n ⊢
+        Logic.wp p (State.live (Library.Queue.Client.rest ss) [] (d.values n)) [] (Library.Queue.Client.post answer)) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Queue.Client.declare {p : Program} {d : Library.Queue.Client.Layout} {row : Nat} {m : Memory}
+  {γ : Iris.GName} {old : Int} {k : Code} {Φ : Logic.Post} {P F : Logic.Assertion} {s : Library.Queue.Client.Local}
+  (id : s.id = d.out) (before : Logic.Indexed.Automatic.Site.before s = m) (runtime : m.constantFloor = none)
+  (nz : m.blocks.size ≠ 0) (room : m.blocks.size < 2 ^ 31) (fits : Logic.Fits old)
+  (next :
+    Logic.Indexed.heap γ (Logic.Indexed.Automatic.Site.install s (Logic.Indexed.Automatic.Site.liveInt s old)) ∗
+        P ∗
+          Library.Queue.output { block := m.blocks.size } 0 old γ ∗
+            Logic.Indexed.owner γ m.blocks.size Storage.auto Ty.int 1 ∗ F ⊢
+      Logic.wp p (State.live k [] (Logic.Indexed.Automatic.Site.install s (Logic.Indexed.Automatic.Site.liveInt s old)))
+        [] Φ) :
+  Logic.Indexed.heap γ m ∗ P ∗ F ⊢ Logic.wp p (State.live (Instr.exec (d.scalar row old) :: k) [] m) [] Φ
+
+Theseus.Library.Queue.Client.construct {p : Program} {d : Library.Queue.Client.Layout} {n row : Nat} {γ : Iris.GName}
+  {k : Code} {V : Library.Queue.View} {f : Library.Queue.Fresh} {Φ : Logic.Post} {F : Logic.Assertion}
+  (spec : Library.Queue.Spec p V) (prior : d.prior f n) (pos : 0 < n) (size : n ≤ 2 ^ 30)
+  (next :
+    ∀ (out : Memory),
+      Library.Queue.Constructed f out →
+        V.live f.site n out →
+          Logic.Indexed.heap γ out ∗ V.own f.site 0 n γ [] ∗ F ⊢ Logic.wp p (State.live k [] out) [] Φ) :
+  Logic.Indexed.heap γ f.before ∗
+      Logic.Indexed.slice γ (Logic.Indexed.Automatic.Site.addr d.dataSite) 0 (List.replicate n 0) ∗ F ⊢
+    Logic.wp p (State.live (Instr.exec (d.construct n row) :: k) [] f.before) [] Φ
+
+Theseus.Library.Queue.Client.observe {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site}
+  {j n : Nat} {m : Memory} {V : Library.Queue.View} {γ : Iris.GName} {xs : List Int} {ret : Library.Queue.Client.Return}
+  {old : Int} (spec : Library.Queue.Spec p V) (live : V.live s n m) (ctx : Library.Queue.Client.Context d s j m)
+  (room : m.blocks.size + ret.cost ≤ 2 ^ 31) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.Client.rights γ V s n j xs old ⊢
+    Logic.wp p (State.live (Library.Queue.Client.rest [Stmt.ret (some (d.result ret))]) [] m) []
+      (Library.Queue.Client.post (Library.Queue.Client.Return.answer xs old ret))
+
+Theseus.Library.Queue.Client.destroyScalar {p : Program} {j : Nat} {m : Memory} {b : Block} {k : Code} {vs : Stack}
+  (simple : Library.Queue.Client.Simple b) (nz : j ≠ 0) (present : m.blocks[j]? = some (some b)) :
+  Logic.To p (State.live (Instr.destroy "" (Value.loc { block := j }) :: k) vs m)
+    (State.live k vs (Library.Queue.Client.remove m j))
+
+Theseus.Library.Queue.Client.sweep {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j n : Nat}
+  {m out : Memory} {γ : Iris.GName} {cells : List Int} {answer old : Int} (h : Library.Queue.Client.Pending d s j m)
+  (gone : Library.Queue.Destroyed s m out) (size : cells.length = n) :
+  Logic.Indexed.heap γ out ∗
+      Logic.Indexed.slice γ s.base 0 cells ∗
+        Logic.Indexed.owner γ s.base.block Storage.auto Ty.int n ∗ Library.Queue.Client.kept γ d j old ⊢
+    Logic.wp p (State.live Library.Queue.Client.expiry [Value.num answer] out) [] (Library.Queue.Client.post answer)
+
+Theseus.Library.Queue.Client.destroy {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site}
+  {j n : Nat} {m : Memory} {V : Library.Queue.View} {γ : Iris.GName} {xs : List Int} {answer old : Int}
+  (spec : Library.Queue.Spec p V) (live : V.live s n m) (h : Library.Queue.Client.Pending d s j m) :
+  Logic.Indexed.heap γ m ∗
+      V.own s 0 n γ xs ∗
+        Logic.Indexed.owner γ s.base.block Storage.auto Ty.int n ∗ Library.Queue.Client.kept γ d j old ⊢
+    Logic.wp p (State.live (Library.Queue.Client.destroyQueue s) [Value.num answer] m) []
+      (Library.Queue.Client.post answer)
+
+Theseus.Library.Queue.Client.leave {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j n : Nat}
+  {m : Memory} {V : Library.Queue.View} {answer : Int} {b : Block} (ctx : Library.Queue.Client.Context d s j m)
+  (live : V.live s n m) (present : m.blocks[j]? = some (some b)) :
+  Logic.To p (State.live Library.Queue.Client.returning [Value.num answer] m)
+    (State.live (Library.Queue.Client.cleanup d s j) [Value.num answer] m)
+
+Theseus.Library.Queue.Client.finish {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j n : Nat}
+  {m : Memory} {V : Library.Queue.View} {γ : Iris.GName} {xs : List Int} {answer old : Int}
+  (spec : Library.Queue.Spec p V) (live : V.live s n m) (ctx : Library.Queue.Client.Context d s j m) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.Client.rights γ V s n j xs old ⊢
+    Logic.wp p (State.live Library.Queue.Client.returning [Value.num answer] m) [] (Library.Queue.Client.post answer)
+
+Theseus.Library.Queue.Client.script {p : Program} {d : Library.Queue.Client.Layout} {s : Library.Queue.Site} {j n : Nat}
+  {m : Memory} {V : Library.Queue.View} {γ : Iris.GName} {xs : List Int} {tests : List Library.Queue.Client.Test}
+  {ret : Library.Queue.Client.Return} {answer old : Int} (spec : Library.Queue.Spec p V) (live : V.live s n m)
+  (ctx : Library.Queue.Client.Context d s j m) (room : m.blocks.size + Library.Queue.Client.expense ret tests ≤ 2 ^ 31)
+  (ok : Library.Queue.Client.valid n ret answer tests xs old = true) :
+  Logic.Indexed.heap γ m ∗ Library.Queue.Client.rights γ V s n j xs old ⊢
+    Logic.wp p (State.live (Library.Queue.Client.rest (Library.Queue.Client.body d tests ret)) [] m) []
+      (Library.Queue.Client.post answer)
+
+Theseus.Library.Queue.Client.verify {p : Program} {d : Library.Queue.Client.Layout} {n : Nat} {old answer : Int}
+  {V : Library.Queue.View} {tests : List Library.Queue.Client.Test} {ret : Library.Queue.Client.Return}
+  (spec : Library.Queue.Spec p V) (entry : Library.Queue.Client.Entry p d n old tests ret)
+  (distinct : Library.Queue.Client.Distinct d) (positive : 0 < n) (size : n ≤ 2 ^ 30) (fits : Logic.Fits old)
+  (room : 11 + Library.Queue.Client.expense ret tests ≤ 2 ^ 31)
+  (ok : Library.Queue.Client.valid n ret answer tests [] old = true) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Queue.ClientA.caller {p : Program} {V : Library.Queue.View}
+  (entry :
+    Library.Queue.Client.Entry p Library.Queue.ClientA.source 3 123 Library.Queue.ClientA.checks
+      (Library.Queue.Client.Return.size 18))
+  (spec : Library.Queue.Spec p V) : Logic.VerifiedMain p (fun x => x = 0) fun x => False
+
+Theseus.Library.Queue.ClientB.caller {p : Program} {V : Library.Queue.View}
+  (entry :
+    Library.Queue.Client.Entry p Library.Queue.ClientB.source 2 0 Library.Queue.ClientB.checks
+      (Library.Queue.Client.Return.out 12))
+  (spec : Library.Queue.Spec p V) : Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Library.Queue.verifiedA : Logic.VerifiedMain Library.Queue.clientA (fun x => x = 0) fun x => False
+
+Theseus.Library.Queue.verifiedB : Logic.VerifiedMain Library.Queue.clientB (fun x => x = 20) fun x => False
+
+Theseus.Library.Queue.safeA : Library.Queue.Safe Library.Queue.clientA 0
+
+Theseus.Library.Queue.safeB : Library.Queue.Safe Library.Queue.clientB 20
+
+Theseus.Library.Queue.onlyA {o : Outcome} (path : OutcomeOf Library.Queue.clientA o) : o = Outcome.normal 0
+
+Theseus.Library.Queue.onlyB {o : Outcome} (path : OutcomeOf Library.Queue.clientB o) : o = Outcome.normal 20
+
+Theseus.Library.Queue.witnessA : OutcomeOf Library.Queue.clientA (Outcome.normal 0)
+
+Theseus.Library.Queue.witnessB : OutcomeOf Library.Queue.clientB (Outcome.normal 20)
+
+Theseus.Library.Queue.exactA (o : Outcome) : OutcomeOf Library.Queue.clientA o ↔ o = Outcome.normal 0
+
+Theseus.Library.Queue.exactB (o : Outcome) : OutcomeOf Library.Queue.clientB o ↔ o = Outcome.normal 20
+
+Theseus.Library.Queue.wrongB : ¬Logic.VerifiedMain Library.Queue.clientB (fun x => x = 30) fun x => False
+```
+
 ## Composition and source rules
 
 ```lean

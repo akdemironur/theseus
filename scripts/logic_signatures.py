@@ -30,6 +30,7 @@ sections = {
     "Header.Linked.function": "Header linkage and FIFO model",
     "Logic.Indexed.Changes.refl": "Abstract methods, FIFO frames and field access",
     "Library.Queue.Inside.tail": "FIFO implementation and source call sites",
+    "Logic.Batch.issue": "Record ownership, FIFO histories and independent clients",
     "Logic.Triple.lift": "Composition and source rules",
     "Logic.bump_body": "Integer contracts and shared loop",
     "Logic.Segment.enterDestructor": "RAII and exceptions",

@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
+lake build Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
+  Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
 lake env lean tests/LogicClients.lean
@@ -34,6 +35,11 @@ lake env lean tests/QueueContract.lean
 lake env lean tests/QueueLayout.lean
 lake env lean tests/QueueCalls.lean
 lake env lean tests/QueueMethods.lean
+lake env lean tests/Batch.lean
+lake env lean tests/QueueConstructor.lean
+lake env lean tests/QueueDestruction.lean
+lake env lean tests/QueueHistory.lean
+lake env lean tests/QueueLink.lean
 lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
 lake env lean tests/ReverseInvariant.lean

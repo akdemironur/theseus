@@ -1,3 +1,5 @@
+import Theseus.Library.Queue.Results
+import Theseus.Library.Queue.History
 import Theseus.Library.Queue.Methods
 import Theseus.Library.Queue.ClientMethods
 import Theseus.Library.Method
@@ -106,7 +108,7 @@ or internal implementation requires including its import in this test. -/
 private def checkCoverage (mods : Array Name) : CoreM Unit := do
   let mut todo : List (System.FilePath × Name) :=
     [("Theseus/Logic", `Theseus.Logic), ("Theseus/Trial", `Theseus.Trial),
-     ("Theseus/Library/Reverse", `Theseus.Library.Reverse)]
+     ("Theseus/Library", `Theseus.Library)]
   while let (dir, parent) :: more := todo do
     todo := more
     if !(← dir.isDir) then continue
@@ -121,7 +123,8 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Reverse.Results, `Theseus.Library.Reverse.Witness,
+  let separate := [`Theseus.Library.Execution,`Theseus.Library.Queue.Results,
+    `Theseus.Library.Queue.Witness,`Theseus.Library.Reverse.Results, `Theseus.Library.Reverse.Witness,
     `Theseus.Logic.Witnesses, `Theseus.Logic.Results,
     `Theseus.Logic.RestoreResults, `Theseus.Trial.Witness,`Theseus.Trial.Tariff.Witness,
     `Theseus.Trial.Dial.Witness]
@@ -173,7 +176,8 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
+  let clients := [`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+    `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
   clientBoundary (`Theseus.Logic.CounterMain :: `Theseus.Logic.RestoreClient :: clients)
@@ -304,6 +308,40 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "FIFO call sites" [``Library.Queue.Client.perform]
     (bounded ++ executions ++ [``Library.Queue.concrete,``Library.Queue.library,``Library.Queue.Ready])
     [``Library.Queue.Spec,``Indexed.Apply.use,``Indexed.Method.unary,``Library.Queue.Client.Test.resume] isolated
+  importBarrier [`Theseus.Library.Queue.ClientA] [`Theseus.Library.Queue.ClientB]
+  importBarrier [`Theseus.Library.Queue.ClientB] [`Theseus.Library.Queue.ClientA]
+  importBarrier [`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,`Theseus.Library.Queue.History,
+      `Theseus.Library.Queue.Contract,`Theseus.Logic]
+    [`Theseus.Library.Queue.Layout,`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,
+     `Theseus.Library.Queue.Library,`Theseus.Library.QueueModel,`Theseus.Library.Queue.Syntax,
+     `Theseus.Library.Queue.Implementation,`Theseus.Library.Queue.Representation,
+     `Theseus.Library.Queue.Link,`Theseus.Library.Queue.Witness,`Theseus.Library.Execution]
+  importBarrier [`Theseus.Library.Queue.Implementation]
+    [`Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Queue.Links,
+     `Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,`Theseus.Library.Queue.Witness]
+  audit "FIFO lifecycle" [``Library.Queue.implementation]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy,``Library.Queue.clientA,``Library.Queue.clientB])
+    [``Library.Queue.Spec,``Library.Queue.concrete,``Library.Queue.push_spec,``Library.Queue.pop_spec,
+     ``Library.Queue.size_spec,``Library.Queue.construct_spec,``Library.Queue.destroy_spec,
+     ``Library.Queue.Source.ctor_def,``Library.Queue.Fresh.exec,``Library.Queue.Fresh.init_body,
+     ``Library.Queue.Layout.destroy,``Library.Queue.recordTickets.issue,``Library.Queue.recordTickets.retire,
+     ``Library.Queue.return_borrow,``Batch.issue,``Batch.retire,``inventory.issue,``inventory.retire] isolated
+  audit "FIFO histories" [``Library.Queue.Trace.run]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Queue.concrete,``Library.Queue.library])
+    [``Library.history,``Library.Fifo.step,``Library.Queue.Spec,``Indexed.Apply.use,``Indexed.Method.unary,
+     ``Indexed.Method.nullary,``Indexed.eval_read,``Indexed.Changes.trans,``Step] isolated
+  for (caller,proof,safe,link,other) in [
+      (``Library.Queue.ClientA.caller,``Library.Queue.verifiedA,``Library.Queue.safeA,``Library.Queue.linkA,``Library.Queue.clientB),
+      (``Library.Queue.ClientB.caller,``Library.Queue.verifiedB,``Library.Queue.safeB,``Library.Queue.linkB,``Library.Queue.clientA)] do
+    audit s!"Open queue {caller}" [caller]
+      (bounded ++ executions ++ [``Library.Queue.concrete,``Library.Queue.library,``adequacy,
+        ``Library.Queue.clientA,``Library.Queue.clientB,``Library.Queue.implementation])
+      [``Library.Queue.Spec,``VerifiedMain,``Library.Queue.Client.verify,``Library.Queue.Client.perform,
+       ``Library.Queue.Client.script,``Library.Queue.Client.sweep,``Library.Reverse.Client.cleanup,
+       ``Indexed.retire_array,``Library.Queue.Client.construct,``Library.Queue.Client.destroy] isolated
+    audit s!"Queue link {proof}" [proof] (bounded ++ executions ++ [``adequacy,other])
+      [``VerifiedMain,``wp,caller,link,``Library.Queue.implementation] isolated
+    audit s!"Queue prefixes {safe}" [safe] (other :: bounded) [proof,``adequacy] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
@@ -410,7 +448,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Source.Reads.add,``Source.Reads.sub] [``Source.Resume.call,``Memory.reserveLocal_preserves]
   audit "Witness and result modules" isolated.toList [] []
   let noVerify := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
-  for (witness, program) in [(``Library.Reverse.witness,``Library.Reverse.program),
+  for (witness, program) in [(``Library.Queue.witnessA,``Library.Queue.clientA),
+      (``Library.Queue.witnessB,``Library.Queue.clientB),(``Library.Reverse.witness,``Library.Reverse.program),
       (``reference_witness,``reference),(``bumpMany_witness,``bumpMany),
       (``bumpManyPrefix_witness,``bumpManyPrefix),(``counter_witness,``Theseus.Logic.counter),
       (``restore_throw_witness,``restore),(``orderFault_normal,``orderFault),(``overflow_witness,``overflow)] do
@@ -420,8 +459,10 @@ run_cmd Lean.Elab.Command.liftCoreM do
       [program,``successors_sound,``run_sound,``Theseus.run]
   audit "Exact restore outcomes" [``restore_exact] []
     [``restore_only,``adequacy,``restore_throw_witness,``restore_return_witness]
-  for (result, proof, witness) in [(
-      ``Library.Reverse.exact_result,``Library.Reverse.verified,``Library.Reverse.witness),
+  for (result, proof, witness) in [
+      (``Library.Queue.exactA,``Library.Queue.verifiedA,``Library.Queue.witnessA),
+      (``Library.Queue.exactB,``Library.Queue.verifiedB,``Library.Queue.witnessB),
+      (``Library.Reverse.exact_result,``Library.Reverse.verified,``Library.Reverse.witness),
       (``reference_exact,``reference_verified,``reference_witness),
       (``bumpMany_exact,``bumpMany_verified,``bumpMany_witness),
       (``bumpManyPrefix_exact,``bumpManyPrefix_verified,``bumpManyPrefix_witness),

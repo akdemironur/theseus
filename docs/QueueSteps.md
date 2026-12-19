@@ -130,3 +130,75 @@ retains responsibility for other automatic objects.
 lake build Theseus.Library.Queue.Constructor Theseus.Library.Queue.Destruction
 lake env lean tests/QueueDestruction.lean
 ```
+
+## Record ownership and lifecycle
+
+[Record](../Theseus/Library/Queue/Record.lean) accounts for nine
+keys. The root and each member have a storage ticket. The four fields
+also have a cell ticket each. `recordTickets.complete` proves that every
+possible permission for an object block has one of these keys. Issuing
+and collecting this family uses the [batch rules](../Theseus/Logic/Batch.lean).
+The [borrow proof](../Theseus/Library/Queue/Borrow.lean) moves the entire
+initialized subrange into the representation and recovers every element
+at the same generation on destruction. The caller keeps the array
+allocation ticket throughout. The physical values of unused cells are
+unspecified by the public postcondition.
+
+[implementation](../Theseus/Library/Queue/Implementation.lean) establishes
+`Spec p concrete` from `Header.Linked library p`. It combines the proofs
+of construction, all methods and destruction without importing either
+client. The positive capacity is at most 2³⁰, the receiver is an automatic
+complete object and it borrows a previously allocated integer subrange
+in runtime mode. The stored logical state and physical cursor are hidden.
+The method calls use ordinary, non-virtual dispatch. Copying the receiver
+is outside this ownership protocol.
+
+## Finite histories
+
+[Trace.run](../Theseus/Library/Queue/History.lean) is a continuation rule
+for a finite list of source calls. Instantiate `Trace.Inputs` with
+expressions for the receiver, output reference and integer arguments.
+The rule checks their evaluations against the live object and retained
+caller scopes. A legal sequence uses representable push values and
+provides the previous output value for each pop. The initial store must
+have room for the sum of the per-operation costs. Induction threads the
+actual heap, queue, output cell and an arbitrary frame through the calls.
+The operand stack at the continuation contains every observed reply,
+including an actual output load after each pop. It agrees with
+`history (Fifo.step n) xs ops`. A control in
+[QueueHistory](../tests/QueueHistory.lean) rejects an inconsistent output
+on retry. This rule composes expression evaluations. The two complete
+programs below also prove the surrounding C++ branches and scope exits.
+
+## Linked clients
+
+| Input | Open proof | Behavior |
+| --- | --- | --- |
+| [queue_a.cpp](../examples/library/queue_a.cpp) | [ClientA.caller](../Theseus/Library/Queue/ClientA.lean) | Empty retry preserves 123, full push fails, wrap and draining return 10, 20, 30 and 40, final retry preserves 40, size returns 0. |
+| [queue_b.cpp](../examples/library/queue_b.cpp) | [ClientB.caller](../Theseus/Library/Queue/ClientB.lean) | With capacity two the second pop after wrap returns 20. |
+
+The [entry proof](../Theseus/Library/Queue/ClientStart.lean) handles
+both declaration orders. [Client.script](../Theseus/Library/Queue/ClientScript.lean)
+checks each branch against the public methods. The [cleanup rules](../Theseus/Library/Queue/ClientCleanup.lean)
+account for the output being retired before or after the queue and use
+the returned slice to discharge the whole backing allocation. The live
+store is empty at the last scope boundary. The clients need at most 28
+and 19 block slots respectively, including the reserved null slot.
+
+[Link](../Theseus/Library/Queue/Link.lean) supplies the native entry
+equations and a single implementation at both header links.
+`safeA` and `safeB` give progress or the exact normal result at each
+reachable finite prefix. Neither permits a fault or termination.
+[Execution witnesses](../Theseus/Library/Queue/Witness.lean) reduce one
+path per client with fuel 1,200 and 700 respectively.
+[Results](../Theseus/Library/Queue/Results.lean) uses these only for
+existence and refutation of wrong answers. There is no exhaustive-search
+or general termination assumption in the safety proofs.
+
+```sh
+lake build theseus Theseus.Library.Queue.Results Theseus.Library.Queue.History
+python3 tests/queue_import.py
+lake env lean tests/Batch.lean
+lake env lean tests/QueueHistory.lean
+lake env lean tests/QueueLink.lean
+```

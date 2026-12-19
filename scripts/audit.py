@@ -38,6 +38,8 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/ReverseCall.lean"), Path("tests/ReverseLink.lean"),
           Path("tests/Indexed.lean"), Path("tests/QueueModel.lean"),
           Path("tests/QueueCalls.lean"), Path("tests/QueueMethods.lean"),
+          Path("tests/Batch.lean"), Path("tests/QueueHistory.lean"), Path("tests/QueueLink.lean"),
+          Path("tests/QueueConstructor.lean"), Path("tests/QueueDestruction.lean"),
           Path("tests/QueueLayout.lean"), Path("tests/Method.lean"), Path("tests/QueueContract.lean"),
           *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
@@ -51,7 +53,8 @@ for source in proofs:
 clients = [logic / f"{module}.lean" for module in
            ("Reference", "LoopClient", "CounterClient", "CounterMain", "RestoreClient", "Tutorial")]
 clients.extend(sorted(trial.rglob("Client.lean")))
-clients.append(Path("Theseus/Library/Reverse/Client.lean"))
+clients.extend(sorted(Path("Theseus/Library").rglob("Client.lean")))
+clients.extend(Path(f"Theseus/Library/Queue/Client{letter}.lean") for letter in "AB")
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"
     r"outgoing|mem_outgoing|run|explore|traverse|fuel|fixed|initial_sound|"

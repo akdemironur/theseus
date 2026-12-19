@@ -1,3 +1,5 @@
+import Theseus.Library.Queue.Results
+import Theseus.Library.Queue.History
 import Theseus.Library.Queue.Methods
 import Theseus.Library.Queue.ClientMethods
 import Theseus.Library.Method
@@ -1474,6 +1476,57 @@ open Theseus
 #print axioms Library.Queue.Client.Context.actions
 #print axioms Library.Queue.Client.Test.resume
 #print axioms Library.Queue.Client.perform
+#print axioms Logic.Batch.issue
+#print axioms Logic.Batch.retire
+#print axioms Library.Initializer.scalar
+#print axioms Library.Initializer.two
+#print axioms Library.Queue.Fresh.reserve
+#print axioms Library.Queue.Fresh.start
+#print axioms Library.Queue.Fresh.init
+#print axioms Library.Queue.Fresh.init_body
+#print axioms Library.Queue.Fresh.launch
+#print axioms Library.Queue.Fresh.exec
+#print axioms Library.Queue.Fresh.constructed
+#print axioms Library.Queue.Fresh.ready
+#print axioms Library.Queue.Fresh.after_range
+#print axioms Library.Queue.Layout.destroy
+#print axioms Library.Queue.recordTickets.own
+#print axioms Library.Queue.recordTickets.unique
+#print axioms Library.Queue.recordTickets.mem
+#print axioms Library.Queue.recordTickets.valid
+#print axioms Library.Queue.recordTickets.complete
+#print axioms Library.Queue.recordTickets.issue
+#print axioms Library.Queue.recordTickets.retire
+#print axioms Library.Queue.construct_spec
+#print axioms Library.Queue.return_borrow
+#print axioms Library.Queue.destroy_spec
+#print axioms Library.Queue.implementation
+#print axioms Library.Queue.Trace.ordinary
+#print axioms Library.Queue.Trace.run
+#print axioms Library.Queue.Client.start
+#print axioms Library.Queue.Client.declare
+#print axioms Library.Queue.Client.construct
+#print axioms Library.Queue.Client.observe
+#print axioms Library.Queue.Client.destroyScalar
+#print axioms Library.Queue.Client.sweep
+#print axioms Library.Queue.Client.destroy
+#print axioms Library.Queue.Client.leave
+#print axioms Library.Queue.Client.finish
+#print axioms Library.Queue.Client.script
+#print axioms Library.Queue.Client.verify
+#print axioms Library.Queue.ClientA.caller
+#print axioms Library.Queue.ClientB.caller
+#print axioms Library.Queue.verifiedA
+#print axioms Library.Queue.verifiedB
+#print axioms Library.Queue.safeA
+#print axioms Library.Queue.safeB
+#print axioms Library.Queue.onlyA
+#print axioms Library.Queue.onlyB
+#print axioms Library.Queue.witnessA
+#print axioms Library.Queue.witnessB
+#print axioms Library.Queue.exactA
+#print axioms Library.Queue.exactB
+#print axioms Library.Queue.wrongB
 #print axioms Logic.Triple.lift
 #print axioms Logic.Triple.use
 #print axioms Logic.Triple.inspect

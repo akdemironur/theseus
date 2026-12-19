@@ -266,3 +266,10 @@ contract with a second queue in the frame, including when both queues
 borrow from one allocation. These results take the method specifications
 as premises. Their [controls](../tests/QueueContract.lean) need no
 private field definitions.
+
+The [linked FIFO](QueueSteps.md) discharges these premises for both
+included clients. [Batch.issue and Batch.retire](../Theseus/Logic/Batch.lean)
+also expose the finite-family ownership transfer used to account for
+the object and its four fields. New keys must be distinct and absent
+from the initial interpretation. Collection must justify preservation
+of every fact outside the retired keys.
