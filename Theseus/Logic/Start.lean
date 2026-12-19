@@ -11,7 +11,7 @@ local bi (IProp CppGF)
 variable {γ : GName} {m : Memory} {a d : Addr} {b c : Block} {n z : Int}
 
 theorem start_empty : world γ {} ⊢ (γ ↪●MAP (∅ : Cells)) := by
-  unfold world
+  unfold world inventory
   iintro ⟨%σ,%models,H⟩
   have empty : σ = ∅ := by
     apply equiv_iff_eq.mp
@@ -20,53 +20,45 @@ theorem start_empty : world γ {} ⊢ (γ ↪●MAP (∅ : Cells)) := by
     cases eq : PartialMap.get? σ j with
     | none => rfl
     | some val =>
-      obtain ⟨g,v⟩ := val
-      obtain ⟨cell,h,_⟩ := models _ _ _ eq
-      have bound : j < 1 := h.bound
-      have ne : j ≠ 0 := h.nz
+      obtain ⟨a,_,_,h,_,_⟩ := models _ _ eq
+      have bound : a.block < 1 := h.bound
+      have ne := h.nz
       omega
   subst σ
   iexact H
 
-private theorem models_empty (m : Memory) : Models m ∅ := by
-  intro j g n h
+private theorem start (P : Facts) : world γ {} ⊢ inventory γ P := by
+  refine start_empty.trans ?_
+  unfold inventory
+  iintro H
+  iexists (∅ : Cells)
+  iframe; ipureintro
+  intro j x h
   rw [get?_empty] at h
   contradiction
 
-private theorem pres_self (m : Memory) (a : Addr) : Preserves m m a :=
-  fun _ _ _ _ ok => ok
-
 theorem start_one (x : HasInt m a b n) :
     world γ {} ⊢ |==> (world γ m ∗ point γ a b.generation n) := by
-  refine start_empty.trans ?_
-  iintro H
-  imod ghost_map_insert a.block (b.generation,n)
-    (get?_empty (M := Map) a.block) $$ H with ⟨H,X⟩
-  imodintro
-  unfold world point
-  isplitl [H]
-  · iexists (Iris.Std.insert (∅ : Cells) a.block (b.generation,n))
-    iframe; ipureintro
-    exact (models_empty m).replace (pres_self _ _) x
-  · iframe; ipureintro; exact x.idx
+  apply fresh_point x _ (fun _ _ _ _ h => by have := h.bound; have := h.nz; simp at *; omega)
+  change (#[none] : Array (Option Block))[a.block]? = none
+  exact Array.getElem?_eq_none (by have := x.nz; simp; omega)
 
 theorem start_two (x : HasInt m a b n) (y : HasInt m d c z) (ne : a.block ≠ d.block) :
     world γ {} ⊢ |==> (world γ m ∗ point γ a b.generation n ∗ point γ d c.generation z) := by
-  refine start_empty.trans ?_
-  let σ := Iris.Std.insert (∅ : Cells) a.block (b.generation,n)
-  have free : PartialMap.get? σ d.block = none := by
-    unfold σ
-    rw [get?_insert_ne ne, get?_empty]
-  iintro H
-  imod ghost_map_insert a.block (b.generation,n)
-    (get?_empty (M := Map) a.block) $$ H with ⟨H,X⟩
-  imod ghost_map_insert d.block (c.generation,z) free $$ H with ⟨H,Y⟩
-  imodintro
+  let P : Facts := fun k e => k ≠ cellKey d ∧ Models m k e
+  let empty : Facts := fun _ _ => False
+  have first : P (cellKey a) (intEntry b.generation n) :=
+    ⟨fun h => ne (congrArg Prod.fst h),a,b,n,x,rfl,rfl⟩
+  have second : Models m (cellKey d) (intEntry c.generation z) := ⟨d,c,z,y,rfl,rfl⟩
+  refine (start empty).trans ?_
   unfold world point
-  isplitl [H]
-  · iexists (Iris.Std.insert σ d.block (c.generation,z))
-    iframe; ipureintro
-    exact ((models_empty m).replace (pres_self _ _) x).replace (pres_self _ _) y
-  · iframe; ipureintro; exact ⟨x.idx,y.idx⟩
+  iintro W
+  imod inventory.issue (P := empty) (fun _ h => h) (fun _ _ _ h => h.elim) first
+    $$ W with ⟨W,X⟩
+  imod inventory.issue (P := P) (fun _ h => h.1 rfl) (fun _ _ _ h => h.2) second
+    $$ W with ⟨W,Y⟩
+  imodintro
+  iframe; ipureintro
+  exact ⟨x.idx,y.idx⟩
 
 end Theseus.Logic

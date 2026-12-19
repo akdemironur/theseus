@@ -56,14 +56,7 @@ theorem guard_after_bump :
 
 private theorem keep {m out : Memory} (h : Preserves m out Addr.null) :
     world γ m ⊢ world γ out := by
-  unfold world
-  iintro ⟨%σ,%ok,H⟩
-  iexists σ
-  iframe
-  ipureintro
-  intro j g z entry
-  obtain ⟨d,hd,gen⟩ := ok _ _ _ entry
-  exact ⟨d,h j d z (Ne.symm hd.nz) hd,gen⟩
+  exact world.transport fun j d z hd => h j d z (Ne.symm hd.nz) hd
 
 theorem own_parameters :
     world γ (c.mem n) ⊢ |==> (world γ (entering c n a b).enter ∗

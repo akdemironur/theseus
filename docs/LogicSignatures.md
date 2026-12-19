@@ -14,13 +14,41 @@ Regenerate after building with
 ```lean
 Theseus.Logic.allocate (m : Memory) : ⊢ |==> ∃ γ, Logic.world γ m
 
+Theseus.Logic.cellKey.inj {a a' : Addr} (h : Logic.cellKey a = Logic.cellKey a') : a = a'
+
+Theseus.Logic.ticket.exclusive {γ : Iris.GName} {k : Logic.Key} {e e' : Logic.Entry} :
+  Logic.ticket γ k e ∗ Logic.ticket γ k e' ⊢ False
+
+Theseus.Logic.inventory.allocate (P : Logic.Facts) : ⊢ |==> ∃ γ, Logic.inventory γ P
+
+Theseus.Logic.inventory.map {γ : Iris.GName} {P Q : Logic.Facts}
+  (tr : ∀ (j : Logic.Key) (x : Logic.Entry), P j x → Q j x) : Logic.inventory γ P ⊢ Logic.inventory γ Q
+
+Theseus.Logic.inventory.lookup {γ : Iris.GName} {k : Logic.Key} {e : Logic.Entry} {P : Logic.Facts} :
+  Logic.inventory γ P ∗ Logic.ticket γ k e ⊢ ⌜P k e⌝
+
+Theseus.Logic.inventory.issue {γ : Iris.GName} {k : Logic.Key} {e : Logic.Entry} {P Q : Logic.Facts}
+  (free : ∀ (x : Logic.Entry), ¬P k x) (tr : Logic.ExceptKey k P Q) (new : Q k e) :
+  Logic.inventory γ P ⊢ |==> (Logic.inventory γ Q ∗ Logic.ticket γ k e)
+
+Theseus.Logic.inventory.update {γ : Iris.GName} {k : Logic.Key} {e e' : Logic.Entry} {P Q : Logic.Facts}
+  (tr : Logic.ExceptKey k P Q) (new : Q k e') :
+  Logic.inventory γ P ∗ Logic.ticket γ k e ⊢ |==> (Logic.inventory γ Q ∗ Logic.ticket γ k e')
+
+Theseus.Logic.inventory.retire {γ : Iris.GName} {k : Logic.Key} {e : Logic.Entry} {P Q : Logic.Facts}
+  (tr : Logic.ExceptKey k P Q) : Logic.inventory γ P ∗ Logic.ticket γ k e ⊢ |==> Logic.inventory γ Q
+
+Theseus.Logic.initialize_point {γ : Iris.GName} {m m' : Memory} {a : Addr} {b : Block} {n : Int}
+  (h : Logic.HasInt m' a b n) (free : ∀ (c : Block) (z : Int), ¬Logic.HasInt m a c z) (pres : Logic.Preserves m m' a) :
+  Logic.world γ m ⊢ |==> (Logic.world γ m' ∗ Logic.point γ a b.generation n)
+
 Theseus.Logic.exclusive (γ : Iris.GName) (a : Addr) (g g' : Nat) (n n' : Int) :
   Logic.point γ a g n ∗ Logic.point γ a g' n' ⊢ False
 
 Theseus.Logic.agreement (γ : Iris.GName) (m : Memory) (a : Addr) (g : Nat) (n : Int) :
   Logic.world γ m ∗ Logic.point γ a g n ⊢ ⌜∃ b, Logic.HasInt m a b n ∧ b.generation = g⌝
 
-Theseus.Logic.world.transport {m out : Memory} {γ : Iris.GName}
+Theseus.Logic.world.transport {γ : Iris.GName} {m out : Memory}
   (tr : ∀ (j : Nat) (b : Block) (n : Int), Logic.HasInt m { block := j } b n → Logic.HasInt out { block := j } b n) :
   Logic.world γ m ⊢ Logic.world γ out
 

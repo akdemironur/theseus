@@ -1227,6 +1227,15 @@ open Theseus
 
 -- Iris interpretation, adequacy and open C++ rules
 #print axioms Logic.allocate
+#print axioms Logic.cellKey.inj
+#print axioms Logic.ticket.exclusive
+#print axioms Logic.inventory.allocate
+#print axioms Logic.inventory.map
+#print axioms Logic.inventory.lookup
+#print axioms Logic.inventory.issue
+#print axioms Logic.inventory.update
+#print axioms Logic.inventory.retire
+#print axioms Logic.initialize_point
 #print axioms Logic.exclusive
 #print axioms Logic.agreement
 #print axioms Logic.world.transport

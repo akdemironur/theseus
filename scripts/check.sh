@@ -23,6 +23,7 @@ lake env lean --run tests/frontend.lean
 python3 scripts/logic_fixtures.py
 python3 tests/logic_fixtures.py
 python3 tests/logic_import.py
+python3 tests/library_probes.py
 python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py
 python3 tests/fixtures.py

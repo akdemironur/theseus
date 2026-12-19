@@ -204,7 +204,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``exclusive,``agreement,``fresh_point,``write_point,``end_point,``stale,
      ``point_access,``wrong_generation,``write_frame]
     (bounded ++ executions ++ [``initial,``wp])
-    [``point,``world,``Models,``Iris.ghost_map_elem_ne,``Iris.ghost_map_lookup,
+    [``point,``world,``Models,``inventory,``ticket,``inventory.lookup,``inventory.issue,
+     ``inventory.update,``inventory.retire,``Iris.ghost_map_elem_ne,``Iris.ghost_map_lookup,
      ``Iris.ghost_map_update,``Iris.ghost_map_delete,``Iris.ghost_map_insert] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,

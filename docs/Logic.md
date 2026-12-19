@@ -90,11 +90,14 @@ allocatable, so this cannot be discharged vacuously.
 
 ## What a client owns
 
-[Heap.lean](../Theseus/Logic/Heap.lean) instantiates Iris with an
-authoritative ghost map from block number to lifetime generation and
-signed value. A name `γ` identifies one map. `world γ m` owns the
-authority and a proof of `Models m σ` for every issued entry.
-`point γ a g n` owns the exclusive fragment and requires index zero.
+[Inventory.lean](../Theseus/Logic/Inventory.lean) uses an authoritative
+Iris map with keys `(block, index + 1)` for elements and `(block, 0)` for
+allocation permissions. The [scalar rules](../Theseus/Logic/Heap.lean)
+restrict this same map to single-element integer blocks.
+A name `γ` identifies one map. `world γ m` owns its authority and a
+`Models m` fact for every issued entry. `point γ a g n` owns the exclusive
+fragment and requires index zero. The entry records the generation,
+type, phase and stored value. A change of generation keeps the same key.
 Authority and fragment together give a live initialized one-cell int,
 its physical block, generation, successful load and modifiability
 under runtime evaluation. Arithmetic bounds use the separate `Fits`

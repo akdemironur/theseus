@@ -99,29 +99,10 @@ theorem finish_y
     world γ (advanced n m z) ∗ CounterRep γ (c n m) z ∗ CounterRep γ (other n) m ⊢
       wp counter (.live (postCall n m) [.num z] (advanced n m z)) [] Φ := by
   have gain : world γ (advanced n m z) ⊢ |==> (world γ (ready n m z) ∗ point γ (y n m) 0 z) := by
-    unfold world point
-    iintro ⟨%σ,%models,H⟩
-    have no : Iris.Std.PartialMap.get? σ (y n m).block = none := by
-      cases eq : Iris.Std.PartialMap.get? σ (y n m).block with
-      | none => rfl
-      | some value =>
-        obtain ⟨g,v⟩ := value
-        obtain ⟨b,live,_⟩ := models _ _ _ eq
-        exact (y_not_live n m z live).elim
-    have pres : Preserves (advanced n m z) (ready n m z) (y n m) := by
-      intro j b v ne h
-      refine h.transport ?_ rfl
-      simp [post_y,ne]
-    imod ghost_map_insert (y n m).block (0,z) no $$ H with ⟨H,X⟩
-    imodintro
-    isplitl [H]
-    · iexists Iris.Std.insert σ (y n m).block (0,z)
-      iframe
-      ipureintro
-      exact models.replace pres (y_ready n m z)
-    · iframe
-      ipureintro
-      rfl
+    apply initialize_point (y_ready n m z) (fun _ _ => y_not_live n m z)
+    intro j b v ne h
+    refine h.transport ?_ rfl
+    simp [post_y,ne]
   have right : CounterRep γ (other n) m ⊢ CounterRep γ (readSite n m z) m := same_object _ _
   apply To.wp (init_y n m z)
   refine BIBase.Entails.trans ?_ wp_update
