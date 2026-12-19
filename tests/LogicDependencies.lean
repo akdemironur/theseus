@@ -1,3 +1,4 @@
+import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
@@ -370,7 +371,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let members := [`Theseus.Framework.Method,`Theseus.Framework.ReceiverField]
   let arrayInfrastructure := [`Theseus.Framework.RangeLocals,`Theseus.Framework.RangeReads,
     `Theseus.Framework.RangeClient,`Theseus.Framework.RangeClientMode]
-  let special := members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let scopedMethods := [`Theseus.Framework.MethodBlock]
+  let special := scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -384,6 +386,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   -- Only these two generic library modules provide the direct receiver and
   -- argument binding rules. Neither imports a library implementation.
   let direct := [`Theseus.Library.Method, `Theseus.Library.Direct]
+  let localStorage := [`Theseus.Library.Method,`Theseus.Library.StableLocal,`Theseus.Library.PointerLocal]
+  importBarrier scopedMethods (applications.filter (!localStorage.contains ·) ++ examples)
   importBarrier members (applications.filter (!direct.contains ·) ++ examples)
   importBarrier [`Theseus.Applications.RestoreCleanup]
     [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
@@ -1261,13 +1265,38 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let listState := [`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
     `Theseus.Library.IntList.Removal,`Theseus.Library.IntList.Drain,
     `Theseus.Library.IntList.Effects,`Theseus.Library.IntList.Turn]
-  let originalList := [`Theseus.Library.IntList.Library,`Theseus.Library.IntList.Program,
-    `Theseus.Library.IntList.Syntax,`Theseus.Library.IntList.Access,`Theseus.Library.IntList.Calls,
-    `Theseus.Library.IntList.ClearStep,`Theseus.Library.IntList.Pop,`Theseus.Library.IntList.Clear,
-    `Theseus.Library.IntList.Previous,`Theseus.Library.IntList.Reverse,`Theseus.Library.IntList.NodeStorage,
-    `Theseus.Library.IntList.Push,`Theseus.Library.IntList.Methods,`Theseus.Library.IntList.Construct,
-    `Theseus.Library.IntList.Destruct,`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Client,
-    `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results]
+  -- Allow only data, abstract interfaces, representation lemmas, physical
+  -- transports and the scalar node delete rule. New body or caller files
+  -- must never become available just by choosing an unlisted module name.
+  let listFoundation := listState ++ [`Theseus.Library.IntList.Public,`Theseus.Library.IntList.Model,
+    `Theseus.Library.IntList.Action,`Theseus.Library.IntList.Automatic,`Theseus.Library.IntList.Contract,
+    `Theseus.Library.IntList.Layout,`Theseus.Library.IntList.Reach,`Theseus.Library.IntList.Ownership,
+    `Theseus.Library.IntList.Representation,`Theseus.Library.IntList.Exchange,
+    `Theseus.Library.IntList.Environment,`Theseus.Library.IntList.Retire,`Theseus.Library.IntList.Delete,
+    `Theseus.Library.IntList.Extension,`Theseus.Library.IntList.Detach]
+  let originalList := header.moduleNames.toList.filter fun mod =>
+    (`Theseus.Library.IntList).isPrefixOf mod && !listFoundation.contains mod
+  let nodeRules := [`Theseus.Applications.ChainLaw,`Theseus.Applications.ChainAccess]
+  let methods := nodeRules ++ [`Theseus.Applications.ChainClear,`Theseus.Applications.ChainPublic]
+  let oldMethods := originalList.erase `Theseus.Library.IntList.Library
+  importBarrier nodeRules originalList
+  importBarrier methods oldMethods
+  let mut oldListDecls := isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if oldMethods.contains mod then
+      for c in data.constants do oldListDecls := oldListDecls.insert c.name
+  for mod in header.moduleNames, data in header.moduleData do
+    if methods.contains mod then
+      audit s!"List method helpers {mod}" (data.constants.toList.map (·.name)) localRules [] oldListDecls
+  let methodFacts := [``Framework.Definition.link,``Header.Linked.function,``Applications.Nodes.realize,
+    ``Library.IntList.representation.exchange,``wp]
+  audit "List iteration and disposal" [``Applications.Nodes.clear] localRules
+    (methodFacts ++ [``Framework.While.consume,``Framework.While.prove,``Framework.Flow.withPointer,
+      ``Framework.ReceiverField.write,``Framework.Definition.voidMethod,``Framework.NullTest.nonempty,
+      ``Library.IntList.NodeAt.delete,``Library.IntList.Ready.clear_effect]) oldListDecls
+  audit "List observation" [``Applications.Nodes.empty] localRules
+    (methodFacts ++ [``Framework.Definition.observe,``Framework.ReceiverField.read,
+      ``Framework.NullTest.vacant,``Library.IntList.empty_effect]) oldListDecls
   importBarrier listState originalList
   for mod in header.moduleNames, data in header.moduleData do
     if listState.contains mod then

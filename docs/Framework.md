@@ -474,3 +474,46 @@ native implementation. Only the separate
 caller to recover its exact type, including symbolic entry information.
 The test checks the proof term for dependencies on the old caller,
 statement script and implementation.
+
+## Retiring storage in a loop
+
+Import `Theseus.Framework.MethodBlock` for nonthrowing receiver methods
+and `Theseus.Framework.Progress` for the loop rules. The latter has no
+representation or method dependencies.
+
+* `While.prove` takes a logical state, invariant, natural rank and a
+  continuation predicate. For an active iteration, it supplies a
+  continuation only at strictly smaller ranks. A body that throws must
+  establish the predicate for the exceptional path as well. The rank
+  alone says nothing about progress inside the body or a callee.
+* `While.total` specializes the continuation to a fixed final store.
+  `While.consume` specializes the work to a list, pops one item at
+  each iteration and requires the guard to agree with nonemptiness.
+  All three rules check the actual guard. A proof for one operand
+  order cannot stand in for a proof of the comparison.
+* `Definition.observe` and `Definition.voidMethod` use a selected,
+  linked definition and require dispatch, receiver and storage facts.
+  `Flow.withPointer` reserves a local, initializes it in the reserved
+  environment and leaves its scope. Each iteration uses a fresh slot,
+  including after a previous local has expired.
+
+[ChainPublic](../Theseus/Applications/ChainPublic.lean) supplies the
+individual `clear` and `empty` invocation laws for the original list
+representation. [ChainClear](../Theseus/Applications/ChainClear.lean)
+uses the actual linked declarations. Its invariant keeps the remaining
+nodes, the number of expired slots, the common final store and the
+original budget. The receiver can be undergoing destruction during
+`clear`. The resulting effect retires each reachable node including both
+members, preserves the surrounding frame and charges one extra slot
+per iteration. The observer consumes only the receiver slot.
+
+These are assisted proofs. Charge the instance-specific projections
+and transports in `ChainAccess`, the invariant and method derivations
+in `ChainClear`, and the Iris exchange and packaging in `ChainLaw`
+and `ChainPublic` to the application. They retain the original list
+representation, frame and footprint theorems and the typed scalar
+`NodeAt.delete` rule, which proves destruction and release given a live
+node and an evaluated pointer. That rule contains no list method body,
+source position or iteration. The comparison test imports the old
+methods separately. Run `lake env lean tests/framework/Chain.lean` after
+building the application and the library.

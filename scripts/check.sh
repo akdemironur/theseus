@@ -37,6 +37,8 @@ lake build
 .lake/build/bin/theseus import tests/framework/signed.cpp Theseus/Applications/SignedProgram.lean --name Theseus.Applications.signedProgram
 python3 tests/framework_measure.py
 python3 tests/framework_audit.py
+lake build Theseus.Applications.ChainPublic
+lake env lean tests/framework/Chain.lean
 lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean

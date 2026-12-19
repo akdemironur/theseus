@@ -73,6 +73,173 @@ Theseus.Applications.penalty (n : Int) (input : Logic.Fits n)
   Logic.RefSpec Trial.program "penalty" n (if n < 20 then 20 - n else n - 20) ((if n < 20 then 20 - n else n - 20) * 3)
 ```
 
+## Ranked loops, method scopes and list reclamation
+
+```lean
+Theseus.Framework.While.atTest {α : Type} {p : Program} {e : Expr} {body : Stmt} {k : Code} {vs : Stack} {x : α}
+  {m : Memory} (I : α → Memory → Prop) (rank : α → Nat) (Q : α → Memory → State → Prop) (start : I x m)
+  (prepend : ∀ (a : α) (u : Memory) (s t : State), Logic.To p s t → Q a u t → Q a u s)
+  (guard : ∀ (a : α) (u : Memory), I a u → Logic.Eval p e u (boolean (decide (0 < rank a))) u)
+  (step :
+    ∀ (a : α) (u : Memory),
+      I a u →
+        0 < rank a →
+          (∀ (b : α) (v : Memory), I b v → rank b < rank a → Q b v (State.live (loopTest e body Stmt.skip ++ k) vs v)) →
+            Q a u (State.live (loopBody e body Stmt.skip ++ k) vs u))
+  (exit : ∀ (a : α) (u : Memory), I a u → rank a = 0 → Q a u (State.live k vs u)) :
+  Q x m (State.live (loopTest e body Stmt.skip ++ k) vs m)
+
+Theseus.Framework.While.prove {α : Type} {p : Program} {e : Expr} {body : Stmt} {k : Code} {vs : Stack} {x : α}
+  {m : Memory} (I : α → Memory → Prop) (rank : α → Nat) (Q : α → Memory → State → Prop) (start : I x m)
+  (prepend : ∀ (a : α) (u : Memory) (s t : State), Logic.To p s t → Q a u t → Q a u s)
+  (guard : ∀ (a : α) (u : Memory), I a u → Logic.Eval p e u (boolean (decide (0 < rank a))) u)
+  (step :
+    ∀ (a : α) (u : Memory),
+      I a u →
+        0 < rank a →
+          (∀ (b : α) (v : Memory), I b v → rank b < rank a → Q b v (State.live (loopTest e body Stmt.skip ++ k) vs v)) →
+            Q a u (State.live (loopBody e body Stmt.skip ++ k) vs u))
+  (exit : ∀ (a : α) (u : Memory), I a u → rank a = 0 → Q a u (State.live k vs u)) :
+  Q x m (State.live (Instr.exec (Stmt.loop e body Stmt.skip true) :: k) vs m)
+
+Theseus.Framework.While.again {p : Program} {e : Expr} {body : Stmt} {m : Memory} {k : Code} {vs : Stack} {v : Memory}
+  (run : Logic.Exec p body m v) :
+  Logic.To p (State.live (loopBody e body Stmt.skip ++ k) vs m) (State.live (loopTest e body Stmt.skip ++ k) vs v)
+
+Theseus.Framework.While.total {α : Type} {p : Program} {e : Expr} {body : Stmt} {m out : Memory} {x : α}
+  (I : α → Memory → Prop) (rank : α → Nat) (start : I x m)
+  (guard : ∀ (a : α) (u : Memory), I a u → Logic.Eval p e u (boolean (decide (0 < rank a))) u)
+  (step : ∀ (a : α) (u : Memory), I a u → 0 < rank a → ∃ b v, I b v ∧ rank b < rank a ∧ Logic.Exec p body u v)
+  (exit : ∀ (a : α) (u : Memory), I a u → rank a = 0 → u = out) : Logic.Exec p (Stmt.loop e body Stmt.skip true) m out
+
+Theseus.Framework.While.consume {α : Type} {p : Program} {e : Expr} {body : Stmt} {m out : Memory} {xs : List α}
+  (I : List α → Memory → Prop) (start : I xs m)
+  (guard : ∀ (ys : List α) (u : Memory), I ys u → Logic.Eval p e u (boolean !ys.isEmpty) u)
+  (step : ∀ (y : α) (ys : List α) (u : Memory), I (y :: ys) u → ∃ v, I ys v ∧ Logic.Exec p body u v)
+  (exit : ∀ (u : Memory), I [] u → u = out) : Logic.Exec p (Stmt.loop e body Stmt.skip true) m out
+
+Theseus.Framework.Flow.next {p : Program} {ss : List Stmt} {m mid out : Memory} {s : Stmt}
+  (first : Logic.Exec p s m mid) (rest : Framework.Flow p ss mid out) : Framework.Flow p (s :: ss) m out
+
+Theseus.Framework.Flow.block {p : Program} {ss : List Stmt} {m mid out : Memory} (run : Framework.Flow p ss m.enter mid)
+  (leave :
+    ∀ (k : List Instr) (vs : List Value), Logic.To p (State.live (Instr.leave :: k) vs mid) (State.live k vs out)) :
+  Logic.Exec p (Stmt.block ss) m out
+
+Theseus.Framework.Flow.pointer {p : Program} {ss : List Stmt} {m mid : Memory} {id : String} {t : Ty} {a : Addr}
+  (run : Framework.Flow p ss m.enter (Library.PointerLocal.place mid id (Library.PointerLocal.filled id t a))) :
+  Logic.Exec p (Stmt.block ss) m (Library.Method.padded mid 1)
+
+Theseus.Framework.Flow.withPointer {ss : List Stmt} {p : Program} {m mid : Memory} {id cast : String} {t : Ty}
+  {a : Addr} {i : Info} {e : Expr} (room : m.blocks.size < 2 ^ 31) (nz : m.blocks.size ≠ 0)
+  (read :
+    Logic.Eval p (Expr.cast i cast e) (Library.PointerLocal.place m id (Library.PointerLocal.reserved id t))
+      (Value.ptr a) (Library.PointerLocal.place m id (Library.PointerLocal.reserved id t)))
+  (run : Framework.Flow p ss (Framework.savedPtr m id t a) (Framework.savedPtr mid id t a)) :
+  Logic.Exec p (Stmt.block (Stmt.seq [Stmt.decl { id := id, ty := t.ptr } (Expr.cast i cast e)] :: ss)) m
+    (Library.Method.padded mid 1)
+
+Theseus.Framework.Definition.voidMethod {p : Program} {ss : List Stmt} {m out : Memory} {cls : String} {k : Code}
+  {vs args : Stack} {a : Addr} {i : Info} {order : List Nat} {cost : Nat} {d : Framework.Definition p}
+  (shape :
+    d.fn =
+      { name := d.key, params := [{ id := "this", ty := (Ty.record cls).ptr }], result := Ty.void,
+        body := Stmt.seq [Stmt.block ss], nonThrowing := true })
+  (direct : isVirtual d.key = false) (notMain : d.key ≠ "main") (self : Framework.Callable m cls a)
+  (phase : dispatchPhase m (Value.loc a) k = Value.loc a) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (gathered : gather order args = ([Value.ptr a], vs))
+  (run :
+    Framework.Flow p ss (Library.Method.body cls a Library.Method.Arg.none m)
+      (Library.Method.padded (Library.Method.frame cls a Library.Method.Arg.none out) cost).enter) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) args m)
+    (State.live k (Value.unit :: vs) (Library.Method.padded out (cost + 1)))
+
+Theseus.Framework.Definition.observe {p : Program} {d : Framework.Definition p} {cls : String} {a : Addr} {m : Memory}
+  {e : Expr} {v : Value} {t : Ty} {k : Code} {i : Info} {order : List Nat} {args vs : Stack}
+  (shape :
+    d.fn =
+      { name := d.key, params := [{ id := "this", ty := (Ty.record cls).ptr }], result := t,
+        body := Stmt.seq [Stmt.block [Stmt.ret (some e)]], nonThrowing := true })
+  (direct : isVirtual d.key = false) (self : Framework.Callable m cls a)
+  (phase : dispatchPhase m (Value.loc a) k = Value.loc a) (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (gathered : gather order args = ([Value.ptr a], vs))
+  (read :
+    Logic.Eval p e (Library.Method.body cls a Library.Method.Arg.none m) v
+      (Library.Method.body cls a Library.Method.Arg.none m)) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) args m) (State.live k (v :: vs) (Library.Method.padded m 1))
+
+Theseus.Framework.savePointer {p : Program} {m out : Memory} {id : String} {t : Ty} {a : Addr} {i : Info} {e : Expr}
+  {ss : List Stmt} {cast : String} (room : m.blocks.size < 2 ^ 31) (nz : m.blocks.size ≠ 0)
+  (read :
+    Logic.Eval p (Expr.cast i cast e) (Library.PointerLocal.place m id (Library.PointerLocal.reserved id t))
+      (Value.ptr a) (Library.PointerLocal.place m id (Library.PointerLocal.reserved id t)))
+  (rest : Framework.Flow p ss (Framework.savedPtr m id t a) out) :
+  Framework.Flow p (Stmt.seq [Stmt.decl { id := id, ty := t.ptr } (Expr.cast i cast e)] :: ss) m.enter out
+
+Theseus.Framework.readMember {p : Program} {m : Memory} {i j : Info} {e : Expr} {d b : Addr} {field : String} {g : Nat}
+  {x : Value} {c : Block} {ty : Ty} {k : Info} (ptr : Logic.Eval p e m (Value.ptr b) m)
+  (valid : m.designate (Value.ptr b) = Except.ok (Value.loc b))
+  (member : m.member (Value.loc b) field = Except.ok (Value.loc d)) (value : Logic.Indexed.Slot m d c g ty Phase.live x)
+  (live : x ≠ Value.uninit) :
+  Logic.Eval p (Expr.cast i "LValueToRValue" (Expr.member j (Expr.unary k "*" false e) field)) m x m
+
+Theseus.Framework.NullTest.nonempty {p : Program} {m : Memory} {l r : Expr} {i : Info} {a : Addr} {empty : Bool}
+  (h : Framework.NullTest a empty) (g : m.blocks[0]? = some none) (ty : i.ty = Ty.bool)
+  (plan :
+    ∀ (k : List Instr) (vs : List Value),
+      CoreLife.outgoing p (State.live (Instr.eval (Expr.binary i "!=" l r) :: k) vs m) =
+        [State.live (Instr.eval l :: Instr.eval r :: Instr.binary i "!=" false :: k) vs m,
+          State.live (Instr.eval r :: Instr.eval l :: Instr.binary i "!=" true :: k) vs m])
+  (left : Logic.Eval p l m (Value.ptr a) m) (right : Logic.Eval p r m (Value.ptr Addr.null) m) :
+  Logic.Eval p (Expr.binary i "!=" l r) m (boolean !empty) m
+
+Theseus.Framework.NullTest.vacant {p : Program} {m : Memory} {l r : Expr} {i : Info} {a : Addr} {empty : Bool}
+  (h : Framework.NullTest a empty) (g : m.blocks[0]? = some none) (ty : i.ty = Ty.bool)
+  (plan :
+    ∀ (k : List Instr) (vs : List Value),
+      CoreLife.outgoing p (State.live (Instr.eval (Expr.binary i "==" l r) :: k) vs m) =
+        [State.live (Instr.eval l :: Instr.eval r :: Instr.binary i "==" false :: k) vs m,
+          State.live (Instr.eval r :: Instr.eval l :: Instr.binary i "==" true :: k) vs m])
+  (left : Logic.Eval p l m (Value.ptr a) m) (right : Logic.Eval p r m (Value.ptr Addr.null) m) :
+  Logic.Eval p (Expr.binary i "==" l r) m (boolean empty) m
+
+Theseus.Applications.Nodes.Offers (p : Program) (op : Library.IntList.Action) : Prop
+
+Theseus.Applications.Nodes.realize {p : Program} {op : Library.IntList.Action}
+  (result : Memory → Library.IntList.Site → List Library.IntList.Node → Memory) (closed : ∀ (j : Nat), ¬op.extra j)
+  (stable : ∀ (γ : Iris.GName) (xs : List Library.IntList.Node), op.output γ xs = op.input γ)
+  (valid :
+    ∀ {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node},
+      Library.IntList.Ready m s xs → Library.IntList.Ready (result m s xs) s (op.next m xs))
+  (effect :
+    ∀ {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node},
+      Library.IntList.Ready m s xs → Library.IntList.Effect m (result m s xs) s xs op)
+  (proof : Applications.Nodes.Path p op result) : Applications.Nodes.Offers p op
+
+Theseus.Applications.Nodes.clearPath {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {phase : Phase} {p : Program} {i : Info} {order : List Nat} {k : Code} {args vs : Stack}
+  (link : Header.Linked Library.IntList.library p) (h : Library.IntList.Ready m s xs phase)
+  (ok : phase = Phase.live ∨ phase = Phase.destroying) (g : Library.IntList.Guarded m)
+  (gathered : gather order args = ([Value.ptr s.loc], vs))
+  (dispatch : dispatchPhase m (Value.loc s.loc) k = Value.loc s.loc) (space : m.blocks.size + 1 + xs.length ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.IntList.clearName order :: k) args m)
+    (State.live k (Value.unit :: vs) (Library.IntList.cleared m s xs))
+
+Theseus.Applications.Nodes.emptyPath {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {p : Program} {i : Info} {order : List Nat} {k : Code} {args vs : Stack}
+  (linked : Header.Linked Library.IntList.library p) (ready : Library.IntList.Ready m s xs)
+  (guard : Library.IntList.Guarded m) (given : gather order args = ([Value.ptr s.loc], vs))
+  (dispatch : dispatchPhase m (Value.loc s.loc) k = Value.loc s.loc) (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.IntList.emptyName order :: k) args m)
+    (State.live k (boolean xs.isEmpty :: vs) (Library.Method.padded m 1))
+
+Theseus.Applications.Nodes.clear {p : Program} (linked : Header.Linked Library.IntList.library p) :
+  Applications.Nodes.Offers p Library.IntList.Action.clear
+
+Theseus.Applications.Nodes.empty {p : Program} (linked : Header.Linked Library.IntList.library p) :
+  Applications.Nodes.Offers p Library.IntList.Action.empty
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

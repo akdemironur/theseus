@@ -1,3 +1,4 @@
+import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
 import Theseus.Applications.ScopedResults
@@ -1421,6 +1422,27 @@ open Theseus
 #print axioms Framework.Definition.refSpec
 #print axioms Applications.award
 #print axioms Applications.penalty
+#print axioms Framework.While.atTest
+#print axioms Framework.While.prove
+#print axioms Framework.While.again
+#print axioms Framework.While.total
+#print axioms Framework.While.consume
+#print axioms Framework.Flow.next
+#print axioms Framework.Flow.block
+#print axioms Framework.Flow.pointer
+#print axioms Framework.Flow.withPointer
+#print axioms Framework.Definition.voidMethod
+#print axioms Framework.Definition.observe
+#print axioms Framework.savePointer
+#print axioms Framework.readMember
+#print axioms Framework.NullTest.nonempty
+#print axioms Framework.NullTest.vacant
+#print axioms Applications.Nodes.Offers
+#print axioms Applications.Nodes.realize
+#print axioms Applications.Nodes.clearPath
+#print axioms Applications.Nodes.emptyPath
+#print axioms Applications.Nodes.clear
+#print axioms Applications.Nodes.empty
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec
