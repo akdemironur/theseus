@@ -1,3 +1,4 @@
+import Theseus.Library.EmptyScope
 import Theseus.Library.IntList.ClientStart
 
 /-! At the early return, output destruction runs first. The second list
@@ -77,28 +78,8 @@ theorem exit_frame (live : V.live m s xs) (step : Destroyed t ys m out)
     V.live out s xs :=
   V.frame live (fun _ mem => step.other _ (V.bound live mem) (apart _ mem)) guard step.runtime
 
-private theorem expire (clean : reclaimed m) (j : Nat) : m.expire j = m := by
-  cases h : m.blocks[j]? with
-  | none => cases e : m.blocks.size <;> simp [Memory.expire,e,Memory.retire,h]
-  | some block =>
-    cases block with
-    | none => cases e : m.blocks.size <;> simp [Memory.expire,e,Memory.retire,h]
-    | some b => exact (clean _ _ h).elim
-
 theorem leave_inactive {sc : Scope} (scope : m.scopes = [sc,{}]) (clean : reclaimed m) :
-    m.leave = {m with scopes := [{}]} := by
-  simp only [Memory.leave,scope]
-  generalize sc.owned = ids
-  induction ids with
-  | nil => rfl
-  | cons j ids ih =>
-    have step := expire (m := {m with scopes := [{}]}) clean j
-    rw [List.foldl_cons]
-    cases h : m.blocks[j]? with
-    | none => simpa only [h,step] using ih
-    | some block =>
-      cases block with
-      | none => simpa only [h,step] using ih
-      | some b => exact (clean _ _ h).elim
+    m.leave = {m with scopes := [{}]} :=
+  EmptyScope.leave scope clean
 
 end Theseus.Library.IntList.Caller
