@@ -27,7 +27,9 @@ theorem reject_changed (final : List Int) : ¬ History.Linearizes 1 changed [] f
   have call := explains.issued _ mem
   have eq : o = .pop 123 := by
     change History.Event.call ⟨1,0⟩ o ∈ changed at call
-    simp [changed,observed,History.visible,project,oneLog,History.mark,projectEvent,request] at call
+    have push (x old : Int) : request (.push x) old = .push x := rfl
+    have pop (old : Int) : request .pop old = .pop old := rfl
+    simp [changed,observed,History.visible,project,oneLog,History.mark,projectEvent,push,pop] at call
     exact call
   subst o
   obtain ⟨pre,suf,e⟩ := List.append_of_mem mem
