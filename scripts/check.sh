@@ -29,6 +29,7 @@ lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.Cell
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
+lake build Theseus.Framework.Automatic.Mode Theseus.Framework.BoundaryMode
 lake env lean tests/LogicClients.lean
 lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
@@ -47,6 +48,10 @@ lake build Theseus.Applications.ReverseOriginalLink Theseus.Applications.QueueOr
 lake build Theseus.Applications.OwnerLaunch
 lake env lean tests/framework/Cycle.lean
 lake env lean tests/framework/OwnerLaunchControls.lean
+lake build Theseus.Applications.ChainCallerRegister Theseus.Applications.OwnerRegistration \
+  Theseus.Applications.Owner Theseus.Applications.ChainAPI Theseus.Library.Unique.EventWitness \
+  Theseus.Library.Dynamic.EventWitness Theseus.Library.Execution
+python3 -B tests/framework_gates.py
 lake env lean tests/framework/Matched.lean
 lake build Theseus.Applications.AbortExact
 for fixture in strict permitted gate declined; do

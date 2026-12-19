@@ -17,7 +17,9 @@ view. Its final link supplies the implementation and checks the translated
 entry. For sequential programs, [`adequacy`](../Theseus/Logic/WP.lean)
 takes a `VerifiedMain` and **any** reachable finite prefix under `Step p .all`.
 Every live prefix admits a step. Every final state satisfies the specified
-result, excluding faults and, in the examples below, uncaught termination.
+result. Faults are excluded. Ordinary and caught programs also exclude
+termination at an exception boundary. The explicit nonthrowing tests
+require the modeled termination reason instead.
 An [execution witness](../Theseus/Library/Execution.lean) supplies the
 existence direction of an exact result. One witness per allowed result
 rules out vacuity without restricting evaluation order. General termination
@@ -265,6 +267,14 @@ work required for that support. [Matched types](../tests/framework/Matched.lean)
   allocation.
 
 ### Owners and exceptions
+
+* **Short-circuit calls.** [Expression.gate](../Theseus/Framework/Automatic/Gate.lean)
+  composes public operation laws only along the selected path. The
+  [moved handle](../tests/framework/guarded_move.cpp) and
+  [conditional pop](../tests/framework/guarded_pop.cpp) each use two
+  owners. Run `python3 -B tests/framework_gates.py` to check the open
+  `cpp_client` proofs, links, lifetimes, witnesses and wrong answers.
+  See [the rule and its premises](Framework.md#short-circuit-tests-on-live-objects).
 
 * **Move-only ownership.** [The nine-operation provider](../Theseus/Applications/Owner.lean)
   covers release, readoption, replacement, self-move and destruction.

@@ -1,3 +1,5 @@
+import Theseus.Framework.BoundaryMode
+import Theseus.Framework.Automatic.Gate
 import Theseus.Framework
 import Theseus.Logic
 import Theseus.Logic.Programs
@@ -103,3 +105,14 @@ example (n : Int) (fit : Fits n) (upper : n < 2147483647) :
   fail_if_success have : RefSpec reference "missing" n (n+1) (n+1) := by cpp_verify
   fail_if_success have : RefSpec reference "bump" n (n+1) n := by cpp_verify
   cpp_verify
+
+#check Framework.Boundary.Verified.stopped
+#check Framework.Boundary.Verified.caught
+
+-- A skipped operand requires neither its evaluation nor any additional cost.
+open Framework.Automatic in
+example {α : Type} {L : Ledger α} {xs ys : List α} {n cost : Nat}
+    {p : Program} {i : Info} {a b : Expr}
+    (first : Expression L p xs n a (boolean false) ys cost) :
+    Expression L p xs n (.binary i "&&" a b) (boolean false) ys cost :=
+  Expression.gate false first .short

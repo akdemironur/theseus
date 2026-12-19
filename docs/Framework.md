@@ -755,6 +755,39 @@ uses both forms for each input. The library-specific operation
 dictionary, aggregate interpretation and cleanup proof count as
 handwritten input.
 
+### Short-circuit tests on live objects
+
+With [the automatic ledger](../Theseus/Framework/Automatic/Mode.lean),
+`cpp_client` can compose boolean-returning operations in `&&`, `||` and
+`!`. A [list client](../tests/framework/guarded_pop.cpp) uses two tests.
+The first skips a destructive pop on a second list. The second consumes
+one node and returns through a live output reference. The [move client](../tests/framework/guarded_move.cpp)
+reads both handles and returns a literal inside the second branch. Both
+paths discharge the remaining objects on exit.
+
+[Expression.gate](../Theseus/Framework/Automatic/Gate.lean) proves the
+machine branch that follows evaluation of the first operand. Its `Right`
+premise either preserves the current ledger at zero additional cost or
+requires a proof of the second expression starting at the updated ledger
+and slot count. It applies to modeled boolean values and public expression
+rules with an exact slot cost and empty observation word. An unresolved
+symbolic guard needs a split or an additional lemma.
+
+`python3 -B tests/framework_gates.py` checks both fixed programs, including
+the open theorem's dependency on both short-circuit constructors. The
+following opt-in campaign keeps the two original generators and changes
+their caller structure. It checks the allocation order by acquisition
+identity, replays one pilot, and requires an independent witness refuting
+a wrong result. Even identical node payloads do not allow the release
+order to change.
+
+```sh
+for family in unique list; do
+  EPHYRA_REPLAY=71025907:0 EPHYRA_SEED=71025931 EPHYRA_TESTS=1 \
+    python3 -Bu fuzz/automatic_owner.py --boundaries --variant gated --family "$family"
+done
+```
+
 ### Local owners, exceptions and two interfaces
 
 [OwnerClientC](../Theseus/Applications/OwnerClientC.lean) uses five

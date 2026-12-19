@@ -1,5 +1,5 @@
 import Theseus.Framework.Automatic.Read
-import Theseus.Framework.Automatic.Early
+import Theseus.Framework.Automatic.Gate
 import Theseus.Framework.Automatic.Edit
 import Theseus.Framework.Client
 import Lean.LabelAttribute
@@ -176,6 +176,12 @@ macro "cpp_automatic_rule" : tactic =>
     | apply Run.skip
     | apply Run.step
     | apply Command.discard
+    | apply Expression.gate false
+    | apply Expression.gate true
+    | apply Right.short
+    | apply Right.more
+    | apply Expression.negate
+    | apply Local.literalInt
     | apply Expression.ordered (op := "+")
     | apply Expression.binary
     | apply computeAdd

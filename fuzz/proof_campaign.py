@@ -317,7 +317,7 @@ def translate(folder, negative, link=(), nested=()):
     return lean
 
 
-def execute(folder, allowed, record, nodes=500000, link=()):
+def execute(folder, allowed, record, nodes=500000, link=(), *, merge_equal=False):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
     fixed = checked(os.environ["THESEUS"], *link, "case.cpp", cwd=folder)
@@ -361,7 +361,7 @@ def execute(folder, allowed, record, nodes=500000, link=()):
                     ["boundary", 0]] != record["spec"]["events"]):
             raise ValueError(f"unexpected allocation history {history}")
     ring = record["case"]["family"] == "ring"
-    coalesced = ring or record["case"]["family"] in ("refarray", "mini", "history")
+    coalesced = merge_equal or ring or record["case"]["family"] in ("refarray", "mini", "history")
     search = ["--coalesce"] if coalesced else []
     fuel = {"ring": 5000, "mini": 10000, "history": 10000}.get(record["case"]["family"], 2000)
     record.update(coalesced=coalesced, fuel=fuel)

@@ -26,6 +26,53 @@ LIB = Path(__file__).resolve().parents[1] / "examples/library"
 IMPLEMENTATIONS = {"base": "single", "combined": "summed"}
 
 
+class GatedMove(Unique):
+    """A live owner reaches an early literal return after transfer."""
+    @property
+    def caught(self):
+        return False
+
+    def spec(self):
+        # A successful move leaves only the destination non-null.
+        answer = self.initial // 2 + self.delta + 1
+        return dict(super().spec(), allowed=[answer], destination=True, source=False)
+
+    def source(self):
+        moved = "origin.get() != nullptr"
+        owned = "target.get() != nullptr"
+        first = f"{moved} && {owned}"
+        second = f"{moved} || {owned}"
+        if self.shape & 1:
+            first = f"!({owned} || {moved})"
+        if self.shape >= 2:
+            second = f"{owned} && !({moved})"
+        if self.shape >= 4:
+            second = f"({moved} || {owned}) && {owned}"
+        return f"""#include "{HEADER}"
+int main() {{
+  UniqueInt origin(new int({self.values[0]}));
+  UniqueInt target(static_cast<UniqueInt&&>(origin));
+  if ({first}) return 0;
+  if ({second}) return {self.initial // 2 + self.delta + 1};
+  return 255;
+}}
+"""
+
+
+class GatedPop(IntList):
+    """Popping the right list would change the disposal order."""
+    def source(self):
+        src = super().source()
+        last = "if (a.try_pop_front(out)) return out;"
+        # The left chain is nonempty here. Its first pop succeeds.
+        choice = "(!a.empty() && a.try_pop_front(out)) || b.try_pop_front(out)"
+        if self.twice:
+            choice = "a.try_pop_front(out) || (b.try_pop_front(out) && !a.empty())"
+        assert src.count(last) == 1
+        return src.replace(last, f"""if (a.empty() && b.try_pop_front(out)) return 1;
+  if ({choice}) return out;""")
+
+
 class Payment(Unique):
     def spec(self):
         original = super().spec()
@@ -109,7 +156,7 @@ end Campaign
 """
 
 
-def audit(library, answer, implementation):
+def audit(library, answer, implementation, extra_rules=()):
     checks = (ROOT / "tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
     op = ", ``Framework.Automatic.Observation.silent, ``Framework.Automatic.computeAdd" if implementation else ""
@@ -122,6 +169,12 @@ def audit(library, answer, implementation):
         required = f"""``Library.Unique.Spec,``Applications.Owning.read,``Applications.Owning.cleanup,
      ``Framework.Automatic.Frame.update{op}"""
         provider = "Owner"
+    if isinstance(library, (GatedMove, GatedPop)):
+        if isinstance(library, GatedMove):
+            required = """``Library.Unique.Spec,``Applications.Owning.get,``Applications.Owning.cleanup,
+     ``Framework.Automatic.Run.inner,``Framework.Automatic.Local.literalInt"""
+        required += ", ``Framework.Automatic.Expression.gate, ``Framework.Automatic.Run.branch"
+    required += "".join(f", ``Framework.Automatic.{rule}" for rule in extra_rules)
     report = f"""import Link
 import Witness
 import Lean
@@ -173,10 +226,13 @@ end Campaign
     return report.replace("namespace Campaign", traversal + "\nnamespace Campaign", 1)
 
 
-def exercise(work, kind, point, case, variant):
+def exercise(work, kind, point, case, variant, *, unmerged=False):
     work.mkdir()
     implementation = IMPLEMENTATIONS.get(variant)
     library = Payment(case.shape, case.n, case.k) if implementation else case.library()
+    if variant == "gated":
+        generator = GatedPop if case.family == "list" else GatedMove
+        library = generator(case.shape, case.n, case.k)
     spec = library.spec()
     answer, = spec["allowed"]
     cpp = library.source()
@@ -203,7 +259,10 @@ def exercise(work, kind, point, case, variant):
         metadata["stage"] = "execution"
         # A second reversal after reuse needs the list campaign's full node budget.
         nodes = 100_000_000 if lists else 10_000_000
-        execute(work, spec["allowed"], metadata, nodes=nodes, link=link)
+        # GatedPop with reuse and two reversals exhausts the original DFS
+        # budget. Pick the traversal before execution and retain its identity.
+        execute(work, spec["allowed"], metadata, nodes=nodes, link=link,
+                merge_equal=isinstance(library, GatedPop) and not unmerged)
         for name, content in (("Program", program), ("Open", open_claim(answer, implementation, lists)),
                               ("Link", linkage(answer, implementation, lists)),
                               ("Witness", record_proof(library, answer)),
@@ -218,6 +277,29 @@ def exercise(work, kind, point, case, variant):
                 raise ValueError(f"{name}.log\n{result.stdout[:1200]}")
         if check_axioms(content, result.stdout, "Campaign") != 4:
             raise ValueError("incomplete reports")
+        if variant == "gated":
+            wrong = (answer + 1) % 256
+            refute = f"""import Witness
+import Theseus.Logic.WP
+namespace Campaign
+open Theseus Theseus.Logic
+theorem rejected : ¬ VerifiedMain program (· = {wrong}) (fun _ => False) := by
+  intro bad
+  have eq := Outcome.normal.inj (bad.only witness)
+  exact (by decide : ({answer} : Int) ≠ {wrong}) eq
+#print axioms rejected
+end Campaign
+"""
+            metadata["stage"] = "refutation"
+            screen(refute)
+            proof = lean(ROOT, work, "Refute", refute, SUPPORT)
+            if proof.returncode or check_axioms(refute, proof.stdout, "Campaign") != 1:
+                raise ValueError(proof.stdout[:500])
+            metadata["stage"] = "wrong caller"
+            bad = lean(ROOT, work, "Wrong", open_claim(wrong, None, lists), SUPPORT)
+            if not bad.returncode or not all(tag in bad.stdout for tag in ("unsolved goals", "case.cpp:")):
+                raise ValueError("missing source residual: " + bad.stdout[:400])
+            metadata["controls"] = ["refutation", "wrong caller"]
         metadata["stage"] = "complete"
     finally:
         write(work / "result.json", metadata)
@@ -225,11 +307,19 @@ def exercise(work, kind, point, case, variant):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--variant", choices=["original", *IMPLEMENTATIONS, "all"], default="original")
+    parser.add_argument("--variant", choices=["original", "gated", *IMPLEMENTATIONS, "all"], default="original")
     parser.add_argument("--family", choices=["unique", "list"], default="unique")
     parser.add_argument("--boundaries", action="store_true")
+    parser.add_argument("--reduced", action="store_true",
+                        help="only the all-zero gated list with reuse and two reversals")
+    parser.add_argument("--unmerged", action="store_true",
+                        help="reproduce the original depth-first gated list comparison")
     options = parser.parse_args()
-    if options.family == "list" and options.variant != "original":
+    if (options.reduced or options.unmerged) and (options.family != "list" or options.variant != "gated"):
+        parser.error("--reduced and --unmerged apply to --family list --variant gated")
+    if options.reduced and options.boundaries:
+        parser.error("--reduced selects one case")
+    if options.family == "list" and options.variant not in ("original", "gated"):
         parser.error("list clients use the original IntList interface")
     folder = Path(mkdtemp(prefix="automatic-owner-")).resolve()
     print(folder, flush=True)
@@ -241,7 +331,8 @@ def main():
     cli = Path(os.environ.get("THESEUS", ROOT / ".lake/build/bin/theseus"))
     os.environ["THESEUS"] = str(shutil.copy2(cli, folder / "theseus"))
     checked("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml", "--example", "proofs")
-    inputs = draws(options.family)
+    inputs = ([("reduced", "3-0-0", Case("list", 3, 0, 0))] if options.reduced
+              else draws(options.family))
     if options.boundaries:
         inputs += [("edge", str(i), Case(options.family, *v)) for i, v in enumerate(BOUNDARIES[options.family])]
     if not inputs:
@@ -249,7 +340,7 @@ def main():
     variants = ["original", *IMPLEMENTATIONS] if options.variant == "all" else [options.variant]
     tools = ["lean", "rustc", "cargo", os.environ["CXX"], os.environ["CLANGXX"]]
     write(folder / "inputs.json", dict(cases=[(k, p, asdict(c)) for k, p, c in inputs],
-          variants=variants, revision=checked("git", "rev-parse", "HEAD").strip() if (ROOT / ".git").exists() else "archive",
+          variants=variants, unmerged=options.unmerged, revision=checked("git", "rev-parse", "HEAD").strip() if (ROOT / ".git").exists() else "archive",
           cli=sha256((folder / "theseus").read_bytes()).hexdigest(),
           versions={tool: checked(tool, "--version").splitlines()[0] for tool in tools}))
     failures = []
@@ -257,7 +348,7 @@ def main():
         for variant in variants:
             name = f"{i:03d}-{variant}"
             try:
-                exercise(folder / name, kind, point, case, variant)
+                exercise(folder / name, kind, point, case, variant, unmerged=options.unmerged)
                 print(name, kind, point, case, "pass", flush=True)
             except Exception as error:
                 print(name, kind, point, case, "FAIL", error, flush=True)

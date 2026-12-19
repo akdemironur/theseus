@@ -2146,6 +2146,9 @@ open Theseus
 #print axioms Applications.Owning.exactA
 #print axioms Applications.Owning.exactB
 #print axioms Applications.Owning.exactC
+#print axioms Framework.Automatic.Expression.gate
+#print axioms Framework.Automatic.Expression.negate
+#print axioms Framework.Automatic.Local.literalInt
 #print axioms Framework.Automatic.Expression.ordered
 #print axioms Framework.Automatic.computeAdd
 #print axioms Framework.Automatic.Observation.silent

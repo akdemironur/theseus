@@ -1536,3 +1536,41 @@ source overlap with launch. A driver failure leaves its evidence in place,
 records the group in `failures.json` and fails the combined run. Recheck
 the original planned set after fixing the cause. For a single-family edge
 use the corresponding driver directly.
+
+### Short-circuit owners and the traversal budget
+
+The [gated owner campaign](automatic_owner.py) uses the same public
+`cpp_client` invocation as the simpler owners. Its [two control-flow
+families](../docs/Framework.md#short-circuit-tests-on-live-objects)
+have different reads, updates and destruction orders.
+
+For the list, the original depth-first pilot at `71025907:0` passed.
+The subsequent six-case run completed five cases. Boundary 3
+(shape 3, initial 5, delta 2) stopped before elaboration. The same
+happened for `71026023:0` (shape 3, initial 26, delta 5). The model
+reported `incomplete nodes`, with observations 11 and 41 respectively.
+Each fixed run and all four native observations agreed. Both inputs
+stay in the denominator.
+
+Setting both numbers to zero retains the failure with exactly the same
+operation sequence. Removing the second reversal or the first short-circuit
+guard allows that reduced search to finish. The first command below
+deliberately exits with `inconclusive search`. The second runs the
+repaired comparison. Both use 100,000,000 nodes and fuel 2000.
+
+```sh
+python3 -Bu fuzz/automatic_owner.py --family list --variant gated --reduced --unmerged
+python3 -Bu fuzz/automatic_owner.py --family list --variant gated --reduced
+```
+
+The new gated list campaign chooses [equal-state merging](../Theseus/Coalesce.lean)
+before execution on every row and logs `coalesced`. The launch campaign
+still uses its original traversal. The proof over all modeled choices,
+the build of the independent outcome and the check of exact allocation
+identities have unchanged premises. Use the following replay and fresh draw
+in addition to the paired comparison above.
+
+```sh
+EPHYRA_REPLAY=71026023:0 EPHYRA_SEED=71026137 EPHYRA_TESTS=1 \
+  python3 -Bu fuzz/automatic_owner.py --family list --variant gated
+```

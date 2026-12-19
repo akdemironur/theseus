@@ -4143,6 +4143,24 @@ Theseus.Applications.Owning.exactB (o : Outcome) : OutcomeOf Library.Unique.prog
 Theseus.Applications.Owning.exactC (o : Outcome) : OutcomeOf Library.Unique.interleaved o ↔ o = Outcome.normal 47
 ```
 
+## Short circuit over live resources
+
+```lean
+Theseus.Framework.Automatic.Expression.gate {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs ys zs : List α} {n a d : Nat} {e f : Expr} {i : Info} {b : Bool} {w : Value} (stop : Bool)
+  (test : Framework.Automatic.Expression L p xs n e (boolean b) ys a)
+  (right : Framework.Automatic.Right L p ys (n + a) stop f b w zs d) :
+  Framework.Automatic.Expression L p xs n (Expr.binary i (if stop = true then "||" else "&&") e f) w zs (a + d)
+
+Theseus.Framework.Automatic.Expression.negate {α : Type} {L : Framework.Automatic.Ledger α} {p : Program}
+  {xs ys : List α} {n a : Nat} {e : Expr} {i : Info} {b : Bool}
+  (test : Framework.Automatic.Expression L p xs n e (boolean b) ys a) :
+  Framework.Automatic.Expression L p xs n (Expr.unary i "!" false e) (boolean !b) ys a
+
+Theseus.Framework.Automatic.Local.literalInt {α : Type} {L : Framework.Automatic.Ledger α} {p : Program} {xs : List α}
+  {n : Nat} {i : Info} {x : Int} (ok : literal i x = Value.num x) : Framework.Automatic.Local L p xs n (Expr.lit i x) x
+```
+
 ## Composition with a second interface
 
 ```lean

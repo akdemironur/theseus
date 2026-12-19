@@ -1,3 +1,4 @@
+import Theseus.Framework.Automatic.Mode
 import Theseus.Library.Concurrent.FifoClient
 import Theseus.Library.Concurrent.CellClient
 import Theseus.Library.Mini.Client
@@ -204,3 +205,8 @@ example : True := by
 #check Library.Mini.Grow.Spec
 #check Library.Mini.Tracked.Transfer.Assignment
 #check Library.Mini.Tracked.Transfer.Constructor
+
+#check Framework.Automatic.Provider.clean
+#check Framework.Automatic.Expression.gate
+#check Framework.Automatic.Run.inner
+#check Framework.Automatic.Complete.verified

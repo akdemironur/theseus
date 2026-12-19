@@ -703,6 +703,12 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
       audit s!"Independent client {mod}" (data.constants.toList.map (·.name)) noBodies [] isolated
     if mod == `Theseus.Applications.OwnerClientLink || mod == `Theseus.Applications.OwnerClientCompat then
       audit s!"Independent link {mod}" (data.constants.toList.map (·.name)) oldOwning [] isolated
+  audit "Short circuit with a live owner"
+    [``Framework.Automatic.Expression.gate,``Framework.Automatic.Expression.negate,
+     ``Framework.Automatic.Local.literalInt]
+    (`Theseus.Applications :: noBodies)
+    [``Framework.Automatic.Right,``Framework.Automatic.Expression,``Framework.Automatic.Frame,
+     ``Step,``wp,``Eval.lit] isolated
   let lexicalCalls := [``Framework.Automatic.Frame.update,``Framework.Automatic.Run.branch,
     ``Framework.Automatic.Expression.binary,``Framework.Automatic.Expression.deref,
     ``Framework.Automatic.Edit.before,``Framework.Automatic.Edit.after,``Library.Unique.Spec,
