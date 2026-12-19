@@ -171,6 +171,16 @@ scalar index. It reaches the conditional append with a full copy of
 the source sequence or reaches unwinding with the completed prefix.
 `tests/MiniGrowPrefix.lean` checks both alternatives.
 
+`Grow.attempt` composes the method entry, copy loop and cleanup for
+a failed iteration. An allocation refusal consumes two private slots
+before the exception and a copy refusal consumes seven. In either case
+the caller receives the exception after the index, all completed copies,
+the temporary table and its owning object have been retired. The
+`RolledBack` effect excludes any other surviving allocation. The original
+sequence, including the identities of all earlier borrows, is preserved.
+`tests/MiniGrowRollback.lean` checks both failure schedules at every
+proper prefix against the imported header.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -188,8 +198,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyDrop
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowAttempt
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```

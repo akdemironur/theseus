@@ -1,3 +1,4 @@
+import Theseus.Library.Mini.CopyBudget
 import Theseus.Library.Mini.GrowSyntax
 import Theseus.Library.Mini.AppendRules
 import Theseus.Logic.JoinedCall
@@ -30,15 +31,6 @@ structure Frame (m : Memory) (s : Site) (q : State) (t : Site) (u : State) (j : 
   outside : ¬q.touches s j ∧ ¬u.touches t j
   receiver : ∃ a : Nat, m.lookup "this" = .ok (.loc ⟨a,0⟩) ∧ a ≠ 0 ∧ ¬q.touches s a ∧
     ¬writes t u j a ∧ m.blocks[a]? = some (some (Method.self cls s.loc))
-
-inductive Passed : Budget → Nat → Budget → Prop
-  | nil (b : Budget) : Passed b 0 b
-  | step {b c : Budget} {n : Nat} : b.allocations ≠ 0 → b.copies ≠ 0 →
-      Passed (Append.nextBudget b) n c → Passed b (n+1) c
-
-inductive Refused (b : Budget) : Nat → Int → Budget → Prop
-  | allocation : b.allocations = 0 → Refused b 2 71 b
-  | copy : b.allocations ≠ 0 → b.copies = 0 → Refused b 7 72 (b.spend .allocation)
 
 abbrev test := loopTest Source.copyGuard Source.copyStep .skip
 abbrev again := Instr.again Source.copyGuard Source.copyStep .skip

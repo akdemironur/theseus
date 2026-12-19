@@ -56,22 +56,22 @@ theorem Frame.dropTemp (link : Header.Linked library p) (f : Frame m s q t u j b
     have lt : j < m.blocks.size := (Array.getElem?_eq_some_iff.mp f.slot.present).choose
     exact (released_other _ (Nat.ne_of_gt lt)).trans (installed _ _)
 
-theorem Frame.unwind (link : Header.Linked library p) (f : Frame m s q t u j b)
+theorem Frame.unwindFrom (link : Header.Linked library p) (f : Frame m s q t u j b)
     (room : m.blocks.size + 1 + 2*u.size + 2 ≤ 2^31)
     (next : nextUnwind (Catch.object m.blocks.size) k = .cleanup [.leave] rest)
     (scope : ScopeOf m t j) (code : Int) :
     let ex := Catch.object m.blocks.size
-    ∃ out, Segment p (.live (.propagate ex :: again :: k) vs (raised m code))
+    ∃ out, Segment p (.live (.propagate ex :: k) vs (raised m code))
         (.live (.expire :: .propagate ex :: rest) vs out) (t.entry :: releases u.items) ∧
       Dropped m out s q t u j b code := by
   let ex := Catch.object m.blocks.size
   let tail := Instr.expire :: .propagate ex :: rest
   obtain ⟨out,run,done⟩ := f.dropTemp (vs := vs) (k := tail) (code := code) link room
-  have leave : To p (.live (.propagate ex :: again :: k) vs (raised m code))
+  have leave : To p (.live (.propagate ex :: k) vs (raised m code))
       (.live (.leave :: .propagate ex :: rest) vs (raised m code)) := by
     refine Segment.one ?_ rfl
-    change [(dispatch p (.propagate ex) (again :: k) vs (raised m code)).2] = _
-    simp [dispatch,nextUnwind,ex,next]
+    change [(dispatch p (.propagate ex) k vs (raised m code)).2] = _
+    simp [dispatch,ex,next]
   have prior (r) : Kept m (raised m code) r := by
     intro lt
     simp [raised,install,Array.getElem?_push,Nat.ne_of_lt lt]
@@ -85,5 +85,15 @@ theorem Frame.unwind (link : Header.Linked library p) (f : Frame m s q t u j b)
     change [Theseus.State.live (cleanupCode (raised m code) ++ .propagate ex :: rest) vs (raised m code)] = _
     simp [cleanupCode,order,tail]
   exact ⟨out,(leave.trans start).trans run,done⟩
+
+theorem Frame.unwind (link : Header.Linked library p) (f : Frame m s q t u j b)
+    (room : m.blocks.size + 1 + 2*u.size + 2 ≤ 2^31)
+    (next : nextUnwind (Catch.object m.blocks.size) k = .cleanup [.leave] rest)
+    (scope : ScopeOf m t j) (code : Int) :
+    let ex := Catch.object m.blocks.size
+    ∃ out, Segment p (.live (.propagate ex :: again :: k) vs (raised m code))
+        (.live (.expire :: .propagate ex :: rest) vs out) (t.entry :: releases u.items) ∧
+      Dropped m out s q t u j b code :=
+  f.unwindFrom (k := again :: k) link room (by simp [nextUnwind,next]) scope code
 
 end Theseus.Library.Mini.Copy
