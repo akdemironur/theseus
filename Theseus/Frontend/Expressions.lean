@@ -125,6 +125,22 @@ private def fixedReceiver : Nat → Json → Bool
     | "ImplicitCastExpr", [x] => str j "castKind" == "NoOp" && fixedReceiver n x
     | _, _ => false
 
+/-- Assignment checks both operands before using receiver-first lowering.
+    Reading an ordinary named pointer to designate an object is independent
+    of the other operand's equally restricted reads. Comparisons still need
+    a fixed receiver because their right operand can have side effects. -/
+private def assignmentObject (depth : Nat) (j : Json) : Bool :=
+  fixedReceiver depth j ||
+    match kind j, children j with
+    | "UnaryOperator", [load] =>
+      str j "opcode" == "*" && str j "valueCategory" == "lvalue" &&
+      kind load == "ImplicitCastExpr" && str load "castKind" == "LValueToRValue" &&
+      match children load with
+      | [ptr] => kind ptr == "DeclRefExpr" && fixedReceiver depth ptr &&
+                 !(qual ptr).contains "volatile"
+      | _ => false
+    | _, _ => false
+
 def constructorName (s : Source) (idx : Index) (i : Info) (j : Json) : Check String := do
   let .record owner := i.ty | s.reject j "expected record construction"
   let sig := str (field j "ctorType") "qualType"
@@ -593,9 +609,9 @@ private def readExpr (s : Source) (idx : Index) :
       if name == "operator=" then
         let [rhs] := args | s.reject j "expected an assignment source"
         let [src] := children rhs | s.reject rhs "expected a direct xvalue assignment source"
-        unless fixedReceiver depth a && kind rhs == "CXXStaticCastExpr" &&
+        unless assignmentObject depth a && kind rhs == "CXXStaticCastExpr" &&
             str rhs "castKind" == "NoOp" && str rhs "valueCategory" == "xvalue" &&
-            fixedReceiver depth src && (← info s idx rhs).ty == base.info.ty do
+            assignmentObject depth src && (← info s idx rhs).ty == base.info.ty do
           s.reject j "move assignment requires fixed objects and a direct xvalue cast"
       let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
       return .call i fn (ptr :: (← args.mapM sub))

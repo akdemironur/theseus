@@ -299,6 +299,7 @@ tests and 88 ignored tests, including the 53 macro checks above.
 | `exit_cleanup` | 8 | A loop exits via `break` after initializing a local from a same-type prvalue |
 | `pointers` | 24 | Arrays, identity, mutation, dynamic storage, pointer to unsigned long and back |
 | `reverse_slices` | 32 + 10 fixed | Reversal of initialized subranges on automatic and dynamic storage, disjoint frames, a second reversal, identity controls |
+| `tracked_moves` | 16 + 4 fixed | Rvalue construction, assignment identity, moved-from reuse, plan identity and saturated counts |
 | `mini_growth` | 24 + 16 fixed | Live prefixes, copy and allocation rollback, self-aliasing append, move growth and retry |
 | `list_traces` | 24 + 10 fixed | Interleaved list operations, ordered prefix drains and early return with live nodes |
 | `unique_transfers` | 24 + 4 fixed | Two owners, release and adoption, move construction and assignment, reset, self-move and caught exceptions |
@@ -549,6 +550,27 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_gen
 EPHYRA_SEED=20270116 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
 EPHYRA_REPLAY=20270116:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
 EPHYRA_SEED=20270117 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
+```
+
+### Moving tracked elements
+
+The [generator](tests/differential/tracked.rs) maintains three addresses
+under two longer-lived plans. The second object takes the first payload
+by move construction. Each assignment either preserves one object or
+transfers a value and zeroes its source. Check all payloads, plan
+associations and the returned reference after each operation. Copy
+budgets of zero distinguish accidental copies. The final reverse deletion
+checks each counter, including saturation, and the allocation trace.
+All signed inputs lie between −128 and 127. No arithmetic on a payload can
+overflow. Shortening a trace or reducing indices preserves every lifetime.
+Use the [D71 replay](../DISAGREEMENTS.md#d71--assigning-through-named-object-pointers)
+for the original frontend case.
+
+```sh
+EPHYRA_SEED=623232 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_generator -- --exact --nocapture
+EPHYRA_SEED=623231 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
+EPHYRA_REPLAY=623231:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
+EPHYRA_SEED=623233 EPHYRA_TESTS=22 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
 ```
 
 ### Exchanging references in a fixed-length array
@@ -1130,7 +1152,7 @@ compares a completed element and its referent when the next clause throws.
 Run the tests that exercise exact sets and the Lean-only fault checks with
 
 ```sh
-EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices dynamic_inventory unique_transfers list_traces mini_growth nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
+EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact queue_traces reverse_slices dynamic_inventory unique_transfers list_traces mini_growth tracked_moves nested_rollback_orders exact_lifetime_histories evaluation_orders evaluation_order_faults argument_order class_argument_orders combinations call_schedules publication whole_array_comparisons class_exception_lifetimes nested_call_orders union_lifetimes converted_call_orders extended_lifetimes prvalue_lifetimes glvalue_lifetimes paren_lifetimes dynamic_arrays array_rollback_controls scalar_replacement reference_placement class_replacement class_reference_placement class_member_replacement local_initialization first_writes --test-threads=1 --nocapture
 ```
 
 The `Lean exact outcome sets` lines count successful comparisons. With

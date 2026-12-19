@@ -2663,3 +2663,82 @@ and add one. Neither compiler needed to realize the middle value.
 All of these comparisons remain **permitted differences**. Retain every
 alternative and the linked regression checks. No oracle or model change
 was needed for these recurrences.
+
+## D71 · Assigning through named object pointers
+
+**Frontend coverage gap, resolved.** The first fixed case in
+[`tracked_moves`](fuzz/tests/differential.rs) with the
+[three-object renderer](fuzz/tests/differential/tracked.rs) stopped at
+the first self-assignment on the frontend at `52e9ebd`. The run used
+seed 623231 with four draws. The failure preceded generated iteration
+zero. The initial CLI (SHA-256
+`6b52db30eb8f435ed152edca01adfdc86f51a5a4ed5faf93a39d9faf242a8e1a`)
+reported `move assignment requires fixed objects and a direct xvalue cast`
+at 14:9, exit 2. It reached neither fixed execution nor exploration.
+The other operands, heap allocation, observation and second plan can
+all be removed while retaining that rejection at 6:3.
+
+```cpp
+#include "mini_vector.hpp"
+int main() {
+  GrowthPlan p;
+  Tracked a(7,p);
+  Tracked* x = &a;
+  *x = static_cast<Tracked&&>(*x);
+  return x->value - 7;
+}
+```
+
+Save this as `move.cpp` and use the
+[original header](examples/library/mini_vector.hpp). On the x86-64 Linux
+LP64 profile, GCC 15.2.0 and Clang 22.1.2 each returned 0 at both
+optimization levels for both sources. The expected set is {0}. For
+the reduction, both uses of `x` read the same initialized pointer
+under N4861 [[conv.lval]/3](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3).
+Both dereferences designate the live object under
+[[expr.unary.op]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.unary.op#1).
+The right operand designates it as an xvalue under
+[[expr.static.cast]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.static.cast#1).
+[CWG 232](https://cplusplus.github.io/CWG/issues/232.html) is NAD.
+[CWG 2823](https://cplusplus.github.io/CWG/issues/2823.html) and
+[CWG 453](https://cplusplus.github.io/CWG/issues/453.html) have CD7 status,
+accepted as defect reports in November 2023 and March 2024 respectively.
+Applying their indirection and reference-binding clarifications to C++20
+leaves this result unchanged. Every pointer used here designates a live
+object of the matching type.
+
+[[over.match.oper]/2](https://timsong-cpp.github.io/cppwp/n4861/over.match.oper#2)
+and [[expr.ass]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1)
+sequence the right operand first. For the admitted operands only ordinary
+reads occur before entry, so evaluating the receiver first gives the
+same arguments and state. [CWG 2751](https://cplusplus.github.io/CWG/issues/2751.html)
+is NAD and concerns parameter destruction. Here the argument binds a
+reference with no new tracked object. The selected member checks identity
+and skips both writes. The reduction returns 7 minus 7. In the original
+case move construction leaves values 0, −128 and 127, each self-assignment
+preserves its value and returns the same object, and deletion counts
+one object on the second plan and two on the first. All checks return 0.
+
+The [reader](Theseus/Frontend/Expressions.lean) now allows dereferencing a
+named ordinary pointer in either of these restricted assignment operands.
+[Import controls](tests/header_import.py) cover separate pointers, self,
+post-increments and function calls. The comparison receiver restriction
+remains unchanged. The fixed run and complete coalesced search on both
+sources now return only 0. The initial campaign, replay of the first
+generated draw and a fresh 22-draw run all passed, including the four
+fixed inputs each time. No generated draw was discarded.
+
+```sh
+lake build theseus
+for cc in g++ clang++-22; do
+  for opt in -O0 -O2; do
+    "$cc" -std=c++20 "$opt" -Iexamples/library move.cpp -o ./move && ./move
+  done
+done
+.lake/build/bin/theseus --include examples/library --link examples/library/mini_vector.hpp move.cpp
+.lake/build/bin/theseus --all --coalesce --nodes 500000 --fuel 100000 --include examples/library --link examples/library/mini_vector.hpp move.cpp
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+EPHYRA_SEED=623231 EPHYRA_TESTS=4 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
+EPHYRA_REPLAY=623231:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
+EPHYRA_SEED=623233 EPHYRA_TESTS=22 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential tracked_moves -- --exact --nocapture
+```

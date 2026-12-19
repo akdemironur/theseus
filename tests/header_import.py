@@ -412,6 +412,22 @@ example : reserved = some (2, 3, some (0, 0)) := by decide +kernel
         source.write_text(change)
         check(client, "move assignment requires fixed objects")
 
+    pointers = calls.replace("    b = static_cast<Value &&>(a);", """    Value *dst = &b;
+    Value *src = &a;
+    if (&(*dst = static_cast<Value &&>(*src)) != dst) return 1;""").replace(
+        "b = static_cast<Value &&>(b);", "*dst = static_cast<Value &&>(*dst);")
+    source.write_text(pointers)
+    run(*client, "--write")
+    check(client)
+    run("--all", *link, stdout="complete\nok 42")
+    # Isolate the operand check from the outer comparison and subsequent
+    # self-assignment. A post-increment here can form a one-past pointer.
+    for lhs, rhs in [("*dst++", "*src"), ("*dst", "*src++"),
+                     ("pick(*dst)", "*src"), ("*dst", "pick(*src)")]:
+        source.write_text(pointers.split("    if (&(")[0] +
+                          f"    {lhs} = static_cast<Value &&>({rhs});\n    return 0;\n}}\n")
+        check(client, "move assignment requires fixed objects")
+
     result = Path("tests/header/result.hpp").read_text()
     header.write_text(result)
     calls = Path("tests/header/result.cpp").read_text().replace('"result.hpp"',

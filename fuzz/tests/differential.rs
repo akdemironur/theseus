@@ -4001,3 +4001,65 @@ fn mini_growth() {
     let report = check(&config("mini_growth", 24), mini_inputs(), compare);
     runner.report(report);
 }
+
+#[path = "differential/tracked.rs"]
+mod tracked;
+
+#[ephyra::generator]
+fn tracked_domain(case: &tracked::Case) -> bool {
+    tracked::valid(case)
+}
+
+#[ephyra::generator(tracked_domain)]
+fn tracked_inputs() -> impl Gen<Value = tracked::Case> {
+    tracked::cases()
+}
+
+#[test]
+fn tracked_generator() {
+    check_generator(
+        &config("tracked_generator", 4096),
+        tracked_inputs(),
+        tracked_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("tracked_shrinker", 4096),
+        tracked_inputs(),
+        tracked_domain,
+        tracked::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&tracked_inputs());
+    let mut shapes = BTreeSet::new();
+    let mut actions = BTreeSet::new();
+    for seed in 0..256 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        assert_eq!(tracked::render(&case), tracked::render(&sample(seed)));
+        actions.extend(case.3.iter().copied());
+        shapes.insert((case.2, case.3));
+    }
+    assert!(shapes.len() > 128);
+    assert_eq!(actions.len(), 9);
+}
+
+#[test]
+fn tracked_moves() {
+    let runner = Runner::new().with_header("../examples/library/mini_vector.hpp");
+    let coalesced = Cell::new(0);
+    let compare = |case| {
+        let (source, events) = tracked::render(&case);
+        runner.compare("tracked moves", &source, &[0]);
+        runner.coalesced_exact("tracked moves", &source, 0);
+        runner.check_allocations(&source, &events);
+        coalesced.set(coalesced.get() + 1);
+    };
+    compare((-128, 127, false, vec![(0, 0), (1, 1), (2, 2)]));
+    compare((0, 0, true, vec![(1, 2)]));
+    compare((11, 11, false, vec![(2, 1), (0, 2), (1, 0)]));
+    compare((-123, 7, true, vec![(0, 1), (2, 0), (2, 2), (1, 2), (0, 1)]));
+    let report = check(&config("tracked_moves", 16), tracked_inputs(), compare);
+    eprintln!("Lean coalesced exact sets {}", coalesced.get());
+    runner.report(report);
+}
