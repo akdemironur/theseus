@@ -91,3 +91,26 @@ result at both links and rejects the shared-spare-cell case.
 lake build Theseus.Library.Queue.Methods Theseus.Library.Queue.Links
 lake env lean tests/QueueMethods.lean
 ```
+
+## Automatic construction
+
+`Queue.Fresh.exec` executes a declaration from `f.before` to `f.after n`.
+Its premises supply the imported constructor result type, a range of
+length `n`, space for eight more blocks, and two expression evaluations
+that leave the reserved destination unchanged. `Initializer.two` covers
+both argument orders before constructor dispatch.
+
+The fresh root is named at reservation. The machine computes the record
+layout and reserves all four fields. `Fresh.init_body` starts each member
+lifetime in order. The completed call expires the receiver, pointer and
+length arguments before registering destruction. `Fresh.constructed`
+gives the public memory effect, `Fresh.after_range` preserves the borrowed
+subrange and `Fresh.ready` supplies the initialized fields. The storage
+proof imposes no condition on prior cell contents. The FIFO contract
+separately requires the full live slice, positive capacity and the signed
+arithmetic bound.
+
+```sh
+lake build Theseus.Library.Queue.Constructor Theseus.Library.Queue.Links
+lake env lean tests/QueueConstructor.lean
+```
