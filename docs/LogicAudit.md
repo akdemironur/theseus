@@ -138,7 +138,7 @@ Manual inspection of the local step and induction arguments remains
 necessary to recognize a newly written search algorithm.
 
 [The source audit](../scripts/audit.py) scans proof files for placeholders
-and disallowed declarations. It screens the nine user-facing proofs
+and disallowed declarations. It screens 23 user-facing proof scripts
 for raw machine states, instruction representations, Clang identifiers,
 source offsets and search functions. It also checks the imports of the
 three independent clients. [The signature generator](../scripts/logic_signatures.py)

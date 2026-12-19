@@ -35,9 +35,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 51 tests covering 53 named generators. Each
+The first Rust command runs 53 tests covering 55 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 53 macro-generated tests used by
+`check_shrinker`. The second runs the 55 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -370,12 +370,15 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,864 generated draws and 157 fixed cases,
-for 3,021 defined cases and 12,084 native executions. It also checks 204 separate
+A clean [serial differential run](../COVERAGE.md#current-measurements)
+checks 2,916 generated draws and 177 fixed cases, for 3,093 defined cases
+and 12,372 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 163 ordinary Rust
-tests and 88 ignored tests, including the 53 macro checks above.
+and the explicitly invoked compiler reproductions. The differential target
+has 168 ordinary Rust tests and 90 ignored tests, including the 55 macro checks
+above. The separate concurrent target has five ordinary tests and one
+ignored generator check.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
