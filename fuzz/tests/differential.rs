@@ -3636,3 +3636,89 @@ fn unique_transfers() {
     );
     runner.report(report);
 }
+
+#[path = "differential/list.rs"]
+mod list;
+
+#[ephyra::generator]
+fn list_domain(case: &list::Case) -> bool {
+    list::valid(case)
+}
+
+#[ephyra::generator(list_domain)]
+fn list_inputs() -> impl Gen<Value = list::Case> {
+    list::cases()
+}
+
+#[test]
+fn list_generator() {
+    check_generator(&config("list_generator", 4096), list_inputs(), list_domain).assert_passed();
+    check_shrinker(
+        &config("list_shrinker", 4096),
+        list_inputs(),
+        list_domain,
+        list::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&list_inputs());
+    let mut shapes = BTreeSet::new();
+    let mut actions = BTreeSet::new();
+    for seed in 0..256 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        assert_eq!(list::render(&case, true), list::render(&case, true));
+        actions.extend(case.1.iter().copied());
+        shapes.insert(case.1);
+    }
+    assert!(shapes.len() > 128);
+    assert_eq!(actions.len(), 10);
+}
+
+#[test]
+fn list_traces() {
+    let runner = Runner::new().with_header("../examples/library/int_list.hpp");
+    for case in [
+        (42, vec![(false, 0)]),
+        (7, vec![(true, 2)]),
+        (8, vec![(true, 3)]),
+        (9, vec![(false, 4)]),
+    ] {
+        let (source, events) = list::render(&case, true);
+        runner.compare_bounded_singleton("list boundary", &source, 0);
+        runner.check_allocations(&source, &events);
+        // Isolate the prefix checks from the early-return repetition so
+        // exhaustive search covers complete empty and nonempty retries.
+        let (source, events) = list::render(&case, false);
+        runner.compare_all("list prefix", &source, &[0]);
+        runner.check_allocations(&source, &events);
+    }
+    let compare = |case| {
+        let (source, events) = list::render(&case, true);
+        runner.compare_singleton_with_fuel("list trace", &source, 0, 50_000);
+        runner.check_allocations(&source, &events);
+    };
+    compare((
+        7,
+        vec![
+            (false, 0),
+            (false, 0),
+            (true, 1),
+            (false, 3),
+            (false, 2),
+            (true, 3),
+        ],
+    ));
+    compare((
+        9,
+        vec![
+            (true, 0),
+            (true, 1),
+            (true, 4),
+            (true, 4),
+            (true, 0),
+            (true, 2),
+        ],
+    ));
+    let report = check(&config("list_traces", 24), list_inputs(), compare);
+    runner.report(report);
+}
