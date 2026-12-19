@@ -162,9 +162,10 @@ exit rules also support proofs with more detailed syntax and layout
 evidence. The specialized restore and counter main lemmas check the
 particular translations, including their scopes and allocation layouts.
 Moving those clients to a different layout can require new evidence.
-The proof mode is interactive. Dynamic allocation, recursive heap
-structures, general placement replacement, smart pointers, concurrency
-and verification of arbitrary C++ are outside this release.
+The proof mode is interactive. The [library examples](LibraryVerification.md)
+extend the scalar interface with indexed storage, dynamic allocation,
+a move-only owner, linked lists and scoped concurrency. General placement
+replacement and verification of arbitrary C++ remain outside the interface.
 
 See [the input boundary](LogicFixtures.md), [the independent trials](LogicTrial.md)
 and [the audit](LogicAudit.md) for commands, trust assumptions and checks.

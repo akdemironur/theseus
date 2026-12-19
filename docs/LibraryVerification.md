@@ -52,7 +52,8 @@ split and reassemble the permissions. Pointer formation permits an
 endpoint where the load rule requires a strictly interior position.
 The [reverse invariant](../Theseus/Library/Reverse/Invariant.lean)
 tracks the two reversed ends and the shrinking middle. The operation
-reserves `3 + length / 2` private blocks and requires an int length.
+reserves `3 + length / 2` private blocks and requires an int length
+and a valid non-null range, including for the empty case.
 See [the proof steps](ReverseSteps.md) for empty and framed subranges.
 
 The [header importer](HeaderImport.md) checks translation identity,
@@ -61,7 +62,8 @@ Use [the public component rules](../Theseus/Logic.lean) and
 [method judgments](../Theseus/Logic/IndexedMethod.lean) for client
 proofs. The [queue](QueueSteps.md) borrows initialized storage for
 `0 < n ≤ 2^30`. This bound keeps signed addition in range. A full
-push fails. Empty pop preserves its output. The
+push fails. Empty pop preserves its output. That output must be
+disjoint from the borrow, but can be elsewhere in the same allocation. The
 [frame rules](../Theseus/Library/Queue/Frame.lean) cover two disjoint
 slices in one allocation. [Queue.Trace.run](../Theseus/Library/Queue/History.lean)
 composes actual calls, including failures, under a cumulative block
@@ -79,7 +81,8 @@ check the allocation and release projection of actual executions.
 transfer. Release hands the pointee to the caller. Replacing ownership
 disposes of the old target and self-move preserves the owner.
 [Flow.trans and Flow.exactly_once](../Theseus/Library/Unique/Flow.lean)
-compose the disposal evidence. The [list representation](../Theseus/Library/IntList/Representation.lean)
+compose disposal evidence for each live object through discharge of its
+ownership obligation. The [list representation](../Theseus/Library/IntList/Representation.lean)
 owns distinct nodes recursively. The [call sequence](../Theseus/Library/IntList/Trace.lean)
 records pop outputs and retains frames for the second list.
 [In-place reverse](../Theseus/Library/IntList/Reverse.lean) preserves
@@ -103,9 +106,13 @@ catch, with room for the counter and temporary objects. Copy preserves
 the originals. Relocation makes all potentially failing allocations
 before nonthrowing moves. A destructive throwing move is outside this
 guarantee. [History.sequence](../Theseus/Library/Mini/HistoryRules.lean)
-and [exchange](../Theseus/Library/Mini/HistoryExchange.lean)
-compose calls around transfers. [Trace](../Theseus/Library/Mini/HistoryTrace.lean)
+composes admissible calls to one vector with handlers and a cumulative
+slot bound. [Exchange](../Theseus/Library/Mini/HistoryExchange.lean)
+connects two disjoint vectors sharing a plan. [Trace](../Theseus/Library/Mini/HistoryTrace.lean)
 accounts for replies, capacity charges, rollback and lifetime effects.
+For the individual storage and destruction obligations, see the
+[copy](../Theseus/Library/Mini/GrowAPI.lean) and
+[move](../Theseus/Library/Mini/RelocateAPI.lean) postconditions.
 
 ## Phase 4 · Templates and iterators
 
@@ -131,7 +138,8 @@ The two int clients share the same interface with the default popper,
 assertions enabled and the power-of-two optimization disabled.
 
 At positive capacity up to `2^32`, pushes keep the last `n` elements,
-overwriting the oldest on full. Access to the ends and removal require a
+overwriting the oldest on full. The [automatic array entry rule](../Theseus/Library/Ring/ClientStart.lean)
+has a tighter bound of `2^30`. Access to the ends and removal require a
 nonempty window. [Mixed.sequence](../Theseus/Library/Ring/MixedSources.lean)
 chooses each push overload independently and charges every temporary.
 The [weighted traversal](../Theseus/Library/Ring/WeightedTraversal.lean)
@@ -144,7 +152,9 @@ rejects the front value predicted by a rejecting FIFO.
 [ThreadMachine](ThreadMachine.md) defines the supported fragment and
 the successful synchronization assumptions. [The protected integer](ProtectedCell.md)
 exercises the rules independently. [The FIFO proof](ConcurrentFIFO.md)
-reuses the sequential contracts under the same mutex. Its
+reuses the sequential contracts under the same mutex. The scheduler
+interprets the checked worker scripts, argument passing and guard
+lifetimes. The protected queue calls run under `Step p .all`. The
 [concurrent adequacy theorem](../Theseus/Library/Concurrent/Adequacy.lean)
 covers arbitrary finite paths, including blocked contenders. It excludes
 races and global deadlock in this fragment. It gives no general scheduler
