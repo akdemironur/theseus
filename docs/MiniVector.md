@@ -159,6 +159,18 @@ uses one owner and keeps every element. `tests/MiniMoveUse.lean` checks
 that the same element identity is readable through the new owner after
 each transfer and remains readable across self assignment.
 
+### Entering copy growth
+
+`Grow.no_table` and `Grow.refused_post` cover the zero-credit branch
+of `copy_and_grow` from invocation to caller propagation. All eleven
+provisional blocks retire before the caller receives exception 71,
+and each prior block remains unchanged. With positive capacity and a
+nonzero allocation credit, `Grow.copy_prefix` establishes the loop
+invariant including both vector owners, the shared budget and the
+scalar index. It reaches the conditional append with a full copy of
+the source sequence or reaches unwinding with the completed prefix.
+`tests/MiniGrowPrefix.lean` checks both alternatives.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -176,8 +188,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyDrop
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
