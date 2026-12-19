@@ -32,8 +32,6 @@ theorem iterator_leave (one : arg.cost = 1) :
     (Method.padded (Method.frame iteratorName it.loc arg m) cost)) rfl rfl ?_
   exact (Method.leave_padded one cost).trans (Segment.one rfl rfl)
 
-def derefEvents (m : Memory) : Logic.Word := [.adopted ⟨⟨m.blocks.size+6,0⟩,0,""⟩]
-
 theorem deref_call (link : Header.Linked library p) (h : Cursor it m s.loc j b c)
     (read : Readable s m q r) (pos : 0 < q.capacity) (fits : q.head + j < 2^64)
     (phase : Object.Ordinary k) (space : m.blocks.size + 10 ≤ 2^31) :

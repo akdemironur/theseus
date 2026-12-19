@@ -319,6 +319,16 @@ parent before comparing their indices. Equality uses one slot and
 inequality uses two. The proofs cover arbitrary such iterator values
 at the invocation boundary, including a borrowed second operand.
 
+The [public iterator rules](../Theseus/Library/Ring/IteratorContract.lean)
+are independent of the library bodies. [Their implementation](../Theseus/Library/Ring/IteratorRules.lean)
+uses two iterator field tickets. Movement preserves the span and all
+of its cells. Dereference returns the actual element ticket and a
+separating implication for recovering the span with that same value.
+`View.restore` performs the exchange. Both operations use the current
+logical sequence, so the index bound comes from the current length.
+`Cursor.unique` excludes a second parent or position at the same
+machine state. `no_past_access` checks the one-past and zero boundaries.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first
@@ -331,7 +341,6 @@ proofs.
 
 ## Remaining obligations
 
-Iterator construction, spatial iterator rules, front and back, opaque
-client proofs and adequacy are open. The owning ring, custom poppers,
+Iterator construction, front and back, opaque client proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

@@ -6,25 +6,7 @@ position is the operation used by back(). -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed
 
-inductive Direction
-  | forward
-  | backward
-
 namespace Direction
-
-def name : Direction → String
-  | .forward =>
-    "_ZN6nonstd14ring_span_lite6detail13ring_iteratorINS0_9ring_spanIiNS0_14default_popperIiEELb0EEELb0EEppEv"
-  | .backward =>
-    "_ZN6nonstd14ring_span_lite6detail13ring_iteratorINS0_9ring_spanIiNS0_14default_popperIiEELb0EEELb0EEmmEv"
-
-def next (j : Nat) : Direction → Nat
-  | .forward => j+1
-  | .backward => j-1
-
-def allowed (j count : Nat) : Direction → Prop
-  | .forward => j < count
-  | .backward => 0 < j ∧ j ≤ count
 
 def change : Direction → Stmt
   | .forward => .eval (.unary (Source.info "1003:9" .ulong .lvalue) "++" false

@@ -1,3 +1,4 @@
+import Theseus.Library.Ring.IteratorContract
 import Theseus.Library.Ring.At
 
 /-! The imported non-const iterator uses an unsigned logical position
@@ -8,16 +9,6 @@ open Logic Logic.Indexed Circular
 
 def indexId := "field:" ++ iteratorName ++ "/m_idx"
 def parentId := "field:" ++ iteratorName ++ "/m_rs"
-
-def derefName :=
-  "_ZNK6nonstd14ring_span_lite6detail13ring_iteratorINS0_9ring_spanIiNS0_14default_popperIiEELb0EEELb0EEdeEv"
-
-structure IteratorSite where
-  loc : Addr
-  index : Addr
-  parent : Addr
-  indexGen : Nat
-  parentGen : Nat
 
 structure Cursor (it : IteratorSite) (m : Memory) (a : Addr) (j : Nat)
     (b c : Block) : Prop where

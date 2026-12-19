@@ -6,11 +6,6 @@ checks pointer identity before either index is compared. -/
 namespace Theseus.Library.Ring
 open Logic Logic.Indexed
 
-def equalName :=
-  "_ZNK6nonstd14ring_span_lite6detail13ring_iteratorINS0_9ring_spanIiNS0_14default_popperIiEELb0EEELb0EEeqILb0EEEbRKNS2_IS6_XT_EEE"
-def unequalName :=
-  "_ZNK6nonstd14ring_span_lite6detail13ring_iteratorINS0_9ring_spanIiNS0_14default_popperIiEELb0EEELb0EEneILb0EEEbRKNS2_IS6_XT_EEE"
-
 def otherArg (id : String) (right : IteratorSite) := Method.Arg.record id iteratorName right.loc
 
 namespace Source
