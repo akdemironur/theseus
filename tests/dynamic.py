@@ -33,3 +33,5 @@ link = ["--link", INPUT / "reverse.hpp"]
 fresh("reverse.hpp", "Library", "library", "--library")
 fresh("dynamic_reverse.cpp", "Program", "program", *link)
 check("dynamic_reverse.cpp", 30, 5, *link)
+fresh("array_rollback.cpp", "RollbackProgram", "rollbackProgram")
+check("array_rollback.cpp", 17, 4)

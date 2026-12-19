@@ -1,3 +1,5 @@
+import Theseus.Library.Dynamic.Results
+import Theseus.Library.Dynamic.RollbackResults
 import Theseus.Library.Dynamic.Rules
 import Theseus.Library.Dynamic.Source
 import Theseus.Library.Dynamic.Witness
@@ -201,6 +203,7 @@ open Theseus
 #print axioms ub_observed_iff
 #print axioms unsupported_observed_iff
 #print axioms assertion_observed_iff
+#print axioms returnStorage_named
 #print axioms assess_reachable
 #print axioms assess_excluded_iff
 #print axioms evidence_persists
@@ -1417,6 +1420,54 @@ open Theseus
 #print axioms Library.Dynamic.valid
 #print axioms Library.Dynamic.entry
 #print axioms Library.Dynamic.witness
+#print axioms Library.Reverse.Client.cleanup_regions
+#print axioms Library.Reverse.Client.finish_regions
+#print axioms AllocationTrace.record_sound
+#print axioms AllocationTrace.array_witness
+#print axioms Library.Execution.completed
+#print axioms Library.Dynamic.Client.execute
+#print axioms Library.Dynamic.Client.allocated
+#print axioms Library.Dynamic.Client.ready
+#print axioms Library.Dynamic.Client.issue
+#print axioms Library.Dynamic.Client.Context.range
+#print axioms Library.Dynamic.Client.Context.offset
+#print axioms Library.Dynamic.Client.Context.restored
+#print axioms Library.Dynamic.Client.start
+#print axioms Library.Dynamic.Client.invoke
+#print axioms Library.Dynamic.Client.Context.read
+#print axioms Library.Dynamic.Client.Context.save
+#print axioms Library.Dynamic.Client.save
+#print axioms Library.Dynamic.Client.Context.simple
+#print axioms Library.Dynamic.Client.Context.footprint
+#print axioms Library.Dynamic.Client.finish
+#print axioms Library.Dynamic.Client.dispose
+#print axioms Library.Dynamic.Client.verify
+#print axioms Library.Dynamic.reverse_spec
+#print axioms Library.Dynamic.verified
+#print axioms Library.Dynamic.safe
+#print axioms Library.Dynamic.only
+#print axioms Library.Dynamic.event_witness
+#print axioms Library.Dynamic.exact_result
+#print axioms Library.Dynamic.wrong_result
+#print axioms Library.Dynamic.Rollback.conditional
+#print axioms Library.Dynamic.Rollback.cleanup
+#print axioms Library.Dynamic.Rollback.reclaimed
+#print axioms Library.Dynamic.Rollback.exception_live
+#print axioms Library.Dynamic.Rollback.unwind
+#print axioms Library.Dynamic.Rollback.preserve
+#print axioms Library.Dynamic.Rollback.rule
+#print axioms Library.Dynamic.Rollback.finish
+#print axioms Library.Dynamic.Rollback.empty
+#print axioms Library.Dynamic.Rollback.verify
+#print axioms Library.Dynamic.Rollback.entry
+#print axioms Library.Dynamic.Rollback.throwing
+#print axioms Library.Dynamic.Rollback.verified
+#print axioms Library.Dynamic.Rollback.safe
+#print axioms Library.Dynamic.Rollback.only
+#print axioms Library.Dynamic.Rollback.event_witness
+#print axioms Library.Dynamic.Rollback.witness
+#print axioms Library.Dynamic.Rollback.exact_result
+#print axioms Library.Dynamic.Rollback.wrong_result
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

@@ -14,7 +14,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 1,654 audited results and twelve proof scripts. The allowlist is unchanged. |
+| Lean | 1,703 audited results and thirteen proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |

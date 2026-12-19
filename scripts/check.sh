@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Check open clients in an environment with no implementation proofs.
-lake build Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
+lake build Theseus.Library.Dynamic.Client Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB \
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
@@ -44,6 +44,8 @@ lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
 lake env lean tests/Dynamic.lean
 lake env lean tests/DynamicRules.lean
+lake env lean tests/DynamicLink.lean
+lake env lean tests/DynamicRollback.lean
 python3 tests/dynamic.py
 python3 tests/unique.py
 lake env lean tests/ReverseInvariant.lean

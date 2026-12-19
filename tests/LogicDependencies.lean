@@ -1,3 +1,5 @@
+import Theseus.Library.Dynamic.Results
+import Theseus.Library.Dynamic.RollbackResults
 import Theseus.Library.Dynamic.Rules
 import Theseus.Library.Dynamic.Source
 import Theseus.Library.Dynamic.Witness
@@ -129,7 +131,9 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Library.Dynamic.Witness,
+  let separate := [`Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
+    `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
+    `Theseus.Library.Dynamic.EventWitness,
     `Theseus.Library.Execution,`Theseus.Library.Queue.Results,
     `Theseus.Library.Queue.Witness,`Theseus.Library.Reverse.Results, `Theseus.Library.Reverse.Witness,
     `Theseus.Logic.Witnesses, `Theseus.Logic.Results,
@@ -183,7 +187,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -205,7 +209,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [`Theseus.Trial.Tariff.Client,`Theseus.Trial.Tariff.Program]
   importBarrier [`Theseus.Trial.Tariff.Client, `Theseus.Trial.Dial.Client]
     [`Theseus.Trial.Client,`Theseus.Trial.Program,`Theseus.Trial.Witness]
-  let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
+  let bounded := [``AllocationTrace.record,``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
     `Theseus.CoreLife.Examples, `Theseus.Fixture, `Theseus.Lifetime, `Theseus.Examples,
     `Theseus.TraceCheck, `Theseus.RollbackCheck]
@@ -282,6 +286,41 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Library.Dynamic.delete,``Library.Dynamic.delete_null] isolated
   audit "Dynamic execution witness" [``Library.Dynamic.witness] [``VerifiedMain,``adequacy]
     [``Library.Execution.witness,``Library.Dynamic.program,``initial_sound]
+  importBarrier [`Theseus.Library.Dynamic.Client,`Theseus.Library.Dynamic.Handler]
+    [`Theseus.Library.Dynamic.Program,`Theseus.Library.Dynamic.Library,
+     `Theseus.Library.Dynamic.Source,`Theseus.Library.Dynamic.Link,
+     `Theseus.Library.Dynamic.EventWitness,`Theseus.Library.Dynamic.RollbackProgram,
+     `Theseus.Library.Dynamic.RollbackLink,`Theseus.Library.Execution,
+     `Theseus.Library.Reverse.Body,`Theseus.Library.Reverse.Instance]
+  audit "Borrowed dynamic reversal" [``Library.Dynamic.Client.verify]
+    (bounded ++ executions ++ [``adequacy,``Library.Dynamic.program,
+      ``Library.Reverse.implementation,``Library.Dynamic.reverse_spec])
+    [``Library.Reverse.Spec,``Library.Dynamic.new_array,``Library.Dynamic.Allocated.issue,
+     ``Library.Reverse.Client.invoke_expr,``Library.Dynamic.delete_rule,
+     ``Library.Reverse.Client.cleanup_regions,``Indexed.retire_region,``VerifiedMain] isolated
+  audit "Dynamic reverse link" [``Library.Dynamic.verified] (bounded ++ executions ++ [``adequacy])
+    [``Library.Dynamic.Client.verify,``Library.Dynamic.reverse_spec,``Library.Dynamic.linked,
+     ``Library.Dynamic.entry,``Library.Reverse.implementation,``VerifiedMain,``wp] isolated
+  audit "Dynamic reverse safety" [``Library.Dynamic.safe] bounded
+    [``adequacy,``Library.Dynamic.verified] isolated
+  audit "Interrupted initializer" [``Library.Dynamic.Rollback.rule]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Dynamic.rollbackProgram])
+    [``Library.Dynamic.begin_array,``Library.Dynamic.Clauses.prefix_items,``Arguments.propagate,
+     ``Library.Dynamic.Rollback.cleanup,``Indexed.heap.transport,``Indexed.Rule.lift,
+     ``Library.Dynamic.Rollback.exception_live,``Step] isolated
+  audit "Caught initializer exception" [``Library.Dynamic.Rollback.verified]
+    (bounded ++ executions ++ [``adequacy])
+    [``Library.Dynamic.Rollback.entry,``Library.Dynamic.Rollback.verify,
+     ``Library.Dynamic.Rollback.rule,``Library.Dynamic.Rollback.conditional,
+     ``Arguments.catchInt,``Arguments.endCaught,``VerifiedMain,``wp] isolated
+  audit "Caught exception safety" [``Library.Dynamic.Rollback.safe] bounded
+    [``adequacy,``Library.Dynamic.Rollback.verified] isolated
+  for proof in [``Library.Dynamic.event_witness,``Library.Dynamic.Rollback.event_witness] do
+    audit s!"Storage witness {proof}" [proof] [``VerifiedMain,``adequacy,``explore]
+      [``Library.Execution.completed,``AllocationTrace.record_sound,``run,``step_sound]
+  for (exactResult,only,witness) in [(``Library.Dynamic.exact_result,``Library.Dynamic.only,``Library.Dynamic.witness),
+      (``Library.Dynamic.Rollback.exact_result,``Library.Dynamic.Rollback.only,``Library.Dynamic.Rollback.witness)] do
+    audit s!"Dynamic exact result {exactResult}" [exactResult] [``explore] [only,witness,``adequacy]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

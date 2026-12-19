@@ -17,8 +17,11 @@ private theorem normal_eq {o : Option Outcome} {n : Int} (h : normal o = some n)
 
 def result (p : Program) (fuel : Nat) := normal (run p fuel (initial p))
 
+theorem completed {p : Program} {n : Int} (fuel : Nat) (ok : result p fuel = some n) :
+    run p fuel (initial p) = some (.normal n) := normal_eq ok
+
 theorem witness {p : Program} {n : Int} (fuel : Nat) (ok : result p fuel = some n) :
     OutcomeOf p (.normal n) :=
-  initial_sound (normal_eq ok)
+  initial_sound (completed fuel ok)
 
 end Theseus.Library.Execution

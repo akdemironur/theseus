@@ -162,3 +162,45 @@ return of 30.
 lake build Theseus.Library.Dynamic.Results
 lake env lean tests/DynamicLink.lean
 ```
+
+## When an initializer throws
+
+[The second client](../examples/library/array_rollback.cpp) constructs
+one int, throws 17 while computing the second, and catches the int by
+value. The outer `delete[]` never executes. The pending allocation is
+retired during propagation. Its exception object survives until the
+handler returns.
+
+[`Rollback.unwind`](../Theseus/Library/Dynamic/Rollback.lean) is open
+in the array length, number and values of completed clauses, failing
+clause, unexecuted suffix, caller store and continuation. It starts at
+a block containing the delete expression. A fresh lexical scope holds
+only the rollback obligation. The bound and successful clauses preserve
+the store. The `Raises` premise appends a fresh int exception without
+other side effects. The proof excludes an exception escaping another
+cleanup. The concrete throwing conditional discharges this premise with
+room for both new blocks.
+
+`Clauses.prefix_items` first reaches the exact scalar prefix.
+`Arguments.propagate` skips the unexecuted stores, suffix fill,
+publication and ordinary delete. The live store in `raisedPost`
+contains a hole at the array index and a readable exception at the next
+index. `Rollback.rule` preserves the entire prior heap and caller frame.
+[The handler rule](../Theseus/Library/Dynamic/Handler.lean) binds the
+exception by value, reads it through the named variable and retires both
+objects. `finish` reaches a live return instruction whose store
+`returned` has no remaining block, as proved by `empty`.
+
+[The source link](../Theseus/Library/Dynamic/RollbackLink.lean) checks
+the imported statements and proves `VerifiedMain` and prefix safety with
+a false termination postcondition. The [independent witness](../Theseus/Library/Dynamic/RollbackWitness.lean)
+has exactly one acquisition, one release of the same four-element
+allocation and an empty live boundary. [The result](../Theseus/Library/Dynamic/RollbackResults.lean)
+is exactly 17. Both this client and dynamic reverse check the event
+projection separately from the symbolic proofs.
+
+```sh
+lake build Theseus.Library.Dynamic.RollbackResults Theseus.Library.Dynamic.Results
+lake env lean tests/DynamicRollback.lean
+python3 tests/dynamic.py
+```

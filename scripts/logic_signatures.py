@@ -6,7 +6,7 @@ import subprocess
 source = Path("tests/Audit.lean").read_text()
 # Keep every import and the three explicit frame tests, omitting legacy
 # print commands. Reuse the actual audit names and check them in Lean.
-source = re.sub(r"^#print axioms (?!Logic\.|Trial\.|Header\.|Library\.).*\n", "", source, flags=re.M)
+source = re.sub(r"^#print axioms (?!AllocationTrace\.|Logic\.|Trial\.|Header\.|Library\.).*\n", "", source, flags=re.M)
 source = source.replace("#print axioms ", "#check ")
 result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=source,
                         check=True, stdout=subprocess.PIPE)
@@ -26,6 +26,8 @@ sections = {
     "Logic.Indexed.of_scalar": "Indexed memory and scalar lifetimes",
     "Logic.Indexed.eval_subscript": "Subscripts, slices and array ownership",
     "Logic.Indexed.region.split": "Live scalar regions and dynamic storage",
+    "Library.Reverse.Client.cleanup_regions": "Dynamic reverse and allocation histories",
+    "Library.Dynamic.Rollback.conditional": "Interrupted initialization and catch",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",

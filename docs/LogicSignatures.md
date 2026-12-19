@@ -633,6 +633,37 @@ Theseus.Library.Dynamic.delete {m start : Memory} {j n : Nat} {b : Block} {arr :
 Theseus.Library.Dynamic.delete_null {m start : Memory} {arr : Bool} {i : Info} {p : Program} {e : Expr}
   (ptr : Logic.Eval p e start (Value.ptr Addr.null) m) : Logic.Eval p (Expr.deleteObj i arr e) start Value.unit m
 
+Theseus.AllocationTrace.token_iff {m : Memory} {a : AllocationTrace.Token} {i : Nat} :
+  AllocationTrace.token m i = some a ↔
+    i = a.block ∧ ∃ b, m.blocks[i]? = some (some b) ∧ b.storage = Storage.dynamic a.array ∧ b.size = a.extent
+
+Theseus.AllocationTrace.mem_iff {m : Memory} {a : AllocationTrace.Token} :
+  a ∈ AllocationTrace.inventory m ↔ AllocationTrace.Present m a
+
+Theseus.AllocationTrace.acquire_iff {m out : Memory} {a : AllocationTrace.Token} {k rest : Code} {vs ws : Stack} :
+  AllocationTrace.Event.acquire a ∈ AllocationTrace.observe (State.live k vs m) (State.live rest ws out) ↔
+    AllocationTrace.Present out a ∧ ¬AllocationTrace.Present m a
+
+Theseus.AllocationTrace.release_iff {m out : Memory} {a : AllocationTrace.Token} {k rest : Code} {vs ws : Stack} :
+  AllocationTrace.Event.release a ∈ AllocationTrace.observe (State.live k vs m) (State.live rest ws out) ↔
+    AllocationTrace.Present m a ∧ ¬AllocationTrace.Present out a
+
+Theseus.AllocationTrace.erasure {m : Memory} {a : AllocationTrace.Token} {o : Outcome} {k : Code} {vs : Stack} :
+  ¬AllocationTrace.Event.release a ∈ AllocationTrace.observe (State.live k vs m) (State.final o)
+
+Theseus.AllocationTrace.boundary_empty {m : Memory} {o : Outcome} {k : Code} {vs : Stack} :
+  AllocationTrace.observe (State.live k vs m) (State.final o) = [AllocationTrace.Event.boundary []] ↔
+    ∀ (a : AllocationTrace.Token), ¬AllocationTrace.Present m a
+
+Theseus.AllocationTrace.Projection.reaches {p : Program} {mode : Policy} {s t : State} {w : List AllocationTrace.Event}
+  (h : AllocationTrace.Projection p mode s w t) : Reaches p mode s t
+
+Theseus.AllocationTrace.Projection.fixed {p : Program} {mode : Policy} {s t : State} {label : String}
+  (h : step p s = some (label, t)) : AllocationTrace.Projection p mode s (AllocationTrace.observe s t) t
+
+Theseus.AllocationTrace.projection_iff {p : Program} {mode : Policy} {s t : State} :
+  Reaches p mode s t ↔ ∃ w, AllocationTrace.Projection p mode s w t
+
 Theseus.Library.Reverse.Client.eval_plus {p : Program} {m : Memory} {id pos idx : String} {j n i : Nat} {ptr vr : Info}
   {cast : String} (base : Logic.Eval p (Expr.cast ptr cast (Expr.var vr id)) m (Value.ptr { block := j }) m)
   (r : Logic.Indexed.Range m { block := j } n) (bound : i ≤ n) (fits : i ≤ 2147483647) :
@@ -793,6 +824,279 @@ Theseus.Library.Dynamic.entry :
     [7, 10, 20, 30, 9] 1 3 1
 
 Theseus.Library.Dynamic.witness : OutcomeOf Library.Dynamic.program (Outcome.normal 30)
+```
+
+## Dynamic reverse and allocation histories
+
+```lean
+Theseus.Library.Reverse.Client.cleanup_regions {m : Memory} {γ : Iris.GName} {objects : Library.Reverse.Client.Locals}
+  (h : Library.Reverse.Client.Footprint m (List.map Prod.fst objects)) :
+  Logic.Indexed.heap γ m ∗ Library.Reverse.Client.regions γ objects ⊢
+    |==> (Logic.Indexed.heap γ m.leave ∗ ⌜Library.Reverse.Client.Empty m.leave ∧ m.leave.scopes = [{ }]⌝)
+
+Theseus.Library.Reverse.Client.finish_regions {m : Memory} {γ : Iris.GName} {p : Program} {answer : Int} {e : Expr}
+  {objects : Library.Reverse.Client.Locals} (h : Library.Reverse.Client.Footprint m (List.map Prod.fst objects))
+  (val : Logic.Eval p e m (Value.num answer) m) :
+  Logic.Indexed.heap γ m ∗ Library.Reverse.Client.regions γ objects ⊢
+    Logic.wp p (State.live (Library.Reverse.Client.code [Stmt.ret (some e)]) [] m) []
+      (Library.Reverse.Client.result answer)
+
+Theseus.AllocationTrace.record_sound {p : Program} {fuel : Nat} {s : State} {o : Outcome} {mode : Policy}
+  (h : run p fuel s = some o) : AllocationTrace.Projection p mode s (AllocationTrace.record p fuel s) (State.final o)
+
+Theseus.AllocationTrace.array_witness {p : Program} {fuel : Nat} {s : State} {o : Outcome} {mode : Policy} {n : Nat}
+  (h : run p fuel s = some o) (events : AllocationTrace.oneArray n (AllocationTrace.record p fuel s) = true) :
+  ∃ j,
+    AllocationTrace.Projection p mode s
+      [AllocationTrace.Event.acquire { block := j, array := true, extent := n },
+        AllocationTrace.Event.release { block := j, array := true, extent := n }, AllocationTrace.Event.boundary []]
+      (State.final o)
+
+Theseus.Library.Execution.completed {p : Program} {n : Int} (fuel : Nat)
+  (ok : Library.Execution.result p fuel = some n) : run p fuel (initial p) = some (Outcome.normal n)
+
+Theseus.Library.Dynamic.Client.execute {d : Library.Dynamic.Client.Layout} {p : Program} {xs : List Int}
+  (bound : xs.length ≤ 2147483647) (fits : ∀ (z : Int), z ∈ xs → Logic.Fits z) :
+  Logic.Exec p (d.beginArray xs) { }.enter (d.ready xs)
+
+Theseus.Library.Dynamic.Client.allocated (d : Library.Dynamic.Client.Layout) (xs : List Int) :
+  Library.Dynamic.Allocated d.localOnly (d.ready xs) true xs.length (some xs)
+
+Theseus.Library.Dynamic.Client.ready (d : Library.Dynamic.Client.Layout) (xs : List Int) :
+  Library.Dynamic.Client.Context d xs.length (d.ready xs)
+
+Theseus.Library.Dynamic.Client.issue {d : Library.Dynamic.Client.Layout} {xs : List Int} {γ : Iris.GName} :
+  Logic.Indexed.heap γ { } ⊢
+    |==>
+      (Logic.Indexed.heap γ (d.ready xs) ∗
+        Logic.Indexed.slice γ Library.Dynamic.Client.base 0 xs ∗ Library.Dynamic.Client.held γ xs.length)
+
+Theseus.Library.Dynamic.Client.Context.range {d : Library.Dynamic.Client.Layout} {m : Memory} {n : Nat}
+  (h : Library.Dynamic.Client.Context d n m) : Logic.Indexed.Range m Library.Dynamic.Client.base n
+
+Theseus.Library.Dynamic.Client.Context.offset {d : Library.Dynamic.Client.Layout} {m : Memory} {p : Program}
+  {n start : Nat} (h : Library.Dynamic.Client.Context d n m) (le : start ≤ n) (fits : start ≤ 2147483647) :
+  Logic.Eval p (d.offset start) m (Value.ptr { block := 2, index := start }) m
+
+Theseus.Library.Dynamic.Client.Context.restored {d : Library.Dynamic.Client.Layout} {m out : Memory} {n i count : Nat}
+  (h : Library.Dynamic.Client.Context d n m) (r : Library.Reverse.Restored m out { block := 2, index := i } count) :
+  Library.Dynamic.Client.Context d n out
+
+Theseus.Library.Dynamic.Client.start {d : Library.Dynamic.Client.Layout} {p : Program} {xs : List Int} {answer : Int}
+  {ss : List Stmt}
+  (entry : initial p = State.live [Instr.exec (Stmt.block (d.beginArray xs :: ss)), Instr.endCall "main" Ty.int] [] { })
+  (bound : xs.length ≤ 2147483647) (fits : ∀ (z : Int), z ∈ xs → Logic.Fits z)
+  (next :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.heap γ (d.ready xs) ∗
+          Logic.Indexed.slice γ Library.Dynamic.Client.base 0 xs ∗ Library.Dynamic.Client.held γ xs.length ⊢
+        Logic.wp p (State.live (Library.Reverse.Client.code ss) [] (d.ready xs)) []
+          (Library.Reverse.Client.result answer)) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Dynamic.Client.invoke {d : Library.Dynamic.Client.Layout} {p : Program} {xs left right : List Int}
+  {γ : Iris.GName} {fn : String} {k : Code} {post : Logic.Post} (spec : Library.Reverse.Spec p fn)
+  (bound : (left ++ xs ++ right).length ≤ 2147483647)
+  (next :
+    ∀ (out : Memory),
+      Library.Dynamic.Client.Context d (left ++ xs.reverse ++ right).length out →
+        out.blocks.size < 2 ^ 31 →
+          Logic.Indexed.heap γ out ∗
+              Logic.Indexed.slice γ Library.Dynamic.Client.base 0 (left ++ xs.reverse ++ right) ∗
+                Library.Dynamic.Client.held γ (left ++ xs.reverse ++ right).length ⊢
+            Logic.wp p (State.live k [] out) [] post) :
+  Logic.Indexed.heap γ (d.ready (left ++ xs ++ right)) ∗
+      Logic.Indexed.slice γ Library.Dynamic.Client.base 0 (left ++ xs ++ right) ∗
+        Library.Dynamic.Client.held γ (left ++ xs ++ right).length ⊢
+    Logic.wp p (State.live (Instr.exec (d.invoke fn left.length xs.length) :: k) [] (d.ready (left ++ xs ++ right))) []
+      post
+
+Theseus.Library.Dynamic.Client.Context.read {d : Library.Dynamic.Client.Layout} {m : Memory} {p : Program} {n i : Nat}
+  {x : Int} {b c : Block} (h : Library.Dynamic.Client.Context d n m) (ne : d.dataId ≠ d.answerId)
+  (fits : i ≤ 2147483647) (cell : Logic.Indexed.Slot m { block := 2, index := i } b 0 Ty.int Phase.live (Value.num x)) :
+  Logic.Eval p (d.read i) ((d.target m).install c) (Value.num x) ((d.target m).install c)
+
+Theseus.Library.Dynamic.Client.Context.save {d : Library.Dynamic.Client.Layout} {m : Memory} {p : Program} {n i : Nat}
+  {x : Int} {b : Block} (h : Library.Dynamic.Client.Context d n m) (ne : d.dataId ≠ d.answerId)
+  (room : m.blocks.size < 2 ^ 31) (fits : i ≤ 2147483647)
+  (cell : Logic.Indexed.Slot m { block := 2, index := i } b 0 Ty.int Phase.live (Value.num x)) :
+  Logic.Exec p (d.save i) m (d.saved m x)
+
+Theseus.Library.Dynamic.Client.save {d : Library.Dynamic.Client.Layout} {m : Memory} {p : Program} {xs : List Int}
+  {γ : Iris.GName} {i : Nat} {x : Int} {k : Code} {post : Logic.Post} (h : Library.Dynamic.Client.Context d xs.length m)
+  (ne : d.dataId ≠ d.answerId) (room : m.blocks.size < 2 ^ 31) (fits : xs.length ≤ 2147483647) (read : xs[i]? = some x)
+  (next :
+    Logic.Indexed.heap γ (d.saved m x) ∗
+        Logic.Indexed.slice γ Library.Dynamic.Client.base 0 xs ∗
+          Library.Dynamic.Client.held γ xs.length ∗ Library.Dynamic.Client.localInt γ m.blocks.size x ⊢
+      Logic.wp p (State.live k [] (d.saved m x)) [] post) :
+  Logic.Indexed.heap γ m ∗
+      Logic.Indexed.slice γ Library.Dynamic.Client.base 0 xs ∗ Library.Dynamic.Client.held γ xs.length ⊢
+    Logic.wp p (State.live (Instr.exec (d.save i) :: k) [] m) [] post
+
+Theseus.Library.Dynamic.Client.Context.simple {d : Library.Dynamic.Client.Layout} {m : Memory} {n : Nat} {x : Int}
+  (h : Library.Dynamic.Client.Context d n m) : Library.Dynamic.Simple (d.saved m x) 2
+
+Theseus.Library.Dynamic.Client.Context.footprint {d : Library.Dynamic.Client.Layout} {m : Memory} {n : Nat} {x : Int}
+  (h : Library.Dynamic.Client.Context d n m) :
+  Library.Reverse.Client.Footprint (Library.Dynamic.released (d.saved m x) 2) [m.blocks.size, 1]
+
+Theseus.Library.Dynamic.Client.finish {p : Program} {d : Library.Dynamic.Client.Layout} {m : Memory} {n : Nat}
+  {γ : Iris.GName} {x : Int} (h : Library.Dynamic.Client.Context d n m) :
+  Logic.Indexed.heap γ (Library.Dynamic.released (d.saved m x) 2) ∗
+      Library.Dynamic.Client.localPtr γ ∗ Library.Dynamic.Client.localInt γ m.blocks.size x ⊢
+    Logic.wp p
+      (State.live (Library.Reverse.Client.code [Stmt.ret (some d.result)]) []
+        (Library.Dynamic.released (d.saved m x) 2))
+      [] (Library.Reverse.Client.result x)
+
+Theseus.Library.Dynamic.Client.dispose {p : Program} {d : Library.Dynamic.Client.Layout} {m : Memory} {γ : Iris.GName}
+  {x : Int} {xs : List Int} {k : Code} {post : Logic.Post} (h : Library.Dynamic.Client.Context d xs.length m)
+  (ne : d.dataId ≠ d.answerId)
+  (next :
+    Logic.Indexed.heap γ (Library.Dynamic.released (d.saved m x) 2) ∗
+        Library.Dynamic.Client.localPtr γ ∗ Library.Dynamic.Client.localInt γ m.blocks.size x ⊢
+      Logic.wp p (State.live k [] (Library.Dynamic.released (d.saved m x) 2)) [] post) :
+  Logic.Indexed.heap γ (d.saved m x) ∗
+      Logic.Indexed.slice γ Library.Dynamic.Client.base 0 xs ∗
+        Library.Dynamic.Client.held γ xs.length ∗ Library.Dynamic.Client.localInt γ m.blocks.size x ⊢
+    Logic.wp p (State.live (Instr.exec d.dispose :: k) [] (d.saved m x)) [] post
+
+Theseus.Library.Dynamic.Client.verify {p : Program} {d : Library.Dynamic.Client.Layout} {fn : String}
+  {left xs right : List Int} {index : Nat} {answer : Int}
+  (entry : Library.Dynamic.Client.Entry p d fn (left ++ xs ++ right) left.length xs.length index)
+  (distinct : d.dataId ≠ d.answerId) (fits : ∀ (z : Int), z ∈ left ++ xs ++ right → Logic.Fits z)
+  (bound : (left ++ xs ++ right).length ≤ 2147483647) (read : (left ++ xs.reverse ++ right)[index]? = some answer)
+  (spec : Library.Reverse.Spec p fn) : Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Library.Dynamic.reverse_spec {p : Program} (link : Header.Linked Library.Dynamic.library p) :
+  Library.Reverse.Spec p Library.Dynamic.source.fn
+
+Theseus.Library.Dynamic.verified : Logic.VerifiedMain Library.Dynamic.program (fun x => x = 30) fun x => False
+
+Theseus.Library.Dynamic.safe (s : State)
+  (path : Reaches Library.Dynamic.program Policy.all (initial Library.Dynamic.program) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step Library.Dynamic.program Policy.all s t
+  | State.final (Outcome.normal n), path => n = 30
+  | State.final (Outcome.terminated reason), path => False
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Library.Dynamic.only {o : Outcome} (path : OutcomeOf Library.Dynamic.program o) : o = Outcome.normal 30
+
+Theseus.Library.Dynamic.event_witness :
+  ∃ j,
+    AllocationTrace.Projection Library.Dynamic.program Policy.all (initial Library.Dynamic.program)
+      [AllocationTrace.Event.acquire { block := j, array := true, extent := 5 },
+        AllocationTrace.Event.release { block := j, array := true, extent := 5 }, AllocationTrace.Event.boundary []]
+      (State.final (Outcome.normal 30))
+
+Theseus.Library.Dynamic.exact_result (o : Outcome) : OutcomeOf Library.Dynamic.program o ↔ o = Outcome.normal 30
+
+Theseus.Library.Dynamic.wrong_result {z : Int} (ne : z ≠ 30) :
+  ¬Logic.VerifiedMain Library.Dynamic.program (fun x => x = z) fun x => False
+```
+
+## Interrupted initialization and catch
+
+```lean
+Theseus.Library.Dynamic.Rollback.conditional {m : Memory} {p : Program} {z : Int} {test arg other : Expr}
+  {cond thr : Info} (yes : Logic.Eval p test m (Value.num 1) m) (value : Logic.Eval p arg m (Value.num z) m)
+  (ty : arg.info.ty = Ty.int) (rt : m.constantFloor = none) (room : m.blocks.size < 2 ^ 31) :
+  Library.Dynamic.Rollback.Raises p (Expr.cond cond test (Expr.raise thr (some arg)) other) m z
+
+Theseus.Library.Dynamic.Rollback.cleanup {m : Memory} {n : Nat} {xs : List Int} {z : Int} :
+  (Library.Dynamic.install (Library.Dynamic.Rollback.before m n xs) (Library.Dynamic.Rollback.errorBlock z)).leave =
+    Library.Dynamic.Rollback.restored m z
+
+Theseus.Library.Dynamic.Rollback.reclaimed (m : Memory) (z : Int) :
+  (Library.Dynamic.Rollback.restored m z).blocks[m.blocks.size]? = some none
+
+Theseus.Library.Dynamic.Rollback.exception_live (m : Memory) (z : Int) :
+  (Library.Dynamic.Rollback.restored m z).load (Library.Dynamic.Rollback.raised m).loc = Except.ok (Value.num z)
+
+Theseus.Library.Dynamic.Rollback.unwind {m : Memory} {p : Program} {i ai del : Info} {e f : Expr} {es rest : List Expr}
+  {n t : Nat} {xs : List Int} {z : Int} {k : Code} {vs : Stack} (type : i.ty = Ty.int.ptr)
+  (bound : Logic.Eval p e m.enter (Value.num ↑n) m.enter) (elem : ai.ty = Ty.int.array t)
+  (clauses : Library.Dynamic.Clauses p es xs) (space : (es ++ f :: rest).length ≤ n)
+  (fail : Library.Dynamic.Rollback.Raises p f (Library.Dynamic.Rollback.before m n xs) z) (nz : m.blocks.size ≠ 0)
+  (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32)
+  (safe : escapesCleanup (Library.Dynamic.Rollback.raised m) k = false) :
+  Logic.To p (State.live (Instr.exec (Library.Dynamic.Rollback.attempt del i ai e (es ++ f :: rest)) :: k) vs m)
+    (State.live (Instr.propagate (Library.Dynamic.Rollback.raised m) :: k) vs (Library.Dynamic.Rollback.restored m z))
+
+Theseus.Library.Dynamic.Rollback.preserve (m : Memory) (z : Int) (j : Nat) (lt : j < m.blocks.size) :
+  (Library.Dynamic.Rollback.restored m z).blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Dynamic.Rollback.rule {m : Memory} {p : Program} {i ai del : Info} {e f : Expr} {es rest : List Expr}
+  {n t : Nat} {xs : List Int} {z : Int} {k : Code} {vs : Stack} {γ : Iris.GName} (type : i.ty = Ty.int.ptr)
+  (bound : Logic.Eval p e m.enter (Value.num ↑n) m.enter) (elem : ai.ty = Ty.int.array t)
+  (clauses : Library.Dynamic.Clauses p es xs) (space : (es ++ f :: rest).length ≤ n)
+  (fail : Library.Dynamic.Rollback.Raises p f (Library.Dynamic.Rollback.before m n xs) z) (nz : m.blocks.size ≠ 0)
+  (room : m.blocks.size < 2 ^ 31) (size : n < 2 ^ 32)
+  (safe : escapesCleanup (Library.Dynamic.Rollback.raised m) k = false) (rt : m.constantFloor = none) :
+  Logic.Indexed.Rule γ p
+    (State.live (Instr.exec (Library.Dynamic.Rollback.attempt del i ai e (es ++ f :: rest)) :: k) vs m) m iprop(emp) k
+    vs (Library.Dynamic.Rollback.raisedPost m z)
+
+Theseus.Library.Dynamic.Rollback.finish {p : Program} {id pos : String} {fallback : Expr} {z : Int} :
+  Logic.To p
+    (State.live
+      (Instr.propagate (Library.Dynamic.Rollback.raised Library.Dynamic.Rollback.base) ::
+        Library.Dynamic.Rollback.resumeCatch id pos fallback)
+      [] (Library.Dynamic.Rollback.restored Library.Dynamic.Rollback.base z))
+    (State.live [Instr.jump Jump.ret, Instr.endCall "main" Ty.int] [Value.num z] Library.Dynamic.Rollback.returned)
+
+Theseus.Library.Dynamic.Rollback.empty (j : Nat) (b : Block) :
+  Library.Dynamic.Rollback.returned.blocks[j]? ≠ some (some b)
+
+Theseus.Library.Dynamic.Rollback.verify {p : Program} {id pos : String} {fallback : Expr} {z : Int} {stmt : Stmt}
+  (entry : Library.Dynamic.Rollback.Entry p stmt id pos fallback)
+  (body :
+    ∀ (γ : Iris.GName),
+      Logic.Indexed.Rule γ p
+        (State.live (Instr.exec stmt :: Library.Dynamic.Rollback.resumeCatch id pos fallback) []
+          Library.Dynamic.Rollback.base)
+        Library.Dynamic.Rollback.base iprop(emp) (Library.Dynamic.Rollback.resumeCatch id pos fallback) []
+        (Library.Dynamic.Rollback.raisedPost Library.Dynamic.Rollback.base z)) :
+  Logic.VerifiedMain p (fun x => x = z) fun x => False
+
+Theseus.Library.Dynamic.Rollback.entry :
+  Library.Dynamic.Rollback.Entry Library.Dynamic.rollbackProgram Library.Dynamic.Rollback.body "d0"
+    "examples/library/array_rollback.cpp:5:12" Library.Dynamic.Rollback.fallback
+
+Theseus.Library.Dynamic.Rollback.throwing {p : Program} :
+  Library.Dynamic.Rollback.Raises p Library.Dynamic.Rollback.failed
+    (Library.Dynamic.Rollback.before Library.Dynamic.Rollback.base 4 [5]) 17
+
+Theseus.Library.Dynamic.Rollback.verified :
+  Logic.VerifiedMain Library.Dynamic.rollbackProgram (fun x => x = 17) fun x => False
+
+Theseus.Library.Dynamic.Rollback.safe (s : State)
+  (path : Reaches Library.Dynamic.rollbackProgram Policy.all (initial Library.Dynamic.rollbackProgram) s) :
+  match s, path with
+  | State.live code values mem, path => ∃ t, Step Library.Dynamic.rollbackProgram Policy.all s t
+  | State.final (Outcome.normal n), path => n = 17
+  | State.final (Outcome.terminated reason), path => False
+  | State.final (Outcome.fault f), path => False
+
+Theseus.Library.Dynamic.Rollback.only {o : Outcome} (path : OutcomeOf Library.Dynamic.rollbackProgram o) :
+  o = Outcome.normal 17
+
+Theseus.Library.Dynamic.Rollback.event_witness :
+  ∃ j,
+    AllocationTrace.Projection Library.Dynamic.rollbackProgram Policy.all (initial Library.Dynamic.rollbackProgram)
+      [AllocationTrace.Event.acquire { block := j, array := true, extent := 4 },
+        AllocationTrace.Event.release { block := j, array := true, extent := 4 }, AllocationTrace.Event.boundary []]
+      (State.final (Outcome.normal 17))
+
+Theseus.Library.Dynamic.Rollback.witness : OutcomeOf Library.Dynamic.rollbackProgram (Outcome.normal 17)
+
+Theseus.Library.Dynamic.Rollback.exact_result (o : Outcome) :
+  OutcomeOf Library.Dynamic.rollbackProgram o ↔ o = Outcome.normal 17
+
+Theseus.Library.Dynamic.Rollback.wrong_result {z : Int} (ne : z ≠ 17) :
+  ¬Logic.VerifiedMain Library.Dynamic.rollbackProgram (fun x => x = z) fun x => False
 ```
 
 ## Reverse input and loop invariant
