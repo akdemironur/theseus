@@ -17,14 +17,17 @@ status 2 until every pending gate has been implemented and passed.
 
 Run at the root of a Git checkout with the launch commit in its ancestry
 and the reproduction scripts committed. The driver selects HEAD. Use a
-new output directory outside that checkout. Keep it at the same absolute
-path when resuming. No campaign is scheduled.
+new output directory outside that checkout. Choose a persistent volume
+with space for multiple builds and hundreds of generated proof directories.
+A small memory-backed temporary directory can fill up. The example uses a
+sibling of the checkout. Keep it at the same absolute path when resuming.
+No campaign is scheduled.
 
 ```bash
 set -euo pipefail
 python3 -B scripts/framework_accept.py plan
 python3 -B tests/framework_accept.py
-work=$(mktemp -d)
+work=$(mktemp -d "$(dirname "$PWD")/theseus-run.XXXXXXXX")
 run="$work/reproduction"
 python3 -B scripts/framework_accept.py run "$run" --through pins
 python3 -B scripts/framework_accept.py check "$run" --through pins
@@ -142,6 +145,15 @@ The acceptance run records the achieved counts in each successful attempt
 of `ledger.json`. Earlier development runs, synthetic controller tests and
 the sixteen-family comparison are separate evidence. No extension can
 increase the number of successful frozen comparison or transfer cases.
+
+The first range reader looked for `000-reverse` in a caller batch. The
+[caller driver](../fuzz/range_clients.py) numbers the expanded tasks, so
+that result is in `001-reverse`. The [body driver](../fuzz/range_proofs.py)
+numbers draws before expanding them. The [layout test](../tests/framework_accept.py)
+checks both conventions. Development replays at 491221:0 and 391021:0 with
+fresh draws at 84026015:0 and 84026012:0 respectively passed all eight
+rows, 37 axiom checks and 32 native observations. All eight required the
+coalesced search retry.
 
 | Stage after `extension-` | Covered behavior | Rows | Native observations | Axiom checks | Expected Lean rejections |
 |---|---|---:|---:|---:|---:|

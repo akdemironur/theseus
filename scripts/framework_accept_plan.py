@@ -585,6 +585,10 @@ def variant_plan(entry, i, variant):
         path, status = f"{i:03d}/result.json", "pass"
     elif driver in ("range_proofs", "range_clients"):
         status = "pass"
+        if driver == "range_clients":
+            # The client driver enumerates the flattened list of (point, kind)
+            # tasks. The body driver numbers points before expanding the kinds.
+            path = f"{2*i + ('paint', 'reverse').index(variant):03d}-{variant}/result.json"
         if driver == "range_proofs" and i == 0 and variant == "paint":
             modules.append("Refute")
             reject += ["OneBranch", "Short", "Weak"]

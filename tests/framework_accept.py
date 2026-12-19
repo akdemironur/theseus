@@ -451,6 +451,17 @@ case inspect
             self.assertEqual(counts, plan.EXTENSION_TOTALS[group])
         compile(plan.SLOT_RUN, "slot", "exec")
 
+    def test_range_directories(self):
+        # File names follow fuzz/range_proofs.py and fuzz/range_clients.py.
+        for group, script, names in [
+                ("conditions", "range_proofs", "000-paint 000-reverse 001-paint 001-reverse"),
+                ("collections", "range_clients", "000-paint 001-reverse 002-paint 003-reverse")]:
+            with self.subTest(script=script):
+                entry, = [e for e in plan.EXTENSIONS[group] if e["script"] == [script]]
+                paths = [plan.variant_plan(entry, i, kind)[0]
+                         for i in range(2) for kind in entry["variants"]]
+                self.assertEqual(paths, [name + "/result.json" for name in names.split()])
+
     def test_extension_controller(self):
         # Synthetic two-point batch. No generator, compiler or kernel invocation.
         entry = deepcopy(next(e for e in plan.EXTENSIONS["owners"]
