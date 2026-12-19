@@ -304,6 +304,41 @@ within the stated bound as copy growth.
 rejects retaining a nonzero moved value. `MiniRelocateUse` applies the
 linked public rule at both failure sites and on successful growth.
 
+### Arbitrary histories with caught failures
+
+[History.sequence](../Theseus/Library/Mini/HistoryRules.lean) composes
+a finite list of member expressions, each inside a separate
+`try { expression; } catch (int code) {}`. The continuation runs after
+the final handler. The caller discards each return value or caught code.
+The [logical trace](../Theseus/Library/Mini/HistoryModel.lean) records
+these replies, element identities, the failure budget, and the ordered
+destructor entries observed during execution.
+[History.implementation](../Theseus/Library/Mini/HistoryLink.lean)
+supplies this public interface for every linked program.
+
+The proof covers size, capacity, indexed access with a valid borrow,
+push with a same-plan argument, pop from a nonempty vector, clear and
+both forms of reserve. [Admits](../Theseus/Library/Mini/HistoryAPI.lean)
+checks actual operand evaluation in each reachable state. A retained
+reference may be used again if its identity remains live. Handlers
+assume an ordinary continuation that holds no fresh exception. For
+`n` calls starting with size `s`, the proof reserves
+`n * (9 * (s + n) + 27)` additional machine slots under the common
+bound. This conservative bound includes holes left by earlier calls.
+
+[Trace.rollback](../Theseus/Library/Mini/HistoryTrace.lean) preserves
+the entire original vector on a caught failure, including its table
+identity and every borrow. Spent credits and destructor counts are
+recorded separately. `Trace.no_leak` makes every fresh slot outside the
+final dynamic footprint a hole. `Trace.conservation` also accounts for
+surviving earlier allocations and untouched caller resources.
+[History.script](../Theseus/Library/Mini/HistoryScript.lean) derives
+admissibility for arbitrary interleavings of size, capacity, clear and
+representable literal reservations, independent of the failure schedule.
+`MiniHistoryUse` consumes only public rules, checks duplicate clear
+and rules out code 74 under the same-plan contract. `MiniHistory` tests
+the linked implementation.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -321,8 +356,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.CatchBlock
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse CatchBlock; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.Mini.RelocateRules Theseus.Library.Mini.HistoryScript Theseus.Library.Mini.HistoryLink Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun MiniPreallocate MiniRelocateLoop MiniRelocateUse MiniHistoryUse MiniHistory CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
