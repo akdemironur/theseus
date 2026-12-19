@@ -34,10 +34,12 @@ def frame (b : Block) : PointerAggregate.Frame :=
 
 def after (b : Block) := (f.frame b).after d.aggregate f.data.addr
 
-def init (loc useAt : String) := Stmt.seq [.decl ⟨f.name,d.ty,false⟩
+def declaration (d : Template) (name dataId loc useAt : String) := Stmt.seq [.decl ⟨name,d.ty,false⟩
   (.aggregate ⟨d.ty,.prvalue,loc⟩ .braces [
     .cast ⟨d.dataTy,.prvalue,useAt⟩ "ArrayToPointerDecay"
-      (.var ⟨.array d.ptr d.capacity,.lvalue,useAt⟩ f.data.id)])]
+      (.var ⟨.array d.ptr d.capacity,.lvalue,useAt⟩ dataId)])]
+
+def init (loc useAt : String) := declaration d f.name f.data.id loc useAt
 
 variable {f d} {b : Block} {k : Nat} {m : Memory}
 
