@@ -1,3 +1,4 @@
+import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
 import Theseus.Framework.Order
 import Theseus.Applications.RestoreCleanup
@@ -1456,6 +1457,24 @@ open Theseus
 #print axioms Applications.dialExact
 #print axioms Applications.signedExact
 #print axioms Applications.signedWrong
+#print axioms Framework.Client.direct
+#print axioms Framework.Client.useEffect
+#print axioms Framework.Client.frameEffect
+#print axioms Framework.Client.resumeEffect
+#print axioms Applications.signedWrite
+#print axioms Applications.dialWrite
+#print axioms Applications.referenceDirect
+#print axioms Applications.signedDirect
+#print axioms Applications.dialDirect
+#print axioms Applications.referenceDirectVerified
+#print axioms Applications.signedDirectVerified
+#print axioms Applications.dialDirectVerified
+#print axioms Applications.referenceDirectSafe
+#print axioms Applications.signedDirectSafe
+#print axioms Applications.dialDirectSafe
+#print axioms Applications.referenceDirectExact
+#print axioms Applications.signedDirectExact
+#print axioms Applications.dialDirectExact
 #print axioms Framework.Provides.empty
 #print axioms Framework.Provides.cons
 #print axioms Framework.Read.weaken

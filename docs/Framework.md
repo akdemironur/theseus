@@ -163,9 +163,28 @@ returns 20, so the expectation of 21 is also refuted. These are partial
 correctness and reachability results. They do not prove termination of
 every run.
 
-The original reference caller requires a
-[quantifier adapter](../Theseus/Applications/ReferenceClientAdapter.lean).
-Charge it as handwritten work. During development the first two-call Dial
+The [first reference pilot](../Theseus/Applications/ReferenceClientAdapter.lean)
+used a handwritten quantifier adapter. The [direct proof](../Theseus/Applications/ReferenceDirect.lean)
+uses the launch contract unchanged.
+
+```lean
+theorem referenceDirect (spec : BumpSpec reference) :
+    VerifiedMain reference (· = 82) (fun _ => False) := by
+  cpp_client
+```
+
+The matcher accepts `RefEffect p key n z` or a proposition returning the
+underlying `Call` after quantification. It abstracts the seven machine and
+ghost arguments again and checks the resulting proof against the full
+effect. The effect requires returning the new value, retaining the same
+generation and updating exactly the specified cell. A stronger contextual
+precondition stays universally quantified. See the [controls](../tests/framework/Effect.lean)
+for an example. [Dial](../Theseus/Applications/DialDirect.lean) uses the
+same rule twice. [Signed](../Theseus/Applications/SignedDirect.lean)
+keeps a separate scalar. [Their links](../Theseus/Applications/DirectLinks.lean)
+use the unrestricted write proofs, followed by [outcome proofs](../Theseus/Applications/DirectResults.lean).
+
+During development the first two-call Dial
 attempt exceeded 200,000 heartbeats. Checking closed arithmetic by kernel
 reduction before the general equality tactic brought that case within the
 default budget. Keep the failed attempt in first-attempt counts.

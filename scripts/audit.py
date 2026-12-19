@@ -115,6 +115,7 @@ clients.extend(Path("Theseus/Library") / p for p in (
 clients.extend(Path("Theseus/Applications") / name for name in (
     "Award.lean", "Penalty.lean", "Increment.lean", "IncrementAdapter.lean", "Prefix.lean",
     "ReferenceClient.lean", "ReferenceClientAdapter.lean", "AwardClient.lean", "PenaltyClient.lean",
+    "SignedWrite.lean", "DialWrite.lean", "ReferenceDirect.lean", "SignedDirect.lean", "DialDirect.lean",
     "DialClient.lean", "SignedClient.lean", "Dial.lean", "Signed.lean"))
 machine = re.compile(
     r"\b(?:Memory|Block|Instr|State|Step|Steps|Stack|Code|Segment|To|CoreLife|"

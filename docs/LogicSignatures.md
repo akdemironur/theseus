@@ -228,6 +228,87 @@ Theseus.Applications.dialExact (o : Outcome) : OutcomeOf Trial.Dial.program o �
 Theseus.Applications.signedExact (o : Outcome) : OutcomeOf Applications.signedProgram o ↔ o = Outcome.normal 20
 
 Theseus.Applications.signedWrong : ¬Logic.VerifiedMain Applications.signedProgram (fun x => x = 21) fun x => False
+
+Theseus.Framework.Client.direct {p : Program} {id key x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z answer : Int} {ss : List Stmt} {b : Block} {F : Logic.Source.Kept} (spec : Logic.RefEffect p key n z)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n)
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num z) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a b.generation z F ss answer) (γ : Iris.GName) :
+  Logic.world γ mid ∗ Logic.point γ a b.generation n ∗ F.resource γ ⊢
+    Logic.wp p
+      (State.live
+        (Logic.Source.code (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i key [Expr.var j x])] :: ss)) []
+        m)
+      [] (Logic.results (fun x => x = answer) fun x => False)
+
+Theseus.Framework.Client.useEffect {p : Program} {id key x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z answer : Int} {ss : List Stmt} {b : Block} (spec : Logic.RefEffect p key n z)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n)
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num z) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a b.generation z Logic.Source.Kept.empty ss answer) :
+  Logic.Source.Main p m (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i key [Expr.var j x])] :: ss) answer
+
+Theseus.Framework.Client.frameEffect {p : Program} {id key x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z answer : Int} {ss : List Stmt} {b c : Block} (spec : Logic.RefEffect p key n z) (f : Logic.Source.Local)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d))
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n)
+  (framed : Logic.HasInt mid f.addr c f.value) (ne : a.block ≠ f.addr.block)
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num z) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a b.generation z (Logic.Source.Kept.localInt f c.generation ⋯) ss answer) :
+  Logic.Source.Main p m (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i key [Expr.var j x])] :: ss) answer
+
+Theseus.Framework.Client.resumeEffect {p : Program} {id key x : String} {i j : Info} {m mid dest : Memory} {a d : Addr}
+  {n z answer : Int} {ss : List Stmt} {b : Block} {F : Logic.Source.Kept} {g : Nat} {v : Int}
+  (spec : Logic.RefEffect p key v z) (value : n = v)
+  (reserve : m.reserveLocal { id := id, ty := Ty.int } = Except.ok (mid, d)) (runtime : mid.constantFloor = none)
+  (arg : mid.lookup x = Except.ok (Value.loc a)) (live : Logic.HasInt mid a b n) (same : b.generation = g)
+  (init : (Logic.putInt mid a b z).initScalar d (Value.num z) = Except.ok dest)
+  (rest : Logic.Source.Resume p dest a g z F ss answer) :
+  Logic.Source.Resume p m a g n F
+    (Stmt.seq [Stmt.decl { id := id, ty := Ty.int } (Expr.call i key [Expr.var j x])] :: ss) answer
+
+Theseus.Applications.signedWrite (n : Int) (_fit : Logic.Fits n) (room : Logic.Fits (n - 1)) :
+  Framework.Write Applications.signedProgram "lower" n (n - 1) (n - 1)
+
+Theseus.Applications.dialWrite (n : Int) (lo : 1 ≤ n) (hi : n ≤ 12) :
+  Framework.Write Trial.Dial.program "rotate" n (if n < 8 then n + 5 else n - 7) (if n < 8 then n + 5 else n - 7)
+
+Theseus.Applications.referenceDirect (spec : Logic.BumpSpec Logic.reference) :
+  Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Applications.signedDirect
+  (spec :
+    ∀ (n : Int),
+      Logic.Fits n →
+        Logic.Fits (n - 1) → Logic.RefEffect Applications.signedProgram (Logic.refName "lower") n (n - 1)) :
+  Logic.VerifiedMain Applications.signedProgram (fun x => x = 20) fun x => False
+
+Theseus.Applications.dialDirect
+  (spec :
+    ∀ (n : Int),
+      1 ≤ n → n ≤ 12 → Logic.RefEffect Trial.Dial.program (Logic.refName "rotate") n (if n < 8 then n + 5 else n - 7)) :
+  Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Applications.referenceDirectVerified : Logic.VerifiedMain Logic.reference (fun x => x = 82) fun x => False
+
+Theseus.Applications.signedDirectVerified :
+  Logic.VerifiedMain Applications.signedProgram (fun x => x = 20) fun x => False
+
+Theseus.Applications.dialDirectVerified : Logic.VerifiedMain Trial.Dial.program (fun x => x = 15) fun x => False
+
+Theseus.Applications.referenceDirectSafe : Logic.NormalResult Logic.reference 82
+
+Theseus.Applications.signedDirectSafe : Logic.NormalResult Applications.signedProgram 20
+
+Theseus.Applications.dialDirectSafe : Logic.NormalResult Trial.Dial.program 15
+
+Theseus.Applications.referenceDirectExact (o : Outcome) : OutcomeOf Logic.reference o ↔ o = Outcome.normal 82
+
+Theseus.Applications.signedDirectExact (o : Outcome) : OutcomeOf Applications.signedProgram o ↔ o = Outcome.normal 20
+
+Theseus.Applications.dialDirectExact (o : Outcome) : OutcomeOf Trial.Dial.program o ↔ o = Outcome.normal 15
 ```
 
 ## Field expressions and reference outputs

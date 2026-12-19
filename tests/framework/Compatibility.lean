@@ -1,3 +1,4 @@
+import Theseus.Applications.DirectResults
 import Theseus.Applications.ClientResults
 import Theseus.Applications.IncrementLink
 import Theseus.Logic.ReferenceLink
@@ -12,3 +13,6 @@ example : type_of% (@Logic.reference_client) := @Applications.referenceClient
 example : type_of% (@Logic.reference_verified) := @Applications.implementationVerified
 example : type_of% (@Logic.reference_verified) := @Applications.referenceVerified
 example : type_of% (@Logic.reference_exact) := @Applications.referenceExact
+example : type_of% (@Logic.reference_client) := @Applications.referenceDirect
+example : type_of% (@Logic.reference_verified) := @Applications.referenceDirectVerified
+example : type_of% (@Logic.reference_exact) := @Applications.referenceDirectExact

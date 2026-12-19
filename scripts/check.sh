@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build Theseus.Framework Theseus.Applications.ReferenceClientAdapter \
   Theseus.Applications.PenaltyClient Theseus.Applications.DialClient \
-  Theseus.Applications.AwardClient Theseus.Applications.SignedClient
+  Theseus.Applications.ReferenceDirect Theseus.Applications.DialDirect \
+  Theseus.Applications.SignedDirect Theseus.Applications.AwardClient Theseus.Applications.SignedClient
+lake env lean tests/framework/Effect.lean
 lake env lean tests/framework/Client.lean
 # Check open clients in an environment with no implementation proofs.
 lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.CellClient \

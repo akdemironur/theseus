@@ -1,3 +1,4 @@
+import Theseus.Applications.DirectResults
 import Theseus.Framework.Method
 import Theseus.Framework.Order
 import Theseus.Applications.RestoreCleanup
@@ -269,7 +270,7 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
-  let separate := [`Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
+  let separate := [`Theseus.Applications.DirectResults, `Theseus.Applications.ClientResults, `Theseus.Applications.SignedWitness,
     `Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults,
     `Theseus.Library.Mini.Results,`Theseus.Library.Dynamic.InventoryWitness,
     `Theseus.Library.Tutorial.Witness,`Theseus.Library.Tutorial.Results,
@@ -366,7 +367,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Logic.Results, `Theseus.Logic.Witnesses]
   importBarrier increments (`Theseus.Logic.Reference :: previous)
   importBarrier [`Theseus.Applications.IncrementLink] previous
-  let scalarClients := [`Theseus.Applications.ReferenceClient, `Theseus.Applications.ReferenceClientAdapter,
+  let directClients := [`Theseus.Applications.ReferenceDirect, `Theseus.Applications.SignedDirect,
+    `Theseus.Applications.DialDirect]
+  let scalarClients := directClients ++ [`Theseus.Applications.ReferenceClient, `Theseus.Applications.ReferenceClientAdapter,
     `Theseus.Applications.AwardClient, `Theseus.Applications.PenaltyClient, `Theseus.Applications.DialClient,
     `Theseus.Applications.SignedClient]
   clientBoundary scalarClients
@@ -374,12 +377,19 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Trial.Dial.Witness, `Theseus.Trial.Client, `Theseus.Trial.Witness,
     `Theseus.Library.Tutorial.Body, `Theseus.Library.Tutorial.Client, `Theseus.Library.Tutorial.Link,
     `Theseus.Library.Tutorial.Witness, `Theseus.Applications.SignedWitness,
-    `Theseus.Applications.IncrementLink, `Theseus.Applications.ClientResults]
+    `Theseus.Applications.IncrementLink, `Theseus.Applications.ClientResults,
+    `Theseus.Applications.DirectResults]
   let scalarBodies := increments ++ [`Theseus.Applications.Award, `Theseus.Applications.Penalty,
-    `Theseus.Applications.Dial, `Theseus.Applications.Signed]
-  importBarrier scalarClients (legacyScalar ++ scalarBodies ++ [`Theseus.Applications.ClientLinks])
-  importBarrier scalarBodies (legacyScalar ++ scalarClients ++ [`Theseus.Applications.ClientLinks])
-  importBarrier [`Theseus.Applications.ClientLinks] legacyScalar
+    `Theseus.Applications.Dial, `Theseus.Applications.Signed,
+    `Theseus.Applications.DialWrite, `Theseus.Applications.SignedWrite]
+  let scalarLinks := [`Theseus.Applications.ClientLinks, `Theseus.Applications.DirectLinks]
+  importBarrier scalarClients (legacyScalar ++ scalarBodies ++ scalarLinks)
+  importBarrier scalarBodies (legacyScalar ++ scalarClients ++ scalarLinks)
+  importBarrier scalarLinks legacyScalar
+  importBarrier directClients (scalarClients.filter (!directClients.contains ·))
+  importBarrier [`Theseus.Applications.DirectLinks, `Theseus.Applications.DialWrite,
+    `Theseus.Applications.SignedWrite] [`Theseus.Applications.ClientLinks, `Theseus.Applications.Dial,
+    `Theseus.Applications.Signed, `Theseus.Applications.ReferenceClientAdapter]
   let clients := [`Theseus.Library.Tutorial.Client,`Theseus.Library.Mini.Client,
     `Theseus.Library.Mini.HistoryClient,`Theseus.Library.Concurrent.CellClient,
     `Theseus.Library.Concurrent.FifoClient,
@@ -528,7 +538,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     ``reference_client] ++ oldIncrement
   let implementations := [``Applications.increment, ``Applications.reference_bump,
     ``Applications.bump_spec, ``Applications.award, ``Applications.penalty,
-    ``Applications.rotate, ``Applications.signedUpdate]
+    ``Applications.rotate, ``Applications.signedUpdate, ``Applications.dialWrite, ``Applications.signedWrite]
   for mod in header.moduleNames, data in header.moduleData do
     if scalarClients.contains mod then
       audit s!"Open scalar helpers in {mod}" (data.constants.toList.map (·.name))
@@ -536,6 +546,30 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "New scalar implementations" [``Applications.rotate, ``Applications.signedUpdate]
     (noTrial ++ noBody) [``Framework.Definition.refSpec, ``Source.Body.branch, ``Source.Updates.dec,
      ``Trial.Dial.program, ``Applications.signedProgram] isolated
+  let priorClients := [``Applications.referenceClient, ``Applications.referenceCaller,
+    ``Applications.dialCaller, ``Applications.signedCaller, ``Applications.signedUpdate, ``Applications.rotate]
+  audit "Exact integer effects" [``Applications.dialWrite,``Applications.signedWrite]
+    (priorClients ++ noTrial ++ noBody) [``Framework.Definition.write, ``Framework.WriteBody.branch,
+      ``Trial.Dial.program, ``Applications.signedProgram] isolated
+  for (caller,impl,link,safe,exactResult,witness,rule) in [
+      (``Applications.referenceDirect,``Applications.bump_spec,``Applications.referenceDirectVerified,
+       ``Applications.referenceDirectSafe,``Applications.referenceDirectExact,``reference_witness,
+       ``Framework.Client.useEffect),
+      (``Applications.dialDirect,``Applications.dialWrite,``Applications.dialDirectVerified,
+       ``Applications.dialDirectSafe,``Applications.dialDirectExact,``Trial.Dial.witness,
+       ``Framework.Client.resumeEffect),
+      (``Applications.signedDirect,``Applications.signedWrite,``Applications.signedDirectVerified,
+       ``Applications.signedDirectSafe,``Applications.signedDirectExact,``Applications.signedWitness,
+       ``Framework.Client.frameEffect)] do
+    let ban := priorClients ++ noTrial ++ bounded ++ executions
+    audit s!"Key-based client {caller}" [caller] (implementations ++ ban)
+      [rule,``Framework.Client.direct,``VerifiedMain,``RefEffect,``Source.Main.begin,``Source.Finish.ret,
+       ``Triple.use] isolated
+    audit s!"Key-based link {link}" [link] (``adequacy :: ban) [caller,impl,``VerifiedMain] isolated
+    audit s!"Key-based safety {safe}" [safe] (priorClients ++ noTrial ++ bounded)
+      [link,``VerifiedMain.normal,``adequacy] isolated
+    audit s!"Key-based outcomes {exactResult}" [exactResult] (priorClients ++ noTrial)
+      [link,witness,``VerifiedMain.only]
   audit "Reference contract adapter" [``Applications.referenceClient]
     (noTrial ++ implementations ++ bounded) [``Applications.referenceCaller, ``BumpSpec] isolated
   audit "Call with a negative local and a frame" [``Applications.signedCaller]

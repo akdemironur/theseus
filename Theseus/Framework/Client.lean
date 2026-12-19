@@ -1,4 +1,4 @@
-import Theseus.Logic.MainMode
+import Theseus.Framework.Effect
 import Theseus.Framework.Reference
 
 /-! Source-directed scalar main proofs. At a call, use a unique local
@@ -52,25 +52,52 @@ private def argument? (m : Memory) (x : String) : Option (Addr × Int) := do
 private structure Use where
   proof : Lean.Expr
   goals : List MVarId
+  effect : Bool
 
-/-- One optional transparent interface definition around a telescope
-    returning RefSpec. Every undetermined proof argument stays a goal. -/
+/-- Instantiate a contract against the actual call. In the raw Call form,
+    abstract its ghost and machine arguments back out. The resulting proof
+    must have the full RefEffect type, including the exact frame, new store
+    and generation. No guessed context or precondition is accepted. -/
 private def specialize (decl p key input : Lean.Expr) : MetaM (Option Use) := do
   let type ← inferType decl
   unless ← isProp type do return none
-  let some contract ← if type.isForall || type.isAppOf ``RefSpec then pure (some type)
-    else unfoldDefinition? type | return none
+  let some contract ← if type.isForall || type.isAppOf ``RefSpec || type.isAppOf ``RefEffect
+    then pure (some type) else unfoldDefinition? type | return none
   let (args, _, result) ← forallMetaTelescope contract
-  let_expr RefSpec q name n _ _ := result | return none
+  let (q, fn, n, z, ctx, effect) ← match_expr result with
+    | RefSpec q name n z _ => pure (q, ← mkAppM ``refName #[name], n, z, #[], false)
+    | RefEffect q fn n z => pure (q, fn, n, z, #[], true)
+    | Call γ q i fn _ _ m pre k vs post =>
+      let_expr point _ a g n := pre | return none
+      let_expr intPost _ _ _ z _ := post | return none
+      pure (q, fn, n, z, #[γ,i,k,vs,m,a,g], true)
+    | _ => return none
+  unless ctx.all args.contains && ctx.toList.eraseDups.length == ctx.size do return none
   unless ← isDefEq q p do return none
-  unless ← isDefEq (← mkAppM ``refName #[name]) key do return none
+  unless ← isDefEq fn key do return none
   unless ← isDefEq n input do return none
   let mut goals := []
   for a in args do
+    if ctx.contains a then continue
     unless ← a.mvarId!.isAssigned do
-      unless ← isProp (← inferType a) do return none
-      goals := goals ++ [a.mvarId!]
-  return some ⟨← instantiateMVars (mkAppN decl args), goals⟩
+      let premise ← instantiateMVars (← inferType a)
+      unless ← isProp premise do return none
+      if !ctx.isEmpty && premise.hasExprMVar then
+        let closed ← mkForallFVars ctx premise (binderInfoForMVars := .default)
+        if closed.hasExprMVar then return none
+        let h ← mkFreshExprMVar closed
+        a.mvarId!.assign (mkAppN h ctx)
+        goals := goals ++ [h.mvarId!]
+      else
+        goals := goals ++ [a.mvarId!]
+  let proof ← mkLambdaFVars ctx (← instantiateMVars (mkAppN decl args))
+    (binderInfoForMVars := .default)
+  if !ctx.isEmpty then
+    let z ← instantiateMVars z
+    if z.hasExprMVar then return none
+    let want ← mkAppM ``RefEffect #[p,key,input,z]
+    unless ← isDefEq (← inferType proof) want do return none
+  return some ⟨proof, goals, effect⟩
 
 elab "cpp_client_call" : tactic => withMainContext do
   let (p,m,ss,resume) ← match_expr ← instantiateMVars (← getMainTarget) with
@@ -102,8 +129,11 @@ elab "cpp_client_call" : tactic => withMainContext do
   match frame with
   | some f =>
     let localVar ← Term.exprToSyntax f
-    evalTactic (← `(tactic| cpp_use $spec framing $localVar))
-  | none => evalTactic (← `(tactic| cpp_use $spec))
+    if chosen.effect then evalTactic (← `(tactic| cpp_effect $spec framing $localVar))
+    else evalTactic (← `(tactic| cpp_use $spec framing $localVar))
+  | none =>
+    if chosen.effect then evalTactic (← `(tactic| cpp_effect $spec))
+    else evalTactic (← `(tactic| cpp_use $spec))
   for g in chosen.goals do
     g.setTag (Name.mkSimple ((getStringValue? loc).getD "precondition"))
   setGoals ((← getGoals) ++ chosen.goals)
