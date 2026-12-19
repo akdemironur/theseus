@@ -116,6 +116,18 @@ samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
 
+Pass the directories printed by completed campaigns to
+[`proof_report.py`](proof_report.py) to combine the counts. For example,
+`python3 fuzz/proof_report.py "$first" "$second" "$edges" --baseline "$old1" "$old2"`
+also matches earlier draws from the five original families. Omit
+`--baseline` and its arguments when measuring just the current revision.
+Use one toolchain and revision per group. The report checks the full input
+lists, manifests, source digests and recorded axiom reports. Each earlier
+point must have the same family, case, source, shape, specification,
+fixed result, complete search and witness count. It checks native
+membership separately in each run. Distinct shapes are counted within
+each family. Reporting reads completed artifacts and does not rerun Lean.
+
 The [concurrent FIFO family](proof_fifo.py) generates two scripts of one to
 three operations each. A command pops into the worker's own output cell or
 pushes 1, 2 or 3 into the shared queue. Capacity varies from one through
