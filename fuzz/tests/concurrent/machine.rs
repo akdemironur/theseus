@@ -8,12 +8,12 @@ pub struct Machine(Option<PathBuf>);
 
 impl Machine {
     pub fn new() -> Self {
-        let path = std::env::var_os("EPHYRA_FIFO").map(PathBuf::from);
+        let path = std::env::var_os("THESEUS_FIFO").map(PathBuf::from);
         if let Some(exe) = &path {
             eprintln!("Concurrent Lean FIFO executable {exe:?}");
             assert!(exe.is_file());
         } else {
-            eprintln!("EPHYRA_FIFO unset. No Lean machine comparisons.");
+            eprintln!("THESEUS_FIFO unset. No Lean machine comparisons.");
         }
         Self(path)
     }

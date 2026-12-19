@@ -2,11 +2,13 @@
 
 The `concurrent` integration test measures histories separately from
 sequential instruction counts. Run it from the repository root. Set
-`EPHYRA_FIFO` to the absolute path of the matching executable scheduler
+`THESEUS_FIFO` to the absolute path of the matching executable scheduler
 to check the machine. An unset variable runs just the Rust scheduler,
 independent checker and native observations, with an explicit notice.
 
 ```sh
+lake build Theseus.Library.Concurrent.FifoRun
+export THESEUS_FIFO="$PWD/fuzz/fifo-runner"
 export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
 cargo test --manifest-path fuzz/Cargo.toml --locked --test concurrent __ephyra_check -- --ignored --nocapture
 EPHYRA_SEED=20270124 EPHYRA_TESTS=4 cargo test --manifest-path fuzz/Cargo.toml --locked --test concurrent -- --test-threads=1 --nocapture
