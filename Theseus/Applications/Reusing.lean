@@ -27,7 +27,6 @@ theorem retire {d : Owners} {q : Mini.State} {m : Memory} {b : Budget}
   subst r
   exact close spec live legal budget next
 
-set_option maxHeartbeats 4000000 in
 theorem complete (entry : Caller.Entry p g a) (ok : Valid g a) (spec : Spec p c) :
     Complete p a.answer := by
   intro γ Φ last

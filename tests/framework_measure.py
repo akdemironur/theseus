@@ -22,6 +22,136 @@ INVENTORY = meter.read(meter.INVENTORY)
 
 
 class Controls(unittest.TestCase):
+    def test_full_recipes(self):
+        plan = meter.read(ROOT / "verification/measurement-framework.json")
+        tasks = meter.validate_plan(plan, INVENTORY)
+        self.assertEqual((len(tasks), len(plan["cases"])), (21, 27))
+        for case in plan["cases"]:
+            for attempt in case["attempts"]:
+                steps = list(meter.commands(case, attempt))
+                self.assertEqual(steps[-1][0], "audit")
+                self.assertIn("proof", [stage for stage, _, _ in steps])
+        changed = deepcopy(plan)
+        row = next(c for c in changed["cases"] if c["id"] == "queue.client.a")
+        row["attempts"][0]["class"] = "contract"
+        with self.assertRaisesRegex(ValueError, "not a common invocation|invalid automatic"):
+            meter.validate_plan(changed, INVENTORY)
+        with patch.object(Path, "read_text", return_value="set_option maxHeartbeats 4000000 in"):
+            with self.assertRaisesRegex(ValueError, "overridden budget"):
+                list(meter.commands(case, attempt))
+
+    def test_support_client(self):
+        tasks = meter.comparison(INVENTORY)
+        old = next(row for row in meter.read(meter.LEGACY)["cases"] if row["id"] == "cell.body")
+        client = "Theseus.Library.Concurrent.Cell.verify"
+        module = "Theseus.Library.Concurrent.CellClient"
+        body = tasks["cell.body"]["theorems"]
+        requires = ["New.caller" if n == client else f"New.op{body.index(n)}" if n in body else n
+                    for n in old["requires"]]
+        data = {"id": "cell.client", "claim": "New.caller"}
+        case = dict(old, launch_link=old["link"], launch_module=old["link_module"],
+                    link="New.link", link_barrier=[old["link_module"], module],
+                    link_exclude=[old["link"], client, *body], requires=requires,
+                    support_clients={client: data})
+        def check(item):
+            rows = [dict(item, target=n, attempts=[dict(claim=f"New.op{i}")])
+                    for i, n in enumerate(body)]
+            meter.migration(item, old["attempts"][0], dict(cases=rows), tasks)
+        check(case)
+        with self.assertRaisesRegex(ValueError, "unrelated support client"):
+            check(dict(case, support_clients={client: dict(data, id="queue.client.a")}))
+        with self.assertRaisesRegex(ValueError, "missing support caller barrier"):
+            check(dict(case, link_barrier=case["link_barrier"][:1]))
+        with self.assertRaisesRegex(ValueError, "missing support caller ban"):
+            check(dict(case, requires=[*requires, client]))
+
+    def test_shared_provider_link(self):
+        rows = meter.read(meter.LEGACY)["cases"]
+        tasks = meter.comparison(INVENTORY)
+        for ident in ("unique.client.b", "queue.client.b", "search.client.pointer"):
+            original, = (c for c in rows if c["id"] == ident)
+            provider, = (c for c in rows if tasks[c["id"]]["kind"] == "body"
+                         and c["target"] in original["requires"])
+            self.assertNotEqual(provider["link"], original["link"])
+            old = provider["target"]
+            previous_module = provider["attempts"][0]["module"]
+            body = dict(provider, launch_link=provider["link"], attempts=[dict(claim="New.provider")])
+            caller = dict(original, launch_link=original["link"], launch_module=original["link_module"],
+                          link="New.link", link_barrier=[original["link_module"], previous_module],
+                          link_exclude=[original["link"], original["target"], old],
+                          requires=[name if name != old else "New.provider" for name in original["requires"]])
+
+            def check(item=caller, operation=body, inventory=tasks):
+                meter.migration(item, item["attempts"][0], dict(cases=[operation, item]), inventory)
+
+            check()
+            with self.assertRaisesRegex(ValueError, "inconsistent replacement"):
+                check(dict(caller, requires=original["requires"]))
+            with self.assertRaisesRegex(ValueError, "inconsistent replacement"):
+                check(operation=dict(body, attempts=body["attempts"] + [dict(claim="Other.provider")]))
+            with self.assertRaisesRegex(ValueError, "missing previous implementation ban"):
+                check(dict(caller, link_exclude=caller["link_exclude"][:-1]))
+            with self.assertRaisesRegex(ValueError, "missing previous implementation ban"):
+                check(dict(caller, requires=caller["requires"] + [old]))
+            with self.assertRaisesRegex(ValueError, "missing previous implementation ban"):
+                check(dict(caller, link_barrier=[original["link_module"]]))
+            with self.assertRaisesRegex(ValueError, "unrelated implementation"):
+                unrelated = deepcopy(tasks)
+                unrelated[ident]["family"] = "Another family"
+                check(inventory=unrelated)
+            with self.assertRaisesRegex(ValueError, "missing launch dependency"):
+                check(operation=provider)
+
+    def test_frozen_extraction(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = root / "base"
+            original.mkdir()
+            src, dst = "Input.lean", "Shared.lean"
+            (original / src).write_text(
+                "import A\n\ndef x := 1\n\ntheorem identity : x = 1 := rfl\n")
+            (root / src).write_text(
+                "import A\nimport Shared\n\ntheorem identity : x = 1 := rfl\n")
+            (root / dst).write_text("import A\n\ndef x := 1\n")
+            inventory = {"files": {src: meter.digest(original / src)}}
+
+            def check(lines=(3, 3)):
+                h = meter.digest(root / src)
+                k = meter.digest(root / dst)
+                move = {"lines": lines, "to": dst, "sha256": k}
+                plan = {"extractions": {src: {"sha256": h, "moves": [move]}}}
+                files = {src: h}
+                meter.extracted(src, plan, inventory, files)
+                self.assertEqual(files, {src: h, dst: k})
+
+            with patch.object(meter, "ROOT", root), patch.dict(os.environ, {"THESEUS_BASELINE": str(original)}):
+                check()
+                with self.assertRaisesRegex(ValueError, "invalid move"):
+                    check((0, 4))
+                (root / dst).write_text("import A\n\ndef x := 2\n")
+                with self.assertRaisesRegex(ValueError, "missing move"):
+                    check()
+                (root / dst).write_text("import A\n\ndef x := 1\n")
+                (root / src).write_text("import Shared\n\ntheorem identity : x = x := rfl\n")
+                with self.assertRaisesRegex(ValueError, "edited predecessor"):
+                    check()
+                (original / src).write_text("theorem identity : True := trivial\n")
+                with self.assertRaisesRegex(ValueError, "wrong launch source"):
+                    check()
+
+    def test_launch_fixture_replay(self):
+        legacy = meter.read(meter.LEGACY)
+        original, = [c for c in legacy["cases"] if c.get("link_fixture")]
+        changed = dict(original)
+        changed["launch_link"] = changed.pop("link")
+        changed["launch_module"] = changed.pop("link_module")
+        fixture = changed.pop("link_fixture")
+        changed.update(link="Another.new", link_module="Another")
+        self.assertEqual(meter.launch_fixture(changed), fixture)
+        commands = list(meter.commands(changed, changed["attempts"][0]))
+        self.assertEqual([x[0] for x in commands][-3:], ["link", "launch-fixture", "audit"])
+        self.assertEqual(commands[-2][2], str(meter.module_file(changed["launch_module"]).with_suffix(".olean")))
+
     def test_tokenizer(self):
         def tokens(src, suffix=".lean"):
             return meter.WORD.findall(meter.strip_comments(src, suffix))

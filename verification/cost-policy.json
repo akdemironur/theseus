@@ -1,0 +1,126 @@
+{
+  "bindings": {
+    "mini.client.history": {
+      "Theseus.Library.Mini.History.admissible": "Theseus.Applications.Series.caller",
+      "Theseus.Library.Mini.History.entry": "Theseus.Applications.Series.caller",
+      "Theseus.Library.Mini.History.valid": "Theseus.Applications.Series.caller"
+    }
+  },
+  "inline": {
+    "ring.client.weighted": {
+      "Theseus.Library.Ring.weightedComparison": "Theseus.Applications.Circular.compareWeighted"
+    }
+  },
+  "callers": {
+    "queue.a": [
+      "Theseus.Applications.QueueCallerLink",
+      "Theseus.Applications.Bounded.automaticA",
+      "Theseus.Applications.Bounded.callerA"
+    ],
+    "queue.b": [
+      "Theseus.Applications.QueueCallerLink",
+      "Theseus.Applications.Bounded.automaticB",
+      "Theseus.Applications.Bounded.callerB"
+    ],
+    "owner.a": [
+      "Theseus.Applications.OwnerClientLink",
+      "Theseus.Applications.Owning.verifiedA",
+      "Theseus.Applications.Owning.first"
+    ],
+    "owner.b": [
+      "Theseus.Applications.OwnerClientLink",
+      "Theseus.Applications.Owning.verifiedB",
+      "Theseus.Applications.Owning.second"
+    ],
+    "owner.interleaved": [
+      "Theseus.Applications.OwnerClientLink",
+      "Theseus.Applications.Owning.verifiedC",
+      "Theseus.Applications.Owning.alternate"
+    ],
+    "list.first": [
+      "Theseus.Applications.ChainCallerNative",
+      "Theseus.Applications.Lists.verified",
+      "Theseus.Applications.Lists.first"
+    ],
+    "list.alternate": [
+      "Theseus.Applications.ChainCallerNative",
+      "Theseus.Applications.Lists.verifiedOther",
+      "Theseus.Applications.Lists.second"
+    ],
+    "mini.rollback": [
+      "Theseus.Applications.ReusingLink",
+      "Theseus.Applications.Reusing.verified",
+      "Theseus.Applications.Reusing.caller"
+    ],
+    "mini.history": [
+      "Theseus.Applications.SeriesLink",
+      "Theseus.Applications.Series.clientVerified",
+      "Theseus.Applications.Series.caller"
+    ],
+    "mini.guarded": [
+      "Theseus.Applications.SeriesLink",
+      "Theseus.Applications.Series.guardedVerified",
+      "Theseus.Applications.Series.branch"
+    ],
+    "search.pointer": [
+      "Theseus.Applications.SeekLink",
+      "Theseus.Applications.SeekClient.verifiedPointer",
+      "Theseus.Applications.SeekClient.pointerCaller"
+    ],
+    "search.cursor": [
+      "Theseus.Applications.SeekLink",
+      "Theseus.Applications.SeekClient.verifiedCursor",
+      "Theseus.Applications.SeekClient.cursorCaller"
+    ],
+    "search.guarded": [
+      "Theseus.Applications.SeekLink",
+      "Theseus.Applications.SeekClient.verifiedGuarded",
+      "Theseus.Applications.SeekClient.guardedCaller"
+    ],
+    "ring.window": [
+      "Theseus.Applications.CircularLink",
+      "Theseus.Applications.Circular.automaticWindow",
+      "Theseus.Applications.Circular.callerWindow"
+    ],
+    "ring.weighted": [
+      "Theseus.Applications.CircularLink",
+      "Theseus.Applications.Circular.automaticWeighted",
+      "Theseus.Applications.Circular.callerWeighted"
+    ],
+    "cell": [
+      "Theseus.Applications.CellNativeLink",
+      "Theseus.Applications.Protected.Native.verified",
+      "Theseus.Applications.Protected.Native.caller"
+    ],
+    "reverse": [
+      "Theseus.Applications.ReverseCallerLink",
+      "Theseus.Applications.Range.automated",
+      "Theseus.Applications.Range.caller"
+    ],
+    "remit": [
+      "Theseus.Applications.RemitLink",
+      "Theseus.Applications.Settlement.verified",
+      "Theseus.Applications.Settlement.pay"
+    ],
+    "remit.alternate": [
+      "Theseus.Applications.RemitLink",
+      "Theseus.Applications.Settlement.verifiedAlt",
+      "Theseus.Applications.Settlement.pay"
+    ],
+    "recovery": [
+      "Theseus.Applications.RestoreResults",
+      "Theseus.Applications.Restoration.linked",
+      "Theseus.Applications.Restoration.sample"
+    ],
+    "recovery.trace": [
+      "Theseus.Applications.RestoreResults",
+      "Theseus.Applications.Restoration.observed",
+      "Theseus.Applications.Restoration.checked"
+    ],
+    "stride": [
+      "Theseus.Applications.StrideLink",
+      "Theseus.Applications.Stride.verified",
+      "Theseus.Applications.Stride.caller"
+    ]
+  }
+}

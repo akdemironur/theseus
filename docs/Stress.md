@@ -149,3 +149,7 @@ step. Lean rechecks definitional equality. The program, method contracts,
 array payloads and semantic rules are unchanged. This avoids repeated
 expansion across calls. It leaves pairwise separation and cleanup work
 for large numbers of independent objects.
+
+[Development results](StressResults.md) include the original proof and
+import timeouts, repeats on the unchanged inputs, and the minimized
+nine-call and two-level nested checks.

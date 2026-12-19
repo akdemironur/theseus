@@ -36,6 +36,7 @@ sha256sum -c --quiet docs/LogicVersion.sha256
 lake build
 .lake/build/bin/theseus import tests/framework/signed.cpp Theseus/Applications/SignedProgram.lean --name Theseus.Applications.signedProgram
 python3 tests/framework_measure.py
+python3 -B tests/framework_cost.py
 python3 tests/framework_audit.py
 lake build Theseus.Applications.ChainResult
 lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCallerExact

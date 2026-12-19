@@ -416,3 +416,36 @@ value bounds. The list comparison uses the same source, declaration names,
 arguments and observation as the first application. Each replacement link
 requires the new body and its actual header or entry premises. The other
 examples with changed sources have separate links.
+
+## Full comparison against the frozen judgments
+
+After building all proof modules with the deterministic checks, run the
+following in the current project. Use a clean launch export for
+`THESEUS_BASELINE`. The launch arm itself uses the launch project and CLI
+as described above.
+
+```bash
+set -euo pipefail
+unset THESEUS_PROJECT
+work=$(mktemp -d)
+export THESEUS_BASELINE=/path/to/launch
+cp .lake/build/bin/theseus "$work/theseus"
+export THESEUS="$work/theseus"
+plan=verification/measurement-framework.json
+python3 -B scripts/framework_measure.py run "$plan" "$work/new" > "$work/count"
+python3 -B scripts/framework_measure.py report "$plan" "$work/new" > "$work/replay"
+cmp "$work/count" "$work/replay"
+```
+
+The meter checks the original source set, every moved declaration and
+the exact proof and header types. It checks any retained supporting
+client outside the measured denominator separately and bans the prior
+implementation from the replacement link. A supporting client cannot
+be selected from a different family. The report checks the current
+Lean sources, CLI and dependency pins against those used for the run.
+Regenerate it before changing any of them.
+
+[Effort, protocol sensitivity and development timings](FrameworkCosts.md)
+include the first interrupted run, declared classes and comparisons
+per family and task. [Scaling measurements](StressResults.md) vary
+control depth, number of calls and live objects.

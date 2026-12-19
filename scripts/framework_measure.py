@@ -247,14 +247,51 @@ def link_sources(case, task, inventory):
     link = next((t for t in inventory["tasks"] if t["id"] == case["link_task"]), None)
     check(link and link["kind"] == "link" and set(task["sources"]) <= set(link["sources"]),
           "unrelated link task")
-    if not case.get("link_fixture"):
+    if not case.get("link_fixture") and not launch_fixture(case):
         check(case.get("launch_link", case["link"]) in link["theorems"], "wrong link for task")
     return link["sources"]
 
 
+def launch_fixture(case):
+    """An old measurement-only link lives beside the meter, outside the snapshot."""
+    if "launch_link" in case:
+        for original in read(LEGACY)["cases"]:
+            if (original["id"], original["target"]) == (case["id"], case["target"]):
+                return original.get("link_fixture")
+
+
+def extracted(rel, plan, inventory, files):
+    """Allow only pinned, byte-identical declaration moves and import changes."""
+    entry = plan.get("extractions", {}).get(rel)
+    check(entry and files[rel] == entry["sha256"], f"changed legacy input: {rel}")
+    check("THESEUS_BASELINE" in os.environ, "set THESEUS_BASELINE to the frozen source export")
+    original = path(Path(os.environ["THESEUS_BASELINE"]), rel)
+    check(digest(original) == inventory["files"][rel], f"wrong launch source: {rel}")
+    before = original.read_text().splitlines()
+    removed = set()
+    for move in entry["moves"]:
+        dst = move["to"]
+        a, b = move["lines"]
+        lines = set(range(a - 1, b))
+        check(1 <= a <= b <= len(before) and not removed & lines, f"invalid move from {rel}")
+        removed.update(lines)
+        to = path(ROOT, dst)
+        files[dst] = digest(to)
+        check(dst != rel and files[dst] == move["sha256"], f"changed destination: {dst}")
+        chunk = "\n".join(before[a - 1:b]) + "\n"
+        check(chunk.strip() and "\n" + chunk in "\n" + to.read_text(), f"missing move into {dst}")
+
+    def body(lines):
+        return [line for line in lines if line.strip() and not re.fullmatch(r"import [\w.]+", line)]
+
+    check(body(line for i, line in enumerate(before) if i not in removed) ==
+          body(path(ROOT, rel).read_text().splitlines()), f"edited predecessor: {rel}")
+
+
 def migration(case, attempt, plan, tasks):
     """Keep the same frozen recipe and dependencies of every retained role."""
-    legacy = next(c for c in read(LEGACY)["cases"]
+    catalog = read(LEGACY)["cases"]
+    legacy = next(c for c in catalog
                   if (c["id"], c["target"]) == (case["id"], case["target"]))
     original = legacy["attempts"][0]
     for field in ("eligible", "shape", "imports", "program", "link_task"):
@@ -274,6 +311,49 @@ def migration(case, attempt, plan, tasks):
     # A replaced implementation must disappear even when measuring a caller.
     replacements = {c["target"]: c["attempts"][0].get("adapter", c["attempts"][0]["claim"])
                     for c in plan["cases"] if c.get("launch_link") == case["launch_link"]}
+    # A client of the same header may have a different final executable.
+    # Only the exact implementation named by this caller's frozen recipe
+    # can cross that boundary. Recheck the old module ban at this link too.
+    if tasks[case["id"]]["kind"] == "client":
+        for other in plan["cases"]:
+            old = other["target"]
+            task = tasks[other["id"]]
+            if (old not in legacy["requires"] or task["kind"] != "body"
+                    or "launch_link" not in other or other["launch_link"] == case["launch_link"]):
+                continue
+            check(task["family"] == tasks[case["id"]]["family"] and old in task["theorems"],
+                  f"unrelated implementation {old}")
+            previous = next(row for row in catalog if (row["id"], row["target"]) == (other["id"], old))
+            chosen = {a.get("adapter", a["claim"]) for a in other["attempts"]}
+            check(len(chosen) == 1 and old not in chosen and chosen <= set(case["requires"]),
+                  f"inconsistent replacement for {old}")
+            check(old in case["link_exclude"] and old not in case["requires"]
+                  and previous["attempts"][0]["module"] in case["link_barrier"],
+                  f"missing previous implementation ban for {old}")
+            replacements[old] = next(iter(chosen))
+    # A header certificate can be trapped inside a forbidden predecessor.
+    # Require the same checked type on a fresh certificate, never the old proof.
+    for old, new in case.get("certificates", {}).items():
+        check(old in legacy["requires"] and old in case["link_exclude"]
+              and new in case["requires"] and old not in case["requires"]
+              and old not in replacements, "invalid header certificate")
+        replacements[old] = new
+    # A non-comparison caller may itself import the retired method.
+    # Allow an independently verified theorem at the identical open type,
+    # only from a recorded same-family client outside the scored tasks.
+    for old, data in case.get("support_clients", {}).items():
+        source = next((t for t in read(INVENTORY)["tasks"] if t["id"] == data["id"]), None)
+        check(source and source["kind"] == "client" and source["id"] not in tasks
+              and source["family"] == tasks[case["id"]]["family"]
+              and tasks[case["id"]]["kind"] == "body" and old in source["theorems"]
+              and old in legacy["requires"] and old not in replacements,
+              "unrelated support client")
+        for rel in source["modules"]:
+            check(".".join(Path(rel).with_suffix("").parts) in case["link_barrier"],
+                  "missing support caller barrier")
+        check(data["claim"] in case["requires"] and old in case["link_exclude"]
+              and old not in case["requires"], "missing support caller ban")
+        replacements[old] = data["claim"]
     for name in legacy["requires"]:
         check(name in case["requires"] or replacements.get(name) in case["requires"],
               f"missing launch dependency {name}")
@@ -411,6 +491,15 @@ def audit_source(case, attempt, task):
         predecessors += f'import {case["launch_module"]}\n'
         link_check = f'example : type_of% (@{case["launch_link"]}) := @{link}\n'
         link_barrier = f'  importBarrier [`{link_mod}] {names(case["link_barrier"])}\n'
+        for original, new in case.get("certificates", {}).items():
+            names([original, new])
+            library, = (e["name"] for e in case["imports"] if "--library" in e["flags"])
+            link_check += f"example : type_of% (@{original}) := @{new}\n"
+            link_check += f"example : Theseus.Header.Linked {library} {case['program']} := @{new}\n"
+        for original, data in case.get("support_clients", {}).items():
+            name = data["claim"]
+            names([original, name])
+            link_check += f"example : type_of% (@{original}) := @{name}\n"
         # Other declarations in a link file may prove adequacy. The link
         # itself still cannot consume adequacy, reachability or a witness.
         helper_policy = (f'(if mod == `{link_mod} then {names(old)} '
@@ -505,6 +594,11 @@ def commands(case, attempt):
             opts.extend(["-R", "{meter}"])
             file = Path("{meter}") / file
         yield stage, ["lean", "-j1", *opts, "-o", "{out}/" + output, str(file)], output
+    if launch_fixture(case):
+        file = module_file(case["launch_module"])
+        output = str(file.with_suffix(".olean"))
+        yield "launch-fixture", ["lean", "-j1", "-R", "{meter}", "-o", "{out}/" + output,
+                                 "{meter}/" + str(file)], output
     yield "audit", ["lean", "-j1", "-R", "{out}", "-o", "{out}/Trial.olean",
                     "{out}/Trial.lean"], "Trial.olean"
 
@@ -665,7 +759,9 @@ def measure(plan, inventory, destination, execute_trials):
         task = tasks[case["id"]]
         for name in link_sources(case, task, inventory) + task["modules"]:
             files[name] = digest(path(ROOT, name))
-            check(files[name] == inventory["files"][name], f"changed source: {name}")
+            if files[name] != inventory["files"][name]:
+                check(name in task["modules"] and "launch_link" in case, f"changed source: {name}")
+                extracted(name, plan, inventory, files)
         mods = [i["module"] for i in case["imports"]] + [case["link_module"]]
         mods.extend(attempt["module"] for attempt in case["attempts"])
         mods.extend(a["adapter_module"] for a in case["attempts"] if "adapter" in a)
@@ -677,11 +773,27 @@ def measure(plan, inventory, destination, execute_trials):
                 files[rel] = digest(PROJECT / rel)
                 check(files[rel] == case["link_fixture"], f"changed link fixture: {rel}")
                 continue
+            if mod == case.get("launch_module") and launch_fixture(case):
+                files[rel] = digest(PROJECT / rel)
+                check(files[rel] == launch_fixture(case), f"changed old fixture: {rel}")
+                continue
             files[rel] = digest(ROOT / rel)
             if (all(a["class"] == "legacy" for a in case["attempts"])
-                    or mod == case.get("launch_module")
                     or mod in [i["module"] for i in case["imports"]]):
                 check(files[rel] == inventory["files"][rel], f"changed legacy input: {rel}")
+            elif mod == case.get("launch_module") and files[rel] != inventory["files"][rel]:
+                extracted(rel, plan, inventory, files)
+        # Check all module budgets before starting even the first native import.
+        for attempt in case["attempts"]:
+            list(commands(case, attempt))
+    # Some moved helpers occur only below the measured modules.
+    for rel in plan.get("extractions", {}):
+        files[rel] = digest(path(ROOT, rel))
+        extracted(rel, plan, inventory, files)
+    # Bind measurements to the whole proof implementation, including
+    # shared tactics and private helpers erased from the elaborated term.
+    for source in [ROOT / "Theseus.lean", *(ROOT / "Theseus").rglob("*.lean")]:
+        files[str(source.relative_to(ROOT))] = digest(source)
     inputs = {"plan": plan, "files": files, "inventory": digest(INVENTORY),
               "harness": digest(Path(__file__)), "baseline": inventory["baseline"]}
     if execute_trials:
@@ -695,6 +807,8 @@ def measure(plan, inventory, destination, execute_trials):
     else:
         check(read(destination / "inputs.json") == inputs, "stale trial inputs")
         info = read(destination / "machine.json")
+        check(info["pins"] == digest(ROOT / "lake-manifest.json")
+              and info["cli_sha256"] == digest(cli), "changed toolchain pins or CLI")
         check(info["stage_timeout_s"] == SECONDS and info["threads"] == 1, "changed budget")
     rows = []
     for i, case in enumerate(plan["cases"]):
@@ -707,6 +821,8 @@ def measure(plan, inventory, destination, execute_trials):
                     modules = [entry["module"] for entry in case["imports"]]
                     if "adapter" in attempt:
                         modules.append(attempt["adapter_module"])
+                    if launch_fixture(case):
+                        modules.append(case["launch_module"])
                     build_overlay(folder, [*modules, attempt["module"], case["link_module"]])
                     (folder / "Trial.lean").write_text(audit_source(case, attempt, task))
                     stages = []
