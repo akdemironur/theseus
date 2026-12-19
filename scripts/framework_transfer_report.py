@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 
 import framework_accept_history as H
 import framework_accept_round1 as R
@@ -111,10 +112,30 @@ def family_cost(keys, units, rows, stages):
                 roles=R.assessment_reader().role_stats(subset, stages))
 
 
+def deprecations(folder, rows):
+    """Accept only the recorded helper failures in the two unassisted replays."""
+    expected = ["`if_pos` has been deprecated: Use `ite_eq_left` instead",
+                "`if_neg` has been deprecated: Use `ite_eq_right` instead"]
+    hits = Counter()
+    for key, units in rows.items():
+        for mod, row in units.items():
+            if row["status"] != "unclassified failure":
+                continue
+            check(mod in ("ArrayObserve", "DynamicBranch") and row["stage"] == "proof",
+                  f"unexpected failure {key}/{mod}")
+            log = (folder / key / mod / "proof.log").read_text()
+            errors = re.findall(r"error(?:\([^)]*\))?: (.*)", log)
+            same(errors, expected * (2 if mod == "DynamicBranch" else 1), "helper diagnostics")
+            hits[mod] += 1
+    same(dict(hits), {"ArrayObserve": 19, "DynamicBranch": 10}, "deprecation count")
+
+
 def summarize(source, work, cases, attempt, report, observations, mode, expected_roles):
     check(len(cases) == 39 and dict(Counter(c["family"] for c in cases.values())) == ORDERS, "case counts")
     directory = work / mode
     rows = score(attempt, report, cases, mode, expected_roles)
+    if mode in ("first", "recheck"):
+        deprecations(directory, rows)
     native = {r["case"]: r for r in observations["records"]}
     check(native.keys() == cases.keys() and len(observations["records"]) == 39, "missing observations")
     stages, entries = {}, []
@@ -140,7 +161,10 @@ def summarize(source, work, cases, attempt, report, observations, mode, expected
     emitters = [root / s for s in ("inputs.py", "attempt.py", "streams.py", "predictions.py", "generators.py")]
     emitters.extend(root / family / "oracle.py" for family in ORDERS)
     emitters.append(source / "fuzz/examples/transfer2.rs")
-    billing = providers(source, attempt, cases, root / ("providers" if mode == "first" else "assisted-providers"))
+    if mode == "assisted":
+        emitters.append(root / "assist.py")
+    folder = work / "assisted-providers" if mode == "assisted" else root / "providers"
+    billing = providers(source, attempt, cases, folder)
     return dict(round=report["round"], mode=mode, proof=digest(directory / "summary.json"),
                 inputs=digest(directory / "inputs.json"), machine=digest(directory / "machine.json"),
                 summary=family_cost(list(cases), attempt, rows, stages), seconds=report["wall_s"],
