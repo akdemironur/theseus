@@ -1,3 +1,6 @@
+import Theseus.Library.IntList.PushResult
+import Theseus.Library.IntList.Reverse
+import Theseus.Library.IntList.Clear
 import Theseus.Library.IntList.Effects
 
 /-! Lift each linked body into the same quantified Iris invocation.

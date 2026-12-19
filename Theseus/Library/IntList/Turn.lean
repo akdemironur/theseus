@@ -1,4 +1,4 @@
-import Theseus.Library.IntList.Pop
+import Theseus.Library.IntList.Removal
 
 /-! Reversal maintains a pending chain at the receiver and a disjoint
 completed chain at the local previous pointer. No node is copied. -/

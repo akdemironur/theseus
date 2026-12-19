@@ -1,6 +1,6 @@
 import Theseus.Library.IntList.Contract
 import Theseus.Library.IntList.Exchange
-import Theseus.Library.IntList.Access
+import Theseus.Library.IntList.Physical
 
 /-! Realize the public list view. Its pure component describes the
 available allocation shapes. Reading a link or payload additionally

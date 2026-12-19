@@ -1,7 +1,6 @@
 import Theseus.Library.IntList.View
-import Theseus.Library.IntList.PushResult
-import Theseus.Library.IntList.Reverse
-import Theseus.Library.IntList.Clear
+import Theseus.Library.IntList.Turn
+import Theseus.Library.IntList.Drain
 
 /-! Concrete stores realize the advertised frame and lifetime effects.
 In particular a pop's independent reference assignment changes only

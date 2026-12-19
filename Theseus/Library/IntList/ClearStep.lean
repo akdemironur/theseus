@@ -1,3 +1,4 @@
+import Theseus.Library.IntList.Calls
 import Theseus.Library.IntList.Detach
 import Theseus.Logic.ManyRules
 
@@ -29,9 +30,6 @@ theorem save (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .dest
     (ne : id ≠ "this") (pos : String) :
     Exec p (Source.localPtr id (Source.read pos)) out.enter (localPtr out id n.loc) :=
   (stable_save h ok env space ne pos).plain
-
-theorem Ready.headSlot (h : Ready m s (n::xs) phase) :
-    Slot m s.field (s.member (.ptr n.loc)) 0 ptrTy .live (.ptr n.loc) := h.field
 
 theorem stable_move_head (h : Ready m s (n::xs) phase) (ok : phase = .live ∨ phase = .destroying)
     (env : Environment m out s) (ne : id ≠ "this") (lhs rhs : String) :

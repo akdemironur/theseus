@@ -1256,6 +1256,23 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Library.Dynamic.PointerArray.allocate,``Library.Dynamic.PointerArray.delete,
      ``Library.Dynamic.free_typed,``Indexed.eval_index,``Indexed.fresh_region,
      ``Indexed.retire_region,``wp,``Step] isolated
+  -- Physical shape and frame effects have no dependency on the old
+  -- header translation, syntax adapters, method bodies or caller.
+  let listState := [`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
+    `Theseus.Library.IntList.Removal,`Theseus.Library.IntList.Drain,
+    `Theseus.Library.IntList.Effects,`Theseus.Library.IntList.Turn]
+  let originalList := [`Theseus.Library.IntList.Library,`Theseus.Library.IntList.Program,
+    `Theseus.Library.IntList.Syntax,`Theseus.Library.IntList.Access,`Theseus.Library.IntList.Calls,
+    `Theseus.Library.IntList.ClearStep,`Theseus.Library.IntList.Pop,`Theseus.Library.IntList.Clear,
+    `Theseus.Library.IntList.Previous,`Theseus.Library.IntList.Reverse,`Theseus.Library.IntList.NodeStorage,
+    `Theseus.Library.IntList.Push,`Theseus.Library.IntList.Methods,`Theseus.Library.IntList.Construct,
+    `Theseus.Library.IntList.Destruct,`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Client,
+    `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results]
+  importBarrier listState originalList
+  for mod in header.moduleNames, data in header.moduleData do
+    if listState.contains mod then
+      audit s!"List representation {mod}" (data.constants.toList.map (·.name))
+        (bounded ++ executions ++ [``Segment,``wp,``VerifiedMain,``Library.IntList.implementation]) [] isolated
   importBarrier [`Theseus.Library.IntList.Client,`Theseus.Library.IntList.Trace]
     [`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
      `Theseus.Library.IntList.Library,`Theseus.Library.IntList.Program,

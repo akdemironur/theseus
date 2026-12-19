@@ -1,4 +1,5 @@
-import Theseus.Library.IntList.Calls
+import Theseus.Library.IntList.Physical
+import Theseus.Logic.Changes
 import Theseus.Library.PointerLocal
 
 /-! Extend the machine stack inside a method while keeping the

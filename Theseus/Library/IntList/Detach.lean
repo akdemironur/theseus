@@ -68,4 +68,7 @@ theorem Ready.detach_guard (h : Ready m s (n::xs) phase) (g : Guarded m) :
   have nz := h.first.nz
   exact (IntList.detach.same (by simp [Site.field]) (by unfold Node.owns; omega)).trans g
 
+theorem Ready.headSlot (h : Ready m s (n::xs) phase) :
+    Slot m s.field (s.member (.ptr n.loc)) 0 ptrTy .live (.ptr n.loc) := h.field
+
 end Theseus.Library.IntList

@@ -1,3 +1,4 @@
+import Theseus.Library.IntList.Pop
 import Theseus.Library.IntList.Turn
 
 /-! The previous pointer lives for the whole loop. Its storage precedes
