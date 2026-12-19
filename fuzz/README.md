@@ -1451,3 +1451,13 @@ focused property, omit `--check` to print its own table.
 [The checker regression](../tests/coverage_check.py) uses an isolated
 fixture with both kinds of log. It verifies that changing a count or
 truncating the differential run fails the comparison.
+
+## Deductive verification development campaigns
+
+Run these explicitly after a build. They retain individual logs and
+distinguish the checked judgment from execution evidence.
+
+* [Linked scalar effects and client growth](EffectClients.md)
+* [Framed writes through a borrow](Borrowed.md)
+* [Subranges and repeated loops](RangeProofs.md)
+* [Guarded concurrent operations](ScopedClients.md)

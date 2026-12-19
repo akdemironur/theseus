@@ -41,6 +41,7 @@ lake env lean tests/framework/Compatibility.lean
 lake env lean tests/framework/Cleanup.lean
 lake env lean tests/framework/Spatial.lean
 lake env lean tests/framework/RangeInterface.lean
+python3 tests/framework_range.py
 .lake/build/bin/theseus import tests/framework/stride.hpp Theseus/Applications/StrideHeader.lean --name Theseus.Applications.Stride.library --library
 .lake/build/bin/theseus import tests/framework/stride.cpp Theseus/Applications/StrideProgram.lean --name Theseus.Applications.Stride.program --link tests/framework/stride.hpp --external _Z10enter_roomv --external _Z9exit_roomv --external _Z11launch_tickRi --external _Z11launch_pairRi --external _Z9wait_tickv --external _Z9wait_pairv
 lake env lean tests/framework/ScopedInterface.lean
