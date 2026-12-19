@@ -5,7 +5,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
-        mod == `DynamicOpen || mod == `UniqueOpen then
+        mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -15,7 +15,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `UniqueOpen then
+  if header.moduleNames.contains `ListOpen then
+    audit "list body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.IntList.implementation,`Campaign.header,`Theseus.Header.Linked]
+    audit "list caller" [caller] (body :: `Theseus.Library.IntList.implementation ::
+      `Theseus.Library.IntList.concrete :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.IntList.Client.verify,`Theseus.Library.IntList.Caller.script,
+       `Theseus.Library.IntList.Caller.clear,`Theseus.Library.IntList.Caller.reverse,
+       `Theseus.Library.IntList.Caller.leave,`Theseus.Library.IntList.Caller.early,``VerifiedMain]
+  else if header.moduleNames.contains `UniqueOpen then
     audit "owner body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Unique.implementation,`Campaign.header,`Theseus.Header.Linked]
     audit "owner caller" [caller] (body :: `Theseus.Library.Unique.implementation ::
@@ -53,7 +61,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "adequacy" [``Campaign.safe] bounded [``Campaign.verified,``adequacy]
   let independent := [``VerifiedMain,``adequacy,``Triple,``Segment,``Theseus.explore,``Theseus.traverse]
   audit "fixed witness" [``Campaign.witness] independent [p,``initial_sound,``Theseus.run]
-  if header.moduleNames.contains `DynamicOpen || header.moduleNames.contains `UniqueOpen then
+  if header.moduleNames.contains `DynamicOpen || header.moduleNames.contains `UniqueOpen ||
+      header.moduleNames.contains `ListOpen then
     audit "allocation witness" [`Campaign.disposal] independent [p,``Theseus.run,
       `Theseus.AllocationTrace.record_sound,`Theseus.AllocationTrace.observe,`Theseus.step_sound]
   if header.moduleNames.contains `GuardFamily then

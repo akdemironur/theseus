@@ -15,6 +15,7 @@ from tempfile import mkdtemp
 
 import proof_dynamic
 import proof_guard
+import proof_list
 import proof_loop
 import proof_queue
 import proof_reverse
@@ -24,9 +25,9 @@ import proof_unique
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
-           "unique": proof_unique.Unique}
+           "unique": proof_unique.Unique, "list": proof_list.IntList}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
-           "unique": proof_unique.HEADER}
+           "unique": proof_unique.HEADER, "list": proof_list.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -35,6 +36,7 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "list": [(0, 0, 1), (1, 230, 8), (2, 42, 0), (3, 5, 2)],
     "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
     "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
@@ -144,6 +146,9 @@ def generator_checks(env):
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
+        if family == "list" and ({c.shape for c in samples} != set(range(4))
+                                 or {c.k for c in samples} != set(range(9))):
+            raise ValueError("missing list reversal, reuse or equal payload")
         if family == "unique" and ({c.shape for c in samples} != set(range(6))
                                    or {c.k for c in samples} != set(range(8))):
             raise ValueError("missing ownership transfer or equal payload")
@@ -269,6 +274,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "list":
+        program = ("import ListOpen\nimport Theseus.Library.IntList.Implementation\n"
+                   "import Theseus.Library.Dynamic.EventWitness\nimport Theseus.Logic.Normal\n")
     if c.family == "unique":
         program = ("import UniqueOpen\nimport Theseus.Library.Unique.Implementation\n"
                    "import Theseus.Library.Unique.EventWitness\nimport Theseus.Logic.Normal\n")
@@ -304,7 +312,7 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
-    if c.family == "unique":
+    if c.family in ("unique", "list"):
         text += f"example : {c.library().projection()} := disposal\n"
     if c.family == "dynamic":
         extent = len(c.spec()["inputs"])
@@ -397,7 +405,10 @@ def exercise(base, old, case, controls, info):
             if link:
                 info["controls"].append("stale_header")
         info.update(stage="execution")
-        nodes = 10000000 if case.family in LIBRARY else 500000
+        # A second traversal after clear and reuse reaches the same answers
+        # through many operand orders. Still require complete exploration.
+        nodes = 100_000_000 if case.family == "list" else (
+            10_000_000 if case.family in LIBRARY else 500_000)
         execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
             info.update(stage="before")

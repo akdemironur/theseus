@@ -14,18 +14,20 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 2,184 audited results and fourteen proof scripts. The allowlist is unchanged. |
+| Lean | 2,223 audited results and fifteen proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
-| Exploration | 182 CLI checks, 1,375 differential exact sets and 128 incomplete node searches. |
-| Serial differential | 2,840 generated draws across 66 properties plus 141 fixed cases. The 2,981 defined cases yielded 11,924 native executions. |
+| Exploration | 182 CLI checks, 1,383 differential exact sets and 160 incomplete node searches. |
+| Serial differential | 2,864 generated draws across 67 properties plus 157 fixed cases. The 3,021 defined cases yielded 12,084 native executions. |
 | Model diagnostics | 204 UB and 13 termination checks. |
-| Rust suite | 161 passing tests and 87 ignored in the final invocation. |
-| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,692,195 transitions. |
+| Rust suite | 163 passing tests and 88 ignored in the final invocation. |
+| [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,869,896 transitions. |
 
-The differential rows and trace table were measured at `dd9044c` with
-a pinned CLI and a fresh regression directory. The list property added
+The differential rows and trace table were measured at `dca828f` with
+a pinned CLI and a fresh regression directory. The [MiniVector
+property](fuzz/tests/differential/mini.rs) added 24 generated and 16 fixed
+cases with eight complete comparisons and 32 node cutoffs. The list property added
 34 histories, with four complete prefix comparisons and 30 node cutoffs.
 The eight generated ring histories checked 37 prefixes against a deque.
 One companion scheduling comparison completed and two reached the node
@@ -155,7 +157,7 @@ complete UB detection.
 ## Measured Step rules
 
 The passing 2026-12-19 serial run exercised **136 of 139 fixed-policy rules**
-in **1,692,195 transitions**. The `finishClass` guard ran 77 times.
+in **1,869,896 transitions**. The `finishClass` guard ran 77 times.
 Escaping cleanup exceptions end in their originating rule, so counting
 `terminate` steps alone would miss some termination outcomes. The `arrayMissing` guard covers a malformed
 array AST that the frontend cannot produce. It has a direct Lean derivation
@@ -174,12 +176,12 @@ not measure every branch of a primitive or include hand-built AST proofs.
 Rule | Hits
 --- | ---:
 abortPlacement | 38
-again | 2336
+again | 2611
 aggregate | 1328
 alloc | 82
-allocateArray | 246
-applyBinary | 72176
-applyUnary | 80015
+allocateArray | 339
+applyBinary | 79302
+applyUnary | 91882
 arrayAt | 46
 arrayCopy | 125
 arrayDecl | 570
@@ -190,33 +192,33 @@ arrayIndex | 46
 arrayItem | 740
 arrayMissing | 0
 attachElement | 4801
-attempt | 730
-barrier | 13620
+attempt | 779
+barrier | 15815
 baseCast | 1062
 baseInit | 624
-beginCtor | 9491
-binary | 80352
-bind | 837
+beginCtor | 9911
+binary | 87910
+bind | 934
 bindOuter | 819
-block | 40538
-branch | 29176
+block | 44717
+branch | 31645
 brk | 31
 buildRow | 637
-call | 13525
+call | 15799
 callOrder | 0
-cast | 166961
-catchException | 690
-choose | 41226
-cleanup | 1115
+cast | 185142
+catchException | 726
+choose | 44724
+cleanup | 1305
 commitClass | 381
 commitPlacement | 143
 commitReference | 149
 commitUnion | 158
 cond | 702
 constDecl | 80
-construct | 8129
+construct | 8549
 cont | 22
-convert | 167055
+convert | 185236
 convertBase | 1062
 copyBegin | 125
 copyClass | 1757
@@ -226,55 +228,55 @@ copyRowsDone | 28
 copyScalar | 874
 copyScalarDone | 57
 ctorOrder | 0
-decl | 10067
+decl | 10637
 defaultArray | 112
 defaultField | 369
 defaultRows | 38
 defaults | 190
-deleteObj | 771
-destroy | 30141
-destroyMembers | 30613
-discard | 22098
-drop | 35277
-endCatch | 615
+deleteObj | 1167
+destroy | 31811
+destroyMembers | 32307
+discard | 26482
+drop | 40245
+endCatch | 651
 endClass | 110
 endInt | 90
-endObject | 30602
+endObject | 32296
 endReceiver | 190
-evalField | 21747
-expire | 73312
+evalField | 22930
+expire | 80806
 extended | 224
-fall | 15596
-field | 59067
+fall | 17503
+field | 67994
 fieldDefault | 168
-fieldInit | 18629
-fillTail | 1173
-finish | 2981
+fieldInit | 19812
+fillTail | 1266
+finish | 3021
 finishClass | 77
 fpLit | 149
-free | 771
-handler | 20
-heapObject | 306
-initField | 20804
+free | 1167
+handler | 33
+heapObject | 482
+initField | 21987
 initList | 13
-initLocal | 9064
+initLocal | 9527
 initModule | 24
 initRow | 400
 initUnit | 48
 interleave | 0
-invoke | 13385
+invoke | 15659
 isConstant | 58
-jump | 29785
-leave | 73336
+jump | 31939
+leave | 80830
 listRows | 87
-lit | 71981
-loop | 890
+lit | 78001
+loop | 1226
 markExtension | 224
-member | 59076
+member | 68003
 missPublication | 0
 nestedOrder | 0
-newArray | 246
-newObj | 411
+newArray | 339
+newObj | 601
 onePastEq | 0
 pack | 13
 place | 186
@@ -282,20 +284,20 @@ placeClass | 476
 placeDefault | 40
 promote | 1285
 publish | 11
-publishArray | 81
-push | 1730
-raise | 650
+publishArray | 174
+push | 1732
+raise | 686
 rangeBegin | 11
 rangeDone | 10
 rangeItem | 30
 recordArray | 27
 recordMember | 323
-register | 10292
-replayCalls | 144
+register | 10688
+replayCalls | 145
 restoreConstant | 80
 resumeScalar | 0
-ret | 14056
-retVoid | 23
+ret | 15034
+retVoid | 86
 rethrow | 69
 retireClass | 195
 rightFirst | 0
@@ -305,19 +307,19 @@ saveCall | 0
 scalarMember | 525
 scalarNext | 0
 scalarOrder | 0
-seq | 36524
-skip | 24596
+seq | 40143
+skip | 26809
 specialization | 219
 startArray | 159
 storeItem | 6855
 terminate | 5
-throwValue | 642
-unary | 80029
+throwValue | 678
+unary | 91896
 uninit | 213
 unionAssign | 82
 unionDecl | 97
 unionRead | 139
-unwindCleanup | 2916
+unwindCleanup | 3342
 valueConstruct | 353
-var | 125192
+var | 138097
 virtualCall | 135

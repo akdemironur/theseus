@@ -3807,6 +3807,230 @@ Theseus.Library.Dynamic.PointerArray.Table.set {m : Memory} {t : Ty} {j i : Nat}
     (xs.set i next)
 ```
 
+## Independent list callers and exact results
+
+```lean
+Theseus.Library.IntList.Caller.script {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Library.IntList.Caller.Complete p u.answer
+
+Theseus.Library.IntList.Client.complete {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Library.IntList.Caller.Complete p u.answer
+
+Theseus.Library.IntList.Client.verify {p : Program} {V : Library.IntList.View} {f : Library.IntList.Caller.File}
+  {u : Library.IntList.Caller.Input} (entry : Library.IntList.Caller.Entry p f u) (distinct : f.Distinct)
+  (fits : u.Fits) (spec : Library.IntList.Spec p V) : Logic.VerifiedMain p (fun x => x = u.answer) fun x => False
+
+Theseus.Library.IntList.entry :
+  Library.IntList.Caller.Entry Library.IntList.program Library.IntList.file Library.IntList.input
+
+Theseus.Library.IntList.complete : Library.IntList.Caller.Complete Library.IntList.program 42
+
+Theseus.Library.IntList.verified : Logic.VerifiedMain Library.IntList.program (fun x => x = 42) fun x => False
+
+Theseus.Library.IntList.safe : Logic.NormalResult Library.IntList.program 42
+
+Theseus.Library.IntList.only {o : Outcome} (path : OutcomeOf Library.IntList.program o) : o = Outcome.normal 42
+
+Theseus.Library.IntList.exact_result (o : Outcome) : OutcomeOf Library.IntList.program o ↔ o = Outcome.normal 42
+
+Theseus.Library.IntList.reject_unreversed : ¬Logic.VerifiedMain Library.IntList.program (fun x => x = 20) fun x => False
+
+Theseus.Library.IntList.reject_foreign_head :
+  ¬Logic.VerifiedMain Library.IntList.program (fun x => x = 9) fun x => False
+
+Theseus.Library.IntList.reject_alias (s : Library.IntList.Site) (n : Library.IntList.Node)
+  (xs : List Library.IntList.Node) (g : Nat) (old : Int) : ¬(Library.IntList.Action.pop n.data g old).valid s (n :: xs)
+```
+
+## Ring overwrite rules and reached applications
+
+```lean
+Theseus.Logic.Indexed.issue_checked {γ : Iris.GName} {m : Memory} {xs : Logic.Batch}
+  (unique : (List.map Prod.fst xs).Nodup) (success : (Logic.Indexed.checkBatch m xs).isSome = true) :
+  Logic.Indexed.heap γ { } ⊢ |==> (Logic.Indexed.heap γ m ∗ Logic.tickets γ xs)
+
+Theseus.Library.Ring.back_ref {p : Program} {m : Memory} {a base : Addr} {b : Block} {head count cap : Nat} {k : Code}
+  {vs stack : Stack} {i : Info} {order : List Nat} (link : Header.Linked Library.Ring.library p)
+  (h : Library.Ring.Receiver m a b Library.Ring.ringName) (direct : b.arraySite = none)
+  (index : Library.Ring.Word m b Library.Ring.headId head) (size : Library.Ring.Word m b Library.Ring.sizeId count)
+  (capacity : Library.Ring.Word m b Library.Ring.capacityId cap) (pos : 0 < cap) (positive : 0 < count)
+  (fits : head + count < 2 ^ 64) (data : Library.Ring.Data m b base) (range : Logic.Indexed.Range m base cap)
+  (hd : gather order stack = ([Value.ptr a], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.invoke i Library.Ring.backRefName order :: k) stack m)
+    (State.live k (Value.loc (Logic.Indexed.advance base (Library.Circular.slot cap head (count - 1))) :: vs)
+      (Library.Method.padded m 8))
+    (Library.Ring.rotationEvents m)
+
+Theseus.Library.Ring.Overload.back {p : Program} {s : Library.Ring.Site} {d : Addr} {m : Memory}
+  {q : Library.Circular.Buffer Int} {b c u : Block} {i : Info} {k : Code} {vs : Stack} (form : Library.Ring.Overload)
+  (link : Header.Linked Library.Ring.library p) (r : Library.Ring.Ready s m q b c u) (bound : q.head < q.capacity)
+  (valid : q.count ≤ q.capacity) (limit : q.capacity ≤ 2 ^ 32) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + Library.Ring.Overload.cost q ≤ 2 ^ 31) :
+  have mid := Library.Ring.edit s m q c u;
+  Logic.Segment p
+    (State.live (Instr.eval (Expr.call i Library.Ring.backRefName [Library.Ring.Source.address form.dest]) :: k) vs
+      (form.body s d mid (Library.Ring.Overload.prepCost q)))
+    (State.live k (Value.loc (Library.Ring.Overload.target s q) :: vs)
+      (form.body s d mid (Library.Ring.Overload.prepCost q + 8)))
+    (Library.Ring.Overload.saveEvents m q)
+
+Theseus.Library.Ring.Overload.save_value {p : Program} {s : Library.Ring.Site} {d : Addr} {m : Memory}
+  {q : Library.Circular.Buffer Int} {b c u f z : Block} {k : Code} {vs : Stack} {g : Nat} {x y : Int}
+  (form : Library.Ring.Overload) (link : Header.Linked Library.Ring.library p) (r : Library.Ring.Ready s m q b c u)
+  (bound : q.head < q.capacity) (valid : q.count ≤ q.capacity) (limit : q.capacity ≤ 2 ^ 32)
+  (input : Logic.Indexed.Slot m d f g Ty.int Phase.live (Value.num x))
+  (cell : Logic.Indexed.Slot m (Library.Ring.Overload.target s q) z s.gen Ty.int Phase.live (Value.num y))
+  (phase : Logic.Object.Ordinary k) (space : m.blocks.size + Library.Ring.Overload.cost q ≤ 2 ^ 31) :
+  Logic.Segment p
+    (State.live (Instr.exec form.save :: k) vs
+      (form.body s d (Library.Ring.edit s m q c u) (Library.Ring.Overload.prepCost q)))
+    (State.live k vs
+      (form.body s d (Library.Ring.Overload.stored s m q c u z x) (Library.Ring.Overload.prepCost q + 8)))
+    (Library.Ring.Overload.saveEvents m q)
+
+Theseus.Library.Ring.Overload.push {p : Program} {s : Library.Ring.Site} {d : Addr} {m : Memory}
+  {q : Library.Circular.Buffer Int} {b c u f z : Block} {i : Info} {k : Code} {vs stack : Stack} {order : List Nat}
+  {g : Nat} {x y : Int} (form : Library.Ring.Overload) (link : Header.Linked Library.Ring.library p)
+  (r : Library.Ring.Ready s m q b c u) (bound : q.head < q.capacity) (valid : q.count ≤ q.capacity)
+  (limit : q.capacity ≤ 2 ^ 32) (input : Logic.Indexed.Slot m d f g Ty.int Phase.live (Value.num x))
+  (cell : Logic.Indexed.Slot m (Library.Ring.Overload.target s q) z s.gen Ty.int Phase.live (Value.num y))
+  (hd : gather order stack = ([Value.ptr s.loc, Value.loc d], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + Library.Ring.Overload.cost q ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.invoke i form.name order :: k) stack m)
+    (State.live k (Value.unit :: vs)
+      (Library.Method.padded (Library.Ring.Overload.stored s m q c u z x) (Library.Ring.Overload.cost q)))
+    (Library.Ring.Overload.events m q)
+
+Theseus.Library.Ring.Overload.full_cost {m : Memory} {q : Library.Circular.Buffer Int} (h : q.count = q.capacity) :
+  Library.Ring.Overload.cost q = 18 ∧
+    Library.Ring.Overload.events m q =
+      [RollbackTrace.Event.adopted { addr := { block := m.blocks.size + 6 }, generation := 0, dtor := "" },
+        RollbackTrace.Event.adopted { addr := { block := m.blocks.size + 14 }, generation := 0, dtor := "" }]
+
+Theseus.Library.Ring.Overload.spare_cost {m : Memory} {q : Library.Circular.Buffer Int} (h : q.count < q.capacity) :
+  Library.Ring.Overload.cost q = 11 ∧
+    Library.Ring.Overload.events m q =
+      [RollbackTrace.Event.adopted { addr := { block := m.blocks.size + 7 }, generation := 0, dtor := "" }]
+
+Theseus.Library.Ring.Live.address {s : Library.Ring.Site} {m : Memory} {n : Nat} (l : Library.Ring.Live s n m) :
+  m.address (Value.loc s.loc) = Except.ok (Value.ptr s.loc)
+
+Theseus.Library.Ring.Live.extend {s : Library.Ring.Site} {m out : Memory} {n : Nat} (l : Library.Ring.Live s n m)
+  (keep : ∀ (j : Nat), j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) (rt : out.constantFloor = none) :
+  Library.Ring.Live s n out
+
+Theseus.Library.Ring.Live.stable {s : Library.Ring.Site} {m out : Memory} {n d : Nat} {W : Nat → Prop}
+  (l : Library.Ring.Live s n m) (step : Logic.Indexed.Changes m out d W) : Library.Ring.Live s n out
+
+Theseus.Library.Ring.ready {s : Library.Ring.Site} {q : Library.Circular.Buffer Int} {m : Memory} {γ : Iris.GName}
+  {n : Nat} {xs : List Int} (l : Library.Ring.Live s n m) (rep : Library.Circular.Represents q n xs) :
+  Logic.Indexed.heap γ m ∗ Library.Ring.fields s γ q ⊢ ⌜∃ b c u, Library.Ring.Ready s m q b c u⌝
+
+Theseus.Library.Ring.expose {p : Program} {s : Library.Ring.Site} {m : Memory} {γ : Iris.GName} {n : Nat}
+  {xs : List Int} {P : Logic.Assertion} {Q : Logic.Ensures} {state : State} {k : Code} {vs : Stack}
+  (live : Library.Ring.Live s n m)
+  (proof :
+    ∀ {q : Library.Circular.Buffer Int} {b c u : Block},
+      Library.Circular.Represents q n xs →
+        Library.Ring.Ready s m q b c u →
+          Logic.Indexed.Rule γ p state m iprop(Library.Ring.ownBuffer s γ q ∗ P) k vs Q) :
+  Logic.Indexed.Rule γ p state m iprop(Library.Ring.representation s n γ xs ∗ P) k vs Q
+
+Theseus.Library.Ring.push_bounds {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int}
+  (rep : Library.Circular.Represents q n xs) : Library.Ring.last (Library.Ring.prepare q) < q.cells.length
+
+Theseus.Library.Ring.push_budget {q : Library.Circular.Buffer Int} {n : Nat} {xs : List Int} (m : Memory)
+  (rep : Library.Circular.Represents q n xs) :
+  Library.Ring.Overload.cost q = Library.Ring.pushCost n xs ∧
+    Library.Ring.Overload.events m q = Library.Ring.pushEvents m n xs
+
+Theseus.Library.Ring.push_changes {s : Library.Ring.Site} {m : Memory} {q : Library.Circular.Buffer Int} {n : Nat}
+  {xs : List Int} {y : Int} {b c u z : Block} (rep : Library.Circular.Represents q n xs)
+  (r : Library.Ring.Ready s m q b c u)
+  (target : Logic.Indexed.Slot m (Library.Ring.Overload.target s q) z s.gen Ty.int Phase.live (Value.num y)) (x : Int) :
+  Logic.Indexed.Changes m
+    (Library.Method.padded (Library.Ring.Overload.stored s m q c u z x) (Library.Ring.Overload.cost q))
+    (Library.Ring.pushCost n xs) (Library.Ring.pushWrites s n xs)
+
+Theseus.Library.Ring.edit_update {s : Library.Ring.Site} {m : Memory} {q : Library.Circular.Buffer Int} {γ : Iris.GName}
+  {b c u : Block} (r : Library.Ring.Ready s m q b c u) :
+  Logic.Indexed.heap γ m ∗ Library.Ring.fields s γ q ⊢
+    |==> (Logic.Indexed.heap γ (Library.Ring.edit s m q c u) ∗ Library.Ring.fields s γ (Library.Ring.prepare q))
+
+Theseus.Library.Ring.push_update {s : Library.Ring.Site} {m : Memory} {q : Library.Circular.Buffer Int} {γ : Iris.GName}
+  {y : Int} {b c u z : Block} (r : Library.Ring.Ready s m q b c u)
+  (read : q.cells[Library.Ring.last (Library.Ring.prepare q)]? = some y)
+  (target : Logic.Indexed.Slot m (Library.Ring.Overload.target s q) z s.gen Ty.int Phase.live (Value.num y)) (x : Int) :
+  Logic.Indexed.heap γ m ∗ Library.Ring.ownBuffer s γ q ⊢
+    |==>
+      (Logic.Indexed.heap γ
+          (Library.Method.padded (Library.Ring.Overload.stored s m q c u z x) (Library.Ring.Overload.cost q)) ∗
+        Library.Ring.ownBuffer s γ (Library.Ring.Model.push q x))
+
+Theseus.Library.Ring.push_spec {p : Program} (form : Library.Ring.Overload)
+  (link : Header.Linked Library.Ring.library p) : Library.Ring.Push p Library.Ring.concrete form
+
+Theseus.Library.Ring.Reached.path (p : Program) (n : Nat) (s : State) :
+  Reaches p Policy.all s (Library.Ring.Reached.advanceState p n s)
+
+Theseus.Library.Ring.Reached.element_tickets {γ : Iris.GName} (a : Addr) (g : Nat) (xs : List Int) :
+  Logic.tickets γ (Library.Ring.Reached.elements a g xs) = Logic.Indexed.slice γ a g xs
+
+Theseus.Library.Ring.Reached.Call.issue {form : Library.Ring.Overload} {q : Library.Circular.Buffer Int} {x : Int}
+  {st : State} {γ : Iris.GName} {xs : List Int} (call : Library.Ring.Reached.Call form q x st)
+  (rep : Library.Circular.Represents q q.capacity xs) :
+  Logic.Indexed.heap γ { } ⊢
+    |==>
+      (Logic.Indexed.heap γ call.m ∗
+        Library.Ring.representation call.site q.capacity γ xs ∗
+          Logic.Indexed.integer γ call.d 0 x ∗
+            Logic.Indexed.owner γ call.site.base.block Storage.auto Ty.int q.capacity)
+
+Theseus.Library.Ring.Reached.Call.push {form : Library.Ring.Overload} {q : Library.Circular.Buffer Int} {x : Int}
+  {st : State} {γ : Iris.GName} {p : Program} (call : Library.Ring.Reached.Call form q x st)
+  (link : Header.Linked Library.Ring.library p) (xs : List Int) :
+  Logic.Indexed.Rule γ p st call.m
+    iprop(Library.Ring.representation call.site q.capacity γ xs ∗ Logic.Indexed.integer γ call.d 0 x) call.k []
+    (Library.Ring.concrete.afterPush call.site q.capacity γ xs call.d 0 x call.m)
+
+Theseus.Library.Ring.Reached.Call.verify {form : Library.Ring.Overload} {q : Library.Circular.Buffer Int} {x : Int}
+  {st : State} {γ : Iris.GName} {xs : List Int} {p : Program} (call : Library.Ring.Reached.Call form q x st)
+  (link : Header.Linked Library.Ring.library p) (rep : Library.Circular.Represents q q.capacity xs) {w : Logic.Word}
+  {post : Logic.Post}
+  (next :
+    ∀ (out : Memory),
+      Library.Ring.Live call.site q.capacity out →
+        Logic.Indexed.Changes call.m out (Library.Ring.pushCost q.capacity xs)
+            (Library.Ring.pushWrites call.site q.capacity xs) →
+          Logic.Indexed.heap γ out ∗
+              Library.Ring.representation call.site q.capacity γ (Library.Ring.Model.window q.capacity xs x) ∗
+                Logic.Indexed.integer γ call.d 0 x ∗
+                  Logic.Indexed.owner γ call.site.base.block Storage.auto Ty.int q.capacity ⊢
+            Logic.wp p (State.live call.k [Value.unit] out) (w ++ Library.Ring.pushEvents call.m q.capacity xs) post) :
+  Logic.Indexed.heap γ { } ⊢ Logic.wp p st w post
+
+Theseus.Library.Ring.Reached.applied {p : Program} {form : Library.Ring.Overload} {q : Library.Circular.Buffer Int}
+  {x : Int} {xs : List Int} {depth : Nat} (link : Header.Linked Library.Ring.library p)
+  (rep : Library.Circular.Represents q q.capacity xs)
+  (found :
+    (Library.Ring.Reached.call? form q x (Library.Ring.Reached.advanceState p depth (initial p))).isSome = true) :
+  Library.Ring.Reached.Applied p form q.capacity xs x (Library.Ring.Model.window q.capacity xs x)
+
+Theseus.Library.Ring.Reached.window_push :
+  Library.Ring.Reached.Applied Library.Ring.window Library.Ring.Overload.rvalue 3 [10, 20, 30] 40 [20, 30, 40]
+
+Theseus.Library.Ring.Reached.weighted_push :
+  Library.Ring.Reached.Applied Library.Ring.weighted Library.Ring.Overload.lvalue 4 [2, 3, 4, 5] 6 [3, 4, 5, 6]
+
+Theseus.Library.Ring.Reached.reject_wrong_argument :
+  (Library.Ring.Reached.call? Library.Ring.Overload.rvalue Theseus.Library.Ring.Reached.three✝ 41
+        (Library.Ring.Reached.advanceState Library.Ring.window 921 (initial Library.Ring.window))).isSome =
+    false
+```
+
 ## Reverse input and loop invariant
 
 ```lean

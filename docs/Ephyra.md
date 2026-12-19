@@ -267,15 +267,12 @@ set `export TMPDIR=$(mktemp -d "$HOME/theseus-runs.XXXXXXXX")` before
 starting the commands in [the campaign guide](../fuzz/README.md). Keep
 the directory until replay and reduction are complete.
 
-Two library integration attempts at `f905d9b` and `a7e52c0` exhausted the
-temporary filesystem's quota during native builds. The linker reported
-OS error 122 even after input reduction. A local initialization case
-reduced from `(15,16,0,true)` to `(15,0,0,true)` with the same issue.
-Moving the temporary files resolved it. All 41 recorded seed and index
-pairs passed in isolation, as did the affected groups with seed 20261218
-and again with 623031 at eight draws per property. A separate full serial
-run with a fresh regression directory produced the [measured
-counts](../COVERAGE.md). The two interrupted runs contributed no
-comparisons. A CLI relink during the dynamic inventory check similarly
-required replay of `20261218:13` with a pinned binary. The replay and
-both 24-draw campaigns with seeds 20261218 and 986519 passed.
+## List search limits
+
+During integration of the generated list family at `0b92138`, draw
+`623146:1` and the corresponding fixed boundary reached the ten-million
+node limit. Both clear twice, reuse the list, and reverse twice. Reducing
+the generated initializer and delta to zero retained the same cutoff.
+Running the original and reduced file with `--nodes 100000000 --fuel 2000`
+completed with 115 and 0 respectively. The [driver](../fuzz/proof_campaign.py)
+now gives list clients that larger budget and still rejects cutoffs.

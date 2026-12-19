@@ -51,6 +51,8 @@ sections = {
     "Library.Unique.Caller.observe_empty": "Repeated observations and independent disposal witnesses",
     "Library.IntList.Caller.root": "List calls and early return",
     "Logic.Indexed.eval_index": "Typed indexing and pointer array ownership",
+    "Library.IntList.Caller.script": "Independent list callers and exact results",
+    "Logic.Indexed.issue_checked": "Ring overwrite rules and reached applications",
     "Library.Reverse.matches_program": "Reverse input and loop invariant",
     "Library.Reverse.Client.invoke": "Reversal clients and results",
     "Header.Linked.function": "Header linkage and FIFO model",

@@ -1,3 +1,5 @@
+import Theseus.Library.IntList.Results
+import Theseus.Library.Ring.PushExamples
 import Theseus.Library.Dynamic.PointerTable
 import Theseus.Library.IntList.ClientPop
 import Theseus.Library.Mini.Links
@@ -172,7 +174,8 @@ private def modules : CoreM (List Name × NameSet) := do
   let separate := [`Theseus.Library.Mini.Witness,
     `Theseus.Library.Unique.Results,`Theseus.Library.Ring.ObserverSite,
     `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness,`Theseus.Library.Ring.Witness,
-    `Theseus.Library.IntList.Witness,
+    `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results,
+    `Theseus.Library.Ring.Reached,`Theseus.Library.Ring.PushExamples,
     `Theseus.Library.Dynamic.Results,`Theseus.Library.Dynamic.Witness,
     `Theseus.Library.Dynamic.RollbackWitness,`Theseus.Library.Dynamic.RollbackResults,
     `Theseus.Library.Dynamic.EventWitness,
@@ -229,7 +232,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -522,6 +525,32 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``Library.Dynamic.PointerArray.allocate,``Library.Dynamic.PointerArray.delete,
      ``Library.Dynamic.free_typed,``Indexed.eval_index,``Indexed.fresh_region,
      ``Indexed.retire_region,``wp,``Step] isolated
+  importBarrier [`Theseus.Library.IntList.Client,`Theseus.Library.IntList.Trace]
+    [`Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
+     `Theseus.Library.IntList.Library,`Theseus.Library.IntList.Program,
+     `Theseus.Library.IntList.Witness,`Theseus.Library.IntList.Results]
+  audit "Two-list early return" [``Library.IntList.Client.verify]
+    (bounded ++ executions ++ [``Library.IntList.implementation,``Library.IntList.library,
+      ``Library.IntList.program,``Library.IntList.concrete,``adequacy])
+    [``Library.IntList.Caller.script,``Library.IntList.Caller.push_left,
+     ``Library.IntList.Caller.push_right,``Library.IntList.Caller.clear,
+     ``Library.IntList.Caller.reverse,``Library.IntList.Caller.pop,
+     ``Library.IntList.Caller.early,``Library.IntList.Caller.leave,``Library.IntList.Caller.exit_one,
+     ``Library.IntList.Caller.Complete.verified,``Library.IntList.Spec,``VerifiedMain,``wp] isolated
+  audit "Linked list client" [``Library.IntList.verified] (bounded ++ executions ++ [``adequacy])
+    [``Library.IntList.Client.verify,``Library.IntList.implementation,
+     ``Library.IntList.entry,``Library.IntList.linked,``Library.IntList.program,``VerifiedMain] isolated
+  audit "List prefixes" [``Library.IntList.safe] bounded
+    [``Library.IntList.verified,``adequacy,``Step] isolated
+  audit "List exact result" [``Library.IntList.exact_result] [``explore]
+    [``Library.IntList.verified,``Library.IntList.witness,``adequacy,``initial_sound]
+  audit "Ring overwrite" [``Library.Ring.push_spec]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.Overload.push,``Library.Ring.back_ref,``Library.Ring.Model.push_refines,
+     ``Library.Ring.push_update,``Library.Ring.push_changes,``Header.Linked,``Step] isolated
+  audit "Applications at reached calls" [``Library.Ring.Reached.window_push,``Library.Ring.Reached.weighted_push]
+    [``explore,``VerifiedMain,``adequacy] [``Library.Ring.window,``Library.Ring.weighted,
+     ``Library.Ring.Reached.path,``Library.Ring.push_spec,``Indexed.issue_checked,``step_sound]
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

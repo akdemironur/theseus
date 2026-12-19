@@ -390,3 +390,50 @@ runs. The universal reasoning uses the source rules, coverage of all
 live slots and the absence of slot reuse. It assumes successful scalar
 allocation and the current target limits, with no allocator exhaustion
 exception.
+
+## Owning lists
+
+The [IntList header](../examples/library/int_list.hpp) has one owning
+head pointer. A [node](../Theseus/Library/IntList/Model.lean) has both a
+root identity and an integer payload. [Reach](../Theseus/Library/IntList/Reach.lean)
+relates the ordered chain to loads of its next members, ending at null.
+[Representation](../Theseus/Library/IntList/Representation.lean) separates
+each node and its two member blocks from the receiver and the tail.
+Finite reachability and separation rule out cycles, including between
+nodes that happen to store equal values.
+
+[Construct, Invoke and Destroy](../Theseus/Library/IntList/Contract.lean)
+are supplied together by [implementation](../Theseus/Library/IntList/Implementation.lean)
+for a linked program. Callers quantify over the view. Each [action](../Theseus/Library/IntList/Action.lean)
+updates a list of nodes. Projecting out the values commutes with the
+sequence update. A pop needs a live integer outside the list footprint.
+It returns false and preserves the integer on empty. Push requires a
+representable value and successful allocation.
+
+| Operation | Additional block slots at length n | Result |
+| --- | ---: | --- |
+| Declaration | 3 | Empty owner |
+| Empty test | 1 | Whether n is zero |
+| Push | 8 | Fresh head followed by the original chain |
+| Pop | 1 empty, 2 otherwise | Tail and output, retiring exactly the old head on success |
+| Reverse | n + 2 | The reversed sequence of node identities |
+| Clear | n + 1 | No nodes, receiver reusable |
+| Destructor | n + 2 | All reachable nodes and the owner retired |
+
+The costs include receiver, argument and loop slots. [Trace.run](../Theseus/Library/IntList/Trace.lean)
+accepts an arbitrary legal finite call sequence fitting the remaining
+block budget and a frame. The continuation gets the replies, the output
+after every pop, and a [history](../Theseus/Library/IntList/Accounting.lean)
+relating the initial and final stores. The history accounts for every
+surviving block and the exact cost. Destruction retires the remaining
+footprint.
+
+The [two-list client](../examples/library/list.cpp) checks an empty pop,
+pushes into both lists, reverses the first and returns from a successful
+pop. The [open proof](../Theseus/Library/IntList/Client.lean) permits
+two extra clear calls followed by reuse, and an optional second reversal.
+The larger family fits a 60-slot bound. The [link](../Theseus/Library/IntList/Link.lean)
+derives live reclamation, `verified` and `safe` for 42. [Results](../Theseus/Library/IntList/Results.lean)
+pairs this with a separate witness, rejects 20 and 9 and rules out
+using the node's data member as the output. [ListLink](../tests/ListLink.lean)
+also excludes the two early failure codes.

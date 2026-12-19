@@ -1,3 +1,5 @@
+import Theseus.Library.IntList.Results
+import Theseus.Library.Ring.PushExamples
 import Theseus.Library.Dynamic.PointerTable
 import Theseus.Library.IntList.ClientPop
 import Theseus.Library.Mini.Links
@@ -1987,6 +1989,45 @@ open Theseus
 #print axioms Library.Dynamic.PointerArray.Table.at_index
 #print axioms Library.Dynamic.PointerArray.Table.read
 #print axioms Library.Dynamic.PointerArray.Table.set
+#print axioms Library.IntList.Caller.script
+#print axioms Library.IntList.Client.complete
+#print axioms Library.IntList.Client.verify
+#print axioms Library.IntList.entry
+#print axioms Library.IntList.complete
+#print axioms Library.IntList.verified
+#print axioms Library.IntList.safe
+#print axioms Library.IntList.only
+#print axioms Library.IntList.exact_result
+#print axioms Library.IntList.reject_unreversed
+#print axioms Library.IntList.reject_foreign_head
+#print axioms Library.IntList.reject_alias
+#print axioms Logic.Indexed.issue_checked
+#print axioms Library.Ring.back_ref
+#print axioms Library.Ring.Overload.back
+#print axioms Library.Ring.Overload.save_value
+#print axioms Library.Ring.Overload.push
+#print axioms Library.Ring.Overload.full_cost
+#print axioms Library.Ring.Overload.spare_cost
+#print axioms Library.Ring.Live.address
+#print axioms Library.Ring.Live.extend
+#print axioms Library.Ring.Live.stable
+#print axioms Library.Ring.ready
+#print axioms Library.Ring.expose
+#print axioms Library.Ring.push_bounds
+#print axioms Library.Ring.push_budget
+#print axioms Library.Ring.push_changes
+#print axioms Library.Ring.edit_update
+#print axioms Library.Ring.push_update
+#print axioms Library.Ring.push_spec
+#print axioms Library.Ring.Reached.path
+#print axioms Library.Ring.Reached.element_tickets
+#print axioms Library.Ring.Reached.Call.issue
+#print axioms Library.Ring.Reached.Call.push
+#print axioms Library.Ring.Reached.Call.verify
+#print axioms Library.Ring.Reached.applied
+#print axioms Library.Ring.Reached.window_push
+#print axioms Library.Ring.Reached.weighted_push
+#print axioms Library.Ring.Reached.reject_wrong_argument
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

@@ -1,4 +1,5 @@
 import Theseus.Library.Unique.Client
+import Theseus.Library.IntList.Client
 import Theseus.Library.IntList.Trace
 import Theseus.Library.Dynamic.Client
 import Theseus.Library.Queue.ClientA
@@ -20,7 +21,9 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.IntList.implementation, `Theseus.Library.IntList.invoke_spec,
+  for name in [`Theseus.Library.IntList.verified, `Theseus.Library.IntList.witness,
+               `Theseus.Library.IntList.program, `Theseus.Library.IntList.library,
+               `Theseus.Library.IntList.concrete, `Theseus.Library.IntList.implementation, `Theseus.Library.IntList.invoke_spec,
                `Theseus.Library.Unique.verifiedA, `Theseus.Library.Unique.witnessA,
                `Theseus.Library.Unique.verifiedB, `Theseus.Library.Unique.witnessB,
                `Theseus.Library.Unique.implementation, `Theseus.Library.Unique.concrete, `Theseus.Library.Unique.assign_spec,
@@ -49,6 +52,7 @@ run_cmd do
 #check Library.Unique.Client.callerA
 #check Library.Unique.Client.callerB
 #check Library.Unique.Caller.take
+#check Library.IntList.Client.verify
 #check Library.IntList.Trace.run
 #check Library.IntList.History.no_orphans
 #check Library.Unique.Reset.fresh

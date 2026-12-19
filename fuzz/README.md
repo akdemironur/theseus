@@ -75,10 +75,12 @@ EPHYRA_SEED=386167 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py queue --boundar
 EPHYRA_SEED=386179 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py dynamic --boundaries
 EPHYRA_SEED=623135 EPHYRA_TESTS=1 python3 fuzz/proof_campaign.py unique --boundaries
 EPHYRA_REPLAY=623134:0 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py unique
+EPHYRA_SEED=623146 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py list --boundaries
+EPHYRA_REPLAY=623146:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py list
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic` or `unique`, or omit the property to run all families. Draw counts are per property. The first case of
+`dynamic`, `unique` or `list`, or omit the property to run all families. Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -92,6 +94,17 @@ the entire denominator before elaboration. Each subdirectory contains
 samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
+
+The [list family](proof_list.py) generates two independently owned
+lists and a separate output. It checks an empty pop before insertion.
+It optionally clears the first list twice and reuses it, then reverses
+once or twice and returns the popped value early. The Python oracle
+tracks node identities separately from payloads. Each checked execution
+includes an exact allocation projection through destruction of both
+lists. Controls refute a different result and an output alias. Shrinking
+preserves both structural choices. Inputs range from 0 through 254.
+The search budget is 100 million nodes, with completeness required even
+for the two-reversal reuse case.
 
 The [unique family](proof_unique.py) uses a fresh translation unit
 including `examples/library/unique_int.hpp`. One shape moves a new integer
