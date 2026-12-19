@@ -1,0 +1,2797 @@
+{
+  "authored": {
+    "byte_distinct": {
+      "body": {
+        "files": 3,
+        "lines": 39,
+        "tokens": 252
+      },
+      "client": {
+        "files": 34,
+        "lines": 579,
+        "tokens": 3077
+      },
+      "contract": {
+        "files": 4,
+        "lines": 144,
+        "tokens": 944
+      },
+      "control": {
+        "files": 34,
+        "lines": 381,
+        "tokens": 4066
+      },
+      "link": {
+        "files": 34,
+        "lines": 490,
+        "tokens": 3059
+      },
+      "safety": {
+        "files": 32,
+        "lines": 288,
+        "tokens": 896
+      },
+      "witness": {
+        "files": 32,
+        "lines": 352,
+        "tokens": 1440
+      }
+    },
+    "direct": {
+      "body": {
+        "invocation_tokens": {
+          "available": 48,
+          "maximum": 6,
+          "mean": 6.0,
+          "median": 6.0,
+          "minimum": 6,
+          "total": 288
+        },
+        "statement_tokens": {
+          "available": 48,
+          "maximum": 59,
+          "mean": 59.0,
+          "median": 59.0,
+          "minimum": 59,
+          "total": 2832
+        }
+      },
+      "client": {
+        "invocation_tokens": {
+          "available": 39,
+          "maximum": 4,
+          "mean": 4.0,
+          "median": 4,
+          "minimum": 4,
+          "total": 156
+        },
+        "statement_tokens": {
+          "available": 39,
+          "maximum": 110,
+          "mean": 72.3076923076923,
+          "median": 61,
+          "minimum": 61,
+          "total": 2820
+        }
+      }
+    },
+    "expanded": {
+      "body": {
+        "files": 48,
+        "lines": 624,
+        "tokens": 4032
+      },
+      "client": {
+        "files": 39,
+        "lines": 669,
+        "tokens": 3579
+      },
+      "contract": {
+        "files": 48,
+        "lines": 1726,
+        "tokens": 10902
+      },
+      "control": {
+        "files": 39,
+        "lines": 438,
+        "tokens": 4728
+      },
+      "link": {
+        "files": 39,
+        "lines": 564,
+        "tokens": 3537
+      },
+      "safety": {
+        "files": 39,
+        "lines": 351,
+        "tokens": 1092
+      },
+      "witness": {
+        "files": 39,
+        "lines": 429,
+        "tokens": 1755
+      }
+    }
+  },
+  "cases": [
+    {
+      "answer": 17,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagA",
+      "linked": false,
+      "native": [
+        17,
+        17,
+        17,
+        17
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 17.020163760000287,
+      "shape": "f165dbbcb1a22a357d5743d64617ccae90260a99cb5af38f5607a09fb2467a16",
+      "source": "90be2d2820351f7bd1a00310d45a7c3695cb903e8ca838d771f055628591de52",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 23,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagB",
+      "linked": false,
+      "native": [
+        23,
+        23,
+        23,
+        23
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.677375049006514,
+      "shape": "d7edc581000843f836ad32468a9959696380afdb5691b4a7ad48037bcf9c8c7b",
+      "source": "93d4be5f12579fc8f8761bb64aae8717bb32dd11e8401577586818095671bd24",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 7,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream08",
+      "linked": false,
+      "native": [
+        7,
+        7,
+        7,
+        7
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 19.47455958800856,
+      "shape": "202e15678ee1d131eab5afb6444277da62788b25814ad8b7de6aa65f725dca7c",
+      "source": "ae5594f99beacbbe186e260589e17afba2100178bb7b934df6d6c307dc02e1e7",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 57,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream09",
+      "linked": false,
+      "native": [
+        57,
+        57,
+        57,
+        57
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 19.573887269005354,
+      "shape": "ca3957d05b506eb31d446638352168eeb62e79b909eda26db3b660c76b246f6c",
+      "source": "75fc3ef0c6f3ce7a0698ef5d4b4f1805d6388f78494f40cd813558dfa014d380",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 72,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream10",
+      "linked": false,
+      "native": [
+        72,
+        72,
+        72,
+        72
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.826344990000507,
+      "shape": "2d730d94c6a9f4ec5422a9793bf708f0a4781b07378ae69cab0611ea52a17ef9",
+      "source": "5cf9f6cc24e10dd57c1132cc60ecb85c2caa64e4ca22ac9852bfebd43c3880c3",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 77,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream11",
+      "linked": false,
+      "native": [
+        77,
+        77,
+        77,
+        77
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.577359153001453,
+      "shape": "2d730d94c6a9f4ec5422a9793bf708f0a4781b07378ae69cab0611ea52a17ef9",
+      "source": "288cc664a3b3cbaef9da73e2db32e690d653c1d0afb85b4247b3bae99bd9780b",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 75,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream12",
+      "linked": false,
+      "native": [
+        75,
+        75,
+        75,
+        75
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 18.924188735996722,
+      "shape": "9c84be2f8e38643e3a5dae1c04cf2c67c9d631ebebe5ae8e57fa94e4570a41fe",
+      "source": "833998c10f4ceef6e846d6e1afe6b1066c7970564d2ee9ba3d7f027c9e634107",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 24,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream13",
+      "linked": false,
+      "native": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 19.62660319900533,
+      "shape": "308df8a92eee08184529ff0f7620a18e4c2a4005cfdf9d3ec0d9a033a0e6cd75",
+      "source": "44743ebeca39d87057e44cecced6ef96e0578b0eb67ddcb68ba501bd863bcd78",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 7,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream14",
+      "linked": false,
+      "native": [
+        7,
+        7,
+        7,
+        7
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 18.27303603799737,
+      "shape": "d6be241e5a49ee1a1720056203120f2696ea0070f77081c5711ef6743072a6fc",
+      "source": "e6d8e8098abec3c9f5ea7d0464c20665438fe660704b0bbe11bdffc60f537777",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 80,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "LagStream15",
+      "linked": false,
+      "native": [
+        80,
+        80,
+        80,
+        80
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.372788671003946,
+      "shape": "4b1751ac0de1de8db54d1c232af506e1e62b5803461b52ee46aebf5f23c1be3f",
+      "source": "b41dfac055d9cc8319dd5e6ffeba7b2eddf1b05c0e17d08099feb794f4eb8198",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 73,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedFixed",
+      "linked": false,
+      "native": [
+        73,
+        73,
+        73,
+        73
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 34.13409477199457,
+      "shape": "13bd5eff9ec24c57651069af8c0739b921db72f122efd22fb8ac034ed067e093",
+      "source": "c989050212d1f1985c7fc7d25089b16db6b4321fef7930539496221d83241e72",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 13,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unclassified failure",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream24",
+      "linked": false,
+      "native": [
+        13,
+        13,
+        13,
+        13
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 22.536568343002727,
+      "shape": "1719cb5a8bfeb97189b96411dca04c397f795d8d4ef8e12a5d4ebf460fe266a1",
+      "source": "504caf803bedfd2da97edd4238524fbb0e80b776c2d53a76aebf56622df52b4c",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 110,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream25",
+      "linked": false,
+      "native": [
+        110,
+        110,
+        110,
+        110
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 32.43467135299943,
+      "shape": "3b2ae76627e3f62433ddb6d95e4854b2b1972744142f23d0f7e8494577c25b2d",
+      "source": "2e9dc5b6672736f3a3fa3e34a6a277d6a82769e337f1d10482d6d7862dc7b7a5",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 121,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream26",
+      "linked": false,
+      "native": [
+        121,
+        121,
+        121,
+        121
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 31.48237198798961,
+      "shape": "398667f6ae9f4a24e47e6122a787590dc08b85a3f210b12bda315f592446db1e",
+      "source": "0a77e08e5a68366157f660fa32c29d4a98810596f09c621d1f8f6b91595be62f",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 126,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream27",
+      "linked": false,
+      "native": [
+        126,
+        126,
+        126,
+        126
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 32.23496704800709,
+      "shape": "ce950e8053fb28efeed5dadec6d7a30f6710c7c0c7648777fe7340c0b6f2ff6e",
+      "source": "ce1d57e39abd50738ebc2982f8dedd04ba8576f69462b93c5b2b66e9148fbfce",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 13,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unclassified failure",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream28",
+      "linked": false,
+      "native": [
+        13,
+        13,
+        13,
+        13
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 23.140711285996076,
+      "shape": "cd1dcf01eb7082bae26002a64de28219eaf7e2195c1672ba505e2b8105c7ac58",
+      "source": "ac2047eea98b7f4b294934ee3e5543459bc055b0684367554715eeda6f4d877d",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 84,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream29",
+      "linked": false,
+      "native": [
+        84,
+        84,
+        84,
+        84
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 31.98514589700426,
+      "shape": "43b7b1250d86cf58cd208f72f59a2574b5550777ddc10504689f4ed6cb5e89c7",
+      "source": "1a23dd0ed813f577b30ac6c373c01d6497c6e8b91ef48df0cc215d859450c743",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 13,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unclassified failure",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream30",
+      "linked": false,
+      "native": [
+        13,
+        13,
+        13,
+        13
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 22.289666357992246,
+      "shape": "084b7aa7d07ebd704b3a2cd42a995c8ecf463a66b483b8b0daf7a57f8bb89723",
+      "source": "d72c9f0b91567bd7d3a50feac37fea2fd4f0706709b665d7344a8dea92faa4bd",
+      "stages": {
+        "Caller": "proof",
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 128,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "LagBody",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "LagBody": "unclassified failure",
+        "LagModel": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "PairedStream31",
+      "linked": false,
+      "native": [
+        128,
+        128,
+        128,
+        128
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 32.23362413900759,
+      "shape": "1f272e66ad6b857e3484e9bbf6288413c8ac1f8b60c13276ec1d980a5419bb27",
+      "source": "0522ebd6d63d95747f34f57e60b735e550a12508cd997ba82777f99ad3aa043f",
+      "stages": {
+        "LagBody": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 16,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordA",
+      "linked": false,
+      "native": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 22.908597971993004,
+      "shape": "2e6101e1f9e43dc015291937a87ba602db549ba6ff06e82c43f00be5ab84fb0f",
+      "source": "61397feddb01fcbe1ba204fa8122e941a07d325487e9172c0a90930358ac85a6",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 9,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordB",
+      "linked": false,
+      "native": [
+        9,
+        9,
+        9,
+        9
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 26.464452517004247,
+      "shape": "0f4002d4884dca25b68af8689cf6bd16748a85e3b165cabdb940f0bad1985921",
+      "source": "2624e479e2779a78b1076a23fb04df84ba971938d4533caed8d9cf0eec904746",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 0,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream00",
+      "linked": false,
+      "native": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 24.71192525400329,
+      "shape": "fd735e354e567322001606aaf0f6ad8393629edb44266de2f311fe513cadfa6b",
+      "source": "cf7b3655015d98becff661b16389b53d471b0959fb0559ec52d322e1891349a2",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 40,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream01",
+      "linked": false,
+      "native": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 25.112307077004516,
+      "shape": "fd735e354e567322001606aaf0f6ad8393629edb44266de2f311fe513cadfa6b",
+      "source": "7ae46d13c51cc6ce931917fe0c58ecb7e170dd37a16905bf6ac41cf84cda8c9d",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 57,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream02",
+      "linked": false,
+      "native": [
+        57,
+        57,
+        57,
+        57
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 21.606105430000753,
+      "shape": "4a5a5adf71d2130aba67d0e568050cd8a458360be0b8ce5aba71ed765486d75f",
+      "source": "5bba4e681e9dab2f3749c608dd6de693ac881cc74ac9ab0968b8834e88ef221e",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 63,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream03",
+      "linked": false,
+      "native": [
+        63,
+        63,
+        63,
+        63
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 21.504398674002005,
+      "shape": "4a5a5adf71d2130aba67d0e568050cd8a458360be0b8ce5aba71ed765486d75f",
+      "source": "cca54385a8104263475e004eca151ebfb4179e6dc41df2bda3194afc9335d6d8",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 0,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream04",
+      "linked": false,
+      "native": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 21.455934788005834,
+      "shape": "54f7ec58b9b4ed73847d75f386c8a836e94e55c93f719288ee9f4945fcd90cc0",
+      "source": "73b076fb237d112e73ac4701e1f7522e5b6753412d5b8af9156d3623a0b0719a",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 5,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream05",
+      "linked": false,
+      "native": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 21.60738123099145,
+      "shape": "54f7ec58b9b4ed73847d75f386c8a836e94e55c93f719288ee9f4945fcd90cc0",
+      "source": "46a430a1053f6f694538edc5b81f5e6cf1476ab3e67003c1da6308ac6e5612d6",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 0,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream06",
+      "linked": false,
+      "native": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.704628402007074,
+      "shape": "bb9fb0d50d024f5a6a08a30327f899727d27f58f4ea8777a1466b35041ec8208",
+      "source": "b4c7a71b7879d0d9409ab2a84e6d72224ee5a9f5d3cba5fe1a4d21a72260b30b",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 66,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "RecordBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "RecordBody": "unclassified failure",
+        "RecordModel": "pass",
+        "Safety": "blocked",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "RecordStream07",
+      "linked": false,
+      "native": [
+        66,
+        66,
+        66,
+        66
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 25.964269924988912,
+      "shape": "27cbd9674267bb0daf4c1ecae6a70b16b74d3ac56058c71647447e702a021f82",
+      "source": "648502f9fe34497c561247071d090e00ae362e527748663371e874935e02fce3",
+      "stages": {
+        "RecordBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 67,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketA",
+      "linked": false,
+      "native": [
+        67,
+        67,
+        67,
+        67
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 19.975216766000813,
+      "shape": "e93a7a622777c95c8f180680b350f988eddc6dd789c75b59914cd8ba8c9cb525",
+      "source": "d74ceeadbb55642b56c4dfac2a0548ce05f38ca82b3d767c28e067e265acc641",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 79,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketB",
+      "linked": false,
+      "native": [
+        79,
+        79,
+        79,
+        79
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 21.630870642020454,
+      "shape": "8c371652f85a55df3c6bbbf29a71d29de0757e732b274f94eb583cc5fd19107e",
+      "source": "35516a17c4b92f2772fcac4c26b3962f5cebd6bae7107aeeba92b7b9badff1fc",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 58,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream16",
+      "linked": false,
+      "native": [
+        58,
+        58,
+        58,
+        58
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 18.773173682999186,
+      "shape": "1a5c17bde385e86e0beb72f66cd26a4f813a3fd1652cc293dd8b9805c7affb82",
+      "source": "d21a897e0ceaf16e564300d0aff21886b446ecb0186c442b3c38bb176832f0a1",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 73,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream17",
+      "linked": false,
+      "native": [
+        73,
+        73,
+        73,
+        73
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 21.128046194011404,
+      "shape": "49ab47af34f8bbcb4bf4575f053a97af05da6ed02ca083c4c8f7abde88fffcee",
+      "source": "3f3c1e7e6798d72c2fd9c431637240860fe3ce04f51f3ef65a1d937ce7df6348",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 87,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream18",
+      "linked": false,
+      "native": [
+        87,
+        87,
+        87,
+        87
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 23.381899386997247,
+      "shape": "4d49e1834f6609c3c5046cf83dabbba815b0d01d2392ca9122198478065ef1a6",
+      "source": "459b910ca2a6c0f3dbfa965ac9bf1896283cce3666a82e95cac7166222649314",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 92,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream19",
+      "linked": false,
+      "native": [
+        92,
+        92,
+        92,
+        92
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 19.02546711499963,
+      "shape": "8852a9e88ec22fd91c2a14f2af8c2a4ec88d2159bf450aa07731d6b9fe8c09d0",
+      "source": "bd9615709980affd690b9f5c8645cd035a59857a9be86bd2e4236387e2932246",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 31,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "pass",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "matched control"
+      },
+      "id": "TicketStream20",
+      "linked": false,
+      "native": [
+        31,
+        31,
+        31,
+        31
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 1,
+      "seconds": 20.356712458997208,
+      "shape": "9d2d9f0db329de75c449991da92407ecddf9a8ca4bbe95d02fe2e60c952ab4b1",
+      "source": "54c16a14abb9a0fd5f5fdc224ec556633b2fc63eddb9c4ff620af0674d66cb69",
+      "stages": {
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 44,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream21",
+      "linked": false,
+      "native": [
+        44,
+        44,
+        44,
+        44
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 17.671625876999315,
+      "shape": "5e4ed84cfdf78015fa1fb4823839174f4feee8344229e7982fe712b835b55a5f",
+      "source": "6176a9d3e7d5cba7f5bad56bf50709af09eb2eb9f9ba9e3d0bbfc1ee1c866544",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 41,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream22",
+      "linked": false,
+      "native": [
+        41,
+        41,
+        41,
+        41
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 15.868717067001853,
+      "shape": "2157721042eb64b6965389e0c90511d647de6edde815cda98a212f6242a27b89",
+      "source": "c84fd760000ceb123a3c8b93bfb51b82525146e75d3995d5309131c0d5401678",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    },
+    {
+      "answer": 94,
+      "automatic": false,
+      "blocked": {
+        "Link": [
+          "Caller",
+          "TicketBody"
+        ],
+        "Safety": [
+          "Link"
+        ]
+      },
+      "groups": {
+        "Caller": "unresolved obligation",
+        "Library": "pass",
+        "Link": "blocked",
+        "Program": "pass",
+        "Safety": "blocked",
+        "TicketBody": "unclassified failure",
+        "TicketModel": "pass",
+        "Witness": "pass",
+        "Wrong": "unexpected control outcome"
+      },
+      "id": "TicketStream23",
+      "linked": false,
+      "native": [
+        94,
+        94,
+        94,
+        94
+      ],
+      "observation_failures": [],
+      "observed": true,
+      "residuals": 6,
+      "seconds": 21.428968777006958,
+      "shape": "7f7825a3a88436edb1ee0e5ff0570944e38fa91ef3d0c82eae510bcf5c057c03",
+      "source": "04ee0ddc1d2c44467b0332779a1bab573fe6142244e49ab0e6a8821c798e747a",
+      "stages": {
+        "Caller": "proof",
+        "TicketBody": "proof",
+        "Wrong": "proof"
+      }
+    }
+  ],
+  "emitters": {
+    "fuzz/examples/transfer.rs": {
+      "lines": 58,
+      "sha256": "a4d74aee11c11afb244e54556b877bb0024da75361985d95a07c8686ce6c482c",
+      "tokens": 731
+    },
+    "transfer/round1/attempt.py": {
+      "lines": 116,
+      "sha256": "c77995c661cd2c338eb17961728897fdbc0f01d0bcb722b321ac1bba58ba0117",
+      "tokens": 1090
+    },
+    "transfer/round1/inputs.py": {
+      "lines": 171,
+      "sha256": "b34b225ff173656e9364f2734492496feded28a5c34afabd5111cad7ec256958",
+      "tokens": 2275
+    },
+    "transfer/round1/lag/oracle.py": {
+      "lines": 39,
+      "sha256": "cb7dd7d7a7fda72bb3c25bb15b4272fa1505c57004603f35902dfd02b89c96f8",
+      "tokens": 298
+    },
+    "transfer/round1/paired/oracle.py": {
+      "lines": 17,
+      "sha256": "b1c0123ca23baebac6830072d966f9f47ca55382a33c75c35bdb605e3a730709",
+      "tokens": 238
+    },
+    "transfer/round1/predictions.py": {
+      "lines": 57,
+      "sha256": "0d6e697c2a793ee98e50a600ef5946ede3f467e0532afd965012d850a8b28901",
+      "tokens": 658
+    },
+    "transfer/round1/record/oracle.py": {
+      "lines": 33,
+      "sha256": "85cdaf7b1fb899d0ff54bcf0ea9d9098224b4351f8c644d0f0839386142b4f55",
+      "tokens": 218
+    },
+    "transfer/round1/streams.py": {
+      "lines": 121,
+      "sha256": "119cfe7916b73fa19332d501e14e91dd7e0021fec7cb9a5976ee1ce4a0a209c1",
+      "tokens": 1562
+    },
+    "transfer/round1/ticket/oracle.py": {
+      "lines": 74,
+      "sha256": "b94e6d7d87075208db3f36bccbc567de7a5cae9d5a14426f745107f00258c84c",
+      "tokens": 670
+    }
+  },
+  "families": {
+    "lag": {
+      "authored": {
+        "byte_distinct": {
+          "body": {
+            "files": 1,
+            "lines": 13,
+            "tokens": 84
+          },
+          "client": {
+            "files": 9,
+            "lines": 144,
+            "tokens": 720
+          },
+          "contract": {
+            "files": 1,
+            "lines": 37,
+            "tokens": 285
+          },
+          "control": {
+            "files": 9,
+            "lines": 99,
+            "tokens": 954
+          },
+          "link": {
+            "files": 9,
+            "lines": 126,
+            "tokens": 756
+          },
+          "safety": {
+            "files": 9,
+            "lines": 81,
+            "tokens": 252
+          },
+          "witness": {
+            "files": 9,
+            "lines": 99,
+            "tokens": 405
+          }
+        },
+        "direct": {
+          "body": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 6,
+              "mean": 6.0,
+              "median": 6.0,
+              "minimum": 6,
+              "total": 60
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 59,
+              "mean": 59.0,
+              "median": 59.0,
+              "minimum": 59,
+              "total": 590
+            }
+          },
+          "client": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 4,
+              "mean": 4.0,
+              "median": 4.0,
+              "minimum": 4,
+              "total": 40
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 61,
+              "mean": 61.0,
+              "median": 61.0,
+              "minimum": 61,
+              "total": 610
+            }
+          }
+        },
+        "expanded": {
+          "body": {
+            "files": 10,
+            "lines": 130,
+            "tokens": 840
+          },
+          "client": {
+            "files": 10,
+            "lines": 160,
+            "tokens": 800
+          },
+          "contract": {
+            "files": 10,
+            "lines": 370,
+            "tokens": 2850
+          },
+          "control": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 1060
+          },
+          "link": {
+            "files": 10,
+            "lines": 140,
+            "tokens": 840
+          },
+          "safety": {
+            "files": 10,
+            "lines": 90,
+            "tokens": 280
+          },
+          "witness": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 450
+          }
+        }
+      },
+      "automatic": 0,
+      "complete": 0,
+      "eligible": 10,
+      "observations": 10,
+      "open": 0,
+      "planned": 10,
+      "seconds": {
+        "available": 10,
+        "maximum": 20.826344990000507,
+        "mean": 19.534630645302606,
+        "median": 19.600245234005342,
+        "minimum": 17.020163760000287,
+        "total": 195.34630645302605
+      },
+      "shapes": 9,
+      "sources": 10
+    },
+    "paired": {
+      "authored": {
+        "byte_distinct": {
+          "body": {
+            "files": 2,
+            "lines": 26,
+            "tokens": 168
+          },
+          "client": {
+            "files": 7,
+            "lines": 147,
+            "tokens": 917
+          },
+          "contract": {
+            "files": 2,
+            "lines": 74,
+            "tokens": 488
+          },
+          "control": {
+            "files": 7,
+            "lines": 84,
+            "tokens": 1204
+          },
+          "link": {
+            "files": 7,
+            "lines": 112,
+            "tokens": 791
+          },
+          "safety": {
+            "files": 7,
+            "lines": 63,
+            "tokens": 196
+          },
+          "witness": {
+            "files": 7,
+            "lines": 77,
+            "tokens": 315
+          }
+        },
+        "direct": {
+          "body": {
+            "invocation_tokens": {
+              "available": 18,
+              "maximum": 6,
+              "mean": 6.0,
+              "median": 6.0,
+              "minimum": 6,
+              "total": 108
+            },
+            "statement_tokens": {
+              "available": 18,
+              "maximum": 59,
+              "mean": 59.0,
+              "median": 59.0,
+              "minimum": 59,
+              "total": 1062
+            }
+          },
+          "client": {
+            "invocation_tokens": {
+              "available": 9,
+              "maximum": 4,
+              "mean": 4.0,
+              "median": 4,
+              "minimum": 4,
+              "total": 36
+            },
+            "statement_tokens": {
+              "available": 9,
+              "maximum": 110,
+              "mean": 110.0,
+              "median": 110,
+              "minimum": 110,
+              "total": 990
+            }
+          }
+        },
+        "expanded": {
+          "body": {
+            "files": 18,
+            "lines": 234,
+            "tokens": 1512
+          },
+          "client": {
+            "files": 9,
+            "lines": 189,
+            "tokens": 1179
+          },
+          "contract": {
+            "files": 18,
+            "lines": 666,
+            "tokens": 4392
+          },
+          "control": {
+            "files": 9,
+            "lines": 108,
+            "tokens": 1548
+          },
+          "link": {
+            "files": 9,
+            "lines": 144,
+            "tokens": 1017
+          },
+          "safety": {
+            "files": 9,
+            "lines": 81,
+            "tokens": 252
+          },
+          "witness": {
+            "files": 9,
+            "lines": 99,
+            "tokens": 405
+          }
+        }
+      },
+      "automatic": 0,
+      "complete": 0,
+      "eligible": 9,
+      "observations": 9,
+      "open": 6,
+      "planned": 9,
+      "seconds": {
+        "available": 9,
+        "maximum": 34.13409477199457,
+        "mean": 29.1635356871104,
+        "median": 31.98514589700426,
+        "minimum": 22.289666357992246,
+        "total": 262.4718211839936
+      },
+      "shapes": 9,
+      "sources": 9
+    },
+    "record": {
+      "authored": {
+        "byte_distinct": {
+          "body": {
+            "files": 1,
+            "lines": 13,
+            "tokens": 84
+          },
+          "client": {
+            "files": 8,
+            "lines": 128,
+            "tokens": 640
+          },
+          "contract": {
+            "files": 1,
+            "lines": 33,
+            "tokens": 171
+          },
+          "control": {
+            "files": 8,
+            "lines": 88,
+            "tokens": 848
+          },
+          "link": {
+            "files": 8,
+            "lines": 112,
+            "tokens": 672
+          },
+          "safety": {
+            "files": 8,
+            "lines": 72,
+            "tokens": 224
+          },
+          "witness": {
+            "files": 8,
+            "lines": 88,
+            "tokens": 360
+          }
+        },
+        "direct": {
+          "body": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 6,
+              "mean": 6.0,
+              "median": 6.0,
+              "minimum": 6,
+              "total": 60
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 59,
+              "mean": 59.0,
+              "median": 59.0,
+              "minimum": 59,
+              "total": 590
+            }
+          },
+          "client": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 4,
+              "mean": 4.0,
+              "median": 4.0,
+              "minimum": 4,
+              "total": 40
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 61,
+              "mean": 61.0,
+              "median": 61.0,
+              "minimum": 61,
+              "total": 610
+            }
+          }
+        },
+        "expanded": {
+          "body": {
+            "files": 10,
+            "lines": 130,
+            "tokens": 840
+          },
+          "client": {
+            "files": 10,
+            "lines": 160,
+            "tokens": 800
+          },
+          "contract": {
+            "files": 10,
+            "lines": 330,
+            "tokens": 1710
+          },
+          "control": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 1060
+          },
+          "link": {
+            "files": 10,
+            "lines": 140,
+            "tokens": 840
+          },
+          "safety": {
+            "files": 10,
+            "lines": 90,
+            "tokens": 280
+          },
+          "witness": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 450
+          }
+        }
+      },
+      "automatic": 0,
+      "complete": 0,
+      "eligible": 10,
+      "observations": 10,
+      "open": 10,
+      "planned": 10,
+      "seconds": {
+        "available": 10,
+        "maximum": 26.464452517004247,
+        "mean": 23.204000127000107,
+        "median": 22.257989601492227,
+        "minimum": 20.704628402007074,
+        "total": 232.04000127000108
+      },
+      "shapes": 7,
+      "sources": 10
+    },
+    "ticket": {
+      "authored": {
+        "byte_distinct": {
+          "body": {
+            "files": 1,
+            "lines": 13,
+            "tokens": 84
+          },
+          "client": {
+            "files": 10,
+            "lines": 160,
+            "tokens": 800
+          },
+          "contract": {
+            "files": 1,
+            "lines": 36,
+            "tokens": 195
+          },
+          "control": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 1060
+          },
+          "link": {
+            "files": 10,
+            "lines": 140,
+            "tokens": 840
+          },
+          "safety": {
+            "files": 10,
+            "lines": 90,
+            "tokens": 280
+          },
+          "witness": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 450
+          }
+        },
+        "direct": {
+          "body": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 6,
+              "mean": 6.0,
+              "median": 6.0,
+              "minimum": 6,
+              "total": 60
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 59,
+              "mean": 59.0,
+              "median": 59.0,
+              "minimum": 59,
+              "total": 590
+            }
+          },
+          "client": {
+            "invocation_tokens": {
+              "available": 10,
+              "maximum": 4,
+              "mean": 4.0,
+              "median": 4.0,
+              "minimum": 4,
+              "total": 40
+            },
+            "statement_tokens": {
+              "available": 10,
+              "maximum": 61,
+              "mean": 61.0,
+              "median": 61.0,
+              "minimum": 61,
+              "total": 610
+            }
+          }
+        },
+        "expanded": {
+          "body": {
+            "files": 10,
+            "lines": 130,
+            "tokens": 840
+          },
+          "client": {
+            "files": 10,
+            "lines": 160,
+            "tokens": 800
+          },
+          "contract": {
+            "files": 10,
+            "lines": 360,
+            "tokens": 1950
+          },
+          "control": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 1060
+          },
+          "link": {
+            "files": 10,
+            "lines": 140,
+            "tokens": 840
+          },
+          "safety": {
+            "files": 10,
+            "lines": 90,
+            "tokens": 280
+          },
+          "witness": {
+            "files": 10,
+            "lines": 110,
+            "tokens": 450
+          }
+        }
+      },
+      "automatic": 0,
+      "complete": 0,
+      "eligible": 10,
+      "observations": 10,
+      "open": 1,
+      "planned": 10,
+      "seconds": {
+        "available": 10,
+        "maximum": 23.381899386997247,
+        "mean": 19.924069796703407,
+        "median": 20.16596461249901,
+        "minimum": 15.868717067001853,
+        "total": 199.24069796703407
+      },
+      "shapes": 10,
+      "sources": 10
+    }
+  },
+  "initial": {
+    "groups": "fbf47f99155108cfac12b04092d64f7269affbe1f66288052069fdb2a89c544c",
+    "proofs": "bd89eeead61aaf4ee0822fceb335608a8706db34cea7c5c37ac61a000179bdb6",
+    "sources": "d6cebd439b9cb5b11b146daabc643d0c14f98426cf13c8e591961731c6ee5752"
+  },
+  "machine": "f68ac2f671e143ab6463128484dbf613a64cb052f691ff4c3526769c9f846706",
+  "observations": {
+    "complete": 39,
+    "complete_searches": 39,
+    "failed_cases": [],
+    "fixed": 39,
+    "inventory": 39,
+    "native": 156,
+    "outcomes": {
+      "pass": 429
+    },
+    "pins": "79f4a7be4b53a93cb5c9608d89c46295cf3afb01133775d78d4be8b6c3da7e6d",
+    "planned": 39,
+    "round": "v1-initial"
+  },
+  "proof_report": "3532ed11219ec7c7ac8aa144d9c150538c6c38c81e1d72a967cae5a00199e8a1",
+  "roles": {
+    "body": {
+      "artifact_bytes": {
+        "available": 48,
+        "maximum": 0,
+        "mean": 0.0,
+        "median": 0.0,
+        "minimum": 0,
+        "total": 0
+      },
+      "automatic": 0,
+      "count": 48,
+      "outcomes": {
+        "unclassified failure": 48
+      },
+      "peak_kib": {
+        "available": 48,
+        "maximum": 1370440,
+        "mean": 1369430.25,
+        "median": 1369366.0,
+        "minimum": 1366456,
+        "total": 65732652
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 48,
+        "maximum": 0.5661706339997181,
+        "mean": 0.5118780093959382,
+        "median": 0.5149575089999416,
+        "minimum": 0.4647251730020798,
+        "total": 24.570144451005035
+      }
+    },
+    "client": {
+      "artifact_bytes": {
+        "available": 39,
+        "maximum": 580288,
+        "mean": 243243.07692307694,
+        "median": 0,
+        "minimum": 0,
+        "total": 9486480
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "pass": 17,
+        "unclassified failure": 3,
+        "unresolved obligation": 19
+      },
+      "peak_kib": {
+        "available": 39,
+        "maximum": 1822328,
+        "mean": 1590542.2564102565,
+        "median": 1421136,
+        "minimum": 1400296,
+        "total": 62031148
+      },
+      "profile_units": {
+        "available": 17,
+        "maximum": 84789.216,
+        "mean": 55584.87129411765,
+        "median": 53544.473,
+        "minimum": 23094.369,
+        "total": 944942.812
+      },
+      "wall_s": {
+        "available": 39,
+        "maximum": 10.81149663099859,
+        "mean": 6.002775021282268,
+        "median": 4.773038330000418,
+        "minimum": 2.4184946400018816,
+        "total": 234.10822583000845
+      }
+    },
+    "contract": {
+      "artifact_bytes": {
+        "available": 48,
+        "maximum": 578568,
+        "mean": 566204.5,
+        "median": 561136.0,
+        "minimum": 552456,
+        "total": 27177816
+      },
+      "automatic": 0,
+      "count": 48,
+      "outcomes": {
+        "pass": 48
+      },
+      "peak_kib": {
+        "available": 48,
+        "maximum": 1646116,
+        "mean": 1645504.8333333333,
+        "median": 1645588.0,
+        "minimum": 1640792,
+        "total": 78984232
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 48,
+        "maximum": 3.549138257996674,
+        "mean": 3.240881270353763,
+        "median": 3.1982536319992505,
+        "minimum": 3.047873449999315,
+        "total": 155.56230097698062
+      }
+    },
+    "control": {
+      "artifact_bytes": {
+        "available": 39,
+        "maximum": 0,
+        "mean": 0.0,
+        "median": 0,
+        "minimum": 0,
+        "total": 0
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "matched control": 20,
+        "unexpected control outcome": 19
+      },
+      "peak_kib": {
+        "available": 39,
+        "maximum": 1448804,
+        "mean": 1420933.8461538462,
+        "median": 1418300,
+        "minimum": 1399984,
+        "total": 55416420
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 39,
+        "maximum": 6.576351258001523,
+        "mean": 4.078156177307858,
+        "median": 3.871693735000008,
+        "minimum": 2.1181128680000256,
+        "total": 159.04809091500647
+      }
+    },
+    "header": {
+      "artifact_bytes": {
+        "available": 39,
+        "maximum": 598610,
+        "mean": 373632.8205128205,
+        "median": 307283,
+        "minimum": 284959,
+        "total": 14571680
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "pass": 39
+      },
+      "peak_kib": {
+        "available": 39,
+        "maximum": 339348,
+        "mean": 335447.1794871795,
+        "median": 334944,
+        "minimum": 332956,
+        "total": 13082440
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 39,
+        "maximum": 1.960194765997585,
+        "mean": 1.8082896167440758,
+        "median": 1.8094576959956612,
+        "minimum": 1.7589625080036058,
+        "total": 70.52329505301896
+      }
+    },
+    "link": {
+      "artifact_bytes": {
+        "available": 0
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "blocked": 39
+      },
+      "peak_kib": {
+        "available": 0
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 0
+      }
+    },
+    "program": {
+      "artifact_bytes": {
+        "available": 39,
+        "maximum": 858146,
+        "mean": 530918.6666666666,
+        "median": 467371,
+        "minimum": 345476,
+        "total": 20705828
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "pass": 39
+      },
+      "peak_kib": {
+        "available": 39,
+        "maximum": 341448,
+        "mean": 337815.07692307694,
+        "median": 337168,
+        "minimum": 334820,
+        "total": 13174788
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 39,
+        "maximum": 2.3097425490013848,
+        "mean": 2.0856419643339623,
+        "median": 2.0601739100020495,
+        "minimum": 1.959170965001249,
+        "total": 81.34003660902454
+      }
+    },
+    "safety": {
+      "artifact_bytes": {
+        "available": 0
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "blocked": 39
+      },
+      "peak_kib": {
+        "available": 0
+      },
+      "profile_units": {
+        "available": 0
+      },
+      "wall_s": {
+        "available": 0
+      }
+    },
+    "witness": {
+      "artifact_bytes": {
+        "available": 39,
+        "maximum": 501512,
+        "mean": 501512.0,
+        "median": 501512,
+        "minimum": 501512,
+        "total": 19558968
+      },
+      "automatic": 0,
+      "count": 39,
+      "outcomes": {
+        "pass": 39
+      },
+      "peak_kib": {
+        "available": 39,
+        "maximum": 1723300,
+        "mean": 1721668.8205128205,
+        "median": 1721248,
+        "minimum": 1720292,
+        "total": 67145084
+      },
+      "profile_units": {
+        "available": 39,
+        "maximum": 5757.826,
+        "mean": 3279.9974102564106,
+        "median": 3007.933,
+        "minimum": 1554.728,
+        "total": 127919.899
+      },
+      "wall_s": {
+        "available": 39,
+        "maximum": 4.9007015690003755,
+        "mean": 4.20376238561566,
+        "median": 4.199530403999233,
+        "minimum": 3.6989180230048078,
+        "total": 163.94673303901072
+      }
+    }
+  },
+  "sample_report": "93c0141c996211754e242347ca0c01a84c8d78bb4ab67f2346f376aaf753f92e",
+  "stages": {
+    "audit": {
+      "peak_kib": {
+        "available": 104,
+        "maximum": 1822328,
+        "mean": 1702683.4615384615,
+        "median": 1720766.0,
+        "minimum": 1640792,
+        "total": 177079080
+      },
+      "wall_s": {
+        "available": 104,
+        "maximum": 2.218198193000717,
+        "mean": 1.3001419273653902,
+        "median": 1.4168816735000291,
+        "minimum": 0.7657495509993169,
+        "total": 135.21476044600058
+      }
+    },
+    "freshness-import": {
+      "peak_kib": {
+        "available": 78,
+        "maximum": 339616,
+        "mean": 330082.5641025641,
+        "median": 328690.0,
+        "minimum": 324656,
+        "total": 25746440
+      },
+      "wall_s": {
+        "available": 78,
+        "maximum": 0.6155655710026622,
+        "mean": 0.49380444105148713,
+        "median": 0.5147741530017811,
+        "minimum": 0.41458560899991426,
+        "total": 38.516746402016
+      }
+    },
+    "import": {
+      "peak_kib": {
+        "available": 78,
+        "maximum": 339772,
+        "mean": 330187.07692307694,
+        "median": 328726.0,
+        "minimum": 324548,
+        "total": 25754592
+      },
+      "wall_s": {
+        "available": 78,
+        "maximum": 0.6649828259978676,
+        "mean": 0.4982501010257786,
+        "median": 0.48990270600006625,
+        "minimum": 0.41445282100175973,
+        "total": 38.86350788001073
+      }
+    },
+    "kernel": {
+      "peak_kib": {
+        "available": 182,
+        "maximum": 1104536,
+        "mean": 749053.4505494506,
+        "median": 1089584.0,
+        "minimum": 279652,
+        "total": 136327728
+      },
+      "wall_s": {
+        "available": 182,
+        "maximum": 2.4183327940008894,
+        "mean": 1.4659426639122262,
+        "median": 1.8173180680005316,
+        "minimum": 0.715128702999209,
+        "total": 266.8015648320252
+      }
+    },
+    "proof": {
+      "peak_kib": {
+        "available": 213,
+        "maximum": 1459732,
+        "mean": 1229248.676056338,
+        "median": 1384152,
+        "minimum": 432284,
+        "total": 261829968
+      },
+      "wall_s": {
+        "available": 213,
+        "maximum": 6.576351258001523,
+        "mean": 1.842126880779295,
+        "median": 0.5650888849995681,
+        "minimum": 0.31463893500040285,
+        "total": 392.3730256059898
+      }
+    },
+    "translation": {
+      "peak_kib": {
+        "available": 78,
+        "maximum": 341448,
+        "mean": 336628.3076923077,
+        "median": 336698.0,
+        "minimum": 332956,
+        "total": 26257008
+      },
+      "wall_s": {
+        "available": 78,
+        "maximum": 0.31443717000001925,
+        "mean": 0.2221695090770831,
+        "median": 0.2144899364993762,
+        "minimum": 0.21420127199962735,
+        "total": 17.329221708012483
+      }
+    }
+  }
+}
