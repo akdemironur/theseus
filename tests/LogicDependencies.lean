@@ -1,3 +1,10 @@
+import Theseus.Library.Mini.TrackedRule
+import Theseus.Library.Mini.Creator
+import Theseus.Library.Mini.NoGrowSteps
+import Theseus.Library.Ring.Operations
+import Theseus.Library.Ring.Client
+import Theseus.Library.Search.CursorRules
+import Theseus.Library.Search.Raw
 import Theseus.Coalesce
 import Theseus.Library.Mini.PlanRules
 import Theseus.Library.Mini.Read
@@ -246,7 +253,7 @@ private def auditTrial (ns rep pack : Name) (excluded executions : List Name)
 set_option maxHeartbeats 50000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let (universal, isolated) ← modules
-  let clients := [`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
+  let clients := [`Theseus.Library.Ring.Client,`Theseus.Library.IntList.Client,`Theseus.Library.Unique.Client,`Theseus.Library.Dynamic.Client,`Theseus.Library.Queue.ClientA,`Theseus.Library.Queue.ClientB,
     `Theseus.Library.Reverse.Client,`Theseus.Logic.LoopClient,`Theseus.Logic.CounterClient,
     `Theseus.Logic.Reference,`Theseus.Logic.Tutorial,`Theseus.Trial.Client,`Theseus.Trial.Tariff.Client,
     `Theseus.Trial.Dial.Client]
@@ -268,6 +275,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [`Theseus.Trial.Tariff.Client,`Theseus.Trial.Tariff.Program]
   importBarrier [`Theseus.Trial.Tariff.Client, `Theseus.Trial.Dial.Client]
     [`Theseus.Trial.Client,`Theseus.Trial.Program,`Theseus.Trial.Witness]
+  importBarrier [`Theseus.Library.Ring.Client]
+    [`Theseus.Library.Ring.Library,`Theseus.Library.Ring.Window,`Theseus.Library.Ring.Weighted,
+     `Theseus.Library.Ring.Operations,`Theseus.Library.Ring.PushRule,`Theseus.Library.Ring.PopRule,
+     `Theseus.Library.Ring.Representation,`Theseus.Library.Ring.Layout]
+  importBarrier [`Theseus.Library.Mini.Create,`Theseus.Library.Mini.NoGrowth,`Theseus.Library.Mini.TrackedAPI]
+    [`Theseus.Library.Mini.Creator,`Theseus.Library.Mini.NoGrowSteps,`Theseus.Library.Mini.TrackedRule,
+     `Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.Layout]
   importBarrier [`Theseus.Library.Mini.Read,`Theseus.Library.Mini.PlanAPI]
     [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Program,`Theseus.Library.Mini.PlanRules,
      `Theseus.Library.Mini.Observers,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.Ownership]
@@ -611,6 +625,32 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ``Library.Search.increment,``Library.Search.unequal] localRules
     [``Library.Method.enter,``Eval.pointer_compare,``Iter.Span.increment,``Iter.Span.dereference,
      ``Library.Search.CursorAt.read,``Arguments.call2,``Step] isolated
+  audit "Tracked deletion" [``Library.Mini.Tracked.delete_rule]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Tracked.delete,``Library.Method.Direct.delete,``Library.Method.Direct.destroy,
+     ``Library.Mini.Tracked.body,``Library.Mini.Source.trackedDtor_def,``Indexed.eval_increase,
+     ``Library.TwoFields.teardown,``Library.TwoFields.release,``Library.Mini.Tracked.exchange,
+     ``Indexed.heap.exchange,``Indexed.Rule.lift,``Header.Linked,``Step] isolated
+  audit "Vector construction and reserve" [``Library.Mini.constructor,``Library.Mini.noGrowth]
+    (localRules ++ [``Library.Mini.program])
+    [``Library.Mini.Fresh.construct,``Library.Mini.Fresh.empty_body,``Library.Mini.Created.issue,
+     ``Library.Mini.reserve_same,``Library.Mini.reserve_move_same,``Header.Linked,``Step] isolated
+  audit "Upstream contract bundle" [``Library.Ring.operations]
+    (localRules ++ [``Library.Ring.window,``Library.Ring.weighted])
+    [``Library.Ring.query_spec,``Library.Ring.push_spec,``Library.Ring.pop_spec,``Header.Linked,``Step] isolated
+  audit "Open upstream exchange" [``Library.Ring.Client.roundtrip,``Library.Ring.Client.overwrite_one,
+      ``Library.Ring.Client.overwrite] (localRules ++ [``Library.Ring.library,``Library.Ring.concrete])
+    [``Library.Ring.Client.exchange,``Library.Ring.Client.append,``Library.Ring.Client.remove,
+     ``Library.Ring.Operations] isolated
+  audit "Spatial iterator operators" [``Library.Search.CursorSite.read,``Library.Search.CursorSite.step,
+      ``Library.Search.CursorSite.compare,``Library.Search.CursorSite.compare_self] localRules
+    [``Library.Search.increment,``Library.Search.dereference,``Library.Search.equal,
+     ``Library.Search.unequal,``Indexed.Rule.lift,``Indexed.write,``Step] isolated
+  audit "Shared raw traversal" [``Library.Search.Raw.run]
+    (localRules ++ [``Library.Search.pointer,``Library.Search.cursor,``Library.Search.library])
+    [``Library.Search.launch,``Library.Search.Engine.execute,``Library.Search.Traversal.run,
+     ``Library.Search.Raw.start,``Library.Search.Raw.leave,``Library.Search.Raw.increment,
+     ``Iter.Span.increment,``Step] isolated
   audit "Allocation events" [``AllocationTrace.projection_iff,``AllocationTrace.Projection.fixed,
       ``AllocationTrace.boundary_empty,``AllocationTrace.erasure] (bounded ++ [``initial,``OutcomeOf])
     [``Step,``Reaches,``step_sound,``AllocationTrace.observe,``AllocationTrace.mem_iff] isolated

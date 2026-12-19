@@ -1,3 +1,10 @@
+import Theseus.Library.Mini.TrackedRule
+import Theseus.Library.Mini.Creator
+import Theseus.Library.Mini.NoGrowSteps
+import Theseus.Library.Ring.Operations
+import Theseus.Library.Ring.Client
+import Theseus.Library.Search.CursorRules
+import Theseus.Library.Search.Raw
 import Theseus.Coalesce
 import Theseus.Library.Mini.PlanRules
 import Theseus.Library.Mini.Read
@@ -2256,6 +2263,97 @@ open Theseus
 #print axioms Library.Search.unequal
 #print axioms Library.Search.CursorAt.advance
 #print axioms Library.Search.CursorAt.keep
+#print axioms Library.Method.Direct.destroying
+#print axioms Library.Method.Direct.destroy
+#print axioms Library.Method.Direct.delete
+#print axioms Library.TwoFields.size
+#print axioms Library.TwoFields.dead
+#print axioms Library.TwoFields.other
+#print axioms Library.TwoFields.erased
+#print axioms Library.TwoFields.release
+#print axioms Library.TwoFields.teardown
+#print axioms Library.Mini.Source.trackedCtor_def
+#print axioms Library.Mini.Source.trackedCopy_def
+#print axioms Library.Mini.Source.trackedMove_def
+#print axioms Library.Mini.Source.trackedAssign_def
+#print axioms Library.Mini.Source.trackedDtor_def
+#print axioms Library.Mini.Tracked.Members.dynamic
+#print axioms Library.Mini.Tracked.Members.transport
+#print axioms Library.Mini.Tracked.Members.in_body
+#print axioms Library.Mini.Tracked.Members.self
+#print axioms Library.Mini.Tracked.Members.plan_ptr
+#print axioms Library.Mini.Tracked.counter
+#print axioms Library.Mini.Tracked.test
+#print axioms Library.Mini.Tracked.record
+#print axioms Library.Mini.Tracked.bump
+#print axioms Library.Mini.Tracked.body
+#print axioms Library.Mini.Tracked.active
+#print axioms Library.Mini.Tracked.during_plan
+#print axioms Library.Mini.Tracked.counted_plan
+#print axioms Library.Mini.Tracked.destroy
+#print axioms Library.Mini.Tracked.delete
+#print axioms Library.Mini.Tracked.Disposed.expired
+#print axioms Library.Mini.Tracked.exchange
+#print axioms Library.Mini.Tracked.delete_rule
+#print axioms Library.Mini.Fresh.reserve
+#print axioms Library.Mini.Fresh.beginRecord
+#print axioms Library.Mini.Fresh.root
+#print axioms Library.Mini.Fresh.prior_plan
+#print axioms Library.Mini.Fresh.write
+#print axioms Library.Mini.Fresh.empty_body
+#print axioms Library.Mini.Fresh.publish
+#print axioms Library.Mini.Fresh.after_vector
+#print axioms Library.Mini.Fresh.ready
+#print axioms Library.Mini.Fresh.launch
+#print axioms Library.Mini.Fresh.complete
+#print axioms Library.Mini.Fresh.construct
+#print axioms Library.Mini.Created.issue
+#print axioms Library.Mini.Created.lookup
+#print axioms Library.Mini.Constructor.use
+#print axioms Library.Mini.constructor
+#print axioms Library.Mini.reserve_same
+#print axioms Library.Mini.reserve_move_same
+#print axioms Library.Mini.noGrowth
+#print axioms Library.Mini.NoGrowth.apply
+#print axioms Library.Ring.query_segment
+#print axioms Library.Ring.query_spec
+#print axioms Library.Ring.operations
+#print axioms Library.Ring.Client.read
+#print axioms Library.Ring.Client.append
+#print axioms Library.Ring.Client.remove
+#print axioms Library.Ring.Client.exchange
+#print axioms Library.Ring.Client.roundtrip
+#print axioms Library.Ring.Client.overwrite_one
+#print axioms Library.Ring.Client.overwrite
+#print axioms Library.Search.CursorSite.inspect
+#print axioms Library.Search.CursorSite.read
+#print axioms Library.Search.CursorSite.compare
+#print axioms Library.Search.CursorSite.compare_self
+#print axioms Library.Search.CursorSite.step
+#print axioms Library.Search.Traversal.run
+#print axioms Library.Search.tests_bound
+#print axioms Library.Search.tests_seek
+#print axioms Library.Search.Suffix.advance
+#print axioms Library.Search.Inputs.address
+#print axioms Library.Search.Bound.decay
+#print axioms Library.Search.Bound.offset
+#print axioms Library.Search.Bound.result
+#print axioms Library.Search.mismatch
+#print axioms Library.Search.Query.compare
+#print axioms Library.Search.launch
+#print axioms Library.Search.return_value
+#print axioms Library.Search.finish_call
+#print axioms Library.Search.Mode.slots_le
+#print axioms Library.Search.Engine.traversal
+#print axioms Library.Search.Engine.execute
+#print axioms Library.Search.Raw.start
+#print axioms Library.Search.Raw.leave
+#print axioms Library.Search.Raw.increment
+#print axioms Library.Search.Raw.engine
+#print axioms Library.Search.Raw.run
+#print axioms Library.LocalRetire.current
+#print axioms Library.LocalRetire.clear
+#print axioms Library.LocalRetire.release
 #print axioms Library.Reverse.matches_program
 #print axioms Library.Reverse.source_valid
 #print axioms Library.Reverse.Invariant.start

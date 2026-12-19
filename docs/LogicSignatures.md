@@ -5046,6 +5046,502 @@ Theseus.Library.Search.CursorAt.keep {m : Memory} {d : Library.Search.Template} 
   Library.Search.CursorAt (Logic.Indexed.put m s.field c v) d u stop z y
 ```
 
+## Record deletion and observed destruction
+
+```lean
+Theseus.Library.Method.Direct.destroying {m : Memory} {a : Addr} {b : Block} {cls : String}
+  (h : Library.Method.Direct m a b cls) :
+  Library.Method.Direct (Library.Method.Direct.during m a b) a
+    { storage := b.storage, phase := Phase.destroying, localDecl := b.localDecl, owedAt := b.owedAt,
+      generation := b.generation, ty := b.ty, size := b.size, fill := b.fill, cells := b.cells,
+      scalarPrefix := b.scalarPrefix, variants := b.variants, fields := b.fields, position := b.position,
+      destructor := b.destructor, recordBytes := b.recordBytes, elements := b.elements, pending := b.pending,
+      arraySite := b.arraySite, rowSite := b.rowSite, whole := b.whole, derivedRoot := b.derivedRoot,
+      zeroed := b.zeroed }
+    cls
+
+Theseus.Library.Method.Direct.destroy {p : Program} {m : Memory} {a : Addr} {b : Block} {cls name : String} {k : Code}
+  {vs : Stack} {code : Stmt} (h : Library.Method.Direct m a b cls) (zero : a.index = 0) (live : b.phase = Phase.live)
+  (ok : b.owedAt = none) (named : name.isEmpty = false)
+  (defn :
+    List.find? (fun x => x.name == name) p.funcs =
+      some
+        { name := name, params := [{ id := "this", ty := (Ty.record cls).ptr }], result := Ty.void, body := code,
+          nonThrowing := true })
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.destroy name (Value.loc a) :: k) vs m)
+    (State.live (Instr.exec code :: Instr.endCall name Ty.void :: Instr.barrier :: Library.Method.Direct.cleanup a k) vs
+      (Library.Method.frame cls a Library.Method.Arg.none (Library.Method.Direct.during m a b)))
+    [RollbackTrace.Event.entered { addr := a, generation := b.generation, dtor := name }]
+
+Theseus.Library.Method.Direct.delete {p : Program} {m : Memory} {b : Block} {cls name : String} {j : Nat} {k : Code}
+  {vs : Stack} {i : Info} (h : Library.Method.Direct m { block := j } b cls) (live : b.phase = Phase.live)
+  (dynamic : b.storage = Storage.dynamic false) (dtor : b.destructor = some name) :
+  Logic.To p (State.live (Instr.free i false :: k) (Value.ptr { block := j } :: vs) m)
+    (State.live (Instr.destroy name (Value.loc { block := j }) :: k) (Value.unit :: vs) m)
+
+Theseus.Library.TwoFields.size {m : Memory} {root : Nat} : (Library.TwoFields.erase m root).blocks.size = m.blocks.size
+
+Theseus.Library.TwoFields.dead {m : Memory} {j root : Nat} (bound : root + 2 < m.blocks.size)
+  (inside : Library.TwoFields.owns root j) : (Library.TwoFields.erase m root).blocks[j]? = some none
+
+Theseus.Library.TwoFields.other {m : Memory} {j root : Nat} (outside : ¬Library.TwoFields.owns root j) :
+  (Library.TwoFields.erase m root).blocks[j]? = m.blocks[j]?
+
+Theseus.Library.TwoFields.erased {m : Memory} {j root : Nat} (inside : Library.TwoFields.owns root j) (c : Block) :
+  Library.TwoFields.erase (Library.OneField.replace m j c) root = Library.TwoFields.erase m root
+
+Theseus.Library.TwoFields.release {m : Memory} {root : Nat} {b : Block} {a d : String} {i l : Nat} {t u : Ty}
+  {v w : Value} (shape : Library.TwoFields.Shape b root a d i l) (header : m.blocks[root]? = some (some b))
+  (first : m.blocks[root + 1]? = some (some (Library.OneField.ended (Library.OneField.member root i t v))))
+  (last : m.blocks[root + 2]? = some (some (Library.OneField.ended (Library.OneField.member root l u w)))) :
+  m.finishDestruction (Value.loc { block := root }) = Library.TwoFields.erase m root
+
+Theseus.Library.TwoFields.teardown {m : Memory} {root : Nat} {b : Block} {a d : String} {i l : Nat} {t u : Ty}
+  {v w : Value} {p : Program} {k : Code} {vs : Stack} (shape : Library.TwoFields.Shape b root a d i l)
+  (header : m.blocks[root]? = some (some b))
+  (first : m.blocks[root + 1]? = some (some (Library.OneField.member root i t v)))
+  (last : m.blocks[root + 2]? = some (some (Library.OneField.member root l u w))) (st : Memory.scalarElement t = true)
+  (su : Memory.scalarElement u = true) :
+  Logic.To p (State.live (Instr.destroyMembers (Value.loc { block := root }) :: k) vs m)
+    (State.live k vs (Library.TwoFields.erase m root))
+
+Theseus.Library.Mini.Source.trackedCtor_def {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.trackedCtorName) p.funcs = some Library.Mini.Source.trackedCtor
+
+Theseus.Library.Mini.Source.trackedCopy_def {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.trackedCopyName) p.funcs = some Library.Mini.Source.trackedCopy
+
+Theseus.Library.Mini.Source.trackedMove_def {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.trackedMoveName) p.funcs = some Library.Mini.Source.trackedMove
+
+Theseus.Library.Mini.Source.trackedAssign_def {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.trackedAssignName) p.funcs = some Library.Mini.Source.trackedAssign
+
+Theseus.Library.Mini.Source.trackedDtor_def {p : Program} (link : Header.Linked Library.Mini.library p) :
+  List.find? (fun x => x.name == Library.Mini.trackedDtorName) p.funcs = some Library.Mini.Source.trackedDtor
+
+Theseus.Library.Mini.Tracked.Members.dynamic {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {phase : Phase} (h : Library.Mini.ItemAt m q x phase) : Library.Mini.Tracked.Members m q x
+
+Theseus.Library.Mini.Tracked.Members.transport {m out : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  (h : Library.Mini.Tracked.Members m q x) (keep : ∀ (j : Nat), x.owns j → Library.Mini.Kept m out j)
+  (rt : out.constantFloor = none) : Library.Mini.Tracked.Members out q x
+
+Theseus.Library.Mini.Tracked.Members.in_body {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {arg : Library.Method.Arg} (h : Library.Mini.Tracked.Members m q x) :
+  Library.Mini.Tracked.Members (Library.Method.body Library.Mini.trackedCls x.loc arg m) q x
+
+Theseus.Library.Mini.Tracked.Members.self {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {s : String} (h : Library.Mini.Tracked.Members m q x) (r : Library.Mini.Tracked.Receiver m x) :
+  Logic.Eval p (Library.Mini.Source.self s Library.Mini.trackedTy) m (Value.loc x.loc) m
+
+Theseus.Library.Mini.Tracked.Members.plan_ptr {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {s : String} (h : Library.Mini.Tracked.Members m q x) (r : Library.Mini.Tracked.Receiver m x) :
+  Logic.Eval p (Library.Mini.Source.load s Library.Mini.Source.itemPlan Library.Mini.trackedTy) m (Value.ptr q.loc) m
+
+Theseus.Library.Mini.Tracked.counter {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {b : Library.Mini.Budget} {s : String} (h : Library.Mini.Tracked.Members m q x)
+  (r : Library.Mini.Tracked.Receiver m x) (a : Library.Mini.PlanAt m q b) :
+  Logic.Eval p (Library.Mini.Source.counter s) m (Value.loc q.destroyed) m
+
+Theseus.Library.Mini.Tracked.test {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {b : Library.Mini.Budget} (h : Library.Mini.Tracked.Members m q x) (r : Library.Mini.Tracked.Receiver m x)
+  (a : Library.Mini.PlanAt m q b) :
+  Logic.Eval p Library.Mini.Source.belowMax m (boolean (decide (b.destroyed < 2147483647))) m
+
+Theseus.Library.Mini.Tracked.record {m : Memory} {q : Library.Mini.Plan} {b : Library.Mini.Budget}
+  (h : Library.Mini.PlanAt m q b) :
+  Library.Mini.PlanAt (Library.Mini.Tracked.counted m q b) q b.record ∧
+    Logic.Indexed.Changes m (Library.Mini.Tracked.counted m q b) 0 q.owns
+
+Theseus.Library.Mini.Tracked.bump {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {b : Library.Mini.Budget} (h : Library.Mini.Tracked.Members m q x) (r : Library.Mini.Tracked.Receiver m x)
+  (a : Library.Mini.PlanAt m q b) (legal : b.Legal) (ok : b.destroyed < 2147483647) :
+  Logic.Exec p Library.Mini.Source.bump m (Library.Mini.Tracked.increase m q b)
+
+Theseus.Library.Mini.Tracked.body {p : Program} {m : Memory} {x : Library.Mini.Item} {q : Library.Mini.Plan}
+  {b : Library.Mini.Budget} (h : Library.Mini.Tracked.Members m q x) (a : Library.Mini.PlanAt m q b) (legal : b.Legal) :
+  Logic.Exec p Library.Mini.Source.trackedDtor.body
+    (Library.Method.frame Library.Mini.trackedCls x.loc Library.Method.Arg.none m)
+    (Library.Method.frame Library.Mini.trackedCls x.loc Library.Method.Arg.none (Library.Mini.Tracked.counted m q b))
+
+Theseus.Library.Mini.Tracked.active {m : Memory} {q : Library.Mini.Plan} {x : Library.Mini.Item}
+  (h : Library.Mini.ItemAt m q x) : Library.Mini.ItemAt (Library.Mini.Tracked.during m x) q x Phase.destroying
+
+Theseus.Library.Mini.Tracked.during_plan {m : Memory} {q : Library.Mini.Plan} {b : Library.Mini.Budget}
+  {x : Library.Mini.Item} (plan : Library.Mini.PlanAt m q b) (apart : ∀ (j : Nat), x.owns j → ¬q.owns j) :
+  Library.Mini.PlanAt (Library.Mini.Tracked.during m x) q b
+
+Theseus.Library.Mini.Tracked.counted_plan {m : Memory} {q : Library.Mini.Plan} {b : Library.Mini.Budget}
+  {x : Library.Mini.Item} (plan : Library.Mini.PlanAt m q b) (apart : ∀ (j : Nat), x.owns j → ¬q.owns j) :
+  Library.Mini.PlanAt (Library.Mini.Tracked.done m q b x) q b.record ∧
+    Logic.Indexed.Changes (Library.Mini.Tracked.during m x) (Library.Mini.Tracked.done m q b x) 1 q.owns
+
+Theseus.Library.Mini.Tracked.destroy {p : Program} {m : Memory} {q : Library.Mini.Plan} {b : Library.Mini.Budget}
+  {x : Library.Mini.Item} {k : Code} {vs : Stack} (link : Header.Linked Library.Mini.library p)
+  (h : Library.Mini.ItemAt m q x) (plan : Library.Mini.PlanAt m q b) (apart : ∀ (j : Nat), x.owns j → ¬q.owns j)
+  (legal : b.Legal) (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Segment p (State.live (Instr.destroy Library.Mini.trackedDtorName (Value.loc x.loc) :: k) vs m)
+    (State.live k vs (Library.TwoFields.erase (Library.Mini.Tracked.done m q b x) x.root))
+    [RollbackTrace.Event.entered { addr := x.loc, generation := 0, dtor := Library.Mini.trackedDtorName }]
+
+Theseus.Library.Mini.Tracked.delete {p : Program} {m : Memory} {q : Library.Mini.Plan} {b : Library.Mini.Budget}
+  {x : Library.Mini.Item} {k : Code} {vs : Stack} {i : Info} {e : Expr} (link : Header.Linked Library.Mini.library p)
+  (h : Library.Mini.ItemAt m q x) (plan : Library.Mini.PlanAt m q b) (apart : ∀ (j : Nat), x.owns j → ¬q.owns j)
+  (legal : b.Legal) (room : m.blocks.size + 1 ≤ 2 ^ 31) (arg : Logic.Eval p e m (Value.ptr x.loc) m) :
+  ∃ out,
+    Logic.Segment p (State.live (Instr.eval (Expr.deleteObj i false e) :: k) vs m) (State.live k (Value.unit :: vs) out)
+        [RollbackTrace.Event.entered { addr := x.loc, generation := 0, dtor := Library.Mini.trackedDtorName }] ∧
+      Library.Mini.PlanAt out q b.record ∧
+        out.scopes = m.scopes ∧
+          out.blocks.size = m.blocks.size + 1 ∧
+            out.blocks[m.blocks.size]? = some none ∧
+              (∀ (j : Nat), x.owns j → out.blocks[j]? = some none) ∧
+                ∀ (j : Nat), j < m.blocks.size → ¬x.owns j → ¬q.owns j → out.blocks[j]? = m.blocks[j]?
+
+Theseus.Library.Mini.Tracked.Disposed.expired {m out : Memory} {q : Library.Mini.Plan} {x : Library.Mini.Item}
+  (h : Library.Mini.Tracked.Disposed m out q x) : ¬∃ b, out.blocks[x.root]? = some (some b)
+
+Theseus.Library.Mini.Tracked.exchange {γ : Iris.GName} {m out : Memory} {q : Library.Mini.Plan} {x : Library.Mini.Item}
+  {b : Library.Mini.Budget} (elem : Library.Mini.ItemAt m q x) (plan : Library.Mini.PlanAt m q b)
+  (after : Library.Mini.PlanAt out q b.record) (facts : Library.Mini.Tracked.Disposed m out q x) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.item γ q x ∗ Library.Mini.budget γ q b ⊢
+    |==> (Logic.Indexed.heap γ out ∗ Library.Mini.budget γ q b.record)
+
+Theseus.Library.Mini.Tracked.delete_rule {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.Tracked.Delete p Library.Mini.Tracked.concrete Library.Mini.concretePlan
+```
+
+## Empty construction and in-capacity reserve
+
+```lean
+Theseus.Library.Mini.Fresh.reserve (f : Library.Mini.Fresh) (budget : f.bs.size + 6 ≤ 2 ^ 31) :
+  f.before.reserveLocal f.binding = Except.ok (f.destination, f.site.loc)
+
+Theseus.Library.Mini.Fresh.beginRecord {f : Library.Mini.Fresh} {p : Program} (nz : f.bs.size ≠ 0)
+  (budget : f.bs.size + 6 ≤ 2 ^ 31) :
+  f.destination.beginRecord Library.Mini.Source.record.fields (some Library.Mini.ty) p.records none none false
+      (some f.site.loc) =
+    Except.ok (f.started, Value.loc f.site.loc)
+
+Theseus.Library.Mini.Fresh.root (f : Library.Mini.Fresh) (q : Library.Mini.State) (k : Nat) (nz : f.bs.size ≠ 0)
+  (rt : f.before.constantFloor = none) :
+  Library.Method.Direct (f.stage q k) f.site.loc (f.site.header Phase.constructing) Library.Mini.cls
+
+Theseus.Library.Mini.Fresh.prior_plan (f : Library.Mini.Fresh) (q : Library.Mini.State) {r : Library.Mini.Plan}
+  (h : Library.Mini.PlanLayout f.before r) (k : Nat) : Library.Mini.PlanLayout (f.stage q k) r
+
+Theseus.Library.Mini.Fresh.write {f : Library.Mini.Fresh} {q : Library.Mini.State} {id name : String} {a : Addr}
+  (nz : f.bs.size ≠ 0) (rt : f.before.constantFloor = none) (u : Library.Mini.Column) :
+  (f.frame id name a q (u.number - 1)).initField (Value.loc f.site.loc) u.field (Library.Mini.Column.value q u) =
+    Except.ok (f.frame id name a q u.number)
+
+Theseus.Library.Mini.Fresh.empty_body {f : Library.Mini.Fresh} {p : Program} {r : Library.Mini.Plan}
+  (h : Library.Mini.PlanLayout f.before r) :
+  Logic.Exec p Library.Mini.Source.ctor.body (f.emptyFrame r 0) (f.emptyFrame r 4)
+
+Theseus.Library.Mini.Fresh.publish (f : Library.Mini.Fresh) (q : Library.Mini.State) :
+  (Library.Method.padded (f.stage q 4) 1).onExit Library.Mini.dtorName (Value.loc f.site.loc) = f.after q
+
+Theseus.Library.Mini.Fresh.after_vector (f : Library.Mini.Fresh) (q : Library.Mini.State) (nz : f.bs.size ≠ 0)
+  (rt : f.before.constantFloor = none) : Library.Mini.VectorAt (f.after q) f.site q
+
+Theseus.Library.Mini.Fresh.ready {r : Library.Mini.Plan} {f : Library.Mini.Fresh}
+  (h : Library.Mini.PlanLayout f.before r) :
+  Library.Mini.Ready (f.after (Library.Mini.State.empty r)) f.site (Library.Mini.State.empty r)
+
+Theseus.Library.Mini.Fresh.launch {p : Program} {f : Library.Mini.Fresh} {i : Info} {k : Code} {vs : Stack}
+  {fn id name : String} {a : Addr} {code : Stmt} (link : Header.Linked Library.Mini.library p) (nz : f.bs.size ≠ 0)
+  (runtime : f.before.constantFloor = none) (type : i.ty = Library.Mini.ty)
+  (defn :
+    List.find? (fun x => x.name == fn) p.funcs =
+      some
+        { name := fn, params := [Library.Mini.Source.receiver, { id := id, ty := Ty.record name, isRef := true }],
+          result := Ty.void, body := code, nonThrowing := true })
+  (kind : fn = Library.Mini.ctorName ∨ fn = Library.Mini.moveName) (valid : ∃ b, f.started.element a = Except.ok b)
+  (budget : f.bs.size + 6 ≤ 2 ^ 31) (q : Library.Mini.State) :
+  launchCtor p i fn [0] (Instr.initLocal i f.binding f.site.loc :: k) (Value.loc a :: vs) f.destination false =
+    State.live (Instr.exec code :: f.tail i fn k) vs (f.frame id name a q 0)
+
+Theseus.Library.Mini.Fresh.complete {p : Program} {f : Library.Mini.Fresh} {q : Library.Mini.State} {i : Info}
+  {k : Code} {vs : Stack} {fn id name : String} {a : Addr} (nz : f.bs.size ≠ 0) (notMain : fn ≠ "main") :
+  Logic.To p (State.live (f.tail i fn k) vs (f.frame id name a q 4)) (State.live k vs (f.after q))
+
+Theseus.Library.Mini.Fresh.construct {p : Program} {f : Library.Mini.Fresh} {r : Library.Mini.Plan} {i : Info}
+  {arg : Expr} (link : Header.Linked Library.Mini.library p) (type : i.ty = Library.Mini.ty)
+  (h : Library.Mini.PlanLayout f.before r) (ref : Logic.Eval p arg f.destination (Value.loc r.loc) f.destination)
+  (space : f.bs.size + 6 ≤ 2 ^ 31) : Logic.Exec p (f.stmt i arg) f.before (f.after (Library.Mini.State.empty r))
+
+Theseus.Library.Mini.Created.issue {m : Memory} {r : Library.Mini.Plan} {f : Library.Mini.Fresh} {γ : Iris.GName}
+  (created : Library.Mini.Created f m) (post : Library.Mini.Ready m f.site (Library.Mini.State.empty r)) :
+  Logic.Indexed.heap γ f.before ⊢
+    |==> (Logic.Indexed.heap γ m ∗ Library.Mini.representation γ f.site (Library.Mini.State.empty r))
+
+Theseus.Library.Mini.Created.lookup {f : Library.Mini.Fresh} {out : Memory} (h : Library.Mini.Created f out) :
+  out.lookup f.id = Except.ok (Value.loc f.site.loc)
+
+Theseus.Library.Mini.Constructor.use {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView} {γ : Iris.GName}
+  {f : Library.Mini.Fresh} {r : Library.Mini.Plan} {i : Info} {arg : Expr} {k : Code} {vs : Stack} {R : Logic.Assertion}
+  {w : Logic.Word} {Φ : Logic.Post} (spec : Library.Mini.Constructor p v pv) (type : i.ty = Library.Mini.ty)
+  (plan : pv.live r f.before) (reference : Logic.Eval p arg f.destination (Value.loc r.loc) f.destination)
+  (room : f.bs.size + 6 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory),
+      Library.Mini.Created f out →
+        pv.live r out →
+          v.live f.site (Library.Mini.State.empty r) out →
+            Logic.Indexed.heap γ out ∗ v.own γ f.site (Library.Mini.State.empty r) ∗ R ⊢
+              Logic.wp p (State.live k vs out) w Φ) :
+  Logic.Indexed.heap γ f.before ∗ R ⊢ Logic.wp p (State.live (Instr.exec (f.stmt i arg) :: k) vs f.before) w Φ
+
+Theseus.Library.Mini.constructor {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.Constructor p Library.Mini.concrete Library.Mini.concretePlan
+
+Theseus.Library.Mini.reserve_same {p : Program} {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State} {n : Int}
+  (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (le : n ≤ ↑q.cap) :
+  Library.Method.Observation p m s.loc Library.Mini.reserveName (Library.Method.Arg.val "d28" n) Value.unit
+
+Theseus.Library.Mini.reserve_move_same {p : Program} {m : Memory} {s : Library.Mini.Site} {q : Library.Mini.State}
+  {n : Int} (link : Header.Linked Library.Mini.library p) (h : Library.Mini.Ready m s q) (le : n ≤ ↑q.cap) :
+  Library.Method.Observation p m s.loc Library.Mini.reserveMoveName (Library.Method.Arg.val "d29" n) Value.unit
+
+Theseus.Library.Mini.noGrowth {p : Program} (link : Header.Linked Library.Mini.library p) :
+  Library.Mini.NoGrowth p Library.Mini.concrete
+
+Theseus.Library.Mini.NoGrowth.apply {v : Library.Mini.View} {p : Program} {γ : Iris.GName} {s : Library.Mini.Site}
+  {q : Library.Mini.State} {m : Memory} {self arg : Expr} {n : Int} {k : Code} {vs : Stack} {i : Info}
+  (spec : Library.Mini.NoGrowth p v) (move : Bool) (live : v.live s q m)
+  (receiver : Logic.Eval p self m (Value.ptr s.loc) m) (count : Logic.Eval p arg m (Value.num n) m)
+  (fits : Logic.Fits n) (le : n ≤ ↑q.cap) (ordinary : Logic.Object.Ordinary k) (room : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Library.Mini.Read γ p v s q m
+    (Expr.call i (if move = true then Library.Mini.reserveMoveName else Library.Mini.reserveName) [self, arg])
+    Value.unit 2 k vs
+```
+
+## Upstream operations through a public view
+
+```lean
+Theseus.Library.Ring.query_segment {p : Program} {s : Library.Ring.Site} {m : Memory} {q : Library.Circular.Buffer Int}
+  {b : Block} (link : Header.Linked Library.Ring.library p) (op : Library.Ring.Query)
+  (r : Library.Ring.Readable s m q b) :
+  Library.Ring.Observation p m s.loc op.name (Library.Ring.Query.answer q.capacity q.count op)
+
+Theseus.Library.Ring.query_spec {p : Program} (link : Header.Linked Library.Ring.library p) (op : Library.Ring.Query) :
+  Library.Ring.Observe p Library.Ring.concrete op
+
+Theseus.Library.Ring.operations {p : Program} (link : Header.Linked Library.Ring.library p) :
+  Library.Ring.Operations p Library.Ring.concrete
+
+Theseus.Library.Ring.Client.read {p : Program} {V : Library.Ring.View} {m : Memory} {s : Library.Ring.Site} {n : Nat}
+  {γ : Iris.GName} {k : Code} {vs : Stack} {id : String} (api : Library.Ring.Operations p V) (live : V.live s n m)
+  (name : m.lookup id = Except.ok (Value.loc s.loc)) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) (xs : List Int) (op : Library.Ring.Query) (loc : String) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Library.Ring.Client.query loc id op) :: k) vs m) m (V.own s n γ xs) k
+    vs (V.afterQuery s n γ xs op m)
+
+Theseus.Library.Ring.Client.append {p : Program} {V : Library.Ring.View} {m : Memory} {s : Library.Ring.Site}
+  {n g : Nat} {d : Addr} {x : Int} {γ : Iris.GName} {k : Code} {vs : Stack} {id source : String}
+  (api : Library.Ring.Operations p V) (live : V.live s n m) (name : m.lookup id = Except.ok (Value.loc s.loc))
+  (arg : m.lookup source = Except.ok (Value.loc d)) (outside : s.outside d) (phase : Logic.Object.Ordinary k)
+  (xs : List Int) (room : m.blocks.size + Library.Ring.pushCost n xs ≤ 2 ^ 31) (loc atArg : String) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Library.Ring.Client.push loc atArg id source) :: k) vs m) m
+    iprop(V.own s n γ xs ∗ Logic.Indexed.integer γ d g x) k vs (V.afterPush s n γ xs d g x m)
+
+Theseus.Library.Ring.Client.remove {p : Program} {V : Library.Ring.View} {m : Memory} {s : Library.Ring.Site} {n : Nat}
+  {x : Int} {γ : Iris.GName} {k : Code} {vs : Stack} {id : String} (api : Library.Ring.Operations p V)
+  (live : V.live s n m) (name : m.lookup id = Except.ok (Value.loc s.loc)) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 12 ≤ 2 ^ 31) (xs : List Int) (loc : String) :
+  Logic.Indexed.Rule γ p (State.live (Instr.eval (Library.Ring.Client.pop loc id) :: k) vs m) m (V.own s n γ (x :: xs))
+    k vs (V.afterPop s n γ x xs m)
+
+Theseus.Library.Ring.Client.exchange {p : Program} {V : Library.Ring.View} {n : Nat} {x : Int} {xs ys : List Int}
+  {y : Int} {cost : Nat} (api : Library.Ring.Operations p V) (window : Library.Ring.Model.window n xs x = y :: ys)
+  (budget : Library.Ring.pushCost n xs + 12 = cost) : Library.Ring.Client.Exchange p V n xs x y ys cost
+
+Theseus.Library.Ring.Client.roundtrip {p : Program} {V : Library.Ring.View} (api : Library.Ring.Operations p V)
+  (x : Int) (n : Nat) (pos : 0 < n) : Library.Ring.Client.Exchange p V n [] x x [] 23
+
+Theseus.Library.Ring.Client.overwrite_one {p : Program} {V : Library.Ring.View} (api : Library.Ring.Operations p V)
+  (old x : Int) : Library.Ring.Client.Exchange p V 1 [old] x x [] 30
+
+Theseus.Library.Ring.Client.overwrite {p : Program} {V : Library.Ring.View} (api : Library.Ring.Operations p V)
+  (first second x : Int) (xs : List Int) :
+  Library.Ring.Client.Exchange p V (xs.length + 2) (first :: second :: xs) x second (xs ++ [x]) 30
+```
+
+## Shared traversal and raw-pointer search
+
+```lean
+Theseus.Library.Search.CursorSite.inspect {m : Memory} {d : Library.Search.Template} {s : Library.Search.CursorSite}
+  {pos : Logic.Iter.Position} {γ : Iris.GName} (site : s.attached d m) :
+  Logic.Indexed.heap γ m ∗ s.token d γ pos ⊢ ⌜s.holds d m pos⌝
+
+Theseus.Library.Search.CursorSite.read {p : Program} {m : Memory} {d : Library.Search.Template}
+  {δ : Library.Search.Symbols} {s : Library.Search.CursorSite} {pos stop : Logic.Iter.Position} {γ : Iris.GName}
+  {k : Code} {vs : Stack} (checked : Library.Search.Matches p d δ) (site : s.attached d m)
+  (span : Logic.Iter.Span m pos stop) (more : pos.index < stop.index) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p d.opRead [Value.ptr s.loc] m (s.token d γ pos) k vs
+    (Logic.Indexed.retained m 1 (Value.loc pos.addr) [] (s.token d γ pos))
+
+Theseus.Library.Search.CursorSite.compare {p : Program} {m : Memory} {d : Library.Search.Template}
+  {δ : Library.Search.Symbols} {s u : Library.Search.CursorSite} {pos stop : Logic.Iter.Position} {γ : Iris.GName}
+  {k : Code} {vs : Stack} (checked : Library.Search.Matches p d δ) (a : s.attached d m) (b : u.attached d m)
+  (owner : pos.owner = stop.owner) (left : Logic.Iter.Valid m pos) (right : Logic.Iter.Valid m stop) (ne : Bool)
+  (phase : Logic.Object.Ordinary k) (room : (m.blocks.size + if ne = true then 2 else 1) ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p (if ne = true then d.opNe else d.opEq) [Value.ptr s.loc, Value.loc u.loc] m
+    iprop(s.token d γ pos ∗ u.token d γ stop) k vs (s.comparePost u d γ m pos stop ne)
+
+Theseus.Library.Search.CursorSite.compare_self {p : Program} {m : Memory} {d : Library.Search.Template}
+  {δ : Library.Search.Symbols} {s : Library.Search.CursorSite} {pos : Logic.Iter.Position} {γ : Iris.GName} {k : Code}
+  {vs : Stack} (checked : Library.Search.Matches p d δ) (site : s.attached d m) (valid : Logic.Iter.Valid m pos)
+  (phase : Logic.Object.Ordinary k) (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p d.opEq [Value.ptr s.loc, Value.loc s.loc] m (s.token d γ pos) k vs
+    (Logic.Indexed.retained m 1 (boolean true) [] (s.token d γ pos))
+
+Theseus.Library.Search.CursorSite.step {p : Program} {m : Memory} {d : Library.Search.Template}
+  {δ : Library.Search.Symbols} {s : Library.Search.CursorSite} {pos stop : Logic.Iter.Position} {γ : Iris.GName}
+  {k : Code} {vs : Stack} (checked : Library.Search.Matches p d δ) (site : s.attached d m)
+  (span : Logic.Iter.Span m pos stop) (more : pos.index < stop.index) (phase : Logic.Object.Ordinary k)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31) :
+  Logic.Indexed.Invocation γ p d.opInc [Value.ptr s.loc] m (s.token d γ pos) k vs (s.advanced d γ m pos stop)
+
+Theseus.Library.Search.Traversal.run {p : Program} {d : Library.Search.Template} {n : Library.Search.Names}
+  {mode : Library.Search.Mode} {key : Int} {I : Memory → Nat → List Int → Prop} {i : Nat} {xs : List Int} {m : Memory}
+  {k : Code} {vs : Stack} (ops : Library.Search.Traversal p d n mode key I) (h : I m i xs)
+  (room : m.blocks.size + mode.extra (4 * xs.length + 3) ≤ 2 ^ 31) (phase : Logic.Object.Ordinary k) :
+  ∃ out,
+    I out (i + Library.Search.seek key xs) (List.drop (Library.Search.seek key xs) xs) ∧
+      out.blocks.size = m.blocks.size + mode.extra (Library.Search.tests key xs) ∧
+        Logic.To p (State.live (Library.Search.Traversal.code d n mode ++ k) vs m) (State.live k vs out)
+
+Theseus.Library.Search.tests_bound (key : Int) (xs : List Int) : Library.Search.tests key xs ≤ 4 * xs.length + 3
+
+Theseus.Library.Search.tests_seek (key : Int) (xs : List Int) :
+  Library.Search.tests key xs = 4 * Library.Search.seek key xs + if Library.Search.seek key xs = xs.length then 2 else 3
+
+Theseus.Library.Search.Suffix.advance {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory} {i : Nat}
+  {xs : List Int} {x : Int} (h : Library.Search.Suffix w m i (x :: xs)) : Library.Search.Suffix w m (i + 1) xs
+
+Theseus.Library.Search.Inputs.address {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  (h : Library.Search.Inputs w m) : m.address (Value.loc w.base) = Except.ok (Value.ptr w.base)
+
+Theseus.Library.Search.Bound.decay {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} (h : Library.Search.Bound w n m) (inputs : Library.Search.Inputs w m)
+  (pos : String) : Logic.Eval p (Library.Search.Source.decay d n pos) m (Value.ptr w.base) m
+
+Theseus.Library.Search.Bound.offset {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {id : String} {b : Block} {i : Nat} (h : Library.Search.Bound w n m)
+  (inputs : Library.Search.Inputs w m) (obj : Library.Method.Direct m w.range b d.rangeName)
+  (field : Library.Search.MemberAt m b id Ty.uint ↑i) (le : i ≤ w.owner.size) (pos fromPos : String) :
+  Logic.Eval p (Library.Search.Source.endpoint d n pos fromPos id) m (Value.ptr (w.owner.addr i)) m
+
+Theseus.Library.Search.Bound.result {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {i : Nat} {mode : Library.Search.Mode} (h : Library.Search.Bound w n m)
+  (inputs : Library.Search.Inputs w m) (le : i ≤ w.owner.size)
+  (read : Logic.Eval p (Library.Search.resultPtr d n mode) m (Value.ptr (w.owner.addr i)) m) :
+  Logic.Eval p (Library.Search.Source.resultExpr d n mode) m (Value.num ↑i) m
+
+Theseus.Library.Search.mismatch {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program} {m : Memory}
+  {n : Library.Search.Names} {i : Nat} {x : Int} {xs : List Int} {mode : Library.Search.Mode}
+  (h : Library.Search.Suffix w m i (x :: xs)) (bound : Library.Search.Bound w n m)
+  (current :
+    Library.Search.Query p (Library.Search.Source.current d n mode) m (Value.loc (w.owner.addr i))
+      (Library.Method.padded m (mode.extra 1))) :
+  Library.Search.Query p (Library.Search.Source.mismatch d n mode) m (boolean (x != w.key))
+    (Library.Method.padded m (mode.extra 1))
+
+Theseus.Library.Search.Query.compare {p : Program} {m out : Memory} {x y : Int} {info : Info} {l r : Expr}
+  (first : Library.Search.Query p l m (Value.num x) out) (key : Logic.Eval p r m (Value.num y) m)
+  (later : Logic.Eval p r out (Value.num y) out) (plan : callTree? l = none)
+  (flat : ∀ (term : Scalar.Term), ¬Scalar.Form p r term) :
+  Library.Search.Query p (Expr.binary info "!=" l r) m (boolean (x != y)) out
+
+Theseus.Library.Search.launch {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program} {m : Memory}
+  {n : Library.Search.Names} {mode : Library.Search.Mode} {i : Info} {order : List Nat} {k : Code} {stack vs : Stack}
+  (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (code : List.find? (fun x => x.name == d.fn mode) p.funcs = some (Library.Search.Source.algorithm d n mode))
+  (hd : gather order stack = ([Value.loc w.base, Value.loc w.range], vs)) :
+  Logic.To p (State.live (Instr.invoke i (d.fn mode) order :: k) stack m)
+    (State.live (Library.Search.entry d n mode k) vs (Library.Search.params w n m).enter)
+
+Theseus.Library.Search.return_value {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {k : Code} {vs : Stack} {j : Nat} {xs : List Int}
+  (bound : Library.Search.Bound w n m) (suffix : Library.Search.Suffix w m j xs)
+  (read : Logic.Eval p (Library.Search.resultPtr d n mode) m (Value.ptr (w.owner.addr j)) m) :
+  Logic.To p (State.live (Library.Search.tail d n mode k) vs m)
+    (State.live (Instr.leave :: Instr.jump Jump.ret :: Instr.endCall (d.fn mode) Ty.uint :: k) (Value.num ↑j :: vs) m)
+
+Theseus.Library.Search.finish_call {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {k : Code} {vs : Stack} {count : Nat}
+  {v : Value} :
+  Logic.To p
+    (State.live (Instr.jump Jump.ret :: Instr.endCall (d.fn mode) Ty.uint :: k) (v :: vs)
+      (Library.Method.padded (Library.Search.params w n m) count))
+    (State.live k (v :: vs) (Library.Method.padded m count))
+
+Theseus.Library.Search.Mode.slots_le (mode : Library.Search.Mode) (key : Int) (xs : List Int) :
+  mode.slots key xs ≤ mode.room xs.length
+
+Theseus.Library.Search.Engine.traversal {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory}
+  (h : Library.Search.Engine p w n mode m F) :
+  Library.Search.Traversal p d n mode w.key (Library.Search.Engine.invariant w m F)
+
+Theseus.Library.Search.Engine.execute {d : Library.Search.Template} {w : Library.Search.Window d} {p : Program}
+  {m : Memory} {n : Library.Search.Names} {mode : Library.Search.Mode} {F : Nat → Memory} {xs : List Int} {k : Code}
+  {vs : Stack} (h : Library.Search.Engine p w n mode m F) (data : Library.Search.Suffix w m w.first xs)
+  (space : m.blocks.size + mode.room xs.length ≤ 2 ^ 31) (phase : Logic.Object.Ordinary k) :
+  Logic.To p (State.live (Library.Search.entry d n mode k) vs (Library.Search.params w n m).enter)
+    (State.live k (Value.num ↑(w.first + Library.Search.seek w.key xs) :: vs)
+      (Library.Method.padded m (mode.slots w.key xs)))
+
+Theseus.Library.Search.Raw.start {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {k : Code} {vs : Stack} (fresh : n.Fresh)
+  (inputs : Library.Search.Inputs w m) (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Library.Search.entry d n Library.Search.Mode.raw k) vs (Library.Search.params w n m).enter)
+    (State.live
+      (Library.Search.Traversal.code d n Library.Search.Mode.raw ++ Library.Search.tail d n Library.Search.Mode.raw k)
+      vs (Library.Search.Raw.active w n m w.first))
+
+Theseus.Library.Search.Raw.leave {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} {k : Code} {vs : Stack} :
+  Logic.To p (State.live (Instr.leave :: k) vs (Library.Method.padded (Library.Search.Raw.active w n m i) count))
+    (State.live k vs (Library.Method.padded (Library.Search.params w n m) (2 + count)))
+
+Theseus.Library.Search.Raw.increment {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} {i count : Nat} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (lt : i < w.last) :
+  Library.Search.Query p (Library.Search.Source.step d n Library.Search.Mode.raw)
+    (Library.Search.Raw.localAt w n m i count).enter (Value.loc (Library.Search.Raw.it m))
+    (Library.Search.Raw.localAt w n m (i + 1) count).enter
+
+Theseus.Library.Search.Raw.engine {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory}
+  {n : Library.Search.Names} {p : Program} (inputs : Library.Search.Inputs w m) (fresh : n.Fresh)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Library.Search.Engine p w n Library.Search.Mode.raw m (Library.Search.Raw.active w n m)
+
+Theseus.Library.Search.Raw.run {d : Library.Search.Template} {w : Library.Search.Window d} {m : Memory} {p : Program}
+  {k : Code} {vs : Stack} {info : Info} {δ : Library.Search.Symbols} {order : List Nat} {stack : Stack} {xs : List Int}
+  (checked : Library.Search.Matches p d δ) (data : Library.Search.Suffix w m w.first xs)
+  (hd : gather order stack = ([Value.loc w.base, Value.loc w.range], vs)) (phase : Logic.Object.Ordinary k)
+  (space : m.blocks.size + 2 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke info (d.fn Library.Search.Mode.raw) order :: k) stack m)
+    (State.live k (Value.num ↑(w.first + Library.Search.seek w.key xs) :: vs) (Library.Method.padded m 2))
+
+Theseus.Library.LocalRetire.current {bs : Array (Option Block)} {b : Block} {n : Nat} :
+  (Logic.Object.holes (bs.push (some b)) n)[bs.size]? = some (some b)
+
+Theseus.Library.LocalRetire.clear {bs : Array (Option Block)} {b : Block} {n : Nat} :
+  Array.setIfInBounds (Logic.Object.holes (bs.push (some b)) n) bs.size none = Logic.Object.holes bs (n + 1)
+
+Theseus.Library.LocalRetire.release {bs : Array (Option Block)} {s : List Scope} {b : Block} {n : Nat}
+  (plain : Library.Dynamic.Plain b) (auto : b.storage = Storage.auto) :
+  Library.Method.release { blocks := Logic.Object.holes (bs.push (some b)) n, scopes := s } bs.size =
+    { blocks := Logic.Object.holes bs (n + 1), scopes := s }
+```
+
 ## Reverse input and loop invariant
 
 ```lean

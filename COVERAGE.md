@@ -14,7 +14,7 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 
 | Check | Result |
 | --- | --- |
-| Lean | 2,437 audited results and fifteen proof scripts. The allowlist is unchanged. |
+| Lean | 2,528 audited results and sixteen proof scripts. The allowlist is unchanged. |
 | Frontend | 587 checks passed, including 177 rejections. |
 | Source inventory | 354 memory guards, 110 floating-point guards and 75 Lean guards in `Choices.lean`. |
 | CLI | 67 single-file examples, one module example, 131 saved regressions, 18 fuel or trace checks and 207 additional probes. |
@@ -24,14 +24,14 @@ EPHYRA_REGRESSIONS_DIR=$(mktemp -d) EPHYRA_SEED=20261218 \
 | Rust suite | 163 passing tests and 88 ignored in the final invocation. |
 | [Step traces](#measured-step-rules) | 136 of 139 fixed-policy rules in 1,869,896 transitions. |
 
-The DFS comparisons and trace table were measured at `dca828f` with
+The differential rows and trace table were reproduced at `5f6332e` with
 a pinned CLI and a fresh regression directory. The [MiniVector
 property](fuzz/tests/differential/mini.rs) added 24 generated and 16 fixed
 cases with eight complete comparisons and 32 node cutoffs. The list property added
 34 histories, with four complete prefix comparisons and 30 node cutoffs.
 The eight generated ring histories checked 37 prefixes against a deque.
 One companion scheduling comparison completed and two reached the node
-budget. The same seed at `5f6332e` completed all 13 ring comparisons
+budget. The same seed completed all 13 ring comparisons
 with coalescing enabled, including the five fixed cases. These count
 separately from the DFS comparisons. The [two ring witnesses](Theseus/Library/Ring/Witness.lean)
 independently establish reachability of 20 and 50.

@@ -1,3 +1,7 @@
+import Theseus.Library.Ring.Client
+import Theseus.Library.Mini.Create
+import Theseus.Library.Mini.NoGrowth
+import Theseus.Library.Mini.TrackedAPI
 import Theseus.Library.Mini.PlanAPI
 import Theseus.Library.Mini.Read
 import Theseus.Library.Unique.Client
@@ -23,7 +27,12 @@ open Lean Theseus Theseus.Logic
 
 run_cmd do
   let env ← getEnv
-  for name in [`Theseus.Library.Mini.concretePlan, `Theseus.Library.Mini.charge_rule,
+  for name in [`Theseus.Library.Ring.operations, `Theseus.Library.Ring.concrete,
+               `Theseus.Library.Ring.library, `Theseus.Library.Ring.push_spec, `Theseus.Library.Ring.pop_spec,
+               `Theseus.Library.Ring.representation, `Theseus.Library.Ring.window, `Theseus.Library.Ring.weighted,
+               `Theseus.Library.Mini.noGrowth, `Theseus.Library.Mini.constructor,
+               `Theseus.Library.Mini.Tracked.delete_rule, `Theseus.Library.Mini.Tracked.concrete,
+               `Theseus.Library.Mini.concretePlan, `Theseus.Library.Mini.charge_rule,
                `Theseus.Library.Mini.observers, `Theseus.Library.Mini.library, `Theseus.Library.Mini.program,
                `Theseus.Library.IntList.verified, `Theseus.Library.IntList.witness,
                `Theseus.Library.IntList.program, `Theseus.Library.IntList.library,
@@ -92,3 +101,9 @@ example : True := by
       · cpp_range
       cpp_return <;> rfl
   trivial
+
+#check Library.Ring.Client.roundtrip
+#check Library.Ring.Client.overwrite
+#check Library.Mini.Constructor.use
+#check Library.Mini.NoGrowth.apply
+#check Library.Mini.Tracked.Disposed.expired
