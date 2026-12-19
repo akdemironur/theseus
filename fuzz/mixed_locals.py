@@ -92,24 +92,23 @@ def draws(boundaries):
 
 
 def open_claim(family, answer, missing=False):
-    if family == "list":
-        name = "IntList"
-        table = "Applications.Lists"
-        init, operation = "Construct", "Invoke"
-    else:
-        name = "Unique"
-        table = "Applications.Mixed.Owner"
-        init, operation = "Empty", "Get"
-    args = "" if missing else f" (calls : {operation} program V)"
+    model = "Chains" if family == "list" else "Owner"
+    args = ""
+    if not missing:
+        if family == "list":
+            args = " (push : Class.IntCall program V Chains.insert)"
+        test = "Chains.vacant" if family == "list" else "Owner.target"
+        args += f" (test : Class.Query program V {test})"
     return f"""import Program
-import Theseus.Applications.Mixed.Register
+import Theseus.Applications.Mixed.ClassModels
 
 namespace Campaign
-open Theseus Theseus.Framework.Automatic Theseus.Library.{name}
+open Theseus Theseus.Framework.Automatic Theseus.Applications.Mixed
 
 set_option maxHeartbeats 25000000 in
-theorem client {{V : View}} (storage : WithInt program ({table}.table V))
-    (start : {init} program V){args} :
+theorem client {{V : Class.Realization {model}.shape}}
+    (storage : WithInt program (Class.table V))
+    (start : Class.DefaultCtor program V){args} :
     Complete program {answer} := by
   cpp_client
 
@@ -120,12 +119,13 @@ end Campaign
 def link_claim(family, answer):
     if family == "list":
         name, module, method = "IntList", "ChainAPI", "Nodes"
-        cleanup, init, calls = "Lists", "construct", "invoke"
+        model, laws, args = "Chains", "storage,start,call,test", "storage start call test"
     else:
         name, module, method = "Unique", "Owner", "Owner"
-        cleanup, init, calls = "Mixed.Owner", "empty", "get"
+        model, laws, args = "Owner", "storage,start,test", "storage start test"
     return f"""import Open
 import Theseus.Applications.{module}
+import Theseus.Applications.Mixed.ClassProviders
 
 namespace Campaign
 open Theseus Theseus.Framework.Automatic Theseus.Library.{name}
@@ -135,7 +135,8 @@ theorem linked : Header.Linked library program := by
 
 theorem complete : Complete program {answer} := by
   have api := Applications.{method}.implementation linked
-  exact client ⟨Applications.{cleanup}.discharge api.destroy⟩ api.{init} api.{calls}
+  obtain ⟨{laws}⟩ := Applications.Mixed.{model}.laws api
+  exact client {args}
 
 theorem verified : Logic.VerifiedMain program (· = {answer}) (fun _ => False) :=
   complete.verified
@@ -183,9 +184,10 @@ end Campaign
 
 def audit(family, answer, gate):
     model = "Nodes" if family == "list" else "Owner"
-    required = ("``Applications.Mixed.Chains.declare,``Applications.Mixed.Chains.push,"
-                "``Applications.Mixed.Chains.empty" if family == "list" else
-                "``Applications.Mixed.Owner.empty,``Applications.Mixed.Owner.get")
+    view = "Chains" if family == "list" else "Owner"
+    required = "``Framework.Automatic.Class.DefaultCtor.start,``Framework.Automatic.Class.Query.inspect"
+    if family == "list":
+        required += ",``Framework.Automatic.Class.IntCall.invoke"
     if gate:
         required += ",``Framework.Automatic.Expression.gate"
     text = f"""import Link
@@ -209,8 +211,11 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Library,`Theseus.Library.IntList.Library].any (·.isPrefixOf m)
   let old := [`Theseus.Library.Unique.Implementation,`Theseus.Library.IntList.Implementation,
     `Theseus.Library.Unique.Client,`Theseus.Library.IntList.Client,`Theseus.Applications.Mixed.Clients,
+    `Theseus.Applications.Mixed.ClassClients,`Theseus.Applications.Mixed.ClassLink,
     `Theseus.Applications.Mixed.Link,`Theseus.Library.IntList.WithValue,`Theseus.Library.Unique.WithValue]
-  importBarrier [`Open] (bodies ++ old ++ [`Link,`Witness,`Theseus.Library.Execution])
+  importBarrier [`Open] (bodies ++ old ++ [`Link,`Witness,`Theseus.Library.Execution,
+    `Theseus.Applications.Mixed.ClassProviders,`Theseus.Applications.Mixed.Register,
+    `Theseus.Applications.Mixed.List,`Theseus.Applications.Mixed.Owner,`Theseus.Applications.Mixed.Methods])
   importBarrier [`Link] (`Witness :: old)
   importBarrier [`Witness] (bodies ++ old ++ [`Link,`Open,`Theseus.Applications.Mixed.Register])
   let banned := [`Theseus.run,`Theseus.explore,`Theseus.traverse,`Theseus.OutcomeOf,
@@ -224,7 +229,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Framework.Automatic.Scalar.cleanupTail,``Framework.Automatic.Scalar.discharge,
      ``Framework.Automatic.Table.Destructor.sum,``Framework.Automatic.Run.branch,{required}]
   audit "complete" [``complete] banned
-    [``client,``linked,``Applications.{model}.implementation]
+    [``client,``linked,``Applications.{model}.implementation,``Applications.Mixed.{view}.laws,
+     ``Framework.Automatic.Table.Inclusion.invoke,``Framework.Automatic.Table.Inclusion.drop]
   audit "result" [``verified] banned [``complete,``Framework.Automatic.Complete.verified]
   audit "witness" [``witness] [``VerifiedMain,``wp,``Segment,``client,``complete]
     [``program,``Library.Execution.completed,``OutcomeOf]

@@ -225,6 +225,13 @@ rule from this normal `while` traversal.
 
 ## Modular clients
 
+[Public class contracts](PublicClass.md) specify authorization, transitions
+and costs separately from spatial validity. The [class clients](../Theseus/Applications/Mixed/ClassClients.lean)
+use the same fixed programs as the heterogeneous inventory tests with
+a smaller import closure. These are alternative proofs of two callers.
+[Development clients](Clients.md) records the fixed application set
+and separately lists algorithmic and assisted uses.
+
 The [mixed inventory rules](Framework.md#combining-ownership-with-integer-locals)
 frame an integer across a list update or a handle query. The
 [open clients](../Theseus/Applications/Mixed/Clients.lean) use the

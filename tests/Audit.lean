@@ -1,3 +1,4 @@
+import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
 import Theseus.Applications.Mixed.Witness
 import Theseus.Framework.Renewal
@@ -1941,6 +1942,24 @@ open Theseus
 #print axioms Applications.Mixed.tokenSafe
 #print axioms Applications.Mixed.waitingReachable
 #print axioms Applications.Mixed.tokenReachable
+#print axioms Framework.Automatic.Class.DefaultCtor.start
+#print axioms Framework.Automatic.Class.IntCall.invoke
+#print axioms Framework.Automatic.Class.Query.inspect
+#print axioms Framework.Automatic.Class.Embeds.inclusion
+#print axioms Framework.Automatic.Table.Inclusion.inward
+#print axioms Framework.Automatic.Table.Inclusion.introduce
+#print axioms Framework.Automatic.Table.Inclusion.invoke
+#print axioms Framework.Automatic.Table.Inclusion.drop
+#print axioms Applications.Mixed.Chains.layout
+#print axioms Applications.Mixed.Owner.layout
+#print axioms Applications.Mixed.Chains.laws
+#print axioms Applications.Mixed.Owner.laws
+#print axioms Applications.Mixed.fromList
+#print axioms Applications.Mixed.fromOwner
+#print axioms Applications.Mixed.listVerified
+#print axioms Applications.Mixed.ownerVerified
+#print axioms Applications.Mixed.listSafe
+#print axioms Applications.Mixed.ownerSafe
 #print axioms Applications.Slots.size
 #print axioms Applications.Slots.slot
 #print axioms Applications.Slots.access

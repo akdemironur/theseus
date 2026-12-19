@@ -302,3 +302,23 @@ dependencies charged to the matched groups increased from 22,218 lines
 and 289,625 tokens at the relocated Search measurement to 22,965 lines
 and 298,630 tokens. The [shared cost script](../scripts/framework_shared.py)
 also counts new framework files outside the matched dependencies.
+
+### Public class views of the same programs
+
+These are additional proofs of the two mixed-local applications above.
+Count each file in full using the same comment stripper and lexical
+counter. The provider adapters reuse the existing table rules and the
+links reuse the implementations and witnesses.
+
+| Additional application work | Lines | Tokens |
+| --- | ---: | ---: |
+| Public states, signatures, effects and costs in ClassModels | 58 | 344 |
+| Representation and existing-law adapters in ClassProviders | 71 | 789 |
+| Both statements, imports and invocations in ClassClients | 23 | 177 |
+| Implementation use, links and safety in ClassLink | 25 | 231 |
+
+The generic files PublicClass and Restriction add 193 lines and 2,053
+tokens of shared definitions and proofs. The
+[development evaluator](../scripts/evaluation_classes.py) and
+[mixed-local generator](../fuzz/mixed_locals.py) remain evaluation
+code. No additional launch match or independent source is claimed.

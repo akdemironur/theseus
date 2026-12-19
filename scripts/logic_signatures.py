@@ -30,6 +30,7 @@ sections = {
     "Framework.PrivatePointer.slot": "Owned and borrowed pointer members",
     "Framework.Automatic.Table.Inclusion.refl": "Composing lexical inventories and scalar exits",
     "Applications.Mixed.Chains.declare": "Heterogeneous automatic objects",
+    "Framework.Automatic.Class.DefaultCtor.start": "Abstract class contracts and representation laws",
     "Applications.Slots.size": "Projection of reference-array observers",
     "Applications.Seek.generic": "First match with pointers and record iterators",
     "Framework.Borrowed.Plain.transport": "Automatic clients of borrowed record protocols",

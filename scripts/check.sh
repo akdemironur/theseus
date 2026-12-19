@@ -96,6 +96,8 @@ lake build Theseus.Applications.Mixed.Link Theseus.Applications.Mixed.Witness
 lake env lean tests/framework/Union.lean
 lake env lean tests/framework/Deferred.lean
 lake env lean tests/framework/Mixed.lean
+lake build Theseus.Applications.Mixed.ClassLink
+lake env lean tests/framework/PublicClass.lean
 python3 -B tests/framework_slot_sites.py
 lake build Theseus.Applications.OwnerClientCompat Theseus.Applications.OwnerExact Theseus.Applications.RemitExact
 lake build Theseus.Applications.OwnerCompat

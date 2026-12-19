@@ -2909,6 +2909,107 @@ Theseus.Applications.Mixed.waitingReachable : OutcomeOf Library.IntList.withValu
 Theseus.Applications.Mixed.tokenReachable : OutcomeOf Library.Unique.withValue (Outcome.normal 42)
 ```
 
+## Abstract class contracts and representation laws
+
+```lean
+Theseus.Framework.Automatic.Class.DefaultCtor.start {σ : Type} {D : Framework.Automatic.Class.Shape σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} (self : Framework.Automatic.Class.DefaultCtor p V) {i : Info} {n : Nat}
+  {id : String} :
+  i.ty = Ty.record D.name →
+    n + D.reserve ≤ 2 ^ 31 →
+      (Framework.Automatic.Class.table V).Introduction p n
+        (Stmt.seq [Stmt.decl { id := id, ty := Ty.record D.name } (Expr.construct i D.ctor [])])
+        { id := id, root := n, model := D.initial n } D.reserve
+
+Theseus.Framework.Automatic.Class.IntCall.invoke {σ : Type} {D : Framework.Automatic.Class.Shape σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} {act : Framework.Automatic.Class.Unary σ}
+  (self : Framework.Automatic.Class.IntCall p V act) {i l : Info} {id pos arg : String}
+  {a : Framework.Automatic.Class.Object σ} {n : Nat} {x : Int} :
+  Logic.Fits x →
+    act.allowed a.model x = true →
+      n + act.cost a.model x ≤ 2 ^ 31 →
+        (Framework.Automatic.Class.table V).Operation p id a n
+          (Expr.call i act.name
+            [Expr.unary { ty := (Ty.record D.name).ptr, cat := Cat.prvalue, atLoc := pos } "&" false (Expr.var l id),
+              Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := arg } x])
+          (act.result a.model x) { id := a.id, root := a.root, model := act.update n a.model x } (act.cost a.model x)
+
+Theseus.Framework.Automatic.Class.Query.inspect {σ : Type} {D : Framework.Automatic.Class.Shape σ} {p : Program}
+  {V : Framework.Automatic.Class.Realization D} {op : Framework.Automatic.Class.Observer σ}
+  (self : Framework.Automatic.Class.Query p V op) {i l : Info} {id pos arg : String}
+  {a : Framework.Automatic.Class.Object σ} {n : Nat} :
+  op.allowed a.model = true →
+    n + op.cost a.model ≤ 2 ^ 31 →
+      (Framework.Automatic.Class.table V).Operation p id a n
+        (Expr.call i op.name
+          [Expr.unary { ty := (Ty.record D.name).ptr, cat := Cat.prvalue, atLoc := pos } "&" false
+              (Expr.cast { ty := Ty.record D.name, cat := Cat.lvalue, atLoc := arg } "NoOp" (Expr.var l id))])
+        (op.result a.model) a (op.cost a.model)
+
+Theseus.Framework.Automatic.Class.Embeds.inclusion {σ α : Type} {D : Framework.Automatic.Class.Shape σ}
+  {S : Framework.Automatic.Table α} {f : Framework.Automatic.Class.Object σ → α}
+  (h : Framework.Automatic.Class.Embeds D S f) : (Framework.Automatic.Class.table h.view).Inclusion S f
+
+Theseus.Framework.Automatic.Table.Inclusion.inward {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {old new : List α} {m out : Memory} {cost : Nat} (h : T.Inclusion S f)
+  (change : Framework.Automatic.Patch S.book (List.map f old) (List.map f new) m out cost) :
+  Framework.Automatic.Patch T.book old new m out cost
+
+Theseus.Framework.Automatic.Table.Inclusion.introduce {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {a : α} {n cost : Nat} {p : Program} {s : Stmt} (h : T.Inclusion S f)
+  (start : S.Introduction p n s (f a) cost) : T.Introduction p n s a cost
+
+Theseus.Framework.Automatic.Table.Inclusion.invoke {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {a b : α} {n cost : Nat} {p : Program} {e : Expr} {v : Value}
+  {key : String} (h : T.Inclusion S f) (call : S.Operation p key (f a) n e v (f b) cost) :
+  T.Operation p key a n e v b cost
+
+Theseus.Framework.Automatic.Table.Inclusion.drop {α β : Type} {T : Framework.Automatic.Table α}
+  {S : Framework.Automatic.Table β} {f : α → β} {p : Program} (h : T.Inclusion S f) (finish : S.Destructor p) :
+  T.Destructor p
+
+Theseus.Applications.Mixed.Chains.layout (V : Library.IntList.View) :
+  Framework.Automatic.Class.Embeds Applications.Mixed.Chains.shape (Applications.Lists.table V)
+    Applications.Mixed.Chains.binding
+
+Theseus.Applications.Mixed.Owner.layout (V : Library.Unique.View) :
+  Framework.Automatic.Class.Embeds Applications.Mixed.Owner.shape (Applications.Mixed.Owner.table V)
+    Applications.Mixed.Owner.binding
+
+Theseus.Applications.Mixed.Chains.laws {p : Program} {V : Library.IntList.View} (spec : Library.IntList.Spec p V) :
+  have w := ⋯.view;
+  Framework.Automatic.WithInt p (Framework.Automatic.Class.table w) ∧
+    Framework.Automatic.Class.DefaultCtor p w ∧
+      Framework.Automatic.Class.IntCall p w Applications.Mixed.Chains.insert ∧
+        Framework.Automatic.Class.Query p w Applications.Mixed.Chains.vacant
+
+Theseus.Applications.Mixed.Owner.laws {p : Program} {V : Library.Unique.View} (spec : Library.Unique.Spec p V) :
+  have w := ⋯.view;
+  Framework.Automatic.WithInt p (Framework.Automatic.Class.table w) ∧
+    Framework.Automatic.Class.DefaultCtor p w ∧ Framework.Automatic.Class.Query p w Applications.Mixed.Owner.target
+
+Theseus.Applications.Mixed.fromList {V : Framework.Automatic.Class.Realization Applications.Mixed.Chains.shape}
+  (storage : Framework.Automatic.WithInt Library.IntList.withValue (Framework.Automatic.Class.table V))
+  (start : Framework.Automatic.Class.DefaultCtor Library.IntList.withValue V)
+  (change : Framework.Automatic.Class.IntCall Library.IntList.withValue V Applications.Mixed.Chains.insert)
+  (test : Framework.Automatic.Class.Query Library.IntList.withValue V Applications.Mixed.Chains.vacant) :
+  Framework.Automatic.Complete Library.IntList.withValue 41
+
+Theseus.Applications.Mixed.fromOwner {V : Framework.Automatic.Class.Realization Applications.Mixed.Owner.shape}
+  (storage : Framework.Automatic.WithInt Library.Unique.withValue (Framework.Automatic.Class.table V))
+  (start : Framework.Automatic.Class.DefaultCtor Library.Unique.withValue V)
+  (test : Framework.Automatic.Class.Query Library.Unique.withValue V Applications.Mixed.Owner.target) :
+  Framework.Automatic.Complete Library.Unique.withValue 42
+
+Theseus.Applications.Mixed.listVerified : Logic.VerifiedMain Library.IntList.withValue (fun x => x = 41) fun x => False
+
+Theseus.Applications.Mixed.ownerVerified : Logic.VerifiedMain Library.Unique.withValue (fun x => x = 42) fun x => False
+
+Theseus.Applications.Mixed.listSafe : Logic.NormalResult Library.IntList.withValue 41
+
+Theseus.Applications.Mixed.ownerSafe : Logic.NormalResult Library.Unique.withValue 42
+```
+
 ## Projection of reference-array observers
 
 ```lean

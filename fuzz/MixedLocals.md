@@ -25,9 +25,15 @@ and O2. The prediction comes from the input tuple. The model's dynamic
 allocation trace must show an empty boundary and either no allocations
 or one matched acquisition and release.
 
-The open proof uses one `cpp_client` against a public destructor provider,
-constructor and method contract. A separate link uses the checked
-implementation. An independent execution witness proves reachability
+The open proof uses one `cpp_client` with the public
+[models](../Theseus/Applications/Mixed/ClassModels.lean), an abstract
+realization, the destructor provider, a constructor law and method laws.
+The link applies the checked implementation through the
+[provider adapter](../Theseus/Applications/Mixed/ClassProviders.lean).
+A dependency check requires each operation projection, the lifts,
+cleanup, the adapter and the implementation in the appropriate proof.
+Revision `ad2adcd` retains the earlier open proof through the two
+library-specific signatures. An independent execution witness proves reachability
 and the allocation projection for one run. Lean checks the import
 barriers, transitive dependencies, axiom inventory and a refutation of
 the wrong answer. The first input in each family also checks stale source,

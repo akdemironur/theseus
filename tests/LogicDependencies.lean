@@ -1,3 +1,4 @@
+import Theseus.Applications.Mixed.ClassLink
 import Theseus.Applications.Mixed.Link
 import Theseus.Applications.Mixed.Witness
 import Theseus.Framework.Renewal
@@ -671,6 +672,46 @@ private def checkMixed (bounded executions : List Name) (isolated : NameSet) : C
     audit s!"Prefixes {caller}" [safe] bounded [verified,``Step,``adequacy] isolated
     audit s!"Witness {caller}" [execution] [verified,caller,``VerifiedMain,``adequacy]
       [src,``Theseus.run,``initial_sound]
+  let models := [`Theseus.Applications.Mixed.ClassModels]
+  let openArms := [`Theseus.Applications.Mixed.ClassClients]
+  let transport := [`Theseus.Applications.Mixed.ClassProviders]
+  let providers := [`Theseus.Applications.Mixed.ClassLink]
+  let apiOnly := shared.filter fun m => [`Theseus.Applications,`Theseus.Library.IntList,
+    `Theseus.Library.Unique].any (·.isPrefixOf m)
+  let old := (privateModules.filter fun m => !(models ++ openArms).contains m) ++ rules ++ clients ++ apiOnly
+  importBarrier models (old ++ inputs ++ openArms)
+  importBarrier openArms old
+  importBarrier transport (witness ++ clients ++ link ++ inputs ++ openArms ++ providers ++
+    [`Theseus.Applications.ChainAPI,`Theseus.Applications.Owner,`Theseus.Applications.Mixed.Register])
+  importBarrier providers (witness ++ clients ++ link ++ [`Theseus.Applications.Mixed.Register])
+  importBarrier witness (models ++ openArms ++ providers)
+  clientBoundary (models ++ openArms ++ transport ++ providers)
+  let hidden := bans ++ blocked ++ [``Applications.Mixed.waiting,``Applications.Mixed.token,
+    ``Applications.Mixed.Chains.declare,``Applications.Mixed.Owner.empty]
+  for name in models ++ openArms do
+    for mod in header.moduleNames, data in header.moduleData do
+      if mod == name then
+        audit s!"Class interface {name}" (data.constants.toList.map (·.name)) hidden [] isolated
+  let publicRules := common ++ [``Framework.Automatic.Class.DefaultCtor.start,
+    ``Framework.Automatic.Class.Query.inspect,``Framework.Automatic.WithInt.read,
+    ``Framework.Automatic.WithInt.declare]
+  let bridge := [``Framework.Automatic.Class.Embeds.inclusion,
+    ``Framework.Automatic.Table.Inclusion.introduce,``Framework.Automatic.Table.Inclusion.invoke,
+    ``Framework.Automatic.Table.Inclusion.drop,``Framework.Automatic.Complete.verified,
+    ``VerifiedMain,``Header.Linked]
+  for (src,caller,impl,laws,verified,safe,extra) in [
+      (``Library.IntList.withValue,``Applications.Mixed.fromList,``Applications.Nodes.implementation,
+       ``Applications.Mixed.Chains.laws,``Applications.Mixed.listVerified,``Applications.Mixed.listSafe,
+       [``Framework.Automatic.Class.IntCall.invoke,``Applications.Mixed.Chains.insert,
+        ``Applications.Mixed.Chains.vacant]),
+      (``Library.Unique.withValue,``Applications.Mixed.fromOwner,``Applications.Owner.implementation,
+       ``Applications.Mixed.Owner.laws,``Applications.Mixed.ownerVerified,``Applications.Mixed.ownerSafe,
+       [``Applications.Mixed.Owner.target])] do
+    audit s!"Open class {caller}" [caller] hidden (src :: publicRules ++ extra) isolated
+    audit s!"Linked class {caller}" [verified]
+      (bans ++ [``Applications.Mixed.waiting,``Applications.Mixed.token])
+      (caller :: impl :: laws :: bridge) isolated
+    audit s!"Class safety {caller}" [safe] bounded [verified,``Step,``adequacy] isolated
 
 private def checkSlots (localRules : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
@@ -1514,6 +1555,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,`Theseus.Library.Dynamic.Rules,
     `Theseus.Library.Dynamic.Storage,`Theseus.Library.Reverse.ClientArray]
   let integers := [`Theseus.Framework.Automatic.Scalar,`Theseus.Framework.Automatic.Deferred,
+    `Theseus.Framework.Automatic.PublicClass,`Theseus.Framework.Automatic.Restriction,
     `Theseus.Framework.Automatic.ScalarMode]
   importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)
   let extra := lexicalRules ++ [`Theseus.Library.Queue.ClientArray,`Theseus.Library.ScalarExit]
