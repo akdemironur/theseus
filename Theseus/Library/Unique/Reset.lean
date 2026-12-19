@@ -78,21 +78,24 @@ theorem release_ready (h : Ready m s q) : Ready (releaseMem m s q) s none :=
 
 theorem get_ready (h : Ready m s q) : Ready (Method.padded m 1) s q := h.padded 1
 
-theorem reset_ready (h : Ready m s q) (new : Target m r)
-    (ne : ∀ j, q = some j → r ≠ some j) : Ready (resetMem m s q r) s r := by
+theorem adopted_ready (h : Ready m s q) (new : Target m r)
+    (ne : ∀ j, q = some j → r ≠ some j) : Ready (set (dispose m q) s q r) s r := by
   have target : Target (dispose m q) r :=
     new.transport (fun j eq _ => dispose_other _ (fun old => ne j old eq))
   let after := set (dispose m q) s q r
   have field : Slot after s.field (s.image r) 0 (.ptr .int) .live (ptr r) :=
     h.disposed_cell.after (ptr_shape r)
-  refine Ready.padded (m := after) ?_ 2
   have l := h.disposed_layout
   refine ⟨⟨l.nz,l.before,?_,⟨_,field.present⟩⟩,field,target.transport ?_⟩
-  · simp [after,set,put,Site.field,Ne.symm (Nat.ne_of_lt l.before),l.header]
+  · simp [set,put,Site.field,Ne.symm (Nat.ne_of_lt l.before),l.header]
   intro j eq _
   subst r
   have diff : s.member ≠ j := fun e => l.outside target (.inr e.symm)
-  simp [after,set,put,Site.field,diff]
+  simp [set,put,Site.field,diff]
+
+theorem reset_ready (h : Ready m s q) (new : Target m r)
+    (ne : ∀ j, q = some j → r ≠ some j) : Ready (resetMem m s q r) s r :=
+  (adopted_ready h new ne).padded 2
 
 theorem after_dispose {W : Nat → Prop} {n : Nat} (h : Target m q)
     (ne : ∀ j, W j → q ≠ some j) (effect : Changes (dispose m q) out n W) :
