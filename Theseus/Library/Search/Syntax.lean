@@ -14,6 +14,7 @@ structure Names where
 
 structure Names.Fresh (n : Names) : Prop where
   distinct : [n.values,n.range,n.it,n.stop].Nodup
+  free : n.values ≠ "this"
 
 structure Symbols where
   equal : String
