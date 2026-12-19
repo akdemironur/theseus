@@ -32,9 +32,9 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --test-threads=1 --nocapture
 ```
 
-The first Rust command runs 49 tests covering 51 named generators. Each
+The first Rust command runs 50 tests covering 52 named generators. Each
 generator gets 4,096 draws for `check_generator` and 4,096 for
-`check_shrinker`. The second runs the 51 macro-generated tests used by
+`check_shrinker`. The second runs the 52 macro-generated tests used by
 `ephyra check`, including shrink chains and mutations, with 10,000 draws each.
 No CLI install is needed. The 256 distinct return values form the entire literal domain.
 A low-diversity warning after all 256 have appeared is expected.
@@ -202,12 +202,12 @@ use the absence of modeled UB as permission to run an unreviewed source.
 
 ## Properties and limits
 
-A clean default run checks 2,832 generated draws and 136 fixed cases,
-for 2,968 defined cases and 11,872 native executions. It also checks 204 separate
+A clean default run checks 2,840 generated draws and 141 fixed cases,
+for 2,981 defined cases and 11,924 native executions. It also checks 204 separate
 undefined-behavior diagnostics, thirteen termination outcomes, 14 translation errors,
 and Lean-only sets for 36 prvalue, 12 bound, 28 rollback and ten evaluation-order cases. These totals exclude generator self-checks, remembered regressions
-and the explicitly invoked compiler reproductions. There are 159 ordinary Rust
-tests and 86 ignored tests, including the 51 macro checks above.
+and the explicitly invoked compiler reproductions. There are 161 ordinary Rust
+tests and 87 ignored tests, including the 52 macro checks above.
 
 | Test | Default draws | Scope |
 | --- | ---: | --- |
@@ -243,6 +243,7 @@ tests and 86 ignored tests, including the 51 macro checks above.
 | `unique_transfers` | 24 + 4 fixed | Two owners, release and adoption, move construction and assignment, reset, self-move and caught exceptions |
 | `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
 | `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
+| `ring_traces` | 8 + 5 fixed | Positive-capacity upstream rings, both push overloads, overwrite, draining, reuse, all observations and iteration at every prefix |
 | `cursor_search`, `pointer_search` | 24 + 5 fixed each | First matching position or end in a valid subrange using a class iterator or raw pointer, with one unchanged cell checked per call |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
 | `combinations` | 24 | Aliasing across scopes, method calls from recursive functions, dynamic arrays, pointer casts in functions and unspecified pointer equality |
@@ -484,6 +485,38 @@ and a generic proof remain separate obligations.
 ```sh
 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential search_generator -- --exact
 EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exact cursor_search pointer_search --test-threads=1 --nocapture
+```
+
+### Overwriting ring clients
+
+The [ring generator](tests/differential/ring.rs) emits C++20 clients of
+the pinned upstream header against the [shared selector](../examples/library/ring_selection.cpp).
+Choose an initialized array of one to four `int` cells and one to six
+operations. A push takes a signed sixteen-bit literal or a disjoint
+local lvalue. An attempted pop on an empty model becomes just an
+observation. The client never calls an operation requiring a nonempty
+ring until checking that precondition. Each iterator expires before
+the next mutation.
+
+Keep the last capacity-many values of an independent Rust deque
+after each insertion. Check every prefix, including the empty one,
+for its size, capacity, emptiness, fullness, first and last elements
+when present, exact iteration order and a weighted sum. The largest
+possible magnitude of that sum is `(1+2+3+4)*32768`. All successful
+comparisons return zero. A capacity-one negative control expecting
+the full push to leave 11 in place returns one after inserting 22.
+Two fixed traces exercise repeated overwrite, non-power-of-two wrap,
+draining and reuse. The empty-construction companion requires a
+complete outcome set. Both longer fixed traces count node cutoffs
+separately. All fixed and generated inputs check the fixed policy
+and four native runs.
+
+```sh
+(cd third_party/ring-span-lite && sha256sum -c SHA256SUMS)
+export EPHYRA_REGRESSIONS_DIR=$(mktemp -d)
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ring_generator -- --exact
+EPHYRA_SEED=20270104 EPHYRA_TESTS=4 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ring_traces -- --exact --nocapture
+EPHYRA_REPLAY=20270104:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ring_traces -- --exact --nocapture
 ```
 
 ### Borrowed FIFO clients

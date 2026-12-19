@@ -23,6 +23,7 @@ struct Runner {
     exact_sets: Cell<usize>,
     node_cutoffs: Cell<usize>,
     header: Option<PathBuf>,
+    include: Option<PathBuf>,
     selector: Option<PathBuf>,
     extra: &'static [&'static str],
     gcc_o2_extra: &'static [&'static str],
@@ -171,6 +172,7 @@ impl Runner {
             exact_sets: Cell::default(),
             node_cutoffs: Cell::default(),
             header: None,
+            include: None,
             selector: None,
             extra: &[],
             gcc_o2_extra: &[],
@@ -185,6 +187,14 @@ impl Runner {
     fn with_header(mut self, path: &str) -> Self {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
         self.header = Some(path.canonicalize().expect("missing library header"));
+        self.include = self.header.as_ref().unwrap().parent().map(Path::to_owned);
+        self
+    }
+
+    fn with_include(mut self, path: &str) -> Self {
+        assert!(self.header.is_some());
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        self.include = Some(path.canonicalize().expect("missing include root"));
         self
     }
 
@@ -200,7 +210,7 @@ impl Runner {
             assert!(interface.is_none());
             command
                 .arg("--include")
-                .arg(header.parent().unwrap())
+                .arg(self.include.as_ref().unwrap())
                 .arg("--link")
                 .arg(header);
             if let Some(selector) = &self.selector {
@@ -330,8 +340,8 @@ impl Runner {
                     let binary = dir.path().join(format!("run{i}"));
                     let source = &path;
                     let mut flags = self.extra.to_vec();
-                    if let Some(header) = &self.header {
-                        flags.extend(["-I", header.parent().unwrap().to_str().unwrap()]);
+                    if let Some(include) = &self.include {
+                        flags.extend(["-I", include.to_str().unwrap()]);
                     }
                     if i == 1 {
                         flags.extend_from_slice(self.gcc_o2_extra);
@@ -3351,6 +3361,66 @@ fn queue_traces() {
     });
     eprintln!(
         "Queue draws: {} distinct sources, {} operation shapes, {prefixes} prefixes",
+        sources.len(),
+        shapes.len()
+    );
+    runner.report(report);
+}
+
+#[path = "differential/ring.rs"]
+mod ring;
+
+#[ephyra::generator(ring::valid)]
+fn ring_inputs() -> impl Gen<Value = ring::Case> {
+    ring::cases()
+}
+
+#[test]
+fn ring_generator() {
+    check_generator(&config("ring_generator", 4096), ring_inputs(), ring::valid).assert_passed();
+    check_shrinker(
+        &config("ring_shrinker", 4096),
+        ring_inputs(),
+        ring::valid,
+        ring::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&ring_inputs());
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        sources.insert(ring::source(&case));
+        shapes.insert(ring::shape(&case));
+    }
+    assert!(sources.len() > 64 && shapes.len() > 32);
+}
+
+#[test]
+fn ring_traces() {
+    let runner = Runner::new()
+        .with_header("../third_party/ring-span-lite/include/nonstd/ring_span.hpp")
+        .with_include("../third_party/ring-span-lite/include")
+        .with_selector("../examples/library/ring_selection.cpp");
+    runner.compare_all("empty ring", ring::EMPTY, &[0]);
+    runner.compare("full ring", &ring::full(false), &[0]);
+    runner.compare("full ring rejection control", &ring::full(true), &[1]);
+    for case in ring::boundaries() {
+        runner.compare_singleton_with_fuel("ring boundary", &ring::source(&case), 0, 100_000);
+    }
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let mut prefixes = 0;
+    let report = check(&config("ring_traces", 8), ring_inputs(), |case| {
+        let source = ring::source(&case);
+        runner.compare("overwriting ring", &source, &[0]);
+        sources.insert(source);
+        shapes.insert(ring::shape(&case));
+        prefixes += case.1.len() + 1;
+    });
+    eprintln!(
+        "Ring draws: {} distinct sources, {} shapes, {prefixes} prefixes",
         sources.len(),
         shapes.len()
     );
