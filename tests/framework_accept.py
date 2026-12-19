@@ -55,6 +55,17 @@ class Acceptance(unittest.TestCase):
                 checked.add(path)
         self.assertTrue({"tests/LogicClients.lean", "tests/LogicInterface.lean"} <= checked)
 
+    def test_development_selectors(self):
+        import framework_development as development
+        jobs = development.entries()
+        self.assertEqual([e["seed"] for e in jobs.values()], list(range(84026001, 84026032)))
+        self.assertEqual(jobs["orders.0"]["seed"], 84026004)
+        self.assertTrue({e["seed"] for group in plan.EXTENSIONS.values() for e in group}.isdisjoint(
+            e["seed"] for e in jobs.values()))
+        with patch.object(plan, "EXTENSIONS", dict(reversed(list(plan.EXTENSIONS.items())))):
+            with self.assertRaisesRegex(ValueError, "development seed"):
+                development.entries()
+
     def test_fixed_replays(self):
         with TemporaryDirectory() as temp:
             tmp = Path(temp)

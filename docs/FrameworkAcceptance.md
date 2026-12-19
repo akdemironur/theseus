@@ -234,6 +234,40 @@ comparison failure and is labeled `D1 mismatch`. The controller requires
 the full two-outcome model and proof. An unclassified mismatch or any
 mismatch on the new draw stops the run. Preserve that attempt for review.
 
+### Development rehearsals
+
+The [opt-in rehearsal](../scripts/framework_development.py) uses separate
+seeds 84026001 through 84026031. It preserves the stage command logs and
+attempted rows even when a comparison fails. Use a built checkout, with
+the prerequisites for each driver. Keep the output at its original path.
+For a single selector the following sequence also checks the saved run
+without recompiling any proof.
+
+```sh
+cargo build --locked --manifest-path fuzz/Cargo.toml --examples
+work=$(mktemp -d)
+python3 -B scripts/framework_development.py run "$work/moved" --only sources.1
+python3 -B scripts/framework_development.py read "$work/moved" --only sources.1
+```
+
+Omit `--only sources.1` for all selectors. Both commands return failure
+when any selector fails. The independent comparison yielded the following results.
+
+| Result | Selectors | Rows | Native observations | Axiom reports | Lean rejections |
+|---|---:|---:|---:|---:|---:|
+| Passed all checks | 30 | 100 | 384 | 509 | 90 |
+| Failed native comparison | 1 | 2 | 8 | 12 | 2 |
+| Attempted | 31 | 102 | 392 | 521 | 92 |
+
+The 100 accepted rows included 661 module checks. The remaining selector
+paired the known replay with `84026004:0`. Both proofs passed and both
+native comparisons failed. The new draw stopped that selector before its
+automatic kernel replay. All eight modules were subsequently replayed
+separately. The [D1 record](../DISAGREEMENTS.md#d1-during-development-of-the-clean-run-checks-2026-12-20)
+preserves both reductions, the neighbor and the additional draw.
+The strict result stays in the denominator. These are development checks,
+outside the frozen comparison, transfer and final acceptance inventories.
+
 ## First transfer and its controls
 
 The [historical checks](../scripts/framework_accept_history.py) reproduce
