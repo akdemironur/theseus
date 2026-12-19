@@ -92,3 +92,41 @@ pass the independent checker. For the one-call scripts, `all` must emit
 `complete` followed by exactly the set of full histories, one per line.
 Incomplete explorations, duplicate lines, extra diagnostics and missing
 histories are rejected.
+
+## What the runner checks
+
+[`fifo-runner`](fifo-runner) invokes [the Lean driver](FifoRunner.lean)
+through `lake env lean --run`. Building the imported modules once keeps
+this opt-in path independent of the production CLI. The runner uses
+[the concurrent machine](../Theseus/Library/Concurrent/Machine.lean)
+with a generated capacity and worker scripts. It executes setup, the
+actual [imported queue methods](../examples/library/queue.hpp), the
+post-join size query and teardown. Each script instantiates
+`FIFO.source` directly. The Ephyra comparison does not reimport a new
+translation unit for every script.
+
+[Scheduler.next_iff](../Theseus/Library/Concurrent/Scheduler.lean)
+checks both ordinary successor lists. A digit schedule chooses the
+fixed interpreter. With `all` the scheduler tries each runnable worker
+at the four intervention points and explores all ordinary argument
+and expression orders inside each segment. Both modes allow 1,024
+steps per segment, including the release check for a protected call.
+A cutoff, missing observation, inconsistent output cell or uncompleted
+worker fails the run. Only complete runs contribute visible histories.
+The enumeration checks the small scheduler domain. The concurrent
+adequacy and linearizability proofs cover arbitrary finite prefixes.
+
+For the actual [parallel.cpp](../examples/library/parallel.cpp),
+[three witnesses](../Theseus/Library/Concurrent/FifoWitness.lean)
+use the full source match to start at the imported `initial` state.
+Two overlapping schedules visit both lock orders and reach different
+normal results, 0 and 1. In a third schedule, the consumer reads 10
+and returns before the producer replies. The
+[changed-output control](../Theseus/Library/Concurrent/FifoWitnessControl.lean)
+replaces 123 by 10 on a failed pop and excludes every sequential
+explanation of that public history.
+
+```sh
+lake build Theseus.Library.Concurrent.FifoWitnessControl
+lake env lean tests/ConcurrentRuns.lean
+```
