@@ -1,0 +1,2373 @@
+{
+  "baseline": "8772193d19f1f150ca49e62bc7a63001c370762a",
+  "capability": {
+    "body": {
+      "bounded FIFO": {
+        "adapter": {
+          "lines": 158,
+          "tokens": 3237
+        },
+        "authored": {
+          "lines": 1637,
+          "tokens": 28359
+        },
+        "generated": {
+          "lines": 586,
+          "tokens": 5859
+        },
+        "lemma": {
+          "lines": 107,
+          "tokens": 1429
+        },
+        "mechanical": {
+          "lines": 1351,
+          "tokens": 24127
+        },
+        "model": {
+          "lines": 19,
+          "tokens": 255
+        },
+        "proof": {
+          "lines": 1193,
+          "tokens": 20890
+        },
+        "representation": {
+          "lines": 63,
+          "tokens": 951
+        },
+        "spec": {
+          "lines": 97,
+          "tokens": 1597
+        }
+      },
+      "destructive traversal": {
+        "adapter": {
+          "lines": 223,
+          "tokens": 4611
+        },
+        "authored": {
+          "lines": 2727,
+          "tokens": 49468
+        },
+        "generated": {
+          "lines": 838,
+          "tokens": 8771
+        },
+        "invariant": {
+          "lines": 10,
+          "tokens": 216
+        },
+        "lemma": {
+          "lines": 17,
+          "tokens": 233
+        },
+        "mechanical": {
+          "lines": 2481,
+          "tokens": 45686
+        },
+        "model": {
+          "lines": 20,
+          "tokens": 306
+        },
+        "proof": {
+          "lines": 2258,
+          "tokens": 41075
+        },
+        "representation": {
+          "lines": 59,
+          "tokens": 1074
+        },
+        "spec": {
+          "lines": 140,
+          "tokens": 1953
+        }
+      },
+      "exception cleanup": {
+        "adapter": {
+          "lines": 147,
+          "tokens": 2612
+        },
+        "authored": {
+          "lines": 760,
+          "tokens": 11756
+        },
+        "generated": {
+          "lines": 107,
+          "tokens": 2611
+        },
+        "mechanical": {
+          "lines": 649,
+          "tokens": 9962
+        },
+        "proof": {
+          "lines": 502,
+          "tokens": 7350
+        },
+        "representation": {
+          "lines": 91,
+          "tokens": 1383
+        },
+        "spec": {
+          "lines": 20,
+          "tokens": 411
+        }
+      },
+      "generic search": {
+        "adapter": {
+          "lines": 235,
+          "tokens": 4603
+        },
+        "authored": {
+          "lines": 1340,
+          "tokens": 25133
+        },
+        "generated": {
+          "lines": 2641,
+          "tokens": 28450
+        },
+        "invariant": {
+          "lines": 22,
+          "tokens": 538
+        },
+        "mechanical": {
+          "lines": 1205,
+          "tokens": 23151
+        },
+        "model": {
+          "lines": 33,
+          "tokens": 267
+        },
+        "proof": {
+          "lines": 970,
+          "tokens": 18548
+        },
+        "representation": {
+          "lines": 33,
+          "tokens": 510
+        },
+        "spec": {
+          "lines": 47,
+          "tokens": 667
+        }
+      },
+      "range reversal": {
+        "adapter": {
+          "lines": 112,
+          "tokens": 2161
+        },
+        "authored": {
+          "lines": 759,
+          "tokens": 13379
+        },
+        "generated": {
+          "lines": 666,
+          "tokens": 6316
+        },
+        "invariant": {
+          "lines": 15,
+          "tokens": 289
+        },
+        "lemma": {
+          "lines": 79,
+          "tokens": 1116
+        },
+        "mechanical": {
+          "lines": 650,
+          "tokens": 11633
+        },
+        "proof": {
+          "lines": 538,
+          "tokens": 9472
+        },
+        "spec": {
+          "lines": 15,
+          "tokens": 341
+        }
+      },
+      "reference update": {
+        "adapter": {
+          "lines": 10,
+          "tokens": 196
+        },
+        "authored": {
+          "lines": 79,
+          "tokens": 1472
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 70,
+          "tokens": 1261
+        },
+        "proof": {
+          "lines": 60,
+          "tokens": 1065
+        },
+        "spec": {
+          "lines": 9,
+          "tokens": 211
+        }
+      },
+      "scoped synchronization": {
+        "adapter": {
+          "lines": 40,
+          "tokens": 667
+        },
+        "authored": {
+          "lines": 125,
+          "tokens": 1937
+        },
+        "generated": {
+          "lines": 55,
+          "tokens": 504
+        },
+        "mechanical": {
+          "lines": 111,
+          "tokens": 1724
+        },
+        "model": {
+          "lines": 7,
+          "tokens": 69
+        },
+        "proof": {
+          "lines": 71,
+          "tokens": 1057
+        },
+        "representation": {
+          "lines": 2,
+          "tokens": 48
+        },
+        "spec": {
+          "lines": 5,
+          "tokens": 96
+        }
+      },
+      "transactional growth": {
+        "adapter": {
+          "lines": 614,
+          "tokens": 12136
+        },
+        "authored": {
+          "lines": 5873,
+          "tokens": 112385
+        },
+        "generated": {
+          "lines": 3441,
+          "tokens": 34711
+        },
+        "invariant": {
+          "lines": 18,
+          "tokens": 375
+        },
+        "lemma": {
+          "lines": 64,
+          "tokens": 962
+        },
+        "mechanical": {
+          "lines": 5455,
+          "tokens": 105370
+        },
+        "model": {
+          "lines": 55,
+          "tokens": 713
+        },
+        "proof": {
+          "lines": 4841,
+          "tokens": 93234
+        },
+        "representation": {
+          "lines": 119,
+          "tokens": 2231
+        },
+        "spec": {
+          "lines": 162,
+          "tokens": 2734
+        }
+      },
+      "unique ownership": {
+        "adapter": {
+          "lines": 230,
+          "tokens": 4512
+        },
+        "authored": {
+          "lines": 1827,
+          "tokens": 31554
+        },
+        "generated": {
+          "lines": 398,
+          "tokens": 4317
+        },
+        "mechanical": {
+          "lines": 1720,
+          "tokens": 29792
+        },
+        "proof": {
+          "lines": 1490,
+          "tokens": 25280
+        },
+        "representation": {
+          "lines": 16,
+          "tokens": 303
+        },
+        "spec": {
+          "lines": 91,
+          "tokens": 1459
+        }
+      }
+    },
+    "client": {
+      "bounded FIFO": {
+        "adapter": {
+          "lines": 334,
+          "tokens": 5656
+        },
+        "authored": {
+          "lines": 928,
+          "tokens": 14780
+        },
+        "mechanical": {
+          "lines": 839,
+          "tokens": 13228
+        },
+        "proof": {
+          "lines": 505,
+          "tokens": 7572
+        },
+        "spec": {
+          "lines": 89,
+          "tokens": 1552
+        }
+      },
+      "exception cleanup": {
+        "adapter": {
+          "lines": 46,
+          "tokens": 927
+        },
+        "authored": {
+          "lines": 317,
+          "tokens": 5180
+        },
+        "generated": {
+          "lines": 107,
+          "tokens": 2611
+        },
+        "mechanical": {
+          "lines": 261,
+          "tokens": 4261
+        },
+        "proof": {
+          "lines": 215,
+          "tokens": 3334
+        },
+        "representation": {
+          "lines": 38,
+          "tokens": 557
+        },
+        "spec": {
+          "lines": 18,
+          "tokens": 362
+        }
+      },
+      "generic search": {
+        "adapter": {
+          "lines": 178,
+          "tokens": 2684
+        },
+        "authored": {
+          "lines": 929,
+          "tokens": 15937
+        },
+        "generated": {
+          "lines": 5446,
+          "tokens": 58516
+        },
+        "lemma": {
+          "lines": 16,
+          "tokens": 143
+        },
+        "mechanical": {
+          "lines": 799,
+          "tokens": 14335
+        },
+        "model": {
+          "lines": 37,
+          "tokens": 328
+        },
+        "proof": {
+          "lines": 621,
+          "tokens": 11651
+        },
+        "representation": {
+          "lines": 38,
+          "tokens": 603
+        },
+        "spec": {
+          "lines": 39,
+          "tokens": 528
+        }
+      },
+      "reference update": {
+        "authored": {
+          "lines": 12,
+          "tokens": 170
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "proof": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "spec": {
+          "lines": 4,
+          "tokens": 93
+        }
+      },
+      "transactional growth": {
+        "adapter": {
+          "lines": 440,
+          "tokens": 7918
+        },
+        "authored": {
+          "lines": 3331,
+          "tokens": 57273
+        },
+        "generated": {
+          "lines": 8136,
+          "tokens": 81286
+        },
+        "invariant": {
+          "lines": 73,
+          "tokens": 1318
+        },
+        "lemma": {
+          "lines": 50,
+          "tokens": 586
+        },
+        "mechanical": {
+          "lines": 2763,
+          "tokens": 46831
+        },
+        "model": {
+          "lines": 109,
+          "tokens": 1806
+        },
+        "proof": {
+          "lines": 2323,
+          "tokens": 38913
+        },
+        "spec": {
+          "lines": 336,
+          "tokens": 6732
+        }
+      },
+      "unique ownership": {
+        "adapter": {
+          "lines": 345,
+          "tokens": 6395
+        },
+        "authored": {
+          "lines": 1855,
+          "tokens": 31121
+        },
+        "generated": {
+          "lines": 1275,
+          "tokens": 13258
+        },
+        "mechanical": {
+          "lines": 1765,
+          "tokens": 29682
+        },
+        "proof": {
+          "lines": 1420,
+          "tokens": 23287
+        },
+        "spec": {
+          "lines": 90,
+          "tokens": 1439
+        }
+      },
+      "upstream overwrite": {
+        "adapter": {
+          "lines": 463,
+          "tokens": 8431
+        },
+        "authored": {
+          "lines": 2424,
+          "tokens": 41390
+        },
+        "generated": {
+          "lines": 6607,
+          "tokens": 75923
+        },
+        "invariant": {
+          "lines": 26,
+          "tokens": 459
+        },
+        "mechanical": {
+          "lines": 2214,
+          "tokens": 38344
+        },
+        "proof": {
+          "lines": 1751,
+          "tokens": 29913
+        },
+        "spec": {
+          "lines": 184,
+          "tokens": 2587
+        }
+      }
+    }
+  },
+  "combined": {
+    "adapter": {
+      "lines": 3406,
+      "tokens": 63734
+    },
+    "authored": {
+      "lines": 24176,
+      "tokens": 429293
+    },
+    "generated": {
+      "lines": 30229,
+      "tokens": 321150
+    },
+    "invariant": {
+      "lines": 164,
+      "tokens": 3195
+    },
+    "lemma": {
+      "lines": 322,
+      "tokens": 4371
+    },
+    "mechanical": {
+      "lines": 22073,
+      "tokens": 394892
+    },
+    "model": {
+      "lines": 203,
+      "tokens": 2915
+    },
+    "proof": {
+      "lines": 18667,
+      "tokens": 331158
+    },
+    "representation": {
+      "lines": 401,
+      "tokens": 6821
+    },
+    "spec": {
+      "lines": 1013,
+      "tokens": 17099
+    }
+  },
+  "exclusive": {
+    "cell.body": {
+      "adapter": {
+        "lines": 40,
+        "tokens": 667
+      },
+      "authored": {
+        "lines": 125,
+        "tokens": 1937
+      },
+      "generated": {
+        "lines": 55,
+        "tokens": 504
+      },
+      "mechanical": {
+        "lines": 111,
+        "tokens": 1724
+      },
+      "model": {
+        "lines": 7,
+        "tokens": 69
+      },
+      "proof": {
+        "lines": 71,
+        "tokens": 1057
+      },
+      "representation": {
+        "lines": 2,
+        "tokens": 48
+      },
+      "spec": {
+        "lines": 5,
+        "tokens": 96
+      }
+    },
+    "guard.body": {
+      "adapter": {
+        "lines": 137,
+        "tokens": 2416
+      },
+      "authored": {
+        "lines": 639,
+        "tokens": 9630
+      },
+      "mechanical": {
+        "lines": 581,
+        "tokens": 8734
+      },
+      "proof": {
+        "lines": 444,
+        "tokens": 6318
+      },
+      "representation": {
+        "lines": 58,
+        "tokens": 896
+      }
+    },
+    "guard.client": {
+      "adapter": {
+        "lines": 46,
+        "tokens": 927
+      },
+      "authored": {
+        "lines": 273,
+        "tokens": 4493
+      },
+      "mechanical": {
+        "lines": 261,
+        "tokens": 4261
+      },
+      "proof": {
+        "lines": 215,
+        "tokens": 3334
+      },
+      "representation": {
+        "lines": 5,
+        "tokens": 70
+      },
+      "spec": {
+        "lines": 7,
+        "tokens": 162
+      }
+    },
+    "intlist.body": {
+      "adapter": {
+        "lines": 223,
+        "tokens": 4611
+      },
+      "authored": {
+        "lines": 2727,
+        "tokens": 49468
+      },
+      "generated": {
+        "lines": 838,
+        "tokens": 8771
+      },
+      "invariant": {
+        "lines": 10,
+        "tokens": 216
+      },
+      "lemma": {
+        "lines": 17,
+        "tokens": 233
+      },
+      "mechanical": {
+        "lines": 2481,
+        "tokens": 45686
+      },
+      "model": {
+        "lines": 20,
+        "tokens": 306
+      },
+      "proof": {
+        "lines": 2258,
+        "tokens": 41075
+      },
+      "representation": {
+        "lines": 59,
+        "tokens": 1074
+      },
+      "spec": {
+        "lines": 140,
+        "tokens": 1953
+      }
+    },
+    "mini.body": {
+      "adapter": {
+        "lines": 555,
+        "tokens": 11300
+      },
+      "authored": {
+        "lines": 5657,
+        "tokens": 109078
+      },
+      "generated": {
+        "lines": 3441,
+        "tokens": 34711
+      },
+      "invariant": {
+        "lines": 18,
+        "tokens": 375
+      },
+      "lemma": {
+        "lines": 53,
+        "tokens": 864
+      },
+      "mechanical": {
+        "lines": 5385,
+        "tokens": 104363
+      },
+      "model": {
+        "lines": 11,
+        "tokens": 151
+      },
+      "proof": {
+        "lines": 4830,
+        "tokens": 93063
+      },
+      "representation": {
+        "lines": 119,
+        "tokens": 2231
+      },
+      "spec": {
+        "lines": 71,
+        "tokens": 1094
+      }
+    },
+    "mini.client.history": {
+      "adapter": {
+        "lines": 106,
+        "tokens": 1667
+      },
+      "authored": {
+        "lines": 916,
+        "tokens": 14236
+      },
+      "generated": {
+        "lines": 3820,
+        "tokens": 38371
+      },
+      "invariant": {
+        "lines": 10,
+        "tokens": 258
+      },
+      "lemma": {
+        "lines": 38,
+        "tokens": 473
+      },
+      "mechanical": {
+        "lines": 729,
+        "tokens": 10787
+      },
+      "model": {
+        "lines": 64,
+        "tokens": 1219
+      },
+      "proof": {
+        "lines": 623,
+        "tokens": 9120
+      },
+      "spec": {
+        "lines": 75,
+        "tokens": 1499
+      }
+    },
+    "mini.client.rollback": {
+      "adapter": {
+        "lines": 109,
+        "tokens": 2128
+      },
+      "authored": {
+        "lines": 894,
+        "tokens": 16108
+      },
+      "generated": {
+        "lines": 4316,
+        "tokens": 42915
+      },
+      "mechanical": {
+        "lines": 894,
+        "tokens": 16108
+      },
+      "proof": {
+        "lines": 785,
+        "tokens": 13980
+      }
+    },
+    "queue.body": {
+      "adapter": {
+        "lines": 140,
+        "tokens": 2979
+      },
+      "authored": {
+        "lines": 1530,
+        "tokens": 26549
+      },
+      "generated": {
+        "lines": 586,
+        "tokens": 5859
+      },
+      "lemma": {
+        "lines": 107,
+        "tokens": 1429
+      },
+      "mechanical": {
+        "lines": 1333,
+        "tokens": 23869
+      },
+      "model": {
+        "lines": 19,
+        "tokens": 255
+      },
+      "proof": {
+        "lines": 1193,
+        "tokens": 20890
+      },
+      "representation": {
+        "lines": 63,
+        "tokens": 951
+      },
+      "spec": {
+        "lines": 8,
+        "tokens": 45
+      }
+    },
+    "queue.client.a": {
+      "adapter": {
+        "lines": 13,
+        "tokens": 195
+      },
+      "authored": {
+        "lines": 18,
+        "tokens": 286
+      },
+      "mechanical": {
+        "lines": 18,
+        "tokens": 286
+      },
+      "proof": {
+        "lines": 5,
+        "tokens": 91
+      }
+    },
+    "queue.client.b": {
+      "adapter": {
+        "lines": 7,
+        "tokens": 93
+      },
+      "authored": {
+        "lines": 12,
+        "tokens": 184
+      },
+      "mechanical": {
+        "lines": 12,
+        "tokens": 184
+      },
+      "proof": {
+        "lines": 5,
+        "tokens": 91
+      }
+    },
+    "reference.body": {
+      "authored": {
+        "lines": 2,
+        "tokens": 33
+      },
+      "mechanical": {
+        "lines": 2,
+        "tokens": 33
+      },
+      "proof": {
+        "lines": 2,
+        "tokens": 33
+      }
+    },
+    "reference.client": {
+      "authored": {
+        "lines": 8,
+        "tokens": 77
+      },
+      "mechanical": {
+        "lines": 8,
+        "tokens": 77
+      },
+      "proof": {
+        "lines": 8,
+        "tokens": 77
+      }
+    },
+    "reverse.body": {
+      "adapter": {
+        "lines": 112,
+        "tokens": 2161
+      },
+      "authored": {
+        "lines": 759,
+        "tokens": 13379
+      },
+      "generated": {
+        "lines": 666,
+        "tokens": 6316
+      },
+      "invariant": {
+        "lines": 15,
+        "tokens": 289
+      },
+      "lemma": {
+        "lines": 79,
+        "tokens": 1116
+      },
+      "mechanical": {
+        "lines": 650,
+        "tokens": 11633
+      },
+      "proof": {
+        "lines": 538,
+        "tokens": 9472
+      },
+      "spec": {
+        "lines": 15,
+        "tokens": 341
+      }
+    },
+    "ring.client.weighted": {
+      "adapter": {
+        "lines": 114,
+        "tokens": 2229
+      },
+      "authored": {
+        "lines": 1065,
+        "tokens": 19028
+      },
+      "generated": {
+        "lines": 3180,
+        "tokens": 36790
+      },
+      "invariant": {
+        "lines": 26,
+        "tokens": 459
+      },
+      "mechanical": {
+        "lines": 1039,
+        "tokens": 18569
+      },
+      "proof": {
+        "lines": 925,
+        "tokens": 16340
+      }
+    },
+    "ring.client.window": {
+      "adapter": {
+        "lines": 74,
+        "tokens": 1480
+      },
+      "authored": {
+        "lines": 552,
+        "tokens": 9502
+      },
+      "generated": {
+        "lines": 3427,
+        "tokens": 39133
+      },
+      "mechanical": {
+        "lines": 552,
+        "tokens": 9502
+      },
+      "proof": {
+        "lines": 478,
+        "tokens": 8022
+      }
+    },
+    "search.body": {
+      "adapter": {
+        "lines": 235,
+        "tokens": 4603
+      },
+      "authored": {
+        "lines": 1243,
+        "tokens": 23986
+      },
+      "generated": {
+        "lines": 2641,
+        "tokens": 28450
+      },
+      "invariant": {
+        "lines": 22,
+        "tokens": 538
+      },
+      "mechanical": {
+        "lines": 1205,
+        "tokens": 23151
+      },
+      "proof": {
+        "lines": 970,
+        "tokens": 18548
+      },
+      "representation": {
+        "lines": 8,
+        "tokens": 158
+      },
+      "spec": {
+        "lines": 8,
+        "tokens": 139
+      }
+    },
+    "search.client.cursor": {
+      "adapter": {
+        "lines": 7,
+        "tokens": 145
+      },
+      "authored": {
+        "lines": 15,
+        "tokens": 211
+      },
+      "generated": {
+        "lines": 2719,
+        "tokens": 29217
+      },
+      "mechanical": {
+        "lines": 15,
+        "tokens": 211
+      },
+      "proof": {
+        "lines": 8,
+        "tokens": 66
+      }
+    },
+    "search.client.pointer": {
+      "adapter": {
+        "lines": 7,
+        "tokens": 149
+      },
+      "authored": {
+        "lines": 15,
+        "tokens": 215
+      },
+      "generated": {
+        "lines": 2727,
+        "tokens": 29299
+      },
+      "mechanical": {
+        "lines": 15,
+        "tokens": 215
+      },
+      "proof": {
+        "lines": 8,
+        "tokens": 66
+      }
+    },
+    "unique.body": {
+      "adapter": {
+        "lines": 148,
+        "tokens": 2790
+      },
+      "authored": {
+        "lines": 1625,
+        "tokens": 28036
+      },
+      "generated": {
+        "lines": 398,
+        "tokens": 4317
+      },
+      "mechanical": {
+        "lines": 1608,
+        "tokens": 27713
+      },
+      "proof": {
+        "lines": 1460,
+        "tokens": 24923
+      },
+      "representation": {
+        "lines": 16,
+        "tokens": 303
+      },
+      "spec": {
+        "lines": 1,
+        "tokens": 20
+      }
+    },
+    "unique.client.a": {
+      "adapter": {
+        "lines": 65,
+        "tokens": 1112
+      },
+      "authored": {
+        "lines": 185,
+        "tokens": 3128
+      },
+      "generated": {
+        "lines": 517,
+        "tokens": 5469
+      },
+      "mechanical": {
+        "lines": 185,
+        "tokens": 3128
+      },
+      "proof": {
+        "lines": 120,
+        "tokens": 2016
+      }
+    },
+    "unique.client.b": {
+      "adapter": {
+        "lines": 97,
+        "tokens": 1682
+      },
+      "authored": {
+        "lines": 631,
+        "tokens": 10838
+      },
+      "generated": {
+        "lines": 758,
+        "tokens": 7789
+      },
+      "mechanical": {
+        "lines": 631,
+        "tokens": 10838
+      },
+      "proof": {
+        "lines": 534,
+        "tokens": 9156
+      }
+    }
+  },
+  "family": {
+    "body": {
+      "Cell": {
+        "adapter": {
+          "lines": 40,
+          "tokens": 667
+        },
+        "authored": {
+          "lines": 125,
+          "tokens": 1937
+        },
+        "generated": {
+          "lines": 55,
+          "tokens": 504
+        },
+        "mechanical": {
+          "lines": 111,
+          "tokens": 1724
+        },
+        "model": {
+          "lines": 7,
+          "tokens": 69
+        },
+        "proof": {
+          "lines": 71,
+          "tokens": 1057
+        },
+        "representation": {
+          "lines": 2,
+          "tokens": 48
+        },
+        "spec": {
+          "lines": 5,
+          "tokens": 96
+        }
+      },
+      "Guard": {
+        "adapter": {
+          "lines": 147,
+          "tokens": 2612
+        },
+        "authored": {
+          "lines": 760,
+          "tokens": 11756
+        },
+        "generated": {
+          "lines": 107,
+          "tokens": 2611
+        },
+        "mechanical": {
+          "lines": 649,
+          "tokens": 9962
+        },
+        "proof": {
+          "lines": 502,
+          "tokens": 7350
+        },
+        "representation": {
+          "lines": 91,
+          "tokens": 1383
+        },
+        "spec": {
+          "lines": 20,
+          "tokens": 411
+        }
+      },
+      "IntList": {
+        "adapter": {
+          "lines": 223,
+          "tokens": 4611
+        },
+        "authored": {
+          "lines": 2727,
+          "tokens": 49468
+        },
+        "generated": {
+          "lines": 838,
+          "tokens": 8771
+        },
+        "invariant": {
+          "lines": 10,
+          "tokens": 216
+        },
+        "lemma": {
+          "lines": 17,
+          "tokens": 233
+        },
+        "mechanical": {
+          "lines": 2481,
+          "tokens": 45686
+        },
+        "model": {
+          "lines": 20,
+          "tokens": 306
+        },
+        "proof": {
+          "lines": 2258,
+          "tokens": 41075
+        },
+        "representation": {
+          "lines": 59,
+          "tokens": 1074
+        },
+        "spec": {
+          "lines": 140,
+          "tokens": 1953
+        }
+      },
+      "Mini": {
+        "adapter": {
+          "lines": 614,
+          "tokens": 12136
+        },
+        "authored": {
+          "lines": 5873,
+          "tokens": 112385
+        },
+        "generated": {
+          "lines": 3441,
+          "tokens": 34711
+        },
+        "invariant": {
+          "lines": 18,
+          "tokens": 375
+        },
+        "lemma": {
+          "lines": 64,
+          "tokens": 962
+        },
+        "mechanical": {
+          "lines": 5455,
+          "tokens": 105370
+        },
+        "model": {
+          "lines": 55,
+          "tokens": 713
+        },
+        "proof": {
+          "lines": 4841,
+          "tokens": 93234
+        },
+        "representation": {
+          "lines": 119,
+          "tokens": 2231
+        },
+        "spec": {
+          "lines": 162,
+          "tokens": 2734
+        }
+      },
+      "Queue": {
+        "adapter": {
+          "lines": 158,
+          "tokens": 3237
+        },
+        "authored": {
+          "lines": 1637,
+          "tokens": 28359
+        },
+        "generated": {
+          "lines": 586,
+          "tokens": 5859
+        },
+        "lemma": {
+          "lines": 107,
+          "tokens": 1429
+        },
+        "mechanical": {
+          "lines": 1351,
+          "tokens": 24127
+        },
+        "model": {
+          "lines": 19,
+          "tokens": 255
+        },
+        "proof": {
+          "lines": 1193,
+          "tokens": 20890
+        },
+        "representation": {
+          "lines": 63,
+          "tokens": 951
+        },
+        "spec": {
+          "lines": 97,
+          "tokens": 1597
+        }
+      },
+      "Reference": {
+        "adapter": {
+          "lines": 10,
+          "tokens": 196
+        },
+        "authored": {
+          "lines": 79,
+          "tokens": 1472
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 70,
+          "tokens": 1261
+        },
+        "proof": {
+          "lines": 60,
+          "tokens": 1065
+        },
+        "spec": {
+          "lines": 9,
+          "tokens": 211
+        }
+      },
+      "Reverse": {
+        "adapter": {
+          "lines": 112,
+          "tokens": 2161
+        },
+        "authored": {
+          "lines": 759,
+          "tokens": 13379
+        },
+        "generated": {
+          "lines": 666,
+          "tokens": 6316
+        },
+        "invariant": {
+          "lines": 15,
+          "tokens": 289
+        },
+        "lemma": {
+          "lines": 79,
+          "tokens": 1116
+        },
+        "mechanical": {
+          "lines": 650,
+          "tokens": 11633
+        },
+        "proof": {
+          "lines": 538,
+          "tokens": 9472
+        },
+        "spec": {
+          "lines": 15,
+          "tokens": 341
+        }
+      },
+      "Search": {
+        "adapter": {
+          "lines": 235,
+          "tokens": 4603
+        },
+        "authored": {
+          "lines": 1340,
+          "tokens": 25133
+        },
+        "generated": {
+          "lines": 2641,
+          "tokens": 28450
+        },
+        "invariant": {
+          "lines": 22,
+          "tokens": 538
+        },
+        "mechanical": {
+          "lines": 1205,
+          "tokens": 23151
+        },
+        "model": {
+          "lines": 33,
+          "tokens": 267
+        },
+        "proof": {
+          "lines": 970,
+          "tokens": 18548
+        },
+        "representation": {
+          "lines": 33,
+          "tokens": 510
+        },
+        "spec": {
+          "lines": 47,
+          "tokens": 667
+        }
+      },
+      "Unique": {
+        "adapter": {
+          "lines": 230,
+          "tokens": 4512
+        },
+        "authored": {
+          "lines": 1827,
+          "tokens": 31554
+        },
+        "generated": {
+          "lines": 398,
+          "tokens": 4317
+        },
+        "mechanical": {
+          "lines": 1720,
+          "tokens": 29792
+        },
+        "proof": {
+          "lines": 1490,
+          "tokens": 25280
+        },
+        "representation": {
+          "lines": 16,
+          "tokens": 303
+        },
+        "spec": {
+          "lines": 91,
+          "tokens": 1459
+        }
+      }
+    },
+    "client": {
+      "Guard": {
+        "adapter": {
+          "lines": 46,
+          "tokens": 927
+        },
+        "authored": {
+          "lines": 317,
+          "tokens": 5180
+        },
+        "generated": {
+          "lines": 107,
+          "tokens": 2611
+        },
+        "mechanical": {
+          "lines": 261,
+          "tokens": 4261
+        },
+        "proof": {
+          "lines": 215,
+          "tokens": 3334
+        },
+        "representation": {
+          "lines": 38,
+          "tokens": 557
+        },
+        "spec": {
+          "lines": 18,
+          "tokens": 362
+        }
+      },
+      "Mini": {
+        "adapter": {
+          "lines": 440,
+          "tokens": 7918
+        },
+        "authored": {
+          "lines": 3331,
+          "tokens": 57273
+        },
+        "generated": {
+          "lines": 8136,
+          "tokens": 81286
+        },
+        "invariant": {
+          "lines": 73,
+          "tokens": 1318
+        },
+        "lemma": {
+          "lines": 50,
+          "tokens": 586
+        },
+        "mechanical": {
+          "lines": 2763,
+          "tokens": 46831
+        },
+        "model": {
+          "lines": 109,
+          "tokens": 1806
+        },
+        "proof": {
+          "lines": 2323,
+          "tokens": 38913
+        },
+        "spec": {
+          "lines": 336,
+          "tokens": 6732
+        }
+      },
+      "Queue": {
+        "adapter": {
+          "lines": 334,
+          "tokens": 5656
+        },
+        "authored": {
+          "lines": 928,
+          "tokens": 14780
+        },
+        "mechanical": {
+          "lines": 839,
+          "tokens": 13228
+        },
+        "proof": {
+          "lines": 505,
+          "tokens": 7572
+        },
+        "spec": {
+          "lines": 89,
+          "tokens": 1552
+        }
+      },
+      "Reference": {
+        "authored": {
+          "lines": 12,
+          "tokens": 170
+        },
+        "generated": {
+          "lines": 33,
+          "tokens": 628
+        },
+        "mechanical": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "proof": {
+          "lines": 8,
+          "tokens": 77
+        },
+        "spec": {
+          "lines": 4,
+          "tokens": 93
+        }
+      },
+      "Ring": {
+        "adapter": {
+          "lines": 463,
+          "tokens": 8431
+        },
+        "authored": {
+          "lines": 2424,
+          "tokens": 41390
+        },
+        "generated": {
+          "lines": 6607,
+          "tokens": 75923
+        },
+        "invariant": {
+          "lines": 26,
+          "tokens": 459
+        },
+        "mechanical": {
+          "lines": 2214,
+          "tokens": 38344
+        },
+        "proof": {
+          "lines": 1751,
+          "tokens": 29913
+        },
+        "spec": {
+          "lines": 184,
+          "tokens": 2587
+        }
+      },
+      "Search": {
+        "adapter": {
+          "lines": 178,
+          "tokens": 2684
+        },
+        "authored": {
+          "lines": 929,
+          "tokens": 15937
+        },
+        "generated": {
+          "lines": 5446,
+          "tokens": 58516
+        },
+        "lemma": {
+          "lines": 16,
+          "tokens": 143
+        },
+        "mechanical": {
+          "lines": 799,
+          "tokens": 14335
+        },
+        "model": {
+          "lines": 37,
+          "tokens": 328
+        },
+        "proof": {
+          "lines": 621,
+          "tokens": 11651
+        },
+        "representation": {
+          "lines": 38,
+          "tokens": 603
+        },
+        "spec": {
+          "lines": 39,
+          "tokens": 528
+        }
+      },
+      "Unique": {
+        "adapter": {
+          "lines": 345,
+          "tokens": 6395
+        },
+        "authored": {
+          "lines": 1855,
+          "tokens": 31121
+        },
+        "generated": {
+          "lines": 1275,
+          "tokens": 13258
+        },
+        "mechanical": {
+          "lines": 1765,
+          "tokens": 29682
+        },
+        "proof": {
+          "lines": 1420,
+          "tokens": 23287
+        },
+        "spec": {
+          "lines": 90,
+          "tokens": 1439
+        }
+      }
+    }
+  },
+  "infrastructure": {
+    "shared": {
+      "lines": 9876,
+      "tokens": 130806
+    }
+  },
+  "per_task_tokens": {
+    "body": {
+      "authored": {
+        "max": 112385,
+        "mean": 30604.777777777777,
+        "median": 25133,
+        "min": 1472,
+        "n": 9
+      },
+      "mechanical": {
+        "max": 105370,
+        "mean": 28078.444444444445,
+        "median": 23151,
+        "min": 1261,
+        "n": 9
+      }
+    },
+    "client": {
+      "authored": {
+        "max": 42773,
+        "mean": 21029.333333333332,
+        "median": 18004.5,
+        "min": 170,
+        "n": 12
+      },
+      "mechanical": {
+        "max": 35853,
+        "mean": 18263.25,
+        "median": 16484.0,
+        "min": 77,
+        "n": 12
+      }
+    }
+  },
+  "tasks": {
+    "cell.body": {
+      "adapter": {
+        "lines": 40,
+        "tokens": 667
+      },
+      "authored": {
+        "lines": 125,
+        "tokens": 1937
+      },
+      "generated": {
+        "lines": 55,
+        "tokens": 504
+      },
+      "mechanical": {
+        "lines": 111,
+        "tokens": 1724
+      },
+      "model": {
+        "lines": 7,
+        "tokens": 69
+      },
+      "proof": {
+        "lines": 71,
+        "tokens": 1057
+      },
+      "representation": {
+        "lines": 2,
+        "tokens": 48
+      },
+      "spec": {
+        "lines": 5,
+        "tokens": 96
+      }
+    },
+    "guard.body": {
+      "adapter": {
+        "lines": 147,
+        "tokens": 2612
+      },
+      "authored": {
+        "lines": 760,
+        "tokens": 11756
+      },
+      "generated": {
+        "lines": 107,
+        "tokens": 2611
+      },
+      "mechanical": {
+        "lines": 649,
+        "tokens": 9962
+      },
+      "proof": {
+        "lines": 502,
+        "tokens": 7350
+      },
+      "representation": {
+        "lines": 91,
+        "tokens": 1383
+      },
+      "spec": {
+        "lines": 20,
+        "tokens": 411
+      }
+    },
+    "guard.client": {
+      "adapter": {
+        "lines": 46,
+        "tokens": 927
+      },
+      "authored": {
+        "lines": 317,
+        "tokens": 5180
+      },
+      "generated": {
+        "lines": 107,
+        "tokens": 2611
+      },
+      "mechanical": {
+        "lines": 261,
+        "tokens": 4261
+      },
+      "proof": {
+        "lines": 215,
+        "tokens": 3334
+      },
+      "representation": {
+        "lines": 38,
+        "tokens": 557
+      },
+      "spec": {
+        "lines": 18,
+        "tokens": 362
+      }
+    },
+    "intlist.body": {
+      "adapter": {
+        "lines": 223,
+        "tokens": 4611
+      },
+      "authored": {
+        "lines": 2727,
+        "tokens": 49468
+      },
+      "generated": {
+        "lines": 838,
+        "tokens": 8771
+      },
+      "invariant": {
+        "lines": 10,
+        "tokens": 216
+      },
+      "lemma": {
+        "lines": 17,
+        "tokens": 233
+      },
+      "mechanical": {
+        "lines": 2481,
+        "tokens": 45686
+      },
+      "model": {
+        "lines": 20,
+        "tokens": 306
+      },
+      "proof": {
+        "lines": 2258,
+        "tokens": 41075
+      },
+      "representation": {
+        "lines": 59,
+        "tokens": 1074
+      },
+      "spec": {
+        "lines": 140,
+        "tokens": 1953
+      }
+    },
+    "mini.body": {
+      "adapter": {
+        "lines": 614,
+        "tokens": 12136
+      },
+      "authored": {
+        "lines": 5873,
+        "tokens": 112385
+      },
+      "generated": {
+        "lines": 3441,
+        "tokens": 34711
+      },
+      "invariant": {
+        "lines": 18,
+        "tokens": 375
+      },
+      "lemma": {
+        "lines": 64,
+        "tokens": 962
+      },
+      "mechanical": {
+        "lines": 5455,
+        "tokens": 105370
+      },
+      "model": {
+        "lines": 55,
+        "tokens": 713
+      },
+      "proof": {
+        "lines": 4841,
+        "tokens": 93234
+      },
+      "representation": {
+        "lines": 119,
+        "tokens": 2231
+      },
+      "spec": {
+        "lines": 162,
+        "tokens": 2734
+      }
+    },
+    "mini.client.history": {
+      "adapter": {
+        "lines": 331,
+        "tokens": 5790
+      },
+      "authored": {
+        "lines": 2437,
+        "tokens": 41165
+      },
+      "generated": {
+        "lines": 3820,
+        "tokens": 38371
+      },
+      "invariant": {
+        "lines": 73,
+        "tokens": 1318
+      },
+      "lemma": {
+        "lines": 50,
+        "tokens": 586
+      },
+      "mechanical": {
+        "lines": 1869,
+        "tokens": 30723
+      },
+      "model": {
+        "lines": 109,
+        "tokens": 1806
+      },
+      "proof": {
+        "lines": 1538,
+        "tokens": 24933
+      },
+      "spec": {
+        "lines": 336,
+        "tokens": 6732
+      }
+    },
+    "mini.client.rollback": {
+      "adapter": {
+        "lines": 333,
+        "tokens": 6231
+      },
+      "authored": {
+        "lines": 2396,
+        "tokens": 42773
+      },
+      "generated": {
+        "lines": 4316,
+        "tokens": 42915
+      },
+      "invariant": {
+        "lines": 63,
+        "tokens": 1060
+      },
+      "lemma": {
+        "lines": 7,
+        "tokens": 54
+      },
+      "mechanical": {
+        "lines": 2022,
+        "tokens": 35853
+      },
+      "model": {
+        "lines": 45,
+        "tokens": 587
+      },
+      "proof": {
+        "lines": 1689,
+        "tokens": 29622
+      },
+      "spec": {
+        "lines": 259,
+        "tokens": 5219
+      }
+    },
+    "queue.body": {
+      "adapter": {
+        "lines": 158,
+        "tokens": 3237
+      },
+      "authored": {
+        "lines": 1637,
+        "tokens": 28359
+      },
+      "generated": {
+        "lines": 586,
+        "tokens": 5859
+      },
+      "lemma": {
+        "lines": 107,
+        "tokens": 1429
+      },
+      "mechanical": {
+        "lines": 1351,
+        "tokens": 24127
+      },
+      "model": {
+        "lines": 19,
+        "tokens": 255
+      },
+      "proof": {
+        "lines": 1193,
+        "tokens": 20890
+      },
+      "representation": {
+        "lines": 63,
+        "tokens": 951
+      },
+      "spec": {
+        "lines": 97,
+        "tokens": 1597
+      }
+    },
+    "queue.client.a": {
+      "adapter": {
+        "lines": 327,
+        "tokens": 5563
+      },
+      "authored": {
+        "lines": 916,
+        "tokens": 14596
+      },
+      "mechanical": {
+        "lines": 827,
+        "tokens": 13044
+      },
+      "proof": {
+        "lines": 500,
+        "tokens": 7481
+      },
+      "spec": {
+        "lines": 89,
+        "tokens": 1552
+      }
+    },
+    "queue.client.b": {
+      "adapter": {
+        "lines": 321,
+        "tokens": 5461
+      },
+      "authored": {
+        "lines": 910,
+        "tokens": 14494
+      },
+      "mechanical": {
+        "lines": 821,
+        "tokens": 12942
+      },
+      "proof": {
+        "lines": 500,
+        "tokens": 7481
+      },
+      "spec": {
+        "lines": 89,
+        "tokens": 1552
+      }
+    },
+    "reference.body": {
+      "adapter": {
+        "lines": 10,
+        "tokens": 196
+      },
+      "authored": {
+        "lines": 79,
+        "tokens": 1472
+      },
+      "generated": {
+        "lines": 33,
+        "tokens": 628
+      },
+      "mechanical": {
+        "lines": 70,
+        "tokens": 1261
+      },
+      "proof": {
+        "lines": 60,
+        "tokens": 1065
+      },
+      "spec": {
+        "lines": 9,
+        "tokens": 211
+      }
+    },
+    "reference.client": {
+      "authored": {
+        "lines": 12,
+        "tokens": 170
+      },
+      "generated": {
+        "lines": 33,
+        "tokens": 628
+      },
+      "mechanical": {
+        "lines": 8,
+        "tokens": 77
+      },
+      "proof": {
+        "lines": 8,
+        "tokens": 77
+      },
+      "spec": {
+        "lines": 4,
+        "tokens": 93
+      }
+    },
+    "reverse.body": {
+      "adapter": {
+        "lines": 112,
+        "tokens": 2161
+      },
+      "authored": {
+        "lines": 759,
+        "tokens": 13379
+      },
+      "generated": {
+        "lines": 666,
+        "tokens": 6316
+      },
+      "invariant": {
+        "lines": 15,
+        "tokens": 289
+      },
+      "lemma": {
+        "lines": 79,
+        "tokens": 1116
+      },
+      "mechanical": {
+        "lines": 650,
+        "tokens": 11633
+      },
+      "proof": {
+        "lines": 538,
+        "tokens": 9472
+      },
+      "spec": {
+        "lines": 15,
+        "tokens": 341
+      }
+    },
+    "ring.client.weighted": {
+      "adapter": {
+        "lines": 389,
+        "tokens": 6951
+      },
+      "authored": {
+        "lines": 1872,
+        "tokens": 31888
+      },
+      "generated": {
+        "lines": 3180,
+        "tokens": 36790
+      },
+      "invariant": {
+        "lines": 26,
+        "tokens": 459
+      },
+      "mechanical": {
+        "lines": 1662,
+        "tokens": 28842
+      },
+      "proof": {
+        "lines": 1273,
+        "tokens": 21891
+      },
+      "spec": {
+        "lines": 184,
+        "tokens": 2587
+      }
+    },
+    "ring.client.window": {
+      "adapter": {
+        "lines": 349,
+        "tokens": 6202
+      },
+      "authored": {
+        "lines": 1359,
+        "tokens": 22362
+      },
+      "generated": {
+        "lines": 3427,
+        "tokens": 39133
+      },
+      "mechanical": {
+        "lines": 1175,
+        "tokens": 19775
+      },
+      "proof": {
+        "lines": 826,
+        "tokens": 13573
+      },
+      "spec": {
+        "lines": 184,
+        "tokens": 2587
+      }
+    },
+    "search.body": {
+      "adapter": {
+        "lines": 235,
+        "tokens": 4603
+      },
+      "authored": {
+        "lines": 1340,
+        "tokens": 25133
+      },
+      "generated": {
+        "lines": 2641,
+        "tokens": 28450
+      },
+      "invariant": {
+        "lines": 22,
+        "tokens": 538
+      },
+      "mechanical": {
+        "lines": 1205,
+        "tokens": 23151
+      },
+      "model": {
+        "lines": 33,
+        "tokens": 267
+      },
+      "proof": {
+        "lines": 970,
+        "tokens": 18548
+      },
+      "representation": {
+        "lines": 33,
+        "tokens": 510
+      },
+      "spec": {
+        "lines": 47,
+        "tokens": 667
+      }
+    },
+    "search.client.cursor": {
+      "adapter": {
+        "lines": 171,
+        "tokens": 2535
+      },
+      "authored": {
+        "lines": 914,
+        "tokens": 15722
+      },
+      "generated": {
+        "lines": 2719,
+        "tokens": 29217
+      },
+      "lemma": {
+        "lines": 16,
+        "tokens": 143
+      },
+      "mechanical": {
+        "lines": 784,
+        "tokens": 14120
+      },
+      "model": {
+        "lines": 37,
+        "tokens": 328
+      },
+      "proof": {
+        "lines": 613,
+        "tokens": 11585
+      },
+      "representation": {
+        "lines": 38,
+        "tokens": 603
+      },
+      "spec": {
+        "lines": 39,
+        "tokens": 528
+      }
+    },
+    "search.client.pointer": {
+      "adapter": {
+        "lines": 171,
+        "tokens": 2539
+      },
+      "authored": {
+        "lines": 914,
+        "tokens": 15726
+      },
+      "generated": {
+        "lines": 2727,
+        "tokens": 29299
+      },
+      "lemma": {
+        "lines": 16,
+        "tokens": 143
+      },
+      "mechanical": {
+        "lines": 784,
+        "tokens": 14124
+      },
+      "model": {
+        "lines": 37,
+        "tokens": 328
+      },
+      "proof": {
+        "lines": 613,
+        "tokens": 11585
+      },
+      "representation": {
+        "lines": 38,
+        "tokens": 603
+      },
+      "spec": {
+        "lines": 39,
+        "tokens": 528
+      }
+    },
+    "unique.body": {
+      "adapter": {
+        "lines": 230,
+        "tokens": 4512
+      },
+      "authored": {
+        "lines": 1827,
+        "tokens": 31554
+      },
+      "generated": {
+        "lines": 398,
+        "tokens": 4317
+      },
+      "mechanical": {
+        "lines": 1720,
+        "tokens": 29792
+      },
+      "proof": {
+        "lines": 1490,
+        "tokens": 25280
+      },
+      "representation": {
+        "lines": 16,
+        "tokens": 303
+      },
+      "spec": {
+        "lines": 91,
+        "tokens": 1459
+      }
+    },
+    "unique.client.a": {
+      "adapter": {
+        "lines": 248,
+        "tokens": 4713
+      },
+      "authored": {
+        "lines": 1224,
+        "tokens": 20283
+      },
+      "generated": {
+        "lines": 517,
+        "tokens": 5469
+      },
+      "mechanical": {
+        "lines": 1134,
+        "tokens": 18844
+      },
+      "proof": {
+        "lines": 886,
+        "tokens": 14131
+      },
+      "spec": {
+        "lines": 90,
+        "tokens": 1439
+      }
+    },
+    "unique.client.b": {
+      "adapter": {
+        "lines": 280,
+        "tokens": 5283
+      },
+      "authored": {
+        "lines": 1670,
+        "tokens": 27993
+      },
+      "generated": {
+        "lines": 758,
+        "tokens": 7789
+      },
+      "mechanical": {
+        "lines": 1580,
+        "tokens": 26554
+      },
+      "proof": {
+        "lines": 1300,
+        "tokens": 21271
+      },
+      "spec": {
+        "lines": 90,
+        "tokens": 1439
+      }
+    }
+  }
+}

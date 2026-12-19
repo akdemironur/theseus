@@ -1,0 +1,156 @@
+"""Deterministic measurement controls. --pilot DIR also checks real Lean evidence."""
+import argparse
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import framework_measure as meter
+
+PILOT = meter.read(ROOT / "verification/measurement-pilot.json")
+INVENTORY = meter.read(meter.INVENTORY)
+
+
+class Controls(unittest.TestCase):
+    def test_tokenizer(self):
+        def tokens(src, suffix=".lean"):
+            return meter.WORD.findall(meter.strip_comments(src, suffix))
+        self.assertEqual(tokens("x→ /- a /- b -/ c -/ φ -- hi\n:=h"), tokens(" x → φ := h"))
+        self.assertEqual(tokens('x "--foo/-bar" --foo'), tokens('x "--foo/-bar"'))
+        self.assertEqual(tokens('x = "#" # y', ".py"), tokens('x="#"'))
+        self.assertEqual(tokens("x/* a /* b */ c */y//z", ".rs"), ["x", "y"])
+
+    def test_overlap_and_costs(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            file = root / "Example.lean"
+            file.write_text("a\nb\nc\nd\n-- comment\n")
+            def charge(cat, a, b):
+                return dict(category=cat, path=file.name, lines=[a, b])
+            task = dict(kind="body", family="F", capability="P", corpus="comparison")
+            data = dict(baseline="test", tasks=[
+                dict(task, id="a", cost=[charge("proof", 1, 2)]),
+                dict(task, id="b", cost=[charge("proof", 2, 3), charge("model", 4, 5)])],
+                files={file.name: meter.digest(file)}, shared=[])
+            before = meter.effort(data, root)
+            self.assertEqual(before["family"]["body"]["F"]["mechanical"]["tokens"], 3)
+            self.assertEqual(before["exclusive"]["a"]["proof"]["tokens"], 1)
+            self.assertEqual(before["combined"]["authored"], {"lines": 5, "tokens": 4})
+            new = dict(files=data["files"], costs={"a": [charge("hint", 1, 1)]}, shared=[])
+            with self.assertRaisesRegex(ValueError, "denominator"):
+                meter.effort(data, root, new)
+            new["costs"]["b"] = [charge("adapter", 2, 2)]
+            delta = meter.reductions(before, meter.effort(data, root, new))
+            self.assertEqual(delta["family"]["body"]["median"]["mechanical"], 1 / 3)
+            new["costs"]["b"] = [charge("shared", 2, 2)]
+            with self.assertRaisesRegex(ValueError, "category"):
+                meter.effort(data, root, new)
+            new["costs"]["b"] = [charge("proof", 1, 2)]
+            with self.assertRaisesRegex(ValueError, "conflicting"):
+                meter.effort(data, root, new)
+            file.write_text("changed")
+            with self.assertRaisesRegex(ValueError, "stale"):
+                meter.effort(data, root)
+
+    def test_invocation(self):
+        valid = "import API\nnamespace A\ntheorem t : P := by cpp_client\nend A\n"
+        self.assertTrue(meter.explicit_invocation(valid, "A.t", "client"))
+        for script in (valid + "theorem t' : Q := by exact q",
+                       valid.replace("cpp_client", "exact old -- cpp_client"),
+                       valid.replace("cpp_client", "cpp_client <;> simp"),
+                       valid.replace("cpp_client", "cpp_verify")):
+            self.assertFalse(meter.explicit_invocation(script, "A.t", "client"))
+        body = "theorem t (h : Header.Linked lib p) : P := by cpp_verify using h"
+        self.assertTrue(meter.explicit_invocation(body, "t", "body"))
+        self.assertFalse(meter.explicit_invocation(body + "x", "t", "body"))
+
+    def test_inventory(self):
+        tasks = meter.comparison(INVENTORY)
+        self.assertEqual(sum(len(t["theorems"]) for t in tasks.values()), 27)
+        frozen = meter.read(ROOT / "verification/baseline-effort.json")
+        self.assertEqual(set(frozen["tasks"]), tasks.keys())
+        self.assertEqual(len(tasks), 21)
+        self.assertEqual(frozen["baseline"], INVENTORY["baseline"])
+        meter.validate_plan(PILOT, INVENTORY)
+        with self.assertRaisesRegex(ValueError, "denominator"):
+            meter.validate_plan(dict(PILOT, scope="comparison"), INVENTORY)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            meter.validate_plan(dict(PILOT, cases=PILOT["cases"] * 2), INVENTORY)
+        changed = deepcopy(PILOT)
+        changed["cases"][0]["program"] = "NotFromSource"
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            meter.validate_plan(changed, INVENTORY)
+        changed = deepcopy(PILOT)
+        changed["cases"][0]["attempts"][0]["class"] = "contract"
+        with self.assertRaisesRegex(ValueError, "predecessor|invalid automatic"):
+            meter.validate_plan(changed, INVENTORY)
+
+    def test_failures(self):
+        self.assertEqual(meter.classify({"stage": "proof", "timeout": False},
+                                       "error: unsolved goals"), "unresolved obligation")
+        self.assertEqual(meter.classify({"stage": "proof", "timeout": True},
+                                       "error: unsolved goals"), "timeout")
+        row = dict(id="x", family="f", target="T", sources="a", eligible=True, shape="s",
+                   structure="new", attempt=0, automatic=False, wall_s=1, peak_kib=42)
+        row.update({"pass": "fresh", "class": "specifications", "failure": "proof",
+                    "outcome": "unresolved obligation"})
+        repaired = dict(row, attempt=1, failure=None, outcome="complete proof")
+        result = meter.summary([row, repaired], "pilot")
+        self.assertEqual(result["all"]["assisted_completions"], 1)
+        self.assertEqual(result["all"]["automatic_tasks"], 0)
+        self.assertEqual(result["all"]["first"], {"unresolved obligation": 1})
+
+
+def pilot(directory):
+    """Reject edited reports and a genuine link against the wrong caller."""
+    def report(folder):
+        return meter.measure(PILOT, INVENTORY, folder, False)
+
+    test = unittest.TestCase()
+    test.assertEqual(report(directory)["all"]["completed_tasks"], 1)
+    with TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "evidence"
+        shutil.copytree(directory, copy, symlinks=True)
+        folder = copy / "000-0-fresh"
+        for file, change, message in (
+            (copy / "summary.json", lambda d: d["rows"].pop(), "inconsistent"),
+            (copy / "summary.json", lambda d: d["rows"][0].update(automatic=True), "inconsistent"),
+            (folder / "stages.json", lambda d: d.pop(), "missing audit"),
+            (folder / "stages.json", lambda d: d[-1].update(returncode=1), "inconsistent"),
+        ):
+            value = meter.read(file)
+            change(value)
+            file.write_text(json.dumps(value))
+            with test.assertRaisesRegex(ValueError, message):
+                report(copy)
+            shutil.copyfile(directory / file.relative_to(copy), file)
+        case = deepcopy(PILOT["cases"][0])
+        task = meter.comparison(INVENTORY)[case["id"]]
+        case["requires"].append("Theseus.Library.Queue.clientB")
+        code = meter.audit_source(case, case["attempts"][0], task)
+        env = dict(os.environ, LEAN_NUM_THREADS="1")
+        env.pop("LEAN_PATH", None)
+        ambient = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
+                                          cwd=meter.ROOT, env=env, text=True).strip()
+        env["LEAN_PATH"] = f"{folder}:{ambient}"
+        result = subprocess.run(["lean", "-j1", "--stdin"], input=code, text=True, env=env,
+                                cwd=meter.ROOT, capture_output=True, timeout=meter.SECONDS)
+        test.assertNotEqual(result.returncode, 0)
+        test.assertIn("link no longer uses Theseus.Library.Queue.clientB", result.stdout)
+    print("Rejected incomplete evidence, false automation, failed audit and wrong source link")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pilot", type=Path)
+    args = parser.parse_args()
+    if args.pilot:
+        pilot(args.pilot.resolve())
+    unittest.main(argv=[sys.argv[0]])

@@ -1,0 +1,31 @@
+{
+  "scope": "pilot",
+  "cases": [
+    {
+      "id": "queue.client.a",
+      "target": "Theseus.Library.Queue.ClientA.caller",
+      "eligible": true,
+      "shape": "single buffer, overflow, wrap, drain and empty pop",
+      "structure": "legacy",
+      "imports": [
+        {"source": "examples/library/queue.hpp", "module": "Theseus.Library.Queue.Library", "name": "Theseus.Library.Queue.library", "flags": ["--library"]},
+        {"source": "examples/library/queue_a.cpp", "module": "Theseus.Library.Queue.A", "name": "Theseus.Library.Queue.clientA", "flags": ["--link", "examples/library/queue.hpp"]}
+      ],
+      "program": "Theseus.Library.Queue.clientA",
+      "link": "Theseus.Library.Queue.verifiedA",
+      "link_module": "Theseus.Library.Queue.Link",
+      "requires": ["Theseus.Library.Queue.implementation", "Theseus.Library.Queue.linkA", "Theseus.Logic.VerifiedMain"],
+      "attempts": [
+        {
+          "class": "legacy",
+          "module": "Theseus.Library.Queue.ClientA",
+          "claim": "Theseus.Library.Queue.ClientA.caller",
+          "hints": ["Theseus.Library.Queue.ClientA.checks"],
+          "rules": ["Theseus.Library.Queue.Client.verify", "Theseus.Library.Queue.Client.perform"],
+          "exclude": ["Theseus.Library.Queue.implementation", "Theseus.Library.Queue.concrete"],
+          "barrier": ["Theseus.Library.Queue.Layout", "Theseus.Library.Queue.Library", "Theseus.Library.Queue.A", "Theseus.Library.Queue.B", "Theseus.Library.Queue.Syntax", "Theseus.Library.Queue.Representation", "Theseus.Library.Queue.Implementation", "Theseus.Library.Queue.Link", "Theseus.Library.Queue.Witness"]
+        }
+      ]
+    }
+  ]
+}
