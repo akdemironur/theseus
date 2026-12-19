@@ -14,7 +14,8 @@ the four-cell client.
 ```sh
 lake build theseus Theseus.Library.Ring.Links Theseus.Library.Ring.Layout Theseus.Library.Ring.Witness
 lake build Theseus.Library.Ring.ObserverSite Theseus.Library.Ring.IncrementRule
-lake build Theseus.Library.Ring.Removal Theseus.Library.Ring.NormalizeRule
+lake build Theseus.Library.Ring.NormalizeRule Theseus.Library.Ring.RotateRules
+lake build Theseus.Library.Ring.ModelTests
 python3 tests/ring_import.py
 ```
 
@@ -138,6 +139,34 @@ fresh base address even though the destructor is trivial.
 [Counts.normalize_spec](../Theseus/Library/Ring/NormalizeRule.lean)
 borrows just the capacity ticket and preserves this event in the
 [invocation postcondition](../Theseus/Logic/ObservedInvocation.lean).
+
+The [two head updates](../Theseus/Library/Ring/Rotate.lean)
+execute the nested normalization with an ordinary continuation.
+[Indices.rotate_spec and Indices.advance_spec](../Theseus/Library/Ring/RotateRules.lean)
+give the exact write sets and restore all three metadata tickets.
+A full push calls `increment_front_and_back_()`, which advances the
+head while preserving the size. Pop calls `increment_front_()`,
+which also decreases the size. Both leave eight retired slots and
+one base adoption in the lifetime trace.
+
+## Physical and logical sequence laws
+
+[Model.trace](../Theseus/Library/Ring/Model.lean) simulates an arbitrary
+legal sequence of logical operations with the physical array, size,
+capacity and head. The window specification keeps the last N values
+after appending. The physical step changes the head or count and
+writes the new back slot. If full, that slot is the old head.
+`Model.distinguishes_fifo` compares the result with the bounded FIFO
+on the same full input when the arriving and outgoing values differ.
+The model also proves the order of physical positions from offset
+zero through size minus one, their distinctness, and the values at the
+front and back. Empty pop has no legal transition.
+
+The [regressions](../Theseus/Library/Ring/ModelTests.lean) include
+capacity one, drainage and reuse, and both client windows.
+`Indices.full_step` links the imported rotation helper to the new
+metadata required by the model. The subsequent backing write and
+the iterator instructions need their own execution proofs.
 
 ## Remaining obligations
 
