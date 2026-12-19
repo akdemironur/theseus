@@ -8,9 +8,9 @@ with the [launch toolchain and profile](FrameworkProtocol.md). Check the
 [trust boundary](LogicAudit.md) before running either a checkout or its
 compiled proof objects.
 
-**The later transfer stages are pending.** The [stage list](../scripts/framework_accept_plan.py)
-includes the historical trial and its controls. The revised engine and
-assisted rounds still need their own gates. An unrestricted run or check returns
+**The second selection still needs its own stages.** The [stage list](../scripts/framework_accept_plan.py)
+includes the historical trial, its controls, a recheck and the assisted
+proofs. An unrestricted run or check returns
 status 2 until every pending gate has been implemented and passed.
 
 ## Start and resume
@@ -198,6 +198,22 @@ synthetic tie reduction. Verification reads the ledgers again, including
 the exact negative diagnostics, without running commands from them.
 These are requirements for the fresh serial trial. A successful historical
 check still gives zero first-attempt linked cases.
+
+## Rechecking the first selection
+
+The [two subsequent stages](../scripts/framework_accept_round1.py) use
+the same sources on the [second engine](FrameworkFreezeV2.md). These are
+requirements for clean acceptance. Both receive zero automatic credit.
+
+* `v2-recheck` requires the original proof bytes. It expects 36 open
+  callers, three specific unused-premise diagnostics, 48 provider
+  attempts with five named obligations each, 39 matched controls and
+  the repaired reduced examples. It verifies the original input receipt,
+  exact ledger totals, errors and blocked dependencies.
+* `v2-assisted` prepares a new proof plan using the billed representation
+  and method proofs. Require all 906 groups including 537 helper groups
+  and 39 controls. The reader checks the input chain, plan, closure,
+  provider cost and outcome records independently of the saved summary.
 
 ## Extending the gate list
 

@@ -13,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import framework_accept as driver
 import framework_accept_history as history
+import framework_accept_round1 as round1
 import framework_accept_plan as plan
 import logic_tutorial
 
@@ -133,6 +134,143 @@ class Acceptance(unittest.TestCase):
                         {"timeout": True}, {"log": "changed"}):
                 with self.assertRaises(ValueError):
                     inspect(dict(row, **bad))
+
+    def test_round_one_copies(self):
+        self.assertIn(round1.SNAPSHOT, driver.DRIVERS)
+        self.assertLess(plan.STAGES.index("v1-controls"), plan.STAGES.index("v2-recheck"))
+        self.assertLess(plan.STAGES.index("v2-recheck"), plan.STAGES.index("v2-assisted"))
+        self.assertFalse(set(round1.STAGES) & set(history.STAGES))
+        with TemporaryDirectory() as temp:
+            old, new = Path(temp) / "original", Path(temp) / "assisted"
+            for name in ("first", "attempt", "frozen"):
+                (old / name).mkdir(parents=True)
+                (old / name / "example").write_text(name)
+            round1.inherit(old, new, True)
+            round1.inherit(old, new, False)
+            target = new / "first/example"
+            target.write_text("edited")
+            self.assertEqual((old / "first/example").read_text(), "first")
+            with self.assertRaises(ValueError):
+                round1.inherit(old, new, False)
+            target.unlink()
+            target.symlink_to(old / "first/example")
+            with self.assertRaisesRegex(ValueError, "linked evidence"):
+                round1.inherit(old, new, False)
+
+    def test_round_one_recheck(self):
+        # Model the selected v1 groups. Keep every blocked link, control,
+        # provider goal and unused-binder error at its designated case.
+        with (TemporaryDirectory() as temp,
+              patch.object(driver.subprocess, "Popen", side_effect=AssertionError("ran a process"))):
+            old, folder = Path(temp) / "old", Path(temp) / "current"
+            for base in (old / "attempt", folder / "archive", old / "first"):
+                base.mkdir(parents=True)
+                (base / "summary.json").write_text("{}")
+            groups, records = {}, []
+            roles = dict(Library="header", Program="program", Caller="client", Wrong="control",
+                         Link="link", Safety="safety", Witness="witness")
+            for c in history.read(Path(history.ROUND) / "initial-results.json")["cases"]:
+                key = c["id"]
+                bodies = sorted(m for m in c["groups"] if m.endswith("Body"))
+                groups[key] = dict(Link=dict(imports=["Caller", *bodies]), Safety=dict(imports=["Link"]))
+                for mod in c["groups"]:
+                    role = roles.get(mod, "body" if mod.endswith("Body") else "contract")
+                    row = dict(case=key, module=mod, role=role, status="pass", automatic=False,
+                               complete_case=False, residuals=0)
+                    log = folder / key / mod / "proof.log"
+                    log.parent.mkdir(parents=True)
+                    if role == "body":
+                        name = mod.removesuffix("Body")
+                        put, get = {"Lag": ("sample", "ready"), "Record": ("offer", "prior"),
+                                    "Ticket": ("exchange", "vacant")}[name]
+                        log.write_text(f"""error: unsolved goals
+case view
+⊢ Class.Realization {name}.shape
+case cleanup
+⊢ WithInt p (Class.table ?view✝)
+case initial
+⊢ Class.DefaultCtor p ?view✝
+case update
+⊢ Class.IntCall p ?view✝ {name}.{put}
+case inspect
+⊢ Class.Query p ?view✝ {name}.{get}
+""")
+                        row.update(status="unresolved obligation", stage="proof", residuals=5)
+                    elif mod == "Caller" and key in round1.UNUSED:
+                        log.write_text("".join(f"error: Variable name `{p}` is not explicitly referenced.\n"
+                                               for p in round1.UNUSED[key]))
+                        row.update(status="unclassified failure", stage="proof")
+                    elif mod == "Wrong":
+                        row.update(status="matched control", stage="proof", residuals=1)
+                    elif mod == "Link":
+                        row.update(status="blocked", blocked=(["Caller"] if key in round1.UNUSED else []) + bodies)
+                    elif mod == "Safety":
+                        row.update(status="blocked", blocked=["Link"])
+                    records.append(row)
+            report = dict(round="v1-initial", mode="recheck", planned=39, complete=0,
+                          groups=369, automatic_bodies=0, automatic_clients=0, roles=history.ROLES,
+                          outcomes=round1.RECHECK, records=records)
+            data = dict(attempt=dict(groups=groups))
+            driver.write(old / "first/inputs.json", data)
+            driver.write(folder / "inputs.json", dict(data, recheck=round1.receipt(old / "first")))
+
+            def verify():
+                return round1.verify_recheck(folder, old, Path.cwd(), None, {})
+
+            with patch.object(history, "evaluate", return_value=report):
+                self.assertEqual(verify()["groups"], 369)
+                for role, key, bad in (("link", "blocked", []), ("body", "residuals", 4),
+                                       ("client", "automatic", True), ("control", "stage", "kernel")):
+                    row = next(r for r in records if r["role"] == role)
+                    original = row[key]
+                    row[key] = bad
+                    with self.assertRaises(ValueError):
+                        verify()
+                    row[key] = original
+                provider = folder / "LagA/LagBody/proof.log"
+                saved = provider.read_text()
+                provider.write_text(saved.replace("Lag.sample", "Lag.ready"))
+                with self.assertRaisesRegex(ValueError, "open provider obligations"):
+                    verify()
+                provider.write_text(saved)
+                (old / "first/summary.json").write_text("stale")
+                with self.assertRaisesRegex(ValueError, "original receipt"):
+                    verify()
+
+    def test_round_one_assisted(self):
+        roles = dict(history.ROLES, helper=537)
+        records = [dict(case=f"Example{i % 39}", module=f"{role}{i}", role=role,
+                        automatic=False, complete_case=True,
+                        status="matched control" if role == "control" else "pass")
+                   for role, count in roles.items() for i in range(count)]
+        report = dict(round="v1-initial", mode="assisted", planned=39, complete=39, groups=906,
+                      automatic_bodies=0, automatic_clients=0, roles=roles,
+                      outcomes=round1.ASSISTED, records=records)
+        self.assertEqual(round1.validate_totals(report, "assisted")["groups"], 906)
+        for bad in ({"automatic_clients": True}, {"automatic_bodies": 48}, {"mode": "first"},
+                    {"complete": 0}, {"roles": dict(roles, helper=536)}, {"records": records[:-1]}):
+            with self.assertRaises(ValueError):
+                round1.validate_totals(dict(report, **bad), "assisted")
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            test_log = root / "checks.log"
+            test_log.write_text("Ran 5 tests in 1.0s\n\nOK\n")
+            def record(*args):
+                commands.append(args[2:])
+                return test_log
+            commands = []
+            c = SimpleNamespace(done={"current-build": root, "v1-transfer": root / "original"},
+                                src=root, out=root, replay=True, call=record)
+            with (patch.object(round1, "inherit", side_effect=AssertionError("unexpected copy")),
+                  patch.object(round1, "verify_assisted", side_effect=StopIteration),
+                  self.assertRaises(StopIteration)):
+                round1.assisted(c)
+            self.assertEqual([c[0] for c in commands], [
+                "transfer/round1/test_assessed.py", "transfer/round1/assist.py",
+                round1.METER, round1.METER, "transfer/round1/assessed.py", "transfer/round1/assessed.py"])
+            self.assertEqual([(c[1], c[-1]) for c in commands[2:4]],
+                             [("run", "--complete"), ("check", "--complete")])
+            self.assertEqual(commands[-1][-1], "--check")
 
     def test_inventory(self):
         self.assertIn("evaluation-controls", plan.STAGES)

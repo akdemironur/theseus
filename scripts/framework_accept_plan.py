@@ -9,6 +9,7 @@ import re
 import shutil
 
 import framework_accept_history as history
+import framework_accept_round1 as round1
 
 SEEDS = {"20261218": 6, "8731209": 6, "20261219": 3}
 FRESH = 71849361
@@ -107,7 +108,7 @@ EXTENSION_TOTALS = {
 }
 
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
-          *history.STAGES,
+          *history.STAGES, *round1.STAGES,
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -158,6 +159,8 @@ def inventory():
                 extensions=EXTENSIONS, extension_totals=EXTENSION_TOTALS,
                 historical=dict(revision=history.REVISION, snapshot=V1_SNAPSHOT,
                                 outcomes=history.OUTCOMES, roles=history.ROLES, cases=39, native=156),
+                round_one=dict(snapshot=round1.SNAPSHOT, recheck=round1.RECHECK,
+                               assisted=round1.ASSISTED, recheck_open=36, assisted_open=39),
                 launch=SEEDS, boundaries=69, proof_inputs=309, fresh_seed=FRESH,
                 fresh_per_family=6, fresh_inputs=96, rust_pass_ignore_filtered=RUST,
                 arms=ARMS, tasks=21, targets=27, repetitions=["fresh", "repeat"],
@@ -1082,6 +1085,10 @@ def evaluation_controls(c):
 
 
 def execute(name, c):
+    if name == "v2-recheck":
+        return round1.recheck(c)
+    if name == "v2-assisted":
+        return round1.assisted(c)
     if name == "v1-transfer":
         return history.transfer(c)
     if name == "v1-controls":

@@ -16,6 +16,7 @@ from time import monotonic, time
 
 import framework_accept_history as history
 import framework_accept_plan as plan
+import framework_accept_round1 as round1
 
 BASE = "8772193d19f1f150ca49e62bc7a63001c370762a"
 TREE = "7716ae9739a6b70f55f986ab6747018e0e2a593e"
@@ -26,7 +27,8 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
         "batteries": "18769424d1fbdc9c879be31a1c59d2f3aa5622b1",
         "Qq": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e"}
 DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
-           "scripts/framework_accept_history.py", *history.READERS)
+           "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
+           *history.READERS, *round1.READERS)
 HERE = Path(__file__).resolve().parents[1]
 
 

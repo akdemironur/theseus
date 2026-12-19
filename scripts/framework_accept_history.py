@@ -245,7 +245,7 @@ def replay_groups(folder, case, groups, src, skip=()):
     return jobs
 
 
-def reduced(folder, work, src, expected):
+def reduced(folder, work, src, expected, *, repaired=False):
     evidence, regression, _ = readers()
     markers = {"LagA": 'atLoc := "lag_a.cpp:6:10" } 17', "LagB": "⊢ Local book.provider.ledger",
                "PairedStream24": "Variable name `testV` is not explicitly referenced"}
@@ -263,8 +263,9 @@ def reduced(folder, work, src, expected):
                 same((base / path.name).read_text(), regression.MINIMA[key], "reduced program")
             else:
                 same(digest(base / path.name), digest(path), "reduced input")
-        same(digest(archive / "proofs" / key / "Caller.lean"),
-             digest(work / "proofs" / key / "Caller.lean"), "reduced caller")
+        original = (work / "proofs" / key / "Caller.lean").read_bytes()
+        target = regression.implicit_names(original.decode()).encode() if repaired else original
+        check((archive / "proofs" / key / "Caller.lean").read_bytes() == target, "reduced caller")
         case["groups"] = {m: g for m, g in case["groups"].items()
                           if g["role"] in {"contract", "client", "control"}}
         groups = E.proof_files(archive, case, {"Caller": "contract"})
@@ -274,12 +275,16 @@ def reduced(folder, work, src, expected):
                         Wrong="unexpected control outcome")
         if not lag:
             statuses.update(TicketModel="pass", Caller="unclassified failure", Wrong="matched control")
+        if repaired:
+            statuses.update(Caller="pass", Wrong="matched control")
+            check(jobs["Wrong"]["residuals"] == 1, "wrong repaired rejection")
+        else:
+            check(marker in (folder / key / "Caller/proof.log").read_text() and
+                  (not lag or "'change' tactic failed" in (folder / key / "Wrong/proof.log").read_text()),
+                  "reduced diagnostic")
         same({m: x["status"] for m, x in jobs.items()}, statuses, "reduced outcomes")
-        check(marker in (folder / key / "Caller/proof.log").read_text() and
-              (not lag or "'change' tactic failed" in (folder / key / "Wrong/proof.log").read_text()),
-              "reduced diagnostic")
         results[key] = {m: [status, digest(folder / key / m / "stages.json")] for m, status in statuses.items()}
-    same(read(folder / "summary.json"), dict(repaired=False, engine=evidence.identifier(expected),
+    same(read(folder / "summary.json"), dict(repaired=repaired, engine=evidence.identifier(expected),
                                             results=results), "natural minima")
     return len(results)
 

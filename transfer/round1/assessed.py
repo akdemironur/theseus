@@ -256,7 +256,7 @@ def linked(before, after, receipt):
           "assistance prior or frozen input mismatch")
 
 
-def assess(work):
+def check_plan(work):
     cases, before, receipt = original(work)
     plan = work / "assisted-plan"
     after = E.attempt_keys(plan)
@@ -266,7 +266,13 @@ def assess(work):
         key = case["id"]
         compare_case(case, before["groups"][key], after["groups"][key],
                      work / "first/archive", plan, public)
-    assisted = E.run(plan, work / "assisted", False)
+    return cases, before, receipt, after, public
+
+
+def summarize(work, checked, assisted):
+    """Join an independently validated evaluator report to its checked plan."""
+    cases, before, receipt, after, public = checked
+    plan = work / "assisted-plan"
     prior = read(work / "first/summary.json")
     published = read(HERE / "initial-results.json")["cases"]
     first = {r["id"]: r for r in published}
@@ -282,6 +288,12 @@ def assess(work):
                 emitters={str(p.relative_to(ROOT)): E.effort(p) for p in emitters},
                 first=statistics(work / "first", cases, before, prior, first),
                 assisted=statistics(work / "assisted", cases, after, assisted))
+
+
+def assess(work):
+    checked = check_plan(work)
+    assisted = E.run(work / "assisted-plan", work / "assisted", False)
+    return summarize(work, checked, assisted)
 
 
 if __name__ == "__main__":
