@@ -6,8 +6,8 @@ A clean checkout needs access to Lake's pinned
 dependencies on its first build. The proof files use Iris-Lean. The
 interpreter and CLI have no Iris import. `Theseus.Logic` provides only
 the public rules and tactics. Import a program module separately.
-Neither the six supplied inputs nor any linked verification are available
-from the public import alone.
+Start with the single-file example below or go directly to
+[verifying a new header and its callers](#verify-a-new-header-and-its-callers).
 
 ## Import and recheck
 
@@ -190,3 +190,176 @@ shows `cpp_if` and a framed user predicate, and its
 .lake/build/bin/theseus import Theseus/Trial/penalty.cpp Theseus/Trial/Program.lean --name Theseus.Trial.program
 lake build Theseus.Trial.Client Theseus.Trial.Witness
 ```
+
+## Verify a new header and its callers
+
+The [header](../examples/library/award.hpp) adds three points to a score
+passed by reference. It returns a bonus equal to twice the new score.
+
+```cpp
+#pragma once
+
+inline int award(int& score) {
+  score = score + 3;
+  return score * 2;
+}
+```
+
+The [first caller](../examples/library/points.cpp) adds the bonus to
+the score after the call.
+
+```cpp
+#include "award.hpp"
+
+int main() {
+  int score = 11;
+  int bonus = award(score);
+  return score + bonus;
+}
+```
+
+### Import the two files separately
+
+Use the files above at their repository paths. Generate both terms in a
+fresh directory, then run the importer again in read-only mode. The last
+two commands compare them to the terms used by the proofs.
+
+```sh
+lake build theseus Theseus.Logic
+cli=.lake/build/bin/theseus
+header=examples/library/award.hpp
+src=examples/library/points.cpp
+dst=$(mktemp -d)
+ns=Theseus.Library.Tutorial
+"$cli" import "$header" "$dst/Library.lean" --name "$ns.library" --library --write
+"$cli" import "$src" "$dst/Program.lean" --name "$ns.program" --link "$header" --write
+"$cli" import "$header" "$dst/Library.lean" --name "$ns.library" --library
+"$cli" import "$src" "$dst/Program.lean" --name "$ns.program" --link "$header"
+cmp "$dst/Library.lean" Theseus/Library/Tutorial/Library.lean
+cmp "$dst/Program.lean" Theseus/Library/Tutorial/Program.lean
+```
+
+For a new project, choose new module paths and names and point
+`--write` at the new Lean source files. Keep a stable relative path to
+each C++ file. The [header import](HeaderImport.md) uses Clang to select
+the actual definition, normalizes declaration identities and records
+translation flags and source digests. The importer checks the including
+translation unit using the same header. In Lean,
+[`Header.Linked`](../Theseus/Header.lean) requires the complete definition
+to be present at the start of the executable's definitions and checks
+uniqueness. The library needs no `main`.
+
+### State the contract and verify the client
+
+The [contract](../Theseus/Library/Tutorial/Contract.lean) imports just
+`Theseus.Logic`. Write the snippets in the namespace
+`Theseus.Library.Tutorial` with `open Logic`.
+
+```lean
+def Spec (p : Program) : Prop :=
+  ∀ n : Int, Fits n → Fits ((n + 3) * 2) →
+    cpp_ref p "award" [n ↦ n + 3] returns (n + 3) * 2
+```
+
+`Fits` imposes the model's signed 32-bit bounds. A representable double
+also implies that the intermediate sum fits. `cpp_ref` requires the
+exclusive scalar permission described above. The caller recovers it at
+the updated value, with the same address and generation.
+
+[ClientSyntax](../Theseus/Library/Tutorial/ClientSyntax.lean) describes
+the two declarations and return statement using the path `file` and the
+literal `n`. `Entry` compares these statements to the actual initial
+state, including the callee name, the reference argument and the final read.
+The [open client](../Theseus/Library/Tutorial/Client.lean) imports that
+description and can be built before the header proof.
+
+```lean
+theorem caller {p : Program} {file : String} {n : Int}
+    (entry : Entry p file n) (input : Fits n) (total : Fits ((n + 3) * 3))
+    (spec : Spec p) : VerifiedMain p (· = (n + 3) * 3) (fun _ => False) := by
+  refine Source.Main.begin entry ?_
+  refine Source.Main.declare rfl (by rw [input_literal input]; rfl) ?_
+  intro score
+  cpp_use (spec n input (by cpp_range))
+  cpp_finish
+```
+
+The explicit declaration rule lets `input_literal` justify conversion of
+a symbolic literal. The bound on the total implies that the bonus fits.
+`cpp_use` applies the contract to the variable passed by reference.
+`cpp_finish` uses the updated score and the separately returned bonus
+to prove the final addition and scope exit.
+
+### Prove the header body once
+
+The [implementation](../Theseus/Library/Tutorial/Body.lean) imports the
+contract, the generated library and `Theseus.Header`. It needs no
+particular executable. `link.function` transfers a lookup proved by
+reflexivity on the header to the program that will execute the call.
+
+```lean
+theorem implementation {p : Program} (link : Header.Linked library p) : Spec p := by
+  intro n input doubled
+  refine RefSpec.prove (link.function rfl) (by decide) rfl ?_
+  cpp_store
+  · cpp_range
+  cpp_return <;> first | rfl | exact doubled
+```
+
+`RefSpec.prove` also checks the parameter convention and direct dispatch.
+`cpp_store` proves the write and `cpp_return` checks multiplication using
+the new value. Both rules account for every modeled evaluation order.
+
+### Link, check reachability and refute the old score
+
+In [Link](../Theseus/Library/Tutorial/Link.lean) both source premises
+are checked on the imported terms.
+
+```lean
+theorem linked : Header.Linked library program := by
+  constructor <;> first | rfl | decide
+
+theorem entry : Entry program "examples/library/points.cpp" 11 := rfl
+
+theorem verified : VerifiedMain program (· = 42) (fun _ => False) :=
+  caller entry (by cpp_range) (by cpp_range) (implementation linked)
+
+theorem safe : NormalResult program 42 := verified.normal
+```
+
+`safe` covers every finite prefix under `Step program .all`.
+[Witness](../Theseus/Library/Tutorial/Witness.lean) independently shows
+that a run returning 42 exists. This matters for a deliberate error.
+Using the old score would predict 11 + 28 = 39. In
+[Results](../Theseus/Library/Tutorial/Results.lean), even a candidate
+proof of this postcondition would have to accept the actual run.
+
+```lean
+theorem reject_old_score : ¬ Logic.VerifiedMain program (· = 39) (fun _ => False) := by
+  intro bad
+  have conflict := bad.only witness
+  cases conflict
+```
+
+For [a second caller](../examples/library/points_more.cpp) keep the same
+shape and change the literal to 21. Import the new translation and prove
+`more_linked` and `more_entry` with the new path and value. Apply the
+same `caller` and `implementation` to derive `more_verified`. The new
+result is 24 + 48 = 72. A change in caller syntax would also need a
+matching `Entry` and caller proof. The header proof remains reusable.
+
+```sh
+lake build Theseus.Library.Tutorial.Client
+.lake/build/bin/theseus import examples/library/points_more.cpp Theseus/Library/Tutorial/More.lean --name Theseus.Library.Tutorial.more --link examples/library/award.hpp
+lake build Theseus.Library.Tutorial.Results
+printf '%s\n' 'import Theseus.Library.Tutorial.Results' 'open Theseus.Library.Tutorial' \
+  '#check safe' '#check more_safe' '#check exact_result' '#check more_exact_result' \
+  '#print axioms reject_old_score' | lake env lean --stdin
+python3 scripts/logic_tutorial.py --clean
+```
+
+The last command checks both examples and the independent applications
+in a temporary project. It copies pinned dependency sources, builds
+without cached artifacts, regenerates all three header example imports,
+checks their committed copies and compares fixed and complete execution
+with 42 and 72. The symbolic theorems stay independent of those searches.

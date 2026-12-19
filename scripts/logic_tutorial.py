@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def clean_sources(root):
     for name in ("lakefile.toml", "lake-manifest.json", "lean-toolchain",
                  "Main.lean", "Theseus.lean", "tests/LogicInterface.lean",
-                 "examples/reference.cpp"):
+                 "examples/reference.cpp", "examples/library/award.hpp",
+                 "examples/library/points.cpp", "examples/library/points_more.cpp"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / name, root / name)
     for directory in ("Theseus", ".lake/packages"):
@@ -27,13 +28,13 @@ def clean_sources(root):
 def reproduce(root, tmp):
     def check(*cmd, **kwargs):
         print("+", *cmd, flush=True)
-        run(cmd, cwd=root, check=True, **kwargs)
+        return run(cmd, cwd=root, check=True, **kwargs)
 
     def build(*modules):
         check("lake", "--no-cache", "build", *modules)
 
-    def translate(src, dest, name, write=False):
-        cmd = [".lake/build/bin/theseus", "import", src, dest, "--name", name]
+    def translate(src, dest, name, write=False, flags=()):
+        cmd = [".lake/build/bin/theseus", "import", src, dest, "--name", name, *flags]
         if write:
             check(*cmd, "--write")
         check(*cmd)
@@ -44,6 +45,29 @@ def reproduce(root, tmp):
     check("lake", "env", "lean", path)
     build("Theseus.Logic.Tutorial")
     check("lake", "env", "lean", "tests/LogicInterface.lean")
+    # Check a fresh import and the committed translation independently.
+    # Regeneration writes only to the temporary tutorial directory.
+    header = "examples/library/award.hpp"
+    for source, module, name, answer in (
+        (header, "Library", "library", None),
+        ("examples/library/points.cpp", "Program", "program", 42),
+        ("examples/library/points_more.cpp", "More", "more", 72),
+    ):
+        target = f"Theseus/Library/Tutorial/{module}.lean"
+        new = tmp / f"{module}.lean"
+        decl = f"Theseus.Library.Tutorial.{name}"
+        flags = ("--library",) if answer is None else ("--link", header)
+        translate(source, str(new), decl, write=True, flags=flags)
+        translate(source, target, decl, flags=flags)
+        if new.read_bytes() != (root / target).read_bytes():
+            raise ValueError(f"fresh import differs from {target}")
+        if answer is not None:
+            for args, prefix in [((), ""), (("--all",), "complete\n")]:
+                observed = check(".lake/build/bin/theseus", *args, *flags, source,
+                                 capture_output=True, text=True)
+                if observed.stdout != f"{prefix}ok {answer}\n" or observed.stderr:
+                    raise ValueError(f"unexpected tutorial result {observed!r}")
+    build("Theseus.Library.Tutorial.Results")
     for prefix, source in (("Theseus.Trial", "penalty.cpp"),
                            ("Theseus.Trial.Tariff", "meter.cpp"),
                            ("Theseus.Trial.Dial", "dial.cpp")):
@@ -56,6 +80,7 @@ import Theseus.Logic.Results
 import Theseus.Trial.Witness
 import Theseus.Trial.Tariff.Witness
 import Theseus.Trial.Dial.Witness
+import Theseus.Library.Tutorial.Results
 open Theseus.Logic
 #check adequacy
 #check Tutorial.verified
@@ -64,6 +89,13 @@ open Theseus.Logic
 #print axioms Theseus.Trial.exact_result
 #print axioms Theseus.Trial.Tariff.exact_result
 #print axioms Theseus.Trial.Dial.exact_result
+#check Theseus.Library.Tutorial.implementation
+#check Theseus.Library.Tutorial.caller
+#check Theseus.Library.Tutorial.safe
+#check Theseus.Library.Tutorial.more_safe
+#print axioms Theseus.Library.Tutorial.exact_result
+#print axioms Theseus.Library.Tutorial.more_exact_result
+#print axioms Theseus.Library.Tutorial.reject_old_score
 """)
 
 
