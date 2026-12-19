@@ -192,6 +192,9 @@ structure Index where
   /-- Clang declaration ID and function type for checked std::move builtins. -/
   stdMoves : List (String × String) := []
   assertions : List (String × String) := []
+  emptyClasses : List String := []
+  hasOverlap : Bool := false
+  pathSources : List (String × Source) := []
   aliases : Aliases.Map := []
   extending : Option String := none
   /-- Do not infer a missing lifetime annotation across a disputed
@@ -276,6 +279,12 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
   let (unionDecls, records) := defsOfClasses.partition (fun j => str j "tagUsed" == "union")
   let unions ← unionDecls.mapM fun r => do pure (str r "name", ← unionFields s r)
   let names := records.map (str · "name")
+  let emptyClasses := records.filterMap fun r =>
+    let data := field r "definitionData"
+    if flag data "isTrivial" && flag data "isTriviallyCopyable" &&
+        flag data "isEmpty" && flag data "isStandardLayout" && (field r "bases").isNull &&
+        !(children r).any (fun d => kind d == "FieldDecl") then some (str r "name")
+    else none
   let spellings := (names ++ records.filterMap Aliases.spelling?).eraseDups
   let aggregates := records.filterMap fun r =>
     if flag (field r "definitionData") "isAggregate" then some (str r "name") else none
@@ -318,6 +327,7 @@ def makeIndex (s : Source) (decls : List Json) : Check Index := do
     constantUses := decls.flatMap (constantReads 1024)
     testsConstant := decls.any (observesConstant 1024)
     records := names
+    emptyClasses
     aliases := records.flatMap Aliases.global
     aggregates
     classes

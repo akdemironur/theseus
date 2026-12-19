@@ -350,6 +350,54 @@ model assertion reachable
 C++ coverage unassessed""")
     header.write_text(assertion + 'inline void bad() { __assert_fail("x", "file", 1, "fn"); }\n')
     check(library, "expected a direct call")
+
+    overlap = Path("tests/header/overlap.hpp").read_text()
+    clang = env.get("CLANGXX") or next(
+        name for name in ["clang++", *[f"clang++-{n}" for n in range(23, 15, -1)]]
+        if which(name, path=env["PATH"]))
+    layout = subprocess.check_output(
+        [clang, "-std=c++20", "--target=x86_64-pc-linux-gnu", "-fsyntax-only", "-Xclang",
+         "-fdump-record-layouts", "tests/header/overlap.cpp"], text=True, env=env)
+    expected = ("0 | struct Counter 0 | int value 0 | struct Add operation (empty) "
+                "| [sizeof=4, dsize=4, align=4,")
+    assert expected in " ".join(layout.split())
+    header.write_text(overlap)
+    calls = Path("tests/header/overlap.cpp").read_text().replace('"overlap.hpp"',
+                                                                 '<math/policy.hpp>')
+    source.write_text(calls)
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        assert "overlap:Counter/operation" in cmd[2].read_text()
+    run("--all", *link, stdout="complete\nok 42")
+    code = "import Theseus.Memory\n" + library[2].read_text()
+    proof = """
+open Theseus
+set_option maxRecDepth 4096
+def checkedShape : Option (Nat × Nat × List (Nat × Nat)) := do
+  let r ← Demo.lib.records.find? (·.name == "Counter")
+  let l ← (Memory.layout Demo.lib.records (Demo.lib.records.length + 1) r.fields).toOption
+  return (l.size, l.alignment, l.slots)
+
+def reserved : Option (Nat × Nat × Option (Nat × Nat)) := do
+  let r ← Demo.lib.records.find? (·.name == "Counter")
+  let (m, x) ← (({} : Memory).record r.fields (some (.record r.name)) Demo.lib.records).toOption
+  let .loc a ← (m.member x "field:Counter/value").toOption | none
+  let .loc b ← (m.member x "overlap:Counter/operation").toOption | none
+  return (a.block, b.block, m.relative a b)
+
+example : checkedShape = some (4, 4, [(0, 4), (0, 0)]) := by decide +kernel
+example : reserved = some (2, 3, some (0, 0)) := by decide +kernel
+"""
+    subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True,
+                   env=env, input=code + proof)
+    source.write_text(calls.replace("return c.read();",
+                                    "return reinterpret_cast<unsigned long>(&c.operation) == 0;"))
+    check(client, "integer pointer token in program with overlapping members")
+    header.write_text(overlap.replace("struct Add {", "struct Add { int data;"))
+    check(library, "expected one trailing trivial empty class member")
+    header.write_text(overlap.replace("std::move(op)) {}", "std::move(op)) { op(n); }"))
+    check(library, "parameter attributes or default argument")
     assignment = Path("tests/header/assignment.hpp").read_text()
     header.write_text(assignment)
     calls = Path("tests/header/assignment.cpp").read_text().replace('"assignment.hpp"',

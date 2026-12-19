@@ -365,3 +365,42 @@ Changing the input to zero reaches exactly the assertion failure at
 line 4, with no model UB or unsupported outcome. The same change in
 the four native runs produced `SIGABRT` at that line. The two ring
 imports now require support for `[[no_unique_address]]` at line 915.
+
+### Trivial empty members and default arguments
+
+The linked profile accepts one trailing `[[no_unique_address]]`
+member in a standard-layout class with ordinary scalar peers and
+no bases. The member must have a trivial, empty, standard-layout
+class type with no fields or bases. The reader preserves the attribute
+as an `overlap:` field identity. The x86-64 layout places it at
+offset zero with zero additional bytes. The machine reserves a
+separate member block, lifetime and cleanup action. Relative
+pointer comparisons use owner offsets. Aliasing, reads and ownership
+use block identities. Converting pointers to integer tokens is
+excluded for these units.
+
+A constructor may take a named empty parameter with a default
+temporary when its only use is a trivial transfer into the overlapping
+member. The default is checked both on the declaration and at the
+call. The expression comes from the declaring header, even under a
+caller in a different file. The fresh argument supplies the parameter
+object. Its address cannot escape and its destructor is trivial.
+
+```sh
+.lake/build/bin/theseus --all --link tests/header/overlap.hpp tests/header/overlap.cpp
+python3 tests/header_import.py
+```
+
+For [this counter](../tests/header/overlap.hpp), the regression
+checks the compiler layout and proves two facts on a fresh import
+in Lean. The class has size and alignment 4 and slots `(0,4)` and
+`(0,0)`. Reservation in an empty memory gives blocks 2 and 3 for
+the two members and byte offset 0 for both. The caller returns 42
+in complete exploration and all four native checks. A nonempty
+member, a second use of the parameter and pointer-to-integer
+conversion are rejected.
+
+The [upstream layout probe](LibraryProbes.md) reports size 32,
+alignment 8, offsets 0, 8, 16 and 24 for the scalar fields, and
+offset 0 for the empty popper. Both ring imports now reach the
+iterator-valued result of `begin()` at line 619.

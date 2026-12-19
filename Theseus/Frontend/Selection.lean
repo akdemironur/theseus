@@ -8,6 +8,10 @@ open Lean (Json)
 
 private abbrev Fields := List (String × String)
 
+def hasOverlap (decls : List (Source × Json)) : Bool :=
+  decls.any fun (_, j) => kind j == "CXXRecordDecl" && (children j).any fun f =>
+    kind f == "FieldDecl" && (children f).any (fun a => kind a == "NoUniqueAddressAttr")
+
 /-- One translation unit can reuse a numeric Clang ID from another one.
     Prefix non-field identities in disjoint hex namespaces. A shared data
     member is identified by its qualified owner and its declared name. -/
@@ -30,7 +34,10 @@ def renamed (unit : String) (decls : List (Source × Json)) : Check (List (Sourc
     if kind j != "CXXRecordDecl" then [] else
       (children j).filterMap fun f =>
         if kind f != "FieldDecl" then none
-        else some (str f "id", "field:" ++ str j "name" ++ "/" ++ str f "name")
+        else
+          let overlap := (children f).any (fun a => kind a == "NoUniqueAddressAttr")
+          let tag := if overlap then "overlap:" else "field:"
+          some (str f "id", tag ++ str j "name" ++ "/" ++ str f "name")
   unless (fields.map Prod.fst).eraseDups.length == fields.length &&
       (fields.map Prod.snd).eraseDups.length == fields.length do
     throw "Ambiguous field identity"

@@ -203,7 +203,7 @@ structure Translation where
 
 private def distinct (names : List String) := names.length == names.eraseDups.length
 
-private def headerIndex (s : Source) (decls : List (Source × Json)) : Check Index := do
+private def headerIndex (s : Source) (decls : List (Source × Json)) (files : List File) : Check Index := do
   let idx ← makeIndex s (decls.map Prod.snd)
   let tags := decls.filterMap fun (_, j) =>
     if flag j "checkedEmptyTag" then some (str j "name") else none
@@ -211,9 +211,12 @@ private def headerIndex (s : Source) (decls : List (Source × Json)) : Check Ind
     if kind j == "CheckedMoves" then (children j).map (fun d => (str d "id", qual d)) else []
   let assertions := decls.filterMap fun (_, j) =>
     if kind j == "CheckedAssertion" then some (str j "id", str j "assertionOrigin") else none
-  return {idx with linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions}
+  let pathSources := files.map fun f => (f.absolute, f.source)
+  return {idx with
+    linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions
+    pathSources, hasOverlap := Selection.hasOverlap decls}
 
-private def translate (root : Source) (defs : List (Source × Json))
+private def translate (root : Source) (files : List File) (defs : List (Source × Json))
     (client : Option Source) (unit : List (Source × Json)) (selected : Bool) :
     Check (Program × Program × Program × Program) := do
   let (caller, included) := unit.partition (fun d => client.any (·.path == d.1.path))
@@ -234,11 +237,11 @@ private def translate (root : Source) (defs : List (Source × Json))
       unless compatible do s.reject j "specialization absent or incompatible with selection"
   else unless defs.map signature == included.map signature do
     throw "Incompatible header declarations, signatures or field layout"
-  let idx ← headerIndex root defs
+  let idx ← headerIndex root defs files
   let standalone ← readPart idx defs
   if standalone.funcs.any (·.name == "main") then throw "A library cannot define main"
   if standalone.funcs.isEmpty && standalone.records.isEmpty then throw "No library definitions"
-  let idx ← headerIndex (client.getD root) unit
+  let idx ← headerIndex (client.getD root) unit files
   let library ← readPart idx included
   let extra ← readPart idx caller
   let expected ← if selected then Selection.restrict standalone library else pure standalone
@@ -291,7 +294,10 @@ def read (path : String) (link : Option String) (includes : List String)
   let source :: _ := u.files | throw (IO.userError "Missing entry source")
   if link.isSome then checkIncludes lib u
   let (defs, selectionFiles) ← match instantiate with
-    | none => pure (← declarations lib, [])
+    | none => do
+      let raw ← declarations lib
+      if Selection.hasOverlap raw then pure (← IO.ofExcept (Selection.renamed "a" raw), [])
+      else pure (raw, [])
     | some file => do
       let selector := (← IO.FS.realPath file).toString
       let chosen ← discover compiler cwd selector header roots
@@ -307,10 +313,12 @@ def read (path : String) (link : Option String) (includes : List String)
       pure (← IO.ofExcept (Selection.renamed "a" raw), [selected])
   let unit ← if link.isSome then do
       let input ← declarations u
-      if instantiate.isSome then IO.ofExcept (Selection.renamed "b" input) else pure input
+      if instantiate.isSome || Selection.hasOverlap input then
+        IO.ofExcept (Selection.renamed "b" input)
+      else pure input
     else pure defs
   let (standalone, expected, library, program) ← IO.ofExcept
-    (translate main.source defs (link.map fun _ => source.source) unit instantiate.isSome)
+    (translate main.source u.files defs (link.map fun _ => source.source) unit instantiate.isSome)
   let version ← IO.Process.output {cmd := compiler, args := #["--version"]}
   unless version.exitCode == 0 do throw (IO.userError "Clang version unavailable")
   let labels := roots.zipIdx.map fun (root, i) =>

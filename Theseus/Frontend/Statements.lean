@@ -220,14 +220,37 @@ def stmt (s : Source) (idx : Index) : Nat → Json → Check Stmt
         if let some assign ← unionAssignment? s idx j then return assign
       return .eval (← read j)
 
+/-- A trivial empty parameter is consumed only in a trivial copy or
+    move to the corresponding empty member. No reference or address of
+    the parameter can escape the call. A fresh argument prvalue supplies
+    its storage, with no observable destructor. -/
+private def emptyDefault (s : Source) (idx : Index) (ctor p : Json) (param : Param) :
+    Check Bool := do
+  let .record name := param.ty | return false
+  unless idx.linkedHeader && kind ctor == "CXXConstructorDecl" && !param.isRef &&
+      idx.emptyClasses.contains name && !idx.emptyTags.contains name do return false
+  let [arg] := children p | return false
+  unless kind arg == "CXXTemporaryObjectExpr" && (children arg).isEmpty do return false
+  let .construct i "zero" [] ← exprAt s idx 512 arg | return false
+  unless i.ty == param.ty && i.cat == .prvalue do return false
+  let [init] := (children ctor).filter (usesDecl param.id 512) | return false
+  let target := field init "anyInit"
+  unless kind init == "CXXCtorInitializer" && kind target == "FieldDecl" &&
+      (str target "id").startsWith "overlap:" do return false
+  let [x] := children init | return false
+  let .construct out "" [.cast _ "NoOp" (.var _ id)] ← exprAt s idx 512 x | return false
+  return out.ty == param.ty && id == param.id
+
 def parameters (s : Source) (idx : Index) (j : Json) :
     Check (List Param × List Json) := do
   let xs := (children j).dropWhile (fun x => kind x == "TemplateArgument")
   let ps := xs.takeWhile fun x => kind x == "ParmVarDecl"
   let params ← ps.mapM fun p => do
     checkAttributes s p
-    unless (children p).isEmpty do s.reject p "parameter attributes or default argument"
     let param ← binding s idx p
+    if !(children p).isEmpty then
+      unless ← emptyDefault s idx j p param do s.reject p "parameter attributes or default argument"
+      return param
     if let .record name := param.ty then
       -- A fresh argument prvalue supplies the object for an unnamed tag.
       -- It has no fields, nontrivial cleanup or identity accessible to the callee.

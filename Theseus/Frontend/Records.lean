@@ -184,6 +184,30 @@ def readRecord (s : Source) (idx : Index) (r : Json) : Check (Record × List Fun
   -- and resolved exception specification for the implicit call.
   let members := (children r).filter fun m => !flag m "isImplicit" ||
     (kind m == "CXXDestructorDecl" && flag m "isUsed" && str m "explicitlyDefaulted" == "default")
+  -- The supported target places a single trailing, trivial empty
+  -- no_unique_address member at byte zero among scalar data members.
+  -- Retain its marked identity for layout, construction and teardown.
+  let overlap := members.filter (fun m => kind m == "FieldDecl" && (str m "id").startsWith "overlap:")
+  if !overlap.isEmpty then
+    let [m] := overlap | s.reject r "multiple overlapping members"
+    let [a] := children m | s.reject m "expected an uninitialized empty class member"
+    let .record owner := (← binding s idx m).ty | s.reject m "expected an overlapping class member"
+    let fields := members.filter (fun f => kind f == "FieldDecl")
+    unless idx.linkedHeader && kind a == "NoUniqueAddressAttr" && !flag m "hasInClassInitializer" &&
+        !flag m "mutable" && !(← binding s idx m).isRef &&
+        idx.emptyClasses.contains owner && flag (field r "definitionData") "isStandardLayout" &&
+        (field r "bases").isNull && (fields.getLast?.map (str · "id")) == some (str m "id") &&
+        fields.length ≥ 2 do
+      s.reject m "expected one trailing trivial empty class member"
+    for f in fields.dropLast do
+      let p ← binding s idx f
+      if p.isRef then s.reject f "expected scalar peers of an overlapping member"
+      match p.ty with
+      | .record _ | .array .. | .void => s.reject f "expected scalar peers of an overlapping member"
+      | _ => pure ()
+  let members := members.map fun m =>
+    if kind m == "FieldDecl" && (str m "id").startsWith "overlap:" then m.setObjVal! "inner" (.arr #[])
+    else m
   for m in members do checkAttributes s m
   let fieldDecls := members.filter fun m => kind m == "FieldDecl"
   let fields ← fieldDecls.mapM fun m => do

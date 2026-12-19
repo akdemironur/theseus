@@ -462,6 +462,17 @@ def layout (records : List Record) : Nat → List Param → Except Fault Layout
     let mut alignment := 1
     let mut slots := []
     for f in fields do
+      -- A checked empty, potentially overlapping data member has an
+      -- identity but consumes no bytes in its owner. The reservation
+      -- pass still allocates its own block, epoch and cleanup entry.
+      if f.id.startsWith "overlap:" then
+        let .record name := f.ty | throw (.unsupported "expected an empty class member")
+        let some r := records.find? (·.name == name)
+          | throw (.unsupported s!"missing layout for {name}")
+        unless !f.isRef && r.fields.isEmpty && r.virtuals.isEmpty && r.dtor.isNone do
+          throw (.unsupported "invalid overlapping class member")
+        slots := (0, 0) :: slots
+        continue
       let (size, align) ← if f.isRef then pure (8, 8) else do
         let (elem, count) := f.ty.arrayShape
         if count == 0 then throw (.unsupported "empty member array")

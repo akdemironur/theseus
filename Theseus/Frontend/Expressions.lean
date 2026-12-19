@@ -439,6 +439,8 @@ private def readExpr (s : Source) (idx : Index) :
       if k == "ConstructorConversion" then return ← along .value x
       if k == "PointerToIntegral" && (qual x).contains "const" then
         s.reject j "integer token for pointer to const"
+      if idx.hasOverlap && ["PointerToIntegral", "IntegralToPointer"].contains k then
+        s.reject j "integer pointer token in program with overlapping members"
       if kind j == "CStyleCastExpr" && k == "NoOp" && (qual x).contains "const" &&
           (i.cat != .prvalue || (qual j).contains "*") then
         s.reject j "C-style cast of const object"
@@ -525,6 +527,20 @@ private def readExpr (s : Source) (idx : Index) :
       let base ← memberBase s f (← sub x)
       let ptr := Expr.unary ⟨.ptr base.info.ty, .prvalue, s.loc f⟩ "&" false base
       return .call i (← callTarget s idx f fn) (ptr :: (← args.mapM sub))
+    | "CXXDefaultArgExpr", [x] =>
+      let .record name := i.ty | s.reject j "expected a class default argument"
+      unless idx.linkedHeader && idx.emptyClasses.contains name && i.cat == .prvalue &&
+          kind x == "CXXTemporaryObjectExpr" && (children x).isEmpty do
+        s.reject x "expected a trivial empty default argument"
+      -- The default expression is located in its declaring header.
+      let file := str (position x) "file"
+      let source ← if file.isEmpty then pure s else do
+        let some src := idx.pathSources.lookup file | s.reject x "unknown default argument origin"
+        pure src
+      let e ← readExpr source idx depth false none x
+      unless e.info.ty == i.ty && e.info.cat == .prvalue do
+        s.reject j "inconsistent default argument"
+      return e
     | "CXXConstructExpr", args | "CXXTemporaryObjectExpr", args =>
       if let .array item _ := i.ty then
         -- Clang stamps the selected leaf constructor with the whole array
