@@ -1,3 +1,4 @@
+import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
 import Theseus.Applications.ReverseOriginalLink
@@ -716,6 +717,45 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
     [``Library.Unique.implementation,``Library.Unique.verifiedA,``Library.Unique.verifiedB]
     [``Applications.Owning.verifiedA,``Applications.Owning.verifiedB,``Applications.Owning.verifiedC,
      ``Library.Unique.witnessA,``Library.Unique.witnessB,``Applications.Owning.reachable,``VerifiedMain.only]
+  let exactClients := [`Theseus.Applications.OwnerInput,`Theseus.Applications.OwnerLaunchA,
+    `Theseus.Applications.OwnerLaunchB]
+  let exactLink := `Theseus.Applications.OwnerLaunch
+  let syntaxModule := `Theseus.Library.Unique.ClientSyntax
+  let entryModule := `Theseus.Library.Unique.ClientEntry
+  let priorClients := owningClients ++ [`Theseus.Applications.OwnerClientLink,
+    `Theseus.Applications.OwnerClientCompat,`Theseus.Applications.OwnerExact,
+    `Theseus.Applications.OwnerWitness,`Theseus.Applications.OwnerCompat]
+  importBarrier exactClients (exactLink :: (owningBlocked.erase syntaxModule ++ owningInputs ++ priorClients))
+  importBarrier [exactLink] (priorClients ++ ((owningOld.erase syntaxModule).erase entryModule))
+  importBarrier [`Theseus.Applications.OwnerLaunchA] [`Theseus.Applications.OwnerLaunchB]
+  importBarrier [`Theseus.Applications.OwnerLaunchB] [`Theseus.Applications.OwnerLaunchA]
+  clientBoundary (exactLink :: exactClients)
+  let noLaunch := oldOwning ++ [`Theseus.Applications.Owning.first,`Theseus.Applications.Owning.second,
+    `Theseus.Library.Unique.Caller.first,`Theseus.Library.Unique.Caller.second]
+  let noLaunchBodies := noLaunch ++ [`Theseus.Applications.Owner,`Theseus.Library.Unique.library,
+    `Theseus.Library.Unique.programA,`Theseus.Library.Unique.programB,`Theseus.Library.Unique.linkA,
+    `Theseus.Library.Unique.linkB,`Theseus.Library.Unique.entryA,`Theseus.Library.Unique.entryB]
+  for mod in header.moduleNames, data in header.moduleData do
+    if exactClients.contains mod || mod == exactLink then
+      audit s!"Unique launch declarations in {mod}" (data.constants.toList.map (·.name))
+        (if mod == exactLink then noLaunch else noLaunchBodies) [] isolated
+  audit "Unique original move caller" [``Applications.Owning.callerA] noLaunchBodies
+    ([``Library.Unique.Caller.EntryA,``Applications.Owning.firstFile,
+      ``Applications.Owning.move,``Framework.Automatic.Run.ret,
+      ``Framework.Automatic.Complete.verified] ++ lexicalCalls) isolated
+  audit "Unique original exceptional caller" [``Applications.Owning.callerB] noLaunchBodies
+    ([``Library.Unique.Caller.EntryB,``Applications.Owning.secondFile,``Applications.Owning.empty,
+      ``Applications.Owning.assign,``Applications.Owning.resetNew,``Applications.Owning.resetNull,
+      ``Applications.Owning.self,``Applications.Owning.take,``Library.Unique.Spec.readopt,
+      ``Framework.Automatic.Run.raise,``Framework.Automatic.unwind,``Framework.Automatic.receive,
+      ``Library.Catch.retire,``Framework.Automatic.Complete.verified] ++ lexicalCalls) isolated
+  for (link, caller, entry, headerProof) in [
+      (``Applications.Owning.Launch.verifiedA,``Applications.Owning.callerA,
+       ``Library.Unique.entryA,``Library.Unique.linkA),
+      (``Applications.Owning.Launch.verifiedB,``Applications.Owning.callerB,
+       ``Library.Unique.entryB,``Library.Unique.linkB)] do
+    audit s!"Unique launch {link}" [link] noLaunch
+      [caller,entry,headerProof,``Applications.Owner.implementation] isolated
   let bonusSources := [`Theseus.Library.Bonus.Bonus,`Theseus.Library.Bonus.BonusAlt]
   let bonusPrograms := [`Theseus.Library.Bonus.Payment,`Theseus.Library.Bonus.PaymentAlt]
   let remittance := [`Theseus.Applications.Remit,`Theseus.Applications.RemitLink,

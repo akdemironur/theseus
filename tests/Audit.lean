@@ -1,3 +1,4 @@
+import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
 import Theseus.Applications.ReverseOriginalLink
@@ -2395,6 +2396,12 @@ open Theseus
 #print axioms Applications.Restoration.Header.provide
 #print axioms Applications.Reach.viaFork
 #print axioms Applications.Reach.viaFork_sound
+#print axioms Applications.Owning.firstFile
+#print axioms Applications.Owning.secondFile
+#print axioms Applications.Owning.callerA
+#print axioms Applications.Owning.callerB
+#print axioms Applications.Owning.Launch.verifiedA
+#print axioms Applications.Owning.Launch.verifiedB
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

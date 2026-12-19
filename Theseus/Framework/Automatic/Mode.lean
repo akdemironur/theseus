@@ -215,6 +215,38 @@ elab "cpp_automatic_start" : tactic => withMainContext do
     | (apply Run.catching (Provider.ledger $supplied); case entry => first | rfl | assumption)
     | (apply Run.normal (Provider.ledger $supplied); case entry => first | rfl | assumption)))
 
+/-- The source and the form of a pending operation determine its place
+in the client. A rule may decompose it into other forms or subexpressions,
+but cannot require itself on the same input. Branches have separate paths. -/
+private def operationKey (g : MVarId) : MetaM (Option (Name × Lean.Expr)) := g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  let some kind := ty.getAppFn.constName? | return none
+  unless [``Command,``Expression,``Local,``Silent].contains kind do return none
+  let arg := if kind == ``Silent then 1 else 5
+  let src := ty.getAppArgs[arg]!
+  return some (kind,← whnf src)
+
+elab "cpp_automatic_run" : tactic => do
+  let mut work := (← getGoals).map fun g => (g, ([] : List (Name × Lean.Expr)))
+  let mut left := #[]
+  let step ← `(tactic| cpp_automatic_step)
+  -- Same step limit as Lean's repeat'. Preserve unsolved premises in order.
+  for _ in [:100000] do
+    let (g,seen) :: rest := work | break
+    work := rest
+    if ← g.isAssigned then continue
+    let key ← operationKey g
+    if let some k := key then
+      if seen.contains k then
+        let tag := (← g.getTag).eraseMacroScopes
+        throwError "{tag}: cyclic operation rule for {k.1}, expected a smaller source expression"
+    if let some children ← observing? (evalTacticAtRaw step g) then
+      let path := match key with | some k => k :: seen | none => seen
+      work := children.map (fun next => (next,path)) ++ work
+    else
+      left := left.push g
+  setGoals (left.toList ++ work.map Prod.fst)
+
 @[tactic cppClient] def automaticClient : Tactic := fun _ => withMainContext do
   let target ← instantiateMVars (← getMainTarget)
   if !(target.isAppOf ``Complete || target.isAppOf ``VerifiedMain) then throwUnsupportedSyntax
@@ -222,6 +254,6 @@ elab "cpp_automatic_start" : tactic => withMainContext do
   evalTactic (← `(tactic| focus (
     try apply Complete.verified
     cpp_automatic_start
-    repeat' cpp_automatic_step)))
+    cpp_automatic_run)))
 
 end Theseus.Framework.Automatic

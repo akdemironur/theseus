@@ -41,6 +41,9 @@ lake build Theseus.Applications.ChainResult
 lake build Theseus.Applications.ChainCallerCompat Theseus.Applications.ChainCallerExact
 lake env lean tests/framework/Chain.lean
 lake build Theseus.Applications.ReverseOriginalLink Theseus.Applications.QueueOriginalLink Theseus.Applications.SeekOriginalLink Theseus.Applications.ChainOriginalLink
+lake build Theseus.Applications.OwnerLaunch
+lake env lean tests/framework/Cycle.lean
+lake env lean tests/framework/OwnerLaunchControls.lean
 lake env lean tests/framework/Matched.lean
 lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
 lake build Theseus.Framework.VCMode

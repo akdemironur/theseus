@@ -40,6 +40,7 @@ sections = {
     "Framework.Automatic.Table.symm": "Mixed scalar and object lifetimes in list clients",
     "Applications.Range.compare": "Matched source premises and implementation links",
     "Framework.Resumption.post": "Ordered initializer calls and restored-state handlers",
+    "Applications.Owning.firstFile": "Generic owner callers and original link types",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

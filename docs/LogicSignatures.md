@@ -5560,6 +5560,28 @@ Theseus.Applications.Reach.viaFork_sound {p : Program} {index n : Nat} {s : Stat
   (h : Applications.Reach.viaFork p index n s = some o) : ∃ t, Reaches p Policy.all s t ∧ Final t o
 ```
 
+## Generic owner callers and original link types
+
+```lean
+Theseus.Applications.Owning.firstFile : Library.Unique.Caller.File
+
+Theseus.Applications.Owning.secondFile : Library.Unique.Caller.File
+
+Theseus.Applications.Owning.callerA {p : Program} {V : Library.Unique.View}
+  (entry : Library.Unique.Caller.EntryA p Applications.Owning.firstFile 42) (spec : Library.Unique.Spec p V) :
+  Logic.VerifiedMain p (fun x => x = 42) fun x => False
+
+Theseus.Applications.Owning.callerB {p : Program} {V : Library.Unique.View}
+  (entry : Library.Unique.Caller.EntryB p Applications.Owning.secondFile 10 20 22) (spec : Library.Unique.Spec p V) :
+  Logic.VerifiedMain p (fun x => x = 20) fun x => False
+
+Theseus.Applications.Owning.Launch.verifiedA :
+  Logic.VerifiedMain Library.Unique.programA (fun x => x = 42) fun x => False
+
+Theseus.Applications.Owning.Launch.verifiedB :
+  Logic.VerifiedMain Library.Unique.programB (fun x => x = 20) fun x => False
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

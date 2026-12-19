@@ -790,6 +790,25 @@ evidence. During development the original second caller stopped on
 line 7 at a move in the opposite direction. Selecting two distinct
 positions in either order repaired it. Record this as a retry.
 
+### Registering operations without circular prerequisites
+
+A local `cpp_ledger` provider supplies an interpretation of the abstract
+items and a cleanup rule. Each `cpp_operation` must make progress.
+During a client proof, the search remembers the operation form and
+source expression on the current chain of prerequisites. If the same
+pair recurs before that chain is discharged, the diagnostic identifies
+the source and the unresolved operation. Sibling paths have independent
+chains. Separate calls to the same method remain possible.
+
+The [cycle control](../tests/framework/Cycle.lean) registers a logically
+valid rule requiring its own conclusion. It used to time out at the
+first declaration. The [first](../Theseus/Applications/OwnerLaunchA.lean)
+and [second](../Theseus/Applications/OwnerLaunchB.lean) owner callers
+use the launch entry conditions for an arbitrary program. Each needs
+only the public owner operations. The [link](../Theseus/Applications/OwnerLaunch.lean)
+supplies both the entry equations and the new implementation. The
+unchanged public file parameters remain an application charge.
+
 ### Checking restored state in a handler
 
 The [second caller](../examples/library/recovered.cpp) passes two
