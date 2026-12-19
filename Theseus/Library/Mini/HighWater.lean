@@ -7,12 +7,6 @@ A clear operation never shrinks the table. -/
 namespace Theseus.Library.Mini.History
 open Logic Caller
 
-def request (cap n : Nat) := if n ≤ limit then max cap n else cap
-def update (cap : Nat) (line : Line) :=
-  match line.action with
-  | .reserve _ n _ => request cap n
-  | _ => cap
-
 private theorem counted_unlimited (d : Int) (xs : List Item) :
     ∃ z, counted (unlimited d) xs = unlimited z := by
   unfold counted

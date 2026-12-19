@@ -1,4 +1,4 @@
-import Theseus.Library.Mini.ClientNoGrowth
+import Theseus.Library.Mini.ClientFrame
 import Theseus.Library.ScalarExit
 import Theseus.Library.EmptyScope
 import Theseus.Logic.ArrayOwnership

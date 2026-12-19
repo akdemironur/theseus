@@ -1,4 +1,5 @@
-import Theseus.Library.Mini.ClientReuse
+import Theseus.Library.Mini.ClientEntry
+import Theseus.Library.Mini.ClientRelocate
 
 /-! Arbitrary non-growing reserve requests after successful relocation.
 Each one leaves all budgets and element identities unchanged. -/
@@ -6,9 +7,6 @@ noncomputable section
 namespace Theseus.Library.Mini.Caller
 open Logic Logic.Indexed Iris Iris.BI
 local bi (IProp CppGF)
-
-def ending : Code := [.jump .ret,.endCall "main" .int]
-def returning : Code := [.jump .ret,.leave,.endCall "main" .int]
 
 variable {c : Views} {g : File} {d : Owners} {q : State} {m : Memory} {ns : List Nat}
   {γ : GName} {p : Program} {k : Code} {w : Word} {Φ : Post} {R : Assertion}

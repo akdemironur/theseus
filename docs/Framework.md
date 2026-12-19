@@ -874,3 +874,10 @@ all evidence, checks translation freshness and runs the kernel replay.
 Use `report --unit Client` for unsolved Lean goals while working on a caller.
 Run `bash tests/framework_driver.sh` for two verified inputs and controls
 including a private helper using the evaluator.
+
+### Two contracts on the same state
+
+[HistoryClients](HistoryClients.md) shows how to match a method family to
+the same abstract views as its local setup and cleanup contract. It covers
+automatic calls with caught refusals, an early capacity observation and
+the separate assisted proof of two failed reserves and a successful retry.

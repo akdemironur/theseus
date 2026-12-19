@@ -1,3 +1,5 @@
+import Theseus.Applications.ReusingResult
+import Theseus.Applications.SeriesResults
 import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
@@ -2402,6 +2404,49 @@ open Theseus
 #print axioms Applications.Owning.callerB
 #print axioms Applications.Owning.Launch.verifiedA
 #print axioms Applications.Owning.Launch.verifiedB
+#print axioms Applications.Series.receiver
+#print axioms Applications.Series.operate
+#print axioms Applications.Series.ordinary
+#print axioms Applications.Series.idle
+#print axioms Applications.Series.runLines
+#print axioms Applications.Series.observe
+#print axioms Applications.Series.inputs
+#print axioms Applications.Series.report
+#print axioms Applications.Series.finalObservation
+#print axioms Applications.Series.reservation
+#print axioms Applications.Series.project
+#print axioms Applications.Series.caller
+#print axioms Applications.Series.branch
+#print axioms Applications.Series.regular
+#print axioms Applications.Series.resume
+#print axioms Applications.Series.close
+#print axioms Applications.Series.verify
+#print axioms Applications.Series.linked
+#print axioms Applications.Series.guardedLink
+#print axioms Applications.Series.clientVerified
+#print axioms Applications.Series.guardedVerified
+#print axioms Applications.Series.clientNormal
+#print axioms Applications.Series.guardedNormal
+#print axioms Applications.Series.exactResult
+#print axioms Applications.Series.exactBranch
+#print axioms Applications.Series.reject_previous
+#print axioms Applications.Series.reject_fallback
+#print axioms Applications.Series.witness
+#print axioms Applications.Series.guardedWitness
+#print axioms Framework.attempted
+#print axioms Framework.Companion.verify
+#print axioms Applications.Reusing.supported
+#print axioms Applications.Reusing.retire
+#print axioms Applications.Reusing.complete
+#print axioms Applications.Reusing.verify
+#print axioms Applications.Reusing.valid
+#print axioms Applications.Reusing.checked
+#print axioms Applications.Reusing.caller
+#print axioms Applications.Reusing.compare
+#print axioms Applications.Reusing.verified
+#print axioms Applications.Reusing.safe
+#print axioms Applications.Reusing.exactResult
+#print axioms Applications.Reusing.rejectEarly
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

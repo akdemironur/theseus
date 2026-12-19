@@ -10,14 +10,6 @@ namespace Theseus.Library.Mini.History
 open Logic Logic.Indexed Iris Iris.BI Caller
 local bi (IProp CppGF)
 
-def answer (g : File) (pos : String) := Stmt.ret (some (getter g.vector capacityName pos))
-
-def main (g : File) (a : Input) (lines : List Line) (pos : String) :=
-  prologue g a ++ pushes g ++ [save g] ++ commands (lines.map (Line.call g.vector)) ++ [answer g pos]
-
-def Entry (p : Program) (g : File) (a : Input) (lines : List Line) (pos : String) :=
-  initial p = .live [.exec (.block (main g a lines pos)),.endCall "main" .int] [] {}
-
 def returns (g : File) (pos : String) := [Instr.exec (answer g pos),.leave,.endCall "main" .int]
 
 def suffix (g : File) (lines : List Line) (pos : String) :=

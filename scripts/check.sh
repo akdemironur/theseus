@@ -46,6 +46,12 @@ lake env lean tests/framework/Cycle.lean
 lake env lean tests/framework/OwnerLaunchControls.lean
 lake env lean tests/framework/Matched.lean
 lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
+.lake/build/bin/theseus import tests/framework/history_guard.cpp Theseus/Applications/HistoryGuard.lean --name Theseus.Applications.historyGuard --link examples/library/mini_vector.hpp --include examples/library
+lake build Theseus.Applications.SeriesResults Theseus.Applications.ReusingResult
+lake env lean tests/framework/Sites.lean
+lake env lean tests/framework/HistoryClient.lean
+lake env lean tests/framework/HistoryInterface.lean
+lake env lean tests/framework/Reusing.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py

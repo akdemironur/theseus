@@ -6,9 +6,6 @@ namespace Theseus.Library.Mini.History
 open Logic Logic.Indexed Iris Iris.BI Caller
 local bi (IProp CppGF)
 
-def output (lines : List Line) : Int := Int.ofNat (lines.foldl update 2)
-def demand (n : Nat) := 95 + slots 2 n + 2*n
-
 variable {p : Program} {c : Views} {g : File} {a : Input} {borrow : Append.SourceView}
   {pos : String} {lines : List Line}
 

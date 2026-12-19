@@ -1,3 +1,4 @@
+import Theseus.Framework.Continuation
 import Theseus.Framework.RangeClient
 import Theseus.Framework.Client
 
@@ -9,6 +10,7 @@ theorem natural (x : Int) (h : 0 ≤ x) : x = ↑x.toNat := (Int.toNat_of_nonneg
 macro "cpp_buffer_step" : tactic =>
   `(tactic| first
     | (apply Main.array; case cert => rfl)
+    | cpp_compose [ClientPlan.bind] using (first | rfl | exact of_decide_eq_true rfl)
     | apply ClientPlan.bind
     | apply ClientPlan.guard
     | apply ClientPlan.finish

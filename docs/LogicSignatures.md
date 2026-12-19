@@ -5582,6 +5582,251 @@ Theseus.Applications.Owning.Launch.verifiedB :
   Logic.VerifiedMain Library.Unique.programB (fun x => x = 20) fun x => False
 ```
 
+## Paired history contracts
+
+```lean
+Theseus.Applications.Series.receiver {p : Program} {v : Library.Mini.View} {borrow : Library.Mini.Append.SourceView}
+  {s : Library.Mini.Site} {m : Memory} {q : Library.Mini.State} {line : Library.Mini.History.Line} (live : v.live s q m)
+  (name : m.lookup s.id = Except.ok (Value.loc s.loc)) (valid : line.valid) :
+  Library.Mini.History.Operand p borrow s m q (Library.Mini.History.Line.call s.id line).expr line.op
+
+Theseus.Applications.Series.operate {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {s : Library.Mini.Site} {m : Memory} {q : Library.Mini.State}
+  {b : Library.Mini.Budget} {γ : Iris.GName} {line : Library.Mini.History.Line} {k : Code} {vs : Stack} {w : Logic.Word}
+  {Φ : Logic.Post} {R : Logic.Assertion} (spec : Library.Mini.History.Spec p v pv borrow)
+  (ready : Library.Mini.History.Ready v pv s m q b) (name : m.lookup s.id = Except.ok (Value.loc s.loc))
+  (valid : line.valid) (ordinary : Logic.Object.Ordinary k) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + 9 * q.size + 27 ≤ 2 ^ 31)
+  (next : Library.Mini.History.Continue p γ v pv s m q b line.op k vs w Φ R) :
+  Logic.Indexed.heap γ m ∗ Library.Mini.usingPlan v pv γ s q b ∗ R ⊢
+    Logic.wp p
+      (State.live
+        (Instr.exec (Library.Mini.History.command line.id (Library.Mini.History.Line.call s.id line).expr) :: k) vs m)
+      w Φ
+
+Theseus.Applications.Series.ordinary {k : Code} (id : String) (lines : List Library.Mini.History.Line)
+  (base : Logic.Object.Ordinary k) :
+  Logic.Object.Ordinary (Library.Mini.History.code (Applications.Series.script id lines) k)
+
+Theseus.Applications.Series.idle {m : Memory} {k : Code} (id : String) (lines : List Library.Mini.History.Line)
+  (base : Library.Mini.History.Free m k) :
+  Library.Mini.History.Free m (Library.Mini.History.code (Applications.Series.script id lines) k)
+
+Theseus.Applications.Series.runLines {p : Program} {v : Library.Mini.View} {pv : Library.Mini.PlanView}
+  {borrow : Library.Mini.Append.SourceView} {s : Library.Mini.Site} {m : Memory} {q : Library.Mini.State}
+  {b : Library.Mini.Budget} {γ : Iris.GName} {lines : List Library.Mini.History.Line} {k : Code} {vs : Stack}
+  (spec : Library.Mini.History.Spec p v pv borrow) (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid)
+  (ordinaryK : Logic.Object.Ordinary k) (ready : Library.Mini.History.Ready v pv s m q b)
+  (name : m.lookup s.id = Except.ok (Value.loc s.loc)) (free : Library.Mini.History.Free m k)
+  (room : m.blocks.size + Library.Mini.History.slots q.size lines.length ≤ 2 ^ 31) :
+  Logic.Indexed.Rule γ p (State.live (Library.Mini.History.code (Applications.Series.script s.id lines) k) vs m) m
+    (Library.Mini.usingPlan v pv γ s q b) k vs
+    (Library.Mini.History.result v pv γ s m q b (List.map Library.Mini.History.Line.op lines))
+
+Theseus.Applications.Series.observe {s : Library.Mini.Site} {m out : Memory} {q u : Library.Mini.State}
+  {c : Library.Mini.Budget} {lines : List Library.Mini.History.Line} {d : Int} {rs : List Library.Mini.History.Record}
+  (facts :
+    Library.Mini.History.Trace s m q (Library.Mini.Caller.unlimited d) (List.map Library.Mini.History.Line.op lines) out
+      u c rs) :
+  u.cap = List.foldl Library.Mini.History.update q.cap lines ∧
+    u.size = List.foldl Applications.Series.surviving q.size lines ∧ u.size ≤ q.size
+
+Theseus.Applications.Series.inputs {r : Applications.Series.Request} (ok : Applications.Series.accepts r = true) :
+  Library.Mini.Caller.Valid r.file r.input ∧
+    (∀ (l : Library.Mini.History.Line), l ∈ r.lines → l.valid) ∧
+      Library.Mini.History.demand r.lines.length + Applications.Series.extra r.probe ≤ 2 ^ 31 ∧
+        Applications.Series.admitted r.probe
+
+Theseus.Applications.Series.report {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory}
+  {γ : Iris.GName} {b : Library.Mini.Budget} {ptr : Library.Mini.Caller.Saved} {w : Logic.Word} {Φ : Logic.Post}
+  {pos : String} (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (legal : b.Legal)
+  (room : m.blocks.size + 2 * q.size + 5 ≤ 2 ^ 31) (last : Applications.Series.released p γ (↑q.cap) Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ d.sources c γ q.plan ∗ ptr.rights γ ⊢
+    Logic.wp p (State.live (Applications.Series.finalCode g pos none) [] m) w Φ
+
+Theseus.Applications.Series.finalObservation {p : Program} {c : Library.Mini.Caller.Views}
+  {g : Library.Mini.Caller.File} {a : Library.Mini.Caller.Input} {d : Library.Mini.Caller.Owners}
+  {q : Library.Mini.State} {m : Memory} {γ : Iris.GName} {b : Library.Mini.Budget} {ptr : Library.Mini.Caller.Saved}
+  {w : Logic.Word} {Φ : Logic.Post} {pos : String} {probe : Option Applications.Series.Probe}
+  (spec : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (h : Library.Mini.Caller.Frame c g d (some ptr) q m) (legal : b.Legal)
+  (room : m.blocks.size + 2 * q.size + 5 + Applications.Series.extra probe ≤ 2 ^ 31)
+  (fits : Applications.Series.admitted probe)
+  (last : Applications.Series.released p γ (Applications.Series.observed (↑q.cap) q.size probe) Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ d.sources c γ q.plan ∗ ptr.rights γ ⊢
+    Logic.wp p (State.live (Applications.Series.finalCode g pos probe) [] m) w Φ
+
+Theseus.Applications.Series.reservation {base : Nat} {q u : Library.Mini.State} {b : Library.Mini.Budget} {d : Int}
+  {r : Library.Mini.History.Record} {move : Bool} {n : Nat}
+  (effect :
+    Library.Mini.History.Step base (Library.Mini.History.Op.reserve move ↑n) q (Library.Mini.Caller.unlimited d) u b
+      r) :
+  u.size = q.size ∧ u.cap = Library.Mini.History.request q.cap n ∧ ∃ z, b = Library.Mini.Caller.unlimited z
+
+Theseus.Applications.Series.project {base : Nat} {q u : Library.Mini.State} {b : Library.Mini.Budget} {d : Int}
+  {r : Library.Mini.History.Record} (line : Library.Mini.History.Line)
+  (effect : Library.Mini.History.Step base line.op q (Library.Mini.Caller.unlimited d) u b r) :
+  u.size = Applications.Series.surviving q.size line ∧
+    u.cap = Library.Mini.History.update q.cap line ∧ ∃ z, b = Library.Mini.Caller.unlimited z
+
+Theseus.Applications.Series.caller {c : Library.Mini.Caller.Views} {src : Library.Mini.Append.SourceView}
+  (ops : Library.Mini.Caller.Spec Library.Mini.historyProgram c)
+  (language : Library.Mini.History.Spec Library.Mini.historyProgram c.v c.pv src) :
+  Logic.VerifiedMain Library.Mini.historyProgram (fun x => x = 19) fun x => False
+
+Theseus.Applications.Series.branch {c : Library.Mini.Caller.Views} {src : Library.Mini.Append.SourceView}
+  (ops : Library.Mini.Caller.Spec Applications.historyGuard c)
+  (language : Library.Mini.History.Spec Applications.historyGuard c.v c.pv src) :
+  Logic.VerifiedMain Applications.historyGuard (fun x => x = 41) fun x => False
+
+Theseus.Applications.Series.regular (g : Library.Mini.Caller.File) (lines : List Library.Mini.History.Line)
+  (pos : String) (probe : Option Applications.Series.Probe) :
+  Logic.Object.Ordinary (Applications.Series.rest g lines pos probe) ∧
+    Library.Mini.Caller.Safe (Applications.Series.rest g lines pos probe)
+
+Theseus.Applications.Series.resume {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory}
+  {γ : Iris.GName} {ptr : Library.Mini.Caller.Saved} {w : Logic.Word} {Φ : Logic.Post}
+  {borrow : Library.Mini.Append.SourceView} {pos : String} {probe : Option Applications.Series.Probe}
+  {lines : List Library.Mini.History.Line} (spec : Library.Mini.History.Spec p c.v c.pv borrow)
+  (calls : Library.Mini.Caller.Spec p c) (ok : Library.Mini.Caller.Valid g a)
+  (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid) (h : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (room :
+    m.blocks.size + Library.Mini.History.slots q.size lines.length + 2 * q.size + 5 + Applications.Series.extra probe ≤
+      2 ^ 31)
+  (fits : Applications.Series.admitted probe)
+  (last :
+    Applications.Series.released p γ
+      (Applications.Series.observed (Int.ofNat (List.foldl Library.Mini.History.update q.cap lines))
+        (List.foldl Applications.Series.surviving q.size lines) probe)
+      Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q (Library.Mini.Caller.unlimited 1) ∗ d.sources c γ q.plan ∗ ptr.rights γ ⊢
+    Logic.wp p (State.live (Applications.Series.rest g lines pos probe) [] m) w Φ
+
+Theseus.Applications.Series.close {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {borrow : Library.Mini.Append.SourceView} {pos : String}
+  {probe : Option Applications.Series.Probe} {lines : List Library.Mini.History.Line}
+  (source : Applications.Series.entry p g a lines pos probe) (ok : Library.Mini.Caller.Valid g a)
+  (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid)
+  (room : Library.Mini.History.demand lines.length + Applications.Series.extra probe ≤ 2 ^ 31)
+  (fits : Applications.Series.admitted probe) (calls : Library.Mini.Caller.Spec p c)
+  (spec : Library.Mini.History.Spec p c.v c.pv borrow) :
+  Library.Mini.Caller.Complete p (Applications.Series.result lines probe)
+
+Theseus.Applications.Series.verify {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} {borrow : Library.Mini.Append.SourceView} {pos : String}
+  {lines : List Library.Mini.History.Line} (entry : Library.Mini.History.Entry p g a lines pos)
+  (ok : Library.Mini.Caller.Valid g a) (valid : ∀ (l : Library.Mini.History.Line), l ∈ lines → l.valid)
+  (room : Library.Mini.History.demand lines.length ≤ 2 ^ 31) (calls : Library.Mini.Caller.Spec p c)
+  (spec : Library.Mini.History.Spec p c.v c.pv borrow) :
+  Logic.VerifiedMain p (fun x => x = Library.Mini.History.output lines) fun x => False
+
+Theseus.Applications.Series.linked : Header.Linked Library.Mini.library Library.Mini.historyProgram
+
+Theseus.Applications.Series.guardedLink : Header.Linked Library.Mini.library Applications.historyGuard
+
+Theseus.Applications.Series.clientVerified :
+  Logic.VerifiedMain Library.Mini.historyProgram (fun x => x = 19) fun x => False
+
+Theseus.Applications.Series.guardedVerified :
+  Logic.VerifiedMain Applications.historyGuard (fun x => x = 41) fun x => False
+
+Theseus.Applications.Series.clientNormal : Logic.NormalResult Library.Mini.historyProgram 19
+
+Theseus.Applications.Series.guardedNormal : Logic.NormalResult Applications.historyGuard 41
+
+Theseus.Applications.Series.exactResult (o : Outcome) : OutcomeOf Library.Mini.historyProgram o ↔ o = Outcome.normal 19
+
+Theseus.Applications.Series.exactBranch (o : Outcome) : OutcomeOf Applications.historyGuard o ↔ o = Outcome.normal 41
+
+Theseus.Applications.Series.reject_previous :
+  ¬Logic.VerifiedMain Library.Mini.historyProgram (fun x => x = 12) fun x => False
+
+Theseus.Applications.Series.reject_fallback :
+  ¬Logic.VerifiedMain Applications.historyGuard (fun x => x = 9) fun x => False
+
+Theseus.Applications.Series.witness : OutcomeOf Library.Mini.historyProgram (Outcome.normal 19)
+
+Theseus.Applications.Series.guardedWitness : OutcomeOf Applications.historyGuard (Outcome.normal 41)
+
+Theseus.Framework.attempted {p : Program} {m : Memory} {γ : Iris.GName} {k : Code} {vs : Stack} {e : Expr}
+  {P F : Logic.Assertion} {Q : Logic.Ensures} {w : Logic.Word} {Φ : Logic.Post} (handlers : List (Option Param × Stmt))
+  (runtime : m.constantFloor = none)
+  (call :
+    Logic.Indexed.Rule γ p
+      (State.live (Instr.eval e :: Instr.drop :: Instr.leave :: Instr.handler handlers vs :: k) vs m.enter) m.enter P
+      (Instr.drop :: Instr.leave :: Instr.handler handlers vs :: k) vs Q)
+  (resumeCall :
+    ∀ (exit : Logic.Exit) (out : Memory) (word : Logic.Word),
+      Logic.Indexed.heap γ out ∗ Q exit out word ∗ F ⊢
+        Logic.wp p (Logic.resume (Instr.drop :: Instr.leave :: Instr.handler handlers vs :: k) vs exit out) (w ++ word)
+          Φ) :
+  Logic.Indexed.heap γ m ∗ P ∗ F ⊢
+    Logic.wp p (State.live (Instr.exec ((Stmt.block [Stmt.eval e]).attempt handlers) :: k) vs m) w Φ
+
+Theseus.Framework.Companion.verify {ι : Type} {p : Program} {i : ι} {C : Program → ι → Prop}
+  [api : Framework.Companion.Interface C] {z : Int} (contract : C p i) (j : Framework.Companion.Interface.Extra C)
+  (second : Framework.Companion.Interface.companion p i j) (q : Framework.Companion.Interface.Arguments C)
+  (entry : Framework.Companion.Interface.Entry p q) (precondition : Framework.Companion.Interface.accepts q = true)
+  (answer : Framework.Companion.Interface.answer q = z) : Logic.VerifiedMain p (fun x => x = z) fun x => False
+```
+
+## Chaining two failed attempts and a successful relocation
+
+```lean
+Theseus.Applications.Reusing.supported (g : Library.Mini.Caller.File) (a : Library.Mini.Caller.Input) :
+  have k :=
+    List.map Instr.exec (Library.Mini.Caller.redundant g 33 a.noOps) ++
+      [Instr.exec (Stmt.ret (some (Library.Mini.Caller.answer g (33 + a.noOps.length)))), Instr.leave,
+        Instr.endCall "main" Ty.int];
+  Logic.Object.Ordinary k ∧ Library.Mini.Caller.Safe k ∧ Library.Mini.Caller.Free k
+
+Theseus.Applications.Reusing.retire {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {d : Library.Mini.Caller.Owners} {q : Library.Mini.State} {m : Memory} {b : Library.Mini.Budget} {γ : Iris.GName}
+  {k : Code} {w : Logic.Word} {Φ : Logic.Post} {vs : Stack} {ptr : Library.Mini.Caller.Saved} {r : Library.Mini.Plan}
+  (spec : Library.Mini.Caller.Spec p c) (legal : b.Legal) (live : Library.Mini.Caller.Frame c g d (some ptr) q m)
+  (same : q.plan = r) (budget : m.blocks.size + 2 * q.size + 4 ≤ 2 ^ 31)
+  (next :
+    ∀ (out : Memory) (word : Logic.Word),
+      out.scopes = [{ }] →
+        Library.EmptyScope.reclaimed out → Logic.Indexed.heap γ out ⊢ Logic.wp p (State.live k vs out) word Φ) :
+  Logic.Indexed.heap γ m ∗ c.loan γ d q b ∗ d.sources c γ r ∗ ptr.rights γ ⊢
+    Logic.wp p (State.live (Instr.leave :: k) vs m) w Φ
+
+Theseus.Applications.Reusing.complete {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} (entry : Library.Mini.Caller.Entry p g a) (ok : Library.Mini.Caller.Valid g a)
+  (spec : Library.Mini.Caller.Spec p c) : Library.Mini.Caller.Complete p a.answer
+
+Theseus.Applications.Reusing.verify {p : Program} {c : Library.Mini.Caller.Views} {g : Library.Mini.Caller.File}
+  {a : Library.Mini.Caller.Input} (entry : Library.Mini.Caller.Entry p g a) (ok : Library.Mini.Caller.Valid g a)
+  (spec : Library.Mini.Caller.Spec p c) : Logic.VerifiedMain p (fun x => x = a.answer) fun x => False
+
+Theseus.Applications.Reusing.valid {req : Applications.Reusing.Request} (ok : Applications.Reusing.accepts req = true) :
+  Library.Mini.Caller.Valid req.file req.args
+
+Theseus.Applications.Reusing.checked {p : Program} {c : Library.Mini.Caller.Views} {z : Int}
+  (spec : Library.Mini.Caller.Spec p c) (req : Applications.Reusing.Request)
+  (entry : Library.Mini.Caller.Entry p req.file req.args) (ok : Applications.Reusing.accepts req = true)
+  (answer : req.args.answer = z) : Logic.VerifiedMain p (fun x => x = z) fun x => False
+
+Theseus.Applications.Reusing.caller {c : Library.Mini.Caller.Views}
+  (ops : Library.Mini.Caller.Spec Library.Mini.program c) :
+  Logic.VerifiedMain Library.Mini.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Reusing.compare : Logic.VerifiedMain Library.Mini.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Reusing.verified : Logic.VerifiedMain Library.Mini.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Reusing.safe : Logic.NormalResult Library.Mini.program 42
+
+Theseus.Applications.Reusing.exactResult (o : Outcome) : OutcomeOf Library.Mini.program o ↔ o = Outcome.normal 42
+
+Theseus.Applications.Reusing.rejectEarly {n : Int} (early : 1 ≤ n ∧ n ≤ 4) :
+  ¬Logic.VerifiedMain Library.Mini.program (fun x => x = n) fun x => False
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

@@ -1,3 +1,5 @@
+import Theseus.Applications.ReusingResult
+import Theseus.Applications.SeriesResults
 import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
@@ -307,6 +309,8 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.SeriesWitness,`Theseus.Applications.SeriesResults,
+    `Theseus.Applications.ReusingResult,
     `Theseus.Applications.BranchWitness,`Theseus.Applications.RecoverWitness,`Theseus.Applications.RestoreExact,
     `Theseus.Applications.ChainCallerWitness,`Theseus.Applications.ChainCallerExact,
     `Theseus.Applications.CircularResults,
@@ -1082,6 +1086,116 @@ private def checkRecovery (bounded executions : List Name) (isolated : NameSet) 
     [``Applications.Restoration.launch,``Applications.Restoration.linked,``adequacy,
      ``restore_throw_witness,``restore_return_witness,``Applications.Restoration.onThrow,
      ``Applications.Restoration.onReturn]
+
+private def checkSeries (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let abstractModules := header.moduleNames.toList.filter ((`Theseus.Applications.Series).isPrefixOf ·)
+  let former := [`Theseus.Library.Mini.ClientRules,`Theseus.Library.Mini.Client,
+    `Theseus.Library.Mini.ClientSource,`Theseus.Library.Mini.ClientLink,`Theseus.Library.Mini.HistoryPair,
+    `Theseus.Library.Mini.HistoryScript,`Theseus.Library.Mini.HighWater,
+    `Theseus.Library.Mini.HistoryClientFrame,`Theseus.Library.Mini.HistoryClient,
+    `Theseus.Library.Mini.HistorySource,`Theseus.Library.Mini.HistoryClientLink,
+    `Theseus.Library.Mini.HistoryWitness,`Theseus.Library.Mini.HistoryResults]
+  let prior := `Theseus.Library.Mini.HistoryRules :: former
+  let forbidden := prior ++ [`Theseus.Library.Mini.Implementation,`Theseus.Library.Mini.HistoryLink,
+    `Theseus.Library.Mini.Library,`Theseus.Applications.SeriesLink,`Theseus.Applications.SeriesWitness,
+    `Theseus.Applications.SeriesResults]
+  importBarrier abstractModules forbidden
+  importBarrier [`Theseus.Applications.Series.Interface] [`Theseus.Library.Mini.HistoryProgram,`Theseus.Applications.HistoryGuard]
+  -- The implementation imports HistoryRules. The closure test still
+  -- excludes every predecessor script declaration from the linked terms.
+  importBarrier [`Theseus.Applications.SeriesLink] (`Theseus.Applications.SeriesWitness :: former)
+  importBarrier [`Theseus.Applications.SeriesWitness] (prior ++ abstractModules ++ [`Theseus.Applications.SeriesLink])
+  clientBoundary [`Theseus.Applications.Series.Interface,`Theseus.Applications.Series.Public,`Theseus.Applications.SeriesLink]
+  let mut roots := []
+  let mut fresh : Std.HashMap Name ConstantInfo := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    if abstractModules.contains mod then
+      roots := data.constants.toList.map (·.name) ++ roots
+      for c in data.constants do fresh := fresh.insert c.name c
+  -- Both sides of the import barrier generate reduction equations for
+  -- public definitions. Compare the terms, including the proof bodies.
+  let equations := [`Theseus.Library.Mini.History.Signal.exit.eq_1,
+    `Theseus.Library.Mini.History.Signal.exit.eq_2,`Theseus.Library.Mini.History.Signal.reply.eq_1,
+    `Theseus.Library.Mini.History.Signal.reply.eq_2,`Theseus.Library.Mini.History.result.eq_1,
+    `Theseus.Library.Mini.History.events.eq_1,`Theseus.Library.Mini.Budget.record.eq_1]
+  let mut exclude := isolated
+  for mod in header.moduleNames, data in header.moduleData do
+    if prior.contains mod then
+      for c in data.constants do
+        if equations.contains c.name then
+          if let some copy := fresh[c.name]? then
+            if c.type == copy.type && c.value? (allowOpaque := true) == copy.value? (allowOpaque := true) then
+              continue
+        exclude := exclude.insert c.name
+  let blocked := bounded ++ executions ++ [``adequacy,``Library.Mini.library,
+    ``Library.Mini.implementation,``Library.Mini.History.implementation]
+  audit "History callers including helpers" roots blocked [] exclude
+  audit "Independent generic history" [``Applications.Series.verify] blocked
+    [``Library.Mini.History.Entry,``Applications.Series.runLines,``Applications.Series.observe,
+     ``Applications.Series.project,``Applications.Series.operate,``Library.Mini.History.call,
+     ``Library.Mini.History.normal,``Library.Mini.History.rollback,``Framework.attempted,
+     ``Library.Mini.Caller.fill,``Library.Mini.Caller.Saved.captureFirst,``Library.Mini.Caller.close,
+     ``Step] exclude
+  for (client,source,verified,safe,witness,result) in [
+      (``Applications.Series.caller,``Library.Mini.historyProgram,``Applications.Series.clientVerified,
+       ``Applications.Series.clientNormal,``Applications.Series.witness,``Applications.Series.exactResult),
+      (``Applications.Series.branch,``Applications.historyGuard,``Applications.Series.guardedVerified,
+       ``Applications.Series.guardedNormal,``Applications.Series.guardedWitness,``Applications.Series.exactBranch)] do
+    audit s!"Abstract history caller {client}" [client] blocked
+      [source,``Framework.Companion.verify,``Framework.Companion.read,``Framework.ResultGuard.returnAt,
+       ``Framework.Sites.collect,``Applications.Series.interface,``Applications.Series.runLines,
+       ``Applications.Series.observe,``Applications.Series.finalObservation,``Library.Mini.Caller.close] exclude
+    audit s!"History proof {verified}" [verified] (bounded ++ executions ++ [``adequacy])
+      [client,source,``Library.Mini.implementation,``Library.Mini.History.implementation,``Header.Linked] exclude
+    audit s!"History prefixes {safe}" [safe] bounded [verified,``Step,``adequacy] exclude
+    audit s!"History execution {witness}" [witness] [``VerifiedMain,``adequacy,client,verified]
+      [source,``Theseus.run,``initial_sound]
+    audit s!"Exact history result {result}" [result] [] [verified,witness,``VerifiedMain.only]
+
+private def checkReusing (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let inputs := [`Theseus.Applications.MiniInput,`Theseus.Applications.Reusing,
+    `Theseus.Applications.ReusingInput]
+  let clients := `Theseus.Applications.ReusingOpen :: inputs
+  let old := [`Theseus.Library.Mini.Client,`Theseus.Library.Mini.ClientRules,
+    `Theseus.Library.Mini.ClientRollback,`Theseus.Library.Mini.ClientReuse,
+    `Theseus.Library.Mini.ClientLink,`Theseus.Library.Mini.HistoryClient,
+    `Theseus.Library.Mini.HistoryClientLink,`Theseus.Library.Mini.Witness,
+    `Theseus.Library.Mini.Results]
+  let hidden := [`Theseus.Library.Mini.Library,`Theseus.Library.Mini.Implementation,
+    `Theseus.Library.Mini.ClientSource,`Theseus.Library.Mini.Layout,`Theseus.Library.Mini.PushRules,
+    `Theseus.Library.Mini.ReserveRules,`Theseus.Library.Mini.RelocateRules,
+    `Theseus.Applications.ReusingLink,`Theseus.Applications.ReusingResult]
+  importBarrier clients (old ++ hidden)
+  importBarrier inputs [`Theseus.Library.Mini.Program]
+  importBarrier [`Theseus.Applications.ReusingLink] old
+  clientBoundary [`Theseus.Applications.ReusingOpen,`Theseus.Applications.ReusingLink]
+  let blocked := bounded ++ executions ++ [``adequacy,``Library.Mini.Caller.complete,
+    ``Library.Mini.Caller.verify,``Library.Mini.Caller.reuseRule,``Library.Mini.Caller.rollbackRule,
+    ``Library.Mini.clientVerified]
+  let abstractOnly := blocked ++ [``Library.Mini.implementation,``Library.Mini.concrete,
+    ``Library.Mini.library,``Library.Mini.clientEntry]
+  for mod in header.moduleNames, data in header.moduleData do
+    if clients.contains mod then
+      audit s!"All recovery caller helpers in {mod}" (data.constants.toList.map (·.name)) abstractOnly [] isolated
+  audit "Two failures before relocation" [``Applications.Reusing.verify]
+    (``Library.Mini.program :: abstractOnly)
+    [``Applications.Reusing.complete,``Library.Mini.Caller.enterScript,``Library.Mini.Caller.fill,
+     ``Library.Mini.Caller.copyAttemptRule,``Library.Mini.Caller.moveAttemptRule,
+     ``Library.Mini.Caller.aliasPush,``Library.Mini.Caller.successfulMove,``Library.Mini.Caller.reserves,
+     ``Library.Mini.Caller.answerRule,``Applications.Reusing.retire,``Library.Mini.Caller.close] isolated
+  audit "Imported rollback caller" [``Applications.Reusing.caller] abstractOnly
+    [``Applications.Reusing.verify,``Applications.Reusing.valid,``Applications.Reusing.inspect,
+     ``Framework.Sites.collect,``Library.Mini.program] isolated
+  for (proof,src) in [(``Applications.Reusing.verified,``Applications.Reusing.caller),
+      (``Applications.Reusing.compare,``Library.Mini.clientEntry)] do
+    audit "Linked relocation" [proof] blocked [src,``Applications.Reusing.verify,
+      ``Library.Mini.linked,``Library.Mini.implementation] isolated
+  audit "Relocation safety" [``Applications.Reusing.safe] bounded
+    [``Applications.Reusing.verified,``adequacy,``Step] isolated
+  audit "Relocation witness" [``Applications.Reusing.exactResult,``Applications.Reusing.rejectEarly] []
+    [``Applications.Reusing.verified,``Library.Mini.witness,``VerifiedMain.only]
 
 -- The combined regression command elaborates several hundred independent checks.
 set_option maxRecDepth 4096 in
@@ -1906,6 +2020,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
      `Theseus.Library.Unique.Layout,`Theseus.Library.Unique.ProgramA,`Theseus.Library.Unique.ProgramB,
      `Theseus.Library.Unique.Witness,`Theseus.Library.Unique.EventWitness]
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
+  checkSeries bounded executions isolated
+  checkReusing bounded executions isolated
   audit "Checked ranked annotation" [``Framework.VC.loop,``Framework.VC.advance] localRules
     [``Framework.Position,``Framework.VC.Preserves,``Framework.Buffer.Runs.annotate,
      ``Framework.Buffer.Runs.loop,``Framework.Buffer.Holds,``Step] isolated
