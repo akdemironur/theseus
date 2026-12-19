@@ -156,6 +156,12 @@ reaches an empty live store before returning the observed size.
 
 ## Checks and scope
 
+After `lake build`, run
+[`python3 scripts/library_imports.py`](../scripts/library_imports.py)
+from the repository root. It verifies the upstream pins, regenerates all
+30 library translations in a temporary directory, runs the read-only
+import check and compares the files byte for byte.
+
 Use the [audit instructions](LogicAudit.md) for the public boundary,
 version hashes and fresh kernel replay. The [engineering record](LibraryChecks.md)
 separates corrected behavior and interrupted runs from successful

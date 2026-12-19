@@ -150,8 +150,10 @@ with `--link`.
 
 The [concurrent checks](../fuzz/Concurrent.md) separate generated scripts
 over the hand translation from proofs importing fresh clients. With
-`THESEUS_FIFO` set, the small exhaustive comparison checked 48 cases,
-396 histories and 1,092 prefixes. Replay `20270216:0` and fresh seed
+`THESEUS_FIFO` set, the small exhaustive comparison checked 48 cases.
+The Lean runner and the Rust scheduler agreed on 396 complete histories.
+The Rust scheduler and the independent checker also compared 1,092
+visible prefixes. Replay `20270216:0` and fresh seed
 20270218 passed. The synthetic `fifo_overlap_reduction` shrinks the false
 claim that the first invocation wins to two overlapping pushes at
 capacity one. [Changing only the failed pop output](../Theseus/Library/Concurrent/FifoWitnessControl.lean)
