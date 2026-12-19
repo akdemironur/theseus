@@ -32,6 +32,7 @@ lake env lean tests/Subscript.lean
 lake env lean tests/Slice.lean
 lake env lean tests/ReverseInvariant.lean
 lake env lean tests/ReverseSteps.lean
+lake env lean tests/ReverseCall.lean
 .lake/build/bin/theseus import examples/library/reverse.cpp Theseus/Library/Reverse/Program.lean --name Theseus.Library.Reverse.program
 python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py

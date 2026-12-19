@@ -35,6 +35,7 @@ trial = Path("Theseus/Trial")
 proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
           Path("tests/Slice.lean"), Path("tests/Subscript.lean"),
           Path("tests/ReverseInvariant.lean"), Path("tests/ReverseSteps.lean"),
+          Path("tests/ReverseCall.lean"),
           Path("tests/Indexed.lean"), Path("tests/QueueModel.lean"), *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
 for source in proofs:

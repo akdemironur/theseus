@@ -226,3 +226,12 @@ a borrowed subrange and two pure arguments. Each call needs space for
 two parameters, the left index and one temporary slot per swapped pair.
 Its postcondition records the exact growth and retirement of all these
 slots together with the reversed borrow.
+
+The [spatial loop rule](../Theseus/Logic/IndexedLoop.lean) lets the
+invariant relate a natural variant, a machine store and an Iris assertion.
+It can quantify over a changing list and its representation. At a
+positive rank the proof must cover a body execution and re-establish
+the invariant at the preceding rank. At zero it must justify the
+remaining continuation. Both cases use the guard on the current store.
+The [reverse proof](ReverseSteps.md) uses this rule with two operand
+orders for the call and an arbitrary caller frame.

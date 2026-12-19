@@ -1,3 +1,5 @@
+import Theseus.Logic.IndexedLoop
+import Theseus.Logic.SliceExchange
 import Theseus.Logic.ArrayOwnership
 import Theseus.Logic.IndexedRules
 import Theseus.Logic.Subscript

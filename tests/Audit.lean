@@ -1,3 +1,4 @@
+import Theseus.Library.Reverse.Body
 import Theseus.Logic.ArrayOwnership
 import Theseus.Library.Reverse.Contract
 import Theseus.Library.Reverse.ClientArray
@@ -1296,6 +1297,10 @@ open Theseus
 #print axioms Logic.Indexed.Rule.lift
 #print axioms Logic.Indexed.Expression.read
 #print axioms Logic.Indexed.Expression.assign
+#print axioms Logic.Indexed.inspect
+#print axioms Logic.Indexed.wp_call2
+#print axioms Logic.Indexed.wp_iteration
+#print axioms Logic.Indexed.wp_while
 #print axioms Logic.Indexed.eval_subscript
 #print axioms Logic.Indexed.exec_decl_cast
 #print axioms Logic.Indexed.Range.sub
@@ -1308,6 +1313,8 @@ open Theseus
 #print axioms Logic.Indexed.slice.join
 #print axioms Logic.Indexed.slice.focus
 #print axioms Logic.Indexed.slice.lookup
+#print axioms Logic.Indexed.slice.atBlock
+#print axioms Logic.Indexed.slice.exchange
 #print axioms Logic.Indexed.slice.disjoint
 #print axioms Logic.Indexed.slice.update
 #print axioms Logic.Indexed.fresh_array
@@ -1329,6 +1336,13 @@ open Theseus
 #print axioms Library.Reverse.exec_body
 #print axioms Library.Reverse.after_base
 #print axioms Library.Reverse.after_size
+#print axioms Library.Reverse.atLoop_at
+#print axioms Library.Reverse.atLoop_frame
+#print axioms Library.Reverse.invoke_to_loop
+#print axioms Library.Reverse.Frame.range
+#print axioms Library.Reverse.Frame.step
+#print axioms Library.Reverse.Frame.exit
+#print axioms Library.Reverse.implementation
 #print axioms Header.Linked.function
 #print axioms Header.Linked.record
 #print axioms Header.Linked.constant

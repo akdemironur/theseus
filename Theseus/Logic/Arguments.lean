@@ -114,4 +114,32 @@ theorem call3 {ref first second : Expr} {f : String} {k : Code} {vs : Stack}
   | callOrder _ order => exact all _ order.1
 
 end Arguments
+
+/-- Two independent arguments can be evaluated in either order. The
+continuation receives the original formal order after gathering. -/
+theorem Arguments.call2 {p : Program} {m : Memory} {i : Info} {f : String}
+    {a b : Expr} {x y : Value} {k : Code} {vs : Stack} {C : State → Prop}
+    (compose : ∀ s t, To p s t → C t → C s)
+    (split : (∀ u, Step p .all (.live (.eval (.call i f [a,b]) :: k) vs m) u → C u) →
+      C (.live (.eval (.call i f [a,b]) :: k) vs m))
+    (left : Eval p a m x m) (right : Eval p b m y m)
+    (post : ∀ order args, gather order args = ([x,y], vs) →
+      C (.live (.invoke i f order :: k) args m)) :
+    C (.live (.eval (.call i f [a,b]) :: k) vs m) := by
+  have all : ∀ xs, xs.Perm [a,b].zipIdx → C (.live (callCode i f xs ++ k) vs m) := by
+    intro xs perm
+    have mem := mem_permutations_iff.mpr perm
+    change xs ∈ [[(a,0),(b,1)],[(b,1),(a,0)]] at mem
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+    rcases mem with rfl | rfl
+    · exact compose _ _ ((left _ _).trans (right _ _))
+        (post [0,1] (y :: x :: vs) rfl)
+    · exact compose _ _ ((right _ _).trans (left _ _))
+        (post [1,0] (x :: y :: vs) rfl)
+  apply split
+  intro u step
+  cases step with
+  | call => exact all _ (.refl _)
+  | callOrder _ order => exact all _ order.1
+
 end Theseus.Logic

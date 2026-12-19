@@ -66,10 +66,36 @@ budget. The [empty-call check](../tests/ReverseCall.lean) composes the
 machine rules directly for a one-past pointer. It also rules out reusing
 the three private identities on return.
 
+## Open proof
+
+[implementation](../Theseus/Library/Reverse/Body.lean) establishes
+`Spec p s.fn` for any matching function in a program `p` and valid
+source description `s`. The caller supplies the two argument evaluations
+in the entry store. [wp_call2](../Theseus/Logic/IndexedLoop.lean)
+covers both schedules. The borrowed slice needs a live, initialized
+integer in each position, all at the specified generation. Its allocation
+can be larger than the range and need not be automatic. For an empty
+slice the allocation and a legal pointer are still required.
+
+The machine executes in the real store with the call scopes. At each
+loop head, the authority describes the caller's original prefix of the
+block array, updated with all writes so far. `Agreement` equates every
+entry of that prefix to the corresponding entry in the machine store.
+This rules out treating local slots as fresh caller resources on return.
+[Exchange](../Theseus/Logic/SliceExchange.lean) frames the second cell
+through the first update and applies the second write to the changed
+block. `Frame.exit` justifies transporting all remaining tickets to
+the actual resumed store. No memory projection is used to run the code.
+
+The proof exposes a normal void return with no events and the reversed
+slice under the all-orders WP. The variant bounds source iterations and
+temporary consumption. The adequacy claim for a linked program concerns
+every finite prefix. It does not assert general machine termination.
+
 ## Recheck the local rules
 
 ```sh
-lake build theseus Theseus.Logic Theseus.Library.Reverse.Instance Theseus.Library.Reverse.Call
+lake build theseus Theseus.Logic Theseus.Library.Reverse.Instance Theseus.Library.Reverse.Body
 .lake/build/bin/theseus import examples/library/reverse.cpp Theseus/Library/Reverse/Program.lean --name Theseus.Library.Reverse.program
 lake env lean tests/Subscript.lean
 lake env lean tests/ReverseInvariant.lean

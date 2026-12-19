@@ -271,6 +271,34 @@ Theseus.Logic.Indexed.Expression.assign {p : Program} {m : Memory} {a : Addr} {t
   Logic.Indexed.Expression γ p (Expr.binary i "=" l r) m (Logic.Indexed.cell γ a g t Phase.live w) fun e out ev =>
     iprop(⌜e = Logic.Exit.value (Value.loc a) ∧ m.write (Value.loc a) v = Except.ok out ∧ ev = []⌝ ∗
         Logic.Indexed.cell γ a g t Phase.live v)
+
+Theseus.Logic.Indexed.inspect {P Q R : Logic.Assertion} {φ : Prop} (read : P ⊢ ⌜φ⌝) (proof : φ → P ∗ R ⊢ Q) : P ∗ R ⊢ Q
+
+Theseus.Logic.Indexed.wp_call2 {p : Program} {m : Memory} {P : Logic.Assertion} {k : Code} {vs : Stack} {w : Logic.Word}
+  {Φ : Logic.Post} {i : Info} {f : String} {a b : Expr} {x y : Value} (left : Logic.Eval p a m x m)
+  (right : Logic.Eval p b m y m)
+  (invoke :
+    ∀ (order : List Nat) (args : Stack),
+      gather order args = ([x, y], vs) → P ⊢ Logic.wp p (State.live (Instr.invoke i f order :: k) args m) w Φ) :
+  P ⊢ Logic.wp p (State.live (Instr.eval (Expr.call i f [a, b]) :: k) vs m) w Φ
+
+Theseus.Logic.Indexed.wp_iteration {p : Program} {m out : Memory} {P : Logic.Assertion} {k : Code} {vs : Stack}
+  {w : Logic.Word} {Φ : Logic.Post} {test : Expr} {body : Stmt} (step : Logic.Exec p body m out)
+  (next : P ⊢ Logic.wp p (State.live (loopTest test body Stmt.skip ++ k) vs out) w Φ) :
+  P ⊢ Logic.wp p (State.live (loopBody test body Stmt.skip ++ k) vs m) w Φ
+
+Theseus.Logic.Indexed.wp_while {p : Program} {m : Memory} {P : Logic.Assertion} {k : Code} {vs : Stack} {w : Logic.Word}
+  {Φ : Logic.Post} {test : Expr} {body : Stmt} {n : Nat} (I : Nat → Memory → Logic.Assertion → Prop)
+  (guard :
+    ∀ (r : Nat) (cur : Memory) (H : Logic.Assertion), I r cur H → Logic.Eval p test cur (boolean (decide (0 < r))) cur)
+  (exit : ∀ (cur : Memory) (H : Logic.Assertion), I 0 cur H → H ⊢ Logic.wp p (State.live k vs cur) w Φ)
+  (step :
+    ∀ (r : Nat) (cur : Memory) (H : Logic.Assertion),
+      I (r + 1) cur H →
+        (∀ (after : Memory) (H' : Logic.Assertion),
+            I r after H' → H' ⊢ Logic.wp p (State.live (loopTest test body Stmt.skip ++ k) vs after) w Φ) →
+          H ⊢ Logic.wp p (State.live (loopBody test body Stmt.skip ++ k) vs cur) w Φ)
+  (start : I n m P) : P ⊢ Logic.wp p (State.live (Instr.exec (Stmt.loop test body Stmt.skip true) :: k) vs m) w Φ
 ```
 
 ## Subscripts, slices and array ownership
@@ -323,6 +351,19 @@ Theseus.Logic.Indexed.slice.lookup {γ : Iris.GName} {a : Addr} {g i : Nat} {m :
   (atIndex : xs[i]? = some x) :
   Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ a g xs ⊢
     ⌜∃ b, Logic.Indexed.Slot m (Logic.Indexed.advance a i) b g Ty.int Phase.live (Value.num x)⌝
+
+Theseus.Logic.Indexed.slice.atBlock {γ : Iris.GName} {m : Memory} {a : Addr} {b : Block} {g i : Nat} {xs : List Int}
+  {x : Int} (atIndex : xs[i]? = some x) (block : m.blocks[a.block]? = some (some b)) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ a g xs ⊢
+    ⌜Logic.Indexed.Slot m (Logic.Indexed.advance a i) b g Ty.int Phase.live (Value.num x)⌝
+
+Theseus.Logic.Indexed.slice.exchange {γ : Iris.GName} {m : Memory} {a : Addr} {b : Block} {g i j : Nat} {xs : List Int}
+  {x y : Int} (hx : xs[i]? = some x) (hy : xs[j]? = some y) (ne : i ≠ j)
+  (left : Logic.Indexed.Slot m (Logic.Indexed.advance a i) b g Ty.int Phase.live (Value.num x))
+  (right : Logic.Indexed.Slot m (Logic.Indexed.advance a j) b g Ty.int Phase.live (Value.num y)) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.slice γ a g xs ⊢
+    |==>
+      (Logic.Indexed.heap γ (Logic.Indexed.exchange m a b i j x y) ∗ Logic.Indexed.slice γ a g ((xs.set i y).set j x))
 
 Theseus.Logic.Indexed.slice.disjoint {γ : Iris.GName} {a d : Addr} {g g' i j : Nat} {xs ys : List Int}
   (hi : i < xs.length) (hj : j < ys.length) :
@@ -435,6 +476,41 @@ Theseus.Library.Reverse.after_base {s : Library.Reverse.Source} {m : Memory} {v 
 
 Theseus.Library.Reverse.after_size {m : Memory} {v : Library.Reverse.Vars} {i n : Nat} {bi bn b : Block} {x y : Int} :
   (Library.Reverse.after m v i n bi bn b x y).blocks.size = m.blocks.size + 1
+
+Theseus.Library.Reverse.atLoop_at {s : Library.Reverse.Source} {m : Memory} {a : Addr} {len : Nat}
+  (r : Logic.Indexed.Range m a len) (ok : s.Valid) :
+  Library.Reverse.At s (Library.Reverse.atLoop s m a len) (Library.Reverse.vars m a) 0 len
+    (Library.Reverse.initialized s.iId 0) (Library.Reverse.param Ty.int (Value.num ↑len))
+
+Theseus.Library.Reverse.atLoop_frame {s : Library.Reverse.Source} {m : Memory} {a : Addr} {len : Nat}
+  (r : Logic.Indexed.Range m a len) : Library.Reverse.Frame s m (Library.Reverse.atLoop s m a len) a 0
+
+Theseus.Library.Reverse.invoke_to_loop {s : Library.Reverse.Source} {p : Program} {m : Memory} {a : Addr} {len : Nat}
+  {k : Code} {vs : Stack} {info : Info} {order : List Nat} {args : Stack} (defn : s.Matches p) (ok : s.Valid)
+  (r : Logic.Indexed.Range m a len) (room : m.blocks.size + Library.Reverse.cost len ≤ 2 ^ 31)
+  (hd : gather order args = ([Value.ptr a, Value.num ↑len], vs)) :
+  Logic.To p (State.live (Instr.invoke info s.fn order :: k) args m)
+    (State.live (Instr.exec s.loop :: Instr.leave :: Instr.endCall s.fn Ty.void :: k) vs
+      (Library.Reverse.atLoop s m a len))
+
+Theseus.Library.Reverse.Frame.range {s : Library.Reverse.Source} {m cur : Memory} {a : Addr} {i len : Nat}
+  (f : Library.Reverse.Frame s m cur a i) (r : Logic.Indexed.Range m a len) : Logic.Indexed.Range cur a len
+
+Theseus.Library.Reverse.Frame.step {s : Library.Reverse.Source} {m cur : Memory} {a : Addr} {i n : Nat}
+  {bi bn b : Block} (f : Library.Reverse.Frame s m cur a i)
+  (h : Library.Reverse.At s cur (Library.Reverse.vars m a) i n bi bn) (old : cur.blocks[a.block]? = some (some b))
+  (x y : Int) :
+  Library.Reverse.Frame s m (Library.Reverse.after cur (Library.Reverse.vars m a) i n bi bn b x y) a (i + 1)
+
+Theseus.Library.Reverse.Frame.exit {s : Library.Reverse.Source} {p : Program} {m cur : Memory} {a : Addr} {len : Nat}
+  {k : Code} {vs : Stack} (f : Library.Reverse.Frame s m cur a (len / 2)) (ok : s.Valid) :
+  Logic.To p (State.live (Instr.leave :: Instr.endCall s.fn Ty.void :: k) vs cur)
+      (State.live k (Value.unit :: vs) cur.leave.leave) ∧
+    Library.Reverse.Restored m cur.leave.leave a len ∧
+      ∀ (j : Nat), j < m.blocks.size → cur.leave.leave.blocks[j]? = cur.blocks[j]?
+
+Theseus.Library.Reverse.implementation {s : Library.Reverse.Source} {p : Program} (defn : s.Matches p) (ok : s.Valid) :
+  Library.Reverse.Spec p s.fn
 ```
 
 ## Header linkage and FIFO model

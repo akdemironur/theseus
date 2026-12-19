@@ -1,3 +1,4 @@
+import Theseus.Library.Reverse.Body
 import Theseus.Library.Reverse.Contract
 import Theseus.Library.Reverse.ClientArray
 import Theseus.Library.Reverse.Instance
@@ -238,6 +239,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
     (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Reverse.program])
     [``Indexed.eval_subscript,``Indexed.eval_assign,``Indexed.eval_read,``Segment,``Step,
       ``Library.Reverse.Invariant.step,``Library.Reverse.Invariant.test_arithmetic] isolated
+  importBarrier [`Theseus.Library.Reverse.Body]
+    [`Theseus.Library.Reverse.Program,`Theseus.Library.Reverse.Instance,`Theseus.Library.Reverse.Client]
+  audit "Open reversal" [``Library.Reverse.implementation]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``Library.Reverse.program])
+    [``Library.Reverse.Spec,``Indexed.wp_call2,``Indexed.wp_while,``Indexed.wp_iteration,
+      ``Indexed.slice.exchange,``Indexed.slice.update,``Indexed.Slot.frame,``Indexed.heap.transport,
+      ``Library.Reverse.exec_body,``Library.Reverse.Invariant.exit,``Library.Reverse.Frame.exit,
+      ``Library.Reverse.invoke_to_loop,``Library.Reverse.Frame.step,``Step] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
