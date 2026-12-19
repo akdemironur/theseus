@@ -1,9 +1,25 @@
+import Theseus.Library.Mini.DestroyAPI
 import Theseus.Library.Mini.AppendAPI
 
 /-! Growth either publishes fresh storage and expires the original
 dynamic footprint, or keeps the original and publishes one exception.
 The plan is external and may have spent credits on a failed attempt. -/
 namespace Theseus.Library.Mini.Grow
+
+def events (m : Memory) (xs : List Item) :=
+  Site.entry ⟨"d19",m.blocks.size+3⟩ :: releases xs
+
+def completedEvents (m : Memory) (xs : List Item) :=
+  releases xs ++ [Site.entry ⟨"d19",m.blocks.size+3⟩]
+
+theorem completed_once (m : Memory) {xs : List Item} (ok : separated xs) :
+    (completedEvents m xs).Nodup := by
+  let t : Site := ⟨"d19",m.blocks.size+3⟩
+  have once := List.nodup_cons.mp (t.entries_once ok)
+  apply List.nodup_append.mpr
+  refine ⟨once.2,by simp,?_⟩
+  rintro a ha b hb rfl
+  exact once.1 ((List.mem_singleton.mp hb) ▸ ha)
 
 structure RolledBack (m out : Memory) (r : Plan) (cost j : Nat) (code : Int) : Prop where
   effect : Added m out cost r.owns (Eq j)

@@ -139,8 +139,7 @@ declaration and unwinding targets that block. Its continuation receives
 the exception rights. `Shared.restore`, proved by `sharing`, permits a
 caller to recover another vector referring to the same plan while the
 plan stays live. `tests/MiniGrowthUse.lean` checks a retained borrow on
-both exits. These declaration rules cover the temporary itself. A
-complete reserve proof also needs the transfer loop and final move.
+both exits. These declaration rules cover the temporary itself.
 
 ### Move construction and assignment
 
@@ -189,6 +188,27 @@ It proves that reservation reaches assignment while a push borrowing
 the original throws 72 after copying all old elements. This includes
 the reverse cleanup and restoration of the aliased borrow.
 
+### Copy growth through caller return
+
+`Grow.run` proves the entire `copy_and_grow` method over an arbitrary
+linked program and gathered invocation. The requested capacity has to
+be positive, within the limit and large enough for the desired sequence.
+The argument can be absent, an existing element or a separate live source
+using the same plan. The proof assumes an unused null block, an ordinary
+continuation where cleanup does not escape, and room for at most
+`9 * old_size + 24` new machine slots. All admitted paths restore the
+caller's scopes.
+
+`Transfer.Commit.finish` covers binding a local reference, the move
+assignment, scalar cleanup and destruction of the moved-from temporary.
+On success only the table and copied elements may remain in the new slots.
+`Completed.invalidates` rules out every old element identity in the result.
+The observed events consist of the old elements in reverse and the one
+empty temporary. `tests/MiniGrowRun.lean` discharges both success cases
+with disabled charge limits. Failure keeps the old storage and all
+borrows. The element failure postcondition records retirement of the
+temporary and every member of its prefix.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -206,8 +226,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowFilled
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRun
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```

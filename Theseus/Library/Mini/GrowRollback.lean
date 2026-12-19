@@ -61,11 +61,13 @@ theorem unwind (link : Header.Linked library p) (h : Ready m s q)
     ∃ out, Segment p (.live (.propagate ex :: rest) vs (Copy.raised mid code))
         (.live (.propagate ex :: k) vs out) events ∧
       RolledBack m out q.plan (16+9*v.size+d) mid.blocks.size code ∧
-      Ready out s q ∧ PlanAt out q.plan (counted b v.items) ∧ events.Nodup := by
+      Ready out s q ∧ PlanAt out q.plan (counted b v.items) ∧ events.Nodup ∧
+      (∀ j, v.owns (temp m s q n last).f.site j → out.blocks[j]? = some none) := by
   obtain ⟨out,run,gone⟩ := f.unwindFrom (vs := vs) link room target (a.scope rfl) code
   change Dropped (temp m s q n last) mid out s q v b code at gone
   obtain ⟨post,old,budget⟩ := gone.rollback a h
   have finish := gone.exit (p := p) (k := k) (vs := vs) a h
-  exact ⟨_,by simpa using run.trans finish,post,old,budget,gone.once⟩
+  exact ⟨_,by simpa using run.trans finish,post,old,budget,gone.once,
+    fun j hit => (gone.returning a h).preserves (gone.effect.freed j hit)⟩
 
 end Theseus.Library.Mini.Grow

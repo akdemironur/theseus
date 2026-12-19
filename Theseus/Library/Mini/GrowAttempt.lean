@@ -6,9 +6,6 @@ unreported surviving allocation or repeated destructor event. -/
 namespace Theseus.Library.Mini.Grow
 open Logic Logic.Indexed
 
-def events (m : Memory) (xs : List Item) :=
-  Site.entry ⟨"d19",m.blocks.size+3⟩ :: releases xs
-
 def Failure (p : Program) (start : Theseus.State) (m : Memory) (s : Site) (q : State)
     (b : Budget) (k : Code) (vs : Stack) (count : Nat) :=
   ∃ (v : State) (out : Memory) (paid final : Budget) (d : Nat) (code : Int),
@@ -17,7 +14,8 @@ def Failure (p : Program) (start : Theseus.State) (m : Memory) (s : Site) (q : S
     Segment p start (.live (.propagate (Catch.object (m.blocks.size+13+7*v.size+d)) :: k) vs out)
       (events m v.items) ∧
     RolledBack m out q.plan (16+9*v.size+d) (m.blocks.size+13+7*v.size+d) code ∧
-    Ready out s q ∧ PlanAt out q.plan (counted final v.items) ∧ (events m v.items).Nodup
+    Ready out s q ∧ PlanAt out q.plan (counted final v.items) ∧ (events m v.items).Nodup ∧
+    (∀ j, v.owns ⟨"d19",m.blocks.size+3⟩ j → out.blocks[j]? = some none)
 
 variable {m mid : Memory} {s : Site} {q v : State}
   {p : Program} {k rest : Code} {vs stack : Stack} {i : Info} {order : List Nat}
@@ -37,14 +35,14 @@ theorem fail (link : Header.Linked library p) (h : Ready m s q)
     rw [a.size,temp_size]
   have max : d ≤ 7 := by cases stop <;> decide
   have bound := f.bound
-  obtain ⟨out,path,post,old,plan,unique⟩ := unwind (vs := vs) link h a f (by omega) target code
+  obtain ⟨out,path,post,old,plan,unique,freed⟩ := unwind (vs := vs) link h a f (by omega) target code
   have name : (temp m s q n last).f.site = ⟨"d19",m.blocks.size+3⟩ := by
     simp [temp,Fresh.site]
   have whole := run.trans path
   rw [name,sz] at whole
-  rw [name] at unique
+  rw [name] at unique freed
   rw [sz] at post
-  exact ⟨v,out,paid,c,d,code,strict,f.values,charged,stop,whole,post,old,plan,unique⟩
+  exact ⟨v,out,paid,c,d,code,strict,f.values,charged,stop,whole,post,old,plan,unique,freed⟩
 
 def Prefix (p : Program) (start : Theseus.State) (m : Memory) (s : Site) (q : State)
     (n : Nat) (last : Addr) (b : Budget) (k : Code) (vs : Stack) : Prop :=

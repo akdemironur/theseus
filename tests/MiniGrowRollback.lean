@@ -25,7 +25,7 @@ example (alloc : b.allocations < 0) (copies : b.copies = j) :
   have path := Grow.attempt (i := i) linked h budget legal (by omega) (by omega) le space
     hd ordinary safe room
   have pay : b.spend .allocation = b := Budget.disabled alloc
-  rcases path with ⟨_,v,_,passed,eq,_⟩|⟨v,out,paid,_,_,_,_,contents,passed,stop,run,post,old,_,once⟩
+  rcases path with ⟨_,v,_,passed,eq,_⟩|⟨v,out,paid,_,_,_,_,contents,passed,stop,run,post,old,_,once,_⟩
   · rw [pay] at passed
     have balance := passed.balance.2.1
     unfold Copy.Debited at balance
