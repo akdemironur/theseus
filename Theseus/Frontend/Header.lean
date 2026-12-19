@@ -1,5 +1,6 @@
 import Theseus.Frontend
 import Theseus.Frontend.Specializations
+import Theseus.Frontend.Selection
 
 /-! Opt-in header-only translation units. Clang elaborates the header
 independently and in the actual caller. Never splice the two inputs. -/
@@ -168,6 +169,7 @@ private def readPart (idx : Index) (decls : List (Source × Json)) : Check Progr
 
 structure Translation where
   standalone : Program
+  expected : Program
   library : Program
   program : Program
   files : List File
@@ -177,8 +179,8 @@ structure Translation where
 private def distinct (names : List String) := names.length == names.eraseDups.length
 
 private def translate (root : Source) (defs : List (Source × Json))
-    (client : Option Source) (unit : List (Source × Json)) :
-    Check (Program × Program × Program) := do
+    (client : Option Source) (unit : List (Source × Json)) (selected : Bool) :
+    Check (Program × Program × Program × Program) := do
   let (caller, included) := unit.partition (fun d => client.any (·.path == d.1.path))
   for (s, j) in unit do
     if kind j == "CXXRecordDecl" && !flag j "completeDefinition" &&
@@ -186,7 +188,16 @@ private def translate (root : Source) (defs : List (Source × Json))
           str r "name" == str j "name")) then
       s.reject j "incomplete record in a linked unit"
   let signature := fun (d : Source × Json) => (d.1.path, identity d.2)
-  unless defs.map signature == included.map signature do
+  if selected then
+    for (s, j) in included do
+      let required := identity j
+      let compatible := defs.any fun (origin, d) =>
+        let offered := identity d
+        s.path == origin.path && required.head? == offered.head? &&
+          required.all offered.contains &&
+          required.filter (·.1 == "FieldDecl") == offered.filter (·.1 == "FieldDecl")
+      unless compatible do s.reject j "specialization absent or incompatible with selection"
+  else unless defs.map signature == included.map signature do
     throw "Incompatible header declarations, signatures or field layout"
   let idx ← makeIndex root (defs.map Prod.snd)
   let standalone ← readPart idx defs
@@ -195,17 +206,38 @@ private def translate (root : Source) (defs : List (Source × Json))
   let idx ← makeIndex (client.getD root) (unit.map Prod.snd)
   let library ← readPart idx included
   let extra ← readPart idx caller
+  let expected ← if selected then Selection.restrict standalone library else pure standalone
+  let linked := if selected then standalone else library
   let program : Program := {
-    funcs := library.funcs ++ extra.funcs
-    records := library.records ++ extra.records
-    constantFns := library.constantFns ++ extra.constantFns }
+    funcs := linked.funcs ++ extra.funcs
+    records := linked.records ++ extra.records
+    constantFns := linked.constantFns ++ extra.constantFns }
   unless distinct (program.funcs.map Func.name) && distinct (program.records.map Record.name) do
     throw "Conflicting definitions in linked program"
   if client.isSome && !extra.funcs.any (·.name == "main") then
     throw "Missing definition of main in client"
-  return (standalone, library, program)
+  return (standalone, expected, library, program)
 
-def read (path : String) (link : Option String) (includes : List String) : IO Translation := do
+private def checkIncludes (lib u : UnitFiles) : IO Unit := do
+  let main :: _ := lib.files | throw (IO.userError "Missing library source")
+  unless (u.files.drop 1).any (·.source.path == main.source.path) do
+    throw (IO.userError "Client did not include the selected library")
+  unless (u.files.drop 1).map (·.source.path) == lib.files.map (·.source.path) do
+    throw (IO.userError "Client and library have different header dependencies")
+  for (a, b) in (u.files.drop 1).zip lib.files do
+    unless (← IO.FS.realPath a.absolute) == (← IO.FS.realPath b.absolute) &&
+        a.source.bytes == b.source.bytes do
+      throw (IO.userError "Header changed during import")
+
+/-- Reject configuration changes before comparing concrete specializations.
+    A selector and its clients include the header before other declarations. -/
+private def preprocessing (u : UnitFiles) : IO String := do
+  let main :: _ := u.files | throw (IO.userError "Missing input source")
+  let text ← clang u.compiler main.absolute u.roots #["-E", "-P"]
+  return text.trimAscii.toString ++ "\n"
+
+def read (path : String) (link : Option String) (includes : List String)
+    (instantiate : Option String) : IO Translation := do
   let compiler ← findClang
   let cwd := (← IO.currentDir).toString
   let entry := (← IO.FS.realPath path).toString
@@ -219,18 +251,28 @@ def read (path : String) (link : Option String) (includes : List String) : IO Tr
   let main :: _ := lib.files | throw (IO.userError "Missing library source")
   let u ← if link.isSome then discover compiler cwd entry header roots else pure lib
   let source :: _ := u.files | throw (IO.userError "Missing entry source")
-  if link.isSome then
-    unless (u.files.drop 1).any (·.source.path == main.source.path) do
-      throw (IO.userError "Client did not include the selected library")
-    unless (u.files.drop 1).map (·.source.path) == lib.files.map (·.source.path) do
-      throw (IO.userError "Client and library have different header dependencies")
-    for (a, b) in (u.files.drop 1).zip lib.files do
-      unless (← IO.FS.realPath a.absolute) == (← IO.FS.realPath b.absolute) &&
-          a.source.bytes == b.source.bytes do
-        throw (IO.userError "Header changed during import")
-  let defs ← declarations lib
-  let unit ← if link.isSome then declarations u else pure defs
-  let (standalone, library, program) ← IO.ofExcept (translate main.source defs (link.map fun _ => source.source) unit)
+  if link.isSome then checkIncludes lib u
+  let (defs, selectionFiles) ← match instantiate with
+    | none => pure (← declarations lib, [])
+    | some file => do
+      let selector := (← IO.FS.realPath file).toString
+      let chosen ← discover compiler cwd selector header roots
+      checkIncludes lib chosen
+      let selected :: _ := chosen.files | throw (IO.userError "Missing selector source")
+      if u.files.any (·.source.path == selected.source.path) then
+        throw (IO.userError "Expected separate instantiation source")
+      let original ← preprocessing lib
+      unless (← preprocessing chosen).startsWith original &&
+          (← preprocessing u).startsWith original && chosen.system == lib.system do
+        throw (IO.userError "Incompatible preprocessed header or selector configuration")
+      let raw := (← declarations chosen).filter (fun (s, _) => s.path != selected.source.path)
+      pure (← IO.ofExcept (Selection.renamed "a" raw), [selected])
+  let unit ← if link.isSome then do
+      let input ← declarations u
+      if instantiate.isSome then IO.ofExcept (Selection.renamed "b" input) else pure input
+    else pure defs
+  let (standalone, expected, library, program) ← IO.ofExcept
+    (translate main.source defs (link.map fun _ => source.source) unit instantiate.isSome)
   if lib.system || u.system then throw (IO.userError "Unmodeled system headers in library")
   let version ← IO.Process.output {cmd := compiler, args := #["--version"]}
   unless version.exitCode == 0 do throw (IO.userError "Clang version unavailable")
@@ -240,6 +282,8 @@ def read (path : String) (link : Option String) (includes : List String) : IO Tr
   let options := (version.stdout.splitOn "\n").headD "" ++ "\n-- Flags " ++
     String.intercalate " " (flags.toList ++ labels.map ("-I" ++ ·))
   let signatures := reprStr (defs.map (fun d => (d.1.path, identity d.2)))
-  return {standalone, library, program, files := u.files, options, signatures}
+  let options := if instantiate.isSome then options ++ " --instantiate " ++
+      (selectionFiles.head?.map (·.source.path)).getD "" else options
+  return {standalone, expected, library, program, files := u.files ++ selectionFiles, options, signatures}
 
 end Theseus.Frontend.Header

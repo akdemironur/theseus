@@ -206,4 +206,68 @@ example : Demo.client.funcs.find? (·.name == "_ZNK6tables5FixedIiLj3EE2atIiEEiT
     check(client, "Incompatible header declarations")
     source.write_text(fixed.replace("b.at(1)", "b.at(1u)"))
     check(client, "Incompatible header declarations")
+
+    # Real instantiation source, independent of both callers. Check one
+    # shared library again after importing a disjoint subset of its methods.
+    header.write_text("""#ifndef SCALE
+#define SCALE 1
+#endif
+namespace api {
+template<class T, unsigned N>
+struct Table {
+    T data[N];
+    T at(unsigned i) const { return data[i] * SCALE; }
+    unsigned size() const { return N; }
+};
+}
+""")
+    selector = tmp / "api.cpp"
+    selector.write_text("""#include <math/policy.hpp>
+int select_operations() {
+    api::Table<int, 2> x{{37, 5}};
+    api::Table<int, 3> y{{1, 2, 3}};
+    return x.at(0) + y.size();
+}
+""")
+    library += ["--instantiate", selector]
+    client += ["--instantiate", selector]
+    run(*library, "--write")
+    check(library)
+    assert "select_operations" not in library[2].read_text()
+    assert sha256(selector.read_bytes()).hexdigest() in library[2].read_text()
+    for body in ["""api::Table<int, 2> x{{37, 5}};
+    return x.at(0) + x.data[1];""",
+                 """api::Table<int, 3> y{{12, 18, 39}};
+    return y.size() + y.data[2];"""]:
+        source.write_text(f"""#include <math/policy.hpp>
+int main() {{
+    {body}
+}}
+""")
+        run(*client, "--write")
+        check(client)
+        check(library)
+        run("--all", "--link", header, "--include", include, "--instantiate", selector,
+            source, stdout="complete\nok 42")
+        code = "import Theseus.Header\n" + "\n".join(
+            cmd[2].read_text().removeprefix("import Theseus.Syntax\n") for cmd in [library, client])
+        subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True, env=env,
+                       input=code + """
+theorem linked : Theseus.Header.Linked Demo.lib Demo.client := by
+  constructor <;> first | rfl | decide
+""")
+    selector_body = selector.read_text()
+    selector.write_text(selector_body + "// selector edit\n")
+    check(library, "stale translation")
+    check(client, "stale translation")
+    selector.write_text(selector_body)
+    check(client)
+    text = source.read_text()
+    source.write_text(text.replace("y.size()", "y.at(2)"))
+    check(client, "specialization absent")
+    source.write_text("#define SCALE 2\n" + text)
+    check(client, "Incompatible preprocessed header")
+    source.write_text(text)
+    check(client)
+    check([*client[:-1], source], "Expected separate instantiation source")
 print("Header imports, transitive freshness, checked renaming, linkage and controls passed")

@@ -22,6 +22,7 @@ private structure Options where
   arity : Option Nat := none
   includes : List String := []
   link : Option String := none
+  instantiate : Option String := none
 
 private def formatOutcome : Outcome → String × UInt32
   | .terminated msg => (s!"terminate {msg}", 5)
@@ -62,7 +63,7 @@ private def report (r : Exploration) (query : Option Int) : IO UInt32 := do
 
 private def usage :=
   "usage: theseus [--fuel N] [--trace | (--all | --query N) [--nodes N] [--arity 0..7]] " ++
-    "[--module name.cppm | [--include DIR ...] --link HEADER] file.cpp\n" ++
+    "[--module name.cppm | [--include DIR ...] [--instantiate SOURCE] --link HEADER] file.cpp\n" ++
     "--query N implies --all and checks a normal integer result in the model.\n" ++
     Frontend.Import.usage
 
@@ -71,11 +72,11 @@ private def execute (path : String) (opts : Options)
   if (opts.trace && opts.all) || (!opts.all && (opts.nodes.isSome || opts.arity.isSome)) then
     IO.eprintln usage
     return 1
-  if opts.link.isNone && !opts.includes.isEmpty then IO.eprintln usage; return 1
+  if opts.link.isNone && (!opts.includes.isEmpty || opts.instantiate.isSome) then IO.eprintln usage; return 1
   let program ← match modulePath, opts.link with
     | none, none => loadProgram path
     | some interface, none => Frontend.Modules.load interface path
-    | none, some header => Frontend.Import.loadLinked path header opts.includes
+    | none, some header => Frontend.Import.loadLinked path header opts.includes opts.instantiate
     | some _, some _ => IO.eprintln usage; return 1
   match program with
   | .error msg =>
@@ -112,6 +113,9 @@ private def parseArgs (opts : Options) : List String → IO UInt32
     if a > 7 then IO.eprintln "arity must be at most 7"; return 1
     parseArgs {opts with arity := some a} rest
   | "--include" :: dir :: rest => parseArgs {opts with includes := opts.includes ++ [dir]} rest
+  | "--instantiate" :: path :: rest => do
+    if opts.instantiate.isSome then IO.eprintln usage; return 1
+    parseArgs {opts with instantiate := some path} rest
   | "--link" :: header :: rest => do
     if opts.link.isSome then IO.eprintln usage; return 1
     parseArgs {opts with link := some header} rest

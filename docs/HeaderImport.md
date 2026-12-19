@@ -176,3 +176,50 @@ execution test. It does not prove behavior for arbitrary element types.
 Without a separate source to select instantiations, both ring clients
 now fail the declaration compatibility check. Their instantiated
 specializations are missing from the standalone header.
+
+### Independent instantiation source
+
+For an unmodified template header, write a separate C++ file that includes
+the header and uses the desired set of operations. Supply that file with
+`--instantiate SOURCE` on the `--library` import and each `--link` import
+or execution. Clang checks this file and materializes the concrete
+declarations. The selector file's own definitions are excluded from
+the imported program. The user's header remains the library input.
+
+The [selection reader](../Theseus/Frontend/Selection.lean) permits each
+client to instantiate a subset. It checks the transitive user headers,
+preprocessed header prefix, classes, field order, overload identities
+and signatures. Non-field IDs from the two Clang processes have separate
+namespaces. Shared fields use the qualified class and field name.
+The importer restricts the selected library to the client's instantiated
+definitions, compares every translated body under ID normalization, and
+links the full library ahead of the client. The selector path and digest
+are included in freshness checks. The selector and callers must include
+the library before other declarations. Template arguments and operations
+used only by the caller must first be added to the selection.
+
+[The regression](../tests/header_import.py) supplies an independent
+source selecting methods on two capacities. Two clients of this common
+library use disjoint method sets and direct field reads. Each link is
+proved in the kernel and both model explorations are complete. An edit
+to the selector, a method absent from the selected specialization, a
+caller macro changing the header and use of the caller as the selector
+are rejected separately.
+
+The [upstream selector](../examples/library/ring_selection.cpp) asks for
+the operations used by both real ring clients. Recheck the pin first.
+The following probes reached the base of `std17::bool_constant<false>`
+in the selected AST and failed with `unknown base class
+'std::integral_constant<bool, false>'` at line 337 of the upstream header.
+This is a missing standard type model, before executable body checking.
+
+```sh
+(cd third_party/ring-span-lite && sha256sum -c SHA256SUMS)
+inc=third_party/ring-span-lite/include
+out=$(mktemp -d)
+for source in window weighted; do
+  .lake/build/bin/theseus import "examples/library/$source.cpp" "$out/$source.lean" \
+    --name "Demo.$source" --include "$inc" --link "$inc/nonstd/ring_span.hpp" \
+    --instantiate examples/library/ring_selection.cpp --write
+done
+```
