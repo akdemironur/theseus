@@ -1,0 +1,128 @@
+import RecordAccess
+
+noncomputable section
+namespace Transfer.Record
+open Theseus Theseus.Framework Theseus.Framework.Automatic Theseus.Library
+open Logic Logic.Indexed Iris Iris.BI
+local bi (IProp CppGF)
+
+variable {m out : Memory} {a b : Item} {xs : Raw} {x : Int}
+
+/-- Each update preserves the lexical scope and every other allocation. The method
+parameters leave holes accounted for separately by Change.paid. -/
+structure Change (m out : Memory) (a b : Item) : Prop where
+  root : b.root = a.root
+  scopes : out.scopes = m.scopes
+  size : out.blocks.size = m.blocks.size
+  idle : ∀ j, j ∉ shape.owned a → out.blocks[j]? = m.blocks[j]?
+  ready : Ready out b
+
+theorem same (h : Ready m a) : Change m m a a :=
+  ⟨rfl,rfl,rfl,fun _ _ => rfl,h⟩
+
+theorem change (ok : Ready m a) (h : Image m a xs) (fit : Fits x) (n : Nat) :
+    Change m (changed m a xs x) a {a with model := offer.update n a.model x} := by
+  change Change _ _ _ {a with model := if a.model.1 < x then (x,a.model.1) else a.model}
+  by_cases higher : a.model.1 < x
+  · simp only [changed,higher,↓reduceIte]
+    have preserved : ∀ j, j ∉ shape.owned a → (replace m a xs x).blocks[j]? = m.blocks[j]? := by
+      intro j diff
+      have ne : a.root+1 ≠ j := fun eq => diff (owned.mpr (.inr eq.symm))
+      simp [replace,copyOld,put,site,OneField.Site.field,ne]
+    refine ⟨rfl,rfl,by simp [replace,copyOld,put],preserved,?_,
+      nextDomain ok.ok fit higher,_,h.replaced x⟩
+    exact (preserved 0 (by simp [owned,Ne.symm h.nz])).trans ok.zero
+  · simp only [changed,higher,↓reduceIte]
+    exact same ok
+
+theorem padded_old {bs : Object.StorageMap} {j n : Nat} {c : Block}
+    (h : (Object.holes bs n)[j]? = some (some c)) : j < bs.size := by
+  induction n with
+  | zero => exact (Array.getElem?_eq_some_iff.mp h).choose
+  | succ n ih =>
+    rw [Object.holes,Array.getElem?_push] at h
+    split at h
+    · cases h
+    exact ih h
+
+theorem Change.paid (h : Change m out a b) (n : Nat) :
+    Patch book.book [a] [b] m (Method.padded out n) n := by
+  have pad : Ready (Method.padded out n) b := by
+    refine view.keep h.ready ?_ ?_ ?_
+    · intro j mem
+      obtain ⟨_,present⟩ := view.present h.ready mem
+      exact Object.holes_at (Array.getElem?_eq_some_iff.mp present).choose n
+    · exact (Object.holes_at (Array.getElem?_eq_some_iff.mp h.ready.zero).choose n).trans h.ready.zero
+    · obtain ⟨_,img⟩ := h.ready.image
+      exact img.runtime
+  refine ⟨?_,(Object.holes_size out.blocks n).trans (by rw [h.size]),?_,?_,?_⟩
+  · intro c mem
+    obtain rfl := List.mem_singleton.mp mem
+    exact pad
+  · exact fun j lt free => (Object.holes_at (show j < out.blocks.size by rwa [h.size]) n).trans
+      (h.idle j (fun hj => free ⟨a,.head _,hj⟩))
+  · rintro j ⟨c,mem,hj⟩
+    obtain rfl := List.mem_singleton.mp mem
+    left
+    exact ⟨b,.head _,owned.mpr (by rw [h.root]; exact owned.mp hj)⟩
+  · intro j c lo live
+    have lt := padded_old (bs := out.blocks) (n := n) live
+    rw [h.size] at lt
+    omega
+
+theorem Change.exchange (h : Change m out a b) (before : Image m a xs) (γ : GName) (n : Nat) :
+    heap γ m ∗ tickets γ (items a) ⊢ |==>
+      (heap γ (Method.padded out n) ∗ tickets γ (items b)) := by
+  obtain ⟨_,after⟩ := h.ready.image
+  have refresh := heap.exchange (γ := γ) before.covers (unique b) after.valid
+    (fun _ mem => .inl (owned.mpr (by rw [← h.root]; exact owned.mp (source mem))))
+    (fun j _ => h.idle j) after.runtime
+  iintro H
+  imod refresh $$ H with ⟨W,T⟩
+  imodintro
+  iframe T
+  iapply heap_retired after.runtime n $$ W
+
+theorem invocation {p : Program} {f : String} {args : Stack} {γ : GName} {k : Code} {vs : Stack}
+    {v : Value} {n : Nat}
+    (step : FieldEffect p f (site a).loc args m out v n)
+    (before : Image m a xs) (h : Change m out a b)
+    (ordinary : Object.Ordinary k) (space : m.blocks.size + n ≤ 2^31) :
+    Invocation γ p f (.ptr (site a).loc :: args) m (book.bundle γ [a]) k vs
+      (fun actual dest events => iprop(⌜actual = .value v ∧ events = [] ∧
+        dest.scopes = m.scopes ∧ dest.constantFloor = none ∧ Patch book.book [a] [b] m dest n⌝ ∗
+        book.bundle γ [b])) := by
+  refine OrdinaryEffect.changed (FieldEffect.ordinary step) ordinary space (h.exchange before γ n)
+    (F := iprop(emp)) .rfl ?_
+  obtain ⟨_,after⟩ := h.ready.image
+  iintro ⟨B,-⟩
+  isplitl []
+  · ipureintro
+    exact ⟨rfl,rfl,h.scopes,after.runtime,h.paid n⟩
+  simp only [book,Table.bundle,Class.table,view]
+  iframe
+
+theorem observe {p : Program} (link : Header.Linked library p) : Class.Query p view prior := by
+  constructor
+  intro i l id pos arg a n _ room m γ k vs valid lookup size _ _ ordinary
+  have ok : Ready m a := valid
+  obtain ⟨xs,img⟩ := ok.image
+  refine (invocation (observation link img) img (same ok) ordinary (by rwa [size])).nullary ?_
+  exact Object.addressOf (Eval.cast (Eval.var lookup) (by decide) rfl) img.direct.address
+
+theorem invoke {p : Program} (link : Header.Linked library p) : Class.IntCall p view offer := by
+  constructor
+  intro i l id pos arg a n x fit _ room m γ k vs valid lookup size _ _ ordinary
+  have ok : Ready m a := valid
+  obtain ⟨xs,img⟩ := ok.image
+  refine (invocation (mutation link img x) img (change ok img fit n) ordinary (by rwa [size])).unary
+    (Object.addressOf (Eval.var lookup) img.direct.address) ?_
+  have lit : literal ⟨.int,.prvalue,arg⟩ x = .num x := by
+    change convert .int x = _
+    have z := arithmetic_int fit
+    simp [arithmetic] at z
+    split at z <;> simp_all
+  rw [← lit]
+  exact Eval.lit
+
+end Transfer.Record
