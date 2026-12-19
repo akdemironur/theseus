@@ -593,6 +593,17 @@ case inspect
             self.assertEqual(plan.extension_observations("argument_orders", row, Path.cwd(), "427007:1"),
                              "D1 mismatch")
 
+        # 84026004:0 minimized to the earlier D1 boundary. It still fails the
+        # native gate. The reporting exception applies only to the pinned replay.
+        fresh = "f796a9e87d4f385972aee2acaccf287c1f4ef18ce52bc926da47b44e94b32287"
+        observed = dict(spec=dict(allowed=[107, 208]), digest=fresh, complete=True,
+                        commands=dict(fixed=command("ok 107\n"), all=command("complete\nok 107\nok 208\n"),
+                                      native=command("210\n210\n107\n107\n")),
+                        native=[210, 210, 107, 107], outside=[[0, 210], [1, 210]])
+        with patch.object(plan, "digest", return_value=fresh):
+            with self.assertRaisesRegex(ValueError, "unclassified native discrepancy"):
+                plan.extension_observations("argument_orders", observed, Path.cwd(), "84026004:0")
+
     def test_moved_site_records(self):
         entry = next(e for e in plan.EXTENSIONS["sources"] if e["script"] == ["slot_sites"])
         with TemporaryDirectory() as temp:

@@ -201,6 +201,66 @@ EPHYRA_REPLAY=427031:0 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink -
 EPHYRA_REPLAY=427031:1 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink --report-d1
 ```
 
+### D1 during development of the clean-run checks, 2026-12-20
+
+The [order campaign](fuzz/argument_orders.py) at `436cce5`, with a local
+reader change confined to range-client numbering, reached the same
+assignment argument case on a new draw, its neighbor and a fresh seed.
+These were development points. The command for the first pair included
+the earlier replay `427007:1`, which reproduced its row above. The
+second invocation used `84026004:1` as the neighbor. The platform,
+compiler versions and four profiles at the top of this file apply.
+
+| Point | Style and initial cell | Expected and complete `--all` | Fixed | GCC O0 / O2 | Clang O0 / O2 |
+|---|---|---|---:|---|---|
+| 84026004:0 | 3, 4 | {107, 208} | 107 | 210 / 210 | 107 / 107 |
+| minimum | 0, 0 | {27, 208} | 27 | 210 / 210 | 27 / 27 |
+| 84026004:1 | 23, 2 | {83, 91} | 83 | 99 / 99 | 83 / 83 |
+| 84026301:0 | 17, 4 | {85, 91} | 85 | 99 / 99 | 85 / 85 |
+| minimum for both | 0, 0 | {81, 91} | 81 | 99 / 99 | 81 / 81 |
+
+The same C++20 argument above applies. Each initialization includes its
+own value computations and side effects under
+[[expr.call]/8](https://timsong-cpp.github.io/cppwp/n4861/expr.call#8).
+The two initializations cannot overlap under
+[[intro.execution]/8](https://timsong-cpp.github.io/cppwp/n4861/intro.execution#8).
+The old value from
+[[expr.post.incr]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.post.incr#1)
+and the write followed by the read of 9 under
+[[expr.ass]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.ass#1) and
+[[conv.lval]/3.4](https://timsong-cpp.github.io/cppwp/n4861/conv.lval#3.4)
+again give precisely `(n,9,9)` or `(9,9,10)`.
+[CWG 2599](https://cplusplus.github.io/CWG/issues/2599.html) and
+[CWG 2715](https://cplusplus.github.io/CWG/issues/2715.html) apply as
+clarifications as discussed above. Neither adds a third outcome.
+
+For the first draw, `cell + 2*(10*x+y)` gives `27+20*n` or 208.
+For the other two, `x+8*y+cell` gives `81+n` or 91. Removing padding and
+the unrelated declaration and setting the style to zero preserved each
+row. Reducing the initial cell to zero then reproduced the existing
+edge 2 minimum and the `427021:0` minimum, respectively. Both reductions
+preserved the typed shape and the two out-of-set observations. The fixed
+run and the complete bounded companion (2,000 fuel and 500,000 nodes)
+agreed with the oracle in every case. The proofs and both reachability
+witnesses passed, and the singleton control was rejected on each replay.
+These remain possible external differences and failed native comparisons.
+The [acceptance reader](scripts/framework_accept_plan.py) continues to
+reject all three new mismatches. Its reporting exception remains confined
+to the previously documented replay.
+
+Run from a built checkout. The following invocations exit nonzero on
+this profile. The last three also write `minimum.json` and retain the
+intermediate cases.
+
+```sh
+export CXX=g++ CLANGXX=clang++-22 LEAN_NUM_THREADS=1
+EPHYRA_REPLAY=427007:1 EPHYRA_SEED=84026004 EPHYRA_TESTS=1 python3 -B fuzz/argument_orders.py --report-d1
+EPHYRA_REPLAY=84026004:1 EPHYRA_SEED=84026301 EPHYRA_TESTS=1 python3 -B fuzz/argument_orders.py
+EPHYRA_REPLAY=84026004:0 EPHYRA_TESTS=0 python3 -B fuzz/argument_orders.py --shrink
+EPHYRA_REPLAY=84026004:1 EPHYRA_TESTS=0 python3 -B fuzz/argument_orders.py --shrink
+EPHYRA_REPLAY=84026301:0 EPHYRA_TESTS=0 python3 -B fuzz/argument_orders.py --shrink
+```
+
 ## D2 · Two allowed argument orders
 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
