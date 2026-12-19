@@ -10,6 +10,7 @@ import shutil
 
 import framework_accept_history as history
 import framework_accept_round1 as round1
+import framework_vc_inventory as conditions
 
 SEEDS = {"20261218": 6, "8731209": 6, "20261219": 3}
 FRESH = 71849361
@@ -633,7 +634,8 @@ def check_extension_input(entry, row, values, point, variant):
     if driver == "range_proofs":
         require(row["assisted"] is True and row["automatic"] is False, "wrong range class")
     if driver == "condition_proofs":
-        require(sum(n for _, n in row["conditions"].values()) == 19, "loop obligations")
+        logs = {mod: transcript(row["commands"][mod]) for mod in ("Clearing", "SlotUpdate", "Releasing")}
+        history.same(conditions.totals(logs), row["conditions"], "condition totals")
 
 
 def transcript(step, status=0):

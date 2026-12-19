@@ -28,6 +28,7 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
         "Qq": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e"}
 DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
            "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
+           "scripts/framework_vc_inventory.py",
            *history.READERS, *round1.READERS)
 # E.groups reserves root module names. The transfer readers enumerate
 # oracle sources and provider directories, including any extra entries.

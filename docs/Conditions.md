@@ -108,6 +108,34 @@ conditions this way. The solver closes 12 of 19 on its first invocation.
 The remaining conditions use domain facts and manual proof steps. All three
 example theorems have handwritten scripts. This is a condition metric only.
 
+The [inventory check](../scripts/framework_vc_inventory.py) compares
+each attempt with its module, goal ID, generating rule, class and initial
+outcome. The clean controller independently reads these events from the
+saved Lean transcripts. It rejects duplicate IDs and swapped classes even
+when the total is unchanged. A branch-exit proof that emits only rule
+events contributes no automatic solver attempts.
+
+| Obligation class | Initially closed | Supplied later | Attempted |
+| --- | ---: | ---: | ---: |
+| Initiation | 1 | 0 | 1 |
+| Guard | 0 | 1 | 1 |
+| Body | 0 | 1 | 1 |
+| Preservation | 1 | 0 | 1 |
+| Progress | 1 | 0 | 1 |
+| Exit | 0 | 1 | 1 |
+| Footprint | 3 | 3 | 6 |
+| Cost | 3 | 1 | 4 |
+| Transition | 1 | 0 | 1 |
+| Normal result | 1 | 0 | 1 |
+| Events | 1 | 0 | 1 |
+| Total | 12 | 7 | 19 |
+
+These are the results for one generated case. The loop contributes
+7 of 12 initial closures and the store contributes 5 of 7. The cases
+differ in source position, initial values and the concrete execution.
+They reuse the same symbolic proofs. Report the
+[effectful cursor and drain loops](../fuzz/WhileVCs.md) separately.
+
 ## Reproduction
 
 After building the importer, `Theseus.Framework.VCMode` and

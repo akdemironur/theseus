@@ -379,6 +379,32 @@ case inspect
         with self.assertRaisesRegex(ValueError, "invocation"):
             plan.check_invocation(dual, False)
 
+    def test_vc_denominators(self):
+        # Keep the same total in every corrupt record.
+        vc = plan.conditions
+        records = {m: [] for m in ("Clearing", "SlotUpdate", "Releasing")}
+        for mod, prefix, rule, jobs in vc.EXPECTED:
+            for suffix, kind, closed in jobs:
+                records[mod].append(dict(attempt=prefix+"."+suffix, rule="Theseus.Framework.VC."+rule,
+                                         closed=closed, **{"class": kind}))
+
+        def check(commands):
+            totals = vc.totals({k: "\n".join(map(json.dumps, v)) for k, v in commands.items()})
+            self.assertEqual(totals, {"footprint": [3, 6], "cost": [3, 4], "guard": [0, 1],
+                                      "exit": [0, 1], "body": [0, 1], **{k: [1, 1] for k in
+                                      ("initiation", "normal", "events", "transition", "progress", "preservation")}})
+        check(records)
+        for key, bad in (("closed", 1), ("closed", False), ("rule", "loop"), ("class", "cost"),
+                         ("attempt", records["Clearing"][0]["attempt"])):
+            changed = deepcopy(records)
+            changed["Clearing"][1][key] = bad
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                check(changed)
+        changed = deepcopy(records)
+        changed["Releasing"].append(changed["Clearing"].pop())
+        with self.assertRaises(ValueError):
+            check(changed)
+
     def test_extension_inventory(self):
         groups = plan.EXTENSIONS
         entries = [e for rows in groups.values() for e in rows]

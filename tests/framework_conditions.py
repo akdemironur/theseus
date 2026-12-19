@@ -1,5 +1,4 @@
 """Kernel-checked source obligations, diagnostics, individual replay and repair."""
-from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -8,6 +7,9 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests/framework"
+sys.path.insert(0, str(ROOT / "scripts"))
+from framework_vc_inventory import totals
+
 sys.path.insert(0, str(ROOT / "fuzz"))
 from proof_campaign import screen
 from source_views import check_axioms, digest, lean, run
@@ -155,7 +157,7 @@ def verify(folder, record, controls=True, cleanup=True):
         text = text.replace('cpp_replay "index.pure.bound"', f'cpp_replay "{key}"')
     if cleanup:
         cleanup_controls(folder, record, exits)
-    attempted, closed = Counter(), Counter()
+    logs = {}
     for module, body in [("Clearing", text), ("SlotUpdate", slot), ("Releasing", exits)]:
         screen(body)
         output = lean(folder, record, module, body)
@@ -168,14 +170,8 @@ def verify(folder, record, controls=True, cleanup=True):
         if module == "Releasing":
             if {r["class"] for r in rows if r.get("closed")} != {"normal", "exceptional"}:
                 raise ValueError("missing branch")
-        for row in rows:
-            if "attempt" not in row:
-                continue
-            attempted[row["class"]] += 1
-            closed[row["class"]] += int(row["closed"])
-    if sum(attempted.values()) != 19:
-        raise ValueError(f"missing loop or effect conditions {attempted}")
-    record["conditions"] = {k: [closed[k], n] for k, n in sorted(attempted.items())}
+        logs[module] = output
+    record["conditions"] = totals(logs)
     code = audit()
     output = lean(folder, record, "Check", code)
     record["audited"] = check_axioms(code, output, "Erase")
