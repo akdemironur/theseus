@@ -242,3 +242,5 @@ LEAN_PATH="$audit_dir" LEAN_NUM_THREADS=2 lake env leanchecker --fresh -v tests.
 This rechecks the compiled declarations with the same kernel. The
 independent source translations and the import and proof-term dependency
 tests address separate questions.
+
+For generated programs see [GeneratedReplay](GeneratedReplay.md). It keeps each case's modules isolated, checks their exact inventories, replays each against its imports and runs a separate fresh root for their common dependencies and one representative.
