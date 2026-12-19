@@ -66,13 +66,13 @@ def inspect (m : Memory) (a : Addr) (n : Nat) :
   let empty ← receiver? m popper.val popperName
   if h : header.val.arraySite = none ∧ front.val.block ≠ used.val.block ∧
       front.val.block ≠ limit.val.block ∧ used.val.block ≠ limit.val.block ∧
-      0 < n ∧ n ≤ 2^32 then
+      empty.val.arraySite = none ∧ 0 < n ∧ n ≤ 2^32 then
     let counts : Counts := ⟨a,used.val,limit.val,0,0⟩
     let indices : Indices := ⟨counts,front.val,0,h.2.1⟩
     let s : Site := ⟨indices,data.val,0,popper.val,base.val,0,h.2.2.1,h.2.2.2.1⟩
     return ⟨s,⟨⟨header.val,empty.val,
       ⟨⟨header.property,h.1,used.property,limit.property⟩,front.property,data.property⟩,
-      popper.property,empty.property⟩,base.property,h.2.2.2.2⟩,rfl⟩
+      popper.property,empty.property,h.2.2.2.2.1⟩,base.property,h.2.2.2.2.2⟩,rfl⟩
   else none
 
 def plain : Instr → Bool
@@ -92,7 +92,7 @@ def elements (a : Addr) (g : Nat) : List Int → Batch
   | [] => []
   | x :: xs => (cellKey a,.cell g .int .live (.num x)) :: elements (advance a 1) g xs
 
-def batch (s : Site) (q : Buffer Int) (d : Addr) (x : Int) : Batch :=
+def stateBatch (s : Site) (q : Buffer Int) : Batch :=
   [(cellKey s.data,.cell s.dataGen (.ptr .int) .live (.ptr s.base)),
    (cellKey s.front,.cell s.frontGen .ulong .live (.num q.head)),
    (cellKey s.used,.cell s.usedGen .ulong .live (.num q.count)),
@@ -103,8 +103,10 @@ def batch (s : Site) (q : Buffer Int) (d : Addr) (x : Int) : Batch :=
    (ownerKey s.used.block,.owner .member .ulong 1),
    (ownerKey s.limit.block,.owner .member .ulong 1),
    (ownerKey s.popper.block,.owner .member (.record popperName) 1),
-   (cellKey d,.cell 0 .int .live (.num x)),
    (ownerKey s.base.block,.owner .auto .int q.capacity)] ++ elements s.base s.gen q.cells
+
+def batch (s : Site) (q : Buffer Int) (d : Addr) (x : Int) : Batch :=
+  (cellKey d,.cell 0 .int .live (.num x)) :: stateBatch s q
 
 structure Call (form : Overload) (q : Buffer Int) (x : Int) (st : State) where
   site : Site
@@ -154,10 +156,10 @@ theorem Call.issue (call : Call form q x st) (rep : Represents q q.capacity xs) 
     heap γ {} ⊢ |==> (heap γ call.m ∗ representation call.site q.capacity γ xs ∗
       integer γ call.d 0 x ∗ owner γ call.site.base.block .auto .int q.capacity) := by
   have grant := issue_checked (γ := γ) call.unique call.held
-  simp only [batch,List.cons_append,List.nil_append,tickets,element_tickets] at grant
+  simp only [batch,stateBatch,List.cons_append,List.nil_append,tickets,element_tickets] at grant
   unfold representation integer cell owner
   iintro H
-  imod grant $$ H with ⟨W,D,F,U,L,O,A,B,C,E,T,I,K,S⟩
+  imod grant $$ H with ⟨W,I,D,F,U,L,O,A,B,C,E,T,K,S⟩
   imodintro
   iframe W I K
   iexists q

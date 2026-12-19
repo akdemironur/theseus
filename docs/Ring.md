@@ -201,11 +201,30 @@ rule for each overload gives logical windows `[20,30,40]` and
 `[3,4,5,6]`. Each application leaves the remainder of its client as
 an open continuation.
 
+## Removal
+
+The [entry proof](../Theseus/Library/Ring/PopEntry.lean) uses the
+actual enabled assert at line 686. The call to `empty()` returns false
+for every nonempty sequence, excluding the abort branch. The local
+reference binds to the live cell returned by `front_()`.
+[Rotation](../Theseus/Library/Ring/PopStep.lean) updates the head and
+size while keeping that reference valid. The [pop segment](../Theseus/Library/Ring/Pop.lean)
+handles both orders of evaluating the default popper's arguments.
+It accounts for 12 retired slots and one adopted base.
+
+The [public rule](../Theseus/Library/Ring/PopRule.lean) returns the first
+element and replaces the logical sequence by its tail. Only the head
+and size metadata can change. The [three applications](../Theseus/Library/Ring/PopExamples.lean)
+identify reached invocations in `window.cpp` and prove results 20, 30
+and 40. Each has the same physical backing values `[40,20,30]` and
+retains the caller's allocation ticket. Each leaves the subsequent
+client continuation open.
+
 ## Remaining obligations
 
 Both clients reached their expected result under `--all` but exhausted
-the 500,000 and 10,000,000 node budgets. The remaining methods,
-assertion unreachability, opaque client proofs and adequacy are
-open. The owning ring, custom poppers,
+the 500,000 and 10,000,000 node budgets. The constructor, iterator methods,
+front and back, constructor and comparison assertions, opaque client
+proofs and adequacy are open. The owning ring, custom poppers,
 const iterators, alternative specializations and other APIs are
 outside the selected scope.

@@ -23,8 +23,8 @@ variable {m out : Memory} {a d : Addr} {p : Program} {b c : Block} {n g cap : Na
 theorem Stable.pad : Stable m (Method.padded m n) :=
   ⟨fun _ => rfl,fun _ h => Object.holes_at h n,id⟩
 
-theorem Receiver.afterWord (h : Receiver m a b ringName) {v : Value}
-    (slot : Slot m d c g .ulong .live v) (x : Value) : Receiver (put m d c x) a b ringName := by
+theorem Receiver.afterWord {cls : String} (h : Receiver m a b cls) {v : Value}
+    (slot : Slot m d c g .ulong .live v) (x : Value) : Receiver (put m d c x) a b cls := by
   have ne : d.block ≠ a.block := by
     intro eq
     have hit := slot.present

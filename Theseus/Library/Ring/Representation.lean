@@ -26,7 +26,7 @@ structure View where
 
 structure Live (s : Site) (n : Nat) (m : Memory) : Prop where
   layout : ∃ b c, Layout s m b ∧ Counts.binding b popperId s.popper ∧
-    Receiver m s.popper c popperName
+    Receiver m s.popper c popperName ∧ c.arraySite = none
   range : Range m s.base n
   capacity : 0 < n ∧ n ≤ 2^32
 
@@ -58,26 +58,26 @@ theorem Live.address (l : Live s n m) : m.address (.loc s.loc) = .ok (.ptr s.loc
 theorem Live.extend (l : Live s n m)
     (keep : ∀ j, j < m.blocks.size → out.blocks[j]? = m.blocks[j]?)
     (rt : out.constantFloor = none) : Live s n out := by
-  obtain ⟨b,c,h,hf,pop⟩ := l.layout
+  obtain ⟨b,c,h,hf,pop,direct⟩ := l.layout
   obtain ⟨z,hz,facts⟩ := l.range.allocated
   have r := h.receiver
   have site : Receiver out s.loc b ringName :=
     {r with runtime := rt, present := (keep _ (Array.getElem?_eq_some_iff.mp r.present).choose).trans r.present}
   have old := (keep _ (Array.getElem?_eq_some_iff.mp pop.present).choose).trans pop.present
   exact ⟨⟨b,c,⟨⟨site,h.self,h.used,h.limit⟩,h.front,h.data⟩,hf,
-    {pop with runtime := rt, present := old}⟩,
+    {pop with runtime := rt, present := old},direct⟩,
     ⟨l.range.nz,⟨z,(keep _ (Array.getElem?_eq_some_iff.mp hz).choose).trans hz,facts⟩,rt⟩,
     l.capacity⟩
 
 theorem Live.stable (l : Live s n m) (step : Changes m out d W) : Live s n out := by
-  obtain ⟨b,c,h,hf,pop⟩ := l.layout
+  obtain ⟨b,c,h,hf,pop,direct⟩ := l.layout
   have r := h.receiver
   obtain ⟨cells,hb⟩ := step.shape _ _ r.present
   obtain ⟨popCells,hc⟩ := step.shape _ _ pop.present
   have site : Receiver out s.loc {b with cells} ringName :=
     {r with present := hb, runtime := step.runtime r.runtime}
   exact ⟨⟨{b with cells},{c with cells := popCells},⟨⟨site,h.self,h.used,h.limit⟩,h.front,h.data⟩,
-    hf,{pop with present := hc,runtime := step.runtime pop.runtime}⟩,
+    hf,{pop with present := hc,runtime := step.runtime pop.runtime},direct⟩,
     step.range l.range,l.capacity⟩
 
 def concrete : View := ⟨Live,representation,Live.address,Live.range,Live.capacity,Live.extend⟩
