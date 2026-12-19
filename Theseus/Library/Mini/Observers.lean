@@ -13,7 +13,7 @@ local bi (IProp CppGF)
 variable {m : Memory} {s : Site} {q : State} {arg : Method.Arg}
   {p : Program} {i : Nat} {x : Item} {fn : String} {v : Value}
 
-private theorem lift
+theorem lift_getter
     (run : ∀ {m}, Ready m s q → Method.Observation p m s.loc fn arg v) :
     Getter p concrete s q fn arg.values v arg.cost := by
   intro X
@@ -53,8 +53,8 @@ theorem access (h : Ready m s q) (borrow : q.Borrow i x) :
     (body.items _ borrow.mem).layout.direct.designate
 
 theorem observers : Observers p concrete where
-  size := lift (arg := .none) (size link)
-  capacity := lift (arg := .none) (capacity link)
-  access := fun {_s _q i _x} borrow => lift (arg := .val "d25" i) (fun h => access link h borrow)
+  size := lift_getter (arg := .none) (size link)
+  capacity := lift_getter (arg := .none) (capacity link)
+  access := fun {_s _q i _x} borrow => lift_getter (arg := .val "d25" i) (fun h => access link h borrow)
 
 end Theseus.Library.Mini

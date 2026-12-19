@@ -34,7 +34,7 @@ theorem View.receiver {e : Expr} {cat : Cat} {loc : String}
     Eval p (.unary ⟨.ptr ty,cat,loc⟩ "&" false (.cast c "NoOp" e)) m (.ptr s.loc) m :=
   Object.addressOf (Eval.cast base (by decide) rfl) (v.address live)
 
-private theorem Read.finish {e : Expr} {cost : Nat}
+theorem Read.finish {e : Expr} {cost : Nat}
     (h : Apply γ p e m k vs (v.atState s q) () () value cost (fun _ => False)
       (fun _ => iprop(emp)) (fun _ => iprop(emp))) :
     Read γ p v s q m e value cost k vs := by

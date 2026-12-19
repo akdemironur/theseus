@@ -71,3 +71,50 @@ python3 tests/mini_import.py
 See the [opt-in differential family](../fuzz/README.md#minivector-growth-and-rollback)
 for deterministic replay and the distinction between complete and
 bounded searches.
+
+## Open proof interfaces
+
+The three public rule modules below depend on the state model and
+the indexed logic. They can be imported without the library, the
+concrete representation or a closed execution.
+
+| Module under `Theseus.Library.Mini` | Caller rule | Append-only cost |
+| --- | --- | --- |
+| `Create` | `Constructor.use` starts a named vector with a live plan | 6 slots |
+| `Read` | `Observers.readSize`, `Observers.readCapacity` | 1 slot |
+| `Read` | `Observers.readAt`, `Observers.readAddress`, `Observers.readValue` | 2 slots |
+| `NoGrowth` | `NoGrowth.apply` covers either reserve method when the signed request is at most capacity | 2 slots |
+
+The declaration leaves five object blocks and retires a private
+receiver. Each read or in-capacity reserve retires every new slot and
+preserves all prior blocks, including the plan and any other objects.
+The constructor evaluates the plan reference in the state *after*
+destination reservation. These rules require the indicated remaining
+space under the machine's 2³¹-block limit.
+
+`State.Borrow` relates one index to an element's identity and value.
+`View.inspect` derives an actual member load from the current borrow,
+layout and permissions. The no-growth client checks that this fact is
+recoverable in the new store. The rule for a read does not license
+access to an old address after growth. For disjoint replacements,
+`State.Borrow.expired` rules out every index with the old address.
+
+The implementation proofs are `constructor`, `observers` and
+`noGrowth`. All take `Header.Linked library p` and work over an
+arbitrary linked program. `representation.read` recovers the concrete
+fields, live prefix and null tail from physical layout plus the
+separating permissions. `resources.covers` accounts for every key
+on owned blocks. The counters have a separate exclusive assertion.
+`Backing.at_result` requires a designated element in addition to a
+valid table index. The one-past pointer has no cell permission.
+
+These rules cover only the operations and branches above. The
+closed 42 witness alone proves neither rollback nor the safety of
+every execution.
+
+```sh
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse; do
+  lake env lean "tests/$t.lean" || exit 1
+done
+```
