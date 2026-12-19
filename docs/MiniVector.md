@@ -240,6 +240,14 @@ in isolation. It proves preservation of a borrow across a successful
 in-capacity push and recovers the original vector and exception rights
 after an excessive reserve request.
 
+`Reserve.implementation` proves the entire signed request contract
+from the imported body. An excessive request throws 73 before the plan
+can be charged. A request at or below capacity leaves the storage
+untouched. Growth copies exactly the current live prefix. Both
+`Reserve.short` and `Reserve.excessive` also apply to the corresponding
+paths in `reserve_move`. `tests/MiniReserveRun.lean` specializes the
+linked proof to a partly affordable copy and a no-op request.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -257,8 +265,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveFrame Theseus.Library.Mini.PushAPI
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushAPI
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
