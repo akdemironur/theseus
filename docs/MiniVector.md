@@ -74,7 +74,7 @@ bounded searches.
 
 ## Open proof interfaces
 
-The three public rule modules below depend on the state model and
+The public rule modules below depend on the state model and
 the indexed logic. They can be imported without the library, the
 concrete representation or a closed execution.
 
@@ -84,6 +84,8 @@ concrete representation or a closed execution.
 | `Read` | `Observers.readSize`, `Observers.readCapacity` | 1 slot |
 | `Read` | `Observers.readAt`, `Observers.readAddress`, `Observers.readValue` | 2 slots |
 | `NoGrowth` | `NoGrowth.apply` covers either reserve method when the signed request is at most capacity | 2 slots |
+| `RemoveAPI` | `Remove.use spec.pop` removes the last element of a nonempty prefix | 2 slots |
+| `RemoveAPI` | `Remove.use spec.clear` removes the full prefix, including the empty case | `2 * size + 1` slots |
 
 The declaration leaves five object blocks and retires a private
 receiver. Each read or in-capacity reserve retires every new slot and
@@ -99,8 +101,16 @@ recoverable in the new store. The rule for a read does not license
 access to an old address after growth. For disjoint replacements,
 `State.Borrow.expired` rules out every index with the old address.
 
-The implementation proofs are `constructor`, `observers` and
-`noGrowth`. All take `Header.Linked library p` and work over an
+The two shrinking methods need the exclusive plan budget. Their postconditions
+return the retained vector and updated budget, preserve the table allocation
+and track each retired element block. `Expired` characterizes the old blocks
+that changed from live to absent in both directions. The observed destructor
+word is exactly `releases xs`, with no repetitions, even if the diagnostic
+counter saturates. The physical loop proof uses the remaining prefix length
+as a decreasing variant. It also applies to a vector in the destroying phase.
+
+The implementation proofs are `constructor`, `observers`, `noGrowth` and
+`removals`. All take `Header.Linked library p` and work over an
 arbitrary linked program. `representation.read` recovers the concrete
 fields, live prefix and null tail from physical layout plus the
 separating permissions. `resources.covers` accounts for every key
@@ -113,8 +123,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```
