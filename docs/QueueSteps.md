@@ -114,3 +114,19 @@ arithmetic bound.
 lake build Theseus.Library.Queue.Constructor Theseus.Library.Queue.Links
 lake env lean tests/QueueConstructor.lean
 ```
+
+## Destruction
+
+`Layout.destroy` starts at the implicit destructor instruction generated
+by the enclosing scope's cleanup plan. The record enters the destroying
+phase. The count, head, capacity and data pointer end their lifetimes in
+that order. Ending a scalar member keeps its block until the final
+`endObject` retires the complete object. The `Destroyed` result accounts
+for exactly five retired blocks and preserves every other block, including
+all cells of the original allocation. A subsequent lexical scope exit
+retains responsibility for other automatic objects.
+
+```sh
+lake build Theseus.Library.Queue.Constructor Theseus.Library.Queue.Destruction
+lake env lean tests/QueueDestruction.lean
+```
