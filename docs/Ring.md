@@ -105,6 +105,26 @@ checks a path from the imported window client's entry to its first
 `empty()` call. It recovers the field bindings and live tickets,
 establishes count 0 and capacity 3 and refutes count 1 there.
 
+## Internal operations
+
+The [LP64 rules](../Theseus/Logic/SizeArithmetic.lean) connect
+unsigned addition, subtraction and remainder to natural arithmetic
+under explicit bounds. They check wraparound at the maximum value
+and the fault on a zero divisor. The [increment segment](../Theseus/Library/Ring/Increment.lean)
+and [its Iris contract](../Theseus/Library/Ring/IncrementRule.lean)
+cover the call to `increment_back_()` when space remains. The call
+writes the count ticket once and preserves the capacity ticket and
+any additional resources.
+
+The [removal helpers](../Theseus/Library/Ring/Removal.lean) prove
+the exact reference returned by `front_()` for an in-bounds head in
+a live backing range and the value read by the default popper through
+the xvalue cast. Both check invocation and scope exit and account
+for the retired receiver slot. The popper borrows the element
+reference without allocating a second parameter slot.
+
+## Remaining obligations
+
 Both clients reached their expected result under `--all` but exhausted
 the 500,000 and 10,000,000 node budgets. The remaining methods,
 assertion unreachability, opaque client proofs and adequacy are
