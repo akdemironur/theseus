@@ -13,6 +13,7 @@ fn inputs(family: &str) -> BoxGen<Case> {
             BoxGen::new((gens::int(0..=3), gens::int(2..=20), gens::int(1..=7)))
         }
         "loop" => BoxGen::new((gens::int(0..=1), gens::int(0..=249), gens::int(0..=3))),
+        "queue" => BoxGen::new((gens::int(0..=191), gens::int(0..=240), gens::int(1..=4))),
         "reverse" => BoxGen::new((gens::int(0..=9), gens::int(0..=240), gens::int(0..=4))),
         "guard" => BoxGen::new((
             gens::int(0..=0),
@@ -26,6 +27,7 @@ fn inputs(family: &str) -> BoxGen<Case> {
 fn domain(family: &str, &(s, n, k): &Case) -> bool {
     match family {
         "loop" => s < 2 && n <= 249 && k <= 3 && n.checked_add(2 * k).is_some(),
+        "queue" => s < 192 && n <= 240 && (1..=4).contains(&k),
         "reverse" => s < 10 && n <= 240 && k <= 4,
         "guard" => s == 0 && (1..=126).contains(&n) && n != 40 && k == 0,
         _ => s < 4 && (2..=20).contains(&n) && (1..=7).contains(&k),

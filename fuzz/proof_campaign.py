@@ -15,12 +15,13 @@ from tempfile import mkdtemp
 
 import proof_guard
 import proof_loop
+import proof_queue
 import proof_reverse
 import proof_scalar
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
-FAMILIES = BASELINE_FAMILIES + ("reverse",)
+FAMILIES = BASELINE_FAMILIES + ("reverse", "queue")
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
     "reference": [(1, 2, 1), (3, 20, 7)],
@@ -28,6 +29,7 @@ BOUNDARIES = {
     "framed": [(1, 2, 1), (2, 20, 7)],
     "loop": [(0, 0, 0), (1, 0, 1), (0, 249, 3), (1, 249, 3)],
     "guard": [(0, 1, 0), (0, 126, 0)],
+    "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
     "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
 }
 
@@ -47,9 +49,13 @@ class Case:
     n: int
     k: int
 
+    def library(self):
+        renderer = {"queue": proof_queue.Queue, "reverse": proof_reverse.Reverse}
+        return renderer[self.family](self.shape, self.n, self.k)
+
     def render(self, what, baseline=False):
-        if self.family == "reverse":
-            return getattr(proof_reverse.Reverse(self.shape, self.n, self.k), what)()
+        if self.family in ("reverse", "queue"):
+            return getattr(self.library(), what)()
         if self.family == "guard":
             return getattr(proof_guard, what)(self.n)
         if self.family == "loop":
@@ -60,7 +66,7 @@ class Case:
     def spec(self):
         # Compute using mathematical integers before translation or execution.
         f, s, n, k = self.family, self.shape, self.n, self.k
-        if f == "reverse":
+        if f in ("reverse", "queue"):
             return self.render("spec")
         if f == "guard":
             if s or k or n == 40 or not 1 <= n <= 126:
@@ -121,6 +127,13 @@ def generator_checks(env):
             raise ValueError(f"low source diversity in {family}")
         if family == "branch" and {c.k % 3 for c in samples} != {0, 1, 2}:
             raise ValueError("missing threshold position")
+        if family == "queue":
+            layouts = {(c.library().capacity, c.library().first, c.library().observe_size)
+                       for c in samples}
+            transitions = {(op["push"] is None, op["accepted"]) for c in samples
+                           for op in c.spec()["operations"]}
+            if len(layouts) != 12 or len(transitions) != 4:
+                raise ValueError("missing queue layout or operation outcome")
         if family == "reverse" and ({c.shape for c in samples} != set(range(10))
                                     or {c.k for c in samples} != set(range(5))):
             raise ValueError("missing reverse layout or length")
@@ -154,12 +167,12 @@ def draws(family):
             zip(ids, stream("draw", family), strict=True)]
 
 
-def translate(folder, negative):
+def translate(folder, negative, link=()):
     # The production importer retains 'case.cpp' independently of the seed.
     for name in (".lake", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
         (folder / name).symlink_to(ROOT / name)
     cmd = [os.environ["THESEUS"], "import", "case.cpp", "Program.lean",
-           "--name", "Campaign.program"]
+           "--name", "Campaign.program", *link]
     checked(*cmd, "--write", cwd=folder)
     src, program = folder / "case.cpp", folder / "Program.lean"
     cpp, lean = src.read_text(), program.read_text()
@@ -167,9 +180,16 @@ def translate(folder, negative):
             ('"case.cpp:', '"d0"', "LValueToRValue", ".lvalue", ".prvalue", "nonThrowing :=")):
         raise ValueError("incomplete translation")
     checked(*cmd, cwd=folder)
+    if link:
+        header = folder / proof_queue.HEADER
+        if sha256(header.read_bytes()).hexdigest() not in lean:
+            raise ValueError("linked translation missing header digest")
     if negative:
-        for path, edited in ((src, cpp + "// new revision\n"),
-                             (program, lean.replace('"d0"', '"d999"', 1))):
+        edits = [(src, cpp + "// new revision\n"), (program, lean.replace('"d0"', '"d999"', 1))]
+        if link:
+            edits.append((header, header.read_text() + "// new header revision\n"))
+        for path, edited in edits:
+            original = path.read_text()
             path.write_text(edited)
             try:
                 check = subprocess.run(cmd, cwd=folder, text=True, capture_output=True, timeout=90)
@@ -177,16 +197,16 @@ def translate(folder, negative):
                         or path.read_text() != edited):
                     raise ValueError(f"unexpected importer response {check}")
             finally:
-                path.write_text(cpp if path == src else lean)
+                path.write_text(original)
     return lean
 
 
-def execute(folder, allowed, record, nodes=500000):
+def execute(folder, allowed, record, nodes=500000, link=()):
     if not allowed or not all(0 <= x <= 255 for x in allowed):
         raise ValueError("outside byte comparison")
-    fixed = checked(os.environ["THESEUS"], "case.cpp", cwd=folder)
+    fixed = checked(os.environ["THESEUS"], *link, "case.cpp", cwd=folder)
     result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", str(nodes),
-                             "--fuel", "2000", "case.cpp"], cwd=folder, capture_output=True,
+                             "--fuel", "2000", *link, "case.cpp"], cwd=folder, capture_output=True,
                             text=True, timeout=30)
     record.update(nodes=nodes, fixed=fixed, search=result.stdout, search_status=result.returncode,
                   diagnostics=result.stderr)
@@ -204,6 +224,8 @@ def execute(folder, allowed, record, nodes=500000):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "queue":
+        program = "import QueueOpen\nimport Theseus.Library.Queue.Implementation\n"
     if c.family == "reverse":
         program = "import ReverseOpen\nimport Theseus.Library.Reverse.Body\n"
     return ("import Theseus.Logic\n" + extra.get(c.family, "") + program
@@ -262,12 +284,13 @@ def lean(root, folder, name, content, support):
 
 def verify(c, program, folder, root, support, baseline, controls):
     folder.mkdir()
-    if c.family == "reverse":
-        source = proof_reverse.Reverse(c.shape, c.n, c.k).open_client(program)
+    if c.family in ("reverse", "queue"):
+        name = c.family.capitalize() + "Open"
+        source = c.library().open_client(program)
         screen(source)
-        opened = lean(root, folder, "ReverseOpen", source, support)
+        opened = lean(root, folder, name, source, support)
         if opened.returncode != 0:
-            raise ValueError(f"{folder}/ReverseOpen.log\n{opened.stdout[:2000]}")
+            raise ValueError(f"{folder}/{name}.log\n{opened.stdout[:2000]}")
     proof = client(c, program, baseline)
     screen(proof)
     result = lean(root, folder, "Client", proof, support)
@@ -299,13 +322,22 @@ def exercise(base, old, case, controls, info):
         cpp = case.render("source")
         (base/"case.cpp").write_text(cpp)
         info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
-        test_import = controls and case.family in ("reference", "reverse")
-        program = translate(base, test_import)
+        link = ()
+        if case.family == "queue":
+            path = base / proof_queue.HEADER
+            path.parent.mkdir(parents=True)
+            shutil.copy2(ROOT / proof_queue.HEADER, path)
+            info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
+            link = ("--link", proof_queue.HEADER)
+        test_import = controls and case.family in ("reference", "reverse", "queue")
+        program = translate(base, test_import, link)
         if test_import:
             info["controls"].extend(["stale_source", "edited_id"])
+            if link:
+                info["controls"].append("stale_header")
         info.update(stage="execution")
-        nodes = 10000000 if case.family == "reverse" else 500000
-        execute(base, info["spec"]["allowed"], info, nodes)
+        nodes = 10000000 if case.family in ("reverse", "queue") else 500000
+        execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
             info.update(stage="before")
             info["before"] = verify(case, program, base/"before", old, base.parent/"old",
@@ -368,7 +400,7 @@ def main():
     if args.check:
         return generator_checks({k: v for k, v in os.environ.items() if not k.startswith("EPHYRA_")})
     if old and args.property and args.property not in BASELINE_FAMILIES:
-        p.error("the pre-repair interface has no reverse contract")
+        p.error("the pre-repair interface has no reverse or queue contract")
     families = [args.property] if args.property else (BASELINE_FAMILIES if old else FAMILIES)
     batches = [draws(f) for f in families]
     tasks = [item for row in zip(*batches, strict=True) for item in row]

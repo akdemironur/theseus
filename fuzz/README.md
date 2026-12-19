@@ -63,6 +63,7 @@ as above. Run from the repository root.
 
 ```sh
 lake build Theseus.Library.Reverse.ClientGenerated Theseus.Library.Reverse.Body
+lake build Theseus.Library.Queue.ClientStart Theseus.Library.Queue.Implementation
 lake build
 python3 fuzz/proof_campaign.py --check
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
@@ -70,10 +71,11 @@ EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
 EPHYRA_SEED=20261219 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py --boundaries
 EPHYRA_REPLAY=8731209:5 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py reference
 EPHYRA_SEED=386059 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py reverse --boundaries
+EPHYRA_SEED=386167 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py queue --boundaries
 ```
 
-Select `reference`, `branch`, `framed`, `loop`, `guard` or `reverse`, or omit the
-property for all six. Draw counts are per property. The first case of
+Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse` or `queue`, or omit
+the property for all seven. Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
 `--boundaries` adds fixed cases. The default is serial. Each additional
@@ -108,8 +110,28 @@ and callee identity, then check stale source and edited import rejection.
 The search budget for these cases is ten million nodes to cover two calls
 of length four. Inconclusive search still fails the campaign.
 
+The `queue` family builds an independent caller against an unchanged copy
+of `examples/library/queue.hpp` in each private directory. It includes that
+header by its relative path and passes the same path to `--link`. The
+manifest captures the header digest as well as every expected push,
+pop and output cell. A Python list supplies the oracle. The Ephyra tuple
+chooses capacity one through three, declaration order, observer (size or
+output), the push/pop pattern, initial value and a trace of one through
+four operations. Shrinking keeps capacity, order, observer and pattern
+bits while reducing the initial value or taking a shorter prefix. Fixed
+cases include an empty pop, a rejected full push and capacity-one wrap.
+Longer traces run separately in `queue_traces`.
+
+The generated `QueueOpen.lean` uses only the program syntax and public
+caller rules. The link module checks the imported header certificate and
+applies the same implementation theorem to every client. The driver audits
+these dependencies, prints the caller, implementation and closed proof
+axioms, checks a separate witness, and requires complete search within ten
+million nodes. Controls include a stale header as well as stale source,
+an edited translation, a changed receiver and an incorrect postcondition.
+
 The historical `--before` comparison covers the original five families,
-since that checkout predates the reverse rules.
+since that checkout predates the reverse and queue rules.
 To compare the pre-repair interface with the current version, build a
 separate baseline from the identified revision. The following reuses
 the pinned Lake package checkouts.

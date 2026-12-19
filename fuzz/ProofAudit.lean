@@ -4,7 +4,7 @@ set_option maxHeartbeats 40000000
 run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
-    if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen then
+    if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.CoreLife.ground, `Theseus.CoreLife.Accepted,
@@ -13,7 +13,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `ReverseOpen then
+  if header.moduleNames.contains `QueueOpen then
+    audit "queue body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Queue.implementation,`Campaign.header,`Theseus.Header.Linked]
+    audit "queue caller" [caller] (body :: `Theseus.Library.Queue.implementation ::
+        `Theseus.Library.Queue.concrete :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Queue.Client.verify,`Theseus.Library.Queue.Client.script,
+       `Theseus.Logic.Indexed.Apply.use,`Theseus.Logic.Indexed.retire_array,``VerifiedMain]
+  else if header.moduleNames.contains `ReverseOpen then
     audit "reverse body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Reverse.implementation,`Theseus.Logic.Indexed.slice]
     audit "reverse caller" [caller] (body :: `Theseus.Library.Reverse.implementation :: exclusion)
