@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -32,6 +33,163 @@ class Acceptance(unittest.TestCase):
         for group in plan.GROUPS:
             self.assertLess(plan.STAGES.index("fresh-replay-" + group), plan.STAGES.index("fresh-aggregate"))
 
+    def test_extension_inventory(self):
+        groups = plan.EXTENSIONS
+        entries = [e for rows in groups.values() for e in rows]
+        self.assertEqual(len({e["seed"] for e in entries}), 27)
+        self.assertFalse(set(str(e["seed"]) for e in entries)
+                         & ({e["replay"].split(":")[0] for e in entries} | set(plan.SEEDS) | {str(plan.FRESH)}))
+        self.assertEqual([k for k in plan.STAGES if k.startswith("extension-")],
+                         ["extension-" + k for k in groups])
+        self.assertEqual(set(groups), set(plan.EXTENSION_TOTALS))
+        self.assertEqual([sum(xs) for xs in zip(*plan.EXTENSION_TOTALS.values())], [88, 336, 433, 78])
+        for group, rows in groups.items():
+            counts = [0]*4
+            for item in rows:
+                names = set()
+                for i in range(2):
+                    for v in item["variants"]:
+                        path, _, mods, reject, audits = plan.variant_plan(item, i, v)
+                        self.assertNotIn(path, names)
+                        names.add(path)
+                        self.assertFalse(set(mods) & set(reject))
+                        counts[0] += 1
+                        counts[1] += 0 if v in ("moved", "increment") else 4
+                        counts[2] += audits
+                        counts[3] += 2 if v == "moved" else len(reject)
+            self.assertEqual(counts, plan.EXTENSION_TOTALS[group])
+        compile(plan.SLOT_RUN, "slot", "exec")
+
+    def test_extension_controller(self):
+        # Synthetic two-point batch. No generator, compiler or kernel invocation.
+        entry = deepcopy(next(e for e in plan.EXTENSIONS["owners"]
+                              if e["script"][1:] == ["--variant", "gated"]))
+        entry["seed"] = 11
+        with TemporaryDirectory() as temp:
+            out = Path(temp)
+            work = out / "tmp/campaign"
+            work.mkdir(parents=True)
+            for folder in (out, work):
+                (folder / "theseus").write_bytes(b"synthetic")
+            kernel = ["replaying " + m for m in entry["modules"]]
+            draws = [[0, 1, 2], [1, 2, 3]]
+
+            def call(*args, **env):
+                target = out / "command.log"
+                if args[0].startswith("fuzz/target/"):
+                    self.assertEqual(args[1:], ("draw", "unique"))
+                    self.assertEqual(env, dict(EPHYRA_REPLAY=entry["replay"], EPHYRA_SEED=11, EPHYRA_TESTS=1))
+                    target.write_text("".join(" ".join(map(str, line))+"\n" for line in draws))
+                elif args[0] == "leanchecker":
+                    self.assertEqual(set(args[2:]), set(entry["modules"]))
+                    target.write_text("\n".join(kernel))
+                else:
+                    self.assertEqual(list(args), plan.PY + ["fuzz/automatic_owner.py", "--variant", "gated"])
+                    target.write_text(str(work)+"\n")
+                return target
+
+            c = SimpleNamespace(out=out, call=call, done={"current-build": out})
+            cases = [["replay", entry["replay"], 0], ["draw", "11:0", 1]]
+            (work / "inputs.json").write_text(json.dumps(dict(cases=cases)))
+            (work / "summary.json").write_text(json.dumps(dict(total=2, failures=[])))
+            for _, point, i in cases:
+                path, status, mods, reject, n = plan.variant_plan(entry, i, "gated")
+                folder = (work / path).parent
+                folder.mkdir()
+                case = dict(zip(["shape", "n", "k"], draws[i]))
+                record = dict(case=dict(family="unique", **case), variant="gated", stage=status,
+                              point=point, spec=dict(allowed=[1]), native=[1]*4, fixed="ok 1\n",
+                              search="complete\nok 1\n", diagnostics="", search_status=0,
+                              coalesced=False, controls=["refutation", "wrong caller"])
+                (work / path).write_text(json.dumps(record))
+                (folder / "case.cpp").write_text("int main() { return 1; }")
+                for mod in mods + reject:
+                    m = n if mod == "Checks" else 0
+                    src = "".join(f"#print axioms v{j}\n" for j in range(m))
+                    log = "".join(f"'Campaign.v{j}' depends on axioms: [propext]\n" for j in range(m))
+                    if mod == "Open":
+                        src = "theorem client : True := by cpp_client\nend Campaign"
+                    if mod == "Program":
+                        src = plan.digest(folder / "case.cpp")
+                    if mod in reject:
+                        log = "case.cpp:2:1: error: unsolved goals"
+                    else:
+                        (folder / (mod + ".olean")).write_bytes(b"synthetic" * 32)
+                    (folder / (mod + ".lean")).write_text(src)
+                    (folder / (mod + ".log")).write_text(log)
+            def check():
+                return plan.extension_batch(c, entry, "synthetic")
+
+            self.assertEqual(check()["reports"], 10)
+            for key, bad in (("native", [1]*3), ("point", "11:1"), ("search_status", 6),
+                             ("stage", "Open"), ("controls", []), ("variant", "other")):
+                (work / path).write_text(json.dumps(dict(record, **{key: bad})))
+                with self.assertRaises(ValueError, msg=key):
+                    check()
+            (work / path).write_text(json.dumps(record))
+            for p, substitute in ((folder / "Wrong.log", ""), (folder / "Checks.log", ""),
+                                  (folder / "case.cpp", "int main() { return 0; }"),
+                                  (folder / "Open.lean", "theorem client : True := by trivial"),
+                                  (work / "summary.json", '{"total":1,"failures":[]}')):
+                previous = p.read_text()
+                p.write_text(substitute)
+                with self.assertRaises(ValueError):
+                    check()
+                p.write_text(previous)
+            draws[1][0] += 1
+            with self.assertRaisesRegex(ValueError, "input mismatch"):
+                check()
+            draws[1][0] -= 1
+            kernel.pop()
+            with self.assertRaisesRegex(ValueError, "kernel inventory"):
+                check()
+
+    def test_extension_d1(self):
+        def command(text):
+            return dict(status=0, stdout=text, stderr="")
+
+        digest = "83da0dc8f15733890f48135f6b8ac1a410e5871a2658f6198339860f47cd7e3a"
+        row = dict(spec=dict(allowed=[153, 172]), digest=digest, complete=True,
+                   commands=dict(fixed=command("ok 153\n"), all=command("complete\nok 153\nok 172\n"),
+                                 native=command("188\n188\n153\n153\n")),
+                   native=[188, 188, 153, 153], outside=[[0, 188], [1, 188]])
+        with patch.object(plan, "digest", return_value=digest):
+            for point, changed in (("427007:1", dict(row, outside=[])), ("427007:0", row),
+                                   ("427007:1", dict(row, digest="changed"))):
+                with self.assertRaises(ValueError):
+                    plan.extension_observations("argument_orders", changed, Path.cwd(), point)
+            self.assertEqual(plan.extension_observations("argument_orders", row, Path.cwd(), "427007:1"),
+                             "D1 mismatch")
+
+    def test_moved_site_records(self):
+        entry = next(e for e in plan.EXTENSIONS["sources"] if e["script"] == ["slot_sites"])
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            target = folder / "good"
+            for name in entry["modules"]:
+                binary = target / (name.replace(".", "/") + ".olean")
+                binary.parent.mkdir(parents=True, exist_ok=True)
+                binary.write_bytes(b"synthetic")
+            (target / "Inspect.lean").write_text("#print axioms linked\n#print axioms allMethods\n")
+            draw = [1, 1, 1, 1, 1]
+            (folder / "input.json").write_text(json.dumps(draw))
+            output = "".join("replaying " + name + "\n" for name in entry["modules"])
+            proof = "".join(f"'Probe.{key}' depends on axioms: [propext]\n" for key in ("linked", "allMethods"))
+            rows = [("Inspect", 0, proof), ("kernel", 0, output),
+                    ("Slots/Selected", 1, "Source.size"), ("Slots/Selected", 1, "missing expression")]
+
+            def save(events):
+                (folder / "events.jsonl").write_text("".join(
+                    json.dumps([name, dict(status=status, stdout=text, stderr="")]) + "\n"
+                    for name, status, text in events))
+
+            save(rows)
+            plan.check_slot(folder, draw, entry)
+            for i in range(len(rows)):
+                save(rows[:i] + rows[i+1:])
+                with self.assertRaises(ValueError):
+                    plan.check_slot(folder, draw, entry)
+
     def test_tutorial_builds_interface_imports(self):
         built = set()
 
@@ -47,6 +205,36 @@ class Acceptance(unittest.TestCase):
         for line in Path("tests/LogicInterface.lean").read_text().splitlines():
             if line.startswith("import Theseus."):
                 self.assertIn(line.split()[1], built)
+
+    def test_external_user_path(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = None
+
+            def call(*args, **opts):
+                nonlocal path
+                log = root / "stage"
+                if args == ("lean", "--print-prefix"):
+                    log.write_text(str(root))
+                elif args == ("lake", "env", "printenv", "LEAN_PATH"):
+                    path = opts["PATH"]
+                    self.assertTrue(shutil.which("printenv", path=path))
+                    self.assertFalse(shutil.which("python3", path=path))
+                    log.write_text("dependencies")
+                elif args == ("bash", "tests/framework_driver.sh"):
+                    self.assertIsNotNone(path)
+                    self.assertEqual(path, opts["PATH"])
+                    log.write_text("External driver checked both answers, stale inputs, reports and evidence controls")
+                else:
+                    self.assertEqual(args, (*plan.PY, "scripts/logic_tutorial.py", "--clean"))
+                return log
+
+            tools = root / "tools"
+            tools.mkdir()
+            ctx = SimpleNamespace(call=call, mkdir=lambda _: tools, replay=False)
+            self.assertFalse(plan.tutorial(ctx)["python_on_user_path"])
+            ctx.replay = True
+            self.assertFalse(plan.tutorial(ctx)["python_on_user_path"])
 
     def test_ordinary_counts(self):
         with TemporaryDirectory() as temp:

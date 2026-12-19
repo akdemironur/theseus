@@ -18,16 +18,103 @@ DENOMINATORS = {
     "reverse": 20, "queue": 20, "dynamic": 21, "unique": 19, "list": 19,
     "mini": 19, "history": 19, "refarray": 20, "search": 23, "ring": 20, "fifo": 21,
 }
+# Each selector runs exactly one previous development draw and one reserved
+# draw. The latter must remain unused until the clean acceptance run.
+def extension(script, stream, point, seed, variants, modules, reports, reject=""):
+    return dict(script=script.split(), stream=stream, replay=point, seed=seed,
+                variants=variants.split(), modules=modules.split(), reports=reports,
+                reject=reject.split())
+
+
+OWNER = "Checks Program Open Link Witness"
+CLIENT = "Program Use Audit Linked Witness"
+HISTORY = "Program Caller Audit Link Witness"
+EXTENSIONS = {
+    "sources": [
+        extension("source_views", "source_views", "376117:0", 71952101,
+                  "original callee update", "Program Library Evidence Audit", 3),
+        extension("slot_sites", "source_views", "376117:9", 71952102, "moved",
+                  "Theseus.Library.RefArray.Library Theseus.Applications.Slots.Selected Program Inspect", 2),
+        extension("integral_casts", "guard", "6042221:0", 71952103,
+                  "reference method", "Program Header Body Link Witness Checks", 3)],
+    "orders": [
+        extension("argument_orders --report-d1", "argument_orders", "427007:1", 71952104,
+                  "orders", "Program Body Evidence Audit", 6, "Wrong")],
+    "ownership": [
+        extension("effect_clients", "effect_clients", "549223:0", 71952105,
+                  "effect", "Program Library Body Caller Link Evidence Audit", 7, "Limit"),
+        extension("borrowed", "effect_clients", "489101:0", 71952106,
+                  "borrow", "Program Library Body Link Evidence Audit", 4, "Duplicate"),
+        extension("renewals", "effect_clients", "71024117:0", 71952107, "renew",
+                  "Program Site Body Repair RenewalEntry Witness Audit", 5, "Missing Reserved Stale")],
+    "conditions": [
+        extension("condition_proofs", "reverse", "470327:0", 71952108, "conditions",
+                  "Program Clearing SlotUpdate Releasing Check", 7, "Cost Incorrect Rank Replay Weak"),
+        extension("branch_vcs", "effect_clients", "71024401:0", 71952109, "branch",
+                  "Header BranchProof Program Caller Link Witness Audit Final", 7, "Weak Wrong"),
+        extension("range_proofs", "reverse", "391021:0", 71952110,
+                  "paint reverse", "Program Body Witness Audit", 3)],
+    "exceptions": [
+        extension("member_unwind", "guard", "6041214:0", 71952111,
+                  "first between last", "Program Proof Witness Checks", 3),
+        extension("exception_boundary", "guard", "470373:0", 71952112,
+                  "call-catch call-stop ctor-catch ctor-stop", "Program Proof Result Witness Audit", 5)],
+    "collections": [
+        extension("range_clients", "reverse", "491221:0", 71952113, "paint reverse",
+                  CLIENT + " Body LinkAudit", 6),
+        extension("borrowed_clients", "queue", "591041:0", 71952114, "queue", CLIENT, 7),
+        extension("circular_clients", "ring", "591157:0", 71952115, "direct", CLIENT, 7),
+        extension("circular_clients --traversal", "ring", "591173:0", 71952116, "loop", CLIENT, 7)],
+    "owners": [
+        extension("automatic_owner --variant all", "unique", "20761529:0", 71952117,
+                  "original base combined", OWNER, 4),
+        extension("automatic_owner --variant gated", "unique", "71025907:0", 71952118,
+                  "gated", OWNER + " Refute", 5, "Wrong"),
+        extension("automatic_owner --family list", "list", "20761607:0", 71952119,
+                  "original", OWNER, 4),
+        extension("automatic_owner --family list --variant gated", "list", "71026023:0", 71952120,
+                  "gated", OWNER + " Refute", 5, "Wrong"),
+        extension("mixed_locals", "source_views", "71026803:0", 71952121,
+                  "list unique", "Program Open Link Witness Audit", 7)],
+    "contracts": [
+        extension("automatic_guard", "guard", "20761807:0", 71952122,
+                  "original conditional", OWNER, 4),
+        extension("search_clients --controls", "search", "470301:0", 71952123,
+                  "direct guarded", "Program Caller Audit Link", 5, "Wrong Capacity Ambiguous"),
+        extension("history_clients --controls", "history", "470387:0", 71952124,
+                  "direct guarded", HISTORY, 8, "Wrong Missing Ambiguous"),
+        extension("history_clients --controls --rollback", "mini", "470381:0", 71952125,
+                  "direct", HISTORY, 8, "Wrong")],
+    "growth": [
+        extension("growth_body --control", "mini", "470241:0", 71952126,
+                  "body increment", "Program Audit", 2)],
+    "workers": [
+        extension("scoped_clients", "scoped_clients", "470127:0", 71952127,
+                  "workers", "Audit Body Caller Contract Evidence Job Library Link Program Safety ScopedRun",
+                  8, "Reject")],
+}
+
+# Variant records, native observations, printed axiom inventories and required
+# failed elaborations. The two moved headers and two changed increments do
+# not run natively. D1 observations are retained as mismatches.
+EXTENSION_TOTALS = {
+    "sources": [12, 40, 40, 8], "orders": [2, 8, 12, 2], "ownership": [6, 24, 32, 10],
+    "conditions": [8, 32, 41, 20], "exceptions": [14, 56, 58, 0],
+    "collections": [10, 40, 66, 0], "owners": [16, 64, 80, 8],
+    "contracts": [14, 56, 84, 26], "growth": [4, 8, 4, 2], "workers": [2, 8, 16, 2],
+}
+
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
           *["replay-" + k for k in REPLAY], "aggregate",
-          *["fresh-replay-" + k for k in GROUPS], "fresh-aggregate", "tables"]
+          *["fresh-replay-" + k for k in GROUPS], "fresh-aggregate",
+          *["extension-" + k for k in EXTENSIONS], "tables"]
 # Future additions require real generation, independent report checks and closure
 # assertions in execute(), with their stage names in STAGES. A pending gate can
 # never produce a green full run.
-PENDING = ["transfer", "extensions"]
+PENDING = ["transfer"]
 RUST = [[1, 0, 5], [5, 1, 0], [55, 0, 203], [168, 90, 0]]
 # Explicit launch inventories guard against a zero-test run or a changed
 # case replacing another while preserving the aggregate count.
@@ -65,6 +152,7 @@ CHECKER = "scripts/framework_replay.py"
 
 def inventory():
     return dict(stages=STAGES, pending=PENDING, families=DENOMINATORS,
+                extensions=EXTENSIONS, extension_totals=EXTENSION_TOTALS,
                 launch=SEEDS, boundaries=69, proof_inputs=309, fresh_seed=FRESH,
                 fresh_per_family=6, fresh_inputs=96, rust_pass_ignore_filtered=RUST,
                 arms=ARMS, tasks=21, targets=27, repetitions=["fresh", "repeat"],
@@ -161,7 +249,7 @@ def translations(c):
 def tutorial(c):
     c.call(*PY, "scripts/logic_tutorial.py", "--clean")
     tools = c.mkdir("tools")
-    names = ("bash", "dirname", "cat", "cp", "mv", "mkdir", "grep", "sed", "wc", "timeout",
+    names = ("bash", "printenv", "dirname", "cat", "cp", "mv", "mkdir", "grep", "sed", "wc", "timeout",
              "cmp", "mktemp", "rm", "git", "sha256sum", "clang++-22")
     for name in names:
         p = tools / name
@@ -171,6 +259,10 @@ def tutorial(c):
     prefix = Path(c.call("lean", "--print-prefix").read_text().strip())
     path = os.pathsep.join(map(str, [prefix / "bin", tools]))
     require(not any(shutil.which(s, path=path) for s in ("python", "python3")), "Python on path")
+    # The verifier runs lake env printenv LEAN_PATH from the repository.
+    deps = c.call("lake", "env", "printenv", "LEAN_PATH", PATH=path)
+    require(deps.read_text().strip() and shutil.which("printenv", path=path),
+            "missing external verification dependencies")
     log = c.call("bash", "tests/framework_driver.sh", PATH=path)
     require("External driver checked both answers, stale inputs, reports and evidence controls"
             in log.read_text().splitlines(), "external driver")
@@ -414,7 +506,452 @@ def tables(c):
     return dict(tasks=len(tasks), table_sha256=hash_text(text))
 
 
+# Extra campaigns deliberately keep their native record formats. Check their
+# selectors against an independent invocation of the pinned generator, then
+# check the exact artifact inventory rather than treating an exit code as proof.
+STREAMS = {
+    "source_views": "order scopes call style n",
+    "effect_clients": "form calls order initial style",
+    "argument_orders": "operands expression observation style n",
+    "scoped_clients": "",
+}
+CLIENTS = {"range_clients", "borrowed_clients", "circular_clients"}
+SCRIPTS = {"automatic_guard", "automatic_owner", "integral_casts", "member_unwind"}
+
+
+def variant_plan(entry, i, variant):
+    driver = entry["script"][0]
+    modules, reject, reports = list(entry["modules"]), list(entry["reject"]), entry["reports"]
+    path, status = f"{i:03d}-{variant}/result.json", "complete"
+    if driver in {"source_views", "effect_clients", "argument_orders", "borrowed", "scoped_clients"}:
+        path = f"case-{i}/manifest.json"
+    if driver == "source_views":
+        path = f"case-{i}/{variant}/manifest.json"
+        (modules if variant == "original" else reject).append("Body")
+        reports = {"original": 5, "callee": 3, "update": 4}[variant]
+    elif driver in ("borrowed_clients", "circular_clients", "renewals"):
+        path, status = f"{i:03d}/result.json", "pass"
+    elif driver in ("range_proofs", "range_clients"):
+        status = "pass"
+        if driver == "range_proofs" and i == 0 and variant == "paint":
+            modules.append("Refute")
+            reject += ["OneBranch", "Short", "Weak"]
+            reports += 1
+    elif driver == "condition_proofs":
+        path, status = f"{i:04d}/record.json", "Check"
+        if i == 0:
+            reject += ["Cleanup", "Exceptional", "Missing"]
+    elif driver == "branch_vcs":
+        path, status = f"{i}/application.json", "Final"
+    elif driver == "mixed_locals":
+        path = f"{2*i + int(variant == 'unique'):03d}-{variant}/result.json"
+        if i == 0:
+            reject += ["Wrong", "Missing"]
+    elif driver in ("search_clients", "history_clients", "growth_body"):
+        path = f"{i:04d}-{variant}/record.json"
+        if variant == "increment":
+            modules, reject, reports = [], ["Theseus.Applications.Growth.Iteration"], 0
+    return path, status, sorted(modules), sorted(reject), reports
+
+
+def check_extension_input(entry, row, values, point, variant):
+    driver, stream = entry["script"][0], entry["stream"]
+    require(all(type(v) is int for v in values) and len(values) == (5 if stream in STREAMS else 3),
+            "extension draw arity")
+    if driver == "renewals":
+        actual, expected = row["spec"]["input"], values
+    elif driver == "branch_vcs":
+        actual, expected = row["case"], dict(family="branch", input=values)
+    elif driver == "borrowed":
+        actual, expected = row["input"], values
+    elif driver == "scoped_clients":
+        actual, expected = row["case"], values
+        require(row["replay"] == point, "worker key")
+    else:
+        actual = row["case"]
+        if stream in STREAMS:
+            expected = dict(zip(STREAMS[stream].split(), values, strict=True))
+            if driver == "mixed_locals":
+                expected["family"] = variant
+        else:
+            expected = dict(family=stream, shape=values[0], n=values[1], k=values[2])
+    require(json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            f"extension input mismatch {driver} {point} {variant}")
+    if driver not in {"branch_vcs", "growth_body", "history_clients", "search_clients",
+                      "scoped_clients", "renewals"}:
+        require(row["point"] == point, "extension point mismatch")
+    if driver in SCRIPTS | {"source_views"}:
+        require(row["variant"] == variant, "extension layout")
+    if driver in ("history_clients", "search_clients"):
+        require(row["guard"] is (variant == "guarded") and row["automatic"] is (stream != "mini"),
+                "wrong guarded or assisted class")
+    if driver in CLIENTS:
+        require(row["automatic_client"] is True and row["assisted_body"] is (driver != "circular_clients"),
+                "wrong automatic client or assisted body class")
+    if driver == "circular_clients":
+        require(row["loops"] is (variant == "loop"), "traversal mode")
+    if driver == "growth_body":
+        require(row["changed"] is (variant == "increment"), "wrong growth control")
+    if driver in {"range_proofs", "range_clients"}:
+        require(row["kind"] == variant and row["audited"] is True, "range audit")
+    if driver == "exception_boundary":
+        require(row["strict"] is variant.endswith("stop") and row["constructor"] is variant.startswith("ctor"),
+                "boundary class")
+    if driver == "source_views":
+        require(row.get("rejection") == {"callee": "lookup", "update": "arithmetic"}.get(variant),
+                "source selection or arithmetic rejection")
+    if driver == "range_proofs":
+        require(row["assisted"] is True and row["automatic"] is False, "wrong range class")
+    if driver == "condition_proofs":
+        require(sum(n for _, n in row["conditions"].values()) == 19, "loop obligations")
+
+
+def transcript(step, status=0):
+    require(step["status"] == status, "extension command status")
+    return step["stdout"] + step["stderr"]
+
+
+def extension_observations(driver, row, folder, point):
+    spec, commands = row["spec"], row.get("commands", {})
+    if driver == "scoped_clients":
+        for tag, history in zip(("CXX-O0", "CXX-O2", "CLANGXX-O0", "CLANGXX-O2"), row["native"], strict=True):
+            out = transcript(commands[tag], spec["exit"])
+            require(history == [list(map(int, s.split())) for s in out.splitlines()]
+                    and history in spec["histories"], "worker history")
+        return "complete companion" if row["complete_companion"] else "schedules"
+    if driver == "exception_boundary":
+        result = spec["output"] + "\n"
+        require(transcript(commands["fixed"], 5 if row["strict"] else 0) == result
+                and transcript(commands["search"]) == "complete\n" + result
+                and list(map(int, transcript(commands["native"]).splitlines())) == [spec["native"]]*4,
+                "exception observation")
+        return "complete"
+    if driver == "growth_body" and row["changed"]:
+        require("native" not in row, "growth negative executed")
+        return "proof control"
+    allowed = [spec["answer"]] if driver == "renewals" else spec["allowed"]
+    outputs = [f"ok {n}" for n in allowed]
+    native = row["native"]
+    require(len(native) == 4 and all(type(x) is int for x in native), "extension native inventory")
+    category = "complete"
+    if "search" in row:
+        require(row["fixed"].rstrip("\n") in outputs and row["diagnostics"] == "",
+                "extension fixed execution")
+        if row["search_status"] == 6:
+            require(driver in {"range_clients", "range_proofs", "condition_proofs"}
+                    and row["coalesced_complete"] is True and row["search"].startswith("incomplete nodes\n"),
+                    "unresolved search cutoff")
+            search, category = transcript(commands["coalesced"]), "coalesced retry"
+        else:
+            require(row["search_status"] == 0, "extension incomplete search")
+            search = row["search"]
+            if row["coalesced"]:
+                category = "coalesced"
+    else:
+        require(row["complete"] is True and transcript(commands["fixed"]).strip() in outputs
+                and list(map(int, transcript(commands["native"]).splitlines())) == native,
+                "extension fixed or native observation")
+        key = "all"
+        if "retry-all" in commands:
+            require(driver == "borrowed" and transcript(commands["all"], 6).startswith("incomplete nodes\n"),
+                    "unexpected search retry")
+            key, category = "retry-all", "larger budget"
+        search = transcript(commands[key])
+    lines = search.splitlines()
+    require(lines[:1] == ["complete"] and sorted(lines[1:]) == sorted(outputs), "extension outcomes")
+    outside = [[i, n] for i, n in enumerate(native) if n not in allowed]
+    if driver == "argument_orders":
+        require(row["outside"] == outside, "unrecorded order discrepancy")
+        if outside:
+            # Narrower than --report-d1. Only the one published replay may recur.
+            require(point == "427007:1" and allowed == [153, 172] and native == [188, 188, 153, 153]
+                    and row["digest"] == digest(folder / "case.cpp")
+                    == "83da0dc8f15733890f48135f6b8ac1a410e5871a2658f6198339860f47cd7e3a",
+                    "unclassified native discrepancy")
+            return "D1 mismatch"
+    require(not outside, "extension native mismatch")
+    return category
+
+
+def extension_proofs(driver, folder, row, modules, reject, reports):
+    from axiom_report import check_axioms
+    source, program = folder / "case.cpp", folder / "Program.lean"
+    require(not source.is_symlink() and not program.is_symlink() and digest(source) in program.read_text(),
+            "extension source changed")
+    if driver in CLIENTS | {"automatic_owner", "automatic_guard", "mixed_locals", "search_clients"} or (
+            driver == "history_clients" and row["automatic"]):
+        mod = "Use" if driver in CLIENTS else ("Caller" if driver in {"search_clients", "history_clients"}
+                                                else "Open")
+        script = (folder / (mod + ".lean")).read_text()
+        require(re.search(r":=\s*by\s+cpp_client\s+end\s+\w+\s*$", script), "changed caller invocation")
+    commands = dict(row.get("commands", {}))
+    if driver == "branch_vcs":
+        branch = obj(folder / "record.json")
+        require(len(row["routes"]) == 5 and len(set(row["routes"])) == 5, "branch route inventory")
+        commands.update(branch["commands"])
+    if driver == "growth_body":
+        commands = {name.removesuffix(".lean"): cmd for name, cmd in commands.items()}
+    if driver == "condition_proofs":
+        require(sorted(row["rejected"]) == reject and row["rejected"]["Replay"] == row["rejected"]["Weak"],
+                "condition rejection inventory")
+    if driver in ("search_clients", "history_clients"):
+        prefix = ["stale_source", "edited_id", "stale_header"] if driver == "history_clients" else []
+        require(sorted(row["controls"]) == sorted(prefix + reject), "client rejection inventory")
+    if driver == "automatic_owner" and reject:
+        require(row["controls"] == ["refutation", "wrong caller"], "gated controls")
+    require(sorted(p.stem for p in folder.glob("*.olean")) == modules, "extension module inventory")
+    count = 0
+    for name in modules + reject:
+        stem = Path(name.replace(".", "/"))
+        source = folder / stem.with_suffix(".lean")
+        binary = folder / stem.with_suffix(".olean")
+        require(source.is_file() and not source.is_symlink(), f"missing source {source}")
+        if name in commands:
+            log = transcript(commands[name], int(name in reject))
+        else:
+            require(driver in SCRIPTS | {"mixed_locals"}, f"missing log {name}")
+            log = (folder / stem.with_suffix(".log")).read_text()
+        if name in reject:
+            require("error:" in log and not binary.exists(), f"missing diagnostic {name}")
+            if driver == "growth_body":
+                require("Syntax.rhs" in log and "Eval.lit" in log, "changed increment diagnostic")
+            continue
+        require(binary.is_file() and not binary.is_symlink() and binary.stat().st_size > 128
+                and "error:" not in log, f"missing compiled extension {name}")
+        text = source.read_text()
+        if "#print axioms " in text:
+            namespaces = dict(argument_orders="Orders", borrowed="Views", source_views="Views",
+                              scoped_clients="Views", effect_clients="Views", branch_vcs="Check",
+                              condition_proofs="Erase", growth_body="Probe", search_clients="Probe")
+            count += check_axioms(text, log, namespaces.get(driver, "Campaign"))
+    require(count == reports, f"{driver} axiom inventory {count} instead of {reports}")
+    if "axiom_reports" in row:
+        require(row["axiom_reports"] == reports, "changed axiom count")
+    if driver == "growth_body" and not row["changed"]:
+        fresh = row["rebuilt"]
+        require("Theseus.Applications.Growth.Body" in fresh and "Theseus.Library.Mini.Library" in fresh
+                and len(set(fresh)) == len(fresh), "incomplete growth rebuild")
+        for name in fresh:
+            binary = folder / (name.replace(".", "/") + ".olean")
+            require(binary.is_file() and not binary.is_symlink() and not transcript(commands[name]).strip(),
+                    "missing rebuilt growth proof")
+        modules = fresh + modules
+    return modules
+
+
+def extension_summary(driver, folder, points, records, outcomes):
+    n = len(records)
+    if driver == "range_proofs":
+        data = obj(folder / "samples.json")
+        require([p[1] for p in data] == points, "range selector")
+        return
+    data = obj(folder / "summary.json")
+    if driver == "renewals":
+        require(data == [[p, True] for p in points] and
+                [p[0] for p in obj(folder / "plan.json")["inputs"]] == points, "renewal selector")
+        return
+    if driver in SCRIPTS:
+        require(data == dict(total=n, failures=[]) and
+                [p[1] for p in obj(folder / "inputs.json")["cases"]] == points, "script selector")
+        return
+    require(not data.get("failed", data.get("failures", True)), "extension failures")
+    if driver == "argument_orders":
+        require(data["report_d1"] is True and [p[0] for p in data["planned"]] == points,
+                "argument order labels")
+        names = [f"case-{i}" for i in range(n)]
+        bad = {name: [[0, 188], [1, 188]] for name, outcome in zip(names, outcomes, strict=True)
+               if outcome == "D1 mismatch"}
+        require(data["native_mismatches"] == bad and data["recorded_d1"] == list(bad)
+                and data["proof_passed"] == names and data["passed"] == [p for p in names if p not in bad],
+                "order discrepancy inventory")
+        return
+    if driver == "mixed_locals":
+        require(data["origins"] == dict(replay=2, draw=2) and data["controls"] == 14
+                and data["automatic"] == data["first_closed"] == data["planned"] == n, "mixed totals")
+    if driver in {"effect_clients", "scoped_clients", "borrowed", "source_views"}:
+        require([p[0] for p in data["plan" if driver == "scoped_clients" else "planned"]] == points,
+                "extension summary selector")
+    if driver == "exception_boundary":
+        require([p[1] for p in data["inputs"]] == points and data["planned"] == n, "boundary selector")
+    if driver in CLIENTS:
+        labels = [[obj(f)["case"], obj(f)["point"]] for f in records]
+        if driver == "range_clients":
+            for item, f in zip(labels, records, strict=True):
+                item.append(obj(f)["kind"])
+        require(data["planned"] == labels, "client summary labels")
+    if driver in ("growth_body", "branch_vcs", "search_clients"):
+        actual = [obj(f)["case"] for f in records]
+        if driver == "branch_vcs":
+            actual = [case["input"] for case in actual]
+        require(data["cases"] == actual[::n//len(points)], "extension case labels")
+    if driver in ("history_clients", "condition_proofs"):
+        labels = data["cases" if driver == "history_clients" else "tasks"]
+        require([r[1] for r in labels] == points, "extension labels")
+    expected = n // 3 if driver == "source_views" else n
+    passed = data["passed"]
+    if type(passed) is int:
+        require(passed == expected, "extension passed count")
+    else:
+        if driver in ("condition_proofs", "branch_vcs"):
+            keys = list(range(n))
+        elif driver in ("growth_body", "search_clients", "history_clients"):
+            keys = [p.parent.name for p in records]
+        else:
+            keys = [f"case-{i}" for i in range(expected)]
+        require(sorted(passed) == sorted(keys), "extension passed keys")
+
+
+# The standalone site test ordinarily discards its scratch directory. Use its
+# unchanged generator and verifier, recording every command before the next
+# control overwrites the same generated header. Preserve the valid root too.
+SLOT_RUN = """import json, sys, shutil
+from pathlib import Path
+sys.path.insert(0, 'tests')
+import framework_slot_sites as sites
+folder, point = Path(sys.argv[1]), sys.argv[2]
+folder.mkdir()
+case = sites.sample(point)
+(folder / 'input.json').write_text(json.dumps(case))
+original = sites.run
+def logged(path, record, tag, *args, **options):
+    try:
+        out = original(path, record, tag, *args, **options)
+        if tag == 'kernel':
+            for name in (sites.LIB, sites.SELECT, Path('Program'), Path('Inspect')):
+                for suffix in ('.lean', '.olean'):
+                    src = name.with_suffix(suffix)
+                    target = folder / 'good' / src
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(folder / src, target)
+        return out
+    finally:
+        with (folder / 'events.jsonl').open('a') as history:
+            history.write(json.dumps([tag, record['commands'][tag]])+'\\n')
+sites.run = logged
+sites.verify(folder, case, sites.ROOT/'.lake/build/lib/lean', sites.ROOT)
+"""
+
+
+def check_slot(folder, values, entry):
+    from axiom_report import check_axioms
+    require(obj(folder / "input.json") == values, "moved header selector")
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+    rejected = [transcript(cmd, 1) for tag, cmd in events if cmd["status"] and tag.endswith("/Selected")]
+    require(len(rejected) == 2 and "Source.size" in rejected[0] and "missing expression" in rejected[1],
+            "moved header rejection")
+    outputs, = [transcript(cmd) for tag, cmd in events if tag == "kernel"]
+    require(sorted(outputs.splitlines()) == sorted("replaying " + s for s in entry["modules"]),
+            "moved header replay")
+    audit, = [transcript(cmd) for tag, cmd in events if tag == "Inspect"]
+    require(check_axioms((folder / "good/Inspect.lean").read_text(), audit, "Probe") == entry["reports"],
+            "moved header audit")
+    for name in entry["modules"]:
+        require((folder / "good" / (name.replace(".", "/") + ".olean")).is_file(), "missing site object")
+
+
+def extension_batch(c, entry, base):
+    driver, *args = entry["script"]
+    stream, seed, replay = entry["stream"], entry["seed"], entry["replay"]
+    env = dict(EPHYRA_SEED=seed, EPHYRA_TESTS=1, EPHYRA_REPLAY=replay)
+    selector = [stream, "draw"] if stream in STREAMS else ["proofs", "draw", stream]
+    points = [replay, f"{seed}:0"]
+    raw = c.call("fuzz/target/debug/examples/" + selector[0], *selector[1:], **env)
+    values = [list(map(int, line.split())) for line in raw.read_text().splitlines()]
+    require(len(values) == 2, "extension draw count")
+    if driver == "slot_sites":
+        for i, point in enumerate(points):
+            work = c.out / f"moved-{i}"
+            c.call(*PY, "-c", SLOT_RUN, work, point)
+            check_slot(work, values[i], entry)
+        return dict(points=points, cases=2, modules=8, reports=4, rejected=4, native=0,
+                    observations={"proof only": 2})
+    log = c.call(*PY, f"fuzz/{driver}.py", *args, **env)
+    folders = [Path(s) for s in log.read_text().splitlines() if s.startswith(str(c.out / "tmp") + "/")
+               and Path(s).parent == c.out / "tmp" and Path(s).is_dir()]
+    require(len(folders) == 1 and not folders[0].is_symlink(), "extension evidence directory")
+    folder, = folders
+    require(digest(folder / "theseus") == digest(c.done["current-build"] / "theseus"), "changed extension CLI")
+    if driver == "mixed_locals":
+        report = c.call(*PY, "fuzz/mixed_locals.py", "--report", folder, **env)
+        require(json.loads(report.read_text().splitlines()[-1]) == obj(folder / "summary.json"),
+                "mixed independent report")
+    modules = rejected = reports = 0
+    records, outcomes = [], []
+    for i, (point, draw) in enumerate(zip(points, values, strict=True)):
+        for variant in entry["variants"]:
+            path, status, names, controls, count = variant_plan(entry, i, variant)
+            path = folder / path
+            require(path.is_file() and not path.is_symlink() and not path.parent.is_symlink(),
+                    f"missing extension evidence {path}")
+            records.append(path)
+            row = obj(path)
+            require(row["stage"] == status and "error" not in row, f"incomplete {path}")
+            check_extension_input(entry, row, draw, point, variant)
+            outcomes.append(extension_observations(driver, row, path.parent, point))
+            names = extension_proofs(driver, path.parent, row, names, controls, count)
+            if names and driver != "mixed_locals":
+                # Isolate modules such as Program that can share a name across cases.
+                replay_log = c.call("leanchecker", "-v", *names, LEAN_PATH=str(path.parent) + os.pathsep + base)
+                require(sorted(replay_log.read_text().splitlines()) == sorted("replaying " + m for m in names),
+                        "extension kernel inventory")
+            modules += len(names)
+            reports += count
+            rejected += len(controls)
+    require(sorted(folder.glob(("*/" if driver == "source_views" else "") + "*/" + records[0].name))
+            == sorted(records), "unexpected extension records")
+    extension_summary(driver, folder, points, records, outcomes)
+    n = len(records)
+    return dict(points=points, cases=n, modules=modules, reports=reports, rejected=rejected,
+                native=4*(n-outcomes.count("proof control")), observations=dict(Counter(outcomes)))
+
+
+def check_ordinary_extensions(log, group):
+    # Cross-check the other moved header and deterministic companion cases
+    # in the sealed ordinary suite. These do not contribute generated rows.
+    required = {
+        "sources": [
+            "Search moved header, transitive freshness, caller, link, witness, specialization and operator checked",
+            "3 methods x 4 selections, 2 controls"],
+        "conditions": [
+            "While checks ", "Verified loop, assignment, both exits and controls ",
+            "nested paths, lexical exits, bounds, wrong result and replay checked at two locations",
+            "Checked decreasing callback, open client, link, witness and six controls"],
+        "owners": ["two traversals with reuse and equal payloads reached exactly 0"],
+    }
+    if group in required:
+        text = log.read_text()
+        for label in required[group]:
+            require(text.count(label) == 1, f"missing or repeated ordinary check {label}")
+
+
+def extensions(c, group):
+    import axiom_report
+    require(digest(Path(axiom_report.__file__)) == digest(c.src / "scripts/axiom_report.py"),
+            "uncommitted axiom report validator")
+    check_ordinary_extensions(c.done["ordinary"] / "000.log", group)
+    entries = EXTENSIONS[group]
+    generators = sorted({e["stream"] if e["stream"] in STREAMS else "proofs" for e in entries})
+    c.call("cargo", "build", "--locked", "--manifest-path", "fuzz/Cargo.toml",
+           *(arg for gen in generators for arg in ("--example", gen)))
+    if group == "owners":
+        check = c.call(*PY, "fuzz/mixed_locals.py", "--check")
+        require("mixed locals generator, branch variation, shrinker and replay passed"
+                in check.read_text().splitlines(), "mixed generator")
+    base = c.call("lake", "env", "printenv", "LEAN_PATH").read_text().strip()
+    require(base and "\n" not in base, "extension import path")
+    batches = {" ".join(e["script"]): extension_batch(c, e, base) for e in entries}
+    expected = 2 * sum(len(e["variants"]) for e in entries)
+    require(len(batches) == len(entries) and sum(b["cases"] for b in batches.values()) == expected,
+            "extension denominator")
+    counts = {key: sum(b[key] for b in batches.values())
+              for key in ("cases", "native", "reports", "rejected")}
+    require(list(counts.values()) == EXTENSION_TOTALS[group], f"extension counts {counts}")
+    return dict(**counts, batches=batches)
+
+
 def execute(name, c):
+    if name.startswith("extension-"):
+        return extensions(c, name.removeprefix("extension-"))
     if name == "pins":
         for src in (c.src, c.launch):
             c.call("sha256sum", "-c", "--quiet", "SHA256SUMS", cwd=src / "third_party/ring-span-lite")

@@ -8,11 +8,10 @@ with the [launch toolchain and profile](FrameworkProtocol.md). Check the
 [trust boundary](LogicAudit.md) before running either a checkout or its
 compiled proof objects.
 
-**Two gates are pending.** The [stage list](../scripts/framework_accept_plan.py)
-reserves transfer checking and additional capability campaigns. It does
-not yet implement them. Completing the listed stages checks the implemented
-subset. An unrestricted run or check returns status 2 until all gates
-are implemented and pass.
+**The transfer gate is pending.** The [stage list](../scripts/framework_accept_plan.py)
+now includes additional capability checks. The transfer procedure still
+requires a separate implementation. An unrestricted run or check returns
+status 2 until every pending gate has been implemented and passed.
 
 ## Start and resume
 
@@ -33,7 +32,7 @@ python3 -B scripts/framework_accept.py check "$run" --through pins
 
 This first step checks out sources and validates dependencies. It
 runs no generator and builds no project. Continue explicitly for the
-implemented stages, including the reserved final draw. Keep that seed
+implemented stages, including all reserved final draws. Keep those seeds
 unused through development.
 
 ```bash
@@ -90,7 +89,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Group | Evidence |
 |---|---|
 | Both builds | Pinned dependency sources, independent Iris and project builds, version manifests and CLI digests |
-| Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and both external driver examples on a PATH without Python |
+| Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and the verifier's Lake dependency lookup and both external examples on a PATH without Python |
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
 | Central replay | New `tests.Audit` object and complete resolved import inventory, including every framework and application module, followed by `leanchecker --fresh` |
@@ -101,6 +100,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Original proof campaigns | Seeds 20261218 and 8731209 with six draws per family, 20261219 with three draws and 69 edges. Check all 309 inputs by key and digest, 339 witnesses, 213 controls and 1,236 native observations |
 | Framework campaigns | Recheck all 309 frozen rows in six groups, then seed 71849361 with six draws per family. Retain automatic and assisted classes, failed attempts, overlaps, execution modes and the original per-family timings |
 | Generated replay | All 618 paired cases and a separate group of 96 fresh cases. Check every submitted module against imports, then a fresh root per group with the common dependency union and one representative. See [GeneratedReplay](GeneratedReplay.md) for the precise distinction |
+| Additional capabilities | Ten separately resumable groups with independent selector, module, control and observation checks |
 | Tables | Matched timings by task, mechanical and authored tokens by family, medians and generated outcomes, plus final Git diff and status checks |
 
 The stage checks consume the committed manifests and reports. A changed
@@ -109,10 +109,73 @@ and timings separate. If the coverage check fails, inspect the serial log
 before updating any published measurement. The driver never changes
 published tables in the source tree.
 
+## Additional capability checks
+
+These ten stages are **planned final checks**. The counts are requirements.
+The acceptance run records the achieved counts in each successful attempt
+of `ledger.json`. Earlier development runs, synthetic controller tests and
+the sixteen-family comparison are separate evidence. No extension can
+increase the number of successful frozen comparison or transfer cases.
+
+| Stage after `extension-` | Covered behavior | Rows | Native observations | Axiom checks | Expected Lean rejections |
+|---|---|---:|---:|---:|---:|
+| sources | [Source selection](../fuzz/SourceViews.md), moved reference-array methods and integral conversions | 12 | 40 | 40 | 8 |
+| orders | Both parameter orders and rejection of a singleton answer | 2 | 8 | 12 | 2 |
+| ownership | [Effects](../fuzz/EffectClients.md), [borrowing](../fuzz/Borrowed.md) and lifetime renewal | 6 | 24 | 32 | 10 |
+| conditions | Loop, effect and cleanup obligations, nested branches and [two range proofs](../fuzz/RangeProofs.md) | 8 | 32 | 41 | 20 |
+| exceptions | Three constructor unwind positions, ordinary and constructor calls with catch or termination | 14 | 56 | 58 | 0 |
+| collections | Overlapping ranges, [queue calls](../fuzz/BorrowedClients.md), direct and counted [ring traversal](../fuzz/Circular.md) | 10 | 40 | 66 | 0 |
+| owners | Unique and list variants, combined payment, short-circuit calls and [mixed locals](../fuzz/MixedLocals.md) | 16 | 64 | 80 | 8 |
+| contracts | Guard, [search](../fuzz/SearchClients.md), guarded histories and assisted rollback | 14 | 56 | 84 | 26 |
+| growth | [Growth body](../fuzz/GrowthBody.md) and altered increment | 4 | 8 | 4 | 2 |
+| workers | [Scoped workers](../fuzz/ScopedClients.md), schedules and native release histories | 2 | 8 | 16 | 2 |
+| Total | 27 selectors | 88 | 336 | 433 | 78 |
+
+`plan` publishes the drivers, arguments, points, seed assignments and
+module names under `extensions`. Each selector uses a recorded development
+point and one new draw at index zero, with seeds 71952101 through 71952127
+reserved for final acceptance. Keep these draws unused during development.
+Variants have separate rows. For example, one draw exercises a reference
+and a member conversion. Each stage can resume independently after the
+previous successful prefix. Every command starts with its own empty
+regression directory. Several drivers also isolate regressions under
+their own temporary root.
+
+The controller compares the submitted cases with a second invocation
+of the locked generator. It checks the embedded source digest, module
+inventory, axiom reports, controls and stored observations. Each positive
+case has a separate `leanchecker -v` replay using the case directory
+first on the import path. Mixed locals and moved reference-array checks
+perform that replay inside their own runs. The reference-array wrapper
+calls the existing site verifier and saves the command records and the
+valid modules before the two controls overwrite the import. The separate
+moved search-header check runs in the ordinary suite. A changed growth
+header rebuilds its dependent declarations. These replays use installed
+imports. The common framework closure is checked in the central fresh
+replay.
+
+Each of the two moved-header cases checks three methods at four selections
+without executing a client natively. The two incorrect growth increments
+stop at the intended body obligation. These four rows account for the
+difference between 88 rows and 84 sets of four native observations.
+The rejection column counts failed Lean elaborations required by the
+drivers, excluding stale import checks and proved mathematical refutations.
+Axiom counts include links, witnesses and refutations. The numbers do not
+measure independent client closures. Scheduled paths, complete sets and
+coalesced searches remain distinct in the per-selector records.
+
+The order campaign preserves the narrow [D1 report](../DISAGREEMENTS.md).
+A mismatch is admissible for reporting only at replay `427007:1`, with
+the documented source digest, pinned compiler versions, allowed set
+`{153,172}` and observations `188,188,153,153`. It remains a native
+comparison failure and is labeled `D1 mismatch`. The controller requires
+the full two-outcome model and proof. An unclassified mismatch or any
+mismatch on the new draw stops the run. Preserve that attempt for review.
+
 ## Extending the gate list
 
-Implement the transfer and extension procedures in the public stage plan
-after their inputs and eligibility rules are fixed. Each needs explicit
+Implement the transfer procedure in the public stage plan once its
+inputs and eligibility rules are fixed. It needs explicit
 commands, expected cases and controls, independent report validation and
 the relevant proof replay. Give separate stages to the first frozen
 observations and any later repairs. Add the stages to the ordered plan
