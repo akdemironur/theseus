@@ -1,0 +1,101 @@
+# Verify the link to a C++ header
+
+A header is a library of definitions without an entry point. A source
+file that includes it is an executable with its own `main`. Use separate
+Lean names for each. Neither input needs a registry entry or Python.
+Run the commands at the repository root after `lake build theseus Theseus.Header`.
+
+```sh
+cli=.lake/build/bin/theseus
+out=$(mktemp -d)
+header=examples/library/queue.hpp
+client=examples/library/queue_b.cpp
+"$cli" import "$header" "$out/Library.lean" --name Demo.lib --library --write
+"$cli" import "$client" "$out/Client.lean" --name Demo.app --link "$header" --write
+"$cli" import "$header" "$out/Library.lean" --name Demo.lib --library
+"$cli" import "$client" "$out/Client.lean" --name Demo.app --link "$header"
+"$cli" --link "$header" "$client"
+```
+
+The last command prints `ok 20`. Pass `--include DIR` once for each
+additional include root, in search order, on both imports. The option
+works with quoted includes and angle brackets. For execution put the
+options before the client path. The ordinary executable importer still
+requires `main`.
+
+Compile the two files, then check their relationship.
+
+```sh
+for mod in Library Client; do
+  lake env lean --root="$out" -o "$out/$mod.olean" "$out/$mod.lean"
+done
+LEAN_PATH="$out" lake env lean --stdin <<'LEAN'
+import Theseus.Header
+import Library
+import Client
+
+theorem link : Theseus.Header.Linked Demo.lib Demo.app := by
+  constructor <;> first | rfl | decide
+#print axioms link
+LEAN
+```
+
+The [link relation](../Theseus/Header.lean) requires the exact function
+and record prefixes, consistent constant-evaluation eligibility, unique
+function and record names, no module globals and an entry point only in
+the executable. The proofs `Header.Linked.function`, `.record` and
+`.constant` transport successful function and record lookups and the
+constant-evaluation check. Prove a library body for an arbitrary program
+with these lookup facts. Each linked client can then supply the same
+body proof through its own link. A link on its own says nothing about
+the result of a call, safety or lifetime obligations.
+
+## What is checked
+
+* The [reader](../Theseus/Frontend/Header.lean) invokes Clang on the
+  actual header and again on the including client. Each translation
+  unit uses a single dump so declaration references share Clang IDs
+  with their targets. `-MM` supplies the user dependencies and `-M`
+  detects dependencies on system headers. The client must include the
+  selected header and exactly its transitive user headers, in order.
+  Extra declarations in the client's own source are allowed.
+* The reader compares each explicit library declaration, including
+  kind, name, mangled name and Clang type. It compares fields and
+  method signatures in declaration order. Constructor selection uses
+  the owner and full constructor type. Ordinary calls must resolve to
+  a definition. Implicit function template specializations already
+  selected by the header retain their distinct mangled names.
+* The [importer](../Theseus/Frontend/Import.lean) compares the full
+  translated library bodies and layouts under injective declaration
+  renaming. It numbers the library IDs before assigning the remaining
+  caller IDs, so unrelated client declarations cannot shift field IDs.
+  The linked term records the definitions from the including unit.
+  The kernel checks literal agreement with the separate import when
+  proving the link above.
+* Read-only verification repeats both translations and compares every
+  byte of the generated file, including the compiler version, target,
+  language flags, ordered roots, declaration digest and SHA-256 of
+  each input. It also checks definitional equality to the fresh term
+  in Lean and rereads the inputs. Use `--write` only when deliberately
+  refreshing files. Lake alone cannot detect changed C++ inputs.
+
+Clang, the JSON translator, the printer and normalized names are part
+of the source-correspondence trust boundary. This supports self-contained
+headers within the existing frontend fragment. It does not implement a
+general C++ linker, the One Definition Rule or a preprocessor equivalence
+proof. Anonymous namespaces, globals, client-only template instantiations
+and unmodeled system headers are outside this mode. The diagnostic
+reader can isolate user declarations in dumps with system headers, but
+such dumps cannot currently produce an executable here. Existing modes
+for [standard headers](Frontend.md) and [named modules](Modules.md)
+are unchanged. Project inputs use relative paths. External test trees
+use names relative to the header, source or include directory. This
+mode rejects dependency paths requiring Make escapes.
+
+[The deterministic checks](../tests/header_import.py) exercise a
+transitive header, separate overloads, a complete 42 example, a
+caller-only edit and the kernel lookup lemmas. They reject stale
+comments, edited call targets, changed flags, wrong header selection,
+unresolved calls, incompatible signatures, conflicting method bodies
+and missing or misplaced entry points. Both importer modes run without
+Python on the command path.

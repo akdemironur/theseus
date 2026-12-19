@@ -1,0 +1,143 @@
+"""Positive native importer and CLI checks before isolated header controls."""
+from hashlib import sha256
+import os
+from pathlib import Path
+from shutil import which
+import subprocess
+import tempfile
+
+CLI = os.environ.get("THESEUS", ".lake/build/bin/theseus")
+CLI = which(CLI) or CLI
+
+
+def without_python(tmp):
+    toolchain = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
+    tools = tmp / "bin"
+    tools.mkdir()
+    for tool in ["git", "sha256sum", "clang++", *[f"clang++-{n}" for n in range(23, 15, -1)]]:
+        if path := which(tool):
+            (tools / tool).symlink_to(path)
+    env = dict(os.environ, PATH=f"{toolchain}/bin{os.pathsep}{tools}")
+    if driver := env.get("CLANGXX"):
+        env["CLANGXX"] = which(driver) or driver
+    assert not any(which(name, path=env["PATH"]) for name in ("python", "python3"))
+    return env
+
+
+def run(*args, status=0, diagnostic="", stdout=None):
+    result = subprocess.run([CLI, *args], text=True, capture_output=True, env=env)
+    if (result.returncode != status or diagnostic not in result.stderr or
+            (stdout is not None and result.stdout.strip() != stdout)):
+        raise AssertionError(f"Expected {status=} {diagnostic=} {stdout=}, got {result}")
+
+
+def check(cmd, reject=""):
+    dst = cmd[2]
+    before = dst.read_bytes() if dst.exists() else None
+    run(*cmd, status=1 if reject else 0, diagnostic=reject)
+    assert before == (dst.read_bytes() if dst.exists() else None), cmd
+
+
+with tempfile.TemporaryDirectory() as dirname:
+    tmp = Path(dirname)
+    env = without_python(tmp)
+    include = tmp / "include"
+    sub = include / "math"
+    sub.mkdir(parents=True)
+    leaf = sub / "leaf.hpp"
+    header = sub / "policy.hpp"
+    source = tmp / "client.cpp"
+    leaf.write_text("""inline int increment(int x) { return x + 1; }
+inline int increment(bool x) { return x ? 3 : 4; }
+""")
+    header.write_text("""#include "leaf.hpp"
+#ifndef ARG
+#define ARG int
+#endif
+#ifndef ADD
+#define ADD 1
+#endif
+struct Policy {
+    int n;
+    int adjust(ARG x) const { return increment(x) + n + ADD; }
+};
+""")
+    body = """#include <math/policy.hpp>
+int main() { Policy p{1}; return p.adjust(39); }
+"""
+    source.write_text(body)
+    library = ["import", header, tmp / "Library.lean", "--name", "Demo.lib",
+               "--library", "--include", include]
+    client = ["import", source, tmp / "Client.lean", "--name", "Demo.client",
+              "--link", header, "--include", include]
+    for cmd in [library, client]:
+        run(*cmd, "--write")
+        check(cmd)
+        code = cmd[2].read_text()
+        assert str(tmp) not in code and "0x" not in code
+        for file in ([header, leaf] if cmd == library else [source, header, leaf]):
+            assert sha256(file.read_bytes()).hexdigest() in code
+        assert "_Z9incrementb" in code and "_Z9incrementi" in code
+    run("--all", "--link", header, "--include", include, source, stdout="complete\nok 42")
+
+    # One previously unseen local appears before all header declarations.
+    # Header declaration IDs must remain identical after normalization.
+    source.write_text("int unrelated(int x) { return x; }\n" + body)
+    check(client, "stale translation")
+    run(*client, "--write")
+    check(client)
+    check(library)
+    code = "import Theseus.Header\n" + "\n".join(
+        cmd[2].read_text().removeprefix("import Theseus.Syntax\n") for cmd in [library, client])
+    # The newly introduced caller function is absent from the header.
+    # The wrong overload changes the result of the function lookup.
+    proof = """
+open Theseus
+theorem linked : Header.Linked Demo.lib Demo.client := by
+  constructor <;> first | rfl | decide
+
+example : Demo.client.funcs.find? (·.name == "_Z9incrementi") = some Demo.lib.funcs[0]! :=
+  linked.function rfl
+example : Demo.client.records.find? (·.name == "Policy") = some Demo.lib.records[0]! :=
+  linked.record rfl
+example : Demo.lib.constantFns.contains "_Z9incrementi" =
+    Demo.client.constantFns.contains "_Z9incrementi" :=
+  linked.constant (fn := Demo.lib.funcs[0]!) rfl
+example : Demo.client.funcs.find? (·.name == "_Z9incrementb") ≠ some Demo.lib.funcs[0]! := by
+  intro h
+  have bad := List.find?_some h
+  exact Bool.noConfusion (show false = true from bad)
+"""
+    subprocess.run(["lake", "env", "lean", "--stdin"], text=True, check=True,
+                   env=env, input=code + proof)
+
+    # Change just the call target, even though the replacement also exists.
+    fresh = client[2].read_text()
+    start = fresh.rindex('"_Z9incrementi"')
+    client[2].write_text(fresh[:start] + fresh[start:].replace('"_Z9incrementi"', '"_Z9incrementb"'))
+    check(client, "stale translation")
+    client[2].write_text(fresh)
+    check(client)
+
+    for dep in [leaf, header]:
+        saved = dep.read_bytes()
+        dep.write_bytes(saved + b"// edit without changing the term\n")
+        check(library, "stale translation")
+        check(client, "stale translation")
+        dep.write_bytes(saved)
+        check(client)
+    check([*client, "--include", sub], "stale translation")
+    check([*client[:6], leaf, *client[7:]], "different header dependencies")
+    check(["import", leaf, library[2], "--name", "Demo.lib"], "missing definition of main")
+    source.write_text("#define ADD 2\n" + body)
+    check(client, "Conflicting header definition")
+    source.write_text("#define ARG bool\n" + body)
+    check(client, "Incompatible header declarations")
+    source.write_text("#include <math/policy.hpp>\n")
+    check(client, "Missing definition of main in client")
+    source.write_text("int main() { return 42; }\n")
+    check(client, "did not include")
+    check(["import", source, client[2], "--name", "Demo.client", "--library"], "cannot define main")
+    leaf.write_text("int increment(int x);\n")
+    check(library, "no definition of 'increment'")
+print("Header imports, transitive freshness, checked renaming, linkage and controls passed")
