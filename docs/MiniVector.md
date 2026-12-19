@@ -248,6 +248,23 @@ untouched. Growth copies exactly the current live prefix. Both
 paths in `reserve_move`. `tests/MiniReserveRun.lean` specializes the
 linked proof to a partly affordable copy and a no-op request.
 
+`Push.implementation` handles arbitrary size, capacity, credits and
+sources sharing the same plan. Its growth proof uses the checked
+doubling and clamping bounds, including the initial capacity of one.
+The private `append` handles the in-capacity branch. In all cases
+the reference can point into the vector. `Push.mismatch` separately
+checks rejection with code 74 for a source from a different live plan.
+`tests/MiniPushRun.lean` applies the linked contract at both sides of
+the capacity boundary, including a failure on the final aliased copy
+and growth where the new capacity is clamped.
+
+The handler rule in `CatchBlock` enters a by-value integer handler and
+returns to the enclosing code after read-only observations. The local
+parameter has separate ownership from the exception. Both are retired
+even if the handler calls methods with their own local slots. The
+caller must exclude an enclosing continuation retaining the same
+exception. `tests/CatchBlock.lean` checks the resulting framed rule.
+
 ### Source linking
 
 The implementation proofs `constructor`, `observers`, `noGrowth`, `removals`
@@ -265,8 +282,8 @@ closed 42 witness alone proves neither rollback nor the safety of
 every execution.
 
 ```sh
-lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushAPI
-for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun; do
+lake build Theseus.Library.Mini.Creator Theseus.Library.Mini.NoGrowSteps Theseus.Library.Mini.Links Theseus.Library.Mini.RemoveRules Theseus.Library.Mini.DestroyRules Theseus.Library.Mini.GrowthRules Theseus.Library.Mini.Sharing Theseus.Library.Mini.MoveRules Theseus.Library.Mini.AssignRules Theseus.Library.Mini.GrowPrefix Theseus.Library.Mini.CopyRollback Theseus.Library.Mini.GrowRules Theseus.Library.Mini.ReserveRules Theseus.Library.Mini.PushRules Theseus.Library.CatchBlock
+for t in PointerBatch MiniStorage MiniLayout MiniConstruct MiniCreateUse MiniObservers MiniRead MiniNoGrow MiniReserveUse MiniRemoval MiniClear MiniRemoveUse ScalarCleanup MiniDestroyUse MiniGrowthAbort MiniGrowthUse MiniAssignment MiniMoveUse MiniTransfers MiniGrowFrame MiniGrowPrefix MiniCopy MiniGrowRollback MiniGrowLast MiniGrowRun MiniGrowUse MiniPushUse MiniReserveRun MiniPushRun CatchBlock; do
   lake env lean "tests/$t.lean" || exit 1
 done
 ```

@@ -39,4 +39,13 @@ def Spec (p : Program) (v : View) (pv : PlanView) (borrow : Append.SourceView) :
     Invocation γ p pushName [.ptr s.loc,.loc src.loc] m (usingPlan v pv γ s q b)
       k vs (post v pv γ m s q src b)
 
+/-- A separately live source can also refer to a different live plan.
+The header rejects that mismatch before either capacity check. -/
+def Mismatch (p : Program) (v : View) (pv : PlanView) (borrow : Append.SourceView) : Prop :=
+  ∀ {γ m s q b src r k vs}, v.live s q m → pv.live q.plan m → pv.live r m → borrow m r src →
+    r.root ≠ q.plan.root → Object.Ordinary k →
+    (∀ j, escapesCleanup (Catch.object j) k = false) → m.blocks.size+2 ≤ 2^31 →
+    Invocation γ p pushName [.ptr s.loc,.loc src.loc] m (usingPlan v pv γ s q b)
+      k vs (rejected v pv γ m s q b 1 74)
+
 end Theseus.Library.Mini.Push
