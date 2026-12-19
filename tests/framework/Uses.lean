@@ -7,9 +7,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Reaches, `Theseus.RollbackTrace.Walk, `Theseus.Logic.adequacy,
     `Theseus.Applications, `Theseus.Examples, `Theseus.Trial, `Theseus.Logic.Witnesses]
   for mod in header.moduleNames, data in header.moduleData do
-    if [`PointerMethods, `Construction, `Activation, `Output, `Order].contains mod then
+    if [`Allocate, `PointerMethods, `Construction, `Activation, `Output, `Order].contains mod then
       audit s!"all helpers in {mod}" (data.constants.toList.map (·.name))
         (if mod == `Order then [] else banned) []
+  audit "Mixed fields in a scalar allocation" [``checks.allocateSlice] banned
+    [``checks.sliceLinked,``Framework.Pair.Selected.ofLink,``Framework.Pair.Allocation.make,
+     ``Library.Initializer.two,``Framework.Pair.Allocation.transfer]
   let activation := [``checks.selectmax,``RefEffect,``Framework.Activation.enter,
     ``Framework.Activation.Body.call,``Framework.Activation.Body.branch,
     ``Framework.Activation.Body.ret,``Framework.Activation.Body.bracedRet,
@@ -57,6 +60,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``checks.pointerheader,``Framework.ScalarMember.finalizer,``Framework.MethodBody.delete,``Framework.Disposable.eval]
 
 namespace checks
+#print axioms sliceLinked
+#print axioms allocateSlice
 #print axioms readCursor
 #print axioms goCursor
 #print axioms followCursor

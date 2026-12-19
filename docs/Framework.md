@@ -676,3 +676,33 @@ four of six searches at 500,000 nodes. Two cutoffs survived reduction of
 the initial output to zero. All six completed at the original comparison
 budget of ten million nodes. The search limit applies to independent
 observations. The open caller judgments quantify over the machine rules.
+
+### Scalar allocation of a record
+
+[Pair.describe](../Theseus/Framework/PairSelect.lean) reads the constructor
+of a record with an `int` member followed by a pointer. The public
+`Pair.Selected.ofLink` rule checks the whole definition and record. This
+fragment requires a nonthrowing constructor with two field initializers,
+distinct parameters and members, a trivial destructor and the selected
+16-byte layout. `Pair.Allocation.make` proves the new-expression for
+arbitrary caller continuations and both argument orders. The argument
+proofs here preserve the store. Constructing the object requires six
+fresh slots including three retired constructor parameters. The
+allocation result includes the exact resulting memory.
+
+[Allocate](../tests/framework/Allocate.lean) proves the imported
+`new sensors::Slice(0, nullptr)` expression and rejects an aliased
+parameter schema. Running `python3 tests/framework_import.py` checks
+the same proof after moving both sources and changing names. This
+example covers the allocation expression alone.
+
+[ChainInsert](../Theseus/Applications/ChainInsert.lean) uses the rule
+with a recursive pointer. The outer invocation adds two more parameter
+slots. `cleanupAssignment` projects the head after allocation.
+[ChainAPI](../Theseus/Applications/ChainAPI.lean) provides the complete
+original list specification. Charge the selected layout and all
+`Chain*` proofs, including the frame lemma and the retained storage laws
+in `Addition` and `PushResult`, to the assisted implementation.
+`ChainLink` applies the existing two-list client to this implementation.
+The proof of reclamation precedes the final observation. The separate
+`ChainResult` uses the execution witness to establish the exact answer 42.

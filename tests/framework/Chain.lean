@@ -1,7 +1,8 @@
 import Theseus.Applications.ChainLifetime
 import Theseus.Applications.ChainOutput
 import Theseus.Applications.ChainPublic
-import Theseus.Library.IntList.Implementation
+import Theseus.Applications.ChainResult
+import Theseus.Library.IntList.Results
 
 /- Only the comparison imports the previous bodies. -/
 namespace Theseus
@@ -61,5 +62,16 @@ example {s : Site} {n : Node} {xs : List Node} {g : Nat} {old : Int} :
     ¬(IntList.Action.pop n.data g old).valid s (n::xs) := by
   intro disjoint
   exact disjoint (.inr ⟨n,List.mem_cons_self,by simp [Node.data,Node.owns]⟩)
+
+example : type_of% (@IntList.push) := @insertPath
+example : type_of% (@IntList.invoke_spec) := @Nodes.invoke
+example : type_of% (@IntList.implementation) := @Nodes.implementation
+example : type_of% (@IntList.complete) := @Nodes.complete
+example : type_of% (@IntList.verified) := @Nodes.verified
+example : type_of% (@IntList.safe) := @Nodes.safe
+example : type_of% (@IntList.exact_result) := @Nodes.answer
+
+example {m : Memory} (tight : m.blocks.size + 7 = 2^31) :
+    ¬m.blocks.size + (IntList.Action.push 0).cost [] ≤ 2^31 := by simp [IntList.Action.cost]; omega
 
 end Theseus

@@ -6,24 +6,12 @@ namespace Theseus.Library.IntList
 open Logic Logic.Indexed
 
 abbrev pushArg (x : Int) := Method.Arg.val "d5" x
-def newNode (m : Memory) (x : Int) : Node := ⟨m.blocks.size+2,x⟩
 def build (m : Memory) (s : Site) (xs : List Node) (x : Int) : Build :=
   ⟨localMem s (pushArg x) m,x,top xs⟩
-def added (m : Memory) (xs : List Node) (x : Int) : Memory :=
-  (Build.mk (Method.padded m 2) x (top xs)).allocated
-def prepend (m : Memory) (s : Site) (xs : List Node) (n : Node) :=
-  put m s.field (s.member (.ptr (top xs))) (.ptr n.loc)
-def pushed (m : Memory) (s : Site) (xs : List Node) (x : Int) :=
-  prepend (added m xs x) s xs (newNode m x)
-
 variable {m : Memory} {s : Site} {xs : List Node} {x : Int} {f : Build} {j : Nat}
 
 theorem build.node : (build m s xs x).node = newNode m x := by
   simp [build,Build.node,newNode,localMem,Method.body,pushArg,Method.Arg.cost]
-
-theorem Build.prior (lt : j < f.mem.blocks.size) : f.allocated.blocks[j]? = f.mem.blocks[j]? := by
-  simp only [Build.allocated,Object.holes,Build.blocks,Array.getElem?_push,Array.size_push]
-  repeat' first | rfl | omega | split
 
 theorem build.env (h : Ready m s xs) :
     Environment m (build m s xs x).allocated s := by
@@ -40,16 +28,6 @@ private theorem expanded : (build m s xs x).allocated.blocks =
       (some (n.payload (.num x)))).push (some (n.link (.ptr (top xs))))) 3 := by
   unfold Build.allocated Build.blocks Build.payload Build.pointer
   rw [build.node]
-  rfl
-
-theorem added.expanded : (added m xs x).blocks =
-    let n := newNode m x
-    Object.holes ((((m.blocks.push none).push none).push
-      (some n.header) |>.push (some (n.payload (.num x)))).push (some (n.link (.ptr (top xs))))) 3 := by
-  have eq : (Build.mk (Method.padded m 2) x (top xs)).node = newNode m x := by
-    simp [Build.node,newNode]
-  unfold added Build.allocated Build.blocks Build.payload Build.pointer
-  rw [eq]
   rfl
 
 private theorem release_slots {α : Type} (bs : Array (Option α)) (a b c d e v : α)

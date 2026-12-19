@@ -63,13 +63,13 @@ def prove(module):
 def audit():
     checks = Path("tests/LogicDependencies.lean").read_text()
     traversal = checks[checks.index("private def dependencies"):checks.index("/-- A public tactic")]
-    src = ("import PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
+    src = ("import Allocate\nimport PointerMethods\nimport Activation\nimport Construction\nimport Output\nimport Order\nimport Lean\nopen Lean Theseus Theseus.Logic\n" +
            traversal + (FIX / "Uses.lean").read_text())
     result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=src,
                             capture_output=True, env=env)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
-    assert check_axioms(src, result.stdout, "checks") == 21
+    assert check_axioms(src, result.stdout, "checks") == 23
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -173,8 +173,15 @@ open Theseus.Framework checks
     assert error.returncode == 1 and all(s in error.stdout for s in (
         "ambiguous definition apply", "int (int &) const noexcept", "int () const noexcept")), error
 
+    slice_header = tmp / "slice.hpp"
+    slice_caller = tmp / "slice.cpp"
+    slice_header.write_bytes((FIX / "slice.hpp").read_bytes())
+    slice_caller.write_bytes((FIX / "slice.cpp").read_bytes())
     for shifted in (False, True):
         if shifted:
+            slice_header.write_text("\n" + slice_header.read_text().replace("length", "n").replace("storage", "p"))
+            slice_caller.write_text("\n" + slice_caller.read_text().replace("local", "copy"))
+            check(parcel, STALE)
             # Shift both paths through the AST while retaining the same script.
             header.write_text("// extra declaration\ninline int extra(int x) { return x; }\n" +
                               header.read_text().replace("amount", "value"))
@@ -184,6 +191,8 @@ open Theseus.Framework checks
             stamp = generate("Stamp", header, "--library")
             linked = generate("Stamped", caller, "--link", header)
 
+        parcel = generate("Parcel", slice_caller, "--link", slice_header)
+        prove("Allocate")
         prove("Construction")
         omitted = """import Construction
 open Theseus Theseus.Logic checks

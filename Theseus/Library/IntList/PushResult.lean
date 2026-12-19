@@ -1,4 +1,4 @@
-import Theseus.Library.IntList.Push
+import Theseus.Library.IntList.Addition
 import Theseus.Library.IntList.Contract
 
 /-! Installing a single fresh node preserves the old chain. Exactly

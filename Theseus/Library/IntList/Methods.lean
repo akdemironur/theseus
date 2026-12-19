@@ -1,3 +1,4 @@
+import Theseus.Library.IntList.Push
 import Theseus.Library.IntList.PushResult
 import Theseus.Library.IntList.Reverse
 import Theseus.Library.IntList.Clear

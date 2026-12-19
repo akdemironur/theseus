@@ -120,6 +120,7 @@ clients.extend(Path("Theseus/Applications") / name for name in (
     "QueueActions.lean", "QueueBuild.lean", "QueueTransitions.lean", "QueueEnd.lean", "QueueAPI.lean",
     "Owner.lean", "OwnerCompat.lean", "OwnerEffects.lean", "OwnerBasic.lean", "OwnerNested.lean", "OwnerMove.lean", "OwnerCreate.lean", "OwnerEnd.lean",
     "Seek/Body.lean", "Seek/Implementation.lean", "Seek/Selected.lean",
+    "ChainAPI.lean", "ChainLink.lean",
     "ChainLifetime.lean",
     "QueuePublic.lean", "QueueCallerA.lean", "QueueCallerB.lean", "QueueCallerLink.lean",
     "ChainPublic.lean",

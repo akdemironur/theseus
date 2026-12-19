@@ -1,3 +1,4 @@
+import Theseus.Library.IntList.Addition
 import Theseus.Library.IntList.Calls
 import Theseus.Library.IntList.Detach
 import Theseus.Library.Initializer
@@ -7,27 +8,12 @@ The record and its two scalar subobjects are followed by three private
 constructor parameters. Heap transfer occurs after all three retire. -/
 namespace Theseus.Library.IntList
 
-structure Build where
-  mem : Memory
-  value : Int
-  tail : Addr
-
 namespace Build
 open Logic Logic.Indexed
 variable (f : Build)
 
-def node : Node := ⟨f.mem.blocks.size,f.value⟩
 def temporary : Block := {f.node.header with storage := .auto, destructor := none}
 def building : Block := {f.temporary with phase := .constructing}
-def pending (offset : Nat) (t : Ty) : Block :=
-  {storage := .member, size := 1, ty := some t, phase := .reserved,
-   position := some (f.node.root,offset), fill := .uninit, cells := ∅}
-
-def payload (k : Nat) := if k = 0 then f.pending 0 .int else f.node.payload (.num f.value)
-def pointer (k : Nat) := if k < 2 then f.pending 8 ptrTy else f.node.link (.ptr f.tail)
-def blocks (root : Block) (k : Nat) :=
-  ((f.mem.blocks.push (some root)).push (some (f.payload k))).push (some (f.pointer k))
-
 def owned : Scope := {owned := [f.node.root]}
 def started : Memory := ⟨f.blocks f.building 0,f.owned :: f.mem.scopes⟩
 def receiver := Method.self nodeCls f.node.loc
@@ -42,8 +28,6 @@ def stage (k : Nat) : Memory :=
 def complete : Memory := ⟨Object.holes (f.blocks f.building 2) 3,f.owned :: f.mem.scopes⟩
 def registered : Memory := ⟨Object.holes (f.blocks f.temporary 2) 3,
   Memory.schedule f.owned f.node.loc "" :: f.mem.scopes⟩
-def allocated : Memory := ⟨Object.holes (f.blocks f.node.header 2) 3,f.mem.scopes⟩
-
 variable {f : Build} {p : Program}
 
 private theorem reserve (space : f.node.root + 6 ≤ 2^31) :

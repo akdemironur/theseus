@@ -418,6 +418,139 @@ Theseus.Applications.Nodes.destroy {p : Program} (linked : Header.Linked Library
   Library.IntList.Destroy p Library.IntList.concrete
 ```
 
+## Allocating a two-member record and implementing a list
+
+```lean
+Theseus.Framework.Pair.Allocation.start {f : Framework.Pair.Allocation} {p : Program} (valid : f.schema.Valid)
+  (nz : f.object.root ≠ 0) (space : f.object.root + 6 ≤ 2 ^ 31) :
+  f.mem.enter.beginRecord f.schema.element.fields (some f.schema.ty) p.records =
+    Except.ok (f.started, Value.loc f.object.loc)
+
+Theseus.Framework.Pair.Allocation.enter {f : Framework.Pair.Allocation} {p : Program}
+  (link : Framework.Pair.Selected p f.schema) (nz : f.object.root ≠ 0) (rt : f.mem.constantFloor = none)
+  (space : f.object.root + 6 ≤ 2 ^ 31) (k : Code) (vs : Stack) :
+  enterFunction p f.schema.ctor [Value.ptr f.object.loc, Value.num f.value, Value.ptr f.tail] k vs f.started =
+    Except.ok
+      (State.live (Instr.exec f.schema.definition.body :: Instr.endCall f.schema.ctor Ty.void :: Instr.barrier :: k) vs
+        (f.stage 0))
+
+Theseus.Framework.Pair.Allocation.launch {f : Framework.Pair.Allocation} {p : Program} {heap ctor : Info}
+  (ty : ctor.ty = f.schema.ty) (link : Framework.Pair.Selected p f.schema) (nz : f.object.root ≠ 0)
+  (rt : f.mem.constantFloor = none) (space : f.object.root + 6 ≤ 2 ^ 31) (k : Code) (vs : Stack) (order : List Nat)
+  (args : Stack) (hd : gather order args = ([Value.num f.value, Value.ptr f.tail], vs)) :
+  launchCtor p ctor f.schema.ctor order (Instr.heapObject heap :: k) args f.mem.enter false =
+    State.live (Instr.exec f.schema.definition.body :: f.continuation heap k) vs (f.stage 0)
+
+Theseus.Framework.Pair.Allocation.init_data {f : Framework.Pair.Allocation} (nz : f.object.root ≠ 0) :
+  (f.stage 0).initField (Value.loc f.object.loc) f.schema.data (Value.num f.value) = Except.ok (f.stage 1)
+
+Theseus.Framework.Pair.Allocation.init_next {f : Framework.Pair.Allocation} (valid : f.schema.Valid)
+  (nz : f.object.root ≠ 0) :
+  (f.stage 1).initField (Value.loc f.object.loc) f.schema.link (Value.ptr f.tail) = Except.ok (f.stage 2)
+
+Theseus.Framework.Pair.Allocation.init {f : Framework.Pair.Allocation} {p : Program} (valid : f.schema.Valid)
+  (nz : f.object.root ≠ 0) (rt : f.mem.constantFloor = none) :
+  Logic.Exec p f.schema.definition.body (f.stage 0) (f.stage 2)
+
+Theseus.Framework.Pair.Allocation.retire (f : Framework.Pair.Allocation) : (f.stage 2).leave = f.complete
+
+Theseus.Framework.Pair.Allocation.register (f : Framework.Pair.Allocation) :
+  f.complete.onExit "" (Value.loc f.object.loc) = f.registered
+
+Theseus.Framework.Pair.Allocation.transfer {f : Framework.Pair.Allocation} (nz : f.object.root ≠ 0) :
+  f.registered.toHeap (Value.loc f.object.loc) = Except.ok (f.allocated.enter, Value.ptr f.object.loc)
+
+Theseus.Framework.Pair.Allocation.make {f : Framework.Pair.Allocation} {p : Program} {heap ctor : Info} {lhs rhs : Expr}
+  (ty : ctor.ty = f.schema.ty) (target : heap.ty = f.schema.ty.ptr) (notMain : f.schema.ctor ≠ "main")
+  (link : Framework.Pair.Selected p f.schema) (nz : f.object.root ≠ 0) (rt : f.mem.constantFloor = none)
+  (space : f.object.root + 6 ≤ 2 ^ 31) (x : Logic.Eval p lhs f.mem.enter (Value.num f.value) f.mem.enter)
+  (tail : Logic.Eval p rhs f.mem.enter (Value.ptr f.tail) f.mem.enter) :
+  Logic.Eval p (Expr.newObj heap none (some (Expr.construct ctor f.schema.ctor [lhs, rhs]))) f.mem.enter
+    (Value.ptr f.object.loc) f.allocated.enter
+
+Theseus.Framework.Pair.Selected.ofLink {p : Program} (q : Framework.Pair.Schema) (ctor : Framework.Definition p)
+  (owner : Framework.Layout p) (valid : q.Valid) (name : ctor.key = q.ctor) (body : ctor.fn = q.definition)
+  (cls : owner.owner = q.cls) (layout : owner.record = q.element) : Framework.Pair.Selected p q
+
+Theseus.Framework.Pair.retireThree {m : Memory} {scope : Scope} {t u r : Ty} {x y z : Value}
+  (owned : scope.owned = [m.blocks.size + 2, m.blocks.size + 1, m.blocks.size]) :
+  {
+        blocks :=
+          ((m.blocks.push (some (Library.Method.param t x))).push (some (Library.Method.param u y))).push
+            (some (Library.Method.param r z)),
+        scopes := scope :: m.scopes }.leave =
+    Library.Method.padded m 3
+
+Theseus.Framework.Pair.describe {p : Program} (d : Framework.Definition p) : Framework.Part.Query Framework.Pair.Schema
+
+Theseus.Framework.cleanupAssignment {p : Program} {m out : Memory} {i j : Info} {l r : Expr} {a : Addr} {b : Block}
+  {g : Nat} {t : Ty} {v w : Value} (rhs : Logic.Eval p r m.enter v out.enter)
+  (lhs : Logic.Eval p l out.enter (Value.loc a) out.enter) (slot : Logic.Indexed.Slot out.enter a b g t Phase.live w) :
+  Logic.Exec p (Stmt.eval (Expr.cleanup i (Expr.binary j "=" l r))) m (Logic.Indexed.put out a b v)
+
+Theseus.Framework.Definition.mutator {p : Program} {m out : Memory} {i : Info} {d : Framework.Definition p}
+  {arg : Library.Method.Arg} {cls : String} {s : Stmt} {a : Addr} {order : List Nat} {args vs : Stack} {k : Code}
+  (shape :
+    d.fn =
+      { name := d.key, params := { id := "this", ty := (Ty.record cls).ptr } :: arg.params, result := Ty.void,
+        body := Stmt.seq [Stmt.block [s]] })
+  (direct : isVirtual d.key = false) (notMain : d.key ≠ "main") (self : Framework.Callable m cls a)
+  (phase : dispatchPhase m (Value.loc a) k = Value.loc a) (room : m.blocks.size + arg.cost ≤ 2 ^ 31)
+  (valid : Library.Method.Arg.valid m arg) (given : gather order args = (Value.ptr a :: arg.values, vs)) (mid : Memory)
+  (run : Logic.Exec p s (Library.Method.body cls a arg m) mid)
+  (scopes : mid.scopes = { } :: Library.Method.scope arg m.blocks.size :: m.scopes) (effect : mid.leave.leave = out) :
+  Logic.To p (State.live (Instr.invoke i d.key order :: k) args m) (State.live k (Value.unit :: vs) out)
+
+Theseus.Applications.Nodes.pairSelected {p : Program} (h : Header.Linked Library.IntList.library p) :
+  Framework.Pair.Selected p Applications.Nodes.parameters
+
+Theseus.Applications.Nodes.newRoot {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int} :
+  (Applications.Nodes.creating m s xs x).node = Library.IntList.newNode m x
+
+Theseus.Applications.Nodes.allocated {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  (h : Library.IntList.Ready m s xs) : Library.IntList.Environment m (Applications.Nodes.creating m s xs x).allocated s
+
+Theseus.Applications.Nodes.corresponding {f : Library.IntList.Build} :
+  { schema := Applications.Nodes.parameters, mem := f.mem, value := f.value, tail := f.tail }.allocated = f.allocated
+
+Theseus.Applications.Nodes.releasedFrame {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node}
+  {x : Int} (h : Library.IntList.Ready m s xs) :
+  (Library.IntList.prepend (Applications.Nodes.creating m s xs x).allocated s xs
+          (Library.IntList.newNode m x)).leave.leave =
+    Library.IntList.pushed m s xs x
+
+Theseus.Applications.Nodes.insertPath {m : Memory} {s : Library.IntList.Site} {xs : List Library.IntList.Node} {x : Int}
+  {p : Program} {i : Info} {k : Code} {vs args : Stack} {order : List Nat}
+  (link : Header.Linked Library.IntList.library p) (h : Library.IntList.Ready m s xs)
+  (given : gather order args = ([Value.ptr s.loc, Value.num x], vs))
+  (dispatch : dispatchPhase m (Value.loc s.loc) k = Value.loc s.loc) (space : m.blocks.size + 8 ≤ 2 ^ 31) :
+  Logic.To p (State.live (Instr.invoke i Library.IntList.pushName order :: k) args m)
+    (State.live k (Value.unit :: vs) (Library.IntList.pushed m s xs x))
+
+Theseus.Applications.Nodes.push {p : Program} (link : Header.Linked Library.IntList.library p) (x : Int) :
+  Applications.Nodes.Offers p (Library.IntList.Action.push x)
+
+Theseus.Applications.Nodes.invoke {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Invoke p Library.IntList.concrete
+
+Theseus.Applications.Nodes.implementation {p : Program} (link : Header.Linked Library.IntList.library p) :
+  Library.IntList.Spec p Library.IntList.concrete
+
+Theseus.Applications.Nodes.launch :
+  Library.IntList.Caller.Entry Library.IntList.program (Library.IntList.Caller.source "examples/library/list.cpp")
+    { init := 7, x := 42, y := 9, z := 20, reuse := false, twice := false }
+
+Theseus.Applications.Nodes.complete : Library.IntList.Caller.Complete Library.IntList.program 42
+
+Theseus.Applications.Nodes.verified : Logic.VerifiedMain Library.IntList.program (fun x => x = 42) fun x => False
+
+Theseus.Applications.Nodes.safe : Logic.NormalResult Library.IntList.program 42
+
+Theseus.Applications.Nodes.only {o : Outcome} (path : OutcomeOf Library.IntList.program o) : o = Outcome.normal 42
+
+Theseus.Applications.Nodes.answer (o : Outcome) : OutcomeOf Library.IntList.program o ↔ o = Outcome.normal 42
+```
+
 ## Copy growth, exceptional rollback and commit
 
 ```lean

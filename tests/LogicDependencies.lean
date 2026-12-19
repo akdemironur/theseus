@@ -6,6 +6,7 @@ import Theseus.Applications.Growth.Body
 import Theseus.Applications.GrowthLink
 import Theseus.Applications.ChainLifetime
 import Theseus.Applications.ChainOutput
+import Theseus.Applications.ChainResult
 import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
@@ -288,6 +289,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.ChainResult,
     `Theseus.Applications.QueueCallerResults,
     `Theseus.Applications.QueueResults,
     `Theseus.Applications.ReverseCallerResult,
@@ -511,7 +513,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let borrowedSupport := [`Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray,
     `Theseus.Library.ScalarExit,`Theseus.Library.Dynamic.Storage]
   importBarrier borrowed (applications.filter (!borrowedSupport.contains ·) ++ examples)
-  let special := borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let pairs := [`Theseus.Framework.PairStorage,`Theseus.Framework.PairLaunch,
+    `Theseus.Framework.PairFields,`Theseus.Framework.PairTransfer,`Theseus.Framework.PairSelect]
+  let special := pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -530,6 +534,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Library.Direct]
   importBarrier scopedExtras (applications.filter (!extraStorage.contains ·) ++ examples)
   importBarrier scopedMethods (applications.filter (!localStorage.contains ·) ++ examples)
+  importBarrier [`Theseus.Framework.AllocatingMethod] (applications.filter (!localStorage.contains ·) ++ examples)
+  importBarrier pairs (applications.filter
+    (![`Theseus.Library.Method,`Theseus.Library.Initializer].contains ·) ++ examples)
   importBarrier [`Theseus.Framework.PairConstructor]
     ((applications.erase `Theseus.Library.Initializer).filter (!direct.contains ·) ++ examples)
   importBarrier members (applications.filter (!direct.contains ·) ++ examples)
@@ -1563,7 +1570,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Indexed.retire_region,``wp,``Step] isolated
   -- Physical shape and frame effects have no dependency on the old
   -- header translation, syntax adapters, method bodies or caller.
-  let listState := [`Theseus.Library.IntList.Closing,`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
+  let listState := [`Theseus.Library.IntList.Addition,`Theseus.Library.IntList.PushResult,
+    `Theseus.Library.IntList.Closing,`Theseus.Library.IntList.Physical,`Theseus.Library.IntList.View,
     `Theseus.Library.IntList.Removal,`Theseus.Library.IntList.Drain,
     `Theseus.Library.IntList.Effects,`Theseus.Library.IntList.Turn]
   -- Allow only data, abstract interfaces, representation lemmas, physical
@@ -1578,7 +1586,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let originalList := header.moduleNames.toList.filter fun mod =>
     (`Theseus.Library.IntList).isPrefixOf mod && !listFoundation.contains mod
   let nodeRules := [`Theseus.Applications.ChainCursor,`Theseus.Applications.ChainLaw,`Theseus.Applications.ChainAccess]
-  let methods := nodeRules ++ [`Theseus.Applications.ChainTurn,`Theseus.Applications.ChainPop,
+  let methods := nodeRules ++ [`Theseus.Applications.ChainPair,`Theseus.Applications.ChainInsert,
+    `Theseus.Applications.ChainAPI,`Theseus.Applications.ChainTurn,`Theseus.Applications.ChainPop,
     `Theseus.Applications.ChainOutput,`Theseus.Applications.ChainBirth,`Theseus.Applications.ChainEnd,
     `Theseus.Applications.ChainLifetime,`Theseus.Applications.ChainClear,`Theseus.Applications.ChainPublic]
   let oldMethods := originalList.erase `Theseus.Library.IntList.Library
@@ -1586,13 +1595,14 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier methods oldMethods
   -- Unfolding shared definitions independently generates these equations
   -- in both branches. Check the complete proof expressions in this case.
-  let generatedListEq := [`Theseus.Library.IntList.Fresh.before.eq_1,
+  let generatedListEq := [`Theseus.Library.IntList.prepend.eq_1,`Theseus.Library.IntList.pushed.eq_1,
+    `Theseus.Library.IntList.Fresh.before.eq_1,
     `Theseus.Library.IntList.Fresh.named.eq_1,`Theseus.Library.IntList.Fresh.scheduled.eq_1,
     `Theseus.Library.IntList.Fresh.site.eq_1,`Theseus.Library.IntList.ctorName.eq_1,
     `Theseus.Library.OneField.tail.eq_1,`Theseus.ctorCode.eq_1]
   let mut methodDefs : Std.HashMap Name ConstantInfo := {}
   for mod in header.moduleNames, data in header.moduleData do
-    if methods.contains mod then
+    if methods.contains mod || listState.contains mod || pairs.contains mod then
       for c in data.constants do methodDefs := methodDefs.insert c.name c
   let mut oldListDecls := isolated
   for mod in header.moduleNames, data in header.moduleData do
@@ -1629,6 +1639,29 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "List destructor" [``Applications.Nodes.destroy] localRules
     [``Framework.Definition.finalCall,``Applications.Nodes.clearPath,``Library.OneField.teardown,
      ``Library.IntList.representation.retire,``wp] oldListDecls
+  audit "List insertion" [``Applications.Nodes.push] localRules
+    (methodFacts ++ [``Framework.Definition.mutator,``Framework.Pair.Allocation.make,``Library.Initializer.two,
+      ``Framework.Pair.Allocation.transfer,``Framework.Pair.Selected.ofLink,``Indexed.assign_after,
+      ``Library.IntList.Ready.push_effect]) oldListDecls
+  audit "Complete list implementation" [``Applications.Nodes.implementation] localRules
+    [``Applications.Nodes.construct,``Applications.Nodes.destroy,``Applications.Nodes.invoke,``Framework.While.stable,
+     ``Applications.Nodes.push,``Applications.Nodes.pop,``Applications.Nodes.clear,``Applications.Nodes.reverse,
+     ``Applications.Nodes.empty,``Library.IntList.representation.exchange,``wp] oldListDecls
+  let previousList := [`Theseus.Library.IntList.Link,`Theseus.Library.IntList.Results,
+    `Theseus.Library.IntList.Implementation,`Theseus.Library.IntList.Methods,
+    `Theseus.Library.IntList.Push,`Theseus.Library.IntList.Reverse,`Theseus.Library.IntList.Clear,
+    `Theseus.Library.IntList.Construct,`Theseus.Library.IntList.Destruct]
+  importBarrier [`Theseus.Applications.ChainLink,`Theseus.Applications.ChainResult] previousList
+  let oldImplementation := [``Library.IntList.implementation,``Library.IntList.invoke_spec,
+    ``Library.IntList.verified,``Library.IntList.complete,``Library.IntList.entry]
+  audit "New list provider with original client" [``Applications.Nodes.verified,``Applications.Nodes.complete]
+    (oldImplementation ++ bounded ++ executions ++ [``adequacy])
+    [``Applications.Nodes.implementation,``Library.IntList.Client.verify,``Library.IntList.linked,
+     ``Applications.Nodes.launch] isolated
+  audit "New provider prefixes" [``Applications.Nodes.safe] (oldImplementation ++ bounded)
+    [``Applications.Nodes.verified,``adequacy,``Step] isolated
+  audit "List provider and independent witness" [``Applications.Nodes.answer] (``explore :: oldImplementation)
+    [``Applications.Nodes.verified,``Library.IntList.witness,``VerifiedMain.only]
   importBarrier listState originalList
   for mod in header.moduleNames, data in header.moduleData do
     if listState.contains mod then

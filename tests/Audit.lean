@@ -6,6 +6,7 @@ import Theseus.Applications.Growth.Body
 import Theseus.Applications.GrowthLink
 import Theseus.Applications.ChainLifetime
 import Theseus.Applications.ChainOutput
+import Theseus.Applications.ChainResult
 import Theseus.Applications.ChainPublic
 import Theseus.Applications.ReverseCallerResult
 import Theseus.Applications.RestoreActivatedLink
@@ -1473,6 +1474,36 @@ open Theseus
 #print axioms Applications.Nodes.endPath
 #print axioms Applications.Nodes.construct
 #print axioms Applications.Nodes.destroy
+#print axioms Framework.Pair.Allocation.start
+#print axioms Framework.Pair.Allocation.enter
+#print axioms Framework.Pair.Allocation.launch
+#print axioms Framework.Pair.Allocation.init_data
+#print axioms Framework.Pair.Allocation.init_next
+#print axioms Framework.Pair.Allocation.init
+#print axioms Framework.Pair.Allocation.retire
+#print axioms Framework.Pair.Allocation.register
+#print axioms Framework.Pair.Allocation.transfer
+#print axioms Framework.Pair.Allocation.make
+#print axioms Framework.Pair.Selected.ofLink
+#print axioms Framework.Pair.retireThree
+#print axioms Framework.Pair.describe
+#print axioms Framework.cleanupAssignment
+#print axioms Framework.Definition.mutator
+#print axioms Applications.Nodes.pairSelected
+#print axioms Applications.Nodes.newRoot
+#print axioms Applications.Nodes.allocated
+#print axioms Applications.Nodes.corresponding
+#print axioms Applications.Nodes.releasedFrame
+#print axioms Applications.Nodes.insertPath
+#print axioms Applications.Nodes.push
+#print axioms Applications.Nodes.invoke
+#print axioms Applications.Nodes.implementation
+#print axioms Applications.Nodes.launch
+#print axioms Applications.Nodes.complete
+#print axioms Applications.Nodes.verified
+#print axioms Applications.Nodes.safe
+#print axioms Applications.Nodes.only
+#print axioms Applications.Nodes.answer
 #print axioms Applications.Rebuild.temp_size
 #print axioms Applications.Rebuild.table_index
 #print axioms Applications.Rebuild.no_table

@@ -30,6 +30,7 @@ sections = {
     "Framework.PrivatePointer.slot": "Owned and borrowed pointer members",
     "Applications.Seek.generic": "First match with pointers and record iterators",
     "Framework.Borrowed.Plain.transport": "Automatic clients of borrowed record protocols",
+    "Framework.Pair.Allocation.start": "Allocating a two-member record and implementing a list",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",
