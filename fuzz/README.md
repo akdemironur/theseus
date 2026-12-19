@@ -290,6 +290,7 @@ tests and 88 ignored tests, including the 53 macro checks above.
 | `dynamic_inventory` | 24 + 3 fixed | Borrowed dynamic reverse, scalar and zero-length companion allocations, disposal order and live-state boundary |
 | `queue_traces` | 24 + 6 fixed | Interleaved calls to two queues borrowing disjoint slices, prefix drains, sentinels, retries on full and empty, wraparound |
 | `ring_traces` | 8 + 5 fixed | Positive-capacity upstream rings, both push overloads, overwrite, draining, reuse, all observations and iteration at every prefix |
+| `ref_array_exchange` | 12 + 4 fixed | Borrowed arrays of int and Tracked, repeated references, endpoint exchanges, saved references and stable payloads |
 | `cursor_trace` | 24 + 5 fixed | Ordered dereferences and increments strictly before a const end, then equality or inequality and a position check |
 | `cursor_search`, `pointer_search` | 24 + 5 fixed each | First matching position or end in a valid subrange using a class iterator or raw pointer, with one unchanged cell checked per call |
 | `objects` | 24 | Constructors, member access, copy, move, destructor order and temporary cleanup |
@@ -533,6 +534,30 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_gen
 EPHYRA_SEED=20270116 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
 EPHYRA_REPLAY=20270116:0 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
 EPHYRA_SEED=20270117 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential mini_growth -- --exact --nocapture
+```
+
+### Exchanging references in a fixed-length array
+
+The [reference generator](tests/differential/ref_array.rs) chooses two
+live objects, a bit per slot designating one of them, and zero through
+three exchanges. The [selected operations](../examples/library/ref_array_instances.hpp)
+use two and four slots of `int` or `Tracked` from the MiniVector header.
+The selector is included in each translation unit. The linked API under
+test is `borrowed::RefArray` and `borrowed::exchange_ends`. Clients
+never call the function that forces instantiation.
+
+The Rust model swaps identities and tracks payloads independently.
+Every client checks the size, all resulting addresses, the value of
+an earlier reference and an indexed result. For tracked objects it also
+checks that exchanging references caused no destruction. The fixed cases
+include repeated identities, equal values in distinct objects, a no-op
+history and repeated exchanges. Each complete comparison uses
+`--all --coalesce`, 500,000 nodes and fuel 100,000.
+
+```sh
+cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ref_array_generator -- --exact
+EPHYRA_SEED=883211 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ref_array_exchange -- --exact --nocapture
+EPHYRA_REPLAY=883210:2 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.toml --locked --test differential ref_array_exchange -- --exact --nocapture
 ```
 
 ### First match in a subrange

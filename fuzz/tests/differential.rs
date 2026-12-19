@@ -300,6 +300,30 @@ impl Runner {
         }
     }
 
+    fn coalesced_exact(&self, family: &str, source: &str, expected: u8) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cpp");
+        fs::write(&path, source).unwrap();
+        let mut cmd = timed(&self.lean);
+        cmd.env("CLANGXX", &self.clang).args([
+            "--all",
+            "--coalesce",
+            "--nodes",
+            "500000",
+            "--fuel",
+            "100000",
+        ]);
+        self.link(&mut cmd, None);
+        let output = invoke(cmd.arg(&path));
+        if !output.status.success()
+            || !output.stderr.is_empty()
+            || !exact_outcomes(&output.stdout, &[expected])
+        {
+            ephyra::signature(format!("{family} coalesced search"));
+            panic!("{source}\nexpected complete set [{expected}], Theseus --coalesce {output:?}");
+        }
+    }
+
     fn require_complete(&self, family: &str, source: &str, allowed: &[u8], output: Output) {
         if output.status.code() == Some(6) {
             ephyra::signature(format!("{family} Lean exploration cutoff"));
@@ -3407,27 +3431,7 @@ fn ring_traces() {
     // the complete breadth-first comparisons over all generated clients.
     let coalesced = Cell::new(0);
     let exact = |source: &str, expected: u8| {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("test.cpp");
-        fs::write(&path, source).unwrap();
-        let mut cmd = timed(&runner.lean);
-        cmd.env("CLANGXX", &runner.clang).args([
-            "--all",
-            "--coalesce",
-            "--nodes",
-            "500000",
-            "--fuel",
-            "100000",
-        ]);
-        runner.link(&mut cmd, None);
-        let output = invoke(cmd.arg(&path));
-        if !output.status.success()
-            || !output.stderr.is_empty()
-            || !exact_outcomes(&output.stdout, &[expected])
-        {
-            ephyra::signature("ring coalesced search");
-            panic!("{source}\nexpected complete set [{expected}], Theseus --coalesce {output:?}");
-        }
+        runner.coalesced_exact("ring", source, expected);
         coalesced.set(coalesced.get() + 1);
     };
     runner.compare_all("empty ring", ring::EMPTY, &[0]);
@@ -3458,6 +3462,81 @@ fn ring_traces() {
         sources.len(),
         shapes.len()
     );
+    runner.report(report);
+}
+
+#[path = "differential/ref_array.rs"]
+mod ref_array;
+
+fn ref_array_domain(case: &ref_array::Case) -> bool {
+    ref_array::valid(case)
+}
+
+#[ephyra::generator(ref_array_domain)]
+fn ref_array_inputs() -> impl Gen<Value = ref_array::Case> {
+    ref_array::cases()
+}
+
+#[test]
+fn ref_array_generator() {
+    check_generator(
+        &config("ref_array_generator", 4096),
+        ref_array_inputs(),
+        ref_array_domain,
+    )
+    .assert_passed();
+    check_shrinker(
+        &config("ref_array_shrinker", 4096),
+        ref_array_inputs(),
+        ref_array_domain,
+        ref_array::weight,
+    )
+    .assert_passed();
+    let sample = |seed| ephyra::Source::new(seed, 32).draw(&ref_array_inputs());
+    let mut sources = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    for seed in 0..128 {
+        let case = sample(seed);
+        assert_eq!(case, sample(seed));
+        let (source, expected) = ref_array::render(&case);
+        let (tracked, n, ids, count, index) = ref_array::shape(&case);
+        let old = if count % 2 == 0 || index > 0 && index + 1 < n {
+            index
+        } else {
+            n - 1 - index
+        };
+        assert_eq!(
+            expected,
+            [case.2.0, case.2.1][usize::from((ids >> old) & 1)]
+        );
+        sources.insert(source);
+        shapes.insert((tracked, n, count));
+    }
+    assert!(sources.len() > 96);
+    assert_eq!(shapes.len(), 16);
+}
+
+#[test]
+fn ref_array_exchange() {
+    let runner = Runner::new().with_header("../examples/library/ref_array_instances.hpp");
+    let coalesced = Cell::new(0);
+    let compare = |case: &ref_array::Case| {
+        let (source, answer) = ref_array::render(case);
+        runner.compare("reference array", &source, &[answer]);
+        runner.coalesced_exact("reference array", &source, answer);
+        coalesced.set(coalesced.get() + 1);
+    };
+    for case in ref_array::boundaries() {
+        compare(&case);
+    }
+    let report = check(
+        &config("ref_array_exchange", 12),
+        ref_array_inputs(),
+        |case| {
+            compare(&case);
+        },
+    );
+    eprintln!("Lean coalesced exact sets {}", coalesced.get());
     runner.report(report);
 }
 
