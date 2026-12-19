@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 lake build Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
 lake env lean tests/LogicClients.lean
+lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
 lake build
 lake env lean tests/Audit.lean | python3 scripts/audit.py
@@ -24,6 +25,10 @@ python3 scripts/logic_fixtures.py
 python3 tests/logic_fixtures.py
 python3 tests/logic_import.py
 python3 tests/library_probes.py
+python3 tests/header_import.py
+python3 tests/queue_import.py
+lake env lean tests/QueueModel.lean
+.lake/build/bin/theseus import examples/library/reverse.cpp Theseus/Library/Reverse/Program.lean --name Theseus.Library.Reverse.program
 python3 scripts/logic_tutorial.py
 python3 scripts/fixtures.py
 python3 tests/fixtures.py

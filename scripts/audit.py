@@ -32,7 +32,8 @@ for source in Path("Theseus").glob("*.lean"):
 # tests/LogicDependencies.lean. Keep this source scan independent of imports.
 logic = Path("Theseus/Logic")
 trial = Path("Theseus/Trial")
-proofs = [Path("Theseus/Logic.lean"), *logic.rglob("*.lean"), *trial.rglob("*.lean"),
+proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
+          Path("tests/Indexed.lean"), Path("tests/QueueModel.lean"), *logic.rglob("*.lean"), *trial.rglob("*.lean"),
           Path("tests/LogicInterface.lean"), Path("tests/LogicClients.lean")]
 for source in proofs:
     if re.search(r"\b(?:sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by)\b"

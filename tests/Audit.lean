@@ -1,3 +1,7 @@
+import Theseus.Library.Queue.Links
+import Theseus.Library.QueueArithmetic
+import Theseus.Library.Reverse.Program
+import Theseus.Logic.IndexedRules
 import Theseus.Logic.ReferenceSteps
 import Theseus.Logic.Tutorial
 import Theseus.Logic.Many
@@ -1254,6 +1258,69 @@ open Theseus
 #print axioms Logic.VerifiedMain.only
 #print axioms Logic.Segment.wp
 #print axioms Logic.Segment.factor
+#print axioms Logic.Indexed.of_scalar
+#print axioms Logic.Indexed.of_point
+#print axioms Logic.Indexed.exclusive
+#print axioms Logic.Indexed.owner_exclusive
+#print axioms Logic.Indexed.agreement
+#print axioms Logic.Indexed.owner_agreement
+#print axioms Logic.Indexed.stale
+#print axioms Logic.Indexed.wrong_generation
+#print axioms Logic.Indexed.Slot.element
+#print axioms Logic.Indexed.Slot.load
+#print axioms Logic.Indexed.Slot.uninitialized
+#print axioms Logic.Indexed.Slot.inactive
+#print axioms Logic.Indexed.Slot.modifiable
+#print axioms Logic.Indexed.Slot.write
+#print axioms Logic.Indexed.Slot.after
+#print axioms Logic.Indexed.Slot.frame
+#print axioms Logic.Indexed.Slot.preserves
+#print axioms Logic.Indexed.write
+#print axioms Logic.Indexed.write_frame
+#print axioms Logic.Indexed.heap.transport
+#print axioms Logic.Indexed.preserve_slot
+#print axioms Logic.Indexed.transition
+#print axioms Logic.Indexed.init_slot
+#print axioms Logic.Indexed.replace
+#print axioms Logic.Indexed.eval_read
+#print axioms Logic.Indexed.eval_assign
+#print axioms Logic.Indexed.Rule.use
+#print axioms Logic.Indexed.Rule.frame
+#print axioms Logic.Indexed.Rule.consequence
+#print axioms Logic.Indexed.Rule.inspect
+#print axioms Logic.Indexed.Rule.lift
+#print axioms Logic.Indexed.Expression.read
+#print axioms Logic.Indexed.Expression.assign
+#print axioms Header.Linked.function
+#print axioms Header.Linked.record
+#print axioms Header.Linked.constant
+#print axioms Library.Queue.linkA
+#print axioms Library.Queue.linkB
+#print axioms Library.history_refinement
+#print axioms Library.Fifo.history_capacity
+#print axioms Library.Circular.slot_bound
+#print axioms Library.Circular.slot_zero
+#print axioms Library.Circular.slot_advance
+#print axioms Library.Circular.slot_wrap
+#print axioms Library.Circular.slot_period
+#print axioms Library.Circular.slot_injective
+#print axioms Library.Circular.remainder
+#print axioms Library.Circular.remainder_int
+#print axioms Library.Circular.Represents.borrow
+#print axioms Library.Circular.Represents.pack
+#print axioms Library.Circular.Represents.front
+#print axioms Library.Circular.Represents.advance
+#print axioms Library.Circular.Represents.append
+#print axioms Library.Circular.Represents.append_frame
+#print axioms Library.Circular.Represents.full
+#print axioms Library.Circular.Represents.empty
+#print axioms Library.Circular.Represents.pop
+#print axioms Library.Circular.Represents.push
+#print axioms Library.Circular.Represents.size
+#print axioms Library.Circular.Represents.step
+#print axioms Library.Circular.Represents.trace
+#print axioms Library.Circular.Represents.push_arithmetic
+#print axioms Library.Circular.Represents.pop_arithmetic
 #print axioms Logic.Triple.lift
 #print axioms Logic.Triple.use
 #print axioms Logic.Triple.inspect

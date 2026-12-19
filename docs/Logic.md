@@ -168,3 +168,31 @@ and verification of arbitrary C++ are outside this release.
 
 See [the input boundary](LogicFixtures.md), [the independent trials](LogicTrial.md)
 and [the audit](LogicAudit.md) for commands, trust assumptions and checks.
+
+## Indexed storage
+
+Use `open Theseus.Logic.Indexed` with the public import. The [slot
+rules](../Theseus/Logic/Indexed.lean) use the same authority as the
+scalar predicates. `of_scalar` and `of_point` move a proof to this
+interpretation. The [examples](../tests/Indexed.lean) show how a write
+initializes the second element and frames the first. They also refute a
+second token for the same address, even with a different type.
+
+* `Slot` connects a typed fragment to a non-null in-bounds location,
+  generation, effective phase (including a partially initialized
+  array), sparse contents and runtime memory. `Shape` checks the value
+  constructor. A source operation must also establish integer bounds,
+  conversions, pointer provenance and permission to modify the object.
+* `owner` is an exclusive ticket for the allocation's storage kind,
+  type and size. Cell writes leave it unchanged. `Slot.frame` only needs
+  distinct addresses. The [lifetime rules](../Theseus/Logic/IndexedLifetime.lean)
+  use the machine's complete automatic integer slot check before reuse.
+  `replace` proves the reservation, initialization and generation change.
+  It rejects the old fragment even when both values coincide.
+* [Rule](../Theseus/Logic/IndexedRules.lean) uses the existing `wp`,
+  quantifying over a frame, history, postcondition and continuation.
+  `Expression.read` requires a determinate value. `Expression.assign`
+  takes a live destination, including one with indeterminate contents,
+  and returns the destination glvalue. These rules assume read-only
+  expression evaluation for their operands. Their machine derivations
+  cover all modeled orders through `Eval` and `Segment`.

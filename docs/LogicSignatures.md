@@ -115,6 +115,286 @@ Theseus.Logic.Segment.factor {p : Program} {s t : State} {v w : List RollbackTra
   RollbackTrace.Walk p Policy.all s w t ∧ ∃ rest, v = w ++ rest ∧ RollbackTrace.Walk p Policy.all t rest (State.final o)
 ```
 
+## Indexed memory and scalar lifetimes
+
+```lean
+Theseus.Logic.Indexed.of_scalar {γ : Iris.GName} {m : Memory} : Logic.world γ m ⊢ Logic.Indexed.heap γ m
+
+Theseus.Logic.Indexed.of_point {γ : Iris.GName} {a : Addr} {g : Nat} {n : Int} :
+  Logic.point γ a g n ⊢ Logic.Indexed.integer γ a g n
+
+Theseus.Logic.Indexed.exclusive {γ : Iris.GName} {a : Addr} {t t' : Ty} {ph ph' : Phase} {v w : Value} {g g' : Nat} :
+  Logic.Indexed.cell γ a g t ph v ∗ Logic.Indexed.cell γ a g' t' ph' w ⊢ False
+
+Theseus.Logic.Indexed.owner_exclusive {γ : Iris.GName} {t t' : Ty} {j size : Nat} {kind k : Storage} {n : Nat} :
+  Logic.Indexed.owner γ j kind t size ∗ Logic.Indexed.owner γ j k t' n ⊢ False
+
+Theseus.Logic.Indexed.agreement {γ : Iris.GName} {m : Memory} {a : Addr} {t : Ty} {ph : Phase} {v : Value} {g : Nat} :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g t ph v ⊢ ⌜∃ b, Logic.Indexed.Slot m a b g t ph v⌝
+
+Theseus.Logic.Indexed.owner_agreement {γ : Iris.GName} {m : Memory} {t : Ty} {j size : Nat} {kind : Storage} :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.owner γ j kind t size ⊢ ⌜∃ b, Logic.Indexed.Allocation m j b kind t size⌝
+
+Theseus.Logic.Indexed.stale {γ : Iris.GName} {m : Memory} {a : Addr} {t : Ty} {ph : Phase} {v : Value} {g : Nat}
+  (dead : m.blocks[a.block]? = some none) : Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g t ph v ⊢ False
+
+Theseus.Logic.Indexed.wrong_generation {γ : Iris.GName} {m : Memory} {a : Addr} {b : Block} {t : Ty} {ph : Phase}
+  {v : Value} {g : Nat} (present : m.blocks[a.block]? = some (some b)) (ne : b.generation ≠ g) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g t ph v ⊢ False
+
+Theseus.Logic.Indexed.Slot.element {m : Memory} {a : Addr} {b : Block} {t : Ty} {ph : Phase} {v : Value} {g : Nat}
+  (s : Logic.Indexed.Slot m a b g t ph v) : m.element a = Except.ok b
+
+Theseus.Logic.Indexed.Slot.load {m : Memory} {a : Addr} {b : Block} {t : Ty} {v : Value} {g : Nat}
+  (s : Logic.Indexed.Slot m a b g t Phase.live v) (readable : v ≠ Value.uninit) : m.load (Value.loc a) = Except.ok v
+
+Theseus.Logic.Indexed.Slot.uninitialized {m : Memory} {a : Addr} {b : Block} {t : Ty} {g : Nat}
+  (s : Logic.Indexed.Slot m a b g t Phase.live Value.uninit) :
+  m.load (Value.loc a) = Except.error (Fault.ub "read of indeterminate value")
+
+Theseus.Logic.Indexed.Slot.inactive {m : Memory} {a : Addr} {b : Block} {t : Ty} {ph : Phase} {v : Value} {g : Nat}
+  (s : Logic.Indexed.Slot m a b g t ph v) (notLive : ph ≠ Phase.live) (w : Value) :
+  (∃ f, m.load (Value.loc a) = Except.error f) ∧ ∃ f, m.write (Value.loc a) w = Except.error f
+
+Theseus.Logic.Indexed.Slot.modifiable {m : Memory} {a : Addr} {b : Block} {t : Ty} {v : Value} {g : Nat}
+  (s : Logic.Indexed.Slot m a b g t Phase.live v) : m.modifiable (Value.loc a) = Except.ok ()
+
+Theseus.Logic.Indexed.Slot.write {m : Memory} {a : Addr} {b : Block} {t : Ty} {v : Value} {g : Nat}
+  (h : Logic.Indexed.Slot m a b g t Phase.live v) (w : Value) :
+  m.write (Value.loc a) w = Except.ok (Logic.Indexed.put m a b w)
+
+Theseus.Logic.Indexed.Slot.after {m : Memory} {a : Addr} {b : Block} {t : Ty} {v w : Value} {g : Nat}
+  (h : Logic.Indexed.Slot m a b g t Phase.live v) (typed : Logic.Indexed.Shape t w) :
+  Logic.Indexed.Slot (Logic.Indexed.put m a b w) a
+    { storage := b.storage, phase := b.phase, localDecl := b.localDecl, owedAt := b.owedAt, generation := b.generation,
+      ty := b.ty, size := b.size, fill := b.fill, cells := b.cells.insert a.index w, scalarPrefix := b.scalarPrefix,
+      variants := b.variants, fields := b.fields, position := b.position, destructor := b.destructor,
+      recordBytes := b.recordBytes, elements := b.elements, pending := b.pending, arraySite := b.arraySite,
+      rowSite := b.rowSite, whole := b.whole, derivedRoot := b.derivedRoot, zeroed := b.zeroed }
+    g t Phase.live w
+
+Theseus.Logic.Indexed.Slot.frame {m : Memory} {a d : Addr} {b c : Block} {t t' : Ty} {ph' : Phase} {v w : Value}
+  {g g' : Nat} (h : Logic.Indexed.Slot m a b g t Phase.live v) (other : Logic.Indexed.Slot m d c g' t' ph' w)
+  (ne : a ≠ d) (new : Value) : ∃ c', Logic.Indexed.Slot (Logic.Indexed.put m a b new) d c' g' t' ph' w
+
+Theseus.Logic.Indexed.Slot.preserves {m : Memory} {a : Addr} {b : Block} {t : Ty} {v : Value} {g : Nat}
+  (h : Logic.Indexed.Slot m a b g t Phase.live v) (new : Value) :
+  Logic.ExceptKey (Logic.cellKey a) (Logic.Indexed.Valid m) (Logic.Indexed.Valid (Logic.Indexed.put m a b new))
+
+Theseus.Logic.Indexed.write {γ : Iris.GName} {m : Memory} {a : Addr} {b : Block} {t : Ty} {v w : Value} {g : Nat}
+  (h : Logic.Indexed.Slot m a b g t Phase.live v) (typed : Logic.Indexed.Shape t w) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g t Phase.live v ⊢
+    |==> (Logic.Indexed.heap γ (Logic.Indexed.put m a b w) ∗ Logic.Indexed.cell γ a g t Phase.live w)
+
+Theseus.Logic.Indexed.write_frame {γ : Iris.GName} {m : Memory} {a : Addr} {b : Block} {t : Ty} {v w : Value} {g : Nat}
+  (h : Logic.Indexed.Slot m a b g t Phase.live v) (typed : Logic.Indexed.Shape t w) (R : Logic.Assertion) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g t Phase.live v ∗ R ⊢
+    |==> (Logic.Indexed.heap γ (Logic.Indexed.put m a b w) ∗ Logic.Indexed.cell γ a g t Phase.live w ∗ R)
+
+Theseus.Logic.Indexed.heap.transport {γ : Iris.GName} {m out : Memory}
+  (pres : ∀ (j : Nat) (b : Block), m.blocks[j]? = some (some b) → out.blocks[j]? = some (some b))
+  (runtime : out.constantFloor = none) : Logic.Indexed.heap γ m ⊢ Logic.Indexed.heap γ out
+
+Theseus.Logic.Indexed.preserve_slot {a : Addr} {b c : Block} {m out : Memory} {id : String} (old : m.IntSlot id a b)
+  (next : out.IntSlot id a c) (frame : m.SlotFrame out a) :
+  Logic.ExceptKey (Logic.cellKey a) (Logic.Indexed.Valid m) (Logic.Indexed.Valid out)
+
+Theseus.Logic.Indexed.transition {γ : Iris.GName} {a : Addr} {b : Block} {m mid : Memory} {id : String} {g : Nat}
+  {ph : Phase} {v : Value} {action : Memory.ScalarAction} (change : m.changeScalar id action = Except.ok (mid, a))
+  (old : m.IntSlot id a b) :
+  Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a g Ty.int ph v ⊢
+    |==>
+      (Logic.Indexed.heap γ mid ∗
+        Logic.Indexed.cell γ a (if action = Memory.ScalarAction.reuse then b.generation + 1 else b.generation) Ty.int
+          (if action = Memory.ScalarAction.reuse then Phase.reserved else Phase.ended) Value.uninit)
+
+Theseus.Logic.Indexed.init_slot {γ : Iris.GName} {a : Addr} {b : Block} {mid : Memory} {id : String} {v : Value}
+  (slot : mid.IntSlot id a b) (reserved : b.phase = Phase.reserved) (typed : Logic.Indexed.Shape Ty.int v) :
+  ∃ out,
+    mid.initScalar a v = Except.ok out ∧
+      (Logic.Indexed.heap γ mid ∗ Logic.Indexed.cell γ a b.generation Ty.int Phase.reserved Value.uninit ⊢
+        |==> (Logic.Indexed.heap γ out ∗ Logic.Indexed.cell γ a b.generation Ty.int Phase.live v))
+
+Theseus.Logic.Indexed.replace {γ : Iris.GName} {a : Addr} {b : Block} {m : Memory} {id : String} {v : Value}
+  (old : m.IntSlot id a b) (live : b.phase = Phase.live) {w : Value} (typed : Logic.Indexed.Shape Ty.int w) :
+  ∃ mid out,
+    m.changeScalar id Memory.ScalarAction.reuse = Except.ok (mid, a) ∧
+      mid.initScalar a w = Except.ok out ∧
+        (Logic.Indexed.heap γ m ∗ Logic.Indexed.cell γ a b.generation Ty.int Phase.live v ⊢
+            |==> (Logic.Indexed.heap γ out ∗ Logic.Indexed.cell γ a (b.generation + 1) Ty.int Phase.live w)) ∧
+          (Logic.Indexed.heap γ out ∗ Logic.Indexed.cell γ a b.generation Ty.int Phase.live v ⊢ False)
+
+Theseus.Logic.Indexed.eval_read {p : Program} {m : Memory} {a : Addr} {b : Block} {t : Ty} {i : Info} {g : Nat}
+  {w : Value} {l : Expr} (e : Logic.Eval p l m (Value.loc a) m) (h : Logic.Indexed.Slot m a b g t Phase.live w)
+  (readable : w ≠ Value.uninit) : Logic.Eval p (Expr.cast i "LValueToRValue" l) m w m
+
+Theseus.Logic.Indexed.eval_assign {p : Program} {m : Memory} {a : Addr} {b : Block} {t : Ty} {i : Info} {g : Nat}
+  {v w : Value} {l r : Expr} (hr : Logic.Eval p r m v m) (hl : Logic.Eval p l m (Value.loc a) m)
+  (h : Logic.Indexed.Slot m a b g t Phase.live w) :
+  Logic.Eval p (Expr.binary i "=" l r) m (Value.loc a) (Logic.Indexed.put m a b v)
+
+Theseus.Logic.Indexed.Rule.use {p : Program} {m : Memory} {γ : Iris.GName} {s : State} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs : Stack} {hist : Logic.Word} {post : Logic.Post}
+  (rule : Logic.Indexed.Rule γ p s m P k vs Q)
+  (next :
+    ∀ (e : Logic.Exit) (out : Memory) (ev : Logic.Word),
+      Logic.Indexed.heap γ out ∗ Q e out ev ⊢ Logic.wp p (Logic.resume k vs e out) (hist ++ ev) post) :
+  Logic.Indexed.heap γ m ∗ P ⊢ Logic.wp p s hist post
+
+Theseus.Logic.Indexed.Rule.frame {p : Program} {m : Memory} {γ : Iris.GName} {s : State} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs : Stack} (rule : Logic.Indexed.Rule γ p s m P k vs Q) (F : Logic.Assertion) :
+  Logic.Indexed.Rule γ p s m iprop(P ∗ F) k vs fun e out ev => iprop(Q e out ev ∗ F)
+
+Theseus.Logic.Indexed.Rule.consequence {p : Program} {m : Memory} {γ : Iris.GName} {s : State} {P P' : Logic.Assertion}
+  {Q Q' : Logic.Ensures} {k : Code} {vs : Stack} (rule : Logic.Indexed.Rule γ p s m P k vs Q) (pre : P' ⊢ P)
+  (post' : ∀ (e : Logic.Exit) (out : Memory) (ev : Logic.Word), Q e out ev ⊢ Q' e out ev) :
+  Logic.Indexed.Rule γ p s m P' k vs Q'
+
+Theseus.Logic.Indexed.Rule.inspect {p : Program} {m : Memory} {γ : Iris.GName} {s : State} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs : Stack} {φ : Prop} (read : Logic.Indexed.heap γ m ∗ P ⊢ ⌜φ⌝)
+  (proof : φ → Logic.Indexed.Rule γ p s m P k vs Q) : Logic.Indexed.Rule γ p s m P k vs Q
+
+Theseus.Logic.Indexed.Rule.lift {p : Program} {m out : Memory} {γ : Iris.GName} {s : State} {P : Logic.Assertion}
+  {Q : Logic.Ensures} {k : Code} {vs : Stack} {word : Logic.Word} {exit : Logic.Exit}
+  (path : Logic.Segment p s (Logic.resume k vs exit out) word)
+  (step : Logic.Indexed.heap γ m ∗ P ⊢ |==> (Logic.Indexed.heap γ out ∗ Q exit out word)) :
+  Logic.Indexed.Rule γ p s m P k vs Q
+
+Theseus.Logic.Indexed.Expression.read {p : Program} {m : Memory} {a : Addr} {t : Ty} {i : Info} {g : Nat} {w : Value}
+  {l : Expr} {γ : Iris.GName} (arg : Logic.Eval p l m (Value.loc a) m) (readable : w ≠ Value.uninit) :
+  Logic.Indexed.Expression γ p (Expr.cast i "LValueToRValue" l) m (Logic.Indexed.cell γ a g t Phase.live w)
+    fun e out ev => iprop(⌜e = Logic.Exit.value w ∧ out = m ∧ ev = []⌝ ∗ Logic.Indexed.cell γ a g t Phase.live w)
+
+Theseus.Logic.Indexed.Expression.assign {p : Program} {m : Memory} {a : Addr} {t : Ty} {i : Info} {g : Nat}
+  {v w : Value} {l r : Expr} {γ : Iris.GName} (rhs : Logic.Eval p r m v m) (lhs : Logic.Eval p l m (Value.loc a) m)
+  (typed : Logic.Indexed.Shape t v) :
+  Logic.Indexed.Expression γ p (Expr.binary i "=" l r) m (Logic.Indexed.cell γ a g t Phase.live w) fun e out ev =>
+    iprop(⌜e = Logic.Exit.value (Value.loc a) ∧ m.write (Value.loc a) v = Except.ok out ∧ ev = []⌝ ∗
+        Logic.Indexed.cell γ a g t Phase.live v)
+```
+
+## Header linkage and FIFO model
+
+```lean
+Theseus.Header.Linked.function {h p : Program} {name : String} {fn : Func} (link : Header.Linked h p)
+  (found : List.find? (fun x => x.name == name) h.funcs = some fn) :
+  List.find? (fun x => x.name == name) p.funcs = some fn
+
+Theseus.Header.Linked.record {h p : Program} {name : String} {cls : Record} (link : Header.Linked h p)
+  (found : List.find? (fun x => x.name == name) h.records = some cls) :
+  List.find? (fun x => x.name == name) p.records = some cls
+
+Theseus.Header.Linked.constant {h p : Program} {name : String} {fn : Func} (link : Header.Linked h p)
+  (found : List.find? (fun x => x.name == name) h.funcs = some fn) :
+  h.constantFns.contains name = p.constantFns.contains name
+
+Theseus.Library.Queue.linkA : Header.Linked Library.Queue.library Library.Queue.clientA
+
+Theseus.Library.Queue.linkB : Header.Linked Library.Queue.library Library.Queue.clientB
+
+Theseus.Library.history_refinement {σ Op Result τ : Type} (step : σ → Op → Result × σ) (spec : τ → Op → Result × τ)
+  (R : σ → τ → Prop)
+  (refineStep :
+    ∀ {s : σ} {t : τ}, R s t → ∀ (op : Op), (step s op).fst = (spec t op).fst ∧ R (step s op).snd (spec t op).snd)
+  {s : σ} {t : τ} (h : R s t) (ops : List Op) :
+  (Library.history step s ops).fst = (Library.history spec t ops).fst ∧
+    R (Library.history step s ops).snd (Library.history spec t ops).snd
+
+Theseus.Library.Fifo.history_capacity {α : Type} {n : Nat} {xs : List α} (h : xs.length ≤ n)
+  (ops : List (Library.Fifo.Request α)) : (Library.history (Library.Fifo.step n) xs ops).snd.length ≤ n
+
+Theseus.Library.Circular.slot_bound {n : Nat} (positive : 0 < n) (head i : Nat) : Library.Circular.slot n head i < n
+
+Theseus.Library.Circular.slot_zero {n head : Nat} (h : head < n) : Library.Circular.slot n head 0 = head
+
+Theseus.Library.Circular.slot_advance (n head i : Nat) :
+  Library.Circular.slot n (Library.Circular.slot n head 1) i = Library.Circular.slot n head (i + 1)
+
+Theseus.Library.Circular.slot_wrap {n : Nat} (positive : 0 < n) : Library.Circular.slot n (n - 1) 1 = 0
+
+Theseus.Library.Circular.slot_period {n head : Nat} (h : head < n) : Library.Circular.slot n head n = head
+
+Theseus.Library.Circular.slot_injective {n head i j : Nat} (h : head < n) (hi : i < n) (hj : j < n)
+  (same : Library.Circular.slot n head i = Library.Circular.slot n head j) : i = j
+
+Theseus.Library.Circular.remainder {n a : Nat} (t : Ty) (positive : 0 < n)
+  (fits : arithmetic t ↑(a / n) = Except.ok (Value.num ↑(a / n))) :
+  integerOp t "%" ↑a ↑n = Except.ok (Value.num ↑(a % n))
+
+Theseus.Library.Circular.remainder_int {n a : Nat} (positive : 0 < n) (bound : a ≤ 2147483647) :
+  integerOp Ty.int "%" ↑a ↑n = Except.ok (Value.num ↑(a % n))
+
+Theseus.Library.Circular.Represents.borrow {α : Type} {n : Nat} {cells : List α} (size : cells.length = n)
+  (positive : 0 < n) : Library.Circular.Represents (Library.Circular.Buffer.borrow cells n) n []
+
+Theseus.Library.Circular.Represents.pack {α : Type} (xs spare : List α) (positive : 0 < xs.length + spare.length) :
+  Library.Circular.Represents
+    { cells := xs ++ spare, capacity := xs.length + spare.length, head := 0, count := xs.length }
+    (xs.length + spare.length) xs
+
+Theseus.Library.Circular.Represents.front {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α} {x : α}
+  (h : Library.Circular.Represents q n (x :: xs)) : q.cells[q.head]? = some x
+
+Theseus.Library.Circular.Represents.advance {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α} {x : α}
+  (h : Library.Circular.Represents q n (x :: xs)) : Library.Circular.Represents q.advance n xs
+
+Theseus.Library.Circular.Represents.append {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (room : xs.length < n) (x : α) :
+  Library.Circular.Represents (q.append x) n (xs ++ [x])
+
+Theseus.Library.Circular.Represents.append_frame {α : Type} {n i : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (x : α) (other : i ≠ Library.Circular.slot n q.head xs.length) :
+  (q.append x).cells[i]? = q.cells[i]?
+
+Theseus.Library.Circular.Represents.full {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (eq : xs.length = n) (x : α) :
+  q.step (Library.Fifo.Request.push x) = (Library.Fifo.Answer.pushed false, q)
+
+Theseus.Library.Circular.Represents.empty {α : Type} {n : Nat} {q : Library.Circular.Buffer α}
+  (h : Library.Circular.Represents q n []) (out : α) :
+  q.step (Library.Fifo.Request.pop out) = (Library.Fifo.Answer.popped false out, q)
+
+Theseus.Library.Circular.Represents.pop {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α} {x : α}
+  (h : Library.Circular.Represents q n (x :: xs)) (out : α) :
+  q.step (Library.Fifo.Request.pop out) = (Library.Fifo.Answer.popped true x, q.advance) ∧
+    Library.Circular.Represents q.advance n xs
+
+Theseus.Library.Circular.Represents.push {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (room : xs.length < n) (x : α) :
+  q.step (Library.Fifo.Request.push x) = (Library.Fifo.Answer.pushed true, q.append x) ∧
+    Library.Circular.Represents (q.append x) n (xs ++ [x])
+
+Theseus.Library.Circular.Represents.size {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) : q.step Library.Fifo.Request.size = (Library.Fifo.Answer.size xs.length, q)
+
+Theseus.Library.Circular.Represents.step {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (op : Library.Fifo.Request α) :
+  (q.step op).fst = (Library.Fifo.step n xs op).fst ∧
+    Library.Circular.Represents (q.step op).snd n (Library.Fifo.step n xs op).snd
+
+Theseus.Library.Circular.Represents.trace {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (ops : List (Library.Fifo.Request α)) :
+  (Library.history Library.Circular.Buffer.step q ops).fst = (Library.history (Library.Fifo.step n) xs ops).fst ∧
+    Library.Circular.Represents (Library.history Library.Circular.Buffer.step q ops).snd n
+      (Library.history (Library.Fifo.step n) xs ops).snd
+
+Theseus.Library.Circular.Represents.push_arithmetic {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (room : xs.length < n) :
+  integerOp Ty.int "+" ↑q.head ↑q.count = Except.ok (Value.num ↑(q.head + q.count)) ∧
+    integerOp Ty.int "%" ↑(q.head + q.count) ↑q.capacity =
+        Except.ok (Value.num ↑(Library.Circular.slot q.capacity q.head q.count)) ∧
+      Library.Circular.slot q.capacity q.head q.count < q.cells.length ∧
+        integerOp Ty.int "+" (↑q.count) 1 = Except.ok (Value.num ↑(q.count + 1))
+
+Theseus.Library.Circular.Represents.pop_arithmetic {α : Type} {n : Nat} {q : Library.Circular.Buffer α} {xs : List α}
+  (h : Library.Circular.Represents q n xs) (limit : n ≤ 1073741824) (nonempty : 0 < xs.length) :
+  q.head < q.cells.length ∧
+    integerOp Ty.int "+" (↑q.head) 1 = Except.ok (Value.num ↑(q.head + 1)) ∧
+      integerOp Ty.int "%" ↑(q.head + 1) ↑q.capacity =
+          Except.ok (Value.num ↑(Library.Circular.slot q.capacity q.head 1)) ∧
+        integerOp Ty.int "-" (↑q.count) 1 = Except.ok (Value.num ↑(q.count - 1))
+```
+
 ## Composition and source rules
 
 ```lean

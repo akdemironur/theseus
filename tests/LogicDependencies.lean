@@ -1,3 +1,6 @@
+import Theseus.Library.Queue.Links
+import Theseus.Library.QueueArithmetic
+import Theseus.Library.Reverse.Program
 import Theseus.Logic.ReferenceSteps
 import Lean
 import Theseus.Logic
@@ -110,7 +113,8 @@ private def modules : CoreM (List Name × NameSet) := do
   let mut universal := []
   let mut isolated : NameSet := {}
   for mod in header.moduleNames, data in header.moduleData do
-    if !(`Theseus.Logic).isPrefixOf mod && !(`Theseus.Trial).isPrefixOf mod then continue
+    if !(`Theseus.Logic).isPrefixOf mod && !(`Theseus.Trial).isPrefixOf mod &&
+        !(`Theseus.Library).isPrefixOf mod && mod != `Theseus.Header then continue
     for c in data.constants do
       if separate.contains mod then
         isolated := isolated.insert c.name
@@ -207,6 +211,18 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``point,``world,``Models,``inventory,``ticket,``inventory.lookup,``inventory.issue,
      ``inventory.update,``inventory.retire,``Iris.ghost_map_elem_ne,``Iris.ghost_map_lookup,
      ``Iris.ghost_map_update,``Iris.ghost_map_delete,``Iris.ghost_map_insert] isolated
+  importBarrier [`Theseus.Logic] [`Theseus.Library.Queue.Links,`Theseus.Library.Queue.Library,
+    `Theseus.Library.Queue.A,`Theseus.Library.Queue.B,`Theseus.Library.Reverse.Program]
+  importBarrier [`Theseus.Library.QueueAPI] [`Theseus.Library.QueueModel,`Theseus.Library.Queue.Library]
+  for (link, client, other) in [(``Library.Queue.linkA,``Library.Queue.clientA,``Library.Queue.clientB),
+      (``Library.Queue.linkB,``Library.Queue.clientB,``Library.Queue.clientA)] do
+    audit s!"Queue inclusion {link}" [link] (bounded ++ executions ++ [other])
+      [``Header.Linked,``Library.Queue.library,client] isolated
+  audit "Indexed expression rules" [``Indexed.Expression.read,``Indexed.Expression.assign,
+     ``Indexed.Rule.frame,``Indexed.replace,``Indexed.write_frame]
+    (bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy])
+    [``wp,``Step,``Indexed.heap,``Indexed.agreement,``Indexed.Slot.frame,``Indexed.write,
+     ``inventory.update,``Indexed.wrong_generation,``Memory.changeScalar,``Memory.initScalar] isolated
   audit "Public source rules"
     [``StmtWP.seq,``StmtWP.ret,``StmtWP.branch,``StmtWP.frame,``ExprWP.frame,``ExprWP.load,``ExprWP.assign,
      ``Call.handle,``Action.bind,``RefSpec.prove,``Source.Body.branch,``Source.Updates.assign,
