@@ -11,22 +11,6 @@ local bi (IProp CppGF)
 variable {m out : Memory} {s d : Site} {γ : GName} {q r u v : Point} {h : Holding}
   {n : Nat} {writes : Nat → Prop} {j : Nat}
 
-theorem Layout.separate (a : Layout m s) (b : Layout m d) (ne : s.root ≠ d.root)
-    (hs : s.ownsBlock j) (hd : d.ownsBlock j) : False := by
-  obtain ⟨x,hx⟩ := a.member
-  obtain ⟨y,hy⟩ := b.member
-  rcases hs with rfl|rfl <;> rcases hd with eq|eq
-  · exact ne eq
-  · rw [← eq,a.header] at hy
-    have same := congrArg Block.storage (Option.some.inj (Option.some.inj hy))
-    cases same
-  · rw [eq,b.header] at hx
-    have same := congrArg Block.storage (Option.some.inj (Option.some.inj hx))
-    cases same
-  · rw [eq,hy] at hx
-    have same := congrArg Block.position (Option.some.inj (Option.some.inj hx))
-    exact ne (congrArg Prod.fst (Option.some.inj same.symm))
-
 theorem Post.runtime (post : Post m out n writes q) (rt : m.constantFloor = none) :
     out.constantFloor = none := by simpa [Memory.constantFloor,post.scopes] using rt
 

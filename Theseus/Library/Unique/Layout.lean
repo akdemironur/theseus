@@ -1,5 +1,4 @@
-import Theseus.Library.Unique.Public
-import Theseus.Library.Dynamic.Storage
+import Theseus.Library.Unique.Target
 
 /-! The class occupies a root and a scalar member. A nonempty instance
 also points at a disjoint allocation. This description is physical.
@@ -17,10 +16,6 @@ def Site.block (s : Site) (v : Value) : Block :=
     position := some (s.root,0), cells := (∅ : Std.TreeMap Nat Value).insert 0 v }
 
 def Site.image (s : Site) (q : Point) := s.block (ptr q)
-
-def Target (m : Memory) : Point → Prop
-  | none => True
-  | some j => ∃ b, Allocation m j b (.dynamic false) .int 1 ∧ Dynamic.Plain b
 
 structure Layout (m : Memory) (s : Site) : Prop where
   nz : s.root ≠ 0
@@ -53,16 +48,6 @@ theorem Layout.outside (l : Layout m s) (h : Target m (some j)) : ¬ s.ownsBlock
     cases a.storage
   · cases Option.some.inj (Option.some.inj (hv.symm.trans a.present))
     cases a.storage
-
-theorem Target.transport (h : Target m q)
-    (same : ∀ j : Nat, q = some j → j < m.blocks.size → out.blocks[j]? = m.blocks[j]?) :
-    Target out q := by
-  cases q with
-  | none => trivial
-  | some j =>
-    obtain ⟨b,a,plain⟩ := h
-    have lt := (Array.getElem?_eq_some_iff.mp a.present).choose
-    exact ⟨b,⟨a.nz,(same j rfl lt).trans a.present,a.storage,a.ty,a.extent⟩,plain⟩
 
 namespace Ready
 
@@ -103,4 +88,21 @@ theorem write (h : Ready m s q) (adopt : Target m r) :
   simp [put,Site.field,ne]
 
 end Ready
+
+theorem Layout.separate {d : Site} (a : Layout m s) (b : Layout m d) (ne : s.root ≠ d.root)
+    (hs : s.ownsBlock j) (hd : d.ownsBlock j) : False := by
+  obtain ⟨x,hx⟩ := a.member
+  obtain ⟨y,hy⟩ := b.member
+  rcases hs with rfl|rfl <;> rcases hd with eq|eq
+  · exact ne eq
+  · rw [← eq,a.header] at hy
+    have same := congrArg Block.storage (Option.some.inj (Option.some.inj hy))
+    cases same
+  · rw [eq,b.header] at hx
+    have same := congrArg Block.storage (Option.some.inj (Option.some.inj hx))
+    cases same
+  · rw [eq,hy] at hx
+    have same := congrArg Block.position (Option.some.inj (Option.some.inj hx))
+    exact ne (congrArg Prod.fst (Option.some.inj same.symm))
+
 end Theseus.Library.Unique
