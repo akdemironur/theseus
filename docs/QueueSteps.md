@@ -1,0 +1,65 @@
+# Symbolic execution of queue.hpp
+
+The method proofs in `Theseus.Library.Queue.Calls` accept any executable
+with a proof of `Header.Linked library p`. The five equations in
+`Queue.Syntax` identify the record, constructor and three functions by
+checking complete definitions against the imported header. `Queue.Links`
+provides separate proofs for the two imported callers.
+
+## Receiver and arguments
+
+`Queue.Public` names the class, the calls, the automatic object and the
+borrowed address. `Queue.Layout` tracks a fresh automatic root and four
+member blocks with generation zero. The field offsets in the machine's
+LP64 layout are 0, 8, 12 and 16 bytes, with a 24-byte root. The borrowed
+block precedes the root. The output reference may designate a later
+object or a disjoint cell in the earlier allocation. The caller must own
+the output separately from the slice. The method proof never assumes a
+particular starting index in the borrowed block.
+
+`Library.Method.enter` starts at an actual invocation with any operand
+order satisfying `gather`. It requires ordinary dispatch outside active
+construction or destruction of this receiver, runtime evaluation and
+space below the machine's allocation limit. A value argument consumes a
+private block. A reference names an existing address checked by
+`Memory.element`. All three methods allocate the receiver pointer.
+`Method.put_body` commutes changes to older live cells with the method
+frame. `Method.leave` expires precisely the private parameter blocks.
+
+## Method effects
+
+The following table describes the machine transitions provided to the
+resource proofs. Each theorem holds for an arbitrary continuation and
+remaining operand stack. Expired blocks remain in the machine store as
+`none`, so the size of the store can increase on a failed operation.
+
+| Theorem | Changed old cells | Result | Expired blocks |
+| --- | --- | --- | --- |
+| `size` | none | logical length | 1 |
+| `push_full` | none | false | 2 |
+| `push_success` | circular tail and count | true | 2 |
+| `pop_empty` | none, including the output | false | 1 |
+| `pop_success` | output, head and count | true | 1 |
+
+The success rules require the corresponding slot of a live int array.
+The caller supplies that slot from its slice and the
+[representation relation](Circular.md). For a pop, `Represents.front`
+identifies the value in the head slot with the first element. The bound
+of 2³⁰ on positive capacity justifies the signed operations preceding
+remainder. `Ready.pushed` and `Ready.popped` reestablish the field layout
+and values for the buffer transitions. Failure proofs cover the early
+return and its two nested scope exits.
+
+These are implementation-level rules. The checks in
+`tests/QueueCalls.lean` instantiate them at capacity one in both callers.
+They check argument permutations, an unchanged failed push, wrap to
+head zero and output preservation across retirement.
+
+Run these checks from the repository root.
+
+```sh
+lake build Theseus.Library.Queue.Calls Theseus.Library.Queue.Links Theseus.Library.Queue.Automatic
+lake env lean tests/Method.lean
+lake env lean tests/QueueLayout.lean
+lake env lean tests/QueueCalls.lean
+```
