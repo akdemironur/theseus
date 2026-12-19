@@ -944,6 +944,62 @@ case. No run is scheduled.
 EPHYRA_SEED=6041217 EPHYRA_TESTS=1 EPHYRA_REPLAY=6041214:0 python3 fuzz/member_unwind.py --boundaries
 ```
 
+## Exceptions at a nonthrowing boundary
+
+Import `Theseus.Framework.BoundaryMode` and state the expected live
+exception payload and final outcome. For example, the [function
+call](../tests/framework/strict.cpp) raises 38. Its enclosing
+`noexcept` function blocks propagation to the outer integer handler.
+
+```lean
+open Theseus.Framework.Boundary
+example : Verified strict 38 (.stopped reason) := by cpp_boundary
+example : Verified permitted 38 (.caught 38) := by cpp_boundary
+```
+
+The [second program](../tests/framework/permitted.cpp) changes the
+wrapper to `noexcept(false)`. A [constructor](../tests/framework/gate.cpp)
+and [its throwing variant](../tests/framework/declined.cpp) exercise
+the same rules with an additional automatic object. The constructor
+raises 17 through a helper. The handler can return 34 only in the
+throwing variant.
+
+[Boundary.stop](../Theseus/Framework/Boundary.lean) checks the actual
+unwind target. `boundaryWP` supports arbitrary underlying handlers,
+frames and continuations. `Verified.stopped` excludes normal returns
+and allows exactly the specified termination reason. `Verified.caught`
+excludes termination, checks the answer and requires complete
+reclamation in a live state before main returns. The termination
+cases check the live exception object at the barrier. They make no
+claim about reclamation after termination or about which frames a
+native implementation unwinds. The proof covers all admitted steps
+of the modeled machine.
+
+The [tactic](../Theseus/Framework/BoundaryMode.lean) supports direct
+unary calls, simple local construction, integer throws, lexical frames
+with no pending destructor actions and a returning integer handler by
+value. An aborted construction on the path to a handler must have no
+completed subobjects. Use the [separate unwind rules](#construction-failure-before-registration)
+for partial construction with completed members. Wrong payload and
+policy claims leave [goals at the throw](../tests/framework/StopControls.lean).
+The [exact results](../Theseus/Applications/StopExact.lean) combine
+the [automatic proofs](../Theseus/Applications/StopProof.lean) with
+[independent witnesses](../Theseus/Applications/StopWitness.lean) and
+refute the opposite policy.
+
+The [opt-in property](../fuzz/exception_boundary.py) varies identifiers,
+source positions, nesting and payload. Each Ephyra Guard draw exercises
+both policies and both calling forms. Native runs link a separate
+`std::set_terminate` observer returning status 254. Handler returns
+are in 1–252. The observer distinguishes termination from a normal
+return. Only the model specifies the reason string.
+
+```sh
+lake build Theseus.Applications.StopExact
+lake env lean tests/framework/StopControls.lean
+EPHYRA_REPLAY=470373:0 EPHYRA_SEED=470379 EPHYRA_TESTS=1 python3 fuzz/exception_boundary.py --boundaries
+```
+
 ## A counted callback and a framed caller
 
 Import `Theseus.Framework.CountedMode` for an annotated loop that calls

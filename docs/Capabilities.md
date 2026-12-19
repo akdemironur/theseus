@@ -175,6 +175,13 @@ and exclusion of failed receivers. Run `lake build Theseus.Applications.AbortExa
 and `python3 tests/framework_import.py` for the [wrong inventory, restoration
 and handler controls](../tests/framework/UnwindControls.lean).
 
+**Nonthrowing boundaries.** Supply the live integer payload and the
+expected termination reason or normal response to
+[`cpp_boundary`](Framework.md#exceptions-at-a-nonthrowing-boundary).
+[Paired function and constructor proofs](../Theseus/Applications/StopProof.lean)
+cover both exception policies. Run `lake build Theseus.Applications.StopExact`
+and `lake env lean tests/framework/StopControls.lean`.
+
 ## Loops and verification conditions
 
 Import [`Theseus.Framework.VCMode`](../Theseus/Framework/VCMode.lean).

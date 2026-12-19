@@ -49,6 +49,12 @@ lake env lean tests/framework/Cycle.lean
 lake env lean tests/framework/OwnerLaunchControls.lean
 lake env lean tests/framework/Matched.lean
 lake build Theseus.Applications.AbortExact
+for fixture in strict permitted gate declined; do
+    .lake/build/bin/theseus import "tests/framework/$fixture.cpp" \
+        "Theseus/Applications/Stop${fixture^}.lean" --name "Theseus.Applications.Stop.$fixture"
+done
+lake build Theseus.Applications.StopExact
+lake env lean tests/framework/StopControls.lean
 lake build Theseus.Applications.RestoreCompare Theseus.Applications.RestoreExact
 .lake/build/bin/theseus import tests/framework/history_guard.cpp Theseus/Applications/HistoryGuard.lean --name Theseus.Applications.historyGuard --link examples/library/mini_vector.hpp --include examples/library
 lake build Theseus.Applications.SeriesResults Theseus.Applications.ReusingResult

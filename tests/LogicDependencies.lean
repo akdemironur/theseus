@@ -1,6 +1,7 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Applications.StopExact
 import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
@@ -315,6 +316,7 @@ private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
   let separate := [
+    `Theseus.Applications.StopWitness,`Theseus.Applications.StopExact,
     `Theseus.Applications.AbortWitness,`Theseus.Applications.AbortExact,
     `Theseus.Applications.SeriesWitness,`Theseus.Applications.SeriesResults,
     `Theseus.Applications.ReusingResult,
@@ -1204,6 +1206,57 @@ private def checkReusing (bounded executions : List Name) (isolated : NameSet) :
   audit "Relocation witness" [``Applications.Reusing.exactResult,``Applications.Reusing.rejectEarly] []
     [``Applications.Reusing.verified,``Library.Mini.witness,``VerifiedMain.only]
 
+private def checkBoundary (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
+  let header := (← getEnv).header
+  let shared := [`Theseus.Framework.Boundary,`Theseus.Framework.BoundaryMode]
+  let sources := [`Theseus.Applications.StopStrict,`Theseus.Applications.StopGate,
+    `Theseus.Applications.StopPermitted,`Theseus.Applications.StopDeclined]
+  let scripts := [`Theseus.Applications.StopProof]
+  let witness := [`Theseus.Applications.StopWitness]
+  let results := [`Theseus.Applications.StopExact]
+  let older := [`Theseus.Applications.AbortChild,`Theseus.Applications.AbortBody,
+    `Theseus.Applications.AbortExact,`Theseus.Logic.Guard,`Theseus.Logic.GuardLifecycle,
+    `Theseus.LifetimeFailure,`Theseus.LifetimeResults,`Theseus.Logic.Witnesses]
+  importBarrier shared (older ++ header.moduleNames.toList.filter (fun m =>
+    [`Theseus.Applications,`Theseus.Library,`Theseus.Trial].any (·.isPrefixOf m)))
+  importBarrier sources (older ++ shared ++ scripts ++ witness ++ results)
+  importBarrier scripts (older ++ witness ++ results ++ [`Theseus.Examples])
+  importBarrier witness (older ++ shared ++ scripts ++ results)
+  clientBoundary scripts
+  for mod in header.moduleNames, data in header.moduleData do
+    let roots := data.constants.toList.map (·.name)
+    if shared.contains mod then
+      audit s!"Exception boundary rules {mod}" roots
+        (bounded ++ [`Theseus.Library,`Theseus.Applications,`Theseus.Trial,`Theseus.Logic.Guard]) [] isolated
+    if scripts.contains mod then
+      audit s!"Exception boundary source {mod}" roots (bounded ++ executions) [] isolated
+  let common := [``Framework.Boundary.Path.call,``Framework.Boundary.Path.raise,
+    ``Framework.Boundary.Path.leave,``Framework.Boundary.Path.wp,``Framework.Boundary.Verified.main,
+    ``Arguments.call1,``To.raiseInt,``Arguments.propagate,``wp,``Step]
+  let stopped := [``Framework.Boundary.Path.blocked,``Framework.Boundary.barrier,
+    ``Framework.Boundary.boundaryWP,``Framework.Boundary.Verified.stopped] ++ common
+  let caught := [``Framework.Boundary.Path.handled,``Framework.Boundary.Returned.done,
+    ``Framework.Boundary.Verified.caught,``Arguments.catchInt,``Arguments.endCaught] ++ common
+  audit "Nonthrowing callee" [``Applications.Stop.strictMain] (bounded ++ executions)
+    (``Applications.Stop.strict :: ``Applications.Stop.atFunction :: stopped) isolated
+  audit "Nonthrowing constructor" [``Applications.Stop.gateMain] (bounded ++ executions)
+    (``Applications.Stop.gate :: ``Applications.Stop.atCtor :: ``Framework.Boundary.Path.construct :: stopped) isolated
+  audit "Throwing callee" [``Applications.Stop.permittedMain] (bounded ++ executions)
+    (``Applications.Stop.permitted :: ``Applications.Stop.catchFunction :: caught) isolated
+  audit "Throwing constructor" [``Applications.Stop.declinedMain] (bounded ++ executions)
+    (``Applications.Stop.declined :: ``Applications.Stop.catchCtor :: ``Framework.Boundary.Path.construct ::
+      ``Framework.Boundary.Path.abort :: ``Framework.Failure.Aborted.resume :: caught) isolated
+  for (w,proof,main) in [(``Applications.Stop.strictReached,``Applications.Stop.strictExact,``Applications.Stop.strictMain),
+      (``Applications.Stop.gateReached,``Applications.Stop.gateExact,``Applications.Stop.gateMain),
+      (``Applications.Stop.permittedReached,``Applications.Stop.permittedExact,``Applications.Stop.permittedMain),
+      (``Applications.Stop.declinedReached,``Applications.Stop.declinedExact,``Applications.Stop.declinedMain)] do
+    audit s!"Independent witness {w}" [w] [``Segment,``VerifiedMain,``wp,`Theseus.Framework]
+      [``OutcomeOf,``initial_sound]
+    audit s!"Exact result {proof}" [proof] [] [w,main,``adequacy,``closed_post]
+  audit "Refuted policies" [``Applications.Stop.outerCannotCatch,``Applications.Stop.catchCannotStop] []
+    [``Applications.Stop.strictReached,``Applications.Stop.gateReached,``Applications.Stop.permittedReached,
+      ``Applications.Stop.declinedReached,``VerifiedMain.outcome]
+
 private def checkFailedConstruction (bounded executions : List Name) (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
   do
@@ -2086,6 +2139,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     [``CountEffect,``counted_main,``Triple.use,``VerifiedMain,``wp,``world] isolated
   checkSeries bounded executions isolated
   checkFailedConstruction bounded executions isolated
+  checkBoundary bounded executions isolated
   checkReusing bounded executions isolated
   audit "Source-selected placement" [``Framework.Renewal.renew] localRules
     [``Framework.Renewal.evaluate,``Framework.Renewal.published,``Indexed.transition,``Indexed.init_slot,

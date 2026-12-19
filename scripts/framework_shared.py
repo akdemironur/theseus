@@ -19,7 +19,7 @@ def group(path):
         return "concurrency"
     if stem.startswith(("Progress", "Counted", "While", "BranchVC", "CostedWhile", "StableLoop", "Conditions", "Obligations", "VC")):
         return "loop rules and verification conditions"
-    if stem.startswith(("Cleanup", "Failed", "Construct", "Destination", "Disposal", "Expired", "GuardedLocal",
+    if stem.startswith(("Cleanup", "Failed", "Boundary", "Construct", "Destination", "Disposal", "Expired", "GuardedLocal",
                         "Member", "Pair", "Placement", "Publication", "Publish", "Renewal", "Retirement",
                         "Scalar", "Spatial", "Store", "Settle")):
         return "storage and lifetime"

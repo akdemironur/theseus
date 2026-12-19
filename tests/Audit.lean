@@ -1,6 +1,7 @@
 import Theseus.Framework.Renewal
 import Theseus.Framework.RenewalMode
 import Theseus.Applications.AbortExact
+import Theseus.Applications.StopExact
 import Theseus.Framework.CountedMode
 import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
@@ -2230,6 +2231,56 @@ open Theseus
 #print axioms Applications.Recovery.exactOf
 #print axioms Applications.Recovery.childExact
 #print axioms Applications.Recovery.bodyExact
+#print axioms Framework.Boundary.reason
+#print axioms Framework.Boundary.Result
+#print axioms Framework.Boundary.Result.outcome
+#print axioms Framework.Boundary.stop
+#print axioms Framework.Boundary.barrier
+#print axioms Framework.Boundary.boundaryWP
+#print axioms Framework.Boundary.Empty
+#print axioms Framework.Boundary.Empty.reclaimed
+#print axioms Framework.Boundary.Returned
+#print axioms Framework.Boundary.Returned.finish
+#print axioms Framework.Boundary.Returned.step
+#print axioms Framework.Boundary.Returned.done
+#print axioms Framework.Boundary.At
+#print axioms Framework.Boundary.Path
+#print axioms Framework.Boundary.Verified
+#print axioms Framework.Boundary.Path.step
+#print axioms Framework.Boundary.Path.wp
+#print axioms Framework.Boundary.Verified.main
+#print axioms Framework.Boundary.Verified.stopped
+#print axioms Framework.Boundary.Verified.caught
+#print axioms Framework.Boundary.beginMain
+#print axioms Framework.Boundary.Path.call
+#print axioms Framework.Boundary.Path.construct
+#print axioms Framework.Boundary.Path.raise
+#print axioms Framework.Boundary.Path.leave
+#print axioms Framework.Boundary.Path.abort
+#print axioms Framework.Boundary.Path.blocked
+#print axioms Framework.Boundary.Path.handled
+#print axioms Framework.Boundary.Returned.receive
+#print axioms Framework.Boundary.Returned.ret
+#print axioms Framework.Boundary.Returned.leave
+#print axioms Framework.Boundary.Returned.release
+#print axioms Applications.Stop.atFunction
+#print axioms Applications.Stop.atCtor
+#print axioms Applications.Stop.catchFunction
+#print axioms Applications.Stop.catchCtor
+#print axioms Applications.Stop.strictMain
+#print axioms Applications.Stop.gateMain
+#print axioms Applications.Stop.permittedMain
+#print axioms Applications.Stop.declinedMain
+#print axioms Applications.Stop.strictReached
+#print axioms Applications.Stop.gateReached
+#print axioms Applications.Stop.permittedReached
+#print axioms Applications.Stop.declinedReached
+#print axioms Applications.Stop.strictExact
+#print axioms Applications.Stop.gateExact
+#print axioms Applications.Stop.permittedExact
+#print axioms Applications.Stop.declinedExact
+#print axioms Applications.Stop.outerCannotCatch
+#print axioms Applications.Stop.catchCannotStop
 #print axioms Framework.Counted.prove
 #print axioms Framework.Counted.advance
 #print axioms Framework.Counted.call

@@ -4541,6 +4541,218 @@ Theseus.Applications.Recovery.bodyExact :
     { entered := ["Inner", "Outer"], failed := ["NestedPair"], restored := 31, answer := 24 }
 ```
 
+## Termination and integer handlers
+
+```lean
+Theseus.Framework.Boundary.reason : String
+
+Theseus.Framework.Boundary.Result : Type
+
+Theseus.Framework.Boundary.Result.outcome : Framework.Boundary.Result → Outcome
+
+Theseus.Framework.Boundary.stop {p : Program} {m : Memory} {k : Code} {vs : Stack} {ex : ExceptionObject} {why : String}
+  (search : nextUnwind ex k = UnwindTarget.stop why) :
+  Logic.To p (State.live (Instr.propagate ex :: k) vs m) (State.final (Outcome.terminated why))
+
+Theseus.Framework.Boundary.barrier {p : Program} {m : Memory} {k : Code} {vs : Stack} {ex : ExceptionObject} :
+  Logic.To p (State.live (Instr.propagate ex :: Instr.barrier :: k) vs m)
+    (State.final (Outcome.terminated Framework.Boundary.reason))
+
+Theseus.Framework.Boundary.boundaryWP {p : Program} {m : Memory} {k : Code} {vs : Stack} {ex : ExceptionObject}
+  {w : Logic.Word} {Φ : Logic.Post} {P : Logic.Assertion}
+  (allowed : P ⊢ Φ w (Outcome.terminated Framework.Boundary.reason)) :
+  P ⊢ Logic.wp p (State.live (Instr.propagate ex :: Instr.barrier :: k) vs m) w Φ
+
+Theseus.Framework.Boundary.Empty (m : Memory) : Prop
+
+Theseus.Framework.Boundary.Empty.reclaimed {m : Memory} (h : Framework.Boundary.Empty m) (j : Nat) (b : Block) :
+  m.blocks[j]? ≠ some (some b)
+
+Theseus.Framework.Boundary.Returned (p : Program) (s : State) (z : Int) : Prop
+
+Theseus.Framework.Boundary.Returned.finish {p : Program} {s : State} {z : Int} (h : Framework.Boundary.Returned p s z) :
+  Logic.To p s (State.final (Outcome.normal z))
+
+Theseus.Framework.Boundary.Returned.step {p : Program} {s t : State} {z : Int} (path : Logic.To p s t)
+  (h : Framework.Boundary.Returned p t z) : Framework.Boundary.Returned p s z
+
+Theseus.Framework.Boundary.Returned.done {p : Program} {m : Memory} {n z : Int} (quiet : m.actions = [])
+  (empty : Framework.Boundary.Empty m) (answer : n = z) :
+  Framework.Boundary.Returned p (State.live [Instr.jump Jump.ret, Instr.endCall "main" Ty.int] [Value.num n] m) z
+
+Theseus.Framework.Boundary.At (p : Program) (n : Int) : State → Framework.Boundary.Result → Prop
+
+Theseus.Framework.Boundary.Path (p : Program) (s : State) (n : Int) (r : Framework.Boundary.Result) : Prop
+
+Theseus.Framework.Boundary.Verified (p : Program) (n : Int) (r : Framework.Boundary.Result) : Prop
+
+Theseus.Framework.Boundary.Path.step {p : Program} {s t : State} {r : Framework.Boundary.Result} {n : Int}
+  (path : Logic.To p s t) (tail : Framework.Boundary.Path p t n r) : Framework.Boundary.Path p s n r
+
+Theseus.Framework.Boundary.Path.wp {p : Program} {s : State} {r : Framework.Boundary.Result} {n : Int}
+  {P : Logic.Assertion} {w : Logic.Word} {Φ : Logic.Post} (h : Framework.Boundary.Path p s n r)
+  (ok : P ⊢ Φ w r.outcome) : P ⊢ Logic.wp p s w Φ
+
+Theseus.Framework.Boundary.Verified.main {p : Program} {r : Framework.Boundary.Result} {n : Int} {Q : Int → Prop}
+  {T : String → Prop} (h : Framework.Boundary.Verified p n r) (ok : Logic.allowed Q T r.outcome) :
+  Logic.VerifiedMain p Q T
+
+Theseus.Framework.Boundary.Verified.stopped {p : Program} {n : Int} {msg : String}
+  (h : Framework.Boundary.Verified p n (Framework.Boundary.Result.stopped msg)) :
+  Logic.VerifiedMain p (fun x => False) fun x => x = msg
+
+Theseus.Framework.Boundary.Verified.caught {p : Program} {n z : Int}
+  (h : Framework.Boundary.Verified p n (Framework.Boundary.Result.caught z)) :
+  Logic.VerifiedMain p (fun x => x = z) fun x => False
+
+Theseus.Framework.Boundary.beginMain {p : Program} {r : Framework.Boundary.Result} {n : Int} {body : Stmt}
+  (entry : initial p = State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { })
+  (proof : Framework.Boundary.Path p (State.live [Instr.exec body, Instr.endCall "main" Ty.int] [] { }) n r) :
+  Framework.Boundary.Verified p n r
+
+Theseus.Framework.Boundary.Path.call {p : Program} {r : Framework.Boundary.Result} {m out : Memory} {k code : Code}
+  {vs stack : Stack} {n z : Int} {i : Info} {fn : String} {e : Expr}
+  (arg : Logic.Source.Reads p (Logic.Source.Access m) e z) (direct : isVirtual fn = false)
+  (launch : invoke p i fn [0] (Instr.drop :: k) (Value.num z :: vs) m = State.live code stack out)
+  (tail : Framework.Boundary.Path p (State.live code stack out) n r) :
+  Framework.Boundary.Path p (State.live (Instr.exec (Stmt.eval (Expr.call i fn [e])) :: k) vs m) n r
+
+Theseus.Framework.Boundary.Path.construct {p : Program} {r : Framework.Boundary.Result} {m mid out : Memory}
+  {k code : Code} {vs stack : Stack} {n z : Int} {i : Info} {fn : String} {e : Expr} {f : Param} {a : Addr}
+  (reserve :
+    startLocal f (Expr.construct i fn [e]) k vs m =
+      State.live (Instr.eval (Expr.construct i fn [e]) :: Instr.initLocal i f a :: k) vs mid)
+  (arg : Logic.Source.Reads p (Logic.Source.Access mid) e z)
+  (launch :
+    launchCtor p i fn [0] (Instr.initLocal i f a :: k) (Value.num z :: vs) mid false = State.live code stack out)
+  (tail : Framework.Boundary.Path p (State.live code stack out) n r) :
+  Framework.Boundary.Path p (State.live (Instr.exec (Stmt.decl f (Expr.construct i fn [e])) :: k) vs m) n r
+
+Theseus.Framework.Boundary.Path.raise {p : Program} {r : Framework.Boundary.Result} {m out : Memory} {k : Code}
+  {vs : Stack} {n z : Int} {v : Value} {i : Info} {e : Expr} (arg : Logic.Source.Reads p (Logic.Source.Access m) e z)
+  (ty : e.info.ty = Ty.int) (runtime : m.inConstant = false)
+  (alloc : m.newException Ty.int (Value.num z) = Except.ok (out, v))
+  (allowed : escapesCleanup { ty := Ty.int, loc := v } (Instr.drop :: k) = false)
+  (tail :
+    Framework.Boundary.Path p (State.live (Instr.propagate { ty := Ty.int, loc := v } :: Instr.drop :: k) vs out) n r) :
+  Framework.Boundary.Path p (State.live (Instr.exec (Stmt.eval (Expr.raise i (some e))) :: k) vs m) n r
+
+Theseus.Framework.Boundary.Path.leave {p : Program} {r : Framework.Boundary.Result} {m : Memory} {k rest : Code}
+  {vs : Stack} {ex : ExceptionObject} {n : Int} (scan : nextUnwind ex k = UnwindTarget.cleanup [Instr.leave] rest)
+  (quiet : m.actions = []) (tail : Framework.Boundary.Path p (State.live (Instr.propagate ex :: rest) vs m.leave) n r) :
+  Framework.Boundary.Path p (State.live (Instr.propagate ex :: k) vs m) n r
+
+Theseus.Framework.Boundary.Path.abort {p : Program} {r : Framework.Boundary.Result} {m : Memory} {k : Code} {vs : Stack}
+  {ex : ExceptionObject} {n : Int} {a : Addr} {b : Block} {d : String} (broken : Framework.Failure.Aborted m a b [])
+  (tail : Framework.Boundary.Path p (State.live (Instr.propagate ex :: k) vs (m.finishDestruction (Value.loc a))) n r) :
+  Framework.Boundary.Path p (State.live (Instr.propagate ex :: Instr.drop :: Instr.register d (Value.loc a) :: k) vs m)
+    n r
+
+Theseus.Framework.Boundary.Path.blocked {p : Program} {r : Framework.Boundary.Result} {m : Memory} {k : Code}
+  {vs : Stack} {n z : Int} {v : Value} (payload : m.load v = Except.ok (Value.num z)) (value : z = n)
+  (policy : Framework.Boundary.Result.stopped Framework.Boundary.reason = r) :
+  Framework.Boundary.Path p (State.live (Instr.propagate { ty := Ty.int, loc := v } :: Instr.barrier :: k) vs m) n r
+
+Theseus.Framework.Boundary.Path.handled {p : Program} {r : Framework.Boundary.Result} {m : Memory} {k : Code}
+  {vs saved : Stack} {n z : Int} {v : Value} {answer : Int} {id : String} {body : Stmt}
+  (payload : m.load v = Except.ok (Value.num z)) (value : z = n) (policy : Framework.Boundary.Result.caught answer = r)
+  (response :
+    Framework.Boundary.Returned p
+      (State.live
+        (Instr.propagate { ty := Ty.int, loc := v } ::
+          Instr.handler [(some { id := id, ty := Ty.int }, body)] saved :: k)
+        vs m)
+      answer) :
+  Framework.Boundary.Path p
+    (State.live
+      (Instr.propagate { ty := Ty.int, loc := v } :: Instr.handler [(some { id := id, ty := Ty.int }, body)] saved :: k)
+      vs m)
+    n r
+
+Theseus.Framework.Boundary.Returned.receive {p : Program} {k : Code} {vs saved : Stack} {v : Value} {m out : Memory}
+  {n z : Int} {id : String} {body : List Stmt} (read : m.load v = Except.ok (Value.num n))
+  (bind : m.enter.bind id false (Value.num n) (some Ty.int) = Except.ok out)
+  (tail :
+    Framework.Boundary.Returned p
+      (State.live
+        (List.map Instr.exec body ++ Instr.leave :: Instr.leave :: Instr.endCatch { ty := Ty.int, loc := v } :: k) saved
+        out.enter)
+      z) :
+  Framework.Boundary.Returned p
+    (State.live
+      (Instr.propagate { ty := Ty.int, loc := v } ::
+        Instr.handler [(some { id := id, ty := Ty.int }, Stmt.block body)] saved :: k)
+      vs m)
+    z
+
+Theseus.Framework.Boundary.Returned.ret {p : Program} {k : Code} {vs : Stack} {m : Memory} {n z : Int} {e : Expr}
+  (read : Logic.Source.Reads p (Logic.Source.Access m) e n)
+  (tail : Framework.Boundary.Returned p (State.live (Instr.jump Jump.ret :: k) (Value.num n :: vs) m) z) :
+  Framework.Boundary.Returned p (State.live (Instr.exec (Stmt.ret (some e)) :: k) vs m) z
+
+Theseus.Framework.Boundary.Returned.leave {p : Program} {k : Code} {vs : Stack} {m : Memory} {z : Int} {rest : Code}
+  (scan : unwind Jump.ret k = Instr.leave :: Instr.jump Jump.ret :: rest) (quiet : m.actions = [])
+  (tail : Framework.Boundary.Returned p (State.live (Instr.jump Jump.ret :: rest) vs m.leave) z) :
+  Framework.Boundary.Returned p (State.live (Instr.jump Jump.ret :: k) vs m) z
+
+Theseus.Framework.Boundary.Returned.release {p : Program} {k : Code} {vs : Stack} {m out : Memory} {z : Int}
+  {ex : ExceptionObject}
+  (release : releaseException ex (Instr.jump Jump.ret :: k) vs m = State.live (Instr.jump Jump.ret :: k) vs out)
+  (tail : Framework.Boundary.Returned p (State.live (Instr.jump Jump.ret :: k) vs out) z) :
+  Framework.Boundary.Returned p (State.live (Instr.jump Jump.ret :: Instr.endCatch ex :: k) vs m) z
+
+Theseus.Applications.Stop.atFunction :
+  Framework.Boundary.Verified Applications.Stop.strict 38 (Framework.Boundary.Result.stopped Framework.Boundary.reason)
+
+Theseus.Applications.Stop.atCtor :
+  Framework.Boundary.Verified Applications.Stop.gate 17 (Framework.Boundary.Result.stopped Framework.Boundary.reason)
+
+Theseus.Applications.Stop.catchFunction :
+  Framework.Boundary.Verified Applications.Stop.permitted 38 (Framework.Boundary.Result.caught 38)
+
+Theseus.Applications.Stop.catchCtor :
+  Framework.Boundary.Verified Applications.Stop.declined 17 (Framework.Boundary.Result.caught 34)
+
+Theseus.Applications.Stop.strictMain :
+  Logic.VerifiedMain Applications.Stop.strict (fun x => False) fun x => x = Framework.Boundary.reason
+
+Theseus.Applications.Stop.gateMain :
+  Logic.VerifiedMain Applications.Stop.gate (fun x => False) fun x => x = Framework.Boundary.reason
+
+Theseus.Applications.Stop.permittedMain :
+  Logic.VerifiedMain Applications.Stop.permitted (fun x => x = 38) fun x => False
+
+Theseus.Applications.Stop.declinedMain : Logic.VerifiedMain Applications.Stop.declined (fun x => x = 34) fun x => False
+
+Theseus.Applications.Stop.strictReached :
+  OutcomeOf Applications.Stop.strict (Outcome.terminated "exception escaped a non-throwing function")
+
+Theseus.Applications.Stop.gateReached :
+  OutcomeOf Applications.Stop.gate (Outcome.terminated "exception escaped a non-throwing function")
+
+Theseus.Applications.Stop.permittedReached : OutcomeOf Applications.Stop.permitted (Outcome.normal 38)
+
+Theseus.Applications.Stop.declinedReached : OutcomeOf Applications.Stop.declined (Outcome.normal 34)
+
+Theseus.Applications.Stop.strictExact (o : Outcome) :
+  OutcomeOf Applications.Stop.strict o ↔ o = Outcome.terminated Framework.Boundary.reason
+
+Theseus.Applications.Stop.gateExact (o : Outcome) :
+  OutcomeOf Applications.Stop.gate o ↔ o = Outcome.terminated Framework.Boundary.reason
+
+Theseus.Applications.Stop.permittedExact (o : Outcome) : OutcomeOf Applications.Stop.permitted o ↔ o = Outcome.normal 38
+
+Theseus.Applications.Stop.declinedExact (o : Outcome) : OutcomeOf Applications.Stop.declined o ↔ o = Outcome.normal 34
+
+Theseus.Applications.Stop.outerCannotCatch (Q : Int → Prop) :
+  (¬Logic.VerifiedMain Applications.Stop.strict Q fun x => False) ∧
+    ¬Logic.VerifiedMain Applications.Stop.gate Q fun x => False
+
+Theseus.Applications.Stop.catchCannotStop :
+  (¬Logic.VerifiedMain Applications.Stop.permitted (fun x => False) fun x => x = Framework.Boundary.reason) ∧
+    ¬Logic.VerifiedMain Applications.Stop.declined (fun x => False) fun x => x = Framework.Boundary.reason
+```
+
 ## Counted callback and public effect
 
 ```lean
