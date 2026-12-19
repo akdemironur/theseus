@@ -5,7 +5,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   for mod in header.moduleNames, data in header.moduleData do
     if mod == `Client || mod == `GuardFamily || mod == `ReverseOpen || mod == `QueueOpen ||
-        mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen then
+        mod == `DynamicOpen || mod == `UniqueOpen || mod == `ListOpen || mod == `SearchOpen ||
+        mod == `RingOpen then
       audit s!"all declarations of {mod}" (data.constants.toList.map (·.name)) [] []
   let bounded := [``Theseus.run, ``Theseus.traverse, ``Theseus.explore, ``Theseus.Steps,
     `Theseus.RollbackTrace.record, `Theseus.AllocationTrace.record,
@@ -15,7 +16,18 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let body := ``Campaign.implementation
   let caller := ``Campaign.caller
   let p := ``Campaign.program
-  if header.moduleNames.contains `SearchOpen then
+  if header.moduleNames.contains `RingOpen then
+    audit "ring body" [body] (caller :: ``VerifiedMain :: exclusion)
+      [p,`Theseus.Library.Ring.api,`Campaign.header,`Theseus.Header.Linked,
+       `Theseus.Library.Ring.construct_spec,`Theseus.Library.Ring.push_spec,
+       `Theseus.Library.Ring.pop_spec,`Theseus.Library.Ring.destroy_spec]
+    audit "ring caller" [caller] (body :: `Theseus.Library.Ring.api ::
+      `Theseus.Library.Ring.concrete :: `Theseus.Library.Ring.library ::
+      `Theseus.Library.Ring.recover :: `Campaign.header :: exclusion)
+      [p,`Theseus.Library.Ring.Client.verifyHistory,`Theseus.Library.Ring.Client.pushMany,
+       `Theseus.Library.Ring.Client.finalPop,`Theseus.Library.Ring.Client.sweep,
+       `Theseus.Library.Ring.Model.window,`Theseus.Library.Ring.View.own,``VerifiedMain]
+  else if header.moduleNames.contains `SearchOpen then
     audit "search body" [body] (caller :: ``VerifiedMain :: exclusion)
       [p,`Theseus.Library.Search.implementation,`Campaign.header,`Theseus.Header.Linked,
        `Theseus.Library.Search.Raw.run,`Theseus.Library.Search.Objects.run,

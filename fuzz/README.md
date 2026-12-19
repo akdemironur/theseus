@@ -64,6 +64,7 @@ as above. Run from the repository root.
 ```sh
 lake build Theseus.Library.Reverse.ClientGenerated Theseus.Library.Reverse.Body
 lake build Theseus.Library.Queue.ClientStart Theseus.Library.Queue.Implementation
+lake build Theseus.Library.Ring.History Theseus.Library.Ring.EndRule Theseus.Library.Ring.Recovery
 lake build
 python3 fuzz/proof_campaign.py --check
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
@@ -79,10 +80,12 @@ EPHYRA_SEED=623146 EPHYRA_TESTS=3 python3 fuzz/proof_campaign.py list --boundari
 EPHYRA_REPLAY=623146:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py list
 EPHYRA_SEED=997497 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py search --boundaries
 EPHYRA_REPLAY=997497:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py search
+EPHYRA_SEED=20270120 EPHYRA_TESTS=2 python3 fuzz/proof_campaign.py ring --boundaries --jobs 2
+EPHYRA_REPLAY=20270120:1 EPHYRA_TESTS=0 python3 fuzz/proof_campaign.py ring
 ```
 
 Select `reference`, `branch`, `framed`, `loop`, `guard`, `reverse`, `queue`,
-`dynamic`, `unique`, `list` or `search`, or omit the property to run all families.
+`dynamic`, `unique`, `list`, `search` or `ring`, or omit the property to run all families.
 Draw counts are per property. The first case of
 each property gets its paired controls. `--check` runs generator and
 shrinker checks plus source diversity, boundary, ID and replay checks.
@@ -97,6 +100,18 @@ the entire denominator before elaboration. Each subdirectory contains
 samples in GCC O0/O2 then Clang O0/O2 order, controls and replay commands.
 Check the exit status before reporting. The generated files and logs stay
 outside the checkout. These runs can be repeated without saved Ephyra state.
+
+The [ring family](proof_ring.py) verifies linked clients of the pinned
+ring-span-lite header. It fills one to four slots in increasing or decreasing
+order, pushes one to four further values, then returns the oldest element.
+Each Lean proof checks the sequence at every prefix against a Python list
+oracle. The caller depends on the public operations and destructor. A separate
+module links the selected implementation and derives the whole-program result.
+The complete search uses `--coalesce` with 500,000 nodes and 5,000 steps per
+path. As in other families a cutoff fails the check. Controls cover source,
+declaration, header and selection freshness, an incorrect full-buffer rejection
+policy and the stale pre-overwrite sequence. Five fixed cases include one-slot
+replacement, wrapping an entire buffer and the largest generated client.
 
 The [search family](proof_search.py) selects signed or unsigned elements,
 two or four cells and either a pointer or a class iterator. An Ephyra draw

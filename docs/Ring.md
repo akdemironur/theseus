@@ -388,6 +388,18 @@ and preserve the view through the same loan as iterator dereference.
 [The linked contracts](../Theseus/Library/Ring/LinkedAPI.lean) use one
 [API](../Theseus/Library/Ring/API.lean) for both hand clients.
 
+## Generated callers
+
+[History](../Theseus/Library/Ring/History.lean) composes the public
+constructor, push and removal operations and scope cleanup for an
+arbitrary positive capacity within the supported interval and an
+arbitrary sequence of representable literals within the slot budget.
+Its result is the head of the final logical window, provided that
+window is nonempty. The [opt-in campaign](../fuzz/README.md) imports
+each generated translation unit, proves the caller over abstract
+contracts and closes it with the linked implementation. The audit
+checks the separation between these two proofs.
+
 ## Complete finite searches
 
 Both clients reached the expected result in the default depth-first

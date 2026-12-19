@@ -13,6 +13,7 @@ fn inputs(family: &str) -> BoxGen<Case> {
             BoxGen::new((gens::int(0..=3), gens::int(2..=20), gens::int(1..=7)))
         }
         "loop" => BoxGen::new((gens::int(0..=1), gens::int(0..=249), gens::int(0..=3))),
+        "ring" => BoxGen::new((gens::int(0..=7), gens::int(0..=240), gens::int(1..=4))),
         "queue" => BoxGen::new((gens::int(0..=191), gens::int(0..=240), gens::int(1..=4))),
         "search" => BoxGen::new((gens::int(0..=7), gens::int(0..=255), gens::int(0..=124))),
         "list" => BoxGen::new((gens::int(0..=3), gens::int(0..=230), gens::int(0..=8))),
@@ -31,6 +32,7 @@ fn inputs(family: &str) -> BoxGen<Case> {
 fn domain(family: &str, &(s, n, k): &Case) -> bool {
     match family {
         "loop" => s < 2 && n <= 249 && k <= 3 && n.checked_add(2 * k).is_some(),
+        "ring" => s < 8 && n <= 240 && (1..=4).contains(&k),
         "queue" => s < 192 && n <= 240 && (1..=4).contains(&k),
         "search" => s < 8 && k < 125,
         "list" => s < 4 && n <= 230 && k <= 8,
@@ -52,12 +54,13 @@ fn main() {
     if args[0] == "native" {
         let gcc = env::var("CXX").unwrap_or_else(|_| "g++".into());
         let tmp = tempfile::tempdir().unwrap();
+        let flags = args[2..].iter().map(String::as_str).collect::<Vec<_>>();
         for compiler in [gcc, drivers::clang()] {
             for opt in ["-O0", "-O2"] {
                 let value = drivers::native(
                     &compiler,
                     opt,
-                    &[],
+                    &flags,
                     Path::new(family),
                     tmp.path().join("sample"),
                 )

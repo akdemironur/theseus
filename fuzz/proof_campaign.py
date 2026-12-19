@@ -19,6 +19,7 @@ import proof_list
 import proof_loop
 import proof_queue
 import proof_reverse
+import proof_ring
 import proof_scalar
 import proof_search
 import proof_unique
@@ -26,9 +27,11 @@ import proof_unique
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_FAMILIES = ("reference", "branch", "framed", "loop", "guard")
 LIBRARY = {"reverse": proof_reverse.Reverse, "queue": proof_queue.Queue, "dynamic": proof_dynamic.Dynamic,
-           "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search}
+           "unique": proof_unique.Unique, "list": proof_list.IntList, "search": proof_search.Search,
+           "ring": proof_ring.Ring}
 HEADERS = {"queue": proof_queue.HEADER, "dynamic": proof_dynamic.HEADER,
-           "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER}
+           "unique": proof_unique.HEADER, "list": proof_list.HEADER, "search": proof_search.HEADER,
+           "ring": proof_ring.HEADER}
 FAMILIES = BASELINE_FAMILIES + tuple(LIBRARY)
 BINARY = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "fuzz/target")).resolve() / "debug/examples/proofs"
 BOUNDARIES = {
@@ -42,6 +45,7 @@ BOUNDARIES = {
     "list": [(0, 0, 1), (1, 230, 8), (2, 42, 0), (3, 5, 2)],
     "unique": [(0, 0, 0), (3, 240, 7), (4, 30, 0), (5, 240, 7)],
     "dynamic": [(11, 1, 0), (2, 17, 1), (0, 240, 2), (4, 20, 3), (7, 32, 4), (2, 5, 5)],
+    "ring": [(0, 0, 1), (4, 240, 4), (1, 27, 1), (6, 5, 3), (3, 240, 4)],
     "queue": [(0, 123, 1), (15, 10, 2), (20, 1, 4), (73, 0, 3), (175, 240, 4)],
     "reverse": [(8, 0, 0), (2, 1, 1), (5, 20, 2), (1, 240, 3), (3, 170, 4)],
 }
@@ -141,6 +145,10 @@ def generator_checks(env):
             raise ValueError(f"low source diversity in {family}")
         if family == "branch" and {c.k % 3 for c in samples} != {0, 1, 2}:
             raise ValueError("missing threshold position")
+        if family == "ring":
+            if ({c.shape for c in samples} != set(range(8))
+                    or {c.k for c in samples} != {1, 2, 3, 4}):
+                raise ValueError("missing capacity, insertion direction or overwrite count")
         if family == "queue":
             layouts = {(c.library().capacity, c.library().first, c.library().observe_size)
                        for c in samples}
@@ -275,12 +283,17 @@ def execute(folder, allowed, record, nodes=500000, link=()):
                 or [["acquire", "array", int(match[2])], ["release", "array", int(match[2])],
                     ["boundary", 0]] != record["spec"]["events"]):
             raise ValueError(f"unexpected allocation history {history}")
-    result = subprocess.run([os.environ["THESEUS"], "--all", "--nodes", str(nodes),
-                             "--fuel", "2000", *link, "case.cpp"], cwd=folder, capture_output=True,
-                            text=True, timeout=30)
+    ring = record["case"]["family"] == "ring"
+    search = ["--coalesce"] if ring else []
+    fuel = 5000 if ring else 2000
+    record.update(coalesced=ring, fuel=fuel)
+    result = subprocess.run([os.environ["THESEUS"], "--all", *search, "--nodes", str(nodes),
+                             "--fuel", str(fuel), *link, "case.cpp"], cwd=folder,
+                            capture_output=True, text=True, timeout=30)
     record.update(nodes=nodes, fixed=fixed, search=result.stdout, search_status=result.returncode,
                   diagnostics=result.stderr)
-    native = list(map(int, checked(BINARY, "native", "case.cpp", cwd=folder).splitlines()))
+    flags = ["-I" + proof_ring.INCLUDE] if ring else []
+    native = list(map(int, checked(BINARY, "native", "case.cpp", *flags, cwd=folder).splitlines()))
     record["native"] = native
     if result.returncode == 6:
         raise ValueError("inconclusive search")
@@ -294,6 +307,9 @@ def execute(folder, allowed, record, nodes=500000, link=()):
 
 def client(c, program, baseline):
     extra = {"guard": "import GuardFamily\n", "loop": "import Theseus.Logic.LoopClient\n"}
+    if c.family == "ring":
+        program = ("import RingOpen\nimport Theseus.Library.Ring.EndRule\n"
+                   "import Theseus.Library.Ring.Recovery\nimport Theseus.Logic.Normal\n")
     if c.family == "search":
         program = ("import SearchOpen\nimport Theseus.Library.Search.Implementation\n"
                    "import Theseus.Logic.Normal\n")
@@ -335,6 +351,11 @@ example : VerifiedMain program (fun z => {post}) (fun _ => False) := verified
 """
     for i, n in enumerate(allowed):
         text += f"example : OutcomeOf program (.normal {n}) := witness{2 if i else ''}\n"
+    if c.family == "ring":
+        text += f"""example :
+    valuesPushed.scanl (Theseus.Library.Ring.Model.window capacityN) [] =
+      [] :: {c.spec()["windows"]} := prefixes
+"""
     if c.family in ("unique", "list"):
         text += f"example : {c.library().projection()} := disposal\n"
     if c.family == "dynamic":
@@ -415,17 +436,22 @@ def exercise(base, old, case, controls, info):
         info.update(sha256=sha256(cpp.encode()).hexdigest(), stage="translation")
         link = ()
         if case.family in HEADERS:
+            if case.family == "ring":
+                proof_ring.pin(ROOT)
             header = HEADERS[case.family]
             path = base / header
             path.parent.mkdir(parents=True)
             shutil.copy2(ROOT / header, path)
             info["header_sha256"] = sha256(path.read_bytes()).hexdigest()
             link = ("--link", header)
-            if case.family == "search":
-                selection = proof_search.SELECTION
+            if case.family in ("search", "ring"):
+                selection = (proof_ring if case.family == "ring" else proof_search).SELECTION
+                (base / selection).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / selection, base / selection)
                 info["selection_sha256"] = sha256((base / selection).read_bytes()).hexdigest()
-                link += ("--include", str(path.parent.relative_to(base)), "--instantiate", selection)
+                include = (proof_ring.INCLUDE if case.family == "ring"
+                           else str(path.parent.relative_to(base)))
+                link += ("--include", include, "--instantiate", selection)
         test_import = controls and (case.family == "reference" or case.family in LIBRARY)
         program = translate(base, test_import, link)
         if test_import:
@@ -439,6 +465,8 @@ def exercise(base, old, case, controls, info):
         # through many operand orders. Still require complete exploration.
         nodes = 100_000_000 if case.family == "list" else (
             10_000_000 if case.family in LIBRARY else 500_000)
+        if case.family == "ring":
+            nodes = 500_000
         execute(base, info["spec"]["allowed"], info, nodes, link)
         if old:
             info.update(stage="before")
