@@ -5827,6 +5827,39 @@ Theseus.Applications.Reusing.rejectEarly {n : Int} (early : 1 ≤ n ∧ n ≤ 4)
   ¬Logic.VerifiedMain Library.Mini.program (fun x => x = n) fun x => False
 ```
 
+## Replacing an object in its storage
+
+```lean
+Theseus.Framework.Renewal.Initializes.shape {p : Program} {gap : Memory} {w : Value} {e : Option Expr}
+  (h : Framework.Renewal.Initializes p gap e w) : Logic.Indexed.Shape Ty.int w
+
+Theseus.Framework.Renewal.evaluate {p : Program} {d : Framework.Definition p} {m gap out : Memory} {a : Addr}
+  {id : String} {w : Value} {s : Framework.PlacementSite d} (binding : m.lookup s.name = Except.ok (Value.loc a))
+  (reserve : m.changeScalar id Memory.ScalarAction.reuse = Except.ok (gap, a))
+  (initial : Framework.Renewal.Initializes p gap s.arg w) (publish : gap.initScalar a w = Except.ok out) :
+  Logic.Eval p s.expression m (Value.ptr a) out
+
+Theseus.Framework.Renewal.Published.stale {γ : Iris.GName} {m out : Memory} {a : Addr} {id : String} {v w : Value}
+  {g : Nat} {ph : Phase} (h : Framework.Renewal.Published m out id a g w) :
+  Logic.Indexed.heap γ out ∗ Logic.Indexed.cell γ a g Ty.int ph v ⊢ False
+
+Theseus.Framework.Renewal.published {p : Program} {m gap out : Memory} {a : Addr} {b : Block} {id : String} {w : Value}
+  (slot : m.IntSlot id a b) (reserve : m.changeScalar id Memory.ScalarAction.reuse = Except.ok (gap, a))
+  (init : gap.initScalar a w = Except.ok out) {arg : Option Expr}
+  (initial : Framework.Renewal.Initializes p gap arg w) : Framework.Renewal.Published m out id a b.generation w
+
+Theseus.Framework.Renewal.renew {p : Program} {d : Framework.Definition p} {γ : Iris.GName} {m : Memory} {a : Addr}
+  {b : Block} {id : String} {w : Value} {s : Framework.PlacementSite d} {P R F : Logic.Assertion} {ph : Phase}
+  (slot : m.IntSlot id a b) (binding : m.lookup s.name = Except.ok (Value.loc a)) (phase : b.phase = ph)
+  (ready : ph = Phase.live ∨ ph = Phase.ended)
+  (prepare :
+    ∀ (gap : Memory),
+      m.changeScalar id Memory.ScalarAction.reuse = Except.ok (gap, a) → Framework.Renewal.Initializes p gap s.arg w)
+  (take : ∃ v, Framework.Take P (Logic.Indexed.cell γ a b.generation Ty.int ph v) F)
+  (restore : Logic.Indexed.cell γ a (b.generation + 1) Ty.int Phase.live w ∗ F ⊢ R) :
+  Framework.Renewal.Proves s γ m id a b.generation w P R
+```
+
 ## Reference updates on arbitrary scalar stores
 
 ```lean

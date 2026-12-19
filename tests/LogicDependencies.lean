@@ -1,3 +1,6 @@
+import Theseus.Framework.Renewal
+import Theseus.Framework.RenewalMode
+import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
 import Theseus.Applications.OwnerLaunch
@@ -2022,6 +2025,11 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let localRules := bounded ++ executions ++ [``initial,``VerifiedMain,``adequacy]
   checkSeries bounded executions isolated
   checkReusing bounded executions isolated
+  audit "Source-selected placement" [``Framework.Renewal.renew] localRules
+    [``Framework.Renewal.evaluate,``Framework.Renewal.published,``Indexed.transition,``Indexed.init_slot,
+     ``Indexed.Rule.lift,``Memory.changeScalar_gap] isolated
+  audit "Replacement invalidates the old ticket" [``Framework.Renewal.Published.stale] localRules
+    [``Indexed.wrong_generation,``Memory.intSlot_iff] isolated
   audit "Checked ranked annotation" [``Framework.VC.loop,``Framework.VC.advance] localRules
     [``Framework.Position,``Framework.VC.Preserves,``Framework.Buffer.Runs.annotate,
      ``Framework.Buffer.Runs.loop,``Framework.Buffer.Holds,``Step] isolated

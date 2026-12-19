@@ -881,3 +881,10 @@ including a private helper using the evaluator.
 the same abstract views as its local setup and cleanup contract. It covers
 automatic calls with caught refusals, an early capacity observation and
 the separate assisted proof of two failed reserves and a successful retry.
+
+### Placement and nested conditions
+
+[Renewal](Renewal.md) selects an integer placement expression and updates
+its indexed cell while retaining a separate frame. [Conditions](Conditions.md)
+covers nested branches, including replay of a single arithmetic obligation
+with its branch hypotheses.

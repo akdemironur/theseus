@@ -1,3 +1,6 @@
+import Theseus.Framework.Renewal
+import Theseus.Framework.RenewalMode
+import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
 import Theseus.Applications.OwnerLaunch
@@ -2447,6 +2450,11 @@ open Theseus
 #print axioms Applications.Reusing.safe
 #print axioms Applications.Reusing.exactResult
 #print axioms Applications.Reusing.rejectEarly
+#print axioms Framework.Renewal.Initializes.shape
+#print axioms Framework.Renewal.evaluate
+#print axioms Framework.Renewal.Published.stale
+#print axioms Framework.Renewal.published
+#print axioms Framework.Renewal.renew
 #print axioms Framework.Store.assign
 #print axioms Framework.Store.inc
 #print axioms Framework.Store.dec

@@ -40,7 +40,7 @@ private def applied (g : MVarId) (default : String) : MetaM String := do
   let some name := proof.consumeMData.getAppFn.constName? | return default
   return name.toString
 
-private def instrument (label : String) (roles : List String) (action : TacticM Unit)
+def instrument (label : String) (roles : List String) (action : TacticM Unit)
     (atSite : Option Lean.Expr := none) : TacticM Unit := focus do
   withMainContext do
     let g ← getMainGoal

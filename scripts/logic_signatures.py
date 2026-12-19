@@ -43,6 +43,7 @@ sections = {
     "Applications.Owning.firstFile": "Generic owner callers and original link types",
     "Applications.Series.receiver": "Paired history contracts",
     "Applications.Reusing.supported": "Chaining two failed attempts and a successful relocation",
+    "Framework.Renewal.Initializes.shape": "Replacing an object in its storage",
     "Framework.Store.assign": "Reference updates on arbitrary scalar stores",
     "Framework.Client.negative": "Source-directed reference clients",
     "Framework.Definition.operation": "Protected operations and concurrent clients",

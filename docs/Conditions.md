@@ -140,3 +140,25 @@ agree and the diagnostic is exactly a node cutoff does the driver also run
 the range campaign's coalesced comparison at 500,000 nodes. Both the original
 and reduced source completed there with singleton 38. No proof uses either
 explorer.
+
+## Nested flow
+
+Import `Theseus.Framework.BranchVC` to continue `cpp_vc_run` through nested singleton blocks that fall through in a scalar reference body. Each inner branch produces `nested.hit` and `nested.miss` paths with the source slot, its guard hypotheses and the enclosing statement span. A checked update also yields a signed range condition at its expression. Try `cpp_report "nested.step"` and `cpp_replay "nested.step" => cpp_vc_run` after peeling the block. The enclosing theorem still needs the suffix. The rule does not cover a declaration, an early return or pending destruction inside such a block. [Whole proof and selective replay](../tests/framework/BranchProof.lean) use the same header. `python3 -B tests/framework_branch_vcs.py` also drops the input range, changes the result and moves source locations.
+
+The [nested campaign](../fuzz/branch_vcs.py) changes the outer threshold,
+identifier, indentation and call input. It reuses the checked
+`effect_clients` draws. All variants have the same branch structure.
+The inner update runs only at zero for nonnegative inputs. Other selected
+inputs either miss the inner test or skip both levels. The maximum input
+is 22. No conversion or overflow is possible in the selected calls.
+The same open signed theorem is checked on each fresh import. Its replay
+variant checks that solving the range bound alone leaves the sibling
+obligation. The client sees only the public contract. A separate link and
+execution witness give an exact result. Four compiler runs and complete
+bounded exploration compare the return value against the predicted
+maximum of one and the input. Run this campaign explicitly.
+
+```sh
+EPHYRA_SEED=71024401 EPHYRA_TESTS=1 python3 -B fuzz/branch_vcs.py --boundaries
+EPHYRA_REPLAY=71024401:0 EPHYRA_SEED=71024431 EPHYRA_TESTS=1 python3 -B fuzz/branch_vcs.py
+```

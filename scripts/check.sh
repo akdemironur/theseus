@@ -55,6 +55,9 @@ lake env lean tests/framework/Reusing.lean
 lake build Theseus.Framework.VCMode
 lake env lean tests/framework/VCBranch.lean
 python3 -B tests/framework_conditions.py
+lake build Theseus.Framework.RenewalMode Theseus.Framework.BranchVC
+python3 -B tests/framework_branch_vcs.py
+python3 -B fuzz/renewals.py --fixture
 lake build theseus Theseus.Framework Theseus.Framework.VCMode Theseus.Library.Execution Theseus.Logic
 bash tests/framework_driver.sh
 python3 -B tests/stress_controls.py
