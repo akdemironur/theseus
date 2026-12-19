@@ -116,11 +116,34 @@ private def describe (id : String) (g : MVarId) : MetaM Json := g.withContext do
     ("resources",toJson c.resources),("assumptions",Json.arr path),
     ("goal",toJson (← ppExpr ty).pretty)]
 
+/-- Two source rules can leave the same route, even when their positions
+differ. Reserve all original IDs before naming collisions in proof order.
+Store just those names on the actual goals so solving a sibling does not
+renumber the survivors. The source span and rule metadata stay intact. -/
 private def indexed : TacticM (List (String × MVarId)) := do
-  let mut out := []
+  let mut used : Std.HashSet String := {}
+  let mut next : Std.HashMap String Nat := {}
+  let mut pending := #[]
   for g in ← getUnsolvedGoals do
-    let key := (context (← g.getTag)).route
-    out := (if key.isEmpty then "root" else key,g) :: out
+    let c := context (← g.getTag)
+    let key := if c.route.isEmpty then "root" else c.route
+    if used.contains key then next := next.insert key 1
+    used := used.insert key
+    pending := pending.push (key,c,g)
+  let mut out := []
+  for (key,c,g) in pending do
+    if let some start := next[key]? then
+      -- Among one more candidate than reserved IDs at least one is free.
+      for i in [start:start + used.size + 1] do
+        let candidate := s!"{key}.goal{i}"
+        if !used.contains candidate then
+          used := used.insert candidate
+          next := next.insert key (i+1)
+          g.setTag ({c with route := candidate}.tag "sibling")
+          out := (candidate,g) :: out
+          break
+    else
+      out := (key,g) :: out
   return out.reverse
 
 private def selectOne (goals : List (String × MVarId)) (key : String) : TacticM MVarId := do

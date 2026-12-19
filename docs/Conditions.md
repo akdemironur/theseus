@@ -92,6 +92,15 @@ siblings are retained. `cpp_goal` prints a short version for the terminal.
 The separate [branch test](../tests/framework/VCBranch.lean) checks that
 solving one arm cannot finish a theorem with the other arm open.
 
+If several residuals share one path, the first inspection assigns
+distinct IDs such as `root.goal1` and `root.goal2` in proof order. IDs
+already in use are skipped. Solving one sibling preserves the other
+IDs, rules and source spans. These names are local to the Lean goals
+and participate in tactic backtracking. In the
+[method example](../tests/framework/ReplaySiblings.lean) two independent
+preconditions come from separate calls. The test solves the observation
+premise first and replays the mutation premise by its original ID.
+
 With `set_option theseus.traceVC true`, rule applications and individual
 `cpp_vc_auto` attempts emit separate records. Count rows with `attempt`
 for solver measurements. The current example checks 12 loop and 7 assignment
