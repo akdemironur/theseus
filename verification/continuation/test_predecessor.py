@@ -2,7 +2,9 @@
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import subprocess
 import sys
+import time
 from types import SimpleNamespace
 import unittest
 
@@ -73,6 +75,64 @@ class Boundary(unittest.TestCase):
             if n == 28:
                 plan = p.mapping(A, self.root, trial, pilot=True)
                 self.assertEqual(plan["modes"]["measurement-framework"], "original serial execution required")
+
+    def test_orphaned_serial_writer(self):
+        # Model a coordinator crash after starting a command which
+        # closes the lease descriptors and creates a separate session.
+        child = """
+from pathlib import Path
+import time
+Path("waiting").touch()
+for _ in range(500):
+    if Path("release").exists():
+        Path("finished").touch()
+        break
+    time.sleep(.01)
+"""
+        coordinator = """
+import os, sys, subprocess
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import predecessor as p
+with p.lock(Path.cwd()/"lock", create=True):
+    p.supervise()
+    subprocess.Popen([sys.executable, "-I", "-B", "-c", sys.argv[2]], start_new_session=True)
+    os._exit(17)
+"""
+        cmd = [sys.executable, "-I", "-B", "-c", coordinator, str(Path(p.__file__).parent), child]
+        with subprocess.Popen(cmd, cwd=self.root) as guard:
+            try:
+                for _ in range(300):
+                    if (self.root/"waiting").exists():
+                        break
+                    time.sleep(.01)
+                self.assertTrue((self.root/"waiting").exists())
+                with self.assertRaises(BlockingIOError):
+                    with p.lock(self.root/"lock"):
+                        pass
+            finally:
+                (self.root/"release").touch()
+                guard.wait(timeout=8)
+            self.assertEqual(guard.returncode, 17)
+            with p.lock(self.root/"lock"):
+                self.assertTrue((self.root/"finished").exists())
+
+    def test_supervised_completion_and_interrupt(self):
+        cmd = [sys.executable, "-I", "-B", "-c", """
+import signal, sys
+sys.path.insert(0, sys.argv[1])
+import predecessor
+predecessor.supervise()
+if len(sys.argv) > 2:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(23))
+    print("ready", flush=True)
+    signal.pause()
+""", str(Path(p.__file__).parent)]
+        subprocess.run(cmd, cwd=self.root, check=True, timeout=5)
+        with subprocess.Popen([*cmd, "wait"], stdout=subprocess.PIPE, cwd=self.root) as guard:
+            self.assertEqual(guard.stdout.readline(), b"ready\n")
+            guard.terminate()
+            self.assertEqual(guard.wait(timeout=5), 23)
 
     def test_wrong_plan(self):
         bad = SimpleNamespace(**vars(A.plan))

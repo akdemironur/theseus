@@ -1,8 +1,11 @@
 """Frozen schema-3 compatibility boundary for the opt-in continuation."""
 from contextlib import contextmanager
+import ctypes
 import fcntl
 import hashlib
 import json
+import os
+import signal
 from pathlib import Path
 import sys
 
@@ -64,6 +67,49 @@ def lock(path, *, create=False):
         # Close rather than explicitly unlocking. A worker can still hold a
         # copy of this open file description after a coordinator failure.
         yield stream.fileno()
+
+
+def supervise():
+    """Called once by a single-threaded Linux CLI, after acquiring its locks.
+
+    Even serial commands with close_fds can outlive a crashed coordinator.
+    The outer process holds both open file descriptions until all descendants
+    have exited. Only the inner process continues and writes receipts.
+    """
+    require(signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL, "need waitable processes")
+    require(ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) == 0, "cannot adopt serial descendants")
+    signals = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid == 0:
+        # Route terminal interrupts once, via the supervisor.
+        os.setpgid(0, 0)
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+        return
+    handle = os.pidfd_open(pid)
+
+    def forward(signum, _frame):
+        try:
+            signal.pidfd_send_signal(handle, signum)
+        except ProcessLookupError:
+            pass
+
+    for sig in signals:
+        signal.signal(sig, forward)
+    signal.pthread_sigmask(signal.SIG_SETMASK, old)
+    _, status = os.waitpid(pid, 0)
+    code = os.waitstatus_to_exitcode(status)
+    while True:
+        try:
+            os.waitpid(-1, 0)
+        except ChildProcessError:
+            break
+        # Any adopted workers imply an abnormal shutdown, even if
+        # the coordinator itself appeared to complete.
+        code = code or 1
+    raise SystemExit(code if code >= 0 else 128-code)
 
 
 def export_digest(reader):

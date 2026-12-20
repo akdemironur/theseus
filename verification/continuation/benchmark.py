@@ -223,6 +223,8 @@ def main():
     if writing:
         args.out.mkdir()
     with p.lock(args.original/"lock"), p.lock(args.out/"lock", create=writing) as lease:
+        if writing:
+            p.supervise()
         pilot(A, args.original, args.out, lease, writing, args.development)
 
 

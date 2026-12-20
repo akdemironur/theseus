@@ -63,9 +63,12 @@ tied to its previous digest incompatible.
 
 ## Receipts and scheduling
 
-The Linux coordinator holds an exclusive lock. Each worker inherits the
-open file description so another coordinator cannot start while that
-worker is still writing. The parent alone publishes individual JSON
+A Linux supervisor retains the original and continuation locks while the
+coordinator or any of its descendants are running. If the coordinator
+exits abnormally, the supervisor waits for adopted children, including
+serial commands in separate sessions, before allowing recovery. Each
+worker inherits the open file description so another coordinator cannot start while that
+worker is still writing. The coordinator alone publishes individual JSON
 events with a flushed temporary file and a no-overwrite link. Each event
 includes the previous digest. An attempt has a separate directory. Only
 a complete checked result with an output seal counts as a success.
@@ -247,7 +250,9 @@ head. Keep the checker output and report digest outside the result tree.
 A serial or pilot partial check can never establish successor acceptance.
 
 After an interruption, first make sure old worker processes have
-finished. Then run the following and repeat the unrestricted check.
+finished. This matters especially if the supervisor and coordinator both
+died. Never remove a lock file to bypass a live owner. Then run the
+following and repeat the unrestricted check.
 
 ```bash
 python3 -I -B "$d/runner.py" resume "$out" "$dest" --reader "$reader" \

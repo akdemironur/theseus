@@ -148,6 +148,8 @@ def run(A, original, dest, args):
     if args.action == "run":
         dest.mkdir()
     with p.lock(original / "lock"), p.lock(dest / "lock", create=writing) as lease:
+        if writing:
+            p.supervise()
         ctx, done = context_for(A, original, dest)
         context_file = dest / "context.json"
         if writing and not context_file.exists():

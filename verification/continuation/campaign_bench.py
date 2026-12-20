@@ -100,6 +100,8 @@ def main():
         args.out.mkdir()
     writing = args.action != "check"
     with p.lock(args.original/"lock"), p.lock(args.out/"lock", create=writing) as lease:
+        if writing:
+            p.supervise()
         start = monotonic()
         ctx, _ = runner.context_for(A, args.original, args.out, pilot=True)
         ctx["schema"] = "theseus-development-generation-1"

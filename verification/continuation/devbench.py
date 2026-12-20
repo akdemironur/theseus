@@ -410,6 +410,8 @@ def main():
         return candidate(A, original, out, args.selector)
     with P.lock(original / "lock") as lease:
         if args.cmd == "run":
+            P.supervise()
+        if args.cmd == "run":
             n, workers = 2 + int(args.third), args.workers
         else:
             logged = read(out / "context.json")
