@@ -137,7 +137,7 @@ STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "
 # Future additions require real generation, independent report checks and closure
 # assertions in execute(), with their stage names in STAGES. A pending gate can
 # never produce a green full run.
-PENDING = ["transfer"]
+PENDING = []
 RUST = [[1, 0, 5], [5, 1, 0], [55, 0, 203], [168, 90, 0]]
 # Explicit launch inventories guard against a zero-test run or a changed
 # case replacing another while preserving the aggregate count.
@@ -182,7 +182,8 @@ def inventory():
                 snapshot_v3=V3_SNAPSHOT,
                 historical_v2=dict(revision=REVISION_V2, tree=TREE_V2, stages=list(V2_STAGES)),
                 round_three=dict(selection=round3.SELECTION, initial=round3.INITIAL,
-                                 generators=round3.GENERATED, stages=list(round3.STAGES)),
+                                 generators=round3.GENERATED, stages=list(round3.STAGES),
+                                 audits=round3.history_audit.COUNTS),
                 round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED,
                                current=list(round2.CURRENT_STAGES), fresh_paired=round2.paired.EXPECTED,
                                reruns=round2.RESULTS, outcomes=round2.fix.STATUSES),
@@ -1419,6 +1420,8 @@ def execute(name, c):
         return round1.current(c, name)
     if name == "v3-transfer":
         return round3.transfer(c)
+    if name == "v3-history-audit":
+        return round3.history_clients(c)
     if name in round2.RERUN:
         return round2.rerun(c, round2.RERUN[name])
     if name == "v3-fresh-paired":

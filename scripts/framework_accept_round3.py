@@ -1,4 +1,8 @@
 """Independent reconstruction of the third selection and its proof classes."""
+import json
+import re
+
+import framework_history_audit as history_audit
 import framework_accept_round2 as prior
 import framework_transfer_report as report
 from framework_accept_history import check, digest, read, same
@@ -6,10 +10,12 @@ from framework_accept_history import check, digest, read, same
 ROUND = "transfer/round3"
 INITIAL = "c22ee44a83b1f357a88c67b308eb88ae7547d22a2852d9c5bf4d6120e5f1c889"
 SELECTION = "55cfcebc12c9fc724cf9879a773fec77cb0b35d373cf26560e56ba90c5d43ddb"
-STAGES = ("v3-transfer",)
+STAGES = ("v3-transfer", "v3-history-audit")
+PY = prior.PY
 READERS = ["fuzz/examples/transfer3.rs", "tests/framework_transfer_report.py",
            f"{ROUND}/selection.json", f"{ROUND}/initial.json", f"{ROUND}/initial-results.json",
            f"{ROUND}/draws.json"]
+READERS += ["scripts/framework_history_audit.py", "tests/framework_history_audit.py"]
 READERS += [f"{ROUND}/{s}.py" for s in ("inputs", "attempt", "predictions", "streams", "generators")]
 DISCOVERED = (f"{ROUND}/*/oracle.py", f"{ROUND}/providers/**/*")
 GENERATED = {
@@ -59,3 +65,19 @@ def qualified(data):
         if family != "paired" and automatic == count:
             passed.append(family)
     return passed
+
+
+def history_clients(c):
+    first = c.done["v3-transfer"] / "first"
+    one = c.done["v3-round1-assisted"] / "recheck"
+    two = c.done["v3-round2-assisted"] / "assisted"
+    out = c.out / "post"
+    args = [one, two, first, out]
+    logs = [c.call(*PY, "scripts/framework_history_audit.py", op, *args) for op in ("run", "check")]
+    controls = c.call(*PY, "tests/framework_history_audit.py", *args)
+    check(re.search(r"^Ran 13 tests in [0-9.]+s\s+OK\s*\Z", controls.read_text(), re.M),
+          "missing post-score controls")
+    totals = history_audit.check(out, c.src, c.done["current-build"] / "theseus", one, two, first)
+    for log in logs:
+        same(json.loads(log.read_text().splitlines()[-1]), totals, "history audit totals")
+    return dict(**totals, summary=digest(out / "summary.json"))

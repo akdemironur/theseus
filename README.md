@@ -38,6 +38,13 @@ frame a custom ownership predicate with the public rules.
 
 Use the [capability index](docs/Capabilities.md) to verify an external application, extend a contract or trace a source feature through its proof rules, linked callers and replay tests.
 
+The [transfer trials](docs/Capabilities.md#transfer-trials) track new
+implementations and callers across three framework versions. Read the
+[proof costs](docs/FrameworkCosts.md) alongside the results. A checked
+client can reuse an implementation that required manual proof.
+The [clean reproduction guide](docs/FrameworkAcceptance.md) covers source
+generation, kernel replay, all three selections and the opt-in campaigns.
+
 ## Verify a library and its callers
 
 The [library index](docs/LibraryVerification.md) links the C++ inputs,

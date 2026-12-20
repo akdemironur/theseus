@@ -328,6 +328,22 @@ class Acceptance(unittest.TestCase):
             plan.execute("v3-transfer", c)
             stage.assert_called_once_with(c)
 
+    def test_all_history_inputs(self):
+        self.assertEqual(plan.inventory()["pending"], [])
+        r = plan.round3
+        for stage in ["v3-round1-assisted", "v3-round2-assisted", "v3-transfer"]:
+            self.assertLess(plan.STAGES.index(stage), plan.STAGES.index("v3-history-audit"))
+        self.assertNotIn("v3-history-audit", plan.V2_STAGES)
+        self.assertIn("scripts/framework_history_audit.py", driver.DRIVERS)
+        self.assertIn("tests/framework_history_audit.py", driver.DRIVERS)
+        counts = dict(rounds=3, callers=117, provider_claims=144, providers=9,
+                      projections=432, used=425, skipped=7)
+        self.assertEqual(plan.inventory()["round_three"]["audits"], counts)
+        with patch.object(r, "history_clients") as stage:
+            c = object()
+            plan.execute("v3-history-audit", c)
+            stage.assert_called_once_with(c)
+
     def test_second_replays(self):
         reader = plan.round2
         self.assertEqual(set(reader.RERUN.values()), {"assisted", "recheck"})

@@ -9,8 +9,8 @@ Start with [a new application](#a-new-application) or look up a construct in
 [loops and verification conditions](#loops-and-verification-conditions),
 [modular clients](#modular-clients) or [concurrency](#concurrency).
 For a new class see [provider obligations and calls](#stateful-class-contracts).
-[Transfer trials](#transfer-trials) separates the original failures,
-repairs and pending measurements. [Reproduction and limits](#reproduction-and-limits)
+The [transfer trials](#transfer-trials) separate the original failures,
+repairs and first-pass measurements. [Reproduction and limits](#reproduction-and-limits)
 covers the checks, trust boundary and search limits.
 
 Import `Theseus.Framework` for reference rules and simple clients. Add the
@@ -584,8 +584,7 @@ worker. Neither fairness nor termination follows.
 ## Transfer trials
 
 These are self-authored applications selected after each engine freeze.
-The authors knew the development corpus. The second selection also
-followed the first trial. [The evaluator](FrameworkEvaluation.md) separates
+The authors knew the development corpus and all earlier trials. [The evaluator](FrameworkEvaluation.md) separates
 an open caller from complete first-attempt credit. The latter needs the
 implementation, client, link, safety proof, independent witness and
 paired control. Rechecks and assistance cannot recover that credit.
@@ -635,8 +634,8 @@ All 48 provider groups still had obligations. No unchanged proof linked.
 The [assisted development run](../transfer/round1/Assistance.md#development-result)
 completed all 39 programs and all 906 groups. The 33 distinct provider
 files cost 3,259 lines and 46,811 tokens. This work includes manual
-implementation proofs. [Clean reproduction](FrameworkAcceptance.md#rechecking-the-first-selection)
-remains pending.
+implementation proofs. The [clean procedure](FrameworkAcceptance.md#rechecking-the-first-selection)
+rechecks both plans on the third engine.
 [Attribution checks](../transfer/round1/Assistance.md#checking-assistance)
 keep the original ledger, exact caller edits and helper charges visible.
 
@@ -653,14 +652,50 @@ passed. Ten linked automatically, all for Deposit. This misses the
 two-implementation transfer target. The report distinguishes helper
 elaboration failures from the three nested return obligations.
 
+The [return rule and its controls](../transfer/round2/Returns.md) also
+apply to a different interface. Rechecking the original plans closed all
+39 open callers. The unchanged provider failures still blocked 29 links.
+[Three corrected helper proofs](../transfer/round2/Assistance.md) allowed
+all 39 cases to finish with assistance. See the implementation and history
+proofs for [BandLatch](../transfer/round2/providers/array/ArrayBody.lean),
+[Echo](../transfer/round2/providers/dynamic/DynamicBody.lean) and
+[Deposit](../transfer/round2/providers/lifetime/LifetimeBody.lean).
+The [additional paired cases](../transfer/round2/PairedClients.md)
+exercise early returns on different generated inputs.
+
+### Third selection
+
+The [v3 snapshot](FrameworkFreezeV3.md) preceded the
+[third selection](../transfer/round3/README.md). Each library has two
+independent fixed callers and eight generated cases. Nine other callers
+combine PairFold and Interlock. The [proof plan](../transfer/round3/FirstPass.md)
+charges all implementation proofs as interactive. Its 39 caller modules
+use only `cpp_client` after stating the target over public laws.
+
+| Public interface and boundary | Implementation and history proof |
+| --- | --- |
+| [PairFold](../transfer/round3/array/spec.md) can close a partial pair. | [ArrayBody](../transfer/round3/providers/array/ArrayBody.lean) |
+| [Gauge](../transfer/round3/dynamic/spec.md) can replace either of two separate holdings. | [DynamicBody](../transfer/round3/providers/dynamic/DynamicBody.lean) |
+| [Interlock](../transfer/round3/lifetime/spec.md) retires both claims on conflict. | [LifetimeBody](../transfer/round3/providers/lifetime/LifetimeBody.lean) |
+
+[All 39 first attempts linked](../transfer/round3/InitialResults.md),
+including [the combined application](../transfer/round3/paired/aggregate.cpp).
+All three implementations met the automatic client criterion. No body
+earned automatic credit. The caller invocations cost 156 tokens together.
+The providers cost 53,254 tokens after charging identical files once.
+These are bounded examples with explicit exclusive ownership and successful
+allocations. The [history audit](FrameworkHistoryAudit.md) checks the
+general result for admitted prefixes under space and entry premises,
+then checks actual use of the public laws in all 117 callers.
+
 ## Reproduction and limits
 
 Use the [snapshot command](FrameworkFreeze.md#reproduce-the-boundary)
 in each pinned engine export with its own snapshot. The
 [clean reproduction driver](FrameworkAcceptance.md) separates launch,
 historical and current builds, matched trials, reports and kernel replays.
-At the second plan freeze the full clean run and second selection stages
-are pending. A successful prefix covers only its listed stages.
+Use both unrestricted commands and inspect the resulting ledger.
+A successful prefix covers only its listed stages.
 
 Run the focused commands from the root with the pinned toolchain and a
 current `lake build`. [The deterministic suite](../scripts/check.sh)
@@ -708,12 +743,13 @@ lake env lean tests/Audit.lean | python3 scripts/audit.py
   26.60% for callers. The body median cleared the 50% target and the
   caller median missed 80%. Including the matched mathematical input gives
   reductions of 51.83% and 25.37%. The separate whole-module comparison
-  gave 47.06% and 23.64%. Final serial measurements are pending.
+  gave 47.06% and 23.64%. See the [emitter inventory](FrameworkEmitters.md)
+  for the separate cost of generating comparison proofs.
 
 The [selected clients](../fuzz/SelectedClients.md), [Guard](../fuzz/GuardComparison.md)
 and [FIFO](../fuzz/FifoClients.md) guides describe the comparison proofs.
 The [replay procedure](GeneratedReplay.md) explains how to check independent
-generated roots with conflicting module names. The [planned checks](FrameworkAcceptance.md#what-the-stages-check)
+generated roots with conflicting module names. The [acceptance checks](FrameworkAcceptance.md#what-the-stages-check)
 cover 21 fixed tasks with 27 targets per arm, 309 frozen inputs on each
 arm and 96 additional framework draws. The [extension checks](FrameworkAcceptance.md#additional-capability-checks)
 have separate denominators. [The D1 comparison](../DISAGREEMENTS.md)

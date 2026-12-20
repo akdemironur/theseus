@@ -9,9 +9,11 @@ with the [launch toolchain and profile](FrameworkProtocol.md). Check the
 compiled proof objects.
 
 The [stage list](../scripts/framework_accept_plan.py) includes the
-original trials of both frozen engines and the first assisted proofs.
-The current engine still needs the later transfer stages. An unrestricted run or check returns
-status 2 until every pending gate has been implemented and passed.
+three original transfer trials and the first two assisted plans. It
+rebuilds the launch version and all three engines. Each attempt keeps
+its original classification. An unrestricted run requires every stage.
+Use the resulting ledger to distinguish the requirements below from
+observed results on a particular machine.
 
 ## Start and resume
 
@@ -33,24 +35,18 @@ python3 -B scripts/framework_accept.py plan
 python3 -B tests/framework_accept.py
 work=$(mktemp -d "$(dirname "$PWD")/theseus-run.XXXXXXXX")
 run="$work/reproduction"
-python3 -B scripts/framework_accept.py run "$run" --through pins
-python3 -B scripts/framework_accept.py check "$run" --through pins
-```
-
-This first step checks out sources and validates dependencies. It
-runs no generator and builds no project. Continue explicitly for the
-implemented stages, including all reserved final draws. Keep those seeds
-unused through development.
-
-```bash
-python3 -B scripts/framework_accept.py resume "$run" --through tables
-python3 -B scripts/framework_accept.py check "$run" --through tables
+python3 -B scripts/framework_accept.py run "$run"
+python3 -B scripts/framework_accept.py check "$run"
 cat "$run"/*-tables/comparison.md
 cat "$run"/*-tables/supplement.md
+cat "$run"/*-tables/transfer.md
 ```
 
-For full acceptance use `run` without `--through` on a new directory and
-`check` without `--through` afterwards. Exit 0 with `--through` means only
+For just the checkout and dependency checks on another new directory,
+append `--through pins` to both commands. To continue from that prefix,
+use `python3 -B scripts/framework_accept.py resume "$run"` and then
+`python3 -B scripts/framework_accept.py check "$run"`. Keep the reserved
+draws unused through development. Exit 0 with `--through` means only
 the named prefix was required. A failed command, missing successful
 stage, changed input or invalid report causes an error. Resolve it before
 proceeding. Keep the entire output directory, including failed attempts.
@@ -117,6 +113,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
 | Evaluator controls | Match the complete [v1 snapshot](FrameworkFreeze.md) and check six development reports, including blocked groups, hidden dependencies and unchanged rechecks. Validate two separate stateful open callers and eight module replay invocations |
+| Transfer | [First selection](#first-transfer-and-its-controls), [second selection](#second-transfer-on-the-archived-engine), [third selection and history proofs](#third-transfer-and-history-proofs). Reconstruct nine ledgers including the failed attempts, original controls and assistance |
 | Central replay | New `tests.Audit` object and complete resolved import inventory, including every framework and application module, followed by `leanchecker --fresh` |
 | Synthetic replay | Two intentionally conflicting synthetic cases, a fresh root, and rejection of altered or incomplete evidence |
 | Differential | Serial `scripts/check.sh --fuzz` with seed 20261218, four exact Rust invocation counts and `fuzz/coverage.py --check` against the full log |
@@ -170,7 +167,7 @@ same inputs, digests and counts.
 
 ## Additional capability checks
 
-These ten stages are **planned final checks**. The counts are requirements.
+Each of these ten stages checks its own required counts.
 The acceptance run records the achieved counts in each successful attempt
 of `ledger.json`. Earlier development runs, synthetic controller tests and
 the sixteen-family comparison are separate evidence. No extension can
@@ -364,12 +361,30 @@ assistance. Compare the outcomes and bills with the
 [published results](../transfer/round2/Assistance.md) before using
 either ledger for a subsequent audit.
 
-## Extending the gate list
+## Third transfer and history proofs
 
-Implement the transfer procedure in the public stage plan once its
-inputs and eligibility rules are fixed. It needs explicit
-commands, expected cases and controls, independent report validation and
-the relevant proof replay. Give separate stages to the first frozen
-observations and any later repairs. Add the stages to the ordered plan
-and tests, then remove only the corresponding pending item. A historical
-checkpoint with a different plan or driver cannot resume as a new run.
+The [third selection](../transfer/round3/README.md) uses the frozen
+current engine. The `v3-transfer` stage checks the four streams and
+replays `83712517:5` in the paired stream. It reconstructs and checks
+the initial proof and observation ledgers. The independent reader
+requires the [published outcomes](../transfer/round3/InitialResults.md)
+including 39 linked first-attempt clients, 870 positive and 39 negative
+groups and 429 observation stages. Require all three single-library
+families to pass. The providers are interactive.
+
+The `v3-history-audit` stage uses those original proofs alongside
+the two earlier assisted plans checked on the same build. It verifies
+[arbitrary admitted prefixes and actual law uses](FrameworkHistoryAudit.md),
+replays the checked modules and runs 13 corruption controls. The audit
+requires 117 callers, 144 provider occurrences and exactly seven unused
+law parameters across the selections. This stage cannot change a score.
+
+The [transfer tables](../scripts/framework_transfer_table.py) reconstruct
+each trial from its own group records and charged inputs. See
+`transfer.json` in the tables directory for expanded and distinct lines,
+tokens and file counts per role. Distinct charges count identical bytes
+once within a role and trial. The Markdown table includes proof-stage
+timings, blocked groups, matched controls and full versus open successes.
+Inspect the observation ledgers separately for native and model timings.
+A successful prefix from a different driver or plan cannot resume as a
+new run.
