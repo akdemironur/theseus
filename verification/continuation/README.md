@@ -52,3 +52,34 @@ To use the original serial fallback on an unchanged prefix, run
 `python3 -B scripts/framework_accept.py check "$out"` in the frozen
 reader directory. A change to the original ledger makes any continuation
 tied to its previous digest incompatible.
+
+## Receipts and scheduling
+
+The Linux coordinator holds an exclusive lock. Each worker inherits the
+open file description so another coordinator cannot start while that
+worker is still writing. The parent alone publishes individual JSON
+events with a flushed temporary file and a no-overwrite link. Each event
+includes the previous digest. An attempt has a separate directory. Only
+a complete checked result with an output seal counts as a success.
+Resume validates committed work, records unfinished attempts and can
+retry an invalid output and its dependent jobs. The original artifacts,
+including partial failures, remain visible. An interrupted system may
+lose recently written output on disk. A receipt alone cannot restore
+that work, because the reader must also validate the files.
+
+Jobs use one to six separate process groups. Each has private logs,
+temporary files and regression storage. DAG predecessors must finish
+successfully first. Linux memory and CPU admission uses host availability,
+the cgroup v2 hierarchy, affinity, sampled group RSS, pressure and swap
+activity. It reserves headroom for child jobs, reduces concurrency on
+pressure and stops on critical pressure. Sampled RSS can miss short peaks
+or count shared pages twice. Per-child wait statistics supplement samples.
+Only the designated coordinator may start worker groups. Its children
+must keep their descendants in the same group and wait for them.
+
+Small command and recovery controls run without a Lean build.
+
+```bash
+python3 -I -B verification/continuation/test_checkpoints.py "$reader"
+python3 -I -B verification/continuation/test_pool.py
+```
