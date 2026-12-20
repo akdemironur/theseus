@@ -319,10 +319,13 @@ class _Pool:
         values = _resident(a.proc.pid for a in self.running.values()) if self.running else {}
         self.peak = max(self.peak, sum(values.values()))
         reserved = 0
+        # Keep a complete sample even if checking the first worker aborts
+        # the group. The aggregate peak includes all these processes.
+        for active in self.running.values():
+            active.peak = max(active.peak, values[active.proc.pid])
+            active.samples += 1
         for active in list(self.running.values()):
             rss = values[active.proc.pid]
-            active.peak = max(active.peak, rss)
-            active.samples += 1
             limit = active.job.rss_mib * 1024
             if rss > limit or time.monotonic()-active.start > active.job.timeout_s:
                 self.finish(active, "rss" if rss > limit else "timeout")

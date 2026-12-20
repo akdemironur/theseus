@@ -57,6 +57,7 @@ class Journal:
         self.counts = Counter()
         self.history = Counter()
         self.scheduling = []
+        self.finished = {}
         self.open = {}
         self.valid = {}
         self.seen = set()
@@ -125,6 +126,7 @@ class Journal:
                         "orphan or conflicting completion")
                 del self.open[name]
                 require(isinstance(d["result"], dict), "missing outcome")
+                self.finished[name, index] = dict(kind=kind, result=d["result"])
                 if kind == "ok":
                     require(d["seal"] is not None, "empty success")
                     self.valid[name] = trial, d

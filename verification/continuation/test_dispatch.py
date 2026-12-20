@@ -1,5 +1,6 @@
 """No builds. End-to-end writer controls with real small processes and interrupted leases."""
 from pathlib import Path
+from dataclasses import replace
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,11 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from checkpoints import Journal
 from dispatch import Task, active_seconds, dispatch
 import framework_pool as pool
+import schedule
 import predecessor as p
 
 
 def memory():
-    return dict(available_kib=2**20, cpu_slots=6, cgroups={}, oom=0, psi_some=0, psi_full=0,
+    return dict(available_kib=2**20, mem_available_kib=2**20, cpu_slots=6, cgroups={}, oom=0, psi_some=0, psi_full=0,
                 swap_in=0, swap_out=0, swap_total_kib=0, swap_free_kib=0)
 
 
@@ -43,6 +45,7 @@ class Dispatch(unittest.TestCase):
             results = dispatch(j, "batch", tasks, dict(LEAN_NUM_THREADS="1"), workers, self.fd,
                                reserve_mib=32)
         j.check_complete()
+        schedule.validate(j)
         return results
 
     def test_resume(self):
@@ -80,6 +83,7 @@ class Dispatch(unittest.TestCase):
             self.submit([task, task])
         with self.assertRaises(pool.PoolError):
             self.submit([task])
+        schedule.validate(self.journal)
         self.assertFalse(self.journal.valid)
         self.assertEqual(self.journal.history["failed"], 1)
 
@@ -87,6 +91,18 @@ class Dispatch(unittest.TestCase):
         rows = [dict(batch=b, started_ns=s*10**9, metrics={"wall_s": duration})
                 for b, s, duration in [("a", 1, 4), ("a", 3, 5), ("a", 10, 2), ("b", 1, 2)]]
         self.assertEqual(active_seconds(rows), 11)
+
+    def test_verifier_failure_is_not_an_exit_failure(self):
+        def reject(_path):
+            raise ValueError("unacceptable output")
+        task = self.task("bad")
+        with self.assertRaisesRegex(ValueError, "unacceptable output"):
+            self.submit([replace(task, verify=reject)])
+        report = schedule.validate(self.journal)
+        self.assertEqual(report["attempts"], {"failed": 1})
+        self.assertEqual(report["worker_status"], {"ok": 1})
+        self.submit([task])
+        self.assertEqual(self.journal.counts["bad"], 2)
 
 
 if __name__ == "__main__":

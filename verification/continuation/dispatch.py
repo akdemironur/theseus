@@ -1,5 +1,6 @@
 """Run a dependency-ready group. One writer verifies and publishes each result."""
 from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import time
 from uuid import uuid4
@@ -40,9 +41,12 @@ def inspect(task, trial, job, record):
                        "peak_kib", "stray"} and m["key"] == task.name and m["status"] == "ok"
             and m["stray"] is False and type(m["returncode"]) is int and m["returncode"] == 0
             and type(m["pid"]) is int and m["pid"] > 0 and 0 < m["peak_kib"] <= 1024*task.mib
-            and m["wall_s"] > 0 and m["cpu_s"] >= 0 and m["samples"] >= 0,
+            and type(m["peak_kib"]) is int and type(m["samples"]) is int and m["samples"] >= 0
+            and type(m["wall_s"]) in (float, int) and m["wall_s"] > 0
+            and type(m["cpu_s"]) in (float, int) and m["cpu_s"] >= 0,
             f"invalid worker outcome {task.name}")
-    require(record["started_ns"] > 0 and 1 <= record["workers"] <= 6
+    require(type(record["started_ns"]) is int and record["started_ns"] > 0
+            and type(record["workers"]) is int and 1 <= record["workers"] <= 6
             and len(record["batch"]) == 32 and job.log.is_file() and not job.log.is_symlink(),
             f"missing worker receipt {task.name}")
     return task.verify(trial.path / "result")
@@ -73,13 +77,18 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
     queued = []
     launched = {}
     batch = uuid4().hex
+    session = dict(batch=batch, workers=workers, label=label, reserve_mib=reserve_mib)
+    writes = []
 
     def start(job):
+        for f in writes:
+            if f.done():
+                f.result()
         launched[job.key] = time.monotonic_ns()
 
-    def finish(job, metrics):
+    def commit(job, metrics, started):
         task, trial = work[job.key]
-        record = dict(batch=batch, workers=workers, started_ns=launched[job.key], metrics=metrics)
+        record = dict(**session, started_ns=started, metrics=metrics)
         status = metrics["status"]
         if status != "ok":
             journal.finish(trial, "interrupted" if status == "interrupted" else "failed", record)
@@ -98,6 +107,7 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
         trial, saved = journal.lookup(task.name, inputs)
         job = task.job(trial, env)
         if saved is not None:
+            same([saved["label"], saved["reserve_mib"]], [label, reserve_mib], "batch settings")
             same(inspect(task, trial, job, saved), saved["coverage"], f"coverage {task.name}")
             results[task.name] = trial, saved
             continue
@@ -107,9 +117,18 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
         work[task.name] = task, trial
         queued.append(job)
     if queued:
+        # Verification can hash a complete isolated build. Do not block
+        # pressure sampling or timeouts on it. Only this one writer may
+        # touch the journal until its entire queue has drained.
+        def finish(job, metrics):
+            writes.append(writer.submit(commit, job, metrics, launched[job.key]))
+
         try:
-            stats = pool.run(queued, workers=workers, reserve_mib=reserve_mib, on_finish=finish,
-                             on_start=start, lock_fd=lease, poll_s=0.08)
+            with ThreadPoolExecutor(max_workers=1) as writer:
+                stats = pool.run(queued, workers=workers, reserve_mib=reserve_mib, on_finish=finish,
+                                 on_start=start, lock_fd=lease, poll_s=0.08)
+                for f in writes:
+                    f.result()
         except (pool.PoolError, pool.PoolInterrupted) as failure:
             stats = failure.summary
             raise
@@ -117,7 +136,7 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
             for name, (_, trial) in work.items():
                 if not journal.poisoned and name in journal.open:
                     journal.finish(trial, "interrupted",
-                                   dict(launched=name in launched, reason="no terminal worker receipt"))
+                                   dict(**session, launched=name in launched, reason="no terminal worker receipt"))
             if not journal.poisoned and "stats" in locals():
                 journal.append("pool", label=label, batch=batch,
                                jobs={name: trial.index for name, (_, trial) in work.items()}, stats=stats)
