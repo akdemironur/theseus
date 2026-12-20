@@ -3,6 +3,7 @@
 Every task uses a private copy of the same detached build and locked Cargo
 inputs. The orchestrator never imports code from a generated proof archive.
 """
+import ctypes
 from pathlib import Path
 import sys
 
@@ -21,6 +22,19 @@ MEDIUM = {"selected-list", "selected-ring", "selected-refarray", "reverse", "sea
 TRIAL = "20261218"
 
 
+def base_pages(label):
+    # The pilot's original reference commands, report jobs, original
+    # timing measurements and fresh replay roots keep their normal policy.
+    return label == "sample-seed" or label.startswith(("sample.", "frozen.", "fresh.", "proof-"))
+
+
+def disable_huge_pages():
+    """Linux process-local setting inherited by this worker's children only."""
+    prctl = ctypes.CDLL(None).prctl
+    p.require(prctl(41, 1, 0, 0, 0) == 0 and prctl(42, 0, 0, 0, 0) == 1,
+              "cannot apply worker PR_SET_THP_DISABLE")
+
+
 def allowance(group):
     return 9728 if group in HEAVY else 5120 if group in MEDIUM else 3584
 
@@ -31,7 +45,7 @@ def driver(A, label, leaves):
     if label.startswith("proof-") and label.removeprefix("proof-") in P.SEEDS:
         p.require(not leaves, "unexpected launch inputs")
         return lambda step: step.execute(label)
-    if label == "sample-launch":
+    if label in ("sample-launch", "sample-seed"):
         p.require(not leaves, "unexpected launch pilot inputs")
 
         def launch(step):
@@ -97,8 +111,10 @@ def task(A, j, original, prefix, label, mib, dependencies=None):
     history = {k: j.certificate(k) for k in previous}
     inputs = dict(context=prefix, label=label, dependencies=history)
 
+    flags = ["--base-pages"] if base_pages(label) else []
+
     def command(out):
-        return ["python3", "-I", "-B", str(HERE), str(A.HERE), str(original), str(out), label, *args]
+        return ["python3", "-I", "-B", str(HERE), str(A.HERE), str(original), str(out), label, *flags, *args]
 
     def verify(out):
         return run(A, original, out, label, args, replay=True, tree=j.tree)
@@ -158,6 +174,9 @@ def generate(A, j, original, prefix, workers, lease, register, serial):
 
 if __name__ == "__main__":
     reader, source, result, name, *dependencies = sys.argv[1:]
+    if base_pages(name):
+        p.require(dependencies and dependencies.pop(0) == "--base-pages", "missing worker page policy")
+        disable_huge_pages()
     A = p.load(reader)
     source, work = p.canonical(source), p.canonical(result)
     p.require(not work.is_relative_to(source) and not work.is_relative_to(A.HERE), "private output")

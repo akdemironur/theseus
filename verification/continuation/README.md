@@ -83,7 +83,12 @@ temporary files and regression storage. DAG predecessors must finish
 successfully first. Linux memory and CPU admission uses host availability,
 the cgroup v2 hierarchy, affinity, sampled group RSS, pressure and swap
 activity. It reserves headroom for child jobs, reduces concurrency on
-pressure and stops on critical pressure. Sampled RSS can miss short peaks
+pressure and stops on critical pressure. After falling back to one slot,
+the scheduler waits for five seconds of readings below the pressure
+thresholds before reconsidering parallel admission. Swap movement is
+counted from the most recent pressure indication or recovery. Another
+spike restarts the wait. The checker verifies recorded transitions against
+the measured job intervals. Sampled RSS can miss short peaks
 or count shared pages twice. Per-child wait statistics supplement samples.
 Only the designated coordinator may start worker groups. Its children
 must keep their descendants in the same group and wait for them.
@@ -106,7 +111,10 @@ Actual worker commands have their own logs. The merge identifies the
 logical whole-driver command separately, validates all parts and runs
 the original campaign checker. All three launch seeds must pass the
 original combined report. The additional seed starts only after the
-fixed campaigns pass. Later jobs consume the complete checked outputs.
+fixed campaigns pass. Generator workers use Linux `PR_SET_THP_DISABLE`
+to request ordinary pages for their own process trees and reduce memory
+compaction. Each logs `--base-pages` in its request. This setting never
+changes host configuration, matched measurement arms or fresh replay. Later jobs consume the complete checked outputs.
 Scientific timing comparisons still use the original serial arms.
 
 Each generated replay case keeps its own checked inventory and independent
@@ -175,13 +183,24 @@ python3 -I -B "$d/devbench.py" check "$reader" "$out" "$work/selectors"
 ```
 
 The campaign pilot runs the original sixteen-family selection at
-`20261218:0`, one launch draw for each family and an independent
-partitioned execution of that same framework selection. Compare the
-serial framework job to the time for the partitioned framework jobs
-**including** assembly. Count the launch job separately. The replay pilot
-uses six case pairs from these development outputs. If using a completed
-38-stage prefix, the replay pilot can omit `--development` and use the
-original completed campaigns. The ordinal changes in each private subset
+`20261218:0` and one original launch draw per family. It repeats both
+arms with the worker page policy, splitting the framework selection.
+Compare the combined serial jobs with the elapsed time for both new
+arms **including** assembly. The pilot checks launch manifests and
+framework proof inventories separately. It retains object digests,
+semantic comparisons and observed native differences.
+
+For an existing generation pilot at `bebc635`, pass
+`--reference "$previous"` on both generation commands to reuse just
+the two reference jobs. The reader requires the pinned implementation
+inventory, same original prefix, original independent source and product
+evidence, compatible host, matching recipes and complete job seals.
+Those serial results keep their historical timings. Every worker
+trial in the revised panel runs again. No production stage uses this option.
+
+The replay pilot uses six case pairs from these development outputs. If
+using a completed 38-stage prefix, the replay pilot can omit
+`--development` and use the original completed campaigns. The ordinal changes in each private subset
 are recorded in `panel.json`. The pilot compares the original serial
 driver and the adapter with 1, 2, 4 and 6 requested slots. It reads back
 the original evaluator controls, checks additional evidence mutations

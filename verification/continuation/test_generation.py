@@ -3,6 +3,7 @@ from argparse import Namespace
 from copy import deepcopy
 from pathlib import Path
 import sys
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -61,6 +62,59 @@ class Campaigns(unittest.TestCase):
         self.assertEqual(retry["selected-list"].mib, 12288)
         self.assertEqual(retry["selected-list"].seconds, tasks["selected-list"].seconds)
         self.assertEqual(retry["guard"].mib, tasks["guard"].mib)
+
+    def test_process_local_pages(self):
+        for label in ("sample-reference", "sample-launch", "fresh", "frozen", "sample"):
+            self.assertFalse(generation.base_pages(label))
+        self.assertTrue(generation.base_pages("sample.selected-mini"))
+        self.assertTrue(generation.base_pages("proof-20261218"))
+        before = next(x for x in Path("/proc/self/status").read_text().splitlines()
+                      if x.startswith("THP_enabled:"))
+        cmd = """
+import subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import generation
+generation.disable_huge_pages()
+print(subprocess.check_output(["grep", "THP_enabled", "/proc/self/status"], text=True).split()[-1])
+"""
+        result = subprocess.check_output([sys.executable, "-I", "-B", "-c", cmd,
+                                         str(generation.HERE.parent)], text=True)
+        self.assertEqual(result.strip(), "0")
+        self.assertIn(before, Path("/proc/self/status").read_text().splitlines())
+
+    def test_reference_drift(self):
+        folder = self.work/"previous"
+        old = dict(revision="bebc6351b07ac5e609949b1abbfacaddd03a37f6", root="original", sha256={})
+        ctx = dict(system="system", compatibility="ledger", output=str(self.work/"now"),
+                   infrastructure=dict(old, revision="tuned"))
+        previous = dict(ctx, infrastructure=old, output=str(folder))
+        self.assertRaisesRegex(ValueError, "reference infrastructure",
+                               campaign_bench.compatible, previous, ctx, folder)
+        with patch.object(p, "key", return_value="71cb2aaa922615856bc2e122153bd9edf3287a71f1a874e5e4f4e549a58b31a4"):
+            campaign_bench.compatible(previous, ctx, folder)
+            for k in ("system", "compatibility", "output"):
+                self.assertRaises(ValueError, campaign_bench.compatible,
+                                  dict(previous, **{k: "changed"}), ctx, folder)
+            for k in ("revision", "root"):
+                broken = dict(previous, infrastructure=dict(old, **{k:"changed"}))
+                self.assertRaises(ValueError, campaign_bench.compatible, broken, ctx, folder)
+
+    def test_launch_changes(self):
+        folders = [self.work/"before", self.work/"after"]
+        base = [{"case": {"family": "fifo"}, "native": [0]*4, "controls": ["wrong"]}]
+        def run(changed):
+            for folder, rows in zip(folders, (base, changed)):
+                folder.mkdir(exist_ok=True)
+                (folder/"results.json").write_bytes(p.encode(rows))
+            r = Namespace(case_plan=lambda _: ({"kind":"launch"}, list(range(16))),
+                          files=lambda *_: {"files":{"Client":{"source_sha256":"pass", "olean_sha256":"OK"}}})
+            with patch.object(A.plan, "legacy_run", lambda folder: folder), \
+                    patch.object(campaign_bench.parts, "frozen", return_value=r):
+                return campaign_bench.launch_comparison(A, self.work, *folders)
+        self.assertEqual(run(base)["differing_objects"], 0)
+        self.assertIn("fifo", run([dict(base[0], native=[1]*4)])["native_changes"])
+        self.assertRaises(ValueError, run, [dict(base[0], controls=[])])
+        self.assertRaises(ValueError, run, [dict(base[0], case={"family": "wrong"})])
 
     def test_graph(self):
         j = runner.Journal(self.work, {}, A.Tree(), writing=True)
