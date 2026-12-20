@@ -80,6 +80,27 @@ class Panel(unittest.TestCase):
         (self.launch/"000-guard/case.cpp").write_text("other")
         self.assertRaisesRegex(ValueError, "copied C", inputs.prepare, A, self.done, self.work/"changed")
 
+    def test_reference_in_another_panel(self):
+        root = self.work/"generation"
+        root.mkdir()
+        info = dict(output=str(root))
+        j = bench.Journal(root, info, A.Tree(), writing=True)
+        for name in ("sample", "sample-seed"):
+            trial, _ = j.lookup(name, dict(name=name))
+            dest = trial.path/"result/job"
+            dest.mkdir(parents=True)
+            (dest/"receipt").write_text(name)
+            j.finish(trial, "ok", {})
+        job = root/"jobs/sample.0000/result/job"
+        selected = dict(launches={}, legacy=str(self.old), generated=str(job), ledger=j.head)
+        self.assertFalse(self.old.is_relative_to(root/"jobs"))
+        expected = {"proof-20261218":dest, "frozen":job}
+        self.assertEqual(bench.panel_roots(A, root, info, selected), expected)
+        for key in ("ledger", "generated"):
+            self.assertRaises(ValueError, bench.panel_roots, A, root, info, dict(selected, **{key:str(self.old)}))
+        (dest/"receipt").write_text("changed")
+        self.assertRaisesRegex(ValueError, "stale generation", bench.panel_roots, A, root, info, selected)
+
     def test_worker_recovery(self):
         roots = inputs.prepare(A, self.done, self.work/"panel")
         f = self.f

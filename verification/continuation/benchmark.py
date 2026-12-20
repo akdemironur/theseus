@@ -132,6 +132,28 @@ def restart(A, done, src, path, root, base, folder, lease, writing):
     return dict(history=dict(j.history), evidence=j.head, telemetry=schedule.validate(j), **record)
 
 
+def panel_roots(A, development, info, selected):
+    """Select both new outputs from the pilot journal, never a prior timing reference."""
+    p.same(info["output"], str(development), "pilot location")
+    j = Journal(development, info, A.Tree())
+    p.same(j.head, selected["ledger"], "generation pilot journal")
+    split = "launches" in selected
+    seed = "sample-seed" if split else "sample-launch"
+    roots = {}
+    for name, label in [("proof-20261218", seed), ("frozen", "sample")]:
+        p.require(label in j.valid, f"missing generation job {label}")
+        trial, receipt = j.valid[label]
+        p.same(j.snapshot(trial), receipt["seal"], f"stale generation job {label}")
+        stage = p.canonical(trial.path/"result/job")
+        p.require(stage.is_dir() and stage.is_relative_to(development/"jobs"), "foreign development inputs")
+        if label == "sample":
+            p.same(str(stage), selected["generated"], "generated campaign location")
+        elif not split:
+            p.same(str(stage), selected["legacy"], "launch location")
+        roots[name] = stage
+    return roots
+
+
 def pilot(A, original, out, lease, writing, development=None):
     start = monotonic()
     ctx, done = runner.context_for(A, original, out, pilot=True)
@@ -142,11 +164,7 @@ def pilot(A, original, out, lease, writing, development=None):
         p.same(selected["context"], p.key(info), "generation pilot context")
         p.require(selected["purpose"] == "development only", "wrong campaign mode")
         ctx["pilot"] = p.key(selected)
-        for name, field in [("proof-20261218", "legacy"), ("frozen", "generated")]:
-            stage = p.canonical(selected[field])
-            p.require(stage.is_relative_to(development/"jobs") and stage.name == "job",
-                      "foreign development inputs")
-            done[name] = stage
+        done.update(panel_roots(A, development, info, selected))
     else:
         p.require("frozen" in done, "use --development with a checked generation pilot")
     if writing:
