@@ -247,6 +247,38 @@ with PosixPath({str(lease)!r}).open("xb") as fd:
         with self.assertRaisesRegex(RuntimeError, "OOM"):
             pool._pressure(probe(), probe(oom=1), 100)
 
+    def test_initial_pressure_clears(self):
+        jobs = [self.job("quiet"+str(i), "import time; time.sleep(.14)", timeout=300)
+                for i in range(3)]
+        readings = [probe(psi_full=.98)]
+        clock = type("Clock", (), dict(monotonic=lambda: time.monotonic()*100,
+                                       monotonic_ns=lambda: time.monotonic_ns()*100, sleep=time.sleep))
+        with patch.object(pool, "memory", side_effect=lambda: readings.pop() if readings else probe()), \
+             patch.object(pool, "time", clock):
+            result = pool.run(jobs, workers=3, reserve_mib=32, poll_s=.02, on_finish=self.finish)
+        self.assertEqual(result["max_running"], 3)
+
+    def test_quiet_readmission_and_second_spike(self):
+        # Actual pilot: the first sample had PSI full 0.98. That signal
+        # had cleared long before subsequent jobs but admission stayed at one.
+        with patch.object(pool, "memory", side_effect=[
+                probe(psi_full=.98), probe(), probe(), probe(swap_out=512),
+                probe(swap_out=512), probe(swap_out=512), probe(swap_out=512),
+                probe(swap_out=512, psi_some=1), probe(swap_out=512, oom=1)]):
+            active = pool._Pool({}, 4, 32, .08, None, None, (), True)
+            slots = []
+            for t in (0, 1, 4, 5, 6, 10, 11, 12):
+                with patch.object(pool.time, "monotonic_ns", return_value=(1+t)*10**9):
+                    active.waiting = {"probe": self.job("probe"+str(t))}
+                    with patch.object(active, "start", side_effect=lambda j: active.waiting.clear()):
+                        active.tick()
+                slots.append(active.restricted)
+            self.assertEqual(slots, [True]*6 + [False, True])
+            self.assertEqual(len(active.throttle["transitions"]), 2)
+            active.waiting = {"probe": self.job("end")}
+            with self.assertRaisesRegex(RuntimeError, "OOM"):
+                active.tick()
+
     def test_cgroup_limit(self):
         for k, v in {"cpu.max": "175000 100000", "memory.max": "10485760", "memory.high": "3145728",
                      "memory.current": "2097152", "memory.swap.current": "1", "memory.swap.max": "max",

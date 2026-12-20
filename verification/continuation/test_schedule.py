@@ -142,6 +142,34 @@ class Schedule(unittest.TestCase):
         j.finished["a", 0]["result"]["started_ns"] += 6*10**9
         self.assertRaises(ValueError, schedule.validate, j)
 
+    def test_renewed_pressure(self):
+        s = batch().scheduling[0]["stats"]
+        s.update(elapsed_s=10., samples=120)
+        first = s["first"]
+        first["psi_full"] = 2
+        transition = dict(quiet=dict(sample=10, observed=sample(), at_ns=10**9),
+                          resumed=dict(sample=75, observed=sample(), at_ns=6200000000))
+        again = dict(sample=115, at_ns=9000000000, observed=sample(), reason="swap")
+        again["observed"]["swap_out"] += 512
+        s["throttle"] = dict(reason="pressure", observed=first, sample=1, at_ns=1,
+                             transitions=[transition, again])
+        schedule.sampling(s)
+        for field, value in [("at_ns", 5900000000), ("sample", 10), ("observed", first)]:
+            broken = deepcopy(s)
+            broken["throttle"]["transitions"][0]["resumed"][field] = value
+            self.assertRaises(ValueError, schedule.sampling, broken)
+        with self.assertRaisesRegex(ValueError, "throttled start"):
+            schedule.sampling(s, [(10**9, 1), (2*10**9, 1)])
+        schedule.sampling(s, [(10**9, 1), (7*10**9, 1)])
+        for name in ("quiet", "resumed"):
+            broken = deepcopy(s)
+            broken["throttle"]["transitions"][0][name]["observed"]["oom"] += 1
+            self.assertRaisesRegex(ValueError, "host OOM", schedule.sampling, broken)
+        again["reason"] = "cgroup"
+        self.assertRaises(ValueError, schedule.sampling, s)
+        del s["throttle"]["transitions"]
+        self.assertRaises(ValueError, schedule.sampling, s, [(1, 1), (2, 1)])
+
     def test_pressure(self):
         for why in ["pressure", "swap", "cgroup", "reserve"]:
             with self.subTest(reason=why):
@@ -157,7 +185,7 @@ class Schedule(unittest.TestCase):
                 if why == "reserve":
                     observed["mem_available_kib"] = observed["available_kib"] = 3000*1024
                     s["min_available_kib"] = observed["available_kib"]
-                s["throttle"] = dict(reason=why, observed=observed, sample=4)
+                s["throttle"] = dict(reason=why, observed=observed, sample=4, at_ns=3000000000)
                 self.assertEqual(schedule.validate(j)["throttled"], 1)
                 s["throttle"]["reason"] = "other"
                 self.assertRaises(ValueError, schedule.validate, j)

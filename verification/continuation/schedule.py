@@ -80,7 +80,7 @@ def pressure(first, observed, reserve):
         return "swap"
 
 
-def sampling(s):
+def sampling(s, changes=()):
     n, minimum = s["samples"], s["min_available_kib"]
     check(nat(n), "sample count")
     first, last, throttle = s["first"], s["last"], s["throttle"]
@@ -91,20 +91,72 @@ def sampling(s):
     if n == 1:
         same(first, last, "single sample")
     observed[n] = last
+    blocked = []
     if throttle is not None:
-        fields(throttle, "reason sample observed", "throttle")
-        i = throttle["sample"]
-        check(nat(i) and 1 <= i <= n, "throttle index")
-        if i in observed:
-            same(observed[i], throttle["observed"], "throttle sample")
-        observed[i] = throttle["observed"]
-        check(i != 1 or s["max_running"] <= 1, "initial backpressure")
+        check(type(throttle) is dict, "throttle type")
+        # Check each backoff against its own baseline and each return to
+        # normal admission against two low-pressure samples five seconds apart.
+        transitions = throttle.get("transitions", [])
+        check(type(transitions) is list, "transition list")
+        if "transitions" in throttle:
+            check(bool(transitions), "empty transition list")
+        previous, offset, baseline = 0, 0, first
+
+        def observe(mark):
+            nonlocal previous, offset
+            at = mark["at_ns"]
+            check(nat(at) and at > offset, "transition time")
+            offset = at
+            i = mark["sample"]
+            check(nat(i) and previous < i <= n, "throttle index")
+            if i in observed:
+                same(observed[i], mark["observed"], "throttle sample")
+            observed[i] = mark["observed"]
+            previous = i
+            sample(observed[i])
+            return observed[i]
+
+        initial = {k: v for k, v in throttle.items() if k != "transitions"}
+        for index, event in enumerate([initial, *transitions]):
+            if index % 2 == 0:
+                fields(event, "reason sample observed at_ns", "throttle")
+                reason = pressure(baseline, observe(event), 1024*s["reserve_mib"])
+                check(reason and reason == event["reason"], "throttle reason")
+                blocked.append([offset, math.inf])
+            else:
+                fields(event, "quiet resumed", "recovery")
+                for key in ("quiet", "resumed"):
+                    mark = event[key]
+                    fields(mark, "sample observed at_ns", "recovery sample")
+                    now = observe(mark)
+                    if key == "quiet":
+                        baseline = now
+                    else:
+                        check(offset-event["quiet"]["at_ns"] >= 5*10**9, "short recovery")
+                        blocked[-1][1] = offset
+                    check(not pressure(baseline, now, 1024*s["reserve_mib"]), "pressure during recovery")
+                    baseline = now
+        check(offset-blocked[0][0] <= s["elapsed_s"]*10**9 + 2, "transition span")
+        active = 0
+        for moment, delta in sorted(changes):
+            check(initial["sample"] != 1 or moment >= blocked[0][0], "initial throttle")
+            if delta == 1 and active:
+                check(all(not left <= moment < right for left, right in blocked), "throttled start")
+            active += delta
+    # A failed batch may end on a critical sample. A successful batch
+    # would have aborted on any OOM or dangerously low capacity.
+    if not s["pending"] and s["signum"] is None and all(
+            r["status"] == "ok" for r in s["results"].values()):
+        check(nat(minimum) and minimum >= s["reserve_mib"]*256, "critical capacity")
+        for mark in observed.values():
+            check(first["oom"] == mark["oom"] and first["cgroups"].keys() == mark["cgroups"].keys(),
+                  "host OOM or changed cgroups")
+            for path, group in mark["cgroups"].items():
+                check(all(first["cgroups"][path]["events"][k] == group["events"][k]
+                          for k in ("oom", "oom_kill")), "cgroup OOM")
     lowest = min(sample(t) for t in observed.values())
     check(nat(minimum) and minimum <= lowest and (len(observed) < n or minimum == lowest),
           "minimum available memory")
-    if throttle is not None:
-        reason = pressure(first, throttle["observed"], 1024*s["reserve_mib"])
-        check(reason and reason == throttle["reason"], "throttle reason")
 
 
 def attempt(name, kind, r):
@@ -180,7 +232,7 @@ def pool_event(event, rows):
     check(not changes or max(changes)[0] - min(changes)[0] <= elapsed * 1e9 + 2, "batch duration")
     rss = sorted((m["peak_kib"] for m in metrics.values()), reverse=True)
     check(nat(s["peak_kib"]) and max(rss, default=0) <= s["peak_kib"] <= sum(rss[:peak]), "peak RSS")
-    sampling(s)
+    sampling(s, changes)
 
 
 def _validate(j):

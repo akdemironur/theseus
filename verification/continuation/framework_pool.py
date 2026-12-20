@@ -161,7 +161,7 @@ def memory():
 
 
 def _pressure(before, now, reserve):
-    """Latch pressure for this run. Existing swap occupancy alone is not churn."""
+    """Back off on pressure for this interval. Existing swap occupancy alone is not churn."""
     _require(before["cgroups"].keys() == now["cgroups"].keys(), "process cgroup moved")
     high = False
     oom = now["oom"] > before["oom"]
@@ -178,7 +178,7 @@ def _pressure(before, now, reserve):
         return "cgroup"
     if now["psi_some"] >= 1.0 or now["psi_full"] >= 0.1:
         return "pressure"
-    # Counters are cumulative since pool start. One MiB of page movement
+    # Counters are cumulative between backoffs. One MiB of page movement
     # (or any with little swap left) is enough to drain to a single worker.
     delta = sum(now[k] - before[k] for k in ("swap_in", "swap_out"))
     if delta > 0 and (delta * os.sysconf("SC_PAGE_SIZE") >= 2**20 or
@@ -278,6 +278,34 @@ class _Pool:
         self.first = self.last = None
         self.peak = self.max_running = self.samples = 0
         self.minimum = self.throttle = None
+        self.restricted = False
+        self.baseline = self.quiet = None
+
+    def backoff(self, now):
+        """One slot while under pressure. Reopen only after five quiet seconds.
+
+        Recheck the original RSS allowances and reserve on every admission,
+        including after recovery. Count swap cumulatively since recovery,
+        and restart the quiet period on any new pressure indication.
+        """
+        reason = _pressure(self.baseline or self.first, now, self.reserve)
+        if reason:
+            if not self.restricted:
+                event = dict(reason=reason, sample=self.samples, observed=now, at_ns=time.monotonic_ns())
+                if self.throttle is None:
+                    self.throttle = event
+                else:
+                    self.throttle["transitions"].append(event)
+            self.restricted = True
+            self.baseline, self.quiet = now, None
+        elif self.restricted:
+            mark = dict(sample=self.samples, observed=now, at_ns=time.monotonic_ns())
+            if self.quiet is None:
+                self.quiet = mark
+            elif mark["at_ns"] - self.quiet["at_ns"] >= 5_000_000_000:
+                self.throttle.setdefault("transitions", []).append(dict(quiet=self.quiet, resumed=mark))
+                self.baseline, self.quiet = now, None
+                self.restricted = False
 
     def signal(self, signum, _frame):
         # Only set a flag. In particular never interrupt Popen before tracking
@@ -344,16 +372,14 @@ class _Pool:
             self.first = now
             self.minimum = now["available_kib"]
         self.minimum = min(self.minimum, now["available_kib"])
-        pressure = _pressure(self.first, now, self.reserve)
-        if pressure and self.throttle is None:
-            self.throttle = dict(reason=pressure, sample=self.samples, observed=now)
+        self.backoff(now)
         if bad:
             if not self.running:
                 raise RuntimeError(f"worker failed: {bad[0]}")
             # Preserve independently running jobs, but never start more
             # work after an error. Critical pressure and signals still abort.
             return
-        slots = 1 if self.throttle else min(self.workers, now["cpu_slots"])
+        slots = 1 if self.restricted else min(self.workers, now["cpu_slots"])
         remaining = now["available_kib"] - self.reserve - reserved
         for j in list(self.waiting.values()):
             if len(self.running) >= slots or self.interrupt:
