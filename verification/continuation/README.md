@@ -113,3 +113,105 @@ These two controls use synthetic data and do not establish performance.
 python3 -I -B verification/continuation/test_framework_replay_parts.py
 python3 -I -B verification/continuation/test_framework_extension_parts.py "$reader"
 ```
+
+## Development gates
+
+The following pilot and production commands are proposed until a matching
+run has passed its independent check. Start with the verified original
+prefix above. For a new original run, use a clean checkout of 527c565
+with the pinned packages and pass `--through fresh` to the original
+`run` command. Never use the later checkout as a replacement proof tree.
+Run the commands below in the checkout containing this infrastructure.
+Keep the original PATH, home, local toolchains and package registries.
+The Python entry points use isolated mode and disable bytecode writes.
+Choose new absolute output paths outside both checkouts and the original
+evidence tree. The pilot, trials, receipts and logs must remain local.
+
+```bash
+set -euo pipefail
+d=verification/continuation
+for name in predecessor checkpoints framework_extension_parts dispatch runner benchmark
+do
+  python3 -I -B -W error "$d/test_$name.py" "$reader"
+done
+for name in pool schedule framework_replay_parts
+do
+  python3 -I -B -W error "$d/test_$name.py"
+done
+python3 -I -B -W error "$d/devbench.py" test
+work=$(mktemp -d "$(dirname "$out")/theseus-continuation.XXXXXXXX")
+python3 -I -B "$d/benchmark.py" run "$reader" "$out" "$work/replays"
+python3 -I -B "$d/benchmark.py" check "$reader" "$out" "$work/replays"
+python3 -I -B "$d/devbench.py" run "$reader" "$out" "$work/selectors" --workers 2
+python3 -I -B "$d/devbench.py" check "$reader" "$out" "$work/selectors"
+```
+
+The replay pilot uses six pairs of development cases from the two
+completed frozen campaigns. The ordinal changes in each private subset
+are recorded in `panel.json`. The pilot compares the original serial
+driver and the adapter with 1, 2, 4 and 6 requested slots. It reads back
+the original evaluator controls, checks additional evidence mutations
+and exercises a disposable restart. Each inspected module, graph,
+source and object must match. The validated kernel lines are multisets.
+Temporary directory names and resource measurements are local to each
+attempt. The selector pilot invokes the original development CLI and
+the isolated adapter with previously published development seeds. Its
+comparison includes native records, generated source, control outcomes,
+obligations, axiom logs and kernel module names. It reports object byte
+differences separately. Neither pilot earns acceptance credit.
+
+## Successor protocol
+
+Use worker counts supported by the local pilots. The default is one.
+Each case keeps its original 240 s child limits. The outer scheduler
+allows 540 s and 3 GiB per case, and 7200 s and 5500 MiB per extension
+group. Additional watchdogs may stop an attempt. They cannot turn an
+original failure into a proof. Leave at least 3 GiB free in addition to
+worker reservations. Full copies of the detached source, Lean builds,
+dependency repositories and private Cargo caches can require tens of
+GiB of disk. Check free space before running. Nothing runs on a schedule.
+
+```bash
+dest="$work/acceptance"
+python3 -I -B "$d/runner.py" run "$out" "$dest" --reader "$reader" \
+  --workers "$jobs" --extension-workers "$groups"
+python3 -I -B "$d/runner.py" check "$out" "$dest" --reader "$reader"
+```
+
+The second command is mandatory. There is no prefix option in this
+protocol. The checker takes both locks, loads the trusted original checker,
+verifies all original evidence through stage 38, and reconstructs all 28
+other stages. These include 15 case groups (714 job receipts), two fresh
+roots, ten extension groups and the final reports. With the private
+resolver this takes 743 successful checkpoints. `context.json` contains
+the compatibility mapping and original ledger digest. The final
+`summary-<head>.json` binds the complete mapping to an append-only journal
+head. Keep the checker output and report digest outside the result tree.
+A serial or pilot partial check can never establish successor acceptance.
+
+After an interruption, first make sure old worker processes have
+finished. Then run the following and repeat the unrestricted check.
+
+```bash
+python3 -I -B "$d/runner.py" resume "$out" "$dest" --reader "$reader" \
+  --workers "$jobs" --extension-workers "$groups"
+```
+
+Use `--retry-invalid` on resume to record an invalidated job and retry
+it and its affected descendants. Changes to the global context, sealed
+failures, reader or journal chain abort the run. Preserve the old
+directory. Restore the exact committed runner and its immutable inputs
+or start a new continuation from independently revalidated historical
+evidence. A successful restart retains the original per-attempt resource
+measurements. Reuse never counts as a newly timed or newly replayed case.
+
+The remaining graph has two independent sets of case leaves, each
+depending on the original campaign and the resolver. All cases for one
+campaign precede its merge. The original aggregate command validates
+those complete merges and runs the isolated fresh replay before any
+more workers start. Each extension group depends on the original build,
+CLI, ordinary checks and immutable registry inputs. The group retains
+its original internal order. Tables follow all gates. The protocol
+uses the original serial tables and supplementary data. Do not use the
+sum of concurrent command times as elapsed time, or compare throughput
+times with the matched serial measurement arms.
