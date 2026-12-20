@@ -7,9 +7,11 @@ or unsealed checkout. Both arms get a separate full copy per selector.
 """
 from argparse import ArgumentParser
 from contextlib import contextmanager
+from itertools import groupby
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import signal
 import subprocess
@@ -198,6 +200,27 @@ def normalized(value, substitutions):
     return value
 
 
+def driver_log(text, argv, substitutions):
+    """Compare Cargo progress separately from the ordered verifier output."""
+    value = normalized(text, substitutions)
+    if argv[:3] != ["python3", "-B", "fuzz/automatic_owner.py"] or not isinstance(value, str):
+        return value
+    lines = value.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        if re.fullmatch(r"    Finished `dev` profile \[unoptimized \+ debuginfo\] target\(s\) in [0-9]+\.[0-9]+s\n",
+                        line):
+            lines[i] = line.rsplit(" in ", 1)[0] + " in $TIME\n"
+
+    def compile_progress(line):
+        return re.fullmatch(r"   Compiling [A-Za-z0-9_-]+ v[0-9]+\.[0-9]+\.[0-9]+(?: \(\$SRC/fuzz\))?\n",
+                            line) is not None
+
+    result = []
+    for progress, group in groupby(lines, compile_progress):
+        result.extend(sorted(group) if progress else group)
+    return "".join(result)
+
+
 def inventory(src, job, candidate):
     commands = read(job / "commands.json")
     dirs = [p for p in (job / "tmp").iterdir() if p.is_dir() and (p / "summary.json").is_file()]
@@ -213,7 +236,7 @@ def inventory(src, job, candidate):
     files, objects = {}, {}
     for entry in commands:
         name = entry["log"]
-        files["driver/" + name] = P.key(normalized(X.regular(job / name).read_text(), subs))
+        files["driver/" + name] = P.key(driver_log(X.regular(job / name).read_text(), entry["argv"], subs))
     for file in sorted(archive.rglob("*")):
         rel = str(file.relative_to(archive))
         if file.is_symlink():
@@ -383,6 +406,16 @@ def controls():
         for key, value, changed in (("native", [1], [2]), ("goal", "a", "b"),
                                     ("status", 0, 1), ("times", {"A": 1}, {"B": 2})):
             reject(lambda: same(normalized({key: value}, []), normalized({key: changed}, []), "field"))
+    owner = ["python3", "-B", "fuzz/automatic_owner.py"]
+    a, b = "   Compiling first v0.2.0\n", "   Compiling second v1.0.0\n"
+    done = "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.59s\n"
+    log = a+b+done+"one pass\ntwo pass\n"
+    shuffled = b+a+done.replace("15.59", "15.71")+"one pass\ntwo pass\n"
+    same(driver_log(log, owner, []), driver_log(shuffled, owner, []), "progress order")
+    for changed in (a+log, log.replace(a, ""), log.replace("0.2", "0.3"), log+"error\n",
+                    log.replace("one pass\ntwo pass", "two pass\none pass"), log.replace("15.59", "nan")):
+        reject(lambda: same(driver_log(log, owner, []), driver_log(changed, owner, []), "changed log"))
+    reject(lambda: same(driver_log(log, [], []), driver_log(shuffled, [], []), "other driver"))
     print("synthetic selector equivalence controls passed")
 
 
