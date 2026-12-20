@@ -92,11 +92,6 @@ def run(A, original, work, label, leaves, *, replay=False, tree=None):
 
 
 def task(A, j, original, prefix, label, mib, dependencies=None):
-    # A previous watchdog RSS rejection increases only the outer group
-    # reservation on retry. The original proof and command limits remain.
-    if any(k == label and r["kind"] == "failed" and r["result"].get("metrics", {}).get("status") == "rss"
-           for (k, _), r in j.finished.items()):
-        mib = max(mib, 12288)
     previous = dependencies or {}
     args = [str(t.path/"result/job") for t, _ in previous.values()]
     history = {k: j.certificate(k) for k in previous}

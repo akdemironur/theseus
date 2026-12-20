@@ -57,7 +57,7 @@ class Campaigns(unittest.TestCase):
         tasks = sample()
         name = tasks["selected-list"].name
         j.finished[name, 0] = dict(kind="failed", result={"metrics": {"status": "rss"}})
-        retry = sample()
+        retry = {key: t.for_attempt(j) for key, t in sample().items()}
         self.assertEqual(retry["selected-list"].mib, 12288)
         self.assertEqual(retry["selected-list"].seconds, tasks["selected-list"].seconds)
         self.assertEqual(retry["guard"].mib, tasks["guard"].mib)

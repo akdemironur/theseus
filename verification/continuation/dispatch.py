@@ -1,5 +1,5 @@
 """Run a dependency-ready group. One writer verifies and publishes each result."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import time
@@ -19,6 +19,15 @@ class Task:
     verify: object   # function of private output directory, returns JSON-compatible coverage
     seconds: int
     mib: int
+
+    def for_attempt(self, journal):
+        # Only an earlier outer watchdog RSS stop permits a larger
+        # reservation. Retain the exact proof command and budgets.
+        if any(k == self.name and r["kind"] == "failed"
+               and r["result"].get("metrics", {}).get("status") == "rss"
+               for (k, _), r in journal.finished.items()):
+            return replace(self, mib=max(self.mib, 12288))
+        return self
 
     def job(self, trial, environment):
         path = trial.path
@@ -101,7 +110,8 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
         journal.finish(trial, "ok", record)
         results[job.key] = trial, record
 
-    for task in tasks:
+    for request in tasks:
+        task = request.for_attempt(journal)
         inputs = dict(label=label, task=task.name, selection=task.inputs, environment=env,
                       cwd=str(task.cwd), seconds=task.seconds, mib=task.mib)
         trial, saved = journal.lookup(task.name, inputs)

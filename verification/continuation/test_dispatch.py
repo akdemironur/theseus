@@ -38,10 +38,10 @@ class Dispatch(unittest.TestCase):
         return Task(name, dict(name=name, action=line), self.path,
                     lambda path: (sys.executable, "-B", "-c", cmd, str(path)), inspect, 8, 64)
 
-    def submit(self, tasks, workers=1, writing=True, repair=False):
+    def submit(self, tasks, workers=1, writing=True, repair=False, readings=memory):
         j = Journal(self.path, dict(revision=1), A.Tree(), writing=writing, repair=repair)
         self.journal = j
-        with patch.object(pool, "memory", memory):
+        with patch.object(pool, "memory", readings):
             results = dispatch(j, "batch", tasks, dict(LEAN_NUM_THREADS="1"), workers, self.fd,
                                reserve_mib=32)
         j.check_complete()
@@ -76,6 +76,29 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(self.journal.history["interrupted"], 2)
         self.submit([first, self.task("stop"), last])
         self.assertEqual(self.journal.cache, dict(hits=1, misses=2))
+
+    def test_retry_after_outer_rss_stop(self):
+        first = self.task("completed")
+        short = replace(self.task("heavy"), mib=1)
+        tasks = [first, short]
+        with self.assertRaises(pool.PoolError):
+            self.submit(tasks)
+        self.assertEqual(self.journal.finished["heavy", 0]["result"]["metrics"]["status"], "rss")
+        done = self.journal.certificate(first.name)
+        # The machine can now admit a larger reservation. No proof argument changes.
+        def large():
+            return dict(memory(), available_kib=16*2**20, mem_available_kib=16*2**20)
+
+        out = self.submit(tasks, readings=large)
+        self.assertEqual(self.journal.certificate(first.name), done)
+        self.assertEqual(self.journal.cache, dict(hits=1, misses=1))
+        self.assertEqual(self.journal.history["failed"], 1)
+        for task, limit in [(first, first.mib), (short, 12288)]:
+            trial = out[task.name][0]
+            request = p.read(trial.path / "request.json")
+            self.assertEqual(request["argv"], list(task.command(trial.path / "result")))
+            self.assertEqual((request["mib"], request["seconds"]), (limit, task.seconds))
+        self.assertEqual(out, self.submit(tasks, writing=False))
 
     def test_status_and_duplicate(self):
         task = self.task("error", "sys.exit(1)")
