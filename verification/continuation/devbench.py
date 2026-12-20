@@ -49,7 +49,7 @@ def preflight(A, original, n, workers):
     state, _ = X.inputs(A, original, A.Tree())
     require(state["revision"] == P.REVISION and all(a["status"] != "running" for a in state["attempts"]),
             "wrong or active prefix")
-    mapping = P.mapping(A, original, state)
+    mapping = P.mapping(A, original, state, pilot=True)
     entries = selection(A, n)
     src = original / "current"
     proofbin = X.regular(src / "fuzz/target/debug/examples/proofs")

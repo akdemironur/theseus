@@ -132,9 +132,23 @@ def restart(A, done, src, path, root, base, folder, lease, writing):
     return dict(history=dict(j.history), evidence=j.head, telemetry=schedule.validate(j), **record)
 
 
-def pilot(A, original, out, lease, writing):
+def pilot(A, original, out, lease, writing, development=None):
     start = monotonic()
-    ctx, done = runner.context_for(A, original, out)
+    ctx, done = runner.context_for(A, original, out, pilot=True)
+    if development is not None:
+        info = p.read(development/"context.json")
+        selected = p.read(development/"pilot.json")
+        p.same(info["compatibility"], ctx["compatibility"], "generation pilot origin")
+        p.same(selected["context"], p.key(info), "generation pilot context")
+        p.require(selected["purpose"] == "development only", "wrong campaign mode")
+        ctx["pilot"] = p.key(selected)
+        for name, field in [("proof-20261218", "legacy"), ("frozen", "generated")]:
+            stage = p.canonical(selected[field])
+            p.require(stage.is_relative_to(development/"jobs") and stage.name == "job",
+                      "foreign development inputs")
+            done[name] = stage
+    else:
+        p.require("frozen" in done, "use --development with a checked generation pilot")
     if writing:
         publish(out/"inputs.json", ctx)
     p.same(p.read(out/"inputs.json"), ctx, "benchmark inputs")
@@ -200,6 +214,7 @@ def main():
     cli.add_argument("reader", type=p.canonical)
     cli.add_argument("original", type=p.canonical)
     cli.add_argument("out", type=p.canonical)
+    cli.add_argument("--development", type=p.canonical)
     args = cli.parse_args()
     A = p.load(args.reader)
     for root in (args.original, args.reader, runner.PROJECT):
@@ -208,7 +223,7 @@ def main():
     if writing:
         args.out.mkdir()
     with p.lock(args.original/"lock"), p.lock(args.out/"lock", create=writing) as lease:
-        pilot(A, args.original, args.out, lease, writing)
+        pilot(A, args.original, args.out, lease, writing, args.development)
 
 
 if __name__ == "__main__":

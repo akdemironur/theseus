@@ -9,12 +9,13 @@ PROJECT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from checkpoints import Journal, publish
 import dispatch
+import generation
 import operations
 import predecessor as p
 import replay_jobs as jobs
 import schedule
 
-SCHEMA = "theseus-continuation-1"
+SCHEMA = "theseus-continuation-2"
 
 
 def infrastructure(A):
@@ -32,16 +33,17 @@ def infrastructure(A):
     return dict(revision=revision, sha256=files, root=str(HERE))
 
 
-def context_for(A, original, dest):
-    compatibility, done = p.validate(A, original)
+def context_for(A, original, dest, *, pilot=False):
+    compatibility, done = p.validate(A, original, pilot=pilot)
     inputs = dict(schema=SCHEMA, compatibility=compatibility, infrastructure=infrastructure(A),
                   output=str(dest), system=jobs.identity(A, original / "current"))
     return inputs, done
 
 
-def coverage(P, stages):
-    p.same(list(stages), P.STAGES[p.COUNT:], "successor coverage")
-    p.require(not P.PENDING and len(stages) + p.COUNT == p.STAGES, "incomplete successor")
+def coverage(P, stages, count=p.COUNT):
+    p.require(count in (p.EARLY, p.COUNT), "ineligible prefix for acceptance")
+    p.same(list(stages), P.STAGES[count:], "successor coverage")
+    p.require(not P.PENDING and len(stages) + count == p.STAGES, "incomplete successor")
     for fresh, groups, totals in [(False, P.REPLAY, (618, 3000)), (True, P.GROUPS, (96, 678))]:
         prefix = "fresh-" if fresh else ""
         for metric, count in zip(("cases", "modules"), totals, strict=True):
@@ -52,7 +54,8 @@ def coverage(P, stages):
 def completed(A, j, ctx, stages):
     j.check_complete()
     P = A.plan
-    coverage(P, stages)
+    count = ctx["compatibility"]["inherited"]
+    coverage(P, stages, count)
     required = {"resolver", *stages}
     for label, stage in stages.items():
         p.same(stage["certificate"], j.certificate(label), f"stage seal {label}")
@@ -60,14 +63,21 @@ def completed(A, j, ctx, stages):
             items = {job for job in j.seen if job.startswith(label + ".")}
             p.same(len(items), stage["result"]["cases"], f"{label} checkpoints")
             required.update(items)
-    p.require(j.seen == required and len(required) == 743, "incomplete checkpoint inventory")
+    if count == p.EARLY:
+        for arm in ("frozen", "fresh"):
+            for key in generation.groups.descriptors(arm == "fresh"):
+                required.add(f"{arm}.{key}")
+        p.same([stages[arm]["result"]["planned"] for arm in ("frozen", "fresh")], [309, 96],
+               "generated totals")
+    p.require(j.seen == required and len(required) == (775 if count == p.EARLY else 743),
+              "incomplete checkpoint inventory")
     telemetry = schedule.validate(j)
     return dict(schema=SCHEMA, context=p.key(ctx), predecessor=ctx["compatibility"]["predecessor"],
                 journal=j.head, events=j.seq, attempts=dict(j.history), stages=stages, complete=True,
-                coverage=P.STAGES, inherited=p.COUNT, successor=len(stages), telemetry=telemetry)
+                coverage=P.STAGES, inherited=count, successor=len(stages), telemetry=telemetry)
 
 
-def execute(A, original, j, ctx, done, lease, workers, extension_workers):
+def execute(A, original, j, ctx, done, lease, workers, extension_workers, campaign_workers):
     P = A.plan
     modes = ctx["compatibility"]["modes"]
     prefix = p.key(ctx)
@@ -91,6 +101,10 @@ def execute(A, original, j, ctx, done, lease, workers, extension_workers):
         attempt, result = operations.single(j, label, inputs, action)
         register(label, attempt / "stage", result)
 
+    count = ctx["compatibility"]["inherited"]
+    p.require(count == len(done) and count in (p.EARLY, p.COUNT), "wrong handoff")
+    if count == p.EARLY:
+        generation.generate(A, j, original, prefix, campaign_workers, lease, register, serial)
     cli = done["current-build"] / "theseus"
     env = dict(A.environment(), THESEUS=str(cli))
     for fresh, groups in [(False, P.REPLAY), (True, P.GROUPS)]:
@@ -142,7 +156,8 @@ def run(A, original, dest, args):
             publish(context_file, ctx)
         p.same(p.read(context_file), ctx, "context")
         j = Journal(dest, ctx, A.Tree(), writing=writing, repair=args.retry_invalid)
-        report = execute(A, original, j, ctx, done, lease, args.workers, args.extension_workers)
+        report = execute(A, original, j, ctx, done, lease, args.workers, args.extension_workers,
+                         args.campaign_workers)
         p.same(p.digest(original / "ledger.json"), ctx["compatibility"]["original"]["ledger"],
                "historical ledger")
         p.same(infrastructure(A), ctx["infrastructure"], "orchestration drift")
@@ -158,6 +173,7 @@ def main():
     parser.add_argument("dest", type=p.canonical)
     parser.add_argument("--reader", required=True, type=p.canonical)
     parser.add_argument("--workers", type=int, choices=range(1, 7), default=1)
+    parser.add_argument("--campaign-workers", type=int, choices=range(1, 7), default=1)
     parser.add_argument("--extension-workers", type=int, choices=range(1, 4), default=1)
     parser.add_argument("--retry-invalid", action="store_true")
     args = parser.parse_args()

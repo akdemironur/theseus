@@ -58,7 +58,7 @@ class Operations(unittest.TestCase):
 
     def test_coverage(self):
         j = self.journal(True)
-        ctx = dict(compatibility=dict(predecessor="test"))
+        ctx = dict(compatibility=dict(predecessor="test", inherited=38))
         stages = {label: {} for label in A.plan.STAGES[38:]}
         for stem, groups, n, m in [("", A.plan.REPLAY, 618, 3000), ("fresh-", A.plan.GROUPS, 96, 678)]:
             for i, group in enumerate(groups):

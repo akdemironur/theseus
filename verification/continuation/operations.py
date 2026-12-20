@@ -80,7 +80,7 @@ def cases(j, label, src, root, count, resolver, path, env, workers, lease):
 
 def serial(A, original, label, done, work, src, path, writing):
     """Run the original aggregate or tables stage with the same plan and readers."""
-    p.require(label in ("aggregate", "fresh-aggregate", "tables"), "unexpected serial stage")
+    p.require(label in ("aggregate", "fresh-aggregate", "tables", "proof-report"), "unexpected serial stage")
     folder = work / "stage"
     if label == "tables":
         src = work / "current"
@@ -95,7 +95,7 @@ def serial(A, original, label, done, work, src, path, writing):
         p.require(not (folder / "000.log").read_bytes(), "diff check output")
         p.require(not any(line and not line.startswith("!! ") for line in
                           (folder / "001.log").read_text().splitlines()), "dirty copied checkout")
-    else:
+    elif label != "proof-report":
         jobs.aggregate_receipt(A, src, label, done, folder / "checked", path)
     return result
 

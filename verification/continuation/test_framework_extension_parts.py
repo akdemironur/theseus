@@ -109,6 +109,22 @@ checksum = "%s"
         A.write(path, commands)
         self.assertRaises(ValueError, self.replay)
 
+    def test_generated_job(self):
+        def run(step):
+            self.assertIs(step.P, A.plan)
+            path = step.call(sys.executable, "-B", "-c",
+                             "import os;print(os.environ['EPHYRA_TESTS'])", EPHYRA_TESTS=3)
+            return dict(tests=int(path.read_text()))
+        base = A, self.original, self.work, "proof-sample"
+        self.assertEqual(E.perform(*base, False, action=run), dict(tests=3))
+        with patch.object(E.subprocess, "Popen", side_effect=AssertionError("spawn during check")):
+            self.assertEqual(E.perform(*base, True, action=run), dict(tests=3))
+            file = self.work / "job/commands.json"
+            rows = A.read(file)
+            rows[0]["settings"]["EPHYRA_TESTS"] = "1"
+            A.write(file, rows)
+            self.assertRaisesRegex(ValueError, "changed command", E.perform, *base, True, action=run)
+
     def test_input_mutation(self):
         self.execute()
         path = self.work / "current/.lake/build/bin/theseus"

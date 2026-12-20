@@ -191,9 +191,16 @@ def runner(A, cargo, system):
     return ExtensionStep
 
 
-def invoke(A, work, done, stage, cargo, replay, selected, system):
+def invoke(A, work, done, stage, cargo, replay, selected, system, action=None):
     record = dict(stage=stage, path="job", commands=A.read(regular(work / "job/commands.json")) if replay else [])
     step = runner(A, cargo, system)(work, record, done, replay)
+    if action is not None:
+        checked(selected is None, "unexpected selector")
+        step.P = A.plan
+        result = action(step)
+        checked(step.index == len(record["commands"]) > 0, "wrong generated command history")
+        A.history.same(A.read(regular(step.out / "commands.json")), record["commands"], "generated commands")
+        return result
     if selected is None:
         result = step.execute(stage)
     else:
@@ -207,10 +214,10 @@ def invoke(A, work, done, stage, cargo, replay, selected, system):
     return result
 
 
-def perform(A, original, work, stage, replay, selected=None):
+def perform(A, original, work, stage, replay, selected=None, *, action=None, tree=None):
     original, work = directory(original), directory(work)
     checked(not work.is_relative_to(original) and not original.is_relative_to(work), "nonisolated extension")
-    tree = A.Tree()
+    tree = tree or A.Tree()
     state, done = inputs(A, original, tree)
     source, src, cargo = directory(original / "current"), work / "current", work / "cargo"
     receipt = work / "extension.json"
@@ -244,11 +251,11 @@ def perform(A, original, work, stage, replay, selected=None):
     A.history.same(stable(A, tree, directory(src)), expected, "different extension inputs")
     checked(A.digest(regular(src / ".lake/build/bin/theseus")) ==
             A.digest(regular(done["current-build"] / "theseus")), "wrong extension CLI")
-    result = invoke(A, work, done, stage, cargo, replay, selected, system)
+    result = invoke(A, work, done, stage, cargo, replay, selected, system, action)
     if not replay:
         checked(tools(A, src, env, state) == system, "changed toolchain root")
         A.history.same(stable(A, tree, src), expected, "changed sources, dependencies or Lean outputs")
-        readback = invoke(A, work, done, stage, cargo, True, selected, system)
+        readback = invoke(A, work, done, stage, cargo, True, selected, system, action)
         A.history.same(readback, result, "failed extension replay")
     isolated(src)
     isolated(directory(cargo))

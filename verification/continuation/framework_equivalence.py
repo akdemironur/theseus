@@ -142,7 +142,8 @@ def panel(A, original, work):
     A.check(not any(work.iterdir()), "nonempty control root")
     H = A.history
     success = [r for r in A.read(original / "ledger.json")["attempts"] if r["status"] == "ok"]
-    H.same([r["stage"] for r in success[:38]], list(A.plan.STAGES[:38]), "original prefix")
+    A.check(len(success) in (28, 32, 38), "wrong prefix length")
+    H.same([r["stage"] for r in success], list(A.plan.STAGES[:len(success)]), "original prefix")
     record = success[7]
     A.check(record["path"] == "007-evaluation-controls", "wrong development receipt")
     done = {r["stage"]: original / r["path"] for r in success[:7]}

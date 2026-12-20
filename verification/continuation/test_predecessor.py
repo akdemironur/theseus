@@ -59,6 +59,21 @@ class Boundary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "prefix"):
             p.mapping(A, self.root, self.state)
 
+    def test_earlier_handoff(self):
+        for n in range(28, 39):
+            trial = dict(self.state, attempts=self.state["attempts"][:n])
+            if n in (32, 38):
+                link = p.mapping(A, self.root, trial)
+                self.assertEqual(link["inherited"], n)
+                self.assertEqual(list(link["modes"]), A.plan.STAGES)
+                self.assertEqual(list(link["stages"])[-1], p.BOUNDARIES[n])
+            else:
+                with self.assertRaisesRegex(ValueError, "prefix"):
+                    p.mapping(A, self.root, trial)
+            if n == 28:
+                plan = p.mapping(A, self.root, trial, pilot=True)
+                self.assertEqual(plan["modes"]["measurement-framework"], "original serial execution required")
+
     def test_wrong_plan(self):
         bad = SimpleNamespace(**vars(A.plan))
         bad.STAGES = list(reversed(bad.STAGES))

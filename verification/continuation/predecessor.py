@@ -9,8 +9,10 @@ import sys
 REVISION = "527c5657f0aff3b2dd33bf4f2e20e8fc4098486f"
 # SHA-256 of the sorted sha256sum records of every file in the exact Git export.
 EXPORT = "2e747205c57a769b0d58059b6f6d3e82a755d588c2963caaf129f8f319f5bb9a"
-BOUNDARY = "fresh"
+PILOT = 28
+EARLY = 32
 COUNT = 38
+BOUNDARIES = {PILOT: "differential", EARLY: "stress", COUNT: "fresh"}
 STAGES = 66
 
 
@@ -86,23 +88,36 @@ def load(reader):
     return driver
 
 
-def modes(plan):
+def modes(plan, count=COUNT):
     """Preserve stage order. Group parallelism is confined to independent checks."""
     stages = plan.STAGES
-    require(len(stages) == len(set(stages)) == STAGES and stages[COUNT-1] == BOUNDARY
+    require(len(stages) == len(set(stages)) == STAGES and count in BOUNDARIES
+            and all(stages[n-1] == label for n, label in BOUNDARIES.items())
             and not plan.PENDING, "unexpected predecessor boundary")
-    out = dict.fromkeys(stages[:COUNT], "checked serial evidence")
-    suffix = {**{"replay-" + k: "isolated cases" for k in plan.REPLAY},
+    out = dict.fromkeys(stages[:count], "checked serial evidence")
+    pending = (dict.fromkeys(["measurement-legacy", "measurement-framework", "effort", "stress"],
+                            "original serial execution required") if count == PILOT else {})
+    campaigns = {**{"proof-" + seed: "isolated seed" for seed in plan.SEEDS},
+                 "proof-report": "original proof report",
+                 "frozen": "isolated generated families", "fresh": "isolated generated families"}
+    suffix = {**pending, **(campaigns if count <= EARLY else {}),
+              **{"replay-" + k: "isolated cases" for k in plan.REPLAY},
               "aggregate": "isolated fresh root",
               **{"fresh-replay-" + k: "isolated cases" for k in plan.GROUPS},
               "fresh-aggregate": "isolated fresh root",
               **{"extension-" + k: "isolated selector group" for k in plan.EXTENSIONS},
               "tables": "regenerated reports"}
-    require(list(suffix) == stages[COUNT:], "unmapped or reordered successor stage")
+    require(list(suffix) == stages[count:], "unmapped or reordered successor stage")
     return dict(out, **suffix)
 
 
-def mapping(driver, work, state):
+def prefix_count(state, pilot):
+    count = sum(r["status"] == "ok" for r in state["attempts"])
+    require(count in (EARLY, COUNT) or (pilot and count == PILOT), "unsupported completed prefix")
+    return count
+
+
+def mapping(driver, work, state, *, pilot=False):
     """Summarize an already validated prefix. A dependency is conservative.
 
     Historical stages name their complete preceding prefix by a cumulative
@@ -110,7 +125,8 @@ def mapping(driver, work, state):
     and arguments. The candidate, all three exports, toolchain, environment
     and the final build snapshots are inseparable for this version.
     """
-    labels = modes(driver.plan)
+    count = prefix_count(state, pilot)
+    labels = modes(driver.plan, count)
     original = dict(checkout=str(work), reader=str(driver.HERE), export=EXPORT,
                     ledger=digest(work / "ledger.json"),
                     readers={p: digest(driver.HERE / p) for p in sorted(set(driver.DRIVERS))},
@@ -126,12 +142,12 @@ def mapping(driver, work, state):
                            commands=key(row["commands"]), outcome=key(row["result"]),
                            serial_command_s=sum(c["wall_s"] for c in row["commands"]))
         chain = key([chain, row])
-    require(list(jobs) == list(labels)[:COUNT], "prefix must end at fresh")
-    return dict(original=original, stages=jobs, modes=labels, predecessor=chain,
+    require(list(jobs) == list(labels)[:count], "wrong serial prefix")
+    return dict(original=original, stages=jobs, modes=labels, predecessor=chain, inherited=count,
                 failed=[r["path"] for r in state["attempts"] if r["status"] == "failed"])
 
 
-def validate(driver, work):
+def validate(driver, work, *, pilot=False):
     """Caller holds the predecessor lock. Use the original checker in read-only mode."""
     work = canonical(work)
     ledger = work / "ledger.json"
@@ -140,8 +156,10 @@ def validate(driver, work):
     require(state["revision"] == REVISION, "wrong verification revision")
     require(not any(a["status"] == "running" for a in state["attempts"]),
             "unresolved serial interruption, use original recovery first")
-    # This is the check --through fresh path, including all failed evidence seals.
-    status = driver.run(work, state, driver.Tree(), BOUNDARY, True)
+    # The pilot may inspect a prefix before both measurement arms. No
+    # continuation can adopt that prefix or execute the isolated arms.
+    boundary = BOUNDARIES[prefix_count(state, pilot)]
+    status = driver.run(work, state, driver.Tree(), boundary, True)
     require(status == 0 and before == digest(ledger), "predecessor changed during validation")
-    link = mapping(driver, work, state)
+    link = mapping(driver, work, state, pilot=pilot)
     return link, {k: work / item["path"] for k, item in link["stages"].items()}
