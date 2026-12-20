@@ -115,10 +115,10 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
             raise
         finally:
             for name, (_, trial) in work.items():
-                if name in journal.open:
+                if not journal.poisoned and name in journal.open:
                     journal.finish(trial, "interrupted",
                                    dict(launched=name in launched, reason="no terminal worker receipt"))
-            if "stats" in locals():
+            if not journal.poisoned and "stats" in locals():
                 journal.append("pool", label=label, batch=batch,
                                jobs={name: trial.index for name, (_, trial) in work.items()}, stats=stats)
     require(set(results) == set(names), f"incomplete batch {label}")

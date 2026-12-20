@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import predecessor as p
@@ -112,6 +113,22 @@ class Recovery(unittest.TestCase):
         path.unlink()
         with self.assertRaisesRegex(ValueError, "receipt"):
             self.reader()
+
+    def test_publish_failure_does_not_leave_a_gap(self):
+        j = self.reader(True)
+        first, _ = j.lookup("one", 1)
+        next_job, _ = j.lookup("two", 2)
+        (first.path/"artifact").write_text("written")
+        with patch("checkpoints.publish", side_effect=OSError("full")):
+            with self.assertRaisesRegex(OSError, "full"):
+                j.finish(first, "ok", {})
+        with self.assertRaisesRegex(ValueError, "reopen"):
+            j.finish(next_job, "interrupted", {})
+        j = self.reader(True)
+        self.assertEqual(j.history, dict(begin=2, interrupted=2))
+        for i, name in enumerate(("one", "two")):
+            self.save(j, name, i+1)
+        j.check_complete()
 
 
 if __name__ == "__main__":

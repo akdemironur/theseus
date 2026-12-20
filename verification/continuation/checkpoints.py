@@ -62,6 +62,7 @@ class Journal:
         self.seen = set()
         self.cache = Counter()
         self.publish_s = 0.0
+        self.poisoned = False
         if writing:
             self.events.mkdir(exist_ok=True)
             self.jobs.mkdir(exist_ok=True)
@@ -135,11 +136,16 @@ class Journal:
 
     def append(self, kind, **data):
         require(self.writing, "read-only evidence")
+        require(not self.poisoned, "uncertain publication, reopen the journal")
         started = time.monotonic()
         event = dict(prev=self.head, time_ns=time.time_ns(), kind=kind, data=data)
         path = self.event_path()
+        # A failed link or fsync can leave the in-memory and durable heads
+        # different. Only a new reader can decide which event made it.
+        self.poisoned = True
         self.apply(event)
         publish(path, event)
+        self.poisoned = False
         self.publish_s += time.monotonic() - started
 
     def lookup(self, name, inputs):
@@ -176,6 +182,6 @@ class Journal:
         return key(self.valid[name][1])
 
     def check_complete(self):
-        require(not self.open and self.seen == set(self.valid) == set(self.counts),
+        require(not self.poisoned and not self.open and self.seen == set(self.valid) == set(self.counts),
                 "unconsumed, missing or interrupted jobs")
         self.inventory()
