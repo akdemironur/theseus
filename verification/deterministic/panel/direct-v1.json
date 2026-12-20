@@ -1,0 +1,748 @@
+{
+  "all_sources": "f2e106d2c5eaf2c71c7526bfbaea1ccb297a3c682370eed58e3b7bef54e76a1e",
+  "audit_roots": 5641,
+  "audit_sha256": "8837fae3aaf1d7e55f5a8cc39a6542889f9f1dff50d34d82192146e2b9b4e768",
+  "cases": [
+    [
+      "reference.body",
+      "Theseus.Logic.reference_bump",
+      "body",
+      "Reference",
+      "specifications",
+      "Theseus.Applications.increment",
+      "Theseus.Applications.implementationVerified",
+      "55870a14c5312b8dce8c4bea240fa8fd72ed9c9352d8573528ec30f20f3966b0"
+    ],
+    [
+      "reference.body",
+      "Theseus.Logic.bump_spec",
+      "body",
+      "Reference",
+      "interactive",
+      "Theseus.Applications.bump_spec",
+      "Theseus.Applications.implementationVerified",
+      "7eff8fdfeb5780f36a8cdac3d60156e07c793054a45ea4864f5c20e9b74a1536"
+    ],
+    [
+      "reference.client",
+      "Theseus.Logic.reference_client",
+      "client",
+      "Reference",
+      "contract",
+      "Theseus.Applications.referenceDirect",
+      "Theseus.Applications.referenceDirectVerified",
+      "8cca7b99321c30e35682f02d4ad7e6854841dd340bc3aaab2b451a79e2f96c8c"
+    ],
+    [
+      "guard.body",
+      "Theseus.Logic.Guard.constructor_spec",
+      "body",
+      "Guard",
+      "interactive",
+      "Theseus.Applications.Restoration.constructor_spec",
+      "Theseus.Applications.Restoration.launch",
+      "442eee137c70f3887723c7fdd00e206f0c50d664f6b8d3c64cd26445de50288b"
+    ],
+    [
+      "guard.body",
+      "Theseus.Logic.Guard.destructor_spec",
+      "body",
+      "Guard",
+      "interactive",
+      "Theseus.Applications.Restoration.destructor_spec",
+      "Theseus.Applications.Restoration.launch",
+      "442eee137c70f3887723c7fdd00e206f0c50d664f6b8d3c64cd26445de50288b"
+    ],
+    [
+      "guard.body",
+      "Theseus.Logic.Guard.attempt_verified",
+      "body",
+      "Guard",
+      "interactive",
+      "Theseus.Applications.Restoration.activated",
+      "Theseus.Applications.Restoration.launch",
+      "16216d28a3e128605925dba6a4f987f19523e2772336835db3eda4fb5f6e5e72"
+    ],
+    [
+      "guard.client",
+      "Theseus.Logic.restore_client",
+      "client",
+      "Guard",
+      "contract",
+      "Theseus.Applications.Restoration.caller",
+      "Theseus.Applications.Restoration.launch",
+      "e4c9a1d513d8acc2a7017939674652b89b4f8109aebb49c2a94fc0f840c4c943"
+    ],
+    [
+      "reverse.body",
+      "Theseus.Library.Reverse.implementation",
+      "body",
+      "Reverse",
+      "interactive",
+      "Theseus.Applications.Range.implementation",
+      "Theseus.Applications.Range.compare",
+      "22565a94e68902b23bd7f42ec6b79e9bd41cc7baad01c7b8ee6843c7ec0dbaa7"
+    ],
+    [
+      "queue.body",
+      "Theseus.Library.Queue.implementation",
+      "body",
+      "Queue",
+      "interactive",
+      "Theseus.Applications.Bounded.implementation",
+      "Theseus.Applications.Bounded.compareA",
+      "73ff5f8258978c9c1f6cd6a922eb3c260654776f9f6aa8549ee23ea3d05f458a"
+    ],
+    [
+      "queue.body",
+      "Theseus.Library.Queue.certified",
+      "body",
+      "Queue",
+      "interactive",
+      "Theseus.Applications.Bounded.certified",
+      "Theseus.Applications.Bounded.verified",
+      "318c0828ee020b80baff397d62392b26a10e3369de8af2c4c8baf12acad755b8"
+    ],
+    [
+      "queue.client.a",
+      "Theseus.Library.Queue.ClientA.caller",
+      "client",
+      "Queue",
+      "interactive",
+      "Theseus.Applications.Bounded.originalA",
+      "Theseus.Applications.Bounded.compareA",
+      "b68e87f73d15fc21dae1d8271b0ce1050aaf47a84b961820b27921c4c017987b"
+    ],
+    [
+      "queue.client.b",
+      "Theseus.Library.Queue.ClientB.caller",
+      "client",
+      "Queue",
+      "interactive",
+      "Theseus.Applications.Bounded.originalB",
+      "Theseus.Applications.Bounded.compareB",
+      "a8be39632fad18c54396cbe3619d07c7a0a087121ec4f7b500aa88569ad4d026"
+    ],
+    [
+      "unique.body",
+      "Theseus.Library.Unique.implementation",
+      "body",
+      "Unique",
+      "interactive",
+      "Theseus.Applications.Owner.implementation",
+      "Theseus.Applications.Owning.Launch.verifiedA",
+      "8806e1cf27e0b90589406f864b5269b378bb07cf6d185a02167fcbd36aa98f8e"
+    ],
+    [
+      "unique.client.a",
+      "Theseus.Library.Unique.Client.callerA",
+      "client",
+      "Unique",
+      "contract",
+      "Theseus.Applications.Owning.callerA",
+      "Theseus.Applications.Owning.Launch.verifiedA",
+      "31056a90dbad2a05931cf4f2fd981d323809f82f022a2ab12cc2811b53b6d2b0"
+    ],
+    [
+      "unique.client.b",
+      "Theseus.Library.Unique.Client.callerB",
+      "client",
+      "Unique",
+      "contract",
+      "Theseus.Applications.Owning.callerB",
+      "Theseus.Applications.Owning.Launch.verifiedB",
+      "d768cf2718b8cbbd04a1fd0fe546ba70a8bdc254691c9b5c630d348812470ee7"
+    ],
+    [
+      "intlist.body",
+      "Theseus.Library.IntList.implementation",
+      "body",
+      "IntList",
+      "interactive",
+      "Theseus.Applications.Nodes.implementation",
+      "Theseus.Applications.Lists.compare",
+      "d6f911d479a4bea22743daea07140ef8b431f62b001bce6993d2c879da15c424"
+    ],
+    [
+      "mini.body",
+      "Theseus.Library.Mini.Grow.implementation",
+      "body",
+      "Mini",
+      "interactive",
+      "Theseus.Applications.Rebuild.implementation",
+      "Theseus.Applications.Rebuild.measuredGrowth",
+      "3548ff58a15e9800ea358c160a755bf398267bcc86d4ff2f8766723efca0aaaa"
+    ],
+    [
+      "mini.client.rollback",
+      "Theseus.Library.Mini.Caller.verify",
+      "client",
+      "Mini",
+      "interactive",
+      "Theseus.Applications.Reusing.verify",
+      "Theseus.Applications.Reusing.compare",
+      "1cb01b3778fd76ceb0aee49e9d0fc93ad73e037ea0a86a2188541bef02f5b715"
+    ],
+    [
+      "mini.client.history",
+      "Theseus.Library.Mini.History.verify",
+      "client",
+      "Mini",
+      "interactive",
+      "Theseus.Applications.Series.verify",
+      "Theseus.Applications.Series.clientVerified",
+      "42a7f2811ba5df7d771fb813d1274a9a1c2e4acbd680aad0d9edef4707709c80"
+    ],
+    [
+      "search.body",
+      "Theseus.Library.Search.generic",
+      "body",
+      "Search",
+      "interactive",
+      "Theseus.Applications.Seek.generic",
+      "Theseus.Applications.SeekClient.compareCursor",
+      "fa474e8efc212f01e5f9f69924b5bf1fa03f5d16db242a2e39a222b5997f35fc"
+    ],
+    [
+      "search.body",
+      "Theseus.Library.Search.implementation",
+      "body",
+      "Search",
+      "interactive",
+      "Theseus.Applications.Seek.implementation",
+      "Theseus.Applications.SeekClient.compareCursor",
+      "c441c820594826e0b8bc25329cc207ea26d71f8a0e7562ccc1d96fb0a22bf06b"
+    ],
+    [
+      "search.client.pointer",
+      "Theseus.Library.Search.Caller.verify",
+      "client",
+      "Search",
+      "interactive",
+      "Theseus.Applications.SeekClient.verify",
+      "Theseus.Applications.SeekClient.comparePointer",
+      "a539e16f9f367a0975f98dcd5445314d91c71cb36dc32733255e7c73a9e0d772"
+    ],
+    [
+      "search.client.cursor",
+      "Theseus.Library.Search.Caller.verify",
+      "client",
+      "Search",
+      "interactive",
+      "Theseus.Applications.SeekClient.verify",
+      "Theseus.Applications.SeekClient.compareCursor",
+      "28023b9c424571bf07a51655282abff0b4d5dd41d404e1bb362b2debc99463fe"
+    ],
+    [
+      "ring.client.window",
+      "Theseus.Library.Ring.Client.callerWindow",
+      "client",
+      "Ring",
+      "contract",
+      "Theseus.Applications.Circular.originalWindow",
+      "Theseus.Applications.Circular.compareWindow",
+      "f3dfd7b6fdf91a6e920de085111a8c3cc267d4abf29a71b8f76c8265690d68cc"
+    ],
+    [
+      "ring.client.weighted",
+      "Theseus.Library.Ring.Client.callerWeighted",
+      "client",
+      "Ring",
+      "contract",
+      "Theseus.Applications.Circular.originalWeighted",
+      "Theseus.Applications.Circular.compareWeighted",
+      "b1676f55dfe3300bd174f929f122a98257b29cbae500c96c321024ddaf9fd979"
+    ],
+    [
+      "cell.body",
+      "Theseus.Library.Concurrent.Cell.implementation",
+      "body",
+      "Cell",
+      "specifications",
+      "Theseus.Applications.Protected.implementation",
+      "Theseus.Applications.Protected.verified",
+      "e2db1055635fa5a23b44fce87d495da0766b52daf6f85e43c8553cae78d110c1"
+    ],
+    [
+      "cell.body",
+      "Theseus.Library.Concurrent.Cell.method",
+      "body",
+      "Cell",
+      "interactive",
+      "Theseus.Applications.Protected.method",
+      "Theseus.Applications.Protected.verified",
+      "7cfd9eceeb14c86367abbdc0b9294b3d28e180517e8df5edf98b14177780145f"
+    ]
+  ],
+  "charges": {
+    "Query.lean": "86a42f7b2f1a1a4e21bbd3fdf70ca9198f1fbd7c6ce8d927e41463893d62f5b7",
+    "coverage.json": "7bfd997d610ccc04ef7ebc74ffcb924fd480a9a36f3ff8dce063d6aa9b1d82a1",
+    "effort.json": "872ab6537a7c6fab4b94fec22ed4d9ab1307c7f6f326fc664e403ea2926b1dba",
+    "inputs.json": "0baefe1089ff3444fc0b65c65f3b1393fb96d27a9e1d02e55f15d7dec761636c",
+    "replacement.json": "609f210a9b73c1574d7dac6621607e57ef2a7c565d4cc194b1a3524e7db6222c",
+    "spans.json": "ccb3455b516c8f9fb9dc213253b796058df72a1d0ebb57cfb4fe24a367707263",
+    "supplemental.json": "12a2db51db54185625a8fa9ffe36b366206ee915facf235eed67c5ac6a37ec36",
+    "terms.jsonl": "41b9fb5087cde55a3cc2bff43830655648726d06be6cd40e4f1f80aea347c187"
+  },
+  "classes": {
+    "contract": "contract-only client",
+    "interactive": "interactive",
+    "invariants": "annotated",
+    "legacy": "legacy",
+    "lemmas": "domain-assisted",
+    "specifications": "specification-only body"
+  },
+  "common_scope": "0a19da72f0ab5814e54037666840d403d643c47f8888dc0545a2728740482f98",
+  "companions": {
+    "counted callback": [
+      "Budget.debit",
+      "Budget.settle",
+      "Budget.client",
+      "Budget.verified",
+      "Budget.seen"
+    ],
+    "cursor and drain": [
+      "WhileSearch.scan",
+      "WhileDrain.clear"
+    ],
+    "protected history": [
+      "Protected.Native.caller",
+      "Protected.Native.verified",
+      "Protected.Native.safe",
+      "Protected.Native.exactResult",
+      "Protected.Witness.blocked",
+      "Protected.reject_lost"
+    ],
+    "scalar": [
+      "increment",
+      "reference_bump",
+      "bump_spec",
+      "implementationVerified"
+    ],
+    "two interfaces": [
+      "Settlement.pay",
+      "Settlement.verified",
+      "Settlement.verifiedAlt",
+      "Settlement.exactFirst",
+      "Settlement.exactSecond"
+    ],
+    "two linked types": [
+      "Mixed.fromList",
+      "Mixed.fromOwner",
+      "Mixed.listVerified",
+      "Mixed.ownerVerified",
+      "Mixed.listSafe",
+      "Mixed.ownerSafe",
+      "Mixed.waitingReachable",
+      "Mixed.tokenReachable"
+    ],
+    "wrapped and signed arithmetic": [
+      "Integral.advance",
+      "Integral.adjust",
+      "Integral.referenceSpec",
+      "Integral.methodSpec",
+      "Integral.reachedMax",
+      "Integral.reachedNegative"
+    ]
+  },
+  "generated": {
+    "families": {
+      "branch": 18,
+      "dynamic": 21,
+      "fifo": 21,
+      "framed": 17,
+      "guard": 17,
+      "history": 19,
+      "list": 19,
+      "loop": 19,
+      "mini": 19,
+      "queue": 20,
+      "refarray": 20,
+      "reference": 17,
+      "reverse": 20,
+      "ring": 20,
+      "search": 23,
+      "unique": 19
+    },
+    "points": {
+      "20261218-draw": 96,
+      "20261219-draw": 48,
+      "20261219-edge": 69,
+      "8731209-draw": 96
+    },
+    "rows": 309,
+    "shapes": 138,
+    "sources": 308
+  },
+  "historical_rows": {
+    "comparison": 21,
+    "development": 29,
+    "preservation": 130
+  },
+  "historical_signatures": 238,
+  "inputs": {
+    "fuzz/framework_campaign.py": "883f4a63419e8f2d796d6a70e5473142f447f6974346a8be12247cfc4a652aa7",
+    "fuzz/proof_campaign.py": "0461ecfc9235d227db8d8786ca05fe4012e51e00f659fd0b9279565e79c557eb",
+    "scripts/framework_accept_plan.py": "2e4189f134a9a950063325280dc4041d5b24a1aa8e54ed17ee09081f7e527954",
+    "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
+    "scripts/framework_replay.py": "110c125d32e8b5ab5d04497f6e819c30fd9254cfba6945b8add9985efcae255d",
+    "scripts/framework_surface.py": "9075a153213c73b3a65e980eeb94b89a707720aedd7080833c59885908a797bc",
+    "tests/Audit.lean": "4d21c97a47b69566a6d33030a73d44a21e3de34e5ad69da6588cc556a5da86c1",
+    "tests/LogicDependencies.lean": "6a0e3fbb20b1b6933105264ac75b3bc8df35d6b7c007866965b305835abc5d75",
+    "verification/cost-policy.json": "32d85325b63bddb682378a260567196cdc9e0b21f119243b250fcc3d957f8264",
+    "verification/draws.tsv": "ed07647d203fb69c2442406c94fde555723fd906f13add75a5863a17be39e1bd",
+    "verification/inventory.json": "bfa1d111fd12c32d505f8bb115d049ac2fe418374c9cfd965b8c9e5c8d003dc8",
+    "verification/measurement-framework.json": "f0d2fb768361984c10de2a3698dfcbfb6a68955e6ca34ea1d9fd9fc9784295f7",
+    "verification/measurement-legacy.json": "ac0c11d087f3d19d9418e00b481f6dc3ab1a07d9e8b327b6e2bb807b142c3482"
+  },
+  "limits": {
+    "cases": 1,
+    "heartbeats": 25000000,
+    "lean_threads": 1,
+    "seconds": 240,
+    "stress": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ]
+  },
+  "passes": [
+    "fresh",
+    "repeat"
+  ],
+  "revision": "3ad4f147fc360b54f6ecb357b85a3d14c4752df7",
+  "schedule": [
+    {
+      "id": "noise-1",
+      "order": [
+        "B0a",
+        "B0b"
+      ]
+    },
+    {
+      "id": "noise-2",
+      "order": [
+        "B0b",
+        "B0a"
+      ]
+    },
+    {
+      "id": "noise-3",
+      "order": [
+        "B0a",
+        "B0b"
+      ]
+    },
+    {
+      "id": "noise-4",
+      "order": [
+        "B0b",
+        "B0a"
+      ]
+    },
+    {
+      "id": "noise-5",
+      "order": [
+        "B0a",
+        "B0b"
+      ]
+    },
+    {
+      "id": "impact-1",
+      "order": [
+        "B0",
+        "B1"
+      ]
+    },
+    {
+      "id": "impact-2",
+      "order": [
+        "B1",
+        "B0"
+      ]
+    },
+    {
+      "id": "impact-3",
+      "order": [
+        "B0",
+        "B1"
+      ]
+    },
+    {
+      "id": "impact-4",
+      "order": [
+        "B1",
+        "B0"
+      ]
+    },
+    {
+      "id": "impact-5",
+      "order": [
+        "B0",
+        "B1"
+      ]
+    }
+  ],
+  "schema": 1,
+  "selection": {
+    "features": {
+      "Cell": "protected worker transfer",
+      "IntList": "destructive traversal",
+      "Mini": "growth, rollback and reuse",
+      "Queue": "wrap, borrows and concurrent segment",
+      "Ring": "weighted traversal with overwrite",
+      "Search": "effectful cursor, pointer and distinct caller links",
+      "Unique": "move, self-assignment and destruction"
+    },
+    "largest_exclusive_client": [
+      "ring.client.weighted",
+      20673,
+      20910
+    ],
+    "material": {
+      "body": [
+        "IntList",
+        "Mini",
+        "Queue",
+        "Search",
+        "Unique"
+      ],
+      "client": [
+        "Mini",
+        "Ring",
+        "Search",
+        "Unique"
+      ]
+    },
+    "minimum_M": 10000,
+    "ranking": {
+      "body": [
+        [
+          "Mini",
+          100823,
+          110067
+        ],
+        [
+          "IntList",
+          31430,
+          34996
+        ],
+        [
+          "Search",
+          23422,
+          25004
+        ],
+        [
+          "Queue",
+          12241,
+          16892
+        ],
+        [
+          "Unique",
+          11203,
+          13621
+        ],
+        [
+          "Guard",
+          2051,
+          3713
+        ],
+        [
+          "Reverse",
+          1395,
+          2792
+        ],
+        [
+          "Cell",
+          719,
+          933
+        ],
+        [
+          "Reference",
+          155,
+          366
+        ]
+      ],
+      "client": [
+        [
+          "Mini",
+          48620,
+          58804
+        ],
+        [
+          "Ring",
+          38134,
+          41298
+        ],
+        [
+          "Unique",
+          21787,
+          23226
+        ],
+        [
+          "Search",
+          15258,
+          16860
+        ],
+        [
+          "Queue",
+          2765,
+          4317
+        ],
+        [
+          "Guard",
+          985,
+          1834
+        ],
+        [
+          "Reference",
+          27,
+          120
+        ]
+      ]
+    },
+    "tasks": [
+      "cell.body",
+      "intlist.body",
+      "mini.body",
+      "mini.client.history",
+      "mini.client.rollback",
+      "queue.body",
+      "queue.client.a",
+      "queue.client.b",
+      "ring.client.weighted",
+      "ring.client.window",
+      "search.body",
+      "search.client.cursor",
+      "search.client.pointer",
+      "unique.body",
+      "unique.client.a",
+      "unique.client.b"
+    ]
+  },
+  "tokens": {
+    "replacement": {
+      "family": {
+        "body": {
+          "Cell": [
+            976,
+            1190
+          ],
+          "IntList": [
+            34046,
+            37612
+          ],
+          "Mini": [
+            103313,
+            112557
+          ],
+          "Queue": [
+            12774,
+            17425
+          ],
+          "Search": [
+            24986,
+            26568
+          ],
+          "Unique": [
+            11828,
+            14246
+          ]
+        },
+        "client": {
+          "Mini": [
+            49788,
+            59972
+          ],
+          "Queue": [
+            2897,
+            4449
+          ],
+          "Ring": [
+            42010,
+            45174
+          ],
+          "Search": [
+            15673,
+            17275
+          ],
+          "Unique": [
+            22664,
+            24103
+          ]
+        }
+      },
+      "inventory": [
+        322910,
+        359359
+      ],
+      "panel": [
+        317321,
+        350499
+      ]
+    },
+    "spans": {
+      "family": {
+        "body": {
+          "Cell": [
+            719,
+            933
+          ],
+          "IntList": [
+            31430,
+            34996
+          ],
+          "Mini": [
+            100823,
+            110067
+          ],
+          "Queue": [
+            12241,
+            16892
+          ],
+          "Search": [
+            23422,
+            25004
+          ],
+          "Unique": [
+            11203,
+            13621
+          ]
+        },
+        "client": {
+          "Mini": [
+            48620,
+            58804
+          ],
+          "Queue": [
+            2765,
+            4317
+          ],
+          "Ring": [
+            38134,
+            41298
+          ],
+          "Search": [
+            15258,
+            16860
+          ],
+          "Unique": [
+            21787,
+            23226
+          ]
+        }
+      },
+      "inventory": [
+        307381,
+        343830
+      ],
+      "panel": [
+        302768,
+        335946
+      ]
+    }
+  },
+  "tree": "18b395be0cc84bc85188f7768ae6bc13e47352b3"
+}
