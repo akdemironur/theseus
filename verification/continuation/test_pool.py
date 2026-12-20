@@ -112,6 +112,16 @@ class Workers(unittest.TestCase):
         self.assertFalse(later.log.exists())
         self.assertEqual(fail.log.read_text(), "bad\n")
 
+    def test_drain_independent_sibling(self):
+        fail = self.job("fail", "raise SystemExit(3)")
+        slow = self.job("slow", "import time; time.sleep(.12)")
+        pending = self.job("pending")
+        with self.assertRaises(pool.PoolError) as info:
+            self.run_jobs([fail, slow, pending], drain=True)
+        self.assertEqual(info.exception.summary["pending"], ["pending"])
+        self.assertCountEqual(self.rows, [("slow", "ok"), ("fail", "failed")])
+        self.assertFalse(pending.log.exists())
+
     def test_error_in_checkpoint(self):
         def fail(j, row):
             self.finish(j, row)

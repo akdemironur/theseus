@@ -261,7 +261,7 @@ class _Active:
 
 
 class _Pool:
-    def __init__(self, plan, workers, reserve_mib, poll_s, on_start, on_finish, fds):
+    def __init__(self, plan, workers, reserve_mib, poll_s, on_start, on_finish, fds, drain):
         self.plan = plan
         self.waiting = dict(plan)
         self.workers = workers
@@ -270,6 +270,7 @@ class _Pool:
         self.on_start = on_start
         self.on_finish = on_finish
         self.fds = fds
+        self.drain = drain
         self.running = {}
         self.results = {}
         self.started = time.monotonic()
@@ -312,7 +313,7 @@ class _Pool:
         if self.interrupt:
             return
         bad = [key for key, row in self.results.items() if row["status"] != "ok"]
-        if bad:
+        if bad and (not self.drain or not self.running):
             raise RuntimeError(f"worker failed: {bad[0]}")
         if not self.running and not self.waiting:
             return
@@ -330,7 +331,9 @@ class _Pool:
             if rss > limit or time.monotonic()-active.start > active.job.timeout_s:
                 self.finish(active, "rss" if rss > limit else "timeout")
                 if self.results[active.job.key]["status"] != "ok":
-                    raise RuntimeError(f"worker exceeded budget: {active.job.key}")
+                    if not self.drain or not self.running:
+                        raise RuntimeError(f"worker exceeded budget: {active.job.key}")
+                    bad.append(active.job.key)
                 continue
             # Reserve each still-running job's unused allowance, even if it
             # has not started its heavy child process yet.
@@ -344,6 +347,12 @@ class _Pool:
         pressure = _pressure(self.first, now, self.reserve)
         if pressure and self.throttle is None:
             self.throttle = dict(reason=pressure, sample=self.samples, observed=now)
+        if bad:
+            if not self.running:
+                raise RuntimeError(f"worker failed: {bad[0]}")
+            # Preserve independently running jobs, but never start more
+            # work after an error. Critical pressure and signals still abort.
+            return
         slots = 1 if self.throttle else min(self.workers, now["cpu_slots"])
         remaining = now["available_kib"] - self.reserve - reserved
         for j in list(self.waiting.values()):
@@ -392,8 +401,11 @@ class _Pool:
         return report
 
 
-def run(jobs, *, workers, on_finish, on_start=None, reserve_mib=2048, poll_s=0.15, lock_fd=None):
-    """Run a dependency-closed batch in a dedicated single-threaded parent.
+def run(jobs, *, workers, on_finish, on_start=None, reserve_mib=2048, poll_s=0.15, lock_fd=None, drain=False):
+    """Run a dependency-closed batch on the dedicated main thread.
+
+    With drain, stop admission after a worker error and keep monitoring
+    all other active jobs until their own exits or limits.
 
     on_start(job) runs before launch. on_finish(job, result) runs once per
     launched process including failures and cancellations. Exceptions from
@@ -415,7 +427,7 @@ def run(jobs, *, workers, on_finish, on_start=None, reserve_mib=2048, poll_s=0.1
         _require(type(lock_fd) is int and lock_fd > 2, "invalid lock fd")
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         fds = (lock_fd,)
-    pool = _Pool(plan, workers, reserve_mib, poll_s, on_start, on_finish, fds)
+    pool = _Pool(plan, workers, reserve_mib, poll_s, on_start, on_finish, fds, drain)
     # PR_GET_CHILD_SUBREAPER / PR_SET_CHILD_SUBREAPER, local to this parent.
     prctl = ctypes.CDLL(None, use_errno=True).prctl
     old = ctypes.c_int()

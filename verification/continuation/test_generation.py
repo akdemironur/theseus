@@ -50,6 +50,18 @@ class Campaigns(unittest.TestCase):
         self.assertRaises(ValueError, generation.task, A, journal, self.work, "ctx", "frozen",
                           4096, {"missing-task": (Namespace(path=self.work), {})})
 
+    def test_rss_retry(self):
+        j = runner.Journal(self.work, {}, A.Tree(), writing=True)
+        def sample():
+            return generation.leaves(A, j, self.work, "ctx", "sample")
+        tasks = sample()
+        name = tasks["selected-list"].name
+        j.finished[name, 0] = dict(kind="failed", result={"metrics": {"status": "rss"}})
+        retry = sample()
+        self.assertEqual(retry["selected-list"].mib, 12288)
+        self.assertEqual(retry["selected-list"].seconds, tasks["selected-list"].seconds)
+        self.assertEqual(retry["guard"].mib, tasks["guard"].mib)
+
     def test_graph(self):
         j = runner.Journal(self.work, {}, A.Tree(), writing=True)
         stages = []

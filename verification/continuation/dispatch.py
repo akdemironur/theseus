@@ -126,7 +126,7 @@ def dispatch(journal, label, tasks, env, workers, lease, *, reserve_mib=3072):
         try:
             with ThreadPoolExecutor(max_workers=1) as writer:
                 stats = pool.run(queued, workers=workers, reserve_mib=reserve_mib, on_finish=finish,
-                                 on_start=start, lock_fd=lease, poll_s=0.08)
+                                 on_start=start, lock_fd=lease, poll_s=0.08, drain=True)
                 for f in writes:
                     f.result()
         except (pool.PoolError, pool.PoolInterrupted) as failure:
