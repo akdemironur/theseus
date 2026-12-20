@@ -41,19 +41,19 @@ PY = ("python3", "-B")
 READER = "scripts/framework_transfer_report.py"
 
 
-def generators(work, gen, replay):
+def generators(work, gen, replay, *, inventory=GENERATED, point="83712509:5"):
     # Cargo progress and the report share one transcript.
-    same(json.loads(gen.read_text().splitlines()[-1]), GENERATED, "second generator inventory")
+    same(json.loads(gen.read_text().splitlines()[-1]), inventory, "transfer generator inventory")
     row = work / "source/PairedStream29"
     prediction = read(row / "prediction.json")
     source = (row / "PairedStream29.cpp").read_text()
     selection = prediction.pop("selection")
     same([selection["family"], selection["point"], prediction.pop("eligible")],
-         ["paired", "83712509:5", True], "second selection replay")
+         ["paired", point, True], "selection replay")
     body = source + json.dumps(prediction, sort_keys=True) + "\n"
     log = replay.read_text()
-    check(log.endswith(body) and log.count(source) == 1, "changed second generator replay")
-    return dict(generator=GENERATED, replay=selection)
+    check(log.endswith(body) and log.count(source) == 1, "changed generator replay")
+    return dict(generator=inventory, replay=selection)
 
 
 def joined(work, source, cli, published):
@@ -66,24 +66,29 @@ def joined(work, source, cli, published):
 
 
 def transfer(c):
+    return initial_pass(c, ROUND, "v2-build", 5, generators, joined)
+
+
+def initial_pass(c, folder, build, count, check_draws, check_result, *, version_args=()):
+    # Run the scripts bundled with the corresponding frozen trial.
+    # Each revision also gets an independent re-read by the current driver.
     work = c.out
     source = c.src
-    doc = source / ROUND
-    published = doc / "initial-results.json"
+    published = source / folder / "initial-results.json"
     tests = c.call(*PY, "tests/framework_transfer_report.py")
-    check(re.search(r"^Ran 5 tests in [0-9.]+s\s+OK\s*\Z", tests.read_text(), re.M),
-          "missing second report controls")
-    gen = c.call(*PY, f"{ROUND}/generators.py")
-    replay = c.call(*PY, f"{ROUND}/generators.py", "--replay", "paired", "5")
-    c.call(*PY, f"{ROUND}/inputs.py", work)
-    c.call(*PY, f"{ROUND}/attempt.py", work)
-    draws = generators(work, gen, replay)
+    check(re.search(rf"^Ran {count} tests in [0-9.]+s\s+OK\s*\Z", tests.read_text(), re.M),
+          "missing transfer report controls")
+    gen = c.call(*PY, f"{folder}/generators.py")
+    replay = c.call(*PY, f"{folder}/generators.py", "--replay", "paired", "5")
+    c.call(*PY, f"{folder}/inputs.py", work)
+    c.call(*PY, f"{folder}/attempt.py", work)
+    draws = check_draws(work, gen, replay)
     proofs = [c.call(*PY, R.METER, op, work / "attempt", work / "first") for op in ("run", "check")]
     native = [c.call(*PY, f"{H.ROUND}/observations.py", op, work / "frozen", work / "observations")
               for op in ("run", "check")]
     for flags in ([], ["--check"]):
-        c.call(*PY, READER, work, work / "combined.json", "--compare", published, *flags)
-    data = joined(work, source, c.done["v2-build"] / "theseus", published)
+        c.call(*PY, READER, work, work / "combined.json", *version_args, "--compare", published, *flags)
+    data = check_result(work, source, c.done[build] / "theseus", published)
     proof = read(work / "first/summary.json")
     R.stdout(proofs, proof)
     R.stdout(native, read(work / "observations/summary.json"))

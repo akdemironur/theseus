@@ -18,6 +18,7 @@ import framework_accept_history as history
 import framework_accept_plan as plan
 import framework_accept_round1 as round1
 import framework_accept_round2 as round2
+import framework_accept_round3 as round3
 
 BASE = "8772193d19f1f150ca49e62bc7a63001c370762a"
 TREE = "7716ae9739a6b70f55f986ab6747018e0e2a593e"
@@ -33,12 +34,14 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
 DRIVERS = ("scripts/framework_accept.py", "scripts/framework_accept_plan.py",
            "scripts/framework_accept_history.py", "scripts/framework_accept_round1.py",
            "scripts/framework_accept_round2.py", "scripts/framework_transfer_report.py",
+           "scripts/framework_accept_round3.py", *round3.READERS,
+           "scripts/framework_transfer_table.py",
            "scripts/framework_vc_inventory.py",
            *history.READERS, *round1.READERS, *round2.READERS, *plan.DISPOSAL_READERS)
 # E.groups reserves root module names. The transfer readers enumerate
 # oracle sources and provider directories, including any extra entries.
 DISCOVERED = ("*.lean", f"{history.ROUND}/*/oracle.py", f"{history.ROUND}/assisted/**/*",
-              *round2.DISCOVERED)
+              *round2.DISCOVERED, *round3.DISCOVERED)
 HERE = Path(__file__).resolve().parents[1]
 
 

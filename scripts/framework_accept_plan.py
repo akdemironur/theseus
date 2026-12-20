@@ -11,6 +11,8 @@ import shutil
 import framework_accept_history as history
 import framework_accept_round1 as round1
 import framework_accept_round2 as round2
+import framework_accept_round3 as round3
+import framework_transfer_table as transfer_cost
 import framework_vc_inventory as conditions
 
 SEEDS = {"20261218": 6, "8731209": 6, "20261219": 3}
@@ -125,6 +127,7 @@ TREE_V2 = "299b38fc18dbded03c0e721a57a87a055464ab0e"
 V2_STAGES = ("v2-build", *round1.STAGES, *round2.STAGES)
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
           *history.STAGES, *V2_STAGES, "v3-snapshot", *round1.CURRENT_STAGES, *round2.CURRENT_STAGES,
+          *round3.STAGES,
           "generator-checks", "central-replay", "synthetic-replay", "differential",
           "measurement-legacy", "measurement-framework", "effort", "stress",
           *["proof-" + s for s in SEEDS], "proof-report", "frozen", "fresh",
@@ -175,8 +178,11 @@ def inventory():
                 extensions=EXTENSIONS, extension_totals=EXTENSION_TOTALS,
                 historical=dict(revision=history.REVISION, snapshot=V1_SNAPSHOT,
                                 outcomes=history.OUTCOMES, roles=history.ROLES, cases=39, native=156),
+                transfer_trials=transfer_cost.TRIALS,
                 snapshot_v3=V3_SNAPSHOT,
                 historical_v2=dict(revision=REVISION_V2, tree=TREE_V2, stages=list(V2_STAGES)),
+                round_three=dict(selection=round3.SELECTION, initial=round3.INITIAL,
+                                 generators=round3.GENERATED, stages=list(round3.STAGES)),
                 round_two=dict(selection=round2.SELECTION, initial=round2.INITIAL, generators=round2.GENERATED,
                                current=list(round2.CURRENT_STAGES), fresh_paired=round2.paired.EXPECTED,
                                reruns=round2.RESULTS, outcomes=round2.fix.STATUSES),
@@ -641,7 +647,11 @@ def tables(c):
             "guided input accounting")
     c.save("supplement.json", extra.read_text())
     c.save("supplement.md", detail["markdown"])
-    return dict(tasks=len(tasks), table_sha256=hash_text(text), supplement_sha256=digest(extra))
+    summaries, rendered = transfer_cost.render(c.done)
+    c.save("transfer.md", rendered)
+    c.save("transfer.json", json.dumps(summaries, sort_keys=True, indent=2) + "\n")
+    return dict(tasks=len(tasks), table_sha256=hash_text(text), supplement_sha256=digest(extra),
+                transfer_sha256=hash_text(rendered), trials=len(summaries))
 
 
 # Extra campaigns deliberately keep their native record formats. Check their
@@ -1407,6 +1417,8 @@ def execute(name, c):
         return dict(snapshot=V3_SNAPSHOT)
     if name in round1.CURRENT_STAGES:
         return round1.current(c, name)
+    if name == "v3-transfer":
+        return round3.transfer(c)
     if name in round2.RERUN:
         return round2.rerun(c, round2.RERUN[name])
     if name == "v3-fresh-paired":

@@ -273,6 +273,22 @@ class Acceptance(unittest.TestCase):
                              [work / name / "third_party/ring-span-lite"
                               for name in ("current", "launch", "v1", "v2")])
 
+    def test_transfer_table(self):
+        trials = plan.inventory()["transfer_trials"]
+        self.assertEqual(len({stage for stage, *_ in trials}), len(trials))
+        self.assertTrue(all(stage in plan.STAGES for stage, *_ in trials))
+        originals = [v for _, folder, v, kind, mode in trials if (folder, kind, mode)
+                     == ("first", "original", "first")]
+        self.assertEqual(originals, [1, 2, 3])
+        sample = [dict(sha256="a", lines=2, tokens=17), dict(sha256="b", lines=3, tokens=23)]
+        self.assertEqual(plan.transfer_cost.totals(sample * 2),
+                         dict(expanded=dict(files=4, lines=10, tokens=80),
+                              distinct=dict(files=2, lines=5, tokens=40)))
+        self.assertIn("scripts/framework_transfer_table.py", driver.DRIVERS)
+        self.assertEqual([mode for stage, _, version, _, mode in trials
+                          if stage.startswith("v3-") and version < 3],
+                         ["recheck", "recheck", "recheck", "assisted"])
+
     def test_second_selection(self):
         r = plan.round2
         self.assertLess(plan.STAGES.index("v2-assisted"), plan.STAGES.index("v2-transfer"))
@@ -287,6 +303,30 @@ class Acceptance(unittest.TestCase):
             f.write_text("{}")
             with self.assertRaisesRegex(ValueError, "second published report"):
                 r.joined(None, None, None, f)
+
+    def test_third_selection(self):
+        r = plan.round3
+        self.assertLess(plan.STAGES.index("v3-round2-assisted"), plan.STAGES.index("v3-transfer"))
+        self.assertNotIn("v3-transfer", plan.V2_STAGES)
+        self.assertIn("scripts/framework_accept_round3.py", driver.DRIVERS)
+        path = driver.HERE / r.ROUND / "initial-results.json"
+        self.assertEqual(plan.inventory()["round_three"]["initial"], driver.digest(path))
+        self.assertEqual(sum(row["candidates"] for row in r.GENERATED.values()), 216)
+        data = driver.read(path)
+        self.assertEqual(r.qualified(data), ["array", "dynamic", "lifetime"])
+        data["cases"][0]["linked"] = False
+        with self.assertRaisesRegex(ValueError, "uncertified"):
+            r.qualified(data)
+        data["cases"][0]["automatic"] = False
+        with self.assertRaisesRegex(ValueError, "automatic client total"):
+            r.qualified(data)
+        data["mode"] = "assisted"
+        with self.assertRaisesRegex(ValueError, "third trial"):
+            r.qualified(data)
+        with patch.object(r, "transfer") as stage:
+            c = object()
+            plan.execute("v3-transfer", c)
+            stage.assert_called_once_with(c)
 
     def test_second_replays(self):
         reader = plan.round2
