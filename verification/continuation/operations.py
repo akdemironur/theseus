@@ -63,7 +63,8 @@ def cases(j, label, src, root, count, resolver, path, env, workers, lease):
     reader = parts.Reader(src, root, path)
     p.same(count, len(reader.names), "original plan size")
     tasks = [jobs.case_task(reader, label, name, resolver) for name in reader.names]
-    results = dispatch.dispatch(j, label, tasks, env, workers, lease)
+    pending = sorted(tasks, key=jobs.replay_order)
+    results = dispatch.dispatch(j, label, pending, env, workers, lease)
     outputs = {n: results[f"{label}.{n}"][0].path / "result" for n in reader.names}
     stats = dispatch.summarize(results)
 

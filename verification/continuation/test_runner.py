@@ -97,6 +97,19 @@ class Operations(unittest.TestCase):
                                A, self.work, other, tree, state, False)
         self.assertEqual((build/"library").read_text(), "binary")
 
+    def test_replay_reservations(self):
+        # Child high-water marks seen before imposing the extra outer watchdog.
+        peaks = {"mini": 8571196, "guard": 1208280, "queue": 1209476, "list": 2739160,
+                 "dynamic": 1215584, "ring": 1817824}
+        tasks = []
+        for family in reversed(peaks):
+            reserved = jobs.replay_reservation(family)
+            self.assertGreater(reserved*1024, peaks[family]+256*1024)
+            tasks.append(Namespace(mib=reserved, inputs={"selection":{"family":family}}))
+        order = [t.inputs["selection"]["family"] for t in sorted(tasks, key=jobs.replay_order)]
+        self.assertEqual(order[:2], ["mini", "guard"])
+        self.assertCountEqual(order, list(peaks))
+
     def test_aggregate(self):
         # Exercise the unmodified fresh root builder and validator. Only the
         # three Lean children are synthesized, with a two-case campaign.

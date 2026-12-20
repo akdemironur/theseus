@@ -73,7 +73,26 @@ def campaign(P, done, stage):
     return folder, n
 
 
-def case_task(reader, label, name, context, *, mib=3072):
+def replay_reservation(family):
+    # The same 16-family campaign can contain tiny inventory processes
+    # and multi-GiB kernel reductions. The development Mini launch alone
+    # peaked at 8,571,196 KiB. Account for the whole group and its parent.
+    if family in ("mini", "framed"):
+        return 10240
+    if family == "history":
+        return 8192
+    if family in ("fifo", "list", "refarray"):
+        return 4096
+    return 3072
+
+
+def replay_order(task):
+    """Start costly reductions early. Reports always use original plan order."""
+    family = task.inputs["selection"]["family"]
+    return (family not in ("mini", "framed", "history"), family != "guard", -task.mib)
+
+
+def case_task(reader, label, name, context):
     r = reader.r
     case = reader.plan[name]
     root = reader.root
@@ -87,7 +106,7 @@ def case_task(reader, label, name, context, *, mib=3072):
                     report=digest(out / "summary.json"), evidence=key(data))
 
     return Task(f"{label}.{name}", identity, r.ROOT, lambda out: parts.command(root, name, out, path),
-                verify, 540, mib)
+                verify, 540, replay_reservation(case["family"]))
 
 
 def aggregate_receipt(A, src, label, done, out, lean_path):

@@ -233,8 +233,11 @@ boundary=stress
 
 Use worker counts supported by the local pilots. The default is one.
 Each case keeps its original 240 s child limits. The outer scheduler
-allows 540 s and 3 GiB per case, and 7200 s and 5500 MiB per extension
-group. Campaign tasks have a 14400 s outer limit, with 10240 MiB
+allows 540 s per case. It reserves 10 GiB for Mini and framed
+reductions, 8 GiB for history, 4 GiB for FIFO, list and reference arrays
+and 3 GiB otherwise. Admission tries the heavy reductions first. The
+original order is retained at reconciliation. Extension groups have
+7200 s and 5500 MiB per group. Campaign tasks have a 14400 s outer limit, with 10240 MiB
 reserved for each full seed and 3584–9728 MiB for a family. An outer
 RSS stop increases that task's reservation to at least 12288 MiB on
 retry. A failure stops new starts while independent active tasks can
