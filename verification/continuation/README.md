@@ -83,3 +83,33 @@ Small command and recovery controls run without a Lean build.
 python3 -I -B verification/continuation/test_checkpoints.py "$reader"
 python3 -I -B verification/continuation/test_pool.py
 ```
+
+## What can run independently
+
+Each generated case keeps its own checked inventory and independent
+`leanchecker -v` process. A coordinator resolves the immutable Lake
+path once, then invokes the original replay functions with a single
+selector in each worker. Output paths and module namespaces are private.
+The reader checks partial results against exact commands, source and
+artifact digests, dependency graphs, logs and budget settings. It merges
+all rows in the original plan order and runs the frozen complete reader.
+A shared filename or byte-identical helper earns no replay credit.
+The two aggregate roots still require isolated `leanchecker --fresh`.
+
+Each additional capability group uses a separate copy of the clean
+checkout, including builds and dependency repositories. The adapter
+compares the copied inputs, uses private offline Cargo storage, checks
+Lean search paths and revalidates sources, tool versions and proof objects.
+It copies only locked sparse registry inputs and verifies crate archive
+hashes against Cargo.lock. The step records `CARGO_HOME` for that copy and
+`GIT_OPTIONAL_LOCKS=0`. The worker owns the process group. All selectors,
+commands, expected native observations, axiom checks and Lean controls
+come from the frozen plan. The independent reader reconstructs each
+group without launching any stored commands.
+
+These two controls use synthetic data and do not establish performance.
+
+```bash
+python3 -I -B verification/continuation/test_framework_replay_parts.py
+python3 -I -B verification/continuation/test_framework_extension_parts.py "$reader"
+```
