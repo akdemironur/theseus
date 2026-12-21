@@ -76,8 +76,31 @@ def verify(path, unit, pins):
     require(count.digest(raw) == digest, "translation drift " + name)
 
 
+def inventory(generated, units):
+    """Require a real directory with exactly the reviewed native outputs."""
+    require(generated.is_absolute() and generated.is_dir() and generated == generated.resolve(strict=True),
+            "indirect input directory")
+    expected = {Path(unit[0]) for unit in units}
+    parents = {parent for p in expected for parent in p.parents}
+    require(len(expected) == len(units) and
+            all(not p.is_absolute() and ".." not in p.parts for p in expected), "invalid output names")
+    found, pending = set(), [generated]
+    while pending:
+        for path in sorted(pending.pop().iterdir()):
+            rel = path.relative_to(generated)
+            require(not path.is_symlink(), "indirect output " + str(rel))
+            if path.is_dir():
+                require(rel in parents, "extra directory " + str(rel))
+                pending.append(path)
+            else:
+                require(path.is_file() and rel in expected, "extra output " + str(rel))
+                found.add(rel)
+    require(found == expected, "missing output " + str(sorted(expected - found)))
+
+
 def sources(generated):
     table = load()
+    inventory(generated, table["units"])
     bindings, inputs, emitted = {}, table["sources"], set()
     for key, base in (("existing", ROOT), ("units", generated)):
         for unit in table[key]:
@@ -108,7 +131,8 @@ def commands(target, units):
 
 if __name__ == "__main__":
     arg, = sys.argv[1:]
-    target = Path(arg).resolve()
+    target = Path(arg).absolute()
+    require(target == target.resolve() and not target.is_symlink(), "indirect target")
     require(not target.exists(), "choose an unused output directory")
     data = load()
     print("set -eu")

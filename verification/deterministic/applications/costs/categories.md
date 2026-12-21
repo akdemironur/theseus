@@ -55,6 +55,45 @@ in `assigned` for reconciliation with the original line map. A further
 translation tokens have no source category claims here. Together these
 three amounts recover the 524,263 generated tokens in the graph.
 
+## Which lines did the earlier studies select?
+
+The complete-file calculation keeps setup, audit and control code even on
+lines excluded from every comparison arm. The second calculation keeps the
+same application review, then counts only extensions that the view or
+substitution study selected in at least one arm. The `upstream` column
+retains the view mask decision, substitution owner decision and traversal
+arm decision per interval. Scoped roles from one study do not establish
+actual use in another.
+
+| Scope | Lines | Tokens | Mechanical | Authored |
+|---|---:|---:|---:|---:|
+| Additional uncontested lines | 2,584 | 30,252 | 23,446 | 27,525 |
+| Selected by a view or substitution arm | 2,122 | 24,421 | 18,197 | 21,990 |
+| Outside those arms | 462 | 5,831 | 5,249 | 5,535 |
+
+Adding only the selected lines to the original review gives 80,705
+mechanical and 114,514 authored tokens. `activeByTask` gives that
+sensitivity for each import scope. Both complete and selected figures
+remain available. Neither gives a matched effort reduction.
+
+The `historicShared` flag intersects the original shared ledger with
+exactly matching files. All 9,647 matching lines across 98 files fall
+in the 988,496 tokens without a primary category. Their 127,795 tokens
+remain in that total. We retain the earlier role without crediting new
+shared use or assigning a mechanical cost.
+
+## Binding the report
+
+[The reader](attribute.py) pins the complete graph shape and all charged
+source hashes. The six files that the catalog only hashes retain their
+names, roles and membership in this identity. For those files it recomputes
+the hash and price from current bytes. It also checks the subtotal, the
+full source-set digest and the exact input report's identity. This permits
+a new price for a changed catalog test while rejecting a stale record,
+a new executable edge or a silent change in category inputs. The measured
+report digest still changes. Reusing the line review conveys no proof
+reuse or execution credit.
+
 ## Check the partition
 
 Use `out` from the [source count instructions](closure.md#reproduce-the-source-counts).
@@ -67,12 +106,13 @@ sha256sum "$out/categories.json"
 ~~~
 
 The category report had SHA256
-`c79c57139b35a3fcbc8f7419db69918b9966d0a79bc9ad6d8863c610b597a0ec`.
-The [checks](test_attribute.py) traverse 6,658 intervals, compare file
-totals, test priority and reject a stale assignment, a suppressed dispute
-and an extra mechanical charge. A separate static inspection reproduced the previous partition. The
-launcher revision adds 113 lines of setup with unchanged mechanical
-and authored totals. The later stack audit changed the Python driver
-source cost while leaving the Lean interval partition unchanged.
-A complete effort comparison still requires actual uses, generation costs
-and roles for the remaining work.
+`97e4bb20abd5a754743a18f6cbf8dbcf672bd157f120756b647a30586cafbeb0`.
+[The second reader](reviewed.py) parses the five source ledgers directly,
+including literal tables and range masks. [The checks](test_attribute.py)
+reconstruct all 6,681 intervals and recompute every subtotal, including
+the eleven task scopes, disagreements, whole files and alternatives.
+They reject a changed task cost, stale assignment, suppressed dispute,
+changed selection and a proof relabeled as an adapter with identical
+mechanical and authored totals. The lexical tokenizer and input pins
+are common to both calculations. Actual use, generation costs and
+unassigned roles remain open.

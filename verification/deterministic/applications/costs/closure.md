@@ -23,18 +23,28 @@ d=verification/deterministic/applications/costs
 python3 -IB "$d/translations.py" "$out/inputs" > "$out/native.sh"
 sh "$out/native.sh"
 python3 -IB -W error "$d/closure.py" "$out/inputs" --details \
-  --source-set 83e6937f30957539c328d73177305ca773516edb83af6e075c9b8badbdf167ea \
   > "$out/closure.json"
 sha256sum "$out/closure.json"
 python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`4f5567dbaf8a13e144657743d373bf0b73d01a77056b207e09188c451c5f9385`.
+`c34b348b9ae315381a7fa29b1772e1000956ff69e10e744951b204136d8f6e43`.
+The optional `--source-set` check for this observation expects
+`d78553201952fb81c9b7fe2d51fbd1f142e9636500b37704f4a9fc90cbb4aaf3`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
-change the report digest.
+change the report digest. The [category reader](categories.md) checks
+an additional identity for reuse of the interval review.
+
+Place only the 21 translations in `inputs` under the five named directories.
+Keep logs and receipts outside. Both readers check the directory inventory
+and reject symlinks, extra files and missing outputs. The tests reopen all
+45 generated files and their native inputs and compare the reported names,
+paths, inclusion edges and hashes. Changing `pair/AB.lean` while retaining
+the old report fails that check. This source analysis used existing matching
+translations and parsed their import headers.
 
 ## Source selection
 
@@ -75,7 +85,7 @@ at the package boundary. Implicit Init imports are excluded.
   development driver. Both reach the same eight local files via top-level
   imports. The two declared Python files cost 4,310 tokens. Six imported
   files add 16,693. The six files touched only by the catalog's digest
-  check contribute another 46,864 if counted as source data. A function-local
+  check contribute another 47,755 if counted as source data. A function-local
   import in `load(reader)` is outside both calls. Both are charged for
   the complete stack worker module. Its stack-specific reader runs
   only for `finite-open` and is outside these two jobs.

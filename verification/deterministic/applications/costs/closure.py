@@ -73,6 +73,7 @@ def scoped(rows, graph, shared, data, closure):
 
 
 def report(generated):
+    native, inputs, emitted = translations.sources(generated)
     app, traversal, meter = count.readers()
     rows, anchors, maps, _ = spans.load()
     reviewed, data = spans.expand(rows, maps, meter)
@@ -80,7 +81,6 @@ def report(generated):
     base = count.report()
     require(base["sourceSet"] == SOURCE_SET, "unreviewed source set")
     files = base["sources"]
-    native, inputs, emitted = translations.sources(generated)
     py, py_sites, hash_only = driver_sources.sources(rows, traversal["closure"])
 
     for path in sorted(set(py) | hash_only | set(inputs) | {INPUT + p for p in emitted}):
@@ -146,7 +146,7 @@ def main():
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--source-set")
     args = parser.parse_args()
-    r = report(args.generated.resolve(strict=True))
+    r = report(args.generated.absolute())
     if args.source_set:
         require(r["sourceSet"] == args.source_set, "source set drift")
     sys.stdout.buffer.write(count.canonical(r if args.details else brief(r)))

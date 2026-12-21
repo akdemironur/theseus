@@ -743,7 +743,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Another 301 lines have conflicting labels.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -808,6 +808,34 @@
       [
         "verification/deterministic/applications/costs/test_attribute.py",
         "def test_double_credit("
+      ],
+      [
+        "verification/deterministic/applications/costs/translations.py",
+        "def inventory(generated, units)"
+      ],
+      [
+        "verification/deterministic/applications/costs/test_closure.py",
+        "def audit_inputs("
+      ],
+      [
+        "verification/deterministic/applications/costs/categories.md",
+        "## Binding the report"
+      ],
+      [
+        "verification/deterministic/applications/costs/attribute.py",
+        "def verify_graph("
+      ],
+      [
+        "verification/deterministic/applications/costs/reviewed.py",
+        "def reviewed(graph)"
+      ],
+      [
+        "verification/deterministic/applications/costs/test_attribute.py",
+        "def reconstruct(graph)"
+      ],
+      [
+        "verification/deterministic/applications/costs/test_attribute.py",
+        "def test_interval_substitution("
       ]
     ],
     "limits": "Source paths cover the reviewed jobs. Exact proof dependency charges and full attribution remain open.",

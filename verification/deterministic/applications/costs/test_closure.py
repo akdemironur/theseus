@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 import sys
 import tempfile
+import shutil
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,6 +30,31 @@ def price(files, names):
         out[group] = dict(files=len(selected), lines=sum(f["lines"] for f in selected),
                           tokens=sum(f["tokens"] for f in selected))
     return out
+
+
+def audit_inputs(root, report):
+    """Reopen all native bindings. Check the exact output set independently."""
+    ensure(root.is_absolute() and root.is_dir() and root.resolve() == root, "indirect input")
+    table = tr.load()
+    names = {unit[0] for unit in table["units"]}
+    files, dirs = set(), set()
+    for p in root.rglob("*"):
+        ensure(not p.is_symlink(), "indirect output")
+        ensure(p.is_file() or p.is_dir(), "nonregular output")
+        (dirs if p.is_dir() else files).add(str(p.relative_to(root)))
+    ensure(files == names and dirs == {str(Path(f).parent) for f in names}, "output inventory")
+    origins = report["origins"]
+    entries = report["sources"]
+    ensure({p for p in entries if p.startswith(b.INPUT)} == {b.INPUT + f for f in names}, "extra binding")
+    ensure(set(origins) == {p for p, row in entries.items() if row["kind"] == "generatedLean"},
+           "origin membership")
+    bindings, pins, emitted = tr.sources(root)
+    ensure(names == emitted and origins == bindings, "origin details")
+    for name, info in origins.items():
+        path = root / name[len(b.INPUT):] if name.startswith(b.INPUT) else b.ROOT / name
+        ensure(c.count.digest(path.read_bytes()) == entries[name]["sha256"] == info["sha256"], "binding hash")
+    for name, pin in pins.items():
+        ensure(entries[name]["sha256"] == pin, "input hash")
 
 
 def audit(report, book, assigned):
@@ -90,6 +116,47 @@ class Scope(unittest.TestCase):
                 for _, _, _, owners, _ in f["rows"]:
                     for name in owners:
                         cls.assigned[name].add(p)
+
+    def test_native_bindings(self):
+        audit_inputs(GENERATED, self.r)
+        key = b.INPUT + "pair/AB.lean"
+        for field, reason in [("origins", "origin details"), ("sources", "binding hash")]:
+            bad = deepcopy(self.r)
+            bad[field][key]["sha256"] = "0" * 64
+            with self.assertRaisesRegex(AssertionError, reason):
+                audit_inputs(GENERATED, bad)
+
+    def test_wrong_tree(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            root = base / "inputs"
+            shutil.copytree(GENERATED, root, symlinks=True)
+            alias = base / "alias"
+            alias.symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "indirect input"):
+                c.report(alias)
+            with self.assertRaisesRegex(AssertionError, "indirect input"):
+                audit_inputs(alias, self.r)
+            m = root / "pair/AB.lean"
+            moved = root / "pair/Unexpected.lean"
+            m.rename(moved)
+            with self.assertRaisesRegex(ValueError, "extra output"):
+                tr.sources(root)
+            m.symlink_to(moved)
+            with self.assertRaisesRegex(ValueError, "indirect output"):
+                tr.sources(root)
+            m.unlink()
+            moved.rename(base / "backup")
+            with self.assertRaisesRegex(ValueError, "missing output"):
+                tr.sources(root)
+            m.write_bytes((base / "backup").read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "translation drift"):
+                audit_inputs(root, self.r)
+            (root / "extra").mkdir()
+            with self.assertRaisesRegex(ValueError, "extra directory"):
+                tr.sources(root)
+            with self.assertRaisesRegex(AssertionError, "output inventory"):
+                audit_inputs(root, self.r)
 
     def test_costs(self):
         audit(self.r, self.book, self.assigned)
@@ -189,6 +256,6 @@ class Scope(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    GENERATED, REPORT = [Path(p).resolve(strict=True) for p in sys.argv[1:3]]
+    GENERATED, REPORT = [Path(p).absolute() for p in sys.argv[1:3]]
     del sys.argv[1:3]
     unittest.main(verbosity=2)
