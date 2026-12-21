@@ -1,5 +1,8 @@
 # Commuting the operands of advance
 
+For end-to-end package commands and the dependency controls, see the
+[local edit workflow](workflow.md).
+
 The patch changes `value = value + 1` to `value = 1 + value`. Both
 operands are pure. The original precondition and refusal at ten still
 give the signed bound for the successful addition. The two proofs use
