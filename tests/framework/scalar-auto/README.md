@@ -1,0 +1,122 @@
+# From a contract to a checked read-only loop
+
+[Automatic.lean](Automatic.lean) uses the two ordinary definitions in
+[search.cpp](../scalar/search.cpp). The command selects the imported
+definition by its ABI name. Only selection uses that name. Both contracts
+fix the same memory policy by choosing `cpp_readonly`.
+
+```lean
+cpp_readonly program "_Z11count_equalPKiii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  ensures (fun xs k => xs.count k)
+```
+
+`xs` is the live input slice and `k` is the other integer. A count can use
+any input order. For `lower_bound` the author adds nondecreasing order to
+the domain and requests the first matching index.
+
+```lean
+cpp_readonly program "_Z11lower_boundPKiii"
+  requires (fun xs _ => xs.length ≤ 2147483647 ∧ xs.Pairwise (· ≤ ·))
+  ensures (fun xs k => xs.findIdx (fun x => decide (k ≤ x)))
+```
+
+The first matching index is the first equal element if present, the first
+larger one otherwise, or the length if all elements are smaller. Both
+answers are zero on an empty view. The user supplies no loop annotation,
+proof body, local lemma or tactic hint. Use the imports and opens in `Automatic.lean` and a fresh
+namespace per command. Additional opens that shadow `Loop` or `Layout`
+can prevent elaboration. Each produces `selected`, `allowed`, `objective`, `layout`,
+`spec`, `inferred` and `correct`. The last declaration proves the
+operational contract on the selected program.
+
+## What the framework infers
+
+1. [ScalarFlow](../../../Theseus/Framework/ScalarFlow.lean) reads the
+   signature, initializers, guard, assignments, branches and return.
+   It takes the pointer from its type, traces the upper bound back to an
+   integer parameter, and assigns the remaining parameter to the key.
+   It retains declaration order, counts temporary slots and substitutes
+   local updates along each path. No C++ execution samples are used.
+2. [ScalarInfer](../../../Theseus/Framework/ScalarInfer.lean) proposes
+   natural-number coordinates for the integer locals. If the returned
+   local is a bound, the proposed interval encloses the requested answer.
+   Otherwise it puts the objective on the consumed prefix in the
+   accumulator slot. The difference of the guard bounds gives a candidate
+   rank. The two instances give `lo ≤ answer ≤ hi ≤ size` with rank
+   `hi - lo` and `count = (xs.take i).count k` with `i ≤ size` and rank
+   `size - i`. The latter equality is encoded in the locals.
+3. For each candidate Lean checks entry, guard evaluation, every path,
+   the next locals, strict decrease and exit. The generated proof uses
+   [ScalarLaws](../../../Theseus/Framework/ScalarLaws.lean) for counts,
+   monotone predicates and signed division of a bounded nonnegative
+   difference. The arithmetic tactic `omega` discharges linear facts
+   including bounds on the midpoint and increments. The original
+   [execution rules](../../../Theseus/Framework/ScalarRead.lean)
+   still require proofs for the actual reads and operations.
+
+The operational result is a finite silent segment for every admitted
+call, returning a representable `int` and preserving all existing blocks.
+The model needs runtime memory, a valid base block index, a live slice of
+`size` integers and room for the temporary blocks, including parameters.
+The computed costs are six for search and five for counting. The caller
+recovers the slice and its frame. An empty view permits null. Argument
+expressions must satisfy the common memory-preserving read rules. The
+[manual interface](../scalar/README.md) explains evaluation orders,
+temporary retirement and the trusted translation boundary.
+
+## Where it applies
+
+This procedure currently targets one pointer to integers and two by-value
+integer parameters in any order, one strict `while` guard on variables,
+integer locals and a final return of a local. It proposes one candidate
+using the rules above. The supported arithmetic, tests, prefix and
+partition laws are deliberately limited. The syntax analysis uses fuel
+128 and permits at most 256 paths. These bounds limit proof construction.
+The checked rank covers every valid length, independently of these limits.
+A bare length parameter in a branch comparison is outside the present
+operand mapping. Unsupported shapes or unresolved proof goals can reject
+a valid program.
+The lower-level framework still supports other layouts and manual proofs.
+
+[OtherLoops.lean](OtherLoops.lean) verifies [three variations](variants.cpp)
+with the pointer second, third and first. They count values below a cutoff,
+locate the first strictly greater value with reversed branch roles, and
+return the length without reading an element. [ThreePaths.lean](ThreePaths.lean)
+counts unequal values in [nested branches](distinct.cpp) using two ordered
+comparisons and a reversed guard. The [source inventory](../../../verification/deterministic/scalar-cost/README.md)
+separates the two original proofs, shared additions and generated text.
+
+## Check the results
+
+With the project's pinned toolchain, installed dependencies, Clang 22
+and existing build targets `theseus`, `Theseus.Framework.RangeMode` and
+`Theseus.Library.Execution`, run from this example directory
+
+```sh
+bash verify-auto.sh /absolute/path/to/theseus
+```
+
+[verify-auto.sh](verify-auto.sh) checks [seven source hashes](inference.sha256),
+builds the modules once, checks the same object hashes around each consumer
+and compares three translations using the native importer. Lean tracing in
+`Automatic.log`, `OtherLoops.log` and `ThreePaths.log` shows the layouts,
+invariants and proof scripts. [Command hashes](commands.sha256) and
+[output hashes](emitted.sha256) bind all six examples. The logs are under the printed output directory.
+[FlowControls.lean](FlowControls.lean) tests analysis separately.
+[AuditInference.lean](AuditInference.lean) checks six root types, loop
+and objective use, required dependencies and axiom closures before the
+manual proofs are built. [Parity.lean](Parity.lean) then checks both
+original contracts, two framed calls and two empty calls. Its dependency
+checks exclude the earlier solutions. The script checks eleven named
+kernel acknowledgements for the three inference modules and eight new
+example and audit modules. The four base modules and `Program` are inputs
+to those checks.
+
+[controls.sh](controls.sh) checks seven failures and saves full Lean goals
+under `edits/<case>/diagnostic.txt`. Changing the predicate or dropping
+ordering fails a prefix or partition obligation. Counting misses instead
+of hits, discarding the midpoint, stalling the cursor and reading one past
+the current position fail respectively at prefix update, invariant
+preservation, strict decrease and the array bound. Each C++ edit must
+translate before its proof can fail.
