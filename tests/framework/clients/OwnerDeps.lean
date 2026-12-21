@@ -1,5 +1,6 @@
 import tests.framework.KernelDeps
 import OwnerResults
+import OwnerBindings
 
 /-! Check transitive dependencies through proof terms. The open consumers
     do not see a native program, a field ID, a provider, or a run. Each

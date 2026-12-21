@@ -27,9 +27,10 @@ use the public contracts. [OwnerTransfer](../../../tests/framework/clients/Owner
 checks the field and reference parameter of the actual method, including
 short-circuit behavior and both operand orders. The provider also uses
 the selected destructor and reset effects.
+[OwnerSingle](../../../tests/framework/clients/OwnerSingle.lean)
+links the two standalone executables.
 [OwnerBindings](../../../tests/framework/clients/OwnerBindings.lean)
-links the two executables and checks the transfer branch in both
-combined imports. The stale field and parameter pair fails in AB.
+adds the transfer branch checks for the combined imports. The stale field and parameter pair fails in AB.
 The combined branch alone establishes no claim about the rest of that
 client.
 
@@ -70,7 +71,7 @@ done
 export LEAN_PATH="$ref/oleans"
 check_owner "$d/reach" OwnerWitness
 export LEAN_PATH="$d/public:$d/reach:$d:$proofs/objects:$ref/oleans:$reuse/objects"
-set -- OwnerTransfer OwnerProvider OwnerBindings OwnerInstall OwnerComplete \
+set -- OwnerTransfer OwnerProvider OwnerSingle OwnerBindings OwnerInstall OwnerComplete \
   OwnerSafety OwnerResults OwnerDeps
 for m in "$@"
 do
@@ -80,6 +81,7 @@ lake env leanchecker -v OwnerPublic OwnerClient OwnerLifetime OwnerRecovery Owne
 ```
 
 All 67 named axiom reports used the allowed set. The one-thread module
-checker acknowledged 13 modules in 13.02 seconds on the development
-objects. Both the transfer and recovery sequences are handwritten
+checker originally acknowledged 13 modules in 13.02 seconds. After
+separating the single-library bindings the same command selects 14
+modules. The [package checks](isolation.md) verify the reduced imports. Both the transfer and recovery sequences are handwritten
 consumer proofs. These checks measure no automation rate.

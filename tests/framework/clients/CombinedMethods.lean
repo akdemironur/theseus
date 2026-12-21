@@ -1,6 +1,7 @@
 import CombinedBindings
 import AccumulatorMethods
 import OwnerInstall
+import OwnerBindings
 import LinkedShift
 import Theseus.Framework.ShiftInverse
 
