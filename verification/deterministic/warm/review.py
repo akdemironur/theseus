@@ -14,15 +14,21 @@ ALLOWED = "[propext, Classical.choice, Quot.sound]"
 
 
 def checked(logs, tag, cwd, expected):
-    row = json.loads((logs / (tag + ".status")).read_bytes())
+    status = (logs / (tag + ".status")).read_bytes()
+    command = (logs / (tag + ".cmd")).read_bytes()
+    raw, cmd = json.loads(status), json.loads(command)
+    require(t.encode(raw) == status and t.encode(cmd) == command, "noncanonical receipt " + tag)
+    cmd, row = t.jobcost.successful(cmd, raw)
     outputs = {k: (logs / (tag + "." + k)).read_bytes() for k in ("stdout", "stderr")}
     require(type(row["code"]) is int and row["code"] == 0 and row["elapsedNs"] > 0 and
             row["timeout"] == 240 and row["cwd"] == str(cwd) and row["args"] == list(map(str, expected))
             and row["env"]["LEAN_NUM_THREADS"] == "1", "command record " + tag)
     for k, content in outputs.items():
         require(row[k] == t.sha(content), "changed log " + tag)
-    cmd = {k: row[k] for k in ("args", "cwd", "env", "timeout")}
-    require(t.encode(cmd) == (logs / (tag + ".cmd")).read_bytes(), "command mismatch " + tag)
+    require(set(cmd) == {"args", "cwd", "env", "timeout"} and
+            t.encode(row) == t.encode(dict(cmd, code=0, elapsedNs=row["elapsedNs"],
+                                           stdout=row["stdout"], stderr=row["stderr"])),
+            "command mismatch " + tag)
     require(not outputs["stderr"], "unexpected stderr " + tag)
     return outputs["stdout"].decode().splitlines(), row["env"]
 

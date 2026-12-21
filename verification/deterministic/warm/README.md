@@ -99,6 +99,26 @@ speedup. The local build and toolchain are trusted prerequisites.
    The [consumer audit](../../../tests/framework/proofdata/Retained.lean)
    rejects substituting or ignoring the selected inner binding.
 
+## Process costs
+
+[The Linux monitor](jobcost.py) measures from just before process creation
+through reaping with `wait4`. Each new command and status carries
+`theseus.warm.process/1`. The status includes monotonic start and end,
+UTC start, child PID, user and system microseconds, peak KiB and the
+three host load averages in thousandths. The peak is the child resource
+usage reported by Linux. It does not measure aggregate concurrent memory.
+The watcher uses a PID file descriptor and ends the job's process group
+at timeout. A late observation, even of exit zero, cannot pass the
+240-second cap. Both streams and a failure status survive a timeout,
+nonzero exit or failed launch.
+
+The [whole-file reader](check_whole.py) and [body comparison](compare_whole.py)
+check serial order and reject mixed process coverage within each stream.
+Historical development data retain elapsed time only. Consumers that
+need resource counters must use `successful(command, status, measured=True)`.
+The [controls](test_jobcost.py) exercise timing, reordered records,
+process failures and missing or inconsistent counters on small children.
+
 ## Focused use
 
 Use the installed project and the trusted objects in
@@ -119,6 +139,7 @@ export LEAN_PATH="$r:$base:$reopened:$support:$current/objects:$reuse/objects:$r
 python3 -IB -W error "$tool/trial.py" "$work"
 python3 -IB -W error "$tool/review.py" "$work" | cmp - "$work/report.json"
 python3 -IB -W error "$tool/test_trial.py"
+python3 -IB -W error "$tool/test_jobcost.py"
 python3 -IB -W error "$tool/test_metrics.py"
 python3 -IB -W error "$tool/test_buildlog.py" "$work"
 ~~~

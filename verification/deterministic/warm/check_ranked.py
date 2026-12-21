@@ -12,9 +12,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import jobcost
 import sources as src
 import check_observer as observer
-from check import CASES, COSTS, ROOT, SRC, canonical, digest, inventory, nat, parse, read, require, same, text
+from check import CASES, COSTS, ROOT, SRC, canonical, digest, inventory, parse, read, require, same, text
 
 ARMS = ("declaration", "subproof")
 FLAGS = ["lean", "-j1", "-DElab.async=false"]
@@ -59,15 +60,13 @@ def support(root, prior):
 
 def command(root, times, logs, tag, cwd, args, search, **extra):
     path = root / logs
-    cmd = read(path / (tag + ".cmd"))
+    cmd, report = jobcost.successful(read(path / (tag + ".cmd")), read(path / (tag + ".status")))
     home = read(root / "certs/RankCount.cmd")["env"]
     require(all(isinstance(home[k], str) and home[k] for k in ("PATH", "HOME")), "empty environment")
     env = dict(HOME=home["HOME"], PATH=home["PATH"], LEAN_PATH=str(search), LEAN_NUM_THREADS="1",
                ELAN_TOOLCHAIN=text(ROOT / "lean-toolchain").strip(), LC_ALL="C.UTF-8", **extra)
     same(cmd, dict(args=list(map(str, args)), cwd=str(cwd), env=env, timeout=240), "command " + tag)
-    report = read(path / (tag + ".status"))
     duration = report["elapsedNs"]
-    require(nat(duration) and 0 < duration <= 241_000_000_000, "duration")
     out = text(path / (tag + ".stdout"))
     require(not text(path / (tag + ".stderr")), "unexpected diagnostics")
     same(report, dict(cmd, code=0, elapsedNs=duration, stderr=sha256(b"").hexdigest(),

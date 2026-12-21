@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jobcost
 import whole as w
 from whole import prior, ranked, src
 from check import CASES, COSTS, canonical, digest, inventory, nat, parse, read, require, same, text
@@ -164,15 +165,15 @@ def report(base, out):
         stem = logs / tag
         expected = dict(common, LEAN_PATH=lean_path) if lean_path else common
         command = dict(args=list(map(str, argv)), cwd=str(cwd), env=expected, timeout=240)
-        same(read(stem.with_suffix(".cmd")), command, "invocation " + tag)
-        status = read(stem.with_suffix(".status"))
+        raw = read(stem.with_suffix(".status"))
+        observed, status = jobcost.successful(read(stem.with_suffix(".cmd")), raw)
+        same(observed, command, "invocation " + tag)
         elapsed = status["elapsedNs"]
-        require(nat(elapsed) and 0 < elapsed < 241_000_000_000, "elapsed " + tag)
         stdout = text(stem.with_suffix(".stdout"))
         same(text(stem.with_suffix(".stderr")), "", "stderr " + tag)
         same(status, dict(command, code=0, stdout=sha256(stdout.encode()).hexdigest(),
                           stderr=sha256(b"").hexdigest(), elapsedNs=elapsed), "status " + tag)
-        records.setdefault(folder, {})[tag] = status
+        records.setdefault(folder, {})[tag] = raw
         return stdout
 
     def unit(folder, target, module, path):
@@ -218,6 +219,7 @@ def report(base, out):
             for case in CASES:
                 log = invoke(arm, "goals" + case.name, src.ROOT, w.compare_args(out, case, arm), None)
                 same(log.splitlines(), case.roots(), "statement equality")
+    jobcost.serial(row for jobs in records.values() for row in jobs.values())
     for folder, jobs in records.items():
         inventory(out / (folder + "-logs"), [tag + "." + ext for tag in jobs
                                             for ext in ("cmd", "status", "stdout", "stderr")])

@@ -61,6 +61,7 @@ class BuildLogTests(unittest.TestCase):
         self.reject({self.stdout: raw.replace("Replayed EditInputs", "Built EditInputs")}, "mismatch")
         self.reject({self.stdout: raw + raw}, "mismatch")
         self.reject({self.stdout: raw.replace("-j1", "-j2")}, "mismatch")
+        self.reject({self.status: dict(b._read(self.status), elapsedNs=240_000_000_001)}, "elapsed")
         self.reject({self.status: dict(b._read(self.status), code=False)}, "status")
         self.reject({self.status: dict(b._read(self.status), stdout="0" * 64)}, "status")
         self.reject({self.stdout.with_suffix(".stderr"): "warning"}, "stderr")

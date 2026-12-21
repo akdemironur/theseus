@@ -7,7 +7,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_whole as reader
-from check_whole import CASES, canonical, digest, inventory, nat, parse, prior, read, require, same, src, text, w
+import jobcost
+from check_whole import CASES, canonical, digest, inventory, parse, prior, read, require, same, src, text, w
 
 CHECKER = w.ranked.SRC / "SamePayload.lean"
 
@@ -44,18 +45,17 @@ def compare(action, base, out, logs):
     if action == "run":
         logs.mkdir()
         w.trial.write(logs / "inputs.json", w.trial.encode(pins))
-    result, elapsed = {}, {}
+    result, elapsed, records = {}, {}, []
     for tag, case, before, after in pairs(base, out):
         args = ["lean", "-j1", "--run", CHECKER, before, after, case.name]
         if action == "run":
             w.trial.job(logs, tag, src.ROOT, args)
-        cmd = read(logs / (tag + ".cmd"))
+        records.append(read(logs / (tag + ".status")))
+        cmd, status = jobcost.successful(read(logs / (tag + ".cmd")), records[-1])
         env = observed["records"]["meter"]["ModuleCost"]["env"].copy()
         del env["LEAN_PATH"]
         same(cmd, dict(cwd=str(src.ROOT), args=list(map(str, args)), timeout=240, env=env), "comparator arguments")
-        status = read(logs / (tag + ".status"))
         duration = status["elapsedNs"]
-        require(nat(duration) and 0 < duration <= 241_000_000_000, "comparator time")
         raw = text(logs / (tag + ".stdout"))
         same(text(logs / (tag + ".stderr")), "", "comparator diagnostics")
         same(status, dict(cmd, code=0, elapsedNs=duration, stdout=sha256(raw.encode()).hexdigest(),
@@ -63,6 +63,7 @@ def compare(action, base, out, logs):
         summary = parse(raw)
         validate(case, tag, summary)
         result[tag], elapsed[tag] = summary, duration
+    jobcost.serial(records)
     inventory(logs, ["inputs.json", *(tag + "." + leaf for tag in result
                                       for leaf in ("cmd", "stdout", "stderr", "status"))])
     same(read(logs / "inputs.json"), pins, "retained inputs")

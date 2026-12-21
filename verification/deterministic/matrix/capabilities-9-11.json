@@ -291,7 +291,7 @@
     "id": "edit",
     "guide": "verification/deterministic/warm/README.md",
     "use": "Use observer.py and check_observer.py with the original getter exports and the two changed parent proofs.",
-    "result": "The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. One post-import observation covers 16 Count commands and 17 Reset commands per arm. The direct-to-subproof reductions are 409,351 and 2,020,211 elaboration heartbeats.",
+    "result": "The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. One post-import observation covers 16 Count commands and 17 Reset commands per arm. The direct-to-subproof reductions are 409,351 and 2,020,211 elaboration heartbeats. The Linux recorder retained both streams on timeout and process failure. Readers reject an overrun of one nanosecond.",
     "anchors": [
       [
         "tests/framework/observation/GetterExport.lean",
@@ -356,6 +356,22 @@
       [
         "tests/framework/ranked/ModuleCost.lean",
         "private def charge ("
+      ],
+      [
+        "verification/deterministic/warm/jobcost.py",
+        "def successful("
+      ],
+      [
+        "verification/deterministic/warm/jobcost.py",
+        "def serial("
+      ],
+      [
+        "verification/deterministic/warm/test_jobcost.py",
+        "def test_timeout("
+      ],
+      [
+        "verification/deterministic/warm/test_buildlog.py",
+        "def test_consistent_log_tampering("
       ]
     ],
     "limits": "The two-command measurements include validation. A single observation cannot establish paired whole-module medians.",

@@ -8,6 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
+import jobcost
 import metrics
 
 # Use the same strict JSON, file and equality checks as the command reader.
@@ -26,6 +27,7 @@ def _job(root, logs, mod):
     base = logs / mod
     cmd = _read(base.with_suffix(".cmd"))
     status = _read(base.with_suffix(".status"))
+    cmd, status = jobcost.successful(cmd, status)
     env = cmd["env"]
     home = Path(env["HOME"])
     _require(home.is_absolute() and ".." not in home.parts and
@@ -38,7 +40,6 @@ def _job(root, logs, mod):
     stdout = _text(base.with_suffix(".stdout"))
     _require(not _text(base.with_suffix(".stderr")), "unexpected stderr")
     elapsed = status["elapsedNs"]
-    _require(type(elapsed) is int and elapsed > 0, "job elapsed")
     _same(status, dict(cmd, code=0, elapsedNs=elapsed, stderr=sha256(b"").hexdigest(),
                        stdout=sha256(stdout.encode()).hexdigest()), "Lake status")
     return stdout, home / ".elan/toolchains/leanprover--lean4---v4.37.1/bin/lean"

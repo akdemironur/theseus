@@ -6,11 +6,10 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
-import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jobcost
 import sources as src
 from sources import HERE, LIB, ROOT, NAMES, CASES, require
 
@@ -43,18 +42,17 @@ def job(logs, tag, cwd, args, **extra):
     env = {k: os.environ[k] for k in ("PATH", "HOME")}
     env.update(LEAN_NUM_THREADS="1", LC_ALL="C.UTF-8",
                ELAN_TOOLCHAIN=(ROOT / "lean-toolchain").read_text().strip(), **extra)
-    record = dict(cwd=str(cwd), args=list(map(str, args)), env=env, timeout=240)
+    record = dict(cwd=str(cwd), args=list(map(str, args)), env=env, timeout=jobcost.LIMIT,
+                  watch=jobcost.VERSION)
     write(logs / (tag + ".cmd"), encode(record))
-    start = time.monotonic_ns()
-    child = subprocess.run(args, env=env, cwd=cwd, capture_output=True, timeout=240)
-    record.update(code=child.returncode, elapsedNs=time.monotonic_ns() - start)
-    for channel in ("stdout", "stderr"):
-        data = getattr(child, channel)
-        record[channel] = sha(data)
-        write(logs / (tag + "." + channel), data)
+    out, err = (logs / (tag + "." + name) for name in ("stdout", "stderr"))
+    with out.open("xb") as stdout, err.open("xb") as stderr:
+        record.update(jobcost.run(record, stdout, stderr))
+    record.update(stdout=digest(out), stderr=digest(err))
     write(logs / (tag + ".status"), encode(record))
-    require(child.returncode == 0, f"{tag} failed, see {logs}")
-    return child.stdout.decode(), child.stderr.decode()
+    outcome = record["usage"]["outcome"]
+    require(outcome == "passed", f"{tag} {outcome}, see {logs}")
+    return out.read_bytes().decode(), err.read_bytes().decode()
 
 
 def prepared(logs, root):
