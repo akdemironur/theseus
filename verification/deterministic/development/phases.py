@@ -587,6 +587,9 @@ CALLS = {
                        "--initial @initial"),
     "projected-pair-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited "
                                 "@projection --initial @initial"),
+    "workflow-plan": (13, "workflow", P + "development/workflow.py plan @new"),
+    "workflow-run": (13, "workflow", P + "development/workflow.py run @new"),
+    "workflow-check": (13, "workflow", P + "development/workflow.py check @trial"),
 }
 # Each prepared command needs the complete ordered search path as one argument.
 PREPARED = {"direct", "shared", "join", "residual", "exit-stores", "tick-binding",

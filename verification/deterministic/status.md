@@ -7,7 +7,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 159 public jobs.
+[phase commands](development/phases.md) select among 162 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -164,5 +164,5 @@ have 39 nodes and 40 edges. [Adding two](edit-package/reject.md) gives 8 in both
 the three stages and rejects 38 mutations (`405d602`). Comparing
 [both projections](edit-package/comparison.md) extends that to 53.
 The original projection was checked retrospectively. The ordered test
-rejects that sequence. The end-to-end comparison and final driver verdict
-remain open.
+rejects that sequence. The [ordered package driver](development/workflow.md)
+has synthetic protocol tests. The live comparison and final verdict remain open.

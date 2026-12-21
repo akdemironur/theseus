@@ -22,7 +22,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 159 jobs, related checks in other phases and unassigned
+The fourteen phases list 162 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -212,6 +212,7 @@ are removed. The worker uses one Lean thread.
 | 13 | `bad-supply` takes the [local tool directory, edited installation and new output](../edit-package/reject.md). `bad-supply-check` and `bad-supply-controls` take that installation and the rejection directory. |
 | 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |
 | 13 | `projected` takes the local tool directory, the edited bundle tree and a new output for [the projected client](../edit-package/projection.md). [`projected-check` and `projected-controls`](../package-audit/projected.md) take the original Both installation and output, the edited tree and the completed projection. |
+| 13 | [Ordered package trial](workflow.md). `workflow-plan` prints the commands for a new external directory. `workflow-run` requires a new directory and `workflow-check` reads the completed trial. |
 | 13 | `projected-original` takes the local tool directory, original Both installation and build, and a new output path. `projected-pair` and `projected-pair-controls` append that initial output to the four `projected-check` arguments. [Comparison and order](../edit-package/comparison.md) explains the timing check. |
 | 13 | `occurrences-*` and `occurrences-controls-*` take the verification output directory and the matching [declaration observation](../package-audit/occurrences.md) JSON file for A, B or Both. |
 

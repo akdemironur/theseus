@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 159 jobs touch 67 rows. An empty list indicates that no job has
+The 162 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 734 locations across 484 distinct files including
+The fingerprint binds 737 locations across 487 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -137,5 +137,5 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 12 | [`maintenance`](../maintenance/history.md) | reserved | The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion. |
 | 12 | [`decision`](../panel/README.md) | reserved | The matrix separates prescribed comparisons from optional performance decisions. |
 | 13 | [`packages`](../packages/README.md) | partial | A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. |
-| 13 | [`workflow`](../edit-package/comparison.md) | partial | The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. |
+| 13 | [`workflow`](../edit-package/comparison.md) | partial | The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open. |
 | 13 | [`acceptance`](README.md) | reserved | The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. |

@@ -223,7 +223,7 @@
     "id": "workflow",
     "guide": "verification/deterministic/edit-package/comparison.md",
     "use": "Check the projected caller on the initial Both installation, then commute the increment, revalidate B and relink. Compare both recorded projections with --initial and check sequencing with --ordered.",
-    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations.",
+    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -300,6 +300,18 @@
       [
         "verification/deterministic/package-audit/bad_supply.py",
         "def review("
+      ],
+      [
+        "verification/deterministic/development/workflow.py",
+        "def crosscheck("
+      ],
+      [
+        "verification/deterministic/development/test_workflow.py",
+        "def test_ledger("
+      ],
+      [
+        "verification/deterministic/development/workflow.md",
+        "## Schedule and verification"
       ]
     ],
     "limits": "The initial projection was checked after the edit. The ordered check correctly rejects that sequence. A fully ordered comparison and final driver verdict remain open.",

@@ -34,7 +34,7 @@ EXPECTED = [
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
        occurrences-controls-A occurrences-controls-B occurrences-controls-Both bad-supply bad-supply-check bad-supply-controls relink projected projected-check projected-controls
-       projected-original projected-pair projected-pair-controls""",
+       projected-original projected-pair projected-pair-controls workflow-plan workflow-run workflow-check""",
 ]
 
 
@@ -44,7 +44,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 159)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 162)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -492,6 +492,24 @@ class Selection(unittest.TestCase):
             self.assertEqual(p.invoke(13, "projected-controls", [old, prior, edit, out]), 6)
             self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
                 p.D + "package-audit/test_projected.py", old, prior, edit, out])
+            self.assertEqual(run.call_count, 3)
+
+    @patch.object(p.subprocess, "run")
+    def test_ordered_workflow(self, run):
+        run.return_value.returncode = 9
+        with tempfile.TemporaryDirectory() as tmp:
+            out = str(Path(tmp).resolve() / "trial")
+            for mode in ("plan", "run", "check"):
+                if mode == "check":
+                    with self.assertRaisesRegex(ValueError, "missing @trial"):
+                        p.invoke(13, "workflow-check", [out])
+                    Path(out).mkdir()
+                self.assertEqual(p.invoke(13, "workflow-" + mode, [out]), 9)
+                self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                    p.D + "development/workflow.py", mode, out])
+            for mode in ("plan", "run"):
+                with self.assertRaisesRegex(ValueError, "new external"):
+                    p.invoke(13, "workflow-" + mode, [out])
             self.assertEqual(run.call_count, 3)
 
     @patch.object(p.subprocess, "run")
