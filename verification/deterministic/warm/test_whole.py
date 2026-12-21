@@ -55,18 +55,50 @@ def exercise(base, out, logs):
             reject(tag + "/extra-record", lambda: measure(case, arm, code, raw + lines[0]), "unclaimed")
             reject(tag + "/wrong-axioms", lambda: measure(case, arm, code, raw.replace("propext", "sorryAx")),
                    "axiom coverage" if arm == "direct" else "command assumptions")
-            if arm != "direct":
-                row = matched[tag]
-                for field, wrong in [("negative", 1), ("imports", row["imports"][1:]), ("meter", "Other"),
-                                     ("names", [row["names"][0], *row["names"][:-1]])]:
-                    reject(tag + "/" + field, lambda: bodies.validate(case, tag, dict(row, **{field: wrong})),
-                           "comparison controls")
+            row = matched[tag]
+            for field, wrong in [("negative", 1), ("imports", row["imports"][1:]), ("meter", "Other"),
+                                 ("names", [row["names"][0], *row["names"][:-1]])]:
+                reject(tag + "/" + field, lambda: bodies.validate(case, tag, dict(row, **{field: wrong})),
+                       "comparison controls")
             same(measure(case, arm, code, raw), result, "changed measurement")
     for mod in ["RankAudit", "Retained", "GetterAudit"]:
         report = text(out / "subproof-logs" / (mod + ".stdout"))
         reject("audit/" + mod, lambda: audit(mod, "\n".join(report.splitlines()[1:])),
                {"RankAudit": "rank evidence", "Retained": "retained application", "GetterAudit": "getter evidence"}[mod])
-    same(len(set(rejected)), 103, "distinct mutation count")
+    # Cross two valid files or lose one of the two command-counter controls.
+    # The object digests come from the real files, not the command logs.
+    pins = bodies.stamps(base, out, logs)
+    for case in CASES:
+        name = case.name
+        tag = "direct" + name
+        for key in ("before", "metered"):
+            rows = pins["pairs"].copy()
+            rows[tag] = dict(rows[tag], **{key: rows["declaration" + name][key]})
+            reject(tag + "/cross-" + key,
+                   lambda: bodies.check_inputs(dict(pins, pairs=rows), base, out, logs), "retained inputs")
+        rows = pins["pairs"].copy()
+        del rows[tag]
+        reject(tag + "/missing-pair",
+               lambda: bodies.check_inputs(dict(pins, pairs=rows), base, out, logs), "retained inputs")
+        raw = text(logs / "plain-logs" / ("Measured" + name + ".stdout"))
+        reject(tag + "/plain-axioms", lambda: bodies.direct_output(case, raw.replace("propext", "sorryAx")),
+               "axiom coverage")
+        reject(tag + "/missing-replay", lambda: bodies.direct_output(None, "replaying Measured" + name),
+               "direct replay")
+        stock = matched["stock" + name]
+        reject(tag + "/extra-scope", lambda: bodies.validate(case, tag, stock), "comparison controls")
+        reject(tag + "/missing-scope", lambda: bodies.validate(case, "stock" + name, matched[tag]),
+               "stock scope inventory")
+        reject(tag + "/stock-part", lambda: bodies.validate(case, "stock" + name, dict(stock, binderScopes=[])),
+               "comparison controls")
+        raw = text(logs / "stock-logs" / ("Measured" + name + ".stdout"))
+        reject(tag + "/stock-axioms", lambda: bodies.direct_output(case, raw.replace("propext", "sorryAx"), True),
+               "stock assumptions")
+        reject(tag + "/stock-trace", lambda: bodies.direct_output(case, raw.replace("attempts", "other"), True),
+               "stock search")
+    reject("direct/duplicate-replay",
+           lambda: bodies.direct_output(None, "replaying MeasuredCount\n" * 2), "direct replay")
+    same(len(set(rejected)), 132, "distinct mutation count")
     return dict(rejected=rejected, count=len(rejected))
 
 

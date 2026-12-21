@@ -429,7 +429,7 @@
     "id": "reuse",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Use Plan.Checked.reconstruct after checking the complete current trace and settled substitutions for Count or Reset.",
-    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 26 local declarations matched across the four meter comparisons.",
+    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 41 local declarations matched across six command meter comparisons. Two additional stock Lean controls differ in macro scopes on bound names at seven values and four helper types.",
     "anchors": [
       [
         "Theseus/Framework/Revalidate.lean",
@@ -494,6 +494,22 @@
       [
         "tests/framework/ranked/SamePayload.lean",
         "private def compareDecl ("
+      ],
+      [
+        "tests/framework/ranked/SamePayload.lean",
+        "private def checkBinders"
+      ],
+      [
+        "tests/framework/ranked/SamePayload.lean",
+        "private def differences"
+      ],
+      [
+        "verification/deterministic/warm/compare_whole.py",
+        "def direct_jobs("
+      ],
+      [
+        "verification/deterministic/warm/whole.md",
+        "## Does the counter change"
       ]
     ],
     "limits": "This comparison fixes getter reuse and measures selected commands. The resolver covers declared reads only and the observations provide no replicated speedup estimate.",

@@ -79,14 +79,54 @@ The three arms have identical theorem statements. The audit checks
 include getter links and rejection, consumption of the retained lambda
 and use of the ranking equality. The 18 named replay acknowledgements
 include the meter once and each arm's two modules plus its own audits.
-The [object comparison](compare_whole.py) reads the two previously
-available ranked arms and their metered counterparts in separate files.
-[SamePayload](../../../tests/framework/ranked/SamePayload.lean) permits
-one additional meter import. It compares the types and values of all 26
-local declarations across the four pairs after stripping expression
-metadata. It rejects a same-type identity application around a proof.
-There is no prior ranked direct object for this comparison. The
-[103 reader controls](test_whole.py) mutate records in memory.
+## Does the counter change the proof?
+
+The [object comparison](compare_whole.py) uses the two existing ranked
+arms. For the direct arm it builds one module per edit without
+`ModuleCost`, command wrappers or proposal files. Only the pinned
+support directory is on the Lean search path during compilation.
+All three comparisons retain `cost_theorem` for the two theorems.
+
+[SamePayload](../../../tests/framework/ranked/SamePayload.lean)
+permits one additional meter import. It checks the entire declaration
+inventory, types, values, universe parameters, groups and definition
+flags. The six pairs below agree after dropping expression metadata
+alone. Binder names still participate. Wrapping the same proof in an
+identity application fails the body check. Crossing the direct controls
+with the declaration arm also fails, at `Observers.retainedA` and
+`Observers.retainedB` respectively.
+
+| Local declarations checked | Count | Reset |
+|---|---:|---:|
+| Direct | 5 | 10 |
+| Declaration reuse | 5 | 10 |
+| Subproof reuse | 5 | 6 |
+
+The 41 occurrences include the sites and all local proof helpers.
+The version two report also checks two separate **stock Lean** controls.
+These replace both direct `cost_theorem` commands with `theorem`.
+Strict equality fails in both files. After stripping macro scopes from
+binder names alone in addition to expression metadata, all 15 direct
+declarations agree. The reader requires the exact set of differences.
+
+* Count changes two values, the parent and the getter.
+* Reset changes the parent value plus the types and values of its
+  helpers 1, 2, 3 and 5.
+
+The additional check preserves binder base names and visibility, bound
+variable indices, constant names and all applications. It never unfolds
+terms or changes the result of a strict comparison. Both stock and direct
+controls have the same search trace and allowed axiom lists. Their four
+named kernel acknowledgements are separate from the original 18.
+
+The two direct controls including replay took 4.92 seconds and the stock
+controls took 3.62 seconds. The eight object comparisons took another
+5.36 seconds. These are separate audit costs on one observation, outside
+the heartbeat table. The [132 reader controls](test_whole.py) include
+missing or crossed objects, replay counts and changes to the reported
+scope differences. The version two reader requires process counters for
+each new comparison job. Earlier four-pair records remain readable with
+the earlier reader at `0229271`.
 
 This is a bounded command comparison with existing support and exports.
 The two edits still need independent paired trials under matching Lake

@@ -114,7 +114,9 @@ nonzero exit or failed launch.
 
 The [whole-file reader](check_whole.py) and [body comparison](compare_whole.py)
 check serial order and reject mixed process coverage within each stream.
-Historical development data retain elapsed time only. Consumers that
+The [six comparisons and two stock controls](whole.md#does-the-counter-change-the-proof)
+require process counters for all new inspection jobs. Historical
+development data retain elapsed time only. Consumers that
 need resource counters must use `successful(command, status, measured=True)`.
 The [controls](test_jobcost.py) exercise timing, reordered records,
 process failures and missing or inconsistent counters on small children.

@@ -6,26 +6,17 @@ default methods remain open. See the [shared rule audit](core-audit.md).
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 [Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both. The [decoder comparison](scalar-cost/total.md) checks all three interfaces. [Null at zero](../../tests/framework/discovery/empty.md) extends all 34 public proofs.
-The [eleven applications](applications/README.md) list source sites,
-statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 213 public jobs.
-For example, from the repository root, inspect the joint proof comparison
-without building anything.
+The [eleven applications](applications/README.md) list statements, assumptions, controls and witnesses.
+Inspect any of the 213 [public jobs](development/phases.md) from the project root.
 
 ```sh
 python3 -IB verification/deterministic/development/phases.py details 3 agreement --fresh
 ```
 
-The [matrix](matrix/README.md) reserves 75 rows and 890 arm slots.
-The [capability index](matrix/capabilities.md) links each row to actual
-proofs and controls and identifies where the comparison is still open.
-The [comparison panel](panel/README.md) fixes the charges, noise trials
-and promotion criteria. Impact requires less mechanical work on at least
-two material body families and two client families, plus lower mechanical
-and authored totals after deduplication and no lost successes.
-Public checkpoints after phases 2, 4, 7 and 11 require cumulative
-integration and measurement evidence. Individual module checks,
-source inventories and job plans cannot certify them.
+The [matrix](matrix/README.md) reserves 75 rows and 890 arm slots. The [capability index](matrix/capabilities.md) links proofs and controls.
+The [panel](panel/README.md) requires less mechanical work in at least two material body families
+and two client families, lower mechanical and authored totals after deduplication and no lost successes.
+Checkpoints after phases 2, 4, 7 and 11 require cumulative integration and measurement evidence.
 
 ## Phase guide
 
@@ -123,7 +114,8 @@ Each outcome requires its own final driver verdict.
    two commands saved 697,830 and 2,057,845 elaboration heartbeats.
    With [explicit ranking evidence](warm/ranked.md) the parents alone
    saved 362,705 and 1,965,051 including validation. [All commands after imports](warm/whole.md)
-   saved 362,704 and 1,970,774 once. [Paired measurements](maintenance/README.md) remain open.
+   saved 362,704 and 1,970,774 once. The [meter audit](warm/whole.md#does-the-counter-change-the-proof)
+   matched 41 local declarations across six pairs. [Paired measurements](maintenance/README.md) remain open.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
    cover Award, Erase, Queue, Unique and Combined, with explicit exports.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm.
