@@ -1,0 +1,4 @@
+cpp_discover program "_Z15distance_to_endiPi"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs _ a v => v = .unit ∧ Each a (fun j x => x = (xs.length - 1 - j : Nat)))

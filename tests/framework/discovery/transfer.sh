@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Invoke after building the frozen engine, Unseen and Second.
+# Invoke after building the frozen engine, Unseen, Second and Third.
 set -euo pipefail
 src=$1
 out=$2
@@ -31,21 +31,21 @@ prove() {
 outcome() {
   local name=$1 module=$2 log=$3 rc=$4 goal
   case "$name" in
-    Positive[1-7]|TrialPositive1|TrialPositive4)
+    Positive[1-7]|TrialPositive[1-8]|FinalPositive1|FinalPositive3|FinalPositive6)
       [[ $rc = 0 && -s $out/$name.olean ]]
       grep -Fq 'theorem correct : spec := by' "$log"
       echo "$name  proved"
       return ;;
-    Negative1|TrialNegative1) goal='discovery failed: no strict decrease found within' ;;
+    Negative1|TrialNegative1|FinalNegative1) goal='discovery failed: no strict decrease found within' ;;
     Negative2) goal='⊢ Each s.fst fun j v => ↑j < -1 * ↑xs.length + 2 * ↑(s.snd + 1) ∨ ↑xs.length ≤ ↑j → v = 0' ;;
     Negative3) goal='⊢ s.snd + 1 < s.fst.length' ;;
-    TrialPositive2|TrialNegative2) goal='discovery stopped: no pointwise interval covers both entry and exit' ;;
-    TrialPositive3) goal='⊢ Fits (↑s.snd + ↑3)' ;;
-    TrialPositive5) goal='⊢ Each (s.fst.set s.snd.snd.snd s.snd.fst)' ;;
-    TrialPositive6) goal='⊢ Each s.fst fun j v => ↑j < 0 ∨' ;;
-    TrialPositive7) goal='⊢ ↑s.snd.fst = if (xs.all fun x => x == key) = true then 1 else 0' ;;
-    TrialPositive8) goal='⊢ Fits (↑s.snd.fst + ↑1)' ;;
+    TrialNegative2) goal='⊢ Each (s.fst.set s.snd (cell s.fst (s.snd - 1))) fun j v =>' ;;
     TrialNegative3) goal='⊢ s.snd.fst < s.fst.length' ;;
+    FinalPositive2) goal='⊢ ↑s.snd.fst = ↑(List.findIdx (fun x => x == key) xs.reverse)' ;;
+    FinalPositive4) goal='⊢ ↑s.snd.fst = ↑(List.count key xs)' ;;
+    FinalPositive5) goal='⊢ Each (s.fst.set s.snd.snd s.snd.fst)' ;;
+    FinalNegative2) goal='⊢ s.snd.fst = List.foldl max key xs' ;;
+    FinalNegative3) goal='⊢ Fits (cell s.fst (s.snd - 1) + 1)' ;;
     *) return 1 ;;
   esac
   [[ $rc = 1 && ! -e $out/$name.olean ]]
@@ -57,9 +57,10 @@ outcome() {
     END { exit !hit }
   ' "$log"
   case "$name" in
-    TrialPositive*|TrialNegative2) echo "$name  unresolved" ;;
+    FinalPositive*) echo "$name  unresolved" ;;
     *) echo "$name  rejected" ;;
   esac
 }
 for stem in Positive{1..7} Negative{1..3}; do prove first Unseen "$stem" "$stem"; done
 for stem in Positive{1..8} Negative{1..3}; do prove second Second "$stem" "Trial$stem"; done
+for stem in Positive{1..6} Negative{1..3}; do prove third Third "$stem" "Final$stem"; done

@@ -1,0 +1,5 @@
+cpp_discover program "_Z16set_left_channelPiii"
+  requires (fun xs _ => xs.length ≤ 2147483646)
+  modifies allCells
+  ensures (fun xs k a v => v = .unit ∧ Each a (fun j x =>
+    (j % 2 = 0 → x = k) ∧ (j % 2 = 1 → x = cell xs j)))

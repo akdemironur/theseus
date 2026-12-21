@@ -6,7 +6,7 @@ is executed and no declaration is generated here. -/
 namespace Theseus.Framework.Buffer.Discovery
 open Lean Meta
 
-private abbrev Point := List Int → Int → Nat → Int → Prop
+private abbrev Point := List Int → Int → List Int → Nat → Int → Prop
 
 private def conjuncts : Lean.Expr → List Lean.Expr → List Lean.Expr
   | .mdata _ e, acc => conjuncts e acc
@@ -31,8 +31,8 @@ private def bounded? (a leaf : Lean.Expr) : MetaM (Option Lean.Expr) := do
 
 /-- Return closed predicates in source order, retaining multiplicity.
 Only direct conjuncts about the current contents qualify. A predicate may
-mention the input list and scalar key, but cannot capture the result list,
-the return value or an index bound proof. -/
+mention either list, including relations between different cells, and the
+scalar key. The return value and bound proofs cannot escape their scope. -/
 def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
   let .defnInfo d ← getConstInfo post | throwError "expected a postcondition definition"
   unless d.levelParams.isEmpty && (← isDefEq d.type (mkConst ``Mutable.Post)) do
@@ -50,12 +50,12 @@ def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
         | continue
       let candidate ← withLocalDeclD `i (mkConst ``Nat) fun i =>
         withLocalDeclD `value (mkConst ``Int) fun value =>
-          mkLambdaFVars #[xs,key,i,value] (pred.beta #[i,value])
+          mkLambdaFVars #[xs,key,a,i,value] (pred.beta #[i,value])
       if candidate.hasFVar || candidate.hasLooseBVars || candidate.hasMVar then continue
       check candidate
       unless ← isDefEq (← inferType candidate) (mkConst ``Point) do
         throwError "ill-typed pointwise projection"
-      let rebuilt := mkApp2 (mkConst ``Mutable.Each) a (candidate.beta #[xs,key])
+      let rebuilt := mkApp2 (mkConst ``Mutable.Each) a (candidate.beta #[xs,key,a])
       unless ← isDefEq rebuilt leaf do
         throwError "pointwise projection does not reconstruct its conjunct"
       out := out.push candidate

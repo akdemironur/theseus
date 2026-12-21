@@ -1,0 +1,4 @@
+cpp_discover program "_Z19broadcast_frequencyiPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => v = .num (xs.count k) ∧ Each a (fun _ x => x = (xs.count k : Int)))

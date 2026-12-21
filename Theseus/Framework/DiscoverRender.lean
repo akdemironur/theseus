@@ -1,4 +1,5 @@
 import Theseus.Framework.DiscoverSearch
+import Theseus.Framework.DiscoverResidue
 import Theseus.Framework.DiscoverLoop
 import Theseus.Framework.DiscoverOps
 import Theseus.Framework.DiscoverCut
@@ -59,7 +60,8 @@ def render (s : Space) (proposal : Proposal) (extra : List String) : Except Stri
   let fixed := ["s.1.length = xs.length","outside writes xs key s.1"]
   let immutable := if p.paths.all (·.writes.isEmpty) then ["s.1 = xs"] else []
   let rows := proposal.invariant.map fun a => "(" ++ a.showAs cols ++ " ≤ (0 : Int))"
-  let ok := String.intercalate " ∧\n    " (fixed ++ immutable ++ rows ++ extra)
+  let residues := s.residues.map fun (f,m) => "(" ++ f.showAs cols ++ " % (" ++ toString m ++ " : Int) = 0)"
+  let ok := String.intercalate " ∧\n    " (fixed ++ immutable ++ rows ++ residues ++ extra)
   let order := (s.ids.drop 2).reverse ++ (p.params.erase p.ptr).reverse
   let slots ← order.mapM fun id => s.coordinate id
   let active ← s.expression #["s.1"] true p.guard
@@ -96,8 +98,9 @@ private def finish (s : Space) (path : Path) : Except String (List String) := do
     rewrite := rewrite ++ ["  try rw [show " ++ lhs ++ " = ↑(" ++
       x ++ " - " ++ y ++ ") by omega]"]
   let env := if rewrite.isEmpty then ["· rfl"] else ["·"] ++ rewrite ++ ["  try rfl"]
-  return ["mut_ready \"successor\"", "refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, rfl⟩",
-    "· discovery_pure", "· cpp_discover_rank"] ++ env
+  return ["mut_ready \"successor\"", "refine ⟨" ++ next ++ ", ?_, ?_, ?_, rfl, ?_⟩",
+    "· discovery_pure", "· cpp_discover_rank"] ++ env ++
+      ["· first | rfl | (dsimp only; repeat' first | rfl | omega | congr 1)"]
 
 private def discharge (s : Space) : Nat → List Path → Except String (List String)
   | 0, _ => throw "branch proof budget"

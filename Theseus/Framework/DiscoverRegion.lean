@@ -14,17 +14,18 @@ structure Interval where
 
 namespace Space
 
-private def possible (s : Space) (domain : List Form) (p : Proposal) (q : Interval) : Bool := Id.run do
+private def possible (s : Space) (domain : List Form) (p : Proposal) (q : Interval) (slack : Int) : Bool := Id.run do
   let init := s.images s.plan.locals
   let some lo := q.lower.subst init | return false
   let some hi := q.upper.subst init | return false
   let facts := domain ++ [(s.axis 0).mul (-1)]
-  if !entails facts lo || !entails facts ((s.axis 0).minus hi) then return false
+  let small := fun (hs : List Form) (a : Form) => entails hs (a.offset (-slack))
+  if !small facts lo || !small facts ((s.axis 0).minus hi) then return false
   let hs := s.natural ++ domain ++ p.invariant
   for region in s.regions s.plan.guard false do
     let exit := region ++ hs
-    if !entails exit (q.upper.minus q.lower) && !entails exit q.upper &&
-       !entails exit ((s.axis 0).minus q.lower) then return false
+    if !small exit (q.upper.minus q.lower) && !small exit q.upper &&
+       !small exit ((s.axis 0).minus q.lower) then return false
   return true
 
 private def intervalText (s : Space) (region : Interval) (points : List String) :
@@ -35,7 +36,7 @@ private def intervalText (s : Space) (region : Interval) (points : List String) 
   let rest := "Each s.1 (fun j v => " ++ lo ++ " ≤ (j : Int) → (j : Int) < " ++
     hi ++ " → v = cell xs j)"
   let part := "Each s.1 (fun j v => ((j : Int) < " ++ lo ++ " ∨ " ++ hi ++ " ≤ (j : Int)) → "
-  return rest :: points.map (fun pt => part ++ pt ++ " xs key j v)")
+  return rest :: points.map (fun pt => part ++ pt ++ " xs key s.1 j v)")
 
 def proposeRegions (s : Space) (domain : List Form) (p : Proposal) (points : List String) :
     Except String (List (List String)) := do
@@ -50,11 +51,17 @@ def proposeRegions (s : Space) (domain : List Form) (p : Proposal) (points : Lis
   let shifted := bounds.flatMap fun x => s.constants.flatMap fun c =>
     [Interval.mk (x.offset c) h, Interval.mk l (x.offset c)]
   let mut choices := []
-  for q in single ++ paired ++ shifted ++ derived do
-    if s.possible domain p q then
-      let text ← s.intervalText q points
-      if !choices.contains text then choices := text :: choices
-      if choices.length == 8 then break
+  -- Prefer complete coverage. A bounded uncovered fringe is permissible
+  -- only if the original obligations still close at every index, including
+  -- those at the fringe. This relaxes the filter, never the proof goal.
+  let intervals := single ++ paired ++ shifted ++ derived
+  for slack in s.constants.filter (fun k => 0 ≤ k && k ≤ 4) do
+    for q in intervals do
+      if s.possible domain p q slack then
+        let text ← s.intervalText q points
+        if !choices.contains text then choices := text :: choices
+        if choices.length == 8 then break
+    if choices.length == 8 then break
   if choices.isEmpty then throw "no pointwise interval covers both entry and exit within the search budget"
   return choices.reverse
 

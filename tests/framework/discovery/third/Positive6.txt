@@ -1,0 +1,5 @@
+cpp_discover program "_Z9step_maskiiPi"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun _ k a v => v = .unit ∧ Each a (fun j x =>
+    ((j : Int) < k → x = 0) ∧ (k ≤ (j : Int) → x = 1)))

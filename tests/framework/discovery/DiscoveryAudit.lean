@@ -192,7 +192,7 @@ private def spine (env : Environment) (r : Provider) : CoreM Unit := do
 private def noSearch (env : Environment) (roots : List Name) : CoreM Unit := do
   let banned := [`Theseus.Framework.Discover, `Theseus.Framework.DiscoverFM,
     `Theseus.Framework.DiscoverQuery, `Theseus.Framework.DiscoverSearch, `Theseus.Framework.DiscoverSpace,
-    `Theseus.Framework.DiscoverPaths, `Theseus.Framework.DiscoverRegion,
+    `Theseus.Framework.DiscoverPaths, `Theseus.Framework.DiscoverResidue, `Theseus.Framework.DiscoverRegion,
     `Theseus.Framework.DiscoverDivision, `Theseus.Framework.DiscoverRender,
     `Theseus.Framework.DiscoverPost, `Theseus.Framework.MutableFlow]
   let mut seen : NameSet := {}

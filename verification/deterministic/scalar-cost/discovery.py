@@ -20,7 +20,8 @@ LABEL = "[Theseus.discovery."
 EMIT = LABEL + "emit] "
 STAGES = ("Exploration", "Strength", "Observe", "Cut", "Signed")
 FIRST = {f"Positive{i}" for i in range(1, 8)}
-SECOND = {"TrialPositive1", "TrialPositive4"}
+SECOND = {f"TrialPositive{i}" for i in range(1, 9)}
+THIRD = {"FinalPositive1", "FinalPositive3", "FinalPositive6"}
 
 
 def checked(file):
@@ -119,7 +120,8 @@ def report(output):
     require(len(dev) == 13, "incomplete development panel")
     first = cases(output, "first", "", FIRST, 10)
     second = cases(output, "second", "Trial", SECOND, 11)
-    return dict(development=dev, first=first, second=second, support=support, totals=dict(
+    third = cases(output, "third", "Final", THIRD, 9)
+    return dict(development=dev, first=first, second=second, third=third, support=support, totals=dict(
         new=total(v for n, v in support.items() if Path(n).stem.startswith("Discover")),
         reused=total(v for n, v in support.items() if not Path(n).stem.startswith("Discover")),
         developmentFiles=total(files), developmentCommands=total(r["source"] for r in dev),
@@ -127,7 +129,9 @@ def report(output):
         firstCommands=total(r["source"] for r in first),
         firstGenerated=total(r["emitted"] for r in first if r["proved"]),
         secondCommands=total(r["source"] for r in second),
-        secondGenerated=total(r["emitted"] for r in second if r["proved"])))
+        secondGenerated=total(r["emitted"] for r in second if r["proved"]),
+        thirdCommands=total(r["source"] for r in third),
+        thirdGenerated=total(r["emitted"] for r in third if r["proved"])))
 
 
 def main():

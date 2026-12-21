@@ -1,0 +1,71 @@
+{
+  "scope": "Third independent blind development transfer. No reserved or acceptance cases.",
+  "assumptions": "A valid initialized array view, representable machine inputs by value and full write permission. Arithmetic in the postconditions is mathematical. The signed length bound is explicit for each input.",
+  "judgement": "The labels describe semantic intent only. Unknown shapes count as missed. Negatives require their intended failed obligation or an independent counterexample. A parser failure is not a counterexample. No revisions from proof outcomes.",
+  "imports": "Use a separate namespace under Demo.Transfer for each command. The imported definition is Demo.Transfer.program. The syntax-only check uses a local declaration of the grammar and public argument types without any proof system or discovery engine.",
+  "cases": [
+    {
+      "file": "Positive1.txt",
+      "position": 0,
+      "key": "_Z15distance_to_endiPi",
+      "intent": "Write the number of following elements at each position.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive2.txt",
+      "position": 1,
+      "key": "_Z10since_lastPKiii",
+      "intent": "Return the number of entries strictly after the final marker, or the full length if absent. Preserve the log.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive3.txt",
+      "position": 2,
+      "key": "_Z16set_left_channelPiii",
+      "intent": "Set the even positions of an interleaved sequence and preserve all odd positions. Exclude INT_MAX because the final advance could exceed signed range.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive4.txt",
+      "position": 3,
+      "key": "_Z19broadcast_frequencyiPii",
+      "intent": "Compute the frequency of a label in the original data, return it and broadcast it to every position.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive5.txt",
+      "position": 4,
+      "key": "_Z12running_peakPii",
+      "intent": "Write the largest value seen through each position, with a minimum of zero.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive6.txt",
+      "position": 5,
+      "key": "_Z9step_maskiiPi",
+      "intent": "Initialize a binary step mask for a signed cut position, including cuts outside the buffer.",
+      "expected": "positive"
+    },
+    {
+      "file": "Negative1.txt",
+      "position": 6,
+      "key": "_Z10order_rowsPii",
+      "intent": "On [2,1] the function revisits its initial state without changing either element. Do not execute this nonterminating case.",
+      "expected": "negative-progress"
+    },
+    {
+      "file": "Negative2.txt",
+      "position": 7,
+      "key": "_Z18maximum_with_flooriPKii",
+      "intent": "On [5,3] with floor 0 the function returns 3 despite the requested maximum being 5.",
+      "expected": "negative-postcondition"
+    },
+    {
+      "file": "Negative3.txt",
+      "position": 8,
+      "key": "_Z13increment_alliPi",
+      "intent": "A single INT_MAX element makes the increment exceed signed int range. Do not execute this input.",
+      "expected": "negative-overflow"
+    }
+  ]
+}

@@ -245,3 +245,65 @@ group and four in the separate second group.
 Reused support, the development panel counts and first input command
 costs stayed the same. Both sets use zero application-specific proof
 lines. Independent auditors and regression checks are separate.
+
+## Third frozen version
+
+After exposure the eight valid second declarations passed, and all
+three invalid cases failed at the intended obligations. This includes
+a content obligation after the forward overwrite. Revision `bfa6ab3`
+records the unchanged second trial.
+
+[Congruences](../../../Theseus/Framework/DiscoverResidue.lean) use
+the gcd of the changes in every branch of an affine coordinate.
+For `room` this gives `room % 3 = 0`. It suffices for both signed
+safety and exact rounding. Unknown images and a trivial gcd contribute
+no conjecture. See [synthetic checks](ResidueChecks.lean).
+
+[Captured cells](CaptureChecks.lean) use a stable index, a version-zero
+read and preimages that either assign or preserve the coordinate. Replay
+must prove that the selected cell still has its input value. The region
+filter now allows uncovered ends bounded by offsets up to four from
+the source constants. The frame and postcondition must still hold at
+every index. Pointwise projections can refer to other current cells.
+The stepped comparison and exchange proof uses these rules with the
+parity of the cursor. Other additions cover integer minima and maxima,
+casts in updated indices, and Boolean observations on lists.
+
+An independent [third inventory](third/intent.json) of [new programs](third/transfer.cpp)
+was sealed at 18:10:17 UTC on 2026-12-21 with SHA-256
+`27f8097b1227ead618682c78baaf668737f7cc42127ff9b7872f39712d069d25`.
+The third source and object lock at 18:13:32 UTC covered 31 shared
+modules. The first attempt on all nine used the same limits and
+original commands. [The reviewer](third/AuditThird.lean) type checks
+the exact contracts of the three successes.
+
+| Third input | First outcome with revision three | Evidence |
+|---|---|---|
+| [Distance from end](third/Positive1.txt) | Proved | `remaining + distance = n`, a decreasing endpoint and a backward write |
+| [Time since marker](third/Positive2.txt) | Open | Needs a reverse search law for the observed prefix |
+| [Left channel](third/Positive3.txt) | Proved | Writes even indices only, checks arithmetic for steps of two and leaves all odd indices unchanged |
+| [Broadcast](third/Positive4.txt) | Open | Found `n - dest + unread` but lacks the relation between the count and the cells |
+| [Running peak](third/Positive5.txt) | Open | Missing relation between the accumulator and the prefix fold |
+| [Step mask](third/Positive6.txt) | Proved | Two moving ends and different stores, including thresholds outside the array |
+| [Stalled ordering](third/Negative1.txt) | Rejected | No descent for paths moving in opposite directions |
+| [Wrong maximum](third/Negative2.txt) | Rejected | Unproved result and bounds. [Actual witness](third/witness.cpp) gives 3 on `[5,3]` with floor 0 |
+| [Unchecked increment](third/Negative3.txt) | Rejected | `INT_MAX + 1` is outside signed range |
+
+Third denominator **3 of 6 valid**, **3 of 3 invalid rejected for the
+intended reason**. The first observations across the three versions
+were 3/7, 2/8 and 3/6. Pooling them would mix different engines.
+All inputs are now public. These cases do not measure the original
+reserved cohorts.
+
+| Third version | Lines | Tokens |
+|---|---:|---:|
+| Added framework since before version one | 1694 | 19341 |
+| Emitted for 13 development cases | 728 | 9166 |
+| Emitted for seven first cases | 407 | 5251 |
+| Emitted for eight second cases | 476 | 6086 |
+| All nine third commands | 38 | 516 |
+| Emitted for three third cases | 159 | 2194 |
+
+Reused support and all earlier command costs are unchanged. The third
+version has 31 proof successes with zero application proof lines.
+The named module check covers 38, ten and five modules in three groups.

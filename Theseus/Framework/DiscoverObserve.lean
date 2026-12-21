@@ -17,12 +17,17 @@ theorem dropPrevious {xs : List Int} {i : Nat} (h : 0 < i) (k : i ≤ xs.length)
 macro "discovery_pure" : tactic =>
   `(tactic| focus
     mut_pure
+    all_goals try simp only [Int.max_def, Int.min_def] at *
     all_goals try mut_pointwise
     all_goals try (
       try simp (disch := omega) only [List.take_of_length_le, List.drop_eq_nil_of_le,
         take_succ_cell, dropPrevious, List.count_append, List.countP_append,
         List.count_singleton, List.countP_singleton, List.count_cons, List.countP_cons,
         List.count_nil, List.countP_nil, beq_iff_eq, decide_eq_true_eq, List.take_zero,
+        List.all_nil, List.any_nil, List.all_cons, List.any_cons,
+        List.all_append, List.any_append, Bool.and_eq_true_iff, Bool.or_eq_true_iff,
+        (show ∀ (i : Nat) (a : List Int), i = 0 → a.drop i = a by
+          intro i a h; rw [h, List.drop_zero]),
         List.length_append, List.length_singleton, List.length_take, List.drop_zero, List.length_drop, List.filter_append, List.filter_cons] at *
       grind only))
 

@@ -1,0 +1,4 @@
+cpp_discover program "_Z13increment_alliPi"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs _ a v => v = .unit ∧ Each a (fun j x => x = cell xs j + 1))
