@@ -45,6 +45,8 @@ REVIEW = {
                               r"arrayDecl|branch|handler|attempt|construct|var|initList|ret)\b",
 }
 PATTERNS = {k: re.compile(v) for k, v in (FORBIDDEN | REVIEW).items()}
+IMPORT_PATH = re.compile(r"(?m)^[ \t]*(?:public[ \t]+)?(?:meta[ \t]+)?import[ \t]+"
+                         r"(?:all[ \t]+)?(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*[ \t]*$")
 # Name fragments used to construct ABI keys such as "_ZN" are legitimate.
 BENCHMARK = re.compile(r'"(?:_Z[NK]*\d[^"]*|[^"]*\.(?:hpp|cpp|cc))"|\bTheseus\.(?:Applications|Trial)\b')
 # Procedural application registrations need individual review because their
@@ -81,9 +83,14 @@ def fixture_scripts():
 
 def scan(text):
     """Locations in the uncommented source, preserving Lean's original line numbers."""
+    # In a complete import, .invoke. separates module components. Keep
+    # every other diagnostic, including protected names on the same line.
+    components = {line.start() + m.start() for line in IMPORT_PATH.finditer(text)
+                  for m in re.finditer(r"\.invoke(?=\.)", line[0])}
     hits = defaultdict(list)
     for role, pattern in PATTERNS.items():
-        hits[role] = sorted({text.count("\n", 0, m.start()) + 1 for m in pattern.finditer(text)})
+        hits[role] = sorted({text.count("\n", 0, m.start()) + 1 for m in pattern.finditer(text)
+                             if role != "machine code" or m.start() not in components})
     return {k: v for k, v in hits.items() if v}
 
 

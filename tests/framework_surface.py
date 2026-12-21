@@ -25,7 +25,8 @@ def controls():
         "coordinates": ['"mod.cpp:24:2"', '"39:14"', 'case «src.h:3:2» =>'],
         "block number": ["addr 2", "Addr.mk (9) 1", "m.blocks[3]?", "⟨2, 0⟩"],
         "executable syntax": ["Expr.lit meta 4", ".ret (some e)", ".block [s]", "body := .decl x"],
-        "machine code": [".exec body :: k", ".initLocal i z addr :: k", "Step.one task"],
+        "machine code": [".exec body :: k", ".initLocal i z addr :: k", "Step.one task",
+                         ".invoke i key [0] :: k", "def x := m.invoke.field"],
     }
     for role, examples_for_role in examples.items():
         for snippet in examples_for_role:
@@ -33,6 +34,12 @@ def controls():
             check(scan(code).get(role) == [2], f"missed {role} in {snippet}")
     check(not scan(strip_comments('x.blocks[0]? -- addr 1\n/- "d0" "foo:10:3" -/', ".lean")),
           "erroneous diagnostic")
+    imports = ("import tests.framework.invoke.Queue -- open worker\n"
+               "public import tests.framework.invoke.InstallQueue\n"
+               "import tests.framework.invoke.Instr\n"
+               "def run := .invoke i key [0] :: k")
+    check(scan(strip_comments(imports, ".lean")) == {"machine code": [3, 4]},
+          "module path confused with an instruction or masked a protected name")
     reject(lambda: hook_sites(APP + "Test", "@[tactic Theseus.Framework.cppClient] def f := g"),
            "review procedure hooks")
 
