@@ -1,0 +1,9 @@
+import CommandCost
+open Lean Elab
+
+elab "invalid_aux" : term => do
+  let name := `KernelFailure.bad
+  let malformed := mkApp2 (mkConst ``id [.zero]) (mkConst ``False) (mkConst ``True.intro)
+  addDecl (.thmDecl {name, type := mkConst ``False, value := malformed, levelParams := []})
+  return mkConst name
+cost_theorem KernelFailure.parent : False := invalid_aux
