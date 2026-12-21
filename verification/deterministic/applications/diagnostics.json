@@ -1,0 +1,297 @@
+{
+  "schema": "theseus.diagnostic-expectations/1",
+  "cases": [
+    {
+      "task": "award",
+      "module": "AwardSite",
+      "site": "examples/library/award.hpp:5:10",
+      "starts": "score * 2",
+      "rule": "Theseus.Tests.Diagnostics.AwardSite.applyRule",
+      "first": [
+        [
+          "no-applicable-rule",
+          "RefSpec p✝ \"award\" n✝ (n✝ + 3) ((n✝ + 3) * 2)"
+        ],
+        [
+          "missing-precondition",
+          "Fits ((n✝ + 3) * 2)"
+        ]
+      ],
+      "reports": [
+        "applyRule",
+        "repaired"
+      ]
+    },
+    {
+      "task": "erase",
+      "module": "EraseSite",
+      "site": "tests/framework/erase.cpp:2:12",
+      "starts": "0 < count",
+      "rule": "Theseus.Tests.Diagnostics.EraseSite.applyRule",
+      "first": [
+        [
+          "missing-precondition",
+          "Range m✝ a✝⁴ xs✝.length"
+        ],
+        [
+          "no-applicable-rule",
+          "Expression γ✝ p✝ (Expr.call i✝ \"_Z9clear_allPii\" [arg✝, len✝]) m✝ (slice γ✝ a✝⁵ g✝ xs✝) fun e out ev =>\n  iprop(⌜e = Exit.value Value.unit ∧ ev = [] ∧ Footprint m✝ out a✝⁵ 2⌝ ∗ slice γ✝ a✝⁵ g✝ (List.replicate xs✝.length 0))"
+        ]
+      ],
+      "reports": [
+        "applyRule",
+        "repaired"
+      ]
+    },
+    {
+      "task": "reverse",
+      "module": "ReverseSite",
+      "site": "examples/library/int_list.hpp:32:7",
+      "starts": "node->next = prev",
+      "rule": "Theseus.Library.IntList.redirect",
+      "first": [
+        [
+          "no-applicable-rule",
+          "target m✝ s✝ xs✝ ys✝ holes✝ n✝"
+        ],
+        [
+          "missing-precondition",
+          "NodeAt m✝ n✝ (top xs✝)"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "queue",
+      "module": "QueueSite",
+      "site": "examples/library/queue.hpp:15:5",
+      "starts": "data[(head + count) % capacity] = value",
+      "rule": "Theseus.Tests.Diagnostics.QueueSite.applyRule",
+      "first": [
+        [
+          "missing-precondition",
+          "Fits x✝"
+        ],
+        [
+          "no-applicable-rule",
+          "Method p✝ pushName (concrete.obj s✝ g✝ n✝) [Value.num x✝] xs✝ (pushes n✝ xs✝ x✝) (boolean (decide (xs✝.length < n✝))) 2\n  (pushWrites s✝ n✝ xs✝) unitR unitR Certified"
+        ]
+      ],
+      "reports": [
+        "applyRule",
+        "repaired"
+      ]
+    },
+    {
+      "task": "growth",
+      "module": "GrowthSite",
+      "site": "examples/library/mini_vector.hpp:70:7",
+      "starts": "i += 1",
+      "rule": "Theseus.Applications.Rebuild.Scan.increment",
+      "first": [
+        [
+          "missing-precondition",
+          "Slot m✝ { block := j✝ } (Scan.index u✝.size) 0 Ty.int Phase.live (Value.num ↑u✝.size)"
+        ],
+        [
+          "no-applicable-rule",
+          "Exec program (Stmt.eval site) m✝ (Scan.next m✝ j✝ u✝.size)"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "unique",
+      "module": "UniqueSite",
+      "site": "examples/library/unique_int.hpp:18:5",
+      "starts": "ptr = nullptr",
+      "rule": "Theseus.Tests.Diagnostics.UniqueSite.applyRule",
+      "first": [
+        [
+          "no-applicable-rule",
+          "Invocation γ✝ p✝ releaseName [Value.ptr s✝.loc] m✝ P✝ k✝ vs✝ (released representation γ✝ m✝ s✝ h✝)"
+        ],
+        [
+          "missing-precondition",
+          "P✝ ⊢ representation.own γ✝ s✝ h✝"
+        ]
+      ],
+      "reports": [
+        "applyRule",
+        "repaired"
+      ]
+    },
+    {
+      "task": "tree",
+      "module": "TreeSite",
+      "site": "tests/framework/tree/tree.hpp:17:22",
+      "starts": "cells[root + 1]",
+      "rule": "Theseus.Framework.Buffer.Read.atIndex",
+      "first": [
+        [
+          "missing-precondition",
+          "xs✝[k✝ + 1]? = some child✝"
+        ],
+        [
+          "no-applicable-rule",
+          "target c✝ env✝ xs✝ child✝"
+        ]
+      ],
+      "reports": [
+        "repaired",
+        "afterLeft"
+      ]
+    },
+    {
+      "task": "failed-body",
+      "module": "FailedBody",
+      "site": "examples/library/body_failure.cpp:16:65",
+      "starts": "throw 7",
+      "rule": "Theseus.Logic.To.raiseInt",
+      "first": [
+        [
+          "missing-precondition",
+          "escapesCleanup { ty := Ty.int, loc := v✝ } (Instr.drop :: k✝) = false"
+        ],
+        [
+          "no-applicable-rule",
+          "target m✝ out✝ v✝ k✝ vs✝"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "search",
+      "module": "Search",
+      "site": "examples/library/search.hpp:39:39",
+      "starts": "++it",
+      "rule": "Theseus.Library.Search.Raw.increment",
+      "first": [
+        [
+          "no-applicable-rule",
+          "target w✝ m✝ i✝ padding✝"
+        ],
+        [
+          "missing-precondition",
+          "i✝ < w✝.last"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "fifo",
+      "module": "Fifo",
+      "site": "examples/library/parallel.cpp:18:10",
+      "starts": "q.try_pop(out)",
+      "rule": "Theseus.Library.Concurrent.FIFO.gather2",
+      "first": [
+        [
+          "missing-precondition",
+          "Eval program (Expr.var { ty := Ty.int, cat := Cat.lvalue, atLoc := \"examples/library/parallel.cpp:18:20\" } \"d12\") m✝\n  (Value.loc (Setup.parallel.out t✝)) m✝"
+        ],
+        [
+          "no-applicable-rule",
+          "target m✝ t✝"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "combined",
+      "module": "CombinedSite",
+      "site": "examples/deterministic/combined.cpp:9:10",
+      "starts": "source.transfer_to(receiver)",
+      "rule": "Owner.Client.send",
+      "first": [
+        [
+          "no-applicable-rule",
+          "Rule γ✝ Pair.clientAB (State.live (Instr.exec (move.stmt ab.b (src base✝).id (dst base✝).id) :: k✝) vs✝ m✝) m✝\n  iprop(W✝.own γ✝ (src base✝) (Combined.held base✝) ∗ W✝.own γ✝ (dst base✝) none) k✝ vs✝\n  (sent W✝ γ✝ m✝ (src base✝) (dst base✝) (Combined.held base✝) none)"
+        ],
+        [
+          "missing-precondition",
+          "W✝.supports m✝ (dst base✝) (Unique.targetOf none)"
+        ]
+      ],
+      "reports": [
+        "repaired"
+      ]
+    },
+    {
+      "task": "moved",
+      "module": "MovedSite",
+      "site": "tests/framework/diagnostics/moved.hpp:7:10",
+      "starts": "score * 2",
+      "rule": "Theseus.Tests.Diagnostics.MovedSite.applyRule",
+      "first": [
+        [
+          "missing-precondition",
+          "Fits ((n✝ + 3) * 2)"
+        ],
+        [
+          "no-applicable-rule",
+          "RefSpec p✝ \"award\" n✝ (n✝ + 3) ((n✝ + 3) * 2)"
+        ]
+      ],
+      "reports": [
+        "applyRule",
+        "repaired",
+        "moved"
+      ]
+    }
+  ],
+  "pins": {
+    "Theseus/Library/Concurrent/Program.lean": "13ef6d56f274d5978e395e6e286d786efce6420b377cea09fc6d1aa4868709b0",
+    "Theseus/Library/IntList/Library.lean": "d00676d85b64f5ac2ab627afbd7df22adcc71e293ba2dd5a70fd6fcdd5e296e2",
+    "Theseus/Library/Mini/Program.lean": "17fba71351f637527ae5b52fabe516c5a40f273bf2c527726deb52b6d3c9d685",
+    "Theseus/Library/Queue/Library.lean": "ed22f75dd9568af34e9b7c2814e877bdef17ff0b76df207576d93d0375963eb6",
+    "Theseus/Library/Recovery/Body.lean": "e41c678849e954fe34329264370a6e7d3eee892d0e6d64d3f3e96e0df6f5fb24",
+    "Theseus/Library/Search/Library.lean": "23fd27e792343ecd7c41c856d28dbb47f883c5d660c08c47d1152b05e28f3f34",
+    "Theseus/Library/Tutorial/Library.lean": "953f7b37b76e3c379821986e3641f4b01e793bc8918a6fdc39fbd309a1c02ed3",
+    "Theseus/Library/Unique/Library.lean": "36d9a314e7adeea8864cba5d1720e43eac218809c885136bfa54eb6c3edd10a1",
+    "examples/deterministic/a/accumulator.hpp": "e81b2bb3a99f80898b6f981c96824d67d69d5b07a38fdfb93f49e804f58bba0a",
+    "examples/deterministic/ab/both.hpp": "1177f5e6b2c1b4644558f27793b9aefa05bebac928250d38b561b84fd114b2c1",
+    "examples/deterministic/accumulation.hpp": "0ae56f1254d34e164125ab8d781bc2d2a50c9096cdfaac0492dbd74fb82acd16",
+    "examples/deterministic/b/owner.hpp": "78a1ebd09602199dc6b2c5045993884c38623f592044f63d5ad471b573574ad6",
+    "examples/deterministic/combined.cpp": "67347c0d966d4777a95234da2910104371a3444174ed1a6b134c27fa5530946a",
+    "examples/deterministic/count.hpp": "1bafdb711a10434beba9c9e5ef3e3853578c100736223d62bb5015b7be8f71e9",
+    "examples/library/award.hpp": "52d716e473f8dc14a4df148d315b68ea3d8520906ca2abc399872d7bf0abccb2",
+    "examples/library/body_failure.cpp": "fa5154f445981f0ea86e85156220f24566b4f0173f6fea3f4ee7b1348139d998",
+    "examples/library/int_list.hpp": "8212f0bde2481578f62c717128abb847d759441b0be8ac204c83f10e4a271cca",
+    "examples/library/mini_vector.hpp": "6bdb9700f7ca5760cf7d9afcd153eac5f727047cc94675fa39fa048997fac82b",
+    "examples/library/parallel.cpp": "7d8206888e0da254fd37eca721cd1b3c4b26233f0afb7e2c5284b91a45242086",
+    "examples/library/queue.hpp": "537eaab8599a1e089347ed2a05e762b8a7931bd6d4a2fb8ebdf47a58dfc140d3",
+    "examples/library/search.hpp": "fc0122b94574085537441ad12405606770140cd5bd938b85aa6c75b2f37f1116",
+    "examples/library/search_selection.cpp": "179ae30ac576ab9265e087d78daf449d621f78ad3dc6acbe946b3706aa8e3c38",
+    "examples/library/unique_int.hpp": "80a5479fafddb0107247865809ce341c75d1fde2ca01c2974fd043de2b7c5323",
+    "examples/library/vector.cpp": "4afaa6b6a1f7b351c3bccb99019ccb0b5a30a36d446f56acac49b422ccad61a5",
+    "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
+    "tests/framework/diagnostics/AwardSite.lean": "2503b93da950cf7694737b4f89554c9b0797c9ba9b257548bcd197fef778975a",
+    "tests/framework/diagnostics/CombinedSite.lean": "767e61154240bab1212b3b3c09c6c69f7f5ab5dbea8fae0523fe51b3d22cc950",
+    "tests/framework/diagnostics/EraseSite.lean": "64c4edc16f210fb9decacaf37bf0cfa2e03dcb2c2b5f9326cadb543fe21b637c",
+    "tests/framework/diagnostics/FailedBody.lean": "98cdec0c9db2c66c252743a8e916cc84eafbcb02d25c64ad509dddfbedebb77d",
+    "tests/framework/diagnostics/Fifo.lean": "ac25fc852a06fa23753f51954008cfea4c8ff6da4ca4a05f1b91cedcd134189f",
+    "tests/framework/diagnostics/GrowthSite.lean": "b17066894c6023a04e2336ade888110eed7f1961e6b922cb0631da0337003447",
+    "tests/framework/diagnostics/MovedSite.lean": "64edd5a047358be561af561d13e87b49142376b5691c9513941cee943b2f68e1",
+    "tests/framework/diagnostics/Probe.lean": "041cc94637491421452eedc50d34b034e1c39818a4b6b184661e86a1af09d0d6",
+    "tests/framework/diagnostics/QueueSite.lean": "0ff2906f7bcbb99298efe48d3a8c6d8d6a3738e94f623716023bc076762d3d5f",
+    "tests/framework/diagnostics/ReverseSite.lean": "5900a9b7fed26962e7c079f7429b06b85c24dfe113a89fd5d7fdaf3ee9247438",
+    "tests/framework/diagnostics/Search.lean": "0f91795c930ba72dd5adde77337478407ad4ad9e272c0272355a80077932ffa3",
+    "tests/framework/diagnostics/Site.lean": "7e4758223aa20770a5f7e66d92fadaf33891d29e6d76bad41cc232b53cd222ec",
+    "tests/framework/diagnostics/TreeSite.lean": "d50d2a4d59da8392f767d3fba98394c0918ed33e45a5346f60ec1ffef0f27772",
+    "tests/framework/diagnostics/UniqueSite.lean": "2daf5424517620bfcad59e5c518cc3d095a2aaa877b410c60ce5f10dda31433d",
+    "tests/framework/diagnostics/moved.hpp": "bcfc69356b79325910a6cba0ffe6e4e9bb2f7613f92f41305e7a6ac06080b537",
+    "tests/framework/erase.cpp": "8ce3bad74426d7e41d3d7d83566b691056363e1e07646112f6b2b3d1a86bc988",
+    "tests/framework/tree/tree.hpp": "320987b4a08060478a32813cb1fc6f27e3e8e7f2c4fa89538959567f2f663d20",
+    "verification/deterministic/matrix/plan.json": "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d"
+  }
+}
