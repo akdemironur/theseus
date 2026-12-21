@@ -1,0 +1,121 @@
+# Source dependencies of the eleven public applications
+
+The [earlier inventory](README.md) followed every possible file for an
+ambiguous import and stopped at missing generated modules. This calculation
+uses Lean to resolve the imports against explicit source paths and charges
+the translations and their inputs. The largest correction is in reverse.
+The earlier 665,220 unmarked Lean tokens fall to 518,794. The three views
+imports had pulled in unrelated proof paths. In the other direction, tree
+now has 13,698 generated Lean tokens instead of zero.
+
+## Reproduce the source counts
+
+From the repository root use the pinned Lean, the existing importer and
+Clang 22. Choose an unused external destination. Inspect the shell file
+before use. It creates directories and calls only the native importer.
+
+~~~sh
+set -eu
+unset THESEUS_PROJECT LEAN_PATH LEAN_SRC_PATH
+export CLANGXX=clang++-22 LEAN_NUM_THREADS=1
+out=$(mktemp -d)
+d=verification/deterministic/applications/costs
+python3 -IB "$d/translations.py" "$out/inputs" > "$out/native.sh"
+sh "$out/native.sh"
+python3 -IB -W error "$d/closure.py" "$out/inputs" --details \
+  --source-set b0b083a04870d7a8542f48a2237e1f599bf189c3a77cfdfc3ad4006f0ebc0938 \
+  > "$out/closure.json"
+sha256sum "$out/closure.json"
+python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
+~~~
+
+The detailed JSON had SHA256
+`f2c86dd50e6cf6e1ab4393988f56c1215de787a961ff1fcef11d7fbc52e872f5`.
+Drop `--details` for a short summary. The source set includes the files
+rejected by scope resolution and the Python files read only for hashing.
+The report records their paths separately. Changing a reader can also
+change the report digest.
+
+## Source selection
+
+[Headers.lean](Headers.lean) parses headers without elaborating the
+modules. It looks up each explicit import with Lean's ordered source
+search. [The second reader](bindings.py) requires the lexical site,
+name, import flags and exact intended file to agree. This covers 1,105
+header requests and 2,260 explicit import occurrences in the candidate
+set. The selected graph retains 2,253. Ten external module names remain
+at the package boundary. Implicit Init imports are excluded.
+
+* The [views job](../../development/catalog.py) binds `Chain` on line 1
+  of ChainDescription, `Queue` on line 1 of QueueDescription and `Unique`
+  on line 4 of ViewsAudit to the views directory. Only
+  `tests/framework/Chain.lean` and `Theseus/Library/IntList/Results.lean`
+  drop out of the union. Other rows still import the invocation modules.
+* [Comparison](../../../../tests/framework/invoke/Comparison.lean) needs
+  `_root_.program` and [PropagationCases](../../../../tests/framework/synthesis/PropagationCases.lean)
+  needs `Erase.program`. The edge through `ConditionsLoop.lean` line 2
+  therefore has two binding contexts. The two generated files have distinct
+  paths and names. Their bodies match the third copy, `InvokeCases.erase`.
+  One copy of the physical ConditionsLoop source is charged in the union.
+  Likewise the two imports of CtorArguments at lines 3 and 8 of
+  [Logic.lean](../../../../Theseus/Logic.lean) count as two occurrences
+  and one imported file.
+* [The translation table](translations.json) fixes the definitions,
+  flags, ordered C++ inputs and digests. [The reader](translations.py)
+  follows quoted includes relative to the including file and then in
+  include path order. It checks link headers and explicit instantiations.
+  Its fragment excludes macro and conditional includes. The 21 missing
+  files were generated and checked by 42 serial importer calls. The
+  published commands reproduce all 42 argument lists. For the 23 existing
+  native files the reader checks source paths, headers and byte identity
+  only. These 44 translations cover 43 distinct C++ files. The
+  [logic fixtures](../../../../Theseus/Logic/Programs.lean) add one generated
+  Lean module and six more C++ files.
+* [Python imports](driver_sources.py) follow the two jobs using the public
+  development driver. Both reach the same eight local files via top-level
+  imports. The two declared Python files cost 4,294 tokens. Six imported
+  files add 16,075. The six files touched only by the catalog's digest
+  check contribute another 46,300 if counted as source data. A function-local
+  import in `load(reader)` is outside both calls.
+
+## Whole files and physical overlap
+
+[The report](closure.py) counts the full file at every selected path,
+including helper definitions and unrelated proofs within that file.
+Declared scope begins with the named evidence, support and C++ inputs.
+Expanded scope adds every file with [reviewed intervals](spans.md) for
+that task and then follows its dependencies. The last column shows how
+this changes unmarked Lean. All amounts are lexical tokens. Individual
+rows overlap.
+
+| Task | Unmarked Lean | Generated Lean | C++ | Python | Expanded unmarked Lean |
+|---|---:|---:|---:|---:|---:|
+| award | 505,642 | 33,895 | 844 | 0 | 640,597 |
+| erase | 720,294 | 287,062 | 2,656 | 0 | 721,841 |
+| reverse | 518,794 | 61,950 | 1,176 | 20,369 | 518,794 |
+| queue | 582,657 | 58,545 | 1,709 | 0 | 717,612 |
+| growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
+| unique | 511,418 | 46,740 | 1,036 | 0 | 644,098 |
+| tree | 224,664 | 13,698 | 217 | 20,369 | 224,664 |
+| failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
+| search | 293,520 | 116,616 | 649 | 0 | 293,520 |
+| fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
+| combined | 503,914 | 200,551 | 1,104 | 0 | 644,067 |
+| Union | 1,414,082 | 524,263 | 6,081 | 20,369 | 1,415,629 |
+
+The shared launcher `tests/framework/invoke/One.lean` adds 1,547 tokens
+to the declared union. It is already present in expanded scope. Of
+1,057 unmarked Lean files, 141 have primary line categories for all their
+112,668 tokens. The other 916 contribute 1,302,961 tokens without that
+classification. The six generated files in the reviewed set also appear
+in the 45 generated files here. The extra 21 translations account for
+232,673 tokens of the generated total.
+
+[Eight checks](test_closure.py) include independent reachability and
+frequency counts, swapping Program contexts, rejecting each wrong views
+path, hiding a link target with a nearer include and charging the whole
+Python closure twice. The checked source paths do not establish the
+objects or declarations actually used at proof time. Compiler output,
+external packages, generator implementation costs, document and data
+files and the pricing and post-job audit tools remain separate. This is
+a static sensitivity analysis. It grants no trial or economic credit.

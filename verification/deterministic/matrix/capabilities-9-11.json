@@ -503,7 +503,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -524,9 +524,41 @@
       [
         "tests/framework/total/InvokeDepth.lean",
         "theorem deepest"
+      ],
+      [
+        "verification/deterministic/applications/costs/closure.md",
+        "## Whole files and physical overlap"
+      ],
+      [
+        "verification/deterministic/applications/costs/Headers.lean",
+        "private def inspectHeader"
+      ],
+      [
+        "verification/deterministic/applications/costs/bindings.py",
+        "def reconcile("
+      ],
+      [
+        "verification/deterministic/applications/costs/driver_sources.py",
+        "def sources("
+      ],
+      [
+        "verification/deterministic/applications/costs/translations.json",
+        "theseus.application-inputs/1"
+      ],
+      [
+        "verification/deterministic/applications/costs/translations.py",
+        "def verify("
+      ],
+      [
+        "verification/deterministic/applications/costs/closure.py",
+        "def scoped("
+      ],
+      [
+        "verification/deterministic/applications/costs/test_closure.py",
+        "def test_program_swap("
       ]
     ],
-    "limits": "The reader locates sources only. Proof boundaries and user assistance differ by application, and full transitive costs remain open.",
+    "limits": "Source paths cover the reviewed jobs. Exact proof dependency charges and full attribution remain open.",
     "status": "partial"
   },
   {

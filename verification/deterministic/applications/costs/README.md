@@ -5,7 +5,8 @@ locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
 raises the unmarked Lean scope to **1,416,788 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
-Missing imports can also hide work.
+Missing imports can also hide work. The [resolved inventory](closure.md)
+checks those imports with Lean and includes the missing generated inputs.
 
 ## Reproduce offline
 
