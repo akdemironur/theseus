@@ -16,14 +16,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set c45870b19bfe8fb0038d5664d008725c48bedf6bcb519335a37303b8284779aa \
+  --source-set ea2c96504602482148f6acd2019e940c0b7bfe54a6f153eb6979e652bea6ddb0 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`03beedf09197fdb02b9a6522bc730a481762e2f27df4622727d825deb31736fe`.
+`4e08bdfe9d57666951024d404b19462574512ff39724de72dbeeb4acc2b028fb`.
 The [reader](count.py) checks the frozen map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -84,7 +84,15 @@ Generated imports are separate.
 | Unmarked Lean | 144 | 10,274 | 118,655 | 1,058 | 109,290 | 1,417,594 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
-| Python support | 2 | 357 | 4,207 | 2 | 357 | 4,207 |
+| Python support | 2 | 359 | 4,237 | 2 | 359 | 4,237 |
+
+Commit `8ad3acd` changed one of the 202 pinned inputs. The
+[development catalog](../../development/catalog.py) now recognizes
+`MatchQueue`, `MatchUnique` and `MatchAudit` during the views directory
+check. They remain exclusive to the separate phase selector. The fixed
+panel, Lean and C++ inputs and evidence roles are unchanged. Both reverse
+and tree declare this Python support. The union counts the change once,
+adding 2 lines and 30 tokens to the previous 357 lines and 4,207 tokens.
 
 The [traversal reader](../../traversals/count.py) supplies closure and
 whole-file lexical counting. It uses the [meter](../../../../scripts/framework_measure.py)

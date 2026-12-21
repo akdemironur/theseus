@@ -1025,7 +1025,7 @@
     "tests/framework/views/ViewsAudit.lean": "c17bca6742afe9e4a9935c945eec465a547f1528abde65d5a3b66c2fcb88d02f",
     "verification/deterministic/algorithm.md": "e2d39ab824551201eabcbc161fec58ced9b9e2fe7d16e6047504924f3c3ae1e6",
     "verification/deterministic/development/README.md": "e841b70d1c5fcf5f075490f0ff875c252c53182606720aa59204a65b2beba03d",
-    "verification/deterministic/development/catalog.py": "707ac1786a22457df1034c3cc6f3231c48581798fbeb4d8a085c2950b8b392ac",
+    "verification/deterministic/development/catalog.py": "a60689d9d85a7864462713fe8f7fdfc9266e55792b4b1b5260532775664a0b9d",
     "verification/deterministic/development/driver.py": "8dc70791db7a05a1962dcd92075308d13f9bb607f6e19f4a6cd8f29f133cc73b",
     "verification/deterministic/equal-returns.md": "77e8477b05efc7e4c08366fc86b75394f363037a9f4a61d3ecdd752fbf0e386e",
     "verification/deterministic/growth.md": "ab50ba25dfbcf483cb2738cba2842205de0f2f904a0487de940210d58758092b",
