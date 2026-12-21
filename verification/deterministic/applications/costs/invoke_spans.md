@@ -1,6 +1,6 @@
 # The five public invocation jobs
 
-The [assignment](invoke_spans.json) covers the 28 Lean files in
+The [assignment](invoke_spans.json) covers 28 Lean files in
 [invoke](../../../../tests/framework/invoke/README.md), both common audit
 modules, eight invocation framework files and selected public inputs and
 comparisons. It includes every Lean file named in the five rows' evidence
@@ -27,12 +27,17 @@ and audit. Generated translations have a separate primary category.
 | direct | 8 | 117 | 784 | 202 | 486 | 784 |
 | support | 6 | 629 | 7,731 | 6,233 | 7,270 | 7,731 |
 | gate | 8 | 239 | 2,852 | 0 | 0 | 2,852 |
-| runner | 1 | 115 | 1,547 | 0 | 0 | 1,547 |
+| runner | 1 | 228 | 3,016 | 0 | 0 | 3,016 |
 | comparison | 26 | 1,433 | 15,511 | 8,567 | 12,108 | 15,511 |
 | imported | 27 | 3,015 | 39,385 | 23,557 | 37,200 | 39,385 |
 | engine | 8 | 769 | 8,226 | 5,471 | 6,644 | 8,226 |
 | native | 6 | 3,141 | 30,858 | 0 | 0 | 0 |
-| Union | 90 | 9,458 | 106,894 | 44,030 | 63,708 | 76,036 |
+| Union | 90 | 9,571 | 108,363 | 44,030 | 63,708 | 77,505 |
+
+The revised launcher checks the job identity, roles, installation and
+endpoint reports. It adds 1,469 setup tokens to the earlier assignment.
+The standalone [reader tests](../../../../tests/framework/invoke/ProfileControls.lean)
+add 90 lines and 1,317 tokens outside the 90 files. No worker imports them.
 
 The Queue engine adapter at lines 75–113 of
 [InvokeStore](../../../../Theseus/Framework/InvokeStore.lean) lost one

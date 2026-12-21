@@ -1,7 +1,7 @@
 # Which imported lines already have a reviewed category?
 
-The [resolved graph](closure.md) reaches 1,415,629 unmarked Lean tokens.
-The original application review covers 112,668 of them. Comparing other
+The [resolved graph](closure.md) reaches 1,417,098 unmarked Lean tokens.
+The original application review covers 114,137 of them. Comparing other
 public source maps on **exact file bytes and line numbers** adds a further
 30,252 tokens from the Queue, Unique and two-library examples. Together
 these two groups contain 85,954 mechanical tokens and 120,049 authored
@@ -29,13 +29,13 @@ changed file.
 
 | Unmarked Lean group | Lines | Tokens | Mechanical | Authored |
 |---|---:|---:|---:|---:|
-| Assigned application lines | 9,603 | 112,668 | 62,508 | 92,524 |
+| Assigned application lines | 9,716 | 114,137 | 62,508 | 92,524 |
 | Additional uncontested lines | 2,584 | 30,252 | 23,446 | 27,525 |
 | Disputed additional lines | 301 | 4,744 | 2,086 or 4,744 | 4,744 |
 | Declaration inventory alone | 15,288 | 277,979 | 253,994 | 277,979 |
 | Traversal comparison alone | 126 | 1,490 | 1,144 | 1,490 |
 | No primary category | 81,263 | 988,496 | Unknown | Unknown |
-| Union | 109,165 | 1,415,629 | Open | Open |
+| Union | 109,278 | 1,417,098 | Open | Open |
 
 The first two rows contribute to `assignedAndExtension`. The alternatives
 for the disputed lines differ by 2,658 mechanical tokens. For example,
@@ -67,10 +67,11 @@ sha256sum "$out/categories.json"
 ~~~
 
 The category report had SHA256
-`1936a768a2a14c404ccba2e0cfdca98d1ee14226efb7bf17c8f3f7ccbd1b2eb6`.
+`d12727dd4b5bf333a91a269d5d21bff89c1ed2785852ab7731aa7c287523f46a`.
 The [checks](test_attribute.py) traverse 6,658 intervals, compare file
 totals, test priority and reject a stale assignment, a suppressed dispute
-and an extra mechanical charge. A separate static inspection of the raw
-maps reproduced every interval, source label and excluded digest pair.
+and an extra mechanical charge. A separate static inspection reproduced the previous partition. The
+launcher revision adds 113 lines of setup with unchanged mechanical
+and authored totals.
 A complete effort comparison still requires actual uses, generation costs
 and roles for the remaining work.

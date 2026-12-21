@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,416,788 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,418,257 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work. The [resolved inventory](closure.md)
 checks those imports with Lean and includes the missing generated inputs.
@@ -17,14 +17,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set 36b3e387077aee5530b998438a39e5fea4c3da0c80fd23fdec4169eae14bbad0 \
+  --source-set 09d55b6c61c4a513c36b945b1d450676845fa95dd07accf94e311465665c2d3c \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`d714ef4ef1f45eb8b63422fb37220672fb7fef34c0436d6e72990a177cb91636`.
+`73d1804c1c67b471277d57d77ab17e7d78cfd0a7b63ce11c496b7f9e7973b851`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -75,19 +75,23 @@ Generated imports are separate.
   [Public](../../../../tests/framework/invoke/Public.lean) and
   [Controls](../../../../tests/framework/invoke/Controls.lean).
 * Roots listed separately as shared in the map enter the full totals below.
-  Only [One](../../../../tests/framework/invoke/One.lean), with 115 lines
-  and 1,547 tokens, lies outside the row import union. A file's presence
+  Only [One](../../../../tests/framework/invoke/One.lean), with 228 lines
+  and 3,016 tokens, lies outside the row import union. A file's presence
   in multiple scopes indicates common source, without establishing reuse
   of an installed proof or entitlement to a shared cost category.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,274 | 118,654 | 1,059 | 109,264 | 1,416,788 |
+| Unmarked Lean | 144 | 10,387 | 120,123 | 1,059 | 109,377 | 1,418,257 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
 | Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
 
 ## Changes since the earlier inventories
+
+Checking the invocation profiles adds 113 lines and 1,469 tokens of
+shared setup. The preceding report counted 1,416,788 unmarked tokens.
+The task evidence and the C++ sources are unchanged.
 
 Before the Mini extraction the full unmarked Lean union was 1,417,099
 tokens in 109,280 lines. The source set digest was

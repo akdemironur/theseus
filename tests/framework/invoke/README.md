@@ -2,7 +2,8 @@
 
 Run from the project root after installing the requested source modules. Use the
 pinned toolchain and a new directory for each run. The worker uses Lean and
-leanchecker offline. It has no Python or network step.
+leanchecker offline. The launcher checks local file digests with `sha256sum`.
+It has no Python or network step.
 
 ```sh
 export LEAN_NUM_THREADS=1
@@ -47,7 +48,8 @@ does not claim a clean build, fresh aggregate replay or paired speedup.
 ## Contracts and inputs
 
 The expected statements and observations in expected.json were recorded before
-the trials. jobs.json supplies module order only. Every Audit file compares
+the trials. jobs.json identifies each job, its support modules, ordered
+workers and audit module. Each audit compares
 independently expressed endpoints and follows kernel dependencies. Comparison
 also checks signatures against the older explicit proofs. The previous
 ConditionsLoop theorem is concrete, so the new open theorem is specialized at
@@ -86,6 +88,43 @@ assumptions to the named provider modules only after checking the consumer.
 The normal client command remains available. Unsupported bodies stay in
 ordinary Lean through cpp_invoke_body, cpp_enter, cpp_step and cpp_vc_auto.
 A failed job cannot establish a counterexample.
+
+## How the launcher checks a job
+
+[One](One.lean) binds the job list, expectations, audit module and three
+audit helpers to reviewed bytes before running the workers. Both arms share the
+same support and audit sources. The explicit arm replaces each worker’s
+command with the exported declarations. The launcher checks the example
+profiles without passing an answer or hint to the workers.
+
+The worker must export the expected names and declaration kinds in order.
+For example, both Award and Erase produce nine declarations. A complete
+Erase report cannot satisfy the Award check. A worker with an open
+installation obligation must have a separate installer. The runner
+checks the closing report and ordered providers, including the provider
+report from the explicit file. In both arms it compares the exact
+multiset of matched endpoint names from the typed checks against the
+job's roles. The selection is checked through the lookup statement.
+Replay must acknowledge every named module exactly once per arm. A
+mismatch stops the job before it can issue a success receipt.
+
+To test just the reader, from the repository root use
+
+```sh
+set -eu
+d=tests/framework/invoke
+o=$(mktemp -d)
+lean -j1 -DElab.async=false -R "$d" -o "$o/One.olean" "$d/One.lean"
+LEAN_PATH="$o" lean -j1 -DElab.async=false -R "$d" "$d/ProfileControls.lean"
+```
+
+[ProfileControls](ProfileControls.lean) exercises successful reads and
+20 synthetic rejections. It cannot certify a job. The
+[independent audit](../../../verification/deterministic/invoke-audit/README.md)
+also examines the declarations behind the reports and checks source
+attribution and registration. The launcher assumes trusted installed
+modules and tools. It is sensitive to the printed export format and
+rejects unexpected output.
 
 ## Scripted diagnostic and controls
 

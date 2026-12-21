@@ -655,7 +655,7 @@
     "id": "invoke",
     "guide": "tests/framework/invoke/README.md",
     "use": "Run tests/framework/invoke/One.lean with award, erase, queue, unique or combined and a new output directory.",
-    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias.",
+    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed.",
     "anchors": [
       [
         "tests/framework/invoke/One.lean",
@@ -696,6 +696,30 @@
       [
         "tests/framework/derived/DerivedCombined.lean",
         "cpp_invoke Consumer consumer"
+      ],
+      [
+        "tests/framework/invoke/One.lean",
+        "def Profile.exports"
+      ],
+      [
+        "tests/framework/invoke/One.lean",
+        "def Profile.checkAudit"
+      ],
+      [
+        "tests/framework/invoke/One.lean",
+        "def Profile.explicitReport"
+      ],
+      [
+        "tests/framework/invoke/One.lean",
+        "def pinnedText"
+      ],
+      [
+        "tests/framework/invoke/ProfileControls.lean",
+        "private def examples"
+      ],
+      [
+        "verification/deterministic/invoke-audit/launcher.md",
+        "## Rejection controls"
       ]
     ],
     "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes.",

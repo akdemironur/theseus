@@ -23,14 +23,14 @@ d=verification/deterministic/applications/costs
 python3 -IB "$d/translations.py" "$out/inputs" > "$out/native.sh"
 sh "$out/native.sh"
 python3 -IB -W error "$d/closure.py" "$out/inputs" --details \
-  --source-set b0b083a04870d7a8542f48a2237e1f599bf189c3a77cfdfc3ad4006f0ebc0938 \
+  --source-set 2e1b745d4d7a6876196cb89a19c6189047d2aa992a806f9c4c249f53159b37da \
   > "$out/closure.json"
 sha256sum "$out/closure.json"
 python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`f2c86dd50e6cf6e1ab4393988f56c1215de787a961ff1fcef11d7fbc52e872f5`.
+`f9d07941e4989f3cb475be41a3cb155a5d83b82d52c3068fcff4c9be4c835c64`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -90,23 +90,23 @@ rows overlap.
 
 | Task | Unmarked Lean | Generated Lean | C++ | Python | Expanded unmarked Lean |
 |---|---:|---:|---:|---:|---:|
-| award | 505,642 | 33,895 | 844 | 0 | 640,597 |
-| erase | 720,294 | 287,062 | 2,656 | 0 | 721,841 |
+| award | 505,642 | 33,895 | 844 | 0 | 642,066 |
+| erase | 720,294 | 287,062 | 2,656 | 0 | 723,310 |
 | reverse | 518,794 | 61,950 | 1,176 | 20,369 | 518,794 |
-| queue | 582,657 | 58,545 | 1,709 | 0 | 717,612 |
+| queue | 582,657 | 58,545 | 1,709 | 0 | 719,081 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
-| unique | 511,418 | 46,740 | 1,036 | 0 | 644,098 |
+| unique | 511,418 | 46,740 | 1,036 | 0 | 645,567 |
 | tree | 224,664 | 13,698 | 217 | 20,369 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
-| combined | 503,914 | 200,551 | 1,104 | 0 | 644,067 |
-| Union | 1,414,082 | 524,263 | 6,081 | 20,369 | 1,415,629 |
+| combined | 503,914 | 200,551 | 1,104 | 0 | 645,536 |
+| Union | 1,414,082 | 524,263 | 6,081 | 20,369 | 1,417,098 |
 
-The shared launcher `tests/framework/invoke/One.lean` adds 1,547 tokens
+The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of
 1,057 unmarked Lean files, 141 have primary line categories for all their
-112,668 tokens. The other 916 contribute 1,302,961 tokens without that
+114,137 tokens. The other 916 contribute 1,302,961 tokens without that
 classification. The six generated files in the reviewed set also appear
 in the 45 generated files here. The extra 21 translations account for
 232,673 tokens of the generated total.

@@ -775,10 +775,10 @@
       [11,12,"hint",["unique"],["link","command","direct","development","lean"]],
       [13,14,"setup",["unique"],["link","direct","development","lean"]]
     ]},
-    "tests/framework/invoke/One.lean": {"sha256":"259097051cf34d447c58ad931bf6bb7b69ec5e85e7b91968ac3407bfaa1f5047","rows":[
-      [1,50,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","runner","development","lean"]],
-      [51,71,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","generator","runner","development","lean"]],
-      [72,115,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","runner","development","lean"]]
+    "tests/framework/invoke/One.lean": {"sha256":"4c95f67a1cf77bad7823fbabfd51a2510616f3a68b8a0d5e7e451645429df9fd","rows":[
+      [1,116,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","runner","development","lean"]],
+      [117,151,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","generator","runner","development","lean"]],
+      [152,228,"setup",["award","erase","queue","unique","combined"],["control","infrastructure","runner","development","lean"]]
     ]},
     "tests/framework/invoke/PairScope.lean": {"sha256":"61cb5c39b0ca59ec85f37cd80a10279dc3f5669c90fc5c7ff13534b15bcbb62f","rows":[
       [1,11,"setup",["combined"],["client","helper","support","development","lean"]],

@@ -10,7 +10,7 @@ SRC = "tests/framework/finite-open/"
 PROJECT = SRC + "ProjectEntry.lean"
 COST = "verification/deterministic/finite-cost/"
 PINS = [COST + "inputs.sha256", COST + "open.sha256"]
-INVENTORY = "60c426d0916a68ca94ab28b09bc53f50da44adf41c8ee0eeaba1b4e64480f8fd"
+INVENTORY = "67afabc0cfb2ec89f6b3d767926279e28e09c3c358173c37b6d2fdadf2557bab"
 GENERATED = ("BitStack.entryBody", [PROJECT, *PINS], [])
 GROUPS = {
     "program": "StackProgram",

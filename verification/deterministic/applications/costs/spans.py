@@ -11,7 +11,7 @@ ROOT = HERE.parents[3]
 METER = ROOT / "scripts/framework_measure.py"
 POLICY = ROOT / "verification/cost-policy.json"
 REVIEW = {
-    "invoke": "b5f71a56e7c1f49ce1dfc994e6dd3f90d71c4fad51539005aab09a86a76b27a3",
+    "invoke": "bf357046607aee50ac8b88cb45e3d02188e0981d660d116369cf21ab78e92a97",
     "other": "a9498ad3965885de12062afeb696bfc6e53bc906a46f4dc42da1c77bbb08c914",
 }
 METER_PIN = "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33"
@@ -35,7 +35,7 @@ def digest(p):
 def load():
     require(digest(METER) == METER_PIN and digest(POLICY) == POLICY_PIN, "meter or policy changed")
     source = HERE.parent / "check.py"
-    require(digest(source) == "8a6e0f64c1d61431093bf57b01ee1a6c4064110cbc9d332cfe4f57503c368695",
+    require(digest(source) == "e870de16617ad6a1b775f1b296e2b16b81db5b5c480ee9d4517c7fc11a302e71",
             "changed source reader")
     public = runpy.run_path(str(source))
     book = public["parse"](public["DATA"].read_bytes())

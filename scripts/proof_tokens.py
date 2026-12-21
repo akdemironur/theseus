@@ -26,7 +26,7 @@ REVIEWED = {
     "Theseus/Framework/SpecCheckMode.lean": (
         "33a21ec4f580fd83128e60a8e0893391012858c917aac939ea7739f52fdce483", {42: "axiom"}),
     "tests/framework/invoke/One.lean": (
-        "259097051cf34d447c58ad931bf6bb7b69ec5e85e7b91968ac3407bfaa1f5047", {4: "partial",48: "sorry"}),
+        "4c95f67a1cf77bad7823fbabfd51a2510616f3a68b8a0d5e7e451645429df9fd", {4: "partial",48: "sorry"}),
     "tests/framework/maintenance/MaintenanceTrace.lean": (
         "8605ca832b11a092e296d606ea85dfd49ebf89460d34726d866029ab2df9d2a6", {93: "axiom"}),
     "tests/framework/pair/EqualResults.lean": (

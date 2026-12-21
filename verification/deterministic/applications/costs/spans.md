@@ -36,24 +36,24 @@ maps. It covers 147 files in 1,303 intervals. In particular the five
 invocation tasks include additional support and engine code, while the
 six interactive tasks cover just their evidence files. The two scopes
 overlap. The additional 61 files bring the assigned union to 62,508 M,
-92,524 meter U, 112,668 handwritten and 30,858 generated tokens. The
+92,524 meter U, 114,137 handwritten and 30,858 generated tokens. The
 maps include controls and earlier proofs. They do not estimate the cost
 of a single new implementation.
 
 | Task | Evidence M | Evidence U | Evidence handwritten | Assigned handwritten | Added forward | Added backward | C++ |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| award | 460 | 619 | 1,205 | 5,360 | 5,360 | 800 | 55 |
-| erase | 798 | 1,211 | 2,218 | 6,974 | 2,414 | 2,645 | 104 |
+| award | 460 | 619 | 1,205 | 6,829 | 6,829 | 800 | 55 |
+| erase | 798 | 1,211 | 2,218 | 8,443 | 2,414 | 2,645 | 104 |
 | reverse | 4,307 | 5,382 | 6,815 | 6,815 | 6,815 | 6,815 | 329 |
-| queue | 842 | 1,230 | 2,055 | 19,791 | 15,462 | 14,220 | 464 |
+| queue | 842 | 1,230 | 2,055 | 21,260 | 15,462 | 14,220 | 464 |
 | growth | 3,533 | 5,602 | 6,683 | 6,683 | 6,683 | 6,683 | 1,268 |
-| unique | 613 | 955 | 1,868 | 24,228 | 18,657 | 21,234 | 383 |
+| unique | 613 | 955 | 1,868 | 25,697 | 18,657 | 21,234 | 383 |
 | tree | 1,747 | 2,244 | 3,084 | 3,084 | 3,084 | 3,084 | 217 |
 | failed-body | 2,260 | 3,376 | 4,208 | 4,208 | 4,208 | 4,208 | 154 |
 | search | 2,561 | 3,737 | 5,521 | 5,521 | 5,521 | 5,521 | 649 |
 | fifo | 4,070 | 8,475 | 10,321 | 10,321 | 10,321 | 10,321 | 387 |
-| combined | 5,354 | 7,280 | 9,374 | 37,137 | 34,143 | 37,137 | 619 |
-| Union | 25,234 | 38,518 | 50,946 | 112,668 | 112,668 | 112,668 | 4,486 |
+| combined | 5,354 | 7,280 | 9,374 | 38,606 | 34,143 | 38,606 | 619 |
+| Union | 25,234 | 38,518 | 50,946 | 114,137 | 114,137 | 114,137 | 4,486 |
 
 Forward and backward charge new path and line pairs in the order shown
 and its reverse. For example the marginal assigned handwritten cost of

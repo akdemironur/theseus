@@ -12,7 +12,7 @@ PINS = {
     DRIVER: "8dc70791db7a05a1962dcd92075308d13f9bb607f6e19f4a6cd8f29f133cc73b",
     CATALOG: "39aae6f2f0eda0bbd48233b25fd5c342d775fe75266ddd108f2a586e79103a8d",
     DEV + "matching.py": "5ad3fbe8b8fa9bb51d190317e1f16790ed298096ed0f688caa7b5620e6b7fa8d",
-    DEV + "open_stack.py": "c1f34d9bcae0d461dce6fce6f19715f695248749f1ff95c3ca50047d4a32e17d",
+    DEV + "open_stack.py": "7a380844e6b221308ae48f3cfc258c9612522eee8b09b460390a81c2e850473e",
     DEV + "replay.py": "beae8bd0154c58c1f0e338ebd565c769aa52f96d87c2d2a440d160ee294fb0d7",
     CONT + "checkpoints.py": "5637ae598c5d54b4fac5e2d735192cae484a81f4977b30f0a5087ca765111c2d",
     CONT + "predecessor.py": "6cf7f4bb616c4c14b182ea2701249b861312c6999a1b9bd59784bb5fcb126922",
