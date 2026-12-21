@@ -122,5 +122,6 @@ The [reader tests](test_pair.py) need only the retained outputs. They
 reconcile both term scans, closure inventories, kernel acknowledgements,
 proof profiles and compiled object sizes. Controls cover switched inputs,
 identical strategies, changed statements, spliced objects, missing checks,
-altered charges and false acceptance flags. Larger queue and prefix sizes, independent
-trials and separate search and reconstruction costs remain open.
+altered charges and false acceptance flags. [Further inputs](scaling.md) cover both Queue axes through 16 and
+constructor rollback through eight. Independent trials and separate
+search and reconstruction costs remain open.

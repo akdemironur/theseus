@@ -690,9 +690,9 @@ P = PYTHON + D
 PROBE = T + "invoke/Diagnostics.lean"
 VERDICTS = T + "invoke/CheckDiagnostics.lean"
 CONFIRM = "two causes, one source site, repaired, zero extraneous goals, four report controls rejected"
-SAMPLES = (("calls", 2, "lazy"), ("live", 2, "lazy"),
-           ("branches", 1, "lazy"), ("branches", 2, "lazy"),
-           ("prefix", 1, "eager"), ("prefix", 2, "lazy"))
+SAMPLES = tuple((axis, n, "eager" if (axis, n) == ("prefix", 1) else "lazy")
+                for axis in ("calls", "live", "branches", "prefix") for n in (1, 2, 4, 8, 16)
+                if (axis, n) != ("prefix", 16))
 CALLS = {
     "matrix": (0, "controls", P + "matrix/test_check.py"),
     "panel": (0, "noise impact", P + "panel/test_panel.py"),
@@ -724,6 +724,8 @@ CALLS = {
                  "ResidualEraseCaller ResidualErase ResidualEraseRun ResidualEraseChecks ResidualEraseAudit"),
     "shadow": (6, "shadow", P + "occurrences/run.py check @shadow --pilot @pilot"),
     "shadow-controls": (6, "shadow", P + "occurrences/test.py @shadow"),
+    "prefix-16-timeout": (6, "stress-prefix",
+                          P + "stress/test_timeout.py @catalog @sample prefix 16 lazy --support @support"),
     **{f"{axis}-{n}": (6, f"stress-{axis}",
         P + f"stress/check.py @catalog @sample {axis} {n} {arm} --support @support")
        for axis, n, arm in SAMPLES},

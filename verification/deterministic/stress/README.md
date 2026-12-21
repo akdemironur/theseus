@@ -5,7 +5,8 @@ The [queue](queue/README.md), [guard](branches/README.md) and
 1, 2, 4, 8 and 16, with an eager and a planned route. This gives 40
 input recipes before repetitions. The first six samples have both proof routes.
 [Three more guard depths](paired.md#guard-depths-4-8-and-16) also have
-both routes. The table measures the compiled `Stress.provider` for guards
+both routes. [Additional sizes](scaling.md) bring the total to 19 of 20.
+The table measures the compiled `Stress.provider` for guards
 and `Stress.caller` otherwise. The caller in the last two rows proves
 the failed constructor certificate on the selected program.
 

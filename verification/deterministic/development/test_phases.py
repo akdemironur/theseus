@@ -10,6 +10,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import phases as p
 
+STRESS = """calls-1 calls-2 calls-4 calls-8 calls-16 live-1 live-2 live-4 live-8 live-16
+            branches-1 branches-2 branches-4 branches-8 branches-16 prefix-1 prefix-2 prefix-4 prefix-8""".split()
 EXPECTED = [
     "matrix panel overlap-controls pilot",
     "occurrence inspect moved resources spatial events write direct shared record-policy record-prices record-controls",
@@ -19,9 +21,8 @@ EXPECTED = [
     "partial-combinations interaction-costs",
     "recurrence invariant scalar-infer mutable-vc auxiliary auxiliary-binary chain-compare physical-scan owned-progress templates "
     "remove-inference erase-helper propagation discovery",
-    "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
-    "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
-    "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
+    "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls prefix-16-timeout "
+    + " ".join(STRESS + [f"{s}-{a}" for s in STRESS for a in ("pair", "review")]),
     "pure dispatch checksum-linear linked-room",
     "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
     "lowering exit-stores tick-binding",
@@ -106,7 +107,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 173)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 213)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -806,7 +807,7 @@ class Selection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             book = Path(out) / "catalog.json"
             book.write_text("{}")
-            for name in ("calls-2", "live-2", "branches-1", "branches-2", "prefix-1", "prefix-2"):
+            for name in STRESS:
                 self.assertEqual(p.invoke(6, name, [str(book), out, out]), 0)
                 axis, size = name.split("-")
                 arm = "eager" if name == "prefix-1" else "lazy"
@@ -824,7 +825,10 @@ class Selection(unittest.TestCase):
                 p.invoke(6, "calls-2-pair", [str(book), out, out, out, out + "/new"])
             with self.assertRaisesRegex(ValueError, "new external"):
                 p.invoke(6, "calls-2-pair", [str(book), out, out, str(book), out])
-        self.assertEqual(run.call_count, 18)
+            self.assertEqual(p.invoke(6, "prefix-16-timeout", [str(book), out, out]), 0)
+            self.assertEqual(run.call_args.args[0][3:], ["verification/deterministic/stress/test_timeout.py",
+                             str(book), out, "prefix", "16", "lazy", "--support", out])
+        self.assertEqual(run.call_count, 58)
 
     @patch.object(p.subprocess, "run")
     def test_prepared_replay_acknowledgements(self, run):

@@ -8,7 +8,7 @@ caller, repair a loop invariant and change the implementation (`ffbc183`).
 [Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both.
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 173 public jobs.
+[phase commands](development/phases.md) select among 213 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -56,7 +56,7 @@ extended coverage to 21 tests per sample and recovered 14 heartbeat
 estimates from the stored traces (`288971a`). The
 [term measurements](stress/README.md) cover 52 theorem occurrences
 and 43 local module acknowledgements (`bd57c0f`). [Six matched pairs](stress/paired.md)
-compare 44 statements and two local definitions (`7114815`). Larger sizes remain open. Nine proof routes on the [guarded owner](mix-owner.md)
+compare 44 statements and two local definitions (`7114815`). The [additional stress pairs](stress/scaling.md) cover all Queue and guard sizes and rollback through eight. The original methods hit their time limit at 16. [Grouping and cuts](stress/prefix/grouped.md) certify all 32 events on that input. Nine proof routes on the [guarded owner](mix-owner.md)
 and [iterator](mix-iterator.md) preserve the same respective statements.
 
 ## Three kernel theorems and their applications

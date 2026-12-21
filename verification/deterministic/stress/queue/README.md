@@ -2,8 +2,9 @@
 
 [The Phase 6 matrix](../../matrix/plan.json) assigns two dimensions, five
 sizes, two arms and two passes. [fixtures.py](fixtures.py) generates all
-20 input recipes before either pass. **Only two planned clients at size
-two have development evidence.** Neither pass of the paired study has run.
+20 input recipes before either pass. The two early examples below are now part of
+[development comparisons](../scaling.md) on both axes through 16.
+The paired study remains open.
 
 ## Reproduce the two focused examples
 
@@ -130,8 +131,6 @@ Heartbeat samples use the [stress convention](../../../../docs/Stress.md).
 All stages use one worker, a 240-second limit and the original Lean
 command budget. Whole-case time includes startup and excludes the common
 support build. These observations use existing dependencies on a shared
-host. They give no speed, effort-reduction or transfer verdict. The eager
-arm and other sizes were generated only. The paired fresh and repeat
-trials, independent kernel replay, complete closure and proof-tree
-accounting, separate search and reconstruction costs and cold builds
-remain open.
+host. They give no speed, effort-reduction or transfer verdict. The [later named checks](../paired.md) and [additional inputs](../scaling.md)
+measure both proof routes. The paired fresh and repeat trials, full closure
+accounting, separate search and reconstruction costs and cold builds remain open.

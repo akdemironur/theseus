@@ -190,10 +190,14 @@ def expected(args):
     return key, gen, anchors, recipe, header, list(schedule(out, header, branch))
 
 
-def validate(files, expectation):
+def _validate(files, expectation, stopped):
     key, gen, anchors, recipe, header, jobs = expectation
     axis, _, arm = key
-    needed = set(anchors) | {"stages.json", "summary.json"}
+    needed = set(anchors) | {"stages.json"}
+    if stopped:
+        jobs = jobs[:1 + next(i for i, (name, _, _) in enumerate(jobs) if name == "proof")]
+    else:
+        needed.add("summary.json")
     for name, data in anchors.items():
         require(files.get(name) == data, "changed input " + name)
     rows = json.loads(files["stages.json"])
@@ -203,6 +207,18 @@ def validate(files, expectation):
         log = files[name + ".log"].decode()
         failure = name in ("wrong", "control")
         require(row["stage"] == name and row["command"] == cmd, "wrong stage or command " + name)
+        if stopped and name == "proof":
+            # A logged timeout following both successful translations and compiles.
+            # Forbid artifacts, unrelated Lean diagnostics and later stages.
+            require(set(files) == needed and not files["proof.rss"], "unexpected stopped payload")
+            require(type(row["wall_s"]) is float and math.isfinite(row["wall_s"])
+                    and row["wall_s"] >= gen.M.SECONDS == 240, "proof cutoff")
+            expected_stop = dict(stage="proof", command=cmd, timeout=True, returncode=-9,
+                                 log=digest(files["proof.log"]), peak_kib=None,
+                                 wall_s=row["wall_s"], self_seconds={})
+            require(encode(row) == encode(expected_stop) and "error:" not in log, "proof stop")
+            return dict(case=recipe["case"], arm=arm, stages=digest(files["stages.json"]),
+                        receipt=False, replay=False, acceptance=False, status="proof-timeout")
         require(row["timeout"] is False and type(row["returncode"]) is int
                 and row["returncode"] == int(failure), "stage status " + name)
         require(row["log"] == digest(log.encode()) and (failure or "error:" not in log), "stage log " + name)
@@ -255,6 +271,14 @@ def validate(files, expectation):
     require(files["summary.json"] == encode(summary), "summary mismatch")
     return dict(case=recipe["case"], arm=arm, stages=summary["stages"], roots=recipe["roots"],
                 receipt=True, replay=False, acceptance=False)
+
+
+def validate(files, expectation):
+    return _validate(files, expectation, False)
+
+
+def timeout(files, expectation):
+    return _validate(files, expectation, True)
 
 
 def arguments():

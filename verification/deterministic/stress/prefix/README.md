@@ -2,9 +2,10 @@
 
 The [Phase 6 assignment](../../matrix/plan.json) varies a single prefix
 length. [fixtures.py](fixtures.py) produces ten recipes, one eager and one
-planned for each of 1, 2, 4, 8 and 16 members. Two development jobs passed,
-the planned two-member case and the eager one-member case. The other eight
-recipes and all paired fresh and repeat measurements remain open.
+planned for each of 1, 2, 4, 8 and 16 members. Two early examples below cover
+the planned two-member case and eager one-member case. The [extended
+comparisons](../scaling.md) reach eight on both arms. [Waiting lists
+and cuts](grouped.md) investigate the upper limit at 16.
 
 The [public example](../../../../examples/library/body_failure.cpp)
 supplies the caller, the child template and the failure pattern. Each
@@ -158,6 +159,6 @@ gives sampled heartbeat figures. Each Lean command uses one thread and
 the public 25 million heartbeat ceiling. Each import or Lean stage has
 a 240-second timeout. Totals include process startup and omit support
 compilation. The development jobs differ in size and used a shared host.
-They support no performance comparison. Independent kernel replay,
-fresh-output repeats, larger proofs, paired measurements, complete proof
-and import accounting and separate planning costs remain open.
+They support no performance comparison. For the later named kernel checks see the [additional sizes](../scaling.md).
+Fresh-output repeats, paired measurements, complete proof and import
+accounting and separate planning costs remain open.

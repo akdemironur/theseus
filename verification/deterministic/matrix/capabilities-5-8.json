@@ -519,7 +519,7 @@
     "id": "stress-calls",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with buffer, construct, repeated push and answer for a queue over 16 zeroed cells.",
-    "result": "The eager and planned two-push callers prove normal 23 under the Queue contract. Both links exclude 24. Planning saves seven distinct expressions and adds 12 invocation tokens.",
+    "result": "All five Queue push counts link at 23 under either proof. Each plan saves seven distinct expressions but its invocation grows from 14 tokens at one to 44 at sixteen.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -556,6 +556,18 @@
       [
         "verification/deterministic/stress/test_pair.py",
         "def reconstruct("
+      ],
+      [
+        "verification/deterministic/stress/scaling.md",
+        "## Queue calls"
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def wrong(axis, log, source)"
+      ],
+      [
+        "verification/deterministic/stress/test_check.py",
+        "def test_shifted_error("
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
@@ -565,7 +577,7 @@
     "id": "stress-live",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with localInt entries followed by pop and read for an empty queue.",
-    "result": "Both two-local callers prove that the failed pop preserves the oldest value 23 through cleanup. Both links exclude 24. Planning saves seven distinct expressions and adds 14 invocation tokens.",
+    "result": "The oldest scalar remains 23 after the failed pop at all five sizes under either proof. At sixteen locals the plan saves seven distinct expressions but adds 42 invocation tokens.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -602,6 +614,14 @@
       [
         "verification/deterministic/stress/test_pair.py",
         "def reconstruct("
+      ],
+      [
+        "verification/deterministic/stress/scaling.md",
+        "## Queue live scalars"
+      ],
+      [
+        "verification/deterministic/development/phases.py",
+        "SAMPLES = tuple("
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
@@ -661,7 +681,7 @@
     "id": "stress-prefix",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use prefix_plan with the published member classes, reverse block order and matching destructor keys.",
-    "result": "Both methods give catch result 24 with exact rollback for one and two members. The second retires block 4 before 3. Planned proofs add 26 and 51 distinct expressions respectively.",
+    "result": "The two original methods link at 24 with reverse cleanup through eight members. Both hit the proof time limit at sixteen. Grouping and cuts then prove the same 16-member result with 32 events, 11 audit roots and nine named kernel acknowledgements.",
     "anchors": [
       [
         "verification/deterministic/stress/prefix/PrefixPlan.lean",
@@ -698,6 +718,50 @@
       [
         "verification/deterministic/stress/test_pair.py",
         "def reconstruct("
+      ],
+      [
+        "verification/deterministic/stress/scaling.md",
+        "## Constructor rollback"
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def timeout("
+      ],
+      [
+        "verification/deterministic/stress/test_timeout.py",
+        "def test_other_error("
+      ],
+      [
+        "verification/deterministic/stress/bodies.py",
+        "def measure("
+      ],
+      [
+        "verification/deterministic/stress/test_bodies.py",
+        "def test_each_body("
+      ],
+      [
+        "verification/deterministic/stress/prefix/grouped.md",
+        "## Sixteen members"
+      ],
+      [
+        "verification/deterministic/stress/prefix/GroupedPrefix.lean",
+        "theorem preserve "
+      ],
+      [
+        "verification/deterministic/stress/prefix/SplitPrefix.lean",
+        "theorem packed "
+      ],
+      [
+        "verification/deterministic/stress/prefix/SplitPrefix.lean",
+        "private def closeCuts "
+      ],
+      [
+        "verification/deterministic/stress/prefix/variant.py",
+        "def prepare("
+      ],
+      [
+        "verification/deterministic/stress/prefix/test_variant.py",
+        "def stopped("
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",

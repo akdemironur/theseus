@@ -53,7 +53,9 @@ original and 16 negative controls per sample. Mutations stayed in memory.
 For instance, removing an observed root also removes its recorded name and
 updates the log and stage digests. The prescribed inventory still rejects it.
 
-This reader recognizes the six original tuples and three [additional guard depths](paired.md#guard-depths-4-8-and-16) with their pinned native translations.
+The reader also recognizes three [additional guard depths](paired.md#guard-depths-4-8-and-16)
+and [the other eleven inputs](scaling.md) by their pinned native translations.
+A proof timeout has a separate check and cannot pass as a completed receipt.
 Each tuple requires the generator and catalog revision used for that observation. Other matrix rows and future samples can use their own
 runners independently. The reader checks consistency of recorded evidence
 and assumes the supplied checkout, tools and support are trusted. Logs

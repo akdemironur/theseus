@@ -24,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 173 jobs, related checks in other phases and unassigned
+The fourteen phases list 213 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -73,7 +73,7 @@ run under `growth-combinations` for the linked MiniVector and
 existing wrapper template. The import check keeps the execution witness
 out of the universal link, even through intermediate modules.
 
-Phase 6 also reads six [stress receipts](../stress/receipts.md) from
+Phase 6 also reads 19 completed [stress receipts](../stress/scaling.md) from
 existing sample directories. Use a catalog file, the matching sample
 directory and its support directory, all with absolute paths.
 
@@ -81,8 +81,11 @@ directory and its support directory, all with absolute paths.
 python3 -IB "$dev/phases.py" call 6 calls-2 "$catalog" "$sample" "$support"
 ```
 
-Use the same argument order for `live-2`, `branches-1`, `branches-2`,
-`prefix-1` and `prefix-2`. Only `prefix-1` requests the eager arm.
+Use the same argument order for `calls`, `live` and `branches` suffixed
+with `-1`, `-2`, `-4`, `-8` or `-16`, and `prefix` through `-8`.
+Only `prefix-1` requests the eager arm. `prefix-16-timeout` reads the
+recorded proof cutoff with the same argument order. It cannot certify a
+completed run and takes no pair or review suffix.
 
 Phase 8 `clients` builds the [first-match links](../../../tests/framework/algorithms/SeekClientLink.lean)
 for the pointer, cursor and guarded callers. SeekClientAudit joins the
