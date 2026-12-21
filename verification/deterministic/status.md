@@ -7,7 +7,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 150 public jobs.
+[phase commands](development/phases.md) select among 159 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -31,15 +31,15 @@ source inventories and job plans cannot certify them.
 | Phase and change | Public development evidence | Main boundary |
 |---|---|---|
 | 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | Matched panel impact remains open. |
-| 1 · `723d7b2`, `77d241d` | [Moved Award](inspect-move.md), [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
+| 1 · `723d7b2`, `77d241d` | [Moved Award](inspect-move.md), [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) with [eight paired costs](pair/shared-cost/README.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
 | 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | [Two-client costs](view-cost/README.md) rise by 1,408 and 1,267 authored tokens for generated Queue and Unique views. [Individual methods](view-cost/direct.md) add 194 and 283 over the bundles. |
 | 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |
-| 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Growth](growth.md) and [UniqueInt](replacement.md) recover ownership. [Placement](renew.md) returns 48 through an alias, with a separate retry returning 42. | Each destructor needs a nonescaping body proof. [Eight loop and cleanup combinations](interaction.md) passed (`d2274b3`). Throwing growth still needs a separate traversal. |
+| 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. The [active destructor](../../tests/framework/lifetime/ActiveCut.md) preserves a [caller frame](../../tests/framework/lifetime/ActiveFrame.md). [Growth](growth.md) and [UniqueInt](replacement.md) recover ownership. [Placement](renew.md) returns 48 through an alias, with a separate retry returning 42. | Each destructor needs a nonescaping body proof. [Eight loop and cleanup combinations](interaction.md) passed (`d2274b3`). Throwing growth still needs a separate traversal. |
 | 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md), [templates](templates.md), [inference removal](inference-removal.md) and [source costs](synthesis-cost/README.md) at six sites, [recurrences](recurrence.md) an [erase helper](erase-helper.md) and [two chain uses](chain-compare.md) | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
 | 6 · `3c50e55`, `b5fe8b4` | [Exact frame certificates](separation.md), [reconstruction](reconstruction.md), [term sharing](normalize.md), [typed joins](join.md), [specialization](../../tests/framework/residual/README.md) and [shared imports](occurrences/README.md) | The join requires compatible control stacks. The import comparison covers one public pair. |
-| 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
+| 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves plus [capacity in list reversal](../../tests/framework/pure/linked-room.md) | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
 | 8 · `e4204dd`, `7b27ea2` | [First match](algorithm.md) reaches [three callers](seek-client.md). [Hit count](count.md) covers four iterator and element combinations. | Hit-count expression witnesses start at the selected call. New operators require checked bindings and laws. |
-| 9 · `bd2beae` | [Two scalar for loops](../../tests/framework/lowering/README.md) exercise continue and early return under [C++20 rules](lowering-clauses.md). | [Reached exit stores](../../tests/framework/lowering/exits.md) give 2 in 159 and 143 steps. The Clang JSON projection is trusted. Simulation starts after parameter binding and excludes pending class destructors. |
+| 9 · `bd2beae` | [Two scalar for loops](../../tests/framework/lowering/README.md) exercise continue and early return under [C++20 rules](lowering-clauses.md). | [Reached exit stores](../../tests/framework/lowering/exits.md) give 2 in 159 and 143 steps. [Increment owners](../../tests/framework/lowering/tick-binding.md) agree. The Clang JSON projection is trusted. Simulation starts after parameter binding and excludes pending class destructors. |
 | 10 · `e69cb93`, `fe7080d` | [Trace balances](protocol.md) and [equal FIFO replies](equal-returns.md) retain worker identity and sequence number. | [Event reconstruction](protocol-comparison.md) derives 60 of 78 items (`8188e77`). [Reached releases](protocol-frame.md) require an intact caller frame. The two-worker model assumes one mutex and makes no fairness guarantee. |
 | 11 · `a20e6ae`, `6fae474` | [Versioned editor changes](editor/README.md), [hint removal](../../tests/framework/pruning/README.md) and [whole-file costs](applications/costs/README.md) | [Scripted diagnoses](applications/paired.md) distinguish both omissions on all eleven (`342db76`). [Source spans](applications/costs/spans.md) cover 182 anchors (`b6e6245`). Full transitive charges remain open. |
 | 12 · `726d5a7` | A public [finite stack](../../tests/framework/finite/README.md) exercises the library mechanism. | The [public client](transfer/client.md), [arithmetic laws](transfer/laws.md) and [selection procedure](transfer/selection.md) precede independent trials. Scoring and promotion remain open. |
@@ -129,7 +129,7 @@ Each outcome requires its own final driver verdict.
    Award uses specifications, the middle three use domain laws and
    Combined uses public contracts. The original history names blocks
    11 and 6. [Derivation from the entry](../../tests/framework/derived/README.md)
-   recovers both in AB (`1f48b10`). [Checked conversion](pair/bridge.md)
+   recovers both in AB (`1f48b10`) and [BA](../../tests/framework/derived/reverse/README.md). [Checked conversion](pair/bridge.md)
    selects all nine provider arguments without a constructor alias.
 5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
    distinguish contradictions, excluded inputs, unreachable branches and
@@ -143,7 +143,7 @@ Each outcome requires its own final driver verdict.
    The first caller exhausted resources. A generic scope proof enabled
    development closure. [Static prices](finite-cost/README.md) rise from 394 to
    5,795 with the engine and to 5,933 with the [outcome rule](../../tests/framework/finite-automatic/README.md).
-   This cannot count as a frozen unassisted score.
+   [Isolating the caller](../../tests/framework/finite-open/README.md) from all six bodies brings the [total to 6,466](finite-cost/open.md). This cannot count as a frozen unassisted score.
 7. **Source packages** (`ac5c02a`). The offline commands cover A, B
    and Both. Installation controls include missing inputs, version
    conflicts and registration leakage. A [separate observer](package-audit/occurrences.md)

@@ -63,6 +63,9 @@ setup. Counting it fully raises the positive development total with
 the finite engine from 5,795 to 5,933 authored tokens. The added control
 and audit files cost 108 and 565 whole-file tokens separately.
 
-This supplement is outside the earlier inventory and driver. It uses
-installed imports, including the existing linked translation with header
-bodies. It grants no fresh first-attempt, freeze, transfer or speed credit.
+This supplement is separate from the original inventory. The
+[phase command](../../../verification/deterministic/development/phases.md)
+`finite-outcome` includes the linked translation with header bodies.
+[`finite-open`](../finite-open/README.md) restricts the caller to a
+projection of the entry. Neither job grants first-attempt, freeze,
+transfer or speed credit.

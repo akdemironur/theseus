@@ -12,6 +12,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import driver
+import open_stack as stack
 import catalog as c
 import framework_replay
 from matrix import check as matrix
@@ -27,6 +28,8 @@ AGREEMENT = """Theseus.Framework.JointLoop Theseus.Framework.JointAgreement Thes
     tests.framework.PhysicalControls"""
 LOOP_INPUTS = """tests.framework.partial.Separate tests.framework.partial.Witness tests.framework.partial.Library
     tests.framework.JointLoop tests.framework.JointDrain Theseus.Framework.SeparateLoop Theseus.Framework.JointLoop"""
+ACTIVE_INPUTS = ("Theseus.Framework.LifetimeComposition CompositionMode ActiveCut ActiveCutResume ActiveCutEnd "
+                 "ActiveCutControls tests.framework.KernelDeps")
 # (phase, affected matrix rows, root, mandatory applications and controls).
 # These are source/command selections, never assertions that a row passed.
 JOBS = {
@@ -60,6 +63,9 @@ JOBS = {
                     "JointResults tests.framework.JointDrain Theseus.Framework.JointLoop"),
     "potential": (3, "potential", "PotentialAudit", "PotentialBounds Potential"),
     "composition": (4, "composition-law active", "CompositionAudit", "CompositionControls CompositionWitness"),
+    "active-cut": (4, "composition-law active", "ActiveCutAudit", ACTIVE_INPUTS),
+    "active-frame": (4, "composition-law active", "ActiveFrameAudit",
+                     ACTIVE_INPUTS + " ActiveFrame ActiveFrameMain ActiveFrameRead tests.framework.AuditModules"),
     "boundaries": (4, "cleanup recovery", "BoundaryDeps", "BoundaryControls BoundaryRecovery BoundaryLink"),
     "growth": (4, "active recovery loop-cleanup", "GrowthClosure", "GrowthDeps GrowthCases GrowthWitness"),
     "growth-traversal": (4, "loop-cleanup", "InteractionLoopAudit",
@@ -96,6 +102,10 @@ JOBS = {
              "tests.framework.pure.Controls tests.framework.pure.SaturateControls"),
     "dispatch": (7, "pure", "tests.framework.pure.DispatchAudit",
                  "tests.framework.pure.DispatchControls tests.framework.pure.DispatchChecksum"),
+    "linked-room": (7, "pure", "tests.framework.pure.LinkedAudit",
+                    "tests.framework.pure.LinkedRoom tests.framework.pure.LinkedReverse "
+                    "tests.framework.pure.LinkedClient tests.framework.pure.LinkedControls "
+                    "Theseus.Framework.Pure Theseus.Framework.PureHints tests.framework.AuditModules"),
     "seek": (8, "algorithm", "SeekAudit", "SeekControls SeekInstances SeekIndices"),
     "clients": (8, "algorithm", "SeekClientCompare",
                 "SeekClientLink SeekClientAudit SeekInstances SeekRuns SeekSchema Theseus.Framework.Algorithm"),
@@ -117,6 +127,8 @@ JOBS = {
     "finite": (12, "automatic", "StackAudit", "StackClient StackProvider StackControls StackWitness"),
     "finite-outcome": (12, "automatic", "StackOutcomeAudit", "StackClient StackProvider StackLink StackWitness "
                        "StackOutcome StackOutcomeControls Theseus.Framework.FiniteOutcome"),
+    "finite-open": (12, "automatic", stack.ROOT, " ".join(stack.GROUP) +
+                    " tests.framework.PackageScope Theseus.Framework.FiniteOutcome"),
 }
 
 # Explicitly bound module paths. Avoid probing .lake to decide which modules
@@ -125,12 +137,15 @@ FLAT = {
     **c.PHASE_ONLY,
     "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
         JointResults JointComparison""",
+    "finite-open": " ".join(stack.FLAT),
     "finite-automatic": "StackOutcome StackOutcomeControls StackOutcomeAudit",
     "specification": "UniqueContract UniqueWitness",
     "specification/owned": "OwnedCover OwnedProgram OwnedTotal OwnedCorrect OwnedCall OwnedRelease OwnedLink OwnedAudit",
     "inspection": "MovedRead MovedReplay MovedAudit",
     "": "Potential PotentialBounds PotentialAudit",
     "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
+        ActiveCut ActiveCutResume ActiveCutEnd ActiveCutControls ActiveCutAudit
+        ActiveFrame ActiveFrameMain ActiveFrameRead ActiveFrameAudit
         CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
         BoundaryControls BoundaryDeps GrowthOperation GrowthPrefix GrowthActive GrowthRollback GrowthProvider
         GrowthClient GrowthLink GrowthWitness GrowthCases GrowthDeps GrowthClosure
@@ -154,7 +169,8 @@ DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain tot
     plan.NormalizeAudit plan.NormalizeClosure pure.Audit pure.Certified pure.Closures pure.Controls pure.Native
     pure.Proposals pure.Replay pure.Sites pure.SaturateAudit pure.SaturateControls pure.SaturateDirected
     pure.SaturateProposals pure.SaturateReplay pure.SaturateSites pure.DispatchSites pure.DispatchIntegral
-    pure.DispatchChecksum pure.DispatchControls pure.DispatchAudit"""
+    pure.DispatchChecksum pure.DispatchControls pure.DispatchAudit
+    pure.LinkedRoom pure.LinkedReverse pure.LinkedClient pure.LinkedControls pure.LinkedAudit"""
 ENGINES = """Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop JointAgreement Potential LifetimeComposition
     LifetimeBoundary LifetimeGrowth Separation SeparationPlan SeparationHints Normalize NormalizeMeasure Pure
     PureHints Saturate SaturateGraph Dispatch DispatchMode Algorithm AlgorithmCount AlgorithmRange
@@ -216,6 +232,81 @@ def bookkeeping_roles(case):
             "implementation in public trace proof")
 
 
+def isolated_roles(case, imports):
+    """Match the complete local cut, including indirect edges through project imports."""
+    graph = case["graph"]
+    local = {m for m in graph if not m.startswith("Theseus.")}
+    require(local == set(imports), "isolated proof roles")
+    same([m for m in case["order"] if m in local], list(imports), "isolated proof order")
+    shape = {m: {"imports": deps} for m, deps in imports.items()}
+    for mod, deps in imports.items():
+        same(graph[mod]["imports"], deps, mod + " inputs")
+        require(closure(graph, mod) & local == closure(shape, mod) & local, mod + " local boundary")
+    reached = closure(graph, case["root"])
+    require(not any("Witness" in m for m in reached), "unexpected witness in isolated proof")
+    require({m for m in reached if m.split(".")[0] not in c.EXTERNAL} == set(graph), "isolated graph closure")
+
+
+def active_roles(case):
+    body = "Theseus.Library.Recovery.Body"
+    imports = {
+        "CompositionMode": ["Theseus.Framework.LifetimeComposition", "Theseus.Framework.BoundaryMode"],
+        "ActiveCut": ["CompositionMode", body],
+        "ActiveCutResume": ["ActiveCut"],
+        "ActiveCutEnd": ["ActiveCutResume"],
+        "ActiveCutControls": ["ActiveCutEnd"],
+    }
+    frame = case["root"] == "ActiveFrameAudit"
+    if frame:
+        imports.update(ActiveFrame=["ActiveCutControls", "Theseus.Logic.Start"],
+                       ActiveFrameMain=["ActiveFrame"], ActiveFrameRead=["ActiveFrameMain"])
+    imports["tests.framework.KernelDeps"] = ["Lean"]
+    if frame:
+        imports["tests.framework.AuditModules"] = ["tests.framework.KernelDeps"]
+        imports["ActiveFrameAudit"] = ["ActiveFrameRead", "tests.framework.AuditModules"]
+    else:
+        imports["ActiveCutAudit"] = ["ActiveCutControls", "tests.framework.KernelDeps"]
+    isolated_roles(case, imports)
+    graph = case["graph"]
+    same(graph[body]["imports"], ["Theseus.Syntax"], "failure translation")
+    require(body not in closure(graph, "CompositionMode"), "failure in generic composition")
+    require({m for m in graph if m.startswith(("Theseus.Library.", "Theseus.Applications."))} == {body},
+            "active source scope")
+
+
+def linked_roles(case):
+    graph, base = case["graph"], "tests.framework.pure.Linked"
+    pure, hints = "Theseus.Framework.Pure", "Theseus.Framework.PureHints"
+    api, link = "Theseus.Applications.ChainAPI", "Theseus.Library.IntList.Link"
+    isolated_roles(case, {
+        "tests.framework.KernelDeps": ["Lean"],
+        "tests.framework.AuditModules": ["tests.framework.KernelDeps"],
+        base + "Room": [pure],
+        base + "Reverse": [base + "Room", "Theseus.Library.IntList.ReverseStep"],
+        base + "Client": [base + "Reverse", api, link],
+        base + "Controls": [base + "Room"],
+        base + "Audit": ["tests.framework.AuditModules", base + "Client", base + "Controls", hints],
+    })
+    require(not any(m.startswith(("Theseus.Library.", "Theseus.Applications."))
+                    for m in closure(graph, base + "Controls")), "library in arithmetic controls")
+    for role in ("Client", "Controls"):
+        require(hints not in closure(graph, base + role), "producer before linked audit")
+    ll = "Theseus.Library.IntList."
+    client, program = ll + "Client", ll + "Program"
+    closed = {link, client, program, ll + "Links", ll + "Implementation", ll + "Methods", ll + "Reverse"}
+    proof = closure(graph, base + "Reverse")
+    require(proof.isdisjoint(closed) and not any(m.startswith("Theseus.Applications.") for m in proof),
+            "completed provider or client in reversal")
+    require(closure(graph, api).isdisjoint(closed), "library client or implementation in chain provider")
+    opened = closure(graph, client)
+    require(not any(m.startswith("Theseus.Applications.") or
+                    m.startswith(ll) and not m.startswith(client) and m[len(ll):] not in
+                    {"Action", "Automatic", "Contract", "Model", "Public"} for m in opened),
+            "provider in open list client")
+    require({program, client, ll + "Library", ll + "Implementation"} <= closure(graph, link),
+            "incomplete list link")
+
+
 @contextmanager
 def register(name):
     """Use the existing single-case driver without changing its panel or other jobs."""
@@ -234,16 +325,27 @@ def register(name):
             if name == "matching":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.invoke.Check"]
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
-            if name == "interleaved":
-                header, program = "examples/library/int_list.hpp", "examples/library/list_interleaved.cpp"
-                for file, inputs in (("Library", [header]), ("Interleaved", [program, header])):
+            if name in ("active-cut", "active-frame"):
+                source = "examples/library/body_failure.cpp"
+                lines = (c.ROOT / "Theseus/Library/Recovery/Body.lean").read_text().splitlines()
+                same([s for s in lines if s.startswith("-- Source SHA256 ")],
+                     ["-- Source SHA256 " + c.digest(c.ROOT / source)], "stale active failure input")
+                c.TOOLS = c.TOOLS + [source]
+            if name in ("interleaved", "linked-room"):
+                header = "examples/library/int_list.hpp"
+                client, program = (("Interleaved", "examples/library/list_interleaved.cpp")
+                                   if name == "interleaved" else ("Program", "examples/library/list.cpp"))
+                for file, inputs in (("Library", [header]), (client, [program, header])):
                     source = (c.ROOT / f"Theseus/Library/IntList/{file}.lean").read_text().splitlines()
                     for path in inputs:
                         marker = f"-- {path} SHA256 {c.digest(c.ROOT / path)}"
-                        require(source.count(marker) == 1, "stale interleaved input")
+                        require(source.count(marker) == 1, f"stale {name} input")
                 c.TOOLS = c.TOOLS + [header, program]
-            if name == "finite-outcome":
+            if name in ("finite-outcome", "finite-open"):
                 c.ENGINES |= {"FiniteOutcome"}
+            if name == "finite-open":
+                c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
+                c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
             if name == "erase-helper":
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
             if name == "invoke-depth":
@@ -271,7 +373,15 @@ def register(name):
                         "stale partial header, require native readback")
                 c.TOOLS = c.TOOLS + [PARTIAL]
         case = c.case(name)
+        if name == "finite-open":
+            stack.check_plan(case)
         require(set(required.split()) <= set(case["order"]), f"lost controls or applications in {name}")
+        if name in ("active-cut", "active-frame", "linked-room"):
+            same(case["root"], root, "isolated root")
+            if name == "linked-room":
+                linked_roles(case)
+            else:
+                active_roles(case)
         if name == "matching":
             same(case["graph"][root]["imports"], ["MatchQueue", "MatchUnique", "tests.framework.AuditParts",
                                                    "tests.framework.invoke.Check"], "matching scope")
@@ -386,6 +496,8 @@ CALLS = {
     "direct": (1, "record-loop record-map record-reuse", "lake env leanchecker -v Direct"),
     "shared": (1, "record-loop record-map record-reuse record-change",
                "lake env leanchecker -v Theseus.Framework.Dependencies Shared SharedLoops SharedAudit"),
+    "record-prices": (1, "record-loop record-map record-reuse record-change", P + "pair/shared-cost/check.py"),
+    "record-controls": (1, "record-change", P + "pair/shared-cost/test.py"),
     "view-cost": (2, "adapter", P + "view-cost/count.py"),
     "view-cost-controls": (2, "adapter", P + "view-cost/test.py"),
     "partial-source": (3, "physical joint",
@@ -418,6 +530,8 @@ CALLS = {
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
     "exit-stores": (9, "lowering", "leanchecker -v tests.framework.lowering.ExitSites "
                     "tests.framework.lowering.ExitSitesAudit"),
+    "tick-binding": (9, "binding", "leanchecker -v tests.framework.lowering.TickBinding "
+                     "tests.framework.lowering.TickBindingAudit"),
     "edits": (11, "invalidation edit", P + "pair/edits.py @pair @new"),
     "reuse": (11, "invalidation reuse", "bash " + D + "pair/reuse.sh @pair @proofs @edits @new"),
     "choice": (11, "reuse edit", P + "choice/check.py @probes --lean-path @paths"),
@@ -456,6 +570,8 @@ CALLS = {
        for target in ("A", "B", "Both")},
     "finite-cost": (12, "automatic", P + "finite-cost/check.py @build"),
     "finite-cost-controls": (12, "automatic", P + "finite-cost/test.py @build"),
+    "open-cost": (12, "automatic", P + "finite-cost/open.py @build @entry"),
+    "open-cost-controls": (12, "automatic", P + "finite-cost/test_open.py @build @entry"),
     "bad-supply": (13, "workflow", "bash " + D + "edit-package/bad.sh @tool @edited @new"),
     "bad-supply-check": (13, "workflow", P + "package-audit/bad_supply.py @edited @rejected"),
     "bad-supply-controls": (13, "workflow", P + "package-audit/test_bad_supply.py @edited @rejected"),
@@ -470,8 +586,9 @@ CALLS = {
     "projected-pair-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited "
                                 "@projection --initial @initial"),
 }
-# The two direct leanchecker commands need the complete ordered search path.
-PREPARED = {"direct", "shared", "join", "residual", "exit-stores", "one-erase", "one-combined", "warm"}
+# Each prepared command needs the complete ordered search path as one argument.
+PREPARED = {"direct", "shared", "join", "residual", "exit-stores", "tick-binding",
+            "one-erase", "one-combined", "warm"}
 # Cross-references are pointers to the original job, never a second run.
 RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
@@ -629,6 +746,8 @@ def invoke(phase, name, values):
                         "choose a new external output")
             elif key == "@catalog":
                 require(p.is_file(), "missing stress catalog file")
+            elif key == "@entry":
+                require(p.is_file() and p.name == "OpenEntry.lean", "missing main projection")
             elif key == "@observation":
                 require(p.is_file(), "missing observation file")
             else:
@@ -657,6 +776,9 @@ def focus(args):
         if args.mode == "details":
             plan = c.manifest([args.name])
             result = dict(plan, commands=driver.templates(plan, args.fresh), limits=driver.LIMITS)
+            if args.name == "finite-open":
+                result["objectRoots"] = {s["stage"]: stack.paths(s["stage"])
+                                         for s in result["commands"][args.name]}
         else:
             request = argparse.Namespace(mode=args.mode, out=args.out, case=[args.name], suite=None,
                                          fresh=args.fresh)

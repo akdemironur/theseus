@@ -17,10 +17,12 @@ python3 -IB "$dev/phases.py" details 4 partial-combinations
 python3 -IB "$dev/phases.py" details 8 clients
 python3 -IB "$dev/phases.py" details 10 equal
 python3 -IB "$dev/phases.py" details 10 bookkeeping
+python3 -IB "$dev/phases.py" details 12 finite-open
 python3 -IB -W error "$dev/test_phases.py"
+python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 150 jobs, related checks in other phases and unassigned
+The fourteen phases list 159 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -133,6 +135,11 @@ The following source jobs compare proofs under the same hypotheses.
   to both existing clients of each shape.
 * Phase 3 `interleaved` checks both native stamps for [ordinary and destructor clear](../../../tests/framework/joint/README.md).
   It separates the open call, installation and exact-result witnesses.
+* Phase 4 `active-cut` checks [the point inside the destructor](../../../tests/framework/lifetime/ActiveCut.md).
+  `active-frame` carries [an arbitrary caller frame](../../../tests/framework/lifetime/ActiveFrame.md)
+  from that point to the second write and the handler.
+* Phase 7 `linked-room` checks [the signed capacity proof](../../../tests/framework/pure/linked-room.md)
+  through the list reversal and public caller.
 * Phase 5 `owned-progress` needs the same header as `physical-scan`.
   [Templates](../templates.md), [removal](../inference-removal.md) and
   [erase](../erase-helper.md) use `templates`, `remove-inference` and `erase-helper`.
@@ -143,6 +150,24 @@ The following source jobs compare proofs under the same hypotheses.
   before exposing its witness. Phase 12 `finite-outcome` keeps the
   [outcome rule](../../../tests/framework/finite-automatic/README.md)
   separate from the original client controls.
+
+### Project the entry before checking the client
+
+The Phase 12 [`finite-open` job](../../../tests/framework/finite-open/README.md)
+uses the same two native imports as `finite`. Its `project-OpenEntry`
+stage runs the Lean emitter against the program and copies its entire
+output into a new translation only if it matches the reviewed digest.
+The plan checks the native inputs, projected input and Lean sources
+against the [cost inventory](../finite-cost/open.md).
+
+Inspect `objectRoots` in `details`. The worker paths in `environment.json`
+are specific to each stage. The client sees the projected entry and
+model. The provider sees the header and model. The witness sees only
+the program among application modules. These restrictions apply in
+addition to shared support, framework objects and toolchain dependencies.
+The final entry audit imports the emitter and the main audit. Receipt
+checks cover the paths, module graph, transitive closure, projection
+bytes and both sets of assumption reports.
 
 ## Existing tools and prepared inputs
 
@@ -163,6 +188,7 @@ are removed. The worker uses one Lean thread.
 | --- | --- |
 | 0 | `matrix`, `panel` and `overlap-controls` are protocol tests. `pilot` takes the [completed public pilot and original generated fixture directory](../pilot/README.md) for the `--generated` route. |
 | 1 | `events` and `write` use the built [inspection](../inspect.md) and [spatial](../spatial.md) modules. `direct` and `shared` replay the separately compiled [shared checks](../pair/shared.md). Supply shared output, loop objects, reuse objects, transport objects, pair oleans and edit oleans in that order. |
+| 1 | `record-prices` and `record-controls` check [eight paired uses](../pair/shared-cost/README.md) with no path arguments. |
 | 2 | `view-cost` and `view-cost-controls` use the [pinned method and caller spans](../view-cost/README.md) and take no paths. |
 | 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |
 | 6 | `proof-tokens` checks the source scan and reviewed non-code hits with no arguments. |
@@ -172,6 +198,7 @@ are removed. The worker uses one Lean thread.
 | 8 | `routes` takes a verified Both build and a new output path for the [four binding choices](../pair/routes.md) in both include orders. |
 | 8 | `substitution-cost` and `substitution-controls` check the [three provider inventories](../pair/substitution-cost/README.md) and both client orders. |
 | 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
+| 9 | `tick-binding` takes one ordered search path containing both prepared [increment binding modules](../../../tests/framework/lowering/tick-binding.md) and their dependencies. |
 | 9 | `exit-stores` takes the complete module path for the two prepared [reached exit modules](../../../tests/framework/lowering/exits.md) and their imports. |
 | 11 | `warm` takes the [ordered getter and support path](../warm/README.md) and a new directory. `warm-review` and `warm-records` read that directory. `warm-controls` and `warm-costs` take no arguments. |
 | 11 | `ranked` takes the [original object directory, audit support, client and new output](../warm/ranked.md). `ranked-check` and `ranked-controls` take the resulting directory. |
@@ -180,6 +207,7 @@ are removed. The worker uses one Lean thread.
 | 11 | [`spec-check` and `spec-controls`](../spec-audit/README.md) take the specification run and one of its inspection directories. These commands only read records. |
 | 11 | `diagnostic-test` requires the installed InvokeDiagnose, OwnerRegistration, Unique.ProgramB and their project imports. Supply one new external output path. |
 | 11 | `diagnostic-panel` runs the [public probes and repairs](../applications/paired.md) with prepared invocation objects and an explicit support path. `diagnostic-review` reads an existing panel. |
+| 12 | `open-cost` and `open-cost-controls` take the native translation directory followed by the [projected OpenEntry.lean file](../finite-cost/open.md). |
 | 12 | `finite-cost` and `finite-cost-controls` read the [directory containing both native stack translations](../finite-cost/README.md). |
 | 13 | `bad-supply` takes the [local tool directory, edited installation and new output](../edit-package/reject.md). `bad-supply-check` and `bad-supply-controls` take that installation and the rejection directory. |
 | 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |

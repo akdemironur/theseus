@@ -805,7 +805,7 @@
     "id": "certificate",
     "guide": "verification/deterministic/pure.md",
     "use": "Apply Linear.replay or Modular.replay with a valid premise vector and the checked result of a bounded trace.",
-    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown.",
+    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller.",
     "anchors": [
       [
         "Theseus/Framework/Pure.lean",
@@ -834,6 +834,38 @@
       [
         "tests/framework/pure/Proposals.lean",
         "theorem unknownWidth"
+      ],
+      [
+        "tests/framework/pure/LinkedRoom.lean",
+        "def carry"
+      ],
+      [
+        "tests/framework/pure/LinkedRoom.lean",
+        "def allocate"
+      ],
+      [
+        "tests/framework/pure/LinkedRoom.lean",
+        "theorem debit"
+      ],
+      [
+        "tests/framework/pure/LinkedClient.lean",
+        "theorem verified"
+      ],
+      [
+        "tests/framework/pure/LinkedAudit.lean",
+        "theorem foundCarry"
+      ],
+      [
+        "tests/framework/pure/LinkedAudit.lean",
+        "theorem foundSlot"
+      ],
+      [
+        "tests/framework/pure/LinkedControls.lean",
+        "theorem wrongCut"
+      ],
+      [
+        "tests/framework/pure/LinkedControls.lean",
+        "theorem lostCharge"
       ]
     ],
     "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",
@@ -995,7 +1027,7 @@
     "id": "composition",
     "guide": "verification/deterministic/pair/combined.md",
     "use": "Use Combined.verify with both public contracts, matching lifetime operations and an entry proof under AB or BA.",
-    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks.",
+    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes.",
     "anchors": [
       [
         "tests/framework/clients/CombinedOpen.lean",
@@ -1024,6 +1056,22 @@
       [
         "tests/framework/clients/PackageRejected.lean",
         "unexpected package registration PackageControl.hidden"
+      ],
+      [
+        "tests/framework/derived/reverse/ReverseOpen.lean",
+        "def projection"
+      ],
+      [
+        "tests/framework/derived/reverse/ReverseResults.lean",
+        "theorem selected"
+      ],
+      [
+        "tests/framework/derived/reverse/ReverseResults.lean",
+        "theorem allPaths"
+      ],
+      [
+        "tests/framework/derived/reverse/ReverseOrders.lean",
+        "theorem observations"
       ]
     ],
     "limits": "Bindings and lifetime require explicit proofs. Allocation evidence is existential and the stale cleanup control covers a local mutation.",

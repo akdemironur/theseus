@@ -8,6 +8,7 @@ import subprocess
 
 import catalog as c
 import matching
+import open_stack as stack
 import framework_replay as replay
 from checkpoints import publish
 from predecessor import canonical, digest, read, require, same
@@ -49,13 +50,13 @@ def support_pins(plan):
 def stage(work, plan, pins):
     for name in support(plan):
         src = support_paths(name)[0]
-        dest = work / c.obj(name)
+        dest = work / stack.location(plan, name)
         dest.parent.mkdir(parents=True, exist_ok=True)
         require(not dest.exists(), f"object exists before staging {dest}")
         shutil.copyfile(src, dest)
         require(digest(dest) == pins[src], f"changed support {name}")
     for name in plan["order"]:
-        (work / c.obj(name)).parent.mkdir(parents=True, exist_ok=True)
+        (work / stack.location(plan, name)).parent.mkdir(parents=True, exist_ok=True)
 
 
 def env(work, system):
@@ -73,7 +74,7 @@ def commands(folder, case, system, fresh):
     lean = [tools["lean"]["path"], "-j1"]
     checker = tools["checker"]["path"]
     if support(case):
-        yield "support", [*lean, "--run", c.HASHES, str(objects), *support(case)], None
+        yield "support", [*lean, "--run", c.HASHES, str(stack.shared(objects, case)), *support(case)], None
     for name in case["order"]:
         desc = case["graph"][name]
         base, path = desc["base"], desc["path"]
@@ -81,11 +82,14 @@ def commands(folder, case, system, fresh):
             base = str(translations)
             path = str(translations / path)
             unit = case["native"][name]
-            argv = [tools["importer"]["path"], "import", unit["files"][0], path,
-                    "--name", unit["definition"], *unit["flags"]]
-            yield "write-" + name, [*argv, "--write"], path
-            yield "read-" + name, argv, path
-        out = str(objects / c.obj(name))
+            if stack.active(case) and name == "OpenEntry":
+                yield "project-OpenEntry", [*lean, "--run", stack.PROJECT], path
+            else:
+                argv = [tools["importer"]["path"], "import", unit["files"][0], path,
+                        "--name", unit["definition"], *unit["flags"]]
+                yield "write-" + name, [*argv, "--write"], path
+                yield "read-" + name, argv, path
+        out = str(objects / stack.location(case, name))
         yield "compile-" + name, [*lean, "-R", base, "-o", out, path], out
     yield "objects", [*lean, "--run", c.INSPECTOR, *sorted(case["graph"])], None
     yield "closure", [*lean, "--run", c.INSPECTOR, "--closure", case["root"]], None
@@ -94,23 +98,41 @@ def commands(folder, case, system, fresh):
         yield "fresh", [checker, "--fresh", "-v", case["root"]], None
 
 
+def environments(folder, case, system, fresh):
+    work = folder / "objects"
+    default = env(work, system)
+    if not stack.active(case):
+        return default
+    stack.check_plan(case)
+    return {tag: stack.worker(work, case, system, tag, default)
+            for tag, _, _ in commands(folder, case, system, fresh)}
+
+
 def execute(folder, case, system, pins, limits):
     work = folder / "objects"
     work.mkdir()
     (folder / "translations").mkdir()
     stage(work, case, pins)
-    worker = env(work, system)
-    publish(folder / "environment.json", worker)
+    workers = environments(folder, case, system, limits.fresh)
+    publish(folder / "environment.json", workers)
     for tag, argv, output in commands(folder, case, system, limits.fresh):
         before = digest(Path(output)) if tag.startswith("read-") else None
         require(not output or before or not Path(output).exists(), f"preexisting output {output}")
         entries = []
         try:
-            lines = replay.invoke(folder / f"{tag}.log", argv, worker, limits, entries)
+            worker = workers[tag] if stack.active(case) else workers
+            log = folder / f"{tag}.log"
+            lines = replay.invoke(log, argv, worker, limits, entries)
+            if tag == "project-OpenEntry":
+                stack.projection(log, Path(output), write=True)
+            if stack.active(case) and tag.startswith(("read-", "write-")):
+                same(digest(Path(output)), stack.pin(tag.split("-", 1)[1]), "native stack translation")
             if tag == "support":
                 verify_support(lines, case, folder, pins)
             if tag.startswith("compile-"):
                 verify_compile(tag, lines)
+                if stack.active(case):
+                    stack.compile_output(tag, lines)
         finally:
             if entries:
                 after = digest(Path(output)) if output and Path(output).is_file() else None
@@ -152,7 +174,7 @@ def verify_support(lines, case, folder, pins):
         artifact = data["outputs"]["o"][0]
         require(artifact.endswith(".olean"), f"unexpected support kind {name}")
         expected.append(f"{name}\t{src}\t{artifact.removesuffix('.olean')}")
-        require(digest(folder / "objects" / c.obj(name)) == pins[obj],
+        require(digest(folder / "objects" / stack.location(case, name)) == pins[obj],
                 f"support changed during case {name}")
     same(lines, expected, "Lake source/object hashes")
 
@@ -178,7 +200,7 @@ def graph(lines, objects, case):
     seen = {}
     for line in lines:
         name, path, size, imports = line.split("\t")
-        require(name in case["graph"] and name not in seen and Path(path) == objects / c.obj(name),
+        require(name in case["graph"] and name not in seen and Path(path) == objects / stack.location(case, name),
                 f"unknown, duplicate or shadowed module {name}")
         deps = imports.split()
         expected = case["graph"][name]["imports"]
@@ -203,7 +225,7 @@ def closure(lines, work, roots, case):
         path = canonical(path)
         paths[name] = str(path)
         if name in case["graph"]:
-            require(path == work / c.obj(name), f"shadowed closure entry {name}")
+            require(path == work / stack.location(case, name), f"shadowed closure entry {name}")
         else:
             require(name.split(".")[0] in c.EXTERNAL and
                     any(path == Path(r) / c.obj(name) for r in roots), f"unknown import {path}")
@@ -221,10 +243,10 @@ def closure(lines, work, roots, case):
 def verify(folder, case, context):
     system = context["system"]
     work = folder / "objects"
-    exact_dir(work, [c.obj(name) for name in case["graph"]])
+    exact_dir(work, [stack.location(case, name) for name in case["graph"]])
     exact_dir(folder / "translations", [m + ".lean" for m in case["native"]])
-    worker = env(work, system)
-    same(read(folder / "environment.json"), worker, "worker environment")
+    workers = environments(folder, case, system, context["limits"]["fresh"])
+    same(read(folder / "environment.json"), workers, "worker environment")
     files = {"translations", "objects", "environment.json"}
     report = dict(stages=[], fresh=context["limits"]["fresh"])
     for tag, argv, output in commands(folder, case, system, report["fresh"]):
@@ -243,7 +265,13 @@ def verify(folder, case, context):
             verify_support(lines, case, folder, context["pins"])
         elif tag.startswith("compile-"):
             verify_compile(tag, lines)
+            if stack.active(case):
+                stack.compile_output(tag, lines)
+        elif tag == "project-OpenEntry":
+            stack.projection(log, Path(output))
         elif tag.startswith(("read-", "write-")):
+            if stack.active(case):
+                same(actual, stack.pin(tag.split("-", 1)[1]), "native stack translation")
             unit = case["native"][tag.split("-", 1)[1]]
             same(lines, [f"Checked {unit['files'][0]} as {unit['definition']} in {output}"],
                  "native acknowledgement")

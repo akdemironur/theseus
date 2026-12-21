@@ -3,7 +3,7 @@
     "id": "binding",
     "guide": "tests/framework/lowering/README.md",
     "use": "Run project.py with --check for the pinned sum and find headers.",
-    "result": "The native selection reader and typed projection agree on the loop binder and loads in both functions. Swapped owners, a missing conversion and a stale included field are rejected.",
+    "result": "The native selection reader and typed projection agree on the loop binder and loads in both functions. Swapped owners, a missing conversion and a stale included field are rejected. Changing the owner of the increment operand while keeping its emission fixed fails both binding checks.",
     "anchors": [
       [
         "tests/framework/lowering/Check.lean",
@@ -28,6 +28,22 @@
       [
         "tests/framework/lowering/Controls.lean",
         "theorem staleIncluded"
+      ],
+      [
+        "tests/framework/lowering/TickBinding.lean",
+        "theorem sumAgreement"
+      ],
+      [
+        "tests/framework/lowering/TickBinding.lean",
+        "theorem findAgreement"
+      ],
+      [
+        "tests/framework/lowering/TickBinding.lean",
+        "theorem sumSwapped"
+      ],
+      [
+        "tests/framework/lowering/TickBinding.lean",
+        "theorem findSwapped"
       ]
     ],
     "limits": "The Clang JSON projection and pinned frontend are trusted. The checked correspondence covers the selected fragment.",

@@ -144,7 +144,7 @@
     "id": "record-change",
     "guide": "verification/deterministic/pair/identity.md",
     "use": "Substitute Pair.Rejection.leaky for the B destructor body and check both binding and replay against Shared.sourceB.",
-    "result": "Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree.",
+    "result": "Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. The eight direct uses cost 1,783 authored tokens and shared uses 3,090 before prior producers and the common engine.",
     "anchors": [
       ["tests/framework/edits/Shared.lean", "theorem sourceB"],
       ["tests/framework/edits/Shared.lean", "theorem rejectMap"],
@@ -157,7 +157,10 @@
       ["tests/framework/edits/SharedIdentity.lean", "theorem negativeLookup :"],
       ["tests/framework/edits/SharedIdentityDirect.lean", "theorem rejectReplay (args"],
       ["tests/framework/edits/SharedIdentityAudit.lean", "discard <| shared ``Shared.mappedB ``Copy.dispatch"],
-      ["tests/framework/edits/SharedIdentityAudit.lean", "discard <| shared ``Copy.mappedB ``Shared.B.dispatch"]
+      ["tests/framework/edits/SharedIdentityAudit.lean", "discard <| shared ``Copy.mappedB ``Shared.B.dispatch"],
+      ["verification/deterministic/pair/shared-cost/check.py", "def check_pairs("],
+      ["verification/deterministic/pair/shared-cost/check.py", "def report("],
+      ["verification/deterministic/pair/shared-cost/README.md", "| Union shared |"]
     ],
     "limits": "The single destructor edit checks both readers. The identity audit follows specific argument paths and covers no execution of altered C++.",
     "status": "checked-slice"
@@ -380,14 +383,21 @@
     "id": "active",
     "guide": "verification/deterministic/growth.md",
     "use": "Use IndexedCut.bind to join a destructor entry to its body and suffix at matching ports and ownership.",
-    "result": "On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor.",
+    "result": "On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. An interior destructor cut fixes the remaining word. Two writes preserve the caller frame and exception ticket up to propagation with values 31 and 7. The handler returns 24.",
     "anchors": [
       ["Theseus/Framework/LifetimeGrowth.lean", "theorem IndexedCut.bind"],
       ["tests/framework/lifetime/CompositionActive.lean", "theorem insideInner"],
       ["tests/framework/lifetime/GrowthActive.lean", "theorem enter"],
       ["tests/framework/lifetime/GrowthActive.lean", "theorem AtFree.releaseTable"],
       ["tests/framework/lifetime/GrowthRollback.lean", "theorem unwind"],
-      ["tests/framework/lifetime/CompositionControls.lean", "theorem repeated"]
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem repeated"],
+      ["tests/framework/lifetime/ActiveCut.lean", "theorem retained"],
+      ["tests/framework/lifetime/ActiveCutResume.lean", "theorem complete"],
+      ["tests/framework/lifetime/ActiveCutEnd.lean", "theorem exactRest"],
+      ["tests/framework/lifetime/ActiveCutControls.lean", "theorem earlyRelease"],
+      ["tests/framework/lifetime/ActiveFrame.lean", "theorem compose"],
+      ["tests/framework/lifetime/ActiveFrameMain.lean", "theorem verified"],
+      ["tests/framework/lifetime/ActiveFrameRead.lean", "theorem stale"]
     ],
     "limits": "The original growth operation uses the existing dropTemp cut. The separate prefix proof reaches the linked client through its destructor.",
     "status": "checked-slice"

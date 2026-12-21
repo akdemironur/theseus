@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -32,6 +32,46 @@
       [
         "verification/deterministic/finite-cost/check.py",
         "def partition("
+      ],
+      [
+        "tests/framework/finite-open/ProjectEntry.lean",
+        "def projectBody"
+      ],
+      [
+        "tests/framework/finite-open/EntryLink.lean",
+        "theorem Certified.project"
+      ],
+      [
+        "tests/framework/finite-open/OpenClient.lean",
+        "theorem caller"
+      ],
+      [
+        "tests/framework/finite-open/OpenProvider.lean",
+        "theorem operations"
+      ],
+      [
+        "tests/framework/finite-open/OpenLink.lean",
+        "theorem linked"
+      ],
+      [
+        "tests/framework/finite-open/OpenOutcome.lean",
+        "theorem classified"
+      ],
+      [
+        "tests/framework/finite-open/OpenWitness.lean",
+        "theorem witness"
+      ],
+      [
+        "tests/framework/finite-open/OpenClientControls.lean",
+        "theorem changedEntry"
+      ],
+      [
+        "tests/framework/finite-open/EntryAudit.lean",
+        "theorem projected"
+      ],
+      [
+        "tests/framework/finite-open/EntryAudit.lean",
+        "theorem badSignature"
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",

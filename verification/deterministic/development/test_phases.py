@@ -12,24 +12,25 @@ import phases as p
 
 EXPECTED = [
     "matrix panel overlap-controls pilot",
-    "occurrence inspect moved resources spatial events write direct shared",
+    "occurrence inspect moved resources spatial events write direct shared record-prices record-controls",
     "views direct-adapters mixed matching view-cost view-cost-controls",
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
-    "composition boundaries growth growth-traversal growth-combinations partial-combinations interaction-costs",
+    "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
+    "partial-combinations interaction-costs",
     "recurrence invariant auxiliary chain-compare physical-scan owned-progress templates remove-inference erase-helper propagation",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
     "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
-    "pure dispatch",
+    "pure dispatch linked-room",
     "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
-    "lowering exit-stores",
+    "lowering exit-stores tick-binding",
     "protocol equal bookkeeping release-frame protocol-costs",
     """spec-ownership invoke-depth tree edits reuse choice choice-controls warm warm-review warm-records warm-controls warm-costs
        ranked ranked-check ranked-controls
         editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
-    "finite finite-outcome finite-cost finite-cost-controls",
+    "finite finite-outcome finite-open finite-cost finite-cost-controls open-cost open-cost-controls",
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
        occurrences-controls-A occurrences-controls-B occurrences-controls-Both bad-supply bad-supply-check bad-supply-controls relink projected projected-check projected-controls
@@ -43,7 +44,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 150)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 159)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -74,7 +75,7 @@ class Selection(unittest.TestCase):
                 self.assertEqual(commands[-1]["argv"], ["{checker}", "--fresh", "-v", root])
                 self.assertEqual(commands[-2]["argv"], ["{checker}", "-v", *order])
                 self.assertEqual({s["stage"][6:] for s in commands if s["stage"].startswith("write-")},
-                                 set(case["native"]))
+                                 set(case["native"]) - {"OpenEntry"})
                 if name == "count":
                     a = next(s["argv"] for s in commands if s["stage"] == "write-A")
                     expected = p.generate.UNITS["A"].command(Path("{attempt}/translations/A.lean"), True)
@@ -228,6 +229,77 @@ class Selection(unittest.TestCase):
         with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "early growth witness"):
             with p.register("growth-combinations"):
                 self.fail()
+
+    def test_active_and_linked_inputs(self):
+        steps = "ActiveCut ActiveCutResume ActiveCutEnd ActiveCutControls".split()
+        frame = "ActiveFrame ActiveFrameMain ActiveFrameRead ActiveFrameAudit".split()
+        linked = ["tests.framework.pure.Linked" + m for m in ("Room", "Reverse", "Client", "Controls", "Audit")]
+        original = p.c.PLAN.copy()
+        for name, modules, sources in [
+                ("active-cut", steps + ["ActiveCutAudit"], ["body_failure.cpp"]),
+                ("active-frame", steps + frame, ["body_failure.cpp"]),
+                ("linked-room", linked, ["int_list.hpp", "list.cpp"])]:
+            with self.subTest(name=name), p.register(name) as case:
+                self.assertEqual(case["native"], {})
+                self.assertEqual([m for m in case["order"] if m.startswith(("Active", "tests.framework.pure."))],
+                                 modules)
+                self.assertEqual([s for s in p.c.TOOLS if s.startswith("examples/library/")],
+                                 ["examples/library/" + s for s in sources])
+                self.assertEqual(case["root"], modules[-1])
+                self.assertEqual(p.c.PLAN, original)
+            with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):
+                with p.register(name):
+                    self.fail()
+            self.assertNotIn(name, p.c.CASES)
+
+    def test_active_and_linked_cuts(self):
+        ll, local = "Theseus.Library.IntList.", "tests.framework.pure.Linked"
+        for job, importer, leak, reason in [
+                ("active-cut", "ActiveCutResume", "ActiveFrameMain", "ActiveCutResume inputs"),
+                ("active-frame", "ActiveFrameRead", "ActiveCutAudit", "ActiveFrameRead inputs"),
+                ("active-frame", "Theseus.Logic.Start", "Theseus.Library.Recovery.Witness", "witness"),
+                ("active-cut", "Theseus.Framework.LifetimeComposition", "Theseus.Library.Recovery.Body",
+                 "failure in generic"),
+                ("linked-room", local + "Room", local + "Controls", "Room inputs"),
+                ("linked-room", "Theseus.Framework.Pure", "Theseus.Framework.PureHints", "producer"),
+                ("linked-room", ll + "Previous", ll + "Reverse", "completed provider"),
+                ("linked-room", ll + "ClientScript", "Theseus.Applications.ChainAPI", "open list client"),
+                ("linked-room", "Theseus.Applications.ChainTurn", ll + "Program", "chain provider"),
+                ("linked-room", "Theseus.Applications.ChainTurn", local + "Controls", "local boundary")]:
+            with self.subTest(importer=importer, leak=leak):
+                with p.register(job) as case:
+                    case["graph"][importer]["imports"].append(leak)
+                with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, reason):
+                    with p.register(job):
+                        self.fail()
+        with p.register("active-cut") as case:
+            case["graph"]["Theseus.Applications.Unused"] = {"imports": []}
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "graph closure"):
+            with p.register("active-cut"):
+                self.fail()
+
+    @patch.object(p.subprocess, "run")
+    def test_tick_binding(self, run):
+        modules = ["tests.framework.lowering.TickBinding", "tests.framework.lowering.TickBindingAudit"]
+        argv = ["leanchecker", "-v", *modules]
+        self.assertEqual(p.select(9, "tick-binding", False),
+                         dict(rows=["binding"], argv=argv, inputs=["@paths"]))
+        paths = [str(p.HERE), str(p.c.ROOT)]
+        ordered = p.os.pathsep.join(paths)
+        with self.assertRaises(ValueError):
+            p.invoke(9, "tick-binding", paths)
+        run.assert_not_called()
+        run.return_value.returncode = 0
+        for emitted in (modules[::-1], modules[:1], modules + ["tests.framework.lowering.ExitSites"]):
+            run.return_value.stdout = "".join("replaying " + m + "\n" for m in emitted)
+            with patch.object(p.sys.stdout, "write"):
+                if len(emitted) == 2:
+                    self.assertEqual(p.invoke(9, "tick-binding", [ordered]), 0)
+                else:
+                    with self.assertRaisesRegex(ValueError, "requested modules"):
+                        p.invoke(9, "tick-binding", [ordered])
+            self.assertEqual(run.call_args.args[0], argv)
+            self.assertEqual(run.call_args.kwargs["env"]["LEAN_PATH"], ordered)
 
     def test_projection_roles(self):
         with p.register("bookkeeping") as case:
