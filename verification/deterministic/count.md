@@ -5,8 +5,23 @@ The second [algorithm schema](algorithm.md) checks
 the actual A import. `AlgorithmCount` fixes signed or unsigned elements,
 raw pointers or `Position` objects, the reference parameters, key copy,
 local count, operators, record fields and source subtrees.
-`CountSelection` extracts and checks all four selected overloads.
-`AlgorithmRange` supplies the live range and precise cursor states.
+[CountSelection](../../tests/framework/algorithms/CountSelection.lean)
+checks all four overloads. It reads the iterator layout, parameter IDs
+and local binding from the selected definitions. It resolves the
+algorithm and three operator keys in the imported declaration table.
+A [provider](../../Theseus/Framework/AlgorithmCount.lean) supplies those
+keys, four proofs of direct dispatch and 20 named source positions.
+The positions are written out in the selection file. They are charged
+to that file, even for syntax nodes sharing one position. The expansion
+still builds the expected operations and checks the complete imported
+body. `AlgorithmRange` supplies the live range and precise cursor states.
+
+Two [controls](../../tests/framework/algorithms/CountControls.lean)
+separate dispatch from location. `abi` checks the selected keys against
+the previous naming formulas for all four choices. `wrongPosition`
+changes only the initializer position to the result position for the
+signed object iterator. Acceptance would force the two distinct
+locations at path `[0,0,0]` to coincide.
 
 The single `Operations.traverse` induction counts all matches.
 A hit changes the count and both branches advance the iterator. At
@@ -42,6 +57,12 @@ the same prefix in this order.
 1. `Count Range Operators Frame Branch Traversal Invocation Template`
 2. Under `tests/framework/algorithms` as the `-R` root, compile
    `CountSelection CountRuns CountExpressions CountControls CountAudit`.
+
+Inspect the precise source list with
+`python3 -IB verification/deterministic/development/phases.py details 8 count --fresh`.
+The development check matched a fresh translation of A byte for byte
+and replayed all 13 modules listed above in 22.03 seconds on one worker.
+This is a focused check with installed dependencies.
 
 Use `lake env lean -j1` and explicit module-relative outputs on
 `LEAN_PATH`. Use `lake env leanchecker -v` on the resulting modules.

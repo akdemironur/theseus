@@ -67,18 +67,16 @@ theorem Accepted.objectTest (ok : Accepted p d) (mode : d.mode = .object)
   refine OrdinaryEval.call2 (left.address bound _ _) (Eval.var bound.stop) ?_
   intro order args vs k hd phase
   let arg := Method.Arg.record d.other d.cls w.stop.loc
-  let rhs := Dict.load "13:66" d.ptr (d.member "13:66" (Dict.var "13:66" d.obj d.other))
-  let expr := Expr.binary (Dict.info "13:55" .bool) "!=" (d.here "13:55") rhs
-  refine (enter (arg := arg) (fn := d.neq) (ss := [.ret (some expr)]) (result := .bool)
-    left (by simp only [isVirtual,Dict.neq,String.toList_append]; rfl) seen hd phase
+  refine (enter (arg := arg) (fn := d.neq) (ss := [.ret (some d.testExpr)]) (result := .bool)
+    left d.plainNeq seen hd phase
     room ⟨z,right.direct.element⟩).trans ?_
   let mid := Method.body d.cls w.it.loc arg m
-  have later : Eval p rhs mid (.ptr (w.owner.addr w.last)) mid :=
+  have later : Eval p d.rhs mid (.ptr (w.owner.addr w.last)) mid :=
     eval_read (Eval.member (Eval.var Method.record) right.member) (Method.slot slot) (by simp)
   have span := h.inside (arg := arg)
-  have test : Eval p expr mid (boolean (i != w.last)) mid :=
+  have test : Eval p d.testExpr mid (boolean (i != w.last)) mid :=
     span.firstValid.live.ne span.firstValid.bound w.endBound rfl (fun _ _ => rfl)
-      (left.here (arg := arg) h ok.unshadowed "13:55") later
+      (left.here (arg := arg) h ok.unshadowed d.sites.first) later
   exact (Arguments.ret test).trans finish
 
 theorem Accepted.objectAccess (ok : Accepted p d) (mode : d.mode = .object)
@@ -90,13 +88,12 @@ theorem Accepted.objectAccess (ok : Accepted p d) (mode : d.mode = .object)
   unfold Dict.current
   rw [mode]
   intro k vs phase
-  refine Arguments.call1.trans ((left.address (p := p) bound "22:9" "22:10" _ _).trans ?_)
-  let expr := Expr.unary (Dict.info "8:39" d.elem .lvalue) "*" false (d.here "8:40")
-  refine (enter (arg := .none) (fn := d.read) (ss := [.ret (some expr)]) (result := d.elem)
-    left (by simp only [isVirtual,Dict.read,String.toList_append]; rfl) seen rfl phase
+  refine Arguments.call1.trans ((left.address (p := p) bound d.sites.compare d.sites.cursor _ _).trans ?_)
+  refine (enter (arg := .none) (fn := d.read) (ss := [.ret (some d.readExpr)]) (result := d.elem)
+    left d.plainRead seen rfl phase
     room trivial).trans ?_
   exact (Arguments.ret ((h.inside (arg := .none)).dereference lt
-    (left.here (arg := .none) h trivial "8:40"))).trans finish
+    (left.here (arg := .none) h trivial d.sites.readField))).trans finish
 
 theorem Accepted.objectMove (ok : Accepted p d) (mode : d.mode = .object)
     (h : Ready w m i c) (bound : Bound w m) (lt : i < w.last)
@@ -107,22 +104,19 @@ theorem Accepted.objectMove (ok : Accepted p d) (mode : d.mode = .object)
   unfold Dict.step
   rw [mode]
   intro k vs phase
-  let addr := Expr.unary (Dict.info "23:5" (.ptr d.obj)) "&" false (Dict.var "23:7" d.obj d.it)
-  have ptr : Eval p addr m (.ptr w.it.loc) m :=
+  have ptr : Eval p d.stepArg m (.ptr w.it.loc) m :=
     Object.addressOf (Eval.var bound.it) left.direct.address
   refine Arguments.call1.trans ((ptr _ _).trans ?_)
-  let target := d.member "10:7" (d.self "10:7" "10:7")
-  let expr := Expr.unary (Dict.info "10:5" d.ptr .lvalue) "++" false target
   refine (enter (arg := .none) (fn := d.inc) (result := d.obj)
-    (ss := [.eval expr,.ret (some (d.self "11:12" "11:13"))])
-    left (by simp only [isVirtual,Dict.inc,String.toList_append]; rfl) seen rfl phase
+    (ss := [.eval d.advanceExpr,.ret (some d.selfRef)])
+    left d.plainInc seen rfl phase
     room trivial).trans ?_
   let mid := Method.body d.cls w.it.loc .none m
-  have lhs : Eval p target mid (.loc w.it.field) mid :=
+  have lhs : Eval p d.target mid (.loc w.it.field) mid :=
     Eval.member (left.direct.self trivial) left.member
   have slot : Slot m w.it.field c w.it.generation (.ptr w.owner.ty) .live
       (.ptr (w.owner.addr i)) := by rw [w.ty]; exact h.pointer
-  have move := ((h.inside (arg := .none)).increment (info := Dict.info "10:5" d.ptr .lvalue)
+  have move := ((h.inside (arg := .none)).increment (info := Dict.info d.sites.increment d.ptr .lvalue)
     lt lhs (Method.slot slot)).1
   rw [Method.put_body slot] at move
   refine (Exec.discard move _ _).trans ?_

@@ -39,6 +39,33 @@ has a separate check that also requires the source step image, matched
 move, prefix simulation and ledger walk. All other roots retain the
 ban on `Steps`, including other declarations in those modules.
 
+## Fixture review
+
+From the project root run
+`python3 -B scripts/framework_surface.py --fixtures-only --report "$out"`
+with `out` set to a new report filename. This source check needs no
+compiled project. It scans the existing five public tactic names,
+`cpp_invoke` and `cpp_install` and records the positions of all
+`cpp_` tokens in the selected source text. The separate term walk in
+[the audit](../../scripts/framework_surface.py) still checks proof
+dependencies and registrations.
+
+In the 267 selected files the scanner found 1,504 tokens including 109
+uses of the five public names. The [review list](../SurfaceFixtures.tsv)
+pins 95 files that also contain machine terms, syntax, identifiers or
+coordinates. In 84 files those terms belong to supporting material with
+no public invocation. For the other 11 files the reader separates the
+selected declaration from surrounding material. Its report retains
+all 1,476 category and line pairs across the 95 files. For example,
+the [signed proof](../../tests/framework/pure/Certified.lean) still
+uses a literal declaration ID inside its proof. The
+[count provider](count.md) supplies its own source positions.
+
+The [controls](../../tests/framework_surface.py) reject changed hashes,
+extra calls, truncated spans, missing roots, unrecognized roles, and
+duplicate paths. They reconstruct the original source hits from both
+parts. This lexical inventory alone confers no automation credit.
+
 ## Controls
 
 The loop proof must use the joint advance, charge and cleanup rules.

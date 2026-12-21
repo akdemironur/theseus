@@ -952,6 +952,22 @@
       [
         "tests/framework/algorithms/CountControls.lean",
         "theorem missingOperand"
+      ],
+      [
+        "Theseus/Framework/AlgorithmCount.lean",
+        "structure Provider where"
+      ],
+      [
+        "Theseus/Framework/AlgorithmCount.lean",
+        "structure Sites where"
+      ],
+      [
+        "tests/framework/algorithms/CountSelection.lean",
+        "theorem exactSelection"
+      ],
+      [
+        "tests/framework/algorithms/CountAudit.lean",
+        "``CountControls.wrongPosition"
       ]
     ],
     "limits": "Each algorithm requires its own schema and local effects. Count witnesses start at call boundaries and the three-way cost comparison remains open.",

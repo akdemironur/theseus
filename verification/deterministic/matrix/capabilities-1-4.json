@@ -265,7 +265,7 @@
     "id": "operators",
     "guide": "verification/deterministic/count.md",
     "use": "Bind each materialized operand with Algorithm.Checked.applyAt and supply Hole.Run for the selected pointer or object iterator.",
-    "result": "Eight search specializations preserve the first index or end position, frame and storage charge. Four count expressions cover six argument orders each, returning 3 for signed and 2 for unsigned inputs at two slots for pointers or fifteen for objects.",
+    "result": "Eight search specializations preserve the first index or end position, frame and storage charge. Four count expressions cover six argument orders each, returning 3 for signed and 2 for unsigned inputs at two slots for pointers or fifteen for objects. One stale initializer position invalidates the signed object expansion with every key unchanged.",
     "anchors": [
       ["Theseus/Framework/Algorithm.lean", "theorem Checked.applyAt"],
       ["tests/framework/algorithms/SeekSchema.lean", "theorem realize"],
@@ -273,7 +273,10 @@
       ["tests/framework/algorithms/CountExpressions.lean", "theorem rule"],
       ["tests/framework/algorithms/CountExpressions.lean", "theorem witness"],
       ["tests/framework/algorithms/CountControls.lean", "theorem wrongOverload"],
-      ["tests/framework/algorithms/CountControls.lean", "theorem missingOrder"]
+      ["tests/framework/algorithms/CountControls.lean", "theorem missingOrder"],
+      ["tests/framework/algorithms/CountSelection.lean", "let deref ← select"],
+      ["tests/framework/algorithms/CountControls.lean", "theorem abi ("],
+      ["tests/framework/algorithms/CountControls.lean", "theorem wrongPosition"]
     ],
     "limits": "The developer supplies concrete overloads, operator laws, range bounds and conversions. The count witnesses begin at the selected expression with a proved incoming store.",
     "status": "checked-slice"

@@ -69,6 +69,130 @@ def hook_sites(mod, script):
     return sites
 
 
+# Only fixtures at these exact paths and digests qualify for mixed review.
+# The two newer invocation commands are inventoried alongside the original
+# public sites without changing the historical five-token denominator.
+FIXTURE_REVIEW = "a7efc5421c3aaab32c06c5efd271183e60706d6a6117f0ea7c55528b2ea2d85f"
+FIXTURE_ROOT = Path("tests/framework")
+FIXTURE_ROLES = set("audit comparison contract control diagnostic execution link selection witness".split())
+COMMANDS = {"cpp_invoke", "cpp_install"}
+# One declaration per mixed file. Lines and columns start at one. The
+# final field is the exact forbidden subset in that declaration, including
+# entry premises, negative controls and explicit manual implementation work.
+FIXTURE_DECLS = {
+    "derived/DerivedCombined.lean":
+        ("cpp_invoke Consumer", 43, 44, "command", [("cpp_invoke", 43, 1)], {}),
+    "finite-open/OpenClient.lean":
+        ("theorem caller", 12, 16, "entry premise", [("cpp_client", 16, 3)],
+         {"machine code": [13]}),
+    "finite-open/OpenClientControls.lean":
+        ("example", 17, 26, "control", [("cpp_client", 25, 7)],
+         {"executable syntax": [18], "machine code": [18, 20]}),
+    "invoke/Combined.lean":
+        ("cpp_invoke CombinedAB", 21, 21, "command", [("cpp_invoke", 21, 1)], {}),
+    "invoke/ControlsCombined.lean":
+        ("theorem rejectWrong", 26, 45, "control",
+         [("cpp_client", 36, 78), ("cpp_client", 40, 7), ("cpp_client", 44, 7)], {}),
+    "lifetime/BoundaryLink.lean":
+        ("theorem provider", 31, 35, "provider", [("cpp_verify", 34, 70)], {}),
+    "plan/JoinOwnerCompare.lean":
+        ("theorem normalized", 65, 66, "caller", [("cpp_client", 66, 22)], {}),
+    "pure/Certified.lean":
+        ("theorem advance", 11, 24, "manual", [("cpp_enter", 15, 3)], {"declaration ID": [18]}),
+    "pure/DispatchIntegral.lean":
+        ("theorem advance", 11, 26, "manual", [("cpp_enter", 15, 3)], {"declaration ID": [18]}),
+    "tree/TreeCaller.lean":
+        ("theorem caller", 23, 28, "caller", [("cpp_client", 28, 3)], {}),
+    "views/MixedList.lean":
+        ("theorem client", 33, 38, "caller", [("cpp_client", 38, 3)], {}),
+}
+
+
+def reviewed_fixtures():
+    table = HERE / "verification/SurfaceFixtures.tsv"
+    check(table.is_file() and not table.is_symlink() and digest(table) == FIXTURE_REVIEW,
+          "review the fixture inventory")
+    return parse_fixtures(table.read_text())
+
+
+def parse_fixtures(data):
+    header, *rows = data.splitlines()
+    check(header == "path\tsupport\tsha256", "bad fixture inventory")
+    items = {}
+    for line in rows:
+        path, role, expected = line.split("\t")
+        p = Path(path)
+        check(path not in items and p.is_relative_to(FIXTURE_ROOT) and ".." not in p.parts and
+              p.as_posix() == path and p.suffix == ".lean" and role in FIXTURE_ROLES and
+              re.fullmatch("[0-9a-f]{64}", expected), f"invalid fixture review {path}")
+        items[path] = (role, expected)
+    check(all(str(FIXTURE_ROOT / k) in items for k in FIXTURE_DECLS), "unlisted fixture declaration")
+    return items
+
+
+def fixture_sites(script):
+    return [(m[0], script.count("\n", 0, m.start()) + 1, m.start() - script.rfind("\n", 0, m.start()))
+            for m in TOKEN.finditer(script)]
+
+
+def fixture_review(path, script, sha, pin, hits, sites):
+    role, expected = pin
+    check(sha == expected, f"review fixture source {path}")
+    check(hits.keys() & FORBIDDEN.keys(), f"retire stale fixture review {path}")
+    calls = [s for s in sites if PUBLIC.fullmatch(s[0]) or s[0] in COMMANDS]
+    decl = FIXTURE_DECLS.get(str(path.relative_to(FIXTURE_ROOT)))
+    if decl is None:
+        check(not calls, f"unindexed invocation in support fixture {path}")
+        return dict(role=role, support=hits)
+    name, a, b, kind, expected_calls, permitted = decl
+    check(calls == expected_calls, f"unindexed invocation at {path} {calls}")
+    direct = segment(script, path, a, b)
+    lines = direct.splitlines()
+    after = next((line for line in script.splitlines()[b:] if line.strip()), "end")
+    roots = [i for i, line in enumerate(script.splitlines(), 1) if line.startswith(name + " ")]
+    check(roots == [a] and all(a <= i <= b for _, i, _ in calls) and
+          lines[-1].strip() and all(not line or line[0].isspace() for line in lines[1:]) and
+          not after[0].isspace(),
+          f"stale fixture declaration {path} {name}")
+    # Partition hits from the original scan, retaining their source positions.
+    context, support = {}, {}
+    for tag, lines in hits.items():
+        for i in lines:
+            (context if a <= i <= b else support).setdefault(tag, []).append(i)
+    check({k: v for k, v in context.items() if k in FORBIDDEN} == permitted,
+          f"review declaration {path} {name} {context}")
+    return dict(role=role, support=support, declaration=dict(name=name, lines=[a, b],
+                kind=kind, calls=calls, context=context))
+
+
+def audit_fixtures(source):
+    pins = reviewed_fixtures()
+    fixtures, rules, reviewed, tokens = {}, {}, {}, {}
+    for path, script in fixture_scripts():
+        key = str(path)
+        check(key not in tokens, f"duplicate fixture path {path}")
+        source[key] = digest(path)
+        hits = scan(script)
+        tokens[key] = fixture_sites(script)
+        if path.parent == FIXTURE_ROOT and path.name in RULE_TESTS:
+            check(not PUBLIC.search(script) and not any(t in COMMANDS for t, _, _ in tokens[key]),
+                  f"public invocation in rule fixture {path}")
+            rules[key] = hits
+            continue
+        if key in pins:
+            reviewed[key] = fixture_review(path, script, source[key], pins[key], hits, tokens[key])
+            if "declaration" not in reviewed[key]:
+                continue
+        else:
+            check(not hits.keys() & FORBIDDEN.keys(), f"{path} requires review {hits}")
+        fixtures[key] = PUBLIC.findall(script)
+    # Historical source exports predate the mixed fixtures. Never accept an
+    # incomplete inventory in the current tree or an export using the reviews.
+    if reviewed or Path("verification/SurfaceFixtures.tsv").exists():
+        check(reviewed.keys() == pins.keys(), f"missing fixture reviews {sorted(pins.keys() - reviewed.keys())}")
+    return fixtures, rules, reviewed, tokens
+
+
 def fixture_scripts():
     # Include negative invocations. One parser-only control manufactures a
     # shadow primitive after the actual examples in Scoped.lean.
@@ -77,7 +201,8 @@ def fixture_scripts():
         if TOKEN.search(script) or path.as_posix() == "tests/framework/driver/Contract.lean":
             if path.as_posix() == "tests/framework/Scoped.lean":
                 script, _, tail = script.partition("def shadowed : Program :=")
-                check(not PUBLIC.search(tail), "unindexed invocation after shadow-primitive control")
+                check(not PUBLIC.search(tail) and not COMMANDS.intersection(TOKEN.findall(tail)),
+                      "unindexed invocation after shadow-primitive control")
             yield path, script
 
 
@@ -259,7 +384,7 @@ def report(plan, policy, graph, parents, registry):
         sites = {(script.count("\n", 0, m.start()) + 1, m.start() - script.rfind("\n", 0, m.start()))
                  for m in PUBLIC.finditer(script)}
         check(sites == observed[mod], f"unindexed invocation at {mod} {sorted(sites - observed[mod])}")
-    providers, fixtures, rules = {}, {}, {}
+    providers = {}
     for key, names in registry.items():
         for name in names:
             active = inspect_rule(graph, name, blocked)
@@ -267,26 +392,30 @@ def report(plan, policy, graph, parents, registry):
             providers[name] = dict(key=key, module=owner, lines=[a, b], closure=len(active),
                                    support=support(graph, details, active),
                                    surfaces=sorted(active & roles.keys()))
-    for path, script in fixture_scripts():
-        source[str(path)] = digest(path)
-        hits = scan(script)
-        if path.name in RULE_TESTS:
-            check(not PUBLIC.search(script), f"public invocation in rule fixture {path}")
-            rules[str(path)] = hits
-            continue
-        check(not hits.keys() & FORBIDDEN.keys(), f"{path} requires review {hits}")
-        fixtures[str(path)] = PUBLIC.findall(script)
+    fixtures, rules, reviews, occurrences = audit_fixtures(source)
     return dict(surfaces=surfaces, records=len(roles), declarations=len(graph),
                 calls=sum(map(len, observed.values())), generated=sorted(generated), fixtures=fixtures,
                 registration_sites={k: v for k, v in hooks.items() if v}, tokens=tokens,
-                providers=providers, registry=registry, source=source, details=details, rule_tests=rules)
+                providers=providers, registry=registry, source=source, details=details, rule_tests=rules,
+                fixture_reviews=reviews, fixture_tokens=occurrences)
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--fixtures-only", action="store_true", help="inspect test sources without a Lean graph")
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.fixtures_only:
+        source = {}
+        fixtures, rules, reviews, tokens = audit_fixtures(source)
+        result = dict(scope="fixture source", fixtures=fixtures, rule_tests=rules, fixture_reviews=reviews,
+                      fixture_tokens=tokens, source=source, inventory=FIXTURE_REVIEW)
+        if args.report:
+            args.report.write_text(json.dumps(result, indent=2, sort_keys=True)+"\n")
+        print(f"Inspected {len(source)} fixture sources, {len(reviews)} reviews, "
+              f"{sum(map(len, fixtures.values()))} public tokens")
+        return
     plan = read(Path("verification/measurement-framework.json"))
     check(plan["scope"] == "comparison", "require the full comparison")
     policy = read(Path("verification/cost-policy.json"))

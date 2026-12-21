@@ -33,7 +33,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Framework.AlgorithmFrame,`Theseus.Framework.AlgorithmBranch,
     `Theseus.Framework.AlgorithmTraversal,`Theseus.Framework.AlgorithmInvocation,
     `Theseus.Framework.AlgorithmTemplate,`CountSelection,`CountRuns,`CountExpressions,
-    `CountControls] [] [``CountRuns.witness,``CountControls.comparison,``CountControls.wrongField,
+    `CountControls] [] [``CountControls.abi,``CountControls.wrongPosition,
+      ``CountRuns.witness,``CountControls.comparison,``CountControls.wrongField,
       ``CountControls.conversion,``CountControls.effect,``CountControls.capture,
       ``CountControls.wrongOverload,``CountControls.missingOperand,``CountControls.missingOrder,
       ``CountControls.changedOperator,``CountControls.wrongCharge,``CountControls.overflow]

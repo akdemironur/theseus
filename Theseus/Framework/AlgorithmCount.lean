@@ -9,7 +9,45 @@ Only the comparator's scalar key is copied. -/
 namespace Theseus.Framework.Algorithm.Count
 open Library.Search
 
-structure Dict where
+/-- Positions belong to the provider. Operations sharing a position
+    still have separate paths in the checked syntax tree. -/
+structure Sites where
+  deref : String
+  readField : String
+  increment : String
+  writeField : String
+  selfRef : String
+  selfPtr : String
+  first : String
+  other : String
+  initial : String
+  test : String
+  receiver : String
+  stop : String
+  compare : String
+  cursor : String
+  key : String
+  bump : String
+  counter : String
+  advance : String
+  advanceArg : String
+  result : String
+
+/-- Direct dispatch is a property of each actual key. A name alone
+    never supplies a body, layout or successful lookup. -/
+structure Provider where
+  cls : String
+  name : String
+  read : String
+  inc : String
+  neq : String
+  sites : Sites
+  plain : isVirtual name = false
+  plainRead : isVirtual read = false
+  plainInc : isVirtual inc = false
+  plainNeq : isVirtual neq = false
+
+structure Dict extends Provider where
   kind : Library.Search.Scalar
   mode : Mode
   it : String
@@ -24,19 +62,10 @@ variable (d : Dict)
 
 def elem := d.kind.ty
 def ptr := Ty.ptr d.elem
-def code := Template.code ⟨d.kind,0⟩
-def cls := "bounded::Position<" ++ Template.spelling ⟨d.kind,0⟩ ++ ">"
 def obj := Ty.record d.cls
 def iterator := match d.mode with | .raw => d.ptr | .object => d.obj
-def read := "_ZNK7bounded8PositionI" ++ d.code ++ "EdeEv"
-def inc := "_ZN7bounded8PositionI" ++ d.code ++ "EppEv"
-def neq := "_ZNK7bounded8PositionI" ++ d.code ++ "EneERKS1_"
-def name := "_ZN7bounded9hit_countI" ++ (match d.mode with
-  | .raw => "PK" ++ d.code
-  | .object => "NS_8PositionI" ++ d.code ++ "EE") ++ d.code ++ "EEiRT_RKS3_T0_"
-
 def info (pos : String) (ty : Ty) (cat := Cat.prvalue) : Info :=
-  ⟨ty,cat,"examples/deterministic/count.hpp:" ++ pos⟩
+  ⟨ty,cat,pos⟩
 def var (pos : String) (ty : Ty) (id : String) := Expr.var (info pos ty .lvalue) id
 def load (pos : String) (ty : Ty) := Expr.cast (info pos ty) "LValueToRValue"
 
@@ -47,20 +76,20 @@ def member (pos : String) (e : Expr) := Expr.member (info pos d.ptr .lvalue) e d
 def here (pos : String) := load pos d.ptr (d.member pos (d.self pos pos))
 def layout : Record := {name := d.cls,fields := [⟨d.field,d.ptr,false⟩]}
 
+def readExpr := Expr.unary (info d.sites.deref d.elem .lvalue) "*" false (d.here d.sites.readField)
 def deref : Func :=
-  ⟨d.read,[d.receiver],d.elem,.seq [.block [.ret (some
-    (.unary (info "8:39" d.elem .lvalue) "*" false (d.here "8:40")))]],false⟩
+  ⟨d.read,[d.receiver],d.elem,.seq [.block [.ret (some d.readExpr)]],false⟩
 
+def target := d.member d.sites.writeField (d.self d.sites.writeField d.sites.writeField)
+def advanceExpr := Expr.unary (info d.sites.increment d.ptr .lvalue) "++" false d.target
+def selfRef := d.self d.sites.selfRef d.sites.selfPtr
 def increment : Func :=
-  ⟨d.inc,[d.receiver],d.obj,.seq [.block [
-    .eval (.unary (info "10:5" d.ptr .lvalue) "++" false
-      (d.member "10:7" (d.self "10:7" "10:7"))),
-    .ret (some (d.self "11:12" "11:13"))]],false⟩
+  ⟨d.inc,[d.receiver],d.obj,.seq [.block [.eval d.advanceExpr,.ret (some d.selfRef)]],false⟩
 
+def rhs := load d.sites.other d.ptr (d.member d.sites.other (var d.sites.other d.obj d.other))
+def testExpr := Expr.binary (info d.sites.first .bool) "!=" (d.here d.sites.first) d.rhs
 def unequal : Func :=
-  ⟨d.neq,[d.receiver,⟨d.other,d.obj,true⟩],.bool,.seq [.block [
-    .ret (some (.binary (info "13:55" .bool) "!=" (d.here "13:55")
-      (load "13:66" d.ptr (d.member "13:66" (var "13:66" d.obj d.other)))))]],false⟩
+  ⟨d.neq,[d.receiver,⟨d.other,d.obj,true⟩],.bool,.seq [.block [.ret (some d.testExpr)]],false⟩
 
 def thisPtr (pos target : String) :=
   Expr.unary (info pos (.ptr d.obj)) "&" false
@@ -68,25 +97,26 @@ def thisPtr (pos target : String) :=
 
 def raw (pos id : String) := load pos d.ptr (var pos d.ptr id)
 def more := match d.mode with
-  | .raw => Expr.binary (info "21:10" .bool) "!=" (d.raw "21:10" d.it) (d.raw "21:16" d.stop)
-  | .object => Expr.call (info "21:10" .bool) d.neq
-      [d.thisPtr "21:13" "21:10",var "21:16" d.obj d.stop]
+  | .raw => Expr.binary (info d.sites.test .bool) "!=" (d.raw d.sites.test d.it) (d.raw d.sites.stop d.stop)
+  | .object => Expr.call (info d.sites.test .bool) d.neq
+      [d.thisPtr d.sites.receiver d.sites.test,var d.sites.stop d.obj d.stop]
 def current := match d.mode with
-  | .raw => Expr.unary (info "22:9" d.elem .lvalue) "*" false (d.raw "22:10" d.it)
-  | .object => Expr.call (info "22:9" d.elem .lvalue) d.read [d.thisPtr "22:9" "22:10"]
-def needle := load "22:16" d.elem (var "22:16" d.elem d.key)
-def compare := Expr.binary (info "22:9" .bool) "==" (load "22:9" d.elem d.current) d.needle
-def bump := Expr.unary (info "22:21" .int .lvalue) "++" false (var "22:23" .int d.hits)
+  | .raw => Expr.unary (info d.sites.compare d.elem .lvalue) "*" false (d.raw d.sites.cursor d.it)
+  | .object => Expr.call (info d.sites.compare d.elem .lvalue) d.read [d.thisPtr d.sites.compare d.sites.cursor]
+def needle := load d.sites.key d.elem (var d.sites.key d.elem d.key)
+def compare := Expr.binary (info d.sites.compare .bool) "==" (load d.sites.compare d.elem d.current) d.needle
+def bump := Expr.unary (info d.sites.bump .int .lvalue) "++" false (var d.sites.counter .int d.hits)
+def stepArg := Expr.unary (info d.sites.advance (.ptr d.obj)) "&" false
+  (var d.sites.advanceArg d.obj d.it)
 def step := match d.mode with
-  | .raw => Expr.unary (info "23:5" d.ptr .lvalue) "++" false (var "23:7" d.ptr d.it)
-  | .object => Expr.call (info "23:5" d.obj .lvalue) d.inc
-      [.unary (info "23:5" (.ptr d.obj)) "&" false (var "23:7" d.obj d.it)]
-def result := load "25:10" .int (var "25:10" .int d.hits)
+  | .raw => Expr.unary (info d.sites.advance d.ptr .lvalue) "++" false (var d.sites.advanceArg d.ptr d.it)
+  | .object => Expr.call (info d.sites.advance d.obj .lvalue) d.inc [d.stepArg]
+def result := load d.sites.result .int (var d.sites.result .int d.hits)
 def hit := Stmt.block [.eval d.bump]
 def body := Stmt.block [.branch d.compare d.hit .skip,.eval d.step]
-def zero := Expr.lit (info "20:14" .int) 0
+def zero := Expr.lit (info d.sites.initial .int) 0
 def counter : Param := ⟨d.hits,.int,false⟩
-def init := Stmt.seq [.decl d.counter zero]
+def init := Stmt.seq [.decl d.counter d.zero]
 def fn : Func := ⟨d.name,[⟨d.it,d.iterator,true⟩,⟨d.stop,d.iterator,true⟩,⟨d.key,d.elem,false⟩],
   .int,.block [d.init,.loop d.more d.body .skip true,.ret (some d.result)],false⟩
 
@@ -101,7 +131,7 @@ def schema : Schema :=
   ⟨d.fn,[([0,0],d.counter)],
     match d.mode with | .raw => [] | .object => [d.deref,d.increment,d.unequal],
     match d.mode with | .raw => [] | .object => [d.layout],
-    [⟨.initialize,[0,0,0],zero,0⟩,d.testHole,d.accessHole,d.compareHole,d.updateHole,
+    [⟨.initialize,[0,0,0],d.zero,0⟩,d.testHole,d.accessHole,d.compareHole,d.updateHole,
       d.advanceHole,d.resultHole]⟩
 
 /-- One slot for the key and one for the accumulator. Object operations
@@ -114,9 +144,7 @@ theorem charge_succ (n : Nat) :
   unfold charge
   cases d.mode <;> simp only [Mode.extra] <;> omega
 
-theorem direct : isVirtual d.name = false := by
-  simp only [isVirtual,name,String.toList_append]
-  rfl
+theorem direct : isVirtual d.name = false := d.plain
 
 end Dict
 

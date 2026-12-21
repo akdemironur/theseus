@@ -147,9 +147,12 @@ theorem Accepted.launch {info : Info} {stack : Stack} {order : List Nat} (ok : A
     rfl
   have room' : (params w m).blocks.size < 2^31 := by simp [params]; omega
   refine Arguments.block.trans (Arguments.seq.trans ?_)
-  refine (Arguments.declLit (i := Dict.info "20:14" .int) (n := 0)
+  have zero : literal (Dict.info d.sites.initial .int) 0 = .num 0 := by
+    change convert .int 0 = _
+    rfl
+  refine (Arguments.declLit (i := Dict.info d.sites.initial .int) (n := 0) (out := active w m 0)
     (Reverse.local_reserve (params w m) d.hits room')
-    (Reverse.local_init _ 0 (by simp [params]))).trans ?_
+    (by rw [zero]; exact Reverse.local_init (m := params w m) d.hits 0 (by simp [params]))).trans ?_
   exact Segment.one rfl rfl
 
 theorem Ready.finish (h : Ready w m i c) (ordinary : Object.Ordinary k) :

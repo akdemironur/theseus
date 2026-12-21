@@ -24,6 +24,34 @@ theorem access (t : Search.Scalar) (r : Search.Mode)
 
 def d := dict .signed .object
 
+/-- Check the four selected keys against an independent description of
+    the ABI. No application key participates in the generic expansion. -/
+theorem abi (t : Search.Scalar) (r : Search.Mode) :
+    let code := Search.Template.code ⟨t,0⟩
+    let iter := match r with
+      | .raw => "PK" ++ code
+      | .object => "NS_8PositionI" ++ code ++ "EE"
+    let provider := (dict t r).toProvider
+    provider.cls = "bounded::Position<" ++ Search.Template.spelling ⟨t,0⟩ ++ ">" ∧
+    provider.name = "_ZN7bounded9hit_countI" ++ iter ++ code ++ "EEiRT_RKS3_T0_" ∧
+    provider.read = "_ZNK7bounded8PositionI" ++ code ++ "EdeEv" ∧
+    provider.inc = "_ZN7bounded8PositionI" ++ code ++ "EppEv" ∧
+    provider.neq = "_ZNK7bounded8PositionI" ++ code ++ "EneERKS1_" := by
+  cases t <;> cases r <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+/-- Keep the original program and every dispatch key. A stale location
+    on the counter initializer alone must invalidate the expansion. -/
+theorem wrongPosition :
+    ¬Accepted Pair.a {d with sites := {d.sites with initial := d.sites.result}} := by
+  intro bad
+  have eq := bad.selected (selected .signed .object) rfl
+  have loc := congrArg (fun f => match (Occurrence.Node.stmt f.body).atPath [0,0,0] with
+    | some (.expr e) => e.info.atLoc | _ => "") eq
+  exact (by decide : d.sites.initial ≠ d.sites.result) loc
+
+#print axioms abi
+#print axioms wrongPosition
+
 /-- Replace the complete selected definition in place. Every input here
 retains its name, signature, parameter IDs and declaration position. -/
 def revised (body : Stmt) : Program :=
@@ -44,8 +72,8 @@ def loopWith (guard test : Expr) (hit : Stmt) (result : Expr) := Stmt.block
   [d.init,.loop guard (.block [.branch test hit .skip,.eval d.step]) .skip true,
     .ret (some result)]
 
-def wrongTest := Expr.binary (Dict.info "22:9" .bool) "!="
-  (Dict.load "22:9" d.elem d.current) d.needle
+def wrongTest := Expr.binary (Dict.info d.sites.compare .bool) "!="
+  (Dict.load d.sites.compare d.elem d.current) d.needle
 
 theorem comparison : ¬Accepted (revised (loopWith d.more wrongTest d.hit d.result)) d := by
   apply reject
@@ -54,7 +82,7 @@ theorem comparison : ¬Accepted (revised (loopWith d.more wrongTest d.hit d.resu
     | some (.expr (.binary _ op ..)) => op | _ => "") eq
   exact (by decide : "!=" ≠ "==") shape
 
-def converted := Expr.cast (Dict.info "25:10" .int) "IntegralCast" (Dict.var "25:10" .int d.hits)
+def converted := Expr.cast (Dict.info d.sites.result .int) "IntegralCast" (Dict.var d.sites.result .int d.hits)
 
 theorem conversion : ¬Accepted (revised (loopWith d.more d.compare d.hit converted)) d := by
   apply reject
@@ -70,8 +98,8 @@ theorem effect : ¬Accepted (revised (loopWith d.more d.compare .skip d.result))
     | some (.stmt .skip) => true | _ => false) eq
   exact Bool.noConfusion (show true = false from shape)
 
-def guard (name : String) (args : List Expr) := Expr.call (Dict.info "21:10" .bool) name args
-def args := [d.thisPtr "21:13" "21:10",Dict.var "21:16" d.obj d.stop]
+def guard (name : String) (args : List Expr) := Expr.call (Dict.info d.sites.test .bool) name args
+def args := [d.thisPtr d.sites.receiver d.sites.test,Dict.var d.sites.stop d.obj d.stop]
 
 theorem wrongOverload : ¬Accepted (revised
     (loopWith (guard (dict .unsigned .object).neq args) d.compare d.hit d.result)) d := by
@@ -82,15 +110,15 @@ theorem wrongOverload : ¬Accepted (revised
   exact (by decide : (dict .unsigned .object).neq ≠ d.neq) tag
 
 theorem missingOperand : ¬Accepted (revised
-    (loopWith (guard d.neq [d.thisPtr "21:13" "21:10"]) d.compare d.hit d.result)) d := by
+    (loopWith (guard d.neq [d.thisPtr d.sites.receiver d.sites.test]) d.compare d.hit d.result)) d := by
   apply reject
   intro eq
   have arity := congrArg (fun s => match (Occurrence.Node.stmt s).atPath [1,0] with
     | some (.expr (.call _ _ params)) => params.length | _ => 0) eq
   exact (by decide : 1 ≠ 2) arity
 
-def captured := Expr.call (Dict.info "21:10" .bool) d.neq
-  [d.thisPtr "21:13" "21:10",Dict.var "21:16" d.obj d.it]
+def captured := Expr.call (Dict.info d.sites.test .bool) d.neq
+  [d.thisPtr d.sites.receiver d.sites.test,Dict.var d.sites.stop d.obj d.it]
 
 theorem capture : ¬Accepted (revised (loopWith captured d.compare d.hit d.result)) d := by
   apply reject
@@ -122,9 +150,9 @@ theorem changedOperator : ¬Accepted operatorChange d := by
     | some _ => true | none => false) (Option.some.inj (actual.symm.trans required))
   exact Bool.noConfusion (show false = true from ret)
 
-def left := Dict.load "22:9" d.elem d.current
+def left := Dict.load d.sites.compare d.elem d.current
 def right := d.needle
-def compare := Dict.info "22:9" .bool
+def compare := Dict.info d.sites.compare .bool
 
 /-- The key-first branch is a genuine step of the object comparison,
 including under the continuation reached after a true guard. -/

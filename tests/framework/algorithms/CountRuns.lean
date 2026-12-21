@@ -107,7 +107,7 @@ theorem instanceCall {γ : Iris.GName} {k : Code} {vs : Stack} (phase : Object.O
 def start (t : Library.Search.Scalar) (r : Library.Search.Mode) (e : Example) :=
   let d := dict t r
   let w := range d e
-  State.live [.invoke (Dict.info "25:10" .int) (selected t r).key [0,1,2]]
+  State.live [.invoke (Dict.info d.sites.result .int) (selected t r).key [0,1,2]]
     [.num w.key,.loc w.stop.loc,.loc w.it.loc] (memory d e)
 
 def answer : Example → Nat
@@ -135,7 +135,7 @@ theorem witness :
   let d := dict t r
   let w := range d e
   have h := accepted t r
-  obtain ⟨mid,finish,path⟩ := h.provider.invoke (info := Dict.info "25:10" .int)
+  obtain ⟨mid,finish,path⟩ := h.provider.invoke (info := Dict.info d.sites.result .int)
     (order := [0,1,2]) (k := []) (vs := [])
     (stack := [.num w.key,.loc w.stop.loc,.loc w.it.loc]) h (prepared d e)
     (input d e).small (input d e).room (fun _ _ => rfl) rfl

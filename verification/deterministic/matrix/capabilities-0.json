@@ -28,6 +28,18 @@
       [
         "verification/deterministic/core-audit.md",
         "## Imports and proof terms"
+      ],
+      [
+        "scripts/framework_surface.py",
+        "def fixture_review("
+      ],
+      [
+        "tests/framework_surface.py",
+        "def fixture_controls("
+      ],
+      [
+        "verification/SurfaceFixtures.tsv",
+        "tests/framework/algorithms/CountSelection.lean"
       ]
     ],
     "limits": "The source map and focused checks give no verdict on the entire project.",

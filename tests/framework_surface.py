@@ -6,8 +6,9 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from framework_surface import (APP, ROOT, SECONDS, ask_graph, check, hook_sites, inspect_rule,
-                               scan, strip_comments)
+from framework_surface import (APP, PUBLIC, ROOT, SECONDS, TOKEN, ask_graph, audit_fixtures, check,
+                               fixture_review, fixture_scripts, fixture_sites, hook_sites, inspect_rule,
+                               parse_fixtures, reviewed_fixtures, scan, strip_comments)
 
 
 def reject(fn, expected):
@@ -44,6 +45,81 @@ def controls():
            "review procedure hooks")
 
 
+def fixture_controls():
+    source = {}
+    fixtures, rules, reviews, tokens = audit_fixtures(source)
+    if not reviews:
+        return  # Earlier source exports have no mixed fixtures.
+    check(reviews.keys() == reviewed_fixtures().keys(), "incomplete fixture inventory")
+    table = (Path(__file__).resolve().parents[1] / "verification/SurfaceFixtures.tsv").read_text()
+    sample = table.splitlines()[1]
+    path, role, sha = sample.split("\t")
+    for item in [sample + "\n" + sample, sample.replace(role, "unknown"),
+                 sample.replace(path, "tests/framework/../x.lean"), sample.replace(sha, sha[:-1])]:
+        reject(lambda: parse_fixtures(table.replace(sample, item)), "invalid fixture review")
+    calls = 0
+    for path, script in fixture_scripts():
+        key = str(path)
+        check(TOKEN.findall(script) == [t for t, _, _ in tokens[key]], f"lost tokens in {path}")
+        check(PUBLIC.findall(script) == fixtures.get(key, []), f"lost invocation in {path}")
+        if key not in reviews:
+            check((key in rules) != (key in fixtures), f"misclassified fixture {path}")
+            continue
+        row = reviews[key]
+        decl = row.get("declaration", {})
+        calls += len(decl.get("calls", []))
+        support = row["support"]
+        direct = decl.get("context", {})
+        restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
+        check(restored == scan(script), f"lost fixture context in {path}")
+    check(calls == 13 and len(reviews) == 95, "reviewed invocation coverage changed")
+    check(reviews["tests/framework/pure/Certified.lean"]["declaration"]["context"]["declaration ID"] == [18],
+          "manual declaration ID hidden")
+    check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==
+          {"machine code": [13]}, "machine premise hidden")
+
+    check(reviews["tests/framework/algorithms/CountSelection.lean"]["support"] ==
+          {"coordinates": list(range(27, 47))}, "count source locations hidden")
+    check([k for k in sorted(reviews)
+           if reviews[k].get("declaration", {}).get("name") == "theorem advance"] ==
+          ["tests/framework/pure/Certified.lean", "tests/framework/pure/DispatchIntegral.lean"],
+          "conflated declarations across files")
+
+    # Exercise the independent span checks even if a new digest was approved.
+    client = Path("tests/framework/views/MixedList.lean")
+    text = strip_comments(client.read_text(), ".lean")
+
+    def review(path, script, sha="current"):
+        fixture_review(path, script, sha, ("control", "current"), scan(script), fixture_sites(script))
+
+    reject(lambda: review(client, text, "stale"), "review fixture source")
+    reject(lambda: review(client, text.replace("theorem client", "theorem wrong")), "stale fixture")
+    reject(lambda: review(client, text.replace("cpp_client", "cpp_client <;> cpp_client")), "unindexed")
+    reject(lambda: review(client, text.replace("cpp_client", "cpp_client\n  exact Step.one h")), "stale fixture")
+    reject(lambda: review(client, text.replace("cpp_client", "cpp_client <;> exact Step.one h")),
+           "review declaration")
+    reject(lambda: review(client, text + "\nexample : True := by cpp_client"), "unindexed")
+    reject(lambda: review(client, text + "\ncpp_invoke Extra"), "unindexed")
+    reject(lambda: review(client, text + "\ntheorem client : True := by trivial"), "stale fixture")
+    support = Path("tests/framework/Accumulator.lean")
+    reject(lambda: review(support, 'def token := "d1"\nexample : True := by cpp_verify'), "unindexed")
+
+    # A copied rule-test basename cannot authorize a different source path.
+    from unittest.mock import patch
+    pins = reviewed_fixtures()
+    with patch("framework_surface.reviewed_fixtures", return_value=pins), \
+         patch("framework_surface.digest", return_value=pins[str(client)][1]):
+        def one(path, script):
+            with patch("framework_surface.fixture_scripts", return_value=[(path, script)]):
+                audit_fixtures({})
+
+        reject(lambda: one(Path("tests/framework/new/Cleanup.lean"), text), "requires review")
+        reject(lambda: one(Path("tests/framework/Cleanup.lean"), text), "public invocation in rule")
+        reject(lambda: one(client, text), "missing fixture reviews")
+        with patch("framework_surface.fixture_scripts", return_value=[(client, text)] * 2):
+            reject(lambda: audit_fixtures({}), "duplicate fixture path")
+
+
 def registration():
     # Reuse the actual compiler, registry and dependency walker. Keep the
     # temporary module in the Theseus package without modifying the build.
@@ -77,5 +153,6 @@ private opaque hidden : Bump reference := reference_bump
 if __name__ == "__main__":
     os.chdir(ROOT)
     controls()
+    fixture_controls()
     registration()
     print("Checked source patterns and rejected an opaque registered predecessor")

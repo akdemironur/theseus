@@ -96,8 +96,12 @@ theorem Operations.generic (ops : Operations p d) (ok : Accepted p d) : Spec p d
 theorem Accepted.implementation (ok : Accepted p d) : Spec p d :=
   ok.provider.generic ok
 
-theorem initLiteral :
-    (Hole.mk .initialize [0,0,0] Dict.zero 0).Run p m (.num 0) m :=
-  ⟨.plain Eval.lit,rfl⟩
+theorem initLiteral (d : Dict) :
+    (Hole.mk .initialize [0,0,0] d.zero 0).Run p m (.num 0) m := by
+  have zero : literal (Dict.info d.sites.initial .int) 0 = .num 0 := by
+    change convert .int 0 = _
+    rfl
+  rw [← zero]
+  exact ⟨.plain Eval.lit,rfl⟩
 
 end Theseus.Framework.Algorithm.Count

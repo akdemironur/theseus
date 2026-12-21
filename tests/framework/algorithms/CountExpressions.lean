@@ -12,7 +12,7 @@ abbrev Mode := Library.Search.Mode
 
 def caller := cpp_select% (select Pair.a_declarations (.free "instances") (some "void ()"))
 def slot (t : Kind) (r : Mode) := index t r + 1
-def line (t : Kind) (r : Mode) := toString (slot t r + 30) ++ ":"
+def line (t : Kind) (r : Mode) := header (toString (slot t r + 30) ++ ":")
 def varId (t : Kind) (r : Mode) (n : Nat) := "d" ++ toString (2 * slot t r + 4 + n)
 def key (t : Kind) : Int := match t with | .signed => 2 | .unsigned => 1
 def values (t : Kind) : List Int :=
