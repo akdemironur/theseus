@@ -138,8 +138,10 @@ JOBS = {
                     "Theseus.Framework.ProtocolSchedule ProtocolCompressed ProtocolPrefixCompare "
                     "ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit "
                     "ProtocolCompare ProtocolControls ProtocolWitness ProtocolEqualLink"),
-    "release-frame": (10, "prefix protected", "ProtocolFrameAudit",
-                      "ProtocolFrame ProtocolFrameLink ProtocolLink Theseus.Framework.ProtocolSafety"),
+    "release-frame": (10, "counters prefix protected", "ProtocolRealizeAudit",
+                      "ProtocolFrame ProtocolFrameLink ProtocolFrameAudit ProtocolLink Theseus.Framework.ProtocolSafety "
+                      "ProtocolQuota ProtocolShuffle ProtocolDelivery ProtocolEnumeration ProtocolCompressed "
+                      "ProtocolFinish ProtocolRealize ProtocolCases Theseus.Framework.ProtocolSchedule"),
     "spec-ownership": (11, "specification", "OwnedAudit", "OwnedCover OwnedProgram OwnedTotal OwnedCorrect "
                        "OwnedCall OwnedRelease OwnedLink UniqueContract UniqueWitness tests.framework.KernelDeps"),
     "invoke-depth": (11, "public", "tests.framework.total.InvokeDepth", "Theseus.Framework.InvokeStore"),
@@ -180,7 +182,9 @@ FLAT = {
     "protocol": """ProtocolOpen ProtocolLink ProtocolExamples ProtocolControls ProtocolWitness ProtocolPaths
         ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit
         ProtocolPrefixCompare ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit
-        ProtocolCompressed ProtocolCompressedAudit ProtocolFrame ProtocolFrameLink ProtocolFrameAudit""",
+        ProtocolCompressed ProtocolCompressedAudit ProtocolFrame ProtocolFrameLink ProtocolFrameAudit
+        ProtocolQuota ProtocolShuffle ProtocolDelivery ProtocolEnumeration
+        ProtocolFinish ProtocolRealize ProtocolCases ProtocolRealizeAudit""",
 }
 DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain total.NormalizeBudget total.InvokeDepth
     partial.Library partial.Local partial.Model partial.Check partial.Witness partial.Controls partial.Separate
@@ -644,6 +648,21 @@ def register(name):
                  "first release assumptions")
             same(case["graph"]["ProtocolFrameLink"]["imports"], ["ProtocolFrame", "ProtocolLink"],
                  "concrete frame links")
+            graph = case["graph"]
+            require(case["order"].index("ProtocolEnumeration") < case["order"].index("ProtocolLink"),
+                    "application exposed before generic schedule proof")
+            same(graph["ProtocolDelivery"]["imports"], ["ProtocolFrame"], "delivery assumptions")
+            same(graph["ProtocolRealize"]["imports"],
+                 ["ProtocolEnumeration", "ProtocolCompressed", "ProtocolFinish"], "realization links")
+            same(graph[root]["imports"], ["ProtocolCases", "ProtocolFrameAudit"], "realization audits")
+            require(closure(graph, "ProtocolEnumeration").isdisjoint(
+                {"ProtocolLink", "ProtocolFrameLink", "ProtocolFinish", "ProtocolCompressed",
+                 "Theseus.Applications.QueueParallel", "Theseus.Applications.CellSafety"}),
+                "concrete example in generic schedule proof")
+            require(closure(graph, root).isdisjoint(
+                {"ProtocolWitness", "ProtocolPaths", "Theseus.Applications.CellWitness",
+                 "Theseus.Library.Concurrent.FifoWitness", "Theseus.Library.Concurrent.CellWitness"}),
+                "prior scheduler witness")
         if name == "clients":
             client_roles(case)
         if name == "agreement":

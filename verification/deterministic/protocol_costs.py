@@ -45,6 +45,10 @@ WHOLE = {
     "projection": (F, "ProtocolSchedule"),
     "projection-examples": (T, "ProtocolCompressed ProtocolCompressedAudit"),
     "clients": (T, "ProtocolOpen ProtocolLink"),
+    "release-frame": (T, "ProtocolFrame ProtocolFrameLink ProtocolFrameAudit"),
+    "realization": (T, "ProtocolDelivery ProtocolQuota ProtocolShuffle ProtocolEnumeration"),
+    "realization-links": (T, "ProtocolFinish ProtocolRealize"),
+    "realization-controls": (T, "ProtocolCases ProtocolRealizeAudit"),
     "examples": (T, "ProtocolExamples ProtocolWitness ProtocolPaths ProtocolEqual ProtocolEqualLink"),
     "controls": (T, "ProtocolControls"),
     "links-audits": (T, "ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqualAudit "

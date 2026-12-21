@@ -670,6 +670,20 @@ class Selection(unittest.TestCase):
             with p.register("release-frame"):
                 self.fail()
 
+    def test_realization_dependencies(self):
+        with p.register("release-frame") as case:
+            self.assertEqual(case["root"], "ProtocolRealizeAudit")
+            self.assertLess(case["order"].index("ProtocolEnumeration"), case["order"].index("ProtocolLink"))
+        for src, extra, reason in [
+                ("ProtocolQuota", "ProtocolLink", "concrete example"),
+                ("ProtocolCases", "ProtocolWitness", "prior scheduler witness"),
+                ("ProtocolDelivery", "ProtocolExamples", "delivery assumptions")]:
+            with p.register("release-frame") as case:
+                case["graph"][src]["imports"].append(extra)
+            with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, reason):
+                with p.register("release-frame"):
+                    self.fail()
+
     def test_no_scope_expansion(self):
         with patch.object(p.driver, "drive", return_value={"synthetic": True}) as mocked:
             args = Namespace(phase=3, name="joint", mode="check", out=Path("dummy"), fresh=True)

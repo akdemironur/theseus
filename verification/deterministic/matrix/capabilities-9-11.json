@@ -223,7 +223,7 @@
     "id": "counters",
     "guide": "verification/deterministic/protocol.md",
     "use": "Apply Protocol.Counters.infer to an accepted two-worker Trace.",
-    "result": "Four of 252 signed rows survive. Trace induction proves the balances for waiting calls, owed replies, remaining work and completed sequence counts.",
+    "result": "Four of 252 signed rows survive. Trace induction proves the balances for waiting calls, owed replies, remaining work and completed sequence counts. A separate per-worker quota characterizes exactly which projected words decode and which complete both workers.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolCounters.lean",
@@ -244,6 +244,26 @@
       [
         "tests/framework/protocol/ProtocolControls.lean",
         "theorem startsAtZero"
+      ],
+      [
+        "tests/framework/protocol/ProtocolQuota.lean",
+        "theorem conserve "
+      ],
+      [
+        "tests/framework/protocol/ProtocolQuota.lean",
+        "theorem complete_iff "
+      ],
+      [
+        "tests/framework/protocol/ProtocolQuota.lean",
+        "theorem launch_complete_iff"
+      ],
+      [
+        "tests/framework/protocol/ProtocolShuffle.lean",
+        "theorem nodup "
+      ],
+      [
+        "tests/framework/protocol/ProtocolShuffle.lean",
+        "theorem length "
       ]
     ],
     "limits": "The operation model and legal histories are inputs. The generated root is shorter but reaches more scoped proof terms.",
@@ -252,8 +272,8 @@
   {
     "id": "prefix",
     "guide": "verification/deterministic/protocol-comparison.md",
-    "use": "Use Extension.tracks and Extension.grows at a boundary with the exact worker states, history and value.",
-    "result": "The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment.",
+    "use": "Use Extension.tracks and Extension.grows at the exact replay boundary. Delivery.read_iff takes a priced plan to characterize every running log.",
+    "result": "The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment. Every accepted public prefix has a reachable pool with the decoded log.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolIdentity.lean",
@@ -282,16 +302,44 @@
       [
         "tests/framework/protocol/ProtocolFrameLink.lean",
         "theorem fifoReached"
+      ],
+      [
+        "tests/framework/protocol/ProtocolDelivery.lean",
+        "theorem resume "
+      ],
+      [
+        "tests/framework/protocol/ProtocolEnumeration.lean",
+        "theorem decode_iff_path "
+      ],
+      [
+        "tests/framework/protocol/ProtocolEnumeration.lean",
+        "theorem allowed_iff_path "
+      ],
+      [
+        "tests/framework/protocol/ProtocolEnumeration.lean",
+        "theorem distinct "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealize.lean",
+        "theorem read_iff "
+      ],
+      [
+        "tests/framework/protocol/ProtocolCases.lean",
+        "theorem wrongKey"
+      ],
+      [
+        "tests/framework/protocol/ProtocolCases.lean",
+        "theorem over"
       ]
     ],
-    "limits": "The extension proof starts with a legal history. Recovering events from supplied worker choices does not establish schedule reachability.",
+    "limits": "The extension starts with the exact history and state. Physical resumption needs ownership, reservation and a free mutex with both workers active. Silent ticks are absent from the projection.",
     "status": "checked-slice"
   },
   {
     "id": "protected",
-    "guide": "verification/deterministic/protocol-comparison.md",
-    "use": "Use Protocol.Plan.all on a path from boot with Verified, pricing and reservation proofs.",
-    "result": "Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively. At reached releases a missing scalar, output or whole FIFO ticket cannot be reconstructed.",
+    "guide": "verification/deterministic/protocol-realize.md",
+    "use": "Apply Protocol.Plan.all to a path. In reverse, supply the priced plan and a terminating teardown segment for Delivery.paid_run.",
+    "result": "Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively. At reached releases a missing scalar, output or whole FIFO ticket cannot be reconstructed. The 20 scalar and 924 FIFO histories each have a normal race-free path. Each log fixes the integer result.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolStep.lean",
@@ -328,6 +376,62 @@
       [
         "tests/framework/protocol/ProtocolFrameLink.lean",
         "theorem lostFifo"
+      ],
+      [
+        "tests/framework/protocol/ProtocolDelivery.lean",
+        "theorem event "
+      ],
+      [
+        "tests/framework/protocol/ProtocolDelivery.lean",
+        "theorem realize "
+      ],
+      [
+        "tests/framework/protocol/ProtocolEnumeration.lean",
+        "theorem paid_run "
+      ],
+      [
+        "tests/framework/protocol/ProtocolEnumeration.lean",
+        "theorem final_iff "
+      ],
+      [
+        "tests/framework/protocol/ProtocolFinish.lean",
+        "theorem finishOfPlan "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealize.lean",
+        "theorem scalar_run "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealize.lean",
+        "theorem fifo_run "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealize.lean",
+        "theorem result_iff "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealize.lean",
+        "theorem fifo :"
+      ],
+      [
+        "tests/framework/protocol/ProtocolCases.lean",
+        "theorem zero "
+      ],
+      [
+        "tests/framework/protocol/ProtocolCases.lean",
+        "theorem one "
+      ],
+      [
+        "tests/framework/protocol/ProtocolCases.lean",
+        "theorem wrongResult "
+      ],
+      [
+        "tests/framework/protocol/ProtocolRealizeAudit.lean",
+        "let physical :="
+      ],
+      [
+        "verification/deterministic/protocol-realize.md",
+        "## Counting and controls"
       ]
     ],
     "limits": "The two-worker model assumes a single mutex. The wrappers, operation laws and prices remain supplied, with no fairness premise.",

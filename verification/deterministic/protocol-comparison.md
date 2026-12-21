@@ -23,6 +23,8 @@ The [two links](../../tests/framework/protocol/ProtocolCompressedAudit.lean)
 combine this result with independent path witnesses and exact bills in
 each protected proof arm. A stale sequence number under the same choices
 and an extra event from an exhausted worker both fail.
+[The converse](protocol-realize.md) adds a priced plan and teardown proof
+to construct normal executions for all complete projections.
 
 ## What is inferred
 
@@ -88,8 +90,10 @@ Both sides import the support files. Whole-file support costs are 1,637
 for counter inference, 5,084 for replay and identity including returns,
 and 6,002 for protection and pricing. The worker projection adds 1,346,
 with 2,336 for its use and audit. Open clients and their links cost
-1,870. The full inventory of 91 files counts 105,555 tokens, including
-10,961 of generated translation and 534 of C++ input. It excludes
+1,870. The earlier inventory of 91 files counts 105,555 tokens, including
+10,961 of generated translation and 534 of C++ input. The pinned inventory
+now adds 4,528 tokens for the three release-frame modules and 11,404 for
+the eight realization modules. Its 102 files total 121,487 tokens. It excludes
 unlisted sequential implementations and core dependencies.
 
 [The prefix audit](../../tests/framework/protocol/ProtocolPrefixAudit.lean)

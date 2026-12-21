@@ -19,6 +19,7 @@ python3 -IB "$dev/phases.py" details 5 mutable-vc
 python3 -IB "$dev/phases.py" details 8 clients
 python3 -IB "$dev/phases.py" details 10 equal
 python3 -IB "$dev/phases.py" details 10 bookkeeping
+python3 -IB "$dev/phases.py" details 10 release-frame
 python3 -IB "$dev/phases.py" details 12 finite-open
 python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
@@ -179,7 +180,9 @@ The following source jobs compare proofs under the same hypotheses.
   [erase](../erase-helper.md) use `templates`, `remove-inference` and `erase-helper`.
 * Phases 6 and 11 compare the last admitted depth with the first excess
   in `normalize-budget` and `invoke-depth`. Phase 10 `release-frame`
-  compares [intact and missing tickets](../protocol-frame.md).
+  compares [intact and missing tickets](../protocol-frame.md) and checks
+  [all complete public histories](../protocol-realize.md). The generic proof
+  precedes the concrete links. Earlier scheduler witnesses are excluded.
 * Phase 11 `spec-ownership` checks the [UniqueInt entry](../spec-audit/ownership.md)
   before exposing its witness. Phase 12 `finite-outcome` keeps the
   [outcome rule](../../../tests/framework/finite-automatic/README.md)
