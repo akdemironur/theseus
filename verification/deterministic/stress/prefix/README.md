@@ -116,8 +116,9 @@ python3 -I -B -W error "$src/sample.py" "$out/catalog.json" "$out/prefix-02-lazy
 python3 -I -B -W error "$src/sample.py" "$out/catalog.json" "$out/prefix-01-eager" prefix 1 eager --support "$s"
 ~~~
 
-For the two observed jobs the catalog SHA-256 was
+For the two observed jobs at `48009d8` the catalog SHA-256 was
 `215c58717c09800c0980336eee1449c9157f695fd95a69632202cabea0b0122e`.
+Use the [current catalog](../README.md#catalog-revisions) for new jobs.
 The importer SHA-256 was
 `c939bba8058024156c30efa4168ee8fc4d6085aea7fde68055cf5dbd4488b533`.
 The initial support build failed to resolve `lifetime_eq`. Opening the

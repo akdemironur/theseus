@@ -33,8 +33,9 @@ python3 -I -B -W error "$src/sample.py" "$out/catalog.json" "$out/branches-01-la
 ~~~
 
 The eager command takes the same arguments through the depth, followed by
-`eager` with no support directory. The catalog SHA256 for these checks was
+`eager` with no support directory. The catalog SHA256 at `5eb30a8` was
 `3cbc9a425e7f6c9a033aaab24d2d4cf431331aa630e46c71e52c0f9fb131b620`.
+Use the [current catalog](../README.md#catalog-revisions) for new jobs.
 The native importer SHA256 was
 `c939bba8058024156c30efa4168ee8fc4d6085aea7fde68055cf5dbd4488b533`.
 The local support object SHA256 was

@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 BASE = "verification/deterministic/"
 READERS = {
-    BASE + "applications/check.py": "ccc58a7856be315f2b3ffcf8add7886be4d7e32263e28a0a675dfdc8fc2379da",
+    BASE + "applications/check.py": "8a6e0f64c1d61431093bf57b01ee1a6c4064110cbc9d332cfe4f57503c368695",
     BASE + "traversals/count.py": "adf56d4defa5a427aff97d89821a11e69136f36336f6e9b3cc4f17be88404062",
     "scripts/framework_measure.py": "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
 }

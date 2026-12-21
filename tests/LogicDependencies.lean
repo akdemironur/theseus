@@ -1,3 +1,50 @@
+import Theseus.Framework.AlgorithmTemplate
+import Theseus.Framework.Assembly
+import Theseus.Framework.AuxiliaryMode
+import Theseus.Framework.ChoiceMode
+import Theseus.Framework.Dependencies
+import Theseus.Framework.DispatchMode
+import Theseus.Framework.FiniteClient
+import Theseus.Framework.FiniteMode
+import Theseus.Framework.FiniteOutcome
+import Theseus.Framework.FiniteWitness
+import Theseus.Framework.Intervals
+import Theseus.Framework.InvariantReplay
+import Theseus.Framework.InvokeClient
+import Theseus.Framework.InvokeCompose
+import Theseus.Framework.InvokeDiagnose
+import Theseus.Framework.InvokeInstall
+import Theseus.Framework.Join
+import Theseus.Framework.JointAgreement
+import Theseus.Framework.LifetimeGrowth
+import Theseus.Framework.LowerCheck
+import Theseus.Framework.LowerControl
+import Theseus.Framework.MixedTable
+import Theseus.Framework.NormalizeMeasure
+import Theseus.Framework.PhysicalWalk
+import Theseus.Framework.Potential
+import Theseus.Framework.ProofRecall
+import Theseus.Framework.PropagationProof
+import Theseus.Framework.ProtocolReturns
+import Theseus.Framework.ProtocolSafety
+import Theseus.Framework.ProtocolSchedule
+import Theseus.Framework.ProtocolTotals
+import Theseus.Framework.PureHints
+import Theseus.Framework.ReceiptFile
+import Theseus.Framework.Reconstruction
+import Theseus.Framework.RecursiveView
+import Theseus.Framework.Refinement
+import Theseus.Framework.ResidualMode
+import Theseus.Framework.SaturateGraph
+import Theseus.Framework.SeparateLoop
+import Theseus.Framework.SeparationHints
+import Theseus.Framework.ShiftInverse
+import Theseus.Framework.SpatialPlan
+import Theseus.Framework.SpecCheckBranch
+import Theseus.Framework.SpecCheckMode
+import Theseus.Framework.TransportBody
+import Theseus.Framework.TreeMeasure
+import Theseus.Framework.Wrapped
 import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
@@ -321,6 +368,132 @@ private def checkCoverage (mods : Array Name) : CoreM Unit := do
         unless mods.contains mod do
           throwError "logic module {mod} missing from dependency audit"
 
+-- The support list of each new module is the exact transitive set of
+-- Library imports. All applications, trial files and logic examples remain
+-- inaccessible. Modules with no Library dependency retain the default rule.
+private def reviewedScopes : List (List Name × List Name) :=
+  [([`Theseus.Framework.LifetimeGrowth],
+    [`Theseus.Library.Added,`Theseus.Library.Dynamic.Storage,`Theseus.Library.Method,
+     `Theseus.Library.MethodExit,`Theseus.Library.Reclaim,`Theseus.Library.ReclaimFrame]),
+   ([`Theseus.Framework.MixedTable],
+    [`Theseus.Library.Catch,`Theseus.Library.Dynamic.Array,`Theseus.Library.Dynamic.Bounds,
+     `Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.New,
+     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,
+     `Theseus.Library.Dynamic.Rules,`Theseus.Library.Dynamic.Storage,
+     `Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray,
+     `Theseus.Library.ScalarExit]),
+   ([`Theseus.Framework.Intervals,`Theseus.Framework.InvokeDiagnose,
+     `Theseus.Framework.RecursiveView,`Theseus.Framework.Refinement,
+     `Theseus.Framework.Structural],
+    [`Theseus.Library.Catch,`Theseus.Library.Dynamic.Array,`Theseus.Library.Dynamic.Bounds,
+     `Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.New,
+     `Theseus.Library.Dynamic.Ownership,`Theseus.Library.Dynamic.Rollback,
+     `Theseus.Library.Dynamic.Rules,`Theseus.Library.Dynamic.Storage,
+     `Theseus.Library.Reverse.ClientArray]),
+   ([`Theseus.Framework.ProtocolCharge,`Theseus.Framework.ProtocolLoan,
+     `Theseus.Framework.ProtocolSafety,`Theseus.Framework.ProtocolSchedule,
+     `Theseus.Framework.ProtocolStep,`Theseus.Framework.ProtocolTotals],
+    [`Theseus.Library.Concurrent.Adequacy,`Theseus.Library.Concurrent.Boundary,
+     `Theseus.Library.Concurrent.Contract,`Theseus.Library.Concurrent.Invariant,
+     `Theseus.Library.Concurrent.Lock,`Theseus.Library.Concurrent.Machine,
+     `Theseus.Library.Concurrent.MachineRace,`Theseus.Library.Concurrent.Preservation,
+     `Theseus.Library.Concurrent.Progress,`Theseus.Library.Concurrent.Protocol,
+     `Theseus.Library.Concurrent.Race,`Theseus.Library.Concurrent.RaceHB,
+     `Theseus.Library.Concurrent.WP]),
+   ([`Theseus.Framework.ProtocolCounters,`Theseus.Framework.ProtocolIdentity,
+     `Theseus.Framework.ProtocolReplay,`Theseus.Framework.ProtocolReturns],
+    [`Theseus.Library.Concurrent.Contract,`Theseus.Library.Concurrent.Machine,
+     `Theseus.Library.Concurrent.Protocol,`Theseus.Library.Concurrent.Race]),
+   ([`Theseus.Framework.TransportBody,`Theseus.Framework.TransportMemory,
+     `Theseus.Framework.TransportRegion],
+    [`Theseus.Library.Direct,`Theseus.Library.DirectDestroy,`Theseus.Library.Dynamic.Storage,
+     `Theseus.Library.Method,`Theseus.Library.OneField]),
+   ([`Theseus.Framework.Assembly,`Theseus.Framework.Shift,`Theseus.Framework.ShiftInverse,
+     `Theseus.Framework.ShiftLink,`Theseus.Framework.Transport],
+    [`Theseus.Library.Direct,`Theseus.Library.DirectDestroy,`Theseus.Library.Method,
+     `Theseus.Library.OneField]),
+   ([`Theseus.Framework.Invoke,`Theseus.Framework.InvokeClient,
+     `Theseus.Framework.InvokeInstall],
+    [`Theseus.Library.Direct,`Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.Storage,
+     `Theseus.Library.Execution,`Theseus.Library.Method,`Theseus.Library.PointerLocal,
+     `Theseus.Library.Reverse.ClientArray,`Theseus.Library.StableLocal]),
+   ([`Theseus.Framework.InvokeCell],
+    [`Theseus.Library.Direct,`Theseus.Library.Dynamic.Delete,`Theseus.Library.Dynamic.Storage,
+     `Theseus.Library.Method,`Theseus.Library.PointerLocal,`Theseus.Library.StableLocal]),
+   ([`Theseus.Framework.AlgorithmBranch,`Theseus.Framework.AlgorithmFrame,
+     `Theseus.Framework.AlgorithmInvocation,`Theseus.Framework.AlgorithmTemplate,
+     `Theseus.Framework.AlgorithmTraversal],
+    [`Theseus.Library.Direct,`Theseus.Library.Dynamic.Storage,`Theseus.Library.LocalRetire,
+     `Theseus.Library.Method,`Theseus.Library.Padding,`Theseus.Library.Reverse.Expressions,
+     `Theseus.Library.Reverse.Invariant,`Theseus.Library.Reverse.Local,
+     `Theseus.Library.Reverse.Memory,`Theseus.Library.Reverse.Syntax,
+     `Theseus.Library.Search.Cost,`Theseus.Library.Search.Model,
+     `Theseus.Library.Search.Public]),
+   ([`Theseus.Framework.InvokeStore],
+    [`Theseus.Library.Direct,`Theseus.Library.Method]),
+   ([`Theseus.Framework.AlgorithmOperators,`Theseus.Framework.AlgorithmRange],
+    [`Theseus.Library.Direct,`Theseus.Library.Method,`Theseus.Library.Padding,
+     `Theseus.Library.Search.Cost,`Theseus.Library.Search.Model,
+     `Theseus.Library.Search.Public]),
+   ([`Theseus.Framework.SpecCheck,`Theseus.Framework.SpecCheckBranch,
+     `Theseus.Framework.SpecCheckMode],
+    [`Theseus.Library.Dynamic.Events]),
+   ([`Theseus.Framework.FiniteWitness],
+    [`Theseus.Library.Execution]),
+   ([`Theseus.Framework.Dependencies,`Theseus.Framework.DispatchMode,
+     `Theseus.Framework.Invariant,`Theseus.Framework.InvariantProof,
+     `Theseus.Framework.InvariantReplay,`Theseus.Framework.JointAgreement,
+     `Theseus.Framework.JointLoop,`Theseus.Framework.Normalize,
+     `Theseus.Framework.NormalizeMeasure,`Theseus.Framework.Physical,
+     `Theseus.Framework.PhysicalWalk,`Theseus.Framework.Recurrence,
+     `Theseus.Framework.SeparateLoop],
+    [`Theseus.Library.Method,`Theseus.Library.Padding]),
+   ([`Theseus.Framework.Wrapped],
+    [`Theseus.Library.Queue.Access,`Theseus.Library.Queue.Automatic,
+     `Theseus.Library.Queue.Contract,`Theseus.Library.Queue.Layout,
+     `Theseus.Library.Queue.Library,`Theseus.Library.Queue.Public,
+     `Theseus.Library.Queue.Representation,`Theseus.Library.Queue.Syntax,
+     `Theseus.Library.QueueAPI,`Theseus.Library.QueueModel]),
+   ([`Theseus.Framework.InvokePlan],
+    [`Theseus.Library.Reverse.ClientArray]),
+   ([`Theseus.Framework.AlgorithmCount],
+    [`Theseus.Library.Search.Cost,`Theseus.Library.Search.Model,`Theseus.Library.Search.Public])]
+
+private def reviewedImports (examples : List Name) : CoreM (List Name) := do
+  let header := (← getEnv).header
+  let mut imports : Std.HashMap Name (Array Import) := {}
+  for mod in header.moduleNames, data in header.moduleData do
+    imports := imports.insert mod data.imports
+  let mut checked := []
+  for (roots, support) in reviewedScopes do
+    for root in roots do
+      if checked.contains root then throwError "duplicate import scope for {root}"
+      let mut todo := [root]
+      let mut seen : NameSet := {}
+      while let mod :: rest := todo do
+        todo := rest
+        if seen.contains mod then continue
+        if (`Theseus.Applications).isPrefixOf mod || (`Theseus.Trial).isPrefixOf mod ||
+            examples.contains mod || ((`Theseus.Library).isPrefixOf mod && !support.contains mod) then
+          throwError "{root} imports forbidden support {mod}"
+        seen := seen.insert mod
+        let some direct := imports[mod]? | throwError "missing module {mod}"
+        for imp in direct do
+          todo := imp.module :: todo
+      for mod in support do
+        unless seen.contains mod do throwError "unused allowance {mod} at {root}"
+      checked := root :: checked
+  return checked
+
+-- These seven correspondence results expose the exact target step count
+-- or project safety from that simulation. Keep the execution ban on all
+-- other declarations, including private helpers in the same modules.
+private def simulationClaims : List Name :=
+  [``Framework.Lower.Prefix.simulate, ``Framework.Lower.Prefix.universal,
+   ``Framework.Lower.Prefix.safe, ``Framework.Lower.Prefix.partialPost,
+   ``Framework.Lower.Certificate.simulate, ``Framework.Lower.Certificate.safe,
+   ``Framework.Lower.Certificate.partialPost]
+
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
@@ -380,7 +553,8 @@ private def modules : CoreM (List Name × NameSet) := do
         let fixed := fun (e : Lean.Expr) => e.getUsedConstants.contains ``Policy.fixed
         if fixed c.type || (c.value? (allowOpaque := true)).any fixed then
           throwError "{c.name} directly selects the fixed policy"
-        universal := c.name :: universal
+        unless simulationClaims.contains c.name do
+          universal := c.name :: universal
   return (universal, isolated)
 
 /-- Require independent proofs for each new translation unit. In
@@ -1586,7 +1760,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier (lexical.filter (!integers.contains ·)) (applications.filter (!lexicalRules.contains ·) ++ examples)
   let extra := lexicalRules ++ [`Theseus.Library.Queue.ClientArray,`Theseus.Library.ScalarExit]
   importBarrier integers (applications.filter (!extra.contains ·) ++ examples)
-  let special := lexical ++ pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
+  let reviewed ← reviewedImports examples
+  let special := reviewed ++ lexical ++ pairs ++ [`Theseus.Framework.AllocatingMethod] ++ borrowed ++ scopedExtras ++ pointerRules ++ [`Theseus.Framework.PairConstructor] ++ scopedMethods ++ members ++ pool ++ arrayInfrastructure ++ [`Theseus.Framework.ParallelResult]
   importBarrier (shared.filter (!special.contains ·)) (applications ++ examples)
   -- Reverse.ClientArray consists of generic automatic storage rules.
   importBarrier arrayInfrastructure ((applications.erase `Theseus.Library.Reverse.ClientArray) ++ examples)
@@ -1882,11 +2057,66 @@ run_cmd Lean.Elab.Command.liftCoreM do
     if arrayClients.contains mod then
       audit s!"Range client helpers in {mod}" (data.constants.toList.map (·.name))
         (priorRange ++ [``Applications.Range.implementation,``Applications.Range.reverseNative]) [] isolated
+  for n in simulationClaims do
+    audit s!"Step-preserving correspondence {n}" [n] (bounded.erase ``Theseus.Steps)
+      [``Framework.Lower.Prefix.simulate, ``Framework.Lower.Move.matches,
+       ``Framework.Lower.step_image, ``Theseus.Steps, ``Theseus.Ledger.Walk] isolated
+  audit "Joint traversal and frame" [``Framework.JointLoop.Model.Laws.rule]
+    [`Theseus.Framework.SeparateLoop,`Theseus.Framework.Physical.Checked,``Framework.VC.Plan.run]
+    [``Framework.JointLoop.Model.Laws.atTest,``Framework.While.account,
+     ``Framework.JointLoop.Model.Laws.continueFrom,``Framework.JointLoop.Model.Laws.advance,
+     ``Framework.JointLoop.Model.chargeMove,``Framework.JointLoop.Model.Joint.descent,
+     ``Framework.JointLoop.Model.Laws.stop,``Framework.JointLoop.Model.chargeStop,
+     ``Framework.JointLoop.Model.Prefix.advance,``Framework.JointLoop.Model.Prefix.update,
+     ``Framework.JointLoop.Model.Stop.frame,``Framework.JointLoop.Model.Laws.cleanup,``Indexed.Rule.lift]
+  audit "Joint cursor agreement" [``Framework.JointLoop.Model.Laws.splitAt]
+    [`Theseus.Framework.SeparateLoop,``Framework.JointLoop.Model.Laws.rule]
+    [``Framework.JointLoop.Model.sameTest,``Framework.JointLoop.Model.Charge.agrees,
+     ``Framework.JointLoop.Model.Move.unique,``Framework.JointLoop.Model.Laws.stop,
+     ``Framework.JointLoop.Model.Laws.advance]
+  audit "Mapped method and destructor" [``Framework.Transport.method]
+    [`DirectA,`DirectB,`GeneralA,`GeneralB,`Pair.Stable,`TransportSource,`LinkedShift]
+    [``Framework.Transport.Realization.invoke,``Framework.Transport.Realization.destroy,
+     ``Framework.Transport.Realization.destroyStep,``Framework.Binding.Holds.first,``Framework.Binding.Holds.barrier,
+     ``Framework.Transport.rule,``Framework.Transport.segment,``Framework.Transport.Edge.steps,
+     ``Framework.Transport.Edge.events,``Framework.Transport.Action.heap_eq,``Framework.Transport.Action.valid,
+     ``Framework.Transport.Local.resources,``Framework.Transport.Local.charge,``Indexed.Rule.lift]
+  audit "Mapped progress" [``Framework.Transport.Edge.progress]
+    [``Framework.Transport.method,``Framework.Transport.segment]
+    [``Framework.Transport.Edge.steps,``live_progress]
+  audit "Revalidation under final bindings" [``Framework.Revalidate.Plan.Checked.revalidate]
+    [``Framework.Revalidate.Plan.Checked.reconstruct,``Framework.Revalidate.Plan.Checked.use]
+    [``Framework.Revalidate.Plan.coverage,``Framework.Revalidate.Plan.Matches.reads,
+     ``Framework.Revalidate.Plan.Matches.binds,``Framework.Revalidate.Plan.Matches.subst,
+     ``Framework.Revalidate.Plan.Matches.sealed,``Framework.Revalidate.Plan.Checked.fresh,
+     ``Framework.Revalidate.Plan.Checked.complete,``Framework.Revalidate.Plan.Checked.proof]
+  audit "Reconstructed judgment" [``Framework.Revalidate.Plan.Checked.reconstruct]
+    [``Framework.Revalidate.File.propose,``Framework.Revalidate.Plan.encode]
+    [``Framework.Revalidate.Plan.Checked.revalidate,``Framework.Revalidate.Plan.resolve,
+     ``Framework.Revalidate.Plan.capture,``Framework.Revalidate.Policy.choose]
+  audit "Receipt application" [``Framework.Revalidate.Plan.Checked.exchange]
+    [``Framework.Revalidate.File.parse,``Framework.Revalidate.File.propose,``Framework.Revalidate.Plan.encode]
+    [``Framework.Revalidate.Plan.Checked.reopen,``Framework.Revalidate.Plan.Loaded.current,
+     ``Framework.Revalidate.Plan.readBack,``Framework.Revalidate.Plan.Checked.use,
+     ``Framework.Revalidate.Plan.Checked.revalidate,``Framework.Revalidate.Plan.coverage]
+  audit "Trace comparison without fresh search" [``Framework.Revalidate.Plan.Matches]
+    [``Framework.Revalidate.Plan.resolve,``Framework.Revalidate.Policy.choose,``Framework.Revalidate.Plan.Checked]
+    [``Framework.Revalidate.Plan.capture,``Framework.Revalidate.focus,``Framework.Binding.read,
+     ``Framework.Revalidate.World.Settled]
+  audit "Ordinal decoding without ranking" [``Framework.Revalidate.Plan.readBack]
+    [``Framework.Revalidate.Plan.resolve,``Framework.Revalidate.Policy.choose,``Framework.Revalidate.Plan.encode]
+    [``Framework.Revalidate.Policy.rules]
+  audit "Linear certificate replay" [``Framework.Pure.Linear.replay]
+    [`Theseus.Framework.Pure.Hints,`Theseus.Framework.Pure.Modular,`Theseus.Framework.Dispatch]
+    [``Framework.Pure.Linear.check,``Framework.Pure.Linear.cost,``Framework.Pure.Linear.run,
+     ``Framework.Pure.Affine.eval_plus,``Framework.Pure.Affine.eval_scale,
+     ``Framework.Pure.Valid.cons,``Framework.Pure.Affine.other]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
   for mod in header.moduleNames, data in header.moduleData do
     if shared.contains mod && !data.constants.isEmpty then
-      audit s!"Generic source infrastructure {mod}" (data.constants.toList.map (·.name))
+      let roots := (data.constants.toList.map (·.name)).filter (!simulationClaims.contains ·)
+      audit s!"Generic source infrastructure {mod}" roots
         (bounded ++ [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
          `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix])
         [] isolated

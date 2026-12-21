@@ -3,7 +3,7 @@
     "id": "preserve",
     "guide": "verification/deterministic/README.md",
     "use": "Use the launch manifest to identify the published stages and the original release checker.",
-    "result": "The launch map distinguishes the published tree, the continuation checker and the development checkout.",
+    "result": "The launch map distinguishes the published tree, the continuation checker and the development checkout. The shared rule audit reaches all 109 added framework modules. Its focused check rejected five forbidden dependencies.",
     "anchors": [
       [
         "verification/deterministic/baseline.py",
@@ -12,9 +12,25 @@
       [
         "verification/deterministic/test_baseline.py",
         "def test_missing_stage(self):"
+      ],
+      [
+        "tests/LogicDependencies.lean",
+        "private def reviewedImports"
+      ],
+      [
+        "tests/Audit.lean",
+        "#print axioms Framework.JointLoop.Model.Laws.rule"
+      ],
+      [
+        "tests/LogicClients.lean",
+        "visible to open clients"
+      ],
+      [
+        "verification/deterministic/core-audit.md",
+        "## Imports and proof terms"
       ]
     ],
-    "limits": "The source map alone gives no verdict on preservation.",
+    "limits": "The source map and focused checks give no verdict on the entire project.",
     "status": "partial"
   },
   {

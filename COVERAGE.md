@@ -7,6 +7,9 @@ trace and differential counts measured at `34aaf1d` and `656ea04`.
 Two new [scoped return rules](transfer/round2/Returns.md) raised the
 audited declaration count by two from the 5,639 at `34aaf1d`.
 
+The current [source inventory](tests/Audit.lean) sets a target of
+5,665 audited results. It includes 24 declarations added since that run.
+
 The run used C++20 on x86-64 Linux
 with Lean 4.37.1, GCC 15.2.0, Clang 22.1.2 and Ephyra 0.0.1. Reproduce
 the serial comparison and deterministic inventory together from the

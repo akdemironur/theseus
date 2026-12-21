@@ -1,7 +1,7 @@
 # Deterministic verification development index
 
 **Public development results.** Acceptance and decisions about
-default methods remain open.
+default methods remain open. See the [shared rule audit](core-audit.md).
 
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).

@@ -23,6 +23,9 @@ Regenerate after building with
 """)
 sections = {
     "Logic.allocate": "Interpretation and adequacy",
+    "Framework.JointLoop.Model.Laws.rule": "Loop costs, proof transport and certificate replay",
+    "Framework.Lower.Prefix.simulate": "Step correspondence and outcomes",
+    "Framework.LifetimeComposition.splitScope": "Lifetime cuts and proof invalidation",
     "Framework.Definition.name": "Declaration selection and source verification",
     "Framework.While.atTest": "Ranked loops, method scopes and list reclamation",
     "Applications.Rebuild.temp_size": "Copy growth, exceptional rollback and commit",

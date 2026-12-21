@@ -1,3 +1,50 @@
+import Theseus.Framework.AlgorithmTemplate
+import Theseus.Framework.Assembly
+import Theseus.Framework.AuxiliaryMode
+import Theseus.Framework.ChoiceMode
+import Theseus.Framework.Dependencies
+import Theseus.Framework.DispatchMode
+import Theseus.Framework.FiniteClient
+import Theseus.Framework.FiniteMode
+import Theseus.Framework.FiniteOutcome
+import Theseus.Framework.FiniteWitness
+import Theseus.Framework.Intervals
+import Theseus.Framework.InvariantReplay
+import Theseus.Framework.InvokeClient
+import Theseus.Framework.InvokeCompose
+import Theseus.Framework.InvokeDiagnose
+import Theseus.Framework.InvokeInstall
+import Theseus.Framework.Join
+import Theseus.Framework.JointAgreement
+import Theseus.Framework.LifetimeGrowth
+import Theseus.Framework.LowerCheck
+import Theseus.Framework.LowerControl
+import Theseus.Framework.MixedTable
+import Theseus.Framework.NormalizeMeasure
+import Theseus.Framework.PhysicalWalk
+import Theseus.Framework.Potential
+import Theseus.Framework.ProofRecall
+import Theseus.Framework.PropagationProof
+import Theseus.Framework.ProtocolReturns
+import Theseus.Framework.ProtocolSafety
+import Theseus.Framework.ProtocolSchedule
+import Theseus.Framework.ProtocolTotals
+import Theseus.Framework.PureHints
+import Theseus.Framework.ReceiptFile
+import Theseus.Framework.Reconstruction
+import Theseus.Framework.RecursiveView
+import Theseus.Framework.Refinement
+import Theseus.Framework.ResidualMode
+import Theseus.Framework.SaturateGraph
+import Theseus.Framework.SeparateLoop
+import Theseus.Framework.SeparationHints
+import Theseus.Framework.ShiftInverse
+import Theseus.Framework.SpatialPlan
+import Theseus.Framework.SpecCheckBranch
+import Theseus.Framework.SpecCheckMode
+import Theseus.Framework.TransportBody
+import Theseus.Framework.TreeMeasure
+import Theseus.Framework.Wrapped
 import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.Together
 import Theseus.Applications.Mixed.ClassLink
@@ -1449,6 +1496,30 @@ open Theseus
 
 -- Iris interpretation, adequacy and open C++ rules
 #print axioms Logic.allocate
+#print axioms Framework.JointLoop.Model.Laws.rule
+#print axioms Framework.JointLoop.Model.Laws.splitAt
+#print axioms Framework.Transport.method
+#print axioms Framework.Transport.Edge.progress
+#print axioms Framework.Revalidate.Plan.Checked.revalidate
+#print axioms Framework.Revalidate.Plan.Checked.reconstruct
+#print axioms Framework.Revalidate.Plan.Checked.exchange
+#print axioms Framework.Revalidate.Plan.Matches
+#print axioms Framework.Revalidate.Plan.readBack
+#print axioms Framework.Pure.Linear.replay
+#print axioms Framework.Lower.Prefix.simulate
+#print axioms Framework.Lower.Prefix.universal
+#print axioms Framework.Lower.Prefix.safe
+#print axioms Framework.Lower.Prefix.partialPost
+#print axioms Framework.Lower.Certificate.simulate
+#print axioms Framework.Lower.Certificate.safe
+#print axioms Framework.Lower.Certificate.partialPost
+#print axioms Logic.Segment.prefix
+#print axioms Framework.Finite.onlyWitnessed
+#print axioms Framework.Protocol.Plan.all
+#print axioms Framework.SpecCheck.refuted
+#print axioms Framework.LifetimeComposition.splitScope
+#print axioms Framework.LifetimeGrowth.IndexedCut.live
+#print axioms Framework.Revalidate.Plan.Checked.invalidate
 #print axioms Framework.Definition.name
 #print axioms Framework.Layout.name
 #print axioms Framework.Definition.link

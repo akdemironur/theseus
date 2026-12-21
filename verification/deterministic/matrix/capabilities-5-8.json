@@ -902,6 +902,18 @@
       [
         "tests/framework/pure/linear-reference.md",
         "| 122107:0 |"
+      ],
+      [
+        "tests/LogicDependencies.lean",
+        "audit \"Linear certificate replay\""
+      ],
+      [
+        "tests/LogicInterface.lean",
+        "have room := Linear.replay"
+      ],
+      [
+        "tests/LogicInterface.lean",
+        "example (t : Linear) :"
       ]
     ],
     "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",
@@ -1228,6 +1240,14 @@
       [
         "tests/framework/Transport.lean",
         "theorem rejectDroppedChoice"
+      ],
+      [
+        "tests/LogicDependencies.lean",
+        "audit \"Mapped method and destructor\""
+      ],
+      [
+        "tests/LogicDependencies.lean",
+        "audit \"Mapped progress\""
       ]
     ],
     "limits": "Direct nullary methods require a checked edge for each active instruction and ordinary dispatch. Independent witnesses supply reachability and no paired runtime claim follows.",

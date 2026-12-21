@@ -1,3 +1,7 @@
+import Theseus.Framework.JointLoop
+import Theseus.Framework.Transport
+import Theseus.Framework.Revalidate
+import Theseus.Framework.Pure
 import Theseus.Framework.Automatic.Series
 import Theseus.Framework.Automatic.ScalarMode
 import Theseus.Framework.Automatic.Mode
@@ -217,3 +221,15 @@ example : True := by
 #check Framework.Automatic.Class.Cursor.choose
 #check Framework.Automatic.Run.inner
 #check Framework.Automatic.Complete.verified
+
+-- These rules must be usable before linking any application or test proof.
+run_cmd do
+  for mod in (← getEnv).header.moduleNames do
+    if [`Theseus.Applications, `Theseus.Trial, `tests].any (·.isPrefixOf mod) then
+      throwError "Application or test module {mod} visible to open clients"
+
+#check Framework.JointLoop.Model.Laws.rule
+#check Framework.Transport.method
+#check Framework.Revalidate.Plan.Checked.reconstruct
+#check Framework.Revalidate.Plan.Checked.invalidate
+#check Framework.Pure.Linear.replay

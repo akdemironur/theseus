@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,417,077 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,417,099 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work.
 
@@ -16,14 +16,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set f5843b9183caa47717ffac21e73e5489f9e6becae3a68ac3e53dad67abf36a83 \
+  --source-set 40ee3608880edb8b0c3d2a9e18029006e8e22f2edb7a10a82f36a67de53f4973 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`e13b51f3a3bdb998bff9a3fbb35d953925d73edc045cd7bd3bc3f30e5e6d094b`.
+`9e7729d301243ca7f157f1745abc855af3fb8f6b9cf468228cafc60f3a3db942`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -45,15 +45,15 @@ Generated imports are separate.
 | award | 1,205 | 1,335 | 505,642 | 505,642 | 417 | 30,858 |
 | erase | 2,218 | 3,445 | 720,294 | 720,294 | 29,404 | 68,087 |
 | reverse | 6,815 | 12,430 | 472,432 | 665,220 | 148,981 | 61,950 |
-| queue | 2,055 | 5,531 | 582,635 | 582,635 | 919 | 55,508 |
-| growth | 6,683 | 13,708 | 616,897 | 616,897 | 338,807 | 85,414 |
+| queue | 2,055 | 5,531 | 582,657 | 582,657 | 919 | 55,508 |
+| growth | 6,683 | 13,708 | 608,642 | 608,642 | 338,807 | 77,634 |
 | unique | 1,868 | 4,488 | 511,418 | 511,418 | 2,581 | 43,703 |
 | tree | 3,084 | 7,089 | 224,664 | 224,664 | 7,089 | 0 |
-| failed-body | 4,208 | 16,442 | 281,653 | 281,653 | 14,358 | 13,217 |
+| failed-body | 4,208 | 16,442 | 273,398 | 273,398 | 14,358 | 5,437 |
 | search | 5,521 | 9,006 | 293,520 | 293,520 | 44,162 | 116,616 |
-| fifo | 10,321 | 23,382 | 405,535 | 405,535 | 34,383 | 26,814 |
+| fifo | 10,321 | 23,382 | 405,557 | 405,557 | 34,383 | 26,814 |
 | combined | 9,374 | 17,176 | 503,914 | 503,914 | 2,706 | 4,321 |
-| Row union | 50,946 | 111,626 | 1,394,330 | 1,415,530 | 623,807 | 291,590 |
+| Row union | 50,946 | 111,626 | 1,394,352 | 1,415,552 | 623,807 | 291,590 |
 
 * **Direct** takes every file named by a row's evidence roles, including
   launch where present, diagnostics and audits. A witness and an operation
@@ -65,11 +65,11 @@ Generated imports are separate.
   measured types. **Unique matches** follows only single-candidate project
   imports from those files. **All matches** follows every candidate.
   `directImports` in the report follows every candidate from direct files
-  alone, reaching 1,387,044 distinct unmarked Lean tokens.
+  alone, reaching 1,387,066 distinct unmarked Lean tokens.
 * **Exclusive** counts files reached by one row in all matches. The other
-  516 unmarked Lean files contribute 791,723 tokens once. Of these, 83
+  517 unmarked Lean files contribute 791,745 tokens once. Of these, 83
   files with 173,507 tokens occur in every row. Summing all matches across
-  rows would count 3,895,862 extra unmarked and 214,898 extra generated
+  rows would count 3,879,374 extra unmarked and 199,338 extra generated
   tokens. Even direct sums repeat 2,406 tokens because four rows use both
   [Public](../../../../tests/framework/invoke/Public.lean) and
   [Controls](../../../../tests/framework/invoke/Controls.lean).
@@ -81,19 +81,37 @@ Generated imports are separate.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,274 | 118,654 | 1,058 | 109,273 | 1,417,077 |
+| Unmarked Lean | 144 | 10,274 | 118,654 | 1,059 | 109,280 | 1,417,099 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
 | Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
 
 ## Changes since the earlier inventories
 
+At `9a15e77` the full unmarked Lean union was 1,417,077 tokens in
+109,273 lines. The source set digest was
+`f5843b9183caa47717ffac21e73e5489f9e6becae3a68ac3e53dad67abf36a83`
+and the detailed report SHA256 was
+`e13b51f3a3bdb998bff9a3fbb35d953925d73edc045cd7bd3bc3f30e5e6d094b`.
+[LifetimeComposition](../../../../Theseus/Framework/LifetimeComposition.lean)
+now imports [SegmentCut](../../../../Theseus/Logic/SegmentCut.lean) for
+`Segment.prefix` and `Segment.factor`. The import graph for growth and
+failed-body no longer includes `GuardModel` or the generated `Programs`.
+Each row drops 8,255 unmarked and 7,780 generated Lean tokens.
+
+Queue and FIFO still reach [Guard](../../../../Theseus/Logic/Guard.lean)
+through [FifoCleanup](../../../../Theseus/Library/Concurrent/FifoCleanup.lean).
+Moving the lemmas removes 382 tokens from Guard and adds 404 in SegmentCut.
+The union therefore grows by 22 unmarked tokens, with no change to generated
+totals, direct or declared prices, or evidence locations.
+
 At `972cca8` the full unmarked Lean union was 1,417,593 tokens in
 109,290 lines. The source set digest was
 `e6f55992a44bcd459ad40f13abc7ab9dfbee8ec633b4901569808629c9047786`
 and the detailed report SHA256 was
 `b8a00b98b0a223ffa517b6ebd1df15a5b0f3d28eb3518b7dc3410ed7672c6ad0`.
-Three imported files account for the decrease of 516 tokens and 17 lines.
+Three imported files account for the decrease of 516 tokens and 17 lines
+from `972cca8` to `9a15e77`.
 All direct and declared prices are unchanged.
 
 | Changed import | Rows reaching it | Tokens removed once |
@@ -102,8 +120,8 @@ All direct and declared prices are unchanged.
 | [ChainTurn](../../../../Theseus/Applications/ChainTurn.lean) | erase, reverse | 169 |
 | [SeekClient.Calls](../../../../Theseus/Applications/SeekClient/Calls.lean) | search | 317 |
 
-Restoring only those three earlier file digests in the source set reproduces
-the `972cca8` digest. No row reaches `CircularMode` or `CircularRead`, so the
+Restoring only those three earlier file digests in the `9a15e77` source set
+reproduces the `972cca8` digest. No row reaches `CircularMode` or `CircularRead`, so the
 Ring edits have no effect on this inventory.
 
 At `f823b59` the source set was
@@ -129,7 +147,7 @@ The [traversal reader](../../traversals/count.py) supplies closure and
 whole-file lexical counting. It uses the [meter](../../../../scripts/framework_measure.py)
 comment stripping and token pattern, including quoted payloads. Lines
 include blanks and comments. A whole path contributes once to a union,
-equivalent here to deduplicating physical path and line pairs. The 914
+equivalent here to deduplicating physical path and line pairs. The 915
 additional unmarked and 19 additional generated files reached by imports
 are reported as `importedOnly`. Explicit generator headers in the first
 five lines mark 23 native imports and one Python-generated fixture.

@@ -866,7 +866,7 @@
     "Theseus/Framework/InvokeInstall.lean": "f1785897cbb1f4855d538728c3e1b5005ba3f4b023d996ef292d103e648cfb3b",
     "Theseus/Framework/InvokePlan.lean": "04c0dbc17a24285bc776bc0bd2a9a82a1689af8c41481d538fe4ef0786d8e128",
     "Theseus/Framework/InvokeStore.lean": "a9999c4151ae56edf04743678c033416f69f7cdf36949dce6419f9eef99c747f",
-    "Theseus/Framework/LifetimeComposition.lean": "b90355c3b899433c1145a537c06efcbf732d34ddc4a5206211f1144b45baafa5",
+    "Theseus/Framework/LifetimeComposition.lean": "6f9eb8deecae5bafff9e2299cd720d7c2f82c06a94b6d366618ff3a93eda6519",
     "Theseus/Framework/LifetimeGrowth.lean": "c2fabfd288fae60e692943c7d3486c318ed37ef6095446dc16e98e372f4297c2",
     "Theseus/Framework/ProtocolCharge.lean": "0d8edfde82dd0bb4023342272238f06adbf2c687416747c98cc3012e939abd23",
     "Theseus/Framework/ProtocolCounters.lean": "e5ba07c83f8cbc3d1ec1612a80bb5cd1bad14fc91c364e0064c9f8bfbb34c624",

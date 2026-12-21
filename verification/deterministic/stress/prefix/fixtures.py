@@ -22,7 +22,7 @@ PINS = {
     "scripts/axiom_report.py": "12b8eb78c916c9471cf743413a817c129509c5d8658054cefaee35c3a047856a",
     "tests/framework/KernelDeps.lean": "2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
     "tests/framework/lifetime/CompositionMode.lean": "5fb599e58765f0485daf60a3efe96db1af92ca976aa9147f731438f65732c2c9",
-    "Theseus/Framework/LifetimeComposition.lean": "b90355c3b899433c1145a537c06efcbf732d34ddc4a5206211f1144b45baafa5",
+    "Theseus/Framework/LifetimeComposition.lean": "6f9eb8deecae5bafff9e2299cd720d7c2f82c06a94b6d366618ff3a93eda6519",
 }
 EXPECTED = ["caller", "header", "linked", "safe", "unique", "witness", "exactTrace",
             "reachable", "exactResult", "wrong", "wrongOrder"]

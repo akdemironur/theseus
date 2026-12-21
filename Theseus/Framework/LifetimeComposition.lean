@@ -2,7 +2,7 @@ import Theseus.Framework.Activation
 import Theseus.Framework.Boundary
 import Theseus.Framework.FailedDispose
 import Theseus.Framework.Renewal
-import Theseus.Logic.Guard
+import Theseus.Logic.SegmentCut
 
 /-! Open lifetime cuts. The endpoints carry the suspended control and exit,
     including the physical store used by the world interpretation. Cleanup

@@ -10,6 +10,10 @@ now cover all eleven tasks.
 * The [source accounting](costs/spans.md) assigns all 182 anchors and
   reconciles 50,946 tokens across the 86 evidence files. Its wider
   assignment includes 1,303 intervals in 147 files.
+  The [whole-file inventory](costs/README.md) also follows imports.
+  Growth and failed-body now reach the generic prefix and completion
+  lemmas through [SegmentCut](../../../Theseus/Logic/SegmentCut.lean)
+  without pulling in the Guard example. Their direct costs are unchanged.
 * The [diagnostic comparison](paired.md) hides the mutation from the
   classifier. A missing premise and a missing rule each leave one
   obligation per task. Restoring the omitted input closes it.

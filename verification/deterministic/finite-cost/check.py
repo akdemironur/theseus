@@ -9,7 +9,7 @@ import runpy
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-PIN = "d307954eec30c533329694bab7b45d610e4cb06066a9a071e7da4f90c67fa20f"
+PIN = "cc520853dbc70e3bed96153ef8b6facd0ffaf57798491cb3f226aad5b30d99e3"
 REGISTRATIONS = "b0fa4e6908d921358cb14272b713860557a3956a4326476d3ae4b4ec3b08fd21"
 METER = "scripts/framework_measure.py"
 PRICES = "verification/deterministic/applications/costs/spans.py"

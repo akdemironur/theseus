@@ -29,7 +29,8 @@ lake build Theseus.Library.Concurrent.FifoClient Theseus.Library.Concurrent.Cell
   Theseus.Library.Queue.Frame Theseus.Library.Reverse.Client Theseus.Library.Reverse.ClientGenerated \
   Theseus.Logic Theseus.Logic.Reference Theseus.Logic.LoopClient \
   Theseus.Logic.CounterClient Theseus.Logic.CounterMain Theseus.Logic.RestoreClient
-lake build Theseus.Framework.Automatic.Mode Theseus.Framework.BoundaryMode Theseus.Framework.Automatic.Series
+lake build Theseus.Framework.Automatic.Mode Theseus.Framework.BoundaryMode Theseus.Framework.Automatic.Series \
+  Theseus.Framework.JointLoop Theseus.Framework.Transport Theseus.Framework.Revalidate Theseus.Framework.Pure
 lake env lean tests/LogicClients.lean
 lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean

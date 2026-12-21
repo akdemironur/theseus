@@ -1,3 +1,7 @@
+import Theseus.Framework.JointLoop
+import Theseus.Framework.Transport
+import Theseus.Framework.Revalidate
+import Theseus.Framework.Pure
 import Theseus.Framework.Automatic.Series
 import Theseus.Framework.BoundaryMode
 import Theseus.Framework.Automatic.Gate
@@ -142,3 +146,35 @@ example {σ : Type} {D : Class.Shape σ} {action : Class.Unary σ} {ask : Class.
   case initial => exact start
   case update => exact update
   case inspect => exact inspect
+
+-- The strict guard and the signed bound on the limit imply room for bump.
+-- Replaying the sum cancels the limit before the scalar store.
+open Framework.Pure in
+example (n limit : Int) (fit : Fits n) (inside : n < limit) (bound : limit ≤ 2147483647) :
+    cpp_ref reference "bump" [n ↦ n+1] returns n+1 := by
+  cpp_function
+  cpp_store
+  · guard_target = Fits (n+1)
+    have facts : Valid ⟨n,limit,0⟩ [⟨-1,1,0,-1⟩, ⟨0,-1,0,2147483647⟩] := by
+      simp [Valid,Affine.Holds,Affine.eval]
+      omega
+    have room := Linear.replay (goal := ⟨-1,0,0,2147483646⟩)
+      (t := .add (.cite 0) (.cite 1)) facts (by decide)
+    clear inside bound facts
+    simp [Affine.Holds,Affine.eval] at room
+    unfold Fits at fit ⊢
+    omega
+  cpp_return <;> rfl
+
+-- Replacing < by ≤ admits n = limit = INT_MAX. No certificate can
+-- establish the same signed increment bound under this weaker guard.
+open Framework.Pure in
+example (t : Linear) :
+    Linear.check [⟨-1,1,0,0⟩, ⟨0,-1,0,2147483647⟩] ⟨-1,0,0,2147483646⟩ t = false := by
+  have facts : Valid ⟨2147483647,2147483647,0⟩
+      [⟨-1,1,0,0⟩, ⟨0,-1,0,2147483647⟩] := by
+    simp [Valid,Affine.Holds,Affine.eval]
+  apply Bool.eq_false_iff.mpr
+  intro ok
+  have bad := Linear.replay facts ok
+  simp [Affine.Holds,Affine.eval] at bad

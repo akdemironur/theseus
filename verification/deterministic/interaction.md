@@ -83,7 +83,9 @@ for traversal, 828 and 1,938 for closing, and 108 per assembly. Both
 tables are additive by construction. The 32-token wrapper benefits
 from the existing traversal proof. The inventory gives whole imported
 files separately since arms can share definitions from the same file.
-The extra debit and its audit cost 3,262 outside the matched operations.
+The [segment lemmas](../../Theseus/Logic/SegmentCut.lean) add 404 tokens
+in `engine.cuts` outside the arm totals. The extra debit and its audit
+cost 3,262 outside the matched operations.
 These totals exclude controls and audit commands and cannot establish
 overall effort or performance savings.
 

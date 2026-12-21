@@ -96,3 +96,62 @@ acknowledgements. Retain `commands.json`, `terms.log`, `imports.log`,
 cover one local module check per case on a shared host. A full dependency
 replay, all paired trials, search and reconstruction breakdowns, and a
 complete assessment of proof and import costs remain open.
+
+## Catalog revisions
+
+The [queue](queue/README.md) and [branch](branches/README.md) generators
+pin all of [LogicDependencies.lean](../../../tests/LogicDependencies.lean).
+The [prefix](prefix/README.md) generator pins
+[LifetimeComposition.lean](../../../Theseus/Framework/LifetimeComposition.lean),
+whose import changed from `Theseus.Logic.Guard` to `Theseus.Logic.SegmentCut`.
+Each catalog includes its own generator's digest and source counts.
+
+| Catalog | Entries | Current SHA-256 |
+| --- | ---: | --- |
+| Queue | 20 | `96a6d3fa2216b8fabdcd9c0f0f41c4a51c5cdcfc0fc5d45a6fd362d3be4d2ba6` |
+| Branches | 10 | `0c9210e403978aa9925b9f7a10912b28102ff25ce3072e557cddb424db518e80` |
+| Prefix | 10 | `ecdb874f1c7f74d2b5492ecbbf5f58a6ce44ce6bc64df78173aa2e07061ff2ff` |
+
+All 40 recipes retain their original bytes, including the fingerprints
+of generated programs, proofs and controls. Substituting only the old
+source metadata for the generator and its one changed input reproduces
+the historical catalog digests from `5eb30a8` and `48009d8`.
+The 30 queue and branch audits still copy the same 3,064 bytes from
+`private def dependencies` up to the comment starting `/-- Coverage follows`.
+Prefix uses its own [audit](prefix/Audit.lean). These static checks
+establish fixture identity only. Keep the [historical receipts](receipts.md)
+with their original catalogs, support and results.
+
+Run from the project root to reproduce the current catalogs and check
+the original entry arrays and shared traversal without invoking Lean.
+
+```sh
+set -eu
+unset THESEUS_PROJECT LEAN_PATH LEAN_SRC_PATH
+src=verification/deterministic/stress
+out=$(mktemp -d)
+for group in queue branches prefix; do
+  python3 -IB -W error "$src/$group/test.py"
+  python3 -IB -W error "$src/$group/fixtures.py" > "$out/$group.json"
+  sha256sum "$out/$group.json"
+done
+python3 -IB -W error - "$out" <<'PY'
+from hashlib import sha256
+import json, sys
+from pathlib import Path
+expected = {
+    "queue": "0ab5281296551d41c936a4f286be2a97635015814e8b202e5161d676b002d172",
+    "branches": "9b1a137b4aec5c5a9f277de6c9cd7747e9a73520413e85e889dd43c1f2598134",
+    "prefix": "e0e870131fe6d31b9a71dfdb3749e8fea59ecd793438cc0cd64c7ed91d1f4456",
+}
+for group, digest in expected.items():
+    rows = json.loads((Path(sys.argv[1]) / (group + ".json")).read_bytes())["entries"]
+    payload = json.dumps(rows, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    if sha256(payload.encode()).hexdigest() != digest:
+        raise SystemExit("changed recipes in " + group)
+source = Path("tests/LogicDependencies.lean").read_bytes()
+part = source[source.index(b"private def dependencies"):source.index(b"/-- Coverage follows")]
+if sha256(part).hexdigest() != "01c94f7ea155c395097d7b145ce25068cb524ac1e893942a99444c8f64c33bfe":
+    raise SystemExit("changed traversal")
+PY
+```

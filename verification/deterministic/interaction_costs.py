@@ -70,6 +70,7 @@ WHOLE = {
     "partial.source": (P, "list.hpp"),
     "partial.generated": (P, "Library"),
     "engine.loops": ("Theseus/Framework", "Progress WhileVC JointLoop SeparateLoop"),
+    "engine.cuts": ("Theseus/Logic", "SegmentCut"),
     "engine.cleanup": ("Theseus/Framework", "LifetimeGrowth LifetimeComposition LifetimeBoundary Retirement"),
 }
 

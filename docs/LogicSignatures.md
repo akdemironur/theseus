@@ -15,6 +15,179 @@ Regenerate after building with
 Theseus.Logic.allocate (m : Memory) : ⊢ |==> ∃ γ, Logic.world γ m
 ```
 
+## Loop costs, proof transport and certificate replay
+
+```lean
+Theseus.Framework.JointLoop.Model.Laws.rule {σ α β : Type} {D : Framework.JointLoop.Model σ α β}
+  {start : Framework.JointLoop.Cursor σ α} {γ : Iris.GName} {p : Program} {site : Framework.JointLoop.Site p} {k : Code}
+  {vs : Stack} (laws : D.Laws γ site) (init : D.Live start) {code tail : Code} {args stack : Stack}
+  {entryWord returnWord : Logic.Word} {exit : β → Logic.Exit} (phase : Logic.Object.Ordinary tail)
+  (enter :
+    Logic.Segment p (State.live code args (D.publicStore start))
+      (State.live (loopTest site.test site.body Stmt.skip ++ tail) stack (D.store start)) entryWord)
+  (leave :
+    ∀ (z : Framework.JointLoop.Cursor σ α),
+      D.Finished γ site start z (D.answer start) →
+        Logic.Segment p (State.live tail stack (D.tested z)) (Logic.resume k vs (exit (D.answer z)) (D.returned z))
+          returnWord) :
+  Logic.Indexed.Rule γ p (State.live code args (D.publicStore start)) (D.publicStore start) (D.owns start) k vs
+    fun e out w =>
+    iprop(∃ z,
+        ⌜D.Cleanup start z ∧ e = exit (D.answer start) ∧ out = D.returned z ∧ w = entryWord ++ returnWord⌝ ∗ D.owns z)
+
+Theseus.Framework.JointLoop.Model.Laws.splitAt {σ α β : Type} {D : Framework.JointLoop.Model σ α β}
+  {z : Framework.JointLoop.Cursor σ α} {u : Memory} {p : Program} {site : Framework.JointLoop.Site p} {γ : Iris.GName}
+  (laws : D.Laws γ site) (live : D.plan.Live z u) :
+  (∃ v,
+      D.Stop γ site z u v ∧
+        ∀ (v' : Memory) (t' : Framework.JointLoop.Cursor σ α) (w' : Memory), ¬D.plan.Advanced z u v' t' w') ∨
+    ∃ v t w,
+      D.Joint γ site z u v t w ∧
+        (∀ (v' : Memory), ¬D.plan.Seen z u false v') ∧
+          ∀ (v' : Memory) (t' : Framework.JointLoop.Cursor σ α) (w' : Memory),
+            D.plan.Advanced z u v' t' w' → v = v' ∧ t = t' ∧ w = w'
+
+Theseus.Framework.Transport.method {p q : Program} {a : Framework.Transport.Action} {k : Code} {vs stack : Stack}
+  {m out : Memory} {word : Logic.Word} {region : State → Prop} {γ : Iris.GName} {exit : Logic.Exit}
+  {P R : Logic.Assertion} {cost : Nat} {d : Framework.Transport.Method} {addr : Addr} {b : Block} {op : Instr}
+  (source : Framework.Transport.Local γ p [op] stack m P vs exit out word R cost)
+  (binding : Framework.Transport.Realization a p q d) (launch : Framework.Transport.Entry a d k addr b op stack)
+  (fixed : a.instruction op = op) (this : Library.Method.Direct m addr b a.owner) (live : b.phase = Phase.live)
+  (room : m.blocks.size + 1 ≤ 2 ^ 31)
+  (enters : ∀ (t : State), t ∈ CoreLife.outgoing p (State.live [op] stack m) → region t)
+  (closed : Framework.Transport.Closed p region) (body : Framework.Transport.Embeds a k p q region) :
+  Logic.Indexed.Rule γ q (State.live (op :: k) stack (a.memory m)) (a.memory m) P k vs
+    (Framework.Transport.exactPost (a.memory m) exit (a.memory out) word R cost)
+
+Theseus.Framework.Transport.Edge.progress {p q : Program} {a : Framework.Transport.Action} {k code : Code} {vs : Stack}
+  {m : Memory} (h : Framework.Transport.Edge a k p q (State.live code vs m)) :
+  ∃ t, Step q Policy.all (a.state k (State.live code vs m)) t
+
+Theseus.Framework.Revalidate.Plan.Checked.revalidate {Δ : Type} {p : Framework.Revalidate.Plan}
+  {law : Framework.Revalidate.Plan.Law Δ p} {v w : Framework.Revalidate.World Δ}
+  {r : Framework.Revalidate.Plan.Receipt Δ p} (h : Framework.Revalidate.Plan.Checked law v r)
+  (now : Framework.Revalidate.Plan.Matches w r) : Framework.Revalidate.Plan.Checked law w r
+
+Theseus.Framework.Revalidate.Plan.Checked.reconstruct {Δ : Type} {p : Framework.Revalidate.Plan}
+  {law : Framework.Revalidate.Plan.Law Δ p} {v w : Framework.Revalidate.World Δ}
+  {r : Framework.Revalidate.Plan.Receipt Δ p} (h : Framework.Revalidate.Plan.Checked law v r)
+  (now : Framework.Revalidate.Plan.Matches w r) (facts : law.premise w.args) :
+  Framework.Revalidate.Plan.resolve w p = r.answer ∧
+    p.Complete (Framework.Revalidate.Plan.resolve w p) ∧ law.result w.args (Framework.Revalidate.Plan.resolve w p)
+
+Theseus.Framework.Revalidate.Plan.Checked.exchange {Δ : Type} {p : Framework.Revalidate.Plan}
+  {law : Framework.Revalidate.Plan.Law Δ p} {v w : Framework.Revalidate.World Δ}
+  {r : Framework.Revalidate.Plan.Receipt Δ p} {h : Framework.Revalidate.Profile} {f : Framework.Revalidate.File}
+  (old : Framework.Revalidate.Plan.Checked law v r) (now : Framework.Revalidate.Plan.Matches w r)
+  (file : Framework.Revalidate.Plan.Accepted h r f) (facts : law.premise w.args) :
+  p.readBack (Framework.Revalidate.Plan.capture w p) f.ordinals = some (Framework.Revalidate.Plan.resolve w p, []) ∧
+    Framework.Revalidate.Plan.resolve w p = r.answer ∧ p.Complete r.answer ∧ law.result w.args r.answer
+
+Theseus.Framework.Revalidate.Plan.Matches {Δ : Type} {p : Framework.Revalidate.Plan} (w : Framework.Revalidate.World Δ)
+  (r : Framework.Revalidate.Plan.Receipt Δ p) : Prop
+
+Theseus.Framework.Revalidate.Plan.readBack (p : Framework.Revalidate.Plan) :
+  p.Inputs → List Nat → Option (p.Answer × List Nat)
+
+Theseus.Framework.Pure.Linear.replay {v : Framework.Pure.Env} {Γ : List Framework.Pure.Affine}
+  {goal : Framework.Pure.Affine} {t : Framework.Pure.Linear} (ctx : Framework.Pure.Valid v Γ)
+  (ok : Framework.Pure.Linear.check Γ goal t = true) : Framework.Pure.Affine.Holds v goal
+```
+
+## Step correspondence and outcomes
+
+```lean
+Theseus.Framework.Lower.Prefix.simulate {s t : Framework.Lower.Config} {n : Nat} (p : Program)
+  (path : Framework.Lower.Prefix n s t) (ready : Framework.Lower.Clean s) :
+  Steps p Policy.all n s.image t.image ∧ Ledger.Walk p Policy.all s.image [] t.image ∧ Framework.Lower.Clean t
+
+Theseus.Framework.Lower.Prefix.universal {p : Program} {s t : Framework.Lower.Config} {n : Nat}
+  (path : Framework.Lower.Prefix n s t) (ready : Framework.Lower.Clean s) {P : State → Prop}
+  (all : ∀ (u : State), Reaches p Policy.all s.image u → P u) : P t.image
+
+Theseus.Framework.Lower.Prefix.safe {p : Program} {s : Framework.Lower.Config} {n : Nat}
+  (ready : Framework.Lower.Clean s)
+  (safe : ∀ (f : Fault), ¬Reaches p Policy.all s.image (State.final (Outcome.fault f))) (f : Fault) :
+  ¬Framework.Lower.Prefix n s (Framework.Lower.Config.final (Outcome.fault f))
+
+Theseus.Framework.Lower.Prefix.partialPost {p : Program} {s : Framework.Lower.Config} {n : Nat}
+  (ready : Framework.Lower.Clean s) {Q : Int → Prop}
+  (post : ∀ (v : Int), Reaches p Policy.all s.image (State.final (Outcome.normal v)) → Q v) {v : Int}
+  (path : Framework.Lower.Prefix n s (Framework.Lower.Config.final (Outcome.normal v))) : Q v
+
+Theseus.Framework.Lower.Certificate.simulate {p : Program} {root : Lean.Name} {f : Framework.Lower.Fn}
+  {field : Framework.Lower.Binder} {d : Framework.Definition p} {row : Framework.Lower.Read}
+  {orders : List Framework.Lower.Order} (c : Framework.Lower.Certificate p root f field d row orders) {n : Nat}
+  {m : Memory} {out : Framework.Lower.Config} (h : Framework.Lower.Flat m)
+  (path : Framework.Lower.Prefix n (f.entry m) out) :
+  Steps p Policy.all n (Framework.Lower.Certificate.start d.fn m) out.image ∧
+    Ledger.Walk p Policy.all (Framework.Lower.Certificate.start d.fn m) [] out.image
+
+Theseus.Framework.Lower.Certificate.safe {p : Program} {root : Lean.Name} {f : Framework.Lower.Fn}
+  {field : Framework.Lower.Binder} {d : Framework.Definition p} {row : Framework.Lower.Read}
+  {orders : List Framework.Lower.Order} (c : Framework.Lower.Certificate p root f field d row orders) {m : Memory}
+  (h : Framework.Lower.Flat m)
+  (safe :
+    ∀ (fault : Fault),
+      ¬Reaches p Policy.all (Framework.Lower.Certificate.start d.fn m) (State.final (Outcome.fault fault)))
+  (fault : Fault) (n : Nat) : ¬Framework.Lower.Prefix n (f.entry m) (Framework.Lower.Config.final (Outcome.fault fault))
+
+Theseus.Framework.Lower.Certificate.partialPost {p : Program} {root : Lean.Name} {f : Framework.Lower.Fn}
+  {field : Framework.Lower.Binder} {d : Framework.Definition p} {row : Framework.Lower.Read}
+  {orders : List Framework.Lower.Order} (c : Framework.Lower.Certificate p root f field d row orders) {m : Memory}
+  (h : Framework.Lower.Flat m) {P : Int → Prop}
+  (post :
+    ∀ (v : Int), Reaches p Policy.all (Framework.Lower.Certificate.start d.fn m) (State.final (Outcome.normal v)) → P v)
+  {v : Int} {n : Nat} (path : Framework.Lower.Prefix n (f.entry m) (Framework.Lower.Config.final (Outcome.normal v))) :
+  P v
+
+Theseus.Logic.Segment.prefix {p : Program} {s t u : State} {v w : List RollbackTrace.Event} (h : Logic.Segment p s t w)
+  (run : RollbackTrace.Walk p Policy.all s v u) :
+  (∃ rest, w = v ++ rest ∧ Logic.Segment p u t rest) ∨
+    RollbackTrace.Walk p Policy.all s w t ∧ ∃ rest, v = w ++ rest ∧ RollbackTrace.Walk p Policy.all t rest u
+
+Theseus.Framework.Finite.onlyWitnessed {p : Program} {n : Int}
+  (safe : Logic.VerifiedMain p (fun x => x = n) fun x => False) (seen : OutcomeOf p (Outcome.normal n)) (o : Outcome) :
+  OutcomeOf p o ↔ o = Outcome.normal n
+
+Theseus.Framework.Protocol.Plan.all {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
+  {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {rate : O → Nat}
+  {b : Library.Concurrent.Machine O A} {Q : Library.Concurrent.Log O A → Int → Prop}
+  (plan : Framework.Protocol.Plan p c d r Q rate)
+  (path : Library.Concurrent.Path p c (Library.Concurrent.Machine.boot (initial p)) b) :
+  Library.Concurrent.Safe p c d Q b ∧
+    ¬Library.Concurrent.Race.DataRace b.events ∧ Framework.Protocol.IndexedHistory c d b
+
+Theseus.Framework.SpecCheck.refuted {I O : Type} {s : Framework.SpecCheck.Source I O}
+  {c : Framework.SpecCheck.Contract I O} {i : I} {y : O}
+  (h : Framework.SpecCheck.Checks s c (Framework.SpecCheck.Test.counterexample i y)) : ¬Framework.SpecCheck.Correct s c
+```
+
+## Lifetime cuts and proof invalidation
+
+```lean
+Theseus.Framework.LifetimeComposition.splitScope {γ : Iris.GName} {p : Program}
+  {o : Framework.LifetimeComposition.Outside} {P Q R : Logic.Assertion} {m mid out : Memory} {u v : Logic.Word}
+  {k : Code} {vs : Stack} {early late : List (String × Value)} {e : Logic.Exit} (order : m.actions = early ++ late)
+  (first : Framework.Drain p early m mid u) (last : Framework.Drain p late mid out v)
+  (keep : Framework.LifetimeComposition.Retained o m mid)
+  (kept : Framework.LifetimeComposition.Retained o mid out.leave)
+  (one : Logic.world γ m ∗ P ⊢ |==> (Logic.world γ mid ∗ Q))
+  (two : Logic.world γ mid ∗ Q ⊢ |==> (Logic.world γ out.leave ∗ R)) :
+  Framework.LifetimeComposition.Fragment γ p o { code := Instr.leave :: k, stack := vs, exit := e, mem := m }
+    { code := k, stack := vs, exit := e, mem := out.leave } P R (u ++ v)
+
+Theseus.Framework.LifetimeGrowth.IndexedCut.live {γ : Iris.GName} {p : Program}
+  {o : Framework.LifetimeComposition.Outside} {i j : Framework.LifetimeComposition.Port} {P Q : Logic.Assertion}
+  {w : Logic.Word} (h : Framework.LifetimeGrowth.IndexedCut γ p o i j P Q w) :
+  RollbackTrace.Walk p Policy.all i.state w j.state
+
+Theseus.Framework.Revalidate.Plan.Checked.invalidate {Δ : Type} {p : Framework.Revalidate.Plan}
+  {law : Framework.Revalidate.Plan.Law Δ p} {v w : Framework.Revalidate.World Δ}
+  {r : Framework.Revalidate.Plan.Receipt Δ p} (h : Framework.Revalidate.Plan.Checked law v r)
+  (changed : Framework.Revalidate.Plan.resolve w p ≠ r.answer) : ¬Framework.Revalidate.Plan.Matches w r
+```
+
 ## Declaration selection and source verification
 
 ```lean
