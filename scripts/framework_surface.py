@@ -72,7 +72,7 @@ def hook_sites(mod, script):
 # Only fixtures at these exact paths and digests qualify for mixed review.
 # The two newer invocation commands are inventoried alongside the original
 # public sites without changing the historical five-token denominator.
-FIXTURE_REVIEW = "a7efc5421c3aaab32c06c5efd271183e60706d6a6117f0ea7c55528b2ea2d85f"
+FIXTURE_REVIEW = "70f55a07c1533e1f7e7a511c01296a0ea9987999603e3a87a57ced7e4c8dc1ed"
 FIXTURE_ROOT = Path("tests/framework")
 FIXTURE_ROLES = set("audit comparison contract control diagnostic execution link selection witness".split())
 COMMANDS = {"cpp_invoke", "cpp_install"}
@@ -195,10 +195,12 @@ def audit_fixtures(source):
 
 def fixture_scripts():
     # Include negative invocations. One parser-only control manufactures a
-    # shadow primitive after the actual examples in Scoped.lean.
+    # shadow primitive after the actual examples in Scoped.lean. Keep
+    # reviewing support files even when an invocation moves into a helper.
+    retained = reviewed_fixtures()
     for path in sorted(Path("tests/framework").rglob("*.lean")):
         script = strip_comments(path.read_text(), ".lean")
-        if TOKEN.search(script) or path.as_posix() == "tests/framework/driver/Contract.lean":
+        if TOKEN.search(script) or path.as_posix() in retained or path.as_posix() == "tests/framework/driver/Contract.lean":
             if path.as_posix() == "tests/framework/Scoped.lean":
                 script, _, tail = script.partition("def shadowed : Program :=")
                 check(not PUBLIC.search(tail) and not COMMANDS.intersection(TOKEN.findall(tail)),

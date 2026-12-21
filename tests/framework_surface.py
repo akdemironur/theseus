@@ -78,8 +78,16 @@ def fixture_controls():
     check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==
           {"machine code": [13]}, "machine premise hidden")
 
-    check(reviews["tests/framework/algorithms/CountSelection.lean"]["support"] ==
-          {"coordinates": list(range(27, 47))}, "count source locations hidden")
+    count = "tests/framework/algorithms/CountSelection.lean"
+    check(count in fixtures and count not in reviews and len(tokens[count]) == 8,
+          "unexpected count selector")
+    calls = "tests/framework/algorithms/CountExpressions.lean"
+    check(calls in reviews and not tokens[calls] and "declaration" not in reviews[calls],
+          "lost support when the selector moved")
+    check("tests/framework/algorithms/CountResolve.lean" in fixtures, "missing call selector")
+    oracle = reviews["tests/framework/algorithms/CountPositions.lean"]
+    check(oracle["role"] == "control" and oracle["support"]["coordinates"] == list(range(12, 32)),
+          "count source locations hidden")
     check([k for k in sorted(reviews)
            if reviews[k].get("declaration", {}).get("name") == "theorem advance"] ==
           ["tests/framework/pure/Certified.lean", "tests/framework/pure/DispatchIntegral.lean"],

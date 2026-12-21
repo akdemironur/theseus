@@ -77,6 +77,11 @@ class Selection(unittest.TestCase):
                 self.assertEqual({s["stage"][6:] for s in commands if s["stage"].startswith("write-")},
                                  set(case["native"]) - {"OpenEntry"})
                 if name == "count":
+                    for child in ("CountPositions", "CountCallAudit", "CountControls"):
+                        self.assertLess(order.index(child), order.index("CountAudit"))
+                    self.assertLess(order.index("CountCallSelection"), order.index("CountCallAudit"))
+                    self.assertLess(order.index("CountResolve"), order.index("CountExpressions"))
+                    self.assertLess(order.index("CountExpressions"), order.index("CountCallSelection"))
                     a = next(s["argv"] for s in commands if s["stage"] == "write-A")
                     expected = p.generate.UNITS["A"].command(Path("{attempt}/translations/A.lean"), True)
                     self.assertEqual(a[1:], expected[1:])

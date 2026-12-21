@@ -39,7 +39,7 @@
       ],
       [
         "verification/SurfaceFixtures.tsv",
-        "tests/framework/algorithms/CountSelection.lean"
+        "tests/framework/algorithms/CountPositions.lean"
       ]
     ],
     "limits": "The source map and focused checks give no verdict on the entire project.",

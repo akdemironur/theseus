@@ -50,16 +50,19 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 267 selected files the scanner found 1,504 tokens including 109
+In the 269 selected files the scanner found 1,507 tokens including 109
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
 pins 95 files that also contain machine terms, syntax, identifiers or
 coordinates. In 84 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 selected declaration from surrounding material. Its report retains
-all 1,476 category and line pairs across the 95 files. For example,
+all 1,489 category and line pairs across the 95 files. For example,
 the [signed proof](../../tests/framework/pure/Certified.lean) still
 uses a literal declaration ID inside its proof. The
-[count provider](count.md) supplies its own source positions.
+[count provider](count.md) reads source positions from the selected
+expressions. Its independent table remains visible in the controls.
+When the call selector moved into `CountResolve`, the inventory retained
+the separate proof material in `CountExpressions`.
 
 The [controls](../../tests/framework_surface.py) reject changed hashes,
 extra calls, truncated spans, missing roots, unrecognized roles, and

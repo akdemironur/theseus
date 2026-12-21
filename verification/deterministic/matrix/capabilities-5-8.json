@@ -923,7 +923,7 @@
     "id": "algorithm",
     "guide": "verification/deterministic/algorithm.md",
     "use": "Check selected raw or object iterator bodies with Algorithm.Checked and supply the exact operand runs.",
-    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions.",
+    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. The resolver agrees with signature lookup, including at generated call sites in shifted headers.",
     "anchors": [
       [
         "tests/framework/algorithms/SeekSchema.lean",
@@ -968,6 +968,38 @@
       [
         "tests/framework/algorithms/CountAudit.lean",
         "``CountControls.wrongPosition"
+      ],
+      [
+        "tests/framework/algorithms/CountResolve.lean",
+        "def fromBody ("
+      ],
+      [
+        "tests/framework/algorithms/CountResolve.lean",
+        "theorem agreement"
+      ],
+      [
+        "tests/framework/algorithms/CountCallSelection.lean",
+        "theorem crossed"
+      ],
+      [
+        "tests/framework/algorithms/CountCallAudit.lean",
+        "matching endpoint"
+      ],
+      [
+        "fuzz/CountLinked.lean",
+        "theorem agreement"
+      ],
+      [
+        "fuzz/CountLinked.lean",
+        "theorem rule"
+      ],
+      [
+        "fuzz/count_sites.py",
+        "def shifted("
+      ],
+      [
+        "fuzz/test_count_sites.py",
+        "def test_shrink("
       ]
     ],
     "limits": "Each algorithm requires its own schema and local effects. Count witnesses start at call boundaries and the three-way cost comparison remains open.",

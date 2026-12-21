@@ -5,7 +5,7 @@ import Theseus.Framework.Projection
 
 /-! The public A header is imported with the same include root as the
 combined client. Resolve each overload and read the actual telescope and
-record field. The provider supplies the source locations independently.
+record field. The provider reads only source labels at structural paths.
 The schema builds the expected expressions, including conversions and
 operator calls, before comparing the entire expansion with the import. -/
 namespace Theseus.Tests.CountSelection
@@ -21,29 +21,44 @@ def selected : Library.Search.Scalar → Mode → Definition Pair.a
   | .unsigned, .object => cpp_select% (select Pair.a_declarations (.free "hit_count")
       (some "int (bounded::Position<unsigned int> &, const bounded::Position<unsigned int> &, unsigned int)"))
 
-def header (pos : String) := "examples/deterministic/count.hpp:" ++ pos
+private def location (f : Func) (path : List Nat) : Except (List String) String := do
+  let some (.expr e) := (Occurrence.Node.stmt f.body).atPath path
+    | throw ["missing expression",f.name,toString path]
+  if e.info.atLoc.isEmpty then throw ["missing location",f.name,toString path]
+  return e.info.atLoc
 
-def sites : Sites where
-  deref := header "8:39"
-  readField := header "8:40"
-  increment := header "10:5"
-  writeField := header "10:7"
-  selfRef := header "11:12"
-  selfPtr := header "11:13"
-  first := header "13:55"
-  other := header "13:66"
-  initial := header "20:14"
-  test := header "21:10"
-  receiver := header "21:13"
-  stop := header "21:16"
-  compare := header "22:9"
-  cursor := header "22:10"
-  key := header "22:16"
-  bump := header "22:21"
-  counter := header "22:23"
-  advance := header "23:5"
-  advanceArg := header "23:7"
-  result := header "25:10"
+/-- The raw guard has no synthesized receiver. Populate the unused
+    receiver label from the same scalar's materialized object specialization.
+    Only source labels are read. The schema checks all operations separately. -/
+def positions (r : Mode) (f object deref inc cmp : Func) : Except (List String) Sites := do
+  let cursor := match r with
+    | .raw => [1,1,0,0,0,0,0]
+    | .object => [1,1,0,0,0,0,0,0]
+  let arg := match r with
+    | .raw => [1,1,1,0,0]
+    | .object => [1,1,1,0,0,0]
+  let dispatch := match r with | .raw => object | .object => f
+  return {
+    deref := ← location deref [0,0,0]
+    readField := ← location deref [0,0,0,0]
+    increment := ← location inc [0,0,0]
+    writeField := ← location inc [0,0,0,0]
+    selfRef := ← location inc [0,1,0]
+    selfPtr := ← location inc [0,1,0,0]
+    first := ← location cmp [0,0,0,0]
+    other := ← location cmp [0,0,0,1]
+    initial := ← location f [0,0,0]
+    test := ← location f [1,0]
+    receiver := ← location dispatch [1,0,0]
+    stop := ← location f [1,0,1]
+    compare := ← location f [1,1,0,0]
+    cursor := ← location f cursor
+    key := ← location f [1,1,0,0,1]
+    bump := ← location f [1,1,0,1,0,0]
+    counter := ← location f [1,1,0,1,0,0,0]
+    advance := ← location f [1,1,1,0]
+    advanceArg := ← location f arg
+    result := ← location f [2,0] }
 
 def read (t : Library.Search.Scalar) (r : Mode) : Except (List String) Dict := do
   let f := (selected t r).fn
@@ -57,6 +72,7 @@ def read (t : Library.Search.Scalar) (r : Mode) : Except (List String) Dict := d
   let inc ← select Pair.a_declarations (.method cls "operator++")
   let cmp ← select Pair.a_declarations (.method cls "operator!=")
   let other ← Part.formal cmp.fn 1
+  let sites ← positions r f (selected t .object).fn deref.fn inc.fn cmp.fn
   if plain : isVirtual f.name = false ∧ isVirtual deref.key = false ∧
       isVirtual inc.key = false ∧ isVirtual cmp.key = false then
     let provider : Provider := ⟨cls,f.name,deref.key,inc.key,cmp.key,sites,
@@ -69,6 +85,14 @@ def dict : Library.Search.Scalar → Mode → Dict
   | .unsigned, .raw => cpp_select% (read .unsigned .raw)
   | .signed, .object => cpp_select% (read .signed .object)
   | .unsigned, .object => cpp_select% (read .unsigned .object)
+
+/-- Backwards compatible spelling for the shared template positions. -/
+def sites : Sites := (dict .signed .object).sites
+
+theorem projectedSites (t : Library.Search.Scalar) (r : Mode) :
+    (dict t r).sites = sites := by cases t <;> cases r <;> rfl
+
+#print axioms projectedSites
 
 def index : Library.Search.Scalar → Mode → Nat
   | .signed,.raw => 9

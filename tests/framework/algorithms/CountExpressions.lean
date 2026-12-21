@@ -1,4 +1,5 @@
 import CountRuns
+import CountResolve
 import Theseus.Framework.AlgorithmTemplate
 
 /-! Replay each specialization expression inside bounded::instances
@@ -7,23 +8,52 @@ the same mutable input cursor or that their activations commute. -/
 namespace Theseus.Tests.CountExpressions
 open Framework Framework.Algorithm Framework.Algorithm.Count CountSelection
 open Library Logic Logic.Indexed Logic.Iter
-abbrev Kind := Library.Search.Scalar
-abbrev Mode := Library.Search.Mode
+structure CallSites where
+  call : String
+  first : String
+  cast : String
+  last : String
+  literal : String
+  cursor : Param
+  sentinel : Param
 
-def caller := cpp_select% (select Pair.a_declarations (.free "instances") (some "void ()"))
-def slot (t : Kind) (r : Mode) := index t r + 1
-def line (t : Kind) (r : Mode) := header (toString (slot t r + 30) ++ ":")
-def varId (t : Kind) (r : Mode) (n : Nat) := "d" ++ toString (2 * slot t r + 4 + n)
+/-- Read only locations at the call. Read identities from declarations,
+so a swapped or captured operand still fails the independent site check. -/
+def readCall (t : Kind) (r : Mode) : Part.Query CallSites := do
+  let body := caller.fn.body
+  let (call,i,j) := positions t r
+  let (cursor,_) ← Part.binding (← Part.statement body i)
+  let (sentinel,_) ← Part.binding (← Part.statement body j)
+  let e ← Part.expression (← Part.statement body call)
+  let a ← Part.operand e 0
+  let b ← Part.operand e 1
+  let v ← Part.operand b 0
+  let c ← Part.operand e 2
+  return ⟨e.info.atLoc,a.info.atLoc,b.info.atLoc,v.info.atLoc,c.info.atLoc,cursor,sentinel⟩
+
+def callSites (t : Kind) (r : Mode) :=
+  Framework.checked (readCall t r) (by cases t <;> cases r <;> rfl)
+
+def varId (t : Kind) (r : Mode) : Fin 2 → String
+  | 0 => (callSites t r).cursor.id
+  | 1 => (callSites t r).sentinel.id
+
 def key (t : Kind) : Int := match t with | .signed => 2 | .unsigned => 1
 def values (t : Kind) : List Int :=
   match t with | .signed => [2,1,2,2] | .unsigned => [1,1,3,0]
 
 variable (t : Kind) (r : Mode)
-def info := Dict.info (line t r ++ "3") .int
-def left := Dict.var (line t r ++ "13") (dict t r).iterator (varId t r 0)
-def right := Expr.cast (Dict.info (line t r ++ "16") (dict t r).iterator .lvalue) "NoOp"
-  (Dict.var (line t r ++ "16") (dict t r).iterator (varId t r 1))
-def needle := Expr.lit (Dict.info (line t r ++ "19") t.ty) (key t)
+theorem bindings :
+    (callSites t r).cursor = ⟨varId t r 0,(dict t r).iterator,false⟩ ∧
+    (callSites t r).sentinel = ⟨varId t r 1,(dict t r).iterator,false⟩ ∧
+    varId t r 0 ≠ varId t r 1 := by
+  cases t <;> cases r <;> exact ⟨rfl,rfl,by decide⟩
+
+def info := Dict.info (callSites t r).call .int
+def left := Dict.var (callSites t r).first (dict t r).iterator (varId t r 0)
+def right := Expr.cast (Dict.info (callSites t r).cast (dict t r).iterator .lvalue) "NoOp"
+  (Dict.var (callSites t r).last (dict t r).iterator (varId t r 1))
+def needle := Expr.lit (Dict.info (callSites t r).literal t.ty) (key t)
 def expression := Expr.specialization (info t r) (dict t r).name
   [left t r,right t r,needle t r]
 
@@ -111,7 +141,7 @@ theorem operands :
   · cases t <;> cases r <;> rfl
   · cases t <;> cases r <;> rfl
   · unfold needle
-    have act : literal (Dict.info (line t r ++ "19") t.ty) (key t) = .num (range t r).key := by
+    have act : literal (Dict.info (callSites t r).literal t.ty) (key t) = .num (range t r).key := by
       cases t
       · change convert .int 2 = .num 2
         simp [convert,Ty.modulus,Ty.bits,Ty.signed,show (Ty.int == Ty.bool) = false by rfl]
@@ -150,6 +180,7 @@ theorem witness :
   rw [Nat.zero_add] at ch
   exact ⟨_,path,LifetimeComposition.progress path,ch⟩
 
+#print axioms bindings
 #print axioms rule
 #print axioms witness
 end Theseus.Tests.CountExpressions

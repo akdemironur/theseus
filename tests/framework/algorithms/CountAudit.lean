@@ -1,4 +1,6 @@
 import CountControls
+import CountPositions
+import CountCallAudit
 import tests.framework.AuditModules
 
 namespace Theseus.Tests.CountAudit
@@ -33,7 +35,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
     `Theseus.Framework.AlgorithmFrame,`Theseus.Framework.AlgorithmBranch,
     `Theseus.Framework.AlgorithmTraversal,`Theseus.Framework.AlgorithmInvocation,
     `Theseus.Framework.AlgorithmTemplate,`CountSelection,`CountRuns,`CountExpressions,
-    `CountControls] [] [``CountControls.abi,``CountControls.wrongPosition,
+    `CountControls,`CountPositions] [] [``CountControls.abi,``CountControls.wrongPosition,
+      ``CountPositions.original,``CountPositions.missing,``CountPositions.moved,
+      ``CountPositions.wrongLiteral,``CountPositions.wrongOperator,``CountExpressions.bindings,
       ``CountRuns.witness,``CountControls.comparison,``CountControls.wrongField,
       ``CountControls.conversion,``CountControls.effect,``CountControls.capture,
       ``CountControls.wrongOverload,``CountControls.missingOperand,``CountControls.missingOrder,
