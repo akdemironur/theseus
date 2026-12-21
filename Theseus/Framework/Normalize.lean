@@ -61,39 +61,45 @@ private def intern (s : Arena) (e : E) : MetaM (E × Arena) := do
 private def child (s : Arena) : Arena :=
   {s with cache := {}, counts := {s.counts with scopes := s.counts.scopes + 1}}
 
+private def depthLimit : Nat := 2048
+
 /-- Open each binder with a fresh local. Abstract only the variable
-created by that opening. An inner arena returns counts, never entries. -/
-private partial def visit (s : Arena) (e : E) (d b : Nat) : MetaM (E × Arena) := do
-  if d > 2048 || s.counts.visited ≥ 250000 then throwError "normalization budget exceeded"
+created by that opening. An inner arena returns counts, never entries.
+Siblings share a visit count and get the same remaining path length. -/
+private def visit (s : Arena) (e : E) (fuel b : Nat) : MetaM (E × Arena) := do
+  let .succ rest := fuel | throwError "normalization budget exceeded"
+  if s.counts.visited ≥ 250000 then throwError "normalization budget exceeded"
+  let d := depthLimit - rest
   let stats := {s.counts with visited := s.counts.visited + 1}
   let s := {s with counts := {stats with depth := max d stats.depth, binders := max b stats.binders}}
   match e with
   | .app f a =>
-    let (fn,s) ← visit s f (d+1) b
-    let (arg,s) ← visit s a (d+1) b
+    let (fn,s) ← visit s f rest b
+    let (arg,s) ← visit s a rest b
     intern s (.app fn arg)
   | .proj t i a =>
-    let (arg,s) ← visit s a (d+1) b
+    let (arg,s) ← visit s a rest b
     return (.proj t i arg,s)
   | .mdata data a =>
-    let (arg,s) ← visit s a (d+1) b
+    let (arg,s) ← visit s a rest b
     return (.mdata data arg,s)
   | .lam n ty body bi | .forallE n ty body bi =>
-    let (domain,s) ← visit s ty (d+1) b
+    let (domain,s) ← visit s ty rest b
     withLocalDecl n bi domain fun x => do
-      let (inner,sub) ← visit (child s) (body.instantiate1 x) (d+1) (b+1)
+      let (inner,sub) ← visit (child s) (body.instantiate1 x) rest (b+1)
       let closed := inner.abstract #[x]
       let result := if e.isLambda then Lean.Expr.lam n domain closed bi
         else Lean.Expr.forallE n domain closed bi
       return (result,{s with counts := sub.counts})
   | .letE n ty val body nondep =>
-    let (domain,s) ← visit s ty (d+1) b
-    let (value,s) ← visit s val (d+1) b
+    let (domain,s) ← visit s ty rest b
+    let (value,s) ← visit s val rest b
     withLetDecl n domain value (nondep := nondep) fun x => do
-      let (inner,sub) ← visit (child s) (body.instantiate1 x) (d+1) (b+1)
+      let (inner,sub) ← visit (child s) (body.instantiate1 x) rest (b+1)
       return (.letE n domain value (inner.abstract #[x]) nondep,{s with counts := sub.counts})
   | .mvar _ | .bvar _ => throwError "open term in normalization"
   | _ => return (e,s)
+termination_by structural fuel
 
 /-- Independent validation also covers a corrupted reconstruction with
 the right type but a different index or conversion. -/
@@ -111,7 +117,7 @@ def prepare (input : Lean.Expr) (share := true) (forceCollision := false) :
   let original ← instantiateMVars input
   if original.hasMVar || original.hasLooseBVars then throwError "unresolved normalization term"
   check original
-  let (output,s) ← visit {share,forceCollision} original 1 0
+  let (output,s) ← visit {share,forceCollision} original depthLimit 0
   validate original output
   return (if share then output else original,s.counts)
 
