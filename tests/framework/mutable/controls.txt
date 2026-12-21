@@ -1,0 +1,11 @@
+false-post  Value.unit = Value.num 0
+wrong-invariant  0 < 0
+constant-rank  ↑s.snd.snd.fst > ↑s.snd.fst ↔ 0 < 0
+bad-read  xs.length < s.fst.length
+bad-write  xs.length < s.fst.length
+lost-store  ((s.fst.set s.snd.fst (cell s.fst (s.snd.snd.fst - 1))).set (s.snd.snd.fst - 1) (cell (s.fst.set s.snd.fst (cell s.fst (s.snd.snd.fst - 1))) s.snd.fst)).Perm xs
+overflow  Fits (2147483647 + 1)
+wrong-filter  List.take (s.snd.snd + 1) (s.fst.set s.snd.snd (cell s.fst s.snd.fst)) = List.filter (fun x => decide (x ≠ key)) (List.take (s.snd.fst + 1) xs)
+outside  Within (writes xs key) s.snd
+stalled  xs.length - s.snd.fst < xs.length - s.snd.fst
+signature  mutable analysis failed: expected one or two integer arguments alongside the pointer

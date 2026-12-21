@@ -5,10 +5,10 @@ default methods remain open. See the [shared rule audit](core-audit.md).
 
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
-[Read-only array calls](../../tests/framework/scalar/README.md) now have [inferred loop proofs](../../tests/framework/scalar-auto/README.md) and [separate source costs](scalar-cost/README.md).
+[Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures.
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 168 public jobs.
+[phase commands](development/phases.md) select among 169 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 

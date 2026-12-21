@@ -82,6 +82,12 @@ JOBS = {
                      "Distinct ThreePaths tests.framework.PackageScope Theseus.Framework.ScalarBind "
                      "Theseus.Framework.ScalarOrders Theseus.Framework.ScalarRead Theseus.Framework.ScalarCall "
                      "Theseus.Framework.ScalarFlow Theseus.Framework.ScalarLaws Theseus.Framework.ScalarInfer"),
+    "mutable-vc": (5, "infer", "AuditMutable", "FlagProgram TransferProgram FrameProgram "
+                   "Flag Reverse Partition Remove Fill Frame tests.framework.PackageScope "
+                   "Theseus.Framework.ScalarBind Theseus.Framework.ScalarOrders Theseus.Framework.ScalarRead "
+                   "Theseus.Framework.ScalarCall Theseus.Framework.ScalarLaws Theseus.Framework.MutableCall "
+                   "Theseus.Framework.MutableFlow Theseus.Framework.MutableLaws Theseus.Framework.MutableVC "
+                   "Theseus.Framework.MutableInfer"),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
     "chain-compare": (5, "lemma", "ChainCompareAudit",
                       "ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual "
@@ -314,54 +320,123 @@ def linked_roles(case):
 
 
 SCALAR = T + "scalar-auto/"
+MUTABLE = T + "mutable/"
+# Translation → qualified definition, source and proofs in audit import order.
 SCALAR_INPUTS = {
-    "Program": ("Demo.program", T + "scalar/search.cpp", "Automatic", "Count Lower"),
-    "Variants": ("Demo.Variants.program", SCALAR + "variants.cpp", "OtherLoops", "Below After Length"),
-    "Distinct": ("Demo.Distinct.program", SCALAR + "distinct.cpp", "ThreePaths", "Different"),
+    "Program": ("Demo.program", T + "scalar/search.cpp", {"Automatic": "Demo.Auto.Count Demo.Auto.Lower"}),
+    "Variants": ("Demo.Variants.program", SCALAR + "variants.cpp",
+                 {"OtherLoops": "Demo.Auto.Below Demo.Auto.After Demo.Auto.Length"}),
+    "Distinct": ("Demo.Distinct.program", SCALAR + "distinct.cpp", {"ThreePaths": "Demo.Auto.Different"}),
 }
-SCALAR_MODULES = "ScalarBind ScalarOrders ScalarRead ScalarCall ScalarFlow ScalarLaws ScalarInfer".split()
+MUTABLE_INPUTS = {
+    "FlagProgram": ("Demo.Flag.program", MUTABLE + "flag.cpp", {"Flag": "Demo.Flag"}),
+    "TransferProgram": ("Demo.Transfer.program", MUTABLE + "transfer.cpp",
+                        {m: "Demo.Transfer." + m for m in ("Reverse", "Partition", "Remove", "Fill")}),
+    "FrameProgram": ("Demo.Frame.program", MUTABLE + "frame.cpp", {"Frame": "Demo.Frame"}),
+}
+# Manifest order differs from traversal order for ScalarLaws in mutable-vc.
+BASE_MODULES = "ScalarBind ScalarOrders ScalarRead ScalarCall".split()
+INFERENCE = {
+    "scalar-infer": (SCALAR, SCALAR_INPUTS, BASE_MODULES + "ScalarFlow ScalarLaws ScalarInfer".split()),
+    "mutable-vc": (MUTABLE, MUTABLE_INPUTS,
+                   BASE_MODULES + "ScalarLaws MutableCall MutableFlow MutableLaws MutableVC MutableInfer".split()),
+}
 
 
-def scalar_roles(case):
-    """Require all six applications with the shared engine, before any manual proofs."""
+def register_inference(name):
+    """Isolate syntax-only imports without changing the panel's erase translation."""
+    folder, inputs, modules = INFERENCE[name]
+    apps = [m for _, _, proofs in inputs.values() for m in proofs]
+    c.FLAT = dict.fromkeys([JOBS[name][2], *apps], folder.rstrip("/"))
+    c.NATIVE = {n: (d, [src], []) for n, (d, src, _) in inputs.items()}
+    prior_imports = c.imports
+
+    def imports(module, path):
+        if module in inputs:
+            d, src, _ = inputs[module]
+            same(c.NATIVE[module], (d, [src], []), "unexpected syntax-only import")
+            return ["Theseus.Syntax"]
+        return prior_imports(module, path)
+
+    c.imports = imports
+    c.ENGINES |= set(modules)
+    c.SUPPORT = [*c.SUPPORT, "tests.framework.PackageScope"]
+    c.TOOLS = [*c.TOOLS, folder + "commands.sha256", folder + "inference.sha256"]
+    if name == "mutable-vc":
+        c.TOOLS.extend([folder + "imports.sha256", *(folder + m + ".lean" for m in inputs)])
+
+
+def inference_roles(name, case):
+    """Require exactly the registered engine, translations, applications and audit cut."""
+    folder, inputs, modules = INFERENCE[name]
+    mutable = name == "mutable-vc"
+    kind = "mutable" if mutable else "scalar"
+    root = JOBS[name][2]
     graph = case["graph"]
-    shared = ["Theseus.Framework." + m for m in SCALAR_MODULES]
-    same(case["root"], "AuditInference", "scalar root")
+    same(case["root"], root, kind + " root")
     same(case["native"], {n: dict(definition=d, files=[src], flags=[])
-                          for n, (d, src, _, _) in SCALAR_INPUTS.items()}, "scalar translations")
-    bind, orders, read, call, flow, laws, infer = shared
+                          for n, (d, src, _) in inputs.items()}, kind + " translations")
+    shared = ["Theseus.Framework." + m for m in modules]
+    bind, orders, read, call, *rest = shared
+    engine = {m: ["Theseus.Framework.RangeMode"] for m in (bind, orders, read)}
+    engine[call] = [bind, orders, read]
+    if mutable:
+        laws, entry, flow, arrays, vc, infer = rest
+        engine.update({entry: [call], flow: [call], arrays: ["Std"], vc: [arrays, "Lean"], laws: [call],
+                       infer: [entry, flow, vc, laws, "Lean.Elab.ConfigEval.Instances"]})
+    else:
+        flow, laws, infer = rest
+        engine.update({flow: [call], laws: [call], infer: [flow, laws, "Lean.Elab.ConfigEval.Instances"]})
+    for mod, deps in engine.items():
+        same(graph[mod]["imports"], deps, mod + " inputs")
+        path = mod.replace(".", "/") + ".lean"
+        same((graph[mod]["base"], graph[mod]["path"]), (".", path), kind + " engine source")
+        if mutable:
+            # Frame and List.reverse also name generic rules and data operations.
+            require(not re.search(r"\b(?:_Z\d|(?:Demo|Flag|Transfer|Reverse|Partition|Remove|Fill|"
+                                  r"FlagProgram|FrameProgram|TransferProgram|dutch_flag|fill_count|"
+                                  r"remove_if|stamp)\b)", (c.ROOT / path).read_text()),
+                    "mutable demo in shared engine " + mod)
     roles, apps, labels = {}, [], []
-    for name, (_, _, mod, cases) in SCALAR_INPUTS.items():
-        roles[name] = ["Theseus.Syntax"]
-        roles[mod] = [infer, name]
-        apps.append(mod)
-        labels.extend(cases.split())
-        same(graph[mod]["path"], SCALAR + mod + ".lean", "scalar source")
-        text = (c.ROOT / graph[mod]["path"]).read_text()
-        same(re.findall(r"^namespace Demo\.Auto\.(\w+)$", text, re.M), cases.split(), "scalar applications")
+    for program, (_, _, proofs) in inputs.items():
+        roles[program] = ["Theseus.Syntax"]
+        for mod, cases in proofs.items():
+            roles[mod] = [infer, program]
+            apps.append(mod)
+            labels.extend(cases.split())
+            text = (c.ROOT / (folder + mod + ".lean")).read_text()
+            same(re.findall(r"^namespace (Demo\.[\w.]+)$", text, re.M), cases.split(), kind + " applications")
     roles.update({"tests.framework.KernelDeps": ["Lean"],
                   "tests.framework.AuditModules": ["tests.framework.KernelDeps"],
                   "tests.framework.AuditParts": ["tests.framework.AuditModules"],
                   "tests.framework.PackageScope": ["tests.framework.AuditParts"],
-                  "AuditInference": [*apps, "tests.framework.PackageScope"]})
+                  root: [*apps, "tests.framework.PackageScope"]})
     isolated_roles(case, roles)
-    same(case["order"], shared + list(roles), "scalar build order")
-    require(not any(m.startswith(("Theseus.Applications.", "Theseus.Library.")) for m in graph),
-            "library import in scalar inference")
-    require(all(graph[m]["compile"] for m in case["order"]), "prebuilt scalar application")
-    for m in (bind, orders, read):
-        same(graph[m]["imports"], ["Theseus.Framework.RangeMode"], m + " inputs")
-    same(graph[call]["imports"], [bind, orders, read], "scalar implementation imports")
-    for m in (flow, laws):
-        same(graph[m]["imports"], [call], m + " inputs")
-    same(graph[infer]["imports"], [flow, laws, "Lean.Elab.ConfigEval.Instances"], "scalar inference imports")
-    same(graph["AuditInference"]["path"], SCALAR + "AuditInference.lean", "scalar audit path")
-    audit = (c.ROOT / graph["AuditInference"]["path"]).read_text()
-    same(sorted(re.findall(r"\(`Demo\.Auto\.(\w+), \d+,", audit)), sorted(labels), "scalar audit roots")
-    for pin, base, paths in [("commands", SCALAR, [m + ".lean" for m in apps]),
-                             ("inference", "", [m.replace(".", "/") + ".lean" for m in shared])]:
-        same((c.ROOT / (SCALAR + pin + ".sha256")).read_text().splitlines(),
-             [c.digest(c.ROOT / (base + p)) + "  " + p for p in paths], "scalar " + pin + " pins")
+    same(case["order"], [*engine, *roles], kind + " build order")
+    for mod in roles:
+        if mod in inputs:
+            expected = ("@translations", mod + ".lean")
+        elif mod in apps or mod == root:
+            expected = (folder.rstrip("/"), folder + mod + ".lean")
+        else:
+            expected = (".", mod.replace(".", "/") + ".lean")
+        same((graph[mod]["base"], graph[mod]["path"]), expected, mod + " source")
+    require(not any(m.startswith(("Theseus.Applications.", "Theseus.Library.")) for m in graph)
+            and "Theseus.Framework.MutableBridge" not in graph, "unrelated proof in " + kind + " inference")
+    same(sorted(m for m in graph if graph[m]["compile"]), sorted(case["order"]), kind + " compiled modules")
+    audit = (c.ROOT / graph[root]["path"]).read_text()
+    same(sorted(re.findall(r"\(`(Demo\.[\w.]+), \d+,", audit)), sorted(labels), kind + " audit roots")
+    pins = [("commands", folder, [m + ".lean" for m in apps]),
+            ("inference", "", [m.replace(".", "/") + ".lean" for m in shared])]
+    if mutable:
+        sources = {src: c.digest(c.ROOT / src) for _, src, _ in inputs.values()}
+        paths = [Path(src).name for src in sources] + [m + ".lean" for m in inputs]
+        pins.append(("imports", folder, paths))
+        for mod in inputs:
+            driver.replay.verify_native(case["native"][mod], c.ROOT / (folder + mod + ".lean"), sources)
+    for pin, base, paths in pins:
+        same((c.ROOT / (folder + pin + ".sha256")).read_text().splitlines(),
+             [c.digest(c.ROOT / (base + p)) + "  " + p for p in paths], kind + " " + pin + " pins")
 
 
 @contextmanager
@@ -403,25 +478,8 @@ def register(name):
             if name == "finite-open":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
                 c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
-            if name == "scalar-infer":
-                # Program denotes the search import only in this one isolated case.
-                c.FLAT = {m: SCALAR.rstrip("/") for m in [root, *(row[2] for row in SCALAR_INPUTS.values())]}
-                c.NATIVE = {n: (d, [src], []) for n, (d, src, _, _) in SCALAR_INPUTS.items()}
-                # The panel only has one syntax-only translation, called Program.
-                # Apply the same dependency rule to this job's three native modules.
-                prior_imports = c.imports
-
-                def imports(module, path):
-                    if module in SCALAR_INPUTS:
-                        _, files, flags = c.NATIVE[module]
-                        require(len(files) == 1 and not flags, "unexpected syntax-only import")
-                        return ["Theseus.Syntax"]
-                    return prior_imports(module, path)
-
-                c.imports = imports
-                c.ENGINES |= set(SCALAR_MODULES)
-                c.SUPPORT = [*c.SUPPORT, "tests.framework.PackageScope"]
-                c.TOOLS = [*c.TOOLS, SCALAR + "commands.sha256", SCALAR + "inference.sha256"]
+            if name in INFERENCE:
+                register_inference(name)
             if name == "erase-helper":
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
             if name == "invoke-depth":
@@ -458,8 +516,8 @@ def register(name):
                 linked_roles(case)
             else:
                 active_roles(case)
-        if name == "scalar-infer":
-            scalar_roles(case)
+        if name in INFERENCE:
+            inference_roles(name, case)
         if name == "matching":
             same(case["graph"][root]["imports"], ["MatchQueue", "MatchUnique", "tests.framework.AuditParts",
                                                    "tests.framework.invoke.Check"], "matching scope")
@@ -680,6 +738,7 @@ RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
     3: {"physical": ["physical-scan", "owned-progress"]},
     4: {"loop-cleanup": ["separate"]},
+    7: {"pure": ["mutable-vc"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},
 }

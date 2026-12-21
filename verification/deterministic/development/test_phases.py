@@ -17,7 +17,7 @@ EXPECTED = [
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
-    "recurrence invariant scalar-infer auxiliary chain-compare physical-scan owned-progress templates "
+    "recurrence invariant scalar-infer mutable-vc auxiliary chain-compare physical-scan owned-progress templates "
     "remove-inference erase-helper propagation",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
@@ -45,7 +45,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 168)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 169)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -172,6 +172,79 @@ class Selection(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "unexpected syntax-only"):
                         p.c.imports(name, None)
         self.assertIs(prior, p.c.imports)
+
+    def test_mutable_inference(self):
+        self.assertEqual(p.select(5, "mutable-vc", True)["rows"], ["infer"])
+        self.assertEqual(p.description(7)["related"]["pure"], [dict(phase=5, job="mutable-vc")])
+        for phase, internal in [(5, False), (7, True)]:
+            with self.assertRaisesRegex(ValueError, "wrong phase"):
+                p.select(phase, "mutable-vc", internal)
+        result = p.focus(Namespace(phase=5, name="mutable-vc", mode="details", fresh=True))
+        self.assertFalse(result["credit"])
+        plan = result["result"]
+        case = plan["cases"]["mutable-vc"]
+        self.assertEqual(case["root"], "AuditMutable")
+        self.assertEqual(len(case["order"]), 24)
+        self.assertEqual(case["order"][10:19],
+            "FlagProgram Flag TransferProgram Reverse Partition Remove Fill FrameProgram Frame".split())
+        self.assertFalse({"Consumer", "Theseus.Framework.MutableBridge", "Program", "Transfer",
+                          "Theseus.Framework.ScalarInfer"} & case["graph"].keys())
+        stages = {s["stage"]: s["argv"] for s in plan["commands"]["mutable-vc"]}
+        base = "tests/framework/mutable/"
+        for label in ["Flag", "Transfer", "Frame"]:
+            name = label + "Program"
+            src = base + label.lower() + ".cpp"
+            wanted = ["{importer}", "import", src, "{attempt}/translations/" + name + ".lean",
+                      "--name", "Demo." + label + ".program"]
+            self.assertEqual(stages["write-" + name], wanted + ["--write"])
+            self.assertEqual(stages["read-" + name], wanted)
+            self.assertEqual(case["graph"][name]["imports"], ["Theseus.Syntax"])
+            self.assertIn(src, plan["files"])
+            self.assertIn(base + name + ".lean", plan["files"])
+        for pin in ["commands", "imports", "inference"]:
+            self.assertIn(base + pin + ".sha256", plan["files"])
+        self.assertEqual(stages["replay"], ["{checker}", "-v", *case["order"]])
+        self.assertEqual(stages["fresh"], ["{checker}", "--fresh", "-v", "AuditMutable"])
+        for mode in ("run", "resume", "check"):
+            args = Namespace(phase=5, name="mutable-vc", mode=mode, fresh=False, out=Path("unused"))
+            with patch.object(p.driver, "drive", return_value=None) as drive:
+                p.focus(args)
+                self.assertEqual(drive.call_args.args[0].case, ["mutable-vc"])
+        self.assertEqual(p.c.NATIVE["Program"][0], "Erase.program")
+        self.assertNotIn("mutable-vc", p.c.CASES)
+
+    def test_mutable_drift(self):
+        original = Path.read_text
+        for file, old, new, error in [
+                ("commands.sha256", "Fill.lean", "Consumer.lean", "commands pins"),
+                ("imports.sha256", "TransferProgram.lean", "FrameProgram.lean", "imports pins"),
+                ("inference.sha256", "MutableCall.lean", "MutableBridge.lean", "inference pins"),
+                ("FrameProgram.lean", "Demo.Frame.program", "Demo.Flag.program", "native definition"),
+                ("Flag.lean", "namespace Demo.Flag", "namespace Demo.Other", "applications"),
+                ("AuditMutable.lean", "Demo.Transfer.Fill", "Demo.Transfer.Remove", "audit roots"),
+                ("MutableFlow.lean", "namespace ", "-- Demo.Flag\nnamespace ", "demo in shared")]:
+            def changed(path):
+                text = original(path)
+                return text.replace(old, new) if path.name == file else text
+
+            with self.subTest(file=file), patch.object(Path, "read_text", changed), self.assertRaisesRegex(
+                    ValueError, error), p.register("mutable-vc"):
+                self.fail()
+        for mod in ("FlagProgram", "Reverse", "Frame", "Theseus.Framework.MutableInfer",
+                    "tests.framework.PackageScope", "AuditMutable"):
+            with p.register("mutable-vc") as case:
+                case["graph"][mod]["imports"].append("Consumer")
+            with self.subTest(mod=mod), patch.object(p.c, "case", return_value=case), self.assertRaises(
+                    ValueError), p.register("mutable-vc"):
+                self.fail()
+        with p.register("mutable-vc"):
+            for mod in p.MUTABLE_INPUTS:
+                definition, sources, _ = p.c.NATIVE[mod]
+                with patch.dict(p.c.NATIVE, {mod: (definition, sources, ["--declarations"])}):
+                    with self.assertRaisesRegex(ValueError, "unexpected syntax-only"):
+                        p.c.imports(mod, None)
+        self.assertEqual(p.c.NATIVE["Program"][0], "Erase.program")
+        self.assertNotIn("mutable-vc", p.c.CASES)
 
     def test_partial_metadata_and_missing_controls(self):
         with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):

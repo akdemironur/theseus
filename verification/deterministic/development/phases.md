@@ -15,6 +15,7 @@ python3 -IB "$dev/phases.py" details 4 growth-traversal
 python3 -IB "$dev/phases.py" details 4 growth-combinations
 python3 -IB "$dev/phases.py" details 4 partial-combinations
 python3 -IB "$dev/phases.py" details 5 scalar-infer
+python3 -IB "$dev/phases.py" details 5 mutable-vc
 python3 -IB "$dev/phases.py" details 8 clients
 python3 -IB "$dev/phases.py" details 10 equal
 python3 -IB "$dev/phases.py" details 10 bookkeeping
@@ -23,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 168 jobs, related checks in other phases and unassigned
+The fourteen phases list 169 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -134,6 +135,15 @@ The following source jobs compare proofs under the same hypotheses.
   it exits. The manual contracts, flow controls and exact emitted scripts
   have a separate `verify-auto.sh` check. The [generated caller property](../../../fuzz/deterministic/readonly.md)
   stays opt-in.
+* Phase 5 `mutable-vc` selects [six mutable array proofs](../../../tests/framework/mutable/AuditMutable.lean).
+  Phase 7 links to this same job for the pure obligations. The user supplies
+  the invariant and decreasing measure. Ten shared modules, three syntax-only
+  programs, six proofs, four helpers and the audit give 24 named modules.
+  Planning checks the ordered `inference.sha256`, `imports.sha256` and
+  `commands.sha256` inventories, including the tracked translation examples.
+  The driver generates and reads back separate translations of `flag.cpp`,
+  `transfer.cpp` and `frame.cpp` and builds against those. The consumer,
+  bridge, emitted scripts and negative controls remain separate.
 * Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)
   with the same imported law and checks both applications.
 * Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).
