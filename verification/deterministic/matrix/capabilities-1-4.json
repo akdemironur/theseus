@@ -181,9 +181,9 @@
   },
   {
     "id": "adapter",
-    "guide": "verification/deterministic/pair/accumulator.md",
+    "guide": "verification/deterministic/view-cost/direct.md",
     "use": "Pass an Accumulator.View, an Accumulator.Spec and a lifetime contract to the same step and refusal clients.",
-    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles.",
+    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles.",
     "anchors": [
       ["tests/framework/AccumulatorPublic.lean", "structure Spec"],
       ["tests/framework/clients/AccumulatorResults.lean", "theorem stepAlternative_exact"],
@@ -196,9 +196,15 @@
       ["verification/deterministic/view-cost/count.py", "def matching("],
       ["verification/deterministic/view-cost/count.py", "def accumulator("],
       ["verification/deterministic/view-cost/README.md", "## What the linked proofs share"],
-      ["verification/deterministic/view-cost/test.py", "class Reader("]
+      ["verification/deterministic/view-cost/test.py", "class Reader("],
+      ["tests/framework/views/DirectQueue.lean", "theorem callA"],
+      ["tests/framework/views/DirectUnique.lean", "theorem callB"],
+      ["tests/framework/views/DirectQueueLink.lean", "theorem verifiedB"],
+      ["tests/framework/views/DirectUniqueLink.lean", "theorem verifiedA"],
+      ["tests/framework/views/DirectControls.lean", "theorem cleanup"],
+      ["tests/framework/views/DirectAudit.lean", "private def verify"]
     ],
-    "limits": "The handwritten methods stop before the Spec clients in this comparison. The source counts cover selected imports. Provider effects and lifetime adapters still require proofs.",
+    "limits": "The direct adapter assembles Spec at the public call. Source counts cover selected imports. Provider effects and lifetime adapters still require proofs.",
     "status": "partial"
   },
   {
@@ -273,7 +279,7 @@
     "id": "physical",
     "guide": "verification/deterministic/physical.md",
     "use": "Apply Physical.Checked.walk to a finite guard and body table with checked local laws and a live starting cursor.",
-    "result": "Search, clear and partial drain preserve the frame and exact charge. The int4 search uses generated descent with physical edits and spends four per miss plus two on exhaustion or three on a hit, before adding four activation slots.",
+    "result": "Search, clear and partial drain preserve the frame and exact charge. The int4 search uses generated descent with physical edits and spends four per miss plus two on exhaustion or three on a hit, before adding four activation slots. Deletion restores the key and frame after spending twice the deleted length plus two.",
     "anchors": [
       ["Theseus/Framework/Physical.lean", "theorem Edits.support"],
       ["Theseus/Framework/Physical.lean", "theorem Edits.frame"],
@@ -287,7 +293,10 @@
       ["tests/framework/synthesis/PhysicalInvoke.lean", "theorem generated"],
       ["tests/framework/synthesis/PhysicalInvoke.lean", "theorem count"],
       ["tests/framework/synthesis/PhysicalReject.lean", "theorem wrongFinal"],
-      ["tests/framework/synthesis/PhysicalMixedAudit.lean", "private def readProof"]
+      ["tests/framework/synthesis/PhysicalMixedAudit.lean", "private def readProof"],
+      ["tests/framework/synthesis/OwnedProgressWalk.lean", "theorem walk"],
+      ["tests/framework/synthesis/OwnedProgressInvoke.lean", "theorem generated"],
+      ["tests/framework/synthesis/OwnedProgressCases.lean", "theorem noExtraRelease"]
     ],
     "limits": "Supply the invariant, edit proofs, entry and exit. The summary covers boundary reads and net writes, with separate reasoning for transient accesses and destructor continuations.",
     "status": "checked-slice"
@@ -296,7 +305,7 @@
     "id": "joint",
     "guide": "verification/deterministic/joint.md",
     "use": "Use JointLoop.Model.Laws.rule with a selected silent loop, ordinary continuation, checked guard and body laws and room.",
-    "result": "Search, clear and partial drain derive slot balance and indexed ownership from the same steps, including a paid false guard at positive rank. Partial, full and empty calls spend six, eight and two slots, and equal-cost deletions cannot exchange endpoints.",
+    "result": "Search, clear and partial drain derive slot balance and indexed ownership from the same steps, including a paid false guard at positive rank. Partial, full and empty calls spend six, eight and two slots, and equal-cost deletions cannot exchange endpoints. The interleaved caller uses the loop at both the ordinary and destructor sites and returns exactly 17.",
     "anchors": [
       ["Theseus/Framework/JointLoop.lean", "theorem Laws.advance"],
       ["Theseus/Framework/JointLoop.lean", "theorem Laws.stop"],
@@ -305,7 +314,15 @@
       ["tests/framework/partial/Check.lean", "theorem drainUntil"],
       ["tests/framework/partial/Controls.lean", "theorem incompatible"],
       ["tests/framework/partial/Manual.lean", "theorem untilKey"],
-      ["tests/framework/partial/Explicit.lean", "theorem untilKey"]
+      ["tests/framework/partial/Explicit.lean", "theorem untilKey"],
+      ["tests/framework/joint/OpenClear.lean", "theorem position"],
+      ["tests/framework/joint/PaidClear.lean", "theorem noDiscount"],
+      ["tests/framework/joint/Interleaved.lean", "theorem operations"],
+      ["tests/framework/joint/Destructor.lean", "theorem destroy"],
+      ["tests/framework/joint/DualClear.lean", "theorem verified"],
+      ["tests/framework/joint/JointResults.lean", "theorem exactBoth"],
+      ["tests/framework/joint/JointResults.lean", "theorem noFallback"],
+      ["tests/framework/joint/JointComparison.lean", "run_meta do"]
     ],
     "limits": "Local effects, descent data, entry and return remain explicit. The loop requires common endpoints for all permitted orders and a fixed public extent.",
     "status": "checked-slice"

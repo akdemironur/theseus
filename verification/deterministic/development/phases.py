@@ -37,6 +37,8 @@ JOBS = {
     "resources": (1, "extract wand", "tests.framework.ResourceLaws", "Theseus.Framework.ResourceLaws"),
     "spatial": (1, "extract match", "tests.framework.SpatialPlan", "Theseus.Framework.SpatialPlan"),
     "views": (2, "views adapter refine", "ViewsAudit", "Queue Prefix Chain Unique RefineQueue RefineUnique"),
+    "direct-adapters": (2, "adapter", "DirectAudit", "DirectControls DirectQueue DirectUnique "
+                        "DirectQueueLink DirectUniqueLink QueueDescription Unique tests.framework.AuditModules"),
     "mixed": (2, "mixed", "MixedAudit", "MixedList MixedLink MixedWitness"),
     "matching": (2, "matcher-adapter", "MatchAudit",
                  "MatchQueue MatchUnique RefineQueue RefineUnique tests.framework.invoke.Check "
@@ -53,6 +55,9 @@ JOBS = {
                   AGREEMENT + " tests.framework.KernelDeps tests.framework.AuditModules tests.framework.AuditParts"),
     "manual": (3, "physical joint", "tests.framework.partial.Manual", LOOP_INPUTS),
     "explicit": (3, "physical joint", "tests.framework.partial.Explicit", LOOP_INPUTS),
+    "interleaved": (3, "joint physical", "JointComparison",
+                    "OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear "
+                    "JointResults tests.framework.JointDrain Theseus.Framework.JointLoop"),
     "potential": (3, "potential", "PotentialAudit", "PotentialBounds Potential"),
     "composition": (4, "composition-law active", "CompositionAudit", "CompositionControls CompositionWitness"),
     "boundaries": (4, "cleanup recovery", "BoundaryDeps", "BoundaryControls BoundaryRecovery BoundaryLink"),
@@ -74,11 +79,19 @@ JOBS = {
     "physical-scan": (5, "infer", "PhysicalMixedAudit",
                       "PhysicalScan PhysicalProgress PhysicalInvoke PhysicalReject RemoveMode RemoveFacts "
                       "TemplateFacts tests.framework.PhysicalSearch tests.framework.PhysicalCalls"),
+    "owned-progress": (5, "infer", "OwnedProgressAudit", "OwnedProgress OwnedProgressWalk "
+                       "OwnedProgressInvoke OwnedProgressCases tests.framework.PhysicalPrefix "
+                       "tests.framework.PhysicalCalls tests.framework.PhysicalPartial"),
+    "templates": (5, "infer candidate", "TemplateAudit", "TemplateFacts TemplateStride TemplateSeries "
+                  "TemplateErase TemplateScan TemplateReverse TemplateChecksum PropagationControls"),
+    "remove-inference": (5, "infer candidate", "RemoveAudit", "RemoveFacts RemoveMode RemoveSites RemoveControls"),
+    "erase-helper": (5, "lemma", "EraseHelperAudit", "EraseHelperLaw EraseHelperRun EraseHelperControls Program"),
     "propagation": (5, "infer candidate", "PropagationAudit", "PropagationControls"),
     "extraction": (6, "plan structural", "tests.framework.plan.ExtractionAudit",
                    "tests.framework.plan.ExtractionControls tests.framework.plan.ExtractionReplay"),
     "normalize": (6, "normalize", "tests.framework.plan.NormalizeClosure",
                   "tests.framework.plan.NormalizeControls tests.framework.plan.NormalizeAudit"),
+    "normalize-budget": (6, "normalize", "tests.framework.total.NormalizeBudget", "Theseus.Framework.Normalize"),
     "pure": (7, "pure saturate certificate", "tests.framework.pure.Closures",
              "tests.framework.pure.Controls tests.framework.pure.SaturateControls"),
     "dispatch": (7, "pure", "tests.framework.pure.DispatchAudit",
@@ -95,19 +108,27 @@ JOBS = {
                     "Theseus.Framework.ProtocolSchedule ProtocolCompressed ProtocolPrefixCompare "
                     "ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit "
                     "ProtocolCompare ProtocolControls ProtocolWitness ProtocolEqualLink"),
+    "release-frame": (10, "prefix protected", "ProtocolFrameAudit",
+                      "ProtocolFrame ProtocolFrameLink ProtocolLink Theseus.Framework.ProtocolSafety"),
+    "spec-ownership": (11, "specification", "OwnedAudit", "OwnedCover OwnedProgram OwnedTotal OwnedCorrect "
+                       "OwnedCall OwnedRelease OwnedLink UniqueContract UniqueWitness tests.framework.KernelDeps"),
+    "invoke-depth": (11, "public", "tests.framework.total.InvokeDepth", "Theseus.Framework.InvokeStore"),
     "tree": (11, "public", "TreeAudit", "TreeDiagnostic TreeWitness TreeLink"),
     "finite": (12, "automatic", "StackAudit", "StackClient StackProvider StackControls StackWitness"),
+    "finite-outcome": (12, "automatic", "StackOutcomeAudit", "StackClient StackProvider StackLink StackWitness "
+                       "StackOutcome StackOutcomeControls Theseus.Framework.FiniteOutcome"),
 }
 
 # Explicitly bound module paths. Avoid probing .lake to decide which modules
 # to compile. A job with a new unregistered local import must fail planning.
 FLAT = {
     **c.PHASE_ONLY,
+    "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
+        JointResults JointComparison""",
+    "finite-automatic": "StackOutcome StackOutcomeControls StackOutcomeAudit",
+    "specification": "UniqueContract UniqueWitness",
+    "specification/owned": "OwnedCover OwnedProgram OwnedTotal OwnedCorrect OwnedCall OwnedRelease OwnedLink OwnedAudit",
     "inspection": "MovedRead MovedReplay MovedAudit",
-    "synthesis": """ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual
-        ChainCompareSearch ChainCompareRun ChainCompareControls ChainCompareAudit
-        TemplateFacts RemoveFacts RemoveMode PhysicalScan PhysicalProgress PhysicalInvoke
-        PhysicalReject PhysicalMixedAudit""",
     "": "Potential PotentialBounds PotentialAudit",
     "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
         CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
@@ -121,9 +142,9 @@ FLAT = {
     "protocol": """ProtocolOpen ProtocolLink ProtocolExamples ProtocolControls ProtocolWitness ProtocolPaths
         ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit
         ProtocolPrefixCompare ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit
-        ProtocolCompressed ProtocolCompressedAudit""",
+        ProtocolCompressed ProtocolCompressedAudit ProtocolFrame ProtocolFrameLink ProtocolFrameAudit""",
 }
-DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain
+DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain total.NormalizeBudget total.InvokeDepth
     partial.Library partial.Local partial.Model partial.Check partial.Witness partial.Controls partial.Separate
     partial.JointAudit partial.Manual partial.Explicit partial.InteractionCleanup partial.Interaction
     partial.InteractionAudit
@@ -150,8 +171,10 @@ def closure(graph, root):
     seen, pending = set(), [root]
     while pending:
         current = pending.pop()
-        if current not in seen and current in graph:
-            seen.add(current)
+        if current in seen:
+            continue
+        seen.add(current)
+        if current in graph:
             pending.extend(graph[current]["imports"])
     return seen
 
@@ -211,6 +234,22 @@ def register(name):
             if name == "matching":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.invoke.Check"]
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
+            if name == "interleaved":
+                header, program = "examples/library/int_list.hpp", "examples/library/list_interleaved.cpp"
+                for file, inputs in (("Library", [header]), ("Interleaved", [program, header])):
+                    source = (c.ROOT / f"Theseus/Library/IntList/{file}.lean").read_text().splitlines()
+                    for path in inputs:
+                        marker = f"-- {path} SHA256 {c.digest(c.ROOT / path)}"
+                        require(source.count(marker) == 1, "stale interleaved input")
+                c.TOOLS = c.TOOLS + [header, program]
+            if name == "finite-outcome":
+                c.ENGINES |= {"FiniteOutcome"}
+            if name == "erase-helper":
+                c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
+            if name == "invoke-depth":
+                c.ENGINES |= {"InvokeStore"}
+            if name == "spec-ownership":
+                c.ENGINES |= {"SpecCheck", "SpecCheckMode"}
             if name == "moved":
                 original = "examples/library/award.hpp"
                 marker = f"-- {original} SHA256 {c.digest(c.ROOT / original)}"
@@ -226,7 +265,7 @@ def register(name):
                 c.NATIVE = dict(c.NATIVE, A=(unit.name, unit.sources(), command[6:]))
                 c.TOOLS = c.TOOLS + [D + "pair/generate.py"]
             if name in ("physical", "joint", "separate", "agreement", "manual", "explicit",
-                        "physical-scan", "partial-combinations"):
+                        "physical-scan", "owned-progress", "partial-combinations"):
                 marker = f"-- {PARTIAL} SHA256 {c.digest(c.ROOT / PARTIAL)}"
                 require((c.ROOT / LIBRARY).read_text().splitlines().count(marker) == 1,
                         "stale partial header, require native readback")
@@ -241,6 +280,36 @@ def register(name):
                 require("Refine" + shape in imports and "Theseus.Framework.SpatialPlan" in imports
                         and "Match" + other not in imports and "Refine" + other not in imports,
                         "crossed matching imports")
+        if name == "interleaved":
+            graph = case["graph"]
+            require(closure(graph, "OpenClear").isdisjoint({"Interleaved", "Destructor",
+                    "Theseus.Applications.ChainAPI", "tests.framework.JointDrain"}), "open clear imports provider")
+            require(closure(graph, "DualClear").isdisjoint({"JointResults", "DestructorAudit",
+                    "Theseus.Applications.ChainCallerWitness", "Theseus.Applications.ChainCallerNative"}),
+                    "premature interleaved witness or result")
+            same(graph["JointResults"]["imports"],
+                 ["DualClear", "Theseus.Applications.ChainCallerWitness"], "joint witness boundary")
+        if name == "finite-outcome":
+            c.interfaces("finite", case["graph"], case["order"])
+            require(closure(case["graph"], root).isdisjoint({"StackAudit", "StackControls"}),
+                    "old stack result visible")
+        if name == "direct-adapters":
+            for shape in ("Queue", "Unique"):
+                bridge = "Direct" + shape
+                public = case["graph"][bridge]["imports"]
+                expected = ["ClientA", "ClientB"] if shape == "Queue" else ["Client"]
+                same(public, [f"Theseus.Library.{shape}." + m for m in expected], "public adapter")
+                require(case["order"].index(bridge + "Link") < case["order"].index("DirectControls"),
+                        "adapter without installation")
+        if name == "spec-ownership":
+            order = case["order"]
+            require(all(order.index(m) < order.index("UniqueWitness") for m in
+                        ["OwnedLink", "OwnedTotal", "OwnedCorrect"]), "witness exposed before ownership proofs")
+            same(case["graph"]["OwnedRelease"]["imports"],
+                 ["Theseus.Library.Unique.Contract", "Theseus.Library.Dynamic.Events"], "release inputs")
+        if name == "owned-progress":
+            require(case["order"].index("OwnedProgressInvoke") < case["order"].index("tests.framework.PhysicalCalls"),
+                    "reference calls exposed before drain")
         if name == "chain-compare":
             for arm in ("Manual", "Library", "Search"):
                 same(case["graph"]["ChainCompare" + arm]["imports"], ["ChainCompareLaw"],
@@ -252,6 +321,11 @@ def register(name):
             same(case["graph"][root]["imports"], ["tests.framework.partial.Separate"], f"{name} loop imports")
             peer = "Explicit" if name == "manual" else "Manual"
             require("tests.framework.partial." + peer not in case["graph"], "crossed loop comparison")
+        if name == "release-frame":
+            same(case["graph"]["ProtocolFrame"]["imports"], ["Theseus.Framework.ProtocolSafety"],
+                 "first release assumptions")
+            same(case["graph"]["ProtocolFrameLink"]["imports"], ["ProtocolFrame", "ProtocolLink"],
+                 "concrete frame links")
         if name == "clients":
             client_roles(case)
         if name == "agreement":
@@ -318,6 +392,7 @@ CALLS = {
                        f"{c.BINARY} import {PARTIAL} {LIBRARY} --name Theseus.Tests.JointPartial.program "
                        "--library --declarations"),
     "interaction-costs": (4, "loop-cleanup", P + "interaction_costs.py"),
+    "proof-tokens": (6, "structural", PYTHON + "scripts/test_proof_tokens.py"),
     "join": (6, "join combine", "lake env leanchecker -v Theseus.Framework.Join JoinGate JoinOwner "
              "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
              "JoinOwnerCompare JoinSaved JoinIteratorLink JoinDeps JoinClosure"),
@@ -341,10 +416,20 @@ CALLS = {
     "substitution-controls": (8, "substitution", P + "pair/substitution-cost/test.py"),
     "protocol-costs": (10, "counters prefix protected", P + "protocol_costs.py"),
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
+    "exit-stores": (9, "lowering", "leanchecker -v tests.framework.lowering.ExitSites "
+                    "tests.framework.lowering.ExitSitesAudit"),
     "edits": (11, "invalidation edit", P + "pair/edits.py @pair @new"),
     "reuse": (11, "invalidation reuse", "bash " + D + "pair/reuse.sh @pair @proofs @edits @new"),
     "choice": (11, "reuse edit", P + "choice/check.py @probes --lean-path @paths"),
     "choice-controls": (11, "reuse edit", P + "choice/test.py @probes --lean-path @paths"),
+    "warm": (11, "reuse edit invalidation", P + "warm/trial.py @new"),
+    "warm-review": (11, "reuse edit invalidation", P + "warm/review.py @work"),
+    "warm-records": (11, "edit", P + "warm/test_buildlog.py @work"),
+    "warm-controls": (11, "invalidation", P + "warm/test_trial.py"),
+    "warm-costs": (11, "edit", P + "warm/test_metrics.py"),
+    "ranked": (11, "edit invalidation reuse", P + "warm/ranked.py @base @helpers @client @new"),
+    "ranked-check": (11, "edit invalidation reuse", P + "warm/check_ranked.py @work"),
+    "ranked-controls": (11, "edit invalidation reuse", P + "warm/test_ranked.py @work"),
     "editor": (11, "editor", P + "editor/check.py @maintenance @snapshots"),
     "maintenance": (11, "invalidation", P + "maintenance/test_maintenance.py @maintenance"),
     "prune-controls": (11, "prune", "python3 -B " + T + "pruning/test_prune.py"),
@@ -369,6 +454,11 @@ CALLS = {
     **{"occurrences-controls-" + target:
        (13, "packages", P + f"package-audit/test_occurrences.py {target} @build @observation")
        for target in ("A", "B", "Both")},
+    "finite-cost": (12, "automatic", P + "finite-cost/check.py @build"),
+    "finite-cost-controls": (12, "automatic", P + "finite-cost/test.py @build"),
+    "bad-supply": (13, "workflow", "bash " + D + "edit-package/bad.sh @tool @edited @new"),
+    "bad-supply-check": (13, "workflow", P + "package-audit/bad_supply.py @edited @rejected"),
+    "bad-supply-controls": (13, "workflow", P + "package-audit/test_bad_supply.py @edited @rejected"),
     "relink": (13, "workflow", P + "package-audit/relink.py @original @prior @installed @relinked "
                "--portable @portable --rebuilt @rebuilt"),
     "projected": (13, "workflow", "bash " + D + "edit-package/project.sh @tool @edited @new"),
@@ -380,13 +470,12 @@ CALLS = {
     "projected-pair-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited "
                                 "@projection --initial @initial"),
 }
-# Prebuilt object directories precede inherited Lake roots only for residual,
-# as specified by its existing independent replay recipe.
-PREPARED = {"direct", "shared", "join", "residual", "one-erase", "one-combined"}
+# The two direct leanchecker commands need the complete ordered search path.
+PREPARED = {"direct", "shared", "join", "residual", "exit-stores", "one-erase", "one-combined", "warm"}
 # Cross-references are pointers to the original job, never a second run.
 RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
-    3: {"physical": ["physical-scan"]},
+    3: {"physical": ["physical-scan", "owned-progress"]},
     4: {"loop-cleanup": ["separate"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},

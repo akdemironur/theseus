@@ -20,7 +20,7 @@ python3 -IB "$dev/phases.py" details 10 bookkeeping
 python3 -IB -W error "$dev/test_phases.py"
 ```
 
-The fourteen phases list 124 jobs, related checks in other phases and unassigned
+The fourteen phases list 150 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -119,7 +119,7 @@ this directory changes the driver's content revision. Preserve earlier
 indices with their original source. Request `--fresh` on both run and check
 to require a separate fresh root replay.
 
-Three source jobs compare proofs under the same hypotheses.
+The following source jobs compare proofs under the same hypotheses.
 
 * Phase 1 `moved` binds the [two Award returns](../inspect-move.md) to
   different translations and keeps the user label fixed. It checks the
@@ -128,6 +128,21 @@ Three source jobs compare proofs under the same hypotheses.
   with the same imported law and checks both applications.
 * Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).
   The reference calls enter after the reconstructed invocation.
+
+* Phase 2 `direct-adapters` supplies [individual methods](../view-cost/direct.md)
+  to both existing clients of each shape.
+* Phase 3 `interleaved` checks both native stamps for [ordinary and destructor clear](../../../tests/framework/joint/README.md).
+  It separates the open call, installation and exact-result witnesses.
+* Phase 5 `owned-progress` needs the same header as `physical-scan`.
+  [Templates](../templates.md), [removal](../inference-removal.md) and
+  [erase](../erase-helper.md) use `templates`, `remove-inference` and `erase-helper`.
+* Phases 6 and 11 compare the last admitted depth with the first excess
+  in `normalize-budget` and `invoke-depth`. Phase 10 `release-frame`
+  compares [intact and missing tickets](../protocol-frame.md).
+* Phase 11 `spec-ownership` checks the [UniqueInt entry](../spec-audit/ownership.md)
+  before exposing its witness. Phase 12 `finite-outcome` keeps the
+  [outcome rule](../../../tests/framework/finite-automatic/README.md)
+  separate from the original client controls.
 
 ## Existing tools and prepared inputs
 
@@ -150,17 +165,23 @@ are removed. The worker uses one Lean thread.
 | 1 | `events` and `write` use the built [inspection](../inspect.md) and [spatial](../spatial.md) modules. `direct` and `shared` replay the separately compiled [shared checks](../pair/shared.md). Supply shared output, loop objects, reuse objects, transport objects, pair oleans and edit oleans in that order. |
 | 2 | `view-cost` and `view-cost-controls` use the [pinned method and caller spans](../view-cost/README.md) and take no paths. |
 | 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |
+| 6 | `proof-tokens` checks the source scan and reviewed non-code hits with no arguments. |
 | 6 | `join` needs the [join modules](../join.md) and their guarded-move Program, with the audit helpers. `residual` takes the full object path including the prepared [residual overlay](../../../tests/framework/residual/README.md), EraseInput and Lake roots, in the documented order. `shadow` needs the [occurrence run](../occurrences/README.md) and its original public pilot. `shadow-controls` needs that occurrence run. |
 | 6 | Append `-pair` to a stress job name to [add its missing strategy](../stress/paired.md), or `-review` to read both arms. After the catalog, sample and support directories or files, append the existing observation's `report.json` and the new or completed pair directory, respectively. |
 | 8 | `pair` checks the [native pair](../pair/README.md). `transport` needs that directory and the [installed transport modules](../pair/transport.md), then writes the proof directory. |
 | 8 | `routes` takes a verified Both build and a new output path for the [four binding choices](../pair/routes.md) in both include orders. |
 | 8 | `substitution-cost` and `substitution-controls` check the [three provider inventories](../pair/substitution-cost/README.md) and both client orders. |
 | 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
+| 9 | `exit-stores` takes the complete module path for the two prepared [reached exit modules](../../../tests/framework/lowering/exits.md) and their imports. |
+| 11 | `warm` takes the [ordered getter and support path](../warm/README.md) and a new directory. `warm-review` and `warm-records` read that directory. `warm-controls` and `warm-costs` take no arguments. |
+| 11 | `ranked` takes the [original object directory, audit support, client and new output](../warm/ranked.md). `ranked-check` and `ranked-controls` take the resulting directory. |
 | 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
 | 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
 | 11 | [`spec-check` and `spec-controls`](../spec-audit/README.md) take the specification run and one of its inspection directories. These commands only read records. |
 | 11 | `diagnostic-test` requires the installed InvokeDiagnose, OwnerRegistration, Unique.ProgramB and their project imports. Supply one new external output path. |
 | 11 | `diagnostic-panel` runs the [public probes and repairs](../applications/paired.md) with prepared invocation objects and an explicit support path. `diagnostic-review` reads an existing panel. |
+| 12 | `finite-cost` and `finite-cost-controls` read the [directory containing both native stack translations](../finite-cost/README.md). |
+| 13 | `bad-supply` takes the [local tool directory, edited installation and new output](../edit-package/reject.md). `bad-supply-check` and `bad-supply-controls` take that installation and the rejection directory. |
 | 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |
 | 13 | `projected` takes the local tool directory, the edited bundle tree and a new output for [the projected client](../edit-package/projection.md). [`projected-check` and `projected-controls`](../package-audit/projected.md) take the original Both installation and output, the edited tree and the completed projection. |
 | 13 | `projected-original` takes the local tool directory, original Both installation and build, and a new output path. `projected-pair` and `projected-pair-controls` append that initial output to the four `projected-check` arguments. [Comparison and order](../edit-package/comparison.md) explains the timing check. |

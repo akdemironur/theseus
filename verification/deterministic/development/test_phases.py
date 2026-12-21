@@ -13,24 +13,26 @@ import phases as p
 EXPECTED = [
     "matrix panel overlap-controls pilot",
     "occurrence inspect moved resources spatial events write direct shared",
-    "views mixed matching view-cost view-cost-controls",
-    "physical scan drain joint separate agreement manual explicit potential partial-source",
+    "views direct-adapters mixed matching view-cost view-cost-controls",
+    "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition boundaries growth growth-traversal growth-combinations partial-combinations interaction-costs",
-    "recurrence invariant auxiliary chain-compare physical-scan propagation",
-    "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
+    "recurrence invariant auxiliary chain-compare physical-scan owned-progress templates remove-inference erase-helper propagation",
+    "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
     "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
     "pure dispatch",
     "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
-    "lowering",
-    "protocol equal bookkeeping protocol-costs",
-    """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
+    "lowering exit-stores",
+    "protocol equal bookkeeping release-frame protocol-costs",
+    """spec-ownership invoke-depth tree edits reuse choice choice-controls warm warm-review warm-records warm-controls warm-costs
+       ranked ranked-check ranked-controls
+        editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
-    "finite",
+    "finite finite-outcome finite-cost finite-cost-controls",
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
-       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink projected projected-check projected-controls
+       occurrences-controls-A occurrences-controls-B occurrences-controls-Both bad-supply bad-supply-check bad-supply-controls relink projected projected-check projected-controls
        projected-original projected-pair projected-pair-controls""",
 ]
 
@@ -41,7 +43,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 124)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 150)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -112,6 +114,41 @@ class Selection(unittest.TestCase):
         with patch.object(p.c, "case", return_value=scan), self.assertRaisesRegex(ValueError, "reference calls"):
             with p.register("physical-scan"):
                 self.fail()
+
+    def test_ownership_roles(self):
+        with p.register("direct-adapters") as direct:
+            direct["graph"]["DirectUnique"]["imports"].append("Theseus.Library.Unique.Implementation")
+        with patch.object(p.c, "case", return_value=direct), self.assertRaisesRegex(ValueError, "public adapter"):
+            with p.register("direct-adapters"):
+                self.fail()
+        for name, mod, reason in [
+            ("spec-ownership", "UniqueWitness", "witness exposed"),
+            ("owned-progress", "tests.framework.PhysicalCalls", "before drain")
+        ]:
+            with p.register(name) as case:
+                order = case["order"]
+                order.remove(mod)
+                order.insert(0, mod)
+            with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, reason):
+                with p.register(name):
+                    self.fail()
+
+    @patch.object(p.subprocess, "run")
+    def test_warm_path(self, run):
+        run.return_value.returncode = 0
+        base = "verification/deterministic/warm/"
+        with tempfile.TemporaryDirectory() as out:
+            support, dest = out + ":" + str(p.HERE), out + "/next"
+            self.assertEqual(p.invoke(11, "warm", [support, dest]), 0)
+            self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", base + "trial.py", dest])
+            self.assertEqual(run.call_args.kwargs["env"]["LEAN_PATH"], support)
+            for name, file, args in [("warm-review", "review", [out]), ("warm-records", "test_buildlog", [out]),
+                                     ("warm-costs", "test_metrics", []), ("warm-controls", "test_trial", [])]:
+                self.assertEqual(p.invoke(11, name, args), 0)
+                self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
+                self.assertEqual(run.call_args.args[0][3:], [base + file + ".py", *args])
+            with self.assertRaisesRegex(ValueError, "new external"):
+                p.invoke(11, "warm", [support, out])
 
     def test_agreement(self):
         with p.register("agreement") as case:
@@ -205,6 +242,80 @@ class Selection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "public trace imports"):
             p.bookkeeping_roles(case)
         self.assertEqual(p.description(8)["jobs"]["routes"]["inputs"], ["@build", "@new"])
+
+    def test_registered_extensions(self):
+        panel = p.c.inventory()
+        registered = set()
+        for job in ("direct-adapters", "matching", "chain-compare", "templates", "remove-inference",
+                    "erase-helper", "physical-scan", "owned-progress"):
+            with p.register(job) as case:
+                registered.update(case["order"])
+        extensions = {m for group in p.c.PHASE_ONLY.values() for m in group.split()}
+        self.assertFalse(extensions - registered)
+        self.assertTrue(extensions.isdisjoint(m for c in panel.values() for m in c["order"]))
+
+    def test_interleaved_and_stack_cuts(self):
+        for job, module, leak, why in (
+                ("interleaved", "OpenClear", "Destructor", "open clear imports provider"),
+                ("interleaved", "DualClear", "Theseus.Applications.ChainCallerWitness", "premature"),
+                ("interleaved", "JointResults", "InterleavedAudit", "witness boundary"),
+                ("finite-outcome", "StackClient", "StackProvider", "unexpectedly imports"),
+                ("finite-outcome", "StackOutcome", "StackControls", "old stack result")):
+            with self.subTest(module=module):
+                with p.register(job) as case:
+                    case["graph"][module]["imports"].append(leak)
+                with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, why):
+                    with p.register(job):
+                        self.fail()
+        with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):
+            with p.register("interleaved"):
+                self.fail()
+
+    @patch.object(p.subprocess, "run")
+    def test_incompatible_supply(self, run):
+        run.return_value.returncode = 9
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            paths = [root / x for x in ("tool", "edited", "out")]
+            tool, edited, out = map(str, paths)
+            for d in paths[:2]:
+                d.mkdir()
+            self.assertEqual(p.invoke(13, "bad-supply", [tool, edited, out]), 9)
+            self.assertEqual(run.call_args.args[0], ["bash", p.D + "edit-package/bad.sh", tool, edited, out])
+            with self.assertRaises(ValueError):
+                p.invoke(13, "bad-supply-check", [edited, out])
+            paths[-1].mkdir()
+            rejected = paths[-1] / "rejected"
+            rejected.mkdir()
+            with self.assertRaises(ValueError):
+                p.invoke(13, "bad-supply", [tool, edited, out])
+            for label, script in (("check", ""), ("controls", "test_")):
+                self.assertEqual(p.invoke(13, "bad-supply-" + label, [edited, str(rejected)]), 9)
+                self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                    p.D + "package-audit/" + script + "bad_supply.py", edited, str(rejected)])
+            self.assertEqual(run.call_count, 3)
+
+    @patch.object(p.subprocess, "run")
+    def test_rank_and_release(self, run):
+        run.return_value.returncode = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            work = str(Path(tmp).resolve())
+            dest = str(Path(work) / "rank")
+            self.assertEqual(p.invoke(11, "ranked", [work, work, work, dest]), 0)
+            self.assertEqual(run.call_args.args[0][-5:], [p.D + "warm/ranked.py", work, work, work, dest])
+            for name in ["ranked-check", "ranked-controls"]:
+                with self.assertRaises(ValueError):
+                    p.invoke(11, name, [dest])
+            run.return_value.stdout = "replaying tests.framework.lowering.ExitSites\n"
+            with self.assertRaises(ValueError):
+                p.invoke(9, "exit-stores", [work])
+            run.return_value.stdout += "replaying tests.framework.lowering.ExitSitesAudit\n"
+            self.assertEqual(p.invoke(9, "exit-stores", [work]), 0)
+        with p.register("release-frame") as case:
+            case["graph"]["ProtocolFrame"]["imports"].append("ProtocolWitness")
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "first release"):
+            with p.register("release-frame"):
+                self.fail()
 
     def test_no_scope_expansion(self):
         with patch.object(p.driver, "drive", return_value={"synthetic": True}) as mocked:

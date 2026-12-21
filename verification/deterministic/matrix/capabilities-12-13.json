@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -16,6 +16,22 @@
       [
         "tests/framework/finite/StackControls.lean",
         "theorem uncovered :"
+      ],
+      [
+        "tests/framework/finite-automatic/StackOutcome.lean",
+        "theorem classified"
+      ],
+      [
+        "tests/framework/finite-automatic/StackOutcomeControls.lean",
+        "theorem repaired"
+      ],
+      [
+        "tests/framework/finite-automatic/StackOutcomeAudit.lean",
+        "private def inspectRoot"
+      ],
+      [
+        "verification/deterministic/finite-cost/check.py",
+        "def partition("
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",
@@ -167,7 +183,7 @@
     "id": "workflow",
     "guide": "verification/deterministic/edit-package/comparison.md",
     "use": "Check the projected caller on the initial Both installation, then commute the increment, revalidate B and relink. Compare both recorded projections with --initial and check sequencing with --ordered.",
-    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order.",
+    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -228,6 +244,22 @@
       [
         "verification/deterministic/package-audit/projected.py",
         "def compare(first, second"
+      ],
+      [
+        "verification/deterministic/package-audit/bad_supply.py",
+        "def native_delta("
+      ],
+      [
+        "verification/deterministic/package-audit/bad_supply.py",
+        "def baseline("
+      ],
+      [
+        "verification/deterministic/package-audit/bad_supply.py",
+        "def issuer_output("
+      ],
+      [
+        "verification/deterministic/package-audit/bad_supply.py",
+        "def review("
       ]
     ],
     "limits": "The initial projection was checked after the edit. The ordered check correctly rejects that sequence. A fully ordered comparison and final driver verdict remain open.",
