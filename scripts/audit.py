@@ -5,6 +5,7 @@ import re
 import sys
 
 from axiom_report import check_axioms
+from proof_tokens import forbidden
 
 output = sys.stdin.read()
 print(output, end="")
@@ -99,9 +100,10 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
 proofs.extend([Path("Theseus/Framework.lean"), *Path("Theseus/Framework").rglob("*.lean"),
                *Path("Theseus/Applications").rglob("*.lean"), *Path("tests/framework").rglob("*.lean")])
 for source in proofs:
-    if re.search(r"\b(?:sorry|sorryAx|admit|partial|unsafe|axiom|native_decide|implemented_by)\b"
-                 r"|\bofReduce(?:Bool|Nat)\b", source.read_text()):
-        sys.exit(f"check forbidden declaration or proof shortcut in {source}")
+    hit = forbidden(source, source.read_text())
+    if hit:
+        line, word = hit
+        sys.exit(f"check forbidden declaration or proof shortcut in {source}:{line} ({word})")
 
 # Surface restrictions apply to the scripts a user writes, separately from
 # the trusted-by-proof rules and the mechanically checked layout modules.
