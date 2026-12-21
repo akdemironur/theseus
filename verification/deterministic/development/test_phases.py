@@ -12,7 +12,7 @@ import phases as p
 
 EXPECTED = [
     "matrix panel overlap-controls pilot",
-    "occurrence inspect moved resources spatial events write direct shared record-prices record-controls",
+    "occurrence inspect moved resources spatial events write direct shared record-policy record-prices record-controls",
     "views direct-adapters mixed matching view-cost view-cost-controls",
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
@@ -81,7 +81,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 171)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 172)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -813,6 +813,21 @@ class Selection(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "requested modules"):
                         p.invoke(1, "shared", [str(p.HERE)])
+
+    @patch.object(p.subprocess, "run")
+    def test_policy_roles(self, run):
+        names = ["PolicyInput", "PolicyDirect", "SharedPolicy", "PolicyAnswers", "SharedPolicyAudit"]
+        self.assertEqual(p.select(1, "record-policy", False)["rows"], ["record-reuse", "record-change"])
+        run.return_value.returncode = 0
+        for emitted in (names, names[:3] + names[4:], names + ["Direct"]):
+            run.return_value.stdout = "".join("replaying " + n + "\n" for n in emitted)
+            with patch.object(p.sys.stdout, "write"):
+                if emitted == names:
+                    self.assertEqual(p.invoke(1, "record-policy", [str(p.HERE)]), 0)
+                    self.assertEqual(run.call_args.args[0], ["lake", "env", "leanchecker", "-v", *names])
+                else:
+                    with self.assertRaisesRegex(ValueError, "requested modules"):
+                        p.invoke(1, "record-policy", [str(p.HERE)])
 
     @patch.object(p.subprocess, "run")
     def test_residual_modules(self, run):

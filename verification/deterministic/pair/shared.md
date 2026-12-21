@@ -98,3 +98,50 @@ It still performs the specialized validation and adds location and
 role checks. Keep the direct mechanisms as defaults. The local result
 establishes statement preservation and one concrete shared read.
 It does not establish an end-to-end saving or a persistent cache.
+
+## Policy-only changes
+
+The [inputs](../../../tests/framework/edits/PolicyInput.lean) keep the
+same Count miss, three source sites, rule order, law names, costs, fuel
+and disabled set. Only one priority increases. This removes rule-count
+and fuel changes as explanations for invalidation.
+
+| Change | Resolved answer | Stored plan |
+|---|---|---|
+| None | Same | Accepted |
+| Raise registration 0 | Same in every component | Rejected |
+| Raise registration 1 | Same laws, changed comparison priority | Rejected |
+| Replace one of the two recorded reads | Unchanged recorded answer | Rejected for every possible current policy |
+
+For every argument and replacement policy, the original receipt
+matches precisely when that policy is unchanged. [The direct proof](../../../tests/framework/edits/PolicyDirect.lean)
+uses the first recorded policy. [The role proof](../../../tests/framework/edits/SharedPolicy.lean)
+uses the second through the focused occurrence. The latter needs the
+original checked occurrence in the edited source. Both validations
+exclude fresh resolution. The one-read mutations keep the other saved
+read untouched. No policy can equal both conflicting reads.
+
+[Fresh resolution](../../../tests/framework/edits/PolicyAnswers.lean)
+runs in a separate module. [The audit](../../../tests/framework/edits/SharedPolicyAudit.lean)
+checks direct imports, compares two pairs of theorem types, traverses
+the proof closures and combines the results in `insufficient`. An
+answer-only comparison would accept the first priority change. This is
+an explicit limitation of answer-only invalidation, and a conservative
+choice of dependency for this particular plan. The result does not
+characterize all valid reuse under changes in priority.
+
+Use the shared path above. Let `audit` contain the checked
+`tests.framework.AuditParts` and its dependencies. The extra comparison
+is independent of the original shared price inventory.
+
+```bash
+set -eu
+mkdir "$policy"
+export LEAN_NUM_THREADS=1 LEAN_PATH="$policy:$audit:$LEAN_PATH"
+for m in PolicyInput PolicyDirect SharedPolicy PolicyAnswers SharedPolicyAudit
+do
+  lake env lean -j1 -DElab.async=false -R tests/framework/edits \
+    -o "$policy/$m.olean" "tests/framework/edits/$m.lean"
+done
+python3 -IB verification/deterministic/development/phases.py call 1 record-policy "$LEAN_PATH"
+```

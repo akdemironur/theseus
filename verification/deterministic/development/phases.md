@@ -24,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 171 jobs, related checks in other phases and unassigned
+The fourteen phases list 172 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -215,6 +215,7 @@ are removed. The worker uses one Lean thread.
 | --- | --- |
 | 0 | `matrix`, `panel` and `overlap-controls` are protocol tests. `pilot` takes the [completed public pilot and original generated fixture directory](../pilot/README.md) for the `--generated` route. |
 | 1 | `events` and `write` use the built [inspection](../inspect.md) and [spatial](../spatial.md) modules. `direct` and `shared` replay the separately compiled [shared checks](../pair/shared.md). Supply shared output, loop objects, reuse objects, transport objects, pair oleans and edit oleans in that order. |
+| 1 | `record-policy` checks [policy-only changes](../pair/shared.md#policy-only-changes). Prepend the five policy modules and audit helper root to the shared path. |
 | 1 | `record-prices` and `record-controls` check [eight paired uses](../pair/shared-cost/README.md) with no path arguments. |
 | 2 | `view-cost` and `view-cost-controls` use the [pinned method and caller spans](../view-cost/README.md) and take no paths. |
 | 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |

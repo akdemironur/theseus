@@ -663,6 +663,8 @@ CALLS = {
     "direct": (1, "record-loop record-map record-reuse", "lake env leanchecker -v Direct"),
     "shared": (1, "record-loop record-map record-reuse record-change",
                "lake env leanchecker -v Theseus.Framework.Dependencies Shared SharedLoops SharedAudit"),
+    "record-policy": (1, "record-reuse record-change", "lake env leanchecker -v PolicyInput PolicyDirect "
+                      "SharedPolicy PolicyAnswers SharedPolicyAudit"),
     "record-prices": (1, "record-loop record-map record-reuse record-change", P + "pair/shared-cost/check.py"),
     "record-controls": (1, "record-change", P + "pair/shared-cost/test.py"),
     "view-cost": (2, "adapter", P + "view-cost/count.py"),
@@ -765,7 +767,7 @@ CALLS = {
     "workflow-check": (13, "workflow", P + "development/workflow.py check @trial"),
 }
 # Each prepared command needs the complete ordered search path as one argument.
-PREPARED = {"direct", "shared", "join", "residual", "exit-stores", "tick-binding",
+PREPARED = {"direct", "shared", "record-policy", "join", "residual", "exit-stores", "tick-binding",
             "one-erase", "one-combined", "warm"}
 # Cross-references are pointers to the original job, never a second run.
 RELATED = {

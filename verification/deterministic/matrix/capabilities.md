@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 171 jobs touch 67 rows. An empty list indicates that no job has
+The 172 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 885 locations across 606 distinct files including
+The fingerprint binds 892 locations across 611 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -75,8 +75,8 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 1 | [`wand`](../guarded.md) | checked-slice | Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload. |
 | 1 | [`record-loop`](../pair/shared.md) | checked-slice | A search hit pays three slots with a nonempty suffix. Clear derives deletion and slot balance together, and partial drain preserves both removals and the surviving last node at the paid stop. |
 | 1 | [`record-map`](../pair/shared.md) | checked-slice | The mapped proofs move Accumulator.advance from function 1 to 6 in BA and the OwnerCell destructor from 1 to 15 in AB. The destructor proof shares its ordered lookup with the reset edit. |
-| 1 | [`record-reuse`](../pair/shared.md) | checked-slice | The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word. |
-| 1 | [`record-change`](../pair/identity.md) | checked-slice | Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. The eight direct uses cost 1,783 authored tokens and shared uses 3,090 before prior producers and the common engine. At five identical statements, the versioned destructor record costs 1,649,775 more elaboration and 327,674 more checking heartbeats over the four successful commands. Both arms reject the changed body independently at both consumers. |
+| 1 | [`record-reuse`](../pair/shared.md) | checked-slice | The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word. For any Count argument and current policy, specialized and role checks prove that the edited miss matches its receipt exactly when the policy agrees. |
+| 1 | [`record-change`](../pair/identity.md) | checked-slice | Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. The eight direct uses cost 1,783 authored tokens and shared uses 3,090 before prior producers and the common engine. At five identical statements, the versioned destructor record costs 1,649,775 more elaboration and 327,674 more checking heartbeats over the four successful commands. Both arms reject the changed body independently at both consumers. Changing one priority while keeping the full fresh answer, rule order and fuel fixed still invalidates the receipt. Incompatible saved policy reads reject every current policy. |
 | 2 | [`views`](../views.md) | checked-slice | The interpreter derives support, separation and framing for a wrapped borrow, a transferable handle and a decreasing chain. Linked queue clients return 0 and 20, owner clients return 42 and 20, and the reverse client returns 42. |
 | 2 | [`adapter`](../view-cost/direct.md) | partial | Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles. |
 | 2 | [`refine`](../views.md) | checked-slice | Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value. |

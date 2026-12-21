@@ -8,7 +8,7 @@ caller, repair a loop invariant and change the implementation (`ffbc183`).
 [Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both.
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 171 public jobs.
+[phase commands](development/phases.md) select among 172 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
