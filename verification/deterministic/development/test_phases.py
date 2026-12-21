@@ -1,0 +1,268 @@
+"""Protocol tests only. No toolchain, proof, campaign or replay subprocess."""
+from argparse import Namespace
+from pathlib import Path
+import json
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import phases as p
+
+EXPECTED = [
+    "matrix panel overlap-controls pilot",
+    "occurrence inspect resources spatial events write direct shared",
+    "views mixed",
+    "physical scan drain joint separate agreement manual explicit potential partial-source",
+    "composition boundaries growth",
+    "recurrence invariant auxiliary propagation",
+    "extraction normalize join residual shadow shadow-controls",
+    "pure dispatch",
+    "seek clients count pair transport",
+    "lowering",
+    "protocol equal",
+    """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
+       one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec""",
+    "finite",
+    "controls-A controls-B controls-Both package-A package-B package-Both relink",
+]
+
+
+class Selection(unittest.TestCase):
+    def test_slots(self):
+        rows = p.matrix.load()["rows"]
+        self.assertEqual(len(rows), 75)
+        self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
+        self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 72)
+        for number, expected in enumerate(EXPECTED):
+            group = p.description(number)
+            self.assertFalse(group["credit"])
+            self.assertEqual(list(group["jobs"]), expected.split())
+            touched = {r for job in group["jobs"].values() for r in job["rows"]}
+            touched.update(group["related"])
+            self.assertEqual(group["unassigned"], [r["id"] for r in rows
+                                                    if r["phase"] == number and r["id"] not in touched])
+        self.assertEqual(p.description(13)["unassigned"], ["acceptance"])
+        self.assertEqual(p.description(12)["unassigned"], ["providers", "combined-transfer", "loop-transfer",
+                                                         "assist", "maintenance", "decision"])
+        jobs = json.loads((p.c.ROOT / "tests/framework/invoke/jobs.json").read_text())
+        self.assertEqual([x["id"] for x in jobs], [n[4:] for n in p.CALLS if n.startswith("one-")])
+
+    def test_sources_and_commands(self):
+        original = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS
+        for name, (_, _, root, required) in p.JOBS.items():
+            with self.subTest(name=name), p.register(name) as case:
+                order = case["order"]
+                self.assertEqual(order[-1], root)
+                self.assertEqual(len(set(order)), len(order))
+                self.assertTrue(set(required.split()) <= set(order))
+                for i, mod in enumerate(order):
+                    for dependency in case["graph"][mod]["imports"]:
+                        if dependency in order:
+                            self.assertLess(order.index(dependency), i)
+                commands = p.driver.templates({"cases": {name: case}}, True)[name]
+                self.assertEqual(commands[-1]["argv"], ["{checker}", "--fresh", "-v", root])
+                self.assertEqual(commands[-2]["argv"], ["{checker}", "-v", *order])
+                self.assertEqual({s["stage"][6:] for s in commands if s["stage"].startswith("write-")},
+                                 set(case["native"]))
+                if name == "count":
+                    a = next(s["argv"] for s in commands if s["stage"] == "write-A")
+                    expected = p.generate.UNITS["A"].command(Path("{attempt}/translations/A.lean"), True)
+                    self.assertEqual(a[1:], expected[1:])
+        current = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS
+        self.assertTrue(all(a is b for a, b in zip(original, current, strict=True)))
+
+    def test_partial_metadata_and_missing_controls(self):
+        with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):
+            with p.register("joint"):
+                self.fail()
+        self.assertNotIn("joint", p.c.CASES)
+        altered = p.c.case("tree")
+        altered["order"].remove("TreeWitness")
+        with patch.object(p.c, "case", return_value=altered), self.assertRaisesRegex(ValueError, "lost"):
+            with p.register("tree"):
+                self.fail()
+
+    def test_agreement(self):
+        with p.register("agreement") as case:
+            self.assertEqual(case["root"], "tests.framework.partial.JointAudit")
+            self.assertEqual(len(set(p.AGREEMENT.split())), 20)
+            self.assertIn(p.PARTIAL, p.c.TOOLS)
+            self.assertEqual(case["graph"][case["root"]]["imports"], [
+                "Theseus.Framework.JointAgreement", "tests.framework.AuditParts",
+                "tests.framework.partial.Separate", "tests.framework.partial.Controls",
+                "tests.framework.PhysicalCalls", "tests.framework.PhysicalPrefix",
+                "tests.framework.PhysicalControls"])
+        case["order"].remove("Theseus.Framework.JointAgreement")
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "lost"):
+            with p.register("agreement"):
+                self.fail()
+        with patch.object(p, "AGREEMENT", p.AGREEMENT.rsplit(maxsplit=1)[0]), self.assertRaisesRegex(
+                ValueError, "audit scope"):
+            with p.register("agreement"):
+                self.fail()
+
+    def test_loop_comparisons(self):
+        for name in ("manual", "explicit"):
+            with p.register(name) as case:
+                self.assertIn(p.PARTIAL, p.c.TOOLS)
+                self.assertEqual(case["root"], "tests.framework.partial." + name.title())
+                self.assertEqual(case["graph"][case["root"]]["imports"], ["tests.framework.partial.Separate"])
+            peer = "Manual" if name == "explicit" else "Explicit"
+            case["graph"]["tests.framework.partial." + peer] = {}
+            with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "crossed loop"):
+                with p.register(name):
+                    self.fail()
+            with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):
+                with p.register(name):
+                    self.fail()
+
+    def test_seek_clients(self):
+        with p.register("clients") as case:
+            self.assertEqual(case["root"], "SeekClientCompare")
+            roles = ["SeekClientLink", "SeekClientAudit", "SeekClientCompare"]
+            self.assertEqual([m for m in case["order"] if m.startswith("SeekClient")], roles)
+            self.assertTrue(all(case["graph"][m]["base"] == "tests/framework/algorithms" for m in roles))
+        deps = case["graph"]["SeekInstances"]["imports"]
+        for source, reason in [("Theseus.Applications.SeekWitness", "link boundary"),
+                               ("Theseus.Applications.Seek.Implementation", "premature client result")]:
+            deps.append(source)
+            with self.assertRaisesRegex(ValueError, reason):
+                p.client_roles(case)
+            deps.pop()
+
+    def test_equal_returns(self):
+        with p.register("equal") as case:
+            self.assertEqual(case["root"], "ProtocolEqualAudit")
+            self.assertLess(case["order"].index("Theseus.Framework.ProtocolReturns"),
+                            case["order"].index("ProtocolEqual"))
+            self.assertLess(case["order"].index("ProtocolEqual"), case["order"].index("ProtocolWitness"))
+            self.assertLess(case["order"].index("ProtocolWitness"), case["order"].index("ProtocolEqualLink"))
+        case["graph"]["ProtocolEqual"]["imports"].append("ProtocolWitness")
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "identity imports"):
+            with p.register("equal"):
+                self.fail()
+
+    def test_no_scope_expansion(self):
+        with patch.object(p.driver, "drive", return_value={"synthetic": True}) as mocked:
+            args = Namespace(phase=3, name="joint", mode="check", out=Path("dummy"), fresh=True)
+            self.assertFalse(p.focus(args)["credit"])
+            call = mocked.call_args.args[0]
+            self.assertEqual((call.mode, call.case, call.suite, call.fresh), ("check", ["joint"], None, True))
+            for phase, name in [(11, "finite"), (12, "providers"), (1, "direct"), (14, "unknown")]:
+                with self.assertRaises(ValueError):
+                    p.select(phase, name, True)
+            mocked.assert_called_once()
+
+    @patch.object(p.subprocess, "run")
+    def test_standalone_invocation(self, run):
+        run.return_value.returncode = 23
+        run.return_value.stdout = ""
+        here = str(p.c.ROOT)
+        markers = here + ":" + str(p.HERE)
+        self.assertEqual(p.invoke(11, "choice", [here, markers]), 23)
+        self.assertEqual(run.call_args.args[0][-3:], [here, "--lean-path", markers])
+        p.invoke(6, "join", [markers])
+        self.assertEqual(run.call_args.kwargs["env"]["LEAN_PATH"], markers)
+        self.assertEqual(run.call_args.kwargs["env"]["LEAN_NUM_THREADS"], "1")
+        count = run.call_count
+        for phase, name, args in [(11, "choice", [here]), (13, "package-A", ["--bad", here]),
+                                  (11, "one-award", [here]), (6, "join", [markers + ":"]),
+                                  (13, "relink", [here] * 5), (8, "count", [])]:
+            with self.assertRaises(ValueError):
+                p.invoke(phase, name, args)
+        self.assertEqual(run.call_count, count)
+
+    @patch.object(p.subprocess, "run")
+    def test_prepared_replay_acknowledgements(self, run):
+        names = ["Theseus.Framework.Dependencies", "Shared", "SharedLoops", "SharedAudit"]
+        run.return_value.returncode = 0
+        for emitted in [names, names[:-1], names + names[:1], ["Direct", *names]]:
+            run.return_value.stdout = "".join("replaying " + m + "\n" for m in emitted)
+            with patch.object(p.sys.stdout, "write"):
+                if emitted == names:
+                    self.assertEqual(p.invoke(1, "shared", [str(p.HERE)]), 0)
+                else:
+                    with self.assertRaisesRegex(ValueError, "requested modules"):
+                        p.invoke(1, "shared", [str(p.HERE)])
+
+
+class Diagnostics(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.job = p.select(11, "diagnostic-test", False)
+        cls.rows = [dict(schema="theseus.invoke-diagnostic/1", site="examples/library/unique_b.cpp:12:15",
+                         proof="probe", obligation="open" if n else "closed", cause=cause, residuals=n,
+                         refutation=False, first=dict(target="example") if n else None, extraneous=0)
+                    for cause, n in [("missing-bound", 1), ("no-applicable-rule", 1), ("none", 0)]]
+        cls.rows.append(dict(schema=1, remaining=1, obligations=[dict(id="root", goal="bound")]))
+
+    @staticmethod
+    def lines(rows):
+        return "".join(json.dumps(r) + "\n" for r in rows)
+
+    def test_report_controls(self):
+        p.diagnostic_rows(self.lines(self.rows))
+        for field, value in [("site", "elsewhere"), ("cause", "no-applicable-rule"),
+                             ("refutation", True), ("extraneous", 1), ("residuals", 0)]:
+            altered = [dict(self.rows[0], **{field: value}), *self.rows[1:]]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                p.diagnostic_rows(self.lines(altered))
+        for altered in [self.rows[:-1], self.rows + self.rows, self.rows[::-1],
+                        [*self.rows[:3], dict(self.rows[3], remaining=0)]]:
+            with self.assertRaises(ValueError):
+                p.diagnostic_rows(self.lines(altered))
+
+    @patch.object(p.subprocess, "run")
+    def test_required_inputs(self, run):
+        digest = p.c.digest
+        def missing(path):
+            if path.suffix == ".olean":
+                if path.name == "InvokeDiagnose.olean":
+                    raise ValueError("missing installed engine")
+                return "fixture"
+            return digest(path)
+        with patch.object(p.c, "digest", missing), self.assertRaisesRegex(ValueError, "missing installed"):
+            p.diagnose(self.job, None, {})
+        run.assert_not_called()
+        for name in [p.PROBE, p.VERDICTS, "Theseus/Library/Unique/ProgramB.lean",
+                     "Theseus/Framework/InvokeDiagnose.lean", "examples/library/unique_b.cpp",
+                     "examples/library/unique_int.hpp"]:
+            self.assertIn(name, self.job["sources"])
+
+    @patch.object(p.subprocess, "run")
+    def test_sequence(self, run):
+        probe = p.subprocess.CompletedProcess([], 0, self.lines(self.rows).encode(), b"")
+        checked = p.subprocess.CompletedProcess([], 0, (p.CONFIRM + "\n").encode(), b"")
+        error = p.subprocess.CompletedProcess([], 12, b"", b"failure")
+        stderr = p.subprocess.CompletedProcess([], 0, b"", b"warning")
+        wrong = p.subprocess.CompletedProcess([], 0, b"three controls\n", b"")
+        timeout = p.subprocess.TimeoutExpired([], 240)
+        with tempfile.TemporaryDirectory() as work, patch.object(p, "diagnostic_inputs",
+                return_value=self.job["sources"]), patch.object(p.sys.stdout, "write"):
+            for i, (stages, expected) in enumerate([([probe, checked], 0), ([error], 12),
+                    ([probe, error], 12), ([timeout], 124), ([stderr], None),
+                    ([probe, stderr], None), ([probe, wrong], None)]):
+                folder = Path(work) / str(i)
+                run.reset_mock()
+                run.side_effect = stages
+                if expected is None:
+                    with self.assertRaises(ValueError):
+                        p.invoke(11, "diagnostic-test", [str(folder)])
+                else:
+                    self.assertEqual(p.invoke(11, "diagnostic-test", [str(folder)]), expected)
+                self.assertEqual(run.call_count, len(stages))
+                self.assertEqual(run.call_args_list[0].args[0], ["lake", "env", "lean", "-j1", p.PROBE])
+                if len(stages) == 2:
+                    self.assertEqual(run.call_args.args[0], ["lake", "env", "lean", "-j1", "--run",
+                                                           p.VERDICTS, str(folder / "probe.log")])
+                for name, stage in zip(["probe", "checker"], stages):
+                    saved = json.loads((folder / (name + ".json")).read_text())
+                    self.assertEqual(saved["status"], getattr(stage, "returncode", 124))
+                    self.assertEqual((folder / (name + ".err")).read_bytes(), stage.stderr or b"")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

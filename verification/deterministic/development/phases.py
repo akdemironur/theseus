@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""Select one public development job. No acceptance, held-out or timing verdict."""
+import argparse
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import driver
+import catalog as c
+import framework_replay
+from matrix import check as matrix
+from pair import generate
+from predecessor import require, same
+
+AGREEMENT = """Theseus.Framework.JointLoop Theseus.Framework.JointAgreement Theseus.Framework.SeparateLoop
+    Theseus.Framework.Physical Theseus.Framework.PhysicalWalk tests.framework.JointLoop tests.framework.JointDrain
+    tests.framework.partial.Library tests.framework.partial.Local tests.framework.partial.Model
+    tests.framework.partial.Check tests.framework.partial.Witness tests.framework.partial.Controls
+    tests.framework.partial.Separate tests.framework.PhysicalSearch tests.framework.PhysicalDrain
+    tests.framework.PhysicalPartial tests.framework.PhysicalCalls tests.framework.PhysicalPrefix
+    tests.framework.PhysicalControls"""
+LOOP_INPUTS = """tests.framework.partial.Separate tests.framework.partial.Witness tests.framework.partial.Library
+    tests.framework.JointLoop tests.framework.JointDrain Theseus.Framework.SeparateLoop Theseus.Framework.JointLoop"""
+# (phase, affected matrix rows, root, mandatory applications and controls).
+# These are source/command selections, never assertions that a row passed.
+JOBS = {
+    "occurrence": (1, "diagnose", "tests.framework.Occurrence", "Theseus.Framework.Occurrence"),
+    "inspect": (1, "diagnose", "tests.framework.Inspect", "Theseus.Framework.Inspect"),
+    "resources": (1, "extract wand", "tests.framework.ResourceLaws", "Theseus.Framework.ResourceLaws"),
+    "spatial": (1, "extract match", "tests.framework.SpatialPlan", "Theseus.Framework.SpatialPlan"),
+    "views": (2, "views adapter refine", "ViewsAudit", "Queue Prefix Chain Unique RefineQueue RefineUnique"),
+    "mixed": (2, "mixed", "MixedAudit", "MixedList MixedLink MixedWitness"),
+    "physical": (3, "physical", "tests.framework.PhysicalAudit",
+                 "tests.framework.PhysicalControls tests.framework.PhysicalCalls tests.framework.PhysicalPrefix"),
+    "scan": (3, "joint", "tests.framework.JointLoop", "Theseus.Framework.JointLoop"),
+    "drain": (3, "joint", "tests.framework.JointDrain", "Theseus.Framework.JointLoop"),
+    "joint": (3, "joint", "tests.framework.partial.Controls",
+              "tests.framework.JointDrain tests.framework.partial.Witness"),
+    "separate": (3, "joint", "tests.framework.partial.Separate",
+                 "tests.framework.JointLoop tests.framework.JointDrain Theseus.Framework.SeparateLoop"),
+    "agreement": (3, "joint physical", "tests.framework.partial.JointAudit",
+                  AGREEMENT + " tests.framework.KernelDeps tests.framework.AuditModules tests.framework.AuditParts"),
+    "manual": (3, "physical joint", "tests.framework.partial.Manual", LOOP_INPUTS),
+    "explicit": (3, "physical joint", "tests.framework.partial.Explicit", LOOP_INPUTS),
+    "potential": (3, "potential", "PotentialAudit", "PotentialBounds Potential"),
+    "composition": (4, "composition-law active", "CompositionAudit", "CompositionControls CompositionWitness"),
+    "boundaries": (4, "cleanup recovery", "BoundaryDeps", "BoundaryControls BoundaryRecovery BoundaryLink"),
+    "growth": (4, "active recovery loop-cleanup", "GrowthClosure", "GrowthDeps GrowthCases GrowthWitness"),
+    "recurrence": (5, "recurrence", "RecurrenceAudit", "RecurrenceControls RecurrenceSeriesCall RecurrenceCall"),
+    "invariant": (5, "infer candidate", "InvariantAudit", "InvariantControls"),
+    "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
+    "propagation": (5, "infer candidate", "PropagationAudit", "PropagationControls"),
+    "extraction": (6, "plan structural", "tests.framework.plan.ExtractionAudit",
+                   "tests.framework.plan.ExtractionControls tests.framework.plan.ExtractionReplay"),
+    "normalize": (6, "normalize", "tests.framework.plan.NormalizeClosure",
+                  "tests.framework.plan.NormalizeControls tests.framework.plan.NormalizeAudit"),
+    "pure": (7, "pure saturate certificate", "tests.framework.pure.Closures",
+             "tests.framework.pure.Controls tests.framework.pure.SaturateControls"),
+    "dispatch": (7, "pure", "tests.framework.pure.DispatchAudit",
+                 "tests.framework.pure.DispatchControls tests.framework.pure.DispatchChecksum"),
+    "seek": (8, "algorithm", "SeekAudit", "SeekControls SeekInstances SeekIndices"),
+    "clients": (8, "algorithm", "SeekClientCompare",
+                "SeekClientLink SeekClientAudit SeekInstances SeekRuns SeekSchema Theseus.Framework.Algorithm"),
+    "count": (8, "algorithm", "CountAudit", "CountControls CountRuns CountSelection A"),
+    "protocol": (10, "counters prefix protected", "ProtocolClosure",
+                 "ProtocolControls ProtocolWitness ProtocolCompare ProtocolDeps"),
+    "equal": (10, "prefix", "ProtocolEqualAudit", "Theseus.Framework.ProtocolReturns ProtocolEqual "
+              "ProtocolEqualLink ProtocolPaths ProtocolWitness tests.framework.AuditParts"),
+    "tree": (11, "public", "TreeAudit", "TreeDiagnostic TreeWitness TreeLink"),
+    "finite": (12, "automatic", "StackAudit", "StackClient StackProvider StackControls StackWitness"),
+}
+
+# Explicitly bound module paths. Avoid probing .lake to decide which modules
+# to compile. A job with a new unregistered local import must fail planning.
+FLAT = {
+    "": "Potential PotentialBounds PotentialAudit",
+    "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
+        CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
+        BoundaryControls BoundaryDeps GrowthOperation GrowthPrefix GrowthActive GrowthRollback GrowthProvider
+        GrowthClient GrowthLink GrowthWitness GrowthCases GrowthDeps GrowthClosure""",
+    "algorithms": """SeekSchema SeekRuns SeekInstances SeekIndices SeekControls SeekAudit
+        SeekClientLink SeekClientAudit SeekClientCompare
+        CountSelection CountRuns CountExpressions CountControls CountAudit""",
+    "protocol": """ProtocolOpen ProtocolLink ProtocolExamples ProtocolControls ProtocolWitness ProtocolPaths
+        ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit""",
+}
+DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain
+    partial.Library partial.Local partial.Model partial.Check partial.Witness partial.Controls partial.Separate
+    partial.JointAudit partial.Manual partial.Explicit
+    PhysicalSearch PhysicalDrain PhysicalPartial PhysicalControls PhysicalCalls PhysicalPrefix PhysicalAudit
+    plan.ExtractionSites plan.ExtractionReplay plan.ExtractionCalls plan.ExtractionControls plan.ExtractionScale
+    plan.ExtractionProposals plan.ExtractionAudit plan.NormalizeBorrow plan.NormalizeScan plan.NormalizeControls
+    plan.NormalizeAudit plan.NormalizeClosure pure.Audit pure.Certified pure.Closures pure.Controls pure.Native
+    pure.Proposals pure.Replay pure.Sites pure.SaturateAudit pure.SaturateControls pure.SaturateDirected
+    pure.SaturateProposals pure.SaturateReplay pure.SaturateSites pure.DispatchSites pure.DispatchIntegral
+    pure.DispatchChecksum pure.DispatchControls pure.DispatchAudit"""
+ENGINES = """Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop JointAgreement Potential LifetimeComposition
+    LifetimeBoundary LifetimeGrowth Separation SeparationPlan SeparationHints Normalize NormalizeMeasure Pure
+    PureHints Saturate SaturateGraph Dispatch DispatchMode Algorithm AlgorithmCount AlgorithmRange
+    AlgorithmOperators AlgorithmFrame AlgorithmBranch AlgorithmTraversal AlgorithmInvocation AlgorithmTemplate
+    ProtocolCounters ProtocolReplay ProtocolIdentity ProtocolCharge ProtocolLoan ProtocolStep ProtocolSafety
+    ProtocolTotals ProtocolReturns"""
+PARTIAL = "tests/framework/partial/list.hpp"
+LIBRARY = "tests/framework/partial/Library.lean"
+D = "verification/deterministic/"
+T = "tests/framework/"
+
+
+def client_roles(case):
+    """Check the source import cut. The Lean audit separately checks proof dependencies."""
+    graph = case["graph"]
+    def closure(name):
+        seen, pending = set(), [name]
+        while pending:
+            current = pending.pop()
+            if current not in seen and current in graph:
+                seen.add(current)
+                pending.extend(graph[current]["imports"])
+        return seen
+
+    order = case["order"]
+    link, audit, comparison = "SeekClientLink", "SeekClientAudit", "SeekClientCompare"
+    require(order.index(link) < order.index(audit) < order.index(comparison), "client order")
+    witness, original = "Theseus.Applications.SeekWitness", "Theseus.Applications.SeekResults"
+    same(graph[audit]["imports"], [link, witness, "tests.framework.AuditModules"], "client audit imports")
+    same(graph[comparison]["imports"], [audit, original], "client comparison imports")
+    require("Theseus.Applications.SeekClient.Public" in closure(link) and witness not in closure(link),
+            "client link boundary")
+    previous = {original, "Theseus.Applications.SeekLink", "Theseus.Applications.SeekOriginalLink",
+                "Theseus.Applications.Seek.Implementation", "Theseus.Applications.Seek.ImplementationAt",
+                "Theseus.Library.Search.Implementation", "Theseus.Library.Search.Link", "Theseus.Library.Search.Results"}
+    require(previous.isdisjoint(closure(audit)), "premature client result")
+
+
+@contextmanager
+def register(name):
+    """Use the existing single-case driver without changing its panel or other jobs."""
+    _, _, root, required = JOBS[name]
+    old = c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS
+    try:
+        if name in c.PLAN:
+            same(root, c.PLAN[name], "registered panel root")
+        else:
+            c.CASES = {**c.CASES, name: root}
+            flat = {m: str(Path(T) / group) for group, names in FLAT.items() for m in names.split()}
+            require(not set(flat).intersection(c.FLAT), "ambiguous phase registration")
+            c.FLAT = {**c.FLAT, **flat}
+            c.SUPPORT = c.SUPPORT + ["tests.framework." + m for m in DOTTED.split()]
+            c.ENGINES = c.ENGINES | set(ENGINES.split())
+            if name == "count":
+                unit = generate.UNITS["A"]
+                command = unit.command(Path("A.lean"))
+                c.NATIVE = dict(c.NATIVE, A=(unit.name, unit.sources(), command[6:]))
+                c.TOOLS = c.TOOLS + [D + "pair/generate.py"]
+            if name in ("physical", "joint", "separate", "agreement", "manual", "explicit"):
+                marker = f"-- {PARTIAL} SHA256 {c.digest(c.ROOT / PARTIAL)}"
+                require((c.ROOT / LIBRARY).read_text().splitlines().count(marker) == 1,
+                        "stale partial header, require native readback")
+                c.TOOLS = c.TOOLS + [PARTIAL]
+        case = c.case(name)
+        require(set(required.split()) <= set(case["order"]), f"lost controls or applications in {name}")
+        if name in ("manual", "explicit"):
+            same(case["graph"][root]["imports"], ["tests.framework.partial.Separate"], f"{name} loop imports")
+            peer = "Explicit" if name == "manual" else "Manual"
+            require("tests.framework.partial." + peer not in case["graph"], "crossed loop comparison")
+        if name == "clients":
+            client_roles(case)
+        if name == "agreement":
+            audit = (c.ROOT / case["graph"][root]["path"]).read_text()
+            parts = audit.split("checkParts (← getEnv) [")
+            require(len(parts) == 2, "missing or repeated joint audit")
+            same(re.findall(r"`([a-zA-Z0-9_.]+)", parts[1].split("]", 1)[0]),
+                 AGREEMENT.split(), "joint audit scope")
+        if name == "equal":
+            same(case["graph"]["ProtocolEqual"]["imports"], ["ProtocolPaths", "Theseus.Framework.ProtocolReturns"],
+                 "return identity imports")
+            same(case["graph"]["ProtocolEqualLink"]["imports"], ["ProtocolEqual", "ProtocolWitness"],
+                 "return identity link")
+            require(case["order"].index("ProtocolEqual") < case["order"].index("ProtocolWitness"),
+                    "witness exposed before equal payload proof")
+        yield case
+    finally:
+        c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS = old
+
+
+# Existing standalone entry points keep their own preparation, checks and
+# output schemas. @ names are *positional* absolute paths, never shell text.
+PYTHON = "python3 -I -B "
+P = PYTHON + D
+PROBE = T + "invoke/Diagnostics.lean"
+VERDICTS = T + "invoke/CheckDiagnostics.lean"
+CONFIRM = "two causes, one source site, repaired, zero extraneous goals, four report controls rejected"
+CALLS = {
+    "matrix": (0, "controls", P + "matrix/test_check.py"),
+    "panel": (0, "noise impact", P + "panel/test_panel.py"),
+    "overlap-controls": (0, "overlap", P + "pilot/test.py"),
+    "pilot": (0, "overlap", P + "pilot/run.py check @pilot --generated @fixtures"),
+    "events": (1, "diagnose", PYTHON + "-W error tests/framework_inspect.py"),
+    "write": (1, "extract match", PYTHON + "-W error tests/framework_spatial.py @new"),
+    "direct": (1, "record-loop record-map record-reuse", "lake env leanchecker -v Direct"),
+    "shared": (1, "record-loop record-map record-reuse record-change",
+               "lake env leanchecker -v Theseus.Framework.Dependencies Shared SharedLoops SharedAudit"),
+    "partial-source": (3, "physical joint",
+                       f"{c.BINARY} import {PARTIAL} {LIBRARY} --name Theseus.Tests.JointPartial.program "
+                       "--library --declarations"),
+    "join": (6, "join combine", "lake env leanchecker -v Theseus.Framework.Join JoinGate JoinOwner "
+             "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
+             "JoinOwnerCompare JoinSaved JoinIteratorLink JoinDeps JoinClosure"),
+    "residual": (6, "specialize", "leanchecker -v Theseus.Framework.Residual Theseus.Framework.ResidualMode "
+                 "ResidualPrograms ResidualOperations ResidualControls ResidualAudit"),
+    "shadow": (6, "shadow", P + "occurrences/run.py check @shadow --pilot @pilot"),
+    "shadow-controls": (6, "shadow", P + "occurrences/test.py @shadow"),
+    "pair": (8, "substitution composition map", P + "pair/generate.py check @pair"),
+    "transport": (8, "map transport", "bash " + D + "pair/proofs.sh @pair @new"),
+    "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
+    "edits": (11, "invalidation edit", P + "pair/edits.py @pair @new"),
+    "reuse": (11, "invalidation reuse", "bash " + D + "pair/reuse.sh @pair @proofs @edits @new"),
+    "choice": (11, "reuse edit", P + "choice/check.py @probes --lean-path @paths"),
+    "choice-controls": (11, "reuse edit", P + "choice/test.py @probes --lean-path @paths"),
+    "editor": (11, "editor", P + "editor/check.py @maintenance @snapshots"),
+    "maintenance": (11, "invalidation", P + "maintenance/test_maintenance.py @maintenance"),
+    "prune-controls": (11, "prune", "python3 -B " + T + "pruning/test_prune.py"),
+    "diagnostic-test": (11, "diagnostic-test", "lake env lean -j1 " + PROBE),
+    **{"one-" + job: (11, "invoke", f"lake env lean -j1 --run {T}invoke/One.lean {job} @new")
+       for job in ("award", "erase", "queue", "unique", "combined")},
+    "invoke": (11, "invoke", "python3 -B " + D + "invoke-audit/audit.py @records"),
+    "invoke-controls": (11, "invoke", "python3 -B " + D + "invoke-audit/tests.py @records"),
+    "spec": (11, "specification", "lake env bash " + T + "specification/check.sh @spec"),
+    **{"controls-" + target: (13, "packages", P + f"package-audit/test.py {target} @project @build")
+       for target in ("A", "B", "Both")},
+    **{"package-" + target: (13, "packages", P + f"package-audit/check.py verify {target} @project @build")
+       for target in ("A", "B", "Both")},
+    "relink": (13, "workflow", P + "package-audit/relink.py @original @prior @installed @relinked "
+               "--portable @portable --rebuilt @rebuilt"),
+}
+# Prebuilt object directories precede inherited Lake roots only for residual,
+# as specified by its existing independent replay recipe.
+PREPARED = {"direct", "shared", "join", "residual", "one-erase", "one-combined"}
+# Cross-references are pointers to the original job, never a second run.
+RELATED = {
+    2: {"operators": ["seek", "clients", "count"]},
+    4: {"loop-cleanup": ["separate"]},
+    8: {"composition": ["package-A", "package-B", "package-Both"]},
+    11: {"tutorial-preparation": ["package-Both", "relink"]},
+}
+LIMITS = [
+    "Policy and schedule controls only. No preservation, A5 confirmation or matched measurements.",
+    "Local inspections, stores and shared record replay only. No full failure or mutation denominator.",
+    "Public representations and projection examples. No complete adapter or refinement experiment.",
+    "Fixed scan, drain, early stop and potential controls. No matched input or cost comparison.",
+    "Selected lifetime and growth paths. No exhaustive cleanup or generated campaign.",
+    "Selected deterministic synthesis examples. No holdouts, deletion study or speedup decision.",
+    "Selected plans and prepared shadows. No stress sweeps or adoption of shared checking.",
+    "Local arithmetic and equality checks. No panel-wide dispatch comparison.",
+    "Algorithm applications, pair bindings and local transport only. Full package claims are separate.",
+    "Pinned for statements only. The Clang JSON projection remains trusted.",
+    "Published cell and FIFO examples within one protocol. No general inference claim.",
+    "Scripted UniqueInt diagnosis and selected edits. No blinded panel, paired medians or integration freeze.",
+    "Finite public stack only. No reserved cases, unseen transfer or promotion.",
+    "Checks previously prepared public source packages. No independent clean reconstruction or acceptance.",
+]
+
+
+def description(number):
+    require(type(number) is int and 0 <= number < len(LIMITS), "unknown phase")
+    matrix_rows = [r["id"] for r in matrix.load()["rows"] if r["phase"] == number]
+    jobs = {}
+    for name, (phase, rows, root, controls) in JOBS.items():
+        if phase == number:
+            jobs[name] = dict(rows=rows.split(), driverRoot=root, required=controls.split())
+    for name, (phase, rows, command) in CALLS.items():
+        if phase != number:
+            continue
+        require(name not in jobs, "ambiguous phase selector")
+        argv = command.split()
+        for token in argv:
+            if token.endswith((".py", ".sh", ".lean", ".hpp")):
+                require((c.ROOT / token).is_file(), f"missing command input {token}")
+        jobs[name] = dict(rows=rows.split(), argv=argv,
+                          inputs=(["@paths"] if name in PREPARED else []) + [s for s in argv if s.startswith("@")])
+        if name == "diagnostic-test":
+            jobs[name].update(inputs=["@new"], checker=["lake", "env", "lean", "-j1", "--run", VERDICTS,
+                                                      "@new/probe.log"], sources=diagnostic_inputs(False))
+    related = {row: [dict(phase=(JOBS.get(n) or CALLS[n])[0], job=n) for n in names]
+               for row, names in RELATED.get(number, {}).items()}
+    covered = {row for job in jobs.values() for row in job["rows"]} | related.keys()
+    require(jobs and covered <= set(matrix_rows), "invalid matrix row assignment")
+    return dict(phase=number, credit=False, jobs=jobs, related=related, scope=LIMITS[number],
+                unassigned=[row for row in matrix_rows if row not in covered])
+
+
+def select(number, name, internal):
+    job = description(number)["jobs"].get(name)
+    require(job and ("driverRoot" in job) == internal, "wrong phase, command kind or job name")
+    return job
+
+
+def diagnostic_inputs(installed):
+    """Pin the reviewed probe and four typed mutations. Follow project imports only."""
+    files = {PROBE, VERDICTS, "lean-toolchain", "lake-manifest.json", "lakefile.toml"}
+    todo = c.imports("Diagnostics", PROBE)
+    same(todo, ["Theseus.Applications.OwnerRegistration", "Theseus.Library.Unique.ProgramB",
+                "Theseus.Framework.InvokeDiagnose"], "diagnostic imports")
+    same(c.imports("CheckDiagnostics", VERDICTS), ["Lean"], "diagnostic checker imports")
+    while todo:
+        mod = todo.pop()
+        if mod.split(".")[0] in c.EXTERNAL:
+            continue
+        _, source = c.source(mod)
+        if source in files:
+            continue
+        files.add(source)
+        todo.extend(c.imports(mod, source))
+        if installed:
+            files.add(c.PREBUILT + "/" + c.obj(mod))
+    cpp = ["examples/library/unique_b.cpp", "examples/library/unique_int.hpp"]
+    pins = {s: c.digest(c.canonical(c.ROOT / s)) for s in sorted(files.union(cpp))}
+    for s, expected in [
+        (PROBE, "d71d36c3fe71e207cb2a1e78b8dfef6a150fcba3242d745959ed8250af0daff0"),
+        (VERDICTS, "ed65fca104dd35e5117fd814f76ccf4b7b3c0a1b13af1b75e6d1f39b22941a17"),
+        ("Theseus/Framework/InvokeDiagnose.lean", "7bab4f4d9c49dcc4cd362abfa0a2d187de2bb6af453e641d4d17e809d23d19b3"),
+    ]:
+        same(pins[s], expected, "scripted diagnostics " + s)
+    native = (c.ROOT / "Theseus/Library/Unique/ProgramB.lean").read_text()
+    same([s for s in native.splitlines() if s.startswith("-- examples/")],
+         [f"-- {s} SHA256 {pins[s]}" for s in cpp], "diagnostic native source")
+    return pins
+
+
+def diagnostic_rows(output):
+    def unique(fields):
+        require(len(fields) == len(dict(fields)), "duplicate diagnostic field")
+        return dict(fields)
+    rows = [json.loads(s, object_pairs_hook=unique) for s in output.splitlines()]
+    require(len(rows) == 4, "expected three probes and one cpp_report")
+    for row, cause in zip(rows[:3], ("missing-bound", "no-applicable-rule", "none"), strict=True):
+        require(isinstance(row, dict) and "first" in row, "expected diagnostic probe")
+        count = int(cause != "none")
+        first = row["first"]
+        require((isinstance(first, dict) and bool(first.get("target"))) if count else first is None,
+                "missing residual or residual after repair")
+        same(row, dict(schema="theseus.invoke-diagnostic/1", site="examples/library/unique_b.cpp:12:15",
+                       cause=cause, proof="probe", obligation="open" if count else "closed",
+                       refutation=False, first=first, residuals=count, extraneous=0), "probe result")
+    report = rows[-1]
+    require(isinstance(report, dict) and set(report) == {"schema", "remaining", "obligations"}
+            and isinstance(report["obligations"], list), "expected cpp_report")
+    same([report["schema"], report["remaining"], len(report["obligations"])], [1, 1, 1], "cpp_report")
+    obligation = report["obligations"][0]
+    require(obligation["id"].split(".")[-1] == "root" and obligation["goal"], "missing root repair")
+
+
+def diagnose(job, folder, env):
+    pins = diagnostic_inputs(True)
+    same({s: pins[s] for s in job["sources"]}, job["sources"], "diagnostic plan inputs")
+    folder.mkdir(mode=0o700)
+    (folder / "inputs.json").write_text(json.dumps(pins, sort_keys=True))
+    checked = [*job["checker"][:-1], str(folder / "probe.log")]
+    for stage, argv in [("probe", job["argv"]), ("checker", checked)]:
+        timed_out = False
+        try:
+            child = subprocess.run(argv, cwd=c.ROOT, env=env, check=False, capture_output=True, timeout=240)
+        except subprocess.TimeoutExpired as exc:
+            timed_out = True
+            child = subprocess.CompletedProcess(argv, 124, exc.stdout or b"", exc.stderr or b"")
+        (folder / (stage + ".log")).write_bytes(child.stdout)
+        (folder / (stage + ".err")).write_bytes(child.stderr)
+        (folder / (stage + ".json")).write_text(json.dumps(dict(argv=argv, status=child.returncode,
+                                                                timeout=timed_out)))
+        if child.returncode:
+            return child.returncode
+        require(not child.stderr, f"unexpected {stage} stderr")
+        if stage == "probe":
+            diagnostic_rows(child.stdout.decode())
+        else:
+            same(child.stdout.decode().splitlines(), [CONFIRM], "diagnostic control acknowledgement")
+    same(diagnostic_inputs(True), pins, "diagnostic inputs during check")
+    print(CONFIRM)
+    return 0
+
+
+def invoke(phase, name, values):
+    job = select(phase, name, False)
+    same(len(values), len(job["inputs"]), "positional argument count")
+    bindings = dict(zip(job["inputs"], values, strict=True))
+    for key, value in bindings.items():
+        for part in value.split(os.pathsep) if key == "@paths" else [value]:
+            p = Path(part)
+            require(p.is_absolute() and str(p.resolve()) == part, f"use absolute direct paths for {key}")
+            if key == "@new":
+                require(not p.is_relative_to(c.ROOT) and p.parent.is_dir() and not p.exists(),
+                        "choose a new external output")
+            else:
+                require(p.is_dir(), f"missing {key}")
+    argv = [bindings.get(token, token) for token in job["argv"]]
+    env = dict(os.environ, LEAN_NUM_THREADS="1")
+    for key in ("LEAN_PATH", "LEAN_SRC_PATH", "THESEUS_PROJECT", "THESEUS_BASELINE"):
+        env.pop(key, None)
+    if name in PREPARED:
+        env["LEAN_PATH"] = bindings["@paths"]
+    if name == "diagnostic-test":
+        return diagnose(job, Path(bindings["@new"]), env)
+    if "leanchecker" in argv:
+        child = subprocess.run(argv, cwd=c.ROOT, env=env, check=False, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True)
+        sys.stdout.write(child.stdout)
+        if child.returncode == 0:
+            framework_replay.replay_outputs(child.stdout.splitlines(), argv[argv.index("-v") + 1:])
+        return child.returncode
+    return subprocess.run(argv, cwd=c.ROOT, env=env, check=False).returncode
+
+
+def focus(args):
+    select(args.phase, args.name, True)
+    with register(args.name):
+        if args.mode == "details":
+            plan = c.manifest([args.name])
+            result = dict(plan, commands=driver.templates(plan, args.fresh), limits=driver.LIMITS)
+        else:
+            request = argparse.Namespace(mode=args.mode, out=args.out, case=[args.name], suite=None,
+                                         fresh=args.fresh)
+            result = driver.drive(request)
+    return dict(phase=args.phase, job=args.name, credit=False, result=result)
+
+
+def main():
+    require(Path.cwd() == c.ROOT and sys.flags.isolated and sys.dont_write_bytecode,
+            "use python3 -IB from the repository root")
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="mode", required=True)
+    commands.add_parser("plan").add_argument("phase", type=int, nargs="?")
+    for name in ("details", "run", "resume", "check", "call"):
+        p = commands.add_parser(name)
+        p.add_argument("phase", type=int)
+        p.add_argument("name")
+        if name == "call":
+            p.add_argument("paths", nargs="*")
+        else:
+            p.add_argument("--fresh", action="store_true")
+            if name != "details":
+                p.add_argument("out", type=Path)
+    args = parser.parse_args()
+    if args.mode == "call":
+        return invoke(args.phase, args.name, args.paths)
+    if args.mode == "plan":
+        phases = range(14) if args.phase is None else [args.phase]
+        data = dict(schema="theseus.public-phases/1", matrix=matrix.PIN,
+                    phases=[description(p) for p in phases])
+    else:
+        data = focus(args)
+    print(json.dumps(data, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        sys.exit(f"public phase request rejected: {exc}")

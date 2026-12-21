@@ -1,0 +1,125 @@
+# One public development check by phase
+
+[phases.py](phases.py) selects a single public job from the repository
+root. Use Python 3.11 or later. The following commands inspect source or
+test the routing protocol. They do not compile Lean or launch workers.
+
+```bash
+dev=verification/deterministic/development
+python3 -IB "$dev/phases.py" plan
+python3 -IB "$dev/phases.py" plan 3
+python3 -IB "$dev/phases.py" details 3 agreement --fresh
+python3 -IB "$dev/phases.py" details 3 manual
+python3 -IB "$dev/phases.py" details 3 explicit
+python3 -IB "$dev/phases.py" details 8 clients
+python3 -IB "$dev/phases.py" details 10 equal
+python3 -IB -W error "$dev/test_phases.py"
+```
+
+Each phase lists jobs, related checks in other phases and unassigned
+[policy rows](../matrix/README.md). A row next to a job means that the job
+exercises part of its subject. Every row remains open for acceptance. A
+cross-reference points to the original job and adds no trial. The mapping
+uses the row's phase, independent of its start and due dates. There is no
+cumulative checkpoint, predecessor, transfer, timing or release mode.
+
+## Isolated source jobs
+
+A `driverRoot` uses the [existing development driver](README.md), including
+its staged support, exact scope, journal, replay and independent receipt
+checks. Use the built project, native Theseus executable, Clang 22, pinned
+Lean toolchain, Lake packages and original Lake object traces. The
+`details` output lists every module, source pin and command template.
+Choose a new absolute path outside the checkout on a persistent volume.
+Use the identical phase, job and path for `resume` or `check`.
+
+```bash
+python3 -IB "$dev/phases.py" call 3 partial-source
+python3 -IB "$dev/phases.py" run 3 joint "$out"
+python3 -IB "$dev/phases.py" check 3 joint "$out"
+```
+
+The partial source job checks the tracked translation read-only. Run it
+before `joint`, `separate`, `manual`, `explicit`, `physical` and `agreement`. Their plans
+also bind its header digest. `scan` and `drain` have separate open roots.
+[Agreement](../agreement.md) builds the three operations, independent
+passes, ablations, physical proofs and all 20 inputs named by JointAudit.
+[Manual](../../../tests/framework/partial/Manual.lean) applies the original
+`Plan.run` with handwritten prices and ownership to the three open targets
+in [Separate](../separate.md).
+[Explicit](../../../tests/framework/partial/Explicit.lean) supplies both
+derivations to the new constructor. The two jobs use distinct roots and
+reject imports from the other arm.
+
+Phase 8 `clients` builds the [first-match links](../../../tests/framework/algorithms/SeekClientLink.lean)
+for the pointer, cursor and guarded callers. SeekClientAudit joins the
+new universal results to separate reachability proofs. Only
+[SeekClientCompare](../../../tests/framework/algorithms/SeekClientCompare.lean)
+imports the earlier results to compare the contract and nine client
+endpoints. The selector checks imports and build order. The Lean
+applications check proof dependencies. Use `seek` separately for the
+schema and its controls. The `count` job takes its native import directly
+from the A recipe in [the pair generator](../pair/README.md).
+
+The [equal return check](../../../tests/framework/protocol/ProtocolEqualAudit.lean)
+in phase 10 builds ProtocolReturns and the open ProtocolEqual proof before
+ProtocolWitness. ProtocolEqualLink tests two equal payloads on one FIFO
+path and rejects reuse of the key.
+
+For the original eight public cases use either the phase command or the
+original single-case command on the same source revision. Other roots are
+registered only for their selected invocation. Adding a Python source to
+this directory changes the driver's content revision. Preserve earlier
+indices with their original source. Request `--fresh` on both run and check
+to require a separate fresh root replay.
+
+## Existing tools and prepared inputs
+
+An `argv` entry uses `call PHASE NAME` followed by the positional
+`inputs` from the plan. The command runs once without a shell wrapper
+and forwards its exit status. It retains the tool's original evidence
+rules. Record stdout and stderr separately. A check can use a compiler,
+start replay or write extra records where its own instructions say so.
+
+Use absolute paths with no symlinks. `@new` names a nonexistent external
+directory with an existing parent. Other arguments name existing
+directories. `@paths` is **one** argument, an ordered colon-separated list
+of absolute module roots. Ambient Lean search paths and project overrides
+are removed. The worker uses one Lean thread.
+
+| Phase | Standalone jobs and prerequisites |
+| --- | --- |
+| 0 | `matrix`, `panel` and `overlap-controls` are protocol tests. `pilot` takes the [completed public pilot and original generated fixture directory](../pilot/README.md) for the `--generated` route. |
+| 1 | `events` and `write` use the built [inspection](../inspect.md) and [spatial](../spatial.md) modules. `direct` and `shared` replay the separately compiled [shared checks](../pair/shared.md). Supply shared output, loop objects, reuse objects, transport objects, pair oleans and edit oleans in that order. |
+| 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |
+| 6 | `join` needs the [join modules](../join.md) and their guarded-move Program, with the audit helpers. `residual` takes the full object path including the prepared [residual overlay](../../../tests/framework/residual/README.md), EraseInput and Lake roots, in the documented order. `shadow` needs the [occurrence run](../occurrences/README.md) and its original public pilot. `shadow-controls` needs that occurrence run. |
+| 8 | `pair` checks the [native pair](../pair/README.md). `transport` needs that directory and the [installed transport modules](../pair/transport.md), then writes the proof directory. |
+| 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
+| 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
+| 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
+| 11 | `diagnostic-test` requires the installed InvokeDiagnose, OwnerRegistration, Unique.ProgramB and their project imports. Supply one new external output path. |
+| 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |
+
+For example, given an already verified public Both installation and its
+original output, check the evidence and then exercise reader mutations.
+
+```bash
+python3 -IB "$dev/phases.py" call 13 package-Both "$project" "$build"
+python3 -IB "$dev/phases.py" call 13 controls-Both "$project" "$build"
+```
+
+Use `python3 -IB "$dev/phases.py" call 11 diagnostic-test "$new"` for
+the [scripted UniqueInt pair](../../../tests/framework/invoke/README.md#scripted-diagnostic-and-controls).
+It runs the two documented commands in order, passes the newly written
+`probe.log` to CheckDiagnostics and keeps each command, exit status,
+stdout and stderr. Both must succeed with empty stderr. The first must
+report one missing bound, one unavailable rule and a repaired operation
+at line 12 column 15, followed by the root obligation for explicit replay.
+The second must confirm rejection of all four mutations. Input checks
+cover the pinned scripts, the native source labels and presence and byte
+stability of installed project imports. Their installation remains trusted.
+This test supplies no blinded panel or human usability evidence.
+
+The protocol tests inspect all source graphs and command templates.
+They simulate driver and child dispatch, including failures. These checks
+give no evidence of a live proof job or of a full phase passing.
