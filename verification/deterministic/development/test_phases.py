@@ -23,9 +23,12 @@ EXPECTED = [
     "lowering",
     "protocol equal bookkeeping protocol-costs",
     """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
+       diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec""",
     "finite",
-    "controls-A controls-B controls-Both package-A package-B package-Both relink",
+    """controls-A controls-B controls-Both package-A package-B package-Both
+       occurrences-A occurrences-B occurrences-Both
+       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink""",
 ]
 
 
@@ -35,7 +38,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 87)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 97)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -207,6 +210,69 @@ class Selection(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.invoke(phase, name, args)
         self.assertEqual(run.call_count, count)
+
+    @patch.object(p.subprocess, "run")
+    def test_diagnostic_routes(self, run):
+        run.return_value.returncode = 19
+        jobs = p.description(11)["jobs"]
+        cmd = ["bash", "tests/framework/diagnostics/panel.sh"]
+        for name in ("diagnostic-panel", "diagnostic-review"):
+            self.assertNotIn(name, p.PREPARED)
+            self.assertEqual(jobs[name]["rows"], ["public", "diagnostic-test"])
+        self.assertEqual(jobs["diagnostic-panel"]["inputs"], ["@invoke", "@paths", "@new"])
+        self.assertEqual(jobs["diagnostic-review"]["inputs"], ["@panel"])
+        with tempfile.TemporaryDirectory() as root, patch.dict(p.os.environ, LEAN_PATH="ambient"):
+            support = root + ":" + str(p.HERE)
+            new = str(Path(root) / "new panel")
+            args = [root, support, new]
+            self.assertEqual(p.invoke(11, "diagnostic-panel", args), 19)
+            self.assertEqual(run.call_args.args[0], cmd + args)
+            self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
+            self.assertEqual(p.invoke(11, "diagnostic-review", [root]), 19)
+            self.assertEqual(run.call_args.args[0], cmd + ["--check", root])
+            for bad in ([root, new], [root, support + ":", new], [root, support, root]):
+                with self.assertRaises(ValueError):
+                    p.invoke(11, "diagnostic-panel", bad)
+            with self.assertRaises(ValueError):
+                p.invoke(11, "diagnostic-review", [new])
+        self.assertEqual(run.call_count, 2)
+
+    @patch.object(p.subprocess, "run")
+    def test_price_routes(self, run):
+        run.return_value.returncode = 0
+        for name, reader in [("public-spans", "spans.py"), ("public-spans-controls", "test_spans.py")]:
+            job = p.select(11, name, False)
+            self.assertEqual((job["rows"], job["inputs"]), (["public"], []))
+            self.assertEqual(p.invoke(11, name, []), 0)
+            self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", "-W", "error",
+                "verification/deterministic/applications/costs/" + reader])
+            with self.assertRaisesRegex(ValueError, "argument count"):
+                p.invoke(11, name, [str(p.HERE)])
+        self.assertEqual(run.call_count, 2)
+
+    @patch.object(p.subprocess, "run")
+    def test_package_observations(self, run):
+        run.return_value.returncode = 7
+        jobs = p.description(13)["jobs"]
+        with tempfile.TemporaryDirectory() as build:
+            report = Path(build) / "observation"
+            report.write_text("{}")
+            alias = report.with_suffix(".alias")
+            alias.symlink_to(report)
+            for prefix, reader in [("occurrences-", "occurrences.py"),
+                                   ("occurrences-controls-", "test_occurrences.py")]:
+                for target in ("A", "B", "Both"):
+                    name = prefix + target
+                    self.assertEqual(jobs[name]["inputs"], ["@build", "@observation"])
+                    self.assertEqual(jobs[name]["rows"], ["packages"])
+                    self.assertEqual(p.invoke(13, name, [build, str(report)]), 7)
+                    self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                        "verification/deterministic/package-audit/" + reader, target, build, str(report)])
+                    for bad in ([build], [build, build], [str(report), build], [build, str(alias)],
+                                [build, str(report) + ".missing"]):
+                        with self.assertRaises(ValueError):
+                            p.invoke(13, name, bad)
+        self.assertEqual(run.call_count, 6)
 
     @patch.object(p.subprocess, "run")
     def test_stress_receipts(self, run):

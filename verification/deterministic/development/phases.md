@@ -20,7 +20,7 @@ python3 -IB "$dev/phases.py" details 10 bookkeeping
 python3 -IB -W error "$dev/test_phases.py"
 ```
 
-Each phase lists jobs, related checks in other phases and unassigned
+The fourteen phases list 97 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -103,7 +103,14 @@ These commands print pinned source inventories, without running Lean.
 python3 -IB "$dev/phases.py" call 4 interaction-costs
 python3 -IB "$dev/phases.py" call 8 route-costs
 python3 -IB "$dev/phases.py" call 10 protocol-costs
+python3 -IB "$dev/phases.py" call 11 public-spans
+python3 -IB "$dev/phases.py" call 11 public-spans-controls
 ```
+
+The [public span reader](../applications/costs/spans.md) covers the
+eleven examples. It separates the evidence files from the larger set
+of assigned inputs. The controls check source partitions, attribution,
+overlap and the reconciliation with the project meter.
 
 For the original eight public cases use either the phase command or the
 original single-case command on the same source revision. Other roots are
@@ -121,8 +128,9 @@ rules. Record stdout and stderr separately. A check can use a compiler,
 start replay or write extra records where its own instructions say so.
 
 Use absolute paths with no symlinks. `@new` names a nonexistent external
-directory with an existing parent. Other arguments name existing
-directories. `@paths` is **one** argument, an ordered colon-separated list
+directory with an existing parent. `@catalog` and `@observation` name
+existing files. Other path arguments name existing directories.
+`@paths` is **one** argument, an ordered colon-separated list
 of absolute module roots. Ambient Lean search paths and project overrides
 are removed. The worker uses one Lean thread.
 
@@ -138,7 +146,9 @@ are removed. The worker uses one Lean thread.
 | 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
 | 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
 | 11 | `diagnostic-test` requires the installed InvokeDiagnose, OwnerRegistration, Unique.ProgramB and their project imports. Supply one new external output path. |
+| 11 | `diagnostic-panel` runs the [public probes and repairs](../applications/paired.md) with prepared invocation objects and an explicit support path. `diagnostic-review` reads an existing panel. |
 | 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |
+| 13 | `occurrences-*` and `occurrences-controls-*` take the verification output directory and the matching [declaration observation](../package-audit/occurrences.md) JSON file for A, B or Both. |
 
 For example, given an already verified public Both installation and its
 original output, check the evidence and then exercise reader mutations.
@@ -146,6 +156,26 @@ original output, check the evidence and then exercise reader mutations.
 ```bash
 python3 -IB "$dev/phases.py" call 13 package-Both "$project" "$build"
 python3 -IB "$dev/phases.py" call 13 controls-Both "$project" "$build"
+python3 -IB "$dev/phases.py" call 13 occurrences-Both "$build" "$observation"
+python3 -IB "$dev/phases.py" call 13 occurrences-controls-Both "$build" "$observation"
+```
+
+The last two commands read the raw output of `Occurrences.lean` for
+that exact build. They check module identities, roles, declaration slots
+and duplicate handling. The mutation tests change the data in memory.
+Neither command reruns the observer or awards ordinary replay credit.
+
+For the eleven diagnostic cases and moved-site supplement, set `invoke`
+to the root containing the six prepared objects under
+`tests/framework/invoke`. Supply `support` as one ordered search path
+including EraseInput, TreeLibrary, CombinedBindings and their public and
+native dependencies. The first command builds and replays the panel,
+then checks the reports. The second reads the existing logs and tests
+mutations without invoking Lean.
+
+```bash
+python3 -IB "$dev/phases.py" call 11 diagnostic-panel "$invoke" "$support" "$new"
+python3 -IB "$dev/phases.py" call 11 diagnostic-review "$new"
 ```
 
 Use `python3 -IB "$dev/phases.py" call 11 diagnostic-test "$new"` for
@@ -158,7 +188,8 @@ at line 12 column 15, followed by the root obligation for explicit replay.
 The second must confirm rejection of all four mutations. Input checks
 cover the pinned scripts, the native source labels and presence and byte
 stability of installed project imports. Their installation remains trusted.
-This test supplies no blinded panel or human usability evidence.
+The single UniqueInt test is separate from the panel. The panel withholds
+the mutation label from the classifier. Neither is a human usability study.
 
 The protocol tests inspect all source graphs and command templates.
 They simulate driver and child dispatch, including failures. These checks

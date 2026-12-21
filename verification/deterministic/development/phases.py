@@ -310,6 +310,10 @@ CALLS = {
     "maintenance": (11, "invalidation", P + "maintenance/test_maintenance.py @maintenance"),
     "prune-controls": (11, "prune", "python3 -B " + T + "pruning/test_prune.py"),
     "diagnostic-test": (11, "diagnostic-test", "lake env lean -j1 " + PROBE),
+    "diagnostic-panel": (11, "public diagnostic-test", "bash " + T + "diagnostics/panel.sh @invoke @paths @new"),
+    "diagnostic-review": (11, "public diagnostic-test", "bash " + T + "diagnostics/panel.sh --check @panel"),
+    "public-spans": (11, "public", PYTHON + "-W error " + D + "applications/costs/spans.py"),
+    "public-spans-controls": (11, "public", PYTHON + "-W error " + D + "applications/costs/test_spans.py"),
     **{"one-" + job: (11, "invoke", f"lake env lean -j1 --run {T}invoke/One.lean {job} @new")
        for job in ("award", "erase", "queue", "unique", "combined")},
     "invoke": (11, "invoke", "python3 -B " + D + "invoke-audit/audit.py @records"),
@@ -318,6 +322,11 @@ CALLS = {
     **{"controls-" + target: (13, "packages", P + f"package-audit/test.py {target} @project @build")
        for target in ("A", "B", "Both")},
     **{"package-" + target: (13, "packages", P + f"package-audit/check.py verify {target} @project @build")
+       for target in ("A", "B", "Both")},
+    **{"occurrences-" + target: (13, "packages", P + f"package-audit/occurrences.py {target} @build @observation")
+       for target in ("A", "B", "Both")},
+    **{"occurrences-controls-" + target:
+       (13, "packages", P + f"package-audit/test_occurrences.py {target} @build @observation")
        for target in ("A", "B", "Both")},
     "relink": (13, "workflow", P + "package-audit/relink.py @original @prior @installed @relinked "
                "--portable @portable --rebuilt @rebuilt"),
@@ -344,7 +353,7 @@ LIMITS = [
     "Algorithm applications, pair bindings and local transport only. Full package claims are separate.",
     "Pinned for statements only. The Clang JSON projection remains trusted.",
     "Published cell and FIFO examples within one protocol. No general inference claim.",
-    "Scripted UniqueInt diagnosis and selected edits. No blinded panel, paired medians or integration freeze.",
+    "Public diagnostic panel, source spans and selected edits. No human trials, paired medians or integration freeze.",
     "Finite public stack only. No reserved cases, unseen transfer or promotion.",
     "Checks previously prepared public source packages. No independent clean reconstruction or acceptance.",
 ]
@@ -481,6 +490,8 @@ def invoke(phase, name, values):
                         "choose a new external output")
             elif key == "@catalog":
                 require(p.is_file(), "missing stress catalog file")
+            elif key == "@observation":
+                require(p.is_file(), "missing package observation file")
             else:
                 require(p.is_dir(), f"missing {key}")
     argv = [bindings.get(token, token) for token in job["argv"]]
