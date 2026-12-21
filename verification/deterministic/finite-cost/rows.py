@@ -1,4 +1,4 @@
-"""Join two Lean audit streams to the pinned public list model and native calls."""
+"""Join three Lean audit streams to the pinned public list model and native calls."""
 from argparse import ArgumentParser
 from hashlib import sha256
 import json
@@ -10,6 +10,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCE = "tests/framework/finite/client.cpp"
 AUDITS = ROOT / "tests/framework/finite-rows"
+MODULES = {"client": "ClientRows", "provider": "ProviderRows", "linked": "LinkedRows"}
+LINK = [
+    "BitStack.linked checked the live caller, provider, projections, sequences and safety",
+    "rejected two table proxies, a sequence proxy and a normal-result proxy",
+]
 CONTROLS = [
     "rejected row mismatch in push_zero, argument 1",
     "rejected row mismatch in push_one, argument 4",
@@ -58,7 +63,7 @@ def expected(native, entry):
         used.append(dict(site=site, row=r["id"], route=route(r), reply=r["reply"]))
     clients.append("BitStack.caller checked 9 public calls through Resume.finish and Finish.ret")
     return {"provider": providers + CONTROLS, "client": clients,
-            "replay": ["replaying ClientRows", "replaying ProviderRows"]}, {
+            "linked": list(LINK), "replay": sorted("replaying " + m for m in MODULES.values())}, {
                 "calls": used, "answer": projected["answer"], "rows": len(rows),
                 "entry": projected["sha256"], "scope": "public stack proof structure"}
 
@@ -73,7 +78,7 @@ def check(role, actual, expected_lines):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    for name in ("native", "entry", "provider", "client", "replay"):
+    for name in ("native", "entry", "provider", "client", "linked", "replay"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     streams, report = expected(args.native, args.entry)
@@ -82,7 +87,8 @@ def main():
         payload = getattr(args, name).read_bytes()
         check(name, payload, lines)
         digests[name] = sha256(payload).hexdigest()
-    for file in ("ProviderRows.lean", "ClientRows.lean"):
+    for module in MODULES.values():
+        file = module + ".lean"
         digests[file] = sha256((AUDITS / file).read_bytes()).hexdigest()
     print(json.dumps(dict(report, sha256=digests), sort_keys=True))
 

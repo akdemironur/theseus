@@ -67,11 +67,12 @@ sha256sum "$out/categories.json"
 ~~~
 
 The category report had SHA256
-`d12727dd4b5bf333a91a269d5d21bff89c1ed2785852ab7731aa7c287523f46a`.
+`c79c57139b35a3fcbc8f7419db69918b9966d0a79bc9ad6d8863c610b597a0ec`.
 The [checks](test_attribute.py) traverse 6,658 intervals, compare file
 totals, test priority and reject a stale assignment, a suppressed dispute
 and an extra mechanical charge. A separate static inspection reproduced the previous partition. The
 launcher revision adds 113 lines of setup with unchanged mechanical
-and authored totals.
+and authored totals. The later stack audit changed the Python driver
+source cost while leaving the Lean interval partition unchanged.
 A complete effort comparison still requires actual uses, generation costs
 and roles for the remaining work.

@@ -17,14 +17,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set 09d55b6c61c4a513c36b945b1d450676845fa95dd07accf94e311465665c2d3c \
+  --source-set 40f2c29f02435f595c520e0fd430722dfb34b11e06a741f6617f110efc660865 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`73d1804c1c67b471277d57d77ab17e7d78cfd0a7b63ce11c496b7f9e7973b851`.
+`3747256b8808031af0d327f7531c2a9ede3465f060f26060d284fe3d8b1ef1d2`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -85,7 +85,7 @@ Generated imports are separate.
 | Unmarked Lean | 144 | 10,387 | 120,123 | 1,059 | 109,377 | 1,418,257 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
-| Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
+| Python support | 2 | 373 | 4,310 | 2 | 373 | 4,310 |
 
 ## Changes since the earlier inventories
 
@@ -184,7 +184,7 @@ and views candidates. `Queue` and `Unique` have invoke and views candidates.
 Following both adds 192,788 tokens to that row but only 21,200 to the
 unmarked union. Neither scope establishes actual module resolution.
 
-Twenty distinct project names have no source in those locations. Thirteen
+In this initial inventory twenty distinct project names have no source in those locations. Thirteen
 appear in [PairBindings](../../pair/PairBindings.lean). The remaining
 seven are `Program`, `EraseInput`, `StrideSource`, `RecurrenceSource`,
 `TreeLibrary`, `TreeProgram` and `TreeShared`. See the
@@ -195,7 +195,9 @@ zero reflects unavailable generated files. Whole-file counting also
 exposes `EraseInput` on award via Public. Ten external package imports
 are recorded by name. Dependencies beyond these boundaries, C++ include
 search, Python import closure, 21 pinned documentation or data files,
-compiler output and generated proof terms remain unpriced.
+compiler output and generated proof terms remain unpriced here.
+The [resolved report](closure.md) includes the generated translations,
+their source files and the Python imports used by the two driver jobs.
 
 Exact mechanical and authored subtotals remain null. They require
 reviewed span assignments, a complete support and generation inventory

@@ -81,6 +81,10 @@ class Selection(unittest.TestCase):
         case["native"]["TreeProgram"]["files"].pop()
         with self.assertRaisesRegex(ValueError, "binary tree inputs"):
             p.binary_roles(case)
+        case["native"]["TreeProgram"]["flags"].clear()
+        with p.register(name) as next_case:
+            self.assertEqual(len(next_case["native"]["TreeProgram"]["files"]), 2)
+            self.assertIn("--link", next_case["native"]["TreeProgram"]["flags"])
 
     def test_checksum(self):
         name = "checksum-linear"
@@ -545,7 +549,7 @@ class Selection(unittest.TestCase):
         panel = p.c.inventory()
         registered = set()
         for job in ("direct-adapters", "matching", "chain-compare", "templates", "remove-inference",
-                    "erase-helper", "physical-scan", "owned-progress"):
+                    "erase-helper", "physical-scan", "owned-progress", "auxiliary-binary"):
             with p.register(job) as case:
                 registered.update(case["order"])
         extensions = {m for group in p.c.PHASE_ONLY.values() for m in group.split()}

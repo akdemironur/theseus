@@ -23,14 +23,14 @@ d=verification/deterministic/applications/costs
 python3 -IB "$d/translations.py" "$out/inputs" > "$out/native.sh"
 sh "$out/native.sh"
 python3 -IB -W error "$d/closure.py" "$out/inputs" --details \
-  --source-set 2e1b745d4d7a6876196cb89a19c6189047d2aa992a806f9c4c249f53159b37da \
+  --source-set 83e6937f30957539c328d73177305ca773516edb83af6e075c9b8badbdf167ea \
   > "$out/closure.json"
 sha256sum "$out/closure.json"
 python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`f9d07941e4989f3cb475be41a3cb155a5d83b82d52c3068fcff4c9be4c835c64`.
+`4f5567dbaf8a13e144657743d373bf0b73d01a77056b207e09188c451c5f9385`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -73,10 +73,12 @@ at the package boundary. Implicit Init imports are excluded.
   Lean module and six more C++ files.
 * [Python imports](driver_sources.py) follow the two jobs using the public
   development driver. Both reach the same eight local files via top-level
-  imports. The two declared Python files cost 4,294 tokens. Six imported
-  files add 16,075. The six files touched only by the catalog's digest
-  check contribute another 46,300 if counted as source data. A function-local
-  import in `load(reader)` is outside both calls.
+  imports. The two declared Python files cost 4,310 tokens. Six imported
+  files add 16,693. The six files touched only by the catalog's digest
+  check contribute another 46,864 if counted as source data. A function-local
+  import in `load(reader)` is outside both calls. Both are charged for
+  the complete stack worker module. Its stack-specific reader runs
+  only for `finite-open` and is outside these two jobs.
 
 ## Whole files and physical overlap
 
@@ -92,16 +94,16 @@ rows overlap.
 |---|---:|---:|---:|---:|---:|
 | award | 505,642 | 33,895 | 844 | 0 | 642,066 |
 | erase | 720,294 | 287,062 | 2,656 | 0 | 723,310 |
-| reverse | 518,794 | 61,950 | 1,176 | 20,369 | 518,794 |
+| reverse | 518,794 | 61,950 | 1,176 | 21,003 | 518,794 |
 | queue | 582,657 | 58,545 | 1,709 | 0 | 719,081 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
 | unique | 511,418 | 46,740 | 1,036 | 0 | 645,567 |
-| tree | 224,664 | 13,698 | 217 | 20,369 | 224,664 |
+| tree | 224,664 | 13,698 | 217 | 21,003 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
 | combined | 503,914 | 200,551 | 1,104 | 0 | 645,536 |
-| Union | 1,414,082 | 524,263 | 6,081 | 20,369 | 1,417,098 |
+| Union | 1,414,082 | 524,263 | 6,081 | 21,003 | 1,417,098 |
 
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of

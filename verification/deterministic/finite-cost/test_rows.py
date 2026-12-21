@@ -30,7 +30,10 @@ class Streams(unittest.TestCase):
             ("client", 4, "8:19", "8:18"),
             ("client", 4, "returns 0", "returns 1"),
             ("client", 9, "Table.release", "Table.step"),
-            ("replay", 1, "ProviderRows", "ClientRows"),
+            ("linked", 0, "sequences", "returns"),
+            ("linked", 1, "two table proxies", "one table proxy"),
+            ("replay", 1, "LinkedRows", "ClientRows"),
+            ("replay", 2, "ProviderRows", "ClientRows"),
         ]:
             lines = expected[role].copy()
             self.assertIn(old, lines[i])
@@ -39,9 +42,9 @@ class Streams(unittest.TestCase):
                 self.check(role, lines)
 
     def test_order(self):
-        for role in ("client", "provider"):
+        for role in ("client", "provider", "linked"):
             lines = expected[role].copy()
-            lines[1], lines[2] = lines[2], lines[1]
+            lines[0], lines[1] = lines[1], lines[0]
             with self.assertRaises(ValueError):
                 self.check(role, lines)
 

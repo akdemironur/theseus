@@ -82,9 +82,9 @@ instructions for a separate proof run. The checker never executes them.
   inputs. It requires actual job outputs.
 * **Cost and diagnosis.** The `runtime` field records known semantic charges
   or witness fuel. The `costScope` field lists support that a cost study
-  must include. The span counts cover the listed sources. Full accounting
-  still requires the transitive support, generated output and matched
-  explicit and opt-in results. The scripted repairs are minimal among
+  must include. The [resolved inventory](costs/closure.md) counts
+  transitive source files and generated translations. Full accounting
+  still needs the emitted proof terms and matched explicit and opt-in results. The scripted repairs are minimal among
   the prescribed actions. The authors selected each site and wrote
   the local rules.
 

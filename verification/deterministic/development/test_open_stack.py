@@ -23,10 +23,10 @@ class Stack(unittest.TestCase):
         work = folder / "objects"
         with p.register("finite-open") as case:
             plan = p.c.manifest(["finite-open"])
-            self.assertTrue({stack.PROJECT, *stack.PINS} <= set(plan["files"]))
+            self.assertTrue({stack.PROJECT, *stack.PINS, *stack.ROW_TOOLS, *stack.ROW_SOURCES} <= set(plan["files"]))
             commands = list(r.commands(folder, case, SYSTEM, False))
             workers = r.environments(folder, case, SYSTEM, False)
-            self.assertEqual(len(commands), 37)
+            self.assertEqual(len(commands), 40)
             self.assertEqual(list(workers), [tag for tag, _, _ in commands])
             flat = [n for n in case["graph"] if "." not in n]
             for tag, argv, output in commands:
@@ -48,7 +48,11 @@ class Stack(unittest.TestCase):
                 "compile-OpenProvider": "OpenModel StackHeader",
                 "compile-OpenWitness": "StackProgram",
                 "compile-OpenLink": link,
-                "compile-OpenAudit": " ".join(set(flat) - {"ProjectEntry"}),
+                "compile-OpenAudit": " ".join(set(flat) - {"ProjectEntry"} - stack.ROW_MODULES.keys()),
+                "compile-EntryAudit": " ".join(set(flat) - stack.ROW_MODULES.keys()),
+                "compile-ClientRows": "OpenEntry OpenModel ParametricClient OpenClient",
+                "compile-ProviderRows": "OpenProvider OpenModel StackHeader",
+                "compile-LinkedRows": " ".join(flat),
                 "replay": " ".join(flat),
             }.items():
                 search = workers[tag]["LEAN_PATH"].split(os.pathsep)
@@ -69,7 +73,9 @@ class Stack(unittest.TestCase):
             for name, dep in [("OpenClient", "OpenProvider"), ("OpenModel", "StackProgram"),
                               ("ParametricClient", "OpenWitness"), ("OpenProvider", "OpenEntry"),
                               ("OpenWitness", "OpenLink"), ("OpenAudit", "ProjectEntry"),
-                              ("OpenEntry", "StackProgram"), ("ProjectEntry", "OpenModel")]:
+                              ("OpenEntry", "StackProgram"), ("ProjectEntry", "OpenModel"),
+                              ("ClientRows", "OpenProvider"), ("ProviderRows", "OpenClient"),
+                              ("LinkedRows", "OpenAudit")]:
                 bad = deepcopy(case)
                 bad["graph"][name]["imports"].append(dep)
                 with self.subTest(name=name, dep=dep), self.assertRaisesRegex(ValueError, "hidden input|imports"):
@@ -86,12 +92,42 @@ class Stack(unittest.TestCase):
     def test_reviewed_inputs(self):
         with p.register("finite-open") as case:
             for path in [stack.SRC + "OpenModel.lean", stack.PROJECT, stack.PINS[0],
+                         *stack.ROW_SOURCES, *stack.ROW_TOOLS,
                          "tests/framework/finite/stack.hpp", "Theseus/Framework/Finite.lean"]:
                 def changed(file):
                     return "0" * 64 if file == p.c.ROOT / path else digest(file)
                 with self.subTest(path=path), patch.object(stack, "digest", changed):
-                    with self.assertRaisesRegex(ValueError, "stack input|stack inventory"):
+                    with self.assertRaisesRegex(ValueError, "stack input|stack inventory|stack reader"):
                         stack.check_plan(case)
+
+    def test_installed_rows(self):
+        reader = stack.row_reader()
+        streams = {role: [module, "accepted"] for module, role in stack.ROW_MODULES.items()}
+        summary = {"rows": 36, "answer": 20120111}
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            def expected(native, entry):
+                self.assertEqual(native, folder / "translations")
+                self.assertEqual(entry, native / "OpenEntry.lean")
+                return streams, summary
+
+            # Use the real byte checker on synthetic streams without a Lean worker.
+            with patch.object(stack, "row_reader", return_value=dict(reader, expected=expected)):
+                for module, role in stack.ROW_MODULES.items():
+                    tag = "compile-" + module
+                    log = folder / (tag + ".log")
+                    data = ("\n".join(streams[role]) + "\n").encode()
+                    for change in (data[:-1], data.replace(b"\n", b"\r\n"), data * 2):
+                        log.write_bytes(change)
+                        with self.assertRaisesRegex(ValueError, role + " stream mismatch"):
+                            stack.compile_output(tag, streams[role], folder)
+                    log.write_bytes(data)
+                    result = stack.compile_output(tag, streams[role], folder)
+                    self.assertEqual(result, summary if module == stack.ROOT else None)
+                # Recheck earlier output when joining the three streams.
+                (folder / "compile-ProviderRows.log").write_bytes(b"unrelated\n")
+                with self.assertRaisesRegex(ValueError, "provider stream mismatch"):
+                    stack.compile_output("compile-LinkedRows", streams["linked"], folder)
 
     def test_projection_bytes(self):
         with TemporaryDirectory() as d:

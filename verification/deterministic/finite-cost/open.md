@@ -123,7 +123,9 @@ second increment is 863 for adding the caller or 1,895 for adding the
 provider. Both orders reach 177,837. The full positive closure including
 the projector costs 179,711. Including controls, the first audit and
 the native CLI reaches 231,510 tokens across 129 files. Adding
-`EntryAudit` brings this to 231,794 across 130 files. The three generated Lean files
+`EntryAudit` brings this to 231,794 across 130 files. The three
+[downstream inspections](rows.md) add 4,825 tokens across three
+files when charged to audit. The three generated Lean files
 cost another 15,339 tokens, including 3,433 for the projected entry.
 
 The static prices omit external packages, the C++ and accounting tools,

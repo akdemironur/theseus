@@ -144,7 +144,9 @@ Each outcome requires its own final driver verdict.
    The first caller exhausted resources. A generic scope proof enabled
    development closure. [Static prices](finite-cost/README.md) rise from 394 to
    5,795 with the engine and to 5,933 with the [outcome rule](../../tests/framework/finite-automatic/README.md).
-   [Isolating the caller](../../tests/framework/finite-open/README.md) from all six bodies brings the [total to 6,466](finite-cost/open.md). This cannot count as a frozen unassisted score.
+   [Isolating the caller](../../tests/framework/finite-open/README.md) from all six bodies brings the [total to 6,466](finite-cost/open.md). The [installed table audit](finite-cost/rows.md)
+   follows nine calls through the actual provider and checks both
+   the sequence proof and the normal outcome. The stack remains a development example.
 7. **Source packages** (`ac5c02a`). The offline commands cover A, B
    and Both. Installation controls include missing inputs, version
    conflicts and registration leakage. A [separate observer](package-audit/occurrences.md)

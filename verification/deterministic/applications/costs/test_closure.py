@@ -112,7 +112,7 @@ class Scope(unittest.TestCase):
 
     def test_double_charge(self):
         bad = deepcopy(self.r)
-        bad["expanded"]["union"]["whole"]["python"]["tokens"] += 20369
+        bad["expanded"]["union"]["whole"]["python"]["tokens"] += 21003
         with self.assertRaisesRegex(AssertionError, "union"):
             audit(bad, self.book, self.assigned)
 
@@ -185,7 +185,7 @@ class Scope(unittest.TestCase):
             driver_sources.imports(driver_sources.DRIVER, "import missing_local_support")
         with self.assertRaisesRegex(ValueError, "conditional import"):
             driver_sources.imports(driver_sources.DRIVER, "if enabled: import catalog")
-        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1721, tokens=20369))
+        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1777, tokens=21003))
 
 
 if __name__ == "__main__":

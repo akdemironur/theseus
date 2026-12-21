@@ -35,7 +35,7 @@ def digest(p):
 def load():
     require(digest(METER) == METER_PIN and digest(POLICY) == POLICY_PIN, "meter or policy changed")
     source = HERE.parent / "check.py"
-    require(digest(source) == "e870de16617ad6a1b775f1b296e2b16b81db5b5c480ee9d4517c7fc11a302e71",
+    require(digest(source) == "761a59ea2ad147a96dd59454a42e012366fd1a87f4cc3c3bde6efcfa97a17723",
             "changed source reader")
     public = runpy.run_path(str(source))
     book = public["parse"](public["DATA"].read_bytes())

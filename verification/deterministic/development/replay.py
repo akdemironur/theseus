@@ -132,7 +132,7 @@ def execute(folder, case, system, pins, limits):
             if tag.startswith("compile-"):
                 verify_compile(tag, lines)
                 if stack.active(case):
-                    stack.compile_output(tag, lines)
+                    stack.compile_output(tag, lines, folder)
         finally:
             if entries:
                 after = digest(Path(output)) if output and Path(output).is_file() else None
@@ -266,7 +266,9 @@ def verify(folder, case, context):
         elif tag.startswith("compile-"):
             verify_compile(tag, lines)
             if stack.active(case):
-                stack.compile_output(tag, lines)
+                rows = stack.compile_output(tag, lines, folder)
+                if rows is not None:
+                    report["stack"] = rows
         elif tag == "project-OpenEntry":
             stack.projection(log, Path(output))
         elif tag.startswith(("read-", "write-")):

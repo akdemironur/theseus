@@ -154,12 +154,10 @@ JOBS = {
 # to compile. A job with a new unregistered local import must fail planning.
 FLAT = {
     **c.PHASE_ONLY,
-    "synthesis": c.PHASE_ONLY["synthesis"] + """ AuxiliaryTree AuxiliaryTreeRun AuxiliaryTreeControls
-        AuxiliaryTreeAudit AuxiliaryTreeCells AuxiliaryTreeRead AuxiliaryTreeStep AuxiliaryTreeSweep
-        AuxiliaryTreeCheck AuxiliaryTreeCellsAudit""",
     "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
         JointResults JointComparison""",
     "finite-open": " ".join(stack.FLAT),
+    "finite-rows": " ".join(stack.ROW_MODULES),
     "finite-automatic": "StackOutcome StackOutcomeControls StackOutcomeAudit",
     "specification": "UniqueContract UniqueWitness",
     "specification/owned": "OwnedCover OwnedProgram OwnedTotal OwnedCorrect OwnedCall OwnedRelease OwnedLink OwnedAudit",
@@ -545,6 +543,7 @@ def register(name):
             if name == "finite-open":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
                 c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
+                c.TOOLS = c.TOOLS + list(stack.ROW_TOOLS)
             if name in INFERENCE:
                 register_inference(name)
             if name == "erase-helper":

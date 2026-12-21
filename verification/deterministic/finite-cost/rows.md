@@ -19,17 +19,57 @@ takes TBR. A successful one takes FSWR.
 separately follows `BitStack.caller` from `Main.begin` through final return.
 Each application must use the public table binder and agree with the
 entry's call and operand locations, declaration and storage. The
-[reader](rows.py) checks the two streams against the pinned [list
+[reader](rows.py) checks these streams against the pinned [list
 model](stack.py), [native declarations and projection](open.md) and
 call sites in [client.cpp](../../../tests/framework/finite/client.cpp).
-It requires one replay acknowledgement per audit module.
+It also checks the two messages from the installed certificate audit
+and requires one replay acknowledgement per inspection module.
+
+## Connecting the table to the installed client
+
+[LinkedRows](../../../tests/framework/finite-rows/LinkedRows.lean) follows
+`BitStack.linked` through `Certified.project` and `Certified.link`.
+It substitutes the actual arguments before inspecting `Certified.mk`.
+Each public operation must project the installed table and forward the
+action, abstract state and three implicit storage arguments intact.
+The caller must use that public table and the selected entry dispatch.
+The operation sequence must use the same provider. The normal-result
+proof must use the very proof of main stored in the certificate.
+
+Four altered proofs pass kernel type checking at the original types.
+Two use a projection of the table from the certificate, one with the
+original provider in a dead local. The other two substitute proofs in
+the sequence and in the final safety argument. Each inspection must
+fail at the intended receiver. The check compares live syntax since
+proof irrelevance would make a type-only test insensitive to the change.
+
+The three inspections add 409 lines and 4,825 lexical tokens to the
+[entry audit inventory](open.md). The client contributes 1,655, the
+provider 1,642 and the installed certificate 1,528. With these checks
+the source total through audit is 236,619 tokens across 133 files,
+excluding translations and the Python readers. In a focused observation
+using retained provider and caller objects the inspector compilations
+took 0.88, 0.83 and 0.86 seconds. Named replay of these three took
+5.26 seconds. The object graph contained 115 project modules.
 
 ## Reproduction
 
-Use Bash at the project root with `native`, `base` and `out` from the
+The [phase selector](../development/phases.md) includes the three
+inspections in `finite-open`. It uses the native inputs and projection
+from that trial. The final inspection checks all three logs again.
+The normal driver checks the complete set of replay acknowledgements.
+
+```sh
+dev=verification/deterministic/development
+python3 -IB "$dev/phases.py" details 12 finite-open
+python3 -IB "$dev/phases.py" run 12 finite-open "$trial"
+python3 -IB "$dev/phases.py" check 12 finite-open "$trial"
+```
+
+For just the inspections, choose an unused directory for `rows`.
+Use Bash at the project root with `native`, `base`, `LEAN_PATH` and `out` from the
 [open stack build](../../../tests/framework/finite-open/README.md).
-Use a new output directory for `rows`. Keep the two import paths separate
-until the named replay.
+Keep the two import paths separate until the installed certificate audit.
 
 ```sh
 set -eu
@@ -42,9 +82,12 @@ LEAN_PATH="$pub:$base" lean -j1 -DElab.async=false -R "$a" \
   -o "$rows/ClientRows.olean" "$a/ClientRows.lean" > "$rows/client"
 LEAN_PATH="$lib:$base" lean -j1 -DElab.async=false -R "$a" \
   -o "$rows/ProviderRows.olean" "$a/ProviderRows.lean" > "$rows/provider"
-LEAN_PATH="$rows:$pub:$lib:$base" leanchecker -v ProviderRows ClientRows > "$rows/replay"
+export LEAN_PATH="$rows:$LEAN_PATH"
+lean -j1 -DElab.async=false -R "$a" -o "$rows/LinkedRows.olean" \
+  "$a/LinkedRows.lean" > "$rows/linked"
+leanchecker -v ProviderRows ClientRows LinkedRows > "$rows/replay"
 python3 -IB -W error "$f/rows.py" "$native" "$out/public/OpenEntry.lean" \
-  "$rows/provider" "$rows/client" "$rows/replay"
+  "$rows/provider" "$rows/client" "$rows/linked" "$rows/replay"
 python3 -IB -W error "$f/test_rows.py" "$native" "$out/public/OpenEntry.lean"
 ```
 

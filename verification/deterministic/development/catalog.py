@@ -53,7 +53,10 @@ PHASE_ONLY = {
         TemplateChecksum TemplateAudit RemoveFacts RemoveMode RemoveSites RemoveControls RemoveAudit
         PhysicalScan PhysicalProgress PhysicalInvoke PhysicalReject PhysicalMixedAudit
         OwnedProgress OwnedProgressWalk OwnedProgressInvoke OwnedProgressCases OwnedProgressAudit
-        EraseHelperLaw EraseHelperRun EraseHelperControls EraseHelperAudit""",
+        EraseHelperLaw EraseHelperRun EraseHelperControls EraseHelperAudit
+        AuxiliaryTree AuxiliaryTreeRun AuxiliaryTreeControls
+        AuxiliaryTreeAudit AuxiliaryTreeCells AuxiliaryTreeRead AuxiliaryTreeStep AuxiliaryTreeSweep
+        AuxiliaryTreeCheck AuxiliaryTreeCellsAudit""",
 }
 SUPPORT = ["tests.framework." + m for m in ("KernelDeps", "AuditModules", "AuditParts")]
 LIB = "examples/library"
@@ -160,7 +163,8 @@ def case(label):
         local = local or any(graph.get(d, {}).get("compile") for d in deps)
         if name in NATIVE:
             definition, files, flags = NATIVE[name]
-            generated[name] = dict(definition=definition, files=files, flags=flags)
+            # Editing a trial must not change the input recipe for its successors.
+            generated[name] = dict(definition=definition, files=list(files), flags=list(flags))
         graph[name] = dict(base=base, path=path, imports=deps, compile=local)
         if local:
             order.append(name)

@@ -19,9 +19,9 @@ MAP = BASE + "view-cost/sites.json"
 PLAN = BASE + "matrix/plan.json"
 TRUST = {
     METER: "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33",
-    PRICE: "8138e8bf1d9e0cbe27a834335b912a734eb373c935e3b04f66dba5386e1d3db0",
+    PRICE: "e2b027feb5331c615703dfc71eac3f63a645749c43054f3dab6ab1bd89d7ad71",
     SUB + "charges.py": "88838f00cfe0796c16a383677bfa1b50feece8bb1a5a1fe5c00d2296505881f1",
-    SUB + "inputs.sha256": "cab5a4b5c9bbfd857024e858762cae84645f149061f1e2ab8a482005c8219216",
+    SUB + "inputs.sha256": "cb8ba49d961de244fc3b483cc7ed3bc7285f300f03e4b917ef1b8e790bdc5e8b",
     MAP: "a002ca67f811b789a27fe0eb516e15c071b452d6bf1e574408f28841e2fe86aa",
 }
 CATS = dict(S="setup", C="specification", R="representation", M="model", I="invariant",
@@ -74,7 +74,7 @@ def pins(text):
 
 def load():
     raw = PINS.read_bytes()
-    require(sha256(raw).hexdigest() == "e1b4020c55a0f11b4f2156991a1a9a9cb1227b03adfd094c2f9b4a0e1c2c7de7",
+    require(sha256(raw).hexdigest() == "72b7dd072aa62512c964a3f3d147c797f2e4c00c1a63afcc60392693710633e9",
             "unreviewed inventory")
     book = pins(raw.decode())
     require(TRUST.items() <= book.items(), "unreviewed assignment or policy")

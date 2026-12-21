@@ -197,9 +197,15 @@ are specific to each stage. The client sees the projected entry and
 model. The provider sees the header and model. The witness sees only
 the program among application modules. These restrictions apply in
 addition to shared support, framework objects and toolchain dependencies.
-The final entry audit imports the emitter and the main audit. Receipt
-checks cover the paths, module graph, transitive closure, projection
-bytes and both sets of assumption reports.
+The entry audit imports the emitter and the main audit. Three downstream
+[proof inspections](../finite-cost/rows.md) complete the 40-stage plan.
+The client inspector can import the client and its public inputs. The
+provider inspector can import the provider, header and model. The root
+`LinkedRows` joins their results with the entry audit. The checker
+validates the paths, module graph, transitive closure, projection bytes,
+both sets of assumption reports and all three inspection logs. The
+`stack` field in the trial receipt identifies the entry, row numbers,
+source positions, replies, answer and scope.
 
 ## Existing tools and prepared inputs
 
