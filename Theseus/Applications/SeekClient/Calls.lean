@@ -22,33 +22,23 @@ theorem callAt (ok : Conditions f a) (spec : Spec p a.d) (phase : Object.Ordinar
     held γ ok n ⊢ wp p (.live (.eval (call f a) :: k) [] (returned f a n)) [] (finish z) := by
   have live : Inputs ok.window (returned f a n) :=
     (inputs ok).transport (fun _ lt => Object.holes_at lt n) (inputs ok).data.runtime
-  have data : Eval p (dataArg f a) (returned f a n) (.loc ok.window.base) (returned f a n) := by
-    apply Eval.var
-    simp [returned,RangeSite.entry,Method.padded,RangeSite.after,RangeSite.site,descriptor,
-      LocalAggregate.Site.scheduled,Memory.schedule,LocalAggregate.Site.named,Memory.lookup,
-      List.lookup,beq_eq_false_iff_ne.mpr ok.names]
+  refine spec.framed (left:=a.left) (xs:=a.xs) (right:=a.right) live rfl rfl phase space
+    ?_ ?_ [] (finish z) (receipts γ f a) ?_
+  · apply Eval.var
+    simp [Memory.lookup,bindings,List.lookup,beq_eq_false_iff_ne.mpr ok.names]
     rfl
-  have range : Eval p (rangeArg f a) (returned f a n) (.loc ok.window.range) (returned f a n) := by
-    refine Eval.cast (Eval.var ?_) (by decide) rfl
-    simp [returned,RangeSite.entry,Method.padded,RangeSite.after,RangeSite.site,descriptor,
-      LocalAggregate.Site.scheduled,Memory.schedule,LocalAggregate.Site.named,Memory.lookup,List.lookup]
+  · refine Eval.cast (Eval.var ?_) (by decide) rfl
+    simp [Memory.lookup,bindings,List.lookup]
     rfl
-  have rule := spec.framed (γ:=γ) (i:=⟨.uint,.prvalue,f.call⟩) (k:=k) (vs:=[])
-    (left:=a.left) (xs:=a.xs) (right:=a.right) live rfl rfl phase space data range
-  refine rule [] (finish z) (receipts γ f a) ?_
   intro e out word
   unfold retained
-  iintro ⟨W,⟨%facts,H⟩,R⟩
-  obtain ⟨rfl,rfl,rfl⟩ := facts
+  -- Extract the pure call result while retaining the entire spatial frame.
+  refine (sep_mono_right sep_assoc.mp).trans <| sep_left_comm.mp.trans <|
+    sep_and.trans <| pure_elim_left ?_
+  rintro ⟨rfl,rfl,rfl⟩
   unfold held returned RangeSite.entry at next
   rw [←Method.padded_add] at next
-  have resumeCall : heap γ
-      {returned f a n with blocks := Object.holes (returned f a n).blocks (a.mode.slots ok.window.key a.xs)} ∗
-      values γ ok.window 0 (a.left ++ a.xs ++ a.right) ∗ receipts γ f a ⊢
-      wp p (resume k [] (.value (.num (result ok.window a.xs)))
-        {returned f a n with blocks := Object.holes (returned f a n).blocks (a.mode.slots ok.window.key a.xs)})
-        ([] ++ []) (finish z) := next
-  iapply resumeCall $$ [$W $H $R]
+  exact next
 
 theorem small (ok : Conditions f a) (mode : Mode) : mode.room a.xs.length ≤ 23 := by
   have cap := a.capacity

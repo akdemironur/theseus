@@ -51,49 +51,48 @@ theorem stableTurn (link : Header.Linked library p) (h : Ready m s xs) (g : Guar
       have ctx := env.inside turn.pending (.inl rfl)
       apply NullTest.stable (base (env.ready turn.pending).chain) (env.guard valid)
         rfl (fun _ _ => rfl)
-      · exact (receiver ctx).stableRead ctx.head (by intro eq; cases eq)
+      · exact (receiver ctx).stableRead ctx.head nofun
       · exact Stable.Eval.cast Stable.Eval.lit (by decide) rfl
     · rintro node ys _ ⟨u,done,r,rfl,turn,valid,limit,cost,identity,final⟩
+      simp only [List.length_cons] at cost
       refine ⟨resumeAt (IntList.flip u s node ys done) s prevId (node::done) (r+1),
         ⟨_,_,_,rfl,turn.step,turn.flip_writes.dead 0 valid,
-          by rw [turn.flip_writes.size]; omega,by simp at cost; omega,
+          by rw [turn.flip_writes.size]; omega,by omega,
           by simpa using identity,final⟩,?_⟩
       have env := under turn.pending ne done r
       have free : (resumeAt u s prevId done r).blocks.size < 2^31 := by
         simp only [resumeAt,parked,savedPtr,padded_size,place_size,frame_size,Method.Arg.cost]
-        simp at cost
         omega
+      let id := (cpp_select% (do
+        let body ← statement (← statement turnDecl.fn.body 1) 0
+        binding (← statement body 0))).1.id
+      have distinct : id ≠ "this" := by unfold id; decide
       apply Silent.localPointer (a := node.loc)
         (mid := resumeAt (IntList.flip u s node ys done) s prevId (node::done) r) free (nz env)
-      · refine (receiver ((env.place ?_ _).inside turn.pending (.inl rfl))).stableRead
-          (PointerLocal.slot _ _ (env.slot turn.pending.headSlot)) (by intro eq; cases eq)
-        decide
+      · have ctx := (env.place distinct (PointerLocal.reserved id nodeTy)).inside turn.pending (.inl rfl)
+        exact (receiver ctx).stableRead ctx.head nofun
+      let block := PointerLocal.filled id nodeTy node.loc
       apply Silent.next
-      · refine (receiver ((env.place ?_ _).inside turn.pending (.inl rfl))).stableWrite
-          (z := .ptr (top ys)) (PointerLocal.slot _ _ (env.slot turn.pending.headSlot)) ?_
-        · decide
-        have seen := (env.ready turn.pending).first
-        refine Stable.eval_read (a := node.next) (Stable.Eval.member (v := .loc node.loc) (Stable.Eval.dereference
-          (PointerLocal.stable_read (nz env) env.self.runtime) ?_) ?_) (PointerLocal.slot _ _ seen.next) (by intro eq; cases eq)
-        · refine (((env.place ?_ _).ready turn.pending).first).designate; decide
-        · refine (((env.place ?_ _).ready turn.pending).first).link; decide
+      · have inner := env.place distinct block
+        have ctx := inner.inside turn.pending (.inl rfl)
+        have seen := (inner.ready turn.pending).first
+        apply (receiver ctx).stableWrite (z := .ptr (top ys)) ctx.head
+        exact Stable.eval_read (Stable.Eval.member (v := .loc node.loc) (Stable.Eval.dereference
+          (PointerLocal.stable_read (nz env) env.self.runtime) seen.designate) seen.link) seen.next nofun
       unfold savedPtr
-      rw [PointerLocal.commute _ _ _ (env.slot turn.pending.headSlot),through turn.pending.headSlot]
+      erw [PointerLocal.commute _ _ _ (env.slot turn.pending.headSlot),through turn.pending.headSlot]
       have held := turn.pending.held
       have moved := under turn.pending.advance ne done r
-      have focus := held.transport (fun _ own => moved.prior _
-        (Nat.lt_of_le_of_lt own.2 held.layout.bound)) moved.self.runtime
+      have placed := moved.place distinct block
+      have focus := held.transport (fun _ own => placed.prior _
+        (Nat.lt_of_le_of_lt own.2 held.layout.bound)) placed.self.runtime
       apply Silent.next
       · apply Stable.Exec.discard
         refine Stable.eval_assign (Stable.eval_read (Stable.Eval.var ?_) (PointerLocal.slot _ _
-          (positioned (ys := done) (count := r) turn.pending.advance)) (by intro eq; cases eq))
+          (positioned (ys := done) (count := r) turn.pending.advance)) nofun)
           (Stable.Eval.member (v := .loc node.loc) (Stable.Eval.dereference (PointerLocal.stable_read (nz moved)
-            moved.self.runtime) ?_) ?_) (PointerLocal.slot _ _ focus.next)
-        · apply visible; decide
-        · exact (focus.transport (fun _ own => PointerLocal.prior _ _
-            (Nat.lt_of_le_of_lt own.2 focus.layout.bound)) (PointerLocal.runtime _ _ focus.data.runtime)).designate
-        · exact (focus.transport (fun _ own => PointerLocal.prior _ _
-            (Nat.lt_of_le_of_lt own.2 focus.layout.bound)) (PointerLocal.runtime _ _ focus.data.runtime)).link
+            moved.self.runtime) focus.designate) focus.link) focus.next
+        apply visible; decide
       erw [redirect turn.pending ne]
       have after := under turn.step.pending ne done r
       apply Silent.next
@@ -103,9 +102,7 @@ theorem stableTurn (link : Header.Linked library p) (h : Ready m s xs) (g : Guar
         apply visible; decide
       exact Silent.done (recorded turn.step.pending)
     · rintro _ ⟨u,done,r,rfl,_,_,_,cost,identity,final⟩
-      simp only [List.reverse_nil,List.nil_append] at identity
-      change u = stop m s xs [] at final
-      simp only [List.length_nil,Nat.add_zero] at cost
+      simp [stop] at identity cost final
       rw [identity,final,cost]
   have endAt := finish h.turn
   rw [endAt.2,List.append_nil]
@@ -113,10 +110,8 @@ theorem stableTurn (link : Header.Linked library p) (h : Ready m s xs) (g : Guar
   · have env := under endAt.1 ne xs.reverse xs.length
     have ctx := env.inside endAt.1 (.inl rfl)
     apply (receiver ctx).stableWrite (z := .ptr (top xs.reverse)) ctx.head
-    exact Stable.eval_read (Stable.Eval.var parked.lookup)
-      (positioned endAt.1) (by intro eq; cases eq)
-  apply Silent.done
-  exact through endAt.1.field
+    exact Stable.eval_read (Stable.Eval.var parked.lookup) (positioned endAt.1) nofun
+  exact Silent.done (through endAt.1.field)
 
 theorem reversePath (link : Header.Linked library p) (h : Ready m s xs) (g : Guarded m)
     (given : gather order args = ([.ptr s.loc],vs))

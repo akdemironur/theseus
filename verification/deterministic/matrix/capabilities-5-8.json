@@ -805,7 +805,7 @@
     "id": "certificate",
     "guide": "verification/deterministic/pure.md",
     "use": "Apply Linear.replay or Modular.replay with a valid premise vector and the checked result of a bounded trace.",
-    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller.",
+    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges.",
     "anchors": [
       [
         "Theseus/Framework/Pure.lean",
@@ -866,6 +866,42 @@
       [
         "tests/framework/pure/LinkedControls.lean",
         "theorem lostCharge"
+      ],
+      [
+        "tests/framework/pure/ScalarBounds.lean",
+        "theorem fits"
+      ],
+      [
+        "tests/framework/pure/ScalarBounds.lean",
+        "theorem missingUpper"
+      ],
+      [
+        "tests/framework/pure/ScalarBounds.lean",
+        "theorem missingLower"
+      ],
+      [
+        "tests/framework/pure/ScalarBounds.lean",
+        "theorem missingWithin"
+      ],
+      [
+        "tests/framework/pure/ScalarBounds.lean",
+        "theorem missingNonneg"
+      ],
+      [
+        "fuzz/linear_reference.py",
+        "def audit("
+      ],
+      [
+        "fuzz/check_linear_reference.py",
+        "def check_case("
+      ],
+      [
+        "fuzz/test_linear_reference.py",
+        "def test_first_operation("
+      ],
+      [
+        "tests/framework/pure/linear-reference.md",
+        "| 122107:0 |"
       ]
     ],
     "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",

@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,417,593 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,417,077 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work.
 
@@ -16,14 +16,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set e6f55992a44bcd459ad40f13abc7ab9dfbee8ec633b4901569808629c9047786 \
+  --source-set f5843b9183caa47717ffac21e73e5489f9e6becae3a68ac3e53dad67abf36a83 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`b8a00b98b0a223ffa517b6ebd1df15a5b0f3d28eb3518b7dc3410ed7672c6ad0`.
+`e13b51f3a3bdb998bff9a3fbb35d953925d73edc045cd7bd3bc3f30e5e6d094b`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -42,18 +42,18 @@ Generated imports are separate.
 
 | Row | Direct | Declared | Unique matches | All matches | Exclusive | Generated in all matches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| award | 1,205 | 1,335 | 505,672 | 505,672 | 417 | 30,858 |
-| erase | 2,218 | 3,445 | 720,493 | 720,493 | 29,404 | 68,087 |
-| reverse | 6,815 | 12,430 | 472,601 | 665,389 | 148,981 | 61,950 |
-| queue | 2,055 | 5,531 | 582,665 | 582,665 | 919 | 55,508 |
+| award | 1,205 | 1,335 | 505,642 | 505,642 | 417 | 30,858 |
+| erase | 2,218 | 3,445 | 720,294 | 720,294 | 29,404 | 68,087 |
+| reverse | 6,815 | 12,430 | 472,432 | 665,220 | 148,981 | 61,950 |
+| queue | 2,055 | 5,531 | 582,635 | 582,635 | 919 | 55,508 |
 | growth | 6,683 | 13,708 | 616,897 | 616,897 | 338,807 | 85,414 |
-| unique | 1,868 | 4,488 | 511,448 | 511,448 | 2,581 | 43,703 |
+| unique | 1,868 | 4,488 | 511,418 | 511,418 | 2,581 | 43,703 |
 | tree | 3,084 | 7,089 | 224,664 | 224,664 | 7,089 | 0 |
 | failed-body | 4,208 | 16,442 | 281,653 | 281,653 | 14,358 | 13,217 |
-| search | 5,521 | 9,006 | 293,837 | 293,837 | 44,479 | 116,616 |
-| fifo | 10,321 | 23,382 | 405,565 | 405,565 | 34,383 | 26,814 |
+| search | 5,521 | 9,006 | 293,520 | 293,520 | 44,162 | 116,616 |
+| fifo | 10,321 | 23,382 | 405,535 | 405,535 | 34,383 | 26,814 |
 | combined | 9,374 | 17,176 | 503,914 | 503,914 | 2,706 | 4,321 |
-| Row union | 50,946 | 111,626 | 1,394,846 | 1,416,046 | 624,124 | 291,590 |
+| Row union | 50,946 | 111,626 | 1,394,330 | 1,415,530 | 623,807 | 291,590 |
 
 * **Direct** takes every file named by a row's evidence roles, including
   launch where present, diagnostics and audits. A witness and an operation
@@ -65,11 +65,11 @@ Generated imports are separate.
   measured types. **Unique matches** follows only single-candidate project
   imports from those files. **All matches** follows every candidate.
   `directImports` in the report follows every candidate from direct files
-  alone, reaching 1,387,560 distinct unmarked Lean tokens.
+  alone, reaching 1,387,044 distinct unmarked Lean tokens.
 * **Exclusive** counts files reached by one row in all matches. The other
-  516 unmarked Lean files contribute 791,922 tokens once. Of these, 83
+  516 unmarked Lean files contribute 791,723 tokens once. Of these, 83
   files with 173,507 tokens occur in every row. Summing all matches across
-  rows would count 3,896,151 extra unmarked and 214,898 extra generated
+  rows would count 3,895,862 extra unmarked and 214,898 extra generated
   tokens. Even direct sums repeat 2,406 tokens because four rows use both
   [Public](../../../../tests/framework/invoke/Public.lean) and
   [Controls](../../../../tests/framework/invoke/Controls.lean).
@@ -81,19 +81,37 @@ Generated imports are separate.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,274 | 118,654 | 1,058 | 109,290 | 1,417,593 |
+| Unmarked Lean | 144 | 10,274 | 118,654 | 1,058 | 109,273 | 1,417,077 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
 | Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
 
-## Changes since the earlier inventory
+## Changes since the earlier inventories
+
+At `972cca8` the full unmarked Lean union was 1,417,593 tokens in
+109,290 lines. The source set digest was
+`e6f55992a44bcd459ad40f13abc7ab9dfbee8ec633b4901569808629c9047786`
+and the detailed report SHA256 was
+`b8a00b98b0a223ffa517b6ebd1df15a5b0f3d28eb3518b7dc3410ed7672c6ad0`.
+Three imported files account for the decrease of 516 tokens and 17 lines.
+All direct and declared prices are unchanged.
+
+| Changed import | Rows reaching it | Tokens removed once |
+| --- | --- | ---: |
+| [QueueActions](../../../../Theseus/Applications/QueueActions.lean) | award, erase, queue, unique, fifo | 30 |
+| [ChainTurn](../../../../Theseus/Applications/ChainTurn.lean) | erase, reverse | 169 |
+| [SeekClient.Calls](../../../../Theseus/Applications/SeekClient/Calls.lean) | search | 317 |
+
+Restoring only those three earlier file digests in the source set reproduces
+the `972cca8` digest. No row reaches `CircularMode` or `CircularRead`, so the
+Ring edits have no effect on this inventory.
 
 At `f823b59` the source set was
 `ea2c96504602482148f6acd2019e940c0b7bfe54a6f153eb6979e652bea6ddb0`
 and the detailed report SHA256 was
 `4e08bdfe9d57666951024d404b19462574512ff39724de72dbeeb4acc2b028fb`.
-Two of the 202 map inputs have changed. All 182 evidence locations and
-all direct prices are unchanged.
+Between `f823b59` and `972cca8`, two of the 202 map inputs changed.
+All 182 evidence locations and all direct prices stayed the same.
 
 * Removing `partial` from `exposeFacts` in
   [InvokeStore](../../../../Theseus/Framework/InvokeStore.lean) removes

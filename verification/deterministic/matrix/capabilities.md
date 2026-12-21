@@ -40,7 +40,7 @@ The 159 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 671 locations across 449 distinct files including
+The fingerprint binds 689 locations across 462 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -66,7 +66,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 |---|---|---|---|
 | 0 | [`preserve`](../README.md) | partial | The launch map distinguishes the published tree, the continuation checker and the development checkout. |
 | 0 | [`noise`](../panel/README.md) | reserved | The policy reserves independent matched observations in alternating order. |
-| 0 | [`impact`](../panel/README.md) | partial | The panel fixes 21 tasks, 27 task and target pairs and both Search links. |
+| 0 | [`impact`](../panel/README.md) | partial | The panel fixes 21 tasks, 27 task and target pairs and both Search links. At seven public links the changed sections save 629 tokens and the five complete files save 672. These local counts cover two body and two client families. |
 | 0 | [`controls`](../panel/README.md) | partial | The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. |
 | 0 | [`overlap`](../pilot/README.md) | checked-slice | The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. |
 | 1 | [`diagnose`](../inspect-move.md) | partial | Award keeps the same label at 5:10 and 7:10. The moved expression replays alone with the original telescope. The paired proof rejects exchanged bindings and separates missing registration from missing ownership. Erase isolates one of seven obligations. |
@@ -108,7 +108,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 6 | [`shadow`](../occurrences/README.md) | checked-slice | The isolated, immutable-base and shared-graph arms each replayed eleven local occurrences under matching imports. Independent graph checks preserve role-specific origins and distinguish repeated theorem payloads. |
 | 7 | [`pure`](../dispatch.md) | checked-slice | The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. |
 | 7 | [`saturate`](../pure.md) | checked-slice | Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively. |
-| 7 | [`certificate`](../pure.md) | checked-slice | The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. |
+| 7 | [`certificate`](../pure.md) | checked-slice | The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges. |
 | 8 | [`algorithm`](../algorithm.md) | checked-slice | SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. |
 | 8 | [`substitution`](../pair/countdown-comparison.md) | checked-slice | Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot. |
 | 8 | [`composition`](../pair/combined.md) | checked-slice | The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. |

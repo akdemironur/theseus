@@ -39,7 +39,7 @@
     "id": "impact",
     "guide": "verification/deterministic/panel/README.md",
     "use": "Match task identities and charge the union of proof, adapter and hint intervals.",
-    "result": "The panel fixes 21 tasks, 27 task and target pairs and both Search links.",
+    "result": "The panel fixes 21 tasks, 27 task and target pairs and both Search links. At seven public links the changed sections save 629 tokens and the five complete files save 672. These local counts cover two body and two client families.",
     "anchors": [
       [
         "verification/deterministic/panel/panel.py",
@@ -48,6 +48,42 @@
       [
         "verification/deterministic/panel/test_panel.py",
         "def test_matching_scope(self):"
+      ],
+      [
+        "Theseus/Applications/ChainTurn.lean",
+        "theorem stableTurn"
+      ],
+      [
+        "Theseus/Applications/QueueActions.lean",
+        "private abbrev pushField"
+      ],
+      [
+        "Theseus/Applications/QueueActions.lean",
+        "private abbrev popField"
+      ],
+      [
+        "Theseus/Applications/CircularMode.lean",
+        "let ops ←"
+      ],
+      [
+        "Theseus/Applications/CircularRead.lean",
+        "theorem inspectEnd"
+      ],
+      [
+        "Theseus/Applications/SeekClient/Calls.lean",
+        "theorem callAt"
+      ],
+      [
+        "verification/deterministic/panel/reduction.py",
+        "def obligations("
+      ],
+      [
+        "verification/deterministic/panel/test_reduction.py",
+        "def test_safety("
+      ],
+      [
+        "verification/deterministic/panel/reduction.md",
+        "| **Union** |"
       ]
     ],
     "limits": "A positive decision needs paired evidence and net authored and mechanical savings at the original strength.",

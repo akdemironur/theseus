@@ -35,29 +35,29 @@ theorem inspect {xs : List Int} {n : Nat} {u o pos : String}
   | none => simp [h] at someValue
 
 macro "cpp_circular_use " contract:term : tactic =>
-  `(tactic| first
-    | assumption
-    | apply (ask (Spec.toOperations (API.toSpec $contract)) .used)
-    | apply (ask (Spec.toOperations (API.toSpec $contract)) .limit)
-    | apply (ask (Spec.toOperations (API.toSpec $contract)) .empty)
-    | apply (ask (Spec.toOperations (API.toSpec $contract)) .full)
-    | apply (takeFirst (Spec.toOperations (API.toSpec $contract)))
-    | apply (inspect .front (API.borrow $contract .front))
-    | apply (inspect .back (API.borrow $contract .back))
-    | apply (materialize (Spec.toOperations (API.toSpec $contract)))
-    | apply (noMethod (r := true))
-    | apply (noMethod (r := false))
-    | apply (noEnd (side := .front))
-    | apply (noEnd (side := .back))
-    | apply (Loops.rangeLoop (Spec.toOperations (API.toSpec $contract)))
-    | apply Loops.declare
-    | apply (Loops.registerReturn (API.toSpec $contract))
-    | apply (Loops.visit (API.toIterators $contract))
-    | apply Loops.Sum.cons
-    | exact Loops.Sum.nil
-    | apply save
-    | apply (savedReturn (API.toSpec $contract))
-    | apply (readReturn (API.toSpec $contract)))
+  do
+    let spec ← `(term| API.toSpec $contract)
+    let ops ← `(term| Spec.toOperations $spec)
+    `(tactic| first
+      | assumption
+      | apply (ask $ops .used)
+      | apply (ask $ops .limit)
+      | apply (ask $ops .empty)
+      | apply (ask $ops .full)
+      | apply (takeFirst $ops)
+      | apply (inspect .front (API.borrow $contract .front))
+      | apply (inspect .back (API.borrow $contract .back))
+      | apply (materialize $ops)
+      | apply (noMethod (r := true)) | apply (noMethod (r := false))
+      | apply (noEnd (side := .front)) | apply (noEnd (side := .back))
+      | apply (Loops.rangeLoop $ops)
+      | apply Loops.declare
+      | apply (Loops.registerReturn $spec)
+      | apply (Loops.visit (API.toIterators $contract))
+      | apply Loops.Sum.cons | exact Loops.Sum.nil
+      | apply save
+      | apply (savedReturn $spec)
+      | apply (readReturn $spec))
 
 open Lean Meta Elab Tactic
 
