@@ -11,11 +11,12 @@ ROOT = HERE.parents[2]
 BASE = "tests/framework/finite-open/"
 ENTRY = "@OpenEntry.lean"
 SITES = "verification/deterministic/finite-cost/open-sites.json"
-PIN = "b0bcfc6c62677efa5dc4c79534e8095995b7e3084d6ee769200e66e914ad7068"
+PIN = "d82fda8d742b5e2cf841f8e022afdb18eb4655016193a41bbc26f5c369a69fc0"
 POSITIVE = ["OpenModel", "OpenProvider", "OpenClient", "OpenLink", "OpenWitness", "OpenOutcome"]
 ADAPTERS = ["ParametricClient", "EntryLink", "ProjectEntry"]
 CONTROLS = ["OpenClientControls", "OpenControls", "OpenAudit"]
-SELECTED = POSITIVE + ADAPTERS + CONTROLS
+PRIOR = POSITIVE + ADAPTERS + CONTROLS
+SELECTED = PRIOR + ["EntryAudit"]
 PREVIOUS = ["StackModel", "StackProvider", "StackClient", "StackLink", "StackWitness", "StackOutcome"]
 INVOCATIONS = {
     "OpenProvider": ("provider", "cpp_verify finite using link"),
@@ -126,6 +127,12 @@ def closure(clean):
     controls = {path(n) for n in CONTROLS}
     require(controls <= roots["OpenAudit"] and not expected & controls and path("ProjectEntry") not in expected,
             "positive/control separation")
+    before = roots["OpenAudit"] | roots["ProjectEntry"]
+    require(re.findall(r"^import (\S+)$", clean[path("EntryAudit")], re.M) ==
+            ["StackProgram", "ProjectEntry", "OpenAudit"] and
+            roots["EntryAudit"] == before | {path("EntryAudit")} and
+            path("ProjectEntry") not in roots["OpenAudit"] and path("EntryAudit") not in before,
+            "downstream audit scope")
     return roots
 
 
@@ -153,13 +160,15 @@ def inputs(text, answer):
 def surface(clean, roles):
     # Retain the earlier exact registration inventory on inherited inputs.
     # The new fixture's scoped cpp_main rule and activation are both inputs.
-    visible = roles["OpenAudit"] | roles["ProjectEntry"] | roles["Main"]
+    visible = roles["EntryAudit"] | roles["Main"]
     checks = {
         "OpenModel": ["deriving DecidableEq"],
         "OpenClient": ["set_option maxHeartbeats 25000000 in", "open scoped Theseus.Framework.Finite.Parametric in"],
         "OpenProvider": ["set_option maxHeartbeats 25000000 in"],
         "OpenWitness": ["set_option maxHeartbeats 25000000 in", "set_option maxRecDepth 8192 in"],
         "OpenAudit": ["set_option maxHeartbeats 16000000 in", "run_cmd Lean.Elab.Command.liftCoreM do"],
+        "EntryAudit": ["set_option maxRecDepth 8192", "set_option maxHeartbeats 5000000 in",
+                       "run_cmd Lean.Elab.Command.liftCoreM do"],
         "OpenClientControls": ["open scoped Theseus.Framework.Finite.Parametric in"],
         "EntryLink": ['macro "cpp_finite_link " lib:term:arg " with " client:term:arg " entry " stmt:term:arg : tactic =>'],
         "FiniteOutcome": ['macro "cpp_finite_outcome " cert:term:arg " with " seen:term:arg : tactic =>'],
@@ -175,7 +184,7 @@ def surface(clean, roles):
         if found:
             hits[name] = found
     for f in sorted(visible):
-        if f in {path(m) for m in POSITIVE + CONTROLS} or f.startswith("@"):
+        if f in {path(m) for m in POSITIVE + CONTROLS + ["EntryAudit"]} or f.startswith("@"):
             continue
         source = clean[f]
         if f == path("ProjectEntry"):
@@ -200,6 +209,22 @@ def surface(clean, roles):
             all("checkPass env [``" + name + "]" in audit
                 for name in ["operations","caller","linked","witness","classified"]),
             "audit coverage")
+    downstream = clean[path("EntryAudit")]
+    results = ["projected", "duplicateRejected", "noEntry", "badSignature"]
+    require(re.findall(r"^theorem (\w+) ", downstream, re.M) == results ==
+            re.findall(r"^#print axioms (\w+)$", downstream, re.M) and
+            re.findall(r"projectBody (\w+) = (.*?) := rfl", downstream) == [
+                ("program", ".ok entryBody"), ("duplicate", '.error "expected a unique main"'),
+                ("header", '.error "expected a unique main"'),
+                ("changedType", '.error "expected a standalone integer entry"')] and
+            "mainFn entryBody with result := .bool" in downstream, "entry audit checks")
+    require(all(anchor in downstream for anchor in [
+        "let independent := [``caller,``operations,``linked,``witness,``classified]",
+        "checkPass env independent [``projectBody,``_root_.main,`BitStack.EntryAudit] []",
+        "checkPass env [``projected,``duplicateRejected,``noEntry,``badSignature] independent",
+        "[``projectBody,``program,``entryBody,``duplicate,``header]",
+        "checkParts env [`ProjectEntry] (independent ++ [``entryBody,``api,``answer,``header])",
+        "[``program,``projectBody,``_root_.main]"]), "entry audit exclusions")
     return hits
 
 
@@ -227,6 +252,8 @@ def partition(old, sites, words, core):
         ("OpenClient",11,"hint","scope"), ("ParametricClient",8,"adapter","entry"),
         ("ProjectEntry",7,"adapter","projection"), ("ProjectEntry",16,"adapter","emitter"),
         ("EntryLink",25,"adapter","link"), ("EntryLink",27,"adapter","macro"),
+        ("EntryAudit",13,"proof","projected"), ("EntryAudit",21,"model","signature"),
+        ("EntryAudit",31,"hint","limits"), ("EntryAudit",38,"audit","scope"),
         ("FiniteOutcome",12,"proof","outcome"), ("FiniteOutcome",14,"adapter","macro")]:
         require(ledger[path(m),n][:3] == (cat,m,site), "missed support " + m)
     return engine, roles, ledger, tasks
@@ -268,19 +295,21 @@ def report(directory, projected):
     generated = old["NATIVE"] | {ENTRY}
     p, c = (graph[m] - generated for m in ("OpenProvider", "OpenClient"))
     proof = graph["OpenOutcome"] | graph["ProjectEntry"]
-    full = graph["OpenAudit"] | graph["ProjectEntry"] | graph["Main"]
+    full = graph["EntryAudit"] | graph["Main"]
     legacy = {name: meter["explicit_invocation"](text[path(name)], "BitStack." + target, kind)
               for name,target,kind in [("OpenProvider","operations","body"),("OpenClient","caller","client")]}
     scopes = dict(provider=p, client=c, overlap=p&c, addProvider=p-c, addClient=c-p, union=p|c,
                   positiveProject=proof-generated, allProject=full-generated, generated=generated,
-                  projected={ENTRY}, auditAndControls=graph["OpenAudit"]-proof)
+                  projected={ENTRY}, auditAndControls=graph["EntryAudit"]-proof,
+                  projectBeforeEntryAudit=full-generated-{path("EntryAudit")})
     return dict(schema="theseus.finite-open/1", acceptance=False, firstAttempt=None, inventory=PIN,
                 sourceOnly=True, legacyRecognition=legacy, projection=table, previousInventory=old["PIN"], imports={m:sorted(v)
                 for m,v in graph.items()}, registrations=reg, inheritedRegistrationDigest=old["REGISTRATIONS"],
                 inheritedRegistrationLines=sum(map(len,inherited.values())), calls=INVOCATIONS,
                 positive=group(POSITIVE), adapters=group(ADAPTERS), engine=group(engine),
                 positiveWithSupport=group(POSITIVE+ADAPTERS+engine), controls=group(CONTROLS[:2]),
-                audit=group(CONTROLS[2:]), allReviewed=group(SELECTED+engine),
+                audit=group(CONTROLS[2:]), entryAudit=group(["EntryAudit"]),
+                beforeEntryAudit=group(PRIOR+engine), allReviewed=group(SELECTED+engine),
                 previousPositiveWithSupport=group(PREVIOUS+engine),
                 sites={m:{tag:price({k for k in keys if ledger[k][2]==tag})
                     for tag in sorted({ledger[k][2] for k in keys})} for m,keys in roles.items()},

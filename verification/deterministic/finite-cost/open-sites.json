@@ -11,6 +11,7 @@
   "OpenClientControls": "6:S:setup 15:P:changed 16:H:scope 26:P:empty 28:S:setup",
   "OpenControls": "6:S:setup 10:M:duplicate 16:P:duplicate 21:P:dropped 26:P:omitted 30:P:order 33:P:collision 38:M:unbounded 43:P:unbounded 46:M:missing 51:P:missing 56:P:arithmetic 58:S:setup",
   "OpenAudit": "6:S:setup 26:Z:assumptions 45:Z:scope 51:Z:application 52:H:limits 68:Z:availability 83:Z:roots 92:Z:arguments 98:Z:modules 100:S:setup",
+  "EntryAudit": "10:S:setup 12:H:limits 14:P:projected 17:P:duplicate 19:P:missing 22:M:signature 25:P:signature 30:Z:assumptions 31:H:limits 39:Z:scope 41:S:setup",
   "FiniteOutcome": "7:S:setup 11:C:outcome 13:P:outcome 16:T:macro 17:S:setup",
   "StackOutcome": "7:S:setup 8:C:outcome 9:T:outcome 11:S:setup"
 }

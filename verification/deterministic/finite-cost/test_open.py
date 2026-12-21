@@ -43,10 +43,17 @@ class Open(unittest.TestCase):
             ("OpenModel","Theseus.Library.Execution","execution scope"),
             ("EntryLink","StackProvider","unknown module"),
             ("OpenOutcome","OpenClientControls","outcome scope"),
+            ("OpenOutcome","EntryAudit","outcome scope"),
+            ("OpenAudit","ProjectEntry","downstream audit scope"),
+            ("OpenControls","EntryAudit","downstream audit scope"),
         ]:
             f = path(source)
             with self.subTest(source=source, illegal=illegal), self.assertRaisesRegex(ValueError, error):
                 checker["closure"]({**self.clean, f:"import " + illegal + "\n" + self.clean[f]})
+        f = path("EntryAudit")
+        for module in ["ProjectEntry","OpenAudit","StackProgram"]:
+            with self.subTest(module=module), self.assertRaisesRegex(ValueError, "downstream audit scope"):
+                checker["closure"]({**self.clean, f:self.clean[f].replace("import " + module, "")})
 
     def test_site(self):
         for m, before, after, why in [
@@ -73,6 +80,11 @@ class Open(unittest.TestCase):
             ("EntryLink","def mainFn","attribute [simp] witness\ndef mainFn","registration"),
             ("FiniteOutcome","theorem onlyWitnessed","def bypass := 20_120_111\ntheorem onlyWitnessed","library marker"),
             ("OpenAudit","checkScope env modules","pure ()","audit coverage"),
+            ("EntryAudit","projectBody duplicate","projectBody header","entry audit checks"),
+            ("EntryAudit","result := .bool","result := .int","entry audit checks"),
+            ("EntryAudit","#print axioms projected","#print axioms noEntry","entry audit checks"),
+            ("EntryAudit","checkPass env independent","checkPass env []","entry audit exclusions"),
+            ("EntryAudit","checkParts env [`ProjectEntry]","checkParts env []","entry audit exclusions"),
         ]:
             f = path(m)
             with self.subTest(m=m), self.assertRaisesRegex(ValueError, why):
@@ -86,6 +98,7 @@ class Open(unittest.TestCase):
         for module, before, after in [
             ("OpenClient","11:H:scope","11:S:setup"), ("ProjectEntry","20:T:emitter","20:S:setup"),
             ("ParametricClient","12:T:entry","12:S:setup"), ("FiniteOutcome","13:P:outcome","13:S:setup"),
+            ("EntryAudit","14:P:projected","14:Z:projected"), ("EntryAudit","39:Z:scope","39:S:setup"),
         ]:
             with self.subTest(module=module), self.assertRaisesRegex(ValueError, "missed support"):
                 checker["partition"](self.old, {**sites,module:sites[module].replace(before,after)}, words, {})
@@ -101,9 +114,16 @@ class Open(unittest.TestCase):
         self.assertEqual(report["legacyRecognition"], {"OpenProvider":False,"OpenClient":False})
         self.assertEqual(report["previousPositiveWithSupport"]["authored"]["tokens"], 5933)
         for label, expected in [("positive",461), ("adapters",490), ("engine",5515),
-                                ("positiveWithSupport",6466), ("allReviewed",7162)]:
+                                ("positiveWithSupport",6466), ("beforeEntryAudit",7162),
+                                ("entryAudit",105), ("allReviewed",7267)]:
             self.assertEqual(report[label]["authored"]["tokens"], expected)
+        for kind, count in report["allReviewed"].items():
+            for unit, n in count.items():
+                self.assertEqual(n, report["beforeEntryAudit"][kind][unit] +
+                                 report["entryAudit"].get(kind,{}).get(unit,0))
         scopes = report["scopes"]
+        self.assertEqual(scopes["projectBeforeEntryAudit"]["tokens"], 231510)
+        self.assertEqual(scopes["allProject"]["tokens"], 231794)
         for field in ["bytes","tokens","lines","files"]:
             self.assertEqual(scopes["provider"][field]+scopes["addClient"][field], scopes["union"][field])
             self.assertEqual(scopes["client"][field]+scopes["addProvider"][field], scopes["union"][field])
@@ -113,7 +133,8 @@ class Open(unittest.TestCase):
         table = [line.strip("|").split("|") for line in guide.splitlines() if line.startswith("| ")][1:]
         prices = {**report, **report["modules"]}
         labels = checker["POSITIVE"] + ["positive"] + checker["ADAPTERS"] + [
-            "engine","positiveWithSupport","previousPositiveWithSupport","controls","audit","allReviewed"]
+            "engine","positiveWithSupport","previousPositiveWithSupport","controls","audit",
+            "beforeEntryAudit","entryAudit","allReviewed"]
         for label, row in zip(labels, table, strict=True):
             expected = [prices[label].get(k, {}).get("tokens",0) for k in ["mechanical","authored","total"]]
             self.assertEqual(list(map(int,row[1:])), expected + [prices[label]["total"]["lines"]], label)

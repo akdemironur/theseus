@@ -72,6 +72,15 @@ the span reader and project meter.
   bindings are fully charged. The synthetic controls perturb transitive
   imports, helper or answer exposure, scoped registration, projection,
   proof sites, link evidence, charges and the source seal.
+* The downstream [EntryAudit](../../../tests/framework/finite-open/EntryAudit.lean)
+  imports exactly `StackProgram`, `ProjectEntry` and `OpenAudit`. It
+  checks the projected body and three rejection cases for duplicate,
+  missing and wrongly typed entries. It excludes the projector and
+  its command from the five positive proofs. Neither the earlier
+  `OpenAudit` closure nor the public caller imports the projector.
+  The static checks also reject a dropped direct import, premature
+  exposure of the projector, altered rejection cases and missing
+  dependency exclusions.
 
 ## Charged source
 
@@ -98,14 +107,22 @@ or earlier user proof is applied.
 | Previous automatic positive with support | 4077 | 5933 | 6413 | 639 |
 | OpenClientControls and OpenControls | 597 | 692 | 718 | 86 |
 | OpenAudit | 4 | 4 | 1323 | 100 |
-| Open union with support, controls and audit | 4969 | 7162 | 9055 | 893 |
+| Open union before EntryAudit | 4969 | 7162 | 9055 | 893 |
+| EntryAudit alone | 71 | 105 | 284 | 41 |
+| Open union with support, controls and both audits | 5040 | 7267 | 9339 | 934 |
+
+The added audit charges 64 proof tokens for the four checks, 34 model
+tokens for the altered entry, seven hint tokens for limits, 159 audit
+tokens and 20 setup tokens. These downstream costs leave the positive
+comparison unchanged.
 
 For the whole project Lean imports excluding generated files, the provider
 costs 176,974 tokens, the caller 175,942, and their overlap 175,079. The
 second increment is 863 for adding the caller or 1,895 for adding the
 provider. Both orders reach 177,837. The full positive closure including
-the projector costs 179,711. Including controls, audit and the native CLI
-reaches 231,510 tokens across 129 files. The three generated Lean files
+the projector costs 179,711. Including controls, the first audit and
+the native CLI reaches 231,510 tokens across 129 files. Adding
+`EntryAudit` brings this to 231,794 across 130 files. The three generated Lean files
 cost another 15,339 tokens, including 3,433 for the projected entry.
 
 The static prices omit external packages, the C++ and accounting tools,

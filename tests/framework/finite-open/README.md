@@ -76,11 +76,17 @@ for m in OpenOutcome OpenControls OpenAudit; do
 done
 leanchecker -v OpenEntry OpenModel ParametricClient OpenClient OpenClientControls \
   OpenProvider OpenWitness EntryLink OpenLink OpenOutcome OpenControls OpenAudit ProjectEntry
+compile_module "$LEAN_PATH" "$s" link EntryAudit
+leanchecker -v EntryAudit
 ~~~
 
 In this development observation the caller took 20.13 s, the provider
 7.94 s, the link 0.50 s and the audit 4.04 s. Named replay acknowledged
-13 modules in 18.30 s. The [source comparison](../../../verification/deterministic/finite-cost/open.md)
+13 modules in 18.30 s. [EntryAudit](EntryAudit.lean) then imported the
+entry emitter downstream, checking the emitted result and errors for a
+missing or duplicate main and for an incorrect return type. Its four
+assumption reports took 1.18 s and named replay took 1.51 s.
+The [source comparison](../../../verification/deterministic/finite-cost/open.md)
 charges the projection and scoped rule. The earlier caller needed a
 retirement lemma during development. These results establish no
 unassisted first-attempt score or transfer claim.
