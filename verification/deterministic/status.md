@@ -124,7 +124,7 @@ Each outcome requires its own final driver verdict.
    11 and 6. [Derivation from the entry](../../tests/framework/derived/README.md)
    recovers both in AB (`1f48b10`) and [BA](../../tests/framework/derived/reverse/README.md). [Checked conversion](pair/bridge.md)
    selects all nine provider arguments without a constructor alias.
-   [Paired construction](../../tests/framework/derived/owners/README.md) now derives the local names and payload in the ownership proof and preserves both original open contracts.
+   [Paired construction](../../tests/framework/derived/owners/README.md) derives both owner sites, the payload and the counter plan. One lifetime theorem covers both layouts and both original open contracts hold.
 5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
    distinguish contradictions, excluded inputs, unreachable branches and
    weak posts. Debit at five returns one. A weak post permits two.

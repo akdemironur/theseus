@@ -59,14 +59,14 @@ theorem same : Walk Pair.clientAB .all (initial Pair.clientAB) w (.final o) ↔
 run_cmd Lean.Elab.Command.liftCoreM do
   let env ← getEnv
   for m in [`CombinedStart,`CombinedFacts,`CombinedIssue,`CombinedDeclare,`CombinedRealization,
-      `CombinedOpen,`CombinedLinks,`DerivedCombined,`ReverseOpen,`DerivedCompare,`BridgeLink,
+      `CombinedTotal,`CombinedOpen,`CombinedLinks,`DerivedCombined,`ReverseOpen,`DerivedCompare,`BridgeLink,
       `PairedCompatibility,`PairedControls,`tests.framework.invoke.Combined] do
     if env.header.moduleNames.contains m then throwError "unexpected import {m}"
   let former := [`Combined.verify,`Combined.Started,`Combined.Declare,`Combined.src,`Combined.dst,
-      `Combined.first,`Combined.second,`Combined.held,`Combined.main,`Combined.move,`Combined.inner,
+      `Combined.total,`Combined.test,`Combined.first,`Combined.second,`Combined.held,`Combined.main,`Combined.move,`Combined.inner,
       `Combined.Native.abChecked,`Combined.Native.baChecked,`InvokeCases.CombinedAB,`Combined.Reachable]
   let openBlock := former ++ [`Combined.Install,`Owner.Native,`Owner.Provider,`Owner.Move,
-      `Accumulator.concrete,`Combined.total,`Combined.test,``Library.Execution.witness]
+      `Accumulator.concrete,``Library.Execution.witness]
   let shared := [``Shape.Provision,``Shape.history,``Shape.cursor,``InvokeCases.Region.Entered,
       ``InvokeCases.Sequence.interleave,``InvokeCases.Sequence.update,``InvokeCases.Sequence.observe,
       ``InvokeCases.Region.close,``InvokeCases.Region.run,``InvokeCases.Region.retire,``Owner.Client.send]
@@ -83,9 +83,16 @@ run_cmd Lean.Elab.Command.liftCoreM do
   checkPass env [``provideBA] forbidBA (``pointerBA :: binding)
   checkModules env [`PairedStart,`PairedIssue,`PairedFacts,`PairedProvider,`PairedBinding]
     former binding
-  let needAB := [``Install.specAB,``Install.lifeAB,``Install.stableAB,``provideAB,
+  let life := [``Outer.lifetime,``Outer.Preserves.leave,``Outer.issue,``Outer.retire,
+    ``Framework.Construction.execute,``Accumulator.Client.Single.normalize,
+    ``Accumulator.Client.Single.covered,``Framework.Transport.Shift.involution]
+  checkPass env [``Outer.lifeAB] forbidAB (``Outer.aligned :: ``Outer.memberAB :: ``forward :: life)
+  checkPass env [``Outer.lifeBA] forbidBA (``Outer.shifted :: ``Outer.memberBA :: ``reverse :: life)
+  checkModules env [`OuterMap,`OuterRetire,`OuterLife,`OuterBinding] former
+    (``Outer.Preserves.frame :: ``Outer.identity :: life)
+  let needAB := [``Install.specAB,``Outer.lifeAB,``Outer.stableAB,``Outer.zeroAB,``provideAB,
     ``Owner.Native.combinedAB,``Install.destroyAB,``LinkedShift.destroy,``Framework.Transport.method]
-  let needBA := [``Install.specBA,``Install.lifeBA,``Install.stableBA,``provideBA,
+  let needBA := [``Install.specBA,``Outer.lifeBA,``Outer.stableBA,``Outer.zeroBA,``provideBA,
     ``Owner.Native.combinedBA,``Install.destroyBA,``Install.observerBA,
     ``Transported.advance,``Framework.Transport.method]
   let probes := [``AB.witness,``BA.witness,``record,``Library.Execution.witness]

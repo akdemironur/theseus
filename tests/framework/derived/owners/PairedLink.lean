@@ -1,6 +1,6 @@
 import PairedOpenAB
 import PairedOpenBA
-import CombinedTotal
+import OuterBinding
 import PairedBinding
 
 namespace ProjectedScope
@@ -11,12 +11,12 @@ set_option maxRecDepth 32768
 
 cpp_install AB consumer (Pair.clientAB, forward.answer) :
   Owner.Client.Complete Pair.clientAB forward.answer forward.slots (forward.history ab.b)
-  from [CombinedMethods, CombinedTotal, OwnerBindings, PairedBinding]
+  from [CombinedMethods, OuterBinding, OwnerBindings, PairedBinding]
   via Owner.Client.Complete.verified
 
 cpp_install BA consumer (Pair.clientBA, reverse.answer) :
   Owner.Client.Complete Pair.clientBA reverse.answer reverse.slots (reverse.history ba.b)
-  from [CombinedMethods, CombinedTotal, OwnerBindings, PairedBinding]
+  from [CombinedMethods, OuterBinding, OwnerBindings, PairedBinding]
   via Owner.Client.Complete.verified
 
 end ProjectedScope

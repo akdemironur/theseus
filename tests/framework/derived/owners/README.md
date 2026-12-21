@@ -34,6 +34,14 @@ The owners must have distinct names.
   of caller permissions before granting both owners. The existing
   [region rule](../../invoke/PairScope.lean) transfers the value and
   destroys the receivers. The external accumulator stays in the frame.
+* [The outer lifetime](OuterLife.lean) constructs the accumulator at
+  the decoded name and initial value. [The support map](OuterMap.lean)
+  needs both directions between the old and relabeled views. The rule
+  takes arbitrary member contents and slot expenditure at cleanup.
+  [The implicit destructor](OuterRetire.lean) follows the member address
+  under any transposition of the two field identifiers. In AB the map
+  is the identity. In BA it is the selected field transposition.
+  [Both installations](OuterBinding.lean) use this same theorem.
 * [Compatibility](PairedCompatibility.lean) identifies the predicates
   for the two original inputs and recovers each earlier open proposition
   without providers. [Comparison](PairedCompare.lean) alone imports the
@@ -45,6 +53,7 @@ The initial dependency check caught a use of the entire `baChecked`
 record in [the BA getter](../../clients/CombinedMethods.lean#L106).
 Its header field brought in the old caller body. Proving that header
 link directly preserves the getter lookup while removing this dependency.
+The link also excludes the old outer lifetime module and fixed plan.
 A first compatibility argument used equality of both entries and thereby
 depended on the other order. The current proof takes each shape separately.
 The audit excludes the other order in each proof closure. Both native
@@ -70,7 +79,8 @@ compile_pair_module() {
 }
 compile_pair_module "$root" DerivedShape
 set -- PairedPublic PairedOpenAB PairedOpenBA PairedCompatibility PairedCompare \
-  PairedStart PairedFacts PairedIssue PairedProvider PairedBinding PairedLink PairedControls
+  PairedStart PairedFacts PairedIssue PairedProvider PairedBinding PairedControls \
+  OuterMap OuterRetire OuterLife OuterBinding OuterControls PairedLink
 for mod in "$@"; do compile_pair_module "$root/owners" "$mod"; done
 export LEAN_PATH="$LEAN_PATH:$P/witness"
 compile_pair_module "$root/owners" PairedAudit
@@ -79,13 +89,13 @@ leanchecker -v "$@" PairedAudit
 
 In development the native importer wrote and checked both headers and
 linked clients. All four translations matched the installed sources.
-The changed `CombinedMethods` and dependent `CombinedTotal` were compiled
-locally ahead of the installed path. Existing `DerivedShape` and external
-dependencies were available. The open workers emitted five roles each.
+The changed `CombinedMethods` was compiled locally ahead of the
+installed path. Existing `DerivedShape` and external dependencies were
+available. The open workers emitted five roles each.
 The installers selected nine arguments and emitted four roles each.
 The audit matched 14 named endpoints. Focused module replay acknowledged
-the 13 local modules and both provider modules across two checks, with
-the final audit in the second check. All printed assumption lists contain
+the five outer modules, revised link and revised audit together. The
+11 unchanged local modules were checked in the earlier paired build. All printed assumption lists contain
 only `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Discriminating controls and costs
@@ -98,33 +108,44 @@ to the maximum signed integer works too. The next integer fails `Fits`.
 These mutations concern the constructor fragment only. The two complete
 applications use the original imported programs.
 
+[The outer controls](OuterControls.lean) prove that a stale field layout
+violates support in the shifted view and that a different name cannot
+refer to the installed local. A new name and an incremented initializer
+pass the declaration procedure and invalidate the previous lifetime term.
+
 The [project tokenizer](../../../../scripts/framework_measure.py) counts
-all 13 new Lean files including setup and controls. Object sizes below
+all 18 new Lean files including setup and controls. Object sizes below
 are local serialized module bytes, which can depend on build paths.
 The two open scripts and link cost 216 tokens. The public specification
-costs 484, binding costs 310, the four physical proof and provider modules
-cost 5,234 and comparison, compatibility, controls and audit cost 3,139.
+costs 484, the two binding modules cost 703, the seven physical proof
+and provider modules cost 7,513 and comparison, compatibility, controls
+and audit cost 3,726.
 
 | Module | Lines | Tokens | Object bytes |
 |---|---:|---:|---:|
-| [Audit](PairedAudit.lean) | 111 | 1,627 | 33,632 |
+| [OuterBinding](OuterBinding.lean) | 47 | 393 | 322,720 |
+| [OuterControls](OuterControls.lean) | 44 | 404 | 115,880 |
+| [OuterLife](OuterLife.lean) | 61 | 728 | 102,264 |
+| [OuterMap](OuterMap.lean) | 83 | 1,040 | 162,424 |
+| [OuterRetire](OuterRetire.lean) | 38 | 511 | 68,016 |
+| [Audit](PairedAudit.lean) | 118 | 1,810 | 33,632 |
 | [Binding](PairedBinding.lean) | 35 | 310 | 412,840 |
 | [Compare](PairedCompare.lean) | 25 | 196 | 10,400 |
 | [Compatibility](PairedCompatibility.lean) | 56 | 650 | 113,688 |
 | [Controls](PairedControls.lean) | 75 | 666 | 110,144 |
 | [Facts](PairedFacts.lean) | 123 | 1,888 | 360,000 |
 | [Issue](PairedIssue.lean) | 79 | 1,036 | 239,000 |
-| [Link](PairedLink.lean) | 22 | 128 | 25,760 |
+| [Link](PairedLink.lean) | 22 | 128 | 23,904 |
 | [OpenAB](PairedOpenAB.lean) | 11 | 44 | 128,304 |
 | [OpenBA](PairedOpenBA.lean) | 11 | 44 | 128,304 |
 | [Provider](PairedProvider.lean) | 37 | 431 | 229,672 |
 | [Public](PairedPublic.lean) | 40 | 484 | 50,872 |
 | [Start](PairedStart.lean) | 129 | 1,879 | 1,309,144 |
-| **Total** | **754** | **9,383** | **3,151,760** |
+| **Total** | **1,034** | **12,642** | **3,921,208** |
 
 The getter change adds seven tokens in the [existing operation inventory](../../../../verification/deterministic/pair/routes.md).
 Existing syntax extraction, method proofs, method-specific rules and
-outer lifetime proofs remain prerequisites. The one-field layout, two
+the standalone accumulator's storage lemmas remain prerequisites. The one-field layout, two
 constructor shapes, allocation sequence and activation costs are fixed
 by those rules. This is a separately charged development route for the
 pair. The original [five jobs](../../invoke/README.md) retain their
