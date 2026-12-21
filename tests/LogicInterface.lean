@@ -1,3 +1,4 @@
+import Theseus.Framework.ScalarCall
 import Theseus.Framework.JointLoop
 import Theseus.Framework.Transport
 import Theseus.Framework.Revalidate
@@ -10,6 +11,16 @@ import Theseus.Logic
 import Theseus.Logic.Programs
 
 open Theseus Theseus.Logic
+
+open Framework.Buffer.Scalar in
+example (d : Framework.Definition p) (a : Addr) (n : Nat) (x y : Int) :
+    (layoutOf (α := Int × Int) d (fun b size extra => [.int extra.1,.ptr b,.int size,.int extra.2])
+      a n (x,y)).map Arg.value = [.num x,.ptr a,.num n,.num y] := rfl
+
+open Framework.Buffer.Scalar in
+example (m : Memory) (runtime : m.constantFloor = none) (nz : 0 < m.blocks.size) :
+    ∃ v : View, v.caller = m ∧ v.base = ⟨0,0⟩ ∧ v.xs = [] :=
+  ⟨⟨m,⟨0,0⟩,[],runtime,nz,by simp⟩,rfl,rfl,rfl⟩
 
 -- Syntax evidence includes the callee and the initializer.
 example : True := by

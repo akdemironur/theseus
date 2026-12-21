@@ -30,6 +30,7 @@ import Theseus.Framework.ProtocolSafety
 import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
 import Theseus.Framework.PublicEntry
+import Theseus.Framework.ScalarCall
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
@@ -1516,6 +1517,15 @@ open Theseus
 #print axioms Framework.Lower.Certificate.partialPost
 #print axioms Logic.Segment.prefix
 #print axioms Framework.Finite.onlyWitnessed
+#print axioms Framework.Buffer.call_args_order
+#print axioms Framework.Buffer.wp_call_args
+#print axioms Framework.Buffer.Scalar.invoke
+#print axioms Framework.Buffer.Scalar.Reads.atIndex
+#print axioms Framework.Buffer.Scalar.Run.loop
+#print axioms Framework.Buffer.Scalar.Body.finish
+#print axioms Framework.Buffer.Scalar.implement
+#print axioms Framework.Buffer.Scalar.Contract.order
+#print axioms Framework.Buffer.Scalar.Contract.call
 #print axioms Framework.PublicEntry.begin
 #print axioms Framework.PublicEntry.unique
 #print axioms Framework.Protocol.Plan.all

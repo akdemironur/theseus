@@ -30,6 +30,7 @@ import Theseus.Framework.ProtocolSafety
 import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
 import Theseus.Framework.PublicEntry
+import Theseus.Framework.ScalarCall
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
@@ -2107,6 +2108,18 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Ordinal decoding without ranking" [``Framework.Revalidate.Plan.readBack]
     [``Framework.Revalidate.Plan.resolve,``Framework.Revalidate.Policy.choose,``Framework.Revalidate.Plan.encode]
     [``Framework.Revalidate.Policy.rules]
+  audit "Read-only scalar entry" [``Framework.Buffer.Scalar.implement]
+    [`Theseus.Library,`Theseus.Applications,`Theseus.run,``Framework.Buffer.Runs.write]
+    [``Framework.Buffer.Scalar.Body.finish,``Framework.Buffer.Scalar.invoke,
+     ``Framework.Buffer.Scalar.bindAll,``Framework.Buffer.Scalar.bindOne,``Framework.Buffer.Frame.leave]
+  audit "Read-only argument order" [``Framework.Buffer.Scalar.Contract.order]
+    [`Theseus.run,``Framework.Buffer.Scalar.implement]
+    [``Framework.Buffer.call_args_order,``gather,``Framework.Buffer.Scalar.Contract]
+  audit "Read-only spatial projection" [``Framework.Buffer.Scalar.Contract.call]
+    [`Theseus.Library,`Theseus.Applications,`Theseus.run,``Framework.Buffer.Scalar.implement,
+     ``Framework.Buffer.Runs.write,``Indexed.slice.update]
+    [``Framework.Buffer.wp_call_args,``Framework.Buffer.Frame.restore,
+     ``Indexed.slice.lookup,``Framework.Buffer.Scalar.Contract]
   audit "Open client entry" [``Framework.PublicEntry.begin]
     [``Framework.PublicEntry.project,``Framework.PublicEntry.emit]
     [``Framework.PublicEntry,``Source.Main.begin,``VerifiedMain]
