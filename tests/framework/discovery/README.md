@@ -5,6 +5,9 @@ result. No user invariant, rank, lemma, slot table, proof or hint is
 accepted by the command. The [explicit interface](../mutable/README.md)
 remains available. The [read-only interface](../scalar-auto/README.md)
 uses separate inference rules and preserves all caller blocks at any length.
+[Scalar replay](strong/README.md) now uses this general discovery engine
+to prove the same scalar judgment on nine applications, including a loop
+with a lexicographic rank.
 
 For example, one development program [reloads a counter](development.cpp)
 on a branch that reduces another counter. The comparison `i > 0` says

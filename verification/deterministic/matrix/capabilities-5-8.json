@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -284,6 +284,46 @@
       [
         "verification/deterministic/scalar-cost/total.md",
         "## Focused checks"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongCall.lean",
+        "theorem implementChecked"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongLoop.lean",
+        "theorem Run.discover"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongDiscover.lean",
+        "elab \"cpp_discover_scalar "
+      ],
+      [
+        "tests/framework/discovery/strong/StrongLower.lean",
+        "cpp_discover_scalar Demo.program"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongCount.lean",
+        "cpp_discover_scalar Demo.program"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongReload.lean",
+        "cpp_discover_scalar Examples.program"
+      ],
+      [
+        "tests/framework/discovery/strong/StrongAudit.lean",
+        "private def spine"
+      ],
+      [
+        "tests/framework/discovery/strong/controls.sh",
+        "probe one-past"
+      ],
+      [
+        "tests/framework/discovery/strong/README.md",
+        "## Development results"
+      ],
+      [
+        "verification/deterministic/scalar-cost/strong.py",
+        "def application("
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
