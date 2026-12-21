@@ -1,0 +1,33 @@
+{
+  "roots": [
+    ["scan", "JointSearch.directHit", "JointSearch.sharedHit", "ops link live",
+      ["Direct",18,25,27,28,"","JointLoop:140-157"],
+      ["SharedLoops",17,24,29,34,"",""]],
+    ["drain", "JointDrain.directRemoval", "JointDrain.sharedRemoval", "link ok edge",
+      ["Direct",35,43,45,48,"",""],
+      ["SharedLoops",41,49,51,54,"",""]],
+    ["partial", "JointPartial.Witness.directWalk", "JointPartial.Witness.sharedWalk", "",
+      ["Direct",58,68,72,81,"","Controls:22-41"],
+      ["SharedLoops",64,74,87,96,"",""]],
+    ["api-a", "LinkedShift.advance", "Shared.mappedA", "support range ordinary room",
+      ["LinkedShift",40,47,47,48,"LinkedShift:18-19","Shift:32-34 LinkedShift:24-28 LinkedShift:37-37"],
+      ["Shared",36,44,44,45,"Shared:16-17 Shared:24-28","Shift:32-34 LinkedShift:24-28"]],
+    ["api-b", "LinkedShift.destroy", "Shared.mappedB", "support room",
+      ["LinkedShift",50,57,57,58,"LinkedShift:21-22","Shift:36-38 LinkedShift:37-38"],
+      ["Shared",47,55,55,56,"Shared:19-20 Shared:30-34","Shift:36-38"]],
+    ["edit-a", "Direct.A.missCase", "Shared.A.missCase", "ready",
+      ["Direct",93,95,104,106,"",""],
+      ["Shared",69,71,80,82,"Shared:61-65",""]],
+    ["edit-b", "Direct.B.dispatch", "Shared.B.dispatch", "",
+      ["Direct",113,117,118,121,"","Shift:36-38 ReuseReset:82-88"],
+      ["Shared",114,118,118,122,"Shared:19-20 Shared:104-110","Shift:36-38"]],
+    ["edit-b", "Direct.B.teardown", "Shared.B.teardown", "support",
+      ["Direct",123,125,126,127,"","Shift:36-38 ReuseReset:82-88 ReuseReset:90-139"],
+      ["Shared",127,129,153,159,"Shared:19-20 Shared:104-110","Shift:36-38"]]
+  ],
+  "invalidations": [
+    ["leaky", "map", "SharedIdentityDirect:10-15", "Shared:178-184"],
+    ["leaky", "replay", "SharedIdentityDirect:17-23", "Shared:164-170"],
+    ["absence", "replay", "Rejection:145-156", "SharedIdentity:69-107"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "Direct-01": {"scope": "Direct", "elapsedCs": 130, "cpuCs": 131, "rssKiB": 1820584, "time": "4818696db9cd23a362b24147bb02a8e1a85ff3b9ab748980ee860c1a3eb8f81b", "log": "0ebe54a4e9a80fa718d4559d1385260eb2d53ea98b9e44880489ca8d87a9d06f"},
+  "SharedLoops-02": {"scope": "SharedLoops", "elapsedCs": 248, "cpuCs": 248, "rssKiB": 1956120, "time": "8cbbed86b72a269e8a871048009ae62caf9058a754b7fb65bb6f200c79a89db7", "log": "f5c4be4eea82032f33acaebcc1da70b48956985dec40a8560d432b83fd22279d"},
+  "Shared-01": {"scope": "Shared", "elapsedCs": 573, "cpuCs": 573, "rssKiB": 1980896, "time": "ff8b8461b4bbbf72a74fa12c7952e5e000ccb4853b6575deb5df8af8627e571c", "log": "7cae416cae05e7480eea5d7e8cca20d91fc5981cf56b030c311a54e04d5daa0e"},
+  "SharedAudit-02": {"scope": "SharedAudit", "elapsedCs": 184, "cpuCs": 184, "rssKiB": 1990232, "time": "91b95e6813347bc5399a439e0d454a60c293086b9ea7271e8eeb83d308d4e22f", "log": "2c956f08f12797f3cb553e953cb970cf63293afefbbefe647030ce11bc7d398c"},
+  "direct.kernel": {"scope": ["Direct"], "elapsedCs": 98, "cpuCs": 97, "rssKiB": 1305120, "time": "3a08d2fecd7551a50f7db1e476ddb1da4a0c1b97fce145ee7746061a48c774f7", "log": "5b41cbf5b331c10746d484660696c3f527938e3ea4581788ccee5cf7a6c18a51"},
+  "shared.kernel": {"scope": ["Theseus.Framework.Dependencies", "Shared", "SharedLoops", "SharedAudit"], "elapsedCs": 368, "cpuCs": 367, "rssKiB": 1279732, "time": "106e0cfb8b23455c8b0e741226b75cf275ac16ea9e7297cf447751fc3a13706c", "log": "d98a723d95e9c4a748dc03335390e231b553f1c5d6b03103a7a2c6fc96ac03d2"},
+  "direct-01/": {"scope": "SharedIdentityDirect", "elapsedCs": 62, "cpuCs": 61, "rssKiB": 1434388, "time": "accd28795618458dfc823d3f6d7d65c9380fedde41f1fdc82ef3b656884ad386", "log": "79f5913c72eb2de6a305d874898e6260d3940a0add95b814283a5e1a59da2623"},
+  "shared-01/": {"scope": "SharedIdentity", "elapsedCs": 193, "cpuCs": 192, "rssKiB": 1478492, "time": "c859848c8565ec854c3dba62c22d9c54a6edfce42e12a477143e17b0d7cf45eb", "log": "c154bde1bd31aef13cc4fd0b6db7a2d38cfe5f8e50db4efabfbfee3cf46ded54"},
+  "audit-01/": {"scope": "SharedIdentityAudit", "elapsedCs": 470, "cpuCs": 470, "rssKiB": 1947348, "time": "891e7caa26abf547ef757f50ba6a50e0d9dfb740c1ca03755790b9fbc3533f87", "log": "82781df6d2e91ddee3acdc79ae06864d5ff5e99aabab63b4c1a7a1f240f95dc7"},
+  "kernel-01/": {"scope": ["SharedIdentityDirect", "SharedIdentity", "SharedIdentityAudit"], "elapsedCs": 304, "cpuCs": 303, "rssKiB": 1171884, "time": "0c7fdbb35cfefe396e3567bb8db8d6c6bd7a9c96663f702ce7de9c43455160bd", "log": "7949ea7f97bfcb6d1fbb53f7e657c3da0a1e2dbb9366899037b3061c3ae79e7e"}
+}
