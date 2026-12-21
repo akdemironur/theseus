@@ -3,9 +3,17 @@
 The [reviewed rows](applications.json) follow the exact `public` and
 `diagnostic-test` order in the [Phase 11 plan](../matrix/plan.json).
 Every category has a C++ source and proof material in this checkout.
-**No row receives acceptance or transfer credit.** Full charged costs and
-blinded diagnostic pairs are missing for all eleven. Each row preserves
-those fields as null.
+**No row receives acceptance or transfer credit.** The original locator
+table keeps nulls for costs and paired diagnoses. Two separate reports
+now cover all eleven tasks.
+
+* The [source accounting](costs/spans.md) assigns all 182 anchors and
+  reconciles 50,946 tokens across the 86 evidence files. Its wider
+  assignment includes 1,303 intervals in 147 files.
+* The [diagnostic comparison](paired.md) hides the mutation from the
+  classifier. A missing premise and a missing rule each leave one
+  obligation per task. Restoring the omitted input closes it.
+  A moved award expression supplies an additional location check.
 
 ## Inspect a task
 
@@ -66,12 +74,11 @@ instructions for a separate proof run. The checker never executes them.
   inputs. It requires actual job outputs.
 * **Cost and diagnosis.** The `runtime` field records known semantic charges
   or witness fuel. The `costScope` field lists support that a cost study
-  must include. Price the union of actual lexical spans, separate
-  handwritten categories and generated output, account for methods,
-  clients, links, adequacy and witnesses, and report both direct and
-  whole-module costs. Pair each explicit and opt-in run under the frozen
-  policy. The controls above do not measure blind site localization,
-  extraneous goals or independently checked smallest repairs.
+  must include. The span counts cover the listed sources. Full accounting
+  still requires the transitive support, generated output and matched
+  explicit and opt-in results. The scripted repairs are minimal among
+  the prescribed actions. The authors selected each site and wrote
+  the local rules.
 
 ## What the reader validates
 

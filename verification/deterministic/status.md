@@ -8,7 +8,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select individual public jobs.
+[phase commands](development/phases.md) select among 97 public jobs (`cdc2322`).
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -33,14 +33,14 @@ source inventories and job plans cannot certify them.
 | 1 · `723d7b2`, `77d241d` | [Inspect and replay](inspect.md) by goal path, [spatial extraction](spatial.md) and [shared reads](pair/shared.md) | One destructor read serves transport and reset revalidation. Loop effects still need their own site proofs. |
 | 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | The provider supplies the concrete effects. Resource regrouping must preserve destructor order. |
 | 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |
-| 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Symbolic growth](growth.md) checks partial rollback and the client returning 42. | Each destructor needs a nonescaping body proof. The joint loop and cleanup comparison remains separate. |
+| 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Symbolic growth](growth.md) checks partial rollback and the client returning 42. | Each destructor needs a nonescaping body proof. [Eight loop and cleanup combinations](interaction.md) passed (`d2274b3`). Throwing growth still needs a separate traversal. |
 | 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md) at six sites, [recurrences](recurrence.md) and a [list lemma](auxiliary.md) used twice | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
 | 6 · `3c50e55`, `b5fe8b4` | [Exact frame certificates](separation.md), [term sharing](normalize.md), [typed joins](join.md), [specialization](../../tests/framework/residual/README.md) and [shared imports](occurrences/README.md) | The join requires compatible control stacks. The import comparison covers one public pair. |
 | 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
 | 8 · `e4204dd`, `7b27ea2` | [First match](algorithm.md) reaches [three callers](seek-client.md). [Hit count](count.md) covers four iterator and element combinations. | Hit-count expression witnesses start at the selected call. New operators require checked bindings and laws. |
 | 9 · `bd2beae` | [Two scalar for loops](../../tests/framework/lowering/README.md) exercise continue and early return under [C++20 rules](lowering-clauses.md). | The Clang JSON projection is trusted. Simulation starts after parameter binding and excludes pending class destructors. |
-| 10 · `e69cb93`, `fe7080d` | [Trace balances](protocol.md) and [equal FIFO replies](equal-returns.md) retain worker identity and sequence number. | Two workers, one mutex and the existing wrappers. No fairness guarantee. |
-| 11 · `a20e6ae`, `6fae474` | [Versioned editor changes](editor/README.md), [hint removal](../../tests/framework/pruning/README.md) and [whole-file costs](applications/costs/README.md) | Blinded diagnosis and complete mechanical and authored charges remain open for all eleven tasks. |
+| 10 · `e69cb93`, `fe7080d` | [Trace balances](protocol.md) and [equal FIFO replies](equal-returns.md) retain worker identity and sequence number. | [Event reconstruction](protocol-comparison.md) derives 60 of 78 items (`8188e77`). The two-worker model assumes one mutex and makes no fairness guarantee. |
+| 11 · `a20e6ae`, `6fae474` | [Versioned editor changes](editor/README.md), [hint removal](../../tests/framework/pruning/README.md) and [whole-file costs](applications/costs/README.md) | [Scripted diagnoses](applications/paired.md) distinguish both omissions on all eleven (`342db76`). [Source spans](applications/costs/spans.md) cover 182 anchors (`b6e6245`). Full transitive charges remain open. |
 | 12 · `726d5a7` | A public [finite stack](../../tests/framework/finite/README.md) exercises the library mechanism. | A frozen public score, independent libraries, four disjoint loops and the promotion decision require separate evidence. |
 | 13 · `ac5c02a`, `ffb6997` | [Source installation](packages/README.md), [independent reader](package-audit/README.md) and [edited relink](edit-package/workflow.md) | The [acceptance procedure](../../docs/FrameworkAcceptance.md) requires a final committed revision, clean outputs and an unrestricted independent check. |
 
@@ -77,6 +77,8 @@ Competing lookups, dropped deletion and omitted choices
 break the checks. The rule covers direct nullary methods on one field.
 The [combined links and witnesses](pair/combined.md) separately establish
 the exact terminating observations for both include orders.
+[Four link routes](pair/routes.md) establish the same eight outcomes
+with prefix, generalized, stable-name and transported proofs (`856fa93`).
 
 **Semantic invalidation, phase 11** (`37a4f6a`, `b448cb9`, `ae9f6db`).
 [Plan.coverage and Plan.Checked.revalidate](../../Theseus/Framework/Revalidate.lean) relate the
@@ -105,14 +107,19 @@ describes the public development boundary.
 3. **Incremental savings** (`8fbff3e`, `ae9f6db`). [Ordinal replay](choice/probes.md)
    removed six and two candidate visits but increased elaboration.
    Reopening the actual terms reduced elaboration in single observations.
-   The observer was re-elaborated in every arm. [Whole-module maintenance](maintenance/README.md)
-   and paired savings have separate requirements.
+   A [declaration reuse control](choice/observer.md) now holds getter
+   reuse fixed (`2052dd3`). Reopening the inner proof saved 650,747 and
+   2,007,987 parent elaboration heartbeats against that control.
+   [Whole-module maintenance](maintenance/README.md) and paired Lake
+   savings have separate requirements.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
    cover Award, Erase, Queue, Unique and Combined, with explicit exports.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm.
    Award uses specifications, the middle three use domain laws and
-   Combined uses public contracts. The history explicitly names blocks
-   11 and 6. The support and history remain chargeable inputs.
+   Combined uses public contracts. The original history names blocks
+   11 and 6. [Derivation from the entry](../../tests/framework/derived/README.md)
+   recovers both in AB (`1f48b10`). It still needs support and a
+   constructor type adapter.
 5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
    distinguish contradictions, excluded inputs, unreachable branches and
    weak posts. Debit at five returns one. A weak post permits two.
@@ -123,8 +130,9 @@ describes the public development boundary.
    development closure. This cannot count as a frozen unassisted score.
 7. **Source packages** (`ac5c02a`). The offline commands cover A, B
    and Both. Installation controls include missing inputs, version
-   conflicts and registration leakage. Module acknowledgements leave
-   duplicate declaration occurrences to be reconciled independently.
+   conflicts and registration leakage. A [separate observer](package-audit/occurrences.md)
+   checked 35 repeated theorem payloads (`0d6bd2a`). Partial helper
+   skips earn no body credit.
 
 ## Integrated edit
 
