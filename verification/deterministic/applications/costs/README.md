@@ -1,0 +1,127 @@
+# Whole-file costs of the eleven public rows
+
+The [reviewed map](../README.md) supplies 182 declaration or audit
+locations across the rows. Their **86 distinct files contain 50,946
+tokens**. Counting all declared support and every matching project import
+raises the unmarked Lean scope to **1,417,594 tokens**. This is a sensitivity
+analysis of available sources. Both totals include unrelated declarations.
+Missing imports can also hide work.
+
+## Reproduce offline
+
+Run from the project root. The only output file is the report in a fresh
+temporary directory. Omit `--details` for a short summary on stdout.
+
+```sh
+src=verification/deterministic/applications/costs
+out=$(mktemp -d)
+python3 -I -B -W error "$src/count.py" --details \
+  --source-set c45870b19bfe8fb0038d5664d008725c48bedf6bcb519335a37303b8284779aa \
+  > "$out/inventory.json"
+sha256sum "$out/inventory.json"
+python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
+```
+
+The detailed report SHA256 is
+`03beedf09197fdb02b9a6522bc730a481762e2f27df4622727d825deb31736fe`.
+The [reader](count.py) checks the frozen map with its own checker and
+pins three readers. The source set digest covers sorted measured paths and
+their exact byte digests. The report additionally records the reader and
+map digests, each literal role reference, source line, subtotal, file,
+row membership, import site, candidate path and unresolved name.
+The [controls](test.py) compare a duplicate file against the meter,
+check a diamond, exercise missing and ambiguous names and independently
+reconstruct row reachability and overlap. A one-token overlap mutation
+must fail.
+
+## What changes with scope
+
+All columns below count tokens. The first five count **unmarked Lean**
+as an upper scope for handwritten material in those available files.
+Generated imports are separate.
+
+| Row | Direct | Declared | Unique matches | All matches | Exclusive | Generated in all matches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| award | 1,205 | 1,335 | 505,673 | 505,673 | 417 | 30,858 |
+| erase | 2,218 | 3,445 | 720,494 | 720,494 | 29,404 | 68,087 |
+| reverse | 6,815 | 12,430 | 472,601 | 665,390 | 148,981 | 61,950 |
+| queue | 2,055 | 5,532 | 582,666 | 582,666 | 919 | 55,508 |
+| growth | 6,683 | 13,708 | 616,897 | 616,897 | 338,807 | 85,414 |
+| unique | 1,868 | 4,488 | 511,449 | 511,449 | 2,581 | 43,703 |
+| tree | 3,084 | 7,089 | 224,664 | 224,664 | 7,089 | 0 |
+| failed-body | 4,208 | 16,442 | 281,653 | 281,653 | 14,358 | 13,217 |
+| search | 5,521 | 9,006 | 293,837 | 293,837 | 44,479 | 116,616 |
+| fifo | 10,321 | 23,382 | 405,565 | 405,565 | 34,383 | 26,814 |
+| combined | 9,374 | 17,176 | 503,915 | 503,915 | 2,706 | 4,321 |
+| Row union | 50,946 | 111,627 | 1,394,847 | 1,416,047 | 624,124 | 291,590 |
+
+* **Direct** takes every file named by a row's evidence roles, including
+  launch where present, diagnostics and audits. A witness and an operation
+  in one file contribute once to that row. Across rows the operation
+  role covers 13,983 tokens, client 8,132, link 7,214, outcome 5,076,
+  witness 4,586, audit 8,245, diagnostic 12,375 and launch 3,155.
+  Those role totals overlap.
+* **Declared** adds row support, C++ sources, clients and headers of
+  measured types. **Unique matches** follows only single-candidate project
+  imports from those files. **All matches** follows every candidate.
+  `directImports` in the report follows every candidate from direct files
+  alone, reaching 1,387,561 distinct unmarked Lean tokens.
+* **Exclusive** counts files reached by one row in all matches. The other
+  516 unmarked Lean files contribute 791,923 tokens once. Of these, 83
+  files with 173,507 tokens occur in every row. Summing all matches across
+  rows would count 3,896,156 extra unmarked and 214,898 extra generated
+  tokens. Even direct sums repeat 2,406 tokens because four rows use both
+  [Public](../../../../tests/framework/invoke/Public.lean) and
+  [Controls](../../../../tests/framework/invoke/Controls.lean).
+* Roots listed separately as shared in the map enter the full totals below.
+  Only [One](../../../../tests/framework/invoke/One.lean), with 115 lines
+  and 1,547 tokens, lies outside the row import union. A file's presence
+  in multiple scopes indicates common source, without establishing reuse
+  of an installed proof or entitlement to a shared cost category.
+
+| Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unmarked Lean | 144 | 10,274 | 118,655 | 1,058 | 109,290 | 1,417,594 |
+| Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
+| C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
+| Python support | 2 | 357 | 4,207 | 2 | 357 | 4,207 |
+
+The [traversal reader](../../traversals/count.py) supplies closure and
+whole-file lexical counting. It uses the [meter](../../../../scripts/framework_measure.py)
+comment stripping and token pattern, including quoted payloads. Lines
+include blanks and comments. A whole path contributes once to a union,
+equivalent here to deduplicating physical path and line pairs. The 914
+additional unmarked and 19 additional generated files reached by imports
+are reported as `importedOnly`. Explicit generator headers in the first
+five lines mark 23 native imports and one Python-generated fixture.
+Other files can contain generated material. Native source hashes in
+comments are recorded without re-importing or authenticating them.
+
+## Boundaries and remaining work
+
+This reader extends the traversal scanner's canonical edges with literal
+single-module imports after comment removal. It searches canonical
+`Theseus` and `tests.framework` paths and the explicit public flat-module
+directories in `FLAT`. It never consults compiled objects or infers path
+precedence. Three ambiguous names affect reverse. `Chain` has framework
+and views candidates. `Queue` and `Unique` have invoke and views candidates.
+Following both adds 192,789 tokens to that row but only 21,200 to the
+unmarked union. Neither scope establishes actual module resolution.
+
+Twenty distinct project names have no source in those locations. Thirteen
+appear in [PairBindings](../../pair/PairBindings.lean). The remaining
+seven are `Program`, `EraseInput`, `StrideSource`, `RecurrenceSource`,
+`TreeLibrary`, `TreeProgram` and `TreeShared`. See the
+[development inputs](../../development/catalog.py),
+[invoke guide](../../../../tests/framework/invoke/README.md) and
+[tree guide](../../../../tests/framework/tree/README.md). Thus the tree's
+zero reflects unavailable generated files. Whole-file counting also
+exposes `EraseInput` on award via Public. Ten external package imports
+are recorded by name. Dependencies beyond these boundaries, C++ include
+search, Python import closure, 21 pinned documentation or data files,
+compiler output and generated proof terms remain unpriced.
+
+Exact mechanical and authored subtotals remain null. They require
+reviewed span assignments, a complete support and generation inventory
+and actual dependency checks. The report gives no paired reduction,
+build, timing, transfer, blinded diagnosis or acceptance evidence.
