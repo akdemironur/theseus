@@ -15,13 +15,13 @@ EXPECTED = [
     "occurrence inspect resources spatial events write direct shared",
     "views mixed matching",
     "physical scan drain joint separate agreement manual explicit potential partial-source",
-    "composition boundaries growth",
+    "composition boundaries growth growth-traversal growth-combinations partial-combinations interaction-costs",
     "recurrence invariant auxiliary propagation",
     "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2",
     "pure dispatch",
-    "seek clients count pair transport",
+    "seek clients count pair transport routes route-costs",
     "lowering",
-    "protocol equal",
+    "protocol equal bookkeeping protocol-costs",
     """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec""",
     "finite",
@@ -35,7 +35,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 79)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 87)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -144,6 +144,39 @@ class Selection(unittest.TestCase):
         with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "identity imports"):
             with p.register("equal"):
                 self.fail()
+
+    def test_cleanup_roles(self):
+        for name, extra, msg in [
+                ("growth-combinations", "GrowthLink", "old growth result"),
+                ("growth-traversal", "InteractionCleanup", "cleanup in traversal")]:
+            with p.register(name) as case:
+                case["graph"][extra] = {}
+            with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, msg):
+                with p.register(name):
+                    self.fail()
+        with p.register("partial-combinations"):
+            self.assertIn(p.PARTIAL, p.c.TOOLS)
+
+    def test_indirect_growth_witness(self):
+        with p.register("growth-combinations") as case:
+            case["graph"]["GrowthClient"]["imports"].append("Theseus.Library.Mini.Witness")
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "early growth witness"):
+            with p.register("growth-combinations"):
+                self.fail()
+
+    def test_projection_roles(self):
+        with p.register("bookkeeping") as case:
+            self.assertEqual(case["root"], "ProtocolCompressedAudit")
+            self.assertLess(case["order"].index("ProtocolCompressed"), case["order"].index("ProtocolWitness"))
+        early = case["graph"]["Theseus.Framework.ProtocolSchedule"]["imports"]
+        early.append("ProtocolLink")
+        with self.assertRaisesRegex(ValueError, "implementation in public"):
+            p.bookkeeping_roles(case)
+        early.pop()
+        case["graph"]["ProtocolPrefixCompare"]["imports"].append("ProtocolWitness")
+        with self.assertRaisesRegex(ValueError, "public trace imports"):
+            p.bookkeeping_roles(case)
+        self.assertEqual(p.description(8)["jobs"]["routes"]["inputs"], ["@build", "@new"])
 
     def test_no_scope_expansion(self):
         with patch.object(p.driver, "drive", return_value={"synthetic": True}) as mocked:

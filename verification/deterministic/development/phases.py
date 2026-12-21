@@ -55,6 +55,14 @@ JOBS = {
     "composition": (4, "composition-law active", "CompositionAudit", "CompositionControls CompositionWitness"),
     "boundaries": (4, "cleanup recovery", "BoundaryDeps", "BoundaryControls BoundaryRecovery BoundaryLink"),
     "growth": (4, "active recovery loop-cleanup", "GrowthClosure", "GrowthDeps GrowthCases GrowthWitness"),
+    "growth-traversal": (4, "loop-cleanup", "InteractionLoopAudit",
+                         "InteractionLoop InteractionLoopCharges Theseus.Framework.SeparateLoop"),
+    "growth-combinations": (4, "loop-cleanup", "InteractionAudit",
+                            "InteractionClient InteractionLink InteractionLoop InteractionCleanup "
+                            "InteractionCleanupFill InteractionCleanupRun GrowthProvider GrowthClient"),
+    "partial-combinations": (4, "loop-cleanup", "tests.framework.partial.InteractionAudit",
+                             "tests.framework.partial.Interaction tests.framework.partial.InteractionCleanup "
+                             "tests.framework.partial.Manual Theseus.Framework.LifetimeGrowth " + LOOP_INPUTS),
     "recurrence": (5, "recurrence", "RecurrenceAudit", "RecurrenceControls RecurrenceSeriesCall RecurrenceCall"),
     "invariant": (5, "infer candidate", "InvariantAudit", "InvariantControls"),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
@@ -75,6 +83,10 @@ JOBS = {
                  "ProtocolControls ProtocolWitness ProtocolCompare ProtocolDeps"),
     "equal": (10, "prefix", "ProtocolEqualAudit", "Theseus.Framework.ProtocolReturns ProtocolEqual "
               "ProtocolEqualLink ProtocolPaths ProtocolWitness tests.framework.AuditParts"),
+    "bookkeeping": (10, "counters prefix protected", "ProtocolCompressedAudit",
+                    "Theseus.Framework.ProtocolSchedule ProtocolCompressed ProtocolPrefixCompare "
+                    "ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit "
+                    "ProtocolCompare ProtocolControls ProtocolWitness ProtocolEqualLink"),
     "tree": (11, "public", "TreeAudit", "TreeDiagnostic TreeWitness TreeLink"),
     "finite": (12, "automatic", "StackAudit", "StackClient StackProvider StackControls StackWitness"),
 }
@@ -87,16 +99,21 @@ FLAT = {
     "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
         CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
         BoundaryControls BoundaryDeps GrowthOperation GrowthPrefix GrowthActive GrowthRollback GrowthProvider
-        GrowthClient GrowthLink GrowthWitness GrowthCases GrowthDeps GrowthClosure""",
+        GrowthClient GrowthLink GrowthWitness GrowthCases GrowthDeps GrowthClosure
+        InteractionLoop InteractionLoopCharges InteractionLoopAudit InteractionCleanup InteractionCleanupFill
+        InteractionCleanupRun InteractionClient InteractionLink InteractionAudit""",
     "algorithms": """SeekSchema SeekRuns SeekInstances SeekIndices SeekControls SeekAudit
         SeekClientLink SeekClientAudit SeekClientCompare
         CountSelection CountRuns CountExpressions CountControls CountAudit""",
     "protocol": """ProtocolOpen ProtocolLink ProtocolExamples ProtocolControls ProtocolWitness ProtocolPaths
-        ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit""",
+        ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit
+        ProtocolPrefixCompare ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit
+        ProtocolCompressed ProtocolCompressedAudit""",
 }
 DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain
     partial.Library partial.Local partial.Model partial.Check partial.Witness partial.Controls partial.Separate
-    partial.JointAudit partial.Manual partial.Explicit
+    partial.JointAudit partial.Manual partial.Explicit partial.InteractionCleanup partial.Interaction
+    partial.InteractionAudit
     PhysicalSearch PhysicalDrain PhysicalPartial PhysicalControls PhysicalCalls PhysicalPrefix PhysicalAudit
     plan.ExtractionSites plan.ExtractionReplay plan.ExtractionCalls plan.ExtractionControls plan.ExtractionScale
     plan.ExtractionProposals plan.ExtractionAudit plan.NormalizeBorrow plan.NormalizeScan plan.NormalizeControls
@@ -109,37 +126,58 @@ ENGINES = """Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop
     PureHints Saturate SaturateGraph Dispatch DispatchMode Algorithm AlgorithmCount AlgorithmRange
     AlgorithmOperators AlgorithmFrame AlgorithmBranch AlgorithmTraversal AlgorithmInvocation AlgorithmTemplate
     ProtocolCounters ProtocolReplay ProtocolIdentity ProtocolCharge ProtocolLoan ProtocolStep ProtocolSafety
-    ProtocolTotals ProtocolReturns"""
+    ProtocolTotals ProtocolReturns ProtocolSchedule"""
 PARTIAL = "tests/framework/partial/list.hpp"
 LIBRARY = "tests/framework/partial/Library.lean"
 D = "verification/deterministic/"
 T = "tests/framework/"
 
 
+def closure(graph, root):
+    seen, pending = set(), [root]
+    while pending:
+        current = pending.pop()
+        if current not in seen and current in graph:
+            seen.add(current)
+            pending.extend(graph[current]["imports"])
+    return seen
+
+
 def client_roles(case):
     """Check the source import cut. The Lean audit separately checks proof dependencies."""
     graph = case["graph"]
-    def closure(name):
-        seen, pending = set(), [name]
-        while pending:
-            current = pending.pop()
-            if current not in seen and current in graph:
-                seen.add(current)
-                pending.extend(graph[current]["imports"])
-        return seen
-
     order = case["order"]
     link, audit, comparison = "SeekClientLink", "SeekClientAudit", "SeekClientCompare"
     require(order.index(link) < order.index(audit) < order.index(comparison), "client order")
     witness, original = "Theseus.Applications.SeekWitness", "Theseus.Applications.SeekResults"
     same(graph[audit]["imports"], [link, witness, "tests.framework.AuditModules"], "client audit imports")
     same(graph[comparison]["imports"], [audit, original], "client comparison imports")
-    require("Theseus.Applications.SeekClient.Public" in closure(link) and witness not in closure(link),
+    require("Theseus.Applications.SeekClient.Public" in closure(graph, link) and witness not in closure(graph, link),
             "client link boundary")
     previous = {original, "Theseus.Applications.SeekLink", "Theseus.Applications.SeekOriginalLink",
                 "Theseus.Applications.Seek.Implementation", "Theseus.Applications.Seek.ImplementationAt",
                 "Theseus.Library.Search.Implementation", "Theseus.Library.Search.Link", "Theseus.Library.Search.Results"}
-    require(previous.isdisjoint(closure(audit)), "premature client result")
+    require(previous.isdisjoint(closure(graph, audit)), "premature client result")
+
+
+def bookkeeping_roles(case):
+    graph, order = case["graph"], case["order"]
+    same(graph["ProtocolCompressed"]["imports"],
+         ["ProtocolPrefixCompare", "Theseus.Framework.ProtocolSchedule", "Theseus.Framework.ProtocolTotals"],
+         "worker projection imports")
+    same(graph["ProtocolPrefixCompare"]["imports"],
+         ["Theseus.Framework.ProtocolIdentity", "Theseus.Library.Concurrent.Adequacy",
+          "Theseus.Library.Concurrent.CellEntry", "Theseus.Library.Concurrent.FifoSource"],
+         "public trace imports")
+    same(graph["ProtocolCompressedAudit"]["imports"],
+         ["ProtocolCompressed", "ProtocolPrefixAudit", "ProtocolProtectedAudit"], "bookkeeping audit imports")
+    require(order.index("ProtocolCompressed") < order.index("ProtocolWitness"),
+            "witness exposed before public trace proof")
+    reached = closure(graph, "ProtocolCompressed")
+    require(reached.isdisjoint({"ProtocolLink", "ProtocolWitness", "ProtocolProtectedCompare",
+                                "Theseus.Applications.CellSafety", "Theseus.Applications.QueueParallel",
+                                "Theseus.Library.Concurrent.FifoWitness", "Theseus.Applications.CellWitness"}),
+            "implementation in public trace proof")
 
 
 @contextmanager
@@ -165,7 +203,8 @@ def register(name):
                 command = unit.command(Path("A.lean"))
                 c.NATIVE = dict(c.NATIVE, A=(unit.name, unit.sources(), command[6:]))
                 c.TOOLS = c.TOOLS + [D + "pair/generate.py"]
-            if name in ("physical", "joint", "separate", "agreement", "manual", "explicit"):
+            if name in ("physical", "joint", "separate", "agreement", "manual", "explicit",
+                        "partial-combinations"):
                 marker = f"-- {PARTIAL} SHA256 {c.digest(c.ROOT / PARTIAL)}"
                 require((c.ROOT / LIBRARY).read_text().splitlines().count(marker) == 1,
                         "stale partial header, require native readback")
@@ -192,6 +231,26 @@ def register(name):
             require(len(parts) == 2, "missing or repeated joint audit")
             same(re.findall(r"`([a-zA-Z0-9_.]+)", parts[1].split("]", 1)[0]),
                  AGREEMENT.split(), "joint audit scope")
+        if name == "growth-combinations":
+            graph = case["graph"]
+            same(graph["InteractionClient"]["imports"], ["GrowthClient", "GrowthProvider", "InteractionCleanup"],
+                 "growth wrapper imports")
+            same(graph["InteractionLink"]["imports"], ["InteractionClient", "InteractionCleanupRun"],
+                 "growth operation imports")
+            witness = "Theseus.Library.Mini.Witness"
+            same(graph[root]["imports"], ["InteractionLink", witness, "tests.framework.AuditParts"],
+                 "growth witness inputs")
+            require(witness not in closure(graph, "InteractionLink"), "early growth witness")
+            require("GrowthLink" not in graph and "GrowthWitness" not in graph, "old growth result")
+        if name == "growth-traversal":
+            require("GrowthProvider" not in case["graph"] and "InteractionCleanup" not in case["graph"],
+                    "cleanup in traversal")
+        if name == "partial-combinations":
+            same(case["graph"]["tests.framework.partial.Interaction"]["imports"],
+                 ["tests.framework.partial.InteractionCleanup", "tests.framework.partial.Manual"],
+                 "partial cleanup providers")
+        if name == "bookkeeping":
+            bookkeeping_roles(case)
         if name == "equal":
             same(case["graph"]["ProtocolEqual"]["imports"], ["ProtocolPaths", "Theseus.Framework.ProtocolReturns"],
                  "return identity imports")
@@ -224,6 +283,7 @@ CALLS = {
     "partial-source": (3, "physical joint",
                        f"{c.BINARY} import {PARTIAL} {LIBRARY} --name Theseus.Tests.JointPartial.program "
                        "--library --declarations"),
+    "interaction-costs": (4, "loop-cleanup", P + "interaction_costs.py"),
     "join": (6, "join combine", "lake env leanchecker -v Theseus.Framework.Join JoinGate JoinOwner "
              "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
              "JoinOwnerCompare JoinSaved JoinIteratorLink JoinDeps JoinClosure"),
@@ -238,6 +298,9 @@ CALLS = {
                             ("prefix", 1, "eager"), ("prefix", 2, "lazy"))},
     "pair": (8, "substitution composition map", P + "pair/generate.py check @pair"),
     "transport": (8, "map transport", "bash " + D + "pair/proofs.sh @pair @new"),
+    "routes": (8, "composition map transport", "bash " + D + "pair/routes.sh @build @new"),
+    "route-costs": (8, "transport", P + "pair/route_costs.py"),
+    "protocol-costs": (10, "counters prefix protected", P + "protocol_costs.py"),
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
     "edits": (11, "invalidation edit", P + "pair/edits.py @pair @new"),
     "reuse": (11, "invalidation reuse", "bash " + D + "pair/reuse.sh @pair @proofs @edits @new"),

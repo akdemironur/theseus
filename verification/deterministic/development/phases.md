@@ -11,8 +11,12 @@ python3 -IB "$dev/phases.py" plan 3
 python3 -IB "$dev/phases.py" details 3 agreement --fresh
 python3 -IB "$dev/phases.py" details 3 manual
 python3 -IB "$dev/phases.py" details 3 explicit
+python3 -IB "$dev/phases.py" details 4 growth-traversal
+python3 -IB "$dev/phases.py" details 4 growth-combinations
+python3 -IB "$dev/phases.py" details 4 partial-combinations
 python3 -IB "$dev/phases.py" details 8 clients
 python3 -IB "$dev/phases.py" details 10 equal
+python3 -IB "$dev/phases.py" details 10 bookkeeping
 python3 -IB -W error "$dev/test_phases.py"
 ```
 
@@ -40,8 +44,9 @@ python3 -IB "$dev/phases.py" check 3 joint "$out"
 ```
 
 The partial source job checks the tracked translation read-only. Run it
-before `joint`, `separate`, `manual`, `explicit`, `physical` and `agreement`. Their plans
-also bind its header digest. `scan` and `drain` have separate open roots.
+before `joint`, `separate`, `manual`, `explicit`, `physical`, `agreement` and
+`partial-combinations`. Their plans also bind its header digest. `scan`
+and `drain` have separate open roots.
 [Agreement](../agreement.md) builds the three operations, independent
 passes, ablations, physical proofs and all 20 inputs named by JointAudit.
 [Manual](../../../tests/framework/partial/Manual.lean) applies the original
@@ -56,6 +61,13 @@ on each of the queue and move-only owner examples. It adds one phase
 command outside the fixed panel. The driver checks the exact two
 extraction trees, leftovers, 48 assumption reports and 30 type matches
 when compiling and when reading the result.
+
+In phase 4, `growth-traversal` checks two copy proofs and the additional
+price and ticket judgment. The [four combinations](../interaction.md)
+run under `growth-combinations` for the linked MiniVector and
+`partial-combinations` for the list. The growth client can use the
+existing wrapper template. The import check keeps the execution witness
+out of the universal link, even through intermediate modules.
 
 Phase 6 also reads six [stress receipts](../stress/receipts.md) from
 existing sample directories. Use a catalog file, the matching sample
@@ -81,7 +93,17 @@ from the A recipe in [the pair generator](../pair/README.md).
 The [equal return check](../../../tests/framework/protocol/ProtocolEqualAudit.lean)
 in phase 10 builds ProtocolReturns and the open ProtocolEqual proof before
 ProtocolWitness. ProtocolEqualLink tests two equal payloads on one FIFO
-path and rejects reuse of the key.
+path and rejects reuse of the key. The `bookkeeping` job checks
+[schedule recovery, prefix and protected traces](../protocol-comparison.md)
+with the public proofs separated from their scheduler witnesses.
+
+These commands print pinned source inventories, without running Lean.
+
+```bash
+python3 -IB "$dev/phases.py" call 4 interaction-costs
+python3 -IB "$dev/phases.py" call 8 route-costs
+python3 -IB "$dev/phases.py" call 10 protocol-costs
+```
 
 For the original eight public cases use either the phase command or the
 original single-case command on the same source revision. Other roots are
@@ -111,6 +133,7 @@ are removed. The worker uses one Lean thread.
 | 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |
 | 6 | `join` needs the [join modules](../join.md) and their guarded-move Program, with the audit helpers. `residual` takes the full object path including the prepared [residual overlay](../../../tests/framework/residual/README.md), EraseInput and Lake roots, in the documented order. `shadow` needs the [occurrence run](../occurrences/README.md) and its original public pilot. `shadow-controls` needs that occurrence run. |
 | 8 | `pair` checks the [native pair](../pair/README.md). `transport` needs that directory and the [installed transport modules](../pair/transport.md), then writes the proof directory. |
+| 8 | `routes` takes a verified Both build and a new output path for the [four binding choices](../pair/routes.md) in both include orders. |
 | 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
 | 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
 | 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
