@@ -1,0 +1,138 @@
+# Deterministic verification development index
+
+**Development results.** Each commit identifies a change tested on
+public inputs. Acceptance and the decision to make any experimental
+method the default remain open.
+
+Start with the [offline slice tutorial](tutorial/README.md) to verify a
+caller, repair a loop invariant and change the implementation (`ffbc183`).
+The [eleven applications](applications/README.md) list source sites,
+statements, assumptions, controls and witnesses. The
+[phase commands](development/phases.md) select individual public jobs.
+For example, from the repository root, inspect the joint proof comparison
+without building anything.
+
+```sh
+python3 -IB verification/deterministic/development/phases.py details 3 agreement --fresh
+```
+
+The [matrix](matrix/README.md) reserves 75 rows and 890 arm slots.
+The [comparison panel](panel/README.md) fixes the charges, noise trials
+and promotion criteria. Impact requires less mechanical work on at least
+two material body families and two client families, plus lower mechanical
+and authored totals after deduplication and no lost successes.
+Public checkpoints after phases 2, 4, 7 and 11 require cumulative
+integration and measurement evidence. Individual module checks,
+source inventories and job plans cannot certify them.
+
+## Phase guide
+
+| Phase and change | Public development evidence | Main boundary |
+|---|---|---|
+| 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | Matched panel impact remains open. |
+| 1 · `723d7b2`, `77d241d` | [Inspect and replay](inspect.md) by goal path, [spatial extraction](spatial.md) and [shared reads](pair/shared.md) | One destructor read serves transport and reset revalidation. Loop effects still need their own site proofs. |
+| 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | The provider supplies the concrete effects. Resource regrouping must preserve destructor order. |
+| 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |
+| 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Symbolic growth](growth.md) checks partial rollback and the client returning 42. | Each destructor needs a nonescaping body proof. The joint loop and cleanup comparison remains separate. |
+| 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md) at six sites, [recurrences](recurrence.md) and a [list lemma](auxiliary.md) used twice | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
+| 6 · `3c50e55`, `b5fe8b4` | [Exact frame certificates](separation.md), [term sharing](normalize.md), [typed joins](join.md), [specialization](../../tests/framework/residual/README.md) and [shared imports](occurrences/README.md) | The join requires compatible control stacks. The import comparison covers one public pair. |
+| 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
+| 8 · `e4204dd`, `7b27ea2` | [First match](algorithm.md) reaches [three callers](seek-client.md). [Hit count](count.md) covers four iterator and element combinations. | Hit-count expression witnesses start at the selected call. New operators require checked bindings and laws. |
+| 9 · `bd2beae` | [Two scalar for loops](../../tests/framework/lowering/README.md) exercise continue and early return under [C++20 rules](lowering-clauses.md). | The Clang JSON projection is trusted. Simulation starts after parameter binding and excludes pending class destructors. |
+| 10 · `e69cb93`, `fe7080d` | [Trace balances](protocol.md) and [equal FIFO replies](equal-returns.md) retain worker identity and sequence number. | Two workers, one mutex and the existing wrappers. No fairness guarantee. |
+| 11 · `a20e6ae`, `6fae474` | [Versioned editor changes](editor/README.md), [hint removal](../../tests/framework/pruning/README.md) and [whole-file costs](applications/costs/README.md) | Blinded diagnosis and complete mechanical and authored charges remain open for all eleven tasks. |
+| 12 · `726d5a7` | A public [finite stack](../../tests/framework/finite/README.md) exercises the library mechanism. | A frozen public score, independent libraries, four disjoint loops and the promotion decision require separate evidence. |
+| 13 · `ac5c02a`, `ffb6997` | [Source installation](packages/README.md), [independent reader](package-audit/README.md) and [edited relink](edit-package/workflow.md) | The [acceptance procedure](../../docs/FrameworkAcceptance.md) requires a final committed revision, clean outputs and an unrestricted independent check. |
+
+The phase 6 scaling inputs vary [calls and live objects](stress/queue/README.md),
+[guard depth](stress/branches/README.md) and [completed members](stress/prefix/README.md)
+at sizes 1, 2, 4, 8 and 16 (`5eb30a8`, `48009d8`). For example, the
+two-member plan proves adoption of blocks 3 then 4 and retirement of
+4 then 3. The [receipt reader](stress/receipts.md) checked six samples
+and 16 negative controls per sample (`5e4c2c2`). The
+[term measurements](stress/README.md) cover 52 theorem occurrences
+and 43 local module acknowledgements (`bd57c0f`). Paired scaling curves
+remain open.
+
+## Three kernel theorems and their applications
+
+**Joint inference, phase 3** (`d3d80b0`, `7533302`, `50722d7`).
+[Model.Laws.rule](../../Theseus/Framework/JointLoop.lean) derives the final
+test payment and indexed ownership update from the same guard and body
+effects. [Object search, list clear and partial drain](joint.md) use
+the rule. After two deletions from three nodes, the false guard costs
+one slot and the suffix survives.
+[Agreement](agreement.md) excludes combining equally priced deletions
+at incompatible cursors. The [matched routes](traversals/routes.md)
+include handwritten plans, explicit construction and separate passes.
+The selected mechanical union costs 11,703 tokens jointly and 11,647
+separately. These spans exclude engine costs and cannot justify promotion.
+
+**Proof transport, phase 8** (`475e21a`, `6738f98`).
+[Transport.method](../../Theseus/Framework/Transport.lean) lifts a local indexed
+proof under checked dispatch, closure and correspondence of all successors.
+In the [two shifts](pair/transport.md), A's advance moves from function
+1 to 6 in BA. B's destructor moves from 1 to 15 in AB.
+Competing lookups, dropped deletion and omitted choices
+break the checks. The rule covers direct nullary methods on one field.
+The [combined links and witnesses](pair/combined.md) separately establish
+the exact terminating observations for both include orders.
+
+**Semantic invalidation, phase 11** (`37a4f6a`, `b448cb9`, `ae9f6db`).
+[Plan.coverage and Plan.Checked.revalidate](../../Theseus/Framework/Revalidate.lean) relate the
+complete typed trace to fresh resolution under the current arguments.
+[Receipt exchange](pair/receipts.md) checks the current premises.
+The [retained proof experiment](choice/retained.md) consumes Count's
+original miss proof and Reset's original null branch inside their
+[edited parents](pair/reuse.md). Both rebuild the changed sibling.
+Priority, lifetime and stale binding controls guard a bounded resolver.
+Arbitrary tactic reads fall outside that model.
+
+## Seven required outcomes
+
+Each outcome needs its own final driver verdict. The following evidence
+describes the public development boundary.
+
+1. **Parallel execution** (`a19864f`). The [pilot](pilot/README.md)
+   independently confirmed at least 7.103 seconds of overlap between
+   two kernel processes. Memory pressure limited the full 23-job mix
+   to one worker. The smaller pair supports only the overlap claim.
+2. **Independent composition** (`3afa9c5`, `f13badb`, `870d559`).
+   [Accumulator](pair/accumulator.md) has two layouts. [OwnerCell](pair/owner.md)
+   covers transfer and recovery. [Standalone scopes](pair/isolation.md)
+   check visibility. Both combined links return 7 with 19 slots and
+   destroy receiver 11 before source 6. The allocation witness is existential.
+3. **Incremental savings** (`8fbff3e`, `ae9f6db`). [Ordinal replay](choice/probes.md)
+   removed six and two candidate visits but increased elaboration.
+   Reopening the actual terms reduced elaboration in single observations.
+   The observer was re-elaborated in every arm. [Whole-module maintenance](maintenance/README.md)
+   and paired savings have separate requirements.
+4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
+   cover Award, Erase, Queue, Unique and Combined, with explicit exports.
+   The [input audit](invoke-audit/README.md) follows 47 roles per arm.
+   Award uses specifications, the middle three use domain laws and
+   Combined uses public contracts. The history explicitly names blocks
+   11 and 6. The support and history remain chargeable inputs.
+5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
+   distinguish contradictions, excluded inputs, unreachable branches and
+   weak posts. Debit at five returns one. A weak post permits two.
+   UniqueInt's release witness covers one execution.
+6. **Automatic public library** (`726d5a7`). The stack checks 36 rows,
+   arbitrary legal finite operation words and a caller returning 20,120,111.
+   The first caller exhausted resources. A generic scope proof enabled
+   development closure. This cannot count as a frozen unassisted score.
+7. **Source packages** (`ac5c02a`). The offline commands cover A, B
+   and Both. Installation controls include missing inputs, version
+   conflicts and registration leakage. Module acknowledgements leave
+   duplicate declaration occurrences to be reconciled independently.
+
+## Integrated edit
+
+The [portable change](edit-package/README.md) commutes the operands of
+the accumulator increment. The [workflow](edit-package/workflow.md)
+reselects A, rechecks five unchanged B modules from the local build,
+transports B's destructor and relinks the unchanged public caller.
+The development sequence checked 24 claims and acknowledged 84 modules.
+An incompatible increment gives 8 instead of 7. This reuse operates on
+whole modules. A clean reconstruction comparison and an independently
+checked end-to-end gate on the final revision remain open.

@@ -1,5 +1,17 @@
 # Deterministic verification research
 
+Start with the [offline tutorial](tutorial/README.md). It verifies a
+slice update from C++, diagnoses a false invariant at the store, then
+links the same client to an edited implementation. The tutorial uses
+the native importer and the project's pinned Lean toolchain.
+
+The [development index](status.md) maps the fourteen phases, three
+kernel theorems and seven required outcomes to their source and evidence.
+Use the [phase selector](development/phases.md) for individual checks
+or the [source package guide](packages/README.md) for independent
+consumers. The [application map](applications/README.md) explains what
+each of the eleven examples proves and what the user supplies.
+
 ## Launch record
 
 The [versioned evidence map](launch.json) identifies three different revisions.
