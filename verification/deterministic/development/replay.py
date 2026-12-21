@@ -7,6 +7,7 @@ import shutil
 import subprocess
 
 import catalog as c
+import matching
 import framework_replay as replay
 from checkpoints import publish
 from predecessor import canonical, digest, read, require, same
@@ -134,6 +135,7 @@ def verify_compile(tag, lines):
     require(not any(("declaration uses" in line and "sorry" in line) or "sorryAx" in line
                     for line in lines),
             f"unfinished proof in {tag}")
+    matching.check(tag, lines)
 
 
 def verify_support(lines, case, folder, pins):

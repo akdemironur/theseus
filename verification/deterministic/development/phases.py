@@ -36,6 +36,9 @@ JOBS = {
     "spatial": (1, "extract match", "tests.framework.SpatialPlan", "Theseus.Framework.SpatialPlan"),
     "views": (2, "views adapter refine", "ViewsAudit", "Queue Prefix Chain Unique RefineQueue RefineUnique"),
     "mixed": (2, "mixed", "MixedAudit", "MixedList MixedLink MixedWitness"),
+    "matching": (2, "matcher-adapter", "MatchAudit",
+                 "MatchQueue MatchUnique RefineQueue RefineUnique tests.framework.invoke.Check "
+                 "tests.framework.AuditParts Theseus.Framework.SpatialPlan Theseus.Framework.Refinement"),
     "physical": (3, "physical", "tests.framework.PhysicalAudit",
                  "tests.framework.PhysicalControls tests.framework.PhysicalCalls tests.framework.PhysicalPrefix"),
     "scan": (3, "joint", "tests.framework.JointLoop", "Theseus.Framework.JointLoop"),
@@ -79,6 +82,7 @@ JOBS = {
 # Explicitly bound module paths. Avoid probing .lake to decide which modules
 # to compile. A job with a new unregistered local import must fail planning.
 FLAT = {
+    **c.PHASE_ONLY,
     "": "Potential PotentialBounds PotentialAudit",
     "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
         CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
@@ -153,6 +157,9 @@ def register(name):
             c.FLAT = {**c.FLAT, **flat}
             c.SUPPORT = c.SUPPORT + ["tests.framework." + m for m in DOTTED.split()]
             c.ENGINES = c.ENGINES | set(ENGINES.split())
+            if name == "matching":
+                c.SUPPORT = c.SUPPORT + ["tests.framework.invoke.Check"]
+                c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
             if name == "count":
                 unit = generate.UNITS["A"]
                 command = unit.command(Path("A.lean"))
@@ -165,6 +172,14 @@ def register(name):
                 c.TOOLS = c.TOOLS + [PARTIAL]
         case = c.case(name)
         require(set(required.split()) <= set(case["order"]), f"lost controls or applications in {name}")
+        if name == "matching":
+            same(case["graph"][root]["imports"], ["MatchQueue", "MatchUnique", "tests.framework.AuditParts",
+                                                   "tests.framework.invoke.Check"], "matching scope")
+            for shape, other in (("Queue", "Unique"), ("Unique", "Queue")):
+                imports = case["graph"]["Match" + shape]["imports"]
+                require("Refine" + shape in imports and "Theseus.Framework.SpatialPlan" in imports
+                        and "Match" + other not in imports and "Refine" + other not in imports,
+                        "crossed matching imports")
         if name in ("manual", "explicit"):
             same(case["graph"][root]["imports"], ["tests.framework.partial.Separate"], f"{name} loop imports")
             peer = "Explicit" if name == "manual" else "Manual"

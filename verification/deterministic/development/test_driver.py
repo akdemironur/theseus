@@ -59,6 +59,30 @@ class Registration(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unfinished proof"):
                 replay.verify_compile("compile-TreeStack", [line])
 
+    def test_matching(self):
+        import json
+        import matching as m
+        checks = m.endpoints()
+        self.assertEqual(len(set(checks)), 30)
+        replay.verify_compile("compile-MatchAudit", checks)
+        for altered in (checks[:-1], checks + checks[-1:], checks[::-1]):
+            with self.assertRaisesRegex(ValueError, "endpoints"):
+                replay.verify_compile("compile-MatchAudit", altered)
+        for shape, count in (("Queue", 23), ("Unique", 25)):
+            tag = "compile-Match" + shape
+            claims = m.axioms(shape)
+            self.assertEqual(len(set(claims)), count)
+            recipe = m.recipe(shape)
+            line = json.dumps(recipe, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            replay.verify_compile(tag, [line, *claims])
+            for bad in (line.replace('"path":[0,0]', '"path":[1,0]'),
+                        line.replace(recipe["remaining"], "emp"), '{"limit":0,' + line[1:]):
+                with self.assertRaisesRegex(ValueError, "matching trace"):
+                    replay.verify_compile(tag, [bad, *claims])
+            for bad in (claims[:-1], [*claims, claims[0]], [claims[1], *claims[1:]]):
+                with self.assertRaisesRegex(ValueError, "matching axioms"):
+                    replay.verify_compile(tag, [line, *bad])
+
     def test_inventory(self):
         plan = c.case("tree-stack")
         root = Path("/objects")

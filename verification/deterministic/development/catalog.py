@@ -43,6 +43,8 @@ TESTS = {
 }
 FLAT = {m: str(Path("tests/framework") / group) for group, names in TESTS.items()
         for m in names.split()}
+# Only exposed by the individual phase selector. Keep the fixed panel stable.
+PHASE_ONLY = {"views": "MatchQueue MatchUnique MatchAudit"}
 SUPPORT = ["tests.framework." + m for m in ("KernelDeps", "AuditModules", "AuditParts")]
 LIB = "examples/library"
 SYN = "tests/framework/synthesis"
@@ -168,7 +170,7 @@ def inventory():
     require(expected <= covered, f"unreachable registered modules {sorted(expected-covered)}")
     for group in ("views", "tree", "synthesis", "finite"):
         files = {p.stem for p in (ROOT / "tests/framework" / group).glob("*.lean")}
-        known = set(TESTS[group].split())
+        known = set(TESTS[group].split()) | set(PHASE_ONLY.get(group, "").split())
         require(files == known, f"missing or unregistered {group} modules {sorted(files ^ known)}")
     return out
 

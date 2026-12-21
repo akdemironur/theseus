@@ -51,6 +51,12 @@ in [Separate](../separate.md).
 derivations to the new constructor. The two jobs use distinct roots and
 reject imports from the other arm.
 
+Phase 2 `matching` checks the [four routes](../matching/README.md)
+on each of the queue and move-only owner examples. It adds one phase
+command outside the fixed panel. The driver checks the exact two
+extraction trees, leftovers, 48 assumption reports and 30 type matches
+when compiling and when reading the result.
+
 Phase 8 `clients` builds the [first-match links](../../../tests/framework/algorithms/SeekClientLink.lean)
 for the pointer, cursor and guarded callers. SeekClientAudit joins the
 new universal results to separate reachability proofs. Only

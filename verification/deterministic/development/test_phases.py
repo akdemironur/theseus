@@ -13,7 +13,7 @@ import phases as p
 EXPECTED = [
     "matrix panel overlap-controls pilot",
     "occurrence inspect resources spatial events write direct shared",
-    "views mixed",
+    "views mixed matching",
     "physical scan drain joint separate agreement manual explicit potential partial-source",
     "composition boundaries growth",
     "recurrence invariant auxiliary propagation",
@@ -35,7 +35,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 72)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 73)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
