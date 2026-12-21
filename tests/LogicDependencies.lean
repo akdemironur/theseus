@@ -29,6 +29,7 @@ import Theseus.Framework.ProtocolReturns
 import Theseus.Framework.ProtocolSafety
 import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
+import Theseus.Framework.PublicEntry
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
@@ -2106,6 +2107,12 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "Ordinal decoding without ranking" [``Framework.Revalidate.Plan.readBack]
     [``Framework.Revalidate.Plan.resolve,``Framework.Revalidate.Policy.choose,``Framework.Revalidate.Plan.encode]
     [``Framework.Revalidate.Policy.rules]
+  audit "Open client entry" [``Framework.PublicEntry.begin]
+    [``Framework.PublicEntry.project,``Framework.PublicEntry.emit]
+    [``Framework.PublicEntry,``Source.Main.begin,``VerifiedMain]
+  audit "Entry uniqueness" [``Framework.PublicEntry.unique]
+    [``Framework.PublicEntry.project,``Framework.PublicEntry.begin]
+    [``Framework.PublicEntry,``initial]
   audit "Linear certificate replay" [``Framework.Pure.Linear.replay]
     [`Theseus.Framework.Pure.Hints,`Theseus.Framework.Pure.Modular,`Theseus.Framework.Dispatch]
     [``Framework.Pure.Linear.check,``Framework.Pure.Linear.cost,``Framework.Pure.Linear.run,

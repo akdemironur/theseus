@@ -29,6 +29,7 @@ import Theseus.Framework.ProtocolReturns
 import Theseus.Framework.ProtocolSafety
 import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
+import Theseus.Framework.PublicEntry
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
@@ -1515,6 +1516,8 @@ open Theseus
 #print axioms Framework.Lower.Certificate.partialPost
 #print axioms Logic.Segment.prefix
 #print axioms Framework.Finite.onlyWitnessed
+#print axioms Framework.PublicEntry.begin
+#print axioms Framework.PublicEntry.unique
 #print axioms Framework.Protocol.Plan.all
 #print axioms Framework.SpecCheck.refuted
 #print axioms Framework.LifetimeComposition.splitScope

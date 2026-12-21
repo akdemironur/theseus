@@ -50,7 +50,7 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 269 selected files the scanner found 1,507 tokens including 109
+In the 273 selected files the scanner found 1,512 tokens including 113
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
 pins 95 files that also contain machine terms, syntax, identifiers or
 coordinates. In 84 files those terms belong to supporting material with
@@ -62,7 +62,10 @@ uses a literal declaration ID inside its proof. The
 [count provider](count.md) reads source positions from the selected
 expressions. Its independent table remains visible in the controls.
 When the call selector moved into `CountResolve`, the inventory retained
-the separate proof material in `CountExpressions`.
+the separate proof material in `CountExpressions`. The
+[public entry controls](../../tests/framework/public-entry/BoundaryControls.lean)
+use a block pattern outside both caller invocations. The scanner records
+the pattern and checks the two call sites without an exemption.
 
 The [controls](../../tests/framework_surface.py) reject changed hashes,
 extra calls, truncated spans, missing roots, unrecognized roles, and

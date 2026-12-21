@@ -150,6 +150,13 @@ Theseus.Framework.Finite.onlyWitnessed {p : Program} {n : Int}
   (safe : Logic.VerifiedMain p (fun x => x = n) fun x => False) (seen : OutcomeOf p (Outcome.normal n)) (o : Outcome) :
   OutcomeOf p o ↔ o = Outcome.normal n
 
+Theseus.Framework.PublicEntry.begin {p : Program} {ss : List Stmt} {answer : Int}
+  (entry : Framework.PublicEntry p (Stmt.block ss)) (body : Logic.Source.Main p { }.enter ss answer) :
+  Logic.VerifiedMain p (fun x => x = answer) fun x => False
+
+Theseus.Framework.PublicEntry.unique {p : Program} {left right : Stmt} (first : Framework.PublicEntry p left)
+  (second : Framework.PublicEntry p right) : left = right
+
 Theseus.Framework.Protocol.Plan.all {O A X : Type} {p : Program} {c : Library.Concurrent.Source O A}
   {d : Library.Concurrent.Model O A X} {r : Library.Concurrent.Resources X} {rate : O → Nat}
   {b : Library.Concurrent.Machine O A} {Q : Library.Concurrent.Log O A → Int → Prop}

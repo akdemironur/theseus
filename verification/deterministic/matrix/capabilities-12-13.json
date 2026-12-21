@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -72,6 +72,58 @@
       [
         "tests/framework/finite-open/EntryAudit.lean",
         "theorem badSignature"
+      ],
+      [
+        "Theseus/Framework/PublicEntry.lean",
+        "theorem unique ("
+      ],
+      [
+        "Theseus/Framework/PublicEntry.lean",
+        "theorem begin ("
+      ],
+      [
+        "tests/framework/public-entry/README.md",
+        "## Focused check"
+      ],
+      [
+        "tests/framework/public-entry/BoundaryAudit.lean",
+        "private def publicImports ("
+      ],
+      [
+        "tests/framework/public-entry/AwardOpen.lean",
+        "theorem caller {"
+      ],
+      [
+        "tests/framework/public-entry/StackOpen.lean",
+        "theorem caller {"
+      ],
+      [
+        "tests/framework/public-entry/BoundaryControls.lean",
+        "theorem crossed {"
+      ],
+      [
+        "tests/framework/public-entry/EntryResults.lean",
+        "theorem StackCase.result "
+      ],
+      [
+        "tests/framework/public-entry/StackInstall.lean",
+        "theorem linked "
+      ],
+      [
+        "tests/framework/public-entry/AwardInstall.lean",
+        "theorem linked "
+      ],
+      [
+        "tests/framework/public-entry/ProjectAward.lean",
+        "PublicEntry.emit"
+      ],
+      [
+        "tests/framework/public-entry/ProjectStack.lean",
+        "PublicEntry.emit"
+      ],
+      [
+        "tests/framework/public-entry/check.sh",
+        "compile_unit() {"
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",

@@ -78,6 +78,11 @@ def fixture_controls():
     check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==
           {"machine code": [13]}, "machine premise hidden")
 
+    boundary = "tests/framework/public-entry/BoundaryControls.lean"
+    script = strip_comments(Path(boundary).read_text(), ".lean")
+    check(boundary in fixtures and boundary not in reviews and scan(script) == {"constructor or pattern": [8]}
+          and tokens[boundary] == [("cpp_client", 21, 59), ("cpp_client", 23, 65)],
+          "public entry and support must be distinct")
     count = "tests/framework/algorithms/CountSelection.lean"
     check(count in fixtures and count not in reviews and len(tokens[count]) == 8,
           "unexpected count selector")
