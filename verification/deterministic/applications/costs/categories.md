@@ -1,0 +1,76 @@
+# Which imported lines already have a reviewed category?
+
+The [resolved graph](closure.md) reaches 1,415,629 unmarked Lean tokens.
+The original application review covers 112,668 of them. Comparing other
+public source maps on **exact file bytes and line numbers** adds a further
+30,252 tokens from the Queue, Unique and two-library examples. Together
+these two groups contain 85,954 mechanical tokens and 120,049 authored
+tokens under the [interval policy](spans.md). The classification does
+not tell us which declarations a proof actually needed.
+
+## Selection
+
+The [reader](attribute.py) starts with the pinned graph and uses each
+project reader's own interval parser. It preserves the primary application
+choice even when another ledger would assign a different category.
+It records every proposed category. For example, the application review
+charges [Queue mutation lines 80–86](../../../../Theseus/Library/Queue/Mutation.lean#L80)
+as a domain lemma. Both other readers classify these 177 tokens as proof.
+The original review has 321 such lines across ten files.
+
+Outside that review, use the [view intervals](../../view-cost/sites.json)
+and [substitution intervals](../../pair/substitution-cost/charges.py)
+where the readers agree or there is only one claim. Nineteen complete
+files add 20,338 tokens. The remaining uncontested intervals in 16
+further files add 9,914. Reject claims on changed bytes. In particular,
+24 paths in the [declaration inventory](../../../inventory.json) no
+longer match. This reader never projects a nearby source line onto a
+changed file.
+
+| Unmarked Lean group | Lines | Tokens | Mechanical | Authored |
+|---|---:|---:|---:|---:|
+| Assigned application lines | 9,603 | 112,668 | 62,508 | 92,524 |
+| Additional uncontested lines | 2,584 | 30,252 | 23,446 | 27,525 |
+| Disputed additional lines | 301 | 4,744 | 2,086 or 4,744 | 4,744 |
+| Declaration inventory alone | 15,288 | 277,979 | 253,994 | 277,979 |
+| Traversal comparison alone | 126 | 1,490 | 1,144 | 1,490 |
+| No primary category | 81,263 | 988,496 | Unknown | Unknown |
+| Union | 109,165 | 1,415,629 | Open | Open |
+
+The first two rows contribute to `assignedAndExtension`. The alternatives
+for the disputed lines differ by 2,658 mechanical tokens. For example,
+[Queue call lines 16–17](../../../../Theseus/Library/Queue/Calls.lean#L16)
+are representation input in the view study and an adapter in the
+declaration inventory. The latter's whole-declaration policy stays
+separate. The [traversal study](../../traversals/README.md) includes
+setup under adapter for the manual search comparison. Its contribution
+also stays separate.
+
+`byTask` counts classified lines reached by each expanded file scope.
+These are overlapping scopes. Role and route assignments do not transfer
+between studies. `files` records every contiguous interval in the 1,081
+selected repository Lean files. The JSON keeps 30,858 generated tokens
+in `assigned` for reconciliation with the original line map. A further
+260,732 are marked in other repository files. The 232,673 external
+translation tokens have no source category claims here. Together these
+three amounts recover the 524,263 generated tokens in the graph.
+
+## Check the partition
+
+Use `out` from the [source count instructions](closure.md#reproduce-the-source-counts).
+
+~~~sh
+d=verification/deterministic/applications/costs
+python3 -IB -W error "$d/attribute.py" "$out/closure.json" > "$out/categories.json"
+python3 -IB -W error "$d/test_attribute.py" "$out/closure.json" "$out/categories.json"
+sha256sum "$out/categories.json"
+~~~
+
+The category report had SHA256
+`1936a768a2a14c404ccba2e0cfdca98d1ee14226efb7bf17c8f3f7ccbd1b2eb6`.
+The [checks](test_attribute.py) traverse 6,658 intervals, compare file
+totals, test priority and reject a stale assignment, a suppressed dispute
+and an extra mechanical charge. A separate static inspection of the raw
+maps reproduced every interval, source label and excluded digest pair.
+A complete effort comparison still requires actual uses, generation costs
+and roles for the remaining work.

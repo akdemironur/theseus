@@ -503,7 +503,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Another 301 lines have conflicting labels.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -556,6 +556,18 @@
       [
         "verification/deterministic/applications/costs/test_closure.py",
         "def test_program_swap("
+      ],
+      [
+        "verification/deterministic/applications/costs/categories.md",
+        "## Check the partition"
+      ],
+      [
+        "verification/deterministic/applications/costs/attribute.py",
+        "def status(marked, choices)"
+      ],
+      [
+        "verification/deterministic/applications/costs/test_attribute.py",
+        "def test_double_credit("
       ]
     ],
     "limits": "Source paths cover the reviewed jobs. Exact proof dependency charges and full attribution remain open.",

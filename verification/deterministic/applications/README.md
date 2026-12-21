@@ -13,6 +13,8 @@ now cover all eleven tasks.
   The [whole-file inventory](costs/README.md) also follows imports.
   The [resolved graph](costs/closure.md) separates two erase bindings
   and accounts for 45 generated Lean files and 49 C++ inputs.
+  [Matching reviewed intervals](costs/categories.md) adds 30,252 tokens
+  with primary labels and keeps 301 disputed lines separate.
   Growth and failed-body now reach the generic prefix and completion
   lemmas through [SegmentCut](../../../Theseus/Logic/SegmentCut.lean)
   without pulling in the Guard example. Their direct costs are unchanged.
