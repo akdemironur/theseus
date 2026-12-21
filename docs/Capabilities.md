@@ -2,6 +2,10 @@
 
 The [external project tutorial](Tutorial.md) includes a two-call client,
 a deliberate error at an array write and a user-defined predicate.
+For the deterministic verification work, the [capability index](../verification/deterministic/matrix/capabilities.md)
+connects each judgment to its proofs, controls and remaining manual inputs.
+The [phase guide](../verification/deterministic/status.md) summarizes the
+public results and outstanding experiments.
 
 Start with [a new application](#a-new-application) or look up a construct in
 [functions and expressions](#functions-and-expressions),
