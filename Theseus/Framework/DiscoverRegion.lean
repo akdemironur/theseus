@@ -1,0 +1,62 @@
+import Theseus.Framework.DiscoverRender
+
+/-! Search for bounds on the not-yet-established part of an extensional
+    postcondition. No monotonicity, alias or write value is assumed in the
+    proof. Each proposed predicate must be established for every index. -/
+namespace Theseus.Framework.Buffer.Discovery
+open Linear
+
+/-- The pending interval is [lower, upper). Boundaries are affine forms. -/
+structure Interval where
+  lower : Form
+  upper : Form
+  deriving Inhabited
+
+namespace Space
+
+private def possible (s : Space) (domain : List Form) (p : Proposal) (q : Interval) : Bool := Id.run do
+  let init := s.images s.plan.locals
+  let some lo := q.lower.subst init | return false
+  let some hi := q.upper.subst init | return false
+  let facts := domain ++ [(s.axis 0).mul (-1)]
+  if !entails facts lo || !entails facts ((s.axis 0).minus hi) then return false
+  let hs := s.natural ++ domain ++ p.invariant
+  for region in s.regions s.plan.guard false do
+    let exit := region ++ hs
+    if !entails exit (q.upper.minus q.lower) && !entails exit q.upper &&
+       !entails exit ((s.axis 0).minus q.lower) then return false
+  return true
+
+private def intervalText (s : Space) (region : Interval) (points : List String) :
+    Except String (List String) := do
+  let cols ← s.ids.mapM fun id => s.coordinate id
+  let lo := region.lower.showAs cols
+  let hi := region.upper.showAs cols
+  let rest := "Each s.1 (fun j v => " ++ lo ++ " ≤ (j : Int) → (j : Int) < " ++
+    hi ++ " → v = cell xs j)"
+  let part := "Each s.1 (fun j v => ((j : Int) < " ++ lo ++ " ∨ " ++ hi ++ " ≤ (j : Int)) → "
+  return rest :: points.map (fun pt => part ++ pt ++ " xs key j v)")
+
+def proposeRegions (s : Space) (domain : List Form) (p : Proposal) (points : List String) :
+    Except String (List (List String)) := do
+  if points.isEmpty || s.plan.paths.all (·.writes.isEmpty) then return [[]]
+  let bounds := (s.activeVars.filter (· ≥ 2)).map s.axis
+  let l := s.lit 0
+  let h := s.axis 0
+  let single := bounds.flatMap (fun x => [Interval.mk x h, Interval.mk l x])
+  let paired := bounds.flatMap (fun x => bounds.map (Interval.mk x ·))
+  let derived := (s.directions.take 32).flatMap fun x =>
+    [Interval.mk x h, Interval.mk l x]
+  let shifted := bounds.flatMap fun x => s.constants.flatMap fun c =>
+    [Interval.mk (x.offset c) h, Interval.mk l (x.offset c)]
+  let mut choices := []
+  for q in single ++ paired ++ shifted ++ derived do
+    if s.possible domain p q then
+      let text ← s.intervalText q points
+      if !choices.contains text then choices := text :: choices
+      if choices.length == 8 then break
+  if choices.isEmpty then throw "no pointwise interval covers both entry and exit within the search budget"
+  return choices.reverse
+
+end Space
+end Theseus.Framework.Buffer.Discovery

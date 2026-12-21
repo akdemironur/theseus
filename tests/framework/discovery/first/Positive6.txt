@@ -1,0 +1,4 @@
+cpp_discover program "_Z11vote_marginPKiii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => a = xs ∧ v = .num (2 * (xs.count k : Int) - (xs.length : Int)))

@@ -1,0 +1,78 @@
+{
+  "scope": "New independent development transfer only. No existing reservation or acceptance claim.",
+  "assumptions": "One valid initialized array view and representable by-value machine inputs. Length in [0, INT_MAX]. Full write permissions. Mathematical arithmetic in the specification.",
+  "judgement": "Positive and negative labels give semantic intent, not observed discovery results. An unsupported shape is an unresolved case, not a refutation. A negative needs its intended failed obligation or a witness. Do not execute unsafe or nonterminating counterexamples.",
+  "imports": "Import Program and the discovery command. Open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic. Use a separate nested namespace of Demo.Transfer per input to resolve program and avoid generated name collisions.",
+  "cases": [
+    {
+      "file": "Positive1.txt",
+      "position": 0,
+      "key": "_Z13pair_capacityiPKi",
+      "intent": "Return the number of complete adjacent pairs the array can contain and leave every element unchanged.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive2.txt",
+      "position": 1,
+      "key": "_Z11number_rowsPii",
+      "intent": "Number the rows from one, starting work at the end. Every written number lies between one and the original length.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive3.txt",
+      "position": 2,
+      "key": "_Z15first_differentiPKii",
+      "intent": "Return the first nonmatching offset or length on an all-matching array. Preserve the entire array.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive4.txt",
+      "position": 3,
+      "key": "_Z7reflectPii",
+      "intent": "Mirror the first half into the back. Preserve the center element for odd lengths, including the one-element case.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive5.txt",
+      "position": 4,
+      "key": "_Z6redactiPii",
+      "intent": "Replace all occurrences of the selected key by zero. A matching position takes a second pass for the deferred write. The unread length can stay unchanged for a pass.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive6.txt",
+      "position": 5,
+      "key": "_Z11vote_marginPKiii",
+      "intent": "Return the signed difference between matching and nonmatching votes, preserving the votes. Both counters are bounded by length, and subtraction is within signed range.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive7.txt",
+      "position": 6,
+      "key": "_Z8classifyiPii",
+      "intent": "Replace each value by the indicator of meeting or exceeding the key. Both branches write.",
+      "expected": "positive"
+    },
+    {
+      "file": "Negative1.txt",
+      "position": 7,
+      "key": "_Z11advance_allPKiii",
+      "intent": "The selected key at position zero causes a nonprogressing path on the one-element array [2] with key 2. Do not run this counterexample.",
+      "expected": "negative-progress"
+    },
+    {
+      "file": "Negative2.txt",
+      "position": 8,
+      "key": "_Z13clear_nonzeroPii",
+      "intent": "A one-element array [-1] stays unchanged despite the requirement that all output values be zero.",
+      "expected": "negative-postcondition"
+    },
+    {
+      "file": "Negative3.txt",
+      "position": 9,
+      "key": "_Z5eraseiPi",
+      "intent": "For length one, the first attempted write targets index one. Do not execute the out-of-bounds operation.",
+      "expected": "negative-access"
+    }
+  ]
+}

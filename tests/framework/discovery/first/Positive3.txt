@@ -1,0 +1,5 @@
+cpp_discover program "_Z15first_differentiPKii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => a = xs ∧ ∃ r : Nat, v = .num r ∧ r ≤ xs.length ∧
+    Each a (fun j x => (j < r → x = k) ∧ (j = r → x ≠ k)))

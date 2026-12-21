@@ -1,0 +1,173 @@
+# Contract-only loop discovery
+
+`cpp_discover` takes an imported function, domain, write permission and
+result. No user invariant, rank, lemma, slot table, proof or hint is
+accepted by the command. The [explicit interface](../mutable/README.md)
+remains available. The [read-only interface](../scalar-auto/README.md)
+has separate inference rules and a stronger empty-pointer guarantee.
+
+For example, one development program [reloads a counter](development.cpp)
+on a branch that reduces another counter. The comparison `i > 0` says
+nothing about `j`. The caller gives this entire command.
+
+```lean
+cpp_discover program "_Z9countdownPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs _ a v => a = xs ∧ v = .num 0)
+```
+
+The [inferred state](Exploration.lean) preserves the input and bounds
+each counter by the array length. Running down `j` leaves `i` unchanged.
+Reloading `j` decreases `i`. The selected measure is the pair `(i,j)`
+with lexicographic order. The guard and the measure are distinct.
+[The loop rule](../../../Theseus/Framework/DiscoverLoop.lean) is
+well-founded induction over the actual indexed execution. On each
+continuing path it requires the full successor, frame, slot count,
+invariant and strict descent. On exit it must establish the postcondition
+through the actual C++ return or fallthrough.
+
+## How it works
+
+1. The [entry command](../../../Theseus/Framework/Discover.lean)
+   selects the original definition. [Symbolic execution](../../../Theseus/Framework/MutableFlow.lean)
+   substitutes each update into the following expressions. It numbers writes
+   and keeps all branch alternatives. [Contract projection](../../../Theseus/Framework/DiscoverQuery.lean)
+   reads the linear part of the precondition and result. The entire statement
+   remains mandatory, including unrecognized conjuncts.
+2. [The coordinate space](../../../Theseus/Framework/DiscoverSpace.lean)
+   contains length, the optional scalar, locals and an optional immutable
+   observation. Try signed linear forms in support and position order.
+   Include small integer multiples, signed sums and offsets from source
+   constants. Test larger signed subset sums for conservation on the
+   simultaneous update. Split disequalities. [Quotient columns](../../../Theseus/Framework/DiscoverDivision.lean)
+   constrain the remainder for positive constant divisors. Final
+   [operator proofs](../../../Theseus/Framework/DiscoverOps.lean) check
+   the numerator, divisor, each signed intermediate and each subscript.
+3. [Inductive refinement](../../../Theseus/Framework/DiscoverSearch.lean)
+   keeps entry candidates supported by the abstract input constraints.
+   Test every remaining inequality on all possible path images. After
+   dropping a row repeat with the weaker hypotheses. Remove redundancies
+   by implication. When exit fails, mix the missing result inequality with
+   signed multiples of exit bounds and test the new candidates again.
+   For `expand` this yields `t = 3*i`, absent from the original small
+   two-variable directions. Try positive-part affine measures first, then
+   pairs whose first component never increases and whose second strictly
+   decreases wherever the first may stay fixed.
+4. [Integer elimination](../../../Theseus/Framework/DiscoverFM.lean)
+   uses gcd rounding, ordered deduplication and minimum projected row
+   counts. It guides search only. An unsuccessful implication is unknown.
+   Even branches classified as contradictory still need operational proofs.
+   An incorrect heuristic could miss a solution. It cannot manufacture a
+   theorem through a solver verdict.
+5. [Pointwise projection](../../../Theseus/Framework/DiscoverPost.lean)
+   and [region inference](../../../Theseus/Framework/DiscoverRegion.lean)
+   seek moving intervals covering the data on entry and empty on exit.
+   Keep input contents inside, require the projected result outside.
+   [Observation lifting](../../../Theseus/Framework/DiscoverObserve.lean)
+   tries the original postcondition on an initial or final segment.
+   [Ordered observations](../../../Theseus/Framework/DiscoverCut.lean)
+   add `findIdx` as a scalar dimension. Its correspondence with each read
+   comparison needs a checked rising predicate and order proof.
+6. [Proof construction](../../../Theseus/Framework/DiscoverRender.lean)
+   emits positional annotations and branch successors. Only fixed syntax,
+   coordinates and numbers enter the generated script. Each trial checks
+   initialization, guard, operations, preservation, rank and exit against
+   the imported body. Failed alternatives are discarded and their first
+   diagnostic retained in the search trace. No proposal object is needed
+   to check the resulting application theorem.
+
+The source fragment uses one allocated integer range, one length and up
+to one other integer formal, one to five initialized integer locals, one
+pre-test loop, pure operations, comparisons, nested conditionals and
+a final integer return or void fallthrough. No escaping locals, early
+return, allocation, exceptions, nested loops or arbitrary calls.
+The entry requires an unambiguous length with two scalar formals.
+These judgments require a live range even at zero length, sufficient
+block room and memory-preserving evaluation of each argument.
+The original read-only proofs with null at zero remain separate.
+The syntax, argument-order and frame limits of [the mutable call rule](../../../Theseus/Framework/MutableCall.lean)
+apply. Natural coordinates can fail when a signed update becomes
+negative. A signed index requires a nonnegativity proof.
+
+The first implementation caps syntax traversal at 128 and paths at 256,
+arithmetic alternatives at 64 per path and 128 total, constants at 12,
+initial trials at 4,096, extra rows at 64 and final proposals at four.
+Elimination bounds width, live rows and generated pairs at 512 per
+implication and guards coefficient magnitude during projection. Rows
+are provisional. Descent tries at most the initial form count and its
+square for pairs. A proof script has a six-million-heartbeat budget.
+Timeouts and unsupported forms give no credit. The procedure is incomplete.
+
+## Observations from the first frozen version
+
+The 13 public development cases comprise [six loops](Exploration.lean),
+[three strengthened or quantified goals](Strength.lean),
+[two coordinate cases](Signed.lean), [counting](Observe.lean) and
+[the ordered cut](Cut.lean). All 13 passed. The last two use the original
+[normal C++ signatures](../scalar/search.cpp). In this mode each takes four
+lines of input. The inferred rows for the cut include `lo ≤ answer` and
+`answer ≤ hi`. The count uses the result predicate on a prefix. The
+older three-line read-only proofs are excluded from these totals.
+
+An independent author fixed [ten declarations](first/intent.json)
+and [one translation unit](first/transfer.cpp) before engine development
+finished. The author inventory was sealed at 17:23:11 UTC on 2026-12-21,
+SHA-256 `36532d4ff9708fd2afcf4b17869b451b157b2ea8c9b88c4d3373baf80556611a`.
+The [source list](frozen.sha256) and corresponding compiled objects,
+driver, policy and incoming digest were locked before opening the cases,
+at 17:48:11 UTC. One attempted proof per case used an unchanged command
+with import, namespace and open declarations only. Internal search could
+try up to four candidates within the same attempt. New development
+transfer has no credit toward separate project reservations.
+
+| Input | First outcome | First version evidence |
+|---|---|---|
+| [Pair capacity](first/Positive1.txt) | Open | Could not derive the exact quotient after steps of two |
+| [Row numbering](first/Positive2.txt) | Proved | Reverse traversal, one store and the upper endpoint as rank |
+| [First differing value](first/Positive3.txt) | Open | Returned index lacks the quantified stopping fact |
+| [Reflection](first/Positive4.txt) | Proved | Inward motion, asymmetric copy, protected first half and center |
+| [Deferred replacement](first/Positive5.txt) | Open | Found a lexicographic rank but lost the reason for a pending store |
+| [Vote margin](first/Positive6.txt) | Open | The signed difference does not close on the processed prefix |
+| [Classification](first/Positive7.txt) | Proved | Two write branches and the original-cell comparison |
+| [Stall](first/Negative1.txt) | Rejected | No strict measure on the stationary edge |
+| [Missed negative](first/Negative2.txt) | Rejected | The untouched branch cannot establish zero |
+| [One past end](first/Negative3.txt) | Rejected | Unproved bound for the incremented index |
+
+The first denominator is **3 of 7 valid**, with **3 of 3 invalid rejected**.
+There was no repair between cases. A proof failure alone is inconclusive
+about semantic validity. See the independent input descriptions for
+the negative witnesses. No unsafe variant needs to run.
+
+## Checking and cost
+
+From the repository root with the base modules and CLI available,
+`bash tests/framework/discovery/verify.sh` checks the pins, imported
+syntax, development applications, transfer outcomes and named module
+replays. Use the reported output directory as the argument to
+`python3 -IB verification/deterministic/scalar-cost/discovery.py`.
+[Trace accounting](../../../verification/deterministic/scalar-cost/discovery.py)
+records the program key, rows, candidates, rank, time and emitted text.
+The search trace includes the rejected inequalities, path numbers and
+diagnostics for failed alternatives. The final cost excludes proof terms
+produced internally by the elaborator. Counts use physical lines and
+the repository's lexical token metric.
+
+| First version | Lines | Tokens |
+|---|---:|---:|
+| Reused shared rules in the pin | 3064 | 39211 |
+| Added framework | 1427 | 16222 |
+| Development commands | 53 | 683 |
+| Complete development application files | 125 | 931 |
+| Emitted development scripts | 706 | 8690 |
+| All ten independent input commands | 44 | 591 |
+| Emitted scripts for three successes | 152 | 1937 |
+
+No application-specific handwritten proofs, hints or helper lemmas.
+[Review code](DiscoveryAudit.lean) checks the statement, actual use of
+operational rules and dependencies separately from the generator.
+[Development review](AuditDiscovery.lean) includes eight false expectations.
+[Transfer review](first/AuditTransfer.lean) checks every successful case.
+The independent kernel replay covered all 29 named modules. These are
+focused checks. Importer and reviewer code and C++ text are outside the
+command and script columns.

@@ -1,0 +1,4 @@
+cpp_discover program "_Z5eraseiPi"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun _ _ a v => v = .unit ∧ Each a (fun _ x => x = 0))

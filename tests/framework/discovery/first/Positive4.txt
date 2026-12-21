@@ -1,0 +1,5 @@
+cpp_discover program "_Z7reflectPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs _ a v => v = .unit ∧ Each a (fun j x =>
+    (j + j < xs.length → x = cell xs j) ∧ (xs.length ≤ j + j → x = cell xs (xs.length - 1 - j))))

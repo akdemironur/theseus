@@ -1,0 +1,195 @@
+import Theseus.Framework.MutableFlow
+import Theseus.Framework.DiscoverFM
+
+/-! Derive an affine abstraction from substituted, versioned paths.
+    Unknown arithmetic and unrepresented cell tests widen the relation.
+    The abstraction proposes facts only. It never executes the program. -/
+namespace Theseus.Framework.Buffer.Discovery
+
+open Mutable.Flow Linear
+
+structure Space where
+  plan : Plan
+  ids : List String
+  signed : List String
+  observed : Bool := false
+  deriving Inhabited
+
+namespace Space
+
+private def data (ints : List String) : Val → Bool
+  | .var id => ints.contains id
+  | .read .. => true
+  | .lit n => n < 0
+  | .op _ l r => data ints l || data ints r
+
+/-- Positions zero and one denote size and the optional scalar. The
+    remaining coordinates follow the actual local declaration order. -/
+def ofPlan (p : Plan) : Space := Id.run do
+  let locals := p.locals.map Prod.fst
+  let mut ints := [p.arg.getD ""]
+  for _ in locals do
+    for (id,v) in p.locals ++ p.paths.flatMap (·.values) do
+      if !ints.contains id && data ints v then ints := id :: ints
+  return ⟨p,p.len :: p.arg.getD "" :: locals,ints,false⟩
+
+def width (s : Space) := s.ids.length + (if s.observed then 1 else 0)
+
+def lit (s : Space) (n : Int) : Form := ⟨List.replicate s.width 0,n⟩
+
+def axis (s : Space) (j : Nat) : Form :=
+  ⟨(List.range s.width).map fun i => if i == j then 1 else 0,0⟩
+
+end Space
+
+namespace Linear.Form
+
+private def addRows : List Int → List Int → List Int
+  | [], b => b
+  | a, [] => a
+  | x :: xs, y :: ys => (x+y) :: addRows xs ys
+
+def plus (a b : Form) : Form := ⟨addRows a.coeffs b.coeffs, a.bias + b.bias⟩
+def mul (a : Form) (k : Int) : Form := ⟨a.coeffs.map (· * k), a.bias * k⟩
+def minus (a b : Form) : Form := a.plus (b.mul (-1))
+def offset (a : Form) (k : Int) : Form := {a with bias := a.bias + k}
+
+def closed (a : Form) := a.coeffs.all (· == 0)
+def showAs (a : Form) (vars : List String) : String := Id.run do
+  let mut parts := []
+  for (n,k) in vars.zip a.coeffs do
+    if k == 1 then parts := n :: parts
+    else if k != 0 then parts := ("(" ++ toString k ++ ") * " ++ n) :: parts
+  if a.bias != 0 || parts.isEmpty then parts := ("(" ++ toString a.bias ++ ")") :: parts
+  return "(" ++ String.intercalate " + " parts.reverse ++ ")"
+
+/-- Substitution is simultaneous. A missing image only affects forms
+    using that coordinate with a nonzero coefficient. -/
+def subst (a : Form) (images : List (Option Form)) : Option Form := do
+  guard (a.coeffs.length == images.length)
+  let mut t := a.mul 0
+  for (k,b) in a.coeffs.zip images do
+    if k != 0 then t := t.plus ((← b).mul k)
+  return t.offset a.bias
+
+end Linear.Form
+
+namespace Space
+
+def affine (s : Space) : Val → Option Form
+  | .var name => if s.ids.contains name then some (s.axis (s.ids.idxOf name)) else none
+  | .lit n => some (s.lit n)
+  | .op op x y => do
+    let l ← s.affine x
+    let r ← s.affine y
+    match op with
+    | "+" => return l.plus r
+    | "-" => return l.minus r
+    | "*" => if l.closed then return r.mul l.bias else if r.closed then return l.mul r.bias else none
+    | _ => none
+  | .read .. => none
+
+/-- Coordinates whose initial values may be negative stay signed.
+    A later use as an index needs a checked nonnegative conversion. -/
+def classify (s : Space) : Space := Id.run do
+  let mut ints := s.signed
+  for (name,init) in s.plan.locals do
+    if let some e := s.affine init then
+      if !entails [(s.axis 0).mul (-1)] (e.mul (-1)) && !ints.contains name then
+        ints := name :: ints
+  for _ in s.plan.locals do
+    for (name,v) in s.plan.paths.flatMap (·.values) do
+      if !ints.contains name && data ints v then ints := name :: ints
+  return {s with signed := ints}
+
+def observe (s : Space) (rows : List (Option Form)) :=
+  if s.observed then rows ++ [some (s.axis s.ids.length)] else rows
+
+def images (s : Space) (bindings : List (String × Val)) : List (Option Form) :=
+  s.observe (some (s.axis 0) :: some (s.axis 1) :: (s.ids.drop 2).map fun id =>
+    (bindings.lookup id).bind s.affine)
+
+/-- Disjunction of conjunctions. Keep strict and disequality alternatives
+    distinct so that opposite directions of the same test are covered. -/
+def casesFor (affine : Val → Option Form) (test : Val) (yes : Bool) : List (List Form) := Id.run do
+  let .op op x y := test | return [[]]
+  let some l := affine x | return [[]]
+  let some r := affine y | return [[]]
+  let le := l.minus r
+  let ge := r.minus l
+  match op, yes with
+  | "<", true | ">=", false => return [[le.offset 1]]
+  | ">", true | "<=", false => return [[ge.offset 1]]
+  | "<=", true | ">", false => return [[le]]
+  | ">=", true | "<", false => return [[ge]]
+  | "==", true | "!=", false => return [[le,ge]]
+  | "!=", true | "==", false => return [[le.offset 1],[ge.offset 1]]
+  | _, _ => return [[]]
+
+def regions (s : Space) := casesFor s.affine
+
+def natural (s : Space) : List Form :=
+  s.ids.zipIdx.filterMap fun (id,i) =>
+    if s.signed.contains id then none else some ((s.axis i).mul (-1))
+
+def activeVars (s : Space) : List Nat :=
+  s.ids.zipIdx.filterMap fun (id,i) =>
+    if id == "" then none else some i
+
+private def literals : Val → List Int
+  | .lit n => [n]
+  | .op _ l r => literals l ++ literals r
+  | .read _ i => literals i
+  | .var _ => []
+
+def constants (s : Space) : List Int :=
+  let p := s.plan
+  let values := p.guard :: (p.locals.map Prod.snd ++ p.paths.flatMap fun q =>
+    q.values.map Prod.snd ++ q.tests.map Prod.fst)
+  (0 :: 1 :: -1 :: (values.flatMap literals).flatMap fun x =>
+    [x, -x, x-1, 1-x]).eraseDups.take 12
+
+/-- Enumerate by support size, position, and then integer weight. -/
+def directions (s : Space) : List Form := Id.run do
+  let vars := s.activeVars ++ (if s.observed then [s.ids.length] else [])
+  let mut out := #[]
+  for i in vars do
+    if i ≥ 2 then
+      for x in [1,-1] do out := out.push ((s.axis i).mul x)
+  for i in vars do
+    for j in vars do
+      if i < j && j ≥ 2 then
+        for (x,y) in [(1,1),(1,-1),(-1,1),(-1,-1),(2,-1),(-2,1),(1,-2),(-1,2)] do
+          out := out.push (((s.axis i).mul x).plus ((s.axis j).mul y))
+  for i in vars do
+    for j in vars do
+      for k in vars do
+        if i < j && j < k then
+          for x in [1,-1] do
+            for y in [1,-1] do
+              for z in [1,-1] do
+                out := out.push ((((s.axis i).mul x).plus ((s.axis j).mul y)).plus ((s.axis k).mul z))
+  -- Larger support is expensive. Generate signed subset sums and keep
+  -- the directions orthogonal to all observed affine updates. This also
+  -- detects balances between movers and stationary arguments.
+  let changes := s.plan.paths.map fun p => s.images p.values
+  let mut sums := #[s.lit 0]
+  for i in vars do
+    let e := s.axis i
+    for f in sums do
+      sums := (sums.push (f.plus e)).push (f.minus e)
+  for f in sums do
+    if (f.coeffs.filter (· != 0)).length > 3 &&
+       changes.all (fun next => f.subst next == some f) then
+      out := out.push f
+  return out.toList
+
+end Space
+
+structure Edge where
+  branch : Nat
+  guards : List Form
+  next : List (Option Form)
+  deriving Inhabited
+
+end Theseus.Framework.Buffer.Discovery

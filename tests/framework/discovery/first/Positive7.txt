@@ -1,0 +1,5 @@
+cpp_discover program "_Z8classifyiPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => v = .unit ∧ Each a (fun j x =>
+    (cell xs j < k → x = 0) ∧ (k ≤ cell xs j → x = 1)))

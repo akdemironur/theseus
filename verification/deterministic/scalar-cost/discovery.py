@@ -1,0 +1,128 @@
+"""Describe the discovery panel from pinned source and individual Lean streams.
+
+Use a completed verify.sh directory. This is a source meter, not proof checking.
+The three emitted fragments exclude selections and syntax-level contract
+definitions. The final table measures selected successful scripts separately
+from search attempts and timing. Do not count incomplete scripts as proofs.
+"""
+from hashlib import sha256
+from pathlib import Path
+import argparse
+import json
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from count import ROOT, counts, read, require, strip_comments, total
+
+SRC = ROOT / "tests/framework/discovery"
+LABEL = "[Theseus.discovery."
+EMIT = LABEL + "emit] "
+STAGES = ("Exploration", "Strength", "Observe", "Cut", "Signed")
+ANSWERS = ("Positive2", "Positive4", "Positive7")
+
+
+def checked(file):
+    rows = {}
+    for line in read(file).decode().splitlines():
+        digest, name = line.split("  ")
+        require(name not in rows and sha256(read(ROOT / name)).hexdigest() == digest, "changed " + name)
+        rows[name] = digest
+    return rows
+
+
+def charge(lines):
+    code = strip_comments("\n".join(lines) + "\n", ".lean").splitlines()
+    return counts(code)
+
+
+def declarations(file):
+    lines = read(file).decode().splitlines()
+    parts = {}
+    for index, line in enumerate(lines):
+        if line.startswith("cpp_discover "):
+            k = line.split('"')[1]
+            end = lines.index("#print axioms correct", index)
+            require(k not in parts, "duplicate key")
+            parts[k] = charge(lines[index:end])
+    return parts
+
+
+def stages(stream):
+    return [dict(stage=kind, ms=int(ms), heartbeats=int(hb)) for kind, ms, hb in
+            re.findall(r"^\[Theseus.discovery.time\] (.+) (\d+) ms (\d+) heartbeats$", stream, re.M)]
+
+
+def selected(key, source, stream):
+    lines = stream.splitlines()
+    summary = re.findall(r"(\d+) directions, (\d+) rows, (\d+) abstract edges", stream)
+    fragments = []
+    for i, line in enumerate(lines):
+        if line.startswith(EMIT):
+            chunk = [line.removeprefix(EMIT)]
+            for more in lines[i + 1:]:
+                if not more.startswith(" "):
+                    break
+                chunk.append(more)
+            fragments.append(chunk)
+    require(len(summary) == 1 and len(fragments) == 3 and
+            all(f[0].startswith(s) for f, s in zip(fragments, ("def layout", "def inferred", "set_option"),
+                                                   strict=True)), "fragment count " + key)
+    require("theorem correct : spec := by" in stream and "sorryAx" not in stream, "missing proof " + key)
+    times = stages(stream)
+    require(len(times) >= 3 and times[-1]["stage"].startswith("replay "), "missing timing")
+    rank, = [v.strip() for v in lines if v.strip().startswith(("natural rank ", "lexicographic rank "))]
+    return dict(key=key, source=source, emitted=total(charge(f) for f in fragments), times=times,
+                directions=int(summary[0][0]), rows=int(summary[0][1]), edges=int(summary[0][2]),
+                rank=rank, fragments=sha256("\n".join(v for f in fragments for v in f).encode()).hexdigest())
+
+
+def report(output):
+    shared = checked(SRC / "frozen.sha256")
+    checked(SRC / "commands.sha256")
+    support = {n: charge(read(ROOT / n).decode().splitlines()) for n in shared}
+    dev = []
+    files = []
+    for name in STAGES:
+        file = SRC / (name + ".lean")
+        files.append(charge(read(file).decode().splitlines()))
+        inputs = declarations(file)
+        stream = read(output / (name + ".log")).decode()
+        require(stream.count("depends on axioms: [propext, Classical.choice, Quot.sound]") == len(inputs), name)
+        chunks = stream.split(LABEL + "time] projection ")[1:]
+        for (key, row), chunk in zip(inputs.items(), chunks, strict=True):
+            dev.append(selected(key, row, LABEL + "time] projection " + chunk))
+    transfer = []
+    for case in json.loads(read(SRC / "first/intent.json"))["cases"]:
+        stem = Path(case["file"]).stem
+        cmd = read(SRC / "first" / case["file"]).decode()
+        require(cmd.startswith('cpp_discover program "' + case["key"] + '"'), "target changed")
+        src = charge(cmd.splitlines())
+        stream = read(output / (stem + ".log")).decode()
+        rc = int(read(output / (stem + ".status")))
+        passed = stem in ANSWERS
+        require(rc == int(not passed), "unexpected status for " + stem)
+        row = selected(case["key"], src, stream) if passed else dict(
+            key=case["key"], source=src, times=stages(stream))
+        row.update(expected=case["expected"], proved=passed, case=stem)
+        transfer.append(row)
+    require(len(dev) == 13 and len(transfer) == 10 and sum(r["proved"] for r in transfer) == 3,
+            "incomplete inventory")
+    return dict(development=dev, transfer=transfer, support=support, totals=dict(
+        new=total(v for n, v in support.items() if Path(n).stem.startswith("Discover")),
+        reused=total(v for n, v in support.items() if not Path(n).stem.startswith("Discover")),
+        developmentFiles=total(files), developmentCommands=total(r["source"] for r in dev),
+        developmentGenerated=total(r["emitted"] for r in dev),
+        transferCommands=total(r["source"] for r in transfer),
+        transferGenerated=total(r["emitted"] for r in transfer if r["proved"])))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument("output", type=Path)
+    args = p.parse_args()
+    print(json.dumps(report(args.output), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,5 @@
+cpp_discover program "_Z6redactiPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => v = .unit ∧ Each a (fun j x =>
+    (cell xs j = k → x = 0) ∧ (cell xs j ≠ k → x = cell xs j)))
