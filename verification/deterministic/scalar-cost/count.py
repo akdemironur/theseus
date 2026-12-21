@@ -51,7 +51,7 @@ PINS = {
     "ScalarCall": "aa3251d51fac1c8ded7dccc77ed76e5b50388dcc23bd8067dbc54668dde4a42d",
     "ScalarFlow": "2d5d836a6577066aecdbb30825b3490d69ed7bf3a51b8a3ec12d7c82e403b84d",
     "ScalarLaws": "f5887aa449cd05ef3937f92f85ccc8d29d08e4f75fabdb0db3e51c59154ae04e",
-    "ScalarInfer": "0129f65aaea75cda3b41e00b7899b072c31be2908a5078553197b97f95723f32",
+    "ScalarInfer": "76063e9eaee9dcfa1a09125253484a7c9e78c911d4f791cc5b653107bd8a23d4",
 }
 TRACES = {"Automatic": "21b25565a85be9bf841d520f1839f7b283408efa9c71732dba1a29b968003c9e",
           "OtherLoops": "8e8eca58d5ce41726f04306621c83addb5f70db39e025d05677011b31f2049b9",

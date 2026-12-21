@@ -39,9 +39,10 @@ build() {
   lean -j1 -DElab.async=false "$@" -R "$root" -o "$out/$mod.olean" "$root/$mod.lean"
 }
 sources() {
-  sha256sum -c --quiet "$src/frozen.sha256" "$src/commands.sha256" "$src/diagnostics.sha256"
+  sha256sum -c --quiet "$src/inference.sha256" "$src/commands.sha256" "$src/diagnostics.sha256"
 }
 sources
+cp "$src/inference.sha256" "$out/inference.sha256"
 for m in "${shared[@]}"; do build . "Theseus/Framework/$m"; done
 for m in KernelDeps AuditModules AuditParts PackageScope; do build . "tests/framework/$m"; done
 for m in "${shared[@]}"; do
@@ -49,6 +50,7 @@ for m in "${shared[@]}"; do
 done > "$out/shared.sha256"
 check() {
   sources
+  cmp "$src/inference.sha256" "$out/inference.sha256"
   sha256sum -c --quiet "$out/shared.sha256"
 }
 translate() {
@@ -108,6 +110,16 @@ leanchecker -v "${last[@]}" >> "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"
 printf 'replaying %s\n' "${mods[@]}" "${trial[@]}" "${last[@]}" | LC_ALL=C sort | cmp - "$out/sorted"
 cat "$out/replayed"
+# Exercise the computed plan behind a named selection without executing the C++.
+cp "$src/depth.cpp" "$out/depth.cpp"
+(cd "$out" && "$cli" import depth.cpp Staged.lean --name Staged.program --write)
+translate "$out" depth Staged Staged.program
+cmp "$src/depth.cpp" "$out/depth.cpp"
+build "$src" DepthCheck | tee "$out/DepthCheck.log"
+grep -Fx 'checked a left spine of 16 additions and reads at versions zero and one' "$out/DepthCheck.log"
+leanchecker -v Staged DepthCheck > "$out/depth.replay"
+printf 'replaying %s\n' DepthCheck Staged | cmp - <(LC_ALL=C sort "$out/depth.replay")
+check
 # Separate the optional counterexample tests from the provider and its cost.
 check
 build . Theseus/Framework/DiscoverFailure

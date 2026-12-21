@@ -32,11 +32,19 @@ theorem congrCell (xs : List Int) (i j : Nat) : i = j → cell xs i = cell xs j 
 section
 open Lean Meta Elab Tactic
 
-private partial def pieces (f : Lean.Expr) : MetaM (Array Lean.Expr) := do
-  let type ← inferType f
-  if type.isAppOf ``And then
-    return (← pieces (← mkAppM ``And.left #[f])) ++ (← pieces (← mkAppM ``And.right #[f]))
-  return #[f]
+private def piecesAt (ty f : Lean.Expr) : MetaM (Array Lean.Expr) := do
+  match ty with
+  | .app (.app (.const n _) left) right =>
+    if n == ``And then
+      let l ← piecesAt left (← mkAppM ``And.left #[f])
+      let r ← piecesAt right (← mkAppM ``And.right #[f])
+      return l ++ r
+    return #[f]
+  | _ => return #[f]
+termination_by structural ty
+
+private def pieces (f : Lean.Expr) : MetaM (Array Lean.Expr) := do
+  piecesAt (← inferType f) f
 
 private def hypotheses : TacticM (Array Lean.Expr) := do
   let mut fs := #[]

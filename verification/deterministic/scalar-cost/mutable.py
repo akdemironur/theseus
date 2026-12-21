@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE))
 from count import ROOT, counts, partition, pinned, read, require, strip_comments, total
 
 EXAMPLES = ROOT / "tests/framework/mutable"
-LOCK = "00c9c394ec62764d0c79b5550ce21da3991c6c3666806a912522aa1245348ce8"
+LOCK = "119c2a9307e1d46854198d7bec92f1d3721d1c81c68ade6a7b99a84727682c75"
 TRACE = "[Theseus.mutable.infer] "
 
 

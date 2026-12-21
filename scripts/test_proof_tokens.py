@@ -21,17 +21,36 @@ class Surface(unittest.TestCase):
     def test_comments_and_diagnostics(self):
         for name, (digest, notes) in scan.REVIEWED.items():
             path = Path(name)
-            text = path.read_text()
+            text = path.read_bytes().decode("utf-8")
             with self.subTest(source=name):
-                self.assertEqual(sha256(text.encode()).hexdigest(), digest)
+                self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
                 found = [(text.count("\n", 0, m.start()) + 1, m[0]) for m in scan.FORBIDDEN.finditer(text)]
-                self.assertEqual(found, list(notes.items()))
+                sites = [((text.count("\n", 0, m.start()) + 1, m.start() - text.rfind("\n", 0, m.start())),
+                          m[0]) for m in scan.FORBIDDEN.finditer(text)]
+                self.assertEqual(sites, list(notes.items()))
+                for (line, col), word in sites:
+                    if word in {"ofReduceNat", "ofReduceBool"}:
+                        self.assertTrue(text.splitlines()[line - 1][:col - 1].endswith("`Lean."))
                 self.assertIsNone(scan.forbidden(path, text))
                 # No permission carries across a source edit, move or new line.
                 self.assertEqual(scan.forbidden(path, text + " "), found[0])
+                self.assertEqual(scan.forbidden(path, text.replace("\n", "\r\n")), found[0])
                 self.assertEqual(scan.forbidden(path.with_suffix(".copy"), text), found[0])
                 self.assertIsNotNone(scan.forbidden(path, text.replace(" ", "-", 1)))
                 self.assertEqual(scan.forbidden(path, "axiom added : False\n" + text), (1, "axiom"))
+
+    def test_quoted_exclusions_do_not_allow_uses(self):
+        path = Path("tests/framework/discovery/DiscoveryAudit.lean")
+        text = path.read_bytes().decode("utf-8")
+        for target in ("ofReduceBool", "ofReduceNat"):
+            old = "`Lean." + target
+            self.assertIn(old, text)
+            for edit in ("Lean." + target, old + ", Lean." + target):
+                self.assertIsNotNone(scan.forbidden(path, text.replace(old, edit, 1)))
+        for mod in ("Discover", "DiscoverQuery", "MutableInfer", "MutableVC", "ScalarInfer"):
+            source = Path("Theseus/Framework", mod + ".lean")
+            self.assertNotIn(source.as_posix(), scan.REVIEWED)
+            self.assertEqual(scan.forbidden(source, "private partial def f := f"), (1, "partial"))
 
     def test_paths_do_not_consume_neighboring_tokens(self):
         examples = ["import tests.framework.partial.Check",
@@ -56,7 +75,7 @@ class Surface(unittest.TestCase):
         self.assertIn(LIB, files)
         counts = [0, 0, 0]
         for path in files:
-            text = path.read_text()
+            text = path.read_bytes().decode("utf-8")
             self.assertIsNone(scan.forbidden(path, text), str(path))
             counts[0] += sum(1 for _ in scan.FORBIDDEN.finditer(text))
             counts[1] += text.count("tests.framework.partial.")

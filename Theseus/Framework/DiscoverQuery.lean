@@ -22,26 +22,41 @@ private structure Inputs where
   answer : Option Lean.Expr := none
   witness : Option Lean.Expr := none
 
-private partial def numeric (c : Inputs) (expr : Lean.Expr) : Option Form := do
-  let e := expr.consumeMData
+private def atom (c : Inputs) (e : Lean.Expr) : Option Form := do
   let s := c.space
   if e == c.key then return s.axis 1
-  if e.isAppOf ``List.length && (e.appArg! == c.xs || some e.appArg! == c.current) then return s.axis 0
+  if e.isApp && e.isAppOf ``List.length && (e.appArg! == c.xs || some e.appArg! == c.current) then
+    return s.axis 0
   if some e == c.answer || some e == c.witness then return ← s.affine (← s.plan.ret)
-  if s.observed && e.isAppOf ``List.findIdx && e.appArg! == c.xs then return s.axis s.ids.length
+  if s.observed && e.isApp && e.isAppOf ``List.findIdx && e.appArg! == c.xs then return s.axis s.ids.length
   if e.isAppOfArity ``OfNat.ofNat 3 then return s.lit (Int.ofNat (← e.appFn!.appArg!.rawNatLit?))
-  if e.isAppOf ``Neg.neg then return (← numeric c e.appArg!).mul (-1)
-  if e.isAppOf ``Nat.cast || e.isAppOf ``Int.ofNat || e.isAppOf ``Value.num then
-    return ← numeric c e.appArg!
-  if e.isAppOf ``HAdd.hAdd || e.isAppOf ``HSub.hSub || e.isAppOf ``HMul.hMul then
-    let a ← numeric c e.appFn!.appArg!
-    let b ← numeric c e.appArg!
-    if e.isAppOf ``HAdd.hAdd then return a.plus b
-    if e.isAppOf ``HSub.hSub && e.getAppArgs[2]!.isConstOf ``Int then return a.minus b
-    if e.isAppOf ``HMul.hMul then
-      if a.closed then return b.mul a.bias
-      if b.closed then return a.mul b.bias
   none
+
+private def numeric (c : Inputs) (e : Lean.Expr) : Option Form :=
+  match e with
+  | .mdata _ inner => numeric c inner
+  | .app fn right => do
+      if let some a := atom c e then return a
+      if e.isAppOf ``Neg.neg then return (← numeric c right).mul (-1)
+      if e.isAppOf ``Nat.cast || e.isAppOf ``Int.ofNat || e.isAppOf ``Value.num then
+        return ← numeric c right
+      if e.isAppOf ``HAdd.hAdd || e.isAppOf ``HSub.hSub || e.isAppOf ``HMul.hMul then
+        match fn with
+        | .app _ left =>
+            let a ← numeric c left
+            let b ← numeric c right
+            if e.isAppOf ``HAdd.hAdd then return a.plus b
+            if e.isAppOf ``HSub.hSub then
+              let some ty := e.getAppArgs[2]? | none
+              if ty.isConstOf ``Int then return a.minus b
+            if e.isAppOf ``HMul.hMul then
+              if a.closed then return b.mul a.bias
+              if b.closed then return a.mul b.bias
+            none
+        | _ => none
+      else none
+  | _ => atom c e
+termination_by structural e
 
 private def combine (c : Inputs) (e : Lean.Expr) : List Form := Id.run do
   unless e.isAppOf ``LE.le || e.isAppOf ``GE.ge || e.isAppOf ``LT.lt ||

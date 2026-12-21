@@ -8,7 +8,8 @@ pins=$3
 cd "$src/../../.."
 export LEAN_ABORT_ON_PANIC=1
 check() {
-  sha256sum -c --quiet "$pins" "$src/frozen.sha256" "$src/commands.sha256"
+  cmp "$src/inference.sha256" "$out/inference.sha256"
+  sha256sum -c --quiet "$pins" "$src/inference.sha256" "$src/commands.sha256"
 }
 mkdir "$out/attempts"
 prove() {

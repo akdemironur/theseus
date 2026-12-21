@@ -45,12 +45,12 @@ measured for those four.
 | Common binding, orders, read and call rules | 650 | 8,564 |
 | Added data flow | 176 | 1,990 |
 | Added mathematical laws | 93 | 1,033 |
-| Added candidate construction and proof automation | 271 | 3,636 |
+| Added candidate construction and proof automation | 289 | 3,768 |
 | Manual pair with support once | 810 | 9,972 |
-| Automatic pair with support once | 1,208 | 15,352 |
+| Automatic pair with support once | 1,226 | 15,484 |
 
-The two applications save 1,279 tokens. Adding the 6,659 tokens of shared
-inference increases the combined source by 5,380 tokens. This comparison
+The two applications save 1,279 tokens. Adding the 6,791 tokens of shared
+inference increases the combined source by 5,512 tokens. This comparison
 covers the listed files only. Both arms share the C++ input, translation
 and prior logic. It excludes those dependencies, audit and caller tests,
 downstream linking, compiled object sizes, timing and maintenance work.
@@ -61,6 +61,8 @@ loop annotation and theorem including options. The command also constructs
 These four declarations per case have no textual trace and are excluded
 from emitted text. The trace is neither a term-size measurement nor an
 additional author charge.
+
+The [plan decoder comparison](total.md) separates this revision from the original measurements.
 
 ## Read the inventory
 

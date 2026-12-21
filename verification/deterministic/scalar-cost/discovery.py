@@ -104,7 +104,9 @@ def cases(output, folder, prefix, answers, count):
 
 
 def report(output):
-    shared = checked(SRC / "frozen.sha256")
+    engine = SRC / "inference.sha256"
+    require(read(output / engine.name) == read(engine), "different discovery source inventory")
+    shared = checked(engine)
     checked(SRC / "commands.sha256")
     support = {n: charge(read(ROOT / n).decode().splitlines()) for n in shared}
     dev = []
@@ -122,7 +124,8 @@ def report(output):
     first = cases(output, "first", "", FIRST, 10)
     second = cases(output, "second", "Trial", SECOND, 11)
     third = cases(output, "third", "Final", THIRD, 9)
-    return dict(development=dev, first=first, second=second, third=third, support=support, totals=dict(
+    return dict(engine=sha256(read(engine)).hexdigest(),
+                development=dev, first=first, second=second, third=third, support=support, totals=dict(
         new=total(v for n, v in support.items() if Path(n).stem.startswith("Discover")),
         reused=total(v for n, v in support.items() if not Path(n).stem.startswith("Discover")),
         developmentFiles=total(files), developmentCommands=total(r["source"] for r in dev),

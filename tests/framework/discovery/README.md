@@ -115,7 +115,7 @@ An independent author fixed [ten declarations](first/intent.json)
 and [one translation unit](first/transfer.cpp) before engine development
 finished. The author inventory was sealed at 17:23:11 UTC on 2026-12-21,
 SHA-256 `36532d4ff9708fd2afcf4b17869b451b157b2ea8c9b88c4d3373baf80556611a`.
-The [source list](frozen.sha256) and corresponding compiled objects,
+The source list at `8afd9ee:tests/framework/discovery/frozen.sha256` and corresponding compiled objects,
 driver, policy and incoming digest were locked before opening the cases,
 at 17:48:11 UTC. One attempted proof per case used an unchanged command
 with import, namespace and open declarations only. Internal search could
@@ -311,7 +311,7 @@ The named module check covers 38, ten and five modules in three groups.
 
 ## Public regression results
 
-The current engine adds three operations after publishing the third
+Version four (`b67d245`) adds three operations after publishing the third
 set at `6f1de4d`. Every one of these cases is now a regression case.
 
 * [Scalar projection](../../../Theseus/Framework/DiscoverPost.lean)
@@ -354,8 +354,8 @@ The reviewer's expected values are absent from the discovery path.
 The 34 valid commands total **145 lines and 1,981 tokens**. No manual
 invariant, measure, application lemma, hint or proof body contributes
 to those applications. The emitted scripts total 1,974 lines and
-25,299 tokens. The discovery implementation totals 1,821 lines and
-20,697 tokens in addition to 3,064 lines and 39,211 tokens of pinned
+25,299 tokens. The discovery implementation totals 1,793 lines and
+20,174 tokens in addition to 3,092 lines and 39,422 tokens of pinned
 shared support. These figures exclude the imported translations, C++,
 audits and integration scripts. They do not measure time saved.
 
@@ -369,6 +369,11 @@ conservation, exit checks and unsuccessful ranks, the selected measure
 and the composition of the scalar and pointwise proposals. Inspect
 `FinalNegative2.log` to see the branch trying to replace a running
 maximum with a value only known to be above the initial floor.
+
+The [current source list](inference.sha256) includes the shared plan decoder.
+The [historical list](frozen.sha256) remains at version four. The
+[decoder comparison](../../../verification/deterministic/scalar-cost/total.md)
+explains the change in costs and the separate two-store test.
 
 ### Three distinct interfaces
 

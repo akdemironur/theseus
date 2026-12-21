@@ -19,12 +19,24 @@ private def pair {α β : Type} (a : Lean.Expr → MetaM α) (b : Lean.Expr → 
   let vs ← fields e ``Prod.mk 4
   return (← a vs[2]!, ← b vs[3]!)
 
-private partial def readVal (e : Lean.Expr) : MetaM Val := do
-  let v ← whnf e
-  if v.isAppOfArity ``Val.var 1 then return .var (← evalStringExpr v.appArg!)
-  if v.isAppOfArity ``Val.lit 1 then return .lit (← evalIntExpr v.appArg!)
-  let xs ← fields v ``Val.op 3
-  return .op (← evalStringExpr xs[0]!) (← readVal xs[1]!) (← readVal xs[2]!)
+/-- The plan is computed by reduction. Bound recursion by its own tree
+    height, since the unreduced expression can be just a name. -/
+private def valueHeight : Val → Nat
+  | .var _ | .lit _ => 1
+  | .op _ l r => max (valueHeight l) (valueHeight r) + 1
+
+private def readValAt : Nat → Lean.Expr → MetaM Val
+  | 0, _ => throwError "inconsistent value depth in loop proposal"
+  | n+1, e => do
+    let v ← whnf e
+    if v.isAppOfArity ``Val.var 1 then return .var (← evalStringExpr v.appArg!)
+    if v.isAppOfArity ``Val.lit 1 then return .lit (← evalIntExpr v.appArg!)
+    let xs ← fields v ``Val.op 3
+    return .op (← evalStringExpr xs[0]!) (← readValAt n xs[1]!) (← readValAt n xs[2]!)
+
+private def readVal (e : Lean.Expr) : MetaM Val := do
+  let h ← Lean.Meta.reduce (mkApp (mkConst ``valueHeight) e)
+  readValAt (← evalNatExpr h) e
 
 private def readStore (e : Lean.Expr) := evalListExpr (pair evalStringExpr readVal) e
 private def readTests (e : Lean.Expr) := evalListExpr (pair readVal evalBoolExpr) e
@@ -231,9 +243,15 @@ private def proof (c : Candidate) : Except String String := do
 
 initialize registerTraceClass `Theseus.scalar.infer
 
-private partial def atSource (info : SourceInfo) : Syntax → Syntax
-  | .node _ kind args => .node info kind (args.map (atSource info))
+private def atSource (info : SourceInfo) (s : Syntax) : Syntax :=
+  match s with
+  | .node _ kind args =>
+    .node info kind (args.attach.map fun child => atSource info child.val)
   | other => other.setInfo info
+termination_by sizeOf s
+decreasing_by
+  apply Nat.lt_of_lt_of_le (Array.sizeOf_lt_of_mem child.property)
+  simp +arith
 
 /-- All generated identifiers are fixed or positional. Source IDs and
     user input are never spliced as strings into the tactic script. -/

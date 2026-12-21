@@ -15,7 +15,7 @@ class Review(unittest.TestCase):
         saved = c.report(LOGS)
         scopes = saved["overlappingViews"]
         for scope, expected in [("manualPair", (160, 136, 1408)), ("inferredPair", (18, 15, 129)),
-                                ("inference", (540, 442, 6659)), ("sharedBase", (650, 551, 8564))]:
+                                ("inference", (558, 456, 6791)), ("sharedBase", (650, 551, 8564))]:
             self.assertEqual(tuple(scopes[scope]["whole"].values()), expected)
         self.assertEqual(scopes["inferredPair"]["commands"], dict(lines=6, active=6, tokens=80))
         for name, lines in [("CountEqual", 63), ("LowerBound", 97)]:

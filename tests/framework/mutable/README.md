@@ -136,7 +136,7 @@ a manual Lean proof body, helper lemma, hint, branch plan or slot table.
 The prior independent hand-written Dutch flag comparison has 211
 lines and 2,154 tokens across its proof and zone definitions. It
 supplies no proof inputs to this engine. The five added framework
-modules cost 896 lines and 10,566 tokens. Five reused scalar modules
+modules cost [924 lines and 10,777 tokens](../../../verification/deterministic/scalar-cost/total.md). Five reused scalar modules
 cost 743 lines and 9,597 tokens. The additional projection library,
 consumer including checks, and provider audit cost 93 / 1,217,
 48 / 644 and 212 / 3,073 respectively. The three ordinary C++ files

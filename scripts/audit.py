@@ -100,7 +100,7 @@ proofs = [Path("Theseus/Logic.lean"), *Path("Theseus/Library").rglob("*.lean"),
 proofs.extend([Path("Theseus/Framework.lean"), *Path("Theseus/Framework").rglob("*.lean"),
                *Path("Theseus/Applications").rglob("*.lean"), *Path("tests/framework").rglob("*.lean")])
 for source in proofs:
-    hit = forbidden(source, source.read_text())
+    hit = forbidden(source, source.read_bytes().decode("utf-8"))
     if hit:
         line, word = hit
         sys.exit(f"check forbidden declaration or proof shortcut in {source}:{line} ({word})")

@@ -8,57 +8,14 @@ import Lean.Elab.ConfigEval.Instances
 namespace Theseus.Framework.Buffer.Discovery
 open Mutable.Flow Lean Meta Elab Command ConfigEval.EvalExpr
 
-private def fields (v : Lean.Expr) (name : Name) (arity : Nat) : MetaM (Array Lean.Expr) := do
-  let v ← whnf v
-  unless v.isAppOfArity name arity do throwError "expected {name} in loop proposal"
-  return v.getAppArgs
-
-private def pair {α β : Type} (a : Lean.Expr → MetaM α) (b : Lean.Expr → MetaM β)
-    (e : Lean.Expr) : MetaM (α × β) := do
-  let vs ← fields e ``Prod.mk 4
-  return (← a vs[2]!, ← b vs[3]!)
-
-private partial def readVal (e : Lean.Expr) : MetaM Val := do
-  let v ← whnf e
-  if v.isAppOfArity ``Val.var 1 then return .var (← evalStringExpr v.appArg!)
-  if v.isAppOfArity ``Val.lit 1 then return .lit (← evalIntExpr v.appArg!)
-  if v.isAppOfArity ``Val.read 2 then
-    return .read (← evalNatExpr v.appFn!.appArg!) (← readVal v.appArg!)
-  let xs ← fields v ``Val.op 3
-  return .op (← evalStringExpr xs[0]!) (← readVal xs[1]!) (← readVal xs[2]!)
-
-private def readStore (e : Lean.Expr) := evalListExpr (pair evalStringExpr readVal) e
-private def readTests (e : Lean.Expr) := evalListExpr (pair readVal evalBoolExpr) e
-
-private def readPath (e : Lean.Expr) : MetaM Mutable.Flow.Path := do
-  let a ← fields e ``Mutable.Flow.Path.mk 3
-  return ⟨← readTests a[0]!, ← readStore a[1]!, ← evalListExpr (pair readVal readVal) a[2]!⟩
-
-private def analyze (d : Ident) : CommandElabM Mutable.Flow.Plan := liftTermElabM do
-  let q ← Term.elabTermAndSynthesize (← `(discover (Definition.fn $d))) none
-  withTransparency .all do
-    let e ← whnf (← instantiateMVars q)
-    if e.isAppOf ``Except.error then
-      throwError "discovery analysis failed: {← evalStringExpr e.appArg!}"
-    unless e.isAppOf ``Except.ok do throwError "expected a concrete mutable definition"
-    let a ← fields e.appArg! ``Mutable.Flow.Plan.mk 9
-    return ⟨← evalListExpr evalStringExpr a[0]!, ← evalStringExpr a[1]!,
-      ← evalStringExpr a[2]!, ← evalOptionExpr evalStringExpr a[3]!, ← readStore a[4]!,
-      ← readVal a[5]!, ← evalListExpr readPath a[6]!, ← evalNatExpr a[7]!,
-      ← evalOptionExpr readVal a[8]!⟩
-
 initialize registerTraceClass `Theseus.discovery.emit
-
-private partial def atSource (info : SourceInfo) : Syntax → Syntax
-  | .node _ kind args => .node info kind (args.map (atSource info))
-  | other => other.setInfo info
 
 /-- All generated identifiers are fixed or positional. Source IDs and
     user input are never spliced as strings into the tactic script. -/
 private def emit (s : String) : CommandElabM Unit := do
   trace[Theseus.discovery.emit] "{s}"
   match Parser.runParserCategory (← getEnv) `command s with
-  | .ok cmd => elabCommand (atSource (SourceInfo.fromRef (← getRef)) cmd)
+  | .ok cmd => elabCommand (Mutable.Flow.atSource (SourceInfo.fromRef (← getRef)) cmd)
   | .error msg => throwError "loop proof construction failed: {msg}\n{s}"
 
 private def requirePlan {α : Type} (r : Except String α) : CommandElabM α := do
@@ -134,7 +91,7 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   let result := mkIdent `result
   let spec := mkIdent `spec
   elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
-  let p ← analyze selected
+  let p ← Mutable.Flow.analyzePlan "discovery" selected
   let args := p.params.map fun id =>
     if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))

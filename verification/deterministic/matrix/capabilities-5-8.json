@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -260,6 +260,30 @@
       [
         "tests/framework/discovery/empty.md",
         "## Focused reproduction"
+      ],
+      [
+        "Theseus/Framework/MutableInfer.lean",
+        "def analyzePlan"
+      ],
+      [
+        "Theseus/Framework/DiscoverQuery.lean",
+        "private def numeric"
+      ],
+      [
+        "Theseus/Framework/MutableVC.lean",
+        "private def piecesAt"
+      ],
+      [
+        "Theseus/Framework/ScalarInfer.lean",
+        "private def valueHeight"
+      ],
+      [
+        "tests/framework/discovery/DepthCheck.lean",
+        "let raw : Val"
+      ],
+      [
+        "verification/deterministic/scalar-cost/total.md",
+        "## Focused checks"
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
@@ -902,6 +926,10 @@
       [
         "scripts/test_proof_tokens.py",
         "def test_paths_do_not_consume_neighboring_tokens("
+      ],
+      [
+        "scripts/test_proof_tokens.py",
+        "def test_quoted_exclusions_do_not_allow_uses("
       ]
     ],
     "limits": "Persistence, write safety, generation and wand restoration require separate evidence. Closing an unused frame requires an entailment to the unit.",
