@@ -24,11 +24,12 @@ EXPECTED = [
     "protocol equal bookkeeping protocol-costs",
     """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
-       one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec""",
+       one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
     "finite",
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
-       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink projected projected-check projected-controls""",
+       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink projected projected-check projected-controls
+       projected-original projected-pair projected-pair-controls""",
 ]
 
 
@@ -38,7 +39,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 102)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 107)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -279,6 +280,28 @@ class Selection(unittest.TestCase):
             self.assertEqual(p.invoke(13, "projected-controls", [old, prior, edit, out]), 6)
             self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
                 p.D + "package-audit/test_projected.py", old, prior, edit, out])
+            self.assertEqual(run.call_count, 3)
+
+    @patch.object(p.subprocess, "run")
+    def test_projection_pair(self, run):
+        run.return_value.returncode = 9
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            folders = [root / n for n in ("tool", "old", "build", "edited", "projection", "initial")]
+            for f in folders[:-1]:
+                f.mkdir()
+            tool, old, prior, edit, out, initial = map(str, folders)
+            self.assertEqual(p.invoke(13, "projected-original", [tool, old, prior, initial]), 9)
+            self.assertEqual(run.call_args.args[0],
+                ["bash", p.D + "edit-package/project.sh", tool, old, prior, initial])
+            with self.assertRaisesRegex(ValueError, "missing @initial"):
+                p.invoke(13, "projected-pair", [old, prior, edit, out, initial])
+            folders[-1].mkdir()
+            for job, prefix in [("projected-pair", ""), ("projected-pair-controls", "test_")]:
+                self.assertEqual(p.invoke(13, job, [old, prior, edit, out, initial]), 9)
+                self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                    p.D + "package-audit/" + prefix + "projected.py", old, prior, edit, out,
+                    "--initial", initial])
             self.assertEqual(run.call_count, 3)
 
     @patch.object(p.subprocess, "run")

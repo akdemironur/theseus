@@ -450,6 +450,18 @@
       [
         "tests/framework/specification/UniqueWitness.lean",
         "theorem retainedIsFalse"
+      ],
+      [
+        "verification/deterministic/spec-audit/check.py",
+        "def queries("
+      ],
+      [
+        "verification/deterministic/spec-audit/check.py",
+        "def audit("
+      ],
+      [
+        "verification/deterministic/spec-audit/test.py",
+        "mutate(\"wrong-role\""
       ]
     ],
     "limits": "Intent and feasibility are supplied. The ownership witness covers one execution, and diagnostic notices carry no proof of equivalence or defect.",

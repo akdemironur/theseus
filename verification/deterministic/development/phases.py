@@ -321,6 +321,8 @@ CALLS = {
     "invoke": (11, "invoke", "python3 -B " + D + "invoke-audit/audit.py @records"),
     "invoke-controls": (11, "invoke", "python3 -B " + D + "invoke-audit/tests.py @records"),
     "spec": (11, "specification", "lake env bash " + T + "specification/check.sh @spec"),
+    "spec-check": (11, "specification", P + "spec-audit/check.py @spec @inspection"),
+    "spec-controls": (11, "specification", P + "spec-audit/test.py @spec @inspection"),
     **{"controls-" + target: (13, "packages", P + f"package-audit/test.py {target} @project @build")
        for target in ("A", "B", "Both")},
     **{"package-" + target: (13, "packages", P + f"package-audit/check.py verify {target} @project @build")
@@ -335,6 +337,11 @@ CALLS = {
     "projected": (13, "workflow", "bash " + D + "edit-package/project.sh @tool @edited @new"),
     "projected-check": (13, "workflow", P + "package-audit/projected.py @original @prior @edited @projection"),
     "projected-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited @projection"),
+    "projected-original": (13, "workflow", "bash " + D + "edit-package/project.sh @tool @original @prior @new"),
+    "projected-pair": (13, "workflow", P + "package-audit/projected.py @original @prior @edited @projection "
+                       "--initial @initial"),
+    "projected-pair-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited "
+                                "@projection --initial @initial"),
 }
 # Prebuilt object directories precede inherited Lake roots only for residual,
 # as specified by its existing independent replay recipe.
@@ -360,7 +367,7 @@ LIMITS = [
     "Published cell and FIFO examples within one protocol. No general inference claim.",
     "Public diagnostic panel, source spans and selected edits. No human trials, paired medians or integration freeze.",
     "Finite public stack only. No reserved cases, unseen transfer or promotion.",
-    "Checks local package records and links the projected client on the edited installation. No acceptance credit.",
+    "Checks local package records and links the projected client before and after the edit. No acceptance credit.",
 ]
 
 

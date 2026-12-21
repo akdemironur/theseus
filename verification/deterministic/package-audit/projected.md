@@ -15,7 +15,10 @@ python3 -I -B "$reader/test_projected.py" "$@" > "$records/projected-controls.js
 
 Pass `--prefix PREFIX` to both commands for a Lean toolchain outside
 elan's default location. Both commands read files and print JSON.
-They invoke no package commands or proof tools.
+They invoke no package commands or proof tools. For the
+[before and after comparison](../edit-package/comparison.md), supply
+`--initial` with the original projected caller output. Add `--ordered`
+to require completion of the initial check before relinking begins.
 
 ## What is checked
 

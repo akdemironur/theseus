@@ -2,7 +2,7 @@
 
 Use the row ID to inspect the required judgment, admissible inputs,
 manual obligations and relevant proofs. The links below open the guide
-for each row. This is a development snapshot through `ecbd304`.
+for each row. This development snapshot includes the [projected caller comparison](../edit-package/comparison.md).
 The [phase summary](../status.md) covers the three main theorems and
 seven required outcomes. The [offline tutorial](../tutorial/README.md)
 uses the native importer and Lean.
@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 102 jobs touch 67 rows. An empty list indicates that no job has
+The 107 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 484 locations across 326 distinct files including
+The fingerprint binds 511 locations across 345 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -68,7 +68,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 0 | [`impact`](../panel/README.md) | partial | The panel fixes 21 tasks, 27 task and target pairs and both Search links. |
 | 0 | [`controls`](../panel/README.md) | partial | The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. |
 | 0 | [`overlap`](../pilot/README.md) | checked-slice | The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. |
-| 1 | [`diagnose`](../inspect-erase.md) | partial | Award resumes after a failed probe. Erase distinguishes two identically labelled children among seven loop obligations, replays the bound without assigning its sibling and links a caller returning 17. |
+| 1 | [`diagnose`](../inspect-guard.md) | partial | Award resumes after a failed probe and Erase isolates one of seven obligations. Move and Pop replay five operands with the same label, distinguish missing rules from missing permissions and link at 27 and 39. |
 | 1 | [`extract`](../spatial.md) | checked-slice | The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused. |
 | 1 | [`match`](../guarded.md) | checked-slice | The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop. |
 | 1 | [`wand`](../guarded.md) | checked-slice | Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload. |
@@ -90,7 +90,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 4 | [`active`](../growth.md) | checked-slice | On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. |
 | 4 | [`recovery`](../renew.md) | checked-slice | Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired. |
 | 4 | [`loop-cleanup`](../interaction.md) | checked-slice | All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot. |
-| 5 | [`infer`](../templates.md) | partial | Six public loops admit fixed and generated numeric proofs at their respective rule, traversal, contract or invocation boundaries. Separate deletion proofs infer the curve and rank for series and also the chain split for reverse_checksum. |
+| 5 | [`infer`](../inference-removal.md) | partial | Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop respectively. Explicit repairs close all 30. Separate grammar controls cover the scalar and chain steps. |
 | 5 | [`candidate`](../propagation.md) | checked-slice | All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. |
 | 5 | [`recurrence`](../recurrence.md) | checked-slice | The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535. |
 | 5 | [`lemma`](../erase-helper.md) | partial | Proposal 3 proves the relinking equation used by reverse and replayed at a different checksum endpoint for chain splitting and reassembly. Library algebra, manual induction and proposal 1 each give the same two-slot erase contract and linked result 17. |
@@ -109,7 +109,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 7 | [`saturate`](../pure.md) | checked-slice | Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively. |
 | 7 | [`certificate`](../pure.md) | checked-slice | The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. |
 | 8 | [`algorithm`](../algorithm.md) | checked-slice | SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. |
-| 8 | [`substitution`](../pair/equal.md) | partial | The original and countdown providers both charge four constructor slots and one per silent method, reclaim all blocks and give the unchanged clients exact results 4 and 10. The two-field provider needs a fifth constructor slot. |
+| 8 | [`substitution`](../pair/countdown-comparison.md) | checked-slice | Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot. |
 | 8 | [`composition`](../pair/combined.md) | checked-slice | The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. |
 | 8 | [`map`](../pair/transport.md) | partial | The checked examples relocate the accumulator and owner fields from d1 to d6 and d33 under opposite include orders. Checked.link extends the selection into the executable and rejects competing matches. |
 | 8 | [`transport`](../pair/routes.md) | checked-slice | Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order. |
@@ -136,5 +136,5 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 12 | [`maintenance`](../maintenance/history.md) | reserved | The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion. |
 | 12 | [`decision`](../panel/README.md) | reserved | The matrix separates prescribed comparisons from optional performance decisions. |
 | 13 | [`packages`](../packages/README.md) | partial | A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. |
-| 13 | [`workflow`](../edit-package/projection.md) | partial | The projected caller derives 7, 19 slots and destruction order from the edited AB entry. Five unchanged B modules feed revalidation and transport. The old A binding fails and adding two gives 8. The independent reader rejected 38 mutations. |
+| 13 | [`workflow`](../edit-package/comparison.md) | partial | The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. |
 | 13 | [`acceptance`](README.md) | reserved | The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. |

@@ -1,9 +1,9 @@
 [
   {
     "id": "diagnose",
-    "guide": "verification/deterministic/inspect-erase.md",
+    "guide": "verification/deterministic/inspect-guard.md",
     "use": "Use cpp_inspect to probe the erase store bound, then run cpp_replay_at [0,0,5,0] in the same loop context.",
-    "result": "Award resumes after a failed probe. Erase distinguishes two identically labelled children among seven loop obligations, replays the bound without assigning its sibling and links a caller returning 17.",
+    "result": "Award resumes after a failed probe and Erase isolates one of seven obligations. Move and Pop replay five operands with the same label, distinguish missing rules from missing permissions and link at 27 and 39.",
     "anchors": [
       ["tests/framework/Inspect.lean", "theorem award"],
       ["tests/framework/Inspect.lean", "theorem branch"],
@@ -16,9 +16,15 @@
       ["tests/framework/planner/InspectErase.lean", "cpp_replay_at [0,0,5,0]"],
       ["tests/framework/planner/InspectEraseCaller.lean", "theorem caller (spec"],
       ["tests/framework/planner/InspectEraseCaller.lean", "theorem middle (spec"],
-      ["tests/framework/planner/InspectEraseAudit.lean", "theorem installed"]
+      ["tests/framework/planner/InspectEraseAudit.lean", "theorem installed"],
+      ["tests/framework/plan/InspectGuard.lean", "def touchSkip"],
+      ["tests/framework/plan/InspectGuard.lean", "def missingRule"],
+      ["tests/framework/plan/InspectGuardMove.lean", "theorem omitReceiver"],
+      ["tests/framework/plan/InspectGuardPop.lean", "theorem omitCell"],
+      ["tests/framework/plan/InspectGuardAudit.lean", "theorem Move.verified"],
+      ["tests/framework/plan/InspectGuardAudit.lean", "theorem Pop.verified"]
     ],
-    "limits": "The inspector records explicit trials only. Equivalent replay on both guarded clients and replay across edits remain open.",
+    "limits": "Ledger setup uses speculative inference. These public paths test sibling rollback and manual continuation. Replay across edits remains open.",
     "status": "partial"
   },
   {

@@ -9,7 +9,7 @@ import projected as p
 from check import need, same
 
 
-def exercise(ref, data):
+def exercise(ref, data, *, initial=None, ordered=False):
     valid = p.verify(ref, data)
     same([len(valid["opening"]), len(valid["inventory"]), len(valid["invocations"]),
           len(valid["replay"]), len(valid["audit"]), valid["newBodyCredits"]],
@@ -78,10 +78,47 @@ def exercise(ref, data):
         change(name + "-" + old, records[name], reason, stdout=output.replace(old, new, 1))
     graph = {"open": ["Public"], "Public": ["OwnerProvider"]}
     reject("hidden-indirect", lambda: p.closure(graph, "open", {"open", "Public"}), "invisible or late")
+    if initial is not None:
+        old = p.collect(initial)
+        first = p.verify(initial, old)
+        both = p.compare(first, valid, ordered=ordered)
+        same(sum(len(a["axioms"]) for a in first["audit"].values()), 17, "original assumptions")
+        same(len(first["inventory"]), 81, "original coverage")
+        def cross(label, item, reason, **fields):
+            with patch.dict(item, fields):
+                reject(label, lambda: p.compare(first, valid), reason)
+
+        for job in ("DerivedCombined", "BridgeLink", "ProjectedOriginal"):
+            cmd = old["records"][job]["command"]
+            with patch.dict(cmd, LEAN_PATH=cmd["LEAN_PATH"] + ":" + x["edit"] + "/controls"):
+                reject("early-controls-" + job, lambda: p.verify(initial, old), "command " + job)
+        original_log = old["records"]["ProjectedOriginal"]
+        with patch.dict(original_log, stdout=original_log["stdout"].replace("rejectEditedRead", "moved")):
+            reject("wrong-initial-claim", lambda: p.verify(initial, old), "wrong axiom declaration ProjectedOriginal.moved")
+        cross("different-prior", first["inputs"], "prior build", build=x["edit"])
+        cross("different-consumer", first["inputs"], "changed caller", sources=x["sources"][1:])
+        cross("wrong-origin", first["original"], "B proof origins", providers={})
+        cross("wrong-role", first["opening"]["AB"], "opening role", role="link")
+        cross("mixed-result", first["audit"], "audit across edit", BridgeResults={})
+        cross("mixed-imports", first["imports"], "imports across edit", BridgeLink=[])
+        cross("mixed-closures", first["closures"], "closures across edit", ProjectedOpen=[])
+        cross("shared-view", first, "shared projection output", output=valid["output"])
+        cross("stale-initial-AB", first["opening"]["AB"], "changed public objects",
+              sha256=valid["opening"]["AB"]["sha256"])
+        cross("different-public", first["opening"]["OwnerPublic"], "changed public objects", sha256="0"*64)
+        # Synthetic boundary values test only the comparator. Preserve the actual chronology.
+        with patch.dict(valid["edited"], relinkStartMs=both["initialFinishMs"] - 1):
+            reject("relink-too-soon", lambda: p.compare(first, valid, ordered=True), "before relink")
+        with patch.dict(valid["edited"], relinkStartMs=both["initialFinishMs"]):
+            need(p.compare(first, valid, ordered=True)["initialBeforeRelink"], "adjacent intervals")
+        same(p.compare(p.verify(initial, old), valid, ordered=ordered), both, "unchanged comparison")
     same(p.verify(ref, data), valid, "unchanged evidence")
     return dict(schema="theseus-projected-reader-controls-1", rejected=rejected, count=len(rejected))
 
 
 if __name__ == "__main__":
-    basis = p.reference(p.arguments())
-    print(json.dumps(exercise(basis, p.collect(basis)), sort_keys=True, indent=2))
+    args = p.arguments()
+    basis = p.reference(args)
+    initial = None if args.initial is None else p.reference(args, initial=args.initial)
+    print(json.dumps(exercise(basis, p.collect(basis), initial=initial, ordered=args.ordered),
+                     sort_keys=True, indent=2))

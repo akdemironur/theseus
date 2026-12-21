@@ -1,4 +1,4 @@
-"""Read-only cross-check of the projected AB consumer after the commuting edit.
+"""Read-only cross-check of the projected AB consumer across the commuting edit.
 
 Pass ORIGINAL_PROJECT ORIGINAL_OUTPUT EDITED PROJECTION. No prover, compiler,
 importer or package commands run. Use the trusted local verifier checkout.
@@ -30,6 +30,7 @@ STAGES = {"open": ["DerivedShape", "DerivedCombined", "ProjectedOpen"],
           "link": ["BridgeMode", "BridgeLink", "BridgeControls"],
           "results": ["BridgeResults", "ProjectedEdit"]}
 MODULES = [m for group in STAGES.values() for m in group]
+INITIAL = dict(STAGES, results=["BridgeResults", "ProjectedOriginal"])
 FILES = ["command.json", "status.json", "stdout", "stderr"]
 CONSUMER = "DerivedPair.Consumer"
 ENDPOINTS = ["outcome", "verified", "safe", "witness", "linked", "lookup", "caller", "installed"]
@@ -122,27 +123,35 @@ def provenance(project, prior, edit, prefix):
     sources = [EDIT_DIR / "Projection.lean", EDIT_DIR / "workflow.sh", EDIT_DIR / "incompatible.patch",
                r.PATCH, *(CONTROL / (m + ".lean") for m in EXTRA[2:])]
     details = dict(changedSources=paths, changedNative=link["changedNative"], claims=claims,
+                   relinkStartMs=min(j["status"]["startMs"] for j in link["invocations"].values()),
+                   revalidationMs=link["invocations"][r.REPLAY]["status"]["elapsedMs"],
                    reuse=reuse, revalidated=link["revalidated"], replay=link["replay"],
                    controls=controls, controlReplay=EXTRA,
                    sourcePins={str(p.relative_to(c.ROOT)): digest(p) for p in sources})
+    return details, plans, deps, link["invocations"]["replay"]["status"]["endMs"]
+
+
+def environment(work, plans, deps, edited):
+    native = [u["mod"] for p in plans for u in p["translations"]]
     roles = {m: role for p in plans for role, m, _ in c.units(p)}
     deps.update({m: imports(work / (m.replace(".", "/") + ".lean")) for m in c.TOOLS})
-    deps.update({m: imports(CONTROL / (m + ".lean")) for m in EXTRA[2:]})
-    deps.update({m: [] for m in [*native, *EXTRA[:2]]})
+    deps.update({m: [] for m in native})
     roles.update({m: "native" for m in native})
     roles.update({m: "tool" for m in c.TOOLS})
-    roles.update({m: "control" for m in EXTRA})
+    if edited:
+        deps.update({m: imports(CONTROL / (m + ".lean")) for m in EXTRA[2:]})
+        deps.update({m: [] for m in EXTRA[:2]})
+        roles.update({m: "control" for m in EXTRA})
     for m in PUBLIC:
         need(roles[m] in {"public", "selector", "native", "tool"}, "provider in public scope")
-    return details, roles, deps, link["invocations"]["replay"]["status"]["endMs"]
+    return roles, deps
 
 
-def jobs(edit):
-    work = edit / "work"
+def jobs(work, stages, controls):
     link = ["objects", work / "proofs", work / "native"]
     dirs = {"open": ["objects", "public"], "link": link,
-            "results": [*link, work / "witness", edit / "controls"]}
-    for role, names in STAGES.items():
+            "results": [*link, work / "witness", *controls]}
+    for role, names in stages.items():
         for m in names:
             path = "objects/" + obj(m)
             yield role, m, "lean", ["-j1", "-R", "src", "-o", path, "src/" + m + ".lean"], dirs[role], path
@@ -163,42 +172,62 @@ def closure(graph, root, allowed):
     return sorted(seen - {root})
 
 
-def reference(args):
-    prior, edit, out = args.original_output, args.edited, args.projection
-    base, roles, graph, stop = provenance(args.original_project, prior, edit, args.prefix)
+def reference(args, *, initial=None):
+    prior, edit = args.original_output, args.edited
+    if initial is None:
+        base, plans, deps, stop = provenance(args.original_project, prior, edit, args.prefix)
+        work, out, stages = edit / "work", args.projection, STAGES
+        controls = [edit / "controls"]
+        origin = dict(edit=str(edit))
+    else:
+        old = c.expectations("Both")
+        plans, files, deps = c.installed(args.original_project, "Both", old)
+        report = c.check_output(prior, args.prefix, plans, files, deps, old, False)
+        stop = report["invocations"]["replay"]["endMs"]
+        base = dict(replay=report["replay"], claims=read(prior / "verified.json"),
+                    providers=r.transition_claim(prior, report))
+        work, out, stages = prior, initial, INITIAL
+        controls = []
+        origin = dict(project=str(args.original_project), build=str(prior))
+    roles, graph = environment(work, plans, deps, initial is None)
+    modules = [m for group in stages.values() for m in group]
     roots = c.search_roots(args.prefix)
-    need(len(set(roles) | set(MODULES)) == len(roles) + len(MODULES), "module collision")
-    for m in [*EXTRA, *MODULES]:
+    need(len(set(roles) | set(modules)) == len(roles) + len(modules), "module collision")
+    for m in [*EXTRA, *MODULES, "ProjectedOriginal"]:
         need(not any(os.path.lexists(d / obj(m)) for d in roots), "shadowed module " + m)
-    graph.update({m: imports(current(m)) for m in MODULES})
+    graph.update({m: imports(current(m)) for m in modules})
     visible = {}
     done = set()
-    for role, names in STAGES.items():
+    for role, names in stages.items():
         allowed = set(PUBLIC) if role == "open" else {
             m for m, r0 in roles.items() if role == "results" or r0 not in ("witness", "control")}
         for m in names:
             visible[m] = closure(graph, m, allowed | done | {m})
             done.add(m)
     same(visible["ProjectedOpen"], sorted(PUBLIC + STAGES["open"][:2]), "open import closure")
-    need({"Reject", "Reselect", "PriorA", "BadClientAB", "CombinedWitness",
-          "ProjectedOpen", "BridgeResults"} <= set(visible["ProjectedEdit"]), "missing edit dependency")
-    manifest = dict(edit=str(edit), public=[obj(m) for m in PUBLIC], roles=list(STAGES.values()),
-                    sources=[[m, digest(current(m))] for m in MODULES])
+    required = {"CombinedWitness", "ProjectedOpen", "BridgeResults"}
+    if initial is None:
+        required.update(["Reject", "Reselect", "PriorA", "BadClientAB"])
+    need(required <= set(visible[modules[-1]]), "missing application dependency")
+    manifest = dict(origin, public=[obj(m) for m in PUBLIC], roles=list(stages.values()),
+                    sources=[[m, digest(current(m))] for m in modules])
     public = {}
     for m in PUBLIC:
         leaf = obj(m)
-        source = edit / "work" / ("native" if m in NATIVE else "proofs") / leaf
+        source = work / ("native" if m in NATIVE else "proofs") / leaf
         dest = out / "public" / leaf
         need(not regular(source).samefile(regular(dest)), "aliased public object " + m)
         public[m] = dict(role=roles[m], origin=str(source), sha256=digest(source))
-    return dict(base=base, public=public, inputs=manifest, imports={m: graph[m] for m in MODULES},
-                closures=visible, stop=stop, out=out, roots=roots, jobs=list(jobs(edit)))
+    return dict(base=base, public=public, inputs=manifest, imports={m: graph[m] for m in modules},
+                closures=visible, stop=stop, out=out, roots=roots, modules=modules,
+                jobs=list(jobs(work, stages, controls)))
 
 
 def collect(ref):
     out = ref["out"]
     members = ["inputs.json", "projected.json", *("public/" + obj(m) for m in PUBLIC),
-               *("src/" + m + ".lean" for m in MODULES), *("objects/" + obj(m) for m in MODULES)]
+               *("src/" + m + ".lean" for m in ref["modules"]),
+               *("objects/" + obj(m) for m in ref["modules"])]
     records = {}
     for _, name, *_ in ref["jobs"]:
         loc = out / "logs" / name
@@ -238,6 +267,7 @@ def audit(m, text):
         trace.append(evidence)
     result = c.audit_text(m, source, "\n".join(lines), set())
     namespace = {"ProjectedOpen": "ProjectedOpen", "ProjectedEdit": "ProjectedEdit",
+                 "ProjectedOriginal": "ProjectedOriginal",
                  "BridgeResults": "DerivedPair.Bridge"}.get(m, "DerivedPair")
     claims = [n if n.startswith("Edited.") else namespace + "." + n
               for n in re.findall(r"^#print axioms (\S+)", source, re.M)]
@@ -248,7 +278,7 @@ def audit(m, text):
 
 def verify(ref, data):
     same(data["inputs"], ref["inputs"], "projected inputs")
-    same(data["modules"], MODULES, "completion marker")
+    same(data["modules"], ref["modules"], "completion marker")
     inventory = data["inventory"]
     for m, sha in ref["inputs"]["sources"]:
         same(inventory["src/" + m + ".lean"], sha, "consumer source " + m)
@@ -272,11 +302,47 @@ def verify(ref, data):
             audits[name] = audit(name, entry["stdout"])
         costs[role][cmd] += status["elapsedMs"]
         jobs_checked[name] = dict(role=role, invocation=entry["command"], artifact=artifact, status=status)
-    same(replay, MODULES, "projection replay")
-    return dict(schema="theseus-projected-consumer-1", output=str(ref["out"]), edited=ref["base"],
+    same(replay, ref["modules"], "projection replay")
+    origin = "edited" if "edit" in ref["inputs"] else "original"
+    return dict({origin: ref["base"]}, schema="theseus-projected-consumer-1", output=str(ref["out"]),
                 inputs=data["inputs"], opening=ref["public"], imports=ref["imports"],
                 closures=ref["closures"], invocations=jobs_checked, audit=audits,
                 inventory=inventory, childMs=costs, replay=replay, newBodyCredits=0)
+
+
+def compare(first, second, *, ordered=False):
+    """Compare independently verified selections from the same two local package builds."""
+    same(second["edited"]["reuse"], first["original"]["providers"], "B proof origins")
+    same(first["original"]["claims"], second["edited"]["claims"], "package claims")
+    same(first["original"]["replay"], second["edited"]["replay"], "package replay plan")
+    need(first["output"] != second["output"], "shared projection output")
+    before, after = first["inputs"], second["inputs"]
+    same(before["build"], second["edited"]["reuse"]["prior"], "prior build")
+    same(before["public"], after["public"], "opening inputs")
+    same(before["sources"][:-1], after["sources"][:-1], "changed caller or bridge")
+    common = MODULES[:-1]
+    same([m for m, _ in before["sources"]], common + ["ProjectedOriginal"], "initial sources")
+    same([m for m, _ in after["sources"]], common + ["ProjectedEdit"], "edited sources")
+    for m in common:
+        for field in ("imports", "closures", "audit"):
+            same(first[field][m], second[field][m], field + " across edit " + m)
+    changed = []
+    for m in PUBLIC:
+        a, b = first["opening"][m], second["opening"][m]
+        same(a["role"], b["role"], "opening role " + m)
+        need(a["origin"] != b["origin"], "shared opening path " + m)
+        if a["sha256"] != b["sha256"]:
+            changed.append(m)
+    same(changed, NATIVE, "changed public objects")
+    end = first["invocations"]["check-results"]["status"]["endMs"]
+    start = second["edited"]["relinkStartMs"]
+    if ordered:
+        need(end <= start, "initial consumer must finish before relink")
+    return dict(schema="theseus-projected-comparison-1", common=common, changedOpening=changed,
+                initialFinishMs=end, relinkStartMs=start, initialBeforeRelink=end <= start,
+                providerElaborationOmittedMs=second["edited"]["reuse"]["avoidedMs"],
+                providerRevalidationMs=second["edited"]["revalidationMs"],
+                initial=first, subsequent=second, newBodyCredits=0)
 
 
 def arguments():
@@ -284,12 +350,22 @@ def arguments():
     for key in ("original_project", "original_output", "edited", "projection"):
         parser.add_argument(key, type=canonical)
     parser.add_argument("--prefix", type=canonical, default=c.default_prefix())
-    return parser.parse_args()
+    parser.add_argument("--initial", type=canonical, help="initial projected caller directory")
+    parser.add_argument("--ordered", action="store_true", help="require initial checking before relink")
+    args = parser.parse_args()
+    if args.ordered and args.initial is None:
+        parser.error("--ordered requires --initial")
+    return args
 
 
 if __name__ == "__main__":
     try:
-        ref = reference(arguments())
-        print(json.dumps(verify(ref, collect(ref)), sort_keys=True, indent=2))
+        args = arguments()
+        ref = reference(args)
+        result = verify(ref, collect(ref))
+        if args.initial is not None:
+            old = reference(args, initial=args.initial)
+            result = compare(verify(old, collect(old)), result, ordered=args.ordered)
+        print(json.dumps(result, sort_keys=True, indent=2))
     except (ValueError, KeyError, IndexError, TypeError, OSError) as exc:
         sys.exit(f"projection audit failed: {exc}")

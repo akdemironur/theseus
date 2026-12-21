@@ -20,7 +20,7 @@ python3 -IB "$dev/phases.py" details 10 bookkeeping
 python3 -IB -W error "$dev/test_phases.py"
 ```
 
-The fourteen phases list 102 jobs, related checks in other phases and unassigned
+The fourteen phases list 107 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -146,10 +146,12 @@ are removed. The worker uses one Lean thread.
 | 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
 | 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
 | 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
+| 11 | [`spec-check` and `spec-controls`](../spec-audit/README.md) take the specification run and one of its inspection directories. These commands only read records. |
 | 11 | `diagnostic-test` requires the installed InvokeDiagnose, OwnerRegistration, Unique.ProgramB and their project imports. Supply one new external output path. |
 | 11 | `diagnostic-panel` runs the [public probes and repairs](../applications/paired.md) with prepared invocation objects and an explicit support path. `diagnostic-review` reads an existing panel. |
 | 13 | `package-*` and `controls-*` take the matching [installed project and verification output](../package-audit/README.md). `relink` takes the original Both project and output, the edited installation, relink output, approved portable edited source and separate edited reconstruction. Use only the [same local workflow](../edit-package/workflow.md). |
 | 13 | `projected` takes the local tool directory, the edited bundle tree and a new output for [the projected client](../edit-package/projection.md). [`projected-check` and `projected-controls`](../package-audit/projected.md) take the original Both installation and output, the edited tree and the completed projection. |
+| 13 | `projected-original` takes the local tool directory, original Both installation and build, and a new output path. `projected-pair` and `projected-pair-controls` append that initial output to the four `projected-check` arguments. [Comparison and order](../edit-package/comparison.md) explains the timing check. |
 | 13 | `occurrences-*` and `occurrences-controls-*` take the verification output directory and the matching [declaration observation](../package-audit/occurrences.md) JSON file for A, B or Both. |
 
 For example, given an already verified public Both installation and its

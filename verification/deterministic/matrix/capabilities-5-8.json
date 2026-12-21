@@ -1,9 +1,9 @@
 [
   {
     "id": "infer",
-    "guide": "verification/deterministic/templates.md",
+    "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six public loops admit fixed and generated numeric proofs at their respective rule, traversal, contract or invocation boundaries. Separate deletion proofs infer the curve and rank for series and also the chain split for reverse_checksum.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop respectively. Explicit repairs close all 30. Separate grammar controls cover the scalar and chain steps.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -24,9 +24,33 @@
       [
         "tests/framework/synthesis/InvariantControls.lean",
         "theorem mandatoryChecks"
+      ],
+      [
+        "tests/framework/synthesis/RemoveFacts.lean",
+        "theorem inferDrop"
+      ],
+      [
+        "tests/framework/synthesis/RemoveMode.lean",
+        "elab \"remaining_vcs "
+      ],
+      [
+        "tests/framework/synthesis/RemoveSites.lean",
+        "theorem checksumRank"
+      ],
+      [
+        "tests/framework/synthesis/RemoveSites.lean",
+        "theorem checksumFields"
+      ],
+      [
+        "tests/framework/synthesis/RemoveControls.lean",
+        "theorem missingIdentity"
+      ],
+      [
+        "tests/framework/synthesis/RemoveAudit.lean",
+        "let mechanisms :="
       ]
     ],
-    "limits": "Profiles, physical permissions, effects and exit bridges remain supplied. The full physical, helper and removal comparisons are open.",
+    "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
     "status": "partial"
   },
   {
@@ -715,9 +739,9 @@
   },
   {
     "id": "substitution",
-    "guide": "verification/deterministic/pair/equal.md",
+    "guide": "verification/deterministic/pair/countdown-comparison.md",
     "use": "Instantiate the existing step and refusal proofs with Accumulator.Equal.spec and the selected countdown constructor links.",
-    "result": "The original and countdown providers both charge four constructor slots and one per silent method, reclaim all blocks and give the unchanged clients exact results 4 and 10. The two-field provider needs a fifth constructor slot.",
+    "result": "Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot.",
     "anchors": [
       [
         "tests/framework/clients/AccumulatorClient.lean",
@@ -790,10 +814,42 @@
       [
         "verification/deterministic/pair/substitution-cost/count.py",
         "def report(inputs)"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownDirect.lean",
+        "theorem direct"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownManual.lean",
+        "theorem manual"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownSearch.lean",
+        "theorem sound"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownMatch.lean",
+        "theorem matched"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownResults.lean",
+        "theorem refuseG"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownControls.lean",
+        "theorem weakerPost"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownControls.lean",
+        "theorem strongerPre"
+      ],
+      [
+        "tests/framework/pair/CompareCountdownAudit.lean",
+        "let links :="
       ]
     ],
-    "limits": "The countdown costs 814 more mechanical tokens and 1,011 more authored tokens than the original across these two clients. Direct proofs, manual realization and checked reselection are stages of each proof, leaving independent strategy comparisons open.",
-    "status": "partial"
+    "limits": "The new routes share selection, physical execution and lifetime proofs. The direct route needs the fewest new tokens. The separate countdown implementation inventory increases by 814 mechanical and 1,011 authored tokens.",
+    "status": "checked-slice"
   },
   {
     "id": "composition",

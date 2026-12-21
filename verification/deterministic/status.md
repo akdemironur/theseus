@@ -8,7 +8,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 102 public jobs (`34bb7b2`).
+[phase commands](development/phases.md) select among 107 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -32,11 +32,11 @@ source inventories and job plans cannot certify them.
 | Phase and change | Public development evidence | Main boundary |
 |---|---|---|
 | 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | Matched panel impact remains open. |
-| 1 · `723d7b2`, `77d241d` | [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded reads](guarded.md) and [shared reads](pair/shared.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
+| 1 · `723d7b2`, `77d241d` | [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
 | 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | The provider supplies the concrete effects. Resource regrouping must preserve destructor order. |
 | 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |
 | 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Growth](growth.md) and [UniqueInt](replacement.md) recover ownership. [Placement](renew.md) returns 48 through an alias, with a separate retry returning 42. | Each destructor needs a nonescaping body proof. [Eight loop and cleanup combinations](interaction.md) passed (`d2274b3`). Throwing growth still needs a separate traversal. |
-| 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md), [templates](templates.md) and [source costs](synthesis-cost/README.md) at six sites, [recurrences](recurrence.md) and an [erase helper](erase-helper.md) | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
+| 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md), [templates](templates.md), [inference removal](inference-removal.md) and [source costs](synthesis-cost/README.md) at six sites, [recurrences](recurrence.md) and an [erase helper](erase-helper.md) | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
 | 6 · `3c50e55`, `b5fe8b4` | [Exact frame certificates](separation.md), [reconstruction](reconstruction.md), [term sharing](normalize.md), [typed joins](join.md), [specialization](../../tests/framework/residual/README.md) and [shared imports](occurrences/README.md) | The join requires compatible control stacks. The import comparison covers one public pair. |
 | 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
 | 8 · `e4204dd`, `7b27ea2` | [First match](algorithm.md) reaches [three callers](seek-client.md). [Hit count](count.md) covers four iterator and element combinations. | Hit-count expression witnesses start at the selected call. New operators require checked bindings and laws. |
@@ -107,7 +107,8 @@ describes the public development boundary.
 2. **Independent composition** (`3afa9c5`, `f13badb`, `870d559`).
    [Accumulator](pair/accumulator.md) has a [countdown substitute](pair/equal.md)
    with the original four-slot construction charge. Its [source cost](pair/substitution-cost/README.md)
-   increases by 814 mechanical tokens. [OwnerCell](pair/owner.md)
+   increases by 814 mechanical tokens. [Three derivations](pair/countdown-comparison.md)
+   retain both clients at 4 and 10. [OwnerCell](pair/owner.md)
    covers transfer and recovery. [Standalone scopes](pair/isolation.md)
    check visibility. Both combined links return 7 with 19 slots and
    destroy receiver 11 before source 6. The allocation witness is existential.
@@ -130,7 +131,9 @@ describes the public development boundary.
 5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
    distinguish contradictions, excluded inputs, unreachable branches and
    weak posts. Debit at five returns one. A weak post permits two.
-   UniqueInt's release witness covers one execution.
+   UniqueInt's release witness covers one execution. The
+   [independent reader](spec-audit/README.md) separates 12 checked
+   claims from five synthetic notices.
 6. **Automatic public library** (`726d5a7`). The stack checks 36 rows,
    arbitrary legal finite operation words and a caller returning 20,120,111.
    The first caller exhausted resources. A generic scope proof enabled
@@ -152,6 +155,8 @@ The [projected caller](edit-package/projection.md) checks the open contract
 before loading providers and derives 7, 19 slots and both destructor
 entries from the edited AB entry (`ee16715`). An incompatible increment
 gives 8. The [independent reader](package-audit/projected.md) checks
-the three stages and rejects 38 mutations (`405d602`). This workflow
-reuses whole modules. The end-to-end comparison and final driver verdict
+the three stages and rejects 38 mutations (`405d602`). Comparing
+[both projections](edit-package/comparison.md) extends that to 53.
+The original projection was checked retrospectively. The ordered test
+rejects that sequence. The end-to-end comparison and final driver verdict
 remain open.

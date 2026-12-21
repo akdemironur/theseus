@@ -1,7 +1,7 @@
 import SourcePackage
 
-/-! Install the automatically projected consumer on an edited, verified Both
-    output. Only trusted local package objects from this installation qualify.
+/-! Install the automatically projected consumer on a verified Both output
+    before or after the edit. Only trusted local package objects qualify.
     The opening step has a separate path with no implementation modules. -/
 namespace Projection
 open System Lean SourcePackage
@@ -41,20 +41,25 @@ def envRoot (name : String) : IO FilePath := do
   requireThat (p.isAbsolute && !s.contains ':') s!"invalid {name}"
   return p
 
-def input (edit : FilePath) : IO (List Plan) := do
-  let root := edit / "work"
-  let packages ← closure (← installed (edit / "installed")) "Both"
+def input (project root : FilePath) (edited : Bool) : IO (List Plan) := do
+  let packages ← closure (← installed project) "Both"
   let plans := packages.map (·.plan)
   let original : List Bundle ← readData (root / "inputs.json")
   requireThat (plans.map (·.name) == ["A","B","Both"] && toJson packages == toJson original)
-    "unexpected edited installation"
+    "unexpected installation"
   for b in packages do
     let recipe : Plan ← readData ("verification/deterministic/packages/" ++ b.plan.name ++ ".json")
     requireThat (toJson b.plan == toJson recipe) "different package plan"
     for (s,h) in b.files do
       requireThat ((← hash (← fileBytes root s)) == h) s!"changed package file {s}"
   let claims : List String ← readData (root / "verified.json")
-  requireThat (claims == plans.flatMap fun p => p.roots ++ p.controls) "missing edited claims"
+  requireThat (claims == plans.flatMap fun p => p.roots ++ p.controls) "missing package claims"
+  let modules := "PackageAudit" :: plans.flatMap (·.modules) ++ tools
+  unless edited do
+    requireThat (!(← (root / "reuse.json").pathExists)) "initial build includes a reuse record"
+    discard <| trusted root "replay"
+    acknowledgements (← IO.FS.readFile (root / "logs/replay/stdout")) modules
+    return plans
   let some text := String.fromUTF8? (← fileBytes root "reuse.json")
     | throw (IO.userError "missing reuse record")
   let record ← IO.ofExcept (Json.parse text)
@@ -63,8 +68,7 @@ def input (edit : FilePath) : IO (List Plan) := do
   for (m,h) in refs do
     let bytes ← fileBytes root ("proofs/" ++ moduleFile m "olean")
     requireThat ((← hash bytes) == h) s!"stale B provider {m}"
-  for (step,names) in [("revalidateB",providerB),
-      ("replay","PackageAudit" :: plans.flatMap (·.modules) ++ tools)] do
+  for (step,names) in [("revalidateB",providerB),("replay",modules)] do
     discard <| trusted root step
     acknowledgements (← IO.FS.readFile (root / "logs" / step / "stdout")) names
   return plans
@@ -75,10 +79,11 @@ def phase (b : Build) (label : String) (modules dirs : List String) : IO Unit :=
   acknowledgements result modules
 
 def run : IO Unit := do
-  let edit ← IO.FS.realPath (← envRoot "PROJECT_EDIT")
-  let root := edit / "work"
+  let edited := (← IO.getEnv "PROJECT_EDIT").isSome
+  let origin ← IO.FS.realPath (← envRoot (if edited then "PROJECT_EDIT" else "PROJECT_PAIR"))
+  let root ← if edited then pure (origin / "work") else IO.FS.realPath (← envRoot "PROJECT_BUILD")
   let out ← envRoot "PROJECT_OUT"
-  let plans ← input edit
+  let plans ← input (if edited then origin / "installed" else origin) root edited
   let lake ← IO.currentDir
   let paths := [lake / ".lake/packages/Qq/.lake/build/lib/lean",
     lake / ".lake/packages/batteries/.lake/build/lib/lean",
@@ -88,7 +93,8 @@ def run : IO Unit := do
   let prior ← IO.ofExcept (Json.parse (← IO.FS.readFile (root / "logs/B/command.json")))
   requireThat ((← IO.ofExcept (prior.getObjValAs? String "LEAN_PATH")) == search)
     "different verifier path"
-  let units := opening ++ binding ++ finalChecks
+  let results := if edited then finalChecks else ["BridgeResults","ProjectedOriginal"]
+  let units := opening ++ binding ++ results
   for m in units ++ plans.flatMap (·.modules) ++ tools do
     for dir in paths do
       requireThat (!(← (dir / moduleFile m "olean").pathExists)) s!"shadowed {m}"
@@ -108,14 +114,17 @@ def run : IO Unit := do
     newFile (dest / "src" / file) bytes
     sources := sources.push (m,← hash bytes)
   let b : Build := ⟨dest,lake / ".lake/build/bin/theseus",search,plans⟩
-  let inputs := Json.mkObj [("edit",toJson edit.toString),("sources",toJson sources),
-    ("public",toJson publicFiles),("roles",toJson [opening,binding,finalChecks])]
+  let provenance := if edited then [("edit",toJson origin.toString)] else
+    [("project",toJson origin.toString),("build",toJson root.toString)]
+  let inputs := Json.mkObj (provenance ++ [("sources",toJson sources),
+    ("public",toJson publicFiles),("roles",toJson [opening,binding,results])])
   newFile (dest / "inputs.json") inputs.pretty.toUTF8
   phase b "open" opening ["objects","public"]
   let providers := [dest / "objects", root / "proofs", root / "native"]
   let linked := fun extra => String.intercalate ":" (((providers ++ extra).map FilePath.toString) ++ [search])
   phase {b with deps := linked []} "link" binding []
-  phase {b with deps := linked [root / "witness",edit / "controls"]} "results" finalChecks []
+  let extra := if edited then [root / "witness",origin / "controls"] else [root / "witness"]
+  phase {b with deps := linked extra} "results" results []
   inventory (dest / "objects") (units.map (moduleFile · "olean"))
   newFile (dest / "projected.json") (toJson units).pretty.toUTF8
 
