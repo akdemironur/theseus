@@ -89,6 +89,10 @@ JOBS = {
                    "Theseus.Framework.MutableFlow Theseus.Framework.MutableLaws Theseus.Framework.MutableVC "
                    "Theseus.Framework.MutableInfer"),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
+    "auxiliary-binary": (5, "lemma", "AuxiliaryTreeCellsAudit",
+                         "Theseus.Framework.AuxiliaryBinary AuxiliaryTree AuxiliaryTreeRun "
+                         "AuxiliaryTreeControls AuxiliaryTreeAudit AuxiliaryTreeCheck "
+                         "TreeBody TreeCaller TreeLink tests.framework.AuditParts"),
     "chain-compare": (5, "lemma", "ChainCompareAudit",
                       "ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual "
                       "ChainCompareSearch ChainCompareRun ChainCompareControls tests.framework.AuditParts"),
@@ -150,6 +154,9 @@ JOBS = {
 # to compile. A job with a new unregistered local import must fail planning.
 FLAT = {
     **c.PHASE_ONLY,
+    "synthesis": c.PHASE_ONLY["synthesis"] + """ AuxiliaryTree AuxiliaryTreeRun AuxiliaryTreeControls
+        AuxiliaryTreeAudit AuxiliaryTreeCells AuxiliaryTreeRead AuxiliaryTreeStep AuxiliaryTreeSweep
+        AuxiliaryTreeCheck AuxiliaryTreeCellsAudit""",
     "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
         JointResults JointComparison""",
     "finite-open": " ".join(stack.FLAT),
@@ -188,7 +195,7 @@ DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain tot
     pure.DispatchChecksum pure.DispatchControls pure.DispatchAudit
     pure.ChecksumCertificate pure.ChecksumControls pure.ChecksumAudit
     pure.LinkedRoom pure.LinkedReverse pure.LinkedClient pure.LinkedControls pure.LinkedAudit"""
-ENGINES = """Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop JointAgreement Potential LifetimeComposition
+ENGINES = """AuxiliaryBinary Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop JointAgreement Potential LifetimeComposition
     LifetimeBoundary LifetimeGrowth Separation SeparationPlan SeparationHints Normalize NormalizeMeasure Pure
     PureHints Saturate SaturateGraph Dispatch DispatchMode Algorithm AlgorithmCount AlgorithmRange
     AlgorithmOperators AlgorithmFrame AlgorithmBranch AlgorithmTraversal AlgorithmInvocation AlgorithmTemplate
@@ -210,6 +217,37 @@ def closure(graph, root):
         if current in graph:
             pending.extend(graph[current]["imports"])
     return seen
+
+
+def binary_roles(case):
+    """Only the final audit compares the two clients and legacy links."""
+    graph = case["graph"]
+    engine = "Theseus.Framework.AuxiliaryBinary"
+    base, run, cells = "AuxiliaryTree", "AuxiliaryTreeRun", "AuxiliaryTreeCheck"
+    ctrl, audit = "AuxiliaryTreeControls", "AuxiliaryTreeAudit"
+    same(case["root"], "AuxiliaryTreeCellsAudit", "binary audit root")
+    same(case["native"], {
+        "TreeLibrary": dict(definition="Theseus.Tests.TreeInput.library",
+                            files=[T + "tree/tree.hpp"], flags=["--library", "--declarations"]),
+        "TreeProgram": dict(definition="Theseus.Tests.TreeInput.program",
+                            files=[T + "tree/tree.cpp", T + "tree/tree.hpp"],
+                            flags=["--link", T + "tree/tree.hpp", "--declarations"]),
+    }, "binary tree inputs")
+    same(graph[engine]["imports"], ["Theseus.Framework.AuxiliaryMode"], "binary search base")
+    require(not any(m.startswith(("Tree", "Theseus.Framework.Tree", base, "tests."))
+                    for m in closure(graph, engine)), "binary search uses application")
+    same(graph[base]["imports"], [engine, "Theseus.Framework.TreeMeasure"], "binary helper imports")
+    same(graph[ctrl]["imports"], [base], "binary controls")
+    only_cells = {cells, "AuxiliaryTreeSweep", "AuxiliaryTreeStep",
+                  "AuxiliaryTreeRead", "AuxiliaryTreeCells"}
+    clients = only_cells | {run, ctrl, audit, "TreeLink", "TreeDiagnostic", "TreeWitness"}
+    for arm, required in ((run, {run}), (cells, only_cells)):
+        used = closure(graph, arm)
+        same(sorted(used & clients), sorted(required), "binary arm isolation")
+        require({base, engine, "TreeBody", "TreeCaller", "TreeLibrary", "TreeProgram"} <= used,
+                "binary client lost body or caller")
+    for root in ("TreeBody", "TreeCaller", "TreeLink"):
+        require(base not in closure(graph, root), "binary law leaked to original")
 
 
 def checksum_roles(case):
@@ -536,6 +574,8 @@ def register(name):
                         "stale partial header, require native readback")
                 c.TOOLS = c.TOOLS + [PARTIAL]
         case = c.case(name)
+        if name == "auxiliary-binary":
+            binary_roles(case)
         if name == "finite-open":
             stack.check_plan(case)
         require(set(required.split()) <= set(case["order"]), f"lost controls or applications in {name}")

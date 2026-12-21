@@ -373,7 +373,7 @@
     "id": "lemma",
     "guide": "verification/deterministic/chain-compare.md",
     "use": "Try cpp_aux_lookup before cpp_aux on a list accumulator equality, then compare EraseHelper.byLibrary, byHand and bySearch.",
-    "result": "Library conversion, manual induction and proposal 3 each supply the same endpoint law to the reversal operation, linked caller at 42 and checksum split. The erase helper rediscovers available algebra and links at 17.",
+    "result": "Library conversion, manual induction and proposal 3 each supply the same endpoint law to the reversal operation, linked caller at 42 and checksum split. The erase helper rediscovers available algebra and links at 17. A binary induction generalizing a changing offset proves one law used for termination and separately for exact table coverage. Both links return three.",
     "anchors": [
       [
         "tests/framework/synthesis/AuxiliaryCases.lean",
@@ -462,6 +462,54 @@
       [
         "tests/framework/synthesis/ChainCompareAudit.lean",
         "private def applied"
+      ],
+      [
+        "Theseus/Framework/AuxiliaryBinary.lean",
+        "private def expose "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTree.lean",
+        "theorem concat "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeRun.lean",
+        "theorem implementation "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeControls.lean",
+        "theorem noSiblingReuse "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeAudit.lean",
+        "let generated :="
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeCells.lean",
+        "theorem permutation "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeRead.lean",
+        "structure Both "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeStep.lean",
+        "inductive Reads "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeSweep.lean",
+        "theorem Trail.census "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeCheck.lean",
+        "theorem rejectLoads "
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryTreeCellsAudit.lean",
+        "let cover :="
+      ],
+      [
+        "verification/deterministic/auxiliary.md",
+        "## A binary helper with two uses"
       ]
     ],
     "limits": "Lookup alone does not prove the custom relinking law. Library completion uses an induction. The checksum endpoint is an indexed invocation. Prices cover application source only.",

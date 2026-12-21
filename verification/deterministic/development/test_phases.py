@@ -17,7 +17,7 @@ EXPECTED = [
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
-    "recurrence invariant scalar-infer mutable-vc auxiliary chain-compare physical-scan owned-progress templates "
+    "recurrence invariant scalar-infer mutable-vc auxiliary auxiliary-binary chain-compare physical-scan owned-progress templates "
     "remove-inference erase-helper propagation discovery",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
@@ -56,6 +56,31 @@ class Selection(unittest.TestCase):
                 p.invoke(5, "discovery", [str(p.c.ROOT / "local-results")])
             self.assertEqual(run.call_count, 1)
 
+    def test_binary_helper(self):
+        name = "auxiliary-binary"
+        with p.register(name) as case:
+            self.assertEqual(case["order"][-1], "AuxiliaryTreeCellsAudit")
+            self.assertEqual(sorted(case["native"]), ["TreeLibrary", "TreeProgram"])
+            self.assertIn("AuxiliaryTreeAudit", case["order"])
+        for module, extra, failure in [
+            ("Theseus.Framework.AuxiliaryMode", "Theseus.Framework.Tree", "uses application"),
+            ("AuxiliaryTreeRun", "TreeLink", "arm isolation"),
+            ("AuxiliaryTreeStep", "AuxiliaryTreeRun", "arm isolation"),
+            ("AuxiliaryTreeRun", "AuxiliaryTreeCells", "arm isolation"),
+            ("AuxiliaryTreeCheck", "AuxiliaryTreeControls", "arm isolation"),
+            ("TreeBody", "AuxiliaryTree", "law leaked"),
+        ]:
+            with self.subTest(module=module, extra=extra):
+                with p.register(name) as altered:
+                    altered["graph"][module]["imports"].append(extra)
+                with patch.object(p.c, "case", return_value=altered):
+                    with self.assertRaisesRegex(ValueError, failure):
+                        with p.register(name):
+                            self.fail("contaminated binary proof")
+        case["native"]["TreeProgram"]["files"].pop()
+        with self.assertRaisesRegex(ValueError, "binary tree inputs"):
+            p.binary_roles(case)
+
     def test_checksum(self):
         name = "checksum-linear"
         pure = "tests.framework.pure."
@@ -81,7 +106,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 172)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 173)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])

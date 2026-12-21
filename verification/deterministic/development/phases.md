@@ -24,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 172 jobs, related checks in other phases and unassigned
+The fourteen phases list 173 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -150,6 +150,8 @@ The following source jobs compare proofs under the same hypotheses.
   declarations, distinct provider imports, failed obligations and named
   replays, then measures emitted scripts. Phase 7 references the same
   command. Regression outcomes are separate from first observations.
+* Phase 5 `auxiliary-binary` uses [one synthesized law](../auxiliary.md#a-binary-helper-with-two-uses)
+  for termination and for coverage of both source reads in a tree walk.
 * Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)
   with the same imported law and checks both applications.
 * Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).
