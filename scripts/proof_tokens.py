@@ -35,6 +35,9 @@ REVIEWED = {
     "tests/framework/discovery/DiscoveryAudit.lean": (
         "5ec6c429e20b81b38cbbcf551c126db1458e9984aa438ce19539d033765c6218",
         {(219, 48): "ofReduceBool", (219, 68): "ofReduceNat"}),
+    "tests/framework/discovery/regions/RegionZones.lean": (
+        "8b71e8cb4c12a6d1d593f11dd5b0406a3b737151d07405223e5d335025f599e7",
+        {(29, 25): "partial"}),
     "tests/framework/discovery/strong/StrongAudit.lean": (
         "811527cae3ca5c35faba7542fd0a4a58b8b0dd9acc34a4dc42e1b1270ec3ad83",
         {(126, 64): "ofReduceBool"}),

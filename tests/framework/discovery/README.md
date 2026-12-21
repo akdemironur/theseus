@@ -7,7 +7,9 @@ remains available. The [read-only interface](../scalar-auto/README.md)
 uses separate inference rules and preserves all caller blocks at any length.
 [Scalar replay](strong/README.md) now uses this general discovery engine
 to prove the same scalar judgment on nine applications, including a loop
-with a lexicographic rank.
+with a lexicographic rank. [Mutable region inference](regions/README.md)
+adds single-cell propagation, list equations and returned prefix relations
+for the six explicit examples and a backward partition.
 
 For example, one development program [reloads a counter](development.cpp)
 on a branch that reduces another counter. The comparison `i > 0` says

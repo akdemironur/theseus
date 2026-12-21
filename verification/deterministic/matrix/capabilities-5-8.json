@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected. Inferring quantified facts about moved cells and projecting list relations closes six mutable specifications and a backward partition. Five controls are rejected.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -323,6 +323,66 @@
       ],
       [
         "verification/deterministic/scalar-cost/strong.py",
+        "def application("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionDiscover.lean",
+        "elab \"cpp_discover_regions "
+      ],
+      [
+        "tests/framework/discovery/regions/RegionZones.lean",
+        "def zones ("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionOrigins.lean",
+        "def origins ("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionTransfer.lean",
+        "def propagate ("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionProject.lean",
+        "def project ("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionSlices.lean",
+        "def slices ("
+      ],
+      [
+        "tests/framework/discovery/regions/RegionNormalize.lean",
+        "scoped macro_rules"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionFlag.lean",
+        "cpp_discover_regions Demo.Flag.program"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionVariation.lean",
+        "cpp_discover_regions program"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionAudit.lean",
+        "private def claims"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionEmpty.lean",
+        "cpp_region_empty Demo.Infer.Flag"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionChecks.lean",
+        "private def reach"
+      ],
+      [
+        "tests/framework/discovery/regions/controls.sh",
+        "probe lost-swap"
+      ],
+      [
+        "tests/framework/discovery/regions/README.md",
+        "## Checked applications"
+      ],
+      [
+        "verification/deterministic/scalar-cost/regions.py",
         "def application("
       ]
     ],
