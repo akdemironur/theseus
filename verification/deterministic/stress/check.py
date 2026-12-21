@@ -16,8 +16,16 @@ QUEUE = "f36c2448a96698be116bd9649886ee2bb3edadf1bb3ad1b8a7c29200c336ea6e"
 # Frozen Library.lean and Program.lean byte hashes for the observed Clang 22
 # translations, separate from the hashes recorded by each runner.
 NATIVE = {
+    ("calls", 1, "lazy"): (QUEUE, "5f3cf5a8df1ae282ab929211f759beb843fd690b4e818a0f8b8ec18255e4366c"),
     ("calls", 2, "lazy"): (QUEUE, "c34d57590cc088717a5a01613ffa562b1797ff38b685564de8887802e471153d"),
+    ("calls", 4, "lazy"): (QUEUE, "f5ba38ada48ef226afea73290b398d4a5e25101027d430b462ffa71c0e15ba65"),
+    ("calls", 8, "lazy"): (QUEUE, "15157aed09b6112eb3767a24300a873cdb3209c3d74d6f9a6245c0413f535e07"),
+    ("calls", 16, "lazy"): (QUEUE, "949b55be2c9161cf10df74138885517e921624b968d1db25ea090a7e55db1683"),
+    ("live", 1, "lazy"): (QUEUE, "a9fd1d0f004a33a150da3b3c0d27b5c7b8134d1b14fef640d7c1736ae0b9f78e"),
     ("live", 2, "lazy"): (QUEUE, "1d1c71b015773d07462a05216136c932843daaf10da3fbf05056fb8f615b6fb4"),
+    ("live", 4, "lazy"): (QUEUE, "7fd47a7efe314bf5369ccd1f5dfa178b5e1ff665c1d9c6bfa9ecdb0c4c24d793"),
+    ("live", 8, "lazy"): (QUEUE, "a2876b5ea6a44c6a51bf5cbe34577fade254546f832bda580a62b5481891a5d2"),
+    ("live", 16, "lazy"): (QUEUE, "98a820a55ed9616fcb2fcd0a4546b21ed2bb28b24476cd952a35a935a505334b"),
     ("branches", 1, "lazy"): ("aca8e8c9ad191fefbad320612d867d474c95ce7b5f9f174d99786ba48bbfbfac",
                               "687262233b899a1ebb8433afe671c9a8f5542f88f9d471505d3300c52e716369"),
     ("branches", 2, "lazy"): ("813bee78babad85d2e04f2a25afc03a0231e4c0f8f551b2fe9f49e3b71f7a47c",
@@ -32,6 +40,12 @@ NATIVE = {
                              "83deec020f9a79e916bd991f4102d048c431b312f91edc301136291a5c283925"),
     ("prefix", 2, "lazy"): ("67ec557706ddfdca77b7187e7241679a650c40c3132f2299d20b2e9d0489a711",
                             "189be9c05c7143774ed2f87d95cd5211ee00d0e67858cfb8a3122509157dde43"),
+    ("prefix", 4, "lazy"): ("33966c3cacbb7149a8bdb999d695439a7422ce95fc8d1aef4fa86a2b293f0c05",
+                            "c2b7f3c2cff1d8b985e928bd4d504d31b15e565151871355d1e136946250a5c1"),
+    ("prefix", 8, "lazy"): ("4a1d728b7c393b61b57218fb8528139150254bf64584547389ec31c24e37f0cc",
+                            "9d2192dd1d9dd2d95a24df1c3b264805973ec2fe51d3a5cb6d4d47ce5c6ae6e3"),
+    ("prefix", 16, "lazy"): ("2ac630cec9e8914f11cec7c2508c599ceae50e3d05c0f5eb2d03175ff3419b2a",
+                             "11e982c13e5b76c23353ead741cd8c8c737423e4383f88861d7c2d541ad92f61"),
 }
 
 
@@ -75,7 +89,7 @@ def schedule(out, header, branch):
     yield "control" if branch else "wrong", base + ["Wrong.lean"], None
 
 
-def wrong(axis, log):
+def wrong(axis, log, source):
     # Match the actual sole diagnostic and its failed equality or mismatched type.
     if axis == "prefix":
         expected = ("Wrong.lean:4:64: error: Type mismatch\n  linked.left\nhas type\n"
@@ -86,9 +100,15 @@ def wrong(axis, log):
                     "spec : ∀ (x : Int), Fits x → RefSpec program \"adjust\" x "
                     "(if x < 1 then x + 1 else x) (if x < 1 then x + 1 else x)\n⊢ Int.ofNat 1 = Int.ofNat 2\n")
     else:
-        col, lhs = (50, "23") if axis == "calls" else (
-            63, 'Applications.Bounded.getValue.write { id := "d9", root := 2, base := 1, size := 16 }.size [] 23')
-        expected = (f"Wrong.lean:10:{col}: error: queue plan has a wrong result\n"
+        # The terminal instruction moves with each push or scalar declaration.
+        end = "answer]" if axis == "calls" else "read]"
+        sites = [(n, line.index(end)) for n, line in enumerate(source.splitlines(), 1)
+                 if line.startswith("  queue_plan spec [") and line.endswith(", " + end)]
+        require(len(sites) == 1, "queue diagnostic site")
+        line, col = sites[0]
+        lhs = "23" if axis == "calls" else (
+            'Applications.Bounded.getValue.write { id := "d9", root := 2, base := 1, size := 16 }.size [] 23')
+        expected = (f"Wrong.lean:{line}:{col}: error: queue plan has a wrong result\n"
                     f"V : View\nspec : Spec program V\n⊢ {lhs} = 24\n")
     require(log == expected, "unexpected wrong-result diagnostic")
 
@@ -224,7 +244,7 @@ def validate(files, expectation):
                 fields.add("removedRootRejected")
                 require(row["removedRootRejected"] is True, "missing-root control")
         elif failure:
-            wrong(axis, log)
+            wrong(axis, log, anchors["Wrong.lean"].decode())
         require(set(row) == fields, "unexpected evidence fields " + name)
     require(set(files) == needed, "file inventory")
     summary = dict(case=recipe["case"], arm=arm, stages=digest(files["stages.json"]),

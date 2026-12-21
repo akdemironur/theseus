@@ -144,6 +144,15 @@ class Controls(unittest.TestCase):
         self.rows[-2]["log"] = c.digest(self.data["audit.log"])
         self.reject("unexpected axiom")
 
+    def test_shifted_error(self):
+        row = self.rows[-1]
+        path = row["stage"] + ".log"
+        file, line, col, rest = self.data[path].split(b":", 3)
+        self.assertEqual(file, b"Wrong.lean")
+        self.data[path] = b":".join([file, line, str(int(col)+1).encode(), rest])
+        row["log"] = c.digest(self.data[path])
+        self.reject("wrong-result diagnostic")
+
     def test_unrelated_failure(self):
         row = self.rows[-1]
         self.data[row["stage"] + ".log"] = b"Wrong.lean:1:1: error: missing dependency\n"
