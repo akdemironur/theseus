@@ -95,7 +95,9 @@ imports the earlier results to compare the contract and nine client
 endpoints. The selector checks imports and build order. The Lean
 applications check proof dependencies. Use `seek` separately for the
 schema and its controls. The `count` job takes its native import directly
-from the A recipe in [the pair generator](../pair/README.md).
+from the A recipe in [the pair generator](../pair/README.md). Its
+[enclosing invocation](../count.md#one-invocation-through-all-four-calls)
+checks all four calls, their shared storage and cleanup under the same root.
 
 The [equal return check](../../../tests/framework/protocol/ProtocolEqualAudit.lean)
 in phase 10 builds ProtocolReturns and the open ProtocolEqual proof before

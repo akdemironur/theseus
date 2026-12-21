@@ -127,7 +127,8 @@ JOBS = {
     "seek": (8, "algorithm", "SeekAudit", "SeekControls SeekInstances SeekIndices"),
     "clients": (8, "algorithm", "SeekClientCompare",
                 "SeekClientLink SeekClientAudit SeekInstances SeekRuns SeekSchema Theseus.Framework.Algorithm"),
-    "count": (8, "algorithm", "CountAudit", "CountControls CountPositions CountCallAudit "
+    "count": (8, "algorithm", "CountReachAudit", "CountAudit CountReached CountSeries CountStack "
+              "CountAtSite CountValidation CountPaths CountControls CountPositions CountCallAudit "
               "CountCallSelection CountRuns CountExpressions CountSelection A"),
     "protocol": (10, "counters prefix protected", "ProtocolClosure",
                  "ProtocolControls ProtocolWitness ProtocolCompare ProtocolDeps"),
@@ -174,7 +175,8 @@ FLAT = {
     "algorithms": """SeekSchema SeekRuns SeekInstances SeekIndices SeekControls SeekAudit
         SeekClientLink SeekClientAudit SeekClientCompare
         CountSelection CountResolve CountRuns CountExpressions CountControls CountPositions CountCallSelection
-        CountCallAudit CountAudit""",
+        CountCallAudit CountAudit CountPaths CountStack CountValidation CountAtSite CountSeries
+        CountReached CountReachAudit""",
     "protocol": """ProtocolOpen ProtocolLink ProtocolExamples ProtocolControls ProtocolWitness ProtocolPaths
         ProtocolCompare ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqual ProtocolEqualLink ProtocolEqualAudit
         ProtocolPrefixCompare ProtocolPrefixAudit ProtocolProtectedCompare ProtocolProtectedAudit

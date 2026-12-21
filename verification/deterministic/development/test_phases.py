@@ -144,6 +144,11 @@ class Selection(unittest.TestCase):
                 self.assertEqual({s["stage"][6:] for s in commands if s["stage"].startswith("write-")},
                                  set(case["native"]) - {"OpenEntry"})
                 if name == "count":
+                    self.assertEqual(root, "CountReachAudit")
+                    for child in ("CountAudit", "CountReached"):
+                        self.assertIn(child, case["graph"][root]["imports"])
+                    for child in ("CountSeries", "CountAtSite"):
+                        self.assertIn(child, case["graph"]["CountReached"]["imports"])
                     for child in ("CountPositions", "CountCallAudit", "CountControls"):
                         self.assertLess(order.index(child), order.index("CountAudit"))
                     self.assertLess(order.index("CountCallSelection"), order.index("CountCallAudit"))

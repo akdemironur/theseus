@@ -56,6 +56,60 @@ two slots and both object calls use 15. These witnesses begin at the
 selected expression with a proved incoming store. They cover the call
 boundary only.
 
+## One invocation through all four calls
+
+[CountStack.reached](../../tests/framework/algorithms/CountReached.lean)
+starts at a direct invocation of the selected `bounded::instances()`
+with no arguments, an empty value stack and default memory. It returns
+`unit` to the caller. All 48 new block IDs are expired. The original
+scope and null entry survive. This header materializes the instances.
+No claim depends on a call from `main`.
+
+[CountStack](../../tests/framework/algorithms/CountStack.lean) executes
+the ten declarations. Each of four pointer additions gives two possible
+successors. [Silent.diamond](../../tests/framework/algorithms/CountPaths.lean)
+checks both orders against the same destination. The obligations consume
+39 steps to the first fork and 19, 25, 27 and 10 steps including the
+fork instructions. A step with an unexpected successor or a rollback
+observation fails the check. At the join, 14 live blocks and the null
+entry occupy 15 slots.
+
+| Call in source order | Array block | Written block | Reply before drop | New slots | Total slots |
+|---|---:|---:|---:|---:|---:|
+| `hit_count(i,j,2)` | 1 | 3 | 3 | 2 | 17 |
+| `hit_count(u,v,1u)` | 2 | 5 | 2 | 2 | 19 |
+| `hit_count(a,b,2)` | 1 | 8 | 3 | 15 | 34 |
+| `hit_count(c,d,1u)` | 2 | 12 | 2 | 15 | 49 |
+
+[Validation.locate?](../../tests/framework/algorithms/CountValidation.lean)
+looks up both names in the current scopes, follows the record fields
+where required and reads both pointers. It checks owner, type, bounds,
+generation, active cells, input contents, integer range and room. The
+application supplies the two expected lists and keys. It also states
+the block numbers, lengths, costs and results to be proved. Each call
+uses [the selected operand proof](../../tests/framework/algorithms/CountAtSite.lean)
+and covers all six argument orders. Its indexed rule still requires
+the borrow. The closed execution uses the provider's separate segment
+theorem. Both use the same traversal.
+
+Each `Round` records the reply, the cursor at the sentinel, the exact
+cost and unchanged storage outside the cursor. [CountSeries.singleWrite](../../tests/framework/algorithms/CountSeries.lean)
+recovers the whole next memory while leaving the written cell map
+abstract. The four calls preserve both arrays. The 29-step cleanup
+proof applies to arbitrary such maps. The conclusion includes both
+an all-choices segment and a walk with an empty rollback word.
+The proof supplies the cuts, step counts and order of composition.
+The validator supports different lengths and subranges. The enclosing
+invocation proof covers this particular header and initial state.
+
+The [audit](../../tests/framework/algorithms/CountReachAudit.lean)
+requires each of the four intermediate proofs and checks the two
+dependency closures independently. It excludes the old standalone
+stores and witnesses from both. Additional controls reject reordered
+contents with the same total, coincident fields, a foreign sentinel
+and a stale generation. With the first cursor set to its sentinel,
+`noReplay` rejects its old range while accepting the next call.
+
 ## Selecting the overload at a call
 
 [CountResolve](../../tests/framework/algorithms/CountResolve.lean)
@@ -87,13 +141,18 @@ the same prefix in this order.
 2. Under `tests/framework/algorithms` as the `-R` root, compile
    `CountSelection CountPositions CountResolve CountRuns CountExpressions`
    then `CountControls CountCallSelection CountCallAudit CountAudit`.
+3. Compile `CountPaths CountStack CountValidation CountAtSite CountSeries`
+   followed by `CountReached CountReachAudit`. The last module imports
+   both `CountAudit` and `CountReached`.
 
 Inspect the precise source list with
 `python3 -IB verification/deterministic/development/phases.py details 8 count --fresh`.
 The provider check at `eba579c` matched a fresh translation of A byte
 for byte and replayed the eight shared modules and five original test
-modules in 22.03 seconds. The extended check covers all nine test
-modules with the installed shared proofs and took 21.20 seconds on one worker.
+modules in 22.03 seconds. The earlier nine-module check with installed shared proofs took
+21.20 seconds on one worker. The seven additional modules for the enclosing
+invocation passed named kernel checks. These observations use separate
+development builds.
 
 Use `lake env lean -j1` and explicit module-relative outputs on
 `LEAN_PATH`. Use `lake env leanchecker -v` on the resulting modules.

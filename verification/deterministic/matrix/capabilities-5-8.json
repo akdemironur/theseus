@@ -1471,7 +1471,7 @@
     "id": "algorithm",
     "guide": "verification/deterministic/algorithm.md",
     "use": "Check selected raw or object iterator bodies with Algorithm.Checked and supply the exact operand runs.",
-    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. The resolver agrees with signature lookup, including at generated call sites in shifted headers. The same read-only call rules verify ordinary lower_bound and count_equal with direct integer results, including null empty views. Both preserve the entire caller prefix. An independent four-argument example puts the pointer second.",
+    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. One direct invocation of instances composes all four calls from default memory, observes replies 3, 2, 3, 2 and retires all 48 new slots. The resolver agrees with signature lookup, including at generated call sites in shifted headers. The same read-only call rules verify ordinary lower_bound and count_equal with direct integer results, including null empty views. Both preserve the entire caller prefix. An independent four-argument example puts the pointer second.",
     "anchors": [
       [
         "tests/framework/algorithms/SeekSchema.lean",
@@ -1604,9 +1604,65 @@
       [
         "tests/framework/scalar/changes.sh",
         "expect \"$kind\" key4.cpp 15"
+      ],
+      [
+        "tests/framework/algorithms/CountPaths.lean",
+        "theorem diamond"
+      ],
+      [
+        "tests/framework/algorithms/CountStack.lean",
+        "theorem preparedStack"
+      ],
+      [
+        "tests/framework/algorithms/CountValidation.lean",
+        "theorem sound"
+      ],
+      [
+        "tests/framework/algorithms/CountValidation.lean",
+        "def locate?"
+      ],
+      [
+        "tests/framework/algorithms/CountAtSite.lean",
+        "theorem rule"
+      ],
+      [
+        "tests/framework/algorithms/CountAtSite.lean",
+        "theorem evaluate"
+      ],
+      [
+        "tests/framework/algorithms/CountAtSite.lean",
+        "theorem stale"
+      ],
+      [
+        "tests/framework/algorithms/CountSeries.lean",
+        "theorem singleWrite"
+      ],
+      [
+        "tests/framework/algorithms/CountSeries.lean",
+        "theorem retireAll"
+      ],
+      [
+        "tests/framework/algorithms/CountReached.lean",
+        "theorem runOne"
+      ],
+      [
+        "tests/framework/algorithms/CountReached.lean",
+        "theorem reached"
+      ],
+      [
+        "tests/framework/algorithms/CountReached.lean",
+        "theorem noReplay"
+      ],
+      [
+        "tests/framework/algorithms/CountReachAudit.lean",
+        "checkPass env [``CountStack.reached]"
+      ],
+      [
+        "verification/deterministic/count.md",
+        "## One invocation through all four calls"
       ]
     ],
-    "limits": "Each algorithm requires its own schema and local effects. Count witnesses start at call boundaries and the three-way cost comparison remains open.",
+    "limits": "Each algorithm requires its own schema and local effects. The enclosing proof covers a particular header invocation. The three-way cost comparison remains open.",
     "status": "checked-slice"
   },
   {
