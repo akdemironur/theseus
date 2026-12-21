@@ -11,12 +11,18 @@ export LEAN_NUM_THREADS=1 CLANGXX="${CLANGXX:-clang++-22}"
 unset THESEUS_PROJECT LEAN_SRC_PATH LEAN_PATH
 prefix=$(lean --print-prefix)
 export PATH="$prefix/bin:$PATH"
-out=$(mktemp -d)
+if [[ $# == 0 ]]; then
+  out=$(mktemp -d)
+else
+  [[ $# == 1 && $1 = /* ]]
+  out=$1
+  mkdir -- "$out"
+fi
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
         MutableCall MutableFlow MutableLaws MutableVC MutableInfer
-        DiscoverFM DiscoverLoop DiscoverSpace DiscoverDivision DiscoverQuery DiscoverSearch DiscoverPost DiscoverCut DiscoverOps DiscoverRender DiscoverRegion DiscoverObserve Discover)
+        DiscoverFM DiscoverLoop DiscoverSpace DiscoverDivision DiscoverQuery DiscoverSearch DiscoverPost DiscoverCut DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 # Resolve base dependencies in place, keeping the current modules separate.
 for item in "$lib"/Theseus/*; do
   [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
@@ -53,6 +59,8 @@ translate "$src" strength StrengthProgram Strength.program
 translate "$src" coordinates Coordinates Signed.program
 translate "$src/../scalar" search Program Demo.program
 translate "$src/first" transfer Unseen Demo.Transfer.program
+translate "$src/second" transfer Second Demo.Transfer.program
+build "$src" Conserved
 opts=(-Dtrace.Theseus.discovery.emit=true -Dtrace.Theseus.discovery.search=true
       -Dtrace.Theseus.discovery.time=true)
 for m in Exploration Strength Observe Cut Signed; do
@@ -63,14 +71,24 @@ for m in DiscoveryAudit AuditDiscovery; do
   check
   build "$src" "$m" | tee "$out/$m.log"
 done
-bash "$src/transfer.sh" "$src/first" "$out" "$out/shared.sha256"
+bash "$src/transfer.sh" "$src" "$out" "$out/shared.sha256"
 check
 build "$src/first" AuditTransfer | tee "$out/AuditTransfer.log"
-mods=(Theseus.Framework.{DiscoverFM,DiscoverLoop,DiscoverSpace,DiscoverDivision,DiscoverQuery,DiscoverSearch,DiscoverPost,DiscoverCut,DiscoverOps,DiscoverRender,DiscoverRegion,DiscoverObserve,Discover}
+build "$src/second" AuditSecond | tee "$out/AuditSecond.log"
+for compiler in g++ clang++-22; do
+    "$compiler" -std=c++20 -O2 -Dmain=transfer_entry -c "$src/second/transfer.cpp" -o "$out/transfer.o"
+    "$compiler" -std=c++20 -O2 "$src/second/witness.cpp" "$out/transfer.o" -o "$out/witness"
+    "$out/witness" > "$out/$compiler.witness"
+    grep -Fx '1 1 1' "$out/$compiler.witness"
+done
+mods=(Theseus.Framework.{DiscoverFM,DiscoverLoop,DiscoverSpace,DiscoverDivision,DiscoverQuery,DiscoverSearch,DiscoverPost,DiscoverCut,DiscoverOps,DiscoverRender,DiscoverPaths,DiscoverRegion,DiscoverObserve,Discover}
       Development StrengthProgram Coordinates Program Exploration Strength Cut Observe Signed
-      Unseen Positive2 Positive4 Positive7 DiscoveryAudit AuditDiscovery AuditTransfer)
+      Conserved Unseen Positive{1..7} DiscoveryAudit AuditDiscovery AuditTransfer)
+trial=(Second TrialPositive1 TrialPositive4 AuditSecond)
 leanchecker -v "${mods[@]}" > "$out/replayed"
+leanchecker -v "${trial[@]}" >> "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"
-printf 'replaying %s\n' "${mods[@]}" | LC_ALL=C sort | cmp - "$out/sorted"
+printf 'replaying %s\n' "${mods[@]}" "${trial[@]}" | LC_ALL=C sort | cmp - "$out/sorted"
 cat "$out/replayed"
+python3 -IB verification/deterministic/scalar-cost/discovery.py "$out" > "$out/cost.json"
 check

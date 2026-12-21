@@ -23,7 +23,7 @@ macro "discovery_pure" : tactic =>
         take_succ_cell, dropPrevious, List.count_append, List.countP_append,
         List.count_singleton, List.countP_singleton, List.count_cons, List.countP_cons,
         List.count_nil, List.countP_nil, beq_iff_eq, decide_eq_true_eq, List.take_zero,
-        List.length_take, List.drop_zero, List.length_drop, List.filter_append, List.filter_cons] at *
+        List.length_append, List.length_singleton, List.length_take, List.drop_zero, List.length_drop, List.filter_append, List.filter_cons] at *
       grind only))
 
 def Space.observations (s : Space) (domain : List Form) (p : Proposal) :

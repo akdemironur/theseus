@@ -1,0 +1,85 @@
+{
+  "scope": "Second independent blind development transfer. No reserved study or acceptance claim.",
+  "assumptions": "A valid initialized whole-array view, representable by-value machine inputs, full write permissions. Arithmetic in claims is mathematical. The explicit length bounds are part of the contract.",
+  "judgement": "Labels describe semantic intent. Unsupported examples count as missed. A negative requires rejection for its assigned reason. A parsing error or a failed proof attempt alone cannot establish a counterexample. Never change a target based on proof output.",
+  "imports": "Import Program and the discovery command. Open Theseus Framework Framework.Buffer Framework.Buffer.Mutable Logic. Use a separate nested namespace of Demo.Transfer per input.",
+  "cases": [
+    {
+      "file": "Positive1.txt",
+      "position": 0,
+      "key": "_Z8fill_alliPii",
+      "intent": "Fill each cell with the supplied integer.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive2.txt",
+      "position": 1,
+      "key": "_Z5delayPii",
+      "intent": "Delay a sequence one sample. The first sample is retained.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive3.txt",
+      "position": 2,
+      "key": "_Z16rounded_capacityPKii",
+      "intent": "Round the requested length up to a multiple of three. Exclude INT_MAX since the rounded capacity would exceed signed int.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive4.txt",
+      "position": 3,
+      "key": "_Z11count_belowiPKii",
+      "intent": "Count every element below a threshold without changing the array.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive5.txt",
+      "position": 4,
+      "key": "_Z11rotate_leftPii",
+      "intent": "Rotate a sequence one position to the left, including the empty case.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive6.txt",
+      "position": 5,
+      "key": "_Z7rectifyPii",
+      "intent": "Replace negative samples by zero and leave other samples unchanged.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive7.txt",
+      "position": 6,
+      "key": "_Z7uniformiiPKi",
+      "intent": "Test whether every sample equals the requested integer. The empty sequence succeeds.",
+      "expected": "positive"
+    },
+    {
+      "file": "Positive8.txt",
+      "position": 7,
+      "key": "_Z15order_neighborsPii",
+      "intent": "Each complete consecutive pair starting at an even offset must be ordered. Preserve the multiset of all elements.",
+      "expected": "positive"
+    },
+    {
+      "file": "Negative1.txt",
+      "position": 8,
+      "key": "_Z5scrubiPi",
+      "intent": "Nonprogress on a one-element sequence containing zero. Do not run this counterexample.",
+      "expected": "negative-progress"
+    },
+    {
+      "file": "Negative2.txt",
+      "position": 9,
+      "key": "_Z13shift_samplesPii",
+      "intent": "The result on [1,2,3] is [1,1,1] instead of the requested [1,1,2].",
+      "expected": "negative-postcondition"
+    },
+    {
+      "file": "Negative3.txt",
+      "position": 10,
+      "key": "_Z11count_largePKiii",
+      "intent": "On a single-element allocation the first read addresses one past the end. Do not execute the invalid access.",
+      "expected": "negative-access"
+    }
+  ]
+}

@@ -168,6 +168,80 @@ No application-specific handwritten proofs, hints or helper lemmas.
 operational rules and dependencies separately from the generator.
 [Development review](AuditDiscovery.lean) includes eight false expectations.
 [Transfer review](first/AuditTransfer.lean) checks every successful case.
-The independent kernel replay covered all 29 named modules. These are
+The first independent kernel replay covered all 29 named modules. These are
 focused checks. Importer and reviewer code and C++ text are outside the
 command and script columns.
+
+## Second frozen version
+
+After making the first inputs public, revision two proved all seven
+original valid commands. These are development results. The first
+observations above belong to revision `8afd9ee`. Use that revision for
+its pins, diagnostic expectations and source costs.
+
+* [Affine elimination](../../../Theseus/Framework/DiscoverSpace.lean)
+  concatenates every path's symbolic change, including coefficients
+  and offsets. Integer pivot elimination carries the combination of
+  coordinates along. A zero row gives a linear combination that can
+  be compared against its initial value. This yields both
+  `spare + 2 * slots = n` and `t = 3 * i`. A missing image excludes
+  its coordinate. [Eight substitution checks](Conserved.lean) include
+  dependent updates, two pivots and contradictory paths. After gcd
+  normalization, discard candidates exceeding 4,096 in absolute weight
+  or 2,147,483,648 in absolute bias.
+* [Path implications](../../../Theseus/Framework/DiscoverPaths.lean)
+  start from comparisons and take their preimages along every edge.
+  They propose persistence of an initial equation or a stable read
+  comparison on that part of the state space. Consider the first 16
+  markers and the first 16 observations. Keep up to 16 implications.
+  This yields `pending > 0 → data[pos] = key` and the independent
+  measure `(n - pos, 1 - pending)` for the deferred write.
+* [Result projections](../../../Theseus/Framework/DiscoverPost.lean)
+  match the actual return equation under a natural existential. Lift
+  each pointwise conjunct to a covered region or to the entire array
+  when stopped. The caller must still get the full existential. For
+  the differing value search the additional inequality `pos < end`
+  implies `end = n`. The signed vote difference uses the same observation
+  mechanism with two more length rules for appended lists and singletons.
+
+A second author inventory (SHA-256
+`818e8b665bc5376961ebe4d8365d428457fc64b88fdc516526eac46079101bd3`)
+was sealed at 17:52:19 UTC. At 18:03:55 UTC on the same day the revised
+engine was locked with 30 sources and their compiled objects before
+opening this inventory. The [C++](second/transfer.cpp), [intent](second/intent.json)
+and all eleven input declarations are unchanged. The wrapper uses a
+different module name so providers and the two equal program names
+are checked in separate import graphs.
+
+| Second input | First outcome with revision two | Evidence |
+|---|---|---|
+| [Fill](second/Positive1.txt) | Proved | Non-equality guard, nonstandard parameter order, one store |
+| [One sample delay](second/Positive2.txt) | Open | The retained first cell prevents emptying the proposed interval |
+| [Round up](second/Positive3.txt) | Open | Missing congruence for signed safety and the quotient |
+| [Count below](second/Positive4.txt) | Proved | Infers `n + smaller = pos + free_end`, uses `n - pos` and a prefix count |
+| [Rotate](second/Positive5.txt) | Open | Missing saved value on the delayed store |
+| [Rectify](second/Positive6.txt) | Open | Pointwise maximum |
+| [Uniform](second/Positive7.txt) | Open | Boolean universal test over a suffix |
+| [Adjacent pairs](second/Positive8.txt) | Open | Guard arithmetic and final relation between neighboring cells |
+| [Stalled write](second/Negative1.txt) | Rejected | No strict decrease on the unchanged path |
+| [Forward overwrite](second/Negative2.txt) | Open | Interval search stops before testing the requested content |
+| [Invalid read](second/Negative3.txt) | Rejected | Need `remaining < length` for the first read |
+
+Second denominator **2 of 8 valid**, **2 of 3 invalid rejected for the
+intended reason**. No invalid declaration got a proof. The independent
+[overwrite witness](second/witness.cpp) on `[1,2,3]` produced `[1,1,1]`
+with GCC and Clang at `-O2`. The contract requires `[1,1,2]`. The witness
+does not earn proof-search credit. [The second audit](second/AuditSecond.lean)
+checks both successes. Named replay covered 35 modules in the main
+group and four in the separate second group.
+
+| Second version | Lines | Tokens |
+|---|---:|---:|
+| Added framework including revision one | 1634 | 18617 |
+| First set, emitted scripts for seven successes | 394 | 4950 |
+| Second set, all input commands | 46 | 625 |
+| Second set, emitted scripts for two successes | 107 | 1433 |
+
+Reused support, the development panel counts and first input command
+costs stayed the same. Both sets use zero application-specific proof
+lines. Independent auditors and regression checks are separate.

@@ -61,4 +61,58 @@ def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
       out := out.push candidate
     return out
 
+private abbrev ReturnedPoint := List Int → Int → Nat → Nat → Int → Prop
+
+/-- Match the actual return binder against the numeric value of this
+specific opened witness, in either orientation. -/
+private def bindsResult (ret num leaf : Lean.Expr) : MetaM Bool := do
+  unless leaf.isAppOfArity ``Eq 3 do return false
+  let lhs := leaf.appFn!.appArg!.consumeMData
+  let rhs := leaf.appArg!.consumeMData
+  if lhs == ret then isDefEq rhs num
+  else if rhs == ret then isDefEq lhs num
+  else return false
+
+private def fromWitness (xs key a ret leaf : Lean.Expr) : MetaM (Array Lean.Expr) := do
+  unless leaf.isAppOfArity ``Exists 2 do return #[]
+  unless ← isDefEq leaf.appFn!.appArg! (mkConst ``Nat) do return #[]
+  withLocalDeclD `witness (mkConst ``Nat) fun t => do
+    let inner := leaf.appArg!.beta #[t]
+    let parts := conjuncts inner []
+    let num := mkApp (mkConst ``Theseus.Value.num) (mkApp (mkConst ``Int.ofNat) t)
+    check num
+    unless ← parts.anyM (bindsResult ret num) do return #[]
+    let mut out := #[]
+    for part in parts do
+      unless part.isAppOfArity ``Mutable.Each 2 && part.appFn!.appArg!.consumeMData == a do continue
+      let candidate ← withLocalDeclD `i (mkConst ``Nat) fun i =>
+        withLocalDeclD `value (mkConst ``Int) fun value =>
+          mkLambdaFVars #[xs,key,t,i,value] (part.appArg!.beta #[i,value])
+      if candidate.hasFVar || candidate.hasLooseBVars || candidate.hasMVar then continue
+      check candidate
+      unless ← isDefEq (← inferType candidate) (mkConst ``ReturnedPoint) do
+        throwError "ill-typed result predicate"
+      let rebuilt := mkApp2 (mkConst ``Mutable.Each) a (candidate.beta #[xs,key,t])
+      unless ← isDefEq rebuilt part do
+        throwError "result predicate does not reconstruct its conjunct"
+      out := out.push candidate
+    return out
+
+/-- Collect closed five-argument predicates in conjunct order. Keep
+separate result binders independent, including when they share a name.
+A result equation under an implication or in another existential cannot
+authorize a projection. Ordinary top-level predicates use extractPost. -/
+def extractReturned (post : Name) : MetaM (Array Lean.Expr) := do
+  let .defnInfo d ← getConstInfo post | throwError "expected a postcondition definition"
+  unless d.levelParams.isEmpty && (← isDefEq d.type (mkConst ``Mutable.Post)) do
+    throwError "expected a definition of type Mutable.Post"
+  forallBoundedTelescope d.type (some 4) fun args _ => do
+    let #[xs,key,a,ret] := args | throwError "postcondition must have four parameters"
+    let applied := d.value.betaRev args.reverse (useZeta := true)
+    let body ← zetaReduce applied (zetaDelta := false)
+    let mut out := #[]
+    for leaf in conjuncts body [] do
+      out := out ++ (← fromWitness xs key a ret leaf)
+    return out
+
 end Theseus.Framework.Buffer.Discovery

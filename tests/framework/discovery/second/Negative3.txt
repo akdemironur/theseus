@@ -1,0 +1,4 @@
+cpp_discover program "_Z11count_largePKiii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => a = xs ∧ v = .num (xs.countP (fun x => decide (k < x))))

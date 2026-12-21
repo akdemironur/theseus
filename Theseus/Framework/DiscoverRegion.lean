@@ -1,4 +1,4 @@
-import Theseus.Framework.DiscoverRender
+import Theseus.Framework.DiscoverPaths
 
 /-! Search for bounds on the not-yet-established part of an extensional
     postcondition. No monotonicity, alias or write value is assumed in the
@@ -57,6 +57,34 @@ def proposeRegions (s : Space) (domain : List Form) (p : Proposal) (points : Lis
       if choices.length == 8 then break
   if choices.isEmpty then throw "no pointwise interval covers both entry and exit within the search budget"
   return choices.reverse
+
+/-- A result-indexed predicate may hold everywhere on exit, and on
+    the already covered side of a moving cut during execution. Enumerate
+    both orientations from entry coverage, without assuming monotonicity.
+    The other argument of the predicate is the actual returned expression. -/
+def resultRegions (s : Space) (domain : List Form) (points : List String) :
+    Except String (List (List String)) := do
+  if points.isEmpty then return [[]]
+  let some ret := s.plan.ret | return [[]]
+  let value ← s.expression #["s.1"] false ret
+  let active ← s.expression #["s.1"] true s.plan.guard
+  let init := s.images s.plan.locals
+  let facts := (s.axis 0).mul (-1) :: domain
+  let liftPoint := fun cut => points.map (fun name =>
+    "Each s.1 (fun j v => (" ++ cut ++ " ∨ ¬ " ++ active ++ ") → " ++ name ++
+      " xs key " ++ value ++ " j v)")
+  let mut candidates := #[]
+  let mut cuts := [ret]
+  for (id,_) in s.plan.locals do cuts := cuts ++ [.var id]
+  for term in cuts.eraseDups do
+    let some idx := s.affine term | continue
+    let some start := idx.subst init | continue
+    let text ← s.expression #["s.1"] true term
+    if entails facts start then
+      candidates := candidates.push (liftPoint ("(j : Int) < " ++ text))
+    if entails facts ((s.axis 0).minus start) then
+      candidates := candidates.push (liftPoint (text ++ " ≤ (j : Int)"))
+  return candidates.toList ++ [liftPoint "False"]
 
 end Space
 end Theseus.Framework.Buffer.Discovery

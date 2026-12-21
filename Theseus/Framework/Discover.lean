@@ -74,11 +74,10 @@ private def meter (stage : String) (start elapsed : Nat) : CommandElabM Unit := 
   let ticks ← IO.getNumHeartbeats
   trace[Theseus.discovery.time] "{stage} {now-start} ms {(ticks-elapsed)/1000} heartbeats"
 
-private def points (post : Name) : CommandElabM (List String) := do
-  let exprs ← liftTermElabM do extractPost post
+private def points (tag : String) (exprs : Array Lean.Expr) : CommandElabM (List String) := do
   let mut ids := []
   for (e,i) in exprs.zipIdx do
-    let id := "point" ++ toString i
+    let id := tag ++ toString i
     let name := (← getCurrNamespace) ++ Name.mkSimple id
     liftTermElabM do
       let type ← inferType e
@@ -141,8 +140,9 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
   elabCommand (← `(def $writes : List Int → Int → Nat → Prop := $frame))
   elabCommand (← `(def $result : Mutable.Post := $post))
-  let projected ← points ((← getCurrNamespace) ++ `result)
   let ns ← getCurrNamespace
+  let projected ← points "point" (← liftTermElabM do extractPost (ns ++ `result))
+  let returned ← points "atResult" (← liftTermElabM do extractReturned (ns ++ `result))
   let obs ← liftTermElabM do cut? (ns ++ `result)
   if let some value := obs then
     liftTermElabM do
@@ -174,6 +174,12 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   if query.result.isEmpty && p.paths.all (·.writes.isEmpty) then
     let observations ← requirePlan (s.observations domain proposal)
     choices := observations.map (fun o => [o]) ++ choices
-  replay s proposal projected choices
+  let cuts ← requirePlan (s.resultRegions domain returned)
+  let conditions ← requirePlan (s.implications domain proposal)
+  let combos := choices.flatMap fun extra => cuts.map (extra ++ ·)
+  let plans := if conditions.isEmpty then combos else
+    -- Retain a trial without conditional facts even at the proposal limit.
+    (combos.take 3).map (conditions ++ ·) ++ combos
+  replay s proposal (projected ++ returned) plans
 
 end Theseus.Framework.Buffer.Discovery

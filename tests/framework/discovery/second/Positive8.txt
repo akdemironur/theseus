@@ -1,0 +1,5 @@
+cpp_discover program "_Z15order_neighborsPii"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs _ a v => v = .unit ∧ a.Perm xs ∧
+    Each a (fun j x => j % 2 = 0 → j + 1 < xs.length → x ≤ cell a (j + 1)))

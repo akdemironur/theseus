@@ -1,0 +1,4 @@
+cpp_discover program "_Z7uniformiiPKi"
+  requires (fun xs _ => xs.length ≤ 2147483647)
+  modifies allCells
+  ensures (fun xs k a v => a = xs ∧ v = .num (if xs.all (fun x => x == k) then 1 else 0))

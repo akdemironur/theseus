@@ -19,7 +19,8 @@ SRC = ROOT / "tests/framework/discovery"
 LABEL = "[Theseus.discovery."
 EMIT = LABEL + "emit] "
 STAGES = ("Exploration", "Strength", "Observe", "Cut", "Signed")
-ANSWERS = ("Positive2", "Positive4", "Positive7")
+FIRST = {f"Positive{i}" for i in range(1, 8)}
+SECOND = {"TrialPositive1", "TrialPositive4"}
 
 
 def checked(file):
@@ -77,6 +78,29 @@ def selected(key, source, stream):
                 rank=rank, fragments=sha256("\n".join(v for f in fragments for v in f).encode()).hexdigest())
 
 
+def cases(output, folder, prefix, answers, count):
+    entries = json.loads(read(SRC / folder / "intent.json"))["cases"]
+    transfer = []
+    for case in entries:
+        stem = prefix + Path(case["file"]).stem
+        cmd = read(SRC / folder / case["file"]).decode()
+        require(cmd.startswith('cpp_discover program "' + case["key"] + '"'), "target changed")
+        require((case["expected"] == "positive") == stem.startswith(prefix + "Positive"),
+                "unexpected intent " + stem)
+        src = charge(cmd.splitlines())
+        stream = read(output / (stem + ".log")).decode()
+        rc = int(read(output / (stem + ".status")))
+        passed = stem in answers
+        require(rc == int(not passed), "unexpected status for " + stem)
+        row = selected(case["key"], src, stream) if passed else dict(
+            key=case["key"], source=src, times=stages(stream))
+        row.update(expected=case["expected"], proved=passed, case=stem)
+        transfer.append(row)
+    require(len(transfer) == count == len({r["case"] for r in transfer}) and
+            {r["case"] for r in transfer if r["proved"]} == answers, "incomplete inventory " + folder)
+    return transfer
+
+
 def report(output):
     shared = checked(SRC / "frozen.sha256")
     checked(SRC / "commands.sha256")
@@ -92,29 +116,18 @@ def report(output):
         chunks = stream.split(LABEL + "time] projection ")[1:]
         for (key, row), chunk in zip(inputs.items(), chunks, strict=True):
             dev.append(selected(key, row, LABEL + "time] projection " + chunk))
-    transfer = []
-    for case in json.loads(read(SRC / "first/intent.json"))["cases"]:
-        stem = Path(case["file"]).stem
-        cmd = read(SRC / "first" / case["file"]).decode()
-        require(cmd.startswith('cpp_discover program "' + case["key"] + '"'), "target changed")
-        src = charge(cmd.splitlines())
-        stream = read(output / (stem + ".log")).decode()
-        rc = int(read(output / (stem + ".status")))
-        passed = stem in ANSWERS
-        require(rc == int(not passed), "unexpected status for " + stem)
-        row = selected(case["key"], src, stream) if passed else dict(
-            key=case["key"], source=src, times=stages(stream))
-        row.update(expected=case["expected"], proved=passed, case=stem)
-        transfer.append(row)
-    require(len(dev) == 13 and len(transfer) == 10 and sum(r["proved"] for r in transfer) == 3,
-            "incomplete inventory")
-    return dict(development=dev, transfer=transfer, support=support, totals=dict(
+    require(len(dev) == 13, "incomplete development panel")
+    first = cases(output, "first", "", FIRST, 10)
+    second = cases(output, "second", "Trial", SECOND, 11)
+    return dict(development=dev, first=first, second=second, support=support, totals=dict(
         new=total(v for n, v in support.items() if Path(n).stem.startswith("Discover")),
         reused=total(v for n, v in support.items() if not Path(n).stem.startswith("Discover")),
         developmentFiles=total(files), developmentCommands=total(r["source"] for r in dev),
         developmentGenerated=total(r["emitted"] for r in dev),
-        transferCommands=total(r["source"] for r in transfer),
-        transferGenerated=total(r["emitted"] for r in transfer if r["proved"])))
+        firstCommands=total(r["source"] for r in first),
+        firstGenerated=total(r["emitted"] for r in first if r["proved"]),
+        secondCommands=total(r["source"] for r in second),
+        secondGenerated=total(r["emitted"] for r in second if r["proved"])))
 
 
 def main():

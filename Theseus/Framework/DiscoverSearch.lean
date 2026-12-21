@@ -146,8 +146,11 @@ def suggest (s : Space) (domain goals : List Form := []) : Except (Array String)
     throw #["discovery supports one to five integer locals"]
   let edges ← s.edges.mapError (fun e => #[e])
   let dirs := s.directions
-  let pool := dirs.flatMap fun f => s.constants.map (f.offset ·)
+  let trials := dirs.flatMap fun f => s.constants.map (f.offset ·)
+  let balances := s.conserved.filter (!trials.contains ·)
+  let pool := trials ++ balances
   let trace := #[s!"{dirs.length} directions, {pool.length} rows, {edges.length} abstract edges"]
+  let trace := trace ++ (balances.map (fun f => "conserved candidate " ++ display s f ++ " ≤ 0")).toArray
   if pool.length > 4096 then throw (trace.push "more than 4096 affine trials")
   let .ok (basis,log) := refineRows s domain edges pool trace
     | throw #["candidate elimination budget exceeded"]

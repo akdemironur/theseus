@@ -149,6 +149,43 @@ def constants (s : Space) : List Int :=
   (0 :: 1 :: -1 :: (values.flatMap literals).flatMap fun x =>
     [x, -x, x-1, 1-x]).eraseDups.take 12
 
+/-- Concatenate the affine changes of each local over every outgoing
+    path. Eliminate columns by integer cross multiplication, carrying
+    their linear combinations alongside. Any vanishing change yields
+    an equation with the corresponding simultaneous initializer.
+    A missing image excludes that coordinate, never the whole path. -/
+def conserved (s : Space) : List Form := Id.run do
+  let init := s.images s.plan.locals
+  let paths := s.plan.paths.map fun p => s.images p.values
+  let mut pivots : Array (Nat × List Int × Form) := #[]
+  let mut out := []
+  for j in [2:s.ids.length] do
+    let axis := s.axis j
+    let some after := paths.mapM (axis.subst ·) | continue
+    let mut delta := after.flatMap fun a =>
+      let d := a.minus axis
+      d.bias :: d.coeffs
+    let mut f := axis
+    for (k,ds,g) in pivots do
+      let a := delta[k]!
+      if a == 0 then continue
+      let b := ds[k]!
+      let d : Int := Nat.gcd a.natAbs b.natAbs
+      delta := delta.zipWith (fun x y => x * (b/d) - y * (a/d)) ds
+      f := (f.mul (b/d)).minus (g.mul (a/d))
+    let i := delta.findIdx (· != 0)
+    if i < delta.length then
+      pivots := pivots.push (i,delta,f)
+    else
+      let some origin := f.subst init | continue
+      let row := f.minus origin
+      if row.closed then continue
+      let d : Int := (row.coeffs.foldl (fun n x => Nat.gcd n x.natAbs) row.bias.natAbs : Nat)
+      let t : Form := ⟨row.coeffs.map (· / d),row.bias/d⟩
+      if t.coeffs.all (·.natAbs ≤ 4096) && t.bias.natAbs ≤ 2147483648 then
+        out := t.mul (-1) :: t :: out
+  return out.reverse
+
 /-- Enumerate by support size, position, and then integer weight. -/
 def directions (s : Space) : List Form := Id.run do
   let vars := s.activeVars ++ (if s.observed then [s.ids.length] else [])
