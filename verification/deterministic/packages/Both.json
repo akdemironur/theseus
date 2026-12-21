@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "name": "Both",
+  "version": 1,
+  "needs": [
+    {
+      "name": "A",
+      "version": 1
+    },
+    {
+      "name": "B",
+      "version": 1
+    }
+  ],
+  "exports": [
+    "Combined.main"
+  ],
+  "sources": [
+    "examples/deterministic/ab/both.hpp",
+    "examples/deterministic/ba/both.hpp",
+    "examples/deterministic/combined.cpp"
+  ],
+  "translations": [
+    {
+      "mod": "AB",
+      "decl": "Pair.ab",
+      "includes": [
+        "examples/deterministic/ab",
+        "examples/deterministic",
+        "examples/deterministic/a",
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/ab/both.hpp",
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp",
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "client": ""
+    },
+    {
+      "mod": "ClientAB",
+      "decl": "Pair.clientAB",
+      "includes": [
+        "examples/deterministic/ab",
+        "examples/deterministic",
+        "examples/deterministic/a",
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/ab/both.hpp",
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp",
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "client": "examples/deterministic/combined.cpp"
+    },
+    {
+      "mod": "BA",
+      "decl": "Pair.ba",
+      "includes": [
+        "examples/deterministic/ba",
+        "examples/deterministic",
+        "examples/deterministic/a",
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/ba/both.hpp",
+        "examples/deterministic/b/owner.hpp",
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": ""
+    },
+    {
+      "mod": "ClientBA",
+      "decl": "Pair.clientBA",
+      "includes": [
+        "examples/deterministic/ba",
+        "examples/deterministic",
+        "examples/deterministic/a",
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/ba/both.hpp",
+        "examples/deterministic/b/owner.hpp",
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": "examples/deterministic/combined.cpp"
+    }
+  ],
+  "parts": [
+    {
+      "role": "public",
+      "root": "tests/framework/clients",
+      "modules": [
+        "CombinedClient",
+        "CombinedOpen"
+      ]
+    },
+    {
+      "role": "public",
+      "root": ".",
+      "modules": [
+        "tests.framework.invoke.Region",
+        "tests.framework.invoke.PairScope",
+        "tests.framework.invoke.Cursor",
+        "tests.framework.invoke.Compose"
+      ]
+    },
+    {
+      "role": "selector",
+      "root": "tests/framework/clients",
+      "modules": [
+        "CombinedBindings"
+      ]
+    },
+    {
+      "role": "selector",
+      "root": ".",
+      "modules": [
+        "tests.framework.invoke.Combined"
+      ]
+    },
+    {
+      "role": "selector",
+      "root": "verification/deterministic/pair",
+      "modules": [
+        "PairBindings"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework",
+      "modules": [
+        "Binding",
+        "Shift",
+        "Transport",
+        "TransportSource",
+        "TransportWitness",
+        "AdvanceRegion",
+        "DestroyRegion",
+        "Transported",
+        "LinkedShift"
+      ]
+    },
+    {
+      "role": "link",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerBindings",
+        "CombinedLinks",
+        "CombinedMethods",
+        "CombinedIssue",
+        "CombinedStart",
+        "CombinedFacts",
+        "CombinedDeclare",
+        "CombinedTotal",
+        "CombinedRealization"
+      ]
+    },
+    {
+      "role": "link",
+      "root": ".",
+      "modules": [
+        "tests.framework.invoke.InstallCombined"
+      ]
+    },
+    {
+      "role": "witness",
+      "root": "tests/framework/clients",
+      "modules": [
+        "CombinedWitness"
+      ]
+    },
+    {
+      "role": "result",
+      "root": "tests/framework/clients",
+      "modules": [
+        "CombinedResults"
+      ]
+    },
+    {
+      "role": "audit",
+      "root": "tests/framework",
+      "modules": [
+        "TransportDeps"
+      ]
+    },
+    {
+      "role": "audit",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerDeps",
+        "CombinedDeps"
+      ]
+    },
+    {
+      "role": "audit",
+      "root": ".",
+      "modules": [
+        "tests.framework.invoke.Check",
+        "tests.framework.invoke.AuditCombined"
+      ]
+    }
+  ],
+  "roots": [
+    "Combined.exactAB",
+    "Combined.exactBA",
+    "Combined.walkAB_iff",
+    "Combined.walkBA_iff",
+    "Combined.sameWalk",
+    "InvokeCases.CombinedAB.caller",
+    "InvokeCases.CombinedAB.installed",
+    "InvokeCases.CombinedAB.safe",
+    "InvokeCases.CombinedAB.witness"
+  ],
+  "controls": [
+    "Combined.rejectReversed",
+    "Combined.rejectOld",
+    "Combined.rejectExtraSlot"
+  ]
+}

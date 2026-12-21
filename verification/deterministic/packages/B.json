@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "name": "B",
+  "version": 1,
+  "needs": [],
+  "exports": [
+    "OwnerCell"
+  ],
+  "sources": [
+    "examples/deterministic/b/owner.hpp",
+    "examples/deterministic/transfer.cpp",
+    "examples/deterministic/recover.cpp"
+  ],
+  "translations": [
+    {
+      "mod": "B",
+      "decl": "Pair.b",
+      "includes": [
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "client": ""
+    },
+    {
+      "mod": "ClientTransferB",
+      "decl": "Pair.clientTransferB",
+      "includes": [
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "client": "examples/deterministic/transfer.cpp"
+    },
+    {
+      "mod": "ClientRecoverB",
+      "decl": "Pair.clientRecoverB",
+      "includes": [
+        "examples/deterministic/b"
+      ],
+      "headers": [
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "client": "examples/deterministic/recover.cpp"
+    }
+  ],
+  "parts": [
+    {
+      "role": "public",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerPublic",
+        "OwnerClient",
+        "OwnerLifetime",
+        "OwnerRecovery"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework",
+      "modules": [
+        "OwnerDestroy"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework/edits",
+      "modules": [
+        "Reset",
+        "Replace"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerTransfer",
+        "OwnerProvider"
+      ]
+    },
+    {
+      "role": "link",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerSingle",
+        "OwnerInstall",
+        "OwnerComplete",
+        "OwnerSafety"
+      ]
+    },
+    {
+      "role": "witness",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerWitness"
+      ]
+    },
+    {
+      "role": "result",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerResults"
+      ]
+    },
+    {
+      "role": "audit",
+      "root": "tests/framework/clients",
+      "modules": [
+        "OwnerPackage"
+      ]
+    }
+  ],
+  "roots": [
+    "Owner.transfer_exact",
+    "Owner.recover_exact",
+    "Owner.transfer_walk",
+    "Owner.recover_walk"
+  ],
+  "controls": [
+    "Owner.rejectForgottenRelease",
+    "Owner.rejectUnreplaced"
+  ]
+}

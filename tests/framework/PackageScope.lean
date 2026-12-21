@@ -6,7 +6,7 @@ import tests.framework.AuditParts
 namespace Theseus.Tests
 open Lean
 
-def checkPackage (env : Environment) (names required : List Name) : CoreM Unit := do
+def checkScope (env : Environment) (names : List Name) : CoreM Unit := do
   let tools := [`tests.framework.KernelDeps,`tests.framework.AuditModules,
     `tests.framework.AuditParts,`tests.framework.PackageScope]
   let standard := [`Init,`Lean,`Std,`Lake,`Iris,`Qq,`Batteries,`Theseus]
@@ -21,6 +21,9 @@ def checkPackage (env : Environment) (names required : List Name) : CoreM Unit :
         let mod := env.header.moduleNames[idx.toNat]!
         unless (`Theseus).isPrefixOf mod do
           throwError "unexpected package registration {decl} from {mod} in {key}"
+
+def checkPackage (env : Environment) (names required : List Name) : CoreM Unit := do
+  checkScope env names
   checkParts env names [] required
 
 end Theseus.Tests

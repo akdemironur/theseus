@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "name": "A",
+  "version": 1,
+  "needs": [],
+  "exports": [
+    "Accumulator",
+    "bounded.Position",
+    "bounded.hit_count"
+  ],
+  "sources": [
+    "examples/deterministic/accumulation.hpp",
+    "examples/deterministic/a/accumulator.hpp",
+    "examples/deterministic/count.hpp",
+    "examples/deterministic/alternative/accumulator.hpp",
+    "examples/deterministic/step.cpp",
+    "examples/deterministic/refuse.cpp"
+  ],
+  "translations": [
+    {
+      "mod": "A",
+      "decl": "Pair.a",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/a"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": ""
+    },
+    {
+      "mod": "ClientStepA",
+      "decl": "Pair.clientStepA",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/a"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": "examples/deterministic/step.cpp"
+    },
+    {
+      "mod": "ClientRefuseA",
+      "decl": "Pair.clientRefuseA",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/a"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": "examples/deterministic/refuse.cpp"
+    },
+    {
+      "mod": "Alternative",
+      "decl": "Pair.alternative",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/alternative"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/alternative/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": ""
+    },
+    {
+      "mod": "ClientStepAlternative",
+      "decl": "Pair.clientStepAlternative",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/alternative"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/alternative/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": "examples/deterministic/step.cpp"
+    },
+    {
+      "mod": "ClientRefuseAlternative",
+      "decl": "Pair.clientRefuseAlternative",
+      "includes": [
+        "examples/deterministic",
+        "examples/deterministic/alternative"
+      ],
+      "headers": [
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/alternative/accumulator.hpp",
+        "examples/deterministic/count.hpp"
+      ],
+      "client": "examples/deterministic/refuse.cpp"
+    }
+  ],
+  "parts": [
+    {
+      "role": "public",
+      "root": "tests/framework",
+      "modules": [
+        "AccumulatorPublic"
+      ]
+    },
+    {
+      "role": "public",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorClient"
+      ]
+    },
+    {
+      "role": "selector",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorBindings"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework",
+      "modules": [
+        "Accumulator"
+      ]
+    },
+    {
+      "role": "provider",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorLifetime",
+        "AccumulatorMethods",
+        "AlternativeModel",
+        "AlternativeProvider",
+        "AccumulatorAlternativeLifetime"
+      ]
+    },
+    {
+      "role": "link",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorLink",
+        "AccumulatorAlternativeLink"
+      ]
+    },
+    {
+      "role": "witness",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorWitness"
+      ]
+    },
+    {
+      "role": "result",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorResults"
+      ]
+    },
+    {
+      "role": "audit",
+      "root": "tests/framework/clients",
+      "modules": [
+        "AccumulatorDeps",
+        "AccumulatorPackage"
+      ]
+    }
+  ],
+  "roots": [
+    "Accumulator.Client.stepA_exact",
+    "Accumulator.Client.stepAlternative_exact",
+    "Accumulator.Client.refuseA_exact",
+    "Accumulator.Client.refuseAlternative_exact"
+  ],
+  "controls": [
+    "Accumulator.Client.rejectNoChange",
+    "Accumulator.Client.rejectAtEleven"
+  ]
+}
