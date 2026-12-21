@@ -5,7 +5,7 @@ default methods remain open. See the [shared rule audit](core-audit.md).
 
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
-[Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both.
+[Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both. [Null at zero](../../tests/framework/discovery/empty.md) extends all 34 public proofs.
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
 [phase commands](development/phases.md) select among 213 public jobs.

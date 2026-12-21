@@ -4,7 +4,7 @@
 result. No user invariant, rank, lemma, slot table, proof or hint is
 accepted by the command. The [explicit interface](../mutable/README.md)
 remains available. The [read-only interface](../scalar-auto/README.md)
-has separate inference rules and a stronger empty-pointer guarantee.
+uses separate inference rules and preserves all caller blocks at any length.
 
 For example, one development program [reloads a counter](development.cpp)
 on a branch that reduces another counter. The comparison `i > 0` says
@@ -85,7 +85,8 @@ return, allocation, exceptions, nested loops or arbitrary calls.
 The entry requires an unambiguous length with two scalar formals.
 These judgments require a live range even at zero length, sufficient
 block room and memory-preserving evaluation of each argument.
-The original read-only proofs with null at zero remain separate.
+The optional [empty call extension](empty.md) allows null at zero on
+all 34 public cases and keeps the original allocation proof.
 The syntax, argument-order and frame limits of [the mutable call rule](../../../Theseus/Framework/MutableCall.lean)
 apply. Natural coordinates can fail when a signed update becomes
 negative. A signed index requires a nonnegativity proof.
