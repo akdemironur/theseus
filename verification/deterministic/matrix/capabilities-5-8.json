@@ -99,9 +99,9 @@
   },
   {
     "id": "lemma",
-    "guide": "verification/deterministic/auxiliary.md",
-    "use": "Try cpp_aux_lookup and then cpp_aux on a list accumulator equality under a ticket assertion.",
-    "result": "Lookup reuses reverse_cons while proposal 3 proves the generalized relinking equation by structural induction. The reverse client uses the discovery and the checksum client replays it at a different endpoint to split and reassemble a chain.",
+    "guide": "verification/deterministic/erase-helper.md",
+    "use": "Try cpp_aux_lookup before cpp_aux on a list accumulator equality, then compare EraseHelper.byLibrary, byHand and bySearch.",
+    "result": "Proposal 3 proves the relinking equation used by reverse and replayed at a different checksum endpoint for chain splitting and reassembly. Library algebra, manual induction and proposal 1 each give the same two-slot erase contract and linked result 17.",
     "anchors": [
       [
         "tests/framework/synthesis/AuxiliaryCases.lean",
@@ -126,9 +126,37 @@
       [
         "tests/framework/synthesis/AuxiliaryControls.lean",
         "theorem explicitParent"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperLaw.lean",
+        "theorem generated"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperRun.lean",
+        "theorem byLibrary"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperRun.lean",
+        "theorem byHand"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperRun.lean",
+        "theorem bySearch"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperControls.lean",
+        "theorem sameData"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperControls.lean",
+        "theorem wrongOrientation"
+      ],
+      [
+        "tests/framework/synthesis/EraseHelperControls.lean",
+        "theorem exactResult"
       ]
     ],
-    "limits": "The helper stays local. A matched erase use and a full comparison of explicit and generated callers remain open.",
+    "limits": "The erase model exposes a fold and rediscovers an available library result. Independent reuse of that helper and matched comparisons on both chain callers remain open.",
     "status": "partial"
   },
   {
@@ -152,6 +180,14 @@
       [
         "verification/deterministic/stress/queue/fixtures.py",
         "fail_if_success queue_plan spec [buffer]"
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def sampled(trace)"
+      ],
+      [
+        "verification/deterministic/stress/test_check.py",
+        "def test_rehashed_trace"
       ]
     ],
     "limits": "Each push adds a guard and extends the stored sequence. The remaining sizes and paired eager measurements are open.",
@@ -178,6 +214,14 @@
       [
         "verification/deterministic/stress/queue/fixtures.py",
         "audit \"Wrong answer\""
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def sampled(trace)"
+      ],
+      [
+        "verification/deterministic/stress/test_check.py",
+        "def test_rehashed_trace"
       ]
     ],
     "limits": "Only the two-local planned case has focused evidence. Eager and repeated scaling trials are open.",
@@ -204,6 +248,14 @@
       [
         "verification/deterministic/stress/branches/fixtures.py",
         "audit \"Wrong result\""
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def sampled(trace)"
+      ],
+      [
+        "verification/deterministic/stress/test_check.py",
+        "def test_rehashed_trace"
       ]
     ],
     "limits": "The nested scope needed a repair after the first attempt. Deeper guards, eager proofs and paired trials remain open.",
@@ -230,6 +282,14 @@
       [
         "verification/deterministic/stress/prefix/Audit.lean",
         "theorem wrongOrder"
+      ],
+      [
+        "verification/deterministic/stress/check.py",
+        "def sampled(trace)"
+      ],
+      [
+        "verification/deterministic/stress/test_check.py",
+        "def test_rehashed_trace"
       ]
     ],
     "limits": "Recipes assume direct fresh member blocks and fixed names. The arms cover different sizes and leave paired scaling open.",
@@ -237,9 +297,9 @@
   },
   {
     "id": "plan",
-    "guide": "verification/deterministic/separation.md",
-    "use": "Inspect a Separation.Hints.plan script and use cpp_take_checked against the current linked assertion trees.",
-    "result": "Delayed extraction reconstructs the original Take judgment for borrow and ownership examples. Stale, reordered and ill-typed proposals leave the original goal available for manual discharge.",
+    "guide": "verification/deterministic/reconstruction.md",
+    "use": "Preview the preorder with cpp_recipe? and use cpp_reconstruct against the current proposition, marking manual leaves by_hand.",
+    "result": "Seven reconstructed judgments match the eager proofs for two stores, range lending and restoration, scan, live or destroying drain and clear. Rejected scripts leave the original goal available for manual proof.",
     "anchors": [
       [
         "Theseus/Framework/SeparationHints.lean",
@@ -260,10 +320,38 @@
       [
         "tests/framework/plan/ExtractionControls.lean",
         "theorem changedOrder"
+      ],
+      [
+        "Theseus/Framework/Reconstruction.lean",
+        "private def readPlan"
+      ],
+      [
+        "Theseus/Framework/Reconstruction.lean",
+        "reconstruction changed the judgment"
+      ],
+      [
+        "tests/framework/plan/RecipeSpatial.lean",
+        "theorem pointeeStore"
+      ],
+      [
+        "tests/framework/plan/RecipeScan.lean",
+        "theorem plannedInvoke"
+      ],
+      [
+        "tests/framework/plan/RecipeDrain.lean",
+        "theorem plannedTraversal"
+      ],
+      [
+        "tests/framework/plan/RecipeDrain.lean",
+        "theorem plannedClear"
+      ],
+      [
+        "tests/framework/plan/RecipeControls.lean",
+        "theorem transaction"
       ]
     ],
-    "limits": "The script covers assertion extraction. A common per-node operational replay across borrow, ownership, scan and drain remains open.",
-    "status": "partial"
+    "limits": "The 256-node bound counts each tactic block as one step. Replay checks the current target and children, without tracking hidden tactic inputs across edits.",
+    "status": "checked-slice"
   },
   {
     "id": "structural",
@@ -369,9 +457,9 @@
   },
   {
     "id": "combine",
-    "guide": "verification/deterministic/join.md",
-    "use": "Compare IteratorJoin.direct, IteratorJoin.named and IteratorJoin.joined on the same reserve and size input.",
-    "result": "The iterator and owner gate each have direct, named-tail and typed-join routes with separate dependencies. The direct iterator proof also applies validated term sharing.",
+    "guide": "verification/deterministic/mix-iterator.md",
+    "use": "Compare IteratorJoin.Mix.runAll and MixOwner.combined with their eager proofs using the same public method contracts.",
+    "result": "Nine routes per caller preserve the same judgment. The linked iterator proofs retain both pointer outcomes across reserve and size, and the open owner proofs retain all three reads, both short-circuit paths and complete cleanup at result 27.",
     "anchors": [
       [
         "tests/framework/plan/JoinIteratorCompare.lean",
@@ -392,9 +480,33 @@
       [
         "tests/framework/plan/JoinIteratorControls.lean",
         "theorem Observed.noLostAlternative"
+      ],
+      [
+        "tests/framework/plan/MixIteratorAll.lean",
+        "theorem runAll"
+      ],
+      [
+        "tests/framework/plan/MixIteratorLinks.lean",
+        "theorem linkAll"
+      ],
+      [
+        "tests/framework/plan/MixIteratorCut.lean",
+        "theorem wrongIndex"
+      ],
+      [
+        "tests/framework/plan/MixOwnerAll.lean",
+        "theorem combined"
+      ],
+      [
+        "tests/framework/plan/MixOwnerControls.lean",
+        "theorem rejectPointee"
+      ],
+      [
+        "tests/framework/plan/MixOwnerControls.lean",
+        "theorem rejectLostOrder"
       ]
     ],
-    "limits": "The nine-way interaction with structural extraction and delayed replay, matched term inventories and paired costs remains open.",
+    "limits": "The measurements cover individual development runs. Paired costs and separate iterator search and reconstruction times remain open.",
     "status": "partial"
   },
   {
@@ -603,9 +715,9 @@
   },
   {
     "id": "substitution",
-    "guide": "verification/deterministic/pair/accumulator.md",
-    "use": "Instantiate Accumulator.Client.verify with either linked accumulator view, method specification and lifetime proof.",
-    "result": "Both providers realize one-slot advance and get with silent observations. The unchanged step and refusal consumers have exact outcomes 4 and 10 and reclaim all live blocks.",
+    "guide": "verification/deterministic/pair/equal.md",
+    "use": "Instantiate the existing step and refusal proofs with Accumulator.Equal.spec and the selected countdown constructor links.",
+    "result": "The original and countdown providers both charge four constructor slots and one per silent method, reclaim all blocks and give the unchanged clients exact results 4 and 10. The two-field provider needs a fifth constructor slot.",
     "anchors": [
       [
         "tests/framework/clients/AccumulatorClient.lean",
@@ -630,9 +742,57 @@
       [
         "tests/framework/clients/AccumulatorResults.lean",
         "theorem rejectAtEleven"
+      ],
+      [
+        "tests/framework/pair/EqualBindings.lean",
+        "theorem same"
+      ],
+      [
+        "tests/framework/pair/EqualProvider.lean",
+        "theorem accepts"
+      ],
+      [
+        "tests/framework/pair/EqualProvider.lean",
+        "theorem reflects"
+      ],
+      [
+        "tests/framework/pair/EqualProvider.lean",
+        "theorem spec"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem outcomes"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem charges"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem costDrift"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem stronger"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem weaker"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem stale"
+      ],
+      [
+        "tests/framework/pair/EqualResults.lean",
+        "theorem moved"
+      ],
+      [
+        "verification/deterministic/pair/substitution-cost/count.py",
+        "def report(inputs)"
       ]
     ],
-    "limits": "Construction consumes four slots for one field and five for two. Provider realization and lifetime remain explicit, and an equal-cost constructor replacement is unconfirmed.",
+    "limits": "The countdown costs 814 more mechanical tokens and 1,011 more authored tokens than the original across these two clients. Direct proofs, manual realization and checked reselection are stages of each proof, leaving independent strategy comparisons open.",
     "status": "partial"
   },
   {

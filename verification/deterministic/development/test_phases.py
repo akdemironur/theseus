@@ -19,7 +19,7 @@ EXPECTED = [
     "recurrence invariant auxiliary propagation",
     "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2",
     "pure dispatch",
-    "seek clients count pair transport routes route-costs",
+    "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
     "lowering",
     "protocol equal bookkeeping protocol-costs",
     """tree edits reuse choice choice-controls editor maintenance prune-controls diagnostic-test
@@ -28,7 +28,7 @@ EXPECTED = [
     "finite",
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
-       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink""",
+       occurrences-controls-A occurrences-controls-B occurrences-controls-Both relink projected projected-check projected-controls""",
 ]
 
 
@@ -38,7 +38,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 97)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 102)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -249,6 +249,37 @@ class Selection(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "argument count"):
                 p.invoke(11, name, [str(p.HERE)])
         self.assertEqual(run.call_count, 2)
+
+    @patch.object(p.subprocess, "run")
+    def test_projected_consumer(self, run):
+        run.return_value.returncode = 6
+        jobs = p.description(13)["jobs"]
+        self.assertEqual(jobs["projected"]["inputs"], ["@tool", "@edited", "@new"])
+        self.assertEqual(jobs["projected-check"]["inputs"], ["@original", "@prior", "@edited", "@projection"])
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            folders = [base / n for n in ("tool", "old", "output", "edit", "projection")]
+            for f in folders[:-1]:
+                f.mkdir()
+            tools, old, prior, edit, out = map(str, folders)
+            with patch.dict(p.os.environ, {"LEAN_PATH": "/ambient", "THESEUS_PROJECT": old}):
+                self.assertEqual(p.invoke(13, "projected", [tools, edit, out]), 6)
+            self.assertEqual(run.call_args.args[0], ["bash", p.D + "edit-package/project.sh", tools, edit, out])
+            self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
+            self.assertNotIn("THESEUS_PROJECT", run.call_args.kwargs["env"])
+            self.assertEqual(run.call_args.kwargs["env"]["LEAN_NUM_THREADS"], "1")
+            with self.assertRaises(ValueError):
+                p.invoke(13, "projected-check", [old, prior, edit, out])
+            folders[-1].mkdir()
+            with self.assertRaises(ValueError):
+                p.invoke(13, "projected", [tools, edit, out])
+            self.assertEqual(p.invoke(13, "projected-check", [old, prior, edit, out]), 6)
+            self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                p.D + "package-audit/projected.py", old, prior, edit, out])
+            self.assertEqual(p.invoke(13, "projected-controls", [old, prior, edit, out]), 6)
+            self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                p.D + "package-audit/test_projected.py", old, prior, edit, out])
+            self.assertEqual(run.call_count, 3)
 
     @patch.object(p.subprocess, "run")
     def test_package_observations(self, run):

@@ -408,9 +408,17 @@
       [
         "tests/framework/derived/BridgeResults.lean",
         "theorem rejectReversal :"
+      ],
+      [
+        "tests/framework/derived/DerivedCombined.lean",
+        "def projected := cpp_select%"
+      ],
+      [
+        "tests/framework/derived/DerivedCombined.lean",
+        "cpp_invoke Consumer consumer"
       ]
     ],
-    "limits": "Award uses a supplied specification, the middle three rely on domain laws, and Combined uses public contracts with a supplied history. The reviewed jobs do not establish general unassisted verification.",
+    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes.",
     "status": "partial"
   },
   {

@@ -1,17 +1,24 @@
 [
   {
     "id": "diagnose",
-    "guide": "verification/deterministic/inspect.md",
-    "use": "Use cpp_inspect with cpp_probe_at [] and cpp_replay_at [] on a named open goal, then finish with cpp_resume.",
-    "result": "The linked award proof resumes after a failed probe and a checked entry step. Branch and short-circuit tests expose required children and reject a dropped child, a stale path and a changed sibling.",
+    "guide": "verification/deterministic/inspect-erase.md",
+    "use": "Use cpp_inspect to probe the erase store bound, then run cpp_replay_at [0,0,5,0] in the same loop context.",
+    "result": "Award resumes after a failed probe. Erase distinguishes two identically labelled children among seven loop obligations, replays the bound without assigning its sibling and links a caller returning 17.",
     "anchors": [
       ["tests/framework/Inspect.lean", "theorem award"],
       ["tests/framework/Inspect.lean", "theorem branch"],
       ["tests/framework/Inspect.lean", "theorem dropped"],
       ["tests/framework/Inspect.lean", "theorem sibling"],
-      ["tests/framework/Inspect.lean", "theorem stale"]
+      ["tests/framework/Inspect.lean", "theorem stale"],
+      ["tests/framework/planner/InspectErase.lean", "theorem clearAll"],
+      ["tests/framework/planner/InspectErase.lean", "private def equalLabels"],
+      ["tests/framework/planner/InspectErase.lean", "private def touchCost"],
+      ["tests/framework/planner/InspectErase.lean", "cpp_replay_at [0,0,5,0]"],
+      ["tests/framework/planner/InspectEraseCaller.lean", "theorem caller (spec"],
+      ["tests/framework/planner/InspectEraseCaller.lean", "theorem middle (spec"],
+      ["tests/framework/planner/InspectEraseAudit.lean", "theorem installed"]
     ],
-    "limits": "The block observes explicit trials only. Concrete erase and both guarded owners still need equivalent replay coverage.",
+    "limits": "The inspector records explicit trials only. Equivalent replay on both guarded clients and replay across edits remain open.",
     "status": "partial"
   },
   {
@@ -31,31 +38,48 @@
   },
   {
     "id": "match",
-    "guide": "verification/deterministic/spatial.md",
-    "use": "Try cpp_ordered for rigid requests before flexible ones and cpp_reserve for bounded retries on a Take goal.",
-    "result": "Both three-request examples require a retry to satisfy the borrowed and owned cases. The matcher proves the exact remainder even with equal-looking leaves and leaves the original goal available on exhaustion.",
+    "guide": "verification/deterministic/guarded.md",
+    "use": "Compare cpp_spatial, cpp_ordered and cpp_reserve on the Take goals in GuardMove and GuardPop.",
+    "result": "The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop.",
     "anchors": [
       ["tests/framework/SpatialPlan.lean", "theorem retryBorrow"],
       ["tests/framework/SpatialPlan.lean", "theorem retryOwner"],
       ["tests/framework/SpatialPlan.lean", "theorem exactRemainder"],
-      ["tests/framework/SpatialPlan.lean", "theorem exhausted"]
+      ["tests/framework/SpatialPlan.lean", "theorem exhausted"],
+      ["tests/framework/planner/GuardMove.lean", "theorem routed"],
+      ["tests/framework/planner/GuardPop.lean", "theorem routed"],
+      ["tests/framework/planner/GuardAlternatives.lean", "theorem ordered (owners : Spec program V) : Complete program 27"],
+      ["tests/framework/planner/GuardAlternatives.lean", "theorem scan (owners : Spec program V) : Complete program 39"],
+      ["tests/framework/planner/GuardLink.lean", "theorem complete : Complete program 27"],
+      ["tests/framework/planner/GuardLink.lean", "theorem complete : Complete program 39"],
+      ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 27"],
+      ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 39"],
+      ["tests/framework/planner/GuardControls.lean", "theorem rejectCharged"],
+      ["tests/framework/planner/GuardControls.lean", "theorem consumed"]
     ],
-    "limits": "The default bounds are depth 32, eight nested transformations and 256 attempts. Transfer of this planner to both guarded owners remains unconfirmed.",
-    "status": "partial"
+    "limits": "Neither guarded client needs backtracking. The bounded planner defaults to depth 32, eight nested transformations and 256 attempts.",
+    "status": "checked-slice"
   },
   {
     "id": "wand",
-    "guide": "verification/deterministic/spatial.md",
-    "use": "Expose a cell with a restoring wand and apply cpp_reserve to the updated payload and remaining resources.",
-    "result": "The twoReturns proof consumes two distinct restoration obligations in succession at different model types. Controls reject a second use of one wand and borrowing a retired payload.",
+    "guide": "verification/deterministic/guarded.md",
+    "use": "Use cpp_reserve [@lendOutput, @lendCell] to expose the pop output and cpp_reserve to restore both loans.",
+    "result": "Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload.",
     "anchors": [
       ["Theseus/Framework/ResourceLaws.lean", "theorem restoreThrough"],
       ["tests/framework/SpatialPlan.lean", "theorem twoReturns"],
       ["tests/framework/SpatialPlan.lean", "theorem noDoubleReturn"],
-      ["tests/framework/ResourceLaws.lean", "theorem retiredWand"]
+      ["tests/framework/ResourceLaws.lean", "theorem retiredWand"],
+      ["tests/framework/planner/GuardPop.lean", "theorem lendOutput"],
+      ["tests/framework/planner/GuardPop.lean", "theorem lendCell"],
+      ["tests/framework/planner/GuardPop.lean", "theorem restore"],
+      ["tests/framework/planner/GuardPop.lean", "theorem consume"],
+      ["tests/framework/planner/GuardControls.lean", "theorem outputOnlyOnce"],
+      ["tests/framework/planner/GuardControls.lean", "theorem noReturn"],
+      ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 39"]
     ],
-    "limits": "The provider supplies the exposure and restoration laws. These local checks leave the complete guarded-list client open.",
-    "status": "partial"
+    "limits": "The provider supplies exposure laws and the method adapter by hand. The linked pop client takes a hit and skips the final pop.",
+    "status": "checked-slice"
   },
   {
     "id": "record-loop",
@@ -106,9 +130,9 @@
   },
   {
     "id": "record-change",
-    "guide": "verification/deterministic/pair/shared.md",
+    "guide": "verification/deterministic/pair/identity.md",
     "use": "Substitute Pair.Rejection.leaky for the B destructor body and check both binding and replay against Shared.sourceB.",
-    "result": "Direct and shared proofs reject the same-signature skip body in both the map and reset checks. The audit compares ten pairs of theorem types, including both rejections.",
+    "result": "Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree.",
     "anchors": [
       ["tests/framework/edits/Shared.lean", "theorem sourceB"],
       ["tests/framework/edits/Shared.lean", "theorem rejectMap"],
@@ -116,9 +140,14 @@
       ["tests/framework/edits/Direct.lean", "theorem rejectMap"],
       ["tests/framework/edits/Direct.lean", "theorem rejectReplay"],
       ["tests/framework/edits/Shared.lean", "theorem rejectMatches"],
-      ["tests/framework/edits/SharedAudit.lean", "(``Direct.B.rejectReplay, ``Shared.B.rejectMatches)"]
+      ["tests/framework/edits/SharedAudit.lean", "(``Direct.B.rejectReplay, ``Shared.B.rejectMatches)"],
+      ["tests/framework/edits/SharedIdentity.lean", "theorem sourceB :"],
+      ["tests/framework/edits/SharedIdentity.lean", "theorem negativeLookup :"],
+      ["tests/framework/edits/SharedIdentityDirect.lean", "theorem rejectReplay (args"],
+      ["tests/framework/edits/SharedIdentityAudit.lean", "discard <| shared ``Shared.mappedB ``Copy.dispatch"],
+      ["tests/framework/edits/SharedIdentityAudit.lean", "discard <| shared ``Copy.mappedB ``Shared.B.dispatch"]
     ],
-    "limits": "This single model mutation checks both readers. It supplies no execution witness for altered C++.",
+    "limits": "The single destructor edit checks both readers. The identity audit follows specific argument paths and covers no execution of altered C++.",
     "status": "checked-slice"
   },
   {
@@ -325,9 +354,9 @@
   },
   {
     "id": "recovery",
-    "guide": "verification/deterministic/growth.md",
-    "use": "Instantiate GrowthReplay.execute for a linked copy_and_grow call and use the public growth provider with the vector client.",
-    "result": "A refusal after i copies keeps the original vector, removes temporary allocations and spends 16 + 9*i plus two slots for code 71 or seven for code 72. The vector client has exact outcome 42 and the separate Restore link admits 38 or 193.",
+    "guide": "verification/deterministic/renew.md",
+    "use": "Apply the public recovery and replacement contracts. For the placement client supply entry, the initial world equation and a generation-changing contract for statement 3.",
+    "result": "Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired.",
     "anchors": [
       ["tests/framework/lifetime/GrowthOperation.lean", "theorem execute"],
       ["tests/framework/lifetime/GrowthCases.lean", "theorem refusal"],
@@ -337,10 +366,26 @@
       ["tests/framework/lifetime/BoundaryLink.lean", "theorem observed"],
       ["tests/framework/lifetime/CompositionControls.lean", "theorem failedPlacement"],
       ["tests/framework/lifetime/CompositionControls.lean", "theorem lostOwner"],
-      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"]
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"],
+      ["tests/framework/recovery/ReplacementMain.lean", "theorem client (spec"],
+      ["tests/framework/recovery/ReplacementLink.lean", "theorem linked"],
+      ["tests/framework/recovery/ReplacementLink.lean", "theorem allPaths"],
+      ["tests/framework/recovery/ReplacementLink.lean", "theorem holes"],
+      ["tests/framework/recovery/ReplacementControls.lean", "theorem noLoss"],
+      ["tests/framework/recovery/ReplacementControls.lean", "theorem staleGeneration"],
+      ["tests/framework/recovery/ReplacementControls.lean", "theorem exactResult"],
+      ["tests/framework/recovery/RenewClient.lean", "theorem client "],
+      ["tests/framework/recovery/RenewLink.lean", "theorem directResult"],
+      ["tests/framework/recovery/RenewLink.lean", "theorem composedResult"],
+      ["tests/framework/recovery/RenewCancel.lean", "theorem rule (slot"],
+      ["tests/framework/recovery/RenewFailure.lean", "theorem staleRead"],
+      ["tests/framework/recovery/RenewRecover.lean", "theorem reclaim"],
+      ["tests/framework/recovery/RenewControls.lean", "theorem noStaleRead"],
+      ["tests/framework/recovery/RenewControls.lean", "theorem exactRetry"],
+      ["tests/framework/recovery/RenewAudit.lean", "checkParts env [`RenewClient]"]
     ],
-    "limits": "The destruction counter must stay in range. The placement controls leave independent replacement clients for placement and Unique unconfirmed.",
-    "status": "partial"
+    "limits": "Growth requires an in-range destruction counter. UniqueInt assumes successful acquisition before an explicit throw. Scalar cancellation and retry use a public embedded program and manual memory and continuation shapes.",
+    "status": "checked-slice"
   },
   {
     "id": "loop-cleanup",

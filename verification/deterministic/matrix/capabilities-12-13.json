@@ -165,9 +165,9 @@
   },
   {
     "id": "workflow",
-    "guide": "verification/deterministic/edit-package/workflow.md",
-    "use": "Relink the combined caller after commuting the accumulator increment in an installed A.",
-    "result": "The development workflow reselected A, revalidated five B modules and transported the destructor. The incompatible increment changed the result from 7 to 8.",
+    "guide": "verification/deterministic/edit-package/projection.md",
+    "use": "Install Both, commute the A increment, revalidate B and apply the projected public caller in three stages. Check the records with projected-check and projected-controls.",
+    "result": "The projected caller derives 7, 19 slots and destruction order from the edited AB entry. Five unchanged B modules feed revalidation and transport. The old A binding fails and adding two gives 8. The independent reader rejected 38 mutations.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -180,9 +180,41 @@
       [
         "tests/framework/derived/DerivedResults.lean",
         "theorem rejectReversal :"
+      ],
+      [
+        "verification/deterministic/edit-package/Projection.lean",
+        "def opening :="
+      ],
+      [
+        "verification/deterministic/edit-package/ProjectedOpen.lean",
+        "theorem parameters :"
+      ],
+      [
+        "verification/deterministic/edit-package/ProjectedEdit.lean",
+        "theorem moved :"
+      ],
+      [
+        "verification/deterministic/edit-package/ProjectedEdit.lean",
+        "theorem application :"
+      ],
+      [
+        "verification/deterministic/edit-package/ProjectedEdit.lean",
+        "theorem incompatible :"
+      ],
+      [
+        "verification/deterministic/package-audit/projected.py",
+        "def provenance("
+      ],
+      [
+        "verification/deterministic/package-audit/projected.py",
+        "def verify(ref, data)"
+      ],
+      [
+        "verification/deterministic/package-audit/test_projected.py",
+        "def exercise("
       ]
     ],
-    "limits": "The projected consumer and edited workflow have separate evidence. An independent integrated driver verdict remains open.",
+    "limits": "The projected link uses prepared local packages. Complete end-to-end comparison and a final driver verdict remain open.",
     "status": "partial"
   },
   {

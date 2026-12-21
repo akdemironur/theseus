@@ -2,7 +2,7 @@
 
 Use the row ID to inspect the required judgment, admissible inputs,
 manual obligations and relevant proofs. The links below open the guide
-for each row. This is a development snapshot through `8407f85`.
+for each row. This is a development snapshot through `ecbd304`.
 The [phase summary](../status.md) covers the three main theorems and
 seven required outcomes. The [offline tutorial](../tutorial/README.md)
 uses the native importer and Lean.
@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 97 jobs touch 67 rows. An empty list indicates that no job has
+The 102 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 389 locations across 272 distinct files including
+The fingerprint binds 484 locations across 326 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -57,7 +57,9 @@ For the six development loops, compare the [template arms](../templates.md)
 and [source costs](../synthesis-cost/README.md). For edit costs, use the
 [declaration control](../choice/observer.md). The [transfer rules](../transfer/selection.md)
 distinguish the [public client](../transfer/client.md) and [allowed arithmetic laws](../transfer/laws.md)
-from results on independent selections.
+from results on independent selections. The [profile checks](../stress/profiles.md)
+recover costs from the original six receipts. The [placement example](../renew.md)
+and [ownership transfer](../replacement.md) use different public clients.
 
 | Phase | ID and guide | Scope | Public observation |
 |---|---|---|---|
@@ -66,14 +68,14 @@ from results on independent selections.
 | 0 | [`impact`](../panel/README.md) | partial | The panel fixes 21 tasks, 27 task and target pairs and both Search links. |
 | 0 | [`controls`](../panel/README.md) | partial | The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. |
 | 0 | [`overlap`](../pilot/README.md) | checked-slice | The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. |
-| 1 | [`diagnose`](../inspect.md) | partial | The linked award proof resumes after a failed probe and a checked entry step. Branch and short-circuit tests expose required children and reject a dropped child, a stale path and a changed sibling. |
+| 1 | [`diagnose`](../inspect-erase.md) | partial | Award resumes after a failed probe. Erase distinguishes two identically labelled children among seven loop obligations, replays the bound without assigning its sibling and links a caller returning 17. |
 | 1 | [`extract`](../spatial.md) | checked-slice | The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused. |
-| 1 | [`match`](../spatial.md) | partial | Both three-request examples require a retry to satisfy the borrowed and owned cases. The matcher proves the exact remainder even with equal-looking leaves and leaves the original goal available on exhaustion. |
-| 1 | [`wand`](../spatial.md) | partial | The twoReturns proof consumes two distinct restoration obligations in succession at different model types. Controls reject a second use of one wand and borrowing a retired payload. |
+| 1 | [`match`](../guarded.md) | checked-slice | The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop. |
+| 1 | [`wand`](../guarded.md) | checked-slice | Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload. |
 | 1 | [`record-loop`](../pair/shared.md) | checked-slice | A search hit pays three slots with a nonempty suffix. Clear derives deletion and slot balance together, and partial drain preserves both removals and the surviving last node at the paid stop. |
 | 1 | [`record-map`](../pair/shared.md) | checked-slice | The mapped proofs move Accumulator.advance from function 1 to 6 in BA and the OwnerCell destructor from 1 to 15 in AB. The destructor proof shares its ordered lookup with the reset edit. |
 | 1 | [`record-reuse`](../pair/shared.md) | checked-slice | The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word. |
-| 1 | [`record-change`](../pair/shared.md) | checked-slice | Direct and shared proofs reject the same-signature skip body in both the map and reset checks. The audit compares ten pairs of theorem types, including both rejections. |
+| 1 | [`record-change`](../pair/identity.md) | checked-slice | Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. |
 | 2 | [`views`](../views.md) | checked-slice | The interpreter derives support, separation and framing for a wrapped borrow, a transferable handle and a decreasing chain. Linked queue clients return 0 and 20, owner clients return 42 and 20, and the reverse client returns 42. |
 | 2 | [`adapter`](../pair/accumulator.md) | partial | Both layouts give exact step and refusal answers 4 and 10 with one slot per method and four or five for construction. OwnerCell transfer and recovery proofs characterize the terminating event words and results 12 and 18. |
 | 2 | [`refine`](../views.md) | checked-slice | Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value. |
@@ -86,28 +88,28 @@ from results on independent selections.
 | 4 | [`composition-law`](../lifetime.md) | checked-slice | Child and parent-body failures have exact terminating walks and VerifiedMain answers 42 and 24. The body failure retires Inner before Outer and preserves exception payload 7, while prefixRun lifts retirement over a live growth prefix. |
 | 4 | [`cleanup`](../lifetime.md) | checked-slice | Strict and gate barriers preserve the exact termination reason, and the permitted and declined handlers return 38 and 34. The linked recovery program admits exactly 38 and 193 after retiring the younger scalar before Restore. |
 | 4 | [`active`](../growth.md) | checked-slice | On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. |
-| 4 | [`recovery`](../growth.md) | partial | A refusal after i copies keeps the original vector, removes temporary allocations and spends 16 + 9*i plus two slots for code 71 or seven for code 72. The vector client has exact outcome 42 and the separate Restore link admits 38 or 193. |
+| 4 | [`recovery`](../renew.md) | checked-slice | Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired. |
 | 4 | [`loop-cleanup`](../interaction.md) | checked-slice | All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot. |
 | 5 | [`infer`](../templates.md) | partial | Six public loops admit fixed and generated numeric proofs at their respective rule, traversal, contract or invocation boundaries. Separate deletion proofs infer the curve and rank for series and also the chain split for reverse_checksum. |
 | 5 | [`candidate`](../propagation.md) | checked-slice | All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. |
 | 5 | [`recurrence`](../recurrence.md) | checked-slice | The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535. |
-| 5 | [`lemma`](../auxiliary.md) | partial | Lookup reuses reverse_cons while proposal 3 proves the generalized relinking equation by structural induction. The reverse client uses the discovery and the checksum client replays it at a different endpoint to split and reassemble a chain. |
+| 5 | [`lemma`](../erase-helper.md) | partial | Proposal 3 proves the relinking equation used by reverse and replayed at a different checksum endpoint for chain splitting and reassembly. Library algebra, manual induction and proposal 1 each give the same two-slot erase contract and linked result 17. |
 | 6 | [`stress-calls`](../stress/queue/README.md) | partial | The planned two-push caller proves normal 23 under the Queue contract. The link and witness give the exact result and exclude 24. |
 | 6 | [`stress-live`](../stress/queue/README.md) | partial | The planned two-local caller proves the failed pop preserves the oldest value 23 through return and cleanup. An independent witness excludes the proposed answer 24. |
 | 6 | [`stress-branches`](../stress/branches/README.md) | partial | At depths one and two the planned providers prove that the final cell and return equal the input incremented exactly when it is below one. The linked mains return one. |
 | 6 | [`stress-prefix`](../stress/prefix/README.md) | partial | The eager one-member and planned two-member proofs give catch result 24 and the exact cleanup word. The latter retires block 4 before 3 and excludes the parent destructor. |
-| 6 | [`plan`](../separation.md) | partial | Delayed extraction reconstructs the original Take judgment for borrow and ownership examples. Stale, reordered and ill-typed proposals leave the original goal available for manual discharge. |
+| 6 | [`plan`](../reconstruction.md) | checked-slice | Seven reconstructed judgments match the eager proofs for two stores, range lending and restoration, scan, live or destroying drain and clear. Rejected scripts leave the original goal available for manual proof. |
 | 6 | [`structural`](../separation.md) | checked-slice | Checked deletions yield an exact Take split with distinct occurrences even for equal assertions. The checked and direct routes cover two indexed stores and adjacent range splitting and restoration. |
 | 6 | [`normalize`](../normalize.md) | checked-slice | Direct, shared and staged proofs cover the same adjacent borrow and object search judgments. Staging reduced expression visits in the search step from 13133 to 7681. |
 | 6 | [`join`](../join.md) | checked-slice | Join.bind threads each packet through the shared tail with its resource, exact cost and history. The owner gate proves normal 27 under both operand orders, and reserve followed by size preserves or invalidates a saved borrow according to publication. |
-| 6 | [`combine`](../join.md) | partial | The iterator and owner gate each have direct, named-tail and typed-join routes with separate dependencies. The direct iterator proof also applies validated term sharing. |
+| 6 | [`combine`](../mix-iterator.md) | partial | Nine routes per caller preserve the same judgment. The linked iterator proofs retain both pointer outcomes across reserve and size, and the open owner proofs retain all three reads, both short-circuit paths and complete cleanup at result 27. |
 | 6 | [`specialize`](../../../tests/framework/residual/README.md) | checked-slice | The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. |
 | 6 | [`shadow`](../occurrences/README.md) | checked-slice | The isolated, immutable-base and shared-graph arms each replayed eleven local occurrences under matching imports. Independent graph checks preserve role-specific origins and distinguish repeated theorem payloads. |
 | 7 | [`pure`](../dispatch.md) | checked-slice | The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. |
 | 7 | [`saturate`](../pure.md) | checked-slice | Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively. |
 | 7 | [`certificate`](../pure.md) | checked-slice | The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. |
 | 8 | [`algorithm`](../algorithm.md) | checked-slice | SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. |
-| 8 | [`substitution`](../pair/accumulator.md) | partial | Both providers realize one-slot advance and get with silent observations. The unchanged step and refusal consumers have exact outcomes 4 and 10 and reclaim all live blocks. |
+| 8 | [`substitution`](../pair/equal.md) | partial | The original and countdown providers both charge four constructor slots and one per silent method, reclaim all blocks and give the unchanged clients exact results 4 and 10. The two-field provider needs a fifth constructor slot. |
 | 8 | [`composition`](../pair/combined.md) | checked-slice | The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. |
 | 8 | [`map`](../pair/transport.md) | partial | The checked examples relocate the accumulator and owner fields from d1 to d6 and d33 under opposite include orders. Checked.link extends the selection into the executable and rejects competing matches. |
 | 8 | [`transport`](../pair/routes.md) | checked-slice | Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order. |
@@ -134,5 +136,5 @@ from results on independent selections.
 | 12 | [`maintenance`](../maintenance/history.md) | reserved | The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion. |
 | 12 | [`decision`](../panel/README.md) | reserved | The matrix separates prescribed comparisons from optional performance decisions. |
 | 13 | [`packages`](../packages/README.md) | partial | A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. |
-| 13 | [`workflow`](../edit-package/workflow.md) | partial | The development workflow reselected A, revalidated five B modules and transported the destructor. The incompatible increment changed the result from 7 to 8. |
+| 13 | [`workflow`](../edit-package/projection.md) | partial | The projected caller derives 7, 19 slots and destruction order from the edited AB entry. Five unchanged B modules feed revalidation and transport. The old A binding fails and adding two gives 8. The independent reader rejected 38 mutations. |
 | 13 | [`acceptance`](README.md) | reserved | The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. |

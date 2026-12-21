@@ -300,6 +300,8 @@ CALLS = {
     "transport": (8, "map transport", "bash " + D + "pair/proofs.sh @pair @new"),
     "routes": (8, "composition map transport", "bash " + D + "pair/routes.sh @build @new"),
     "route-costs": (8, "transport", P + "pair/route_costs.py"),
+    "substitution-cost": (8, "substitution", P + "pair/substitution-cost/count.py"),
+    "substitution-controls": (8, "substitution", P + "pair/substitution-cost/test.py"),
     "protocol-costs": (10, "counters prefix protected", P + "protocol_costs.py"),
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
     "edits": (11, "invalidation edit", P + "pair/edits.py @pair @new"),
@@ -330,6 +332,9 @@ CALLS = {
        for target in ("A", "B", "Both")},
     "relink": (13, "workflow", P + "package-audit/relink.py @original @prior @installed @relinked "
                "--portable @portable --rebuilt @rebuilt"),
+    "projected": (13, "workflow", "bash " + D + "edit-package/project.sh @tool @edited @new"),
+    "projected-check": (13, "workflow", P + "package-audit/projected.py @original @prior @edited @projection"),
+    "projected-controls": (13, "workflow", P + "package-audit/test_projected.py @original @prior @edited @projection"),
 }
 # Prebuilt object directories precede inherited Lake roots only for residual,
 # as specified by its existing independent replay recipe.
@@ -355,7 +360,7 @@ LIMITS = [
     "Published cell and FIFO examples within one protocol. No general inference claim.",
     "Public diagnostic panel, source spans and selected edits. No human trials, paired medians or integration freeze.",
     "Finite public stack only. No reserved cases, unseen transfer or promotion.",
-    "Checks previously prepared public source packages. No independent clean reconstruction or acceptance.",
+    "Checks local package records and links the projected client on the edited installation. No acceptance credit.",
 ]
 
 
