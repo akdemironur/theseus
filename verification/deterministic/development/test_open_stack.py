@@ -26,7 +26,7 @@ class Stack(unittest.TestCase):
             self.assertTrue({stack.PROJECT, *stack.PINS, *stack.ROW_TOOLS, *stack.ROW_SOURCES} <= set(plan["files"]))
             commands = list(r.commands(folder, case, SYSTEM, False))
             workers = r.environments(folder, case, SYSTEM, False)
-            self.assertEqual(len(commands), 40)
+            self.assertEqual(len(commands), 42)
             self.assertEqual(list(workers), [tag for tag, _, _ in commands])
             flat = [n for n in case["graph"] if "." not in n]
             for tag, argv, output in commands:
@@ -48,9 +48,11 @@ class Stack(unittest.TestCase):
                 "compile-OpenProvider": "OpenModel StackHeader",
                 "compile-OpenWitness": "StackProgram",
                 "compile-OpenLink": link,
-                "compile-OpenAudit": " ".join(set(flat) - {"ProjectEntry"} - stack.ROW_MODULES.keys()),
-                "compile-EntryAudit": " ".join(set(flat) - stack.ROW_MODULES.keys()),
-                "compile-ClientRows": "OpenEntry OpenModel ParametricClient OpenClient",
+                "compile-OpenAudit": " ".join(set(flat) - {"ProjectEntry"} - set(stack.INSPECTIONS)),
+                "compile-EntryAudit": " ".join(set(flat) - set(stack.INSPECTIONS)),
+                "compile-LiveCalls": "OpenModel",
+                "compile-LiveInstall": "LiveCalls EntryLink OpenLink StackProgram StackHeader OpenProvider OpenModel",
+                "compile-ClientRows": "OpenEntry OpenModel ParametricClient OpenClient LiveCalls",
                 "compile-ProviderRows": "OpenProvider OpenModel StackHeader",
                 "compile-LinkedRows": " ".join(flat),
                 "replay": " ".join(flat),
@@ -75,6 +77,7 @@ class Stack(unittest.TestCase):
                               ("OpenWitness", "OpenLink"), ("OpenAudit", "ProjectEntry"),
                               ("OpenEntry", "StackProgram"), ("ProjectEntry", "OpenModel"),
                               ("ClientRows", "OpenProvider"), ("ProviderRows", "OpenClient"),
+                              ("LiveCalls", "OpenClient"), ("LiveInstall", "OpenLink"),
                               ("LinkedRows", "OpenAudit")]:
                 bad = deepcopy(case)
                 bad["graph"][name]["imports"].append(dep)

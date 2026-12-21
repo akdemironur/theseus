@@ -160,7 +160,7 @@ FLAT = {
     "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
         JointResults JointComparison""",
     "finite-open": " ".join(stack.FLAT),
-    "finite-rows": " ".join(stack.ROW_MODULES),
+    "finite-rows": " ".join(stack.INSPECTIONS),
     "finite-automatic": "StackOutcome StackOutcomeControls StackOutcomeAudit",
     "specification": "UniqueContract UniqueWitness",
     "specification/owned": "OwnedCover OwnedProgram OwnedTotal OwnedCorrect OwnedCall OwnedRelease OwnedLink OwnedAudit",
@@ -813,6 +813,7 @@ CALLS = {
        for target in ("A", "B", "Both")},
     "finite-cost": (12, "automatic", P + "finite-cost/check.py @build"),
     "finite-cost-controls": (12, "automatic", P + "finite-cost/test.py @build"),
+    "finite-public": (12, "automatic", "bash " + T + "stack-entry/check.sh @stack @public @new"),
     "open-cost": (12, "automatic", P + "finite-cost/open.py @build @entry"),
     "open-cost-controls": (12, "automatic", P + "finite-cost/test_open.py @build @entry"),
     "bad-supply": (13, "workflow", "bash " + D + "edit-package/bad.sh @tool @edited @new"),

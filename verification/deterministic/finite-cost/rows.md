@@ -15,8 +15,8 @@ the continuation through taken (T) and skipped (F) branches, scopes (B),
 skip updates (S), assignments (W) and return (R). An unsuccessful push
 takes TBR. A successful one takes FSWR.
 
-[ClientRows](../../../tests/framework/finite-rows/ClientRows.lean)
-separately follows `BitStack.caller` from `Main.begin` through final return.
+[ClientRows](../../../tests/framework/finite-rows/ClientRows.lean) uses
+[LiveCalls](../../../tests/framework/finite-rows/LiveCalls.lean) to follow `BitStack.caller` from `Main.begin` through final return.
 Each application must use the public table binder and agree with the
 entry's call and operand locations, declaration and storage. The
 [reader](rows.py) checks these streams against the pinned [list
@@ -27,7 +27,8 @@ and requires one replay acknowledgement per inspection module.
 
 ## Connecting the table to the installed client
 
-[LinkedRows](../../../tests/framework/finite-rows/LinkedRows.lean) follows
+[LinkedRows](../../../tests/framework/finite-rows/LinkedRows.lean) uses
+[LiveInstall](../../../tests/framework/finite-rows/LiveInstall.lean) to follow
 `BitStack.linked` through `Certified.project` and `Certified.link`.
 It substitutes the actual arguments before inspecting `Certified.mk`.
 Each public operation must project the installed table and forward the
@@ -78,14 +79,17 @@ f=verification/deterministic/finite-cost
 mkdir "$rows"
 pub="$out/client:$out/public:$out/model"
 lib="$out/provider:$out/header:$out/model"
-LEAN_PATH="$pub:$base" lean -j1 -DElab.async=false -R "$a" \
+LEAN_PATH="$out/model:$base" lean -j1 -DElab.async=false -R "$a" \
+  -o "$rows/LiveCalls.olean" "$a/LiveCalls.lean"
+LEAN_PATH="$rows:$pub:$base" lean -j1 -DElab.async=false -R "$a" \
   -o "$rows/ClientRows.olean" "$a/ClientRows.lean" > "$rows/client"
 LEAN_PATH="$lib:$base" lean -j1 -DElab.async=false -R "$a" \
   -o "$rows/ProviderRows.olean" "$a/ProviderRows.lean" > "$rows/provider"
 export LEAN_PATH="$rows:$LEAN_PATH"
+lean -j1 -DElab.async=false -R "$a" -o "$rows/LiveInstall.olean" "$a/LiveInstall.lean"
 lean -j1 -DElab.async=false -R "$a" -o "$rows/LinkedRows.olean" \
   "$a/LinkedRows.lean" > "$rows/linked"
-leanchecker -v ProviderRows ClientRows LinkedRows > "$rows/replay"
+leanchecker -v LiveCalls LiveInstall ProviderRows ClientRows LinkedRows > "$rows/replay"
 python3 -IB -W error "$f/rows.py" "$native" "$out/public/OpenEntry.lean" \
   "$rows/provider" "$rows/client" "$rows/linked" "$rows/replay"
 python3 -IB -W error "$f/test_rows.py" "$native" "$out/public/OpenEntry.lean"
@@ -103,5 +107,7 @@ These are development audits specific to the current term shapes and
 rule arities. Lean executes the inspections during elaboration. Replaying
 their definitions checks their kernel terms. The independent reader
 checks retained output, so it cannot attest that a command ran. Retain
-the commands, exit codes and original streams separately. These checks
+the commands, exit codes and original streams separately. The same
+inspection modules check the [public entry](../../../tests/framework/stack-entry/README.md)
+and its separate outcome proof. These checks
 add no proof steps to either input and give no unassisted score.

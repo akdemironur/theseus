@@ -33,7 +33,7 @@ EXPECTED = [
         editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
-    "finite finite-outcome finite-open finite-cost finite-cost-controls open-cost open-cost-controls",
+    "finite finite-outcome finite-open finite-cost finite-cost-controls finite-public open-cost open-cost-controls",
     """controls-A controls-B controls-Both package-A package-B package-Both
        occurrences-A occurrences-B occurrences-Both
        occurrences-controls-A occurrences-controls-B occurrences-controls-Both bad-supply bad-supply-check bad-supply-controls relink projected projected-check projected-controls
@@ -65,6 +65,20 @@ class Selection(unittest.TestCase):
                     self.assertEqual(p.invoke(5, job + "-cost", [out]), 8)
                     meter = "verification/deterministic/scalar-cost/" + folder[:-1] + ".py"
                     self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", meter, out])
+
+    @patch.object(p.subprocess, "run")
+    def test_public_stack(self, run):
+        run.return_value.returncode = 9
+        with tempfile.TemporaryDirectory() as root:
+            start = Path(root).resolve()
+            entry = start / "entry"
+            args = [str(start), str(entry), str(start / "audit")]
+            with self.assertRaisesRegex(ValueError, "missing @public"):
+                p.invoke(12, "finite-public", args)
+            entry.mkdir()
+            self.assertEqual(p.invoke(12, "finite-public", args), 9)
+            self.assertEqual(run.call_args.args[0], ["bash", "tests/framework/stack-entry/check.sh", *args])
+            self.assertEqual(run.call_count, 1)
 
     def test_binary_helper(self):
         name = "auxiliary-binary"
@@ -120,7 +134,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 217)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 218)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])

@@ -12,13 +12,16 @@ PROJECT = SRC + "ProjectEntry.lean"
 COST = "verification/deterministic/finite-cost/"
 ROWS = "tests/framework/finite-rows/"
 ROW_MODULES = {"ClientRows": "client", "ProviderRows": "provider", "LinkedRows": "linked"}
+INSPECTIONS = [*ROW_MODULES, "LiveCalls", "LiveInstall"]
 ROW_SOURCES = {
-    ROWS + "ClientRows.lean": "f0fb2e425d54112251e187e07531e3b3f0dc1a7c3ee5844414b4cafeffa624a1",
+    ROWS + "LiveCalls.lean": "01b572b490c34aa5c1dae28b394aaf76d931478c6450cd790e4310c8fc1f84b6",
+    ROWS + "LiveInstall.lean": "f18776b77cbeddd94e7af351bcb6dd336a7d8c135a7743bd0e7902f9919fe3f5",
+    ROWS + "ClientRows.lean": "0ba51de87f4aa5549ffa2bd0423e94f94a26596ce51c4dae882576ed0eae2aa3",
     ROWS + "ProviderRows.lean": "f29d2c4691f487ee92e7a7630bb79e5a1728e41cc76a96deb2fbca2c37e6a2ca",
-    ROWS + "LinkedRows.lean": "8c2b996a7b7fbe16d796c278dbc2d1461e5ab1c8831f52a63d5fe0985fc9ed5e",
+    ROWS + "LinkedRows.lean": "8e12b21eaecc91097408f2cf0a1ae30e1f08c86e5d83d9e37532f85712bfee83",
 }
 ROW_TOOLS = {
-    COST + "rows.py": "b9878c61ff257a9e4fbc8252b43551d50db2be32a4cb17c674e39d40aaaa316e",
+    COST + "rows.py": "9d26696a1227c677155563fb096752fd95b13db2551e3562bec4f2d7793c4874",
     COST + "open.py": "e3d7d39c0f4648bf6b0da91c59c457016721db1764116cae720e57f40d0abd5d",
     # Pinned by open.sha256 and checked before the reader imports them.
     COST + "stack.py": None, COST + "check.py": None,
@@ -39,10 +42,11 @@ GROUPS = {
     "outcome": "OpenOutcome",
     "controls": "OpenClientControls OpenControls",
     "audit": "OpenAudit EntryAudit",
+    "calls": "LiveCalls", "install": "LiveInstall",
     "clientRows": "ClientRows", "providerRows": "ProviderRows", "handoff": ROOT,
 }
 GROUP = {m: group for group, names in GROUPS.items() for m in names.split()}
-FLAT = sorted(set(GROUP) - {"StackProgram", "StackHeader", "OpenEntry"} - ROW_MODULES.keys())
+FLAT = sorted(set(GROUP) - {"StackProgram", "StackHeader", "OpenEntry"} - set(INSPECTIONS))
 LINK = "program entry model client header provider link"
 END = LINK + " witness outcome controls helpers audit"
 PATHS = {
@@ -53,8 +57,9 @@ PATHS = {
     "OpenControls": LINK + " witness outcome controls",
     "OpenAudit": END, "EntryAudit": END + " emitter",
     "StackHeader": "", "StackProgram": "",
-    "ClientRows": "entry model client", "ProviderRows": "header model provider",
-    ROOT: END + " emitter clientRows providerRows handoff",
+    "LiveCalls": "model", "LiveInstall": "calls link program header model provider",
+    "ClientRows": "entry model client calls", "ProviderRows": "header model provider",
+    ROOT: END + " emitter calls install clientRows providerRows handoff",
 }
 
 
@@ -111,9 +116,12 @@ def check_plan(case):
     same(graph["OpenEntry"]["imports"], ["Theseus.Declarations"], "projection imports")
     same(graph["ProjectEntry"]["imports"], ["StackProgram"], "projector imports")
     same(graph["EntryAudit"]["imports"], ["StackProgram", "ProjectEntry", "OpenAudit"], "stack entry audit")
-    same(graph["ClientRows"]["imports"], ["OpenClient"], "stack caller row imports")
+    same(graph["LiveCalls"]["imports"], ["OpenModel", "Theseus.Framework.FiniteClient"], "call inspector imports")
+    same(graph["LiveInstall"]["imports"], ["LiveCalls", "EntryLink", "StackProgram", "OpenProvider"],
+         "installation inspector imports")
+    same(graph["ClientRows"]["imports"], ["OpenClient", "LiveCalls"], "stack caller row imports")
     same(graph["ProviderRows"]["imports"], ["OpenProvider"], "stack provider row imports")
-    same(graph[ROOT]["imports"], ["EntryAudit", "ClientRows", "ProviderRows"], "stack live imports")
+    same(graph[ROOT]["imports"], ["EntryAudit", "ClientRows", "ProviderRows", "LiveInstall"], "stack live imports")
     require(order[-1] == ROOT, "row inspections must precede the installed certificate audit")
     for first, second in [("ProjectEntry", "OpenEntry"), ("OpenClient", "StackHeader"),
                           ("OpenLink", "OpenWitness"), ("OpenOutcome", "OpenAudit")]:

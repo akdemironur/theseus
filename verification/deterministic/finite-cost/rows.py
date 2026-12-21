@@ -11,6 +11,7 @@ ROOT = HERE.parents[2]
 SOURCE = "tests/framework/finite/client.cpp"
 AUDITS = ROOT / "tests/framework/finite-rows"
 MODULES = {"client": "ClientRows", "provider": "ProviderRows", "linked": "LinkedRows"}
+CHECKS = [*MODULES.values(), "LiveCalls", "LiveInstall"]
 LINK = [
     "BitStack.linked checked the live caller, provider, projections, sequences and safety",
     "rejected two table proxies, a sequence proxy and a normal-result proxy",
@@ -63,7 +64,7 @@ def expected(native, entry):
         used.append(dict(site=site, row=r["id"], route=route(r), reply=r["reply"]))
     clients.append("BitStack.caller checked 9 public calls through Resume.finish and Finish.ret")
     return {"provider": providers + CONTROLS, "client": clients,
-            "linked": list(LINK), "replay": sorted("replaying " + m for m in MODULES.values())}, {
+            "linked": list(LINK), "replay": sorted("replaying " + m for m in CHECKS)}, {
                 "calls": used, "answer": projected["answer"], "rows": len(rows),
                 "entry": projected["sha256"], "scope": "public stack proof structure"}
 
@@ -87,7 +88,7 @@ def main():
         payload = getattr(args, name).read_bytes()
         check(name, payload, lines)
         digests[name] = sha256(payload).hexdigest()
-    for module in MODULES.values():
+    for module in CHECKS:
         file = module + ".lean"
         digests[file] = sha256((AUDITS / file).read_bytes()).hexdigest()
     print(json.dumps(dict(report, sha256=digests), sort_keys=True))

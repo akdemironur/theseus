@@ -25,7 +25,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 217 jobs, related checks in other phases and unassigned
+The fourteen phases list 218 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -219,14 +219,21 @@ model. The provider sees the header and model. The witness sees only
 the program among application modules. These restrictions apply in
 addition to shared support, framework objects and toolchain dependencies.
 The entry audit imports the emitter and the main audit. Three downstream
-[proof inspections](../finite-cost/rows.md) complete the 40-stage plan.
-The client inspector can import the client and its public inputs. The
+[proof inspections](../finite-cost/rows.md) and two shared inspection
+modules complete the 42-stage plan. The client inspector can import
+the client and its public inputs. The
 provider inspector can import the provider, header and model. The root
 `LinkedRows` joins their results with the entry audit. The checker
 validates the paths, module graph, transitive closure, projection bytes,
 both sets of assumption reports and all three inspection logs. The
 `stack` field in the trial receipt identifies the entry, row numbers,
 source positions, replies, answer and scope.
+
+The [`finite-public` check](../../../tests/framework/stack-entry/README.md)
+uses the same call and installation checks on the `PublicEntry` client.
+Pass the open stack directory, the public entry directory and an unused
+external result path. This job uses prepared proofs. Its independent
+reader also checks the outcome, the generated body and both prices.
 
 ## Existing tools and prepared inputs
 

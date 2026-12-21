@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks. The same live checks reach the PublicEntry caller and its automatic outcome. Two further substitutions fail at the certificate and independent witness. With support this arm costs 6,631 authored tokens.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -134,7 +134,7 @@
         "private def refusal"
       ],
       [
-        "tests/framework/finite-rows/ClientRows.lean",
+        "tests/framework/finite-rows/LiveCalls.lean",
         "private def consume"
       ],
       [
@@ -146,15 +146,15 @@
         "def test_inventory("
       ],
       [
-        "tests/framework/finite-rows/LinkedRows.lean",
+        "tests/framework/finite-rows/LiveInstall.lean",
         "private def projections"
       ],
       [
-        "tests/framework/finite-rows/LinkedRows.lean",
+        "tests/framework/finite-rows/LiveInstall.lean",
         "private def sequences"
       ],
       [
-        "tests/framework/finite-rows/LinkedRows.lean",
+        "tests/framework/finite-rows/LiveInstall.lean",
         "private def controls"
       ],
       [
@@ -168,6 +168,38 @@
       [
         "verification/deterministic/finite-cost/rows.md",
         "## Connecting the table"
+      ],
+      [
+        "tests/framework/stack-entry/README.md",
+        "## Matched positive source scope"
+      ],
+      [
+        "tests/framework/stack-entry/PublicCalls.lean",
+        "LiveCalls.inspect"
+      ],
+      [
+        "tests/framework/stack-entry/PublicInstall.lean",
+        "run_meta BitStack.LiveInstall.inspect"
+      ],
+      [
+        "tests/framework/stack-entry/StackFinal.lean",
+        "cpp_finite_outcome linked with BitStack.witness"
+      ],
+      [
+        "tests/framework/stack-entry/StackResultAudit.lean",
+        "private def inspectResult"
+      ],
+      [
+        "verification/deterministic/finite-cost/public_cost.py",
+        "def additions("
+      ],
+      [
+        "verification/deterministic/finite-cost/public_rows.py",
+        "def expected("
+      ],
+      [
+        "verification/deterministic/finite-cost/test_public.py",
+        "def test_marks("
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",

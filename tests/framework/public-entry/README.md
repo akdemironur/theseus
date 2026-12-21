@@ -58,6 +58,8 @@ including the common rule, both projections and both installations.
 
 This is a public application of the shared rule. The earlier
 [open stack prices](../../../verification/deterministic/finite-cost/open.md)
-include a different scoped helper and do not price these files.
+include a different scoped helper and do not price these files. A [matched comparison](../stack-entry/README.md)
+now prices the public stack with an automatic outcome and inspects all
+live calls through installation.
 The current check uses already built dependencies and proves no claim
 about an unseen library or first-attempt automation.

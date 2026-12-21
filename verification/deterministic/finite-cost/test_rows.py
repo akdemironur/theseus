@@ -33,7 +33,9 @@ class Streams(unittest.TestCase):
             ("linked", 0, "sequences", "returns"),
             ("linked", 1, "two table proxies", "one table proxy"),
             ("replay", 1, "LinkedRows", "ClientRows"),
-            ("replay", 2, "ProviderRows", "ClientRows"),
+            ("replay", 2, "LiveCalls", "ClientRows"),
+            ("replay", 3, "LiveInstall", "LinkedRows"),
+            ("replay", 4, "ProviderRows", "ClientRows"),
         ]:
             lines = expected[role].copy()
             self.assertIn(old, lines[i])
