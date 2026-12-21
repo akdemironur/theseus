@@ -15,19 +15,23 @@ Start with the [probes](probes.md), keeping `support`, `results`,
 same project installation. Follow the [export instructions](../../../tests/framework/proofdata-export/README.md)
 on the matching version-one editor sources. Use the resulting `out`
 containing both DAG files as `nodes`. The prior objects must stay off
-the consumer search path. Pick a new external absolute path `reopened`.
+the consumer search path. Use new external absolute paths `reopened` and
+`inspection` for the jobs and the independent Lean checks. Set `old`,
+`live`, `fresh` and `codec` as in the export instructions.
 
 ```bash
 set -eu
-mkdir "$reopened"
+mkdir "$reopened" "$inspection"
+original_path=$(lake env printenv LEAN_PATH)
+export LEAN_PATH="$reopened:$LEAN_PATH"
 proof=tests/framework/proofdata
-lake env lean -j1 -DElab.async=false -R "$src" -o "$support/MeasuredRecall.olean" "$src/MeasuredRecall.lean"
-lake env lean -j1 -DElab.async=false -R "$proof" -o "$reopened/Controls.olean" "$proof/Controls.lean"
+lake env lean -j1 -DElab.async=false -R "$src" -o "$reopened/MeasuredRecall.olean" "$src/MeasuredRecall.lean"
+lake env lean -j1 -DElab.async=false -R "$proof" -o "$inspection/Controls.olean" "$proof/Controls.lean"
 for case in Count Reset; do
   lake env python3 -I -B "$tools/reopen.py" "$case" "$nodes" "$reopened/$case-01"
 done
-export LEAN_PATH="$reopened:$reopened/Count-01:$reopened/Reset-01:$LEAN_PATH"
-lake env lean -j1 -DElab.async=false -R "$proof" -o "$reopened/Retained.olean" "$proof/Retained.lean"
+export LEAN_PATH="$inspection:$reopened/Count-01:$reopened/Reset-01:$LEAN_PATH"
+lake env lean -j1 -DElab.async=false -R "$proof" -o "$inspection/Retained.olean" "$proof/Retained.lean"
 lake env leanchecker -v Theseus.Framework.ProofData Theseus.Framework.ProofRecall \
   Controls CommandCost Measured MeasuredRecall Retained
 ```
@@ -45,6 +49,31 @@ constants. The kernel checks the application in the local context.
 The candidate cannot install a declaration. Dependency closures and
 allowed assumptions are checked separately. This procedure assumes
 trusted project inputs and a fixed local installation.
+
+## Read back the three variants
+
+Use the absolute paths and original search path captured above. The
+independent reader only reads files. It compares both original buffers,
+the current support objects, the selected local values, the exact source
+changes, the measured intervals and the consumer and replay records.
+The additional Lean audit above checks the compiled values. Keep its
+output separately.
+
+```bash
+set -eu
+set -- "$results" "$reopened" "$old" "$codec" "$live" "$fresh" \
+  --nodes "$nodes" --lean-path "$original_path"
+python3 -I -B "$tools/retained.py" "$@" > "$inspection/comparison.json"
+python3 -I -B "$tools/test_retained.py" "$@"
+python3 -I -B "$tools/retained.py" "$@" --against "$inspection/comparison.json" > /dev/null
+```
+
+Use `--prefix` for a non-default Lean installation. The public form
+takes the three installed tool objects as inputs. It reports no build
+or wrapper timings for them. The development record also had separate
+build and timing logs. The reader checks those records in its original
+mode without `--nodes`. Both forms pin this specific proof vocabulary,
+wire encoding and compiler. A changed proof requires another review.
 
 ## What was consumed
 
