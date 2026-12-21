@@ -17,6 +17,8 @@ now cover all eleven tasks.
   with primary labels and keeps 301 disputed lines separate. The
   [source masks](costs/categories.md#which-lines-did-the-earlier-studies-select)
   identify 5,831 of those additional tokens outside the original arms.
+  [The support ledger](costs/support.md) classifies another 87 whole files,
+  keeping both overlapping task scopes and the deduplicated total.
   Growth and failed-body now reach the generic prefix and completion
   lemmas through [SegmentCut](../../../Theseus/Logic/SegmentCut.lean)
   without pulling in the Guard example. Their direct costs are unchanged.

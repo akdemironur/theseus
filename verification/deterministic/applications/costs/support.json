@@ -1,0 +1,875 @@
+{
+  "revision": "3ad4f147fc360b54f6ecb357b85a3d14c4752df7",
+  "tree": "18b395be0cc84bc85188f7768ae6bc13e47352b3",
+  "history": "2cc19f3f08cc294fd7a95ecb82a096ed7b4305aa4ef60112c706c5978e739310",
+  "files": {
+    "Theseus/Applications/ChainTurn.lean": {
+      "current": "66a5218ab73c87db4618d1ecb10bc0aa855a26798b305f66be3a07e7832e1c16",
+      "old": "b77a1a378e25883aaafe09e309761c8497d87a964541607b4c86dd4d1e07d464",
+      "tags": [
+        "application",
+        "physical",
+        "helper"
+      ],
+      "ranges": "7:s 11:a 15:r 22:p 27:i 30:s 36:c 65:p 68:a 115:p 121:c 123:p 133:c 135:p 136:s"
+    },
+    "Theseus/Applications/Growth/Append.lean": {
+      "current": "13c0bdd25b4bd56fc554d1ef17e5550c07c234ba93545e36998fe8f491ea95c8",
+      "old": "a27001ba500484e925f2ba558b9d861db833713109a41c94238266fae8d835e9",
+      "tags": [
+        "application",
+        "physical",
+        "helper"
+      ],
+      "ranges": "10:s 19:r 22:s 82:p 86:s 131:p 138:i 142:s 208:p 215:c 218:s 251:p 260:c 266:p 267:s"
+    },
+    "Theseus/Applications/Growth/Iteration.lean": {
+      "current": "ad1b22efb2d5658cb5600a28356a90a37818259317d9d5527e22c596b79f8237",
+      "old": "b8df4c7b466023635e09f2b1dad286f2582c34a9a403aedb71074f2dbb9a61ea",
+      "tags": [
+        "application",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 18:r 59:p 62:s 67:d 107:p 112:c 124:p 127:s 129:r 176:p 179:s 189:p 195:c 227:p 228:s"
+    },
+    "Theseus/Applications/QueueActions.lean": {
+      "current": "2726eeac2d10253f6f7bb46235041c1eee17600438a4ffc3e98fbe6c4b426267",
+      "old": "567893d58b06a2262eb46c181b30136b1cf8c3d31cb7ca6c9ede05fb8e861e88",
+      "tags": [
+        "application",
+        "physical",
+        "helper"
+      ],
+      "ranges": "7:s 11:a 14:s 24:p 27:c 32:p 38:a 41:c 48:p 51:c 58:p 63:c 75:p 81:c 99:p 100:s"
+    },
+    "Theseus/Applications/SeekClient/Calls.lean": {
+      "current": "63dee9a94435c42970e253b3306143eec773c06a83eb0171ebd58d1e754b9cb4",
+      "old": "9975ef69c119bbde34e4393fd9dde6c9cf9dc091544be7c10487ec200581d8c6",
+      "tags": [
+        "application",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 15:r 17:m 64:p 66:c 68:p 69:s"
+    },
+    "Theseus/Framework/Algorithm.lean": {
+      "current": "2cdb3bef4fdb9c3702fc88884e349af617147d60e74dc40939cf9412ce00cb0d",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "13:s 23:a 29:c 36:a 45:c 47:s 65:a 71:c 75:p 76:s"
+    },
+    "Theseus/Framework/Binding.lean": {
+      "current": "bac7a55538c7d4836ba2862b6917f46a9771d115466d435cec61bd181be1ca8b",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "9:s 17:a 21:c 23:s 44:p 47:a 73:p 79:c 90:p 98:a 109:c 112:s 129:a 135:c 144:p 147:c 149:p 151:s"
+    },
+    "Theseus/Framework/Inspect.lean": {
+      "current": "f22136be31e015eee6f94db269b333bd44631c5dc4e15cdced0a31a5a4030311",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "6:s 188:a 189:s"
+    },
+    "Theseus/Framework/Intervals.lean": {
+      "current": "47353e138e0e5f651229f1a4acdd70f9eef5a1bb05c845ebf0a069bcf9cf7600",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "10:s 16:r 18:s 35:r 38:s 42:c 46:p 47:c 52:p 55:c 64:p 67:c 85:p 89:c 104:p 108:c 117:p 118:c 120:p 122:s"
+    },
+    "Theseus/Framework/Invariant.lean": {
+      "current": "584b18fc6449e79f0f87ad8db23e954846220d27e027b7628f20e054a2075af7",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "9:s 26:a 42:i 63:m 93:i 97:a 108:i 134:a 143:m 168:a 180:m 181:c 198:p 212:a 223:p 226:c 232:p 244:a 250:i 251:s"
+    },
+    "Theseus/Framework/InvariantProof.lean": {
+      "current": "a40a904b19cce0fd6c98dbb3fa1093c34494d5f8e3bca52c44a5983976ceb9e5",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "8:s 42:a 47:c 50:h 67:a 73:c 75:s 79:p 88:i 94:m 98:i 139:d 163:p 165:s 213:p 216:c 234:p 235:s"
+    },
+    "Theseus/Framework/InvariantReplay.lean": {
+      "current": "8e0f8bfd3c98d6b12815c5c59b431300debcdefac6a13ba9c7b1b4e743159cc0",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "12:s 17:c 41:p 46:m 48:c 58:p 72:c 74:p 77:c 80:p 83:c 85:p 88:a 96:c 140:a 141:s"
+    },
+    "Theseus/Framework/JointLoop.lean": {
+      "current": "1777eb5fb9469c445359553530b2a55a75b0f5d3e480b26f48360738e487ad28",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "13:s 21:a 44:m 45:i 53:r 57:c 63:s 78:m 82:r 83:m 85:r 92:m 101:a 103:i 125:p 141:d 202:c 204:s 206:c 229:p 231:c 247:p 262:i 294:p 309:c 310:i 340:p 348:c 354:p 376:c 408:p 421:c 436:p 438:s"
+    },
+    "Theseus/Framework/LifetimeBoundary.lean": {
+      "current": "7ba073361975ab6b30626c20f42485df3a8c81016194cdcc054a435c1174f0c7",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "10:s 12:m 17:r 21:s 29:m 34:a 41:d 46:p 50:c 52:p 58:c 60:p 64:a 68:c 70:a 76:c 78:a 84:m 105:c 113:p 122:c 124:r 140:c 142:s 181:p 182:c 188:p 190:c 195:p 200:c 202:p 203:s"
+    },
+    "Theseus/Framework/LifetimeComposition.lean": {
+      "current": "6f9eb8deecae5bafff9e2299cd720d7c2f82c06a94b6d366618ff3a93eda6519",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 33:r 39:c 44:s 53:p 58:a 60:c 62:p 64:c 66:a 72:c 74:a 81:c 83:a 86:c 93:p 98:a 104:c 106:a 112:c 115:a 121:r 130:p 149:c 170:p 183:c 204:p 214:c 229:p 231:c 244:p 253:c 260:p 270:r 292:c 294:s 320:p 326:c 342:p 357:c 359:s 398:p 403:r 405:s 410:r 423:c 433:p 441:c 454:p 459:c 466:p 481:c 495:p 504:c 536:p 545:c 565:p 575:r 579:c 594:p 601:c 603:p 612:c 619:p 629:c 643:p 649:c 669:p 670:s"
+    },
+    "Theseus/Framework/LifetimeGrowth.lean": {
+      "current": "c2fabfd288fae60e692943c7d3486c318ed37ef6095446dc16e98e372f4297c2",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 18:c 22:s 27:r 32:p 38:a 40:c 46:p 48:c 53:p 56:c 63:p 66:c 68:a 69:c 71:a 72:s"
+    },
+    "Theseus/Framework/Occurrence.lean": {
+      "current": "8a1a61731faa3305b6528f62dcd01385015febb97f46a749f84aa0e243192ccf",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "8:s 13:a 15:s 18:a 24:d 34:a 36:h 86:a 96:d 107:c 110:s 134:a 136:c 141:p 143:s"
+    },
+    "Theseus/Framework/Propagation.lean": {
+      "current": "e7d84078d27cf307d9369f7598c5cba103e360d2c85aeb3941340b4ac638e98c",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "8:s 14:m 23:i 45:m 60:i 63:a 66:i 78:a 91:i 104:a 109:i 162:a 164:i 194:a 195:s"
+    },
+    "Theseus/Framework/PropagationProof.lean": {
+      "current": "b3022110a8d277cb0b0705bf3e32b771556f16aee3d43403157475bd9f3475c8",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "8:s 13:i 20:c 24:p 26:c 59:p 60:c 62:p 65:c 76:p 86:c 93:p 95:c 98:p 100:c 108:p 110:c 126:p 127:c 135:p 139:c 150:p 154:c 156:p 157:s"
+    },
+    "Theseus/Framework/ProtocolCharge.lean": {
+      "current": "0d8edfde82dd0bb4023342272238f06adbf2c687416747c98cc3012e939abd23",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "15:s 28:c 37:p 50:m 62:d 64:c 67:d 74:i 75:c 77:p 78:s"
+    },
+    "Theseus/Framework/ProtocolCounters.lean": {
+      "current": "e5ba07c83f8cbc3d1ec1612a80bb5cd1bad14fc91c364e0064c9f8bfbb34c624",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "9:s 11:m 12:h 15:s 21:m 23:h 25:m 34:a 54:m 57:a 61:s 85:m 126:d 128:c 141:p 144:c 146:p 152:i 153:c 159:p 160:z 161:s"
+    },
+    "Theseus/Framework/ProtocolIdentity.lean": {
+      "current": "ee1a975bc5e8bfc14160bc69ff4b4060f68249865483f7d47f6b08fb930a987a",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "12:s 22:i 26:p 31:d 75:p 76:c 79:p 90:i 98:d 101:c 105:d 146:p 152:c 161:p 174:i 206:p 208:c 212:p 213:s"
+    },
+    "Theseus/Framework/ProtocolLoan.lean": {
+      "current": "3dc7d9834dbd659246bc5d8e8baa2e813c0608f7075c74fa9d0e64ec1a3618d8",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "15:s 18:m 32:r 43:i 44:c 70:p 75:c 99:p 102:c 112:p 118:c 142:p 143:s"
+    },
+    "Theseus/Framework/ProtocolReplay.lean": {
+      "current": "7e469954e8642fe34a0b0f943ad2d1e32d1f444fc5af5b45b20daa8c7dd0604a",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "8:s 11:i 13:h 21:i 25:s 57:m 72:c 89:d 91:c 118:p 146:d 153:i 154:c 160:p 161:c 166:p 169:c 174:p 175:s"
+    },
+    "Theseus/Framework/ProtocolSafety.lean": {
+      "current": "03b04d30714b7fd3c61bd8fec1fe3b5dfb2c61ce58d0067fc213d9124af4189d",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "15:s 72:p 78:i 80:c 91:p 92:z 93:s"
+    },
+    "Theseus/Framework/ProtocolStep.lean": {
+      "current": "3233679c74576ae2a878795dabfdd77420eb1ae27ebed0afab12ecbd3e4e8d25",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "9:s 15:c 20:s 74:p 76:c 139:p 140:s"
+    },
+    "Theseus/Framework/ProtocolTotals.lean": {
+      "current": "46786e06a4d57d0cde767dacab4ada7c4cad81f373a6ada2ad5954ab14053df4",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "10:s 18:m 24:d 26:c 43:d 48:c 55:d 56:s"
+    },
+    "Theseus/Framework/Recurrence.lean": {
+      "current": "d8e227dd4b187efc59bba60a7cdc0970a6caecf44ced28e74505dd0852550288",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "12:s 15:m 17:h 20:m 22:h 26:m 28:h 38:m 42:c 52:r 54:h 62:a 65:s 76:a 82:m 90:c 96:m 101:d 105:m 111:i 123:d 124:c 128:d 130:c 135:d 137:s 186:a 188:h 206:a 216:c 239:a 241:m 246:d 248:m 258:d 263:c 265:d 268:c 270:d 277:s 306:p 312:r 315:s 327:r 336:c 377:p 379:c 392:p 394:s 401:c 404:p 406:s"
+    },
+    "Theseus/Framework/RecursiveView.lean": {
+      "current": "f8ef3576df94b0e7fa0422a25ae7b61b058848d0b8505c985176732b300b4f1c",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "11:s 18:r 22:s 26:r 37:p 39:c 55:p 58:r 60:c 65:p 71:c 92:p 94:s"
+    },
+    "Theseus/Framework/Refinement.lean": {
+      "current": "b4a2868c1c3b4dcba1995c205fec23759cf4bcdcae731ea80d6a1fa5c98e8d4e",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "15:s 19:r 22:a 36:r 46:c 50:s 83:c 92:p 95:m 103:c 113:p 117:c 123:p 125:s 132:r 135:s 137:r 143:c 150:p 153:c 159:p 161:s"
+    },
+    "Theseus/Framework/Segments.lean": {
+      "current": "7e7f56998a3d09a2aad9ed086b7cfb3983aa54d67c49d7cdbb4de8ab422abe03",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "11:s 24:r 28:s 51:r 74:d 75:c 91:d 97:p 99:c 105:p 106:c 112:p 125:d 129:p 130:c 136:p 140:c 153:p 158:c 174:p 176:c 184:p 187:r 189:c 192:p 195:c 208:p 210:c 214:p 216:c 231:p 240:c 243:p 245:s"
+    },
+    "Theseus/Framework/Shift.lean": {
+      "current": "df027bc3fc1589c24a8428e066694472e40c0977970984e118927760016cadc2",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "8:s 13:a 16:s 19:a 31:d 95:a 108:c 110:s"
+    },
+    "Theseus/Framework/ShiftInverse.lean": {
+      "current": "933d693f683f75143c7118be421f23ccfe9e013b6fbbdbb1b9c55e06baccdbe3",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "7:s 17:p 19:c 29:p 30:s"
+    },
+    "Theseus/Framework/ShiftLink.lean": {
+      "current": "35888e5e5e20956b5d2c9916dd4c6fb64795b73d2352e53363badcf834389966",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "8:s 30:d 33:c 41:a 42:s"
+    },
+    "Theseus/Framework/Structural.lean": {
+      "current": "872bf742624d23609e1768ebb7aa789c757b2299e4edec9250f37f117cc05f0e",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "12:s 18:r 22:s 42:r 81:p 83:c 85:p 89:c 94:p 95:c 98:p 102:c 108:p 109:c 111:p 113:s 117:r 120:s 127:r 131:p 139:r 150:c 163:a 165:s"
+    },
+    "Theseus/Framework/Transport.lean": {
+      "current": "179f85d15fe692339950a858452ad3c2145f3f07966150011bb646e9d811dbae",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "15:s 24:a 26:s 38:a 40:s 56:p 60:c 76:p 77:c 79:p 81:s 114:p 117:a 122:s 128:c 138:p 141:c 143:p 152:c 154:s 160:c 180:p 186:c 188:s 210:c 223:p 236:a 246:c 249:s 280:p 294:c 323:p 331:c 350:p 352:s 380:c 400:p 401:s"
+    },
+    "Theseus/Framework/TransportBody.lean": {
+      "current": "a89bd9fe7f704c7e22a318e7ff2cc23b5a79c50f2289c4e77b2727cf739f8a16",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "13:s 15:p 22:s 91:p 96:c 116:p 122:c 145:p 147:s 175:p 188:c 200:p 209:c 215:p 218:c 223:p 227:c 235:p 237:s"
+    },
+    "Theseus/Framework/TransportMemory.lean": {
+      "current": "7a3eba7ba3ed26901bbf7ef4eb9c100d05c1a6f281def448227a23c9b9b64b59",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "12:s 88:p 95:d 291:p 294:s 353:p 359:c 404:p 408:c 418:p 421:c 427:p 431:c 439:p 442:c 450:p 456:c 467:p 470:c 483:p 487:c 496:p 500:c 512:p 513:s"
+    },
+    "Theseus/Framework/TransportRegion.lean": {
+      "current": "945591097e615c0dc09addefe991585dfc5b738906b136f19baa0af411eb18f9",
+      "old": null,
+      "tags": [
+        "framework",
+        "binding",
+        "helper"
+      ],
+      "ranges": "11:s 18:i 22:s 23:c 26:p 27:c 55:p 57:s"
+    },
+    "Theseus/Framework/Tree.lean": {
+      "current": "d494dbb594334156e86cd5aaad52ef0798bedc88ed1e77bf9e704439b2514736",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "8:s 11:m 13:h 37:m 39:s 46:d 48:c 51:d 54:c 59:d 60:c 76:d 82:c 84:d 92:m 98:i 127:d 131:c 139:d 140:s"
+    },
+    "Theseus/Framework/TreeContract.lean": {
+      "current": "6ebcc6e96942db99bcb8694510fb4d9ce45e9025c32d9300de68323f6243e699",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "9:s 10:c 12:m 15:c 17:i 24:h 27:c 32:d 33:s"
+    },
+    "Theseus/Framework/TreeMeasure.lean": {
+      "current": "c6745cc7d765e8b3bdc2428ec31e525c05498770f78eb0cf5f9937f3a64d608b",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "7:s 13:c 16:p 18:m 27:a 33:d 51:p 53:a 55:p 57:c 60:d 63:h 64:s"
+    },
+    "Theseus/Framework/TreeStack.lean": {
+      "current": "27932a5267e399f100712762df03bb0cf55761990be9edd3df1327ef3baaacf4",
+      "old": null,
+      "tags": [
+        "framework",
+        "math",
+        "helper"
+      ],
+      "ranges": "7:s 20:m 26:i 28:s 34:p 49:d 51:c 58:d 60:c 66:p 69:c 81:p 85:d 88:c 101:d 104:c 117:d 119:c 121:d 128:m 130:c 134:d 135:s"
+    },
+    "Theseus/Framework/Wrapped.lean": {
+      "current": "64e0f51b2edd5834dd1f6ec8444631e0bfc3cb3dae8fb2de7be8bf7606ef4826",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "helper"
+      ],
+      "ranges": "13:s 16:r 17:c 22:p 27:c 30:p 45:d 50:c 83:p 88:c 112:p 116:c 124:p 129:c 137:p 140:m 169:d 173:c 188:p 192:c 210:p 215:c 218:p 220:c 226:p 233:r 234:c 251:p 253:r 254:c 256:p 257:s"
+    },
+    "Theseus/Logic/Guard.lean": {
+      "current": "416738adeba968b09b9a0670cdc54e80846eee6a05fcf1e31f991dc282c5d339",
+      "old": "4f4d7c8b1d752519c165cd2621fc875b2a0d1548eff613da09fb7ffe56a90054",
+      "tags": [
+        "logic",
+        "physical",
+        "helper"
+      ],
+      "ranges": "5:s 10:c 24:p 25:c 27:a 39:c 46:p 53:s 67:c 80:p 96:c 108:p 110:s"
+    },
+    "Theseus/Logic/SegmentCut.lean": {
+      "current": "90e661c602d9c1eec9cf0a2a1f0d1b2d38c3f637574a15562518a3ae24b54087",
+      "old": null,
+      "tags": [
+        "logic",
+        "physical",
+        "helper"
+      ],
+      "ranges": "5:s 11:c 22:p 27:c 36:p 37:s"
+    },
+    "tests/framework/AdvanceRegion.lean": {
+      "current": "ef9dc01a98b8c7f769fe63d36ed63f944ef85d05e98b36f9ef6038c85aaad937",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "16:s 58:p 62:c 79:p 81:z 82:s"
+    },
+    "tests/framework/AuditParts.lean": {
+      "current": "3f0e8db30ac4bdbf8bde23ac7e8c34742164ed971a6b37b1982ec9aa1e679e74",
+      "old": null,
+      "tags": [
+        "tool",
+        "audit"
+      ],
+      "ranges": "9:s 36:z 37:s"
+    },
+    "tests/framework/DestroyRegion.lean": {
+      "current": "02c4f44d837e77269f7ca0dcae5429b090e8d0467de80c818bdbf69b6dae0116",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "15:s 52:p 55:c 74:p 98:c 118:p 124:c 141:p 145:z 146:s"
+    },
+    "tests/framework/LinkedShift.lean": {
+      "current": "2589427d16721600e9c302b01bcd95dbad1086b7684216a43ce2a5f8536243cd",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "17:s 18:c 20:a 21:c 30:a 34:c 36:a 39:s 47:c 49:a 57:c 59:a 67:c 70:a 72:s 79:c 81:a 85:c 90:p 92:c 97:p 106:z 107:s"
+    },
+    "tests/framework/OwnerDestroy.lean": {
+      "current": "f2ec3b7d93005b410decce743375fbb669fdfea440d11fbd6882eb1b041819fa",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 21:a 23:c 25:a 35:r 37:s 49:p 51:r 63:p 70:r 88:p 94:a 97:c 109:p 115:r 117:s 210:p 213:c 215:p 224:r 227:p 231:s 239:r 241:s 266:p 269:c 278:p 284:c 295:p 301:z 303:s"
+    },
+    "tests/framework/Shift.lean": {
+      "current": "d3c3f32cda6eeb0fbecafec3d59dd0eebccf68afa6bc567b859ccdca5975d3d1",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "11:s 31:a 32:c 35:a 36:c 39:a 41:c 45:p 46:c 51:p 53:c 57:p 62:z 63:s"
+    },
+    "tests/framework/TransportSource.lean": {
+      "current": "129291ade01ba29b2756ecf77561e92fdc406764c2e041bd5bb173bcdc4976fa",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "19:s 27:c 30:a 33:r 36:m 42:c 53:p 59:r 71:c 74:a 85:c 88:a 132:p 140:r 141:c 144:p 158:r 160:c 170:p 182:c 200:p 212:c 227:p 231:c 266:p 269:c 275:p 288:c 296:p 303:a 309:c 311:a 340:p 341:c 343:a 345:c 347:a 367:c 390:p 406:z 407:s"
+    },
+    "tests/framework/TransportWitness.lean": {
+      "current": "8bfc300c82d5b2b65300a2d576506e756280e7e1260d58d3d8543688b4f6eb22",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "witness"
+      ],
+      "ranges": "12:s 30:r 46:p 49:c 51:p 60:c 62:p 65:r 85:p 88:c 99:p 102:c 105:p 108:c 115:p 124:c 126:p 135:z 136:s"
+    },
+    "tests/framework/Transported.lean": {
+      "current": "6d3ea8de0c6a788bcfd861ff3055ee7949c6cbf25c08a12165aed20e5b4cecca",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "19:s 28:c 31:a 40:c 43:a 60:c 64:a 66:s 77:c 84:p 88:z 89:s"
+    },
+    "tests/framework/algorithms/SeekIndices.lean": {
+      "current": "ed7d3d8edac5246a8f25c1cd8531ce2137e845ee1903b45810a8f3dc01b6014d",
+      "old": null,
+      "tags": [
+        "example",
+        "audit"
+      ],
+      "ranges": "6:s 9:z 10:s"
+    },
+    "tests/framework/algorithms/SeekRuns.lean": {
+      "current": "5b0832a8b90a4d093da166d8f9c2ba6e53f19ea43a3969dacb8ef132ef68305b",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "9:s 36:c 63:p 67:c 75:a 86:c 89:a 90:s"
+    },
+    "tests/framework/algorithms/SeekSchema.lean": {
+      "current": "2e8ad60575a1c8a95d4aa313d0edf0070e4331a8db99ec2267b2262e652897b2",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 45:a 50:p 52:s 82:a 84:c 86:a 87:s"
+    },
+    "tests/framework/clients/CombinedDeclare.lean": {
+      "current": "0a258767c6179c396e7bf0e160489e20db0ca3bcfaf2a6fefdb80fb88581ad2d",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "10:s 26:p 27:c 29:a 30:c 32:a 38:z 39:s"
+    },
+    "tests/framework/clients/CombinedFacts.lean": {
+      "current": "d0a6371814fb318381ac508da2c323a680452bd4a92e3b28b79ff26efde9839f",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "11:s 104:p 106:c 115:p 116:s"
+    },
+    "tests/framework/clients/CombinedIssue.lean": {
+      "current": "35de0d69c11c811f0136a12e97b766db742ac618100c1082dfc5a774fb61a5e4",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "13:s 16:r 42:p 49:c 75:p 77:z 78:s"
+    },
+    "tests/framework/clients/CombinedMethods.lean": {
+      "current": "7a2add401b561461c95ca184785ede36814085e158c73a8f4e44d798b1ad476f",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "19:s 21:r 34:p 35:c 41:p 42:c 44:a 45:c 62:p 63:c 69:p 72:a 74:c 80:a 83:c 85:a 86:c 123:p 124:c 126:a 136:z 137:s"
+    },
+    "tests/framework/clients/CombinedStart.lean": {
+      "current": "6ac0417c00a4b24c7b02cd345adf09265eb400d19e232a834626d6ed1a4968b2",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "10:s 28:r 33:a 34:c 40:a 41:c 47:a 50:s 98:p 102:c 126:p 127:s"
+    },
+    "tests/framework/clients/CombinedTotal.lean": {
+      "current": "f735934745b608e78f70f0c6e69a932e10bfe6bc3943fe1dfc4c575c27c5f9ab",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 19:p 22:a 25:p 26:c 34:p 35:c 42:p 44:r 53:p 56:s 133:p 138:a 139:p 142:a 148:p 156:z 157:s"
+    },
+    "tests/framework/clients/OwnerBindings.lean": {
+      "current": "9119b282581f4fba2d0046ee36ba6b6de9a035e07c7b3dd12a9a3e89c41d6192",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "15:s 20:a 28:c 33:a 34:c 40:p 41:c 43:a 44:c 53:a 55:c 57:a 59:c 61:a 68:z 69:s"
+    },
+    "tests/framework/clients/OwnerComplete.lean": {
+      "current": "91cad282605b4942af6c2e1ea928d46937ba2a2c9cefeab83494f4e707e0a4e7",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "8:s 15:a 21:c 23:a 25:c 29:p 30:c 32:p 39:c 41:p 43:c 47:p 53:z 54:s"
+    },
+    "tests/framework/clients/OwnerInstall.lean": {
+      "current": "4d04fd6e191dc7c552c18e5db7f8070c08f97a624fe18541f966cdac6ac6600a",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "16:s 29:p 41:a 42:c 44:a 45:c 47:a 50:r 53:a 61:c 80:p 86:a 89:p 101:r 112:p 114:s 141:p 145:r 169:p 172:c 188:p 191:c 209:p 211:c 213:a 214:c 216:p 224:z 225:s"
+    },
+    "tests/framework/clients/OwnerProvider.lean": {
+      "current": "bb95200243f6ecb541ce4094537f3cb2135b39c4049ce97af21280b9b628cd5d",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 15:a 17:r 20:s 25:a 26:c 29:a 35:c 37:a 39:s 44:a 46:c 70:p 71:c 73:a 74:s 107:p 109:c 131:p 132:c 134:a 136:c 151:p 152:c 154:a 163:z 164:s"
+    },
+    "tests/framework/clients/OwnerRecovery.lean": {
+      "current": "1f6d541c198390adf32d3ed6702e6cb9756a52ff272b2d06db7ca4724b1b4e94",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "15:s 26:a 32:c 56:p 60:c 74:p 76:r 83:c 115:p 125:a 130:c 132:s 137:a 139:s 142:m 210:p 214:c 254:p 260:z 261:s"
+    },
+    "tests/framework/clients/OwnerSafety.lean": {
+      "current": "570f91ddae557c9347219bd8f2cd1446bc72302357fba6d854608ca6da57b5b2",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 33:p 36:c 38:p 41:c 43:p 48:z 49:s"
+    },
+    "tests/framework/clients/OwnerSingle.lean": {
+      "current": "146343f36baa289415a5a070dc9e17cdd151326aff8474ecc68197465378fec8",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "15:s 22:p 26:c 31:a 40:c 67:a 70:r 74:a 83:c 86:p 92:a 107:c 122:a 128:z 129:s"
+    },
+    "tests/framework/clients/OwnerTransfer.lean": {
+      "current": "50e5673d48586f5daa691455e9bb20465d7fbd5752d0baf4dd85a468eee8f928",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 18:a 22:r 23:s 31:a 32:s 57:a 59:s 76:a 89:r 93:s 125:p 129:a 242:p 247:a 318:p 321:r 358:p 365:s 379:p 382:r 426:p 427:c 443:p 444:c 494:p 497:a 509:z 511:s"
+    },
+    "tests/framework/edits/Replace.lean": {
+      "current": "83f7f2c1e9725c8d98926f8ca45206a8c19d6e6541d43bdb10d5c5a4b10c5a3a",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 20:a 53:p 57:r 65:p 68:a 83:p 84:a 88:r 128:p 132:r 134:s 154:p 157:a 188:p 193:c 198:p 203:c 208:p 215:s 226:p 236:c 260:p 262:s 275:z 276:s"
+    },
+    "tests/framework/edits/Reset.lean": {
+      "current": "2b9f72902b7c3bdbb8ac01f907b0ea82f908a44631d1fe7db0f9a3481f82d360",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 19:a 22:s 32:r 129:p 130:s 195:a 197:s 216:a 218:p 222:s 225:a 236:p 242:a 258:p 263:r 266:p 271:r 297:p 300:a 327:p 329:s 332:r 342:a 386:p 388:r 406:p 409:r 463:p 466:r 493:p 496:r 498:s 533:p 539:s 549:p 553:c 566:p 572:s 577:c 584:p 586:c 605:p 610:c 626:p 628:s 646:z 647:s"
+    },
+    "tests/framework/lifetime/CompositionMode.lean": {
+      "current": "5fb599e58765f0485daf60a3efe96db1af92ca976aa9147f731438f65732c2c9",
+      "old": null,
+      "tags": [
+        "framework",
+        "physical",
+        "binding",
+        "helper"
+      ],
+      "ranges": "15:s 90:p 131:a 133:s 156:a 165:p 192:a 195:i 217:p 231:c 235:p 286:a 287:s"
+    },
+    "tests/framework/lifetime/GrowthActive.lean": {
+      "current": "44b880fae7ffda233b472fed6b1d063f2fcf7e0a791cf3339bec0ff820538af7",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "14:s 18:a 28:i 67:p 71:a 78:c 98:p 101:a 111:i 114:c 131:p 140:c 153:p 154:z 155:s"
+    },
+    "tests/framework/lifetime/GrowthPrefix.lean": {
+      "current": "2b4e2cb30d9c7ffdcb540c41c9069c085c2316262391b4a681e548ad2903ff28",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "11:s 17:r 20:s 65:p 74:c 98:p 105:c 127:p 128:s"
+    },
+    "tests/framework/lifetime/GrowthRollback.lean": {
+      "current": "30068d7b2bfeb32480b9ae8ad7d7ce1c5bc188fe288de87087c846a4110e067f",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "12:s 20:c 51:p 60:c 77:p 78:z 79:s"
+    },
+    "tests/framework/protocol/ProtocolCompare.lean": {
+      "current": "6ed3b5e27e2b83eeb4fcc8969c6310de563cb7d35f0efcbbd58b3b1003b57f77",
+      "old": null,
+      "tags": [
+        "example",
+        "math",
+        "control"
+      ],
+      "ranges": "9:s 10:c 46:p 48:a 50:z 51:s"
+    },
+    "tests/framework/protocol/ProtocolMeasure.lean": {
+      "current": "aa6c3423e5280e9b0a0134faf866562f89d6a06b3cfe996fd75e68434f0f26a9",
+      "old": null,
+      "tags": [
+        "tool",
+        "audit"
+      ],
+      "ranges": "10:s 49:z 50:s"
+    },
+    "tests/framework/synthesis/InvariantCases.lean": {
+      "current": "79c9c5580a9eb65864a2caf04fb937fefb32e864f3356ac2f6da7436256da947",
+      "old": null,
+      "tags": [
+        "example",
+        "math",
+        "control"
+      ],
+      "ranges": "6:s 12:a 15:z 38:p 45:a 46:c 48:a 49:c 51:a 53:h 57:z 60:c 62:p 64:z 65:s"
+    },
+    "tests/framework/synthesis/PropagationCases.lean": {
+      "current": "9d46c1b9e90dcab3180bacc6c3d1187fb261241412d802d161965903448ac673",
+      "old": null,
+      "tags": [
+        "example",
+        "math",
+        "control"
+      ],
+      "ranges": "17:s 22:a 26:m 34:h 44:a 46:z 63:a 64:h 66:c 68:p 69:c 71:a 73:c 75:p 80:c 90:p 94:z 95:s"
+    },
+    "tests/framework/synthesis/RecurrenceCases.lean": {
+      "current": "7691a62b25fcafe6e7f65f6ef67162948da8ffd53b1468f205b9425beef45a25",
+      "old": null,
+      "tags": [
+        "example",
+        "math",
+        "control"
+      ],
+      "ranges": "15:s 30:a 33:z 38:a 42:c 44:p 46:m 48:s 93:d 101:c 103:p 108:c 110:p 111:s"
+    },
+    "tests/framework/views/Prefix.lean": {
+      "current": "9ffe49aaa48f728dcba824185ab3b63ecb5bd428f2f7600925d4385c214acf80",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "control"
+      ],
+      "ranges": "13:s 34:r 47:p 56:c 93:p 99:c 106:p 113:r 123:p 125:s 144:p 151:c 158:p 160:c 183:p 184:c 198:p 199:c 205:p 207:c 209:p 210:c 216:p 218:c 225:p 230:r 235:c 247:p 251:c 258:p 261:z 262:s"
+    },
+    "tests/framework/views/RefineQueue.lean": {
+      "current": "1bac63bc51406071153222520bd29dc67e83d3dd010803398d9d61ece7edc620",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "17:s 19:m 23:r 26:m 37:c 39:a 44:p 49:c 57:p 60:c 73:p 75:c 77:r 87:c 102:p 103:c 114:p 122:c 124:p 125:c 129:p 130:c 138:p 140:c 147:a 148:s"
+    },
+    "tests/framework/views/RefineUnique.lean": {
+      "current": "aab447bcd70afe3056baa5a7cd3e49c324f8a803d1ead3315a922e30f304983c",
+      "old": null,
+      "tags": [
+        "example",
+        "physical",
+        "helper"
+      ],
+      "ranges": "16:s 21:r 30:p 33:c 40:p 44:c 48:p 57:c 69:p 72:r 86:c 94:p 95:c 107:p 111:r 117:m 128:c 130:a 135:p 139:c 156:p 161:c 170:p 171:c 182:p 186:c 192:p 197:c 201:p 203:c 207:p 209:c 215:a 216:s"
+    },
+    "verification/deterministic/pair/PairBindings.lean": {
+      "current": "25617d665c0354d4e58a7ecf2c7a29cacb929a14c74532786421c0a0934caf29",
+      "old": null,
+      "tags": [
+        "example",
+        "binding",
+        "helper"
+      ],
+      "ranges": "22:s 140:a 142:c 152:p 171:z 172:s"
+    }
+  }
+}

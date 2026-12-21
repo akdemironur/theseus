@@ -82,6 +82,10 @@ in the 988,496 tokens without a primary category. Their 127,795 tokens
 remain in that total. We retain the earlier role without crediting new
 shared use or assigning a mechanical cost.
 
+[The supplement](support.md) now classifies all 183,878 tokens in new or
+changed files in the unassigned group. It records a separate union so the
+original category report remains directly comparable.
+
 ## Binding the report
 
 [The reader](attribute.py) pins the complete graph shape and all charged
