@@ -75,7 +75,7 @@ open Lean Meta Elab Tactic
 
 /-- Expose only the fields of a proof record. Avoid expanding nested
 memory objects, payloads and program definitions. -/
-private partial def exposeFacts (e : Lean.Expr) (depth : Nat) : TacticM (Array Lean.Expr) := do
+private def exposeFacts (e : Lean.Expr) (depth : Nat) : TacticM (Array Lean.Expr) := do
   let t ← whnf (← inferType e)
   if t.isAppOf ``And then
     let d+1 := depth | throwError "view conjunction exceeds depth limit"

@@ -9,7 +9,7 @@ import re
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 DATA = HERE / "applications.json"
-REVIEW = "efee0216c937a1d4f6cc952f5e0fbcf6c6f2bffedfafbaddaded88ad50e33507"
+REVIEW = "1e55848cc0fc0404f8a303335903ca6f103205a87a127363e9ad0cf917430aca"
 PLAN = "verification/deterministic/matrix/plan.json"
 INVOKE = "tests/framework/invoke/"
 IDS = "award erase reverse queue growth unique tree failed-body search fifo combined".split()

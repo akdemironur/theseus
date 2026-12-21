@@ -44,7 +44,17 @@ TESTS = {
 FLAT = {m: str(Path("tests/framework") / group) for group, names in TESTS.items()
         for m in names.split()}
 # Only exposed by the individual phase selector. Keep the fixed panel stable.
-PHASE_ONLY = {"views": "MatchQueue MatchUnique MatchAudit"}
+PHASE_ONLY = {
+    "views": """MatchQueue MatchUnique MatchAudit DirectQueue DirectUnique DirectQueueLink DirectUniqueLink
+        DirectControls DirectAudit""",
+    "synthesis": """ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual
+        ChainCompareSearch ChainCompareRun ChainCompareControls ChainCompareAudit
+        TemplateFacts TemplateScan TemplateStride TemplateSeries TemplateErase TemplateReverse
+        TemplateChecksum TemplateAudit RemoveFacts RemoveMode RemoveSites RemoveControls RemoveAudit
+        PhysicalScan PhysicalProgress PhysicalInvoke PhysicalReject PhysicalMixedAudit
+        OwnedProgress OwnedProgressWalk OwnedProgressInvoke OwnedProgressCases OwnedProgressAudit
+        EraseHelperLaw EraseHelperRun EraseHelperControls EraseHelperAudit""",
+}
 SUPPORT = ["tests.framework." + m for m in ("KernelDeps", "AuditModules", "AuditParts")]
 LIB = "examples/library"
 SYN = "tests/framework/synthesis"

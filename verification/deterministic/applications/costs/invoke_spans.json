@@ -236,7 +236,7 @@
       [46,73,"adapter",["erase"],["body","infrastructure","generator","engine","development","lean"]],
       [74,74,"setup",["erase"],["body","infrastructure","engine","development","lean"]]
     ]},
-    "Theseus/Framework/InvokeStore.lean": {"sha256":"b1960a4659b88f7d1698899ace506971a5719b962214b617de85aa05cefd9def","rows":[
+    "Theseus/Framework/InvokeStore.lean": {"sha256":"a9999c4151ae56edf04743678c033416f69f7cdf36949dce6419f9eef99c747f","rows":[
       [1,12,"setup",["queue"],["body","infrastructure","engine","development","lean"]],
       [13,36,"specification",["queue"],["body","infrastructure","physical","math","engine","development","lean"]],
       [37,73,"proof",["queue"],["body","infrastructure","physical","engine","development","lean"]],

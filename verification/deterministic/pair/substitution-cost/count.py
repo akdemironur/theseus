@@ -53,7 +53,7 @@ def load():
         require(path not in pins and f.resolve(strict=True) == f and digest(f) == value, "stale " + path)
         pins[path] = value
     require(pins[METER] == "bd23a96e6f9edc01d475bd0f4054caa592b6ce1c34468ee0c02e83283c4f2c33"
-            and pins[PRICE] == "4e34a192a05da105393b55ccd040562e139adb70a1a338c719abfd7f1667ace4",
+            and pins[PRICE] == "11175fb040cca4995b148d94cc4ed5251204be03922868123491348fafd4660f",
             "lexical policy")
     cfg = runpy.run_path(str(ROOT / MODEL))
     blocks = cfg["BLOCKS"]

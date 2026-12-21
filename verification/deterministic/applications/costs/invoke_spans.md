@@ -30,9 +30,16 @@ and audit. Generated translations have a separate primary category.
 | runner | 1 | 115 | 1,547 | 0 | 0 | 1,547 |
 | comparison | 26 | 1,433 | 15,511 | 8,567 | 12,108 | 15,511 |
 | imported | 27 | 3,015 | 39,385 | 23,557 | 37,200 | 39,385 |
-| engine | 8 | 769 | 8,227 | 5,472 | 6,645 | 8,227 |
+| engine | 8 | 769 | 8,226 | 5,471 | 6,644 | 8,226 |
 | native | 6 | 3,141 | 30,858 | 0 | 0 | 0 |
-| Union | 90 | 9,458 | 106,895 | 44,031 | 63,709 | 76,037 |
+| Union | 90 | 9,458 | 106,894 | 44,030 | 63,708 | 76,036 |
+
+The Queue engine adapter at lines 75–113 of
+[InvokeStore](../../../../Theseus/Framework/InvokeStore.lean) lost one
+token when `exposeFacts` dropped `partial`. The interval boundaries,
+eight command sites and all five jobs' direct and support files are
+unchanged. The [whole-file inventory](README.md) also tracks the
+separate Python catalog change.
 
 In this assignment `direct` covers the [proof workers](../../../../tests/framework/invoke/jobs.json),
 `support` their job-local helpers and `gate` the five audit files plus
@@ -66,9 +73,10 @@ Other scopes expose some costs outside those jobs.
   and unique reference files also supply some installed sibling proofs
   (`provider`). They stay charged once. This scope is not a matched baseline.
 
-## Generated receivers
+## Generated receivers from the earlier development run
 
-The [surface audit](../../invoke-audit/README.md) records each worker's
+These observations predate the engine edit. No receivers were regenerated
+for the static recount. The [surface audit](../../invoke-audit/README.md) records each worker's
 `declarationSource`. For these development outputs, the copied invocation
 sources, support and gates matched this checkout. Each declaration matched
 the text in the audited inclusive `claims.*.lines` of its corresponding

@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,417,594 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,417,593 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work.
 
@@ -16,15 +16,15 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set ea2c96504602482148f6acd2019e940c0b7bfe54a6f153eb6979e652bea6ddb0 \
+  --source-set e6f55992a44bcd459ad40f13abc7ab9dfbee8ec633b4901569808629c9047786 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`4e08bdfe9d57666951024d404b19462574512ff39724de72dbeeb4acc2b028fb`.
-The [reader](count.py) checks the frozen map with its own checker and
+`b8a00b98b0a223ffa517b6ebd1df15a5b0f3d28eb3518b7dc3410ed7672c6ad0`.
+The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
 map digests, each literal role reference, source line, subtotal, file,
@@ -42,18 +42,18 @@ Generated imports are separate.
 
 | Row | Direct | Declared | Unique matches | All matches | Exclusive | Generated in all matches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| award | 1,205 | 1,335 | 505,673 | 505,673 | 417 | 30,858 |
-| erase | 2,218 | 3,445 | 720,494 | 720,494 | 29,404 | 68,087 |
-| reverse | 6,815 | 12,430 | 472,601 | 665,390 | 148,981 | 61,950 |
-| queue | 2,055 | 5,532 | 582,666 | 582,666 | 919 | 55,508 |
+| award | 1,205 | 1,335 | 505,672 | 505,672 | 417 | 30,858 |
+| erase | 2,218 | 3,445 | 720,493 | 720,493 | 29,404 | 68,087 |
+| reverse | 6,815 | 12,430 | 472,601 | 665,389 | 148,981 | 61,950 |
+| queue | 2,055 | 5,531 | 582,665 | 582,665 | 919 | 55,508 |
 | growth | 6,683 | 13,708 | 616,897 | 616,897 | 338,807 | 85,414 |
-| unique | 1,868 | 4,488 | 511,449 | 511,449 | 2,581 | 43,703 |
+| unique | 1,868 | 4,488 | 511,448 | 511,448 | 2,581 | 43,703 |
 | tree | 3,084 | 7,089 | 224,664 | 224,664 | 7,089 | 0 |
 | failed-body | 4,208 | 16,442 | 281,653 | 281,653 | 14,358 | 13,217 |
 | search | 5,521 | 9,006 | 293,837 | 293,837 | 44,479 | 116,616 |
 | fifo | 10,321 | 23,382 | 405,565 | 405,565 | 34,383 | 26,814 |
-| combined | 9,374 | 17,176 | 503,915 | 503,915 | 2,706 | 4,321 |
-| Row union | 50,946 | 111,627 | 1,394,847 | 1,416,047 | 624,124 | 291,590 |
+| combined | 9,374 | 17,176 | 503,914 | 503,914 | 2,706 | 4,321 |
+| Row union | 50,946 | 111,626 | 1,394,846 | 1,416,046 | 624,124 | 291,590 |
 
 * **Direct** takes every file named by a row's evidence roles, including
   launch where present, diagnostics and audits. A witness and an operation
@@ -65,11 +65,11 @@ Generated imports are separate.
   measured types. **Unique matches** follows only single-candidate project
   imports from those files. **All matches** follows every candidate.
   `directImports` in the report follows every candidate from direct files
-  alone, reaching 1,387,561 distinct unmarked Lean tokens.
+  alone, reaching 1,387,560 distinct unmarked Lean tokens.
 * **Exclusive** counts files reached by one row in all matches. The other
-  516 unmarked Lean files contribute 791,923 tokens once. Of these, 83
+  516 unmarked Lean files contribute 791,922 tokens once. Of these, 83
   files with 173,507 tokens occur in every row. Summing all matches across
-  rows would count 3,896,156 extra unmarked and 214,898 extra generated
+  rows would count 3,896,151 extra unmarked and 214,898 extra generated
   tokens. Even direct sums repeat 2,406 tokens because four rows use both
   [Public](../../../../tests/framework/invoke/Public.lean) and
   [Controls](../../../../tests/framework/invoke/Controls.lean).
@@ -81,18 +81,31 @@ Generated imports are separate.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,274 | 118,655 | 1,058 | 109,290 | 1,417,594 |
+| Unmarked Lean | 144 | 10,274 | 118,654 | 1,058 | 109,290 | 1,417,593 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
-| Python support | 2 | 359 | 4,237 | 2 | 359 | 4,237 |
+| Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
 
-Commit `8ad3acd` changed one of the 202 pinned inputs. The
-[development catalog](../../development/catalog.py) now recognizes
-`MatchQueue`, `MatchUnique` and `MatchAudit` during the views directory
-check. They remain exclusive to the separate phase selector. The fixed
-panel, Lean and C++ inputs and evidence roles are unchanged. Both reverse
-and tree declare this Python support. The union counts the change once,
-adding 2 lines and 30 tokens to the previous 357 lines and 4,207 tokens.
+## Changes since the earlier inventory
+
+At `f823b59` the source set was
+`ea2c96504602482148f6acd2019e940c0b7bfe54a6f153eb6979e652bea6ddb0`
+and the detailed report SHA256 was
+`4e08bdfe9d57666951024d404b19462574512ff39724de72dbeeb4acc2b028fb`.
+Two of the 202 map inputs have changed. All 182 evidence locations and
+all direct prices are unchanged.
+
+* Removing `partial` from `exposeFacts` in
+  [InvokeStore](../../../../Theseus/Framework/InvokeStore.lean) removes
+  one Lean token. Queue declares the file. Award, erase, queue, unique
+  and combined reach it through unique imports. Reverse also reaches it
+  when following all matches. The full union therefore falls by one
+  token from 1,417,594 and the excess from repeated counting falls by five.
+* The [development catalog](../../development/catalog.py) extends
+  `PHASE_ONLY` for direct views and synthesis modules. Reverse and tree
+  both declare this Python input. The union adds ten lines and 57 tokens
+  to the 359 lines and 4,237 tokens recorded after the earlier matching
+  extension at `8ad3acd`. The fixed panel is unchanged.
 
 The [traversal reader](../../traversals/count.py) supplies closure and
 whole-file lexical counting. It uses the [meter](../../../../scripts/framework_measure.py)
@@ -113,7 +126,7 @@ single-module imports after comment removal. It searches canonical
 directories in `FLAT`. It never consults compiled objects or infers path
 precedence. Three ambiguous names affect reverse. `Chain` has framework
 and views candidates. `Queue` and `Unique` have invoke and views candidates.
-Following both adds 192,789 tokens to that row but only 21,200 to the
+Following both adds 192,788 tokens to that row but only 21,200 to the
 unmarked union. Neither scope establishes actual module resolution.
 
 Twenty distinct project names have no source in those locations. Thirteen
