@@ -1,0 +1,88 @@
+# B1 reservation and order checks
+
+[The plan reader](b1_coverage.py) connects the [matrix](matrix/README.md),
+[direct panel](panel/README.md), released stage names and [source
+roster](b1_snapshot.md) to a proposed command schedule. It emits only
+`planning-only` records. The code has no command launcher.
+
+## Public inputs
+
+From the project root with Python 3.11 or newer, inspect the reservations.
+
+~~~sh
+v=verification/deterministic
+python3 -IB "$v/b1_coverage.py" inventory
+python3 -IB "$v/b1_coverage.py" inventory --decision joint
+python3 -IB -W error "$v/test_b1_coverage.py" -v
+~~~
+
+Inventory reads the pinned launch, matrix and panel. It independently
+expands trial, arm, history, edit, control, condition and replay fields.
+The nine test methods use the real public policy. All 890 base slots
+match the matrix expansion in order, as do two expanded decision sets.
+The tests invent the 66-stage release, source roster, review and driver
+for the full join. One additional reviewed gate gives **1,065 keys in
+1,058 job records** in that fixture. Its 13 confirmation keys keep
+reproduction separate from transfer scoring. Mutations include same-wave
+dependencies, premature assistance, early seed opening, a registry check
+before the build, repeated commands, changed pins and an omitted confirmation.
+
+## Prepare and reconcile
+
+Use absolute direct paths. `release` is the original release plan stdout
+including its newline. `snapshot` is the separately authenticated
+`git-objects` document. The input SHA-256 values below name raw files.
+Obtain the pins from an independent trusted manifest before reading the
+candidate. A digest computed from a submission alone cannot authenticate it.
+
+~~~sh
+python3 -IB "$v/b1_coverage.py" reservations "$release" "$snapshot" "$scope" \
+    --pin "$scope_pin" > "$required"
+python3 -IB "$v/b1_coverage.py" check "$release" "$snapshot" "$plan" "$review" \
+    --pin "$review_pin" > "$routes"
+~~~
+
+1. The scope object has `schema` equal to `theseus.b1-scope/1`, `launch`
+   and `snapshot` digests, sorted unique `decisions` for additional paired
+   trials and `gates`. Each extra gate has an `id` and a `policy` digest.
+   Preserve decisions and additional policies in the external approval.
+   The reader checks release policies, commit and tree identities, source
+   digest, and reader and policy file bindings. The full source and disk
+   checks belong to the source gate.
+2. The resulting job records give exact `keys`, `revision`, `policy`,
+   `lane` and `condition`. The driver supplies `argv`, `env` and a unique
+   simple `output` identifier on each. The `policy` digest covers the
+   ordered child obligations. The returned `series` fixes merge order
+   within each family. Job enumeration itself has no timing meaning.
+3. The proposed plan has `schema` equal to `theseus.b1-plan/1`, `commit`,
+   `tree`, `driver` naming a tracked Python source, an empty `pending`
+   list and ordered `stages`. A stage has a unique `name` and nonempty
+   `jobs`. All jobs in a stage share one wave. Only independently approved
+   leaves can share a wave. Each writer and each revision, argument vector
+   and environment triple must be unique.
+4. The review uses the same scope fields, changes `schema` to
+   `theseus.coverage-review/1` and adds `plan` (digest), `eligible`
+   (sorted leaf keys), `ceiling` (1, 2, 4 or 6), `requires` and `additional`.
+   A requirement is a two-key array between distinct waves. Additional
+   entries have `after` naming a stage and `job` for a single uncovered
+   slot. Each runs in a separate wave. They cannot replace controller
+   groups, sealed trials, acceptance checks or mandatory driver gates.
+   The independent reviewer pins this complete choice including the exact
+   command strings and any supplemental jobs.
+
+[Ordering checks](b1_order.py) keep the pilot, the conditional import
+comparison and the integrated edit sequence in three respective groups.
+Children stay in manifest order. Eligibility and stopped children require
+separate results. The checker orders cumulative deadlines, selection and
+seals, first passes and assistance, crossover and decision, package
+installation and relink. It requires the current build before registry
+inspection. All fixed mode checks precede fresh seed opening. The last
+wave contains only the independent reader. The historical map and final
+routes remain distinct.
+
+The check authenticates only the pinned planning inputs. It cannot show
+that a command performs its advertised task, that the owner actually
+waits for dependencies, or that a trial ran. The delivery driver and
+receipt reader still need the real source and tool bindings, approvals,
+clocks, worker isolation, branch decisions, child logs, replay evidence,
+outputs, success conditions and failure explanations.

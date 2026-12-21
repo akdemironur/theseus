@@ -1,0 +1,85 @@
+"""Check ordered reservations. A wave finishes before the next wave starts."""
+from collections import defaultdict
+
+
+CONTROL = ("a5-check", "checkpoint-2", "checkpoint-4", "checkpoint-7", "checkpoint-11",
+           "engine-freeze", "client-seal", "selection", "first-seal", "generator-controls",
+           "mode-freeze", "fresh-open", "fresh-aggregate", "root-replays", "registry")
+PARTS = ("boundaries", "fixed", "fixed-check", "fresh", "fresh-check")
+GUARD = "no identical import pair in A5"
+FIRST = ("providers", "combined-transfer", "loop-transfer")
+CONFIRM = ("automatic", *FIRST, "assist")
+
+
+def need(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def groups(slots):
+    """Atomic owners. A stopped or ineligible child still has an identity."""
+    by_role = defaultdict(list)
+    for k, slot in slots.items():
+        row = slot["row"]
+        conditional = row == "shadow" and slot["case"] == "identical"
+        need(slot["condition"] == (GUARD if conditional else None), "conditional policy")
+        if conditional:
+            by_role["conditional"].append(k)
+        elif row in ("workflow", "overlap"):
+            by_role[row].append(k)
+    need({r: len(v) for r, v in by_role.items()} ==
+         {"overlap": 5, "workflow": 2, "conditional": 3}, "atomic groups")
+    return {k: group for group in by_role.values() for k in group}
+
+
+def validate(matrix, series, positions, parallel, requires):
+    """Check completion edges separately from child and merge order."""
+    def before(left, right, label):
+        need(left and right and max(positions[k] for k in left) < min(positions[k] for k in right),
+             "out of order " + label)
+
+    def chain(items):
+        for a, b in zip(items, items[1:]):
+            before([a], [b], a + " before " + b)
+
+    # The reader already checked exact merge order inside each series.
+    for pair in requires:
+        need(isinstance(pair, list) and len(pair) == 2 and all(k in positions for k in pair),
+             "unknown dependency")
+        chain(pair)
+    for name in ("diagnose", "specification"):
+        chain(series[name])
+    start, close = series["acceptance"]
+    before(["driver-tests"], positions.keys() - {"driver-tests"}, "driver tests")
+    before(positions.keys() - {close}, [close], "independent check")
+    before(series["overlap"], ["a5-check"], "pilot")
+    before(["a5-check"], ["checkpoint-2", *series["shadow"], *parallel], "parallel approval")
+    before(series["noise"], series["impact"], "crossover")
+    checks = [f"checkpoint-{n}" for n in matrix["schedule"]["checkpoints"]]
+    chain([*checks, "engine-freeze"])
+    for phase, milestone in zip((2, 4, 7, 11), checks, strict=True):
+        due = [k for row in matrix["rows"] if row["id"] != "preserve" and
+               row.get("due", row["phase"]) <= phase for k in series[row["id"]]]
+        before(due, [milestone], milestone)
+    before(["checkpoint-7"], series["tutorial-preparation"], "tutorial")
+    before(["engine-freeze"], series["automatic"], "unassisted public input")
+    before(series["automatic"], ["client-seal"], "public outcome")
+    chain(["client-seal", "selection"])
+    first = [k for row in FIRST for k in series[row]]
+    before(["selection"], first, "selection")
+    before(series["providers"], series["combined-transfer"], "combined client")
+    before(first, ["first-seal"], "complete first passes")
+    before(["first-seal"], series["assist"] + series["maintenance"], "assistance")
+    before(series["impact"] + series["assist"] + series["maintenance"], series["decision"], "decision")
+    before(series["decision"], [start], "delivery boundary")
+    before([start], series["legacy"] + series["packages"] + series["workflow"] + series["confirm"]
+           + series.get("review", []) + ["registry", "generator-controls"], "release gates")
+    chain(["legacy/current-build", "registry"])
+    before(series["packages"], series["workflow"], "installation")
+    chain(["generator-controls", "mode-freeze"])
+    campaigns = [series["mode/" + m] for m in matrix["modes"]]
+    before(["mode-freeze"], [g[0] for g in campaigns], "mode freeze")
+    before([g[2] for g in campaigns], ["fresh-open"], "all fixed groups")
+    before(["fresh-open"], [g[3] for g in campaigns], "seed sealing")
+    before([g[-1] for g in campaigns], ["fresh-aggregate"], "isolated checks")
+    chain(["fresh-aggregate", "root-replays"])

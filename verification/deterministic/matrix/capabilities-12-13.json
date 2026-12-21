@@ -405,7 +405,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -430,6 +430,26 @@
       [
         "verification/deterministic/test_b1_registry.py",
         "def test_consistent_output_drift("
+      ],
+      [
+        "verification/deterministic/b1_coverage.py",
+        "def obligations("
+      ],
+      [
+        "verification/deterministic/b1_coverage.py",
+        "def reconcile("
+      ],
+      [
+        "verification/deterministic/b1_order.py",
+        "def validate("
+      ],
+      [
+        "verification/deterministic/test_b1_coverage.py",
+        "def test_barriers("
+      ],
+      [
+        "verification/deterministic/b1_coverage.md",
+        "## Prepare and reconcile"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",
