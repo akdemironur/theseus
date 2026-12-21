@@ -1,0 +1,748 @@
+[
+  {
+    "id": "infer",
+    "guide": "verification/deterministic/templates.md",
+    "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
+    "result": "Six public loops admit fixed and generated numeric proofs at their respective rule, traversal, contract or invocation boundaries. Separate deletion proofs infer the curve and rank for series and also the chain split for reverse_checksum.",
+    "anchors": [
+      [
+        "tests/framework/synthesis/TemplateFacts.lean",
+        "theorem same ("
+      ],
+      [
+        "tests/framework/synthesis/TemplateSeries.lean",
+        "theorem automatic ("
+      ],
+      [
+        "Theseus/Framework/InvariantReplay.lean",
+        "theorem Replay.advance"
+      ],
+      [
+        "tests/framework/synthesis/InvariantList.lean",
+        "theorem invocation"
+      ],
+      [
+        "tests/framework/synthesis/InvariantControls.lean",
+        "theorem mandatoryChecks"
+      ]
+    ],
+    "limits": "Profiles, physical permissions, effects and exit bridges remain supplied. The full physical, helper and removal comparisons are open.",
+    "status": "partial"
+  },
+  {
+    "id": "candidate",
+    "guide": "verification/deterministic/propagation.md",
+    "use": "Use PropagationCases.checked with a loop profile and one of the five numeric methods.",
+    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease.",
+    "anchors": [
+      [
+        "tests/framework/synthesis/PropagationCases.lean",
+        "theorem comparison"
+      ],
+      [
+        "Theseus/Framework/PropagationProof.lean",
+        "theorem Verified.step"
+      ],
+      [
+        "Theseus/Framework/PropagationProof.lean",
+        "theorem widening_sound"
+      ],
+      [
+        "tests/framework/synthesis/PropagationCases.lean",
+        "theorem pending"
+      ],
+      [
+        "tests/framework/synthesis/PropagationControls.lean",
+        "theorem unprovedGhost"
+      ]
+    ],
+    "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "recurrence",
+    "guide": "verification/deterministic/recurrence.md",
+    "use": "Apply Bound.apply to the selected signed addition pair with live slots, its closed invariant and checked intermediate bounds.",
+    "result": "The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535.",
+    "anchors": [
+      [
+        "Theseus/Framework/Recurrence.lean",
+        "theorem normalize"
+      ],
+      [
+        "Theseus/Framework/Recurrence.lean",
+        "theorem Bound.apply"
+      ],
+      [
+        "Theseus/Framework/Recurrence.lean",
+        "theorem closed"
+      ],
+      [
+        "tests/framework/synthesis/RecurrenceSeriesCall.lean",
+        "theorem invocation"
+      ],
+      [
+        "tests/framework/synthesis/RecurrenceCall.lean",
+        "theorem invocation"
+      ],
+      [
+        "tests/framework/synthesis/RecurrenceControls.lean",
+        "theorem unsafeIntermediate"
+      ],
+      [
+        "tests/framework/synthesis/RecurrenceControls.lean",
+        "theorem tooLarge"
+      ]
+    ],
+    "limits": "The selected updates must fit the two supported orders. Pointer steps, activation and safety bounds are handwritten, and direct induction compares only the arithmetic laws.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "lemma",
+    "guide": "verification/deterministic/auxiliary.md",
+    "use": "Try cpp_aux_lookup and then cpp_aux on a list accumulator equality under a ticket assertion.",
+    "result": "Lookup reuses reverse_cons while proposal 3 proves the generalized relinking equation by structural induction. The reverse client uses the discovery and the checksum client replays it at a different endpoint to split and reassemble a chain.",
+    "anchors": [
+      [
+        "tests/framework/synthesis/AuxiliaryCases.lean",
+        "theorem generated"
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryReverse.lean",
+        "theorem client"
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryChecksum.lean",
+        "theorem divide"
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryChecksum.lean",
+        "theorem sharedChild"
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryControls.lean",
+        "theorem unlicensedTarget"
+      ],
+      [
+        "tests/framework/synthesis/AuxiliaryControls.lean",
+        "theorem explicitParent"
+      ]
+    ],
+    "limits": "The helper stays local. A matched erase use and a full comparison of explicit and generated callers remain open.",
+    "status": "partial"
+  },
+  {
+    "id": "stress-calls",
+    "guide": "verification/deterministic/stress/queue/README.md",
+    "use": "Use queue_plan with buffer, construct, repeated push and answer for a queue over 16 zeroed cells.",
+    "result": "The planned two-push caller proves normal 23 under the Queue contract. The link and witness give the exact result and exclude 24.",
+    "anchors": [
+      [
+        "verification/deterministic/stress/queue/QueuePlan.lean",
+        "elab \"queue_plan \""
+      ],
+      [
+        "verification/deterministic/stress/queue/QueuePlan.lean",
+        "apply Effect.pass"
+      ],
+      [
+        "verification/deterministic/stress/queue/fixtures.py",
+        "audit \"Exact outcome\""
+      ],
+      [
+        "verification/deterministic/stress/queue/fixtures.py",
+        "fail_if_success queue_plan spec [buffer]"
+      ]
+    ],
+    "limits": "Each push adds a guard and extends the stored sequence. The remaining sizes and paired eager measurements are open.",
+    "status": "partial"
+  },
+  {
+    "id": "stress-live",
+    "guide": "verification/deterministic/stress/queue/README.md",
+    "use": "Use queue_plan with localInt entries followed by pop and read for an empty queue.",
+    "result": "The planned two-local caller proves the failed pop preserves the oldest value 23 through return and cleanup. An independent witness excludes the proposed answer 24.",
+    "anchors": [
+      [
+        "verification/deterministic/stress/queue/QueuePlan.lean",
+        "apply Plan.scalar"
+      ],
+      [
+        "verification/deterministic/stress/queue/QueuePlan.lean",
+        "apply Effect.output"
+      ],
+      [
+        "verification/deterministic/stress/queue/QueuePlan.lean",
+        "apply Effect.read"
+      ],
+      [
+        "verification/deterministic/stress/queue/fixtures.py",
+        "audit \"Wrong answer\""
+      ]
+    ],
+    "limits": "Only the two-local planned case has focused evidence. Eager and repeated scaling trials are open.",
+    "status": "partial"
+  },
+  {
+    "id": "stress-branches",
+    "guide": "verification/deterministic/stress/branches/README.md",
+    "use": "Replay branch_plan over a signed reference or inspect one nested guard with branch_step.",
+    "result": "At depths one and two the planned providers prove that the final cell and return equal the input incremented exactly when it is below one. The linked mains return one.",
+    "anchors": [
+      [
+        "verification/deterministic/stress/branches/BranchPlan.lean",
+        "elab \"branch_plan \""
+      ],
+      [
+        "verification/deterministic/stress/branches/BranchPlan.lean",
+        "apply Fallthrough.scope"
+      ],
+      [
+        "verification/deterministic/stress/branches/fixtures.py",
+        "fail_if_success branch_plan link [{stale}]"
+      ],
+      [
+        "verification/deterministic/stress/branches/fixtures.py",
+        "audit \"Wrong result\""
+      ]
+    ],
+    "limits": "The nested scope needed a repair after the first attempt. Deeper guards, eager proofs and paired trials remain open.",
+    "status": "partial"
+  },
+  {
+    "id": "stress-prefix",
+    "guide": "verification/deterministic/stress/prefix/README.md",
+    "use": "Use prefix_plan with the published member classes, reverse block order and matching destructor keys.",
+    "result": "The eager one-member and planned two-member proofs give catch result 24 and the exact cleanup word. The latter retires block 4 before 3 and excludes the parent destructor.",
+    "anchors": [
+      [
+        "verification/deterministic/stress/prefix/PrefixPlan.lean",
+        "elab \"prefix_plan \""
+      ],
+      [
+        "verification/deterministic/stress/prefix/Link.lean",
+        "theorem unique"
+      ],
+      [
+        "verification/deterministic/stress/prefix/Audit.lean",
+        "theorem exactTrace"
+      ],
+      [
+        "verification/deterministic/stress/prefix/Audit.lean",
+        "theorem wrongOrder"
+      ]
+    ],
+    "limits": "Recipes assume direct fresh member blocks and fixed names. The arms cover different sizes and leave paired scaling open.",
+    "status": "partial"
+  },
+  {
+    "id": "plan",
+    "guide": "verification/deterministic/separation.md",
+    "use": "Inspect a Separation.Hints.plan script and use cpp_take_checked against the current linked assertion trees.",
+    "result": "Delayed extraction reconstructs the original Take judgment for borrow and ownership examples. Stale, reordered and ill-typed proposals leave the original goal available for manual discharge.",
+    "anchors": [
+      [
+        "Theseus/Framework/SeparationHints.lean",
+        "def plan ("
+      ],
+      [
+        "Theseus/Framework/SeparationPlan.lean",
+        "theorem atTarget"
+      ],
+      [
+        "tests/framework/plan/ExtractionReplay.lean",
+        "theorem manual"
+      ],
+      [
+        "tests/framework/plan/ExtractionControls.lean",
+        "theorem recovered"
+      ],
+      [
+        "tests/framework/plan/ExtractionControls.lean",
+        "theorem changedOrder"
+      ]
+    ],
+    "limits": "The script covers assertion extraction. A common per-node operational replay across borrow, ownership, scan and drain remains open.",
+    "status": "partial"
+  },
+  {
+    "id": "structural",
+    "guide": "verification/deterministic/separation.md",
+    "use": "Supply the input, request and frame links to Separation.replay for unit, opaque leaf and separating conjunction trees.",
+    "result": "Checked deletions yield an exact Take split with distinct occurrences even for equal assertions. The checked and direct routes cover two indexed stores and adjacent range splitting and restoration.",
+    "anchors": [
+      [
+        "Theseus/Framework/Separation.lean",
+        "theorem partition"
+      ],
+      [
+        "Theseus/Framework/Separation.lean",
+        "theorem sound"
+      ],
+      [
+        "Theseus/Framework/Separation.lean",
+        "theorem replay"
+      ],
+      [
+        "tests/framework/plan/ExtractionSites.lean",
+        "theorem Routes.pointeeStore"
+      ],
+      [
+        "tests/framework/plan/ExtractionControls.lean",
+        "theorem lostFrame"
+      ],
+      [
+        "tests/framework/plan/ExtractionControls.lean",
+        "theorem duplicateId"
+      ]
+    ],
+    "limits": "Persistence, write safety, generation and wand restoration require separate evidence. Closing an unused frame requires an entailment to the unit.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "normalize",
+    "guide": "verification/deterministic/normalize.md",
+    "use": "Wrap a completed local proof in cpp_share_terms => or use Measure.sound on a supported natural size expression.",
+    "result": "Direct, shared and staged proofs cover the same adjacent borrow and object search judgments. Staging reduced expression visits in the search step from 13133 to 7681.",
+    "anchors": [
+      [
+        "Theseus/Framework/Normalize.lean",
+        "def validate ("
+      ],
+      [
+        "Theseus/Framework/NormalizeMeasure.lean",
+        "theorem sound"
+      ],
+      [
+        "tests/framework/plan/NormalizeScan.lean",
+        "theorem stagedStep"
+      ],
+      [
+        "tests/framework/plan/NormalizeBorrow.lean",
+        "theorem staged"
+      ],
+      [
+        "tests/framework/plan/NormalizeControls.lean",
+        "normalization survived metavariable reassignment"
+      ]
+    ],
+    "limits": "Sharing is confined to a validated scope. Projection facts still need proofs and these counts establish no timing or storage improvement.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "join",
+    "guide": "verification/deterministic/join.md",
+    "use": "Use Join.fork for two real silent successors or Join.split for alternatives sharing a continuation, stack and exit.",
+    "result": "Join.bind threads each packet through the shared tail with its resource, exact cost and history. The owner gate proves normal 27 under both operand orders, and reserve followed by size preserves or invalidates a saved borrow according to publication.",
+    "anchors": [
+      [
+        "Theseus/Framework/Join.lean",
+        "theorem Edge.inject"
+      ],
+      [
+        "Theseus/Framework/Join.lean",
+        "theorem bind"
+      ],
+      [
+        "tests/framework/plan/JoinOwnerLink.lean",
+        "theorem verified"
+      ],
+      [
+        "tests/framework/plan/JoinIteratorLink.lean",
+        "theorem linkedSaved"
+      ],
+      [
+        "tests/framework/plan/JoinIteratorControls.lean",
+        "theorem Observed.noDereference"
+      ],
+      [
+        "tests/framework/plan/JoinControls.lean",
+        "theorem missingOrder"
+      ],
+      [
+        "tests/framework/plan/JoinControls.lean",
+        "theorem handlerMismatch"
+      ]
+    ],
+    "limits": "The iterator application composes linked operations at an open call boundary. Different handlers require separate tails.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "combine",
+    "guide": "verification/deterministic/join.md",
+    "use": "Compare IteratorJoin.direct, IteratorJoin.named and IteratorJoin.joined on the same reserve and size input.",
+    "result": "The iterator and owner gate each have direct, named-tail and typed-join routes with separate dependencies. The direct iterator proof also applies validated term sharing.",
+    "anchors": [
+      [
+        "tests/framework/plan/JoinIteratorCompare.lean",
+        "theorem direct"
+      ],
+      [
+        "tests/framework/plan/JoinIteratorCompare.lean",
+        "theorem named"
+      ],
+      [
+        "tests/framework/plan/JoinIterator.lean",
+        "theorem joined"
+      ],
+      [
+        "tests/framework/plan/JoinOwnerCompare.lean",
+        "theorem normalized"
+      ],
+      [
+        "tests/framework/plan/JoinIteratorControls.lean",
+        "theorem Observed.noLostAlternative"
+      ]
+    ],
+    "limits": "The nine-way interaction with structural extraction and delayed replay, matched term inventories and paired costs remains open.",
+    "status": "partial"
+  },
+  {
+    "id": "specialize",
+    "guide": "tests/framework/residual/README.md",
+    "use": "Use cpp_residual% on at most eight closed queries with a definition index, path and statement form.",
+    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation.",
+    "anchors": [
+      [
+        "Theseus/Framework/Residual.lean",
+        "theorem sound"
+      ],
+      [
+        "Theseus/Framework/Residual.lean",
+        "theorem applyRow"
+      ],
+      [
+        "tests/framework/residual/ResidualOperations.lean",
+        "theorem specializedQueue"
+      ],
+      [
+        "tests/framework/residual/ResidualPrograms.lean",
+        "theorem sizes"
+      ],
+      [
+        "tests/framework/residual/ResidualControls.lean",
+        "theorem missingBranch"
+      ]
+    ],
+    "limits": "Selection and one control step are specialized. Guard safety, the rest of each operation and paired timing remain separate.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "shadow",
+    "guide": "verification/deterministic/occurrences/README.md",
+    "use": "Use occurrences/run.py check on a recorded reference pair with its original A5 location.",
+    "result": "The isolated, immutable-base and shared-graph arms each replayed eleven local occurrences under matching imports. Independent graph checks preserve role-specific origins and distinguish repeated theorem payloads.",
+    "anchors": [
+      [
+        "verification/deterministic/occurrences/Shadow.lean",
+        "private def compatible"
+      ],
+      [
+        "verification/deterministic/occurrences/Shadow.lean",
+        "private def submit"
+      ],
+      [
+        "verification/deterministic/occurrences/Shadow.lean",
+        "private def audit"
+      ],
+      [
+        "verification/deterministic/occurrences/Shadow.lean",
+        "private def controls"
+      ],
+      [
+        "verification/deterministic/occurrences/Shadow.lean",
+        "duplicate replaced proof"
+      ]
+    ],
+    "limits": "One public Body and Facts pair supports a kernel replay diagnostic. Elaboration, extension reuse, other roots and timing conclusions remain outside it.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "pure",
+    "guide": "verification/deterministic/dispatch.md",
+    "use": "Use cpp_pure [h₁,h₂] after reducing a supported source obligation to a pure goal with explicit premises.",
+    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations.",
+    "anchors": [
+      [
+        "Theseus/Framework/DispatchMode.lean",
+        "theorem bounded"
+      ],
+      [
+        "tests/framework/pure/DispatchIntegral.lean",
+        "theorem referenceSpec"
+      ],
+      [
+        "tests/framework/pure/DispatchIntegral.lean",
+        "theorem methodSpec"
+      ],
+      [
+        "tests/framework/pure/DispatchChecksum.lean",
+        "theorem executed"
+      ],
+      [
+        "tests/framework/pure/DispatchControls.lean",
+        "theorem wrongSignedCast"
+      ],
+      [
+        "tests/framework/pure/DispatchControls.lean",
+        "theorem noEffects"
+      ]
+    ],
+    "limits": "Supply the source and resource bridges, arithmetic inputs and runtime fit obligations. Unsupported goals remain open and paired costs are unconfirmed.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "saturate",
+    "guide": "verification/deterministic/pure.md",
+    "use": "Apply Saturate.Proof.replay to a checked equality path within one offset or sequence interpretation.",
+    "result": "Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively.",
+    "anchors": [
+      [
+        "Theseus/Framework/Saturate.lean",
+        "theorem replay"
+      ],
+      [
+        "Theseus/Framework/SaturateGraph.lean",
+        "theorem Graph.sound"
+      ],
+      [
+        "tests/framework/pure/SaturateReplay.lean",
+        "theorem pop"
+      ],
+      [
+        "tests/framework/pure/SaturateReplay.lean",
+        "theorem reverse"
+      ],
+      [
+        "tests/framework/pure/SaturateControls.lean",
+        "theorem cyclicRejected"
+      ],
+      [
+        "tests/framework/pure/SaturateProposals.lean",
+        "theorem witnessCosts"
+      ]
+    ],
+    "limits": "Dependent casts and state changes stay outside the equality search. The node counts and primitive rewrite counts measure different operations.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "certificate",
+    "guide": "verification/deterministic/pure.md",
+    "use": "Apply Linear.replay or Modular.replay with a valid premise vector and the checked result of a bounded trace.",
+    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown.",
+    "anchors": [
+      [
+        "Theseus/Framework/Pure.lean",
+        "theorem replay {v"
+      ],
+      [
+        "Theseus/Framework/Pure.lean",
+        "theorem replay {w"
+      ],
+      [
+        "tests/framework/pure/Replay.lean",
+        "theorem queueBound"
+      ],
+      [
+        "tests/framework/pure/Replay.lean",
+        "theorem next"
+      ],
+      [
+        "tests/framework/pure/Controls.lean",
+        "theorem negativeMultiplier"
+      ],
+      [
+        "tests/framework/pure/Controls.lean",
+        "theorem missingChain"
+      ],
+      [
+        "tests/framework/pure/Proposals.lean",
+        "theorem unknownWidth"
+      ]
+    ],
+    "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "algorithm",
+    "guide": "verification/deterministic/algorithm.md",
+    "use": "Check selected raw or object iterator bodies with Algorithm.Checked and supply the exact operand runs.",
+    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions.",
+    "anchors": [
+      [
+        "tests/framework/algorithms/SeekSchema.lean",
+        "theorem realize"
+      ],
+      [
+        "tests/framework/algorithms/SeekInstances.lean",
+        "theorem contract"
+      ],
+      [
+        "tests/framework/algorithms/SeekClientLink.lean",
+        "theorem verifiedGuarded"
+      ],
+      [
+        "Theseus/Framework/AlgorithmTraversal.lean",
+        "theorem Operations.traverse"
+      ],
+      [
+        "tests/framework/algorithms/CountExpressions.lean",
+        "theorem witness"
+      ],
+      [
+        "tests/framework/algorithms/SeekControls.lean",
+        "theorem changedDispatch"
+      ],
+      [
+        "tests/framework/algorithms/CountControls.lean",
+        "theorem missingOperand"
+      ]
+    ],
+    "limits": "Each algorithm requires its own schema and local effects. Count witnesses start at call boundaries and the three-way cost comparison remains open.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "substitution",
+    "guide": "verification/deterministic/pair/accumulator.md",
+    "use": "Instantiate Accumulator.Client.verify with either linked accumulator view, method specification and lifetime proof.",
+    "result": "Both providers realize one-slot advance and get with silent observations. The unchanged step and refusal consumers have exact outcomes 4 and 10 and reclaim all live blocks.",
+    "anchors": [
+      [
+        "tests/framework/clients/AccumulatorClient.lean",
+        "theorem verify"
+      ],
+      [
+        "tests/framework/clients/AlternativeProvider.lean",
+        "theorem advanceRule"
+      ],
+      [
+        "tests/framework/clients/AlternativeProvider.lean",
+        "theorem getRule"
+      ],
+      [
+        "tests/framework/clients/AccumulatorResults.lean",
+        "theorem stepAlternative_exact"
+      ],
+      [
+        "tests/framework/clients/AccumulatorResults.lean",
+        "theorem refuseAlternative_exact"
+      ],
+      [
+        "tests/framework/clients/AccumulatorResults.lean",
+        "theorem rejectAtEleven"
+      ]
+    ],
+    "limits": "Construction consumes four slots for one field and five for two. Provider realization and lifetime remain explicit, and an equal-cost constructor replacement is unconfirmed.",
+    "status": "partial"
+  },
+  {
+    "id": "composition",
+    "guide": "verification/deterministic/pair/combined.md",
+    "use": "Use Combined.verify with both public contracts, matching lifetime operations and an entry proof under AB or BA.",
+    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks.",
+    "anchors": [
+      [
+        "tests/framework/clients/CombinedOpen.lean",
+        "theorem verify"
+      ],
+      [
+        "tests/framework/clients/CombinedLinks.lean",
+        "theorem sameCaller"
+      ],
+      [
+        "tests/framework/clients/CombinedResults.lean",
+        "theorem sameWalk"
+      ],
+      [
+        "tests/framework/clients/CombinedResults.lean",
+        "theorem rejectReversed"
+      ],
+      [
+        "verification/deterministic/pair/PairBindings.lean",
+        "theorem rejectSwapped"
+      ],
+      [
+        "tests/framework/clients/OwnerResults.lean",
+        "theorem rejectForgottenRelease"
+      ],
+      [
+        "tests/framework/clients/PackageRejected.lean",
+        "unexpected package registration PackageControl.hidden"
+      ]
+    ],
+    "limits": "Bindings and lifetime require explicit proofs. Allocation evidence is existential and the stale cleanup control covers a local mutation.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "map",
+    "guide": "verification/deterministic/pair/transport.md",
+    "use": "Give Shift.Checked the original and aggregate method, field layout, positions and ordered lookup evidence.",
+    "result": "The checked examples relocate the accumulator and owner fields from d1 to d6 and d33 under opposite include orders. Checked.link extends the selection into the executable and rejects competing matches.",
+    "anchors": [
+      [
+        "tests/framework/Shift.lean",
+        "theorem mapA"
+      ],
+      [
+        "tests/framework/Shift.lean",
+        "theorem mapB"
+      ],
+      [
+        "tests/framework/Shift.lean",
+        "theorem distinctOwners"
+      ],
+      [
+        "Theseus/Framework/ShiftLink.lean",
+        "theorem Checked.link"
+      ],
+      [
+        "tests/framework/Binding.lean",
+        "theorem rejectCompetition"
+      ],
+      [
+        "tests/framework/Shift.lean",
+        "theorem rejectDroppedCleanup"
+      ]
+    ],
+    "limits": "The map supports direct one-field methods. Missing lookups need fresh checks and a package-wide injection of all declarations and scopes remains open.",
+    "status": "partial"
+  },
+  {
+    "id": "transport",
+    "guide": "verification/deterministic/pair/routes.md",
+    "use": "Apply Transport.method with a local indexed proof, dispatch realization, region closure and complete successor correspondence.",
+    "result": "Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order.",
+    "anchors": [
+      [
+        "Theseus/Framework/Transport.lean",
+        "theorem method"
+      ],
+      [
+        "Theseus/Framework/Transport.lean",
+        "theorem segment"
+      ],
+      [
+        "tests/framework/Transported.lean",
+        "theorem resume"
+      ],
+      [
+        "tests/framework/shift/ShiftResults.lean",
+        "theorem sameTrace"
+      ],
+      [
+        "tests/framework/shift/StableControls.lean",
+        "theorem changedLookup"
+      ],
+      [
+        "tests/framework/shift/StableControls.lean",
+        "theorem changedCleanup"
+      ],
+      [
+        "tests/framework/Transport.lean",
+        "theorem rejectDroppedChoice"
+      ]
+    ],
+    "limits": "Direct nullary methods require a checked edge for each active instruction and ordinary dispatch. Independent witnesses supply reachability and no paired runtime claim follows.",
+    "status": "checked-slice"
+  }
+]

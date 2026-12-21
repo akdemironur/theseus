@@ -1,0 +1,206 @@
+[
+  {
+    "id": "automatic",
+    "guide": "tests/framework/finite/README.md",
+    "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111.",
+    "anchors": [
+      [
+        "tests/framework/finite/StackLink.lean",
+        "theorem linked :"
+      ],
+      [
+        "tests/framework/finite/StackControls.lean",
+        "theorem wrongOrder :"
+      ],
+      [
+        "tests/framework/finite/StackControls.lean",
+        "theorem uncovered :"
+      ]
+    ],
+    "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "providers",
+    "guide": "verification/deterministic/transfer/selection.md",
+    "use": "Validate ordered candidate metadata for layout, owning topology and staged failure.",
+    "result": "The proposal reader rejects overlaps and substitutions on synthetic data.",
+    "anchors": [
+      [
+        "verification/deterministic/transfer/selection.py",
+        "def register(seen, fp):"
+      ],
+      [
+        "verification/deterministic/transfer/test_selection.py",
+        "def test_overlap(self):"
+      ]
+    ],
+    "limits": "Three real independent implementations and proof and client results must be bound after the engine freeze.",
+    "status": "reserved"
+  },
+  {
+    "id": "combined-transfer",
+    "guide": "verification/deterministic/transfer/client.md",
+    "use": "Apply PublicCalls.client to two integer operation contracts, an entry proof and a room bound.",
+    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots.",
+    "anchors": [
+      [
+        "tests/framework/transfer/PublicEntry.lean",
+        "theorem client "
+      ],
+      [
+        "tests/framework/transfer/SeriesAudit.lean",
+        "theorem characterized "
+      ],
+      [
+        "tests/framework/transfer/SeriesAudit.lean",
+        "theorem reject :"
+      ]
+    ],
+    "limits": "Both selected providers still need to discharge the sealed contracts and link the unchanged client in a separate installation.",
+    "status": "partial"
+  },
+  {
+    "id": "loop-transfer",
+    "guide": "verification/deterministic/transfer/selection.md",
+    "use": "Bind two disjoint families of two loops each under the frozen grammar and input class.",
+    "result": "The proposal reader checks family assignment and requires separate attestations for the supplied laws. On two public updates the Lean law review rejects hidden formulas and instantiated steps.",
+    "anchors": [
+      [
+        "verification/deterministic/transfer/selection.py",
+        "def validate(doc, policy_pin, journal_pin):"
+      ],
+      [
+        "verification/deterministic/transfer/test_selection.py",
+        "def test_mutations(self):"
+      ],
+      [
+        "tests/framework/transfer/LawBoundary.lean",
+        "def review ("
+      ],
+      [
+        "tests/framework/transfer/LawAudit.lean",
+        "missed hidden binder"
+      ]
+    ],
+    "limits": "Four unseen inputs and an independent proof-level review of every supplied law remain necessary.",
+    "status": "reserved"
+  },
+  {
+    "id": "assist",
+    "guide": "verification/deterministic/transfer/selection.md",
+    "use": "Retain every selected identity and record a stage and receipt for each failed attempt.",
+    "result": "The metadata format retains recorded failures at the original identity.",
+    "anchors": [
+      [
+        "verification/deterministic/transfer/selection.py",
+        "failures.append(miss)"
+      ],
+      [
+        "verification/deterministic/transfer/test_selection.py",
+        "def test_external_seals(self):"
+      ]
+    ],
+    "limits": "Both first passes must precede residual inspection and assistance. Receipts cannot establish completeness of disclosure.",
+    "status": "reserved"
+  },
+  {
+    "id": "maintenance",
+    "guide": "verification/deterministic/maintenance/history.md",
+    "use": "Apply the edit protocol to selected implementations and their unchanged clients.",
+    "result": "The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion.",
+    "anchors": [
+      [
+        "tests/framework/history/HistoryCount.lean",
+        "theorem renamed "
+      ],
+      [
+        "tests/framework/history/HistoryDestructor.lean",
+        "theorem changed "
+      ]
+    ],
+    "limits": "No public example supplies an independent transfer edit. Matched edit inputs, invalidations and assistance charges remain open.",
+    "status": "reserved"
+  },
+  {
+    "id": "decision",
+    "guide": "verification/deterministic/panel/README.md",
+    "use": "Use the frozen promotion criteria and preserve the fallback when evidence is insufficient.",
+    "result": "The matrix separates prescribed comparisons from optional performance decisions.",
+    "anchors": [
+      [
+        "verification/deterministic/matrix/check.py",
+        "def expand("
+      ],
+      [
+        "verification/deterministic/panel/panel.py",
+        "def schedule():"
+      ]
+    ],
+    "limits": "A promotion needs two unrelated uses, preserved strong claims, controls, resource bounds and matched evidence.",
+    "status": "reserved"
+  },
+  {
+    "id": "packages",
+    "guide": "verification/deterministic/packages/README.md",
+    "use": "Use SourcePackage create, install and verify with local source bundles and pinned dependencies.",
+    "result": "A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads.",
+    "anchors": [
+      [
+        "scripts/SourcePackage.lean",
+        "def install (input project : FilePath)"
+      ],
+      [
+        "verification/deterministic/package-audit/occurrences.py",
+        "def verify(data, ref):"
+      ],
+      [
+        "verification/deterministic/package-audit/test_occurrences.py",
+        "def exercise(ref, data):"
+      ]
+    ],
+    "limits": "Package installation is local. Full paired installation and additional-client costs remain open.",
+    "status": "partial"
+  },
+  {
+    "id": "workflow",
+    "guide": "verification/deterministic/edit-package/workflow.md",
+    "use": "Relink the combined caller after commuting the accumulator increment in an installed A.",
+    "result": "The development workflow reselected A, revalidated five B modules and transported the destructor. The incompatible increment changed the result from 7 to 8.",
+    "anchors": [
+      [
+        "verification/deterministic/edit-package/Relink.lean",
+        "def reuse (b : Build)"
+      ],
+      [
+        "verification/deterministic/edit-package/Relink.lean",
+        "def verifyPrior (prior : FilePath)"
+      ],
+      [
+        "tests/framework/derived/DerivedResults.lean",
+        "theorem rejectReversal :"
+      ]
+    ],
+    "limits": "The projected consumer and edited workflow have separate evidence. An independent integrated driver verdict remains open.",
+    "status": "partial"
+  },
+  {
+    "id": "acceptance",
+    "guide": "verification/deterministic/matrix/README.md",
+    "use": "Inspect the complete phase and trial map with the matrix checker.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs.",
+    "anchors": [
+      [
+        "verification/deterministic/matrix/check.py",
+        "def reconcile(expected, actual):"
+      ],
+      [
+        "verification/deterministic/matrix/check.py",
+        "def check_panel(plan, rows, panel):"
+      ]
+    ],
+    "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",
+    "status": "reserved"
+  }
+]

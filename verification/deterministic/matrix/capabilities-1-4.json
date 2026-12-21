@@ -1,0 +1,362 @@
+[
+  {
+    "id": "diagnose",
+    "guide": "verification/deterministic/inspect.md",
+    "use": "Use cpp_inspect with cpp_probe_at [] and cpp_replay_at [] on a named open goal, then finish with cpp_resume.",
+    "result": "The linked award proof resumes after a failed probe and a checked entry step. Branch and short-circuit tests expose required children and reject a dropped child, a stale path and a changed sibling.",
+    "anchors": [
+      ["tests/framework/Inspect.lean", "theorem award"],
+      ["tests/framework/Inspect.lean", "theorem branch"],
+      ["tests/framework/Inspect.lean", "theorem dropped"],
+      ["tests/framework/Inspect.lean", "theorem sibling"],
+      ["tests/framework/Inspect.lean", "theorem stale"]
+    ],
+    "limits": "The block observes explicit trials only. Concrete erase and both guarded owners still need equivalent replay coverage.",
+    "status": "partial"
+  },
+  {
+    "id": "extract",
+    "guide": "verification/deterministic/spatial.md",
+    "use": "Supply a Take P Q F proof to ResourceLaw.Checked.framed or use cpp_reserve_store with both evaluation proofs and a focus law.",
+    "result": "The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused.",
+    "anchors": [
+      ["Theseus/Framework/ResourceLaws.lean", "theorem framed"],
+      ["tests/framework/ResourceLaws.lean", "theorem prefixStore"],
+      ["tests/framework/ResourceLaws.lean", "theorem pointeeStore"],
+      ["tests/framework/ResourceLaws.lean", "theorem keepOnlyPersistent"],
+      ["tests/framework/ResourceLaws.lean", "theorem rejectReuse"]
+    ],
+    "limits": "Supply exposure, evaluation and alias facts. Duplication needs persistence and existential opening must leave the conclusion fixed.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "match",
+    "guide": "verification/deterministic/spatial.md",
+    "use": "Try cpp_ordered for rigid requests before flexible ones and cpp_reserve for bounded retries on a Take goal.",
+    "result": "Both three-request examples require a retry to satisfy the borrowed and owned cases. The matcher proves the exact remainder even with equal-looking leaves and leaves the original goal available on exhaustion.",
+    "anchors": [
+      ["tests/framework/SpatialPlan.lean", "theorem retryBorrow"],
+      ["tests/framework/SpatialPlan.lean", "theorem retryOwner"],
+      ["tests/framework/SpatialPlan.lean", "theorem exactRemainder"],
+      ["tests/framework/SpatialPlan.lean", "theorem exhausted"]
+    ],
+    "limits": "The default bounds are depth 32, eight nested transformations and 256 attempts. Transfer of this planner to both guarded owners remains unconfirmed.",
+    "status": "partial"
+  },
+  {
+    "id": "wand",
+    "guide": "verification/deterministic/spatial.md",
+    "use": "Expose a cell with a restoring wand and apply cpp_reserve to the updated payload and remaining resources.",
+    "result": "The twoReturns proof consumes two distinct restoration obligations in succession at different model types. Controls reject a second use of one wand and borrowing a retired payload.",
+    "anchors": [
+      ["Theseus/Framework/ResourceLaws.lean", "theorem restoreThrough"],
+      ["tests/framework/SpatialPlan.lean", "theorem twoReturns"],
+      ["tests/framework/SpatialPlan.lean", "theorem noDoubleReturn"],
+      ["tests/framework/ResourceLaws.lean", "theorem retiredWand"]
+    ],
+    "limits": "The provider supplies the exposure and restoration laws. These local checks leave the complete guarded-list client open.",
+    "status": "partial"
+  },
+  {
+    "id": "record-loop",
+    "guide": "verification/deterministic/pair/shared.md",
+    "use": "Build a Dependencies.advance fact from local loop laws and project Fact.charge, Fact.ownership and Fact.remaining.",
+    "result": "A search hit pays three slots with a nonempty suffix. Clear derives deletion and slot balance together, and partial drain preserves both removals and the surviving last node at the paid stop.",
+    "anchors": [
+      ["Theseus/Framework/Dependencies.lean", "theorem Fact.charge"],
+      ["Theseus/Framework/Dependencies.lean", "theorem Fact.ownership"],
+      ["tests/framework/edits/SharedLoops.lean", "theorem sharedHit"],
+      ["tests/framework/edits/SharedLoops.lean", "theorem sharedRemoval"],
+      ["tests/framework/edits/SharedLoops.lean", "theorem sharedWalk"],
+      ["tests/framework/partial/Controls.lean", "theorem incompatible"]
+    ],
+    "limits": "Each site needs its own checked effect. These projections alone establish no reduction in construction or checking work.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "record-map",
+    "guide": "verification/deterministic/pair/shared.md",
+    "use": "Use Fact.binding on a checked source lookup with the current layout map and header link.",
+    "result": "The mapped proofs move Accumulator.advance from function 1 to 6 in BA and the OwnerCell destructor from 1 to 15 in AB. The destructor proof shares its ordered lookup with the reset edit.",
+    "anchors": [
+      ["Theseus/Framework/Dependencies.lean", "theorem Fact.binding"],
+      ["tests/framework/edits/Shared.lean", "theorem sourceB"],
+      ["tests/framework/edits/Shared.lean", "theorem mappedA"],
+      ["tests/framework/edits/Shared.lean", "theorem mappedB"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectMap"]
+    ],
+    "limits": "Supply both implementation proofs, field maps, target positions and links. A shared source read does not discharge target selection.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "record-reuse",
+    "guide": "verification/deterministic/pair/shared.md",
+    "use": "Apply Fact.refresh and Fact.matches to current reads and a checked receipt for an unchanged local branch.",
+    "result": "The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word.",
+    "anchors": [
+      ["Theseus/Framework/Dependencies.lean", "theorem Fact.refresh"],
+      ["Theseus/Framework/Dependencies.lean", "theorem Fact.matches"],
+      ["tests/framework/edits/Shared.lean", "theorem missCase"],
+      ["tests/framework/edits/Shared.lean", "theorem exampleNull"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectPolicy"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectHit"]
+    ],
+    "limits": "Supply local proofs and substitutions. Changed siblings and changes to lookup order or selection policy require separate validation.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "record-change",
+    "guide": "verification/deterministic/pair/shared.md",
+    "use": "Substitute Pair.Rejection.leaky for the B destructor body and check both binding and replay against Shared.sourceB.",
+    "result": "Direct and shared proofs reject the same-signature skip body in both the map and reset checks. The audit compares ten pairs of theorem types, including both rejections.",
+    "anchors": [
+      ["tests/framework/edits/Shared.lean", "theorem sourceB"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectMap"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectReplay"],
+      ["tests/framework/edits/Direct.lean", "theorem rejectMap"],
+      ["tests/framework/edits/Direct.lean", "theorem rejectReplay"],
+      ["tests/framework/edits/Shared.lean", "theorem rejectMatches"],
+      ["tests/framework/edits/SharedAudit.lean", "(``Direct.B.rejectReplay, ``Shared.B.rejectMatches)"]
+    ],
+    "limits": "This single model mutation checks both readers. It supplies no execution witness for altered C++.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "views",
+    "guide": "verification/deterministic/views.md",
+    "use": "Define a Structural.Description from block leaves and supply registration evidence to Description.table for automatic cleanup.",
+    "result": "The interpreter derives support, separation and framing for a wrapped borrow, a transferable handle and a decreasing chain. Linked queue clients return 0 and 20, owner clients return 42 and 20, and the reverse client returns 42.",
+    "anchors": [
+      ["Theseus/Framework/Structural.lean", "theorem Valid.frame"],
+      ["Theseus/Framework/Structural.lean", "theorem expose"],
+      ["tests/framework/views/QueueDescription.lean", "theorem callerB"],
+      ["tests/framework/views/Unique.lean", "theorem movePair"],
+      ["tests/framework/views/ChainLink.lean", "theorem client"],
+      ["tests/framework/views/ChainDescription.lean", "theorem sharedChildRejected"],
+      ["tests/framework/views/Prefix.lean", "theorem staleTicket"]
+    ],
+    "limits": "Supply layout tests, ownership boundaries, endpoint exclusion and method effects. The initialized-prefix fixture assumes its incoming heap.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "adapter",
+    "guide": "verification/deterministic/pair/accumulator.md",
+    "use": "Pass an Accumulator.View, an Accumulator.Spec and a lifetime contract to the same step and refusal clients.",
+    "result": "Both layouts give exact step and refusal answers 4 and 10 with one slot per method and four or five for construction. OwnerCell transfer and recovery proofs characterize the terminating event words and results 12 and 18.",
+    "anchors": [
+      ["tests/framework/AccumulatorPublic.lean", "structure Spec"],
+      ["tests/framework/clients/AccumulatorResults.lean", "theorem stepAlternative_exact"],
+      ["tests/framework/clients/AccumulatorResults.lean", "theorem refuseAlternative_exact"],
+      ["tests/framework/clients/AccumulatorResults.lean", "theorem rejectAtEleven"],
+      ["tests/framework/clients/OwnerResults.lean", "theorem transfer_walk"],
+      ["tests/framework/clients/OwnerResults.lean", "theorem recover_walk"],
+      ["tests/framework/clients/OwnerResults.lean", "theorem rejectForgottenRelease"]
+    ],
+    "limits": "Provider effects and lifetime adapters still require proofs. Full setup and addition-order costs remain unconfirmed across all five assignments.",
+    "status": "partial"
+  },
+  {
+    "id": "refine",
+    "guide": "verification/deterministic/views.md",
+    "use": "Apply Operation.Checked.synthesize with a proved functional choice or Operation.Checked.escape for relational outputs of an indexed rule.",
+    "result": "Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value.",
+    "anchors": [
+      ["Theseus/Framework/Refinement.lean", "theorem Checked.synthesize"],
+      ["Theseus/Framework/Refinement.lean", "theorem Checked.escape"],
+      ["tests/framework/views/RefineQueue.lean", "theorem popRule"],
+      ["tests/framework/views/RefineQueue.lean", "theorem noSynthesis"],
+      ["tests/framework/views/RefineUnique.lean", "theorem transferRule"],
+      ["tests/framework/views/RefineUnique.lean", "theorem writeBack"],
+      ["tests/framework/views/RefineUnique.lean", "theorem noSecondOwner"],
+      ["tests/framework/views/RefineUnique.lean", "theorem invalidated"]
+    ],
+    "limits": "The raw indexed operation, phase and output relation require provider evidence. An open loan leaves a linear obligation.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "mixed",
+    "guide": "verification/deterministic/mixed.md",
+    "use": "Use cpp_client with a tagged inventory and apply MixedTable.coverage and MixedTable.remaining under a single live cover.",
+    "result": "The interleaved list and owner caller has exact answer 42, a six-slot cleanup and a witness destroying roots 7, 4 and 1 in order. The AB and BA links have identical terminating event words and result 7.",
+    "anchors": [
+      ["Theseus/Framework/MixedTable.lean", "theorem coverage"],
+      ["Theseus/Framework/MixedTable.lean", "theorem remaining"],
+      ["tests/framework/views/MixedLink.lean", "theorem exactResult"],
+      ["tests/framework/views/MixedList.lean", "theorem wrongTag"],
+      ["tests/framework/views/MixedList.lean", "theorem lostOwner"],
+      ["tests/framework/clients/CombinedResults.lean", "theorem sameWalk"],
+      ["tests/framework/clients/CombinedResults.lean", "theorem rejectReversed"],
+      ["tests/framework/views/MixedWitness.lean", "theorem trace"]
+    ],
+    "limits": "Relocated members need checked bindings. The list witness exhibits one word, and regrouping resources must preserve the original cleanup order.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "matcher-adapter",
+    "guide": "verification/deterministic/matching/README.md",
+    "use": "Pair cpp_reserve with RefineQueue.popRule or cpp_ordered with RefineUnique.transferRule and replace either step with its explicit proof.",
+    "result": "Four routes preserve each original method type and yield sixteen checked links. Queue clients establish VerifiedMain at 0 and 20 and Unique clients establish Automatic.Complete at 20 and 47.",
+    "anchors": [
+      ["tests/framework/views/MatchQueue.lean", "theorem bothA"],
+      ["tests/framework/views/MatchQueue.lean", "theorem wrongAdapter"],
+      ["tests/framework/views/MatchUnique.lean", "theorem gatherMatched"],
+      ["tests/framework/views/MatchUnique.lean", "theorem bothC"],
+      ["tests/framework/views/MatchUnique.lean", "theorem missingPermission"]
+    ],
+    "limits": "The audit checks proof dependencies in modules that import implementation support. This comparison leaves separate package isolation and end-to-end performance unconfirmed.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "operators",
+    "guide": "verification/deterministic/count.md",
+    "use": "Bind each materialized operand with Algorithm.Checked.applyAt and supply Hole.Run for the selected pointer or object iterator.",
+    "result": "Eight search specializations preserve the first index or end position, frame and storage charge. Four count expressions cover six argument orders each, returning 3 for signed and 2 for unsigned inputs at two slots for pointers or fifteen for objects.",
+    "anchors": [
+      ["Theseus/Framework/Algorithm.lean", "theorem Checked.applyAt"],
+      ["tests/framework/algorithms/SeekSchema.lean", "theorem realize"],
+      ["tests/framework/algorithms/SeekInstances.lean", "theorem contract"],
+      ["tests/framework/algorithms/CountExpressions.lean", "theorem rule"],
+      ["tests/framework/algorithms/CountExpressions.lean", "theorem witness"],
+      ["tests/framework/algorithms/CountControls.lean", "theorem wrongOverload"],
+      ["tests/framework/algorithms/CountControls.lean", "theorem missingOrder"]
+    ],
+    "limits": "The developer supplies concrete overloads, operator laws, range bounds and conversions. The count witnesses begin at the selected expression with a proved incoming store.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "physical",
+    "guide": "verification/deterministic/physical.md",
+    "use": "Apply Physical.Checked.walk to a finite guard and body table with checked local laws and a live starting cursor.",
+    "result": "The open search, clear and partial-drain calls preserve the frame and exact charge. The three-node partial call writes the head twice, releases blocks 5 through 10 and spends six slots including the receiver.",
+    "anchors": [
+      ["Theseus/Framework/Physical.lean", "theorem Edits.support"],
+      ["Theseus/Framework/Physical.lean", "theorem Edits.frame"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem Checked.rule"],
+      ["tests/framework/PhysicalCalls.lean", "theorem inferred (ordinary"],
+      ["tests/framework/PhysicalPrefix.lean", "theorem three"],
+      ["tests/framework/PhysicalControls.lean", "theorem wrongEndpoint"],
+      ["tests/framework/PhysicalControls.lean", "theorem staleGeneration"]
+    ],
+    "limits": "Supply the invariant, edit proofs, entry and exit. The summary covers boundary reads and net writes, with separate reasoning for transient accesses and destructor continuations.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "joint",
+    "guide": "verification/deterministic/joint.md",
+    "use": "Use JointLoop.Model.Laws.rule with a selected silent loop, ordinary continuation, checked guard and body laws and room.",
+    "result": "Search, clear and partial drain derive slot balance and indexed ownership from the same steps, including a paid false guard at positive rank. Partial, full and empty calls spend six, eight and two slots, and equal-cost deletions cannot exchange endpoints.",
+    "anchors": [
+      ["Theseus/Framework/JointLoop.lean", "theorem Laws.advance"],
+      ["Theseus/Framework/JointLoop.lean", "theorem Laws.stop"],
+      ["tests/framework/JointLoop.lean", "theorem invoke"],
+      ["tests/framework/JointDrain.lean", "theorem clear"],
+      ["tests/framework/partial/Check.lean", "theorem drainUntil"],
+      ["tests/framework/partial/Controls.lean", "theorem incompatible"],
+      ["tests/framework/partial/Manual.lean", "theorem untilKey"],
+      ["tests/framework/partial/Explicit.lean", "theorem untilKey"]
+    ],
+    "limits": "Local effects, descent data, entry and return remain explicit. The loop requires common endpoints for all permitted orders and a fixed public extent.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "potential",
+    "guide": "verification/deterministic/potential.md",
+    "use": "Run Potential.search over the bounded coefficient family and combine paid MiniVector receipts with Path.telescope at matching endpoints.",
+    "result": "The selected pair (3, 2) is least for this family over natural coefficients. Eight projected calls including exceptions 72 and 71 spend 215 slots against 224 allowed, and charging the failed copy only 33 is impossible.",
+    "anchors": [
+      ["Theseus/Framework/Potential.lean", "theorem Path.telescope"],
+      ["tests/framework/Potential.lean", "theorem selected"],
+      ["tests/framework/PotentialBounds.lean", "theorem least"],
+      ["tests/framework/Potential.lean", "theorem accounting"],
+      ["tests/framework/Potential.lean", "theorem underpaid"],
+      ["tests/framework/Potential.lean", "theorem spliced"]
+    ],
+    "limits": "The eight-call projection is supplied manually. The rule adapters retain the original room checks and the projection excludes handlers and unrelated locals.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "composition-law",
+    "guide": "verification/deterministic/lifetime.md",
+    "use": "Apply splitScope to a known action prefix and use compose_recovery with selected calls, exclusions and expected handler data.",
+    "result": "Child and parent-body failures have exact terminating walks and VerifiedMain answers 42 and 24. The body failure retires Inner before Outer and preserves exception payload 7, while prefixRun lifts retirement over a live growth prefix.",
+    "anchors": [
+      ["Theseus/Framework/LifetimeComposition.lean", "theorem splitScope"],
+      ["tests/framework/lifetime/CompositionAudit.lean", "theorem childIff"],
+      ["tests/framework/lifetime/CompositionAudit.lean", "theorem bodyIff"],
+      ["tests/framework/lifetime/GrowthPrefix.lean", "theorem prefixRun"],
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem swapped"],
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem unstarted"]
+    ],
+    "limits": "Supply adoption and nonescape proofs, restored values and dormant addresses. Storage release needs its own proof after lifetime end.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "cleanup",
+    "guide": "verification/deterministic/lifetime.md",
+    "use": "Build a LifetimeBoundary.Plan from nonescaping leaves and use Plan.suspend when outer actions remain pending.",
+    "result": "Strict and gate barriers preserve the exact termination reason, and the permitted and declined handlers return 38 and 34. The linked recovery program admits exactly 38 and 193 after retiring the younger scalar before Restore.",
+    "anchors": [
+      ["Theseus/Framework/LifetimeBoundary.lean", "theorem Plan.suspend"],
+      ["tests/framework/lifetime/BoundaryApplications.lean", "theorem strictVerified"],
+      ["tests/framework/lifetime/BoundaryApplications.lean", "theorem gateVerified"],
+      ["tests/framework/lifetime/BoundaryLink.lean", "theorem observed"],
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem missingStop"],
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem wrongCatch"],
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"]
+    ],
+    "limits": "The two-action recovery schedule is specific to this provider. The rule makes no reclamation claim after termination.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "active",
+    "guide": "verification/deterministic/growth.md",
+    "use": "Use IndexedCut.bind to join a destructor entry to its body and suffix at matching ports and ownership.",
+    "result": "On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor.",
+    "anchors": [
+      ["Theseus/Framework/LifetimeGrowth.lean", "theorem IndexedCut.bind"],
+      ["tests/framework/lifetime/CompositionActive.lean", "theorem insideInner"],
+      ["tests/framework/lifetime/GrowthActive.lean", "theorem enter"],
+      ["tests/framework/lifetime/GrowthActive.lean", "theorem AtFree.releaseTable"],
+      ["tests/framework/lifetime/GrowthRollback.lean", "theorem unwind"],
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem repeated"]
+    ],
+    "limits": "The original growth operation uses the existing dropTemp cut. The separate prefix proof reaches the linked client through its destructor.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "recovery",
+    "guide": "verification/deterministic/growth.md",
+    "use": "Instantiate GrowthReplay.execute for a linked copy_and_grow call and use the public growth provider with the vector client.",
+    "result": "A refusal after i copies keeps the original vector, removes temporary allocations and spends 16 + 9*i plus two slots for code 71 or seven for code 72. The vector client has exact outcome 42 and the separate Restore link admits 38 or 193.",
+    "anchors": [
+      ["tests/framework/lifetime/GrowthOperation.lean", "theorem execute"],
+      ["tests/framework/lifetime/GrowthCases.lean", "theorem refusal"],
+      ["tests/framework/lifetime/GrowthCases.lean", "theorem noStrongBudget"],
+      ["tests/framework/lifetime/GrowthLink.lean", "theorem verified"],
+      ["tests/framework/lifetime/GrowthWitness.lean", "theorem exactAnswer"],
+      ["tests/framework/lifetime/BoundaryLink.lean", "theorem observed"],
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem failedPlacement"],
+      ["tests/framework/lifetime/CompositionControls.lean", "theorem lostOwner"],
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"]
+    ],
+    "limits": "The destruction counter must stay in range. The placement controls leave independent replacement clients for placement and Unique unconfirmed.",
+    "status": "partial"
+  },
+  {
+    "id": "loop-cleanup",
+    "guide": "verification/deterministic/interaction.md",
+    "use": "Pair Manual.run or Laws.atTest with direct return or an IndexedCut for partial drain and choose the corresponding growth proofs.",
+    "result": "All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot.",
+    "anchors": [
+      ["tests/framework/lifetime/InteractionLoop.lean", "theorem inferred ("],
+      ["tests/framework/lifetime/InteractionLink.lean", "theorem directVerified"],
+      ["tests/framework/lifetime/InteractionLink.lean", "theorem bothVerified"],
+      ["tests/framework/partial/Interaction.lean", "theorem direct"],
+      ["tests/framework/partial/Interaction.lean", "theorem both"],
+      ["tests/framework/partial/InteractionAudit.lean", "theorem lostAction"],
+      ["tests/framework/partial/InteractionAudit.lean", "theorem unpaid"]
+    ],
+    "limits": "Throwing growth uses a separate budget fold because the extent changes. Partial drain starts at a call state and its cleanup choice covers method return.",
+    "status": "checked-slice"
+  }
+]

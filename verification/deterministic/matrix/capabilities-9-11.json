@@ -1,0 +1,484 @@
+[
+  {
+    "id": "binding",
+    "guide": "tests/framework/lowering/README.md",
+    "use": "Run project.py with --check for the pinned sum and find headers.",
+    "result": "The native selection reader and typed projection agree on the loop binder and loads in both functions. Swapped owners, a missing conversion and a stale included field are rejected.",
+    "anchors": [
+      [
+        "tests/framework/lowering/Check.lean",
+        "theorem sumOK"
+      ],
+      [
+        "tests/framework/lowering/Check.lean",
+        "theorem findOK"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem sumSwapped"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem findSwapped"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem castRejected"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem staleIncluded"
+      ]
+    ],
+    "limits": "The Clang JSON projection and pinned frontend are trusted. The checked correspondence covers the selected fragment.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "lowering",
+    "guide": "tests/framework/lowering/README.md",
+    "use": "Apply Certificate.simulate to a finite prefix from the selected scalar for loop under Flat memory.",
+    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one.",
+    "anchors": [
+      [
+        "Theseus/Framework/LowerCheck.lean",
+        "theorem simulate"
+      ],
+      [
+        "Theseus/Framework/LowerCheck.lean",
+        "theorem partialPost"
+      ],
+      [
+        "tests/framework/lowering/Witness.lean",
+        "theorem faultReached"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem noIncrementAfterReturn"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem omittedOrder"
+      ],
+      [
+        "tests/framework/lowering/Controls.lean",
+        "theorem throughContinue"
+      ]
+    ],
+    "limits": "The simulation starts after parameter binding with empty stack and caller suffix and excludes pending class destructors. It gives no termination or general frontend guarantee.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "counters",
+    "guide": "verification/deterministic/protocol.md",
+    "use": "Apply Protocol.Counters.infer to an accepted two-worker Trace.",
+    "result": "Four of 252 signed rows survive. Trace induction proves the balances for waiting calls, owed replies, remaining work and completed sequence counts.",
+    "anchors": [
+      [
+        "Theseus/Framework/ProtocolCounters.lean",
+        "theorem Law.sound"
+      ],
+      [
+        "Theseus/Framework/ProtocolCounters.lean",
+        "theorem infer"
+      ],
+      [
+        "tests/framework/protocol/ProtocolCompare.lean",
+        "theorem explicit"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem noCreditedWait"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem startsAtZero"
+      ]
+    ],
+    "limits": "The operation model and legal histories are inputs. The generated root is shorter but reaches more scoped proof terms.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "prefix",
+    "guide": "verification/deterministic/protocol-comparison.md",
+    "use": "Use Extension.tracks and Extension.grows at a boundary with the exact worker states, history and value.",
+    "result": "The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment.",
+    "anchors": [
+      [
+        "Theseus/Framework/ProtocolIdentity.lean",
+        "theorem Extension.tracks"
+      ],
+      [
+        "Theseus/Framework/ProtocolIdentity.lean",
+        "theorem Extension.grows"
+      ],
+      [
+        "tests/framework/protocol/ProtocolPrefixCompare.lean",
+        "theorem fifoBefore"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem noSplice"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem noLostFailure"
+      ]
+    ],
+    "limits": "The extension proof starts with a legal history. Recovering events from supplied worker choices does not establish schedule reachability.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "protected",
+    "guide": "verification/deterministic/protocol-comparison.md",
+    "use": "Use Protocol.Plan.all on a path from boot with Verified, pricing and reservation proofs.",
+    "result": "Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively.",
+    "anchors": [
+      [
+        "Theseus/Framework/ProtocolStep.lean",
+        "theorem Plan.step"
+      ],
+      [
+        "Theseus/Framework/ProtocolSafety.lean",
+        "theorem Plan.all"
+      ],
+      [
+        "tests/framework/protocol/ProtocolProtectedCompare.lean",
+        "theorem generatedFrame"
+      ],
+      [
+        "tests/framework/protocol/ProtocolProtectedCompare.lean",
+        "theorem explicitFifo"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem preserveOuter"
+      ],
+      [
+        "tests/framework/protocol/ProtocolControls.lean",
+        "theorem otherLocked"
+      ]
+    ],
+    "limits": "The two-worker model assumes a single mutex. The wrappers, operation laws and prices remain supplied, with no fairness premise.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "invalidation",
+    "guide": "verification/deterministic/maintenance/history.md",
+    "use": "Run history.py and history_check.py with the public A and B reference translations.",
+    "result": "The observer client still links across five compiled versions. The checks detect a relocated comparison, a changed operator behind an unchanged caller, and an emptied destructor despite unchanged reset code.",
+    "anchors": [
+      [
+        "tests/framework/history/HistoryInstall.lean",
+        "theorem accumulator"
+      ],
+      [
+        "tests/framework/history/HistoryInstall.lean",
+        "theorem owner"
+      ],
+      [
+        "tests/framework/history/HistoryOperator.lean",
+        "theorem distinguish"
+      ],
+      [
+        "tests/framework/edits/Rejection.lean",
+        "theorem destructorChange"
+      ],
+      [
+        "tests/framework/edits/Rejection.lean",
+        "theorem negativeLookup"
+      ],
+      [
+        "verification/deterministic/maintenance/envelope.py",
+        "def validate(prior, expected, event, *, partial=False)"
+      ],
+      [
+        "tests/framework/history/HistoryDestructor.lean",
+        "theorem changed (a"
+      ]
+    ],
+    "limits": "Coverage is restricted to recorded inputs and the bounded resolver. Whole-build invalidation and savings under ordinary Lake remain unconfirmed.",
+    "status": "partial"
+  },
+  {
+    "id": "edit",
+    "guide": "verification/deterministic/choice/observer.md",
+    "use": "Use observer.py and check_observer.py with the original getter exports and the two changed parent proofs.",
+    "result": "The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key.",
+    "anchors": [
+      [
+        "tests/framework/observation/GetterExport.lean",
+        "private def exportBody"
+      ],
+      [
+        "tests/framework/observation/GetterData.lean",
+        "elab \"reopen_decl% \""
+      ],
+      [
+        "tests/framework/observation/RejectGetter.lean",
+        "GoalA Pair.editA Pair.Edits.getB.key"
+      ],
+      [
+        "tests/framework/maintenance/MaintenanceLink.lean",
+        "theorem rejectB"
+      ]
+    ],
+    "limits": "The local comparison does not establish paired whole-module medians or a warm Lake advantage for either edit.",
+    "status": "partial"
+  },
+  {
+    "id": "reuse",
+    "guide": "verification/deterministic/choice/observer.md",
+    "use": "Use Plan.Checked.reconstruct after checking the complete current trace and settled substitutions for Count or Reset.",
+    "result": "The changed parents reuse the original miss or null proof and rebuild the hit or nonnull sibling. Single observations saved 650,747 and 2,007,987 parent elaboration heartbeats against declaration reuse alone.",
+    "anchors": [
+      [
+        "Theseus/Framework/Revalidate.lean",
+        "theorem coverage"
+      ],
+      [
+        "Theseus/Framework/Revalidate.lean",
+        "theorem Checked.reconstruct"
+      ],
+      [
+        "tests/framework/edits/ReuseCount.lean",
+        "theorem parent"
+      ],
+      [
+        "tests/framework/edits/ReuseReset.lean",
+        "theorem parent"
+      ],
+      [
+        "tests/framework/choice/MeasuredRecall.lean",
+        "elab \"reopen_file% \""
+      ],
+      [
+        "tests/framework/edits/Rejection.lean",
+        "theorem policyChanges"
+      ],
+      [
+        "tests/framework/edits/Rejection.lean",
+        "theorem substitutions"
+      ],
+      [
+        "tests/framework/proofdata/Retained.lean",
+        "private def checkNode"
+      ]
+    ],
+    "limits": "This comparison fixes getter reuse and measures selected commands. The resolver covers declared reads only and the observations provide no replicated speedup estimate.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "editor",
+    "guide": "verification/deterministic/editor/README.md",
+    "use": "Run snapshots.py and its offline check.py against the fixed Count and Reset edits in a separate workspace.",
+    "result": "One Lean server observed both versions of four documents with diagnostic barriers, hover and goal checks. The reader rejects stale versions, worker reconnections and claims of fresh verification.",
+    "anchors": [
+      [
+        "verification/deterministic/editor/snapshots.py",
+        "def collect(out, docs, meta, env)"
+      ],
+      [
+        "verification/deterministic/editor/check.py",
+        "def validate(snap, side, name, version, work, versions)"
+      ],
+      [
+        "verification/deterministic/editor/check.py",
+        "def controls(before, current, args)"
+      ]
+    ],
+    "limits": "The generated document and parent observations are separate. The session gives no evidence of dependent rebuild savings or skipped proof steps.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "prune",
+    "guide": "tests/framework/pruning/README.md",
+    "use": "Use prune.py and account.py to test eight reversible hint removals in the isolated scan and UniqueInt packages.",
+    "result": "Four entries could be removed together, cutting 38 lexical tokens across the selected packages. Four others were required by the original proof scripts.",
+    "anchors": [
+      [
+        "tests/framework/pruning/prune.py",
+        "def trial(case, env, task, name, edits, baseline=None)"
+      ],
+      [
+        "tests/framework/pruning/prune.py",
+        "def negative(root, env, package, files, edits)"
+      ],
+      [
+        "tests/framework/pruning/UniqueAudit.lean",
+        "PruneAudit.order `cpp_operation"
+      ],
+      [
+        "tests/framework/pruning/prune.py",
+        "def integrity(package, edits, texts)"
+      ]
+    ],
+    "limits": "The candidate set is handwritten and the experiment covers private copies only. Added study infrastructure exceeds the removed tokens.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "public",
+    "guide": "verification/deterministic/applications/README.md",
+    "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four.",
+    "anchors": [
+      [
+        "tests/framework/tree/TreeLink.lean",
+        "theorem verified"
+      ],
+      [
+        "tests/framework/tree/TreeDiagnostic.lean",
+        "theorem invalid"
+      ],
+      [
+        "tests/framework/tree/TreeDiagnostic.lean",
+        "theorem repeated"
+      ],
+      [
+        "verification/deterministic/applications/test.py",
+        "def test_distinct_links("
+      ]
+    ],
+    "limits": "The reader locates sources only. Proof boundaries and user assistance differ by application, and full transitive costs remain open.",
+    "status": "partial"
+  },
+  {
+    "id": "diagnostic-test",
+    "guide": "verification/deterministic/applications/paired.md",
+    "use": "Apply #cpp_probe_vc to the selected expression and proposition, then use cpp_apply_vc with the missing premise or registration restored.",
+    "result": "Across all eleven tasks, each omission produced one unresolved goal at the expected site with no extraneous goals. All repairs closed and a supplemental moved expression preserved its new location.",
+    "anchors": [
+      [
+        "tests/framework/diagnostics/Probe.lean",
+        "private def resolve"
+      ],
+      [
+        "tests/framework/diagnostics/Site.lean",
+        "theorem authentic"
+      ],
+      [
+        "tests/framework/diagnostics/QueueSite.lean",
+        "theorem repaired"
+      ],
+      [
+        "tests/framework/diagnostics/MovedSite.lean",
+        "theorem moved"
+      ],
+      [
+        "verification/deterministic/applications/test_diagnostics.py",
+        "def controls(folder)"
+      ]
+    ],
+    "limits": "The scripted classifier tries one registered rule plus assumptions. Its failure cannot establish refutation or measure human usability.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "invoke",
+    "guide": "tests/framework/invoke/README.md",
+    "use": "Run tests/framework/invoke/One.lean with award, erase, queue, unique or combined and a new output directory.",
+    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias.",
+    "anchors": [
+      [
+        "tests/framework/invoke/One.lean",
+        "def main (args"
+      ],
+      [
+        "tests/framework/invoke/AuditAward.lean",
+        "#cpp_expect Award.body"
+      ],
+      [
+        "tests/framework/invoke/Combined.lean",
+        "cpp_invoke CombinedAB consumer"
+      ],
+      [
+        "tests/framework/invoke/AuditCombined.lean",
+        "#cpp_expect CombinedAB.installed"
+      ],
+      [
+        "tests/framework/invoke/ControlsCombined.lean",
+        "theorem reversed"
+      ],
+      [
+        "tests/framework/invoke/ControlsCombined.lean",
+        "theorem rejectWrong"
+      ],
+      [
+        "tests/framework/derived/BridgeLink.lean",
+        "cpp_install Consumer consumer"
+      ],
+      [
+        "tests/framework/derived/BridgeResults.lean",
+        "theorem rejectReversal :"
+      ]
+    ],
+    "limits": "Award uses a supplied specification, the middle three rely on domain laws, and Combined uses public contracts with a supplied history. The reviewed jobs do not establish general unassisted verification.",
+    "status": "partial"
+  },
+  {
+    "id": "specification",
+    "guide": "tests/framework/specification/README.md",
+    "use": "Use cpp_check_spec on the translated debit or UniqueInt example with an explicit contract, observation and query.",
+    "result": "The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim.",
+    "anchors": [
+      [
+        "tests/framework/specification/DebitQuestions.lean",
+        "cpp_check_spec excludedFive"
+      ],
+      [
+        "tests/framework/specification/DebitGood.lean",
+        "cpp_check_spec deadBranch"
+      ],
+      [
+        "tests/framework/specification/DebitControls.lean",
+        "theorem noPromotion"
+      ],
+      [
+        "tests/framework/specification/DebitBodyEdit.lean",
+        "theorem badImplementation"
+      ],
+      [
+        "tests/framework/specification/DebitContractEdit.lean",
+        "theorem badSpecification"
+      ],
+      [
+        "tests/framework/specification/UniqueWitness.lean",
+        "theorem retainedIsFalse"
+      ]
+    ],
+    "limits": "Intent and feasibility are supplied. The ownership witness covers one execution, and diagnostic notices carry no proof of equivalence or defect.",
+    "status": "checked-slice"
+  },
+  {
+    "id": "tutorial-preparation",
+    "guide": "verification/deterministic/edit-package/workflow.md",
+    "use": "Run workflow.sh all on a locally verified Both installation and its matching build directory.",
+    "result": "The operand edit reselects A, rechecks five B modules and relinks the original caller at seven. An incompatible increment reaches eight and refutes the unchanged result.",
+    "anchors": [
+      [
+        "verification/deterministic/edit-package/Relink.lean",
+        "def verifyPrior"
+      ],
+      [
+        "verification/deterministic/edit-package/Relink.lean",
+        "def reuse"
+      ],
+      [
+        "tests/framework/edited/Reject.lean",
+        "theorem goodResult"
+      ],
+      [
+        "tests/framework/edited/Reject.lean",
+        "theorem refuted"
+      ],
+      [
+        "verification/deterministic/tutorial/StampAudit.lean",
+        "theorem exactEdit"
+      ],
+      [
+        "verification/deterministic/tutorial/StampAudit.lean",
+        "theorem wrong"
+      ]
+    ],
+    "limits": "The installation and prior local build are trusted. This workflow checks the selected public edit with module reuse, and the final candidate and fallback manifests remain unconfirmed.",
+    "status": "partial"
+  }
+]
