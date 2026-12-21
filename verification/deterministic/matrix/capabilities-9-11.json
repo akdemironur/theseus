@@ -52,8 +52,8 @@
   {
     "id": "lowering",
     "guide": "tests/framework/lowering/README.md",
-    "use": "Apply Certificate.simulate to a finite prefix from the selected scalar for loop under Flat memory.",
-    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return.",
+    "use": "Apply Certificate.simulate after binding or Entry.simulate with a single evaluated argument under Flat memory.",
+    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return. From direct invocation, the value and reference witnesses return 2 after 160 and 144 steps. Binding faults occur at step 1 and the uninitialized member faults at step 38.",
     "anchors": [
       [
         "Theseus/Framework/LowerCheck.lean",
@@ -94,9 +94,57 @@
       [
         "tests/LogicDependencies.lean",
         "Step-preserving correspondence {n}"
+      ],
+      [
+        "tests/framework/lowering/EntryStart.lean",
+        "theorem progress"
+      ],
+      [
+        "tests/framework/lowering/EntryStart.lean",
+        "theorem failed"
+      ],
+      [
+        "tests/framework/lowering/EntryProof.lean",
+        "theorem binding"
+      ],
+      [
+        "tests/framework/lowering/EntryProof.lean",
+        "theorem simulate"
+      ],
+      [
+        "tests/framework/lowering/EntryChecked.lean",
+        "theorem sumFromCall"
+      ],
+      [
+        "tests/framework/lowering/EntryDirect.lean",
+        "theorem findFromCall"
+      ],
+      [
+        "tests/framework/lowering/EntryCases.lean",
+        "theorem sumRun"
+      ],
+      [
+        "tests/framework/lowering/EntryCases.lean",
+        "theorem findRun"
+      ],
+      [
+        "tests/framework/lowering/EntryCases.lean",
+        "theorem lateFault"
+      ],
+      [
+        "tests/framework/lowering/EntryControls.lean",
+        "theorem noCopy"
+      ],
+      [
+        "tests/framework/lowering/EntryAudit.lean",
+        "let readers :="
+      ],
+      [
+        "tests/framework/lowering/entry.md",
+        "## Focused reproduction"
       ]
     ],
-    "limits": "The simulation starts after parameter binding with empty stack and caller suffix and excludes pending class destructors. It gives no termination or general frontend guarantee.",
+    "limits": "The invocation starts with a runtime store, an evaluated argument, no caller suffix and no pending class destructors. The Clang projection is trusted. Transfer is one-way and gives no termination guarantee.",
     "status": "checked-slice"
   },
   {

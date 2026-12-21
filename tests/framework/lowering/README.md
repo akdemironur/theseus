@@ -76,8 +76,9 @@ branch selection, exits, evaluation and location-tagged faults.
 The audit excludes the target stepping relation, emitter, importer
 and native program from the reference module's declaration dependencies.
 
-The simulation begins at the selected function body after successful
-parameter binding. It requires an empty result stack and caller suffix,
+The [invocation extension](entry.md) also proves binding for an evaluated
+argument and includes the first instruction. The original simulation
+begins at the selected function body after successful parameter binding. It requires an empty result stack and caller suffix,
 and no pending class destructors in any scope. `callSum` and `callFind`
 check actual parameter entry for the witness stores. `Move.clean`
 preserves the cleanup restriction through local reservation, initialization,
