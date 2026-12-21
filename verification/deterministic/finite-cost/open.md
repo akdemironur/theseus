@@ -8,7 +8,8 @@ sees the header and the model without the client's target. This split
 adds **533 authored tokens** against the earlier [automatic exact
 outcome](../../../tests/framework/finite-automatic/README.md), including
 the projection and additional link machinery. The 36 method obligations,
-nine calls and target value are unchanged.
+nine calls and target value are unchanged. The [proof audits](rows.md)
+match each live body and call to the list model and C++ source.
 
 ## Reproduce the source check
 

@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -124,6 +124,26 @@
       [
         "tests/framework/public-entry/check.sh",
         "compile_unit() {"
+      ],
+      [
+        "tests/framework/finite-rows/ProviderRows.lean",
+        "private def matchRow"
+      ],
+      [
+        "tests/framework/finite-rows/ProviderRows.lean",
+        "private def refusal"
+      ],
+      [
+        "tests/framework/finite-rows/ClientRows.lean",
+        "private def consume"
+      ],
+      [
+        "verification/deterministic/finite-cost/rows.py",
+        "def expected("
+      ],
+      [
+        "verification/deterministic/finite-cost/test_rows.py",
+        "def test_inventory("
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",
