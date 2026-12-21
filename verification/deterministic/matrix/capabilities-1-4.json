@@ -1,9 +1,9 @@
 [
   {
     "id": "diagnose",
-    "guide": "verification/deterministic/inspect-guard.md",
+    "guide": "verification/deterministic/inspect-move.md",
     "use": "Use cpp_inspect to probe the erase store bound, then run cpp_replay_at [0,0,5,0] in the same loop context.",
-    "result": "Award resumes after a failed probe and Erase isolates one of seven obligations. Move and Pop replay five operands with the same label, distinguish missing rules from missing permissions and link at 27 and 39.",
+    "result": "Award keeps the same label at 5:10 and 7:10. The moved expression replays alone with the original telescope. The paired proof rejects exchanged bindings and separates missing registration from missing ownership. Erase isolates one of seven obligations.",
     "anchors": [
       ["tests/framework/Inspect.lean", "theorem award"],
       ["tests/framework/Inspect.lean", "theorem branch"],
@@ -22,9 +22,15 @@
       ["tests/framework/plan/InspectGuardMove.lean", "theorem omitReceiver"],
       ["tests/framework/plan/InspectGuardPop.lean", "theorem omitCell"],
       ["tests/framework/plan/InspectGuardAudit.lean", "theorem Move.verified"],
-      ["tests/framework/plan/InspectGuardAudit.lean", "theorem Pop.verified"]
+      ["tests/framework/plan/InspectGuardAudit.lean", "theorem Pop.verified"],
+      ["tests/framework/inspection/MovedRead.lean", "theorem identities"],
+      ["tests/framework/inspection/MovedRead.lean", "theorem read "],
+      ["tests/framework/inspection/MovedReplay.lean", "theorem rejectExchange"],
+      ["tests/framework/inspection/MovedReplay.lean", "theorem one "],
+      ["tests/framework/inspection/MovedReplay.lean", "theorem pair "],
+      ["tests/framework/inspection/MovedAudit.lean", "private def rightType"]
     ],
-    "limits": "Ledger setup uses speculative inference. These public paths test sibling rollback and manual continuation. Replay across edits remains open.",
+    "limits": "The moved site starts after the store. The two expressions use separate binding proofs. Blind scoring and automatic transfer remain open.",
     "status": "partial"
   },
   {
@@ -177,7 +183,7 @@
     "id": "adapter",
     "guide": "verification/deterministic/pair/accumulator.md",
     "use": "Pass an Accumulator.View, an Accumulator.Spec and a lifetime contract to the same step and refusal clients.",
-    "result": "Both layouts give exact step and refusal answers 4 and 10 with one slot per method and four or five for construction. OwnerCell transfer and recovery proofs characterize the terminating event words and results 12 and 18.",
+    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles.",
     "anchors": [
       ["tests/framework/AccumulatorPublic.lean", "structure Spec"],
       ["tests/framework/clients/AccumulatorResults.lean", "theorem stepAlternative_exact"],
@@ -185,9 +191,14 @@
       ["tests/framework/clients/AccumulatorResults.lean", "theorem rejectAtEleven"],
       ["tests/framework/clients/OwnerResults.lean", "theorem transfer_walk"],
       ["tests/framework/clients/OwnerResults.lean", "theorem recover_walk"],
-      ["tests/framework/clients/OwnerResults.lean", "theorem rejectForgottenRelease"]
+      ["tests/framework/clients/OwnerResults.lean", "theorem rejectForgottenRelease"],
+      ["verification/deterministic/view-cost/count.py", "def direct("],
+      ["verification/deterministic/view-cost/count.py", "def matching("],
+      ["verification/deterministic/view-cost/count.py", "def accumulator("],
+      ["verification/deterministic/view-cost/README.md", "## What the linked proofs share"],
+      ["verification/deterministic/view-cost/test.py", "class Reader("]
     ],
-    "limits": "Provider effects and lifetime adapters still require proofs. Full setup and addition-order costs remain unconfirmed across all five assignments.",
+    "limits": "The handwritten methods stop before the Spec clients in this comparison. The source counts cover selected imports. Provider effects and lifetime adapters still require proofs.",
     "status": "partial"
   },
   {
@@ -262,7 +273,7 @@
     "id": "physical",
     "guide": "verification/deterministic/physical.md",
     "use": "Apply Physical.Checked.walk to a finite guard and body table with checked local laws and a live starting cursor.",
-    "result": "The open search, clear and partial-drain calls preserve the frame and exact charge. The three-node partial call writes the head twice, releases blocks 5 through 10 and spends six slots including the receiver.",
+    "result": "Search, clear and partial drain preserve the frame and exact charge. The int4 search uses generated descent with physical edits and spends four per miss plus two on exhaustion or three on a hit, before adding four activation slots.",
     "anchors": [
       ["Theseus/Framework/Physical.lean", "theorem Edits.support"],
       ["Theseus/Framework/Physical.lean", "theorem Edits.frame"],
@@ -270,7 +281,13 @@
       ["tests/framework/PhysicalCalls.lean", "theorem inferred (ordinary"],
       ["tests/framework/PhysicalPrefix.lean", "theorem three"],
       ["tests/framework/PhysicalControls.lean", "theorem wrongEndpoint"],
-      ["tests/framework/PhysicalControls.lean", "theorem staleGeneration"]
+      ["tests/framework/PhysicalControls.lean", "theorem staleGeneration"],
+      ["tests/framework/synthesis/PhysicalScan.lean", "theorem account"],
+      ["tests/framework/synthesis/PhysicalProgress.lean", "theorem walk"],
+      ["tests/framework/synthesis/PhysicalInvoke.lean", "theorem generated"],
+      ["tests/framework/synthesis/PhysicalInvoke.lean", "theorem count"],
+      ["tests/framework/synthesis/PhysicalReject.lean", "theorem wrongFinal"],
+      ["tests/framework/synthesis/PhysicalMixedAudit.lean", "private def readProof"]
     ],
     "limits": "Supply the invariant, edit proofs, entry and exit. The summary covers boundary reads and net writes, with separate reasoning for transient accesses and destructor continuations.",
     "status": "checked-slice"

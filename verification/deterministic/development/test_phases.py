@@ -12,12 +12,14 @@ import phases as p
 
 EXPECTED = [
     "matrix panel overlap-controls pilot",
-    "occurrence inspect resources spatial events write direct shared",
-    "views mixed matching",
+    "occurrence inspect moved resources spatial events write direct shared",
+    "views mixed matching view-cost view-cost-controls",
     "physical scan drain joint separate agreement manual explicit potential partial-source",
     "composition boundaries growth growth-traversal growth-combinations partial-combinations interaction-costs",
-    "recurrence invariant auxiliary propagation",
-    "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2",
+    "recurrence invariant auxiliary chain-compare physical-scan propagation",
+    "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
+    "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
+    "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
     "pure dispatch",
     "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
     "lowering",
@@ -39,7 +41,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 107)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 124)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -87,6 +89,28 @@ class Selection(unittest.TestCase):
         altered["order"].remove("TreeWitness")
         with patch.object(p.c, "case", return_value=altered), self.assertRaisesRegex(ValueError, "lost"):
             with p.register("tree"):
+                self.fail()
+
+    def test_matched_roots(self):
+        with p.register("moved") as case:
+            self.assertIn("examples/library/award.hpp", p.c.TOOLS)
+            self.assertEqual(case["native"], {"Moved": dict(definition="Theseus.Tests.Diagnostics.shifted",
+                files=["tests/framework/diagnostics/moved.hpp"], flags=["--library", "--declarations"])})
+            self.assertLess(case["order"].index("Moved"), case["order"].index("MovedRead"))
+        with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):
+            with p.register("moved"):
+                self.fail()
+        with p.register("chain-compare") as case:
+            case["graph"]["ChainCompareManual"]["imports"].append("ChainCompareSearch")
+        with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "chain helper"):
+            with p.register("chain-compare"):
+                self.fail()
+        with p.register("physical-scan") as scan:
+            order = scan["order"]
+            order.remove("tests.framework.PhysicalCalls")
+            order.insert(0, "tests.framework.PhysicalCalls")
+        with patch.object(p.c, "case", return_value=scan), self.assertRaisesRegex(ValueError, "reference calls"):
+            with p.register("physical-scan"):
                 self.fail()
 
     def test_agreement(self):
@@ -340,9 +364,19 @@ class Selection(unittest.TestCase):
                 arm = "eager" if name == "prefix-1" else "lazy"
                 self.assertEqual(run.call_args.args[0][-7:],
                                  [str(book), out, axis, size, arm, "--support", out])
+                for action, script, dest in [("pair", "pair.py", out + "/new"), ("review", "test_pair.py", out)]:
+                    args = [str(book), out, out, str(book), dest]
+                    self.assertEqual(p.invoke(6, name + "-" + action, args), 0)
+                    self.assertEqual(run.call_args.args[0][3:], ["verification/deterministic/stress/" + script,
+                        str(book), out, axis, size, arm, "--support", out, "--observation", str(book),
+                        "--record", dest])
             with self.assertRaisesRegex(ValueError, "catalog file"):
                 p.invoke(6, "calls-2", [out, out, out])
-        self.assertEqual(run.call_count, 6)
+            with self.assertRaisesRegex(ValueError, "observation file"):
+                p.invoke(6, "calls-2-pair", [str(book), out, out, out, out + "/new"])
+            with self.assertRaisesRegex(ValueError, "new external"):
+                p.invoke(6, "calls-2-pair", [str(book), out, out, str(book), out])
+        self.assertEqual(run.call_count, 18)
 
     @patch.object(p.subprocess, "run")
     def test_prepared_replay_acknowledgements(self, run):

@@ -165,7 +165,7 @@
     "id": "invalidation",
     "guide": "verification/deterministic/maintenance/history.md",
     "use": "Run history.py and history_check.py with the public A and B reference translations.",
-    "result": "The observer client still links across five compiled versions. The checks detect a relocated comparison, a changed operator behind an unchanged caller, and an emptied destructor despite unchanged reset code.",
+    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch.",
     "anchors": [
       [
         "tests/framework/history/HistoryInstall.lean",
@@ -194,6 +194,22 @@
       [
         "tests/framework/history/HistoryDestructor.lean",
         "theorem changed (a"
+      ],
+      [
+        "tests/framework/edits/Sibling.lean",
+        "def exercise"
+      ],
+      [
+        "tests/framework/edits/SiblingAudit.lean",
+        "theorem changedTarget"
+      ],
+      [
+        "tests/framework/edits/SiblingCount.lean",
+        "theorem parent"
+      ],
+      [
+        "tests/framework/edits/SiblingReset.lean",
+        "theorem parent"
       ]
     ],
     "limits": "Coverage is restricted to recorded inputs and the bounded resolver. Whole-build invalidation and savings under ordinary Lake remain unconfirmed.",
@@ -220,6 +236,22 @@
       [
         "tests/framework/maintenance/MaintenanceLink.lean",
         "theorem rejectB"
+      ],
+      [
+        "tests/framework/edits/Sibling.lean",
+        "def exercise"
+      ],
+      [
+        "tests/framework/edits/SiblingAudit.lean",
+        "theorem changedTarget"
+      ],
+      [
+        "tests/framework/edits/SiblingCount.lean",
+        "theorem parent"
+      ],
+      [
+        "tests/framework/edits/SiblingReset.lean",
+        "theorem parent"
       ]
     ],
     "limits": "The local comparison does not establish paired whole-module medians or a warm Lake advantage for either edit.",

@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop respectively. Explicit repairs close all 30. Separate grammar controls cover the scalar and chain steps.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -48,6 +48,30 @@
       [
         "tests/framework/synthesis/RemoveAudit.lean",
         "let mechanisms :="
+      ],
+      [
+        "tests/framework/synthesis/PhysicalScan.lean",
+        "theorem account"
+      ],
+      [
+        "tests/framework/synthesis/PhysicalProgress.lean",
+        "theorem walk"
+      ],
+      [
+        "tests/framework/synthesis/PhysicalInvoke.lean",
+        "theorem generated"
+      ],
+      [
+        "tests/framework/synthesis/PhysicalInvoke.lean",
+        "theorem count"
+      ],
+      [
+        "tests/framework/synthesis/PhysicalReject.lean",
+        "theorem wrongFinal"
+      ],
+      [
+        "tests/framework/synthesis/PhysicalMixedAudit.lean",
+        "private def readProof"
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
@@ -123,9 +147,9 @@
   },
   {
     "id": "lemma",
-    "guide": "verification/deterministic/erase-helper.md",
+    "guide": "verification/deterministic/chain-compare.md",
     "use": "Try cpp_aux_lookup before cpp_aux on a list accumulator equality, then compare EraseHelper.byLibrary, byHand and bySearch.",
-    "result": "Proposal 3 proves the relinking equation used by reverse and replayed at a different checksum endpoint for chain splitting and reassembly. Library algebra, manual induction and proposal 1 each give the same two-slot erase contract and linked result 17.",
+    "result": "Library conversion, manual induction and proposal 3 each supply the same endpoint law to the reversal operation, linked caller at 42 and checksum split. The erase helper rediscovers available algebra and links at 17.",
     "anchors": [
       [
         "tests/framework/synthesis/AuxiliaryCases.lean",
@@ -178,16 +202,52 @@
       [
         "tests/framework/synthesis/EraseHelperControls.lean",
         "theorem exactResult"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareLaw.lean",
+        "def Law "
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareManual.lean",
+        "theorem byHand"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareLibrary.lean",
+        "theorem asFold"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareSearch.lean",
+        "theorem bySearch"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareCaller.lean",
+        "theorem splitCall"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareRun.lean",
+        "theorem generatedReverse"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareRun.lean",
+        "theorem generatedChecksum"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareControls.lean",
+        "theorem repeatedChild"
+      ],
+      [
+        "tests/framework/synthesis/ChainCompareAudit.lean",
+        "private def applied"
       ]
     ],
-    "limits": "The erase model exposes a fold and rediscovers an available library result. Independent reuse of that helper and matched comparisons on both chain callers remain open.",
-    "status": "partial"
+    "limits": "Lookup alone does not prove the custom relinking law. Library completion uses an induction. The checksum endpoint is an indexed invocation. Prices cover application source only.",
+    "status": "checked-slice"
   },
   {
     "id": "stress-calls",
-    "guide": "verification/deterministic/stress/queue/README.md",
+    "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with buffer, construct, repeated push and answer for a queue over 16 zeroed cells.",
-    "result": "The planned two-push caller proves normal 23 under the Queue contract. The link and witness give the exact result and exclude 24.",
+    "result": "The eager and planned two-push callers prove normal 23 under the Queue contract. Both links exclude 24. Planning saves seven distinct expressions and adds 12 invocation tokens.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -212,16 +272,28 @@
       [
         "verification/deterministic/stress/test_check.py",
         "def test_rehashed_trace"
+      ],
+      [
+        "verification/deterministic/stress/Judgments.lean",
+        "def same ("
+      ],
+      [
+        "verification/deterministic/stress/pair.py",
+        "def match("
+      ],
+      [
+        "verification/deterministic/stress/test_pair.py",
+        "def reconstruct("
       ]
     ],
-    "limits": "Each push adds a guard and extends the stored sequence. The remaining sizes and paired eager measurements are open.",
+    "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
     "status": "partial"
   },
   {
     "id": "stress-live",
-    "guide": "verification/deterministic/stress/queue/README.md",
+    "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with localInt entries followed by pop and read for an empty queue.",
-    "result": "The planned two-local caller proves the failed pop preserves the oldest value 23 through return and cleanup. An independent witness excludes the proposed answer 24.",
+    "result": "Both two-local callers prove that the failed pop preserves the oldest value 23 through cleanup. Both links exclude 24. Planning saves seven distinct expressions and adds 14 invocation tokens.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -246,16 +318,28 @@
       [
         "verification/deterministic/stress/test_check.py",
         "def test_rehashed_trace"
+      ],
+      [
+        "verification/deterministic/stress/Judgments.lean",
+        "def same ("
+      ],
+      [
+        "verification/deterministic/stress/pair.py",
+        "def match("
+      ],
+      [
+        "verification/deterministic/stress/test_pair.py",
+        "def reconstruct("
       ]
     ],
-    "limits": "Only the two-local planned case has focused evidence. Eager and repeated scaling trials are open.",
+    "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
     "status": "partial"
   },
   {
     "id": "stress-branches",
-    "guide": "verification/deterministic/stress/branches/README.md",
+    "guide": "verification/deterministic/stress/paired.md",
     "use": "Replay branch_plan over a signed reference or inspect one nested guard with branch_step.",
-    "result": "At depths one and two the planned providers prove that the final cell and return equal the input incremented exactly when it is below one. The linked mains return one.",
+    "result": "At depths one and two both methods prove the signed update for every valid input. The linked mains return one. Both proof routes have 505 and 702 distinct expressions respectively.",
     "anchors": [
       [
         "verification/deterministic/stress/branches/BranchPlan.lean",
@@ -280,16 +364,28 @@
       [
         "verification/deterministic/stress/test_check.py",
         "def test_rehashed_trace"
+      ],
+      [
+        "verification/deterministic/stress/Judgments.lean",
+        "def same ("
+      ],
+      [
+        "verification/deterministic/stress/pair.py",
+        "def match("
+      ],
+      [
+        "verification/deterministic/stress/test_pair.py",
+        "def reconstruct("
       ]
     ],
-    "limits": "The nested scope needed a repair after the first attempt. Deeper guards, eager proofs and paired trials remain open.",
+    "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
     "status": "partial"
   },
   {
     "id": "stress-prefix",
-    "guide": "verification/deterministic/stress/prefix/README.md",
+    "guide": "verification/deterministic/stress/paired.md",
     "use": "Use prefix_plan with the published member classes, reverse block order and matching destructor keys.",
-    "result": "The eager one-member and planned two-member proofs give catch result 24 and the exact cleanup word. The latter retires block 4 before 3 and excludes the parent destructor.",
+    "result": "Both methods give catch result 24 with exact rollback for one and two members. The second retires block 4 before 3. Planned proofs add 26 and 51 distinct expressions respectively.",
     "anchors": [
       [
         "verification/deterministic/stress/prefix/PrefixPlan.lean",
@@ -314,9 +410,21 @@
       [
         "verification/deterministic/stress/test_check.py",
         "def test_rehashed_trace"
+      ],
+      [
+        "verification/deterministic/stress/Judgments.lean",
+        "def same ("
+      ],
+      [
+        "verification/deterministic/stress/pair.py",
+        "def match("
+      ],
+      [
+        "verification/deterministic/stress/test_pair.py",
+        "def reconstruct("
       ]
     ],
-    "limits": "Recipes assume direct fresh member blocks and fixed names. The arms cover different sizes and leave paired scaling open.",
+    "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
     "status": "partial"
   },
   {
@@ -891,9 +999,9 @@
   },
   {
     "id": "map",
-    "guide": "verification/deterministic/pair/transport.md",
+    "guide": "verification/deterministic/pair/assembly.md",
     "use": "Give Shift.Checked the original and aggregate method, field layout, positions and ordered lookup evidence.",
-    "result": "The checked examples relocate the accumulator and owner fields from d1 to d6 and d33 under opposite include orders. Checked.link extends the selection into the executable and rejects competing matches.",
+    "result": "Both include orders cover 37 local IDs, 19 functions and four records. The assembly proof checks injectivity and scope, both deleted declarations remain absent and both links retain all 15 compared judgments.",
     "anchors": [
       [
         "tests/framework/Shift.lean",
@@ -918,10 +1026,58 @@
       [
         "tests/framework/Shift.lean",
         "theorem rejectDroppedCleanup"
+      ],
+      [
+        "Theseus/Framework/Assembly.lean",
+        "theorem Joined.injective"
+      ],
+      [
+        "Theseus/Framework/Assembly.lean",
+        "theorem coverage"
+      ],
+      [
+        "Theseus/Framework/AssemblyScope.lean",
+        "theorem checked "
+      ],
+      [
+        "tests/framework/assembly/ScopePair.lean",
+        "theorem inventory"
+      ],
+      [
+        "tests/framework/assembly/ScopeControls.lean",
+        "theorem capture"
+      ],
+      [
+        "tests/framework/assembly/Blocks.lean",
+        "theorem total"
+      ],
+      [
+        "tests/framework/assembly/BlocksControls.lean",
+        "theorem overlap"
+      ],
+      [
+        "tests/framework/assembly/BlocksInstall.lean",
+        "theorem verifiedAB"
+      ],
+      [
+        "tests/framework/assembly/BlocksResults.lean",
+        "theorem outcomeBA"
+      ],
+      [
+        "tests/framework/assembly/BlocksAudit.lean",
+        "run_cmd Lean.Elab.Command.liftCoreM"
+      ],
+      [
+        "tests/framework/assembly/Origin.lean",
+        "theorem origins"
+      ],
+      [
+        "tests/framework/assembly/OriginAudit.lean",
+        "theorem falseAbsence"
       ]
     ],
-    "limits": "The map supports direct one-field methods. Missing lookups need fresh checks and a package-wide injection of all declarations and scopes remains open.",
-    "status": "partial"
+    "limits": "The map covers the entire public header pair. Operational transport uses the direct nullary advance and destructor methods and requires separate proofs for new syntax.",
+    "status": "checked-slice"
   },
   {
     "id": "transport",

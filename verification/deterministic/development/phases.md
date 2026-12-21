@@ -20,7 +20,7 @@ python3 -IB "$dev/phases.py" details 10 bookkeeping
 python3 -IB -W error "$dev/test_phases.py"
 ```
 
-The fourteen phases list 107 jobs, related checks in other phases and unassigned
+The fourteen phases list 124 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -45,7 +45,7 @@ python3 -IB "$dev/phases.py" check 3 joint "$out"
 
 The partial source job checks the tracked translation read-only. Run it
 before `joint`, `separate`, `manual`, `explicit`, `physical`, `agreement` and
-`partial-combinations`. Their plans also bind its header digest. `scan`
+`partial-combinations` and `physical-scan`. Their plans also bind its header digest. `scan`
 and `drain` have separate open roots.
 [Agreement](../agreement.md) builds the three operations, independent
 passes, ablations, physical proofs and all 20 inputs named by JointAudit.
@@ -119,6 +119,16 @@ this directory changes the driver's content revision. Preserve earlier
 indices with their original source. Request `--fresh` on both run and check
 to require a separate fresh root replay.
 
+Three source jobs compare proofs under the same hypotheses.
+
+* Phase 1 `moved` binds the [two Award returns](../inspect-move.md) to
+  different translations and keeps the user label fixed. It checks the
+  original header stamp and generates the moved header with declarations.
+* Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)
+  with the same imported law and checks both applications.
+* Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).
+  The reference calls enter after the reconstructed invocation.
+
 ## Existing tools and prepared inputs
 
 An `argv` entry uses `call PHASE NAME` followed by the positional
@@ -138,8 +148,10 @@ are removed. The worker uses one Lean thread.
 | --- | --- |
 | 0 | `matrix`, `panel` and `overlap-controls` are protocol tests. `pilot` takes the [completed public pilot and original generated fixture directory](../pilot/README.md) for the `--generated` route. |
 | 1 | `events` and `write` use the built [inspection](../inspect.md) and [spatial](../spatial.md) modules. `direct` and `shared` replay the separately compiled [shared checks](../pair/shared.md). Supply shared output, loop objects, reuse objects, transport objects, pair oleans and edit oleans in that order. |
+| 2 | `view-cost` and `view-cost-controls` use the [pinned method and caller spans](../view-cost/README.md) and take no paths. |
 | 3 | `partial-source` needs the native importer and tracked [partial input](../../../tests/framework/partial/README.md). |
 | 6 | `join` needs the [join modules](../join.md) and their guarded-move Program, with the audit helpers. `residual` takes the full object path including the prepared [residual overlay](../../../tests/framework/residual/README.md), EraseInput and Lake roots, in the documented order. `shadow` needs the [occurrence run](../occurrences/README.md) and its original public pilot. `shadow-controls` needs that occurrence run. |
+| 6 | Append `-pair` to a stress job name to [add its missing strategy](../stress/paired.md), or `-review` to read both arms. After the catalog, sample and support directories or files, append the existing observation's `report.json` and the new or completed pair directory, respectively. |
 | 8 | `pair` checks the [native pair](../pair/README.md). `transport` needs that directory and the [installed transport modules](../pair/transport.md), then writes the proof directory. |
 | 8 | `routes` takes a verified Both build and a new output path for the [four binding choices](../pair/routes.md) in both include orders. |
 | 8 | `substitution-cost` and `substitution-controls` check the [three provider inventories](../pair/substitution-cost/README.md) and both client orders. |

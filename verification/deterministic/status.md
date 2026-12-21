@@ -8,7 +8,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 107 public jobs.
+[phase commands](development/phases.md) select among 124 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -32,11 +32,11 @@ source inventories and job plans cannot certify them.
 | Phase and change | Public development evidence | Main boundary |
 |---|---|---|
 | 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | Matched panel impact remains open. |
-| 1 · `723d7b2`, `77d241d` | [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
-| 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | The provider supplies the concrete effects. Resource regrouping must preserve destructor order. |
+| 1 · `723d7b2`, `77d241d` | [Moved Award](inspect-move.md), [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
+| 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | [Two-client costs](view-cost/README.md) rise by 1,408 and 1,267 authored tokens for generated Queue and Unique views. The provider supplies the concrete effects. |
 | 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |
 | 4 · `ac7814d`, `1d54c10` | [Child and parent failure](lifetime.md) return 42 and 24. [Growth](growth.md) and [UniqueInt](replacement.md) recover ownership. [Placement](renew.md) returns 48 through an alias, with a separate retry returning 42. | Each destructor needs a nonescaping body proof. [Eight loop and cleanup combinations](interaction.md) passed (`d2274b3`). Throwing growth still needs a separate traversal. |
-| 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md), [templates](templates.md), [inference removal](inference-removal.md) and [source costs](synthesis-cost/README.md) at six sites, [recurrences](recurrence.md) and an [erase helper](erase-helper.md) | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
+| 5 · `471f725`, `aeeffa4` | Five [propagation procedures](propagation.md), [templates](templates.md), [inference removal](inference-removal.md) and [source costs](synthesis-cost/README.md) at six sites, [recurrences](recurrence.md) an [erase helper](erase-helper.md) and [two chain uses](chain-compare.md) | Projections and local effects are supplied. The checksum proof requires length at most 65,535 and checks every signed addition. |
 | 6 · `3c50e55`, `b5fe8b4` | [Exact frame certificates](separation.md), [reconstruction](reconstruction.md), [term sharing](normalize.md), [typed joins](join.md), [specialization](../../tests/framework/residual/README.md) and [shared imports](occurrences/README.md) | The join requires compatible control stacks. The import comparison covers one public pair. |
 | 7 · `94363f3`, `d4bd150` | [Arithmetic and equality certificates](pure.md) and [typed dispatch](dispatch.md) on 31 pure leaves | Internal rules cover a bounded vocabulary. Failure returns the obligation. No external solver is required. |
 | 8 · `e4204dd`, `7b27ea2` | [First match](algorithm.md) reaches [three callers](seek-client.md). [Hit count](count.md) covers four iterator and element combinations. | Hit-count expression witnesses start at the selected call. New operators require checked bindings and laws. |
@@ -55,8 +55,8 @@ and 16 negative controls per sample (`5e4c2c2`). The [profile checks](stress/pro
 extended coverage to 21 tests per sample and recovered 14 heartbeat
 estimates from the stored traces (`288971a`). The
 [term measurements](stress/README.md) cover 52 theorem occurrences
-and 43 local module acknowledgements (`bd57c0f`). Paired scaling curves
-remain open. Nine proof routes on the [guarded owner](mix-owner.md)
+and 43 local module acknowledgements (`bd57c0f`). [Six matched pairs](stress/paired.md)
+compare 44 statements and two local definitions (`7114815`). Larger sizes remain open. Nine proof routes on the [guarded owner](mix-owner.md)
 and [iterator](mix-iterator.md) preserve the same respective statements.
 
 ## Three kernel theorems and their applications
@@ -65,7 +65,7 @@ and [iterator](mix-iterator.md) preserve the same respective statements.
 [Model.Laws.rule](../../Theseus/Framework/JointLoop.lean) derives the final
 test payment and indexed ownership update from the same guard and body
 effects. [Object search, list clear and partial drain](joint.md) use
-the rule. After two deletions from three nodes, the false guard costs
+the rule. [Numeric and physical search](physical-synthesis.md) shares one induction (`d1d9785`). After two deletions from three nodes, the false guard costs
 one slot and the suffix survives.
 [Agreement](agreement.md) excludes combining equally priced deletions
 at incompatible cursors. The [matched routes](traversals/routes.md)
@@ -78,6 +78,7 @@ separately. These spans exclude engine costs and cannot justify promotion.
 proof under checked dispatch, closure and correspondence of all successors.
 In the [two shifts](pair/transport.md), A's advance moves from function
 1 to 6 in BA. B's destructor moves from 1 to 15 in AB.
+[Both header maps](pair/assembly.md) cover all 37 local IDs and 19 functions (`f64006c`).
 Competing lookups, dropped deletion and omitted choices
 break the checks. The rule covers direct nullary methods on one field.
 The [combined links and witnesses](pair/combined.md) separately establish
@@ -92,6 +93,7 @@ complete typed trace to fresh resolution under the current arguments.
 The [retained proof experiment](choice/retained.md) consumes Count's
 original miss proof and Reset's original null branch inside their
 [edited parents](pair/reuse.md). Both rebuild the changed sibling.
+[Shared variables](pair/sibling.md) force revalidation after the final assignment (`5635fc0`).
 Priority, lifetime and stale binding controls guard a bounded resolver.
 Arbitrary tactic reads fall outside that model.
 

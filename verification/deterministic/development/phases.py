@@ -32,6 +32,8 @@ LOOP_INPUTS = """tests.framework.partial.Separate tests.framework.partial.Witnes
 JOBS = {
     "occurrence": (1, "diagnose", "tests.framework.Occurrence", "Theseus.Framework.Occurrence"),
     "inspect": (1, "diagnose", "tests.framework.Inspect", "Theseus.Framework.Inspect"),
+    "moved": (1, "diagnose", "MovedAudit", "MovedRead MovedReplay Moved tests.framework.diagnostics.Site "
+              "tests.framework.diagnostics.Probe Theseus.Framework.Inspect Theseus.Framework.SpatialPlan"),
     "resources": (1, "extract wand", "tests.framework.ResourceLaws", "Theseus.Framework.ResourceLaws"),
     "spatial": (1, "extract match", "tests.framework.SpatialPlan", "Theseus.Framework.SpatialPlan"),
     "views": (2, "views adapter refine", "ViewsAudit", "Queue Prefix Chain Unique RefineQueue RefineUnique"),
@@ -66,6 +68,12 @@ JOBS = {
     "recurrence": (5, "recurrence", "RecurrenceAudit", "RecurrenceControls RecurrenceSeriesCall RecurrenceCall"),
     "invariant": (5, "infer candidate", "InvariantAudit", "InvariantControls"),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
+    "chain-compare": (5, "lemma", "ChainCompareAudit",
+                      "ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual "
+                      "ChainCompareSearch ChainCompareRun ChainCompareControls tests.framework.AuditParts"),
+    "physical-scan": (5, "infer", "PhysicalMixedAudit",
+                      "PhysicalScan PhysicalProgress PhysicalInvoke PhysicalReject RemoveMode RemoveFacts "
+                      "TemplateFacts tests.framework.PhysicalSearch tests.framework.PhysicalCalls"),
     "propagation": (5, "infer candidate", "PropagationAudit", "PropagationControls"),
     "extraction": (6, "plan structural", "tests.framework.plan.ExtractionAudit",
                    "tests.framework.plan.ExtractionControls tests.framework.plan.ExtractionReplay"),
@@ -95,6 +103,11 @@ JOBS = {
 # to compile. A job with a new unregistered local import must fail planning.
 FLAT = {
     **c.PHASE_ONLY,
+    "inspection": "MovedRead MovedReplay MovedAudit",
+    "synthesis": """ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual
+        ChainCompareSearch ChainCompareRun ChainCompareControls ChainCompareAudit
+        TemplateFacts RemoveFacts RemoveMode PhysicalScan PhysicalProgress PhysicalInvoke
+        PhysicalReject PhysicalMixedAudit""",
     "": "Potential PotentialBounds PotentialAudit",
     "lifetime": """CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness
         CompositionControls CompositionAudit BoundaryMode BoundaryApplications BoundaryRecovery BoundaryLink
@@ -198,13 +211,22 @@ def register(name):
             if name == "matching":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.invoke.Check"]
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
+            if name == "moved":
+                original = "examples/library/award.hpp"
+                marker = f"-- {original} SHA256 {c.digest(c.ROOT / original)}"
+                source = (c.ROOT / "Theseus/Library/Tutorial/Library.lean").read_text()
+                require(source.splitlines().count(marker) == 1, "stale Award source")
+                c.TOOLS = c.TOOLS + [original]
+                c.SUPPORT = c.SUPPORT + ["tests.framework.diagnostics." + n for n in ("Probe", "Site")]
+                c.NATIVE = dict(c.NATIVE, Moved=("Theseus.Tests.Diagnostics.shifted",
+                    [T + "diagnostics/moved.hpp"], ["--library", "--declarations"]))
             if name == "count":
                 unit = generate.UNITS["A"]
                 command = unit.command(Path("A.lean"))
                 c.NATIVE = dict(c.NATIVE, A=(unit.name, unit.sources(), command[6:]))
                 c.TOOLS = c.TOOLS + [D + "pair/generate.py"]
             if name in ("physical", "joint", "separate", "agreement", "manual", "explicit",
-                        "partial-combinations"):
+                        "physical-scan", "partial-combinations"):
                 marker = f"-- {PARTIAL} SHA256 {c.digest(c.ROOT / PARTIAL)}"
                 require((c.ROOT / LIBRARY).read_text().splitlines().count(marker) == 1,
                         "stale partial header, require native readback")
@@ -219,6 +241,13 @@ def register(name):
                 require("Refine" + shape in imports and "Theseus.Framework.SpatialPlan" in imports
                         and "Match" + other not in imports and "Refine" + other not in imports,
                         "crossed matching imports")
+        if name == "chain-compare":
+            for arm in ("Manual", "Library", "Search"):
+                same(case["graph"]["ChainCompare" + arm]["imports"], ["ChainCompareLaw"],
+                     "chain helper inputs")
+        if name == "physical-scan":
+            require(case["order"].index("PhysicalInvoke") < case["order"].index("tests.framework.PhysicalCalls"),
+                    "reference calls exposed before reconstructed scan")
         if name in ("manual", "explicit"):
             same(case["graph"][root]["imports"], ["tests.framework.partial.Separate"], f"{name} loop imports")
             peer = "Explicit" if name == "manual" else "Manual"
@@ -270,6 +299,9 @@ P = PYTHON + D
 PROBE = T + "invoke/Diagnostics.lean"
 VERDICTS = T + "invoke/CheckDiagnostics.lean"
 CONFIRM = "two causes, one source site, repaired, zero extraneous goals, four report controls rejected"
+SAMPLES = (("calls", 2, "lazy"), ("live", 2, "lazy"),
+           ("branches", 1, "lazy"), ("branches", 2, "lazy"),
+           ("prefix", 1, "eager"), ("prefix", 2, "lazy"))
 CALLS = {
     "matrix": (0, "controls", P + "matrix/test_check.py"),
     "panel": (0, "noise impact", P + "panel/test_panel.py"),
@@ -280,6 +312,8 @@ CALLS = {
     "direct": (1, "record-loop record-map record-reuse", "lake env leanchecker -v Direct"),
     "shared": (1, "record-loop record-map record-reuse record-change",
                "lake env leanchecker -v Theseus.Framework.Dependencies Shared SharedLoops SharedAudit"),
+    "view-cost": (2, "adapter", P + "view-cost/count.py"),
+    "view-cost-controls": (2, "adapter", P + "view-cost/test.py"),
     "partial-source": (3, "physical joint",
                        f"{c.BINARY} import {PARTIAL} {LIBRARY} --name Theseus.Tests.JointPartial.program "
                        "--library --declarations"),
@@ -293,9 +327,12 @@ CALLS = {
     "shadow-controls": (6, "shadow", P + "occurrences/test.py @shadow"),
     **{f"{axis}-{n}": (6, f"stress-{axis}",
         P + f"stress/check.py @catalog @sample {axis} {n} {arm} --support @support")
-       for axis, n, arm in (("calls", 2, "lazy"), ("live", 2, "lazy"),
-                            ("branches", 1, "lazy"), ("branches", 2, "lazy"),
-                            ("prefix", 1, "eager"), ("prefix", 2, "lazy"))},
+       for axis, n, arm in SAMPLES},
+    **{f"{axis}-{n}-{action}": (6, f"stress-{axis}",
+        P + f"stress/{script}.py @catalog @sample {axis} {n} {arm} --support @support "
+            f"--observation @observation --record {dest}")
+       for axis, n, arm in SAMPLES
+       for action, script, dest in (("pair", "pair", "@new"), ("review", "test_pair", "@record"))},
     "pair": (8, "substitution composition map", P + "pair/generate.py check @pair"),
     "transport": (8, "map transport", "bash " + D + "pair/proofs.sh @pair @new"),
     "routes": (8, "composition map transport", "bash " + D + "pair/routes.sh @build @new"),
@@ -349,6 +386,7 @@ PREPARED = {"direct", "shared", "join", "residual", "one-erase", "one-combined"}
 # Cross-references are pointers to the original job, never a second run.
 RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
+    3: {"physical": ["physical-scan"]},
     4: {"loop-cleanup": ["separate"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},
@@ -359,8 +397,8 @@ LIMITS = [
     "Public representations and projection examples. No complete adapter or refinement experiment.",
     "Fixed scan, drain, early stop and potential controls. No matched input or cost comparison.",
     "Selected lifetime and growth paths. No exhaustive cleanup or generated campaign.",
-    "Selected deterministic synthesis examples. No holdouts, deletion study or speedup decision.",
-    "Selected plans, prepared shadows and six stress receipts. No paired sweep or shared default.",
+    "Public inference, mixed progress and three relinking proofs. No independent transfer or speedup decision.",
+    "Selected plans, prepared shadows and six matched input pairs. No scaling sweep or shared default.",
     "Local arithmetic and equality checks. No panel-wide dispatch comparison.",
     "Algorithm applications, pair bindings and local transport only. Full package claims are separate.",
     "Pinned for statements only. The Clang JSON projection remains trusted.",
@@ -503,7 +541,7 @@ def invoke(phase, name, values):
             elif key == "@catalog":
                 require(p.is_file(), "missing stress catalog file")
             elif key == "@observation":
-                require(p.is_file(), "missing package observation file")
+                require(p.is_file(), "missing observation file")
             else:
                 require(p.is_dir(), f"missing {key}")
     argv = [bindings.get(token, token) for token in job["argv"]]
