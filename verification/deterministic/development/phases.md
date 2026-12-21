@@ -25,7 +25,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 213 jobs, related checks in other phases and unassigned
+The fourteen phases list 217 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -156,6 +156,22 @@ The following source jobs compare proofs under the same hypotheses.
   declarations, distinct provider imports, failed obligations and named
   replays, then measures emitted scripts. Phase 7 references the same
   command. Regression outcomes are separate from first observations.
+* Phase 5 `scalar-discovery` checks [nine read-only contracts](../../../tests/framework/discovery/strong/README.md)
+  with the caller frame. `region-discovery` checks [seven writable arrays](../../../tests/framework/discovery/regions/README.md)
+  with inferred facts about cell movement. Each takes its own unused
+  absolute output path. Phase 7 points to the same two proof jobs.
+  Pass an existing result directory to the corresponding cost command
+  to check the pinned sources and read the emitted Lean traces offline.
+  The cost commands measure source and proof text only. They can
+  read traces before the audit finishes. Require a successful proof
+  command to claim verification.
+
+  ```sh
+  python3 -IB "$dev/phases.py" call 5 scalar-discovery "$scalar"
+  python3 -IB "$dev/phases.py" call 5 scalar-discovery-cost "$scalar"
+  python3 -IB "$dev/phases.py" call 5 region-discovery "$regions"
+  python3 -IB "$dev/phases.py" call 5 region-discovery-cost "$regions"
+  ```
 * Phase 5 `auxiliary-binary` uses [one synthesized law](../auxiliary.md#a-binary-helper-with-two-uses)
   for termination and for coverage of both source reads in a tree walk.
 * Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)

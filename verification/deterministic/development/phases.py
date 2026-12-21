@@ -734,6 +734,10 @@ CALLS = {
                        "--library --declarations"),
     "interaction-costs": (4, "loop-cleanup", P + "interaction_costs.py"),
     "discovery": (5, "infer candidate", "bash " + T + "discovery/verify.sh @new"),
+    "scalar-discovery": (5, "infer candidate", "bash " + T + "discovery/strong/verify.sh @new"),
+    "region-discovery": (5, "infer candidate", "bash " + T + "discovery/regions/verify.sh @new"),
+    "scalar-discovery-cost": (5, "infer", P + "scalar-cost/strong.py @build"),
+    "region-discovery-cost": (5, "infer", P + "scalar-cost/regions.py @build"),
     "proof-tokens": (6, "structural", PYTHON + "scripts/test_proof_tokens.py"),
     "join": (6, "join combine", "lake env leanchecker -v Theseus.Framework.Join JoinGate JoinOwner "
              "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
@@ -836,7 +840,7 @@ RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
     3: {"physical": ["physical-scan", "owned-progress"]},
     4: {"loop-cleanup": ["separate"]},
-    7: {"pure": ["mutable-vc", "discovery"]},
+    7: {"pure": ["mutable-vc", "discovery", "scalar-discovery", "region-discovery"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},
 }

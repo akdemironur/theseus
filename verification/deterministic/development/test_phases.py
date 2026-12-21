@@ -21,7 +21,7 @@ EXPECTED = [
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
     "recurrence invariant scalar-infer mutable-vc auxiliary auxiliary-binary chain-compare physical-scan owned-progress templates "
-    "remove-inference erase-helper propagation discovery",
+    "remove-inference erase-helper propagation discovery scalar-discovery region-discovery scalar-discovery-cost region-discovery-cost",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls prefix-16-timeout "
     + " ".join(STRESS + [f"{s}-{a}" for s in STRESS for a in ("pair", "review")]),
     "pure dispatch checksum-linear linked-room",
@@ -45,18 +45,26 @@ class Selection(unittest.TestCase):
     @patch.object(p.subprocess, "run")
     def test_discovery(self, run):
         run.return_value.returncode = 8
-        self.assertEqual(p.select(5, "discovery", False)["rows"], ["infer", "candidate"])
-        with tempfile.TemporaryDirectory() as root:
-            out = str(Path(root).resolve() / "outputs")
-            self.assertEqual(p.invoke(5, "discovery", [out]), 8)
-            self.assertEqual(run.call_args.args[0], ["bash", "tests/framework/discovery/verify.sh", out])
-            self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
-            Path(out).mkdir()
-            with self.assertRaisesRegex(ValueError, "new external"):
-                p.invoke(5, "discovery", [out])
-            with self.assertRaisesRegex(ValueError, "new external"):
-                p.invoke(5, "discovery", [str(p.c.ROOT / "local-results")])
-            self.assertEqual(run.call_count, 1)
+        for job, folder in [("discovery", ""), ("scalar-discovery", "strong/"), ("region-discovery", "regions/")]:
+            with self.subTest(job=job), tempfile.TemporaryDirectory() as root:
+                run.reset_mock()
+                self.assertEqual(p.select(5, job, False)["rows"], ["infer", "candidate"])
+                out = str(Path(root).resolve() / "outputs")
+                self.assertEqual(p.invoke(5, job, [out]), 8)
+                self.assertEqual(run.call_args.args[0], ["bash", f"tests/framework/discovery/{folder}verify.sh", out])
+                self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
+                if folder:
+                    with self.assertRaisesRegex(ValueError, "missing @build"):
+                        p.invoke(5, job + "-cost", [out])
+                Path(out).mkdir()
+                for bad in (out, str(p.c.ROOT / "local-results")):
+                    with self.assertRaisesRegex(ValueError, "new external"):
+                        p.invoke(5, job, [bad])
+                self.assertEqual(run.call_count, 1)
+                if folder:
+                    self.assertEqual(p.invoke(5, job + "-cost", [out]), 8)
+                    meter = "verification/deterministic/scalar-cost/" + folder[:-1] + ".py"
+                    self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", meter, out])
 
     def test_binary_helper(self):
         name = "auxiliary-binary"
@@ -112,7 +120,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 213)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 217)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -248,7 +256,7 @@ class Selection(unittest.TestCase):
     def test_mutable_inference(self):
         self.assertEqual(p.select(5, "mutable-vc", True)["rows"], ["infer"])
         self.assertEqual(p.description(7)["related"]["pure"],
-                         [dict(phase=5, job=n) for n in ("mutable-vc", "discovery")])
+                         [dict(phase=5, job=n) for n in ("mutable-vc", "discovery", "scalar-discovery", "region-discovery")])
         for phase, internal in [(5, False), (7, True)]:
             with self.assertRaisesRegex(ValueError, "wrong phase"):
                 p.select(phase, "mutable-vc", internal)

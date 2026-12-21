@@ -36,7 +36,7 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 213 jobs touch 67 rows. An empty list indicates that no job has
+The 217 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
