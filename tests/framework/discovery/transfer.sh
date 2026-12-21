@@ -6,6 +6,7 @@ out=$2
 pins=$3
 [[ $src = /* && $out = /* && $pins = /* && -n $LEAN_PATH ]]
 cd "$src/../../.."
+export LEAN_ABORT_ON_PANIC=1
 check() {
   sha256sum -c --quiet "$pins" "$src/frozen.sha256" "$src/commands.sha256"
 }
@@ -30,8 +31,9 @@ prove() {
 }
 outcome() {
   local name=$1 module=$2 log=$3 rc=$4 goal
+  if grep -Eq 'PANIC|sorryAx' "$log"; then return 1; fi
   case "$name" in
-    Positive[1-7]|TrialPositive[1-8]|FinalPositive1|FinalPositive3|FinalPositive6)
+    Positive[1-7]|TrialPositive[1-8]|FinalPositive[1-6])
       [[ $rc = 0 && -s $out/$name.olean ]]
       grep -Fq 'theorem correct : spec := by' "$log"
       echo "$name  proved"
@@ -41,9 +43,6 @@ outcome() {
     Negative3) goal='⊢ s.snd + 1 < s.fst.length' ;;
     TrialNegative2) goal='⊢ Each (s.fst.set s.snd (cell s.fst (s.snd - 1))) fun j v =>' ;;
     TrialNegative3) goal='⊢ s.snd.fst < s.fst.length' ;;
-    FinalPositive2) goal='⊢ ↑s.snd.fst = ↑(List.findIdx (fun x => x == key) xs.reverse)' ;;
-    FinalPositive4) goal='⊢ ↑s.snd.fst = ↑(List.count key xs)' ;;
-    FinalPositive5) goal='⊢ Each (s.fst.set s.snd.snd s.snd.fst)' ;;
     FinalNegative2) goal='⊢ s.snd.fst = List.foldl max key xs' ;;
     FinalNegative3) goal='⊢ Fits (cell s.fst (s.snd - 1) + 1)' ;;
     *) return 1 ;;
@@ -52,14 +51,11 @@ outcome() {
   # Earlier candidates also report errors inside traces. Check the final
   # command diagnostic, anchored at the generated module's full path.
   awk -v head="$module:7:0: error:" -v goal="$goal" '
-    index($0, head) == 1 { seen=1 }
+    /^\[Theseus\.|:[0-9]+:[0-9]+: (error|warning):/ { seen=(index($0, head) == 1) }
     seen && index($0, goal) { hit=1 }
     END { exit !hit }
   ' "$log"
-  case "$name" in
-    FinalPositive*) echo "$name  unresolved" ;;
-    *) echo "$name  rejected" ;;
-  esac
+  echo "$name  rejected"
 }
 for stem in Positive{1..7} Negative{1..3}; do prove first Unseen "$stem" "$stem"; done
 for stem in Positive{1..8} Negative{1..3}; do prove second Second "$stem" "Trial$stem"; done

@@ -7,7 +7,7 @@ cli=$PWD/.lake/build/bin/theseus
 lib=$PWD/.lake/build/lib/lean
 packages=$PWD/.lake/packages
 [[ -x $cli && -s $lib/Theseus/Framework/RangeMode.olean ]]
-export LEAN_NUM_THREADS=1 CLANGXX="${CLANGXX:-clang++-22}"
+export LEAN_NUM_THREADS=1 LEAN_ABORT_ON_PANIC=1 CLANGXX="${CLANGXX:-clang++-22}"
 unset THESEUS_PROJECT LEAN_SRC_PATH LEAN_PATH
 prefix=$(lean --print-prefix)
 export PATH="$prefix/bin:$PATH"
@@ -52,6 +52,7 @@ check() {
   sha256sum -c --quiet "$out/shared.sha256"
 }
 translate() {
+  # Without --write the CLI checks the saved translation byte for byte.
   (cd "$1" && "$cli" import "$2.cpp" "$3.lean" --name "$4")
   build "$1" "$3"
 }
@@ -62,12 +63,20 @@ translate "$src/../scalar" search Program Demo.program
 translate "$src/first" transfer Unseen Demo.Transfer.program
 translate "$src/second" transfer Second Demo.Transfer.program
 translate "$src/third" transfer Third Demo.Transfer.program
-for m in Conserved ResidueChecks CaptureChecks; do build "$src" "$m"; done
+for m in Conserved ResidueChecks CaptureChecks Projection; do
+  build "$src" "$m" 2>&1 | tee "$out/$m.log"
+  if grep -Eq 'PANIC|sorryAx' "$out/$m.log"; then exit 1; fi
+done
+for mod in Development StrengthProgram Coordinates Program Unseen Second Third \
+    tests/framework/{KernelDeps,AuditModules,AuditParts,PackageScope}; do
+  sha256sum "$out/$mod.olean"
+done >> "$out/shared.sha256"
 opts=(-Dtrace.Theseus.discovery.emit=true -Dtrace.Theseus.discovery.search=true
       -Dtrace.Theseus.discovery.time=true)
 for m in Exploration Strength Observe Cut Signed; do
   check
   build "$src" "$m" "${opts[@]}" > "$out/$m.log" || { tail -50 "$out/$m.log"; exit 1; }
+  if grep -Eq 'PANIC|sorryAx' "$out/$m.log"; then exit 1; fi
 done
 for m in DiscoveryAudit AuditDiscovery; do
   check
@@ -90,9 +99,9 @@ for compiler in g++ clang++-22; do
 done
 mods=(Theseus.Framework.{DiscoverFM,DiscoverLoop,DiscoverSpace,DiscoverResidue,DiscoverDivision,DiscoverQuery,DiscoverSearch,DiscoverPost,DiscoverCut,DiscoverOps,DiscoverRender,DiscoverPaths,DiscoverRegion,DiscoverObserve,Discover}
       Development StrengthProgram Coordinates Program Exploration Strength Cut Observe Signed
-      Conserved ResidueChecks CaptureChecks Unseen Positive{1..7} DiscoveryAudit AuditDiscovery AuditTransfer)
+      Conserved ResidueChecks CaptureChecks Projection Unseen Positive{1..7} DiscoveryAudit AuditDiscovery AuditTransfer)
 trial=(Second TrialPositive{1..8} AuditSecond)
-last=(Third FinalPositive1 FinalPositive3 FinalPositive6 AuditThird)
+last=(Third FinalPositive{1..6} AuditThird)
 leanchecker -v "${mods[@]}" > "$out/replayed"
 leanchecker -v "${trial[@]}" >> "$out/replayed"
 leanchecker -v "${last[@]}" >> "$out/replayed"

@@ -61,6 +61,62 @@ def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
       out := out.push candidate
     return out
 
+/-- A scalar result defined by the input and the key can be proposed on
+an input slice. Opening only the input binders rejects any dependence on
+the current array or on the returned value itself. -/
+def extractReduction (post : Name) : MetaM (Array Lean.Expr) := do
+  let .defnInfo d ← getConstInfo post | throwError "expected a postcondition definition"
+  unless d.levelParams.isEmpty && (← isDefEq d.type (mkConst ``Mutable.Post)) do
+    throwError "expected a definition of type Mutable.Post"
+  forallBoundedTelescope d.type (some 4) fun args _ => do
+    let #[xs,key,_,ret] := args | throwError "postcondition must have four parameters"
+    let applied := d.value.betaRev args.reverse (useZeta := true)
+    let body ← zetaReduce applied (zetaDelta := false)
+    for leaf in conjuncts body [] do
+      unless leaf.isAppOfArity ``Eq 3 do continue
+      let l := leaf.appFn!.appArg!.consumeMData
+      let r := leaf.appArg!.consumeMData
+      unless l == ret || r == ret do continue
+      let val := if l == ret then r else l
+      unless val.isAppOfArity ``Theseus.Value.num 1 && val.containsFVar xs.fvarId! do continue
+      let candidate ← mkLambdaFVars #[xs,key] val.appArg!
+      if candidate.hasFVar || candidate.hasLooseBVars || candidate.hasMVar then continue
+      check candidate
+      unless ← isDefEq (candidate.beta #[xs,key]) val.appArg! do
+        throwError "scalar projection does not reconstruct its conjunct"
+      return #[candidate]
+    return #[]
+
+/-- Generalize a specification x[j] = F(input, key, j+1) to a
+    candidate function of the current boundary. Reject other occurrences
+    of j, the output array or the element. Reapply at j+1 and check
+    reconstruction before exposing the candidate to the search. -/
+def shiftedResults (points : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
+  let mut out := #[]
+  for point in points do
+    let found ← lambdaTelescope point fun args body => do
+      let #[xs,key,_,j,x] := args | return none
+      unless body.isAppOfArity ``Eq 3 do return none
+      let l := body.appFn!.appArg!.consumeMData
+      let r := body.appArg!.consumeMData
+      unless l == x || r == x do return none
+      let rhs := if l == x then r else l
+      unless rhs.containsFVar xs.fvarId! do return none
+      withLocalDeclD `boundary (mkConst ``Nat) fun n => do
+        let lifted := rhs.replace fun t =>
+          if t.isAppOfArity ``Nat.succ 1 && t.appArg!.consumeMData == j then some n
+          else if t.isAppOfArity ``HAdd.hAdd 6 && t.appFn!.appArg!.consumeMData == j then some n
+          else none
+        unless lifted.containsFVar n.fvarId! do return none
+        let candidate ← mkLambdaFVars #[xs,key,n] lifted
+        if candidate.hasLooseBVars || candidate.hasMVar || candidate.hasFVar then return none
+        check candidate
+        let succ := mkApp (mkConst ``Nat.succ) j
+        unless ← isDefEq (candidate.beta #[xs,key,succ]) rhs do return none
+        return some candidate
+    if let some f := found then out := out.push f
+  return out
+
 private abbrev ReturnedPoint := List Int → Int → Nat → Nat → Int → Prop
 
 /-- Match the actual return binder against the numeric value of this

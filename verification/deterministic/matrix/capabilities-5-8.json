@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. It requires a live range even for empty input.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -184,6 +184,42 @@
       [
         "verification/deterministic/scalar-cost/mutable.py",
         "def charge(raw, log):"
+      ],
+      [
+        "Theseus/Framework/Discover.lean",
+        "elab \"cpp_discover "
+      ],
+      [
+        "Theseus/Framework/DiscoverLoop.lean",
+        "theorem Runs.discover "
+      ],
+      [
+        "Theseus/Framework/DiscoverRender.lean",
+        "def proof ("
+      ],
+      [
+        "tests/framework/discovery/README.md",
+        "## Public regression results"
+      ],
+      [
+        "tests/framework/discovery/DiscoveryAudit.lean",
+        "private def noSearch "
+      ],
+      [
+        "tests/framework/discovery/AuditDiscovery.lean",
+        "private def reject "
+      ],
+      [
+        "tests/framework/discovery/verify.sh",
+        "mods=(Theseus.Framework."
+      ],
+      [
+        "tests/framework/discovery/transfer.sh",
+        "outcome() {"
+      ],
+      [
+        "verification/deterministic/scalar-cost/discovery.py",
+        "def selected("
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
@@ -193,7 +229,7 @@
     "id": "candidate",
     "guide": "verification/deterministic/propagation.md",
     "use": "Use PropagationCases.checked with a loop profile and one of the five numeric methods.",
-    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease.",
+    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public.",
     "anchors": [
       [
         "tests/framework/synthesis/PropagationCases.lean",
@@ -214,6 +250,46 @@
       [
         "tests/framework/synthesis/PropagationControls.lean",
         "theorem unprovedGhost"
+      ],
+      [
+        "Theseus/Framework/DiscoverSpace.lean",
+        "def conserved ("
+      ],
+      [
+        "Theseus/Framework/DiscoverSearch.lean",
+        "private def refineRows ("
+      ],
+      [
+        "Theseus/Framework/DiscoverSearch.lean",
+        "private def rank ("
+      ],
+      [
+        "Theseus/Framework/DiscoverResidue.lean",
+        "def Space.residues "
+      ],
+      [
+        "Theseus/Framework/DiscoverPaths.lean",
+        "def implications ("
+      ],
+      [
+        "tests/framework/discovery/Conserved.lean",
+        "private def exactly "
+      ],
+      [
+        "tests/framework/discovery/Projection.lean",
+        "private def wrongBinder "
+      ],
+      [
+        "tests/framework/discovery/first/AuditTransfer.lean",
+        "run_meta DiscoveryAudit.checkProviders"
+      ],
+      [
+        "tests/framework/discovery/second/AuditSecond.lean",
+        "run_meta DiscoveryAudit.checkProviders"
+      ],
+      [
+        "tests/framework/discovery/third/AuditThird.lean",
+        "run_meta DiscoveryAudit.checkProviders"
       ]
     ],
     "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs.",
@@ -837,7 +913,7 @@
     "id": "pure",
     "guide": "verification/deterministic/dispatch.md",
     "use": "Use cpp_pure [h₁,h₂] after reducing a supported source obligation to a pure goal with explicit premises.",
-    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix.",
+    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix. Contract-only proofs use scalar, pointwise and shifted projections for slice counts, observed folds, captured inputs and comparisons between current cells.",
     "anchors": [
       [
         "Theseus/Framework/DispatchMode.lean",
@@ -898,6 +974,30 @@
       [
         "tests/framework/mutable/Fill.lean",
         "namespace Demo.Transfer.Fill"
+      ],
+      [
+        "Theseus/Framework/DiscoverPost.lean",
+        "def shiftedResults "
+      ],
+      [
+        "Theseus/Framework/DiscoverPost.lean",
+        "def extractReduction "
+      ],
+      [
+        "Theseus/Framework/DiscoverObserve.lean",
+        "macro \"discovery_cells\""
+      ],
+      [
+        "Theseus/Framework/DiscoverOps.lean",
+        "theorem diffQuotient "
+      ],
+      [
+        "Theseus/Framework/DiscoverDivision.lean",
+        "def Space.edges "
+      ],
+      [
+        "tests/framework/discovery/third/Positive5.txt",
+        "cpp_discover program"
       ]
     ],
     "limits": "Supply the source and resource bridges, arithmetic inputs and runtime fit obligations. Unsupported goals remain open and paired costs are unconfirmed.",

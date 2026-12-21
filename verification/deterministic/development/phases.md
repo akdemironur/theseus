@@ -24,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 169 jobs, related checks in other phases and unassigned
+The fourteen phases list 170 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -144,6 +144,12 @@ The following source jobs compare proofs under the same hypotheses.
   The driver generates and reads back separate translations of `flag.cpp`,
   `transfer.cpp` and `frame.cpp` and builds against those. The consumer,
   bridge, emitted scripts and negative controls remain separate.
+* Phase 5 `discovery` runs [contract-only inference](../../../tests/framework/discovery/README.md).
+  Use `python3 -IB "$dev/phases.py" call 5 discovery "$new"` with an
+  unused absolute path outside the checkout. The script checks published
+  declarations, distinct provider imports, failed obligations and named
+  replays, then measures emitted scripts. Phase 7 references the same
+  command. Regression outcomes are separate from first observations.
 * Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)
   with the same imported law and checks both applications.
 * Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).

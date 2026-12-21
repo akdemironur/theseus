@@ -307,3 +307,77 @@ reserved cohorts.
 Reused support and all earlier command costs are unchanged. The third
 version has 31 proof successes with zero application proof lines.
 The named module check covers 38, ten and five modules in three groups.
+
+## Public regression results
+
+The current engine adds three operations after publishing the third
+set at `6f1de4d`. Every one of these cases is now a regression case.
+
+* [Scalar projection](../../../Theseus/Framework/DiscoverPost.lean)
+  opens a numeric return equation over input and key. Discard a term
+  that captures another binder. Try the equation on slices of the
+  original input while retaining the separate mutable region claims.
+  For the frequency broadcast this infers
+  `total = (xs.drop unread).count selected` and uses
+  `n - dest + unread` as the measure. It decreases in the reading stage
+  and in the writing stage.
+* [Boundary projection](../../../Theseus/Framework/DiscoverObserve.lean)
+  takes a pointwise equation `x = F(input, key, j+1)` in either direction.
+  Replace the successor by a fresh variable and check reapplication.
+  Try other locals at possible moving boundaries. This infers
+  `peak = (xs.take pos).foldl max 0` for a running aggregate. The proof
+  instantiates earlier cell facts at the index under consideration
+  before normalizing the old and new slice expressions.
+* Slice simplification covers reverse, first index and left folds.
+  [Projection controls](Projection.lean) check both equality orientations,
+  wrong offsets, leaked binders and unrelated arithmetic. Traversal checks
+  application arity before reading an argument. A development build
+  produced an internal diagnostic on a partial application while still
+  returning status zero. The driver now enables abort on panic and
+  rejects such diagnostics.
+
+The three cohorts share the same source and object pins. Each application
+imports only the discovery entry and its syntax. The scope reviewer
+checks imported providers, target, argument layout, slot count, guard,
+live operational rules, strict descent, writes and approved axioms.
+It excludes dependencies on the proposal algorithms and peer proofs.
+The reviewer's expected values are absent from the discovery path.
+
+| Current public inputs | Valid proofs | Invalid, intended failure | User lines including invalid | Emitted lines for proofs |
+|---|---:|---:|---:|---:|
+| Development | 13/13 | — | 53 | 728 |
+| First | 7/7 | 3/3 | 44 | 407 |
+| Second | 8/8 | 3/3 | 46 | 476 |
+| Third | 6/6 | 3/3 | 38 | 363 |
+
+The 34 valid commands total **145 lines and 1,981 tokens**. No manual
+invariant, measure, application lemma, hint or proof body contributes
+to those applications. The emitted scripts total 1,974 lines and
+25,299 tokens. The discovery implementation totals 1,821 lines and
+20,697 tokens in addition to 3,064 lines and 39,211 tokens of pinned
+shared support. These figures exclude the imported translations, C++,
+audits and integration scripts. They do not measure time saved.
+
+The first replay candidate closed 33 of 34 valid public commands.
+The rounding proof used the second. Two measures are lexicographic.
+These statistics are for the published suite after development, with
+no further blind credit. Named replay covers 39, ten and eight modules.
+For example, inspect `FinalPositive4.log` in the output directory.
+The trace shows each proposed inequality, entry/step eliminations,
+conservation, exit checks and unsuccessful ranks, the selected measure
+and the composition of the scalar and pointwise proposals. Inspect
+`FinalNegative2.log` to see the branch trying to replace a running
+maximum with a value only known to be above the initial floor.
+
+### Three distinct interfaces
+
+| Command | What the user supplies | What is inferred |
+|---|---|---|
+| `cpp_readonly` | Source and contract | A prefix or interval schema for a restricted read-only fragment |
+| `cpp_mutable` | Source, contract, invariant and measure | Layout, local costs, branches, stores, frames and proof obligations |
+| `cpp_discover` | Source, contract and write permission | Affine and logical relations, regions, observations, rank candidates and execution proof |
+
+The third path does not invoke the first inference engine. It uses the
+same call and indexed execution laws as the mutable path. An explicit
+invariant remains useful for unsupported observations, richer control
+flow or when a valid proof is outside the finite search.

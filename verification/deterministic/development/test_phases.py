@@ -18,7 +18,7 @@ EXPECTED = [
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
     "recurrence invariant scalar-infer mutable-vc auxiliary chain-compare physical-scan owned-progress templates "
-    "remove-inference erase-helper propagation",
+    "remove-inference erase-helper propagation discovery",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
     "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
@@ -40,12 +40,28 @@ EXPECTED = [
 
 
 class Selection(unittest.TestCase):
+    @patch.object(p.subprocess, "run")
+    def test_discovery(self, run):
+        run.return_value.returncode = 8
+        self.assertEqual(p.select(5, "discovery", False)["rows"], ["infer", "candidate"])
+        with tempfile.TemporaryDirectory() as root:
+            out = str(Path(root).resolve() / "outputs")
+            self.assertEqual(p.invoke(5, "discovery", [out]), 8)
+            self.assertEqual(run.call_args.args[0], ["bash", "tests/framework/discovery/verify.sh", out])
+            self.assertNotIn("LEAN_PATH", run.call_args.kwargs["env"])
+            Path(out).mkdir()
+            with self.assertRaisesRegex(ValueError, "new external"):
+                p.invoke(5, "discovery", [out])
+            with self.assertRaisesRegex(ValueError, "new external"):
+                p.invoke(5, "discovery", [str(p.c.ROOT / "local-results")])
+            self.assertEqual(run.call_count, 1)
+
     def test_slots(self):
         rows = p.matrix.load()["rows"]
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 169)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 170)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -175,7 +191,8 @@ class Selection(unittest.TestCase):
 
     def test_mutable_inference(self):
         self.assertEqual(p.select(5, "mutable-vc", True)["rows"], ["infer"])
-        self.assertEqual(p.description(7)["related"]["pure"], [dict(phase=5, job="mutable-vc")])
+        self.assertEqual(p.description(7)["related"]["pure"],
+                         [dict(phase=5, job=n) for n in ("mutable-vc", "discovery")])
         for phase, internal in [(5, False), (7, True)]:
             with self.assertRaisesRegex(ValueError, "wrong phase"):
                 p.select(phase, "mutable-vc", internal)

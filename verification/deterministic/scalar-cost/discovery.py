@@ -21,7 +21,7 @@ EMIT = LABEL + "emit] "
 STAGES = ("Exploration", "Strength", "Observe", "Cut", "Signed")
 FIRST = {f"Positive{i}" for i in range(1, 8)}
 SECOND = {f"TrialPositive{i}" for i in range(1, 9)}
-THIRD = {"FinalPositive1", "FinalPositive3", "FinalPositive6"}
+THIRD = {f"FinalPositive{i}" for i in range(1, 7)}
 
 
 def checked(file):
@@ -56,6 +56,7 @@ def stages(stream):
 
 
 def selected(key, source, stream):
+    require("PANIC" not in stream and "sorryAx" not in stream, "invalid proof log " + key)
     lines = stream.splitlines()
     summary = re.findall(r"(\d+) directions, (\d+) rows, (\d+) abstract edges", stream)
     fragments = []
@@ -70,7 +71,7 @@ def selected(key, source, stream):
     require(len(summary) == 1 and len(fragments) == 3 and
             all(f[0].startswith(s) for f, s in zip(fragments, ("def layout", "def inferred", "set_option"),
                                                    strict=True)), "fragment count " + key)
-    require("theorem correct : spec := by" in stream and "sorryAx" not in stream, "missing proof " + key)
+    require("theorem correct : spec := by" in stream, "missing proof " + key)
     times = stages(stream)
     require(len(times) >= 3 and times[-1]["stage"].startswith("replay "), "missing timing")
     rank, = [v.strip() for v in lines if v.strip().startswith(("natural rank ", "lexicographic rank "))]

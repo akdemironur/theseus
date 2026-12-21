@@ -141,7 +141,8 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   elabCommand (← `(def $writes : List Int → Int → Nat → Prop := $frame))
   elabCommand (← `(def $result : Mutable.Post := $post))
   let ns ← getCurrNamespace
-  let projected ← points "point" (← liftTermElabM do extractPost (ns ++ `result))
+  let properties ← liftTermElabM do extractPost (ns ++ `result)
+  let projected ← points "point" properties
   let returned ← points "atResult" (← liftTermElabM do extractReturned (ns ++ `result))
   let obs ← liftTermElabM do cut? (ns ++ `result)
   if let some value := obs then
@@ -171,15 +172,27 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   let regions ← requirePlan (s.proposeRegions domain proposal projected)
   let base := if query.permutation then ["s.1.Perm xs"] else []
   let mut choices := regions.map (base ++ ·)
+  let mut fields := projected ++ returned
   if query.result.isEmpty && p.paths.all (·.writes.isEmpty) then
     let observations ← requirePlan (s.observations domain proposal)
     choices := observations.map (fun o => [o]) ++ choices
+  else if query.result.isEmpty && p.ret.isSome then
+    let reductions ← points "reduction" (← liftTermElabM do extractReduction (ns ++ `result))
+    if let some name := reductions.head? then
+      let slices ← requirePlan (s.observations domain proposal (some name))
+      fields := fields ++ reductions
+      choices := (choices.flatMap fun extra => slices.map (· :: extra)) ++ choices
+  let shifted ← points "boundary" (← liftTermElabM do shiftedResults properties)
+  if !shifted.isEmpty then
+    let terms ← requirePlan (s.boundaryFacts domain proposal shifted)
+    fields := fields ++ shifted
+    choices := (choices.flatMap fun extra => terms.map (· :: extra)) ++ choices
   let cuts ← requirePlan (s.resultRegions domain returned)
   let conditions ← requirePlan (s.implications domain proposal)
   let combos := choices.flatMap fun extra => cuts.map (extra ++ ·)
   let plans := if conditions.isEmpty then combos else
     -- Retain a trial without conditional facts even at the proposal limit.
     (combos.take 3).map (conditions ++ ·) ++ combos
-  replay s proposal (projected ++ returned) plans
+  replay s proposal fields plans
 
 end Theseus.Framework.Buffer.Discovery

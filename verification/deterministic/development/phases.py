@@ -640,6 +640,7 @@ CALLS = {
                        f"{c.BINARY} import {PARTIAL} {LIBRARY} --name Theseus.Tests.JointPartial.program "
                        "--library --declarations"),
     "interaction-costs": (4, "loop-cleanup", P + "interaction_costs.py"),
+    "discovery": (5, "infer candidate", "bash " + T + "discovery/verify.sh @new"),
     "proof-tokens": (6, "structural", PYTHON + "scripts/test_proof_tokens.py"),
     "join": (6, "join combine", "lake env leanchecker -v Theseus.Framework.Join JoinGate JoinOwner "
              "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
@@ -738,7 +739,7 @@ RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
     3: {"physical": ["physical-scan", "owned-progress"]},
     4: {"loop-cleanup": ["separate"]},
-    7: {"pure": ["mutable-vc"]},
+    7: {"pure": ["mutable-vc", "discovery"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},
 }
@@ -748,7 +749,7 @@ LIMITS = [
     "Public representations and projection examples. No complete adapter or refinement experiment.",
     "Fixed scan, drain, early stop and potential controls. No matched input or cost comparison.",
     "Selected lifetime and growth paths. No exhaustive cleanup or generated campaign.",
-    "Public inference, mixed progress and three relinking proofs. No independent transfer or speedup decision.",
+    "Public inference, contract-only discovery, mixed progress and three relinking proofs. No promotion decision.",
     "Selected plans, prepared shadows and six matched input pairs. No scaling sweep or shared default.",
     "Local arithmetic and equality checks. No panel-wide dispatch comparison.",
     "Algorithm applications, pair bindings and local transport only. Full package claims are separate.",
