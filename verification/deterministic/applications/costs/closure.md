@@ -29,9 +29,9 @@ python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`be965d615ea4c5fa6adad0e9018f445bfb4a240be0702a6c95b10af77f1f30f4`.
+`43c0b3336be3f4a95113fb382a08467b94b2720879ee473c16c96a0a5e09f78e`.
 The optional `--source-set` check for this observation expects
-`b7ba2e64ebf84d91c7fd756f3d9569d609740279bdf038ead063ce1702144af2`.
+`ff36c145fa8824cf49da2aee63e44e37217364ab9a9f4a7630713095775fe319`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -84,8 +84,8 @@ at the package boundary. Implicit Init imports are excluded.
 * [Python imports](driver_sources.py) follow the two jobs using the public
   development driver. Both reach the same eight local files via top-level
   imports. The two declared Python files cost 4,310 tokens. Six imported
-  files add 16,693. The six files touched only by the catalog's digest
-  check contribute another 47,755 if counted as source data. A function-local
+  files add 16,850. The six files touched only by the catalog's digest
+  check contribute another 48,335 if counted as source data. A function-local
   import in `load(reader)` is outside both calls. Both are charged for
   the complete stack worker module. Its stack-specific reader runs
   only for `finite-open` and is outside these two jobs.
@@ -104,26 +104,26 @@ rows overlap.
 |---|---:|---:|---:|---:|---:|
 | award | 505,642 | 33,895 | 844 | 0 | 642,073 |
 | erase | 720,301 | 287,062 | 2,656 | 0 | 723,317 |
-| reverse | 518,794 | 61,950 | 1,176 | 21,003 | 518,794 |
+| reverse | 518,794 | 61,950 | 1,176 | 21,160 | 518,794 |
 | queue | 582,657 | 58,545 | 1,709 | 0 | 719,088 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
 | unique | 511,418 | 46,740 | 1,036 | 0 | 645,574 |
-| tree | 224,664 | 13,698 | 217 | 21,003 | 224,664 |
+| tree | 224,664 | 13,698 | 217 | 21,160 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
 | combined | 503,921 | 200,551 | 1,104 | 0 | 645,543 |
-| Union | 1,414,089 | 524,263 | 6,081 | 21,003 | 1,417,105 |
+| Union | 1,414,089 | 524,263 | 6,081 | 21,160 | 1,417,105 |
 
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of
-1,064 unmarked Lean files, 141 have primary line categories for all their
+1,057 unmarked Lean files, 141 have primary line categories for all their
 114,137 tokens. The other 916 contribute 1,302,968 tokens without that
 classification. The six generated files in the reviewed set also appear
 in the 45 generated files here. The extra 21 translations account for
 232,673 tokens of the generated total.
 
-[Eight checks](test_closure.py) include independent reachability and
+[Ten checks](test_closure.py) include independent reachability and
 frequency counts, swapping Program contexts, rejecting each wrong views
 path, hiding a link target with a nearer include and charging the whole
 Python closure twice. The checked source paths do not establish the

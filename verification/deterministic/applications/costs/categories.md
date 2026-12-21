@@ -110,7 +110,7 @@ sha256sum "$out/categories.json"
 ~~~
 
 The category report had SHA256
-`a4dc55db56db90fd0d1faad58454af6779c8888974d9f6ed5b6921732cd9a347`.
+`685e518d1cad249b49d8c456014cd444ac2c2f2e4f4895d47495289b2925930e`.
 [The second reader](reviewed.py) parses the five source ledgers directly,
 including literal tables and range masks. [The checks](test_attribute.py)
 reconstruct all 6,681 intervals and recompute every subtotal, including

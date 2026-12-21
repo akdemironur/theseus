@@ -17,7 +17,7 @@ used, whether a rule was reusable or what a new user would have to write.
 
 This comparison charges the **whole** current file on a change. It includes
 retained lines and relocated proof work. The 793-file remainder contains
-the 127,795 previously identified historic shared tokens. The comparison
+the [127,795 historic shared tokens](historic.md), now priced in a separate ledger. The comparison
 uses exact path and content, without inferring authorship or detecting
 renames.
 
@@ -109,4 +109,4 @@ tasks, first consumers in both orders and the remaining unclassified lines.
 It shares the lexical meter, graph and historical blob reader. It rejects
 a substituted source, an omitted file, invalid ranges and altered totals.
 The report with history checking had SHA256
-`f919e0b99d1281a917a94ac6698636d1ccbbc3eec0529f8f3c3e1006d46d5de9`.
+`33649aa01c39d2ca163fab82ad11a34cce470dc719c06af09bae3f85db368e6b`.

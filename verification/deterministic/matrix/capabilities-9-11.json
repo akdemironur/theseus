@@ -743,7 +743,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,885 tokens across 87 new or changed support files.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,885 tokens across 87 new or changed support files. Another 127,795 tokens have both a historical sharing label and a primary category. No reuse discount applies.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -852,6 +852,22 @@
       [
         "verification/deterministic/applications/costs/test_support.py",
         "def test_wrong_edition("
+      ],
+      [
+        "verification/deterministic/applications/costs/historic.md",
+        "## Scope and classifications"
+      ],
+      [
+        "verification/deterministic/applications/costs/historic.py",
+        "def expand("
+      ],
+      [
+        "verification/deterministic/applications/costs/historic.json",
+        "\"Theseus/Logic/Specs.lean\""
+      ],
+      [
+        "verification/deterministic/applications/costs/test_historic.py",
+        "def independent("
       ]
     ],
     "limits": "The source graph counts imports. Per-declaration proof use and 804,618 tokens in unchanged files remain unclassified. No automatic or reuse credit from membership.",
