@@ -11,6 +11,8 @@ Use the [phase selector](development/phases.md) for individual checks
 or the [source package guide](packages/README.md) for independent
 consumers. The [application map](applications/README.md) explains what
 each of the eleven examples proves and what the user supplies.
+The [B1 source inventory](b1_snapshot.md) binds the committed tree, public
+client and measurement policy before any build.
 
 ## Launch record
 
