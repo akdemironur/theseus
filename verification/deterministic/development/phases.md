@@ -24,7 +24,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 170 jobs, related checks in other phases and unassigned
+The fourteen phases list 171 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -162,6 +162,9 @@ The following source jobs compare proofs under the same hypotheses.
 * Phase 4 `active-cut` checks [the point inside the destructor](../../../tests/framework/lifetime/ActiveCut.md).
   `active-frame` carries [an arbitrary caller frame](../../../tests/framework/lifetime/ActiveFrame.md)
   from that point to the second write and the handler.
+* Phase 7 `checksum-linear` compares [the same two signed assignments](../dispatch.md#checked-checksum-arithmetic)
+  under the recurrence, dispatcher and linear checker. It includes six
+  missing-row controls, a stale expression and a checked overflow.
 * Phase 7 `linked-room` checks [the signed capacity proof](../../../tests/framework/pure/linked-room.md)
   through the list reversal and public caller.
 * Phase 5 `owned-progress` needs the same header as `physical-scan`.

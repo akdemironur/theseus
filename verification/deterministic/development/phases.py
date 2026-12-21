@@ -112,6 +112,10 @@ JOBS = {
              "tests.framework.pure.Controls tests.framework.pure.SaturateControls"),
     "dispatch": (7, "pure", "tests.framework.pure.DispatchAudit",
                  "tests.framework.pure.DispatchControls tests.framework.pure.DispatchChecksum"),
+    "checksum-linear": (7, "pure certificate", "tests.framework.pure.ChecksumAudit",
+                        "RecurrenceSource RecurrenceCases tests.framework.pure.ChecksumCertificate "
+                        "tests.framework.pure.ChecksumControls tests.framework.pure.DispatchChecksum "
+                        "Theseus.Framework.Pure Theseus.Framework.Recurrence"),
     "linked-room": (7, "pure", "tests.framework.pure.LinkedAudit",
                     "tests.framework.pure.LinkedRoom tests.framework.pure.LinkedReverse "
                     "tests.framework.pure.LinkedClient tests.framework.pure.LinkedControls "
@@ -182,6 +186,7 @@ DOTTED = """Inspect SpatialPlan ResourceLaws Occurrence JointLoop JointDrain tot
     pure.Proposals pure.Replay pure.Sites pure.SaturateAudit pure.SaturateControls pure.SaturateDirected
     pure.SaturateProposals pure.SaturateReplay pure.SaturateSites pure.DispatchSites pure.DispatchIntegral
     pure.DispatchChecksum pure.DispatchControls pure.DispatchAudit
+    pure.ChecksumCertificate pure.ChecksumControls pure.ChecksumAudit
     pure.LinkedRoom pure.LinkedReverse pure.LinkedClient pure.LinkedControls pure.LinkedAudit"""
 ENGINES = """Inspect SpatialPlan ResourceLaws Physical PhysicalWalk SeparateLoop JointAgreement Potential LifetimeComposition
     LifetimeBoundary LifetimeGrowth Separation SeparationPlan SeparationHints Normalize NormalizeMeasure Pure
@@ -205,6 +210,30 @@ def closure(graph, root):
         if current in graph:
             pending.extend(graph[current]["imports"])
     return seen
+
+
+def checksum_roles(case):
+    """Keep the three execution proofs independent up to the comparison."""
+    pure = "tests.framework.pure."
+    cert, ctrl, main, dispatch = [pure + n for n in
+        ("ChecksumCertificate", "ChecksumControls", "ChecksumAudit", "DispatchChecksum")]
+    recurrence = "RecurrenceCases"
+    source = "RecurrenceSource"
+    graph = case["graph"]
+    same(case["root"], main, "checksum root")
+    same(case["native"], {source: dict(definition="Theseus.Tests.RecurrenceSource.program",
+        files=[T + "synthesis/Recurrence.hpp", "examples/library/int_list.hpp"],
+        flags=["--library", "--include", "examples/library", "--declarations"])}, "checksum input")
+    roles = {cert, recurrence, dispatch}
+    for arm in (cert, recurrence, dispatch):
+        used = closure(graph, arm)
+        require(roles & used == {arm}, "checksum arm isolation")
+        require(source in used and ctrl not in used, "checksum source and controls")
+    same(graph[cert]["imports"], [source, "Theseus.Framework.Pure",
+         "Theseus.Framework.Recurrence", "Theseus.Framework.SelectionMode"], "checksum certificate")
+    same(graph[ctrl]["imports"], [cert], "checksum controls")
+    same(graph[main]["imports"], ["tests.framework.AuditModules", ctrl, dispatch, recurrence],
+         "checksum audit")
 
 
 def client_roles(case):
@@ -516,6 +545,8 @@ def register(name):
                 linked_roles(case)
             else:
                 active_roles(case)
+        if name == "checksum-linear":
+            checksum_roles(case)
         if name in INFERENCE:
             inference_roles(name, case)
         if name == "matching":

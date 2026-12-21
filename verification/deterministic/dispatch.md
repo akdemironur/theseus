@@ -52,3 +52,44 @@ with module-relative outputs and `lake env leanchecker -v` on the seven
 module names. The dependency audit includes the selector implementation
 and the proof arm separately. No switch in default or timing claim
 follows from these checks.
+
+## Checked checksum arithmetic
+
+[The certificate](../../tests/framework/pure/ChecksumCertificate.lean)
+selects the loop at statement index 3 in the imported `reverse_checksum`
+declaration. It checks the two integer updates, starting with counter
+`x` and sum `y`. The second update reads the incremented counter.
+The earlier pointer steps stay outside this judgment.
+
+For iteration `k < 65535`, the recurrence gives `x = k` and
+`2*y = k*(k+1)`. The auxiliary product `z = k*(k+1)` is mathematical.
+Lean separately proves `0 ≤ z ≤ 65534*65535`. The source never computes
+that product. Six rows describe lower and upper bounds on `x` and `z`
+and both directions of `2*y = z`. Four linear certificates provide the
+signed bounds for `x+1` and `y+(x+1)`. Only the checked output rows
+remain available for the concluding arithmetic conversion.
+
+[The comparison](../../tests/framework/pure/ChecksumAudit.lean)
+requires the full execution type, from live slots and invariant to
+memory effect and successor. It compares the certificate with the
+[dispatcher](../../tests/framework/pure/DispatchChecksum.lean) and
+[recurrence](../../tests/framework/synthesis/RecurrenceCases.lean)
+proofs after putting two independent binders in the same order.
+The three routes share arithmetic semantics and the operation rule.
+The import checks and proof dependency checks enforce independence
+between the three execution proofs.
+
+[Six countermodels](../../tests/framework/pure/ChecksumControls.lean)
+show that removing any one premise makes a corresponding row impossible
+to derive from those left, for every candidate linear trace. They
+concern implication between rows. At the actual recurrence state after
+65,535 steps, the sum still fits. The next sum would be 2,147,516,416.
+The Lean integer operation reports signed overflow. Another control
+rejects a trace calculated with the old counter.
+
+Inspect the 17-module graph from the repository root with
+`python3 -IB verification/deterministic/development/phases.py details 7 checksum-linear`.
+The matching `run 7 checksum-linear` command takes a new external output
+directory. The [registered job](development/phases.md) includes syntax
+readback, the three implementations, controls and comparison. This is a
+separate comparison and leaves the dispatch leaf inventory above intact.

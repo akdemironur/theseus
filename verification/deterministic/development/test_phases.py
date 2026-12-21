@@ -22,7 +22,7 @@ EXPECTED = [
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
     "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
-    "pure dispatch linked-room",
+    "pure dispatch checksum-linear linked-room",
     "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
     "lowering exit-stores tick-binding",
     "protocol equal bookkeeping release-frame protocol-costs",
@@ -56,12 +56,32 @@ class Selection(unittest.TestCase):
                 p.invoke(5, "discovery", [str(p.c.ROOT / "local-results")])
             self.assertEqual(run.call_count, 1)
 
+    def test_checksum(self):
+        name = "checksum-linear"
+        pure = "tests.framework.pure."
+        with p.register(name) as case:
+            self.assertEqual(case["order"][-1], pure + "ChecksumAudit")
+            self.assertEqual(list(case["native"]), ["RecurrenceSource"])
+            self.assertEqual(len(case["order"]), 17)
+        for arm, other in [
+            ("RecurrenceCases", pure + "DispatchChecksum"),
+            (pure + "DispatchChecksum", pure + "ChecksumCertificate"),
+            (pure + "ChecksumCertificate", "RecurrenceCases"),
+        ]:
+            with p.register(name) as altered:
+                altered["graph"][arm]["imports"].append(other)
+            with self.assertRaisesRegex(ValueError, "checksum arm isolation"):
+                p.checksum_roles(altered)
+        case["native"]["RecurrenceSource"]["files"] = case["native"]["RecurrenceSource"]["files"][:1]
+        with self.assertRaisesRegex(ValueError, "checksum input"):
+            p.checksum_roles(case)
+
     def test_slots(self):
         rows = p.matrix.load()["rows"]
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 170)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 171)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
