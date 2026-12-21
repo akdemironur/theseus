@@ -1,4 +1,8 @@
-# One generated branch proof with residual selection
+# Opt-in generated proofs
+
+For read-only integer queries, see the [generated body and caller property](readonly.md).
+
+## One generated branch proof with residual selection
 
 This opt-in property uses the locked [proofs example](../examples/proofs.rs)
 and the [scalar source and proof generator](../proof_scalar.py). It leaves
@@ -17,7 +21,7 @@ python3 -I -B fuzz/deterministic/residual_property.py "$out" \
   --support "$support" --audit "$audit" --seed 8731209 --index 0
 ```
 
-## Domain and oracle
+### Domain and oracle
 
 The branch generator draws four comparison and update spellings,
 a threshold `n` from 2 through 20 and an increment `k` from 1 through 7.
@@ -41,7 +45,7 @@ zero-based draw. The generator shrink check starts with the largest
 and checks that predicting the old cell value is still wrong. This is
 a generator-level synthetic fault. It does not minimize a Lean failure.
 
-## Proof boundary
+### Proof boundary
 
 The driver pins private copies of the CLI and generator, records their
 identities and uses the pinned `THESEUS` for a write and read-only check.

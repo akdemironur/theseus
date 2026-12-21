@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -128,6 +128,26 @@
       [
         "verification/deterministic/scalar-cost/count.py",
         "def generated(name, data)"
+      ],
+      [
+        "fuzz/deterministic/ScalarReturn.lean",
+        "theorem ClientPlan.returnQuery"
+      ],
+      [
+        "fuzz/deterministic/readonly_cases.py",
+        "def caller(self, changed=False)"
+      ],
+      [
+        "fuzz/deterministic/readonly_property.py",
+        "def check_refusal("
+      ],
+      [
+        "fuzz/deterministic/test_readonly_cases.py",
+        "def test_every_draw("
+      ],
+      [
+        "verification/deterministic/development/phases.py",
+        "def scalar_roles(case):"
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",

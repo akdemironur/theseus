@@ -17,7 +17,8 @@ EXPECTED = [
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
-    "recurrence invariant auxiliary chain-compare physical-scan owned-progress templates remove-inference erase-helper propagation",
+    "recurrence invariant scalar-infer auxiliary chain-compare physical-scan owned-progress templates "
+    "remove-inference erase-helper propagation",
     "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2 "
     "calls-2-pair calls-2-review live-2-pair live-2-review branches-1-pair branches-1-review "
     "branches-2-pair branches-2-review prefix-1-pair prefix-1-review prefix-2-pair prefix-2-review",
@@ -44,7 +45,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 167)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 168)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -60,7 +61,7 @@ class Selection(unittest.TestCase):
         self.assertEqual([x["id"] for x in jobs], [n[4:] for n in p.CALLS if n.startswith("one-")])
 
     def test_sources_and_commands(self):
-        original = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS
+        original = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS, p.c.imports
         for name, (_, _, root, required) in p.JOBS.items():
             with self.subTest(name=name), p.register(name) as case:
                 order = case["order"]
@@ -85,8 +86,92 @@ class Selection(unittest.TestCase):
                     a = next(s["argv"] for s in commands if s["stage"] == "write-A")
                     expected = p.generate.UNITS["A"].command(Path("{attempt}/translations/A.lean"), True)
                     self.assertEqual(a[1:], expected[1:])
-        current = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS
+        current = p.c.CASES, p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS, p.c.imports
         self.assertTrue(all(a is b for a, b in zip(original, current, strict=True)))
+
+    def test_scalar_inference(self):
+        original = p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS, p.c.imports
+        request = Namespace(phase=5, name="scalar-infer", mode="details", fresh=True)
+        selected = p.focus(request)
+        self.assertFalse(selected["credit"])
+        plan = selected["result"]
+        case = plan["cases"]["scalar-infer"]
+        self.assertEqual(case["root"], "AuditInference")
+        self.assertEqual(len(case["order"]), 18)
+        self.assertFalse({"Parity", "Check", "CountEqual", "LowerBound"} & case["graph"].keys())
+        commands = plan["commands"]["scalar-infer"]
+        stages = {s["stage"]: s["argv"] for s in commands}
+        for name, source, definition in [
+            ("Program", "scalar/search.cpp", "Demo.program"),
+            ("Variants", "scalar-auto/variants.cpp", "Demo.Variants.program"),
+            ("Distinct", "scalar-auto/distinct.cpp", "Demo.Distinct.program")]:
+            wanted = ["{importer}", "import", "tests/framework/" + source,
+                      "{attempt}/translations/" + name + ".lean", "--name", definition]
+            self.assertEqual(stages["write-" + name], wanted + ["--write"])
+            self.assertEqual(stages["read-" + name], wanted)
+            self.assertEqual(case["graph"][name]["imports"], ["Theseus.Syntax"])
+            self.assertIn(wanted[2], plan["files"])
+        self.assertEqual(stages["replay"], ["{checker}", "-v", *case["order"]])
+        self.assertEqual(stages["fresh"], ["{checker}", "--fresh", "-v", "AuditInference"])
+        self.assertNotIn("tests/framework/erase.cpp", plan["files"])
+        for name in ("commands.sha256", "inference.sha256"):
+            self.assertIn("tests/framework/scalar-auto/" + name, plan["files"])
+        self.assertEqual(p.c.NATIVE["Program"][0], "Erase.program")
+        self.assertEqual(p.c.imports("Program", None), ["Theseus.Syntax"])
+        current = p.c.NATIVE, p.c.ENGINES, p.c.SUPPORT, p.c.FLAT, p.c.TOOLS, p.c.imports
+        self.assertTrue(all(a is b for a, b in zip(original, current, strict=True)))
+
+    def test_scalar_dispatch(self):
+        def check_request(args):
+            self.assertEqual(args.case, ["scalar-infer"])
+            self.assertEqual(p.c.NATIVE["Program"][0], "Demo.program")
+            self.assertEqual(p.c.CASES[args.case[0]], "AuditInference")
+            return args.mode
+
+        for mode in ("run", "resume", "check"):
+            args = Namespace(phase=5, name="scalar-infer", mode=mode, fresh=True, out=Path("unused"))
+            with patch.object(p.driver, "drive", side_effect=check_request):
+                self.assertEqual(p.focus(args)["result"], mode)
+            self.assertEqual(p.c.NATIVE["Program"][0], "Erase.program")
+
+    def test_scalar_mutations(self):
+        prior = p.c.imports
+        for target in ["Program", "Variants", "Distinct", "Automatic", "OtherLoops", "ThreePaths",
+                       "Theseus.Framework.ScalarFlow", "AuditInference", "native", "order", "prebuilt"]:
+            with self.subTest(target=target):
+                with p.register("scalar-infer") as case:
+                    if target == "native":
+                        case["native"]["Program"]["definition"] = "Erase.program"
+                    elif target == "order":
+                        case["order"].reverse()
+                    elif target == "prebuilt":
+                        case["graph"]["Theseus.Framework.ScalarInfer"]["compile"] = False
+                    else:
+                        case["graph"][target]["imports"].append("LowerBound")
+                with patch.object(p.c, "case", return_value=case), self.assertRaises(ValueError):
+                    with p.register("scalar-infer"):
+                        self.fail()
+        original = Path.read_text
+
+        def missing(path):
+            text = original(path)
+            return text.replace("Demo.Auto.Below", "Demo.Auto.Lower") if path.name == "AuditInference.lean" else text
+
+        with patch.object(Path, "read_text", missing), self.assertRaisesRegex(ValueError, "scalar audit roots"):
+            with p.register("scalar-infer"):
+                self.fail()
+        with patch.object(p.c, "digest", return_value="changed"), self.assertRaisesRegex(ValueError, "pins"):
+            with p.register("scalar-infer"):
+                self.fail()
+        self.assertEqual(p.c.NATIVE["Program"][0], "Erase.program")
+        self.assertNotIn("scalar-infer", p.c.CASES)
+        self.assertIs(prior, p.c.imports)
+        with p.register("scalar-infer"):
+            for name in p.SCALAR_INPUTS:
+                with patch.dict(p.c.NATIVE, {name: ("wrong", ["input.cpp"], ["--declarations"])}):
+                    with self.assertRaisesRegex(ValueError, "unexpected syntax-only"):
+                        p.c.imports(name, None)
+        self.assertIs(prior, p.c.imports)
 
     def test_partial_metadata_and_missing_controls(self):
         with patch.object(p.c, "digest", return_value="stale"), self.assertRaisesRegex(ValueError, "stale"):

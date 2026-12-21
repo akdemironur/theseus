@@ -78,6 +78,10 @@ JOBS = {
                              "tests.framework.partial.Manual Theseus.Framework.LifetimeGrowth " + LOOP_INPUTS),
     "recurrence": (5, "recurrence", "RecurrenceAudit", "RecurrenceControls RecurrenceSeriesCall RecurrenceCall"),
     "invariant": (5, "infer candidate", "InvariantAudit", "InvariantControls"),
+    "scalar-infer": (5, "infer candidate", "AuditInference", "Program Automatic Variants OtherLoops "
+                     "Distinct ThreePaths tests.framework.PackageScope Theseus.Framework.ScalarBind "
+                     "Theseus.Framework.ScalarOrders Theseus.Framework.ScalarRead Theseus.Framework.ScalarCall "
+                     "Theseus.Framework.ScalarFlow Theseus.Framework.ScalarLaws Theseus.Framework.ScalarInfer"),
     "auxiliary": (5, "lemma", "AuxiliaryAudit", "AuxiliaryControls"),
     "chain-compare": (5, "lemma", "ChainCompareAudit",
                       "ChainCompareLaw ChainCompareCaller ChainCompareLibrary ChainCompareManual "
@@ -309,11 +313,62 @@ def linked_roles(case):
             "incomplete list link")
 
 
+SCALAR = T + "scalar-auto/"
+SCALAR_INPUTS = {
+    "Program": ("Demo.program", T + "scalar/search.cpp", "Automatic", "Count Lower"),
+    "Variants": ("Demo.Variants.program", SCALAR + "variants.cpp", "OtherLoops", "Below After Length"),
+    "Distinct": ("Demo.Distinct.program", SCALAR + "distinct.cpp", "ThreePaths", "Different"),
+}
+SCALAR_MODULES = "ScalarBind ScalarOrders ScalarRead ScalarCall ScalarFlow ScalarLaws ScalarInfer".split()
+
+
+def scalar_roles(case):
+    """Require all six applications with the shared engine, before any manual proofs."""
+    graph = case["graph"]
+    shared = ["Theseus.Framework." + m for m in SCALAR_MODULES]
+    same(case["root"], "AuditInference", "scalar root")
+    same(case["native"], {n: dict(definition=d, files=[src], flags=[])
+                          for n, (d, src, _, _) in SCALAR_INPUTS.items()}, "scalar translations")
+    bind, orders, read, call, flow, laws, infer = shared
+    roles, apps, labels = {}, [], []
+    for name, (_, _, mod, cases) in SCALAR_INPUTS.items():
+        roles[name] = ["Theseus.Syntax"]
+        roles[mod] = [infer, name]
+        apps.append(mod)
+        labels.extend(cases.split())
+        same(graph[mod]["path"], SCALAR + mod + ".lean", "scalar source")
+        text = (c.ROOT / graph[mod]["path"]).read_text()
+        same(re.findall(r"^namespace Demo\.Auto\.(\w+)$", text, re.M), cases.split(), "scalar applications")
+    roles.update({"tests.framework.KernelDeps": ["Lean"],
+                  "tests.framework.AuditModules": ["tests.framework.KernelDeps"],
+                  "tests.framework.AuditParts": ["tests.framework.AuditModules"],
+                  "tests.framework.PackageScope": ["tests.framework.AuditParts"],
+                  "AuditInference": [*apps, "tests.framework.PackageScope"]})
+    isolated_roles(case, roles)
+    same(case["order"], shared + list(roles), "scalar build order")
+    require(not any(m.startswith(("Theseus.Applications.", "Theseus.Library.")) for m in graph),
+            "library import in scalar inference")
+    require(all(graph[m]["compile"] for m in case["order"]), "prebuilt scalar application")
+    for m in (bind, orders, read):
+        same(graph[m]["imports"], ["Theseus.Framework.RangeMode"], m + " inputs")
+    same(graph[call]["imports"], [bind, orders, read], "scalar implementation imports")
+    for m in (flow, laws):
+        same(graph[m]["imports"], [call], m + " inputs")
+    same(graph[infer]["imports"], [flow, laws, "Lean.Elab.ConfigEval.Instances"], "scalar inference imports")
+    same(graph["AuditInference"]["path"], SCALAR + "AuditInference.lean", "scalar audit path")
+    audit = (c.ROOT / graph["AuditInference"]["path"]).read_text()
+    same(sorted(re.findall(r"\(`Demo\.Auto\.(\w+), \d+,", audit)), sorted(labels), "scalar audit roots")
+    for pin, base, paths in [("commands", SCALAR, [m + ".lean" for m in apps]),
+                             ("inference", "", [m.replace(".", "/") + ".lean" for m in shared])]:
+        same((c.ROOT / (SCALAR + pin + ".sha256")).read_text().splitlines(),
+             [c.digest(c.ROOT / (base + p)) + "  " + p for p in paths], "scalar " + pin + " pins")
+
+
 @contextmanager
 def register(name):
     """Use the existing single-case driver without changing its panel or other jobs."""
     _, _, root, required = JOBS[name]
-    old = c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS
+    old = c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS, c.imports
     try:
         if name in c.PLAN:
             same(root, c.PLAN[name], "registered panel root")
@@ -348,6 +403,25 @@ def register(name):
             if name == "finite-open":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
                 c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
+            if name == "scalar-infer":
+                # Program denotes the search import only in this one isolated case.
+                c.FLAT = {m: SCALAR.rstrip("/") for m in [root, *(row[2] for row in SCALAR_INPUTS.values())]}
+                c.NATIVE = {n: (d, [src], []) for n, (d, src, _, _) in SCALAR_INPUTS.items()}
+                # The panel only has one syntax-only translation, called Program.
+                # Apply the same dependency rule to this job's three native modules.
+                prior_imports = c.imports
+
+                def imports(module, path):
+                    if module in SCALAR_INPUTS:
+                        _, files, flags = c.NATIVE[module]
+                        require(len(files) == 1 and not flags, "unexpected syntax-only import")
+                        return ["Theseus.Syntax"]
+                    return prior_imports(module, path)
+
+                c.imports = imports
+                c.ENGINES |= set(SCALAR_MODULES)
+                c.SUPPORT = [*c.SUPPORT, "tests.framework.PackageScope"]
+                c.TOOLS = [*c.TOOLS, SCALAR + "commands.sha256", SCALAR + "inference.sha256"]
             if name == "erase-helper":
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
             if name == "invoke-depth":
@@ -384,6 +458,8 @@ def register(name):
                 linked_roles(case)
             else:
                 active_roles(case)
+        if name == "scalar-infer":
+            scalar_roles(case)
         if name == "matching":
             same(case["graph"][root]["imports"], ["MatchQueue", "MatchUnique", "tests.framework.AuditParts",
                                                    "tests.framework.invoke.Check"], "matching scope")
@@ -475,7 +551,7 @@ def register(name):
                     "witness exposed before equal payload proof")
         yield case
     finally:
-        c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS = old
+        c.CASES, c.FLAT, c.SUPPORT, c.ENGINES, c.NATIVE, c.TOOLS, c.imports = old
 
 
 # Existing standalone entry points keep their own preparation, checks and

@@ -8,7 +8,7 @@ caller, repair a loop invariant and change the implementation (`ffbc183`).
 [Read-only array calls](../../tests/framework/scalar/README.md) now have [inferred loop proofs](../../tests/framework/scalar-auto/README.md) and [separate source costs](scalar-cost/README.md).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 167 public jobs.
+[phase commands](development/phases.md) select among 168 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 

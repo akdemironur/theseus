@@ -14,6 +14,7 @@ python3 -IB "$dev/phases.py" details 3 explicit
 python3 -IB "$dev/phases.py" details 4 growth-traversal
 python3 -IB "$dev/phases.py" details 4 growth-combinations
 python3 -IB "$dev/phases.py" details 4 partial-combinations
+python3 -IB "$dev/phases.py" details 5 scalar-infer
 python3 -IB "$dev/phases.py" details 8 clients
 python3 -IB "$dev/phases.py" details 10 equal
 python3 -IB "$dev/phases.py" details 10 bookkeeping
@@ -22,7 +23,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 167 jobs, related checks in other phases and unassigned
+The fourteen phases list 168 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -126,6 +127,13 @@ The following source jobs compare proofs under the same hypotheses.
 * Phase 1 `moved` binds the [two Award returns](../inspect-move.md) to
   different translations and keeps the user label fixed. It checks the
   original header stamp and generates the moved header with declarations.
+* Phase 5 `scalar-infer` selects [six automatic proofs](../../../tests/framework/scalar-auto/README.md).
+  Three native programs use syntax-only imports. The job checks the same
+  seven shared modules and four audit helpers, with 18 named modules in
+  order. Its scoped registration restores the original erase input when
+  it exits. The manual contracts, flow controls and exact emitted scripts
+  have a separate `verify-auto.sh` check. The [generated caller property](../../../fuzz/deterministic/readonly.md)
+  stays opt-in.
 * Phase 5 `chain-compare` builds the [three relinking proofs](../chain-compare.md)
   with the same imported law and checks both applications.
 * Phase 5 `physical-scan` checks the [joint numeric and physical proof](../physical-synthesis.md).

@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 167 jobs touch 67 rows. An empty list indicates that no job has
+The 168 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 804 locations across 543 distinct files including
+The fingerprint binds 809 locations across 548 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -91,7 +91,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 4 | [`active`](../growth.md) | checked-slice | On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. An interior destructor cut fixes the remaining word. Two writes preserve the caller frame and exception ticket up to propagation with values 31 and 7. The handler returns 24. |
 | 4 | [`recovery`](../renew.md) | checked-slice | Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired. |
 | 4 | [`loop-cleanup`](../interaction.md) | checked-slice | All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot. |
-| 5 | [`infer`](../inference-removal.md) | partial | Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. |
+| 5 | [`infer`](../inference-removal.md) | partial | Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,659. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. |
 | 5 | [`candidate`](../propagation.md) | checked-slice | All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. |
 | 5 | [`recurrence`](../recurrence.md) | checked-slice | The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535. |
 | 5 | [`lemma`](../chain-compare.md) | checked-slice | Library conversion, manual induction and proposal 3 each supply the same endpoint law to the reversal operation, linked caller at 42 and checksum split. The erase helper rediscovers available algebra and links at 17. |
