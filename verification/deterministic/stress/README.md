@@ -3,8 +3,9 @@
 The [queue](queue/README.md), [guard](branches/README.md) and
 [failed constructor](prefix/README.md) generators cover four axes at
 1, 2, 4, 8 and 16, with an eager and a planned route. This gives 40
-input recipes before repetitions. **Six recipes** have development
-proofs. The table measures the compiled `Stress.provider` for guards
+input recipes before repetitions. The first six samples have both proof routes.
+[Three more guard depths](paired.md#guard-depths-4-8-and-16) also have
+both routes. The table measures the compiled `Stress.provider` for guards
 and `Stress.caller` otherwise. The caller in the last two rows proves
 the failed constructor certificate on the selected program.
 
@@ -108,8 +109,8 @@ Each catalog includes its own generator's digest and source counts.
 
 | Catalog | Entries | Current SHA-256 |
 | --- | ---: | --- |
-| Queue | 20 | `96a6d3fa2216b8fabdcd9c0f0f41c4a51c5cdcfc0fc5d45a6fd362d3be4d2ba6` |
-| Branches | 10 | `0c9210e403978aa9925b9f7a10912b28102ff25ce3072e557cddb424db518e80` |
+| Queue | 20 | `75464c341a52b3b6231507091e4695761dcea6adec19a765cac0cdd32abcb740` |
+| Branches | 10 | `f3bd2d28b9914872dceac5b124705201914de74f0a8b3681bbd8be09e5831490` |
 | Prefix | 10 | `ecdb874f1c7f74d2b5492ecbbf5f58a6ce44ce6bc64df78173aa2e07061ff2ff` |
 
 All 40 recipes retain their original bytes, including the fingerprints

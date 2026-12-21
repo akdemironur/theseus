@@ -1,4 +1,4 @@
-# Two proofs of the same six stress inputs
+# Two proofs of the same stress inputs
 
 [The original samples](README.md) each supplied one proof strategy.
 [pair.py](pair.py) builds the other proof against the same imported
@@ -73,6 +73,32 @@ Only these 18 added module occurrences receive replay credit here.
 | Members 1 | planned | 2.335 | 1,470,244 | 2.310 | 1,144,320 | 2,836 |
 | Members 2 | eager | 4.219 | 1,476,172 | 2.887 | 1,144,048 | 2,835 |
 
+## Guard depths 4, 8 and 16
+
+The additional public samples use the [updated catalog](README.md#catalog-revisions).
+Both proofs preserve the same universal signed result and reference update.
+The paths either skip an enclosing branch or reach a safe increment below
+one. Both links and the separate witness yield one. Each pair checked eight
+axiom reports per arm, six changed theorem statements by structural
+comparison and the common caller and witness by object identity. The
+kernel acknowledged eight modules in the planned path and the three
+additional modules in the eager path. Each original receipt passed
+21 checks, including the audit omission and wrong-result controls.
+
+| Guards | Plan nodes | Tokens eager / planned | Distinct | Expanded | Depth / binder depth | Object bytes eager / planned | Sampled proof heartbeats eager / planned |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 19 | 6 / 48 | 1,078 | 10,447 | 42 / 9 | 150,032 / 149,936 | 4,987.981 / 3,141.390 |
+| 8 | 35 | 6 / 84 | 1,878 | 21,159 | 62 / 13 | 267,520 / 267,296 | 9,633.851 / 6,592.137 |
+| 16 | 67 | 6 / 156 | 3,670 | 49,495 | 102 / 21 | 568,576 / 568,096 | 23,660.838 / 18,466.507 |
+
+The two strategies have the same term counts and depths in each row.
+The larger plan saves sampled elaboration work in these observations,
+with an extra support module and longer invocations. The eager default
+stands. To reproduce, use the [planned sample](branches/README.md) and
+[observation](README.md) commands with the selected depth and a distinct
+output path, then the focused command below with `axis=branches` and
+`arm=lazy`. Use the same native inputs and support for each pair.
+
 ## Focused command
 
 From the repository root use the original directories described in the
@@ -96,5 +122,5 @@ The [reader tests](test_pair.py) need only the retained outputs. They
 reconcile both term scans, closure inventories, kernel acknowledgements,
 proof profiles and compiled object sizes. Controls cover switched inputs,
 identical strategies, changed statements, spliced objects, missing checks,
-altered charges and false acceptance flags. Larger sizes, independent
+altered charges and false acceptance flags. Larger queue and prefix sizes, independent
 trials and separate search and reconstruction costs remain open.

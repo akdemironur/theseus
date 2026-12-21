@@ -2,7 +2,7 @@
 
 The [Phase 6 row](../../matrix/plan.json) assigns five depths and two
 arms. [fixtures.py](fixtures.py) generates all ten recipes. Focused
-development checks cover the lazy arm at depths one and two. Neither
+development checks cover [both routes](../paired.md) at all five depths. Neither
 pass of the paired study has run.
 
 ## Reproduce the two development checks

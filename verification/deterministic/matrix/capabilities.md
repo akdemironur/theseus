@@ -40,7 +40,7 @@ The 167 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 793 locations across 533 distinct files including
+The fingerprint binds 794 locations across 533 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -97,7 +97,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 5 | [`lemma`](../chain-compare.md) | checked-slice | Library conversion, manual induction and proposal 3 each supply the same endpoint law to the reversal operation, linked caller at 42 and checksum split. The erase helper rediscovers available algebra and links at 17. |
 | 6 | [`stress-calls`](../stress/paired.md) | partial | The eager and planned two-push callers prove normal 23 under the Queue contract. Both links exclude 24. Planning saves seven distinct expressions and adds 12 invocation tokens. |
 | 6 | [`stress-live`](../stress/paired.md) | partial | Both two-local callers prove that the failed pop preserves the oldest value 23 through cleanup. Both links exclude 24. Planning saves seven distinct expressions and adds 14 invocation tokens. |
-| 6 | [`stress-branches`](../stress/paired.md) | partial | At depths one and two both methods prove the signed update for every valid input. The linked mains return one. Both proof routes have 505 and 702 distinct expressions respectively. |
+| 6 | [`stress-branches`](../stress/paired.md) | partial | At depths one and two both methods prove the signed update for every valid input. The linked mains return one. Both proof routes have 505 and 702 distinct expressions respectively. At depths 4, 8 and 16 both strategies have 1,078, 1,878 and 3,670 distinct expressions. The eager proof invocation stays at six tokens. |
 | 6 | [`stress-prefix`](../stress/paired.md) | partial | Both methods give catch result 24 with exact rollback for one and two members. The second retires block 4 before 3. Planned proofs add 26 and 51 distinct expressions respectively. |
 | 6 | [`plan`](../reconstruction.md) | checked-slice | Seven reconstructed judgments match the eager proofs for two stores, range lending and restoration, scan, live or destroying drain and clear. Rejected scripts leave the original goal available for manual proof. |
 | 6 | [`structural`](../separation.md) | checked-slice | Checked deletions yield an exact Take split with distinct occurrences even for equal assertions. The checked and direct routes cover two indexed stores and adjacent range splitting and restoration. |

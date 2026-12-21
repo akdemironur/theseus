@@ -1,4 +1,4 @@
-"""Read-only receipt check for six public development samples. No process launch."""
+"""Read-only receipt check for pinned public development samples. No process launch."""
 import argparse
 from hashlib import sha256
 import importlib.util
@@ -22,6 +22,12 @@ NATIVE = {
                               "687262233b899a1ebb8433afe671c9a8f5542f88f9d471505d3300c52e716369"),
     ("branches", 2, "lazy"): ("813bee78babad85d2e04f2a25afc03a0231e4c0f8f551b2fe9f49e3b71f7a47c",
                               "b25bdea7ab0667408864ebf7fa7f212b9937efbb9fac39fa016050bc1fbe863a"),
+    ("branches", 4, "lazy"): ("7e10f1e93da7fdda9be9adf739e09c12a2cebcfa986150f6095faa1382218401",
+                              "b6adb44ffa3591a558dacec94936d61331e44bfa23247544e5c1893fde962170"),
+    ("branches", 8, "lazy"): ("f633ae3ad29ad57ae3e49c0d8ed878b9507694820a0a33ef21343926990764e7",
+                              "b843c14ed63eff5fe7c9e904f3d412348c2f8866b91f4b30e1f3500967b2733d"),
+    ("branches", 16, "lazy"): ("6cd0207661f49fb7d24fd1fa7452273799fdceb6c06024a36d128de25927753c",
+                               "f0439f7cf243f829207d7c66cc7e06d3eff9955a0b5d339f164e795107b748de"),
     ("prefix", 1, "eager"): ("befe033befedeacb5c1deb92995a170caacc9c595643daaedf63bc5c94b55c40",
                              "83deec020f9a79e916bd991f4102d048c431b312f91edc301136291a5c283925"),
     ("prefix", 2, "lazy"): ("67ec557706ddfdca77b7187e7241679a650c40c3132f2299d20b2e9d0489a711",
