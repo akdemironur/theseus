@@ -1,0 +1,16 @@
+{
+  "OpenModel": "5:S:setup 10:M:alphabet 15:M:bit 19:R:encoding 25:C:transition 26:C:interface 27:R:encoding 28:I:domain 29:R:encoding 32:C:create 33:M:alphabet 39:C:dispatch 42:C:release 43:S:setup",
+  "OpenProvider": "7:S:setup 8:H:limits 9:C:provider 10:T:provider 12:S:setup",
+  "OpenClient": "7:S:setup 9:C:answer 10:H:limits 11:H:scope 15:C:caller 16:T:caller 18:S:setup",
+  "OpenWitness": "6:S:setup 8:H:limits 9:C:witness 10:T:witness 12:S:setup",
+  "OpenLink": "8:S:setup 9:C:link 10:T:link 12:S:setup",
+  "OpenOutcome": "7:S:setup 8:C:outcome 9:T:outcome 11:S:setup",
+  "ProjectEntry": "6:S:setup 14:T:projection 20:T:emitter",
+  "ParametricClient": "7:S:setup 12:T:entry 13:S:setup",
+  "EntryLink": "10:S:setup 17:C:entry 24:C:link 25:T:link 31:T:macro 32:S:setup",
+  "OpenClientControls": "6:S:setup 15:P:changed 16:H:scope 26:P:empty 28:S:setup",
+  "OpenControls": "6:S:setup 10:M:duplicate 16:P:duplicate 21:P:dropped 26:P:omitted 30:P:order 33:P:collision 38:M:unbounded 43:P:unbounded 46:M:missing 51:P:missing 56:P:arithmetic 58:S:setup",
+  "OpenAudit": "6:S:setup 26:Z:assumptions 45:Z:scope 51:Z:application 52:H:limits 68:Z:availability 83:Z:roots 92:Z:arguments 98:Z:modules 100:S:setup",
+  "FiniteOutcome": "7:S:setup 11:C:outcome 13:P:outcome 16:T:macro 17:S:setup",
+  "StackOutcome": "7:S:setup 8:C:outcome 9:T:outcome 11:S:setup"
+}
