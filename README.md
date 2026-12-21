@@ -36,6 +36,11 @@ The [external project tutorial](docs/Tutorial.md) starts in an empty
 directory. Verify two callers, repair an incomplete loop invariant and
 frame a custom ownership predicate with the public rules.
 
+The [read-only array examples](tests/framework/scalar/README.md) verify
+`int lower_bound(const int* data, int size, int key)` and `count_equal`
+with the same signature. Both return an integer directly and preserve the
+input. A third example puts the pointer between scalar arguments.
+
 Use the [capability index](docs/Capabilities.md) to verify an external application, extend a contract or trace a source feature through its proof rules, linked callers and replay tests.
 
 The [transfer trials](docs/Capabilities.md#transfer-trials) track new

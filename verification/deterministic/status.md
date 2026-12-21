@@ -5,6 +5,7 @@ default methods remain open. See the [shared rule audit](core-audit.md).
 
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
+[Read-only array calls](../../tests/framework/scalar/README.md) return the first qualifying index or the exact count while preserving the array.
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
 [phase commands](development/phases.md) select among 167 public jobs.

@@ -1,0 +1,8 @@
+'Demo.LowerBound.correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.CountEqual.correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.lowerQuery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.countQuery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.lowerEmpty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.countEmpty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Demo.exampleMain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'First.correct' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -923,7 +923,7 @@
     "id": "algorithm",
     "guide": "verification/deterministic/algorithm.md",
     "use": "Check selected raw or object iterator bodies with Algorithm.Checked and supply the exact operand runs.",
-    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. The resolver agrees with signature lookup, including at generated call sites in shifted headers.",
+    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. The resolver agrees with signature lookup, including at generated call sites in shifted headers. The same read-only call rules verify ordinary lower_bound and count_equal with direct integer results, including null empty views. Both preserve the entire caller prefix. An independent four-argument example puts the pointer second.",
     "anchors": [
       [
         "tests/framework/algorithms/SeekSchema.lean",
@@ -1000,6 +1000,62 @@
       [
         "fuzz/test_count_sites.py",
         "def test_shrink("
+      ],
+      [
+        "tests/framework/scalar/LowerBound.lean",
+        "theorem correct : spec"
+      ],
+      [
+        "tests/framework/scalar/CountEqual.lean",
+        "theorem correct : spec"
+      ],
+      [
+        "tests/framework/scalar/Check.lean",
+        "theorem lowerQuery"
+      ],
+      [
+        "tests/framework/scalar/Check.lean",
+        "theorem countQuery"
+      ],
+      [
+        "tests/framework/scalar/Check.lean",
+        "theorem lowerEmpty"
+      ],
+      [
+        "tests/framework/scalar/Check.lean",
+        "theorem countEmpty"
+      ],
+      [
+        "tests/framework/scalar/Check.lean",
+        "theorem exampleMain"
+      ],
+      [
+        "tests/framework/scalar/First.lean",
+        "theorem correct : Contract"
+      ],
+      [
+        "tests/framework/scalar/AuditScalar.lean",
+        "checkPass env [``LowerBound.correct]"
+      ],
+      [
+        "Theseus/Framework/ScalarBind.lean",
+        "theorem bindAll"
+      ],
+      [
+        "Theseus/Framework/ScalarOrders.lean",
+        "theorem call_args_order"
+      ],
+      [
+        "Theseus/Framework/ScalarRead.lean",
+        "theorem Run.loop"
+      ],
+      [
+        "Theseus/Framework/ScalarCall.lean",
+        "theorem Contract.call"
+      ],
+      [
+        "tests/framework/scalar/changes.sh",
+        "expect \"$kind\" key4.cpp 15"
       ]
     ],
     "limits": "Each algorithm requires its own schema and local effects. Count witnesses start at call boundaries and the three-way cost comparison remains open.",
