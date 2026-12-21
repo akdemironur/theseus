@@ -17,7 +17,7 @@ EXPECTED = [
     "physical scan drain joint separate agreement manual explicit potential partial-source",
     "composition boundaries growth",
     "recurrence invariant auxiliary propagation",
-    "extraction normalize join residual shadow shadow-controls",
+    "extraction normalize join residual shadow shadow-controls calls-2 live-2 branches-1 branches-2 prefix-1 prefix-2",
     "pure dispatch",
     "seek clients count pair transport",
     "lowering",
@@ -35,7 +35,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 73)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 79)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -174,6 +174,22 @@ class Selection(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.invoke(phase, name, args)
         self.assertEqual(run.call_count, count)
+
+    @patch.object(p.subprocess, "run")
+    def test_stress_receipts(self, run):
+        run.return_value.returncode = 0
+        with tempfile.TemporaryDirectory() as out:
+            book = Path(out) / "catalog.json"
+            book.write_text("{}")
+            for name in ("calls-2", "live-2", "branches-1", "branches-2", "prefix-1", "prefix-2"):
+                self.assertEqual(p.invoke(6, name, [str(book), out, out]), 0)
+                axis, size = name.split("-")
+                arm = "eager" if name == "prefix-1" else "lazy"
+                self.assertEqual(run.call_args.args[0][-7:],
+                                 [str(book), out, axis, size, arm, "--support", out])
+            with self.assertRaisesRegex(ValueError, "catalog file"):
+                p.invoke(6, "calls-2", [out, out, out])
+        self.assertEqual(run.call_count, 6)
 
     @patch.object(p.subprocess, "run")
     def test_prepared_replay_acknowledgements(self, run):

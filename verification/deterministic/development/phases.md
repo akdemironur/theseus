@@ -57,6 +57,17 @@ command outside the fixed panel. The driver checks the exact two
 extraction trees, leftovers, 48 assumption reports and 30 type matches
 when compiling and when reading the result.
 
+Phase 6 also reads six [stress receipts](../stress/receipts.md) from
+existing sample directories. Use a catalog file, the matching sample
+directory and its support directory, all with absolute paths.
+
+```sh
+python3 -IB "$dev/phases.py" call 6 calls-2 "$catalog" "$sample" "$support"
+```
+
+Use the same argument order for `live-2`, `branches-1`, `branches-2`,
+`prefix-1` and `prefix-2`. Only `prefix-1` requests the eager arm.
+
 Phase 8 `clients` builds the [first-match links](../../../tests/framework/algorithms/SeekClientLink.lean)
 for the pointer, cursor and guarded callers. SeekClientAudit joins the
 new universal results to separate reachability proofs. Only

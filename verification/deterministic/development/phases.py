@@ -231,6 +231,11 @@ CALLS = {
                  "ResidualPrograms ResidualOperations ResidualControls ResidualAudit"),
     "shadow": (6, "shadow", P + "occurrences/run.py check @shadow --pilot @pilot"),
     "shadow-controls": (6, "shadow", P + "occurrences/test.py @shadow"),
+    **{f"{axis}-{n}": (6, f"stress-{axis}",
+        P + f"stress/check.py @catalog @sample {axis} {n} {arm} --support @support")
+       for axis, n, arm in (("calls", 2, "lazy"), ("live", 2, "lazy"),
+                            ("branches", 1, "lazy"), ("branches", 2, "lazy"),
+                            ("prefix", 1, "eager"), ("prefix", 2, "lazy"))},
     "pair": (8, "substitution composition map", P + "pair/generate.py check @pair"),
     "transport": (8, "map transport", "bash " + D + "pair/proofs.sh @pair @new"),
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
@@ -271,7 +276,7 @@ LIMITS = [
     "Fixed scan, drain, early stop and potential controls. No matched input or cost comparison.",
     "Selected lifetime and growth paths. No exhaustive cleanup or generated campaign.",
     "Selected deterministic synthesis examples. No holdouts, deletion study or speedup decision.",
-    "Selected plans and prepared shadows. No stress sweeps or adoption of shared checking.",
+    "Selected plans, prepared shadows and six stress receipts. No paired sweep or shared default.",
     "Local arithmetic and equality checks. No panel-wide dispatch comparison.",
     "Algorithm applications, pair bindings and local transport only. Full package claims are separate.",
     "Pinned for statements only. The Clang JSON projection remains trusted.",
@@ -411,6 +416,8 @@ def invoke(phase, name, values):
             if key == "@new":
                 require(not p.is_relative_to(c.ROOT) and p.parent.is_dir() and not p.exists(),
                         "choose a new external output")
+            elif key == "@catalog":
+                require(p.is_file(), "missing stress catalog file")
             else:
                 require(p.is_dir(), f"missing {key}")
     argv = [bindings.get(token, token) for token in job["argv"]]

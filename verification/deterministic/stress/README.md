@@ -1,0 +1,98 @@
+# Proof size on six public stress cases
+
+The [queue](queue/README.md), [guard](branches/README.md) and
+[failed constructor](prefix/README.md) generators cover four axes at
+1, 2, 4, 8 and 16, with an eager and a planned route. This gives 40
+input recipes before repetitions. **Six recipes** have development
+proofs. The table measures the compiled `Stress.provider` for guards
+and `Stress.caller` otherwise. The caller in the last two rows proves
+the failed constructor certificate on the selected program.
+
+| Input | Plan nodes | Expanded occurrences | Distinct in scope | Depth | Binders | Proof.olean bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calls 2 planned | 5 | 12,359 | 1,124 | 53 | 3 | 56,240 |
+| Live 2 planned | 6 | 21,705 | 1,449 | 61 | 3 | 67,728 |
+| Guards 1 planned | 5 | 3,593 | 505 | 27 | 6 | 76,040 |
+| Guards 2 planned | 11 | 5,955 | 702 | 32 | 7 | 99,616 |
+| Members 1 eager | 0 | 1,277,069,721,623 | 3,570 | 272 | 9 | 211,720 |
+| Members 2 planned | 4 | 148,831,677,248,013 | 4,797 | 350 | 9 | 269,608 |
+
+The release and handler proofs refer to the evolving memory in many
+implicit arguments. Counting the syntax again at each use would be
+prohibitively expensive. In the two-member proof a single `Memory.enter`
+application with six incoming positions contributes 21,741,161,446,805
+extra occurrences. Neither this count nor the difference between rows
+measures how often Lean executed an operation. The two member counts
+also use different proof routes. There is no causal speed comparison.
+
+## How to read the measurements
+
+[Terms.lean](Terms.lean) reads each object directly and measures every
+declaration type and available value, including private and opaque
+payloads. The table uses only the value of the named theorem. Each Lean
+expression constructor counts once plus all its children. A leaf has
+depth one. Only the body edge of a binder increases binder depth.
+Constants remain leaves. There is no substitution, unfolding or counting
+of the internal nodes of a universe level. The object size covers the
+whole module with its metadata.
+
+The observer memoizes by structural expression equality. For subterms
+with free de Bruijn indices it also records the enclosing declarations
+since the last closed term. A binder key retains its kind, type, name,
+flags and any value. Closed subterms can be shared independently of
+their surroundings. The table counts distinct scoped syntax within
+one body. Definitional equality, identical representations up to binder
+renaming and runtime sharing can give different counts.
+
+[Multiplicity.lean](Multiplicity.lean) independently interns raw syntax
+without context and propagates root path counts through each child
+position. Its raw counts are 3,493 and 4,627 for one and two members.
+Its expanded sizes and both depths agree with the table. The sum of
+path counts equals the root's recursively calculated size. Another
+check adds to the raw count the sum over reused nodes of their subtree
+sizes times the number of additional incoming edges.
+
+## Focused kernel checks
+
+[observe.py](observe.py) validates a [receipt](receipts.md) before
+reading its modules. It requires one body in the right module for each
+audited theorem, checks the local paths resolved under `Audit`, then
+uses the existing replay worker and verifies all target acknowledgements.
+The six receipts contain 52 named theorem occurrences. All 43 requested
+module occurrences were acknowledged. These include each local plan
+when used. Prefix jobs use `CompositionMode` and `KernelDeps` as
+precompiled dependencies. Counts include repeated names in separate
+environments. No cross-case sharing is credited.
+
+| Input | Resolved modules | Checked | Checked bytes | Kernel process seconds | Peak KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calls 2 | 2,895 | 7 | 2,587,264 | 3.741 | 1,163,096 |
+| Live 2 | 2,895 | 7 | 2,587,184 | 3.589 | 1,165,444 |
+| Guards 1 | 2,828 | 8 | 1,618,896 | 6.074 | 1,144,284 |
+| Guards 2 | 2,828 | 8 | 1,679,800 | 6.048 | 1,142,808 |
+| Members 1 | 2,835 | 6 | 1,600,688 | 3.490 | 1,158,044 |
+| Members 2 | 2,836 | 7 | 2,649,768 | 4.744 | 1,155,936 |
+
+Use the sample's existing catalog, output and support directories from
+its generator guide. Run at the project root, with an unused external
+`record` directory. The first example is for the two-member planned job.
+The multiplicity command takes paths to the two original proof objects.
+
+```sh
+src=verification/deterministic/stress
+export LEAN_NUM_THREADS=1
+unset THESEUS_PROJECT LEAN_PATH LEAN_SRC_PATH
+python3 -IB -W error "$src/observe.py" --record "$record" \
+  "$catalog" "$sample" prefix 2 lazy --support "$support"
+python3 -IB -W error "$src/test_observe.py" "$record"
+lean -j1 --run "$src/Multiplicity.lean" Stress.caller \
+  "$eager_one/Proof.olean" "$sample/Proof.olean"
+```
+
+The controls reject missing or crossed modules, wrong owners, impossible
+sizes, ambiguous or omitted local imports and missing, extra or duplicate
+acknowledgements. Retain `commands.json`, `terms.log`, `imports.log`,
+`kernel.log` and `report.json`. Raw receipts stay unchanged. The timings
+cover one local module check per case on a shared host. A full dependency
+replay, all paired trials, search and reconstruction breakdowns, and a
+complete assessment of proof and import costs remain open.
