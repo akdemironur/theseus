@@ -889,7 +889,7 @@
     "id": "specialize",
     "guide": "tests/framework/residual/README.md",
     "use": "Use cpp_residual% on at most eight closed queries with a definition index, path and statement form.",
-    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes.",
+    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes. Three proofs of clear_all agree after replacing only the two dispatch proofs. They retire two slots, include a zero-count call one past the last element and give 17 in the open client.",
     "anchors": [
       [
         "Theseus/Framework/Residual.lean",
@@ -950,6 +950,30 @@
       [
         "tests/framework/residual/README.md",
         "## Including table construction"
+      ],
+      [
+        "tests/framework/residual/ResidualErase.lean",
+        "theorem dispatch "
+      ],
+      [
+        "tests/framework/residual/ResidualEraseRun.lean",
+        "cost_theorem specialized "
+      ],
+      [
+        "tests/framework/residual/ResidualEraseCaller.lean",
+        "theorem caller "
+      ],
+      [
+        "tests/framework/residual/ResidualEraseChecks.lean",
+        "theorem emptyTable "
+      ],
+      [
+        "tests/framework/residual/ResidualEraseChecks.lean",
+        "theorem missingDecrement "
+      ],
+      [
+        "tests/framework/residual/ResidualEraseAudit.lean",
+        "let replaceSites :="
       ]
     ],
     "limits": "The empty pop comparison starts after operand evaluation. Successful pop and push are outside this whole-invocation comparison. Paired end-to-end timing remains open.",

@@ -34,6 +34,7 @@ complete invocation.
 
 Use the built public project with the pinned Lean toolchain, including
 `Theseus.Framework.Revalidate`, `Theseus.Framework.Normalize`,
+`Theseus.Framework.InvokePlan`, `Theseus.Framework.RangeClientMode`,
 `Theseus.Library.Queue.Links` and `Theseus.Library.Queue.Calls`.
 Choose an absolute new directory `out`
 outside the checkout. Use `input` for an existing trusted directory
@@ -66,12 +67,14 @@ lean -j1 -DElab.async=false -R tests/framework/choice -o "$out/CommandCost.olean
   tests/framework/choice/CommandCost.lean
 dir=tests/framework/residual
 for name in ResidualPrograms ResidualOperations ResidualControls ResidualAudit \
-    ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit; do
+    ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit \
+    ResidualEraseCaller ResidualErase ResidualEraseRun ResidualEraseChecks ResidualEraseAudit; do
   lean -j1 -DElab.async=false -R "$dir" -o "$out/$name.olean" "$dir/$name.lean"
 done
 leanchecker -v Theseus.Framework.Residual Theseus.Framework.ResidualMode \
   ResidualPrograms ResidualOperations ResidualControls ResidualAudit \
-  Theseus.Framework.ResidualLink ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit
+  Theseus.Framework.ResidualLink ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit \
+  ResidualEraseCaller ResidualErase ResidualEraseRun ResidualEraseChecks ResidualEraseAudit
 ```
 
 ## Original six-module observations
@@ -177,3 +180,54 @@ Named replay of the five additions together took 6.73 s. The prior
 selector, normalizer, measurement helper and library objects were
 available. These are single development observations with shared work,
 insufficient to estimate end-to-end performance.
+
+## Clearing a range
+
+The [second application](ResidualEraseRun.lean) proves the selected
+`clear_all` operation on all live slices whose length fits a signed
+integer. All three proofs give `Buffer.Contract`, write exactly as many
+zeros as the slice length, return unit and retire two parameter slots.
+The [independent client](ResidualEraseCaller.lean) clears the middle
+three cells in a five-element array and reads all five. Each provider
+instantiates the same client, returning 17.
+
+[The first site](ResidualErase.lean) dispatches the actual loop once.
+At every positive test the second site enters the body block. The back
+edge executes the skip increment and returns to `loopTest`. Inserting
+another initial dispatch here would describe a different execution.
+Each proof evaluates the guard in its lexical frame. It checks the
+signed decrement before indexing, updates the permitted cell, leaves the
+scope and applies induction to the remaining count. The suffix model,
+induction and application proof are handwritten. The table is generated.
+
+[The controls](ResidualEraseChecks.lean) show that dropping the decrement
+changes the successor while preserving the table length and first row.
+The initial cursor without the decrement would be one past the last
+element. The input [7] refutes immediate completion. The zero-count
+invocation at the end of an allocated buffer needs no permission for
+an element. All prior blocks survive. Too few additional slots or a
+still-live first parameter violate the footprint.
+
+The [comparison](ResidualEraseAudit.lean) requires identical operation
+proof terms up to bound variable names and substitution of the two site
+implementations. It checks dependencies, excludes the completed original
+proof and demands the same caller applied directly to each operation.
+The command meter recorded raw heartbeats as follows.
+
+| Command | Elaboration | Kernel | Total |
+|---|---:|---:|---:|
+| Direct guard | 455,791 | 87,500 | 543,291 |
+| Direct block | 407,905 | 86,489 | 494,394 |
+| Table guard | 306,931 | 69,825 | 376,756 |
+| Table block | 309,849 | 73,018 | 382,867 |
+| Direct contract | 999,328 | 27,062 | 1,026,390 |
+| Contract with sharing | 978,827 | 27,727 | 1,006,554 |
+| Table contract | 979,026 | 27,064 | 1,006,090 |
+
+Each contract visited 3,792 terms. There were 24 eligible occurrences
+and 13 distinct terms. Sharing reused 11 occurrences and increased the
+kernel count by 665. The four site commands are separate from the three
+contract commands. These counts exclude the common lemmas, `interpreted`,
+the existing `eraseBuilt` equation, prior table generation and client.
+One named replay of the five added modules took 6.62 s. This observation
+does not establish a speed improvement.

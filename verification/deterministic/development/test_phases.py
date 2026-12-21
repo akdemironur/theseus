@@ -818,7 +818,8 @@ class Selection(unittest.TestCase):
     def test_residual_modules(self, run):
         names = ("Theseus.Framework.Residual Theseus.Framework.ResidualMode ResidualPrograms "
                  "ResidualOperations ResidualControls ResidualAudit Theseus.Framework.ResidualLink "
-                 "ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit").split()
+                 "ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit ResidualEraseCaller "
+                 "ResidualErase ResidualEraseRun ResidualEraseChecks ResidualEraseAudit").split()
         run.return_value.returncode = 0
         for emitted in (names[::-1], names[:-1], names + names[-1:], names[:-2] + ["Other", names[-1]]):
             run.return_value.stdout = "".join("replaying " + n + "\n" for n in emitted)
