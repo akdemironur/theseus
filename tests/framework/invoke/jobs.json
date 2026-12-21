@@ -1,0 +1,7 @@
+[
+  {"id":"award", "support":[], "proof":["Award"], "audit":"AuditAward"},
+  {"id":"erase", "support":[], "proof":["Erase"], "audit":"AuditErase"},
+  {"id":"queue", "support":["CircularView"], "proof":["Queue","InstallQueue"], "audit":"AuditQueue"},
+  {"id":"unique", "support":["PointerView"], "proof":["Unique","InstallUnique"], "audit":"AuditUnique"},
+  {"id":"combined", "support":["Region","PairScope","Cursor","Compose"], "proof":["Combined","InstallCombined"], "audit":"AuditCombined"}
+]

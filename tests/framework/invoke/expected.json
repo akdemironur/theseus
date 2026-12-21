@@ -1,0 +1,52 @@
+{
+  "schema": "theseus.invoke/1",
+  "statement": "For each selected program, prove Logic.VerifiedMain p (· = answer) (fun _ => False), NormalResult p answer, OutcomeOf p (.normal answer) separately and the exact OutcomeOf biconditional. Keep selected operation and link statements in addition.",
+  "controls": ["changed answer", "missing premise", "missing rule", "private proof", "residual"],
+  "arms": ["explicit-file","one-invocation"],
+  "cases": [
+    {
+      "name": "award",
+      "header": "examples/library/award.hpp",
+      "source": "examples/library/points.cpp",
+      "key": "_Z5awardRi",
+      "model": "For all n : Int, Fits n and Fits ((n+3)*2) imply RefSpec p award n (n+3) ((n+3)*2). Header.Linked library p.",
+      "answer": 42,
+      "class": "specification-only"
+    },
+    {
+      "name": "erase",
+      "source": "tests/framework/erase.cpp",
+      "key": "_Z9clear_allPii",
+      "model": "Buffer.Contract p key (fun xs => xs.length ≤ 2147483647) (fun _ => 2) (fun xs => List.replicate xs.length 0). Header.Linked for the prefix preceding main. All lengths including zero. Both argument orders and outside frame.",
+      "answer": 17,
+      "class": "domain-assisted"
+    },
+    {
+      "name": "queue",
+      "header": "examples/library/queue.hpp",
+      "source": "examples/library/queue_a.cpp",
+      "key": "Library.Queue.pushName",
+      "model": "Library.Queue.PushWith Logic.Indexed.Certified p concrete, including full queue refusal and wrapped success. Header.Linked library p. Open public caller quantified over Spec p V.",
+      "answer": 0,
+      "class": "domain-assisted"
+    },
+    {
+      "name": "unique",
+      "header": "examples/library/unique_int.hpp",
+      "source": "examples/library/unique_b.cpp",
+      "key": "Library.Unique.releaseName",
+      "model": "Library.Unique.Release p representation, preserving returned target and owning asset, leaving an empty owner. Header.Linked library p. Open public caller quantified over Spec p V.",
+      "answer": 20,
+      "class": "domain-assisted"
+    },
+    {
+      "name": "combined",
+      "header": "examples/deterministic/ab/both.hpp",
+      "source": "examples/deterministic/combined.cpp",
+      "key": "main",
+      "model": "Contract-only combined client. Advance, ownership transfer, two destructions and get. Owner.Client.Complete p 7 19 (history b). Link Pair.ab to Pair.clientAB. Preserve ordered cleanup history and exact slots.",
+      "answer": 7,
+      "class": "contract-only"
+    }
+  ]
+}
