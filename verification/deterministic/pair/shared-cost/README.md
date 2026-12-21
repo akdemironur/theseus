@@ -3,7 +3,8 @@
 The [versioned record](../../../../Theseus/Framework/Dependencies.lean)
 shares B's destructor read between transport and edited reset. Its
 source cost depends strongly on how much prior work is charged. Keep
-the specialized defaults. There is no matched checking-time result.
+the specialized defaults. A [separate command comparison](commands.md) prices
+one binding, its two uses and both invalidations at five equal statements.
 
 ## Reproduce the static comparison
 

@@ -1,0 +1,56 @@
+{
+  "logs": {
+    "BindingPrice": [
+      "{\"checking\":152,\"dependency\":0,\"elaboration\":11577,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":3561341,\"stop\":3571861},{\"ok\":true,\"phase\":\"checking\",\"start\":3572070,\"stop\":3572222},{\"ok\":true,\"phase\":\"install\",\"start\":3571932,\"stop\":3572586}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.origin]\"],\"name\":\"BindingPrice.origin\",\"ok\":true,\"raw\":11729,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":3561137,\"stop\":3572866,\"validation\":0}",
+      "{\"checking\":564383,\"dependency\":0,\"elaboration\":2156687,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":3579373,\"stop\":5735317},{\"ok\":true,\"phase\":\"checking\",\"start\":5735508,\"stop\":6299891},{\"ok\":true,\"phase\":\"install\",\"start\":5735371,\"stop\":6300191}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.mapped]\"],\"name\":\"BindingPrice.mapped\",\"ok\":true,\"raw\":2721070,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":3579286,\"stop\":6300356,\"validation\":0}",
+      "{\"checking\":568884,\"dependency\":0,\"elaboration\":1894999,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":6309801,\"stop\":8204052},{\"ok\":true,\"phase\":\"checking\",\"start\":8204245,\"stop\":8773129},{\"ok\":true,\"phase\":\"install\",\"start\":8204106,\"stop\":8773429}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.capture]\"],\"name\":\"BindingPrice.capture\",\"ok\":true,\"raw\":2463883,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":6309714,\"stop\":8773597,\"validation\":0}",
+      "{\"checking\":358187,\"dependency\":0,\"elaboration\":1484578,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":8789470,\"stop\":10273295},{\"ok\":true,\"phase\":\"checking\",\"start\":10273490,\"stop\":10631677},{\"ok\":true,\"phase\":\"install\",\"start\":10273349,\"stop\":10631977}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.dispatch]\"],\"name\":\"BindingPrice.dispatch\",\"ok\":true,\"raw\":1842765,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":8789383,\"stop\":10632148,\"validation\":0}",
+      "{\"checking\":261727,\"dependency\":0,\"elaboration\":1782723,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":10652292,\"stop\":12434258},{\"ok\":true,\"phase\":\"checking\",\"start\":12434454,\"stop\":12696181},{\"ok\":true,\"phase\":\"install\",\"start\":12434312,\"stop\":12696481}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.rejectMap]\"],\"name\":\"BindingPrice.rejectMap\",\"ok\":true,\"raw\":2044450,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":10652205,\"stop\":12696655,\"validation\":0}",
+      "{\"checking\":267160,\"dependency\":0,\"elaboration\":1846554,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":12709073,\"stop\":14554864},{\"ok\":true,\"phase\":\"checking\",\"start\":14555063,\"stop\":14822223},{\"ok\":true,\"phase\":\"install\",\"start\":14554918,\"stop\":14822523}],\"kernelLabels\":[\"typechecking declarations [BindingPrice.rejectReplay]\"],\"name\":\"BindingPrice.rejectReplay\",\"ok\":true,\"raw\":2113714,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":12708986,\"stop\":14822700,\"validation\":0}",
+      "'BindingPrice.origin' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'BindingPrice.mapped' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'BindingPrice.capture' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'BindingPrice.dispatch' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'BindingPrice.rejectMap' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'BindingPrice.rejectReplay' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "FactPrice": [
+      "{\"checking\":243389,\"dependency\":0,\"elaboration\":805094,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":3574768,\"stop\":4378805},{\"ok\":true,\"phase\":\"checking\",\"start\":4379014,\"stop\":4622403},{\"ok\":true,\"phase\":\"install\",\"start\":4378876,\"stop\":4622767}],\"kernelLabels\":[\"typechecking declarations [FactPrice.origin]\"],\"name\":\"FactPrice.origin\",\"ok\":true,\"raw\":1048483,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":3574564,\"stop\":4623047,\"validation\":0}",
+      "{\"checking\":564525,\"dependency\":0,\"elaboration\":2159112,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":4631015,\"stop\":6789384},{\"ok\":true,\"phase\":\"checking\",\"start\":6789575,\"stop\":7354100},{\"ok\":true,\"phase\":\"install\",\"start\":6789438,\"stop\":7354400}],\"kernelLabels\":[\"typechecking declarations [FactPrice.mapped]\"],\"name\":\"FactPrice.mapped\",\"ok\":true,\"raw\":2723637,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":4630928,\"stop\":7354565,\"validation\":0}",
+      "{\"checking\":653884,\"dependency\":0,\"elaboration\":2810290,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":7370644,\"stop\":10180184},{\"ok\":true,\"phase\":\"checking\",\"start\":10180379,\"stop\":10834263},{\"ok\":true,\"phase\":\"install\",\"start\":10180238,\"stop\":10834563}],\"kernelLabels\":[\"typechecking declarations [FactPrice.capture]\"],\"name\":\"FactPrice.capture\",\"ok\":true,\"raw\":3464174,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":7370557,\"stop\":10834731,\"validation\":0}",
+      "{\"checking\":357482,\"dependency\":0,\"elaboration\":1423120,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":10857332,\"stop\":12279699},{\"ok\":true,\"phase\":\"checking\",\"start\":12279894,\"stop\":12637376},{\"ok\":true,\"phase\":\"install\",\"start\":12279753,\"stop\":12637676}],\"kernelLabels\":[\"typechecking declarations [FactPrice.dispatch]\"],\"name\":\"FactPrice.dispatch\",\"ok\":true,\"raw\":1780602,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":10857245,\"stop\":12637847,\"validation\":0}",
+      "{\"checking\":261848,\"dependency\":0,\"elaboration\":1786622,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":12655544,\"stop\":14441407},{\"ok\":true,\"phase\":\"checking\",\"start\":14441605,\"stop\":14703453},{\"ok\":true,\"phase\":\"install\",\"start\":14441461,\"stop\":14703753}],\"kernelLabels\":[\"typechecking declarations [FactPrice.rejectMap]\"],\"name\":\"FactPrice.rejectMap\",\"ok\":true,\"raw\":2048470,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":12655457,\"stop\":14703927,\"validation\":0}",
+      "{\"checking\":266484,\"dependency\":0,\"elaboration\":1783926,\"intervals\":[{\"ok\":true,\"phase\":\"expression\",\"start\":14714935,\"stop\":16498098},{\"ok\":true,\"phase\":\"checking\",\"start\":16498297,\"stop\":16764781},{\"ok\":true,\"phase\":\"install\",\"start\":16498152,\"stop\":16765081}],\"kernelLabels\":[\"typechecking declarations [FactPrice.rejectReplay]\"],\"name\":\"FactPrice.rejectReplay\",\"ok\":true,\"raw\":2050410,\"replay\":0,\"schema\":\"theseus.command-cost/2\",\"search\":0,\"setup\":0,\"split\":true,\"start\":14714848,\"stop\":16765258,\"validation\":0}",
+      "'FactPrice.origin' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'FactPrice.mapped' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'FactPrice.capture' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'FactPrice.dispatch' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'FactPrice.rejectMap' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'FactPrice.rejectReplay' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    ],
+    "PriceAudit": [
+      "'PriceAudit.bindingLink' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "'PriceAudit.factLink' depends on axioms: [propext, Classical.choice, Quot.sound]",
+      "equal statements BindingPrice.mapped and FactPrice.mapped",
+      "equal statements BindingPrice.capture and FactPrice.capture",
+      "equal statements BindingPrice.dispatch and FactPrice.dispatch",
+      "equal statements BindingPrice.rejectMap and FactPrice.rejectMap",
+      "equal statements BindingPrice.rejectReplay and FactPrice.rejectReplay",
+      "verified BindingPrice producer, mapped consumer, capture, dispatch and both failures",
+      "verified FactPrice producer, mapped consumer, capture, dispatch and both failures"
+    ],
+    "replay": [
+      "replaying PriceAudit",
+      "replaying FactPrice",
+      "replaying BindingPrice"
+    ]
+  },
+  "sources": {
+    "tests/framework/KernelDeps.lean": "2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
+    "tests/framework/choice/CommandCost.lean": "7edbfab152117fe74994c728a07d1e02338dd7e8b488f24a31da9663e27c701d",
+    "tests/framework/edits/BindingPrice.lean": "3384004dfe4958f8ffe70c60337e36d24f4886e176820b24adde0050eda963f8",
+    "tests/framework/edits/FactPrice.lean": "b050177a6023c622a5d9530be537747030fc9a4855d12f64248725ef3a466c3b",
+    "tests/framework/edits/PriceAudit.lean": "d5d129cfd4d3347a7306908d97721333feb02d797c606cc7aeeda2306edc5023",
+    "verification/deterministic/choice/check.py": "300226cfd1baede77b8b724bcbd5a6156d31187f86dc281fd46c3c264b564789"
+  }
+}
