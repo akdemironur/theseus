@@ -22,7 +22,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 162 jobs, related checks in other phases and unassigned
+The fourteen phases list 167 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -202,6 +202,7 @@ are removed. The worker uses one Lean thread.
 | 9 | `exit-stores` takes the complete module path for the two prepared [reached exit modules](../../../tests/framework/lowering/exits.md) and their imports. |
 | 11 | `warm` takes the [ordered getter and support path](../warm/README.md) and a new directory. `warm-review` and `warm-records` read that directory. `warm-controls` and `warm-costs` take no arguments. |
 | 11 | `ranked` takes the [original object directory, audit support, client and new output](../warm/ranked.md). `ranked-check` and `ranked-controls` take the resulting directory. |
+| 11 | [Edited command measurement](../warm/whole.md). `command-cost` and `command-cost-check` take the ranked directory and a new or completed observation. `command-terms` takes those two completed directories and a new comparison directory. `command-terms-check` and `command-cost-controls` use all three completed directories. |
 | 11 | `edits` uses the pair. `reuse` takes the pair, transport proofs and [edits](../pair/edits.md) with [Revalidate installed](../pair/reuse.md). `maintenance` tests a [completed maintenance directory](../maintenance/README.md). `editor` uses that directory and its [recorded snapshots](../editor/README.md). `choice` and `choice-controls` take [four probe directories under one parent](../choice/review.md) and the full recorded consumer search path. |
 | 11 | `one-*` requires the [installed invocation modules](../../../tests/framework/invoke/README.md). For erase supply the EraseInput root, for combined the public, native, link and provider roots described there. `invoke` and `invoke-controls` take the [prepared audit record](../invoke-audit/README.md) from all five jobs. `prune-controls` tests [deletion and accounting](../../../tests/framework/pruning/README.md). `spec` uses the [original specification run](../../../tests/framework/specification/README.md) and writes a new inspection within it. |
 | 11 | [`spec-check` and `spec-controls`](../spec-audit/README.md) take the specification run and one of its inspection directories. These commands only read records. |

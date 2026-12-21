@@ -7,7 +7,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 The [eleven applications](applications/README.md) list source sites,
 statements, assumptions, controls and witnesses. The
-[phase commands](development/phases.md) select among 162 public jobs.
+[phase commands](development/phases.md) select among 167 public jobs.
 For example, from the repository root, inspect the joint proof comparison
 without building anything.
 
@@ -121,8 +121,8 @@ Each outcome requires its own final driver verdict.
    reuse fixed (`2052dd3`). In the [Lake comparison](warm/README.md)
    two commands saved 697,830 and 2,057,845 elaboration heartbeats.
    With [explicit ranking evidence](warm/ranked.md) the parents alone
-   saved 362,705 and 1,965,051 including validation. Neither observation
-   measures paired [whole-module savings](maintenance/README.md).
+   saved 362,705 and 1,965,051 including validation. [All commands after imports](warm/whole.md)
+   saved 362,704 and 1,970,774 once. [Paired measurements](maintenance/README.md) remain open.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
    cover Award, Erase, Queue, Unique and Combined, with explicit exports.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm.

@@ -1,0 +1,94 @@
+import Lean
+
+/-! Compare local declarations from two trusted, unpartitioned object files.
+    Neither file is imported. The caller pins and checks their support separately. -/
+open Lean
+namespace SamePayload
+
+-- Preserve syntax and sharing. In particular, do not unfold, instantiate or
+-- normalize binders. Only expression metadata may be dropped.
+private def strip (e : Expr) : StateM (ExprStructMap Expr) Expr := do
+  if let some hit := (← get).get? e then return hit
+  let result ← match e with
+    | .mdata _ b => strip b
+    | .app f a => pure (.app (← strip f) (← strip a))
+    | .forallE n d b i => pure (.forallE n (← strip d) (← strip b) i)
+    | .lam n d b i => pure (.lam n (← strip d) (← strip b) i)
+    | .letE n d v b f => pure (.letE n (← strip d) (← strip v) (← strip b) f)
+    | .proj n i b => pure (.proj n i (← strip b))
+    | _ => pure e
+  modify fun m => m.insert e result
+  return result
+
+private def clean (e : Expr) : Expr := ((strip e).run {}).1
+
+private def same (a b : Expr) : Bool :=
+  !(a.hasLooseBVars || b.hasLooseBVars || a.hasFVar || b.hasFVar || a.hasMVar || b.hasMVar) &&
+    Expr.equal (clean a) (clean b)
+
+private def compareDecl (a b : ConstantInfo) : Except String Unit := do
+  unless a.name == b.name && a.levelParams == b.levelParams && a.all == b.all do
+    throw "name, universe parameters or group"
+  unless same a.type b.type do throw "statement"
+  match a,b with
+  | .thmInfo x, .thmInfo y =>
+    unless same x.value y.value do throw "proof"
+  | .defnInfo x, .defnInfo y =>
+    unless x.safety == .safe && y.safety == .safe && x.hints == y.hints do throw "definition flags"
+    unless same x.value y.value do throw "definition"
+  | _,_ => throw "unexpected declaration kind"
+
+private def require (b : Bool) (msg : String) : IO Unit :=
+  unless b do throw (IO.userError msg)
+
+private def read (path : System.FilePath) : IO ModuleData := do
+  require ((← path.symlinkMetadata).type == .file) s!"not a regular object {path}"
+  for level in [OLeanLevel.server, OLeanLevel.private] do
+    require (!(← (level.adjustFileName path).pathExists)) s!"split object {path}"
+  let (data, _) ← readModuleData path
+  require (!data.isModule && data.constNames == data.constants.map (·.name) &&
+    data.constNames.toList.eraseDups.length == data.constants.size) s!"bad local inventory {path}"
+  return data
+
+private def control (t : TheoremVal) : IO Unit := do
+  -- The same proof with an identity application is well typed at the same
+  -- statement. Even this beta-equivalent change must fail at the body.
+  let idProof := mkApp (mkLambda `same .default t.type (mkBVar 0)) t.value
+  let altered := { t with value := idProof }
+  let .error "proof" := compareDecl (.thmInfo t) (.thmInfo altered)
+    | throw (IO.userError "accepted a different proof")
+  let marked := mkApp (mkLambda `same .default (.mdata {} t.type) (mkBVar 0)) (.mdata {} t.value)
+  let .ok () := compareDecl (.thmInfo altered) (.thmInfo {t with value := marked})
+    | throw (IO.userError "failed to discard nested expression metadata")
+
+def compare (left right : System.FilePath) (role : String) : IO Unit := do
+  let (root, site, observer) ← match role with
+    | "Count" => pure (`Count.Replay.exchanged, `Observers.siteA, `Observers.retainedA)
+    | "Reset" => pure (`OwnerReset.Replay.exchanged, `Observers.siteB, `Observers.retainedB)
+    | _ => throw (IO.userError "expected Count or Reset")
+  require ((← IO.FS.realPath left) != (← IO.FS.realPath right)) "same object path"
+  let a ← read left
+  let b ← read right
+  require (!a.imports.any (·.module == `ModuleCost) &&
+    b.imports == a.imports.push { module := `ModuleCost }) "expected only a final ModuleCost import"
+  require (a.constNames == b.constNames && a.extraConstNames == b.extraConstNames)
+    "different local declarations"
+  for n in [root, observer] do
+    let some (.thmInfo t) := a.constants.find? (·.name == n)
+      | throw (IO.userError s!"missing theorem {n}")
+    control t
+  let some (.defnInfo _) := a.constants.find? (·.name == site)
+    | throw (IO.userError s!"missing site definition {site}")
+  for x in a.constants, y in b.constants do
+    if let .error why := compareDecl x y then
+      throw (IO.userError s!"changed {why} at {x.name}")
+  IO.println (Json.mkObj [("case", toJson role), ("module", toJson ("Measured" ++ role)),
+    ("imports", toJson (a.imports.map (·.module.toString))),
+    ("names", toJson (a.constNames.map Name.toString)), ("meter", toJson "ModuleCost"),
+    ("negative", toJson true)]).compress
+
+end SamePayload
+
+def main (args : List String) : IO Unit := do
+  let [left, right, role] := args | throw (IO.userError "expected BEFORE.olean METERED.olean Count|Reset")
+  SamePayload.compare ⟨left⟩ ⟨right⟩ role

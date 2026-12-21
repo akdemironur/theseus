@@ -26,7 +26,7 @@ EXPECTED = [
     "lowering exit-stores tick-binding",
     "protocol equal bookkeeping release-frame protocol-costs",
     """spec-ownership invoke-depth tree edits reuse choice choice-controls warm warm-review warm-records warm-controls warm-costs
-       ranked ranked-check ranked-controls
+       ranked ranked-check ranked-controls command-cost command-cost-check command-terms command-terms-check command-cost-controls
         editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
@@ -44,7 +44,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 162)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 167)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -371,6 +371,28 @@ class Selection(unittest.TestCase):
                 self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
                     p.D + "package-audit/" + script + "bad_supply.py", edited, str(rejected)])
             self.assertEqual(run.call_count, 3)
+
+    @patch.object(p.subprocess, "run")
+    def test_command_cost(self, run):
+        run.return_value.returncode = 8
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked = str(Path(tmp).resolve())
+            work, logs = [str(Path(ranked) / n) for n in ("edited", "terms")]
+            for job, script, paths, extra in [
+                ("command-cost", "whole", [ranked, work], []),
+                ("command-cost-check", "check_whole", [ranked, work], []),
+                ("command-terms", "compare_whole", [ranked, work, logs], ["run"]),
+                ("command-terms-check", "compare_whole", [ranked, work, logs], ["check"]),
+                ("command-cost-controls", "test_whole", [ranked, work, logs], []),
+            ]:
+                if job.endswith("-check"):
+                    with self.assertRaisesRegex(ValueError, "missing"):
+                        p.invoke(11, job, paths)
+                    Path(paths[-1]).mkdir()
+                self.assertEqual(p.invoke(11, job, paths), 8)
+                self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B", p.D + "warm/" + script + ".py",
+                                                       *extra, *paths])
+            self.assertEqual(run.call_count, 5)
 
     @patch.object(p.subprocess, "run")
     def test_rank_and_release(self, run):

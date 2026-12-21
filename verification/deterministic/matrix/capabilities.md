@@ -36,11 +36,11 @@ For instance, inspect the independent joint comparison with
 python3 -IB verification/deterministic/development/phases.py details 3 agreement
 ```
 
-The 162 jobs touch 67 rows. An empty list indicates that no job has
+The 167 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 737 locations across 487 distinct files including
+The fingerprint binds 744 locations across 494 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -120,8 +120,8 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 10 | [`prefix`](../protocol-comparison.md) | checked-slice | The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment. |
 | 10 | [`protected`](../protocol-comparison.md) | checked-slice | Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively. At reached releases a missing scalar, output or whole FIFO ticket cannot be reconstructed. |
 | 11 | [`invalidation`](../warm/ranked.md) | partial | The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. |
-| 11 | [`edit`](../warm/README.md) | partial | The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. |
-| 11 | [`reuse`](../warm/ranked.md) | checked-slice | The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. |
+| 11 | [`edit`](../warm/README.md) | partial | The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. One post-import observation covers 16 Count commands and 17 Reset commands per arm. The direct-to-subproof reductions are 409,351 and 2,020,211 elaboration heartbeats. |
+| 11 | [`reuse`](../warm/ranked.md) | checked-slice | The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 26 local declarations matched across the four meter comparisons. |
 | 11 | [`editor`](../editor/README.md) | checked-slice | One Lean server observed both versions of four documents with diagnostic barriers, hover and goal checks. The reader rejects stale versions, worker reconnections and claims of fresh verification. |
 | 11 | [`prune`](../../../tests/framework/pruning/README.md) | checked-slice | Four entries could be removed together, cutting 38 lexical tokens across the selected packages. Four others were required by the original proof scripts. |
 | 11 | [`public`](../applications/README.md) | partial | The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. |
