@@ -677,7 +677,8 @@ CALLS = {
              "JoinIterator JoinOwnerLink JoinOwnerWitness JoinIteratorControls JoinControls JoinIteratorCompare "
              "JoinOwnerCompare JoinSaved JoinIteratorLink JoinDeps JoinClosure"),
     "residual": (6, "specialize", "leanchecker -v Theseus.Framework.Residual Theseus.Framework.ResidualMode "
-                 "ResidualPrograms ResidualOperations ResidualControls ResidualAudit"),
+                 "ResidualPrograms ResidualOperations ResidualControls ResidualAudit "
+                 "Theseus.Framework.ResidualLink ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit"),
     "shadow": (6, "shadow", P + "occurrences/run.py check @shadow --pilot @pilot"),
     "shadow-controls": (6, "shadow", P + "occurrences/test.py @shadow"),
     **{f"{axis}-{n}": (6, f"stress-{axis}",

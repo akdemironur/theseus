@@ -814,6 +814,22 @@ class Selection(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "requested modules"):
                         p.invoke(1, "shared", [str(p.HERE)])
 
+    @patch.object(p.subprocess, "run")
+    def test_residual_modules(self, run):
+        names = ("Theseus.Framework.Residual Theseus.Framework.ResidualMode ResidualPrograms "
+                 "ResidualOperations ResidualControls ResidualAudit Theseus.Framework.ResidualLink "
+                 "ResidualQueue ResidualQueueAudit ResidualCosts ResidualCostAudit").split()
+        run.return_value.returncode = 0
+        for emitted in (names[::-1], names[:-1], names + names[-1:], names[:-2] + ["Other", names[-1]]):
+            run.return_value.stdout = "".join("replaying " + n + "\n" for n in emitted)
+            with patch.object(p.sys.stdout, "write"):
+                if emitted == names[::-1]:
+                    self.assertEqual(p.invoke(6, "residual", [str(p.HERE)]), 0)
+                    self.assertEqual(run.call_args.args[0], ["leanchecker", "-v", *names])
+                else:
+                    with self.assertRaisesRegex(ValueError, "requested modules"):
+                        p.invoke(6, "residual", [str(p.HERE)])
+
 
 class Diagnostics(unittest.TestCase):
     @classmethod

@@ -889,7 +889,7 @@
     "id": "specialize",
     "guide": "tests/framework/residual/README.md",
     "use": "Use cpp_residual% on at most eight closed queries with a definition index, path and statement form.",
-    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation.",
+    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes.",
     "anchors": [
       [
         "Theseus/Framework/Residual.lean",
@@ -910,9 +910,49 @@
       [
         "tests/framework/residual/ResidualControls.lean",
         "theorem missingBranch"
+      ],
+      [
+        "Theseus/Framework/ResidualLink.lean",
+        "theorem linkedRows "
+      ],
+      [
+        "tests/framework/residual/ResidualQueue.lean",
+        "def RefusalAt "
+      ],
+      [
+        "tests/framework/residual/ResidualQueue.lean",
+        "theorem compact "
+      ],
+      [
+        "tests/framework/residual/ResidualQueue.lean",
+        "theorem specialized "
+      ],
+      [
+        "tests/framework/residual/ResidualQueueAudit.lean",
+        "theorem overwritten "
+      ],
+      [
+        "tests/framework/residual/ResidualQueueAudit.lean",
+        "theorem tableSlice "
+      ],
+      [
+        "tests/framework/residual/ResidualCosts.lean",
+        "cost_theorem compiled2 "
+      ],
+      [
+        "tests/framework/residual/ResidualCosts.lean",
+        "cost_theorem compiled8 "
+      ],
+      [
+        "tests/framework/residual/ResidualCostAudit.lean",
+        "private def targets "
+      ],
+      [
+        "tests/framework/residual/README.md",
+        "## Including table construction"
       ]
     ],
-    "limits": "Selection and one control step are specialized. Guard safety, the rest of each operation and paired timing remain separate.",
+    "limits": "The empty pop comparison starts after operand evaluation. Successful pop and push are outside this whole-invocation comparison. Paired end-to-end timing remains open.",
     "status": "checked-slice"
   },
   {
