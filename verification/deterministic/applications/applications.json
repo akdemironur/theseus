@@ -1,0 +1,1041 @@
+{
+  "schema": "theseus.public-applications/1",
+  "scope": "public-development-source-only",
+  "acceptance": false,
+  "transfer": false,
+  "costTotals": null,
+  "shared": [
+    "verification/deterministic/matrix/plan.json",
+    "tests/framework/invoke/jobs.json",
+    "tests/framework/invoke/expected.json",
+    "tests/framework/invoke/README.md",
+    "tests/framework/invoke/One.lean",
+    "tests/framework/invoke/Check.lean",
+    "tests/framework/invoke/Comparison.lean",
+    "verification/deterministic/invoke-audit/README.md",
+    "Theseus/Framework/Invoke.lean",
+    "Theseus/Framework/InvokeInstall.lean",
+    "Theseus/Framework/InvokeClient.lean",
+    "tests/framework/KernelDeps.lean",
+    "tests/framework/AuditModules.lean"
+  ],
+  "rows": [
+    {
+      "id": "award",
+      "category": "scalar",
+      "source": "examples/library/award.hpp",
+      "site": "inline int award(int& score)",
+      "clients": [
+        "examples/library/points.cpp"
+      ],
+      "headers": [
+        "examples/library/award.hpp"
+      ],
+      "guide": "tests/framework/invoke/README.md",
+      "support": [
+        "Theseus/Library/Tutorial/Contract.lean",
+        "Theseus/Applications/AwardClient.lean"
+      ],
+      "job": {
+        "command": "lake env lean -j1 --run tests/framework/invoke/One.lean award \"$out/award\"",
+        "name": "Award"
+      },
+      "assistance": "specification-only",
+      "model": "Signed 32-bit integer n at a mutable reference. Require Fits n and Fits ((n+3)*2). Return the doubled sum and leave n+3 in the cell.",
+      "ownership": "Lend the initialized score cell for the call, recover the updated cell and preserve the frame.",
+      "invariant": "The read, addition and write refer to one live cell. The multiplication reads the new value.",
+      "lemmas": "The final fit bound implies both intermediate addition bounds. The client uses 11+3=14 and 14+28=42.",
+      "derived": "The award worker selects _Z5awardRi and dispatches the reference proof. The public client uses only Spec, then the checked header supplies it.",
+      "manual": "Supply the reference contract and both signed bounds. Attribute the shared scalar dispatch, VC and client rules separately.",
+      "result": "points.cpp stores 14, receives 28 and returns 42. The verified-main judgment excludes exceptional return.",
+      "negative": "Control 39 is refuted by the execution witness. The wrong selected declaration and an array invariant fail. Restore Award.selected and the scalar mode.",
+      "runtime": "One call and one reference write. The independent witness bound is 180 interpreter steps.",
+      "costScope": "Contract, selected expression and client dispatch, emitted worker, public signature check, linkage, audit and witness.",
+      "gap": "The scripted false-result and stale-selection checks do not measure blind diagnosis.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/Award.lean#Theseus.Applications.award"
+        ],
+        "client": [
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.caller",
+          "tests/framework/invoke/Public.lean#InvokeCases.Public.award"
+        ],
+        "diagnostic": [
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.wrongAward",
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.stale"
+        ],
+        "operation": [
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.body"
+        ],
+        "link": [
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.linked",
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.verified"
+        ],
+        "witness": [
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.witness"
+        ],
+        "outcome": [
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.outcome",
+          "tests/framework/invoke/Award.lean#InvokeCases.Award.safe"
+        ],
+        "audit": [
+          "tests/framework/invoke/AuditAward.lean#@audit"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "award on n with Fits n and Fits (2*(n+3)). Prove intermediate safety. Return 2*(n+3), retain n+3."
+    },
+    {
+      "id": "erase",
+      "category": "array traversal",
+      "source": "tests/framework/erase.cpp",
+      "site": "void clear_all(int* data, int count) noexcept",
+      "clients": [
+        "tests/framework/erase.cpp"
+      ],
+      "headers": [],
+      "guide": "tests/framework/invoke/README.md",
+      "support": [
+        "Theseus/Framework/InvokePlan.lean",
+        "tests/framework/synthesis/PropagationErase.lean"
+      ],
+      "job": {
+        "command": "lake env lean -j1 --run tests/framework/invoke/One.lean erase \"$out/erase\"",
+        "name": "Erase"
+      },
+      "assistance": "domain-assisted",
+      "model": "A bounded list xs of initialized ints with length at most 2147483647. clear_all replaces exactly those elements by zeros.",
+      "ownership": "Lend the designated mutable slice. Keep both outside cells, unrelated blocks and allocation ownership in the frame.",
+      "invariant": "At remaining count k, 0 ≤ k ≤ length, data is take k xs followed by length−k zeros. k decreases before the write. Entry k=0 needs no access.",
+      "lemmas": "Length is invariant. Updating k−1 after a positive test extends the cleared suffix by one and preserves all other indices.",
+      "derived": "The suffix-0 view drives Buffer.implement under the open header link. The earlier concrete theorem is compared at the checked source.",
+      "manual": "Supply the result function, length limit, rank, suffix rule and pure list laws. The entry point requires a separate translation named InvokeCases.erase.",
+      "result": "The client clears three cells starting at offset one and returns 8+9=17. Both argument orders are included.",
+      "negative": "Refute return 18. Omit the invariant or supply the suffix-1 view, then restore suffix 0.",
+      "runtime": "Two local slots for every supplied length. Separate execution witness bound 400.",
+      "costScope": "Handwritten clear abbreviation, suffix specification and list laws, VC support, native input, open caller, comparison and witnesses.",
+      "gap": "The public explicit theorem is specialized to one program. The open contract is compared after specialization.",
+      "evidence": {
+        "launch": [
+          "tests/framework/ConditionsLoop.lean#Erase.clearAll"
+        ],
+        "client": [
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.caller",
+          "tests/framework/invoke/Public.lean#InvokeCases.Public.erased"
+        ],
+        "diagnostic": [
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.wrongErase",
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.badInvariant"
+        ],
+        "link": [
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.linked",
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.verified",
+          "tests/framework/invoke/Comparison.lean#InvokeCases.Comparison.sameSource"
+        ],
+        "operation": [
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.body"
+        ],
+        "witness": [
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.witness"
+        ],
+        "outcome": [
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.outcome",
+          "tests/framework/invoke/Erase.lean#InvokeCases.Erase.safe"
+        ],
+        "audit": [
+          "tests/framework/invoke/AuditErase.lean#@audit"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "clear_all preserves the outside frame and writes exactly count zero cells, including count zero."
+    },
+    {
+      "id": "reverse",
+      "category": "linked list",
+      "source": "examples/library/int_list.hpp",
+      "site": "void reverse() noexcept",
+      "clients": [
+        "examples/library/list.cpp"
+      ],
+      "headers": [
+        "examples/library/int_list.hpp"
+      ],
+      "guide": "verification/deterministic/views.md",
+      "support": [
+        "Theseus/Library/IntList/Action.lean",
+        "Theseus/Framework/RecursiveView.lean",
+        "Theseus/Framework/Segments.lean",
+        "verification/deterministic/development/README.md",
+        "verification/deterministic/development/catalog.py",
+        "verification/deterministic/development/driver.py"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "python3 -IB verification/deterministic/development/driver.py run \"$out/reverse\" --case views",
+      "model": "An ordered finite list of nodes ending at null, with physical identity independent of payload. Reverse changes the links while preserving the same nodes and values.",
+      "ownership": "The receiver owns the head slot and a separated node chain. The second list and the output cell remain outside that chain.",
+      "invariant": "The reversed prefix and unprocessed suffix are disjoint. Moving the next node across the cut decreases suffix length until head is null.",
+      "lemmas": "Endpoint exclusion, segment splitting, rejoining and exact frame preservation allow redirection of a single next field. Reversal preserves node membership.",
+      "derived": "ChainDescription produces the resource layout and preservation law. ChainView.reverseDerived uses the established execution path with a separate spatial proof. The client uses the resulting view.",
+      "manual": "Provide the payload and link layout, identity convention, inductive reversal and execution leaves. Select the other operations individually. Initialize two empty lists, allocate three nodes, pop one and clear both lists at scope exit.",
+      "result": "list.cpp returns 42. The structural link proves VerifiedMain. The explicit baseline separately characterizes outcomes of this same program.",
+      "negative": "Reject a segment whose endpoint loops to a live node and reject a shared child. Use a fresh disjoint node and the correct excluded endpoint.",
+      "runtime": "Action.cost charges n+2 slots for reverse. The independent normal-result witness uses fuel 1200.",
+      "costScope": "Node laws, segment interpreter, chain description, spatial induction, method dispatcher alternatives, public script, allocations and release witness.",
+      "gap": "The views job checks the structural link. The earlier independent witness and outcome characterization are separate modules outside that job.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/ChainPublic.lean#Theseus.Applications.Nodes.reverse"
+        ],
+        "operation": [
+          "tests/framework/views/Chain.lean#Theseus.Tests.ChainView.reverseDerived",
+          "tests/framework/views/ChainDescription.lean#Theseus.Tests.ChainDescription.reversal"
+        ],
+        "client": [
+          "Theseus/Library/IntList/Client.lean#Theseus.Library.IntList.Client.verify"
+        ],
+        "link": [
+          "tests/framework/views/ChainLink.lean#Theseus.Tests.ChainDescription.checked",
+          "tests/framework/views/ChainLink.lean#Theseus.Tests.ChainDescription.client"
+        ],
+        "outcome": [
+          "Theseus/Applications/ChainResult.lean#Theseus.Applications.Nodes.answer"
+        ],
+        "witness": [
+          "Theseus/Library/IntList/Witness.lean#Theseus.Library.IntList.witness"
+        ],
+        "audit": [
+          "tests/framework/views/ViewsAudit.lean#@audit"
+        ],
+        "diagnostic": [
+          "tests/framework/views/ChainDescription.lean#Theseus.Tests.ChainDescription.backEdgeRejected",
+          "tests/framework/views/ChainDescription.lean#Theseus.Tests.ChainDescription.sharedChildRejected"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "IntList.reverse, same node identities and payloads, links reversed."
+    },
+    {
+      "id": "queue",
+      "category": "circular queue",
+      "source": "examples/library/queue.hpp",
+      "site": "bool try_push(int value)",
+      "clients": [
+        "examples/library/queue_a.cpp",
+        "examples/library/queue_b.cpp"
+      ],
+      "headers": [
+        "examples/library/queue.hpp"
+      ],
+      "guide": "tests/framework/invoke/README.md",
+      "support": [
+        "tests/framework/invoke/CircularView.lean",
+        "tests/framework/invoke/InstallQueue.lean",
+        "docs/QueueSteps.md",
+        "docs/Circular.md",
+        "Theseus/Applications/QueuePublic.lean",
+        "Theseus/Framework/InvokeStore.lean"
+      ],
+      "job": {
+        "command": "lake env lean -j1 --run tests/framework/invoke/One.lean queue \"$out/queue\"",
+        "name": "Queue"
+      },
+      "assistance": "domain-assisted",
+      "model": "A FIFO sequence represented by circular data, capacity, head and count with 1 ≤ capacity ≤ 2^30.",
+      "ownership": "Borrow all live data cells exclusively. Keep output disjoint. Retain allocation ownership across receiver construction, calls and cleanup.",
+      "invariant": "Head is in bounds, count lies between zero and capacity and logical element i is at (head+i) modulo capacity.",
+      "lemmas": "One-turn slot injectivity, wrap and advancement connect the physical view to the sequence. Bounds justify the intermediate sum, modulo and increment.",
+      "derived": "The guarded store proves try_push on full and available queues. An installation worker supplies constructor, size, pop and destruction. Public client A checks refusal, wrap and FIFO order.",
+      "manual": "Supply circular projection and mutation laws and the method API. Other operations use the verified providers. Client B is a separate explicit result.",
+      "result": "queue_a.cpp returns 0 with the failed pop leaving the output unchanged. queue_b.cpp returns 20.",
+      "negative": "The witness rules out final size 1 in A. Restore 0 while preserving the wrap and refused calls.",
+      "runtime": "Push spends two slots even when full, pop and size one each. Witness budget 1200 for A.",
+      "costScope": "Circular model and law files, registration, four sibling roles, installation, clients, arithmetic and audit support.",
+      "gap": "The invocation isolates push and client A. It does not derive every queue operation or run client B in that job.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/QueueAPI.lean#Theseus.Applications.Bounded.certified",
+          "Theseus/Applications/QueueAPI.lean#Theseus.Applications.Bounded.implementation"
+        ],
+        "client": [
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.caller",
+          "tests/framework/invoke/Public.lean#InvokeCases.Public.queue"
+        ],
+        "link": [
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.linked",
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.verified",
+          "Theseus/Applications/QueueLink.lean#Theseus.Applications.Bounded.verifiedB"
+        ],
+        "outcome": [
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.outcome",
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.safe",
+          "Theseus/Applications/QueueResults.lean#Theseus.Applications.Bounded.exactB"
+        ],
+        "diagnostic": [
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.wrongQueue"
+        ],
+        "operation": [
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.body"
+        ],
+        "witness": [
+          "tests/framework/invoke/Queue.lean#InvokeCases.Queue.witness"
+        ],
+        "audit": [
+          "tests/framework/invoke/AuditQueue.lean#@audit"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "IntQueue construction, try_push, size, try_pop, output, wrap, empty, full and cleanup"
+    },
+    {
+      "id": "growth",
+      "category": "dynamic growth",
+      "source": "examples/library/mini_vector.hpp",
+      "site": "void copy_and_grow(int k, const Tracked* last)",
+      "clients": [
+        "examples/library/vector.cpp"
+      ],
+      "headers": [
+        "examples/library/mini_vector.hpp"
+      ],
+      "guide": "verification/deterministic/growth.md",
+      "support": [
+        "Theseus/Framework/LifetimeGrowth.lean",
+        "tests/framework/lifetime/GrowthPrefix.lean",
+        "tests/framework/lifetime/GrowthActive.lean",
+        "tests/framework/lifetime/GrowthRollback.lean",
+        "Theseus/Library/Mini/Client.lean"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "After the 12 scoped builds in growth.md, use lake env leanchecker -v Theseus.Framework.LifetimeGrowth GrowthOperation GrowthPrefix GrowthActive GrowthRollback GrowthProvider GrowthClient GrowthLink GrowthWitness GrowthCases GrowthDeps GrowthClosure",
+      "model": "An initial empty MiniVector, tracked elements, a plan with allocation and copy budgets, and a temporary initialized prefix. The final input may alias the original storage.",
+      "ownership": "The original table and tracked nodes remain live until publication. Rollback releases temporary allocations and keeps the thrown object live for the handler.",
+      "invariant": "After i copies only the initialized prefix can be destroyed. A refusal preserves original addresses, size, capacity and borrowed designations. Success publishes new storage.",
+      "lemmas": "Use prefix bounds, ordered deallocation, stable borrowed projections and separate destruction-counter arithmetic under the nonsaturation bound.",
+      "derived": "Lifetime cuts thread indexed resources and ordered words through refusal, inner failure and commit. The client links push, reserve and destruction through installed providers.",
+      "manual": "Supply the history model, fill and commit laws, source-specific copy and teardown proofs and concrete wrapper composition.",
+      "result": "vector.cpp pushes two values, catches 72 on reserve and 71 on reserve_move, pushes an aliased first value, retries growth and returns 42 after cleanup.",
+      "negative": "Reject restoration of the destruction counter after a nonempty failed prefix, a swapped word and the early returns 1–4. Record the prefix effects and preserve the original vector.",
+      "runtime": "Table refusal spends 12 slots. Failure at i spends 16+9i plus 2 for code 71 or 7 for code 72. Publication invalidates old dynamic allocations. The symbolic call requires memory size plus 9 times the original length plus 24 within the 2^31 limit.",
+      "costScope": "History, indexed cuts, copy and release leaves, prefix reasoning, wrapper adaptors, caller, witness, exceptional controls and dependency audits.",
+      "gap": "The linked repetition is the fixed vector.cpp schedule. Its intervening failures occur in reserve operations. It is not evidence of a thrown push_back on every possible retry schedule.",
+      "evidence": {
+        "operation": [
+          "tests/framework/lifetime/GrowthOperation.lean#GrowthReplay.execute",
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.tableRefusal",
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.refusal",
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.publish",
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.aliased"
+        ],
+        "client": [
+          "tests/framework/lifetime/GrowthClient.lean#GrowthReplay.runClient"
+        ],
+        "link": [
+          "tests/framework/lifetime/GrowthProvider.lean#GrowthReplay.install",
+          "tests/framework/lifetime/GrowthLink.lean#GrowthReplay.verified"
+        ],
+        "outcome": [
+          "tests/framework/lifetime/GrowthWitness.lean#GrowthReplay.exactAnswer"
+        ],
+        "witness": [
+          "Theseus/Library/Mini/Witness.lean#Theseus.Library.Mini.witness"
+        ],
+        "audit": [
+          "tests/framework/lifetime/GrowthDeps.lean#@audit",
+          "tests/framework/lifetime/GrowthClosure.lean#@audit"
+        ],
+        "diagnostic": [
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.noStrongBudget",
+          "tests/framework/lifetime/GrowthCases.lean#GrowthReplay.noSwappedWord",
+          "tests/framework/lifetime/GrowthWitness.lean#GrowthReplay.noEarly"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "MiniVector symbolic copy_and_grow, repeated push_back with an intermittent thrown allocation or copy, then cleanup. Include refusal, inner failure, aliased last and success."
+    },
+    {
+      "id": "unique",
+      "category": "move-only ownership",
+      "source": "examples/library/unique_int.hpp",
+      "site": "int* release() noexcept",
+      "clients": [
+        "examples/library/unique_a.cpp",
+        "examples/library/unique_b.cpp"
+      ],
+      "headers": [
+        "examples/library/unique_int.hpp"
+      ],
+      "guide": "tests/framework/invoke/README.md",
+      "support": [
+        "tests/framework/invoke/PointerView.lean",
+        "tests/framework/invoke/InstallUnique.lean",
+        "tests/framework/invoke/CheckDiagnostics.lean",
+        "docs/UniqueSteps.md",
+        "Theseus/Applications/OwnerRegistration.lean",
+        "Theseus/Framework/InvokeCell.lean",
+        "Theseus/Framework/InvokeDiagnose.lean"
+      ],
+      "job": {
+        "command": "lake env lean -j1 --run tests/framework/invoke/One.lean unique \"$out/unique\"",
+        "name": "Unique"
+      },
+      "assistance": "domain-assisted",
+      "model": "One optional dynamic integer per handle. Release returns the prior pointer and transfers its asset, leaving the handle empty.",
+      "ownership": "A live empty receiver still owns its object and pointer field. Move transfers the sole asset. Self-move preserves it. Destruction and reset consume only a present target.",
+      "invariant": "Each nonempty holding names one live target. Release precedes adoption and moved-from receivers remain registered for cleanup.",
+      "lemmas": "A null store preserves the dynamic block. Pointer projection, disjointness, scope ordering and exact slot bounds permit adoption and unwind.",
+      "derived": "The cell rule checks release and the installer composes it with the existing API. Client B includes self-assignment, release, adoption, reset to null, throw and catch.",
+      "manual": "Supply the pointer view and spatial store laws. Existing move and assignment implementations retain their low-level release effect. The new release body excludes the old release proof.",
+      "result": "Client A reads 42 after a move. Client B catches 20 after cleanup.",
+      "negative": "Refute 10 in B. At unique_b.cpp 12:15 remove and restore n+6 ≤ 2^31 or the take registration separately. The scripted diagnostics distinguish the two residuals.",
+      "runtime": "Release charges two slots. Distinct assignment costs five. B witness bound 1200.",
+      "costScope": "Pointer view, ledger, operation labels, eight installation arguments, old sibling effects, public caller, diagnostics and reachability.",
+      "gap": "This is a scripted premise and registration pair. It supplies no blinded usability measurement.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/OwnerLaunch.lean#Theseus.Applications.Owning.Launch.verifiedA",
+          "Theseus/Applications/OwnerLaunch.lean#Theseus.Applications.Owning.Launch.verifiedB"
+        ],
+        "client": [
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.caller",
+          "tests/framework/invoke/Public.lean#InvokeCases.Public.unique"
+        ],
+        "link": [
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.linked",
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.verified",
+          "Theseus/Applications/Owner.lean#Theseus.Applications.Owner.implementation"
+        ],
+        "outcome": [
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.outcome",
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.safe",
+          "Theseus/Applications/OwnerExact.lean#Theseus.Applications.Owning.exactA"
+        ],
+        "diagnostic": [
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.wrongUnique",
+          "tests/framework/invoke/Controls.lean#InvokeCases.Controls.missingProviders",
+          "tests/framework/invoke/Diagnostics.lean#InvokeCases.Diagnostics.repaired"
+        ],
+        "operation": [
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.body"
+        ],
+        "witness": [
+          "tests/framework/invoke/Unique.lean#InvokeCases.Unique.witness"
+        ],
+        "audit": [
+          "tests/framework/invoke/AuditUnique.lean#@audit"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "UniqueInt acquisition, get, release, reset, move, self-move, moved-from cleanup and destructor"
+    },
+    {
+      "id": "tree",
+      "category": "non-linear recursive shape",
+      "source": "tests/framework/tree/tree.hpp",
+      "site": "inline void visit_tree(int* cells, int length) noexcept",
+      "clients": [
+        "tests/framework/tree/tree.cpp"
+      ],
+      "headers": [
+        "tests/framework/tree/tree.hpp"
+      ],
+      "guide": "tests/framework/tree/README.md",
+      "support": [
+        "Theseus/Framework/Tree.lean",
+        "Theseus/Framework/TreeStack.lean",
+        "Theseus/Framework/TreeContract.lean",
+        "Theseus/Framework/TreeMeasure.lean",
+        "tests/framework/tree/shared.cpp",
+        "verification/deterministic/development/README.md",
+        "verification/deterministic/development/catalog.py",
+        "verification/deterministic/development/driver.py"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "python3 -IB verification/deterministic/development/driver.py run \"$out/tree\" --case tree",
+      "model": "A finite ordered binary tree in 3n+1 initialized signed integers. A stack of n+1 cells precedes a preorder table of child-offset pairs. Zero means empty and nonempty children point strictly forward into disjoint intervals.",
+      "ownership": "The caller keeps the allocation owner and lends the entire current-generation slice. The method preserves all links and outside blocks, writes n at zero and clears the other stack slots.",
+      "invariant": "Pending subtrees match the explicit stack. The visit count plus unvisited nodes is n. Rank is twice the number of remaining nonempty nodes plus stack depth, initially 2n+1.",
+      "lemmas": "Forward bounds and subtree separation validate both reads. Replacing one node by its children decreases rank by one, as does popping a null task. The arena length fits signed int.",
+      "derived": "Both explicit and inferred ranks feed the same checked body. Searching weights 0 through 4 selects 2 and proves decrease on both paths.",
+      "manual": "Supply the representation, rank features, stack updates, layout and operational proof. The client initializes ten cells for three nodes and retires its own automatic array after reading cell zero.",
+      "result": "The linked original client returns 3. The universal rank argument concerns valid encodings, including the empty tree. Arbitrary graph validation is outside the contract.",
+      "negative": "shared.cpp changes cell 6 from 0 to 8. Two parents now reach the same row, the representation fails and a walk returns 4. Restore the zero.",
+      "runtime": "Five private parameter and local slots plus one caller array block. Separate original and mutation witness bounds 1500 and 1800.",
+      "costScope": "Shape model, traversal stack, coefficient search and proof, both operation variants, open caller, array lifetime, altered native input and execution witnesses.",
+      "gap": "The selected explicit-stack representation excludes shared children and cycles. No native recursive-call support is inferred.",
+      "evidence": {
+        "operation": [
+          "tests/framework/tree/TreeBody.lean#Theseus.Tests.TreeBody.implementation",
+          "tests/framework/tree/TreeBody.lean#Theseus.Tests.TreeBody.optIn"
+        ],
+        "client": [
+          "tests/framework/tree/TreeCaller.lean#Theseus.Tests.TreeCaller.caller"
+        ],
+        "link": [
+          "tests/framework/tree/TreeLink.lean#Theseus.Tests.TreeLink.linked",
+          "tests/framework/tree/TreeLink.lean#Theseus.Tests.TreeLink.inferred"
+        ],
+        "outcome": [
+          "tests/framework/tree/TreeDiagnostic.lean#Theseus.Tests.TreeDiagnostic.exactResult",
+          "tests/framework/tree/TreeLink.lean#Theseus.Tests.TreeLink.safe"
+        ],
+        "witness": [
+          "tests/framework/tree/TreeWitness.lean#Theseus.Tests.TreeWitness.path"
+        ],
+        "audit": [
+          "tests/framework/tree/TreeAudit.lean#@audit"
+        ],
+        "diagnostic": [
+          "tests/framework/tree/TreeDiagnostic.lean#Theseus.Tests.TreeDiagnostic.invalid",
+          "tests/framework/tree/TreeDiagnostic.lean#Theseus.Tests.TreeDiagnostic.repeated",
+          "tests/framework/tree/TreeDiagnostic.lean#Theseus.Tests.TreeDiagnostic.badRank"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "Explicit traversal stack over a disjoint acyclic binary tree. Check initialization, structural measure, visit count and release."
+    },
+    {
+      "id": "failed-body",
+      "category": "multi-step exception safety",
+      "source": "examples/library/body_failure.cpp",
+      "site": "explicit NestedPair(int& value)",
+      "clients": [
+        "examples/library/body_failure.cpp"
+      ],
+      "headers": [],
+      "guide": "verification/deterministic/lifetime.md",
+      "support": [
+        "Theseus/Framework/LifetimeComposition.lean",
+        "tests/framework/lifetime/CompositionMode.lean",
+        "Theseus/Library/Recovery/Body.lean"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "After the focused builds in lifetime.md use lake env leanchecker -v Theseus.Framework.LifetimeComposition CompositionMode CompositionExamples CompositionActive CompositionRuns CompositionWitness CompositionControls CompositionAudit",
+      "model": "NestedPair constructs Outer and Inner, then throws 7. The ordered observation records completed subobjects and destructor entries while the catch reads the restored cell.",
+      "ownership": "The two references borrow one live caller int. Only completed children carry pending destructor tickets. Neither the failed parent nor a second generation may be destroyed.",
+      "invariant": "After adoption at roots 3 and 4, drain exactly Inner 4 then Outer 3 under the suspended exception. Inner writes 8, Outer writes 31. The payload stays 7.",
+      "lemmas": "Matched segment endpoints, nonescaping destructor bodies, one-use tickets, protected outside resources and handler restoration yield the exact ordered word and result.",
+      "derived": "compose_recovery assembles the concrete acquisition and cleanup cuts. Certified prefixes extend to the common result. A separate interpreter walk identifies the events.",
+      "manual": "Supply the selected calls, exception value, excluded failed parent, intended restoration and source-specific destruction steps.",
+      "result": "The catch returns 31−7=24. bodyIff characterizes all final walks from the actual main, including both adoptions and reverse-order entries.",
+      "negative": "Omitting Outer, swapping the entries or claiming result 25 contradicts the certified trace. Restore the complete reverse drain and handler subtraction.",
+      "runtime": "Two adoptions followed by two entries. The independent trace interpreter uses fuel 256. Event counts are separate from allocation charges.",
+      "costScope": "Composition law, release proofs, suspension and resumption, caller storage, catch translation, interpreter trace and public controls.",
+      "gap": "This is one complete translation unit. bodyMain is a direct endpoint, with no separately imported header, independently linked open caller or matched alternative worker.",
+      "evidence": {
+        "operation": [
+          "tests/framework/lifetime/CompositionExamples.lean#Composition.failedBody",
+          "tests/framework/lifetime/CompositionActive.lean#Composition.insideInner"
+        ],
+        "client": [
+          "tests/framework/lifetime/CompositionRuns.lean#Composition.bodyResult"
+        ],
+        "link": [
+          "tests/framework/lifetime/CompositionAudit.lean#Composition.Audit.bodyMain"
+        ],
+        "outcome": [
+          "tests/framework/lifetime/CompositionAudit.lean#Composition.Audit.bodyIff"
+        ],
+        "witness": [
+          "tests/framework/lifetime/CompositionWitness.lean#Composition.Reachable.bodyRun"
+        ],
+        "audit": [
+          "tests/framework/lifetime/CompositionAudit.lean#@audit"
+        ],
+        "diagnostic": [
+          "tests/framework/lifetime/CompositionControls.lean#Composition.Controls.omitted",
+          "tests/framework/lifetime/CompositionControls.lean#Composition.Controls.swapped",
+          "tests/framework/lifetime/CompositionControls.lean#Composition.Controls.wrongHandlerResult"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "NestedPair throws after two children. Prove nonescape at each destructor call."
+    },
+    {
+      "id": "search",
+      "category": "generic algorithm",
+      "source": "examples/library/search.hpp",
+      "site": "unsigned pointer_index(T (&values)[N], const Range<T> &r)",
+      "clients": [
+        "examples/library/search_pointer.cpp",
+        "examples/library/search_cursor.cpp",
+        "tests/framework/search_guarded.cpp"
+      ],
+      "headers": [
+        "examples/library/search.hpp"
+      ],
+      "guide": "verification/deterministic/seek-client.md",
+      "support": [
+        "tests/framework/algorithms/SeekSchema.lean",
+        "tests/framework/algorithms/SeekRuns.lean",
+        "tests/framework/algorithms/SeekIndices.lean",
+        "Theseus/Framework/Algorithm.lean",
+        "docs/Search.md",
+        "verification/deterministic/algorithm.md",
+        "examples/library/search_selection.cpp",
+        "Theseus/Library/Search/Library.lean",
+        "Theseus/Library/Search/Pointer.lean",
+        "Theseus/Library/Search/Cursor.lean",
+        "Theseus/Applications/SeekGuarded.lean",
+        "Theseus/Applications/Seek/Implementation.lean"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "After the schema prerequisites and focused builds in seek-client.md use lake env leanchecker -v SeekClientLink SeekClientAudit SeekClientCompare",
+      "model": "First absolute position of the key in a half-open integral range, or last on a miss. Both raw and class cursors are selected for signed and unsigned arrays of lengths two and four.",
+      "ownership": "Read the initialized array through the chosen cursor and preserve the input and caller frame. Only the strictly interior branch may dereference it.",
+      "invariant": "All earlier positions in the search window differ from the key. The cursor remains between first and last. Advance decreases the remaining suffix length.",
+      "lemmas": "Relate raw and object positions to absolute indices, prove short-circuit behavior at last, establish first-match uniqueness and preserve exact wrapper padding.",
+      "derived": "Seven operand sites and four operator lookups recover the dictionary for both cursor modes. The checked schema contract supplies the public pointer, cursor and guarded callers directly. Independent execution witnesses establish reachability after the safety proof.",
+      "manual": "Supply the layout, execution laws, generic traversal theorem, existing public caller proofs and explicit selection at each link. The guarded header link is checked separately. The old complete provider enters only in the endpoint comparison.",
+      "result": "The linked signed pointer client returns the first legal duplicate index 1. The unsigned two-cell cursor misses in [1,2) and returns 2. The guarded unsigned four-cell client probes 0 and its pointer fallback returns 0. All three match earlier verified-main, safety and exact-outcome types.",
+      "negative": "Reject a pointer endpoint compared with the cursor endpoint. The earlier result controls exclude late index 2 and out-of-window 0. Changed dispatch fails the schema. Restore the matching program, public caller, links and selection.",
+      "runtime": "Raw calls consume two local slots. Object mode adds four locals, four per advancing mismatch and either two for a terminal test or three for a hit.",
+      "costScope": "Schema and dictionary, operator and traversal laws, all eight selection positions, three open callers, explicit links, safety and witness joins, dependency checks and the ten endpoint comparisons.",
+      "gap": "The eight selected specializations are covered by the schema. The three public mains instantiate int4, uint2 and uint4. The signed two-cell selection has no separate main here. No fresh native import or paired cost result follows from these adapters.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/Seek/SelectedAt.lean#Theseus.Applications.Seek.selectedAt",
+          "Theseus/Applications/Seek/SelectedAt.lean#Theseus.Applications.Seek.instantiatedAt",
+          "Theseus/Applications/Seek/Body.lean#Theseus.Applications.Seek.genericAt",
+          "Theseus/Applications/Seek/ImplementationAt.lean#Theseus.Applications.Seek.implementationAt",
+          "Theseus/Applications/SeekLink.lean#Theseus.Applications.SeekClient.verifiedCursor",
+          "Theseus/Applications/SeekLink.lean#Theseus.Applications.SeekClient.verifiedPointer",
+          "Theseus/Applications/SeekLink.lean#Theseus.Applications.SeekClient.verifiedGuarded"
+        ],
+        "operation": [
+          "tests/framework/algorithms/SeekInstances.lean#Theseus.Tests.SeekSchema.contract",
+          "tests/framework/algorithms/SeekInstances.lean#Theseus.Tests.SeekSchema.position",
+          "tests/framework/algorithms/SeekInstances.lean#Theseus.Tests.SeekSchema.operations"
+        ],
+        "client": [
+          "Theseus/Applications/SeekClient/Public.lean#Theseus.Applications.SeekClient.pointerCaller",
+          "Theseus/Applications/SeekClient/Public.lean#Theseus.Applications.SeekClient.cursorCaller",
+          "Theseus/Applications/SeekClient/Public.lean#Theseus.Applications.SeekClient.guardedCaller"
+        ],
+        "link": [
+          "Theseus/Library/Search/Links.lean#Theseus.Library.Search.linkPointer",
+          "Theseus/Library/Search/Links.lean#Theseus.Library.Search.linkCursor",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.guardedLink",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.verifiedPointer",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.verifiedCursor",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.verifiedGuarded"
+        ],
+        "outcome": [
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.safePointer",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.safeCursor",
+          "tests/framework/algorithms/SeekClientLink.lean#Theseus.Tests.SeekSchema.Client.safeGuarded",
+          "tests/framework/algorithms/SeekClientAudit.lean#Theseus.Tests.SeekSchema.Client.exactPointer",
+          "tests/framework/algorithms/SeekClientAudit.lean#Theseus.Tests.SeekSchema.Client.exactCursor",
+          "tests/framework/algorithms/SeekClientAudit.lean#Theseus.Tests.SeekSchema.Client.exactGuarded"
+        ],
+        "witness": [
+          "Theseus/Applications/SeekWitness.lean#Theseus.Applications.SeekClient.witnessPointer",
+          "Theseus/Applications/SeekWitness.lean#Theseus.Applications.SeekClient.witnessCursor",
+          "Theseus/Applications/SeekWitness.lean#Theseus.Applications.SeekClient.witnessGuarded"
+        ],
+        "audit": [
+          "tests/framework/algorithms/SeekAudit.lean#@audit",
+          "tests/framework/algorithms/SeekClientAudit.lean#@audit",
+          "tests/framework/algorithms/SeekClientCompare.lean#@audit"
+        ],
+        "diagnostic": [
+          "tests/framework/algorithms/SeekControls.lean#Theseus.Tests.SeekSchema.Controls.changedDispatch",
+          "Theseus/Applications/SeekResults.lean#Theseus.Applications.SeekClient.reject_late",
+          "Theseus/Applications/SeekResults.lean#Theseus.Applications.SeekClient.reject_outside"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "First-match specialized on signed and unsigned values, raw and object cursor, empty, duplicate and absent."
+    },
+    {
+      "id": "fifo",
+      "category": "supported concurrent component",
+      "source": "examples/library/parallel.cpp",
+      "site": "void second(IntQueue& q, int& out)",
+      "clients": [
+        "examples/library/parallel.cpp"
+      ],
+      "headers": [
+        "examples/library/queue.hpp"
+      ],
+      "guide": "verification/deterministic/equal-returns.md",
+      "support": [
+        "docs/ConcurrentFIFO.md",
+        "Theseus/Framework/ProtocolCounters.lean",
+        "Theseus/Framework/ProtocolReplay.lean",
+        "Theseus/Framework/ProtocolIdentity.lean",
+        "Theseus/Framework/ProtocolCharge.lean",
+        "Theseus/Framework/ProtocolLoan.lean",
+        "Theseus/Framework/ProtocolStep.lean",
+        "Theseus/Framework/ProtocolSafety.lean",
+        "Theseus/Framework/ProtocolTotals.lean",
+        "tests/framework/protocol/ProtocolMeasure.lean",
+        "verification/deterministic/protocol.md",
+        "tests/framework/AuditParts.lean"
+      ],
+      "job": null,
+      "assistance": "interactive",
+      "invocation": "Build the protocol.md prerequisites first. After the four additional focused builds in equal-returns.md use lake env leanchecker -v Theseus.Framework.ProtocolReturns ProtocolEqual ProtocolEqualLink ProtocolEqualAudit",
+      "model": "The two-worker, one-mutex scheduler with a capacity-one queue. Worker one pushes 10 then pops. Worker two pops then pushes 20. Both output cells begin at 123.",
+      "ownership": "Grant the operation exclusive access under the mutex, keep the old public model during the loan and publish its checked update at unlock. Each worker owns its output separately.",
+      "invariant": "Worker and sequence number identify each call. A completed response remains closed at every later prefix, with its old output, reply and saved output preserved even after that worker changes its live cell.",
+      "lemmas": "Induct over trace constructors to recover four balances and replay identity. Prefix agreement preserves saved entries. A second reply with the same key would require an already closed entry to be pending.",
+      "derived": "The counter search retains four of 252 rows. The linked plan establishes prefix safety, race exclusion, refinement and completed cleanup. Protocol.distinctReturns separates any two response keys. The linked queue applies it to equal answers.",
+      "manual": "Supply the wrapper semantics, price, queue operations, resources, call scripts, legal schedule witness and identification of the two returns. Fairness is outside the claim.",
+      "result": "Completed executions admit exactly sizes 0 and 1. On oneLog, pushes of 10 and 20 at (false,0) and (true,1) both return pushed true, with old and saved outputs 123. The failed pop at (true,0) preserves 123. The final queue is [20] and the first worker now holds 10.",
+      "negative": "Keeping all other events and answers intact, replace only the last return key by (false,0). No final state and event list admits this history. Restore (true,1). A failed pop cannot be made free.",
+      "runtime": "The equal-response path has four commitments. Two pushes at two slots and two pops at one spend six, including the failed pop. Reservation remains a separate bound.",
+      "costScope": "Counters and both comparison proofs, identity and closure laws, public methods, publication and reservation reasoning, scheduler paths, oneLog equal-return projection, reused-key control and audits.",
+      "gap": "The equal payloads are wrapper replies and saved outputs. The inserted integers are distinct. The separate equal-input example has unequal replies. There is no general C++ memory-model or fairness claim.",
+      "evidence": {
+        "launch": [
+          "Theseus/Applications/QueueParallel.lean#Theseus.Applications.Bounded.verified",
+          "Theseus/Applications/QueueParallel.lean#Theseus.Applications.Bounded.safety",
+          "Theseus/Applications/QueueParallel.lean#Theseus.Applications.Bounded.linearizable",
+          "Theseus/Applications/QueueParallel.lean#Theseus.Applications.Bounded.clean",
+          "Theseus/Applications/QueueParallel.lean#Theseus.Applications.Bounded.only"
+        ],
+        "operation": [
+          "tests/framework/protocol/ProtocolOpen.lean#ProtocolCheck.QueueCheck.method",
+          "tests/framework/protocol/ProtocolPaths.lean#ProtocolCheck.Paths.queue",
+          "Theseus/Framework/ProtocolReturns.lean#Theseus.Framework.Protocol.returned",
+          "Theseus/Framework/ProtocolReturns.lean#Theseus.Framework.Protocol.distinctReturns"
+        ],
+        "client": [
+          "tests/framework/protocol/ProtocolOpen.lean#ProtocolCheck.QueueCheck.client"
+        ],
+        "link": [
+          "tests/framework/protocol/ProtocolLink.lean#ProtocolCheck.QueueCheck.plan",
+          "tests/framework/protocol/ProtocolLink.lean#ProtocolCheck.QueueCheck.all",
+          "tests/framework/protocol/ProtocolLink.lean#ProtocolCheck.QueueCheck.complete",
+          "tests/framework/protocol/ProtocolEqual.lean#ProtocolCheck.Equal.keys"
+        ],
+        "outcome": [
+          "tests/framework/protocol/ProtocolWitness.lean#ProtocolCheck.Reached.outcomes"
+        ],
+        "witness": [
+          "tests/framework/protocol/ProtocolWitness.lean#ProtocolCheck.Reached.failedFirst",
+          "tests/framework/protocol/ProtocolWitness.lean#ProtocolCheck.Reached.reversedOnMachine",
+          "Theseus/Library/Concurrent/FifoWitness.lean#Theseus.Library.Concurrent.FIFO.Witness.one",
+          "tests/framework/protocol/ProtocolEqualLink.lean#ProtocolCheck.Equal.twoPushes"
+        ],
+        "diagnostic": [
+          "tests/framework/protocol/ProtocolControls.lean#ProtocolCheck.Controls.noLostFailure",
+          "tests/framework/protocol/ProtocolControls.lean#ProtocolCheck.Controls.wrongOutput",
+          "tests/framework/protocol/ProtocolExamples.lean#ProtocolCheck.Examples.identities",
+          "tests/framework/protocol/ProtocolEqual.lean#ProtocolCheck.Equal.duplicate",
+          "tests/framework/protocol/ProtocolEqualLink.lean#ProtocolCheck.Equal.reusedKey"
+        ],
+        "audit": [
+          "tests/framework/protocol/ProtocolDeps.lean#@audit",
+          "tests/framework/protocol/ProtocolClosure.lean#@audit",
+          "tests/framework/protocol/ProtocolEqualAudit.lean#@audit"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "FIFO with failed pop retaining worker output, distinct calls returning equal payloads and client"
+    },
+    {
+      "id": "combined",
+      "category": "client using multiple libraries",
+      "source": "examples/deterministic/combined.cpp",
+      "site": "if (!source.transfer_to(receiver)) return 2",
+      "clients": [
+        "examples/deterministic/combined.cpp"
+      ],
+      "headers": [
+        "examples/deterministic/ab/both.hpp",
+        "examples/deterministic/ba/both.hpp",
+        "examples/deterministic/accumulation.hpp",
+        "examples/deterministic/a/accumulator.hpp",
+        "examples/deterministic/count.hpp",
+        "examples/deterministic/b/owner.hpp"
+      ],
+      "guide": "tests/framework/invoke/README.md",
+      "support": [
+        "verification/deterministic/pair/combined.md",
+        "verification/deterministic/pair/README.md",
+        "tests/framework/invoke/InstallCombined.lean",
+        "tests/framework/invoke/Region.lean",
+        "tests/framework/invoke/PairScope.lean",
+        "tests/framework/invoke/Cursor.lean",
+        "tests/framework/invoke/Compose.lean",
+        "tests/framework/clients/CombinedBindings.lean",
+        "tests/framework/clients/CombinedRealization.lean",
+        "Theseus/Framework/InvokeCompose.lean"
+      ],
+      "job": {
+        "command": "lake env lean -j1 --run tests/framework/invoke/One.lean combined \"$out/combined\"",
+        "name": "CombinedAB"
+      },
+      "assistance": "contract-only",
+      "model": "The same main under AB and BA header selection. Advance the accumulator from 6 to 7, transfer a dynamic 17 to the empty receiver, end the nested scope and observe 7.",
+      "ownership": "Preserve the accumulator and earlier blocks across both owner lifetimes. The receiver acquires the sole asset. Destroy receiver before the now-empty source.",
+      "invariant": "The outstanding slots, exact destructor word and accumulator representation match each intermediate port. Earlier storage stays stable across inner cleanup.",
+      "lemmas": "Stable extension preserves the earlier view. Successful advance and send exclude their error branches. Ordered exit discharges registrations exactly once.",
+      "derived": "An open client worker consumes public operation and lifetime contracts in AB order. Installation links concrete providers afterward. The handwritten companion follows the identical caller in both header orders.",
+      "manual": "Supply the Complete contract, two literal events and source selection. Attribute sequence hooks, lifetime clauses, transported methods, both provider implementations and the independent BA proof.",
+      "result": "Both explicit links have normal 7 and entries at generation-zero receiver 11 then source 6. The AB invocation additionally requires exactly 19 slots.",
+      "negative": "Reject reversing the destructor word or adding a spent slot. Restore the order 11 then 6 and the exact room contract.",
+      "runtime": "The nested declarations consume nine slots, transfer one and destruction two. The complete endpoint has 19 slots. The AB witness bound is 512.",
+      "costScope": "Contract helper definitions, public sequence hooks, nine installation arguments, both APIs, transport and lifetime proof, explicit two-order link and execution witnesses.",
+      "gap": "The generated consumer targets AB. BA has explicit linked and witnessed evidence only. Provider installation and the auxiliary order witness are separate from the open worker.",
+      "evidence": {
+        "client": [
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.caller",
+          "tests/framework/clients/CombinedOpen.lean#Combined.verify"
+        ],
+        "link": [
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.linked",
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.verified",
+          "tests/framework/clients/CombinedLinks.lean#Combined.Native.clientAB",
+          "tests/framework/clients/CombinedLinks.lean#Combined.Native.clientBA"
+        ],
+        "outcome": [
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.outcome",
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.safe",
+          "tests/framework/clients/CombinedResults.lean#Combined.exactAB",
+          "tests/framework/clients/CombinedResults.lean#Combined.exactBA",
+          "tests/framework/clients/CombinedResults.lean#Combined.sameWalk"
+        ],
+        "witness": [
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.witness",
+          "tests/framework/invoke/Reach.lean#InvokeCases.Reach.order",
+          "tests/framework/clients/CombinedWitness.lean#Combined.Reachable.walkBA"
+        ],
+        "diagnostic": [
+          "tests/framework/invoke/ControlsCombined.lean#InvokeCases.Controls.reversed",
+          "tests/framework/clients/CombinedResults.lean#Combined.rejectExtraSlot"
+        ],
+        "audit": [
+          "tests/framework/invoke/AuditCombined.lean#@audit",
+          "tests/framework/clients/CombinedDeps.lean#@audit"
+        ],
+        "operation": [
+          "tests/framework/invoke/Combined.lean#InvokeCases.CombinedAB.caller"
+        ]
+      },
+      "fullChargedCost": null,
+      "blindedPair": null,
+      "selection": "Combined public client interleaves A update, B ownership change and destruction, A observation. Preserve A across B, identical call order in BA."
+    }
+  ],
+  "pins": {
+    "Theseus/Applications/Award.lean": "b5ff20a178e07929659102521c743f833282ad1aedc8b267f4d313f262658ad2",
+    "Theseus/Applications/AwardClient.lean": "851a82ed15f57622601d970af4c0a9d2863fd1338ce87a41f7c10632a2a366b1",
+    "Theseus/Applications/ChainPublic.lean": "17f8f40dc8b6b41cd3de2f78035b1142043711b3984843e928486715247a897c",
+    "Theseus/Applications/ChainResult.lean": "80f902d37e333ceda82e96640134fbf533b8df639d1179edded85f7b4e626cb9",
+    "Theseus/Applications/Owner.lean": "2c73c0d53279c1114381ee634b83ae598963030d18547fdd0a5d8610d58a2923",
+    "Theseus/Applications/OwnerExact.lean": "ebe993ddc999908135e3ac3bd55f9dbe0d348c13abab2d052e67b0209d46c5b7",
+    "Theseus/Applications/OwnerLaunch.lean": "35851b9e5560a81bcaf7f17e4c90890f9d2f4681e62e335561347b41a12e0918",
+    "Theseus/Applications/OwnerRegistration.lean": "4f597c6bbdf7c31fb1fa2e5f3a4826a4affb2eaa86f5d0f58b747fddf89ecdea",
+    "Theseus/Applications/QueueAPI.lean": "2781b1830eca9eae06c35522d52edc11013ff992a4e7067cfab77dac48f5ec5e",
+    "Theseus/Applications/QueueLink.lean": "988b42ab8c0f2a72509eb0b3506e124847647f1fc270aab4fae7d4d7df296d45",
+    "Theseus/Applications/QueueParallel.lean": "820c55c226cbcf928a507001d94385dde406f666ce19c57da8ed5c8902b51725",
+    "Theseus/Applications/QueuePublic.lean": "26b2afac2f20242cf3b17fe89eaf2e828a43c21e70b57e87575f0f25eed85a4c",
+    "Theseus/Applications/QueueResults.lean": "aa641f70c60113560241f314a1b337e4ffc70973d80c1b730b76ada5068340c9",
+    "Theseus/Applications/Seek/Body.lean": "4bf3063259700dd6e7d4e6d7c30446bd257e90efa5103295d3a8b081c4592ac5",
+    "Theseus/Applications/Seek/Implementation.lean": "534045d5ea52491336425fe57423f04ff50e1873eff950243b729cbc559e034f",
+    "Theseus/Applications/Seek/ImplementationAt.lean": "b46791816801e39e8ceccc201e56112b1499920f156709eb836a574552243aeb",
+    "Theseus/Applications/Seek/SelectedAt.lean": "b63399c15b843ac72a7e631432fded4a62087f66742020fa2e4be2169b8229ef",
+    "Theseus/Applications/SeekClient/Public.lean": "0b6f4c22c8f7c99946ae3d9dee97e7c8c10436b60dee8aa77ccb05ad911cf393",
+    "Theseus/Applications/SeekGuarded.lean": "6af8706456b1ca2865801cd5d11982e6f8485a828c03876bbd92f5b719c54177",
+    "Theseus/Applications/SeekLink.lean": "8b77700960b960823bd8556dc5abf292e0447710f8fb4dbe9dd485abf007b82a",
+    "Theseus/Applications/SeekResults.lean": "106814dbb2a6d24e057342da14bc5b78dc5b1064f198baf5bfe28666497810fb",
+    "Theseus/Applications/SeekWitness.lean": "62eafc0429b5ff8b7edafe1ab7d15b71263261593a3283b4ad4490c74aee0699",
+    "Theseus/Framework/Algorithm.lean": "2cdb3bef4fdb9c3702fc88884e349af617147d60e74dc40939cf9412ce00cb0d",
+    "Theseus/Framework/Invoke.lean": "424626d13f75c87b0e15b45dda98c1a28c6993cf784336cc14dbd1dbc78b5e67",
+    "Theseus/Framework/InvokeCell.lean": "a004bed91edd3be5a3205c35d05afebddda19a95973ff88042f282b0367064f0",
+    "Theseus/Framework/InvokeClient.lean": "a2e23e88bee21f793edefbf48bb42d2f64837891182410485d0e6959da310699",
+    "Theseus/Framework/InvokeCompose.lean": "9156aaadaae8aec7fa13dce1857b62efb6888b2210ffabfdb480174ad22e7745",
+    "Theseus/Framework/InvokeDiagnose.lean": "7bab4f4d9c49dcc4cd362abfa0a2d187de2bb6af453e641d4d17e809d23d19b3",
+    "Theseus/Framework/InvokeInstall.lean": "f1785897cbb1f4855d538728c3e1b5005ba3f4b023d996ef292d103e648cfb3b",
+    "Theseus/Framework/InvokePlan.lean": "04c0dbc17a24285bc776bc0bd2a9a82a1689af8c41481d538fe4ef0786d8e128",
+    "Theseus/Framework/InvokeStore.lean": "b1960a4659b88f7d1698899ace506971a5719b962214b617de85aa05cefd9def",
+    "Theseus/Framework/LifetimeComposition.lean": "b90355c3b899433c1145a537c06efcbf732d34ddc4a5206211f1144b45baafa5",
+    "Theseus/Framework/LifetimeGrowth.lean": "c2fabfd288fae60e692943c7d3486c318ed37ef6095446dc16e98e372f4297c2",
+    "Theseus/Framework/ProtocolCharge.lean": "0d8edfde82dd0bb4023342272238f06adbf2c687416747c98cc3012e939abd23",
+    "Theseus/Framework/ProtocolCounters.lean": "e5ba07c83f8cbc3d1ec1612a80bb5cd1bad14fc91c364e0064c9f8bfbb34c624",
+    "Theseus/Framework/ProtocolIdentity.lean": "ee1a975bc5e8bfc14160bc69ff4b4060f68249865483f7d47f6b08fb930a987a",
+    "Theseus/Framework/ProtocolLoan.lean": "3dc7d9834dbd659246bc5d8e8baa2e813c0608f7075c74fa9d0e64ec1a3618d8",
+    "Theseus/Framework/ProtocolReplay.lean": "7e469954e8642fe34a0b0f943ad2d1e32d1f444fc5af5b45b20daa8c7dd0604a",
+    "Theseus/Framework/ProtocolReturns.lean": "c2fcda4b6f07399668dd32205d84ccdc982cb69f9b92f3cc46f5dff33a9cc33f",
+    "Theseus/Framework/ProtocolSafety.lean": "03b04d30714b7fd3c61bd8fec1fe3b5dfb2c61ce58d0067fc213d9124af4189d",
+    "Theseus/Framework/ProtocolStep.lean": "3233679c74576ae2a878795dabfdd77420eb1ae27ebed0afab12ecbd3e4e8d25",
+    "Theseus/Framework/ProtocolTotals.lean": "46786e06a4d57d0cde767dacab4ada7c4cad81f373a6ada2ad5954ab14053df4",
+    "Theseus/Framework/RecursiveView.lean": "f8ef3576df94b0e7fa0422a25ae7b61b058848d0b8505c985176732b300b4f1c",
+    "Theseus/Framework/Segments.lean": "7e7f56998a3d09a2aad9ed086b7cfb3983aa54d67c49d7cdbb4de8ab422abe03",
+    "Theseus/Framework/Tree.lean": "d494dbb594334156e86cd5aaad52ef0798bedc88ed1e77bf9e704439b2514736",
+    "Theseus/Framework/TreeContract.lean": "6ebcc6e96942db99bcb8694510fb4d9ce45e9025c32d9300de68323f6243e699",
+    "Theseus/Framework/TreeMeasure.lean": "c6745cc7d765e8b3bdc2428ec31e525c05498770f78eb0cf5f9937f3a64d608b",
+    "Theseus/Framework/TreeStack.lean": "27932a5267e399f100712762df03bb0cf55761990be9edd3df1327ef3baaacf4",
+    "Theseus/Library/Concurrent/FifoWitness.lean": "6d642a7a03ceba4ed950d76f32db648a8a62ecdc2c905891c3ad279d1a543826",
+    "Theseus/Library/IntList/Action.lean": "d27904056f4baced9b335ce460996d3b41266259f7f0422d24d983720124d1ba",
+    "Theseus/Library/IntList/Client.lean": "94a44bbeea5cdfbd5ff78219c3da5206b5e60aaaada5edbe3327975cacd4879a",
+    "Theseus/Library/IntList/Witness.lean": "1f58d0c5cb3e1481dd4d4b6556ad757dc4c50011b55a81383b979e3f4f27bf03",
+    "Theseus/Library/Mini/Client.lean": "0083fcf14d39e9eddb133a7c414c48c625f62c5c1759e623b8a7f7421cea0d93",
+    "Theseus/Library/Mini/Witness.lean": "5d213a7346401f31cc03d3643d93602523913c3daba422ba2589c583f0f8716d",
+    "Theseus/Library/Recovery/Body.lean": "e41c678849e954fe34329264370a6e7d3eee892d0e6d64d3f3e96e0df6f5fb24",
+    "Theseus/Library/Search/Cursor.lean": "b0b26f11d76d15529e950e0546021d9760835e047f58823f9068abeea9fab62e",
+    "Theseus/Library/Search/Library.lean": "23fd27e792343ecd7c41c856d28dbb47f883c5d660c08c47d1152b05e28f3f34",
+    "Theseus/Library/Search/Links.lean": "bd1a717733fd907aed4f430080bd3ce1149bb68b60219031fcd21e8bc22492b8",
+    "Theseus/Library/Search/Pointer.lean": "23025620ee2ec395ff4303c181a1b1a49e750a891327b02c693b32ccf69844b0",
+    "Theseus/Library/Tutorial/Contract.lean": "23dd707ee0a4b0d2e636baee183fb1f08e2101a9f4c0e84aab667adcd732f25a",
+    "docs/Circular.md": "fe16bf40e37aea46518d5cd5029b867bd6ff43b89d212ccbab27f1edb0d0af38",
+    "docs/ConcurrentFIFO.md": "e78de1c30a518003112029c03ca98e5b338581723c2cd485cb9efdd97de3f8a9",
+    "docs/QueueSteps.md": "e4d009a334bfb5c2cde14f2a4cf2d9305d5e3569c3b10c406725d05dcdcb9285",
+    "docs/Search.md": "97cfc37268bf40e532594fb26d577fbf003ee5e0ca3ddcd2596d749e2d26f7fa",
+    "docs/UniqueSteps.md": "beb6548ae2752bd2846a6e0ec59cd38b27586931e42c9a519eca52d938a7d16d",
+    "examples/deterministic/a/accumulator.hpp": "e81b2bb3a99f80898b6f981c96824d67d69d5b07a38fdfb93f49e804f58bba0a",
+    "examples/deterministic/ab/both.hpp": "1177f5e6b2c1b4644558f27793b9aefa05bebac928250d38b561b84fd114b2c1",
+    "examples/deterministic/accumulation.hpp": "0ae56f1254d34e164125ab8d781bc2d2a50c9096cdfaac0492dbd74fb82acd16",
+    "examples/deterministic/b/owner.hpp": "78a1ebd09602199dc6b2c5045993884c38623f592044f63d5ad471b573574ad6",
+    "examples/deterministic/ba/both.hpp": "9d0c9a4d260231fa31256b30b2f8aa5485be5243b819e580d13d81d0d20b19f6",
+    "examples/deterministic/combined.cpp": "67347c0d966d4777a95234da2910104371a3444174ed1a6b134c27fa5530946a",
+    "examples/deterministic/count.hpp": "1bafdb711a10434beba9c9e5ef3e3853578c100736223d62bb5015b7be8f71e9",
+    "examples/library/award.hpp": "52d716e473f8dc14a4df148d315b68ea3d8520906ca2abc399872d7bf0abccb2",
+    "examples/library/body_failure.cpp": "fa5154f445981f0ea86e85156220f24566b4f0173f6fea3f4ee7b1348139d998",
+    "examples/library/int_list.hpp": "8212f0bde2481578f62c717128abb847d759441b0be8ac204c83f10e4a271cca",
+    "examples/library/list.cpp": "7717a02530674786156d5f64fd0b2a9aa5b3e9c050d482d97fc38ea7267f93c8",
+    "examples/library/mini_vector.hpp": "6bdb9700f7ca5760cf7d9afcd153eac5f727047cc94675fa39fa048997fac82b",
+    "examples/library/parallel.cpp": "7d8206888e0da254fd37eca721cd1b3c4b26233f0afb7e2c5284b91a45242086",
+    "examples/library/points.cpp": "faddaec35ce71ef3a90dc82ac6bd7b8cbd64aeaefb05205350d670a8d658adde",
+    "examples/library/queue.hpp": "537eaab8599a1e089347ed2a05e762b8a7931bd6d4a2fb8ebdf47a58dfc140d3",
+    "examples/library/queue_a.cpp": "7f823257f6be8724e88e3c949dc7204f26d87da14e0160fe94cc3c3d6148795e",
+    "examples/library/queue_b.cpp": "5e8003cce00e7f56a0c635a746ad97908b5d5c15fc88a290b396fa6e5ba1e587",
+    "examples/library/search.hpp": "fc0122b94574085537441ad12405606770140cd5bd938b85aa6c75b2f37f1116",
+    "examples/library/search_cursor.cpp": "5ba8ea482019e27fbadfdf9d9a7b480d93cd952f9e3f41797aa445363816f7f0",
+    "examples/library/search_pointer.cpp": "787bb5e598e8c24b9599e2a99a2251bd53691b69b048f67e6b6c16848d2acfbc",
+    "examples/library/search_selection.cpp": "179ae30ac576ab9265e087d78daf449d621f78ad3dc6acbe946b3706aa8e3c38",
+    "examples/library/unique_a.cpp": "f98d84fb32db0921a3c56baeb2678251109f3209eab6066a3930a07b4ad3cfc2",
+    "examples/library/unique_b.cpp": "4f1213e7315092b9a9be476255057bff7d75b258d16efbd689a9ff1c25e19a38",
+    "examples/library/unique_int.hpp": "80a5479fafddb0107247865809ce341c75d1fde2ca01c2974fd043de2b7c5323",
+    "examples/library/vector.cpp": "4afaa6b6a1f7b351c3bccb99019ccb0b5a30a36d446f56acac49b422ccad61a5",
+    "tests/framework/AuditModules.lean": "2c5c977158c99b78c82f1d2cc48ad0e83f35af8a19ecd3a6b7b01e4fd7edfb95",
+    "tests/framework/AuditParts.lean": "3f0e8db30ac4bdbf8bde23ac7e8c34742164ed971a6b37b1982ec9aa1e679e74",
+    "tests/framework/ConditionsLoop.lean": "835119f6111c1e4fb68d590223f64910bb94a9fa88804a62d431b93aaf00cb15",
+    "tests/framework/KernelDeps.lean": "2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
+    "tests/framework/algorithms/SeekAudit.lean": "7428beed54770782c742dea292b6d798c7bdba62e4da45ce5404db42d3545977",
+    "tests/framework/algorithms/SeekClientAudit.lean": "545b746ebfc97bb673ec8fcaf6955ed5269193aaf2467de00ceaa82d4f67a8f7",
+    "tests/framework/algorithms/SeekClientCompare.lean": "e5f2abc09172be8f37565f1df2b92d4e00dae319d2e29c75c63de8fc5460cdae",
+    "tests/framework/algorithms/SeekClientLink.lean": "2d9b1fe30844f7a0f09d420a13fb04d91f6f5d2aff5ffa9f729525a7fe55364e",
+    "tests/framework/algorithms/SeekControls.lean": "e7f6fca0addbecf35122e635ec88f34749bdbd4fe2c91b07bb35a7ecf5ebce96",
+    "tests/framework/algorithms/SeekIndices.lean": "ed7d3d8edac5246a8f25c1cd8531ce2137e845ee1903b45810a8f3dc01b6014d",
+    "tests/framework/algorithms/SeekInstances.lean": "dadb7695abd978411633a5cc68b162124cfe32374b2e4af0cb5cab4de219bf76",
+    "tests/framework/algorithms/SeekRuns.lean": "5b0832a8b90a4d093da166d8f9c2ba6e53f19ea43a3969dacb8ef132ef68305b",
+    "tests/framework/algorithms/SeekSchema.lean": "2e8ad60575a1c8a95d4aa313d0edf0070e4331a8db99ec2267b2262e652897b2",
+    "tests/framework/clients/CombinedBindings.lean": "0cef996d892217fa6fe928b81cbc0de856e1cb719ff3d64bb1a83f8a51465d4e",
+    "tests/framework/clients/CombinedDeps.lean": "00da58fef54b301c7b17c12ba57840af404d7cf298811e54cc69467f75479571",
+    "tests/framework/clients/CombinedLinks.lean": "d6c646c203d04fe39bf38c56b44164422c73ae4025ef52e21ea8e30522e879d0",
+    "tests/framework/clients/CombinedOpen.lean": "845b18d05fabfd44e6dfe03c3ee57b5e1087763874889feb001ab6805e990cdd",
+    "tests/framework/clients/CombinedRealization.lean": "6f23b322dcbc15c2b3e872d0fbd5a5bcc2b1d7349e356387553e19deb6e903ac",
+    "tests/framework/clients/CombinedResults.lean": "cf01341514fb056d53d921079d5a08a7649b0030d412e9ea82527a93c8c18a06",
+    "tests/framework/clients/CombinedWitness.lean": "13abbcdc42d6247c654f22310a78f984dd1941f0d206676313f501878c4a64e1",
+    "tests/framework/erase.cpp": "8ce3bad74426d7e41d3d7d83566b691056363e1e07646112f6b2b3d1a86bc988",
+    "tests/framework/invoke/AuditAward.lean": "11e42fd87f16c41c6cdca8ebd21471aa8fe6227f9822847ac505d744c8e99083",
+    "tests/framework/invoke/AuditCombined.lean": "93d237bf067535b444ee2ecccf83c6821963c485013a96bfdc4437ac299850ab",
+    "tests/framework/invoke/AuditErase.lean": "ea9ecc8683bf1a8fd1181d9796094a6de4165a611fe86739bf46bcbbb3c520e8",
+    "tests/framework/invoke/AuditQueue.lean": "efe15b5c6246e460ceab4a54d9a73334a7044d2571305885cfa923b2156a9671",
+    "tests/framework/invoke/AuditUnique.lean": "4bc258aec2c4fb5d9cf555e0ce4853d9400ec84544a0879b739b8701e8a790bf",
+    "tests/framework/invoke/Award.lean": "a152139dde6524d6de97ff3e0133fb26238eb516e41e1fe2327231e5f20a7cb6",
+    "tests/framework/invoke/Check.lean": "4622f7435258d33d016fbebfec9b18bbe9f444476be51f0ed50f557d296552d3",
+    "tests/framework/invoke/CheckDiagnostics.lean": "ed65fca104dd35e5117fd814f76ccf4b7b3c0a1b13af1b75e6d1f39b22941a17",
+    "tests/framework/invoke/CircularView.lean": "289cc9587f2240b06446dfa6435c4975b7ba3a8134951d355490b7dc94b61e96",
+    "tests/framework/invoke/Combined.lean": "e33e83e4cddbb7db41aeebc4d8371446433d7cc167933467b0b886161a166ba7",
+    "tests/framework/invoke/Comparison.lean": "548e2fabd30c0f67a93e48dd510860987c15adb91e16c5281afd2c88d7e4c4d6",
+    "tests/framework/invoke/Compose.lean": "c8ea69fae60a17788d30d4b26c26786b784a8ecfc51dbaf72c518529a044178b",
+    "tests/framework/invoke/Controls.lean": "42b88e56add78dc4e3d020546125332a3118578ed54a111a878416f0fc27822d",
+    "tests/framework/invoke/ControlsCombined.lean": "c49d604947e9f764f6d3591d508e7b6b612088e1013c01b430157ee8f694f05d",
+    "tests/framework/invoke/Cursor.lean": "be648340de2252e0172399db251452c324ce81bc35a9acad21d2baa3dab1c288",
+    "tests/framework/invoke/Diagnostics.lean": "d71d36c3fe71e207cb2a1e78b8dfef6a150fcba3242d745959ed8250af0daff0",
+    "tests/framework/invoke/Erase.lean": "e4ac3236308f9d1232a59fa0ad39dedfaaae38e97fc62ee5a33ffc3e7df5cbd1",
+    "tests/framework/invoke/InstallCombined.lean": "87cff814ed890fa2c32cca5fec5f1f526a273eb5e5eb96d72a2bd47b33645e8b",
+    "tests/framework/invoke/InstallQueue.lean": "0446fb4d71ed1dc374de0412d8f63604734a1115b6338293767f5beb1cda05ac",
+    "tests/framework/invoke/InstallUnique.lean": "84cb93dd8c0a990367a081e71b5950fc6d7cc313e034e07b8a90cf09032eb664",
+    "tests/framework/invoke/One.lean": "259097051cf34d447c58ad931bf6bb7b69ec5e85e7b91968ac3407bfaa1f5047",
+    "tests/framework/invoke/PairScope.lean": "61cb5c39b0ca59ec85f37cd80a10279dc3f5669c90fc5c7ff13534b15bcbb62f",
+    "tests/framework/invoke/PointerView.lean": "f61dad7126ad934ae817d4337e3aa45ba5c1e39108c333e04b8e033893c777b5",
+    "tests/framework/invoke/Public.lean": "b3c368d0fd64ab2c26bff4fc1d63c685cb5b084a28c4684598ba2fbb37252c4e",
+    "tests/framework/invoke/Queue.lean": "e35c30d8ce7869c30f3d679fcbbde077fe1ad81d1ebf03521cde882f9bd786aa",
+    "tests/framework/invoke/README.md": "daccc40cf08ca1710d130588caee094cf0bb63ae84abf533a8e545503ed53abb",
+    "tests/framework/invoke/Reach.lean": "dfa8f5b8cf732065b628ce1050e56a164f5670da60cd8f5f6b707d8bcff169b3",
+    "tests/framework/invoke/Region.lean": "d4a76b6e86ae0ab83d27a7275a6d6a017ce6bf1f311a3db4198f74a1f5c77d8e",
+    "tests/framework/invoke/Unique.lean": "9b813697d8184dad22bb031672ef73fe7d16367a8adcf3ce4afc0ecb2ee87383",
+    "tests/framework/invoke/expected.json": "acbce9e183c268c3d351a83d626472fb7f5bdeef0537024bad9b9772c664c526",
+    "tests/framework/invoke/jobs.json": "4acd66a222f3bf9b77d2a2fbd4e0547ef19ab23afa339e335c84035e6751880e",
+    "tests/framework/lifetime/CompositionActive.lean": "0111ef2eaeee0f12dee27c9770427e7de46c59f267b2a6f3e92476ed4caaaf9e",
+    "tests/framework/lifetime/CompositionAudit.lean": "40c942fa0ff8fc9f630d4caf21d95b889b31dc8933aa3a40fa89518518d0c08c",
+    "tests/framework/lifetime/CompositionControls.lean": "f72066bef0a34c820cbad245059e2c87b771606b435924ca27d2f11af6162502",
+    "tests/framework/lifetime/CompositionExamples.lean": "269c76e1f4e9fde7434199b3f805fb654bbe51c421686557ce367175785761d5",
+    "tests/framework/lifetime/CompositionMode.lean": "5fb599e58765f0485daf60a3efe96db1af92ca976aa9147f731438f65732c2c9",
+    "tests/framework/lifetime/CompositionRuns.lean": "f4ba2825399cc93e7445061f6fa02eda15a2b4eb4a0426482d2da97b43d42094",
+    "tests/framework/lifetime/CompositionWitness.lean": "7a6352906337189ae79937ff6bbbfd1f04702970c28ecf4255b9cc9a968baaa9",
+    "tests/framework/lifetime/GrowthActive.lean": "44b880fae7ffda233b472fed6b1d063f2fcf7e0a791cf3339bec0ff820538af7",
+    "tests/framework/lifetime/GrowthCases.lean": "210b2cd6389b0ed85653d971e80524510f8d2c55538cc46e7b99c32527e549d6",
+    "tests/framework/lifetime/GrowthClient.lean": "f177759876cd8402b695a2db13693b8d93701d451dc49d6678b255942e471867",
+    "tests/framework/lifetime/GrowthClosure.lean": "b27721b44fef748a9b222ff60e2a8e27a98e895e5577813044f4d2c0150a61c6",
+    "tests/framework/lifetime/GrowthDeps.lean": "f39ce4eb8958b634751acbdd573432bd8da1224dacd614c828fb499e76332ab5",
+    "tests/framework/lifetime/GrowthLink.lean": "461138949aee8bfcbed2c37361f07a31f3215671a6b9f94e61062d6c34372159",
+    "tests/framework/lifetime/GrowthOperation.lean": "6c0afb02a1ae54d9418f877ebbcf959eb9199fccffba15157e26bf402d057962",
+    "tests/framework/lifetime/GrowthPrefix.lean": "2b4e2cb30d9c7ffdcb540c41c9069c085c2316262391b4a681e548ad2903ff28",
+    "tests/framework/lifetime/GrowthProvider.lean": "4db195febc337106a60698cc645544edbafea108825e8ebb0b371d5164b544d0",
+    "tests/framework/lifetime/GrowthRollback.lean": "30068d7b2bfeb32480b9ae8ad7d7ce1c5bc188fe288de87087c846a4110e067f",
+    "tests/framework/lifetime/GrowthWitness.lean": "a2306b3c435724b9f33530bf2ebcd19e5cb5fa1856fc8aef214a340e2ee8905e",
+    "tests/framework/protocol/ProtocolClosure.lean": "fafc98e202ecbbbbcee3b1b3cda739fddea915eed6a638e0c08ffa6b377bb990",
+    "tests/framework/protocol/ProtocolControls.lean": "6be412a8fff12522358a94829ae5794d3e05613ce1f448cc34f32c6b62cebfad",
+    "tests/framework/protocol/ProtocolDeps.lean": "109d714b104d8ee7d4c0b5e989af1ad91cb75d8ec589b2e3f18c9e483046e984",
+    "tests/framework/protocol/ProtocolEqual.lean": "e8ea2d1c2490a9de1c090e2fb79a0bc80e41113c63162d043c678aeb2b6e954d",
+    "tests/framework/protocol/ProtocolEqualAudit.lean": "3e93d0ab6103a81f3c74044acbdb8e04295e021e6080b6717b06018355874f6a",
+    "tests/framework/protocol/ProtocolEqualLink.lean": "b84f88bd6645c540c163227ec7fc04e7049c895ef7b116eabad0ace9b05a0be6",
+    "tests/framework/protocol/ProtocolExamples.lean": "952fc6fcd02ee6ceaaedd63f9bc014c90ff107f6e813f675c090d81406e7a726",
+    "tests/framework/protocol/ProtocolLink.lean": "80ce6c7294d4790424ab721876df815e8af83f7aade796fe7a05b5cb8b30f94e",
+    "tests/framework/protocol/ProtocolMeasure.lean": "aa6c3423e5280e9b0a0134faf866562f89d6a06b3cfe996fd75e68434f0f26a9",
+    "tests/framework/protocol/ProtocolOpen.lean": "b4fe90f3570cb2c1215c2ec3f647035a2b8dcfed71a372d3a1885da437953a80",
+    "tests/framework/protocol/ProtocolPaths.lean": "569bc028adff8f3840878c171b775e61d36b466856c65c44a13944628a10264b",
+    "tests/framework/protocol/ProtocolWitness.lean": "6f799b21d9eeabc7b7eb703c0c290442d117a8261e4877913db6f08bd7718b69",
+    "tests/framework/search_guarded.cpp": "8fa5f8e4de1035684fc795d1ef7cba057eb1a9502ecc757ecb1687de24c75263",
+    "tests/framework/synthesis/PropagationErase.lean": "0a74587ac65a72c40eb8d8ead96a6661842ba11b3a3024f7cea172fff9b78663",
+    "tests/framework/tree/README.md": "6364bc59179f69facfded45f516c6d90fa0f791357c7378880e666f97e5db4a6",
+    "tests/framework/tree/TreeAudit.lean": "f3c597b3d1c01e84a78c7edf519c5e305e1df16618957926b0bb67a596868db3",
+    "tests/framework/tree/TreeBody.lean": "b77a184df6ec7341c4cd4c1b76d7e3a8418271c2cf0a782d780acd536d5ed87d",
+    "tests/framework/tree/TreeCaller.lean": "d491d6585847bb7e6d08d9a7741aff7254a2e3d1fd1644943b35f2882038d19d",
+    "tests/framework/tree/TreeDiagnostic.lean": "c7608b40e94eb28e1a431386fc83e4b84eed1f3689d67595c90c92450944079b",
+    "tests/framework/tree/TreeLink.lean": "277c918ad75a19a0fa2ed059b647ec5a64e60126f6591c636dfaf5fb48605a40",
+    "tests/framework/tree/TreeWitness.lean": "cf49421919c5b35d2403899b2c6248f9195c2cc879d1c5bf9c564971629ece8e",
+    "tests/framework/tree/shared.cpp": "15f193660b08631d49a2333488cd84eb7539be53deaaa0a8239a8a377be92c9b",
+    "tests/framework/tree/tree.cpp": "89c587675fa1c0576baeeb21afe06ccc28710b9589184bbd894be36ce14cc3cf",
+    "tests/framework/tree/tree.hpp": "320987b4a08060478a32813cb1fc6f27e3e8e7f2c4fa89538959567f2f663d20",
+    "tests/framework/views/Chain.lean": "cd881275bdd2156acf14a62e6fb3228ded36dea90d786a351832b7162bcbfea9",
+    "tests/framework/views/ChainDescription.lean": "9cca13f6f1bcf6c4d8b625a1e433502196919d057cb16b70ab2ed02b7861d97e",
+    "tests/framework/views/ChainLink.lean": "81f3b78dd666e672b169ac81921b0672b54d7cec76ff4c1a200fa64302694ae1",
+    "tests/framework/views/ViewsAudit.lean": "c17bca6742afe9e4a9935c945eec465a547f1528abde65d5a3b66c2fcb88d02f",
+    "verification/deterministic/algorithm.md": "e2d39ab824551201eabcbc161fec58ced9b9e2fe7d16e6047504924f3c3ae1e6",
+    "verification/deterministic/development/README.md": "e841b70d1c5fcf5f075490f0ff875c252c53182606720aa59204a65b2beba03d",
+    "verification/deterministic/development/catalog.py": "707ac1786a22457df1034c3cc6f3231c48581798fbeb4d8a085c2950b8b392ac",
+    "verification/deterministic/development/driver.py": "8dc70791db7a05a1962dcd92075308d13f9bb607f6e19f4a6cd8f29f133cc73b",
+    "verification/deterministic/equal-returns.md": "77e8477b05efc7e4c08366fc86b75394f363037a9f4a61d3ecdd752fbf0e386e",
+    "verification/deterministic/growth.md": "ab50ba25dfbcf483cb2738cba2842205de0f2f904a0487de940210d58758092b",
+    "verification/deterministic/invoke-audit/README.md": "e45e42a2b3cd2f1d0b0bfaed86c5648a35ee6379c7fe9ba4f75ed3a506e1be49",
+    "verification/deterministic/lifetime.md": "de311e0e361b2e4437b433203918f3473be526bbf9bbd4567b10eaabdbbd0e97",
+    "verification/deterministic/matrix/plan.json": "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
+    "verification/deterministic/pair/README.md": "348437a8dcaf4bdfdce6c51c649d2b1a3d0786ae3ee5cffe477398945bcaf690",
+    "verification/deterministic/pair/combined.md": "7bad05bebe45c69f8914069c87498d9f00ea2fe013ffa97644584eb4e67aa36e",
+    "verification/deterministic/protocol.md": "d1488212de408ef687e21bbedd57f62baca7c47472a6bed84288c3bae0ad0f5f",
+    "verification/deterministic/seek-client.md": "1325e74dbf90dc4b9b347a8ec53aa364977a3331ba3b82d5d63e75346aa30433",
+    "verification/deterministic/views.md": "dfe493a8c17ee6e34e21903fa0e5ef62cdebc382ac698341be790e8be9da24a6"
+  }
+}
