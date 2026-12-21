@@ -48,7 +48,7 @@ and continuation remain symbolic. The public result uses ordinary
   independently. The client includes a rejected push and an empty
   pop. Decimal positions retain all nine replies, giving 20120111.
   [Controls](StackControls.lean) rule out FIFO order, duplicate codes,
-  an unbounded push and an omitted observer. They check division by
+  an unbounded push and an omitted `pop`. They check division by
   zero and overflow of the quotient for signed remainder in the model.
   [Audit](StackAudit.lean) traverses all imported payloads and checks
   the split between public, implementation and witness dependencies.

@@ -1,0 +1,16 @@
+{
+  "StackModel": "5:S:setup 10:M:alphabet 15:M:bit 19:R:encoding 25:C:transition 26:C:interface 27:R:encoding 28:I:domain 29:R:encoding 32:C:create 33:M:alphabet 39:C:dispatch 42:C:release 44:C:answer 45:S:setup",
+  "StackProvider": "7:S:setup 8:H:limits 9:C:provider 10:T:provider 12:S:setup",
+  "StackClient": "7:S:setup 8:H:limits 10:C:caller 11:T:caller 13:S:setup",
+  "StackWitness": "7:S:setup 9:H:limits 10:C:witness 11:T:witness 13:S:setup",
+  "StackLink": "7:S:setup 8:C:link 9:T:link 11:S:setup",
+  "StackControls": "6:S:setup 7:C:exact 9:T:exact 15:P:order 19:P:collision 24:M:unbounded 29:P:unbounded 31:M:missing 36:P:missing 41:P:arithmetic 43:S:setup",
+  "StackAudit": "6:S:setup 19:Z:assumptions 20:H:limits 34:Z:roots 39:Z:modules 41:S:setup",
+  "Finite": "12:S:setup 18:P:unwind 24:C:ready 32:P:unwind 48:P:step 64:P:branch 85:P:arithmetic 91:C:direct 107:P:invoke 110:S:setup 124:P:expose 125:S:setup",
+  "FiniteAPI": "8:S:setup 21:M:model 23:S:setup 26:M:keys 37:I:domain 49:C:interface 53:T:expose 63:L:enumerate 71:M:word 80:L:invariant 81:S:setup",
+  "FiniteSequence": "10:S:setup 16:M:word 29:P:enter 31:S:setup 43:P:prefix 50:M:word 61:P:lifecycle 64:S:setup 89:P:owned 90:S:setup",
+  "FiniteClient": "9:S:setup 16:T:select 37:P:retirement 39:S:setup 63:T:dispatch 73:T:caller 74:S:setup",
+  "FiniteMode": "8:S:setup 18:P:branch 26:T:read 35:T:test 54:T:step 56:S:setup 63:T:select 69:T:enumerate 82:T:provider 83:S:setup",
+  "FiniteLink": "7:S:setup 12:C:coverage 17:S:setup 28:C:sequence 36:C:certificate 45:T:link 50:P:exact 54:T:link 55:S:setup",
+  "FiniteWitness": "5:S:setup 8:T:witness 9:S:setup"
+}
