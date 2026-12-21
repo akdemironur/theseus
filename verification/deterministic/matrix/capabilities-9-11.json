@@ -52,8 +52,8 @@
   {
     "id": "lowering",
     "guide": "tests/framework/lowering/README.md",
-    "use": "Apply Certificate.simulate after binding or Entry.simulate with a single evaluated argument under Flat memory.",
-    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return. From direct invocation, the value and reference witnesses return 2 after 160 and 144 steps. Binding faults occur at step 1 and the uninitialized member faults at step 38.",
+    "use": "Pass --orders to project.py. Entry.simulate accepts an evaluated argument under Flat memory. Entry.reflect also requires ScalarOrders after binding.",
+    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return. From direct invocation, the value and reference witnesses return 2 after 160 and 144 steps. Binding faults occur at step 1. The reverse implication preserves all finite costs under a scalar comparison condition. Five checked inputs satisfy it and terminate. The two fallback calls take 318 and 282 steps. The uninitialized field faults at exactly 38 or 41 steps.",
     "anchors": [
       [
         "Theseus/Framework/LowerCheck.lean",
@@ -142,9 +142,81 @@
       [
         "tests/framework/lowering/entry.md",
         "## Focused reproduction"
+      ],
+      [
+        "tests/framework/lowering/Reflect.lean",
+        "theorem Move.reflect"
+      ],
+      [
+        "tests/framework/lowering/Reflect.lean",
+        "theorem Prefix.reflect"
+      ],
+      [
+        "tests/framework/lowering/Reflect.lean",
+        "def ScalarOrders "
+      ],
+      [
+        "tests/framework/lowering/EntryReflect.lean",
+        "theorem steps_iff"
+      ],
+      [
+        "tests/framework/lowering/EntryReflect.lean",
+        "theorem final_iff"
+      ],
+      [
+        "tests/framework/lowering/EntryReflect.lean",
+        "theorem outcomes_iff"
+      ],
+      [
+        "tests/framework/lowering/EntryReflectChecked.lean",
+        "theorem findOutcomesIff"
+      ],
+      [
+        "tests/framework/lowering/EntryReflectDirect.lean",
+        "theorem findOutcomesIff"
+      ],
+      [
+        "tests/framework/lowering/ReflectNegative.lean",
+        "theorem noConverse"
+      ],
+      [
+        "tests/framework/lowering/Profile.lean",
+        "theorem checked"
+      ],
+      [
+        "tests/framework/lowering/Profile.lean",
+        "theorem fork"
+      ],
+      [
+        "tests/framework/lowering/Profiles.lean",
+        "theorem findSkipped"
+      ],
+      [
+        "tests/framework/lowering/EntryComplete.lean",
+        "theorem complete "
+      ],
+      [
+        "tests/framework/lowering/AllOrders.lean",
+        "theorem sumFallback"
+      ],
+      [
+        "tests/framework/lowering/AllOrders.lean",
+        "theorem faultCosts"
+      ],
+      [
+        "tests/framework/lowering/ReflectAudit.lean",
+        "let backward :="
+      ],
+      [
+        "tests/framework/lowering/orders.md",
+        "## The scalar restriction"
+      ],
+      [
+        "tests/framework/lowering/project.py",
+        "def modules(orders=False)"
       ]
     ],
-    "limits": "The invocation starts with a runtime store, an evaluated argument, no caller suffix and no pending class destructors. The Clang projection is trusted. Transfer is one-way and gives no termination guarantee.",
+    "limits": "Invocation assumes runtime mode, an evaluated argument, no caller suffix and no pending class destructors. The Clang projection is trusted. Unspecified pointer equality can break reflection on arbitrary stacks. Termination needs a separate bound.",
     "status": "checked-slice"
   },
   {

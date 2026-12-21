@@ -2,6 +2,7 @@
 from argparse import Namespace
 from pathlib import Path
 import json
+import runpy
 import sys
 import tempfile
 import unittest
@@ -512,6 +513,29 @@ class Selection(unittest.TestCase):
         with patch.object(p.c, "case", return_value=case), self.assertRaisesRegex(ValueError, "graph closure"):
             with p.register("active-cut"):
                 self.fail()
+
+    def test_ordered_lowering(self):
+        selection = p.select(9, "lowering", False)
+        self.assertEqual(selection["argv"][-3:], ["@new", "--check", "--orders"])
+        project = p.c.ROOT / "tests/framework/lowering/project.py"
+        modules = runpy.run_path(str(project))["modules"]
+        base, extended = modules(), modules(True)
+        self.assertEqual((len(base), len(extended), len(set(extended))), (16, 35, 35))
+        self.assertEqual(base, extended[:len(base)])
+        self.assertEqual(extended[-1], "tests.framework.lowering.ReflectAudit")
+        family = "tests.framework.lowering."
+        seen = set()
+        for name in extended:
+            if name.startswith(family):
+                source = p.c.ROOT / Path(*name.split(".")).with_suffix(".lean")
+                for line in source.read_text().splitlines():
+                    if line.startswith("import " + family):
+                        self.assertIn(line.split()[1], seen)
+            seen.add(name)
+        self.assertIn(family + "EntryAudit", seen)
+        self.assertIn(family + "ExitSitesAudit", seen)
+        self.assertIn(family + "AllOrders", seen)
+        self.assertIn(family + "ReflectNegative", seen)
 
     @patch.object(p.subprocess, "run")
     def test_tick_binding(self, run):

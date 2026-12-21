@@ -282,7 +282,22 @@ def generate(out):
          sha256=sha(p)) for p in sorted(out.iterdir())}))
 
 
-def check(out):
+def modules(orders=False):
+    """The comparison and control roots follow their own source-side proofs."""
+    local = ["Select", "Direct", "Check", "Witness", "Controls", "Audit"]
+    if orders:
+        local.extend(["ExitSites", "ExitSitesAudit", "EntryStart", "EntryProof",
+                      "EntryChecked", "EntryDirect", "EntryCases", "EntryControls", "EntryAudit",
+                      "Reflect", "EntryReflect", "EntryReflectChecked", "EntryReflectDirect",
+                      "ReflectNegative", "Profile", "Profiles", "EntryComplete", "AllOrders",
+                      "ReflectAudit"])
+    return (["tests.framework.KernelDeps", "tests.framework.AuditModules"] +
+            ["Theseus.Framework.Lower" + name for name in
+             ("", "Scopes", "Target", "Proof", "Check", "Control")] +
+            ["LowerTyped", "LowerSource"] + ["tests.framework.lowering." + name for name in local])
+
+
+def check(out, orders=False):
     """Focused replay against the already built project. No Lake build."""
     work = out / "objects"
     work.mkdir()
@@ -322,12 +337,7 @@ def check(out):
         return filename.read_text()
 
     compiled = []
-    for module in (["tests.framework.KernelDeps", "tests.framework.AuditModules"] +
-                   ["Theseus.Framework.Lower" + name for name in
-                    ("", "Scopes", "Target", "Proof", "Check", "Control")] +
-                   ["LowerTyped", "LowerSource"] +
-                   ["tests.framework.lowering." + name for name in
-                    ("Select", "Direct", "Check", "Witness", "Controls", "Audit")]):
+    for module in modules(orders):
         base = out if module in ("LowerTyped", "LowerSource") else ROOT
         local = Path(*module.split("."))
         src = base / local.with_suffix(".lean")
@@ -351,8 +361,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--check", action="store_true", help="also check and replay the focused Lean modules")
+    parser.add_argument("--orders", action="store_true",
+                        help="include direct calls, reverse simulation, termination and exact costs")
     args = parser.parse_args()
     output = args.output.resolve()
     generate(output)
-    if args.check:
-        check(output)
+    if args.check or args.orders:
+        check(output, args.orders)

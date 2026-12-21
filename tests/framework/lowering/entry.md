@@ -41,8 +41,9 @@ argument on the stack and no caller continuation. It requires runtime
 mode and no pending class destructors. The target image retains the
 full stack, pending code, memory or terminal outcome. `Entry.safe`
 and `Entry.partialPost` transfer universal safety and conditional
-postconditions to the typed machine in one direction. No termination
-or converse simulation follows.
+postconditions to the typed machine in one direction. The [all-orders extension](orders.md) adds the reverse
+implication for scalar comparisons and a termination proof for five
+concrete inputs.
 
 [Checked dispatch](EntryChecked.lean) uses the selected body from the
 two binding readers. [Direct dispatch](EntryDirect.lean) uses the
@@ -59,7 +60,8 @@ return. Each concrete path below is a witness for the listed choices.
 The last reference scope disappears while the original object and
 member survive. The sum parameters and locals all expire.
 A reference to a record with an uninitialized member binds successfully
-and faults on the field read at step 38. The null and one-past
+and faults on the field read at step 38 in the right-first path.
+The other order reaches that fault at step 41. The null and one-past
 addresses fail on step one. The value form reports the modeled limit
 on step one when the block table is full. The fault cases are model
 proofs only.

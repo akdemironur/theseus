@@ -9,7 +9,9 @@ checkout.
 python3 -I -B tests/framework/lowering/project.py "$out" --check
 ```
 
-Omit `--check` for generation and the native freshness check only.
+Add `--orders` to check [both directions and exact outcomes](orders.md)
+through direct invocation. Omit both flags for generation and the native
+freshness check only.
 The full command uses one Lean worker. It compiles the focused modules
 in the external directory and checks the exact list of replayed modules.
 The three normalized inputs are pinned in the driver. See the
@@ -90,9 +92,10 @@ The image retains the complete memory, liveness, allocation count,
 stack, pending controls and outcomes. The Ledger event word is empty.
 `Certificate.safe` and `Certificate.partialPost` transfer universal safety
 and partial result assertions from the selected target to this source.
-These are **one-way** statements. They make no termination claim, no
-converse reachability claim and no general frontend or ISO conformance
-claim.
+These base statements are **one-way**. The [converse](orders.md)
+adds a condition on equality at reachable scalar comparisons. A
+separate prefix bound proves termination for five concrete invocations.
+There is no general frontend or ISO conformance claim.
 
 `Direct.lean` uses direct equality of the two selected definitions.
 `Check.lean` requires checked scope, both orders, unique keyed reads,

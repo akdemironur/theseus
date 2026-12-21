@@ -742,7 +742,7 @@ CALLS = {
     "substitution-cost": (8, "substitution", P + "pair/substitution-cost/count.py"),
     "substitution-controls": (8, "substitution", P + "pair/substitution-cost/test.py"),
     "protocol-costs": (10, "counters prefix protected", P + "protocol_costs.py"),
-    "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check"),
+    "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check --orders"),
     "exit-stores": (9, "lowering", "leanchecker -v tests.framework.lowering.ExitSites "
                     "tests.framework.lowering.ExitSitesAudit"),
     "tick-binding": (9, "binding", "leanchecker -v tests.framework.lowering.TickBinding "
