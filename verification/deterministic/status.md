@@ -30,7 +30,7 @@ source inventories and job plans cannot certify them.
 
 | Phase and change | Public development evidence | Main boundary |
 |---|---|---|
-| 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | [Seven links](panel/reduction.md) save 629 tokens in the changed spans. Matched panel impact remains open. |
+| 0 · `3867bde` | [Launch map](launch.json), fixed panel and [replay pilot](pilot/README.md) | [Eight links](panel/reduction.md) save 940 tokens in the changed spans. Matched panel impact remains open. |
 | 1 · `723d7b2`, `77d241d` | [Moved Award](inspect-move.md), [Erase replay](inspect-erase.md), [spatial extraction](spatial.md), [guarded replay](inspect-guard.md) and [shared reads](pair/shared.md) with [eight paired costs](pair/shared-cost/README.md) | [Separate copies](pair/identity.md) of the destructor fact fail the sharing check in either order. Loop effects need their own site proofs. |
 | 2 · `78c690f`, `8ad3acd` | [Views](views.md) for buffers, owners and chains, [mixed cleanup](mixed.md) and four [matching and adapter combinations](matching/README.md) | [Two-client costs](view-cost/README.md) rise by 1,408 and 1,267 authored tokens for generated Queue and Unique views. [Individual methods](view-cost/direct.md) add 194 and 283 over the bundles. |
 | 3 · `c7dc8f6`, `3d72c0f` | [Physical effects](physical.md) on three traversals and [MiniVector potential](potential.md) across success and refusal | The potential bounds a sequence. Each operation still needs physical room. |

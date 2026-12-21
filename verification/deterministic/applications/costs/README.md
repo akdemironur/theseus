@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,417,099 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,416,788 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work.
 
@@ -16,14 +16,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set 40ee3608880edb8b0c3d2a9e18029006e8e22f2edb7a10a82f36a67de53f4973 \
+  --source-set 36b3e387077aee5530b998438a39e5fea4c3da0c80fd23fdec4169eae14bbad0 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`9e7729d301243ca7f157f1745abc855af3fb8f6b9cf468228cafc60f3a3db942`.
+`d714ef4ef1f45eb8b63422fb37220672fb7fef34c0436d6e72990a177cb91636`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -46,14 +46,14 @@ Generated imports are separate.
 | erase | 2,218 | 3,445 | 720,294 | 720,294 | 29,404 | 68,087 |
 | reverse | 6,815 | 12,430 | 472,432 | 665,220 | 148,981 | 61,950 |
 | queue | 2,055 | 5,531 | 582,657 | 582,657 | 919 | 55,508 |
-| growth | 6,683 | 13,708 | 608,642 | 608,642 | 338,807 | 77,634 |
+| growth | 6,683 | 13,708 | 608,331 | 608,331 | 338,496 | 77,634 |
 | unique | 1,868 | 4,488 | 511,418 | 511,418 | 2,581 | 43,703 |
 | tree | 3,084 | 7,089 | 224,664 | 224,664 | 7,089 | 0 |
 | failed-body | 4,208 | 16,442 | 273,398 | 273,398 | 14,358 | 5,437 |
 | search | 5,521 | 9,006 | 293,520 | 293,520 | 44,162 | 116,616 |
 | fifo | 10,321 | 23,382 | 405,557 | 405,557 | 34,383 | 26,814 |
 | combined | 9,374 | 17,176 | 503,914 | 503,914 | 2,706 | 4,321 |
-| Row union | 50,946 | 111,626 | 1,394,352 | 1,415,552 | 623,807 | 291,590 |
+| Row union | 50,946 | 111,626 | 1,394,041 | 1,415,241 | 623,496 | 291,590 |
 
 * **Direct** takes every file named by a row's evidence roles, including
   launch where present, diagnostics and audits. A witness and an operation
@@ -65,7 +65,7 @@ Generated imports are separate.
   measured types. **Unique matches** follows only single-candidate project
   imports from those files. **All matches** follows every candidate.
   `directImports` in the report follows every candidate from direct files
-  alone, reaching 1,387,066 distinct unmarked Lean tokens.
+  alone, reaching 1,386,755 distinct unmarked Lean tokens.
 * **Exclusive** counts files reached by one row in all matches. The other
   517 unmarked Lean files contribute 791,745 tokens once. Of these, 83
   files with 173,507 tokens occur in every row. Summing all matches across
@@ -81,12 +81,26 @@ Generated imports are separate.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,274 | 118,654 | 1,059 | 109,280 | 1,417,099 |
+| Unmarked Lean | 144 | 10,274 | 118,654 | 1,059 | 109,264 | 1,416,788 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
 | Python support | 2 | 369 | 4,294 | 2 | 369 | 4,294 |
 
 ## Changes since the earlier inventories
+
+Before the Mini extraction the full unmarked Lean union was 1,417,099
+tokens in 109,280 lines. The source set digest was
+`40ee3608880edb8b0c3d2a9e18029006e8e22f2edb7a10a82f36a67de53f4973`
+and the detailed report SHA256 was
+`9e7729d301243ca7f157f1745abc855af3fb8f6b9cf468228cafc60f3a3db942`.
+Only growth imports the two changed files. The loop and final append
+now share `Scan.leaveFailure` while proving their own unwind destinations.
+[Iteration](../../../../Theseus/Applications/Growth/Iteration.lean)
+adds 92 tokens including the helper and
+[Append](../../../../Theseus/Applications/Growth/Append.lean) drops 403.
+Growth falls from 608,642 to 608,331 tokens including imports. The union
+also drops 311 tokens and 16 lines. Direct, declared and generated counts
+and the other ten rows are unchanged.
 
 At `9a15e77` the full unmarked Lean union was 1,417,077 tokens in
 109,273 lines. The source set digest was

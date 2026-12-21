@@ -1,4 +1,35 @@
-# Changed-header growth proof replay
+# Growth proof replay
+
+## One generated client with the installed body
+
+[The linkage check](growth_link.py) takes one of the four Mini boundary
+cases. Set `out` to a new directory under an existing parent. Use an
+installed Theseus build and its pinned Lean dependencies.
+
+```sh
+cargo build --manifest-path fuzz/Cargo.toml --locked --example proofs
+THESEUS="$PWD/.lake/build/bin/theseus" python3 -B fuzz/growth_link.py --edge 1 --out "$out"
+```
+
+The check makes a local copy of the CLI. It imports the header and
+generated client and verifies both translations in read-only mode.
+The header must match the current Mini translation byte for byte.
+The client gives the new linked program. The check proves `Header.Linked`
+and specializes `Rebuild.implementation` at that program. Both allocation
+and copy failure remain reachable. The negative test forbids the shared
+`Scan.leaveFailure` proof and requires the corresponding diagnostic.
+The symbolic context contains no results of running the client.
+
+The ordinary Mini execution checker then compares the expected return
+and allocation history with the model, explores the permitted choices
+and checks four native results. The two development cases at indices
+1 and 2 returned 66 and 140. See `record.json` for input hashes,
+imports, Lean commands, diagnostics and observations. This check
+assumes installed objects correspond to current sources. Its theorem
+concerns growth in the linked program. The proof of the entire caller
+belongs to the Mini proof campaign.
+
+## Changed-header growth proof replay
 
 Run from a built checkout with the same Lean toolchain and Theseus CLI as
 the ordinary Mini campaign. This is an explicit opt-in test. Each positive

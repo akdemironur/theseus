@@ -1,4 +1,4 @@
-"""Focused source prices at seven fixed public links. No acceptance or timing verdict."""
+"""Focused source prices at eight fixed public links. No acceptance or timing verdict."""
 from argparse import ArgumentParser
 from hashlib import sha256
 import json
@@ -13,19 +13,22 @@ import framework_cost as cost
 
 APP = "Theseus.Applications."
 BASE = "3ad4f147fc360b54f6ecb357b85a3d14c4752df7"
-MODULES = "QueueOriginalLink QueueParallel ChainOriginalLink CircularOriginalLink SeekOriginalLink"
-SELECT = {"body": ["IntList", "Queue"], "client": ["Ring", "Search"]}
+MODULES = "QueueOriginalLink QueueParallel ChainOriginalLink CircularOriginalLink SeekOriginalLink GrowthLink"
+SELECT = {"body": ["IntList", "Queue", "Mini"], "client": ["Ring", "Search"]}
 PANEL = "1ff15aac6de8fd6f4553a1734cf3a3cf1862a7f14cdcf9f2c8a0508e7ab73394"
 RANGES = "c302c3eab4b83b0a222c335a7f778619d65b4c3bd4a3cd5a8a93ed2fddc970a3"
 # The old intervals are inclusive. The new intervals come from the kernel dependency walk.
 SITES = {
     "Queue": ("QueueActions", {"Bounded.full": (33, 43), "Bounded.empty": (45, 55),
                                "Bounded.accept": (57, 74), "Bounded.remove": (76, 100)}),
+    "Mini": ("Growth.Iteration", {"Rebuild.Scan.refusal": (68, 99)}),
     "IntList": ("ChainTurn", {"Nodes.stableTurn": (31, 119)}),
     "Ring": ("CircularRead", {"Circular.ask": (16, 29), "Circular.takeFirst": (31, 44),
                               "Circular.inspectEnd": (50, 70)}),
     "Search": ("SeekClient.Calls", {"SeekClient.callAt": (18, 51)}),
 }
+FAILURE = "Rebuild.Scan.leaveFailure"
+FINAL = ("Growth.Append", {"Rebuild.last_failed": (100, 153)})
 HELPERS = {"pushField", "popField"}
 HOOK = "CircularMode"
 
@@ -44,13 +47,13 @@ def selected():
     require(digest(source) == PANEL, "changed comparison panel")
     panel = json.loads(source)
     pairs = [row for row in panel["cases"] if row[3] in SELECT.get(row[2], ())]
-    require(len(pairs) == 7 and panel["revision"] == BASE, "changed public selection")
+    require(len(pairs) == 8 and panel["revision"] == BASE, "changed public selection")
     return pairs
 
 
 def claims(pairs):
     return sorted({n for row in pairs for n in row[5:7]} |
-                  {APP + "Nodes.reverseSilent", APP + "Bounded.compareB"})
+                  {APP + "Nodes.reverseSilent", APP + "Bounded.compareB", APP + FAILURE})
 
 
 def query():
@@ -99,6 +102,15 @@ def obligations(graph, pairs):
         check("Bounded." + name, guard + "Framework.Guarded.allow Framework.Guarded.early")
     check("Bounded.implementation", "Applications.Bounded.certified Applications.Bounded.push "
           "Applications.Bounded.pop Applications.Bounded.size")
+    check("Rebuild.implementation", "Applications.Rebuild.Scan.stop Applications.Rebuild.last_failed")
+    for name in ["Scan.stop", "last_failed"]:
+        check("Rebuild." + name, "Library.Mini.Append.denied Library.Mini.Append.failed")
+    for name in ["Scan.refusal", "last_failed"]:
+        check("Rebuild." + name, "Applications." + FAILURE)
+    # The slot lemma is also reachable through Frame.advance. Demand this particular use.
+    for name in ["Applications.Rebuild.Scan.Frame.advance", "Logic.Indexed.Slot.transport",
+                 "Library.Mini.Ready.leaveBlock", "Library.Mini.PlanAt.leaveBlock", "Logic.Arguments.propagate"]:
+        require("Theseus." + name in graph[APP + FAILURE][-1], f"{FAILURE} lost {name}")
     check("Nodes.reverse", "Framework.While.stable Framework.Silent.localPointer Framework.parked.updated "
           "Framework.Definition.stableMethod Library.IntList.Ready.reverse_effect")
     check("Nodes.reverseSilent", "Applications.Nodes.stableTurn Logic.Stable.silent AllocationTrace.observe")
@@ -120,6 +132,11 @@ def obligations(graph, pairs):
 def declaration(text, name, interval):
     a, b = interval
     lines = text.splitlines()
+    if name == FAILURE:
+        # Lean includes the two-line documentation comment in this declaration.
+        require(1 <= a < b - 1 < len(lines) and lines[a-1].startswith("/-- ") and lines[a].endswith(" -/"),
+                "wrong source range " + name)
+        a += 2
     keyword = "private abbrev " if name in HELPERS else "theorem "
     require(1 <= a <= b < len(lines) and lines[a-1].startswith(keyword + name.split(".")[-1] + " ")
             and bool(lines[b-1]) and not lines[b] and all(not l or l.startswith(" ") for l in lines[a:b]),
@@ -143,7 +160,7 @@ def prices(module, before, after):
     lhs, rhs = old.decode(), new.decode()
     for name, interval in after.items():
         current = declaration(rhs, name, interval)
-        if name not in HELPERS:
+        if name not in HELPERS and name != FAILURE:
             original = declaration(lhs, name, before[name])
             header, sep, _ = original.partition(" := by")
             require(sep and current.startswith(header + sep), "changed statement " + name)
@@ -161,6 +178,8 @@ def report(raw):
         reached = {link: cost.launch.closure(graph, [root]) for link, root in roots.items()}
         seen = set().union(*reached.values())
         keys = {n: APP + n for n in old}
+        if family == "Mini":
+            keys[FAILURE] = APP + FAILURE
         if family == "Queue":
             for h in sorted(HELPERS):
                 matches = [n for n in graph if n.startswith("_private." + APP + module + ".")
@@ -171,6 +190,13 @@ def report(raw):
                 "unused or moved declaration in " + module)
         spans = {k: graph[n][2:4] for k, n in keys.items()}
         files = [prices(module, old, spans)]
+        if family == "Mini":
+            # Charge the second caller in its own file. Both calls must reach the same helper.
+            second, prior = FINAL
+            for k in prior:
+                keys[k] = APP + k
+                require(keys[k] in seen and graph[keys[k]][0] == APP + second, "missing final append")
+            files.append(prices(second, prior, {k: graph[keys[k]][2:4] for k in prior}))
         if family == "Ring":
             # The client tactic is charged once in full, including all quotation work.
             for stem in ["Window", "Weighted"]:

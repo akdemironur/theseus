@@ -85,7 +85,9 @@ from the existing traversal proof. The inventory gives whole imported
 files separately since arms can share definitions from the same file.
 The [segment lemmas](../../Theseus/Logic/SegmentCut.lean) add 404 tokens
 in `engine.cuts` outside the arm totals. The extra debit and its audit
-cost 3,262 outside the matched operations.
+cost 3,262 outside the matched operations. Sharing the [two refusal
+paths](panel/reduction.md) lowers the imported scan and settlement
+total by 311 tokens. The matched arm ranges stay fixed.
 These totals exclude controls and audit commands and cannot establish
 overall effort or performance savings.
 

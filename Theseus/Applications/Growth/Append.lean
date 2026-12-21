@@ -123,32 +123,9 @@ theorem last_failed (link : Header.Linked library p) (h : Ready m s q)
       exact Append.failed (order := [0,1]) (stack := .loc x.loc :: .ptr g.f.site.loc :: vs)
         link f.tmp.enter f.entered source apart rfl phase f.legal ok zero enough (safe _)
   obtain ⟨endMem,throwing,change,after,budget⟩ := abort
-  let out : Memory := ⟨endMem.blocks,mid.scopes⟩
-  let ex := Catch.object endMem.blocks.size
-  let raised := Scan.raised endMem code
   have evals := a.call h f guarded source (by intro eq; cases eq) throwing
-  have actions : raised.actions = [] := by
-    simp only [raised,Scan.raised,Dynamic.install,Memory.actions,change.scopes,Memory.enter]
-    rfl
-  have leave : raised.leave = Scan.raised out code := by
-    simp only [Memory.leave,raised,Scan.raised,Dynamic.install,change.scopes,Memory.enter]
-    rfl
-  have finished : To p (.live (.propagate ex :: lastCode k) vs raised)
-      (.live (.propagate (Catch.object out.blocks.size) :: commitCode k) vs
-        (Scan.raised out code)) := by
-    rw [← leave]
-    exact Arguments.propagate rfl actions
-  have restricted : Changes mid out d v.plan.owns :=
-    ⟨rfl,change.size,change.retired,change.dead,change.shape,change.same⟩
-  have post : PlanAt out q.plan c := by rw [← f.shared]; exact budget.leaveBlock f.original.runtime
-  have effect : Added mid out (7*0+d) (Scan.writes g.f.site v (idx g)) (inside v.items) := by
-    rw [Nat.mul_zero,Nat.zero_add]
-    exact Added.changes (restricted.widen (fun _ hit => .inl (.inr hit)))
-  have slot : Slot out ⟨idx g,0⟩ (Scan.index v.size) 0 .int .live (.num v.size) :=
-    f.slot.transport (restricted.same _ (Array.getElem?_eq_some_iff.mp f.slot.present).choose
-      (fun hit => f.disjoint (.inr hit))) f.original.runtime
-  have progress := f.advance effect List.take_length rfl rfl rfl (fun _ hit => .inl hit)
-    (after.leaveBlock f.original.runtime) post (Scan.refusal_legal stop f.legal) f.shared f.bound f.values slot
+  obtain ⟨restricted,progress,finished⟩ := Scan.leaveFailure (p := p) (vs := vs)
+    (k := lastCode k) (rest := commitCode k) f stop change after budget rfl
   exact fail link h (a.refused restricted) progress.frame steps stop (by omega) room rfl
     ((toLast.trans evals).trans finished)
 

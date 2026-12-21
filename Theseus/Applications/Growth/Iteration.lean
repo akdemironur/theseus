@@ -65,26 +65,19 @@ theorem refusal_legal (h : Refused b d code c) (ok : b.Legal) : c.Legal := by
   | allocation => exact ok
   | copy => exact ok.spend _
 
-theorem refusal (f : Frame m s q t u j b) (borrow : q.Borrow u.size x)
-    (stop : Refused b d code c)
-    (run : Append.unwind p (invoke m t x k vs) m.enter t u c d code (tail k) vs) :
-    Run p (.live (.exec Syntax.body :: again :: k) vs m) m s q t u j b k vs := by
-  obtain ⟨mid,thrown,change,after,paid⟩ := run
-  let out : Memory := ⟨mid.blocks,m.scopes⟩
-  let ex := Catch.object mid.blocks.size
-  let raised := Dynamic.install mid (Dynamic.Rollback.errorBlock code)
-  have full := call f borrow (by intro eq; cases eq) thrown
-  have actions : raised.actions = [] := by
-    simp only [raised,Dynamic.install,Memory.actions,change.scopes,Memory.enter]
-    rfl
-  have leave : raised.leave = Dynamic.install out (Dynamic.Rollback.errorBlock code) := by
-    simp only [Memory.leave,raised,Dynamic.install,change.scopes,Memory.enter]
-    rfl
-  have finished : To p (.live (.propagate ex :: tail k) vs raised)
-      (.live (.propagate (Catch.object out.blocks.size) :: again :: k) vs
-        (Dynamic.install out (Dynamic.Rollback.errorBlock code))) := by
-    rw [← leave]
-    exact Arguments.propagate rfl actions
+/-- A failed append leaves the prefix and cursor intact in both the loop
+and the optional final append. Each site supplies its own unwind target. -/
+theorem leaveFailure {mid : Memory} {rest : Code} (f : Frame m s q t u j b)
+    (stop : Refused b d code c) (change : Changes m.enter mid d u.plan.owns)
+    (after : Ready mid t u) (paid : PlanAt mid u.plan c)
+    (next : nextUnwind (Catch.object mid.blocks.size) k = .cleanup [.leave] rest) :
+    let out : Memory := ⟨mid.blocks,m.scopes⟩
+    let ex := Catch.object mid.blocks.size
+    let err := Dynamic.Rollback.errorBlock code
+    Changes m out d u.plan.owns ∧ Progress m out s q t u u j c 0 d ∧
+      To p (.live (.propagate ex :: k) vs (Dynamic.install mid err))
+        (.live (.propagate ex :: rest) vs (Dynamic.install out err)) := by
+  intro out ex err
   have restricted : Changes m out d u.plan.owns :=
     ⟨rfl,change.size,change.retired,change.dead,change.shape,change.same⟩
   have after' : Ready out t u := after.leaveBlock f.original.runtime
@@ -96,7 +89,21 @@ theorem refusal (f : Frame m s q t u j b) (borrow : q.Borrow u.size x)
     f.advance (by rw [Nat.mul_zero,Nat.zero_add]; exact Added.changes (restricted.widen (fun _ hit => .inl (.inr hit))))
       List.take_length rfl rfl rfl (fun _ hit => .inl hit) after' plan (refusal_legal stop f.legal)
       f.shared f.bound f.values slot
-  exact ⟨out,u,0,b,.nil _,.inr ⟨borrow.within,d,code,c,stop,progress,full.trans finished⟩⟩
+  refine ⟨restricted,progress,?_⟩
+  obtain ⟨blocks,scopes⟩ := mid
+  have eq : scopes = m.enter.scopes := change.scopes
+  subst scopes
+  exact Arguments.propagate next rfl
+
+theorem refusal (f : Frame m s q t u j b) (borrow : q.Borrow u.size x)
+    (stop : Refused b d code c)
+    (run : Append.unwind p (invoke m t x k vs) m.enter t u c d code (tail k) vs) :
+    Run p (.live (.exec Syntax.body :: again :: k) vs m) m s q t u j b k vs := by
+  obtain ⟨mid,thrown,change,after,paid⟩ := run
+  have full := call f borrow (by intro eq; cases eq) thrown
+  obtain ⟨_,progress,finished⟩ := leaveFailure (p := p) (vs := vs) (k := tail k)
+    (rest := again :: k) f stop change after paid rfl
+  exact ⟨_,u,0,b,.nil _,.inr ⟨borrow.within,d,code,c,stop,progress,full.trans finished⟩⟩
 
 theorem stop (link : Header.Linked library p) (f : Frame m s q t u j b)
     (borrow : q.Borrow u.size x) (halt : Refused b d code c)

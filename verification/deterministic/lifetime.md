@@ -6,10 +6,7 @@ the actual `Segment`, an outside scope suffix with protected blocks and
 a logical `Action` with the same endpoints and word. Composition needs
 matching endpoints. Framing also keeps unrelated logical resources.
 `splitScope` processes a known action prefix and its exact suffix for
-any suspended exit. Its [segment lemmas](../../Theseus/Logic/SegmentCut.lean)
-import just the execution segment rules. This keeps the guard example
-outside the [lifetime dependencies](core-audit.md).
-Renewal and cancellation have separate rules.
+any suspended exit. Renewal and cancellation have separate rules.
 
 The acquisition proof records successful adoption before unwinding.
 `Ordered` describes the real exceptional scope scans and registrations.

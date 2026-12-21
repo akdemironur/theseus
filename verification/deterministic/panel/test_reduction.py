@@ -17,11 +17,11 @@ class Selection(unittest.TestCase):
     def test_totals(self):
         data = r.report(self.raw)
         self.assertFalse(data["credit"])
-        self.assertEqual(data["totalTokens"], {"spans": [4692, 4063], "whole": [6485, 5813]})
+        self.assertEqual(data["totalTokens"], {"spans": [6311, 5371], "whole": [15236, 14253]})
         rows = data["rows"]
-        self.assertEqual(sum(len(v["roots"]) for v in rows.values()), 7)
+        self.assertEqual(sum(len(v["roots"]) for v in rows.values()), 8)
         for scope, table in data["localTokens"].items():
-            self.assertEqual(table.keys(), {"IntList", "Queue", "Ring", "Search"})
+            self.assertEqual(table.keys(), {"IntList", "Queue", "Ring", "Search", "Mini"})
             for name, (a, b) in table.items():
                 self.assertGreater(a, b, (scope, name))
         self.assertEqual(len(rows["Queue"]["declarations"]), 2)
@@ -37,7 +37,8 @@ class Selection(unittest.TestCase):
             r.read(self.raw.replace(b"Quot.sound", b"unknown", 1))
 
     def test_prices(self):
-        for name in ["Nodes.stableTurn", "Circular.ask", "SeekClient.callAt", "Bounded.remove"]:
+        for name in ["Nodes.stableTurn", "Circular.ask", "SeekClient.callAt", "Bounded.remove",
+                     r.FAILURE, "Rebuild.Scan.refusal", "Rebuild.last_failed"]:
             lines = self.raw.splitlines()
             index, = [i for i, row in enumerate(lines) if row.startswith(f'["{r.APP}{name}",'.encode())]
             row = json.loads(lines[index])
@@ -51,6 +52,26 @@ class Selection(unittest.TestCase):
                               or b'.pushField","Theseus.Applications.QueueActions"' not in line))
         with self.assertRaisesRegex(ValueError, "missing or ambiguous helper"):
             r.report(self.raw.replace(b".pushField", b".otherField"))
+
+    def test_rollback(self):
+        item = r.report(self.raw)["rows"]["Mini"]
+        self.assertEqual([set(f["reached"]) for f in item["files"]],
+                         [{r.FAILURE, "Rebuild.Scan.refusal"}, {"Rebuild.last_failed"}])
+        helper = r.APP + r.FAILURE
+        for caller in ["Rebuild.Scan.refusal", "Rebuild.last_failed"]:
+            graph = dict(self.g)
+            key = r.APP + caller
+            deps = list(graph[key][-1])
+            deps.remove(helper)
+            graph[key] = (*graph[key][:-1], deps)
+            with self.subTest(caller=key), self.assertRaisesRegex(ValueError, "lost .*leaveFailure"):
+                r.obligations(graph, r.selected())
+        graph = dict(self.g)
+        deps = list(graph[helper][-1])
+        deps.remove("Theseus.Logic.Indexed.Slot.transport")
+        graph[helper] = (*graph[helper][:-1], deps)
+        with self.assertRaisesRegex(ValueError, "lost Logic.Indexed.Slot.transport"):
+            r.obligations(graph, r.selected())
 
     def test_safety(self):
         for name in ["SeekClient.callAt", "Bounded.pop", "Nodes.reverseSilent", "Circular.originalWindow"]:

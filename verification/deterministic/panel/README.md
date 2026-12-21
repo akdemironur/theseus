@@ -8,7 +8,7 @@ and recovery infrastructure was added between those sources and B0.
 Historical timings and both passes of a historical pair remain historical.
 An unrestricted B0 acceptance check is independently required.
 
-The [four local reductions](reduction.md) link the two body and two
+The [five local reductions](reduction.md) link the three body and two
 client changes to the selected public roots. Their source counts have
 a narrower scope than the panel totals.
 

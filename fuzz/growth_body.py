@@ -160,7 +160,8 @@ def trial(folder, case, changed=False):
         write(folder / "record.json", record)
 
 
-def audit():
+def audit(*, forbid_shared=False):
+    blocked = "``Applications.Rebuild.Scan.leaveFailure," if forbid_shared else ""
     original = (ROOT / "tests/LogicDependencies.lean").read_text()
     checks = original[original.index("private def dependencies"):original.index("/-- A public tactic")]
     return """import Theseus.Applications.Growth.Body
@@ -190,8 +191,11 @@ run_cmd Lean.Elab.Command.liftCoreM do
       ![`Theseus.Library.Mini.CopyBudget,`Theseus.Library.Mini.CopyCredits].contains m) ||
     name.startsWith "Theseus.Library.Mini.Commit" || name.startsWith "Theseus.Library.Mini.Client"
   unless prior.isEmpty do throwError "unexpected prior modules {prior}"
-  audit "Changed source body" [``verified] [``Theseus.run,``OutcomeOf,``Theseus.explore,``VerifiedMain]
+  audit "Changed source body" [``verified]
+    [""" + blocked + """``Theseus.run,``OutcomeOf,``Theseus.explore,``VerifiedMain]
     [``linked,``program,``library,``Applications.Rebuild.implementation,``Grow.Spec,
+     ``Applications.Rebuild.Scan.refusal,``Applications.Rebuild.last_failed,
+     ``Applications.Rebuild.Scan.leaveFailure,``Library.Mini.Append.failed,``Library.Mini.Append.denied,
      ``Framework.While.prove,``Framework.Retirement.normal,``Framework.Retirement.raised,
      ``Framework.settle,``Step]
 

@@ -1,31 +1,33 @@
-# Four local reductions on the fixed panel
+# Five local reductions on the fixed panel
 
-The [reader](reduction.py) selects seven existing links from
+The [reader](reduction.py) selects eight existing links from
 [direct-v1.json](direct-v1.json). Its two queue claims use the same task
 ID. Its two search clients use the same open theorem. The table counts
 each source line once within a column, including shared helpers. It
 compares the source at `3ad4f14` with the changed modules. Current
 declaration ranges and use come from [Ranges.lean](../../Ranges.lean).
-The old intervals are explicit in `SITES` and the reader compares the
+The old intervals are explicit in `SITES` and `FINAL` and the reader compares the
 theorem headers. Counts include statement text in both columns.
 
 | Scope | Selected tokens before | After | Whole files before | After |
 |---|---:|---:|---:|---:|
 | Queue body | 866 | 836 | 1,255 | 1,225 |
 | IntList body | 1,504 | 1,335 | 2,214 | 2,045 |
+| Mini body | 1,619 | 1,308 | 8,751 | 8,440 |
 | Ring clients | 1,658 | 1,545 | 1,852 | 1,696 |
 | Search clients | 664 | 347 | 1,164 | 847 |
-| **Union** | **4,692** | **4,063** | **6,485** | **5,813** |
+| **Union** | **6,311** | **5,371** | **15,236** | **14,253** |
 
-These are local differences of 629 and 672 tokens. The selected lines
-fall from 320 to 291 nonempty lines after comment removal. All modified
-theorem ranges count as proof, and both new helpers count as adapters.
+These are local differences of 940 and 983 tokens. The selected lines
+fall from 406 to 358 nonempty lines after comment removal. All modified
+theorem ranges count as proof, including the new failure proof. Both
+Queue helpers count as adapters.
 The macro module is charged in full. Proof and adapter tokens contribute
 equally to mechanical and authored work under the existing policy.
 Even if the macro savings are set to zero, the three Ring read proofs
 save 55 tokens. Removing unused section variables accounts for another
 43 only in whole files. The [eleven-row inventory](../applications/costs/README.md)
-covers the other three families, which save 516 tokens in both columns.
+covers the other four families, which save 827 tokens in both columns.
 
 * [Queue](../../../Theseus/Applications/QueueActions.lean) specializes
   `projection` for the selected value and reference arguments. Both
@@ -37,6 +39,17 @@ covers the other three families, which save 516 tokens in both columns.
   use different evidence. After updating the head, the proof transports
   the held node once into the current environment. The reader requires
   the stable loop, method, local-pointer and separate silent trace facts.
+* [Mini](../../../Theseus/Applications/Growth/Iteration.lean) shares
+  `Scan.leaveFailure` between the loop and the
+  [final append](../../../Theseus/Applications/Growth/Append.lean).
+  Each site supplies the unwind target of its own continuation. The
+  proof restores the scope and plan, transports the live cursor slot
+  and propagates the exception with zero progress. The helper costs
+  494 tokens. The two uses save 402 and 403 before charging it.
+  `measuredGrowth` reaches both paths through `implementation`.
+  Allocation and copy refusal remain separate in each path. Two
+  [generated clients](../../../fuzz/GrowthBody.md) exercise the same
+  growth proof at new links outside the measured panel.
 * [Ring](../../../Theseus/Applications/CircularMode.lean) shares syntax for
   the contract and operation projections across 22 ordered alternatives.
   Both original clients import this module. The window client also uses
@@ -67,14 +80,17 @@ python3 -IB "$s/reduction.py" --read "$out/query.out" > "$out/summary.json"
 python3 -IB -W error "$s/test_reduction.py" "$out/query.out"
 ~~~
 
-The development observation used 39 incremental project objects and
-the installed dependencies. Fifteen assumption reports named only
-`propext`, `Classical.choice` and `Quot.sound`. The query visited 9,215
+The development observation used 49 incremental project objects and
+the installed dependencies. Eighteen assumption reports named only
+`propext`, `Classical.choice` and `Quot.sound`. The query visited 10,978
 declarations. The [tests](test_reduction.py) cover incomplete reports,
 changed assumptions, missing helpers, a broken link, truncated ranges,
 lost proof dependencies and a client using the implementation.
+Removing the slot transport edge from `Scan.leaveFailure` still leaves
+a transitive path. The reader checks that direct edge and rejects
+either caller losing the shared proof.
 
-This comparison measures only the changed locations and the five files.
+This comparison measures only the changed locations and the seven files.
 The reader assumes the input objects correspond to the listed sources.
 It checks current use and selected obligations. It cannot authenticate a
 supplied transcript or infer the full price of every other reachable
