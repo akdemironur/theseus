@@ -743,7 +743,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,878 tokens across 87 new or changed support files.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,885 tokens across 87 new or changed support files.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -891,7 +891,7 @@
     "id": "invoke",
     "guide": "tests/framework/invoke/README.md",
     "use": "Run tests/framework/invoke/One.lean with award, erase, queue, unique or combined and a new output directory.",
-    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed.",
+    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed. An additional paired constructor proof projects the local names and payload in both orders and recovers both earlier open contracts.",
     "anchors": [
       [
         "tests/framework/invoke/One.lean",
@@ -956,9 +956,69 @@
       [
         "verification/deterministic/invoke-audit/launcher.md",
         "## Rejection controls"
+      ],
+      [
+        "tests/framework/derived/owners/README.md",
+        "## The changed premise"
+      ],
+      [
+        "tests/framework/derived/owners/PairedPublic.lean",
+        "def Provision ("
+      ],
+      [
+        "tests/framework/derived/owners/PairedOpenAB.lean",
+        "cpp_invoke AB consumer"
+      ],
+      [
+        "tests/framework/derived/owners/PairedOpenBA.lean",
+        "cpp_invoke BA consumer"
+      ],
+      [
+        "tests/framework/derived/owners/PairedStart.lean",
+        "theorem run ("
+      ],
+      [
+        "tests/framework/derived/owners/PairedFacts.lean",
+        "theorem started ("
+      ],
+      [
+        "tests/framework/derived/owners/PairedIssue.lean",
+        "theorem issue ("
+      ],
+      [
+        "tests/framework/derived/owners/PairedProvider.lean",
+        "theorem provision "
+      ],
+      [
+        "tests/framework/derived/owners/PairedBinding.lean",
+        "macro \"cpp_provision "
+      ],
+      [
+        "tests/framework/derived/owners/PairedLink.lean",
+        "cpp_install AB consumer"
+      ],
+      [
+        "tests/framework/derived/owners/PairedControls.lean",
+        "theorem staleFormal"
+      ],
+      [
+        "tests/framework/derived/owners/PairedCompatibility.lean",
+        "theorem exactBA"
+      ],
+      [
+        "tests/framework/derived/owners/PairedCompare.lean",
+        "theorem clientAB"
+      ],
+      [
+        "tests/framework/derived/owners/PairedAudit.lean",
+        "theorem same :"
+      ],
+      [
+        "tests/framework/clients/CombinedMethods.lean",
+        "theorem observerBA :"
       ]
     ],
-    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes.",
+    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the outer lifetime proof.",
     "status": "partial"
   },
   {

@@ -612,7 +612,7 @@
       "ranges": "13:s 16:r 42:p 49:c 75:p 77:z 78:s"
     },
     "tests/framework/clients/CombinedMethods.lean": {
-      "current": "7a2add401b561461c95ca184785ede36814085e158c73a8f4e44d798b1ad476f",
+      "current": "a328e1757c0dc14619bbf939541e4e8e38c71efd7bef438fd549d7cc8f944707",
       "old": null,
       "tags": [
         "example",

@@ -57,21 +57,23 @@ proofs and wrappers regardless of how much work elaboration performs.
 
 | Route | Resource lemmas | Rebuilt or generalized proof | New binding and mapping | Application | Link and result | Added | With common |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Prefix | 1,549 | 1,920 | 851 | 43 | 54 | 4,417 | 31,350 |
-| Manual | 1,549 | 2,998 | 478 | 163 | 54 | 5,242 | 32,175 |
-| Stable name | 1,549 | 2,998 | 2,967 | 114 | 54 | 7,682 | 34,615 |
-| Transport | 0 | 0 | 5,502 | 1,591 | 54 | 7,147 | 34,080 |
+| Prefix | 1,549 | 1,920 | 851 | 43 | 54 | 4,417 | 31,357 |
+| Manual | 1,549 | 2,998 | 478 | 163 | 54 | 5,242 | 32,182 |
+| Stable name | 1,549 | 2,998 | 2,967 | 114 | 54 | 7,682 | 34,622 |
+| Transport | 0 | 0 | 5,502 | 1,591 | 54 | 7,147 | 34,087 |
 
 Transport adds 550 for the local source wrappers, 347 for the embedding,
 3,768 for closure and 837 for the action and input conversions. These
 sum to 5,502. Stable name spends 2,284 on the resolver and 683 on its
-applications and target bindings. The common 26,933 includes both original
+applications and target bindings. The common 26,940 includes both original
 provider files (8,464), selection and common views (2,312), client and
-installation (15,293), and witness and observations (864). This includes
+installation (15,300), and witness and observations (864). This includes
 the unshifted methods needed by the opposite order. Inverse A support
-also serves the fixed observer.
+also serves the fixed observer. Proving the BA header link directly in the
+observer adds seven common tokens and removes its dependency on the old
+entry body. The per-route additions are unchanged.
 
-The full file union has 75,372 tokens. It includes the eight framework
+The full file union has 75,379 tokens. It includes the eight framework
 files (19,336), additional resumption and example proofs (5,235), local
 cut examples (1,333), controls (2,477) and audit material (2,443). Shared
 lines count once in this union. Common imports outside the listed sources,

@@ -72,11 +72,21 @@ def fixture_controls():
         direct = decl.get("context", {})
         restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
         check(restored == scan(script), f"lost fixture context in {path}")
-    check(calls == 13 and len(reviews) == 95, "reviewed invocation coverage changed")
+    check(calls == 13 and len(reviews) == 103, "reviewed invocation coverage changed")
     check(reviews["tests/framework/pure/Certified.lean"]["declaration"]["context"]["declaration ID"] == [18],
           "manual declaration ID hidden")
     check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==
           {"machine code": [13]}, "machine premise hidden")
+
+    pair = "tests/framework/derived/owners/Paired"
+    for name, expected in (("OpenAB", ["cpp_invoke"]), ("OpenBA", ["cpp_invoke"]),
+                           ("Link", ["cpp_install", "cpp_install"])):
+        key = pair + name + ".lean"
+        check(key in fixtures and key not in reviews and [t for t, _, _ in tokens[key]] == expected,
+              "owner invocation embedded in support")
+    check(reviews[pair + "Public.lean"]["support"] == {"machine code": [18]},
+          "missing scope execution contract")
+    check(reviews[pair + "Audit.lean"]["role"] == "audit", "missing owner scope controls")
 
     boundary = "tests/framework/public-entry/BoundaryControls.lean"
     script = strip_comments(Path(boundary).read_text(), ".lean")

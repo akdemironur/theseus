@@ -22,7 +22,7 @@ TREE = "18b395be0cc84bc85188f7768ae6bc13e47352b3"
 CATEGORIES = dict(s="setup", c="specification", m="model", r="representation", i="invariant",
                   d="domain", p="proof", a="adapter", h="hint", z="audit")
 LEDGER = HERE / "support.json"
-PIN = "04f218923b7bb8a44464a0edf2f1d517d908e6094d1fd79a7835d76d30da898f"
+PIN = "ff1f577628fcc84d428152b6fbf32f013107ad405ae72a3b0ef374facf0a9956"
 
 
 def original(paths):

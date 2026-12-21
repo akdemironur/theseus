@@ -8,6 +8,10 @@ locations from the translated entry. The old invocation is absent from
 this proof. [DerivedCompare](DerivedCompare.lean) imports it separately and
 checks equality of the open propositions by `rfl`.
 
+The [paired construction proof](owners/README.md) also derives the
+names and integer inside the ownership predicate and its provider.
+It recovers the original open proposition in both orders.
+
 ## Reproduce
 
 Use the pinned Lake environment from the repository root. Set `P` to the

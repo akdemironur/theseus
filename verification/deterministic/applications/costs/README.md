@@ -3,7 +3,7 @@
 The [reviewed map](../README.md) supplies 182 declaration or audit
 locations across the rows. Their **86 distinct files contain 50,946
 tokens**. Counting all declared support and every matching project import
-raises the unmarked Lean scope to **1,418,257 tokens**. This is a sensitivity
+raises the unmarked Lean scope to **1,418,264 tokens**. This is a sensitivity
 analysis of available sources. Both totals include unrelated declarations.
 Missing imports can also hide work. The [resolved inventory](closure.md)
 checks those imports with Lean and includes the missing generated inputs.
@@ -17,14 +17,14 @@ temporary directory. Omit `--details` for a short summary on stdout.
 src=verification/deterministic/applications/costs
 out=$(mktemp -d)
 python3 -I -B -W error "$src/count.py" --details \
-  --source-set 40f2c29f02435f595c520e0fd430722dfb34b11e06a741f6617f110efc660865 \
+  --source-set 246dbc0f666fa605d2ea0eec405e47092b420ca1a2578e9a2599eb179b0fe559 \
   > "$out/inventory.json"
 sha256sum "$out/inventory.json"
 python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`3747256b8808031af0d327f7531c2a9ede3465f060f26060d284fe3d8b1ef1d2`.
+`6362175a74cd4c7ce4c497f24dca74ce9d793bcde950c76060cc8d2367da1bfe`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and
@@ -44,7 +44,7 @@ Generated imports are separate.
 | Row | Direct | Declared | Unique matches | All matches | Exclusive | Generated in all matches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | award | 1,205 | 1,335 | 505,642 | 505,642 | 417 | 30,858 |
-| erase | 2,218 | 3,445 | 720,294 | 720,294 | 29,404 | 68,087 |
+| erase | 2,218 | 3,445 | 720,301 | 720,301 | 29,404 | 68,087 |
 | reverse | 6,815 | 12,430 | 472,432 | 665,220 | 148,981 | 61,950 |
 | queue | 2,055 | 5,531 | 582,657 | 582,657 | 919 | 55,508 |
 | growth | 6,683 | 13,708 | 608,331 | 608,331 | 338,496 | 77,634 |
@@ -53,8 +53,8 @@ Generated imports are separate.
 | failed-body | 4,208 | 16,442 | 273,398 | 273,398 | 14,358 | 5,437 |
 | search | 5,521 | 9,006 | 293,520 | 293,520 | 44,162 | 116,616 |
 | fifo | 10,321 | 23,382 | 405,557 | 405,557 | 34,383 | 26,814 |
-| combined | 9,374 | 17,176 | 503,914 | 503,914 | 2,706 | 4,321 |
-| Row union | 50,946 | 111,626 | 1,394,041 | 1,415,241 | 623,496 | 291,590 |
+| combined | 9,374 | 17,176 | 503,921 | 503,921 | 2,706 | 4,321 |
+| Row union | 50,946 | 111,626 | 1,394,048 | 1,415,248 | 623,496 | 291,590 |
 
 * **Direct** takes every file named by a row's evidence roles, including
   launch where present, diagnostics and audits. A witness and an operation
@@ -66,11 +66,11 @@ Generated imports are separate.
   measured types. **Unique matches** follows only single-candidate project
   imports from those files. **All matches** follows every candidate.
   `directImports` in the report follows every candidate from direct files
-  alone, reaching 1,386,755 distinct unmarked Lean tokens.
+  alone, reaching 1,386,762 distinct unmarked Lean tokens.
 * **Exclusive** counts files reached by one row in all matches. The other
-  517 unmarked Lean files contribute 791,745 tokens once. Of these, 83
+  517 unmarked Lean files contribute 791,752 tokens once. Of these, 83
   files with 173,507 tokens occur in every row. Summing all matches across
-  rows would count 3,879,374 extra unmarked and 199,338 extra generated
+  rows would count 3,879,381 extra unmarked and 199,338 extra generated
   tokens. Even direct sums repeat 2,406 tokens because four rows use both
   [Public](../../../../tests/framework/invoke/Public.lean) and
   [Controls](../../../../tests/framework/invoke/Controls.lean).
@@ -82,16 +82,27 @@ Generated imports are separate.
 
 | Available source class | Declared files | Declared lines | Declared tokens | With imports, files | With imports, lines | With imports, tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unmarked Lean | 144 | 10,387 | 120,123 | 1,059 | 109,377 | 1,418,257 |
+| Unmarked Lean | 144 | 10,387 | 120,123 | 1,059 | 109,377 | 1,418,264 |
 | Marked generated Lean | 5 | 11,161 | 119,458 | 24 | 28,027 | 291,590 |
 | C++ source and headers | 30 | 706 | 4,486 | 30 | 706 | 4,486 |
 | Python support | 2 | 373 | 4,310 | 2 | 373 | 4,310 |
 
 ## Changes since the earlier inventories
 
-Checking the invocation profiles adds 113 lines and 1,469 tokens of
-shared setup. The preceding report counted 1,416,788 unmarked tokens.
-The task evidence and the C++ sources are unchanged.
+In [CombinedMethods](../../../../tests/framework/clients/CombinedMethods.lean#L106),
+`observerBA` now proves the header link directly at `getBA.link`. This
+removes a dependency on the old combined entry body. The file grows by seven tokens
+to 1,441 in 137 lines. Both erase and combined import it transitively,
+so each row adds seven tokens and the union adds seven once. Direct,
+declared, exclusive and generated totals are unchanged. The preceding
+union was 1,418,257 unmarked Lean tokens. Its source set digest was
+`40f2c29f02435f595c520e0fd430722dfb34b11e06a741f6617f110efc660865`
+and the detailed report SHA256 was
+`3747256b8808031af0d327f7531c2a9ede3465f060f26060d284fe3d8b1ef1d2`.
+
+The earlier invocation profile checks added 113 lines and 1,469 tokens
+of shared setup to 1,416,788 unmarked tokens. The task evidence and
+the C++ sources stayed the same.
 
 Before the Mini extraction the full unmarked Lean union was 1,417,099
 tokens in 109,280 lines. The source set digest was

@@ -175,7 +175,7 @@ class Categories(unittest.TestCase):
         self.assertEqual(len(self.r["excludedInventory"]), 24)
         self.assertEqual(self.r["assignedAndExtension"]["mechanical"]["tokens"], 85954)
         self.assertEqual(self.r["assignedAndExtension"]["authored"]["tokens"], 120049)
-        self.assertEqual(self.r["totals"]["unknown"]["tokens"], 988496)
+        self.assertEqual(self.r["totals"]["unknown"]["tokens"], 988503)
         self.assertFalse(self.r["acceptance"])
         self.assertIsNone(self.r["fullAttribution"])
 

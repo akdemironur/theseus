@@ -103,7 +103,7 @@ theorem observerBA : Accumulator.Get Pair.clientBA Native.ba.a.get viewA := by
   have path : To Pair.clientBA (.live (.invoke i getBA.key [0] :: k) (.ptr s.loc :: vs) m)
       (.live k (.num n :: vs) (Method.padded m 1)) :=
     Method.observe (arg := .none) (result := .int) sup.direct (.inl rfl) trivial rfl
-      (getBA.link Native.baChecked.link).found read i [0] _ vs k rfl ordinary room
+      (getBA.link (by constructor <;> first | rfl | decide)).found read i [0] _ vs k rfl ordinary room
   refine Rule.lift (exit := .value (.num n)) (out := Method.padded m 1) path ?_
   dsimp only [Accumulator.result,viewA,Accumulator.concrete]
   iintro ⟨W,A⟩

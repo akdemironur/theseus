@@ -1,6 +1,6 @@
 # Which imported lines already have a reviewed category?
 
-The [resolved graph](closure.md) reaches 1,417,098 unmarked Lean tokens.
+The [resolved graph](closure.md) reaches 1,417,105 unmarked Lean tokens.
 The original application review covers 114,137 of them. Comparing other
 public source maps on **exact file bytes and line numbers** adds a further
 30,252 tokens from the Queue, Unique and two-library examples. Together
@@ -34,8 +34,8 @@ changed file.
 | Disputed additional lines | 301 | 4,744 | 2,086 or 4,744 | 4,744 |
 | Declaration inventory alone | 15,288 | 277,979 | 253,994 | 277,979 |
 | Traversal comparison alone | 126 | 1,490 | 1,144 | 1,490 |
-| No primary category | 81,263 | 988,496 | Unknown | Unknown |
-| Union | 109,278 | 1,417,098 | Open | Open |
+| No primary category | 81,263 | 988,503 | Unknown | Unknown |
+| Union | 109,278 | 1,417,105 | Open | Open |
 
 The first two rows contribute to `assignedAndExtension`. The alternatives
 for the disputed lines differ by 2,658 mechanical tokens. For example,
@@ -78,11 +78,11 @@ remain available. Neither gives a matched effort reduction.
 
 The `historicShared` flag intersects the original shared ledger with
 exactly matching files. All 9,647 matching lines across 98 files fall
-in the 988,496 tokens without a primary category. Their 127,795 tokens
+in the 988,503 tokens without a primary category. Their 127,795 tokens
 remain in that total. We retain the earlier role without crediting new
 shared use or assigning a mechanical cost.
 
-[The supplement](support.md) now classifies all 183,878 tokens in new or
+[The supplement](support.md) now classifies all 183,885 tokens in new or
 changed files in the unassigned group. It records a separate union so the
 original category report remains directly comparable.
 
@@ -110,7 +110,7 @@ sha256sum "$out/categories.json"
 ~~~
 
 The category report had SHA256
-`97e4bb20abd5a754743a18f6cbf8dbcf672bd157f120756b647a30586cafbeb0`.
+`a4dc55db56db90fd0d1faad58454af6779c8888974d9f6ed5b6921732cd9a347`.
 [The second reader](reviewed.py) parses the five source ledgers directly,
 including literal tables and range masks. [The checks](test_attribute.py)
 reconstruct all 6,681 intervals and recompute every subtotal, including

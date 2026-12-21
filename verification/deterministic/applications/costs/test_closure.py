@@ -161,7 +161,7 @@ class Scope(unittest.TestCase):
     def test_costs(self):
         audit(self.r, self.book, self.assigned)
         self.assertEqual(self.r["all"]["reviewed"]["handwritten"]["tokens"], 114137)
-        self.assertEqual(self.r["all"]["unclassifiedLean"]["tokens"], 1302961)
+        self.assertEqual(self.r["all"]["unclassifiedLean"]["tokens"], 1302968)
         self.assertFalse(self.r["acceptance"])
         self.assertIsNone(self.r["fullAttribution"])
         self.assertEqual(len(self.r["external"]), 10)

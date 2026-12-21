@@ -50,13 +50,13 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 273 selected files the scanner found 1,512 tokens including 113
+In the 315 selected files the scanner found 1,706 tokens including 114
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 95 files that also contain machine terms, syntax, identifiers or
-coordinates. In 84 files those terms belong to supporting material with
+pins 103 files that also contain machine terms, syntax, identifiers or
+coordinates. In 92 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 selected declaration from surrounding material. Its report retains
-all 1,489 category and line pairs across the 95 files. For example,
+all 1,568 category and line pairs across the 103 files. For example,
 the [signed proof](../../tests/framework/pure/Certified.lean) still
 uses a literal declaration ID inside its proof. The
 [count provider](count.md) reads source positions from the selected
@@ -66,6 +66,13 @@ the separate proof material in `CountExpressions`. The
 [public entry controls](../../tests/framework/public-entry/BoundaryControls.lean)
 use a block pattern outside both caller invocations. The scanner records
 the pattern and checks the two call sites without an exemption.
+
+The [paired constructor jobs](../../tests/framework/derived/owners/README.md)
+keep both open commands and installations separate from the execution
+contract and audit. The latter includes a module named `invoke` in its
+exclusion list. It is a lexical hit. The depth and checksum checks,
+two erase modules, queue residual and tree sweep also remain visible
+with their own syntax, physical annotations or execution rules.
 
 The [controls](../../tests/framework_surface.py) reject changed hashes,
 extra calls, truncated spans, missing roots, unrecognized roles, and

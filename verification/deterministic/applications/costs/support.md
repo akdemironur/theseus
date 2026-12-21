@@ -1,6 +1,6 @@
 # Support files added or changed in the eleven application scopes
 
-The [reviewed intervals](support.json) assign **183,878 handwritten Lean
+The [reviewed intervals](support.json) assign **183,885 handwritten Lean
 tokens** that previously had no primary category. They cover every new or
 changed file among the 880 files with unassigned lines in the
 [resolved application graph](closure.md). Their 87 files are disjoint
@@ -10,9 +10,9 @@ used, whether a rule was reusable or what a new user would have to write.
 
 | File comparison at the same path | Files | Lines | Handwritten tokens | Mechanical | Authored |
 |---|---:|---:|---:|---:|---:|
-| Absent in the launch tree | 81 | 13,644 | 169,944 | 106,734 | 161,719 |
+| Absent in the launch tree | 81 | 13,644 | 169,951 | 106,741 | 161,726 |
 | Different bytes | 6 | 910 | 13,934 | 10,097 | 13,068 |
-| Newly classified | 87 | 14,554 | 183,878 | 116,831 | 174,787 |
+| Newly classified | 87 | 14,554 | 183,885 | 116,838 | 174,794 |
 | Identical bytes, remaining unassigned lines | 793 | 66,709 | 804,618 | Open | Open |
 
 This comparison charges the **whole** current file on a change. It includes
@@ -37,7 +37,7 @@ the code, with no discount for common infrastructure.
 | `r` | Representation | 578 | 7,222 |
 | `i` | Invariant and ghost input | 291 | 3,577 |
 | `d` | Domain facts | 602 | 7,053 |
-| `p` | Proof | 6,911 | 93,400 |
+| `p` | Proof | 6,911 | 93,407 |
 | `a` | Adapter | 1,934 | 23,142 |
 | `h` | Hint | 43 | 289 |
 | `s` | Setup | 1,408 | 7,367 |
@@ -66,24 +66,24 @@ refinement examples through the views import.
 
 | Application | All tokens | Mechanical | Authored | Forward | Backward |
 |---|---:|---:|---:|---:|---:|
-| award | 84,746 | 63,495 | 81,103 | 84,746 | 0 |
-| erase | 110,346 | 78,059 | 105,908 | 25,600 | 23,555 |
+| award | 84,753 | 63,502 | 81,110 | 84,753 | 0 |
+| erase | 110,353 | 78,066 | 105,915 | 25,600 | 23,555 |
 | reverse | 21,475 | 10,583 | 20,484 | 19,430 | 21,475 |
-| queue | 86,527 | 64,280 | 82,830 | 1,781 | 0 |
+| queue | 86,534 | 64,287 | 82,837 | 1,781 | 0 |
 | growth | 27,861 | 17,598 | 26,591 | 27,457 | 18,196 |
-| unique | 84,746 | 63,495 | 81,103 | 0 | 0 |
+| unique | 84,753 | 63,502 | 81,110 | 0 | 0 |
 | tree | 5,363 | 1,733 | 5,192 | 4,005 | 4,005 |
 | failed-body | 12,638 | 7,616 | 12,307 | 2,973 | 12,234 |
 | search | 5,620 | 3,578 | 5,197 | 4,262 | 4,262 |
 | fifo | 16,630 | 7,095 | 14,630 | 13,624 | 15,405 |
-| combined | 84,746 | 63,495 | 81,103 | 0 | 84,746 |
-| Union | 183,878 | 116,831 | 174,787 | 183,878 | 183,878 |
+| combined | 84,753 | 63,502 | 81,110 | 0 | 84,753 |
+| Union | 183,885 | 116,838 | 174,794 | 183,885 | 183,885 |
 
-Simply adding the eleven scopes would yield 540,698 tokens. The supplement
-plus `assignedAndExtension` yields 328,267 handwritten tokens in 26,854
-lines, including 202,785 mechanical and 294,836 authored tokens.
+Simply adding the eleven scopes would yield 540,733 tokens. The supplement
+plus `assignedAndExtension` yields 328,274 handwritten tokens in 26,854
+lines, including 202,792 mechanical and 294,843 authored tokens.
 The 804,618 unassigned tokens, 277,979 declaration-only tokens, 1,490
-traversal-only tokens and 4,744 disputed tokens complete the 1,417,098
+traversal-only tokens and 4,744 disputed tokens complete the 1,417,105
 unmarked Lean total. The generated material and other languages remain
 in the [whole source report](closure.md). This is a source sensitivity
 study. Matched cost improvements and complete attribution remain open.
@@ -109,4 +109,4 @@ tasks, first consumers in both orders and the remaining unclassified lines.
 It shares the lexical meter, graph and historical blob reader. It rejects
 a substituted source, an omitted file, invalid ranges and altered totals.
 The report with history checking had SHA256
-`102ba4dc46b1c205b5eabcfeb7be85dcec3fd45e8505920cbecbb4755e039379`.
+`f919e0b99d1281a917a94ac6698636d1ccbbc3eec0529f8f3c3e1006d46d5de9`.

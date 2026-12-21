@@ -120,7 +120,7 @@ class Support(unittest.TestCase):
     def test_prices(self):
         audit(self.g, self.c, self.r, check_history)
         self.assertEqual(sum(len(r["intervals"]) for r in self.r["files"].values()), 1536)
-        self.assertEqual(self.r["supplemental"]["mechanical"], dict(lines=8888, tokens=116831))
+        self.assertEqual(self.r["supplemental"]["mechanical"], dict(lines=8888, tokens=116838))
         self.assertEqual(self.r["retainedUnknown"]["tokens"], 804618)
 
     def test_documented_costs(self):

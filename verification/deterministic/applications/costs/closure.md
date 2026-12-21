@@ -29,9 +29,9 @@ python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`c34b348b9ae315381a7fa29b1772e1000956ff69e10e744951b204136d8f6e43`.
+`be965d615ea4c5fa6adad0e9018f445bfb4a240be0702a6c95b10af77f1f30f4`.
 The optional `--source-set` check for this observation expects
-`d78553201952fb81c9b7fe2d51fbd1f142e9636500b37704f4a9fc90cbb4aaf3`.
+`b7ba2e64ebf84d91c7fd756f3d9569d609740279bdf038ead063ce1702144af2`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -102,23 +102,23 @@ rows overlap.
 
 | Task | Unmarked Lean | Generated Lean | C++ | Python | Expanded unmarked Lean |
 |---|---:|---:|---:|---:|---:|
-| award | 505,642 | 33,895 | 844 | 0 | 642,066 |
-| erase | 720,294 | 287,062 | 2,656 | 0 | 723,310 |
+| award | 505,642 | 33,895 | 844 | 0 | 642,073 |
+| erase | 720,301 | 287,062 | 2,656 | 0 | 723,317 |
 | reverse | 518,794 | 61,950 | 1,176 | 21,003 | 518,794 |
-| queue | 582,657 | 58,545 | 1,709 | 0 | 719,081 |
+| queue | 582,657 | 58,545 | 1,709 | 0 | 719,088 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
-| unique | 511,418 | 46,740 | 1,036 | 0 | 645,567 |
+| unique | 511,418 | 46,740 | 1,036 | 0 | 645,574 |
 | tree | 224,664 | 13,698 | 217 | 21,003 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
-| combined | 503,914 | 200,551 | 1,104 | 0 | 645,536 |
-| Union | 1,414,082 | 524,263 | 6,081 | 21,003 | 1,417,098 |
+| combined | 503,921 | 200,551 | 1,104 | 0 | 645,543 |
+| Union | 1,414,089 | 524,263 | 6,081 | 21,003 | 1,417,105 |
 
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of
-1,057 unmarked Lean files, 141 have primary line categories for all their
-114,137 tokens. The other 916 contribute 1,302,961 tokens without that
+1,064 unmarked Lean files, 141 have primary line categories for all their
+114,137 tokens. The other 916 contribute 1,302,968 tokens without that
 classification. The six generated files in the reviewed set also appear
 in the 45 generated files here. The extra 21 translations account for
 232,673 tokens of the generated total.

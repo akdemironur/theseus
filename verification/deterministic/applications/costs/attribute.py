@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE))
 from bindings import ROOT, count, require
 import spans
 
-POLICY = "9b8705fe4b32feaf03a2f3653dba8d18f1fb426a34fe356049db21f83385536d"
+POLICY = "29a8c13a7a3c66a121197faf887336f81a4408af7b7b1873ca77c6afceb94aaa"
 D = count.BASE
 INVENTORY = "verification/inventory.json"
 TRUST = {
