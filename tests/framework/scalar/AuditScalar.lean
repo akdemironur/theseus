@@ -24,10 +24,11 @@ run_meta do
     ([``Demo.program,``LowerBound.partition,``LowerBound.half,``Run.loop,``Run.localWrite] ++ common)
   checkPass env [``CountEqual.correct] (`Demo.LowerBound :: `First :: blocked)
     ([``Demo.program,``CountEqual.advanceCount,``Run.loop,``Run.increase] ++ common)
-  for (client,proof,emptyCase) in [(``lowerQuery,``LowerBound.correct,``lowerEmpty),
-      (``countQuery,``CountEqual.correct,``countEmpty)] do
-    checkPass env [client] blocked [proof,``Framework.Buffer.Scalar.Contract.call,``wp_call_args,``call_args_order,
+  for (client,proof,emptyCase,other) in [(``lowerQuery,``LowerBound.correct,``lowerEmpty,`Demo.CountEqual),
+      (``countQuery,``CountEqual.correct,``countEmpty,`Demo.LowerBound)] do
+    let isolated := other :: `First :: blocked
+    checkPass env [client] isolated [proof,``Framework.Buffer.Scalar.Contract.call,``wp_call_args,``call_args_order,
       ``Logic.Indexed.slice.lookup,``Frame.restore]
-    checkPass env [emptyCase] blocked [proof,``Demo.empty]
+    checkPass env [emptyCase] isolated [proof,``Demo.empty]
   checkPass env [``exampleMain] [`Demo.LowerBound,`Demo.CountEqual,`First]
     [``Demo.program,``Library.Execution.witness]

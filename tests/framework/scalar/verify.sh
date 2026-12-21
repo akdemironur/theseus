@@ -12,6 +12,8 @@ if [[ -f "$src/lean-toolchain" ]]; then cmp "$src/lean-toolchain" "$repo/lean-to
 cd "$repo"
 export LEAN_NUM_THREADS=1 CLANGXX="${CLANGXX:-clang++-22}"
 unset THESEUS_PROJECT LEAN_SRC_PATH LEAN_PATH
+prefix=$(lean --print-prefix)
+export PATH="$prefix/bin:$PATH"
 out=$(mktemp -d)
 echo "Logs and objects in $out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
@@ -27,7 +29,7 @@ for item in "$lib"/Theseus/Framework/*; do
   ln -s "$item" "$out/Theseus/Framework/"
 done
 packages="$repo/.lake/packages"
-export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$(lean --print-prefix)/lib/lean"
+export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$prefix/lib/lean"
 build() {
   lean -j1 -DElab.async=false -R "$1" -o "$out/$2.olean" "$1/$2.lean"
 }

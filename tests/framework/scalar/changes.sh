@@ -5,6 +5,8 @@ set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 cli=${1:?expected absolute path to theseus}
 out=${2:?expected unused output directory}
+prefix=$(cd "$src" && lean --print-prefix)
+export PATH="$prefix/bin:$PATH"
 mkdir "$out"
 cd "$out"
 out=$PWD
@@ -40,11 +42,13 @@ for kind in original lower count; do
     "$cli" import search.cpp Program.lean --name Demo.program --write > import.log
     "$cli" import search.cpp Program.lean --name Demo.program > freshness.log
     lean -j1 -DElab.async=false -R . -o Program.olean Program.lean
-    if lean -j1 -DElab.async=false -R . "$module.lean" > "$out/$kind-rejected.txt" 2>&1; then
-      echo "unexpected acceptance of $kind edit" >&2
+    log="$out/$kind-rejected.txt"
+    status=0
+    lean -j1 -DElab.async=false -R . "$module.lean" > "$log" 2>&1 || status=$?
+    if (( status != 1 )); then
+      echo "expected a Lean elaboration error for $kind, got status $status" >&2
       exit 1
     fi
-    log="$out/$kind-rejected.txt"
     case "$kind" in
       lower)
         grep -m1 -F 'LowerBound.lean:92:59: error: Application type mismatch' "$log"
@@ -56,3 +60,4 @@ for kind in original lower count; do
     esac
   )
 done
+sha256sum -c --quiet "$src/rejections.sha256"

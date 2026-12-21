@@ -39,8 +39,9 @@ an in-range `int` result. `Scalar.Contract.order` extends this to any permitted
 argument permutation for pure, memory-preserving argument expressions.
 [Check.lean](Check.lean) gives the corresponding separation logic calls
 `Demo.lowerQuery` and `Demo.countQuery`. The caller lends an exclusive slice
-and gets it back unchanged with its frame. This does not assert a shared
-concurrent borrow. `lowerEmpty` and `countEmpty` specialize the actual
+and gets it back unchanged with its frame. The preservation statement
+covers the boundaries of the proved segments. It gives no concurrent
+sharing permission or observation at arbitrary machine instructions. `lowerEmpty` and `countEmpty` specialize the actual
 invocation to null, length zero and an arbitrary key. `exampleMain` witnesses
 one execution returning 23 from position 2 and count 3. The universal
 proofs do not use this execution.
@@ -94,6 +95,8 @@ The program encodes the two results as `10 * position + count`. With key 7,
 all versions return 23. With key 4 the original returns 11, changing
 `hi = mid` to `hi = mid - 1` gives 1, and counting nonmatches gives 15.
 Both modified programs must import successfully. Each unchanged proof must
-then fail at its own branch. The archive includes the two rejected Lean
+then fail at its own branch with exit status 1. The checker compares
+both complete diagnostics with [rejections.sha256](rejections.sha256).
+The archive includes the two rejected Lean
 diagnostics. Any `sorryAx` shown in those diagnostics belongs to Lean's
 recovery after an error and is excluded from every accepted proof.
