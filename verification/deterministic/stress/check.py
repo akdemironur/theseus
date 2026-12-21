@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 import importlib.util
 import json
+import math
 from pathlib import Path
 import re
 
@@ -84,6 +85,40 @@ def wrong(axis, log):
         expected = (f"Wrong.lean:10:{col}: error: queue plan has a wrong result\n"
                     f"V : View\nspec : Spec program V\n⊢ {lhs} = 24\n")
     require(log == expected, "unexpected wrong-result diagnostic")
+
+
+def sampled(trace):
+    """Recount framework_stress.profile_units on the same bytes we hashed."""
+    def column(table, field):
+        data, size = table[field], table["length"]
+        require(type(data) is list and type(size) is int and len(data) == size, "profile column")
+        return data
+
+    def at(data, index):
+        require(type(index) is int and 0 <= index < len(data), "profile index")
+        return data[index]
+
+    total = 0
+    threads = json.loads(trace)["threads"]
+    require(type(threads) is list, "profile threads")
+    for thread in threads:
+        strings = thread["stringArray"]
+        require(type(strings) is list and all(type(s) is str for s in strings), "profile labels")
+        functions = column(thread["frameTable"], "func")
+        names = column(thread["funcTable"], "name")
+        stack, samples = thread["stackTable"], thread["samples"]
+        # A sample is charged once if any frame on its path is eligible.
+        charged = []
+        for frame, parent in zip(column(stack, "frame"), column(stack, "prefix"), strict=True):
+            label = at(strings, at(names, at(functions, frame)))
+            ancestor = parent is not None and at(charged, parent)
+            charged.append(ancestor or label.startswith(("Elab.async", "Elab.definition.value")))
+        for index, weight in zip(column(samples, "stack"), column(samples, "weight"), strict=True):
+            require(type(weight) in (float, int) and weight >= 0 and math.isfinite(weight), "profile weight")
+            if at(charged, index):
+                total += weight
+    require(total > 0, "empty sampled heartbeat profile")
+    return total / 1e6
 
 
 def expected(args):
@@ -168,7 +203,12 @@ def validate(files, expectation):
         elif name in ("proof", "adapter", "link"):
             needed.add(name + ".json")
             fields.update(["sampled_hb", "self_seconds", "heartbeat_profile"])
-            require(row["heartbeat_profile"] == digest(files[name + ".json"]), "profile bytes")
+            trace = files[name + ".json"]
+            require(row["heartbeat_profile"] == digest(trace), "profile bytes")
+            require(encode(row["sampled_hb"]) == encode(sampled(trace)), "sampled heartbeats " + name)
+            times = gen.M.profile(log)["self_seconds"]
+            require(times and all(t >= 0 for t in times.values())
+                    and encode(row["self_seconds"]) == encode(times), "profile self times " + name)
         elif name == "audit":
             fields.add("roots")
             names = re.findall(r"^'Stress\.(\w+)' depends on axioms: \[.+\]$", log, re.M)
@@ -207,5 +247,5 @@ if __name__ == "__main__":
     try:
         expectation = expected(args)
         print(json.dumps(validate(inventory(args.out.resolve()), expectation), sort_keys=True))
-    except (ValueError, OSError, KeyError, TypeError, AttributeError) as ex:
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, OverflowError) as ex:
         raise SystemExit(f"receipt rejected: {ex}") from ex
