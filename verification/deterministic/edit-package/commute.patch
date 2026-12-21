@@ -1,0 +1,63 @@
+diff --git a/examples/deterministic/a/accumulator.hpp b/examples/deterministic/a/accumulator.hpp
+--- a/examples/deterministic/a/accumulator.hpp
++++ b/examples/deterministic/a/accumulator.hpp
+@@ -9,7 +9,7 @@
+
+   bool advance() noexcept {
+     if (value == 10) return false;
+-    value = value + 1;
++    value = 1 + value;
+     return true;
+   }
+
+diff --git a/tests/framework/Accumulator.lean b/tests/framework/Accumulator.lean
+--- a/tests/framework/Accumulator.lean
++++ b/tests/framework/Accumulator.lean
+@@ -48,7 +48,7 @@
+ theorem fieldUses :
+     memberKey guardMember = some valueDef.field.id ∧
+     (exprAt advanceDef [0,1,0,0]).bind memberKey = some valueDef.field.id ∧
+-    (exprAt advanceDef [0,1,0,1,0,0]).bind memberKey = some valueDef.field.id ∧
++    (exprAt advanceDef [0,1,0,1,1,0]).bind memberKey = some valueDef.field.id ∧
+     (exprAt getDef [0,0,0,0]).bind memberKey = some valueDef.field.id := ⟨rfl,rfl,rfl,rfl⟩
+
+ structure Site where
+@@ -107,7 +107,8 @@
+   rw [← Method.put_body h.slot]
+   refine eval_assign ?_ (Eval.member (h.direct.self (arg := .none) trivial) h.field) (Method.slot h.slot)
+     (v := .num (n+1))
+-  refine Eval.add rfl (fun _ _ => rfl) ?_ Eval.lit fits
++  rw [Int.add_comm n 1] at fits ⊢
++  refine Eval.add rfl (fun _ _ => rfl) Eval.lit ?_ fits
+   exact eval_read (Eval.member (h.direct.self trivial) h.field) (Method.slot h.slot) (by simp)
+
+ def stmtAt (path : List Nat) : Option Stmt :=
+diff --git a/tests/framework/clients/AccumulatorMethods.lean b/tests/framework/clients/AccumulatorMethods.lean
+--- a/tests/framework/clients/AccumulatorMethods.lean
++++ b/tests/framework/clients/AccumulatorMethods.lean
+@@ -33,7 +33,8 @@
+     apply Guarded.allow
+     · exact methodBinary slot.read (methodLiteral (x := 10) rfl) rfl rfl rfl rfl rfl (methodNe stop)
+     refine Guarded.last (slot.assign ?_) Eval.lit
+-    exact Eval.add rfl (fun _ _ => rfl) slot.read (methodLiteral (x := 1) rfl) fits
++    rw [Int.add_comm n 1] at fits ⊢
++    exact Eval.add rfl (fun _ _ => rfl) (methodLiteral (x := 1) rfl) slot.read fits
+
+ theorem getRun (link : Header.Linked Pair.a p) (h : Ready m s n) :
+     MethodRun (getDef.link link) s.loc .none m (Method.padded m 1) (.num n) := by
+diff --git a/tests/framework/AdvanceRegion.lean b/tests/framework/AdvanceRegion.lean
+--- a/tests/framework/AdvanceRegion.lean
++++ b/tests/framework/AdvanceRegion.lean
+@@ -47,9 +47,9 @@
+     Region a Pair.a dst k (.live (rest []) vs (inside m s)) := by
+   apply Region.discard
+   apply Region.assign (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+-  refine Region.numeric (x := n) (y := 1) rfl rfl (fun _ _ _ => rfl) (fun _ _ _ => rfl)
+-    (Region.Reads.cast (Region.Reads.field (f := ⟨valueDef.field.id,false,some s.field,0⟩)
+-      h.direct rfl rfl) ((Method.slot h.slot).load (by simp))) Region.Reads.lit ?_
++  refine Region.numeric (x := 1) (y := n) rfl rfl (fun _ _ _ => rfl) (fun _ _ _ => rfl)
++    Region.Reads.lit (Region.Reads.cast (Region.Reads.field (f := ⟨valueDef.field.id,false,some s.field,0⟩)
++      h.direct rfl rfl) ((Method.slot h.slot).load (by simp))) ?_
+   intro w
+   refine Region.Reads.field (f := ⟨valueDef.field.id,false,some s.field,0⟩)
+     h.direct rfl rfl _ _ (Region.store (Method.slot h.slot) ?_)

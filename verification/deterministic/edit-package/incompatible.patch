@@ -1,0 +1,10 @@
+diff --git a/examples/deterministic/a/accumulator.hpp b/examples/deterministic/a/accumulator.hpp
+--- a/examples/deterministic/a/accumulator.hpp
++++ b/examples/deterministic/a/accumulator.hpp
+@@ -10,5 +10,5 @@
+   bool advance() noexcept {
+     if (value == 10) return false;
+-    value = value + 1;
++    value = 2 + value;
+     return true;
+   }
