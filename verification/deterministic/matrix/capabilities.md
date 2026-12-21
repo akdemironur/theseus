@@ -40,7 +40,7 @@ The 167 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 777 locations across 521 distinct files including
+The fingerprint binds 780 locations across 523 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -130,7 +130,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 11 | [`specification`](../../../tests/framework/specification/README.md) | checked-slice | The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim. The linked UniqueInt program A also returns 42 and releases its owned storage for every covered history. |
 | 11 | [`tutorial-preparation`](../edit-package/workflow.md) | partial | The operand edit reselects A, rechecks five B modules and relinks the original caller at seven. An incompatible increment reaches eight and refutes the unchanged result. |
 | 12 | [`automatic`](../../../tests/framework/finite/README.md) | checked-slice | The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. |
-| 12 | [`providers`](../transfer/selection.md) | reserved | The proposal reader rejects overlaps and substitutions on synthetic data. |
+| 12 | [`providers`](../transfer/selection.md) | reserved | The proposal reader rejects overlaps and substitutions on synthetic data. A public lock binds all 23 roles to Git file descriptors and the B1 plan. A renamed copy cannot distinguish two configurations. |
 | 12 | [`combined-transfer`](../transfer/client.md) | partial | The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. |
 | 12 | [`loop-transfer`](../transfer/selection.md) | reserved | The proposal reader checks family assignment and requires separate attestations for the supplied laws. On two public updates the Lean law review rejects hidden formulas and instantiated steps. |
 | 12 | [`assist`](../transfer/selection.md) | reserved | The metadata format retains recorded failures at the original identity. |

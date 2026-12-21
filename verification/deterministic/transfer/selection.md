@@ -15,7 +15,10 @@ python3 -I -B -W error verification/deterministic/transfer/test_selection.py
 
 The reader takes one UTF-8 JSON file and two externally retained SHA-256
 pins. Its interface is `selection.py MANIFEST --policy-sha256 POLICY
---journal-sha256 TAIL`. Keep the policy and the latest journal pin outside the
+--journal-sha256 TAIL`. Add `--lock-sha256 LOCK` to check agreement with
+the [public Git lock](lock.md). The metadata-only command without this
+option reports the lock digest without independently checking its basis.
+Keep the policy and the latest journal pin outside the
 manifest. The program only reads the manifest and pinned public
 metadata, plus the exact bytes of three public client modules named in
 [client.md](client.md). It never follows a manifest-supplied reference. No raw

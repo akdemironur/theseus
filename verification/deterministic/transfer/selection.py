@@ -137,7 +137,7 @@ def register(seen, fp):
     return reasons
 
 
-def validate(doc, policy_pin, journal_pin):
+def validate(doc, policy_pin, journal_pin, lock_pin=None):
     check_script()
     rows, panel, public_cases = public()
     exact(doc, "policy events", "document")
@@ -146,6 +146,10 @@ def validate(doc, policy_pin, journal_pin):
     require(p["schema"] == "theseus.transfer.selection/1" and p["matrix"] == MATRIX and
             p["panel"] == PANEL and digest(p) == policy_pin, "policy seal")
     hashes(p["lock"], LOCK)
+    lock_sha = digest(p["lock"])
+    if lock_pin is not None:
+        pin(lock_pin)
+        require(lock_pin == lock_sha, "public Git lock")
     hashes(p["contracts"], LIBS[:2])
     require(p["script"] == SCRIPT, "public script pin")
     actors = p["actors"]
@@ -291,6 +295,7 @@ def validate(doc, policy_pin, journal_pin):
         failures.append(miss)
     require(chain == journal_pin, "journal seal")
     return dict(scope="proposed-metadata-only", transferCredit=0, stackReport=stack["stack"],
+                lockSha256=lock_sha,
                 denominator=denominator, rejected=rejected, selfAuthored=self_authored, failures=failures)
 
 
@@ -299,9 +304,10 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--policy-sha256", required=True)
     parser.add_argument("--journal-sha256", required=True)
+    parser.add_argument("--lock-sha256", help="require the same public lock as the Git review")
     args = parser.parse_args()
     try:
-        summary = validate(read(args.manifest), args.policy_sha256, args.journal_sha256)
+        summary = validate(read(args.manifest), args.policy_sha256, args.journal_sha256, args.lock_sha256)
     except (ValueError, OSError, RecursionError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, sort_keys=True))

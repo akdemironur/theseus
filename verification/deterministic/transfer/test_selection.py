@@ -112,6 +112,19 @@ class Selection(unittest.TestCase):
         self.assertEqual(report["selfAuthored"], ["example-2-0", "joint"])
         self.assertEqual(report["stackReport"], "miss")
 
+    def test_lock_agreement(self):
+        doc = proposal()
+        pin = h(doc["policy"]["lock"])
+        result = s["validate"](doc, *seals(doc), pin)
+        self.assertEqual(result["lockSha256"], pin)
+        # Recompute the policy and journal seals after changing one role.
+        # The previously reviewed public Git lock must still reject it.
+        doc["policy"]["lock"]["priority"] = h("different")
+        doc["events"][2]["data"] = h(doc["policy"])
+        self.assertNotEqual(validate(doc)["lockSha256"], pin)
+        with self.assertRaisesRegex(ValueError, "public Git lock"):
+            s["validate"](doc, *seals(doc), pin)
+
     def test_overlap(self):
         for pop in ["comparison", "preservation", "development", "generated", "public",
                     "predecessors", "providers", "selected", "rejected"]:
