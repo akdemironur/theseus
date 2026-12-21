@@ -229,7 +229,7 @@
     "id": "candidate",
     "guide": "verification/deterministic/propagation.md",
     "use": "Use PropagationCases.checked with a loop profile and one of the five numeric methods.",
-    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public.",
+    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public. A separate checked diagnostic removes two affine candidates over successive rounds on expand. It preserves every inductive subset, and an independent universal proof checks the surviving rows and both exit inequalities.",
     "anchors": [
       [
         "tests/framework/synthesis/PropagationCases.lean",
@@ -290,6 +290,42 @@
       [
         "tests/framework/discovery/third/AuditThird.lean",
         "run_meta DiscoveryAudit.checkProviders"
+      ],
+      [
+        "Theseus/Framework/DiscoverFailure.lean",
+        "theorem removed "
+      ],
+      [
+        "Theseus/Framework/DiscoverFailure.lean",
+        "theorem stable "
+      ],
+      [
+        "Theseus/Framework/DiscoverFailure.lean",
+        "theorem retain "
+      ],
+      [
+        "tests/framework/discovery/FailureChecks.lean",
+        "theorem inductiveBasis "
+      ],
+      [
+        "tests/framework/discovery/FailureChecks.lean",
+        "theorem completeExit "
+      ],
+      [
+        "tests/framework/discovery/FailureChecks.lean",
+        "theorem secondRemoval "
+      ],
+      [
+        "tests/framework/discovery/FailureControls.lean",
+        "theorem unknown "
+      ],
+      [
+        "tests/framework/discovery/FailureAudit.lean",
+        "checkPass env [``Strength.Affine.correct]"
+      ],
+      [
+        "tests/framework/discovery/README.md",
+        "## Why an affine candidate failed"
       ]
     ],
     "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs.",

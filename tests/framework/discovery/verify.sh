@@ -30,7 +30,7 @@ for item in "$lib"/Theseus/*; do
 done
 for item in "$lib"/Theseus/Framework/*; do
   file=${item##*/}
-  [[ " ${shared[*]} " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
+  [[ " ${shared[*]} DiscoverFailure " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
 done
 export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$prefix/lib/lean"
 build() {
@@ -39,7 +39,7 @@ build() {
   lean -j1 -DElab.async=false "$@" -R "$root" -o "$out/$mod.olean" "$root/$mod.lean"
 }
 sources() {
-  sha256sum -c --quiet "$src/frozen.sha256" "$src/commands.sha256"
+  sha256sum -c --quiet "$src/frozen.sha256" "$src/commands.sha256" "$src/diagnostics.sha256"
 }
 sources
 for m in "${shared[@]}"; do build . "Theseus/Framework/$m"; done
@@ -108,5 +108,16 @@ leanchecker -v "${last[@]}" >> "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"
 printf 'replaying %s\n' "${mods[@]}" "${trial[@]}" "${last[@]}" | LC_ALL=C sort | cmp - "$out/sorted"
 cat "$out/replayed"
+# Separate the optional counterexample tests from the provider and its cost.
+check
+build . Theseus/Framework/DiscoverFailure
+for m in FailureControls FailureChecks FailureAudit; do
+  build "$src" "$m" 2>&1 | tee "$out/$m.log"
+  if grep -Eq 'PANIC|sorryAx' "$out/$m.log"; then exit 1; fi
+done
+diagnostics=(Theseus.Framework.DiscoverFailure FailureChecks FailureControls FailureAudit)
+leanchecker -v "${diagnostics[@]}" | tee "$out/diagnostics"
+LC_ALL=C sort "$out/diagnostics" > "$out/diagnostics.sorted"
+printf 'replaying %s\n' "${diagnostics[@]}" | LC_ALL=C sort | cmp - "$out/diagnostics.sorted"
 python3 -IB verification/deterministic/scalar-cost/discovery.py "$out" > "$out/cost.json"
 check

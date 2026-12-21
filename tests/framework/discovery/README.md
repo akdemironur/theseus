@@ -381,3 +381,49 @@ The third path does not invoke the first inference engine. It uses the
 same call and indexed execution laws as the mutable path. An explicit
 invariant remains useful for unsupported observations, richer control
 flow or when a valid proof is outside the finite search.
+
+## Why an affine candidate failed
+
+The optional [diagnostic](../../../Theseus/Framework/DiscoverFailure.lean)
+searches a finite box. Its four outcomes distinguish a missing affine
+image, a coefficient row wider than its vector, no hit within the budget
+and a concrete violating vector. Digits run through 0, 1, −1, 2, −2,
+3, −3 with the first coordinate changing fastest. A hit refutes the
+projected implication. The projection can omit predicates and does
+not prove that any C++ execution reaches the vector.
+
+The [application](FailureChecks.lean) takes the actual initial values,
+edge, exit and contract projection of [expand](strength.cpp).
+Let `n` be the length, `i` the cursor and `t` the total. The remaining
+coordinate is unused. All five trial rows occur in the discovery pool.
+The test selects these five to expose two successive rounds of deletion.
+
+| Obligation | Witness in coordinates `(n, unused, i, t)` | Consequence |
+|---|---|---|
+| Entry requires `i ≥ 1` | (0, 0, 0, 0) | Remove the positivity claim in round one. |
+| Preserve `t ≤ 2*i` | (1, 0, 0, 0) | The first update produces `i = 1` and `t = 3`. The first round's false premise hid this case. |
+| Exit implies `3*n ≤ t` from `i ≤ n` and `t ≤ 3*i` | (1, 0, 1, 0) | The weaker conjunction is insufficient. The 50-vector search is inconclusive. Vector 51 refutes the implication. |
+
+Only a checked violation removes a row. Every round retests the
+survivors under the smaller conjunction. `removed` proves deletion has
+a witness. `shrinking` and `stable` establish monotonicity and the
+pool-length round bound. `retain` preserves every inductive subset for
+arbitrary budgets. A fixed point alone gives no proof of validity.
+The application proves initiation and preservation of the final
+`i ≤ n` and `t = 3*i` at all integer points, and both directions of
+`t = 3*n` on exit. It compares these rows and the measure `n − i`
+with the actual discovery proposal.
+
+The [dependency checks](FailureAudit.lean) keep this mathematical
+test independent of the [operational contract](Strength.lean).
+The latter still proves the full selected call, including signed bounds,
+progress, four slots, unchanged array and return. The diagnostic has
+no role in accepting any of the 34 provider proofs above.
+
+The phase command runs [malformed and budget controls](FailureControls.lean)
+and checks four additional named modules in `diagnostics`. Their
+[source pin](diagnostics.sha256) is separate. Using the same lexical
+meter as the provider study, the optional library adds 184 active lines
+and 2,310 tokens. The three hand-written tests and audit add 220 active
+lines and 3,153 tokens. These costs cover the explanation of the failures.
+They exclude the earlier automated proofs.
