@@ -1,0 +1,92 @@
+# Resolve reviewed commands
+
+[The resolver](b1_resolver.py) joins the [reservation table](b1_coverage.md)
+to local implementations. It reconstructs the full command, environment,
+output and group from the public sources and the supplied input pins.
+It never runs a command. It gives no execution or acceptance credit.
+
+## What the table means
+
+A reservation assigns one or more required keys to a job. Only the first
+key owns it. The resolver rejects aliases of a key, command or output
+and keeps the affected keys unresolved. Unimplemented jobs stay in
+`unresolved`, grouped by row with separate counts for paired trials.
+The original matrix, confirmation and campaign keys remain distinct.
+`openPrerequisites` lists selected unmet dependencies. The complete
+ordering constraints live in [b1_order.py](b1_order.py).
+
+A resolved job identifies its controller and reader. The recorded
+command may be one anchor of a larger recipe. The supervisor must
+authenticate prerequisites, execute the complete recipe and get
+independent evidence for its result. A submitted command for an
+unrecognized key can never act as a default controller.
+
+## Inputs and use
+
+Use absolute paths. From the reviewed checkout root, supply the release,
+Git source inventory, scope or review, run directory and an independently
+pinned options file. The smallest options file for partial resolution is
+
+```json
+{"public":[],"prepared":null,"registry":null,"joins":null}
+```
+
+* `public` selects additional [public proofs](b1_public.md) in order.
+  Copy their proposed gates to the scope and ordering edges to the
+  review before seeking independent approval.
+* `prepared` contains the `erase` and `combined` overlay records for the
+  [invocation comparison](b1_invoke.md). Each has `at` and `roots`.
+* `registry` names a direct external expectation file by `path` and
+  `sha256`. Resolution checks its transport and syntax. The
+  [registry reader](b1_registry.md) checks its meaning.
+* `joins` is a separate sibling of the run root for the twenty
+  [edit comparisons](b1_edit.md). Both directories must already exist.
+
+```sh
+v=verification/deterministic
+python3 -IB "$v/b1_resolver.py" "$release" "$snapshot" "$scope" "$run" "$options" \
+  --pin "$scope_pin" --options-pin "$options_pin"
+python3 -IB "$v/b1_resolver.py" "$release" "$snapshot" "$review" "$run" "$options" \
+  --pin "$review_pin" --options-pin "$options_pin" --plan "$plan"
+```
+
+The first form builds a proposal. The second verifies the whole plan
+including additional jobs and rederives each reviewed binding. A table
+with conflicts gives exit code 2. Even at exit code 0 inspect unresolved
+keys and missing inputs. Append `--owner KEY` to select one reviewed
+owner. Dispatch rejects a conflict anywhere in the table.
+
+For the separate comparison policy, take the canonical digest in
+`semantic.proposedPin` to independent review. Supply its approved value
+with `--join-index I --join-pin "$authorization"`. Each comparison
+belongs between the last measurement wave and its successor. The file
+pins on the command line hash the exact bytes. The policy uses the
+canonical JSON digest of the decoded options. Use the same value for
+the `options` argument to `b1_edit_review.prepare`.
+
+## Public integration fixture
+
+```sh
+for suite in sdk packages resolver resolver_public
+do
+  python3 -IB -W error "verification/deterministic/test_b1_$suite.py" -v || exit 1
+done
+```
+
+The combined fixture binds the actual public inputs and recipes to
+an invented release, revision, review, overlay names and registry
+expectation. It uses three additional public proofs and the required
+header readback. An unrelated gate in the base fixture remains
+unimplemented. Across 678 file entries the 13 handler kinds generated
+130 jobs for 154 of 1,072 keys. **918 keys remained unresolved**,
+including driver tests, checkpoints and campaign barriers. These
+figures concern command identity only.
+
+The reader independently reproduced the twenty comparison policies.
+Changing `LEAN_PATH` on a single edit and renewing the plan and review
+hashes removed the entire edit group from the resolved jobs and
+prevented comparison dispatch. The package loader now loads
+[occurrences.py](package-audit/occurrences.py) by its exact local file
+path even when the similarly named Python namespace is already loaded.
+All 33 tests passed with subprocess creation disabled for the public
+integration fixture.

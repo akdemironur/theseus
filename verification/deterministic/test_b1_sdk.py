@@ -85,6 +85,19 @@ class SDK(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "project namespace"):
             s.stage_sdk(self.root, s.SOURCE)
 
+    def test_local_occurrences(self):
+        sentinel = object()
+        before = sys.path[:]
+        with patch.object(s.w, "ROOT", Path(s.__file__).resolve().parents[2]), \
+                patch.dict(sys.modules, {"occurrences": sentinel}):
+            module = s.local_reader("occurrences")
+            self.assertIs(sys.modules["occurrences"], sentinel)
+        self.assertIs(module.c, s.c)
+        self.assertEqual(Path(module.__file__).resolve().parent.name, "package-audit")
+        self.assertEqual(sys.path, before)
+        with self.assertRaisesRegex(ValueError, "unknown reader"):
+            s.local_reader("../other")
+
     def test_local_reader(self):
         # No Python is loaded from the SDK. The verifier's CLI and search roots
         # alone are redirected, keeping package authority on the trusted side.

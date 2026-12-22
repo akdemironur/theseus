@@ -3,7 +3,7 @@
 [The plan reader](b1_coverage.py) connects the [matrix](matrix/README.md),
 [direct panel](panel/README.md), released stage names and [source
 roster](b1_snapshot.md) to a proposed command schedule. It emits only
-`planning-only` records. The code has no command launcher.
+`planning-only` records. The [resolver](b1_resolver.md) reconstructs commands and lists unresolved keys. Both checks are read-only.
 
 ## Public inputs
 

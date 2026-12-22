@@ -110,19 +110,28 @@ def roots(sdk, prefix):
     return [sdk/d for d in LIBS] + [prefix/"lib/lean"]
 
 
+def local_reader(name):
+    """The sibling occurrences/ directory is also a Python namespace package."""
+    need(name in ("check", "occurrences"), "unknown reader")
+    path = c.regular(w.ROOT / w.AUDIT / (name + ".py"))
+    spec = importlib.util.spec_from_file_location("consumer_" + name, path)
+    module = importlib.util.module_from_spec(spec)
+    saved = sys.path[:]
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path[:] = saved
+    need(name != "occurrences" or module.c is c, "unexpected package checker")
+    return module
+
+
 def readers(sdk):
     """Load private instances of the pinned *local* readers.
     Only redirect the CLI and support roots. Recipes and sources stay in the trusted tree.
     """
     need(sdk.name in (PLAIN, SOURCE), "unknown SDK reader")
 
-    def local(name):
-        path = c.regular(w.ROOT / w.AUDIT / (name + ".py"))
-        spec = importlib.util.spec_from_file_location("consumer_" + name, path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-    audit, occ = local("check"), local("occurrences")
+    audit, occ = local_reader("check"), local_reader("occurrences")
     need(occ.c is c and audit.ROOT == c.ROOT == w.ROOT, "wrong trusted audit modules")
 
     def schedule(plans, selection):

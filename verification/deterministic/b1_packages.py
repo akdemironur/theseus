@@ -17,9 +17,9 @@ import b1_sdk as sdk
 from b1_coverage import key, need
 from development import workflow as w
 from development.workflow import digest, same
-import occurrences
 
 c = w.c
+occurrences = sdk.local_reader("occurrences")
 SCHEMA = "theseus.b1-source-package/2"
 ORDER = {"install-a": ["A"], "install-b": ["B"],
          "install-ab": ["A", "B", "Both"], "install-ba": ["B", "A", "Both"]}

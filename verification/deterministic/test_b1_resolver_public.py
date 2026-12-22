@@ -1,0 +1,110 @@
+"""All static command families on public bytes, with invented approvals. No execution."""
+from collections import Counter
+from copy import deepcopy
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import b1_resolver as r
+import test_b1_coverage as fixtures
+
+c = r.c
+
+
+class RequestedFiles(dict):
+    """Record the union requested by the public binders, only while constructing a fixture."""
+    def __missing__(self, name):
+        p = r.ROOT / name
+        assert not Path(name).is_absolute() and p.resolve(strict=True) == p and p.is_relative_to(r.ROOT)
+        self[name] = dict(sha256=c.digest(p.read_bytes()))
+        return self[name]
+
+
+class Public(unittest.TestCase):
+    def test_all_handlers(self):
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")))
+        f = fixtures.Coverage
+        self.addCleanup(f.doClassCleanups)
+        f.setUpClass()
+        self.enterContext(patch.object(c, "policies", return_value=f.policy))
+        release, snapshot, plan, review = f.paths
+        scope, root, joins, expected = [plan.parent / n for n in ("scope", "jobs", "joins", "expected")]
+        root.mkdir()
+        joins.mkdir()
+        options = dict(public=["joint", "residual-queue", "commit-ledger"], joins=str(joins),
+                       prepared={case: dict(at=0, roots=[str(plan.parent / case)]) for case in ("erase", "combined")},
+                       registry=dict(path=str(expected), sha256=fixtures.write(expected, {})))
+        lock, driver, src = deepcopy((f.lock, f.plan, f.source))
+        files = src["files"] = RequestedFiles(src["files"])
+        files[str(r.SELF)]
+        reader = r.adapter(src, "edit_review")
+        for name in r.adapter(src, "edit_join").sources():
+            files[name]
+        public, score = r.adapter(src, "public"), r.adapter(src, "score")
+        git = score.score.snapshot
+        checks = dict(publicPolicies=git.POLICIES, publicClient=git.CLIENT_PIN)
+        proof = public.proposal(root, src, public.specs(src, options["public"]))
+        lock["gates"].extend(proof["gates"])
+        lock["requires"].extend(proof["requires"])
+        for i, job in enumerate(proof["jobs"].values()):
+            driver["stages"].insert(-1, dict(name=f"proof-{i}", jobs=[job]))
+
+        def proposal():
+            lock["snapshot"] = fixtures.write(snapshot, dict(schema=git.SCHEMA, kind="git-objects",
+                source=src, count=len(src["files"]), checks=checks, sourceSha256=c.digest(c.encode(src)+b"\n")))
+            policy = {k: lock[k] for k in ("launch", "snapshot", "decisions", "gates")}
+            return fixtures.write(scope, dict(policy, schema="theseus.b1-scope/1"))
+
+        # One preparatory traversal to collect public files. The actual resolution
+        # below reads a regular JSON dictionary twice with no fallback on missing keys.
+        ctx = r.context(release, snapshot, scope, proposal(), root)
+        ctx["src"] = src
+        probe = r.candidates(ctx, options)
+        self.assertEqual(probe["errors"], [])
+        src["files"] = dict(files)
+        proposed = r.resolve(release, snapshot, scope, proposal(), root, options)
+        self.assertEqual(proposed["conflicts"], [])
+        self.assertEqual(proposed["missingInputs"], {})
+        self.assertEqual({e["handler"] for e in proposed["jobs"]}, set(r.HANDLERS))
+        table = {e["owner"]: e["job"] for e in proposed["jobs"]}
+        for stage in driver["stages"]:
+            job, = stage["jobs"]
+            key = job["keys"][0]
+            if key in score.SEALS:
+                job["output"] = key
+            if key in table:
+                stage["jobs"] = [table[key]]
+        lock["plan"] = fixtures.write(plan, driver)
+        pin = fixtures.write(review, lock)
+        result = r.resolve(release, snapshot, review, pin, root, options, plan)
+        self.assertEqual(result["conflicts"], [])
+        self.assertEqual({e["owner"]: e["job"] for e in result["jobs"]}, table)
+        counts = Counter(e["handler"] for e in result["jobs"])
+        self.assertEqual(counts["edit"], 100)
+        self.assertEqual(counts["public"], len(proof["gates"]))
+        self.assertEqual(result["reservations"], result["boundKeys"] + len(result["unresolved"]))
+        self.assertIn("driver-tests", result["unresolved"])
+        self.assertFalse(result["acceptance"] or result["execution"])
+        policy = reader.prepare(release, snapshot, plan, review, pin, root, joins, c.key(options))[-1]
+        self.assertEqual(policy, result["semantic"]["policy"])
+        self.assertEqual(result["semantic"]["proposedPin"], c.key(policy))
+        self.assertEqual(list(root.iterdir()) + list(joins.iterdir()), [])
+        first = next(e for e in result["jobs"] if e["handler"] == "edit")
+        with patch.dict(table[first["owner"]]["env"], LEAN_PATH="/different"):
+            changed = fixtures.write(plan, driver)
+            changed_pin = fixtures.write(review, dict(lock, plan=changed))
+            stale = r.resolve(release, snapshot, review, changed_pin, root, options, plan)
+            self.assertEqual([e["family"] for e in stale["conflicts"]], ["edits"])
+            self.assertEqual(stale["semantic"]["status"], "conflict")
+            self.assertTrue(set(first["keys"]) <= set(stale["unresolved"]))
+            self.assertFalse(any(e["handler"] == "edit" for e in stale["jobs"]))
+        print(c.encode(dict(handlers=counts, files=len(files), jobs=len(table),
+                            bound=result["boundKeys"], total=result["reservations"],
+                            outstanding=result["unresolvedByRow"])).decode())
+
+
+if __name__ == "__main__":
+    unittest.main()

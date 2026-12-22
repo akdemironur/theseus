@@ -1,0 +1,363 @@
+"""Unit data only. No real plan expansion, review, receipt or process."""
+import copy
+from collections import defaultdict
+import inspect
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace as NS
+import tempfile
+import unittest
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import b1_resolver as r
+
+
+def reservation(*keys):
+    return dict(keys=list(keys), revision="a" * 40, lane="serial", condition=None, policy=r.key(list(keys)))
+
+
+def descriptor(base):
+    tag = base["keys"][0].replace("/", "-")
+    if tag.startswith("slot-") and len(tag) == 69:
+        tag = "edit-" + tag[5:]
+    return dict(base, argv=["fixture", tag], env={"PATH": "/example"}, output=tag)
+
+
+def fixture():
+    slots, by_row, reserved = {}, {}, {}
+    def register(*keys):
+        reserved[keys[0]] = reservation(*keys)
+    def add(name, n, group=1):
+        ids = by_row[name] = ["slot/" + name + str(i) for i in range(n)]
+        for i, k in enumerate(ids):
+            slots[k] = dict(slot=k[5:], row=name, arm="normal", protocol="compare", condition=None)
+        for i in range(0, n, group):
+            register(*ids[i:i+group])
+    register("driver-tests")
+    for name, n in [("overlap", 5), ("invoke", 10), ("composition", 6), ("substitution", 6), ("workflow", 2)]:
+        add(name, n, n)
+    for row, arms in [("edit", ["clean", "warm-lake", "warm-reuse"]), ("reuse", ["declaration-only", "subproof"])]:
+        by_row[row] = []
+        for case in ("edit-a", "edit-b"):
+            for trial in range(1, 6):
+                for order, arm in enumerate(arms if trial%2 else reversed(arms)):
+                    for output in ("fresh", "repeat"):
+                        s = dict(row=row, case=case, edit=None, history=None, size=None, trial=trial,
+                                 protocol="paired", arm=arm, order=order, output=output)
+                        k = "slot/" + r.key(s)
+                        slots[k] = dict(s, lane="serial", condition=None, slot=k[5:])
+                        by_row[row].append(k)
+                        register(k)
+    register("checkpoint-11")
+    register("a5-check")
+    add("specification", 8)
+    add("packages", 2)
+    for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
+        slots[k]["arm"] = arm
+    register("legacy/current-build")
+    register("registry")
+    seals = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
+    for k in seals:
+        register(k)
+    add("automatic", 1)
+    auto, = by_row["automatic"]
+    slots[auto].update(case="stack", arm="unassisted", input="specification-only", lane="sealed", protocol="first")
+    register("public-score")
+    register("selection")
+    register("confirm/" + auto)
+    register("new/public-1-sample")
+    register("mode/example/fixed")
+    paired = "slot/additional"
+    register(paired)
+    slots[paired] = dict(slot="additional", row="substitution", protocol="paired", condition=None)
+    by_row["substitution"].append(paired)
+    gates = [dict(id="public-1-sample", policy="d" * 64)]
+    ctx = dict(root=Path("/fixture"), reserved=reserved, slots=slots, by_row=by_row, reviewed=None, supplied=[],
+               src=dict(commit="a" * 40), roster={}, pin="c" * 64, approval=None, lock=dict(gates=gates, snapshot="d"*64))
+    options = dict(public=["sample"], prepared={"erase": {}, "combined": {}}, registry={})
+    def row(name):
+        return [descriptor(reserved[k]) for k in by_row[name] if k in reserved]
+    def pair(root, src, selected):
+        return descriptor(reserved["slot/" + selected[0]["slot"]])
+    def approved(*args):
+        groups = {}
+        for name in ("substitution", "composition"):
+            selected = [slots[k] for k in by_row[name][:6]]
+            groups[name] = (selected, pair(None, None, selected))
+        return ctx["src"], groups
+    def installation_jobs(root, src, slots):
+        return {k: descriptor(reserved[k]) for k in ["legacy/current-build", *by_row["packages"]]}
+    def public(root, src, spec, fresh):
+        return dict(gates=gates, requires=[["registry", "new/public-1-sample"]],
+                    jobs=dict(sample=descriptor(reserved["new/public-1-sample"])))
+    def roles(slots, routes):
+        result = []
+        for row in ("edit", "reuse"):
+            for k in by_row[row]:
+                result.append(dict(key=k, row=row, wave=routes[k]["wave"], command=routes[k]["command"],
+                                   directory=routes[k]["output"]))
+        return result
+    mocks = dict(edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
+                 public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
+                 overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
+                 specification=NS(jobs=lambda root, src: row("specification")),
+                 invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
+                 score=NS(SEALS=seals, NEXT="selection", jobs=lambda root, src, jobs: list(map(descriptor, jobs)),
+                          score=NS(lock=NS(revision=lambda _: dict(planSha256="d"*64)))),
+                 substitution=NS(bind=pair, inputs=lambda row: [], approved=approved),
+                 workflow=NS(installation_jobs=installation_jobs, bind=lambda root, src, j, fresh: descriptor(j)))
+    return ctx, options, mocks
+
+
+def review(ctx):
+    ctx["approval"] = (None,) * 6
+    ctx["reviewed"], ctx["supplied"] = {}, []
+    for wave, base in enumerate(ctx["reserved"].values(), 1):
+        job = descriptor(base)
+        ctx["supplied"].append(job)
+        for i, k in enumerate(job["keys"]):
+            ctx["reviewed"][k] = dict(kind="driver", output=job["output"], command=r.key(job),
+                                      ordinal=i, wave=wave, stage="s" + str(wave))
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.ctx, self.options, self.mocks = fixture()
+        for item in [patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")),
+                     patch.object(r, "adapter", side_effect=lambda src, name: self.mocks[name]),
+                     patch.object(r, "registry", side_effect=lambda ctx, ref: descriptor(ctx["reserved"]["registry"]))]:
+            item.start()
+            self.addCleanup(item.stop)
+
+    def table(self):
+        return r.reconcile(self.ctx, r.candidates(self.ctx, self.options))
+
+    def test_proposal_and_review(self):
+        a = self.table()
+        self.assertFalse(a["conflicts"])
+        self.assertEqual(a["status"], "proposal-only")
+        self.assertEqual(set(e["handler"] for e in a["jobs"]), set(r.HANDLERS))
+        self.assertEqual({k:len(e["keys"]) for e in a["jobs"] if (k:=e["handler"]) in ("invoke","composition","substitution")},
+                         {"invoke":10, "composition":6, "substitution":6})
+        self.assertIn("slot/additional", a["unresolved"])
+        self.assertIn(dict(row="substitution", keys=1), a["unresolvedByRow"])
+        self.assertIn(dict(row="confirm/automatic", keys=1), a["unresolvedByRow"])
+        self.assertEqual(a["reservations"], a["boundKeys"] + len(a["unresolved"]))
+        review(self.ctx)
+        b = self.table()
+        self.assertFalse(b["conflicts"])
+        self.assertEqual(b["status"], "reviewed-static")
+        self.assertEqual(a["boundKeys"], b["boundKeys"])
+        self.assertNotIn("driver-tests", [j["owner"] for j in b["jobs"]])
+        self.assertFalse(b["execution"] or b["acceptance"])
+        self.assertEqual(b["openPrerequisites"]["driver-tests"], ["*"])
+        self.assertEqual(b["openPrerequisites"]["engine-freeze"], ["slot/automatic0"])
+
+    def test_only_owner_resolution(self):
+        review(self.ctx)
+        def dispatch(owner):
+            with patch.object(r, "context", return_value=self.ctx):
+                return r.dispatch("r", "s", "p", "review", self.ctx["pin"], "root", self.options, owner)
+        self.assertEqual(dispatch("slot/overlap0")["binding"]["handler"], "overlap")
+        for k in ("slot/overlap1", "slot/additional", "selection", "not-a-key"):
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                dispatch(k)
+        # Re-sign the substituted job and change the route digest too. It
+        # still cannot become an approved descriptor from the local adapter.
+        job = next(j for j in self.ctx["supplied"] if j["keys"] == ["public-score"])
+        job["argv"] = ["other"]
+        self.ctx["reviewed"]["public-score"]["command"] = r.key(job)
+        self.assertTrue(self.table()["conflicts"])
+        with self.assertRaisesRegex(ValueError, "conflicting"):
+            dispatch("registry")
+
+    def test_aliases(self):
+        book = r.candidates(self.ctx, self.options)
+        for fields, why in [(["argv", "env"], "command"), (["output"], "output")]:
+            edited = copy.deepcopy(book)
+            x, y = edited["entries"][:2]
+            for k in fields:
+                y["job"][k] = x["job"][k]
+            t = r.reconcile(self.ctx, edited)
+            self.assertEqual(t["conflicts"][0]["reason"], why)
+            self.assertTrue(set(x["job"]["keys"] + y["job"]["keys"]) <= set(t["unresolved"]))
+        book["entries"].append(book["entries"][-1])
+        t = r.reconcile(self.ctx, book)
+        self.assertIn("ownership", [x["reason"] for x in t["conflicts"]])
+
+    def test_opts_and_missing(self):
+        self.options.update(public=[], prepared=None, registry=None)
+        result = self.table()
+        self.assertEqual(set(result["missingInputs"]), {"invoke","registry","public"})
+        self.assertFalse(result["conflicts"])
+        self.assertIn("slot/workflow0", result["openPrerequisites"]["registry"])
+        self.assertTrue({"new/public-1-sample", "slot/invoke9", "registry"} <= set(result["unresolved"]))
+        self.assertIn("slot/workflow0", [e["owner"] for e in result["jobs"]])
+        self.options["argv"] = ["anything"]
+        with self.assertRaises(ValueError):
+            self.table()
+
+    def test_wrong_target_or_owner(self):
+        review(self.ctx)
+        for field, value in [("ordinal", 0), ("kind", "additional"), ("wave", -1)]:
+            with patch.dict(self.ctx["reviewed"]["slot/composition3"], {field:value}):
+                out = self.table()
+                self.assertTrue(out["conflicts"])
+                self.assertTrue(set(self.ctx["by_row"]["composition"]) <= set(out["unresolved"]))
+        with patch.dict(self.ctx["reviewed"]["client-seal"], {"output":"other"}):
+            self.assertTrue(self.table()["conflicts"])
+        with patch.dict(self.ctx["reserved"]["slot/invoke0"], {"policy": "unreviewed"}):
+            self.assertTrue(self.table()["conflicts"])
+
+    def test_additional(self):
+        review(self.ctx)
+        self.ctx["reviewed"]["slot/specification1"]["kind"] = "additional"
+        self.assertFalse(self.table()["conflicts"])
+        self.ctx["reviewed"]["slot/overlap1"]["kind"] = "additional"
+        self.assertTrue(self.table()["conflicts"])
+
+    def test_missing_public_gate(self):
+        self.ctx["lock"]["gates"] = []
+        out = self.table()
+        self.assertFalse(out["conflicts"])
+        self.assertEqual(out["gates"][0]["id"], "public-1-sample")
+        self.assertIn("public", out["missingInputs"])
+        review(self.ctx)
+        self.assertTrue(self.table()["conflicts"])
+
+    def test_context(self):
+        # The additional slot is NOT in plan.stages. Its ownership must
+        # survive the projection onto static reservations.
+        review(self.ctx)
+        extra = self.ctx["supplied"][-1]
+        self.ctx["reviewed"][extra["keys"][0]]["kind"] = "additional"
+        lock = dict(self.ctx["lock"], plan="p", additional=[{"after":"x","job":extra}], decisions=[])
+        docs = {"policy":lock, "plan":dict(stages=[dict(jobs=self.ctx["supplied"][:-1])]),
+                "snapshot":dict(source=self.ctx["src"])}
+        with patch.object(r, "direct"), patch.object(r, "SELF", Path(r.__file__)), patch.object(r, "source"), \
+             patch.object(r.c, "read", side_effect=lambda f, h: docs[f]), \
+             patch.object(r.c, "policies", return_value=(None, None, None)), \
+             patch.object(r.c, "inventory", return_value=(self.ctx["slots"], {
+                 k:j["keys"] for j in self.ctx["supplied"] for k in j["keys"] if len(j["keys"]) > 1})), \
+             patch.object(r.c, "check", return_value={"final":list(self.ctx["reviewed"].items())}) as check:
+            ctx = r.context("release", "snapshot", "policy", "pin", HERE, "plan")
+            self.assertEqual(len(ctx["supplied"]), len(ctx["reserved"]))
+            check.assert_called_once_with("release", "snapshot", "plan", "policy", "pin")
+            self.assertEqual(ctx["reserved"], self.ctx["reserved"])
+            self.assertEqual(ctx["supplied"][-1], extra)
+
+    def test_open_groups(self):
+        self.mocks["specification"].jobs = lambda root, src: []
+        self.mocks["overlap"].jobs = lambda root, src: []
+        self.mocks["substitution"].inputs = lambda row: (_ for _ in ()).throw(ValueError("stale source"))
+        out = self.table()
+        self.assertEqual([x["family"] for x in out["conflicts"]], ["overlap", "specification", "comparisons"])
+        self.assertEqual(sum(len(x["keys"]) for x in out["jobs"]), out["boundKeys"])
+        self.assertTrue(set(self.ctx["by_row"]["substitution"]) <= set(out["unresolved"]))
+
+
+class Signatures(unittest.TestCase):
+    def test_edit_and_joins(self):
+        ctx, options, mocks = fixture()
+        pins = defaultdict(lambda: {"sha256":"0"*64})
+        for name in ("edit", "edit_baseline", "edit_join", "edit_review"):
+            path = r.BASE / ("b1_" + name + ".py")
+            pins[str(path)] = {"sha256":r.c.digest(path.read_bytes())}
+        ctx["src"]["files"] = pins
+        root = HERE if not HERE.is_relative_to(r.ROOT) else None
+        with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")), \
+             tempfile.TemporaryDirectory(dir=root) as tmp:
+            ctx["root"] = run = Path(tmp) / "run"
+            joins = run.with_name("joins")
+            run.mkdir()
+            joins.mkdir()
+            options["joins"] = str(joins)
+            for name in ("edit", "edit_baseline", "edit_join", "edit_review"):
+                mocks[name] = r.adapter(ctx["src"], name)
+            base, audit = mocks["edit_baseline"], mocks["edit_join"]
+            # Keep real role identities, binding code, argv, environment and
+            # authorization derivation. Simulate the rest of the source map.
+            with patch.object(base, "sources", return_value=[]), patch.object(audit, "sources", return_value=[]), \
+                 patch.object(base.arm, "digest", side_effect=lambda f: pins[str(f.relative_to(r.ROOT))]["sha256"]), \
+                 patch.object(r, "adapter", side_effect=lambda src, name: mocks[name]), \
+                 patch.object(r, "context", return_value=ctx), \
+                 patch.object(r, "registry", side_effect=lambda ctx, ref: descriptor(ctx["reserved"]["registry"])):
+                commands = {}
+                for k in ctx["by_row"]["edit"] + ctx["by_row"]["reuse"]:
+                    slot = ctx["slots"][k]
+                    job = base.bind(run, ctx["src"], slot)
+                    self.assertEqual(job["argv"][2:4], [base.SELF,"slot"])
+                    ctx["reserved"][k] = {n:job[n] for n in r.FIELDS.split()}
+                    commands[k] = job
+                proposed = r.resolve(None, None, None, None, run, options)
+                self.assertEqual(proposed["semantic"]["status"], "requires-reviewed-roles")
+                self.assertEqual(sum(x["handler"] == "edit" for x in proposed["jobs"]), 100)
+                review(ctx)
+                for i, job in enumerate(ctx["supplied"]):
+                    if (k:=job["keys"][0]) in commands:
+                        ctx["supplied"][i] = commands[k]
+                        ctx["reviewed"][k]["command"] = r.key(commands[k])
+                args = ("release","snapshot","plan","review",ctx["pin"],run,options)
+                proposed = r.resolve(None, None, None, None, run, options, "plan")
+                self.assertFalse(proposed["conflicts"])
+                policy = proposed["semantic"]["policy"]
+                self.assertEqual(len(policy["groups"]), 20)
+                self.assertEqual([len(g["keys"]) for g in policy["groups"]], [6]*10+[4]*10)
+                self.assertEqual(set(k for g in policy["groups"] for k in g["keys"]), set(commands))
+                self.assertLess(policy["afterWave"], policy["checkpoint11"])
+                pin = r.key(policy)
+                bound = r.dispatch_join(*args, 1, pin)
+                self.assertEqual(bound["binding"], policy["groups"][1])
+                with self.assertRaisesRegex(ValueError, "authorization"):
+                    r.dispatch_join(*args, 1, "f"*64)
+                with patch.dict(ctx, {"pin":"0"*64}), self.assertRaisesRegex(ValueError, "authorization"):
+                    r.dispatch_join(*args, 1, pin)
+                with patch.dict(options, {"joins":str(run)}), self.assertRaisesRegex(ValueError, "sibling"):
+                    r.dispatch_join(*args, 1, pin)
+                with patch.dict(ctx["reviewed"]["checkpoint-11"], {"wave":1}), self.assertRaises(ValueError):
+                    r.dispatch_join(*args, 1, pin)
+                self.assertFalse(list(run.iterdir()) or list(joins.iterdir()))
+
+    def test_registry(self):
+        ctx, _, _ = fixture()
+        temp = HERE if not HERE.is_relative_to(r.ROOT) else None
+        with tempfile.TemporaryDirectory(dir=temp) as directory, \
+             patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")):
+            ctx["root"] = Path(directory)
+            for m in ("current_build", "registry"):
+                p = r.BASE / ("b1_" + m + ".py")
+                ctx["src"].setdefault("files", {})[str(p)] = {"sha256":r.c.digest(p.read_bytes())}
+            f = ctx["root"] / "expected"
+            f.write_bytes(b"{}\n")
+            ref = dict(path=str(f), sha256=r.c.digest(f.read_bytes()))
+            # Syntax and transport of an independent pin only. A separate
+            # b1_registry.stage checks actual registry semantics.
+            job = r.registry(ctx, ref)
+            self.assertEqual(job["argv"][-4:], ["--plan-sha256", "d"*64, "--expected-sha256", ref["sha256"]])
+            self.assertEqual(job["keys"], ["registry"])
+            f.write_bytes(b"[]\n")
+            with self.assertRaisesRegex(ValueError, "expectation"):
+                r.registry(ctx, ref)
+
+    def test_adapter_import_signatures(self):
+        # Import the current local readers only. No proposal or actual review.
+        counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
+                      substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
+                      edit_join={"bind":4}, score={"jobs":3},
+                      workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
+                      registry={"decode":1}, current_build={"environment":0})
+        src = {"files": {}}
+        with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")):
+            for name, attrs in counts.items():
+                f = r.BASE / ("b1_" + name + ".py")
+                src["files"][str(f)] = dict(sha256=r.c.digest(f.read_bytes()))
+                obj = r.adapter(src, name)
+                for label, n in attrs.items():
+                    inspect.signature(getattr(obj, label)).bind(*([None] * n))
+
+
+if __name__ == "__main__":
+    unittest.main()
