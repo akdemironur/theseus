@@ -3,7 +3,7 @@
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
     "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks. The same live checks reach the PublicEntry caller and its automatic outcome. Two further substitutions fail at the certificate and independent witness. With support this arm costs 6,631 authored tokens. A separate reader binds the score to attempt zero. A successful retry cannot replace the original failure in the synthetic journal.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks. The same live checks reach the PublicEntry caller and its automatic outcome. Two further substitutions fail at the certificate and independent witness. With support this arm costs 6,631 authored tokens. A separate reader binds the score to attempt zero. A successful retry cannot replace the original failure in the synthetic journal. The score reader binds the first close to the reviewed command before selection in synthetic tests.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -224,6 +224,26 @@
       [
         "verification/deterministic/transfer/public_score.md",
         "## Focused checks"
+      ],
+      [
+        "verification/deterministic/b1_score.py",
+        "def trial("
+      ],
+      [
+        "verification/deterministic/b1_score.py",
+        "def require_dependency("
+      ],
+      [
+        "verification/deterministic/test_b1_score.py",
+        "def test_closed_miss("
+      ],
+      [
+        "verification/deterministic/test_b1_score.py",
+        "def test_hidden_retry("
+      ],
+      [
+        "verification/deterministic/b1_score.md",
+        "## Integration contract"
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",
@@ -509,7 +529,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -570,6 +590,30 @@
       [
         "verification/deterministic/test_b1_workflow.py",
         "def test_pin_change("
+      ],
+      [
+        "verification/deterministic/b1_public.py",
+        "def checked_row("
+      ],
+      [
+        "verification/deterministic/b1_public.py",
+        "def routes("
+      ],
+      [
+        "verification/deterministic/test_b1_public.py",
+        "def test_forged_dependency("
+      ],
+      [
+        "verification/deterministic/test_b1_public.py",
+        "def test_current_sources("
+      ],
+      [
+        "verification/deterministic/test_b1_coverage.py",
+        "def test_public_bindings("
+      ],
+      [
+        "verification/deterministic/b1_public.md",
+        "## Static and synthetic checks"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",

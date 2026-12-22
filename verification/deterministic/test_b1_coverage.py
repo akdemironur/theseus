@@ -112,6 +112,69 @@ class Coverage(unittest.TestCase):
             self.assertEqual(job, {k: actual[k] for k in job})
         self.assertEqual(sum(len(row["keys"]) for row in report["jobs"]), 1068)
 
+    def test_public_bindings(self):
+        # Real local paths and serial command descriptors, synthetic roster and driver.
+        import subprocess
+        import b1_public as public
+        import b1_score as score
+        with tempfile.TemporaryDirectory() as tmp, patch.object(c, "policies", return_value=self.policy), \
+                patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected launch")):
+            root = Path(tmp).resolve()
+            snapshot, scope, plan, review = [root / n for n in ("roster", "scope", "plan", "review")]
+            src = deepcopy(self.source)
+            names = ["joint", "residual-queue", "commit-ledger"]
+            for name in names:
+                with public.phases.register(name):
+                    for path, h in public.c.manifest([name])["files"].items():
+                        src["files"][path] = dict(sha256=h)
+            for path in [public.SELF, public.SELECTOR, c.BASE + "matrix/check.py",
+                         c.BASE + "pair/generate.py", public.b1_registry.SELF, score.SELF,
+                         c.BASE + "transfer/public_score.py", "lean-toolchain"]:
+                src["files"][path] = dict(sha256=c.digest((public.c.ROOT / path).read_bytes()))
+            git = score.score.snapshot
+            checks = dict(publicPolicies=git.POLICIES, publicClient=git.CLIENT_PIN)
+            source = dict(schema=git.SCHEMA, kind="git-objects", source=src, count=len(src["files"]),
+                          checks=checks, sourceSha256=c.digest(c.encode(src) + b"\n"))
+            self.review["snapshot"] = write(snapshot, source)
+            bundle = public.proposal(root, src, public.specs(src, names))
+            self.assertEqual(list(bundle["jobs"]), [public.PARTIAL, *names])
+            self.review["gates"].extend(bundle["gates"])
+            self.review["requires"].extend(bundle["requires"])
+            for i, job in enumerate(bundle["jobs"].values()):
+                self.waves.insert(-1, dict(name=f"proof-{i}", jobs=[job]))
+            scope_doc = {f: self.review[f] for f in ("launch", "snapshot", "decisions", "gates")}
+            scope_pin = write(scope, dict(scope_doc, schema="theseus.b1-scope/1"))
+            release = self.paths[0]
+            auto, = self.series["automatic"]
+            for k in score.SEALS:
+                self.job(k)["output"] = k
+            observed = score.propose(release, snapshot, scope, scope_pin, root)
+            for k, job in zip([auto, score.SCORE], observed, strict=True):
+                self.job(k).update(job)
+
+            def approve():
+                self.review["plan"] = write(plan, self.candidate)
+                pin = write(review, self.review)
+                routes = dict(c.check(release, snapshot, plan, review, pin)["final"])
+                public.routes(bundle, self.review, routes)
+                rev, slot, subset = score.approved(release, snapshot, plan, review, pin, root)
+                self.assertEqual(rev["planSha256"], self.review["snapshot"])
+                self.assertEqual(slot, auto)
+                self.assertEqual(subset[score.NEXT], routes[score.NEXT])
+
+            approve()
+            with patch.dict(self.job(auto), argv=["other", "stack"]):
+                with self.assertRaisesRegex(ValueError, "reviewed route"):
+                    approve()
+            with patch.dict(bundle["jobs"]["joint"], argv=["other", "proof"]):
+                # Keep the independent expectation intact.
+                expected = public.proposal(root, src, public.specs(src, names))
+                self.review["plan"] = write(plan, self.candidate)
+                pin = write(review, self.review)
+                routes = dict(c.check(release, snapshot, plan, review, pin)["final"])
+                with self.assertRaisesRegex(ValueError, "public route"):
+                    public.routes(expected, self.review, routes)
+
     def test_binding(self):
         self.review["plan"] = write(self.paths[2], self.candidate)
         pin = write(self.paths[3], self.review)
@@ -170,6 +233,7 @@ class Coverage(unittest.TestCase):
         s = self.series
         for first, second, error in [
             ("legacy/current-build", "registry", "current-build before registry"),
+            ("registry", s["packages"][0], "registry before installation"),
             ("mode/specification/fixed-check", "fresh-open", "all fixed groups"),
             ("fresh-open", "mode/spatial/fresh", "seed sealing"),
             ("mode/specification/fresh-check", "fresh-aggregate", "isolated checks"),

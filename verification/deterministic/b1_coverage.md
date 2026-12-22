@@ -18,7 +18,7 @@ python3 -IB -W error "$v/test_b1_coverage.py" -v
 
 Inventory reads the pinned launch, matrix and panel. It independently
 expands trial, arm, history, edit, control, condition and replay fields.
-The ten test methods use the real public policy. All 890 base slots
+The eleven test methods use the real public policy. All 890 base slots
 match the matrix expansion in order, as do two expanded decision sets.
 The tests invent the 66-stage release, source roster, review and driver
 for the full join. One additional reviewed gate gives **1,068 keys in
@@ -26,6 +26,12 @@ for the full join. One additional reviewed gate gives **1,068 keys in
 reproduction separate from transfer scoring. Mutations include same-wave
 dependencies, premature assistance, early seed opening, a registry check
 before the build, repeated commands, changed pins and an omitted confirmation.
+
+The additional binding test puts [three public proof jobs](b1_public.md)
+and their header readback in the same synthetic schedule as the
+[stack attempt and score](b1_score.md). It uses the real command
+descriptors and graph. Changing a command and renewing the plan and
+review hashes still fails independently reconstructed route checks.
 
 ## Prepare and reconcile
 
@@ -76,7 +82,7 @@ Children stay in manifest order. Eligibility and stopped children require
 separate results. The checker orders cumulative deadlines, selection and
 seals, first passes and assistance, crossover and decision, package
 installation and relink. It requires the current build before registry
-inspection. All fixed mode checks precede fresh seed opening. The last
+inspection and the checked registry before the first package installation. All fixed mode checks precede fresh seed opening. The last
 wave contains only the independent reader. The historical map and final
 routes remain distinct.
 
@@ -86,7 +92,8 @@ The schedule follows the [public selection protocol](transfer/selection.md).
 After freezing the engine, seal the contracts and the generic client
 script, then publish the policy. Only then can the unassisted stack
 attempt start. Record its [first outcome](transfer/public_score.md)
-before opening selection. Each step uses a different wave. A retry
+before opening selection. The [score adapter](b1_score.md) checks the
+handoff. Each step uses a different wave. A retry
 cannot move the first result. This fixes a conflict in the earlier
 planning check, which placed the stack before the client seal.
 

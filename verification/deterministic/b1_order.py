@@ -79,6 +79,7 @@ def validate(matrix, series, positions, parallel, requires):
     before([start], series["legacy"] + series["packages"] + series["workflow"] + series["confirm"]
            + series.get("review", []) + ["registry", "generator-controls"], "release gates")
     chain(["legacy/current-build", "registry"])
+    before(["registry"], series["packages"], "registry before installation")
     before(series["packages"], series["workflow"], "installation")
     chain(["generator-controls", "mode-freeze"])
     campaigns = [series["mode/" + m] for m in matrix["modes"]]
