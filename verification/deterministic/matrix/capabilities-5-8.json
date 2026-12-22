@@ -1845,7 +1845,7 @@
     "id": "substitution",
     "guide": "verification/deterministic/pair/countdown-comparison.md",
     "use": "Instantiate the existing step and refusal proofs with Accumulator.Equal.spec and the selected countdown constructor links.",
-    "result": "Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot.",
+    "result": "Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot. The same search accepts only 0 plus n for the original. All three original routes preserve 7 and 8 slots.",
     "anchors": [
       [
         "tests/framework/clients/AccumulatorClient.lean",
@@ -1950,6 +1950,38 @@
       [
         "tests/framework/pair/CompareCountdownAudit.lean",
         "let links :="
+      ],
+      [
+        "tests/framework/pair/CompareAPrivate.lean",
+        "theorem selected "
+      ],
+      [
+        "tests/framework/pair/CompareAManual.lean",
+        "theorem manual "
+      ],
+      [
+        "tests/framework/pair/CompareAMatch.lean",
+        "theorem choice "
+      ],
+      [
+        "tests/framework/pair/CompareAMatch.lean",
+        "theorem matched "
+      ],
+      [
+        "tests/framework/pair/CompareAResults.lean",
+        "theorem stepG "
+      ],
+      [
+        "tests/framework/pair/CompareAResults.lean",
+        "theorem refuseM "
+      ],
+      [
+        "tests/framework/pair/CompareAAudit.lean",
+        "let arms :="
+      ],
+      [
+        "verification/deterministic/pair/baseline-comparison.md",
+        "## A and its substitute"
       ]
     ],
     "limits": "The new routes share selection, physical execution and lifetime proofs. The direct route needs the fewest new tokens. The separate countdown implementation inventory increases by 814 mechanical and 1,011 authored tokens.",
@@ -1959,7 +1991,7 @@
     "id": "composition",
     "guide": "verification/deterministic/pair/combined.md",
     "use": "Use Combined.verify with both public contracts, matching lifetime operations and an entry proof under AB or BA.",
-    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes.",
+    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. Two standalone B method proofs preserve the same clients, returning 12 and 18 with 15 and 26 slots.",
     "anchors": [
       [
         "tests/framework/clients/CombinedOpen.lean",
@@ -2004,6 +2036,30 @@
       [
         "tests/framework/derived/reverse/ReverseOrders.lean",
         "theorem observations"
+      ],
+      [
+        "tests/framework/pair/CompareObservable.lean",
+        "structure Observed "
+      ],
+      [
+        "tests/framework/pair/CompareOwnerManual.lean",
+        "theorem realize "
+      ],
+      [
+        "tests/framework/pair/CompareOwnerResults.lean",
+        "theorem transferM "
+      ],
+      [
+        "tests/framework/pair/CompareOwnerResults.lean",
+        "theorem recoverM "
+      ],
+      [
+        "tests/framework/pair/CompareOwnerAudit.lean",
+        "let methods :="
+      ],
+      [
+        "verification/deterministic/pair/baseline-comparison.md",
+        "## B and the common startup"
       ]
     ],
     "limits": "Bindings and lifetime require explicit proofs. Allocation evidence is existential and the stale cleanup control covers a local mutation.",
