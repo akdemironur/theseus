@@ -90,7 +90,10 @@ before opening selection. Each step uses a different wave. A retry
 cannot move the first result. This fixes a conflict in the earlier
 planning check, which placed the stack before the client seal.
 
-The check authenticates only the pinned planning inputs. It cannot show
+The [workflow adapter](b1_workflow.md) additionally binds the two workflow
+keys to one local command and checks its observation against those routes.
+
+The coverage check authenticates only the pinned planning inputs. It cannot show
 that a command performs its advertised task, that the owner actually
 waits for dependencies, or that a trial ran. The delivery driver and
 receipt reader still need the real source and tool bindings, approvals,

@@ -387,7 +387,7 @@
     "id": "workflow",
     "guide": "verification/deterministic/edit-package/comparison.md",
     "use": "Check the projected caller on the initial Both installation, then commute the increment, revalidate B and relink. Compare both recorded projections with --initial and check sequencing with --ordered.",
-    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open.",
+    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open. Thirteen synthetic tests bind both arms to one approved job and exercise prerequisite and report checks.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -476,6 +476,30 @@
       [
         "verification/deterministic/development/workflow.md",
         "## Schedule and verification"
+      ],
+      [
+        "verification/deterministic/b1_workflow.py",
+        "def approved("
+      ],
+      [
+        "verification/deterministic/b1_workflow.py",
+        "def predecessor("
+      ],
+      [
+        "verification/deterministic/b1_workflow.py",
+        "def result("
+      ],
+      [
+        "verification/deterministic/test_b1_workflow.py",
+        "def test_barrier("
+      ],
+      [
+        "verification/deterministic/test_b1_workflow.py",
+        "def test_resealed_manifest_and_index("
+      ],
+      [
+        "verification/deterministic/b1_workflow.md",
+        "## Synthetic checks"
       ]
     ],
     "limits": "The initial projection was checked after the edit. The ordered check correctly rejects that sequence. A fully ordered comparison and final driver verdict remain open.",
@@ -485,7 +509,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -538,6 +562,14 @@
       [
         "verification/deterministic/b1_coverage.md",
         "## Before selection"
+      ],
+      [
+        "verification/deterministic/b1_workflow.md",
+        "## Supervisor record"
+      ],
+      [
+        "verification/deterministic/test_b1_workflow.py",
+        "def test_pin_change("
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",
