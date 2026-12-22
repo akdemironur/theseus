@@ -20,8 +20,8 @@ AUDIT = BASE / "invoke-audit"
 SOURCE = Path("tests/framework/invoke")
 SCHEMA = "theseus.b1-invoke/1"
 FROZEN = {"expected.json": "acbce9e183c268c3d351a83d626472fb7f5bdeef0537024bad9b9772c664c526",
-          "jobs.json": "4acd66a222f3bf9b77d2a2fbd4e0547ef19ab23afa339e335c84035e6751880e",
-          "One.lean": "4c95f67a1cf77bad7823fbabfd51a2510616f3a68b8a0d5e7e451645429df9fd"}
+          "active/jobs.json": "cecad2eda33a3aadbf9feb99ff01c0b620f13ab379517e7d6d6654748d194482",
+          "active/One.lean": "44b9fe37bc5f0b2d93db6aed6cb7c8143841f1d21e63fd69aaf37d39e2a9c4cb"}
 CASES = ["award", "erase", "queue", "unique", "combined"]
 ARMS = {"explicit-file": "explicit", "one-invocation": "invoke"}
 COMMON = ["tests.framework.KernelDeps", "tests.framework.AuditModules", "tests.framework.invoke.Check"]
@@ -39,6 +39,7 @@ def reader():
             spec.loader.exec_module(module)
             if name == "probe":
                 sys.modules[name] = module
+        module.activate()
         return module
     finally:
         sys.path[:] = path
@@ -93,6 +94,17 @@ def inputs():
              Path("scripts/framework_surface.py"), *(SOURCE / f for f in FROZEN),
              *(AUDIT / f for f in ["audit.py", "probe.py", "tests.py", "Probe.lean", "RegistrationProbe.lean"]),
              *(Path(m.replace(".", "/") + ".lean") for j in CASES for m in modules(j))}
+    flat = [Path("tests/framework") / sub for sub in ("", "clients", "edits")] + [BASE / "pair"]
+    for mod in sorted(a.INSTALL_AB - a.NATIVE):
+        candidates = ([Path(a.DERIVED[mod])] if mod in a.DERIVED else
+                      [p / (mod + ".lean") for p in flat if (w.ROOT / p / (mod + ".lean")).is_file()])
+        need(len(candidates) == 1, "unresolved combined source " + mod)
+        files.add(candidates[0])
+    translations = BASE / "applications/costs/translations.json"
+    files.add(translations)
+    pair = [u for u in c.read(w.ROOT / translations)["units"] if u[0].startswith("pair/")]
+    same(sorted(Path(u[0]).stem for u in pair), sorted(a.INSTALL_AB & a.NATIVE), "pair native inventory")
+    files.update(Path(p) for u in pair for p in u[2])
     for case in expected["cases"]:
         files.update(Path(case[k]) for k in ("source", "header") if k in case)
     files.update([BASE / "b1_order.py", BASE / "b1_coverage.py", Path("lean-toolchain")])
@@ -118,11 +130,11 @@ def steps(folder, prepared):
     for case in CASES:
         overrides = {"LEAN_PATH": os.pathsep.join(prepared[case]["roots"])} if case in prepared else {}
         rows.append(dict(name=case, env=dict(env, **overrides), argv=[
-            "lake", "env", "lean", "-j1", "--run", str(SOURCE / "One.lean"), case, str(jobs / case)]))
+            "lake", "env", "lean", "-j1", "--run", str(SOURCE / "active/One.lean"), case, str(jobs / case)]))
     records = str(folder / "records")
     for name, args in [("probe", [records, *(str(jobs / j) for j in CASES)]),
                        ("audit", [records, "--report", str(folder / "surface.json")]), ("tests", [records])]:
-        rows.append(dict(name=name, argv=[sys.executable, "-B", str(AUDIT / (name + ".py")), *args], env=env))
+        rows.append(dict(name=name, argv=[sys.executable, "-B", str(AUDIT / (name + ".py")), "--scope", *args], env=env))
     return rows
 
 
@@ -177,12 +189,14 @@ def paths(prepared):
             c.canonical(p)
             need(p not in base and not os.path.lexists(Path(p) / SOURCE), "shadowing overlay")
         result[case][i:i] = extra
-        expected = ["EraseInput"] if case == "erase" else ["CombinedBindings", "CombinedTotal",
-                                                           "CombinedDeclare", "OwnerBindings"]
+        expected = ["EraseInput"] if case == "erase" else sorted(a.INSTALL_AB)
         for module in expected:
             leaf = module + ".olean"
             hits = [p for p in result[case] if os.path.lexists(Path(p) / leaf)]
             need(len(hits) == 1 and hits[0] in extra, "missing or shadowed " + module)
+        if case == "combined":
+            objects = sorted(str(p.relative_to(root)) for root in map(Path, extra) for p in root.rglob("*.olean"))
+            same(objects, sorted(m+".olean" for m in expected), "unexpected combined support")
     return result
 
 
@@ -374,7 +388,8 @@ def graphs(folder, ns):
          ["rejected " + " -> ".join(report["opaqueControl"]["path"]),
           "rejected shadowed worker payload", "rejected changed active labels", "rejected dispatch precedence",
           "rejected application barrier", "rejected unexpected handwritten or missing declaration",
-          "rejected InvokeCases.Unique.caller uses forbidden input", "rejected changed type or value dependencies"],
+          "rejected InvokeCases.Unique.caller uses forbidden input", "rejected changed type or value dependencies",
+          "rejected InvokeCases.CombinedAB.caller uses forbidden input", "rejected provider in open imports"],
          "independent graph controls")
     return report
 

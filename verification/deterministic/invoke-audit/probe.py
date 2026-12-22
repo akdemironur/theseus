@@ -24,6 +24,15 @@ JOBS = {
 ARMS = ("invoke", "explicit")
 
 
+def scope_mode():
+    return JOBS["combined"][1][0] == "ScopeCombined"
+
+
+def select_scope():
+    # Only the combined workers change. Historical probes default to the original roster.
+    JOBS["combined"] = (JOBS["combined"][0], ["ScopeCombined", "InstallScopeCombined"])
+
+
 def pinned_lean():
     version = (ROOT / "lean-toolchain").read_text().strip().replace("/", "--").replace(":", "---")
     return Path(os.environ.get("ELAN_HOME", Path.home() / ".elan")) / "toolchains" / version / "bin/lean"
@@ -31,7 +40,8 @@ def pinned_lean():
 
 def layout(jobs):
     names = [dict(id=name, support=s, proof=w, audit="Audit" + w[0]) for name, (s, w) in JOBS.items()]
-    check(read(DIRECTORY / "jobs.json") == names, "changed invoke job selection or role")
+    manifest = DIRECTORY / "active" if scope_mode() else DIRECTORY
+    check(read(manifest / "jobs.json") == names, "changed invoke job selection or role")
     check(len(jobs) == len(names), "expected five output directories in jobs.json order")
     result = {n: Path(path).resolve(strict=True) for n, path in zip(JOBS, jobs, strict=True)}
     check(len(set(result.values())) == len(names), "duplicate input")
@@ -95,7 +105,10 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("jobs", nargs=5)
+    parser.add_argument("--scope", action="store_true")
     args = parser.parse_args()
+    if args.scope:
+        select_scope()
     jobs = layout(args.jobs)
     batch = list(workers(jobs))
     out = args.out.resolve()

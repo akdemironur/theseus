@@ -41,7 +41,7 @@ class Adapter(unittest.TestCase):
         self.slots = list(b.coverage.slots(MATRIX, []))
         self.prep = {"erase": dict(at=5, roots=[str(root / "arrays")]),
                      "combined": dict(at=5, roots=[str(root / "pair")])}
-        for module in ("CombinedBindings", "CombinedTotal", "CombinedDeclare", "OwnerBindings"):
+        for module in b.a.INSTALL_AB:
             put(root / "pair" / (module + ".olean"), OBJECT)
         put(root / "arrays/EraseInput.olean", OBJECT)
         self.enterContext(patch.object(b.c, "default_prefix", return_value=root))
@@ -129,6 +129,8 @@ rejected application barrier
 rejected unexpected handwritten or missing declaration
 rejected InvokeCases.Unique.caller uses forbidden input
 rejected changed type or value dependencies
+rejected InvokeCases.CombinedAB.caller uses forbidden input
+rejected provider in open imports
 """)
         self.steps = []
         for i, spec in enumerate(b.steps(self.f, self.prep), 1):
@@ -176,9 +178,20 @@ rejected changed type or value dependencies
             b.produce(self.root, self.src, self.slots, self.job, self.prep, REVIEW,
                       self.overlay_pins, invoke)
 
+    def test_unrequested_installer_excluded(self):
+        put(self.root/"pair"/"CombinedDeclare.olean", OBJECT)
+        with self.assertRaisesRegex(ValueError, "unexpected combined support"):
+            b.paths(self.prep)
+
+    def test_declared_binding_replaces_old_constructor(self):
+        target = self.root/"pair"/"PairedBinding.olean"
+        target.rename(self.root/"pair"/"CombinedDeclare.olean")
+        with self.assertRaisesRegex(ValueError, "missing or shadowed PairedBinding"):
+            b.paths(self.prep)
+
     def test_preparation_pins(self):
         self.fixture()
-        put(self.root/"pair"/"CombinedTotal.olean", OBJECT+b"extra")
+        put(self.root/"pair"/"PairedBinding.olean", OBJECT+b"extra")
         self.seal()
         with self.assertRaisesRegex(ValueError, "authorized preparations"):
             self.verify()
@@ -234,7 +247,7 @@ rejected changed type or value dependencies
 
     def test_bad_install_or_replay(self):
         self.fixture()
-        path = self.f / "jobs/combined/invoke/tests.framework.invoke.InstallCombined.json"
+        path = self.f / "jobs/combined/invoke/tests.framework.invoke.InstallScopeCombined.json"
         row = b.c.read(path)
         original = deepcopy(row)
         for update in [dict(exit=False), dict(args=["wrong"]), dict(elapsedMs=True), dict(env=[])]:
@@ -277,7 +290,7 @@ rejected changed type or value dependencies
 
     def test_missing_role(self):
         self.fixture()
-        del self.graph["cases"]["combined"]["arms"]["invoke-Combined"]["claims"]["InvokeCases.CombinedAB.caller"]
+        del self.graph["cases"]["combined"]["arms"]["invoke-ScopeCombined"]["claims"]["InvokeCases.CombinedAB.caller"]
         write(self.f/"surface.json",self.graph)
         self.seal()
         with self.assertRaisesRegex(ValueError,"arm roles"):

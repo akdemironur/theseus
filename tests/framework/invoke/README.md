@@ -5,6 +5,12 @@ pinned toolchain and a new directory for each run. The worker uses Lean and
 leanchecker offline. The launcher checks local file digests with `sha256sum`.
 It has no Python or network step.
 
+The [active combined worker](ScopeCombined.lean) reads its result and
+history from the selected entry. Use the [offline preparation](active/README.md)
+and [active launcher](../../../verification/deterministic/b1_invoke.md#review-and-execution)
+for this version. The commands here retain the earlier comparison and
+its original pricing.
+
 ```sh
 export LEAN_NUM_THREADS=1
 lake env lean -j1 --run tests/framework/invoke/One.lean award "$out/award"

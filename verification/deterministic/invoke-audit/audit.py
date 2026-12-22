@@ -7,7 +7,7 @@ import json
 import os
 import re
 
-from probe import (ARMS, DIRECTORY, HERE, JOBS, PREFIX, ROOT, check, digest, layout,
+from probe import (ARMS, scope_mode, select_scope, DIRECTORY, HERE, JOBS, PREFIX, ROOT, check, digest, layout,
                    module_command, pinned_lean, read, workers, write)
 from framework_surface import (FORBIDDEN, TOKEN, close, hook_sites, inspect_rule, scan,
                                segment, strip_comments, support)
@@ -58,10 +58,35 @@ WITNESS = "Theseus.Library.Execution.witness"
 PROFILE = "acbce9e183c268c3d351a83d626472fb7f5bdeef0537024bad9b9772c664c526"
 PUBLIC_AB = set("OwnerPublic OwnerClient OwnerLifetime AccumulatorPublic AccumulatorClient "
                 "CombinedClient AB BA ClientAB ClientBA CombinedBindings".split())
+SCOPE_AB = PUBLIC_AB | {"DerivedShape", "PairedPublic"}
+DERIVED = {"DerivedShape": "tests/framework/derived/DerivedShape.lean"}
+DERIVED.update({n: "tests/framework/derived/owners/" + n + ".lean" for n in
+    "OuterBinding OuterLife OuterMap OuterRetire PairedBinding PairedFacts PairedIssue PairedProvider "
+    "PairedPublic PairedStart".split()})
+INSTALL_AB = SCOPE_AB | set(DERIVED) | set(
+    "A Accumulator AccumulatorLifetime AccumulatorMethods AdvanceRegion Alternative B ClientRecoverB "
+    "ClientRefuseA ClientRefuseAlternative ClientStepA ClientStepAlternative ClientTransferB CombinedMethods "
+    "DestroyRegion LinkedShift OwnerBindings OwnerDestroy OwnerInstall OwnerProvider OwnerSingle OwnerTransfer "
+    "PairBindings Replace Reset Shift TransportSource TransportWitness Transported".split())
+AB_MACROS = {
+    "OuterBinding": "ProjectedScope.Outer._aux_OuterBinding___macroRules_ProjectedScope_Outer_termCpp_lifetime____1",
+    "PairedBinding": "DerivedPair.Shape._aux_PairedBinding___macroRules_DerivedPair_Shape_termCpp_provision____1",
+}
 NATIVE = set("A AB Alternative B BA ClientAB ClientBA ClientRecoverB ClientRefuseA "
              "ClientRefuseAlternative ClientStepA ClientStepAlternative ClientTransferB EraseInput".split())
 RADIX = "Theseus.Framework."
 INVOCATION = re.compile(r"^cpp_(invoke|install) (\w+) [^\n]+(?:\n +[^\n]+)*", re.M)
+
+
+def activate():
+    select_scope()
+    PROVIDERS["combined"] = ["Combined.Install.specAB", "Outer.lifeAB", "@Outer.stableAB", "Outer.zeroAB",
+                 "Eq.refl Outer.lifeAB.installed.constantFloor",
+                 "Owner.Native.combinedAB.ops", "Combined.Install.active Owner.Native.abIds.field",
+                 "Combined.Install.destroyAB", "provideAB"]
+    OLD["combined"].update({"ProjectedScope.reverse", "Combined.Native.abChecked", "Combined.Native.baChecked",
+                 "Combined.Install.lifeAB", "Combined.Install.declareAB", "Combined.Install.stableAB"} |
+                {"Combined." + n for n in "Started Declare total test first second held src dst main move inner".split()})
 
 
 def root(job):
@@ -130,10 +155,12 @@ def visibility(job, worker, parents):
     local = {m for m in parents if m.startswith("tests.")}
     expected = JOBS[job][0] + JOBS[job][1][:JOBS[job][1].index(worker)+1]
     check(local == {PREFIX + w for w in expected}, f"unexpected worker imports {worker} {local}")
-    if worker.startswith("Install"):
+    install = worker.startswith("Install")
+    if install and (job != "combined" or not scope_mode()):
         return
+    expected_flat = INSTALL_AB if install else SCOPE_AB if scope_mode() else PUBLIC_AB
     flat = {m for m in parents if not m.startswith(("tests.", "Theseus."))}
-    check(flat == ({"EraseInput"} if job == "erase" else PUBLIC_AB if job == "combined" else set()),
+    check(flat == ({"EraseInput"} if job == "erase" else expected_flat if job == "combined" else set()),
           f"provider in open imports {worker} {flat}")
     apps = {m.removeprefix("Theseus.Applications.") for m in parents if m.startswith("Theseus.Applications.")}
     permitted = {"unique": set("OwnerLedger OwnerMethod OwnerObserve OwnerUpdate OwnerDeclare "
@@ -155,12 +182,19 @@ def registry(job, worker, graph, attrs, keys, blocked):
     first = {"combined": "InvokeCases.Sequence.sequenceClient", "queue": RADIX + "Borrowed.client",
              "unique": RADIX + "Automatic.automaticClient"}
     if job in first:
-        clients.insert(0, first[job])
+        clients.insert(1 if scope_mode() and job == "combined" else 0, first[job])
     check(grouped["tactic", RADIX + "cppClient"] == clients, f"dispatch precedence {worker}")
     instances = grouped.get(("instance", ""), [])
-    if job == "combined":
+    if job == "combined" and not scope_mode():
         check(all(n.endswith("._sizeOf_inst") for n in instances) and
               len(instances) == (14 if worker.startswith("Install") else 11), "unexpected package instance")
+    elif job == "combined":
+        reviewed = ("Combined.Native.Source DerivedPair.Shape Accumulator.Client.Check Accumulator.Client.Lifetime "
+                    "Accumulator.Client.Names Accumulator.Client.Plan Accumulator.View Owner.Client.Plan "
+                    "Owner.Client.Test Owner.Client.Empty Owner.View Owner.Names").split()
+        if worker.startswith("Install"):
+            reviewed = "DerivedPair.Shape.Input OwnerReset.Source.Selected Owner.Move.Ids Accumulator.Site".split() + reviewed
+        check(instances == [n+"._sizeOf_inst" for n in reviewed], "unexpected package instance")
     else:
         check(instances == ([INSTANCE] if job == "queue" else []), "unexpected application instance")
     required = ["macro InvokeStore", "macro InvokePlan", "macro InvokeCell", "command Invoke",
@@ -171,12 +205,16 @@ def registry(job, worker, graph, attrs, keys, blocked):
     elif worker.startswith("Install"):
         required += ["command InvokeInstall", "tactic InvokeInstall"]
     hooks, report = [], []
+    macros = AB_MACROS if scope_mode() and job == "combined" and worker.startswith("Install") else {}
+    check(Counter((graph[n][0],n) for tag,_,n in attrs if tag == "macro" and graph[n][0] in AB_MACROS)
+          == Counter(macros.items()), "installation macros")
     for tag, key, name in attrs:
         owner, _, a, b, *_ = graph[name]
         if owner.startswith((PREFIX, RADIX + "Invoke")):
             hooks.append(tag + " " + owner.split(".")[-1])
         if tag in ("macro", "command", "term", "tactic"):
-            check(owner.startswith("Theseus.") or owner == PREFIX + "Compose",
+            check(owner.startswith("Theseus.") or owner == PREFIX + "Compose" or
+                  (tag == "macro" and macros.get(owner) == name),
                   f"unreviewed procedural registration {owner}")
         active = inspect_rule(graph, name, blocked | ({WITNESS} if tag in ("instance","label") else set()))
         absent(active, blocked, name)
@@ -269,10 +307,15 @@ def obligations(job, part):
         reject.update([r+"body", r+"installed", r+"verified", "InvokeCases.circular",
                        "InvokeCases.pointerView", "Theseus.Library.Queue.concrete", OWNER+"representation",
                        "Owner.Provider", "Owner.Move", "Owner.Native", "Combined.Install", "Accumulator.concrete"])
+        if job == "combined" and scope_mode():
+            reject.update(["ProjectedScope.Outer", "ProjectedScope.provideAB", "DerivedPair.Shape.provision"])
         need.update({
             "queue": {INSTANCE},
             "unique": {OWNING+"provider", OWNING+"take"},
-            "combined": {"InvokeCases.entries", "InvokeCases.Region.run", "InvokeCases.Region.close",
+            "combined": ({"ProjectedScope.forward", "DerivedPair.Shape.requiresPair", "DerivedPair.Shape.Provision",
+                          "DerivedPair.Shape.history", "DerivedPair.Shape.cursor", "InvokeCases.Region.retire"}
+                         if scope_mode() else {"InvokeCases.entries"}) |
+                        {"InvokeCases.Region.run", "InvokeCases.Region.close",
                          "InvokeCases.Sequence.interleave", "InvokeCases.Sequence.update",
                          "InvokeCases.Sequence.observe", "Accumulator.Spec.advance", "Accumulator.Spec.get"},
         }.get(job, set()))
@@ -299,6 +342,10 @@ def obligations(job, part):
             need.update([r+"caller", "Combined.Install.specAB", "Combined.Install.destroyAB",
                          "Accumulator.Client.Single.stepRun", "Accumulator.Client.Single.getRun",
                          "TransportSource.localB", "ShiftTest.mapB", "OwnerDestroy.Ready.teardown"])
+            if scope_mode():
+                need.update(["ProjectedScope.Outer.lifeAB", "ProjectedScope.Outer.stableAB",
+                         "ProjectedScope.Outer.zeroAB", "ProjectedScope.Outer.lifetime", "ProjectedScope.Outer.retire",
+                         "ProjectedScope.provideAB", "DerivedPair.Shape.provision", "DerivedPair.Shape.issue"])
         else:
             need.update([r+"linked", r+"body", *PROVIDERS[job]])
             if job == "unique":
@@ -342,7 +389,7 @@ def summary(job, worker, arm, directory, data, profile, sources):
             src = directory / arm / (mod.replace(".", "/") + ".lean")
             key = arm + "/" + mod
         else:
-            src = ROOT / (mod.replace(".", "/") + ".lean")
+            src = ROOT / DERIVED.get(mod,mod.replace(".", "/") + ".lean")
             key = mod
             if not src.exists():
                 candidates = [ROOT / p / (mod + ".lean") for p in ("tests/framework",
@@ -469,7 +516,10 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--scope", action="store_true")
     args = parser.parse_args()
+    if args.scope:
+        activate()
     result = audit(args.out.resolve(strict=True))
     if args.report:
         write(args.report,result)

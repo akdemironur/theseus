@@ -1,0 +1,27 @@
+{
+  "description": {
+    "derived": "The open worker decodes the actual AB main body. The independent installer binds its counter and constructor inputs and applies the selected providers. The handwritten BA result and the archived controls remain separate.",
+    "manual": "Retain the public contracts, sequence dispatch, scope decoder, projected constructor and lifetime proofs, two APIs, transport, independent BA evidence and audit endpoints. The earlier literal bodies remain visible as declarations in CombinedClient. The worker dependence check excludes those definitions.",
+    "result": "The AB client returns 7, requires 19 slots and enters the generation-zero receiver at 11 before the source at 6. A separate equivalence theorem identifies its inferred contract with the earlier literal proposition.",
+    "negative": "The checked dependency reader rejects the prior total or a provider imported in the open worker. The historical reversed history and extra slot controls have not been replayed for this supplement.",
+    "costScope": "The proof scope includes full sources of both worker stages, the new launcher, the gate, derived helpers and local imports. The extended scope adds archived evidence, tools and native inputs. External generated pair imports remain separate.",
+    "gap": "Focused development checks only. The BA invocation, a supervised timing pair and a clean integrated run remain outside this observation."
+  },
+  "lines": {
+    "tests/framework/invoke/ScopeCombined.lean": "5:s 7:h 9:p 11:s",
+    "tests/framework/invoke/InstallScopeCombined.lean": "7:s 9:h 10:a 11:c 13:h 15:s",
+    "tests/framework/invoke/AuditScopeCombined.lean": "7:s 9:h 79:z 80:s",
+    "tests/framework/invoke/active/One.lean": "228:s",
+    "tests/framework/derived/DerivedShape.lean": "11:s 47:a 50:s 62:a 71:c 77:r 84:c 89:p 91:s",
+    "tests/framework/derived/owners/OuterBinding.lean": "12:s 15:h 18:a 26:p 35:a 46:p 47:s",
+    "tests/framework/derived/owners/OuterLife.lean": "14:s 21:c 46:p 52:c 60:p 61:s",
+    "tests/framework/derived/owners/OuterMap.lean": "13:s 17:r 21:c 24:s 82:p 83:s",
+    "tests/framework/derived/owners/OuterRetire.lean": "12:s 14:a 18:c 37:p 38:s",
+    "tests/framework/derived/owners/PairedBinding.lean": "7:s 18:a 22:s 25:h 28:a 29:c 31:a 32:c 34:a 35:s",
+    "tests/framework/derived/owners/PairedFacts.lean": "12:s 110:p 114:c 122:p 123:s",
+    "tests/framework/derived/owners/PairedIssue.lean": "14:s 17:r 43:p 50:c 78:p 79:s",
+    "tests/framework/derived/owners/PairedProvider.lean": "11:s 14:c 27:p 36:a 37:s",
+    "tests/framework/derived/owners/PairedPublic.lean": "11:s 14:m 31:c 36:s 39:a 40:s",
+    "tests/framework/derived/owners/PairedStart.lean": "11:s 14:r 16:s 31:r 39:a 44:c 47:s 96:p 100:c 128:p 129:s"
+  }
+}

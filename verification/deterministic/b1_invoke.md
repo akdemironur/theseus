@@ -1,6 +1,6 @@
 # Five invocations and ten reported results
 
-The [offline Lean command](../../tests/framework/invoke/One.lean) elaborates
+The [offline Lean command](../../tests/framework/invoke/active/One.lean) elaborates
 each invocation and exports declarations. It renders an explicit file and
 elaborates it in a second directory. The [B1 adapter](b1_invoke.py)
 records both results and attributes each child once. The explicit arm
@@ -31,9 +31,17 @@ The prepared layout maps `erase` and `combined` to an ordered `roots` list
 of absolute paths and an integer `at`. This is the insertion position in
 Lake's five ordinary search directories. The worker's own directory comes
 first. Validate the position, directories and contents before use.
-Erase needs `EraseInput`. Combined needs `CombinedBindings`, `CombinedTotal`,
-`CombinedDeclare` and `OwnerBindings`. Keep the roots disjoint and free
-of worker modules. The preparation supervisor seals each directory's
+Erase needs `EraseInput`. Combined requires all 51 flat objects in
+[INSTALL_AB](invoke-audit/audit.py), including the 13 native pair imports.
+The [offline recipe](../../tests/framework/invoke/active/README.md)
+checks 67 input digests. Prepare `DerivedShape` against the identical Compose support, then retain
+only flat objects under these roots. Each arm compiles its own four dotted
+helpers. Keep all preparation roots disjoint and free of worker modules.
+The [scope supplement](applications/costs/scope.md) identifies the active
+job and separates its costs from the earlier literal example.
+Use `--scope` on the three evidence commands for the active roster. Leaving
+it out selects the historical five jobs and their original launcher.
+The preparation supervisor seals each directory's
 `development.workflow.snapshot` digest, keyed by its absolute path.
 
 1. Reserve the ten base comparison slots together in a serial wave with
@@ -73,9 +81,9 @@ python3 -IB -W error "$v/test_b1_invoke.py" -v
 python3 -IB -W error "$v/test_b1_coverage.py" -v
 ```
 
-Twelve invocation tests exercise 47 pinned input paths, a synthetic approval,
+Fourteen invocation tests exercise 96 pinned input paths, a synthetic approval,
 the full controller with invented child output, a failed child, changed
 preparation, role, replay and graph data and the promoted-slot boundary.
 Eleven schedule tests cover grouping and sequence. A separate compatibility
-check read 78 worker records from public development directories, with
+check read 78 earlier worker records from public development directories, with
 process creation disabled. The fixture records are independent of a B1 trial.

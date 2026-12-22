@@ -8,6 +8,15 @@ uses Lean to read the workers independently. It compiles one small registration
 control. The two Python readers can then run on the same records without Lean
 proof sessions. The comparison does not execute the public jobs again.
 
+Add `--scope` to each of the three commands for the
+[active combined job](../applications/costs/scope.md). Its
+[launcher](../../../tests/framework/invoke/active/One.lean) uses
+`active/jobs.json`. The open and installation proofs use the selected
+entry and constructor. The audit checks equality with the original
+contract and excludes dependencies on the earlier literal definitions.
+The mode adds two rejection checks for a hidden old dependency and a
+provider import into the open proof.
+
 From the repository root set `jobs` to the output directory used by
 `tests/framework/invoke/One.lean`. Set `records` to a new external directory.
 The five paths are positional in `jobs.json` order.

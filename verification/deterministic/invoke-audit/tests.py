@@ -2,7 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-from audit import (JOBS, PREFIX, RADIX, WITNESS, check, compare, control,
+from audit import (JOBS, activate, scope_mode, PREFIX, RADIX, WITNESS, check, compare, control,
                    layout, parse, read, statements, summary, visibility, workers)
 
 
@@ -49,7 +49,27 @@ def run(out):
     reject(lambda: compare(data, (tainted,*data[1:])), "changed type or value dependencies")
 
 
+    if scope_mode():
+        worker = "ScopeCombined"
+        label = "invoke-" + worker
+        raw = parse(out, label, *batch[label])
+        reviewed = statements("combined", jobs["combined"])["workers"][worker]
+        call = "InvokeCases.CombinedAB.caller"
+        row = raw[0][call]
+        old = "Combined.total"
+        check(old not in raw[0] and "Combined.Stable" in raw[0], "unexpected sibling dependency")
+        injected = {**raw[0], old: ("CombinedClient","definition",0,0,False,[],[],[]),
+                    call: (*row[:-2], [*row[-2],old], [*row[-1],old])}
+        reject(lambda: summary("combined",worker,"invoke",jobs["combined"],
+                               (injected,*raw[1:]),reviewed,{}), f"{call} uses forbidden input")
+        reject(lambda: visibility("combined",worker,{**raw[1], "PairedBinding":[]}), "provider in open imports")
+
+
 if __name__ == "__main__":
     p = ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
-    run(p.parse_args().out.resolve(strict=True))
+    p.add_argument("--scope", action="store_true")
+    args = p.parse_args()
+    if args.scope:
+        activate()
+    run(args.out.resolve(strict=True))
