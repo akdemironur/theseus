@@ -61,6 +61,7 @@ HANDLERS = {
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
     "specification": ("b1_specification.produce", "b1_specification.check"),
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
+    "shadow": ("b1_shadow.produce", "b1_shadow.check"),
     "current": ("b1_current_build.steps", "b1_current_build.check"),
     "registry": ("registry supervisor", "b1_registry.stage with receipt pin"),
     "source-package": ("b1_consumers.produce", "b1_packages.check_source"),
@@ -441,6 +442,18 @@ def candidates(ctx, options):
 
     collect("overlap", lambda: add("overlap", adapter(src, "overlap").jobs(root, src),
                                    [*by_row["overlap"], "a5-check"]))
+
+    def shadow():
+        a = adapter(src, "shadow")
+        ids = [k for k, s in slots.items() if s["row"] == "shadow"]
+        commands = a.jobs(root, src, slots)
+        if actual is not None:
+            a.routes(commands, actual)
+        add("shadow", commands, ids)
+        chain = ["a5-check", *(j["keys"][0] for j in commands)]
+        out["requires"].extend([x, y] for x, y in zip(chain, chain[1:]))
+
+    collect("shadow", shadow)
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),

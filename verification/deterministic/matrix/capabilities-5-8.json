@@ -1783,7 +1783,7 @@
     "id": "shadow",
     "guide": "verification/deterministic/occurrences/README.md",
     "use": "Use occurrences/run.py check on a recorded reference pair with its original A5 location.",
-    "result": "The isolated, immutable-base and shared-graph arms each replayed eleven local occurrences under matching imports. Independent graph checks preserve role-specific origins and distinguish repeated theorem payloads.",
+    "result": "The isolated, immutable-base and shared-graph arms each replayed eleven local occurrences under matching imports. Independent graph checks preserve role-specific origins and distinguish repeated theorem payloads. Four projected jobs require a verified overlap record and a separate witness before ruling out fallback executions.",
     "anchors": [
       [
         "verification/deterministic/occurrences/Shadow.lean",
@@ -1804,6 +1804,26 @@
       [
         "verification/deterministic/occurrences/Shadow.lean",
         "duplicate replaced proof"
+      ],
+      [
+        "verification/deterministic/b1_shadow.py",
+        "def pilot(root,src,"
+      ],
+      [
+        "verification/deterministic/b1_shadow.py",
+        "def measurement(root,arm,"
+      ],
+      [
+        "verification/deterministic/b1_shadow.py",
+        "def witness(root):"
+      ],
+      [
+        "verification/deterministic/test_b1_shadow.py",
+        "def test_guard_requires_active_results("
+      ],
+      [
+        "verification/deterministic/b1_shadow.md",
+        "## Reading the results"
       ]
     ],
     "limits": "One public Body and Facts pair supports a kernel replay diagnostic. Elaboration, extension reuse, other roots and timing conclusions remain outside it.",

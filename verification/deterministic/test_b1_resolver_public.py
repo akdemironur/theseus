@@ -134,6 +134,11 @@ class Public(unittest.TestCase):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
             self.assertEqual(len(group), 6)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
+        shadow = [e["job"]["keys"] for e in probe["entries"] if e["handler"]=="shadow"]
+        self.assertEqual(list(map(len,shadow)),[1,1,1,3])
+        self.assertEqual([k for ks in shadow for k in ks],[k for k,s in ctx["slots"].items() if s["row"]=="shadow"])
+        stages = ["a5-check",*(ks[0] for ks in shadow)]
+        edges = [[x,y] for x,y in zip(stages, stages[1:])] + edges
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)

@@ -53,6 +53,13 @@ def fixture():
                         register(k)
     register("checkpoint-11")
     register("a5-check")
+    add("shadow", 6)
+    conditional = by_row["shadow"][3:]
+    for k in conditional:
+        del reserved[k]
+        slots[k]["condition"] = "no identical import pair in A5"
+    register(*conditional)
+    reserved[conditional[0]]["condition"] = slots[conditional[0]]["condition"]
     add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
@@ -147,6 +154,7 @@ def fixture():
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
+                 shadow=NS(jobs=lambda root, src, slots: row("shadow"), routes=lambda *args: None),
                  diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
                  specification=NS(jobs=lambda root, src: row("specification")),
                  apps=NS(jobs=lambda *args: row("public")+row("diagnostic-test"),
@@ -247,6 +255,9 @@ class Fixture(unittest.TestCase):
         self.assertEqual([j["owner"] for j in a["jobs"] if j["handler"] == "invalidation"],
                          self.ctx["by_row"]["invalidation"])
         self.assertEqual(a["status"], "proposal-only")
+        experiments = [job for job in a["jobs"] if job["handler"] == "shadow"]
+        self.assertEqual([len(job["keys"]) for job in experiments], [1, 1, 1, 3])
+        self.assertEqual([k for job in experiments for k in job["keys"]], self.ctx["by_row"]["shadow"])
         self.assertEqual(set(e["handler"] for e in a["jobs"]), set(r.HANDLERS))
         self.assertEqual({k:len(e["keys"]) for e in a["jobs"] if (k:=e["handler"]) in ("invoke","composition","substitution")},
                          {"invoke":10, "composition":6, "substitution":6})
@@ -477,6 +488,7 @@ class Signatures(unittest.TestCase):
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
+                      shadow={"jobs":3, "routes":2},
                       pure={"project":4, "sources":1},
                       cleanup={"project":4, "sources":1},
                       recovery={"project":4, "sources":1}, loop_cleanup={"project":4, "sources":1},
