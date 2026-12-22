@@ -635,7 +635,7 @@
     "id": "edit",
     "guide": "verification/deterministic/warm/README.md",
     "use": "Use observer.py and check_observer.py with the original getter exports and the two changed parent proofs.",
-    "result": "The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. One post-import observation covers 16 Count commands and 17 Reset commands per arm. The direct-to-subproof reductions are 409,351 and 2,020,211 elaboration heartbeats. The Linux recorder retained both streams on timeout and process failure. Readers reject an overrun of one nanosecond.",
+    "result": "The declaration comparison reopens each independent getter at a newly checked binding. The consumer rejects a stale target or a wrong key. On prepared Lake imports two commands save 697,830 and 2,057,845 elaboration heartbeats in Count and Reset respectively. One post-import observation covers 16 Count commands and 17 Reset commands per arm. The direct-to-subproof reductions are 409,351 and 2,020,211 elaboration heartbeats. The Linux recorder retained both streams on timeout and process failure. Readers reject an overrun of one nanosecond. The edit reader separated 13 and 14 setup commands from the site declarations in twelve prior development views.",
     "anchors": [
       [
         "tests/framework/observation/GetterExport.lean",
@@ -716,6 +716,42 @@
       [
         "verification/deterministic/warm/test_buildlog.py",
         "def test_consistent_log_tampering("
+      ],
+      [
+        "verification/deterministic/b1_edit.py",
+        "def module_costs("
+      ],
+      [
+        "verification/deterministic/b1_edit_lake.py",
+        "def measured_job("
+      ],
+      [
+        "verification/deterministic/b1_edit_arm.py",
+        "def seed("
+      ],
+      [
+        "verification/deterministic/b1_edit_baseline.py",
+        "def checked_observation("
+      ],
+      [
+        "verification/deterministic/test_b1_edit.py",
+        "def test_median_of_differences("
+      ],
+      [
+        "verification/deterministic/test_b1_edit_trace.py",
+        "def test_cold_edits("
+      ],
+      [
+        "verification/deterministic/test_b1_edit_arm.py",
+        "def test_command("
+      ],
+      [
+        "verification/deterministic/test_b1_edit_baseline.py",
+        "def test_wrong_prior_job("
+      ],
+      [
+        "verification/deterministic/b1_edit.md",
+        "## Costs and decision boundary"
       ]
     ],
     "limits": "The two-command measurements include validation. A single observation cannot establish paired whole-module medians.",
@@ -725,7 +761,7 @@
     "id": "reuse",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Use Plan.Checked.reconstruct after checking the complete current trace and settled substitutions for Count or Reset.",
-    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 41 local declarations matched across six command meter comparisons. Two additional stock Lean controls differ in macro scopes on bound names at seven values and four helper types. A separate route binds the retained evidence to current declarations and enclosing statements. Both proof audits reject equivalent replacements that lose a required proof edge. With the binder checks inside each changed parent, the two local reductions against getter-only reuse were 324,426 and 689,454 elaboration heartbeats.",
+    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 41 local declarations matched across six command meter comparisons. Two additional stock Lean controls differ in macro scopes on bound names at seven values and four helper types. A separate route binds the retained evidence to current declarations and enclosing statements. Both proof audits reject equivalent replacements that lose a required proof edge. With the binder checks inside each changed parent, the two local reductions against getter-only reuse were 324,426 and 689,454 elaboration heartbeats. Six generated audit and witness modules passed named replay on prepared inputs. A synthetic review joins 100 measurements to 20 comparisons.",
     "anchors": [
       [
         "Theseus/Framework/Revalidate.lean",
@@ -850,6 +886,30 @@
       [
         "verification/deterministic/warm/bound.md",
         "## One observation"
+      ],
+      [
+        "verification/deterministic/b1_edit_join.py",
+        "def coverage_source("
+      ],
+      [
+        "verification/deterministic/b1_edit_join.py",
+        "def material("
+      ],
+      [
+        "verification/deterministic/b1_edit_review.py",
+        "def comparisons("
+      ],
+      [
+        "verification/deterministic/test_b1_edit_join.py",
+        "def test_wrong_sibling("
+      ],
+      [
+        "verification/deterministic/test_b1_edit_review.py",
+        "def test_resealed_command("
+      ],
+      [
+        "verification/deterministic/b1_edit.md",
+        "## Post-measurement checks"
       ]
     ],
     "limits": "This comparison fixes getter reuse and measures selected commands. The resolver covers declared reads only and the observations provide no replicated speedup estimate.",
