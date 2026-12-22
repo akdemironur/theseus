@@ -49,7 +49,7 @@
     "id": "noise",
     "guide": "verification/deterministic/panel/README.md",
     "use": "Use the fixed schedule with identical inputs and one worker per arm.",
-    "result": "The policy reserves independent matched observations in alternating order.",
+    "result": "The policy reserves independent matched observations in alternating order. Synthetic records test the paired pass order, signs and grouping into ten serial observations.",
     "anchors": [
       [
         "verification/deterministic/panel/panel.py",
@@ -58,6 +58,30 @@
       [
         "verification/deterministic/panel/test_panel.py",
         "def test_schedule(self):"
+      ],
+      [
+        "verification/deterministic/b1_order.py",
+        "split meter owner"
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def panel()"
+      ],
+      [
+        "verification/deterministic/b1_panel.py",
+        "def row_keys("
+      ],
+      [
+        "verification/deterministic/b1_panel.py",
+        "def routes("
+      ],
+      [
+        "verification/deterministic/test_b1_panel.py",
+        "def test_noise("
+      ],
+      [
+        "verification/deterministic/test_b1_resolver_public.py",
+        "self.assertEqual(counts[\"panel\"], 20)"
       ]
     ],
     "limits": "The schedule contains no measured noise floor.",
@@ -67,7 +91,7 @@
     "id": "impact",
     "guide": "verification/deterministic/panel/README.md",
     "use": "Match task identities and charge the union of proof, adapter and hint intervals.",
-    "result": "The panel fixes 21 tasks, 27 task and target pairs and both Search links. At eight public links the changed sections save 940 tokens and the seven complete files save 983. These local counts cover three body and two client families.",
+    "result": "The panel fixes 21 tasks, 27 task and target pairs and both Search links. At eight public links the changed sections save 940 tokens and the seven complete files save 983. These local counts cover three body and two client families. The matched reader checks stage streams and suppresses incomplete timing contrasts in synthetic tests.",
     "anchors": [
       [
         "verification/deterministic/panel/panel.py",
@@ -132,6 +156,26 @@
       [
         "fuzz/growth_link.py",
         "def verify(folder, record)"
+      ],
+      [
+        "verification/deterministic/b1_panel.py",
+        "def meter_view("
+      ],
+      [
+        "verification/deterministic/b1_panel.py",
+        "def summarize("
+      ],
+      [
+        "verification/deterministic/b1_panel.py",
+        "def check("
+      ],
+      [
+        "verification/deterministic/test_b1_panel.py",
+        "def test_censor("
+      ],
+      [
+        "verification/deterministic/test_b1_panel.py",
+        "def test_pass_streams("
       ]
     ],
     "limits": "A positive decision needs paired evidence and net authored and mechanical savings at the original strength.",

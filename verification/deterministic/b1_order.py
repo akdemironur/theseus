@@ -21,12 +21,15 @@ def groups(slots):
     """Atomic owners. A stopped or ineligible child still has an identity."""
     by_role = defaultdict(list)
     diagnostic = defaultdict(list)
+    panel = defaultdict(list)
     for k, slot in slots.items():
         row = slot["row"]
         conditional = row == "shadow" and slot["case"] == "identical"
         need(slot["condition"] == (GUARD if conditional else None), "conditional policy")
         if row == "diagnose":
             diagnostic[slot["case"]].append(k)
+        elif row in ("noise", "impact"):
+            panel[row, slot["trial"], slot["arm"]].append(k)
         elif conditional:
             by_role["conditional"].append(k)
         elif row in ("invoke", "substitution", "composition") and slot["protocol"] == "compare":
@@ -41,7 +44,12 @@ def groups(slots):
     need(list(diagnostic) == ["award", "erase", "owner-gate", "list-gate"] and
          all([slots[k]["arm"] for k in group] == ["report", "replay", "continue"]
              for group in diagnostic.values()), "inspector order")
-    return {k: group for group in [*by_role.values(), *diagnostic.values()] for k in group}
+    # The immutable meter interleaves fresh then repeat for each target.
+    # Never combine repetitions, arms or recipes into one command owner.
+    need(len(panel) == 20 and all([slots[k]["output"] for k in pair] == ["fresh", "repeat"]
+                                 for pair in panel.values()), "meter passes")
+    owners = [*by_role.values(), *diagnostic.values(), *panel.values()]
+    return {k: group for group in owners for k in group}
 
 
 def validate(matrix, series, positions, parallel, requires):
@@ -70,6 +78,11 @@ def validate(matrix, series, positions, parallel, requires):
     before(series["overlap"], ["a5-check"], "pilot")
     before(["a5-check"], ["checkpoint-2", *series["shadow"], *parallel], "parallel approval")
     before(series["noise"], series["impact"], "crossover")
+    for row in ("noise", "impact"):
+        panel = series[row]
+        need(len(panel) == 20 and all(positions[a] == positions[b]
+             for a, b in zip(panel[::2], panel[1::2])), "split meter owner")
+        chain(panel[::2])
     checks = [f"checkpoint-{n}" for n in matrix["schedule"]["checkpoints"]]
     chain([*checks, "engine-freeze"])
     for phase, milestone in zip((2, 4, 7, 11), checks, strict=True):

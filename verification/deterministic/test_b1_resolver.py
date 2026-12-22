@@ -60,6 +60,8 @@ def fixture():
     add("infer", 24)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("erase", "reverse", "scan")[i // 8]
+    add("noise", 20, 2)
+    add("impact", 20, 2)
     add("stress-calls", 4)
     add("public", 22)
     add("diagnostic-test", 22)
@@ -121,6 +123,8 @@ def fixture():
                  traversal=NS(row_keys=lambda slots: by_row["joint"] + by_row["combine"],
                               jobs=lambda *args: row("joint")+row("combine"),
                               plan=lambda *args: None, routes=lambda *args: None),
+                 panel=NS(jobs=lambda *args: row("noise")+row("impact"),
+                          row_keys=lambda slots: by_row["noise"]+by_row["impact"], routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
                  lemma=NS(project=lambda *args: (dict(zip(by_row["lemma"], row("lemma"), strict=True)), {}),
@@ -375,6 +379,7 @@ class Signatures(unittest.TestCase):
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
+                      panel={"jobs":3, "routes":3, "row_keys":1},
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       registry={"decode":1}, current_build={"environment":0})

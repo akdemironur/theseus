@@ -92,7 +92,7 @@ class Coverage(unittest.TestCase):
             with self.subTest(decisions=decisions):
                 inv = c.public(decisions)
                 self.assertEqual(reference.expand(m, decisions=decisions)["slots"], inv["slots"])
-                self.assertEqual(sorted(map(len, inv["controllers"])), [2, 3, 3, 3, 3, 3, 5, 6, 6, 10])
+                self.assertEqual(sorted(map(len, inv["controllers"])), [2]*21 + [3]*5 + [5, 6, 6, 10])
         self.assertEqual(len(c.public([])["slots"]), 890)
         for d in (["unknown"], ["impact"], ["joint", "joint"]):
             with self.assertRaisesRegex(ValueError, "invalid decision"):
@@ -105,7 +105,7 @@ class Coverage(unittest.TestCase):
         pin = write(path, scope)
         with patch.object(c, "policies", return_value=self.policy):
             report = c.reservations(*self.paths[:2], path, pin)
-        self.assertEqual(len(report["jobs"]), 1034)
+        self.assertEqual(len(report["jobs"]), 1014)
         self.assertEqual(report["series"], self.series)
         for job in report["jobs"]:
             actual = self.job(job["keys"][0])

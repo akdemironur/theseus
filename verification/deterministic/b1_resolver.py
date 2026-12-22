@@ -23,6 +23,7 @@ SERIES = ("diagnose", "overlap", "specification", "edit", "reuse", "invoke", "su
 # Tags select controller protocols, never generic execution of the anchor argv.
 # The named readers still require separately authenticated observations.
 HANDLERS = {
+    "panel": ("b1_panel.produce", "b1_panel.check"),
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
     "public": ("public supervisor", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
@@ -199,6 +200,13 @@ def candidates(ctx, options):
             a.routes(seq, job, actual)
         add("invoke", [job], by_row["invoke"][:10])
 
+    def panel():
+        a = adapter(src, "panel")
+        jobs = a.jobs(root, src, slots)
+        if actual is not None:
+            a.routes(slots, jobs, actual)
+        add("panel", jobs, a.row_keys(slots))
+
     def stress():
         a = adapter(src, "stress")
         jobs = a.jobs(root, src, slots)
@@ -328,7 +336,7 @@ def candidates(ctx, options):
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
-                      ("stress", stress), ("invoke", invoke),
+                      ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),
                       ("lemma", lemma), ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),

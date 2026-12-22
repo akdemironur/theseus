@@ -108,6 +108,8 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
+        self.assertEqual(counts["panel"], 20)
+        self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["lemma"], 9)
         self.assertIn("tests/framework/synthesis/ChainCompareControls.lean", files)
