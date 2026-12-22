@@ -2761,7 +2761,7 @@
     "id": "map",
     "guide": "verification/deterministic/pair/assembly.md",
     "use": "Give Shift.Checked the original and aggregate method, field layout, positions and ordered lookup evidence.",
-    "result": "Both include orders cover 37 local IDs, 19 functions and four records. The assembly proof checks injectivity and scope, both deleted declarations remain absent and both links retain all 15 compared judgments. A stale getter read at the correct slot and signature fails the field check.",
+    "result": "Both include orders cover 37 local IDs, 19 functions and four records. The assembly proof checks injectivity and scope, both deleted declarations remain absent and both links retain all 15 compared judgments. A stale getter read at the correct slot and signature fails the field check. The checked method reduced input by 328 tokens for A and 58 for B with a shared 444-token link per pair.",
     "anchors": [
       [
         "tests/framework/Shift.lean",
@@ -2846,6 +2846,18 @@
       [
         "tests/framework/assembly/GetterAudit.lean",
         "theorem staleField"
+      ],
+      [
+        "verification/deterministic/b1_map.py",
+        "def choice(s):"
+      ],
+      [
+        "verification/deterministic/b1_map.py",
+        "def audit("
+      ],
+      [
+        "verification/deterministic/b1_countmap.md",
+        "## Declaration maps"
       ]
     ],
     "limits": "The map covers the entire public header pair. Operational transport uses the direct nullary advance and destructor methods and requires separate proofs for new syntax.",

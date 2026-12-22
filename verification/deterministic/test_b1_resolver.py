@@ -67,6 +67,8 @@ def fixture():
     add("saturate", 4)
     add("prefix", 4)
     add("protected", 4)
+    add("map", 4)
+    add("counters", 4)
     add("physical", 9)
     add("plan", 8)
     add("binding", 4)
@@ -94,6 +96,8 @@ def fixture():
     add("operators", 4)
     add("mixed", 4)
     add("adapter", 15)
+    add("refine", 4)
+    add("potential", 2)
     add("composition-law", 12)
     add("algorithm", 6)
     add("controls", 6)
@@ -189,6 +193,10 @@ def fixture():
                               sources=lambda slots: []),
                  protected=NS(project=lambda *args: (dict(zip(by_row["protected"],row("protected"),strict=True)), {}),
                               sources=lambda slots: []),
+                 map=NS(project=lambda *args: (dict(zip(by_row["map"],row("map"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 counters=NS(project=lambda *args: (dict(zip(by_row["counters"],row("counters"),strict=True)), {}),
+                              sources=lambda slots: []),
                  physical=NS(project=lambda *args: (dict(zip(by_row["physical"],row("physical"),strict=True)), {}),
                              sources=lambda slots: []),
                  plan=NS(project=lambda *args: (dict(zip(by_row["plan"],row("plan"),strict=True)), {}),
@@ -239,6 +247,10 @@ def fixture():
                               sources=lambda slots: []),
                  adapter=NS(project=lambda *args: (dict(zip(by_row["adapter"],row("adapter"),strict=True)), {}),
                             sources=lambda slots: []),
+                 refine=NS(project=lambda *args: (dict(zip(by_row["refine"],row("refine"),strict=True)), {}),
+                           sources=lambda slots: []),
+                 potential=NS(project=lambda *args: (dict(zip(by_row["potential"],row("potential"),strict=True)), {}),
+                              sources=lambda slots: []),
                  composition_law=NS(project=lambda *args: (dict(zip(by_row["composition-law"],
                                       row("composition-law"),strict=True)), {}), sources=lambda slots: []),
                  algorithm=NS(project=lambda *args: (dict(zip(by_row["algorithm"],row("algorithm"),strict=True)), {}),
@@ -535,6 +547,7 @@ class Signatures(unittest.TestCase):
                       saturate={"project":4, "sources":1},
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},
+                      map={"project":4, "sources":1}, counters={"project":4, "sources":1},
                       physical={"project":4,"sources":1}, plan={"project":4,"sources":1},
                       binding={"project":4,"sources":1}, lowering={"project":4,"sources":1},
                       specialize={"project":4, "sources":1},
@@ -547,6 +560,7 @@ class Signatures(unittest.TestCase):
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       operators={"project":4, "sources":1}, mixed={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
+                      refine={"project":4, "sources":1}, potential={"project":4, "sources":1},
                       composition_law={"project":4, "sources":1},
                       controls={"project":4, "sources":1, "produce":7, "check":6},
                       algorithm={"project":4, "sources":1}, record_loop={"project":4, "sources":1},

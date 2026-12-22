@@ -277,7 +277,7 @@
     "id": "refine",
     "guide": "verification/deterministic/views.md",
     "use": "Apply Operation.Checked.synthesize with a proved functional choice or Operation.Checked.escape for relational outputs of an indexed rule.",
-    "result": "Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value. The queue excludes output permission anywhere inside its capacity and one past the allocation.",
+    "result": "Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value. The queue excludes output permission anywhere inside its capacity and one past the allocation. Four projections checked 48 reports and linked both pairs of clients.",
     "anchors": [
       ["Theseus/Framework/Refinement.lean", "theorem Checked.synthesize"],
       ["Theseus/Framework/Refinement.lean", "theorem Checked.escape"],
@@ -289,7 +289,11 @@
       ["tests/framework/views/RefineUnique.lean", "theorem invalidated"],
       ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem overlap"],
       ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem sameBlock"],
-      ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem onePast"]
+      ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem onePast"],
+      ["verification/deterministic/b1_refine.py", "def queue_parts("],
+      ["verification/deterministic/b1_refine.py", "def unique_parts("],
+      ["verification/deterministic/test_b1_value_rows.py", "def test_refine("],
+      ["verification/deterministic/b1_value_rows.md", "## Refinement"]
     ],
     "limits": "The raw indexed operation, phase and output relation require provider evidence. An open loan leaves a linear obligation.",
     "status": "checked-slice"
@@ -447,14 +451,18 @@
     "id": "potential",
     "guide": "verification/deterministic/potential.md",
     "use": "Run Potential.search over the bounded coefficient family and combine paid MiniVector receipts with Path.telescope at matching endpoints.",
-    "result": "The selected pair (3, 2) is least for this family over natural coefficients. Eight projected calls including exceptions 72 and 71 spend 215 slots against 224 allowed, and charging the failed copy only 33 is impossible.",
+    "result": "The selected pair (3, 2) is least for this family over natural coefficients. Eight projected calls including exceptions 72 and 71 spend 215 slots against 224 allowed, and charging the failed copy only 33 is impossible. The explicit and bounded projections checked 36 reports. Search added 65 positive tokens.",
     "anchors": [
       ["Theseus/Framework/Potential.lean", "theorem Path.telescope"],
       ["tests/framework/Potential.lean", "theorem selected"],
       ["tests/framework/PotentialBounds.lean", "theorem least"],
       ["tests/framework/Potential.lean", "theorem accounting"],
       ["tests/framework/Potential.lean", "theorem underpaid"],
-      ["tests/framework/Potential.lean", "theorem spliced"]
+      ["tests/framework/Potential.lean", "theorem spliced"],
+      ["verification/deterministic/b1_potential.py", "def method(arm):"],
+      ["verification/deterministic/b1_potential.py", "def with_law("],
+      ["verification/deterministic/test_b1_value_rows.py", "def test_potential("],
+      ["verification/deterministic/b1_value_rows.md", "## Potential"]
     ],
     "limits": "The eight-call projection is supplied manually. The rule adapters retain the original room checks and the projection excludes handlers and unrelated locals.",
     "status": "checked-slice"

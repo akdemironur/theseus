@@ -81,7 +81,7 @@ class Public(unittest.TestCase):
             edges = [[x, y] for x, y in zip(group, group[1:])] + edges
         edges = [[x, y] for x, y in zip(selectors, selectors[1:])] + edges
         trace_edges = []
-        for kind in ("certificate", "saturate", "prefix", "protected"):
+        for kind in ("certificate", "saturate", "prefix", "protected", "map", "counters"):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), 4)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -133,6 +133,10 @@ class Public(unittest.TestCase):
         paired = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="adapter"]
         self.assertEqual(len(paired), 15)
         edges.extend([x, y] for x, y in zip(paired, paired[1:]))
+        for kind, count in (("refine", 4), ("potential", 2)):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
+            self.assertEqual(len(group), count)
+            edges.extend([x, y] for x, y in zip(group, group[1:]))
         lifetimes = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="composition-law"]
         self.assertEqual(len(lifetimes),12)
         edges.extend([x, y] for x, y in zip(lifetimes,lifetimes[1:]))
@@ -203,9 +207,13 @@ class Public(unittest.TestCase):
         self.assertIn("verification/deterministic/b1_certificate.py", files)
         self.assertIn("tests/framework/pure/Proposals.lean", files)
         self.assertIn("Theseus/Framework/PureHints.lean", files)
-        for kind in ("saturate", "prefix", "protected"):
+        for kind in ("saturate", "prefix", "protected", "map", "counters"):
             self.assertEqual(counts[kind], 4)
         self.assertIn("verification/deterministic/b1_traces.py", files)
+        self.assertIn("verification/deterministic/b1_map.py", files)
+        self.assertIn("tests/framework/assembly/Origin.lean", files)
+        self.assertIn("verification/deterministic/b1_counters.py", files)
+        self.assertIn("Theseus/Framework/ProtocolCounters.lean", files)
         self.assertEqual((counts["physical"], counts["plan"]), (9, 8))
         self.assertEqual((counts["binding"], counts["lowering"]), (4, 4))
         self.assertIn("verification/deterministic/b1_lowercuts.py", files)
@@ -247,6 +255,11 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/guarded_pop.cpp", files)
         self.assertIn("tests/framework/guarded_move.cpp", files)
         self.assertEqual(counts["adapter"], 15)
+        self.assertEqual((counts["refine"], counts["potential"]), (4, 2))
+        for f in ("tests/framework/views/RefineQueue.lean", "tests/framework/views/RefineUnique.lean",
+                  "tests/framework/Potential.lean", "tests/framework/PotentialBounds.lean",
+                  "Theseus/Framework/Refinement.lean", "Theseus/Framework/Potential.lean"):
+            self.assertIn(f, files)
         self.assertIn("tests/framework/views/QueueDescription.lean", files)
         self.assertIn("tests/framework/views/Unique.lean", files)
         self.assertIn("tests/framework/clients/OwnerComplete.lean", files)

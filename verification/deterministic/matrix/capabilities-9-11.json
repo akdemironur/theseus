@@ -311,7 +311,7 @@
     "id": "counters",
     "guide": "verification/deterministic/protocol.md",
     "use": "Apply Protocol.Counters.infer to an accepted two-worker Trace.",
-    "result": "Four of 252 signed rows survive. Trace induction proves the balances for waiting calls, owed replies, remaining work and completed sequence counts. A separate per-worker quota characterizes exactly which projected words decode and which complete both workers.",
+    "result": "Four of 252 signed rows survive. Trace induction proves the balances for waiting calls, owed replies, remaining work and completed sequence counts. A separate per-worker quota characterizes exactly which projected words decode and which complete both workers. Four public projections checked all prefixes at the two sites. Enumeration cost 827 extra input tokens each.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolCounters.lean",
@@ -352,6 +352,22 @@
       [
         "tests/framework/protocol/ProtocolShuffle.lean",
         "theorem length "
+      ],
+      [
+        "verification/deterministic/b1_counters.py",
+        "def provider(s):"
+      ],
+      [
+        "verification/deterministic/b1_counters.py",
+        "def link(s):"
+      ],
+      [
+        "verification/deterministic/test_b1_countmap.py",
+        "def test_isolation_and_same_goals("
+      ],
+      [
+        "verification/deterministic/b1_countmap.md",
+        "## Counters"
       ]
     ],
     "limits": "The operation model and legal histories are inputs. The generated root is shorter but reaches more scoped proof terms.",

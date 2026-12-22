@@ -34,6 +34,8 @@ HANDLERS = {
     "saturate": ("b1_saturate.produce", "b1_saturate.check"),
     "prefix": ("b1_prefix.produce", "b1_prefix.check"),
     "protected": ("b1_protected.produce", "b1_protected.check"),
+    "map": ("b1_map.produce", "b1_map.check"),
+    "counters": ("b1_counters.produce", "b1_counters.check"),
     "physical": ("b1_physical.produce", "b1_physical.check"),
     "plan": ("b1_plan.produce", "b1_plan.check"),
     "binding": ("b1_binding.produce", "b1_binding.check"),
@@ -59,6 +61,8 @@ HANDLERS = {
     "operators": ("b1_operators.produce", "b1_operators.check"),
     "mixed": ("b1_mixed.produce", "b1_mixed.check"),
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
+    "refine": ("b1_refine.produce", "b1_refine.check"),
+    "potential": ("b1_potential.produce", "b1_potential.check"),
     "composition-law": ("b1_composition_law.produce", "b1_composition_law.check"),
     "algorithm": ("b1_algorithm.produce", "b1_algorithm.check"),
     "controls": ("b1_controls.produce", "b1_controls.check"),
@@ -290,6 +294,12 @@ def candidates(ctx, options):
     def trace_protected():
         projections("protected", "protected", "protected")
 
+    def map_headers():
+        projections("map", "map", "map")
+
+    def trace_counters():
+        projections("counters", "counters", "counters")
+
     def physical():
         projections("physical", "physical", "physical")
 
@@ -367,6 +377,12 @@ def candidates(ctx, options):
 
     def adapting():
         projections("adapter", "adapter", "adapter")
+
+    def refinement():
+        projections("refine", "refine", "refine")
+
+    def potential():
+        projections("potential", "potential", "potential")
 
     def lifetime():
         projections("composition-law", "composition_law", "composition-law")
@@ -505,6 +521,7 @@ def candidates(ctx, options):
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("certificate", certificate),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
+                      ("map", map_headers), ("counters", trace_counters),
                       ("physical", physical), ("plan", reconstruct),
                       ("binding", binding), ("lowering", lowering),
                       ("specialize", specialize),
@@ -523,6 +540,7 @@ def candidates(ctx, options):
                       ("views", views), ("matcher-adapter", matcher_adapter),
                       ("operators", operators), ("mixed", mixed),
                       ("adapter", adapting),
+                      ("refine", refinement), ("potential", potential),
                       ("composition-law", lifetime),
                       ("controls", controls),
                       ("algorithm", algorithm), ("record-loop", record_loop),
