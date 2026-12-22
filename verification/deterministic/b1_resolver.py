@@ -67,6 +67,9 @@ HANDLERS = {
     "algorithm": ("b1_algorithm.produce", "b1_algorithm.check"),
     "controls": ("b1_controls.produce", "b1_controls.check"),
     "record-loop": ("b1_record_loop.produce", "b1_record_loop.check"),
+    "record-map": ("b1_record_map.produce", "b1_record_map.check"),
+    "record-reuse": ("b1_record_reuse.produce", "b1_record_reuse.check"),
+    "record-change": ("b1_record_change.produce", "b1_record_change.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -404,6 +407,15 @@ def candidates(ctx, options):
     def record_loop():
         projections("record-loop", "record_loop", "record-loop")
 
+    def record_map():
+        projections("record-map", "record_map", "record-map")
+
+    def record_reuse():
+        projections("record-reuse", "record_reuse", "record-reuse")
+
+    def record_change():
+        projections("record-change", "record_change", "record-change", protocol="ordered")
+
     def diagnose():
         a = adapter(src, "diagnose")
         commands = a.jobs(root, src, slots)
@@ -544,6 +556,8 @@ def candidates(ctx, options):
                       ("composition-law", lifetime),
                       ("controls", controls),
                       ("algorithm", algorithm), ("record-loop", record_loop),
+                      ("record-map", record_map), ("record-reuse", record_reuse),
+                      ("record-change", record_change),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)

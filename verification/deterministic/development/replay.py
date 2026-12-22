@@ -241,7 +241,12 @@ def closure(lines, work, roots, case):
     return dict(paths=paths, external=external)
 
 
-def verify(folder, case, context):
+def verify(folder, case, context, *, native_origins=None):
+    # Only caller-reconstructed source closures may override one native unit.
+    if native_origins is None:
+        native_origins = {}
+    for m, stamps in native_origins.items():
+        same(list(stamps), case["native"][m]["files"], "per-module native sources")
     system = context["system"]
     work = folder / "objects"
     exact_dir(work, [stack.location(case, name) for name in case["graph"]])
@@ -278,7 +283,8 @@ def verify(folder, case, context):
             unit = case["native"][tag.split("-", 1)[1]]
             same(lines, [f"Checked {unit['files'][0]} as {unit['definition']} in {output}"],
                  "native acknowledgement")
-            verify_native(unit, Path(output), context["files"])
+            sources = native_origins.get(tag.split("-", 1)[1], context["files"])
+            verify_native(unit, Path(output), sources)
         elif tag == "objects":
             report["graph"] = graph(lines, work, case)
         elif tag == "closure":

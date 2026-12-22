@@ -13,7 +13,7 @@ PINS = {
     CATALOG: "d5e1ac74f7c21c6c1f2b75adc783c6c8a8795c9594d8a3980feb0addd7e8e472",
     DEV + "matching.py": "5ad3fbe8b8fa9bb51d190317e1f16790ed298096ed0f688caa7b5620e6b7fa8d",
     DEV + "open_stack.py": "67b07ddf3837d1258dba54991fc6df8563fb78d6aa42cad9badd9c978224ea20",
-    DEV + "replay.py": "3473250d7f171c0b3757c5a66497cffb201effb336ac77852812ea42cbb99f06",
+    DEV + "replay.py": "cc60ee0330e4cc642b7f9ef848ad9e3ceb43538989c371593a12530521fa8c65",
     CONT + "checkpoints.py": "5637ae598c5d54b4fac5e2d735192cae484a81f4977b30f0a5087ca765111c2d",
     CONT + "predecessor.py": "6cf7f4bb616c4c14b182ea2701249b861312c6999a1b9bd59784bb5fcb126922",
     "scripts/framework_replay.py": "110c125d32e8b5ab5d04497f6e819c30fd9254cfba6945b8add9985efcae255d",

@@ -142,13 +142,16 @@
     "id": "record-map",
     "guide": "verification/deterministic/pair/shared.md",
     "use": "Use Fact.binding on a checked source lookup with the current layout map and header link.",
-    "result": "The mapped proofs move Accumulator.advance from function 1 to 6 in BA and the OwnerCell destructor from 1 to 15 in AB. The destructor proof shares its ordered lookup with the reset edit.",
+    "result": "The mapped proofs move Accumulator.advance from function 1 to 6 in BA and the OwnerCell destructor from 1 to 15 in AB. The destructor proof shares its ordered lookup with the reset edit. Four projections retained the mapped statements. Each shared positive module cost two extra tokens, plus 35 more for its producer.",
     "anchors": [
       ["Theseus/Framework/Dependencies.lean", "theorem Fact.binding"],
       ["tests/framework/edits/Shared.lean", "theorem sourceB"],
       ["tests/framework/edits/Shared.lean", "theorem mappedA"],
       ["tests/framework/edits/Shared.lean", "theorem mappedB"],
-      ["tests/framework/edits/Shared.lean", "theorem rejectMap"]
+      ["tests/framework/edits/Shared.lean", "theorem rejectMap"],
+      ["verification/deterministic/b1_records.py", "def map_sections("],
+      ["verification/deterministic/b1_record_map.py", "def negative("],
+      ["verification/deterministic/b1_records.md", "## Moving the declaration"]
     ],
     "limits": "Supply both implementation proofs, field maps, target positions and links. A shared source read does not discharge target selection.",
     "status": "checked-slice"
@@ -157,7 +160,7 @@
     "id": "record-reuse",
     "guide": "verification/deterministic/pair/shared.md",
     "use": "Apply Fact.refresh and Fact.matches to current reads and a checked receipt for an unchanged local branch.",
-    "result": "The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word. For any Count argument and current policy, specialized and role checks prove that the edited miss matches its receipt exactly when the policy agrees.",
+    "result": "The count miss rechecks three paths and two searches. The null reset uses six inputs including the shared B destructor lookup to reconstruct the seven-slot transfer with its event word. For any Count argument and current policy, specialized and role checks prove that the edited miss matches its receipt exactly when the policy agrees. Both changed parents passed in both arms. Shared positive modules added 96 and 155 tokens respectively.",
     "anchors": [
       ["Theseus/Framework/Dependencies.lean", "theorem Fact.refresh"],
       ["Theseus/Framework/Dependencies.lean", "theorem Fact.matches"],
@@ -167,7 +170,11 @@
       ["tests/framework/edits/Shared.lean", "theorem rejectHit"],
       ["tests/framework/edits/PolicyInput.lean", "def Exact "],
       ["tests/framework/edits/PolicyDirect.lean", "theorem specialized "],
-      ["tests/framework/edits/SharedPolicy.lean", "theorem projected "]
+      ["tests/framework/edits/SharedPolicy.lean", "theorem projected "],
+      ["verification/deterministic/b1_record_reuse.py", "def revalidation("],
+      ["verification/deterministic/b1_record_reuse.py", "def overlay():"],
+      ["verification/deterministic/test_b1_records.py", "def test_native_receipts_share_source_labels("],
+      ["verification/deterministic/b1_records.md", "## Reconstructing the changed parent"]
     ],
     "limits": "Supply local proofs and substitutions. Changed siblings and changes to lookup order or selection policy require separate validation.",
     "status": "checked-slice"
@@ -176,7 +183,7 @@
     "id": "record-change",
     "guide": "verification/deterministic/pair/identity.md",
     "use": "Substitute Pair.Rejection.leaky for the B destructor body and check both binding and replay against Shared.sourceB.",
-    "result": "Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. The eight direct uses cost 1,783 authored tokens and shared uses 3,090 before prior producers and the common engine. At five identical statements, the versioned destructor record costs 1,649,775 more elaboration and 327,674 more checking heartbeats over the four successful commands. Both arms reject the changed body independently at both consumers. Changing one priority while keeping the full fresh answer, rule order and fuel fixed still invalidates the receipt. Incompatible saved policy reads reject every current policy.",
+    "result": "Both readers reject the changed destructor, as do the specialized controls. Tracing the actual binding arguments rejects mixing separately proved copies in either direction even when their statements agree. The eight direct uses cost 1,783 authored tokens and shared uses 3,090 before prior producers and the common engine. At five identical statements, the versioned destructor record costs 1,649,775 more elaboration and 327,674 more checking heartbeats over the four successful commands. Both arms reject the changed body independently at both consumers. Changing one priority while keeping the full fresh answer, rule order and fuel fixed still invalidates the receipt. Incompatible saved policy reads reject every current policy. Two ordered projections checked 22 assumption reports and rejected crossed copies in both directions.",
     "anchors": [
       ["tests/framework/edits/Shared.lean", "theorem sourceB"],
       ["tests/framework/edits/Shared.lean", "theorem rejectMap"],
@@ -202,7 +209,11 @@
       ["tests/framework/edits/SharedPolicy.lean", "theorem splitPolicy "],
       ["tests/framework/edits/PolicyAnswers.lean", "theorem distinguish "],
       ["tests/framework/edits/SharedPolicyAudit.lean", "theorem insufficient "],
-      ["verification/deterministic/pair/shared.md", "## Policy-only changes"]
+      ["verification/deterministic/pair/shared.md", "## Policy-only changes"],
+      ["verification/deterministic/b1_record_change.py", "def rejects("],
+      ["verification/deterministic/b1_record_change.py", "def identity("],
+      ["verification/deterministic/test_b1_record_change.py", "def test_identity("],
+      ["verification/deterministic/b1_records.md", "## One mutation at both consumers"]
     ],
     "limits": "The single destructor edit checks both readers. The identity audit follows specific argument paths and covers no execution of altered C++.",
     "status": "checked-slice"

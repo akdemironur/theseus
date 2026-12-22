@@ -140,10 +140,13 @@ class Public(unittest.TestCase):
         lifetimes = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="composition-law"]
         self.assertEqual(len(lifetimes),12)
         edges.extend([x, y] for x, y in zip(lifetimes,lifetimes[1:]))
-        for kind in ("algorithm", "record-loop"):
+        for kind in ("algorithm", "record-loop", "record-map", "record-reuse"):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
-            self.assertEqual(len(group), 6)
+            self.assertEqual(len(group), 4 if kind in ("record-map", "record-reuse") else 6)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
+        group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "record-change"]
+        self.assertEqual(len(group), 2)
+        edges.extend([x, y] for x, y in zip(group, group[1:]))
         shadow = [e["job"]["keys"] for e in probe["entries"] if e["handler"]=="shadow"]
         self.assertEqual(list(map(len,shadow)),[1,1,1,3])
         self.assertEqual([k for ks in shadow for k in ks],[k for k,s in ctx["slots"].items() if s["row"]=="shadow"])
@@ -235,6 +238,10 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["lemma"], 9)
         self.assertEqual(counts["transport"], 8)
         self.assertEqual((counts["algorithm"], counts["record-loop"]), (6, 6))
+        self.assertEqual((counts["record-map"], counts["record-reuse"]), (4, 4))
+        self.assertEqual(counts["record-change"], 2)
+        self.assertIn("verification/deterministic/b1_record_change.py", files)
+        self.assertIn("verification/deterministic/b1_records.py", files)
         self.assertIn("verification/deterministic/b1_projected_laws.py", files)
         self.assertIn("tests/framework/algorithms/CountReached.lean", files)
         self.assertEqual(counts["match"], 12)

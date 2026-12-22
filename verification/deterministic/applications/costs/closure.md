@@ -115,6 +115,12 @@ rows overlap.
 | combined | 503,921 | 200,551 | 1,104 | 0 | 645,543 |
 | Union | 1,414,089 | 524,263 | 6,081 | 21,180 | 1,417,105 |
 
+The Python column above is the recorded measurement. With per-module
+source validation in `development/replay.py`, the same eight reviewed
+Python files now cost 1,792 lines and 21,258 tokens in each of reverse,
+tree and their union. This source-only recount leaves the recorded
+measurements unchanged.
+
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of
 1,057 unmarked Lean files, 141 have primary line categories for all their

@@ -58,6 +58,12 @@ class Adapter:
     MEASURED: str
     AUDIT: str
     LIMITS = n.CAP.copy()
+    COHORT = "public"
+    EXTRA = ()
+
+    def material(self, folder, ctx, create):
+        """An optional adapter reconstructs its own per-module input digests from reviewed files."""
+        return {}
 
     def support(self):
         return None
@@ -90,7 +96,7 @@ class Adapter:
         result = {}
         for s in cov.slots(dict(matrix,rows=[row]),[]):
             same([s[k] for k in "trial protocol output lane input cohort condition".split()],
-                 [1,"compare","first","serial",self.INPUT_MODE,"public",None],"base comparison")
+                 [1,"compare","first","serial",self.INPUT_MODE,self.COHORT,None],"base comparison")
             same(s["controls"],list(self.controls(s)),"controls")
             same(s["replay"],list(self.endpoints(s)),"proof roles")
             result["slot/"+s["slot"]] = s
@@ -246,6 +252,8 @@ class Adapter:
             log = stage_file(folder, tag, "log")
             actual = digest(Path(output)) if output else None
             saved = stage_row(step, log, ev, prior, end, actual)
+            if step["cwd"] != str(ROOT):
+                saved["cwd"] = step["cwd"]
             same(replay.read(stage_file(folder,tag,"json")), saved, "child receipt " + tag)
             if tag == "compile-" + self.MEASURED:
                 same([step["argv"],step["env"]], [job["argv"],job["env"]], "anchor")
@@ -255,7 +263,9 @@ class Adapter:
                 same(log.read_text().splitlines(), ["replaying "+self.MEASURED+" with --fresh"], "fresh application")
             rows.append((tag,ev))
             prior = ev["endNs"]
-        inspected = replay.verify(trial, ctx["case"], ctx)
+        origins = self.material(folder,ctx,False)
+        inspected = (replay.verify(trial, ctx["case"], ctx, native_origins=origins)
+                     if origins else replay.verify(trial, ctx["case"], ctx))
         same(inspected["checked"], ctx["case"]["order"], "kernel scope")
         same(inspected["fresh"],self.LIMITS["fresh"],"fresh replay policy")
         same(list(logs),ctx["case"]["order"],"incomplete module reports")
@@ -291,6 +301,7 @@ class Adapter:
             for m,text in texts.items():
                 with (folder/(m+".lean")).open("xb") as out:
                     out.write(text.encode())
+            self.material(folder,ctx,True)
             replay.stage(trial/"objects", ctx["case"], ctx["pins"])
             replay.publish(trial/"environment.json", replay.env(trial/"objects",ctx["system"]))
             for step in self.steps(folder,ctx):
@@ -311,6 +322,8 @@ class Adapter:
                 if before:
                     same(before, after, "native read-back")
                 row = stage_row(step, log, events[-1], start if len(events)==1 else events[-2]["endNs"], right, after)
+                if step["cwd"] != str(ROOT):
+                    row["cwd"] = step["cwd"]
                 replay.publish(stage_file(folder,tag,"json"), row)
                 if tag == "support":
                     replay.verify_support(log.read_text().splitlines(),ctx["case"],trial,ctx["pins"])
@@ -333,7 +346,7 @@ class Adapter:
         same([before["command"], before["exit"]], [key(job),0], "slot stamp")
         extra = ["fresh-input.log","fresh-input.json"] if self.LIMITS["fresh"] else []
         same(sorted(p.name for p in folder.iterdir()),
-             sorted(["trial","receipt.json",*extra,*(m+".lean" for m in texts)]),
+             sorted(["trial","receipt.json",*self.EXTRA,*extra,*(m+".lean" for m in texts)]),
              "unexpected files")
         path = folder/"receipt.json"
         need(folder.resolve() == folder and path.stat().st_nlink == 1, "indirect or aliased job")

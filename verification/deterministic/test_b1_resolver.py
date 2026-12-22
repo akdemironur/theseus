@@ -105,6 +105,11 @@ def fixture():
         slots[k].update(protocol="single", lane="independent")
         reserved[k]["lane"] = "independent"
     add("record-loop", 6)
+    add("record-map", 4)
+    add("record-reuse", 4)
+    add("record-change", 2)
+    for k in by_row["record-change"]:
+        slots[k]["protocol"] = "ordered"
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("stride", "series", "erase", "scan", "reverse", "checksum")[i // 8]
@@ -259,6 +264,12 @@ def fixture():
                              sources=lambda slots: []),
                  record_loop=NS(project=lambda *args: (dict(zip(by_row["record-loop"],row("record-loop"),strict=True)), {}),
                                 sources=lambda slots: []),
+                 record_map=NS(project=lambda *args: (dict(zip(by_row["record-map"],row("record-map"),strict=True)), {}),
+                               sources=lambda slots: []),
+                 record_reuse=NS(project=lambda *args: (dict(zip(by_row["record-reuse"],row("record-reuse"),strict=True)), {}),
+                                 sources=lambda slots: []),
+                 record_change=NS(project=lambda *args: (dict(zip(by_row["record-change"],row("record-change"),strict=True)), {}),
+                                 sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -564,6 +575,8 @@ class Signatures(unittest.TestCase):
                       composition_law={"project":4, "sources":1},
                       controls={"project":4, "sources":1, "produce":7, "check":6},
                       algorithm={"project":4, "sources":1}, record_loop={"project":4, "sources":1},
+                      record_map={"project":4, "sources":1}, record_reuse={"project":4, "sources":1},
+                      record_change={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},
