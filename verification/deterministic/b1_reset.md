@@ -75,6 +75,6 @@ two prepared objects. There were 35 application axiom reports and five
 shared reports, each listing `propext`, `Classical.choice` and `Quot.sound`.
 The last assembly initially failed at a namespace opening. The corrected
 consumer and its audit passed with the same dependencies. Four native
-writes and one prepared translation supplied these inputs. Independent
-native readback, the two-field layout, the changed destructor, and the
-remaining maintenance arms are outside this result.
+writes and one prepared translation supplied these inputs. See the [two-field proof](b1_wide.md) for the next edit.
+Independent native readback, the changed destructor and the remaining
+maintenance arms are outside this result.
