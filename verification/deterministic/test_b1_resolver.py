@@ -62,6 +62,8 @@ def fixture():
     add("physical", 9)
     add("plan", 8)
     add("specialize", 12)
+    add("normalize", 6)
+    add("join", 6)
     add("pure", 15)
     add("cleanup", 12)
     add("recovery", 8)
@@ -165,6 +167,10 @@ def fixture():
                                       row("loop-cleanup"),strict=True)), {}), sources=lambda slots: []),
                  specialize=NS(project=lambda *args: (dict(zip(by_row["specialize"],row("specialize"),strict=True)), {}),
                                sources=lambda slots: []),
+                 normalize=NS(project=lambda *args: (dict(zip(by_row["normalize"],row("normalize"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 join=NS(project=lambda *args: (dict(zip(by_row["join"],row("join"),strict=True)), {}),
+                         sources=lambda slots: []),
                  lemma=NS(project=lambda *args: (dict(zip(by_row["lemma"], row("lemma"), strict=True)), {}),
                           sources=lambda slots: []),
                  transport=NS(project=lambda *args: (dict(zip(by_row["transport"],row("transport"),strict=True)), {}),
@@ -442,6 +448,7 @@ class Signatures(unittest.TestCase):
                       protected={"project":4, "sources":1},
                       physical={"project":4,"sources":1}, plan={"project":4,"sources":1},
                       specialize={"project":4, "sources":1},
+                      normalize={"project":4, "sources":1}, join={"project":4, "sources":1},
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},

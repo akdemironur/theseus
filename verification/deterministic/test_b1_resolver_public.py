@@ -71,6 +71,10 @@ class Public(unittest.TestCase):
         self.assertEqual(len(linked), 48)
         selectors = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="specialize"]
         self.assertEqual(len(selectors), 12)
+        for kind in ("join", "normalize"):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
+            self.assertEqual(len(group), 6)
+            edges = [[x, y] for x, y in zip(group, group[1:])] + edges
         edges = [[x, y] for x, y in zip(selectors, selectors[1:])] + edges
         trace_edges = []
         for kind in ("saturate", "prefix", "protected"):
@@ -173,6 +177,9 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/protocol/ProtocolPrefixAudit.lean", files)
         self.assertIn("tests/framework/protocol/ProtocolProtectedAudit.lean", files)
         self.assertEqual(counts["specialize"], 12)
+        self.assertEqual((counts["normalize"], counts["join"]), (6, 6))
+        self.assertIn("Theseus/Framework/Normalize.lean", files)
+        self.assertIn("Theseus/Framework/Join.lean", files)
         self.assertIn("Theseus/Framework/Residual.lean", files)
         self.assertIn("tests/framework/residual/ResidualControls.lean", files)
         self.assertEqual(counts["lemma"], 9)

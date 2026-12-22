@@ -35,6 +35,8 @@ HANDLERS = {
     "physical": ("b1_physical.produce", "b1_physical.check"),
     "plan": ("b1_plan.produce", "b1_plan.check"),
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
+    "normalize": ("b1_normalize.produce", "b1_normalize.check"),
+    "join": ("b1_join.produce", "b1_join.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
     "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
     "recovery": ("b1_recovery.produce", "b1_recovery.check"),
@@ -272,6 +274,12 @@ def candidates(ctx, options):
     def specialize():
         projections("specialize", "specialize", "specialize")
 
+    def normalize():
+        projections("normalize", "normalize", "normalize")
+
+    def proof_join():
+        projections("join", "join", "join")
+
     def linked_inference():
         projections("linked-infer", "linked_infer", "infer")
 
@@ -411,6 +419,7 @@ def candidates(ctx, options):
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("physical", physical), ("plan", reconstruct),
                       ("specialize", specialize),
+                      ("normalize", normalize), ("join", proof_join),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),
                       ("pure", pure),

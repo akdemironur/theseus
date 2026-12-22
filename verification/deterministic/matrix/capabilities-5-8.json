@@ -1423,7 +1423,7 @@
     "id": "normalize",
     "guide": "verification/deterministic/normalize.md",
     "use": "Wrap a completed local proof in cpp_share_terms => or use Measure.sound on a supported natural size expression.",
-    "result": "Direct, shared and staged proofs cover the same adjacent borrow and object search judgments. Staging reduced expression visits in the search step from 13133 to 7681. The structural traversal accepts exactly 2,048 levels and 250,000 visits and rejects the first excess.",
+    "result": "Direct, shared and staged proofs cover the same adjacent borrow and object search judgments. Staging reduced expression visits in the search step from 13133 to 7681. The structural traversal accepts exactly 2,048 levels and 250,000 visits and rejects the first excess. Six projections distinguish visits, potential hits and actual reuse in borrow and in the scan step and caller.",
     "anchors": [
       [
         "Theseus/Framework/Normalize.lean",
@@ -1452,6 +1452,26 @@
       [
         "tests/framework/total/NormalizeBudget.lean",
         "private def tag"
+      ],
+      [
+        "verification/deterministic/b1_normalize.py",
+        "def counter(line,name,sharing):"
+      ],
+      [
+        "verification/deterministic/b1_normalize.py",
+        "def audit(s):"
+      ],
+      [
+        "verification/deterministic/b1_normalize.py",
+        "def observations(log,counts,roots):"
+      ],
+      [
+        "verification/deterministic/test_b1_join.py",
+        "def test_counter("
+      ],
+      [
+        "verification/deterministic/b1_join.md",
+        "## Normalization"
       ]
     ],
     "limits": "Sharing is confined to a validated scope. Projection facts still need proofs and these counts establish no timing or storage improvement.",
@@ -1461,7 +1481,7 @@
     "id": "join",
     "guide": "verification/deterministic/join.md",
     "use": "Use Join.fork for two real silent successors or Join.split for alternatives sharing a continuation, stack and exit.",
-    "result": "Join.bind threads each packet through the shared tail with its resource, exact cost and history. The owner gate proves normal 27 under both operand orders, and reserve followed by size preserves or invalidates a saved borrow according to publication.",
+    "result": "Join.bind threads each packet through the shared tail with its resource, exact cost and history. The owner gate proves normal 27 under both operand orders, and reserve followed by size preserves or invalidates a saved borrow according to publication. Three routes per site check the saved iterator and both guard uses through installation, including an independent gate witness.",
     "anchors": [
       [
         "Theseus/Framework/Join.lean",
@@ -1490,6 +1510,30 @@
       [
         "tests/framework/plan/JoinControls.lean",
         "theorem handlerMismatch"
+      ],
+      [
+        "verification/deterministic/b1_join.py",
+        "def iterator_controls(s):"
+      ],
+      [
+        "verification/deterministic/b1_join.py",
+        "def owner_controls(s):"
+      ],
+      [
+        "verification/deterministic/b1_join.py",
+        "def usage(s):"
+      ],
+      [
+        "verification/deterministic/b1_join.py",
+        "def audit(s):"
+      ],
+      [
+        "verification/deterministic/test_b1_join.py",
+        "def test_join("
+      ],
+      [
+        "verification/deterministic/b1_join.md",
+        "## Joins"
       ]
     ],
     "limits": "The iterator application composes linked operations at an open call boundary. Different handlers require separate tails.",
