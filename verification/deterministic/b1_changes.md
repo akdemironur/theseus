@@ -13,7 +13,9 @@ probes including misses, checks changes to the root order, tracks the
 policy edits and checks the exact input and immediate predecessor in
 each arm. All four arms must agree on the version under comparison.
 The earlier [five-version demonstration](maintenance/history.md) has
-different edits. Its results remain separate.
+different edits. Its results remain separate. The [signed count](b1_count.md)
+and [owner reset](b1_reset.md) proofs check enclosing operations on
+selected versions in addition to the getter.
 
 ## Four valid replacements
 

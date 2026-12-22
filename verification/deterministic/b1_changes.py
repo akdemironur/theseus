@@ -195,9 +195,14 @@ def plan(src, matrix, slots, files, routes=None):
 
 def native_text(unit, text, files):
     """Check the expected provenance envelope. The importer must also check the full term."""
+    return translation_envelope(unit, text, files, "Pair.inv" + unit["module"].removeprefix("Inv"))
+
+
+def translation_envelope(unit, text, files, symbol):
+    """The operation chooses the symbol independently of the emitted Lean source."""
     paths(unit,files)
     name = unit["program"]
-    same(name,"Pair.inv"+unit["module"].removeprefix("Inv"),"symbol")
+    same(name,symbol,"symbol")
     marker = f"def {name} : Theseus.Program :=\n"
     signature = f"\ndef {name}_declarations : Theseus.Declarations {name} :=\n  ⟨"
     need(text.count(marker)==1 and text.count(signature)==1 and text.endswith("⟩\n"),"program identity")
