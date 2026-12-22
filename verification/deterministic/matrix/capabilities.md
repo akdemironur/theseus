@@ -40,7 +40,7 @@ The 227 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 2009 locations across 1287 distinct files including
+The fingerprint binds 2014 locations across 1287 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -64,7 +64,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 
 | Phase | ID and guide | Scope | Public observation |
 |---|---|---|---|
-| 0 | [`preserve`](../README.md) | partial | The launch map distinguishes the published tree, the continuation checker and the development checkout. The shared rule audit reaches all 109 added framework modules. Its focused check rejected five forbidden dependencies. |
+| 0 | [`preserve`](../README.md) | partial | The launch map distinguishes the published tree, the continuation checker and the development checkout. The first study covered 109 additional framework modules and rejected five forbidden dependencies. The updated import check finds 289 framework modules, 279 application modules and the framework entry point. Eight more dependency controls reject the exact forbidden declarations. |
 | 0 | [`noise`](../panel/README.md) | reserved | The policy reserves independent matched observations in alternating order. Synthetic records test the paired pass order, signs and grouping into ten serial observations. |
 | 0 | [`impact`](../panel/README.md) | partial | The 16-task projection saves 940 mechanical and authored tokens by declaration, 983 by whole module and 961 across all nine changed files in the loaded and charged scope. Three body and two client families improve. Timing and execution remain open. |
 | 0 | [`controls`](../panel/README.md) | partial | The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. Six projections checked 65 reports, including contradictions for changed slot, capacity and operator definitions. |

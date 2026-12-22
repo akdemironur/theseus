@@ -72,7 +72,7 @@ def fixture_controls():
         direct = decl.get("context", {})
         restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
         check(restored == scan(script), f"lost fixture context in {path}")
-    check(calls == 13 and len(reviews) == 127, "reviewed invocation coverage changed")
+    check(calls == 13 and len(reviews) == 130, "reviewed invocation coverage changed")
     prefix = "tests/framework/invoke/"
     for worker, command, line in (("ScopeCombined", "cpp_invoke", 8), ("InstallScopeCombined", "cpp_install", 10)):
         key = prefix + worker + ".lean"
@@ -90,6 +90,25 @@ def fixture_controls():
           "manual declaration ID hidden")
     check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==
           {"machine code": [13]}, "machine premise hidden")
+
+    stack = "tests/framework/finite-hidden/"
+    engine, control = stack + "HiddenClient.lean", stack + "StackIsolation.lean"
+    check(reviews[engine]["role"] == "execution" and
+          reviews[engine]["support"]["executable syntax"] == [12] and
+          hook_sites("HiddenClient", strip_comments(Path(engine).read_text(), ".lean")) == [91, 93],
+          "missing operation pattern or client hooks")
+    check(reviews[control]["role"] == "control" and
+          reviews[control]["support"]["executable syntax"] == [18, 23] and
+          tokens[control] == [("cpp_hidden_client", 29, 7), ("cpp_hidden_client", 43, 3)],
+          "lost changed entry or counterfactual client")
+    check(tokens[stack + "StackConsumer.lean"] == [("cpp_hidden_client", 14, 3)] and
+          fixtures[stack + "StackLibrary.lean"] == ["cpp_verify"],
+          "stack consumer or provider missing")
+    residual = "tests/framework/plan/returned/ReturnControl.lean"
+    check(reviews[residual]["role"] == "diagnostic" and
+          reviews[residual]["support"]["coordinates"] == [55, 59] and
+          tokens[residual][:2] == [("cpp_operation", 35, 13), ("cpp_operation", 36, 18)],
+          "lost return residual or scoped operation changes")
 
     pair = "tests/framework/derived/owners/Paired"
     for name, expected in (("OpenAB", ["cpp_invoke"]), ("OpenBA", ["cpp_invoke"]),

@@ -1,9 +1,13 @@
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
+import Theseus.Framework.AuxiliaryBinary
 import Theseus.Framework.AuxiliaryMode
 import Theseus.Framework.ChoiceMode
 import Theseus.Framework.Dependencies
+import Theseus.Framework.DischargePlan
+import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.DispatchMode
+import Theseus.Framework.EmptyMode
 import Theseus.Framework.FiniteClient
 import Theseus.Framework.FiniteMode
 import Theseus.Framework.FiniteOutcome
@@ -20,6 +24,7 @@ import Theseus.Framework.LifetimeGrowth
 import Theseus.Framework.LowerCheck
 import Theseus.Framework.LowerControl
 import Theseus.Framework.MixedTable
+import Theseus.Framework.MutableBridge
 import Theseus.Framework.NormalizeMeasure
 import Theseus.Framework.PhysicalWalk
 import Theseus.Framework.Potential
@@ -31,11 +36,14 @@ import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
 import Theseus.Framework.PublicEntry
 import Theseus.Framework.ScalarCall
+import Theseus.Framework.ScalarInfer
+import Theseus.Framework.ScalarPack
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
 import Theseus.Framework.RecursiveView
 import Theseus.Framework.Refinement
+import Theseus.Framework.ResidualLink
 import Theseus.Framework.ResidualMode
 import Theseus.Framework.SaturateGraph
 import Theseus.Framework.SeparateLoop
@@ -63,6 +71,7 @@ import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
+import Theseus.Applications.OwnerInside
 import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
@@ -1500,6 +1509,18 @@ open Theseus
 #print axioms Logic.allocate
 #print axioms Framework.JointLoop.Model.Laws.rule
 #print axioms Framework.JointLoop.Model.Laws.splitAt
+#print axioms Framework.Physical.Table.Matches.fold
+#print axioms Framework.Physical.Summary.outside
+#print axioms Framework.JointLoop.Model.movePaid
+#print axioms Framework.JointLoop.Model.moveSlots
+#print axioms Framework.JointLoop.Model.guardSlots
+#print axioms Framework.JointLoop.Model.guardResidual
+#print axioms Framework.JointLoop.Model.guardRoom
+#print axioms Framework.JointLoop.Model.moveSize
+#print axioms Framework.JointLoop.Model.moveResidual
+#print axioms Framework.JointLoop.Model.moveRoom
+#print axioms Framework.Residual.linkedStatement
+#print axioms Framework.Residual.linkedRows
 #print axioms Framework.Transport.method
 #print axioms Framework.Transport.Edge.progress
 #print axioms Framework.Revalidate.Plan.Checked.revalidate
@@ -1519,17 +1540,110 @@ open Theseus
 #print axioms Framework.Finite.onlyWitnessed
 #print axioms Framework.Buffer.call_args_order
 #print axioms Framework.Buffer.wp_call_args
+#print axioms Framework.Buffer.Scalar.bindOne
+#print axioms Framework.Buffer.Scalar.bindAll
 #print axioms Framework.Buffer.Scalar.invoke
+#print axioms Framework.Buffer.Scalar.View.start
+#print axioms Framework.Buffer.Scalar.Reads.localVar
+#print axioms Framework.Buffer.Scalar.Reads.int
+#print axioms Framework.Buffer.Scalar.Reads.binary
+#print axioms Framework.Buffer.Scalar.equal
+#print axioms Framework.Buffer.Scalar.Run.done
+#print axioms Framework.Buffer.Scalar.Run.skip
+#print axioms Framework.Buffer.Scalar.Run.sequence
+#print axioms Framework.Buffer.Scalar.Run.block
+#print axioms Framework.Buffer.Scalar.Run.close
+#print axioms Framework.Buffer.Scalar.Run.prepend
+#print axioms Framework.Buffer.Scalar.Run.localInt
+#print axioms Framework.Buffer.Scalar.Run.increase
+#print axioms Framework.Buffer.Scalar.Run.localWrite
+#print axioms Framework.Buffer.Scalar.Run.branch
 #print axioms Framework.Buffer.Scalar.Reads.atIndex
 #print axioms Framework.Buffer.Scalar.Run.loop
+#print axioms Framework.Buffer.Scalar.Run.returnInt
 #print axioms Framework.Buffer.Scalar.Body.finish
 #print axioms Framework.Buffer.Scalar.implement
 #print axioms Framework.Buffer.Scalar.Contract.order
 #print axioms Framework.Buffer.Scalar.Contract.call
+#print axioms Framework.Buffer.Scalar.countPStep
+#print axioms Framework.Buffer.Scalar.countStep
+#print axioms Framework.Buffer.Scalar.countPBound
+#print axioms Framework.Buffer.Scalar.countBound
+#print axioms Framework.Buffer.Scalar.countPPrefix
+#print axioms Framework.Buffer.Scalar.countPrefix
+#print axioms Framework.Buffer.Scalar.partitionOfPairwise
+#print axioms Framework.Buffer.Scalar.partitionAt
+#print axioms Framework.Buffer.Scalar.different
+#print axioms Framework.Buffer.Scalar.greater
+#print axioms Framework.Buffer.Scalar.atMost
+#print axioms Framework.Buffer.Scalar.atLeast
+#print axioms Framework.Buffer.Scalar.halfDiff
+#print axioms Framework.Buffer.Scalar.Contract.reindex
+#print axioms Framework.Buffer.Scalar.Pack.params
+#print axioms Framework.Buffer.Scalar.Pack.values
+#print axioms Framework.Buffer.Scalar.Pack.implement
+#print axioms Framework.Buffer.Scalar.Pack.premises
+#print axioms Framework.Buffer.Scalar.Pack.bounds
+#print axioms Framework.Buffer.Mutable.Runs.returnInt
+#print axioms Framework.Buffer.Mutable.Runs.returnVoid
+#print axioms Framework.Buffer.Mutable.invoke
+#print axioms Framework.Buffer.Mutable.Body.finish
+#print axioms Framework.Buffer.Mutable.implement
+#print axioms Framework.Buffer.Mutable.cell_eq
+#print axioms Framework.Buffer.Mutable.cell_mem
+#print axioms Framework.Buffer.Mutable.cell_ext
+#print axioms Framework.Buffer.Mutable.cell_set
+#print axioms Framework.Buffer.Mutable.cell_reverse
+#print axioms Framework.Buffer.Mutable.getElem?_set_cell
+#print axioms Framework.Buffer.Mutable.perm_exchange
+#print axioms Framework.Buffer.Mutable.take_set_append
+#print axioms Framework.Buffer.Mutable.take_succ_cell
+#print axioms Framework.Buffer.Mutable.filter_take_succ
+#print axioms Framework.Buffer.Mutable.length_filter_take_le
+#print axioms Framework.Buffer.Mutable.length_filter_take_lt
+#print axioms Framework.Buffer.Mutable.Elements.atIndex
+#print axioms Framework.Buffer.Mutable.Elements.transport
+#print axioms Framework.Buffer.Mutable.pairwise
+#print axioms Framework.Buffer.Mutable.congrCell
+#print axioms Framework.Buffer.Mutable.exchange
+#print axioms Framework.Buffer.Mutable.checkedWrite
+#print axioms Framework.Buffer.Scalar.Run.stopped
+#print axioms Framework.Buffer.Mutable.EmptyBody.finish
+#print axioms Framework.Buffer.Mutable.emptyOfBody
+#print axioms Framework.Buffer.Mutable.Nullable.call
+#print axioms Framework.Buffer.Mutable.existsReturned
+#print axioms Framework.Buffer.Mutable.Contract.project
+#print axioms Framework.Buffer.Contract.onPrefix
+#print axioms Framework.Buffer.arranged_unique
+#print axioms Framework.Buffer.Mutable.Contract.ordered
+#print axioms Framework.Buffer.Mutable.Contract.determined
+#print axioms Framework.Buffer.Runs.discover
+#print axioms Framework.Buffer.Discovery.natRank
+#print axioms Framework.Buffer.Discovery.lexRank
+#print axioms Framework.Buffer.Discovery.quotient
+#print axioms Framework.Buffer.Discovery.diffQuotient
+#print axioms Framework.Buffer.Discovery.sum
+#print axioms Framework.Buffer.Discovery.product
+#print axioms Framework.Buffer.Discovery.nonnegative
+#print axioms Framework.Buffer.Discovery.cutAlign
+#print axioms Framework.Buffer.Discovery.dropPrevious
+#print axioms Framework.Buffer.Discovery.Failure.sound
+#print axioms Framework.Buffer.Discovery.Failure.refute
+#print axioms Framework.Buffer.Discovery.Failure.valid_no_hit
+#print axioms Framework.Buffer.Discovery.Failure.search_sound
+#print axioms Framework.Buffer.Discovery.Failure.removed
+#print axioms Framework.Buffer.Discovery.Failure.shrinking
+#print axioms Framework.Buffer.Discovery.Failure.retain
+#print axioms Framework.Buffer.Discovery.Failure.stable
 #print axioms Framework.PublicEntry.begin
 #print axioms Framework.PublicEntry.unique
 #print axioms Framework.Protocol.Plan.all
 #print axioms Framework.SpecCheck.refuted
+#print axioms Framework.SpecCheck.Guard.operation
+#print axioms Framework.SpecCheck.reachesStop
+#print axioms Framework.SpecCheck.reachedSibling
+#print axioms Framework.SpecCheck.excludes_sound
+#print axioms Framework.SpecCheck.noEdge
 #print axioms Framework.LifetimeComposition.splitScope
 #print axioms Framework.LifetimeGrowth.IndexedCut.live
 #print axioms Framework.Revalidate.Plan.Checked.invalidate
@@ -2312,6 +2426,8 @@ open Theseus
 #print axioms Applications.Owning.replaceFrame
 #print axioms Applications.Owning.assignFrame
 #print axioms Applications.Owning.get
+#print axioms Applications.Owning.nestedStable
+#print axioms Applications.Owning.getInside
 #print axioms Applications.Owning.borrow
 #print axioms Applications.Owning.read
 #print axioms Applications.Owning.reset
@@ -2664,6 +2780,9 @@ open Theseus
 #print axioms Framework.Automatic.Run.inner
 #print axioms Framework.Automatic.Table.Operation.returning
 #print axioms Framework.Automatic.Run.innerCall
+#print axioms Framework.Automatic.Inside.deref
+#print axioms Framework.Automatic.Inside.returning
+#print axioms Framework.Automatic.Run.innerExpression
 #print axioms Applications.Lists.payload_iff
 #print axioms Applications.Lists.Cell.nz
 #print axioms Applications.Lists.Binding.owns

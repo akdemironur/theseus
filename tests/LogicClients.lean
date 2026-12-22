@@ -1,3 +1,8 @@
+import Theseus.Framework.Automatic.Inside
+import Theseus.Framework.DiscoverFailure
+import Theseus.Framework.EmptyMode
+import Theseus.Framework.MutableBridge
+import Theseus.Framework.ScalarPack
 import Theseus.Framework.JointLoop
 import Theseus.Framework.Transport
 import Theseus.Framework.Revalidate
@@ -233,3 +238,14 @@ run_cmd do
 #check Framework.Revalidate.Plan.Checked.reconstruct
 #check Framework.Revalidate.Plan.Checked.invalidate
 #check Framework.Pure.Linear.replay
+#check Framework.Automatic.Inside.deref
+#check Framework.Automatic.Inside.returning
+#check Framework.Automatic.Run.innerExpression
+#check Framework.Buffer.Scalar.Contract.reindex
+#check Framework.Buffer.Scalar.Pack.premises
+#check Framework.Buffer.Scalar.Pack.bounds
+#check Framework.Buffer.Mutable.Contract.project
+#check Framework.Buffer.Runs.discover
+#check Framework.Buffer.Discovery.lexRank
+#check Framework.Buffer.Discovery.Failure.retain
+#check Framework.Buffer.Discovery.Failure.stable

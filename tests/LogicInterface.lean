@@ -1,4 +1,6 @@
-import Theseus.Framework.ScalarCall
+import Theseus.Framework.ScalarPack
+import Theseus.Framework.DischargePlan
+import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.JointLoop
 import Theseus.Framework.Transport
 import Theseus.Framework.Revalidate
@@ -11,6 +13,28 @@ import Theseus.Logic
 import Theseus.Logic.Programs
 
 open Theseus Theseus.Logic
+
+-- The caller can recover all the scalar bounds without choosing
+-- a specific order for parameter binding or expression evaluation.
+open Framework.Buffer.Scalar in
+example {p : Program} (d : Framework.Definition p) (a : Addr) (len : Nat)
+    {n : Nat} (roles : List (Pack.Role n)) (x : Extras n)
+    (binding : Pack.Valid d roles)
+    (actual : ∀ z, Value.num z ∈ (Pack.layout d roles a len x).map Arg.value → Fits z) :
+    Fits len ∧ ∀ i, Fits (x i) :=
+  (Pack.bounds d roles binding a len x).mp actual
+
+-- A changed target is rejected before consuming the original hypothesis.
+example (x : Int) : Fits x → -2147483648 ≤ x ∧ x ≤ 2147483647 := by
+  fail_if_success
+    cpp_discharge against (Fits x → -2147483648 ≤ x ∧ x < 2147483647)
+    | intro h | constructor | exact h.1
+  cpp_discharge against (Fits x → -2147483648 ≤ x ∧ x ≤ 2147483647)
+  | intro h | constructor | (unfold Fits at h; omega)
+
+open Framework.Buffer.Discovery.Failure in
+example (q : Framework.Buffer.Discovery.Failure.Trial) (v : List Int) (witness : check q v = true) : ¬ Valid q :=
+  refute (sound witness)
 
 open Framework.Buffer.Scalar in
 example (d : Framework.Definition p) (a : Addr) (n : Nat) (x y : Int) :

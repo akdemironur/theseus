@@ -8,7 +8,7 @@ source = Path("tests/Audit.lean").read_text()
 # print commands. Reuse the actual audit names and check them in Lean.
 source = re.sub(r"^#print axioms (?!AllocationTrace\.|Framework\.|Applications\.|Logic\.|Trial\.|Header\.|Library\.).*\n", "", source, flags=re.M)
 source = source.replace("#print axioms ", "#check ")
-result = subprocess.run(["lake", "env", "lean", "--stdin"], text=True, input=source,
+result = subprocess.run(["lake", "env", "lean", "-j1", "-DElab.async=false", "--stdin"], text=True, input=source,
                         check=True, stdout=subprocess.PIPE)
 print("""# Program logic signatures
 
@@ -25,6 +25,10 @@ sections = {
     "Logic.allocate": "Interpretation and adequacy",
     "Framework.JointLoop.Model.Laws.rule": "Loop costs, proof transport and certificate replay",
     "Framework.Lower.Prefix.simulate": "Step correspondence and outcomes",
+    "Framework.Buffer.call_args_order": "Scalar arguments, expressions and protected input slices",
+    "Framework.Buffer.Mutable.Runs.returnInt": "Mutable calls, frames and empty views",
+    "Framework.Buffer.Runs.discover": "Loop discovery and candidate refutation",
+    "Framework.PublicEntry.begin": "Public commands and specification checks",
     "Framework.LifetimeComposition.splitScope": "Lifetime cuts and proof invalidation",
     "Framework.Definition.name": "Declaration selection and source verification",
     "Framework.While.atTest": "Ranked loops, method scopes and list reclamation",

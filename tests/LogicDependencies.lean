@@ -1,9 +1,13 @@
 import Theseus.Framework.AlgorithmTemplate
 import Theseus.Framework.Assembly
+import Theseus.Framework.AuxiliaryBinary
 import Theseus.Framework.AuxiliaryMode
 import Theseus.Framework.ChoiceMode
 import Theseus.Framework.Dependencies
+import Theseus.Framework.DischargePlan
+import Theseus.Framework.DiscoverFailure
 import Theseus.Framework.DispatchMode
+import Theseus.Framework.EmptyMode
 import Theseus.Framework.FiniteClient
 import Theseus.Framework.FiniteMode
 import Theseus.Framework.FiniteOutcome
@@ -20,6 +24,7 @@ import Theseus.Framework.LifetimeGrowth
 import Theseus.Framework.LowerCheck
 import Theseus.Framework.LowerControl
 import Theseus.Framework.MixedTable
+import Theseus.Framework.MutableBridge
 import Theseus.Framework.NormalizeMeasure
 import Theseus.Framework.PhysicalWalk
 import Theseus.Framework.Potential
@@ -31,11 +36,14 @@ import Theseus.Framework.ProtocolSchedule
 import Theseus.Framework.ProtocolTotals
 import Theseus.Framework.PublicEntry
 import Theseus.Framework.ScalarCall
+import Theseus.Framework.ScalarInfer
+import Theseus.Framework.ScalarPack
 import Theseus.Framework.PureHints
 import Theseus.Framework.ReceiptFile
 import Theseus.Framework.Reconstruction
 import Theseus.Framework.RecursiveView
 import Theseus.Framework.Refinement
+import Theseus.Framework.ResidualLink
 import Theseus.Framework.ResidualMode
 import Theseus.Framework.SaturateGraph
 import Theseus.Framework.SeparateLoop
@@ -63,6 +71,7 @@ import Theseus.Framework.WhileMode
 import Theseus.Framework.BranchVC
 import Theseus.Applications.ReusingResult
 import Theseus.Applications.SeriesResults
+import Theseus.Applications.OwnerInside
 import Theseus.Applications.OwnerLaunch
 import Theseus.Applications.RestoreCompare
 import Theseus.Applications.RestoreExact
@@ -1001,6 +1010,7 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
     (isolated : NameSet) : CoreM Unit := do
   let header := (← getEnv).header
   let owningAPI := [`Theseus.Applications.OwnerLedger,`Theseus.Applications.OwnerMethod,
+    `Theseus.Applications.OwnerInside,
     `Theseus.Applications.OwnerObserve,`Theseus.Applications.OwnerUpdate,
     `Theseus.Applications.OwnerDeclare,`Theseus.Applications.OwnerTransfer,
     `Theseus.Applications.OwnerRegistration]
@@ -1036,6 +1046,22 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
       audit s!"Independent client {mod}" (data.constants.toList.map (·.name)) noBodies [] isolated
     if mod == `Theseus.Applications.OwnerClientLink || mod == `Theseus.Applications.OwnerClientCompat then
       audit s!"Independent link {mod}" (data.constants.toList.map (·.name)) oldOwning [] isolated
+  audit "Read inside an empty lexical scope" [``Framework.Automatic.Inside.deref]
+    (``Framework.Automatic.Expression.deref :: `Theseus.Applications :: noBodies)
+    [``Framework.Automatic.Inside,``Framework.Automatic.insideResult,
+     ``Indexed.heap.transport,``Memory.designate,``Memory.load] isolated
+  audit "Return the post-observation frame" [``Framework.Automatic.Inside.returning]
+    (`Theseus.Applications :: noBodies)
+    [``Framework.Automatic.Inside,``Framework.Automatic.Returning,
+     ``Indexed.heap.transport,``Arguments.jumpScope] isolated
+  audit "Return an expression through cleanup" [``Framework.Automatic.Run.innerExpression]
+    (``Framework.Automatic.Run.innerCall :: `Theseus.Applications :: noBodies)
+    [``Framework.Automatic.Returning,``Framework.Automatic.Cleanup,
+     ``Arguments.block,``Framework.Automatic.earlyJump] isolated
+  audit "Owner observation in a returning scope" [``Applications.Owning.getInside]
+    (``Applications.Owning.get :: noBodies)
+    [``Applications.Owning.nestedStable,``Applications.Owning.stable,``Applications.Owning.observe,
+     ``Library.Unique.Get,``Framework.Take.rule,``Framework.Automatic.Inside] isolated
   audit "Short circuit with a live owner"
     [``Framework.Automatic.Expression.gate,``Framework.Automatic.Expression.negate,
      ``Framework.Automatic.Local.literalInt]
@@ -1695,13 +1721,54 @@ private def checkFailedConstruction (bounded executions : List Name) (isolated :
        ``Applications.Recovery.childReached,``Applications.Recovery.bodyReached,
        ``Framework.Failure.Verified.observed,``Framework.Failure.Verified.main,``adequacy,``closed_post]
 
+-- Keep analytical proposals separate from proofs about physical calls.
+-- In particular, immutable coordinates added for search buy no stack slots.
+private def checkDiscovery (isolated : NameSet) : CoreM Unit := do
+  let physical := [`Theseus.Library,`Theseus.Applications,``Theseus.run,
+    ``Framework.Buffer.Discovery.suggest,``Framework.Buffer.Discovery.readQuery,
+    ``Framework.Buffer.Discovery.Space.ofScalars,``Framework.Buffer.Mutable.Flow.discoverScalars]
+  let readOnly := [``Framework.Buffer.Runs.write,``Indexed.slice.update] ++ physical
+  audit "Packed scalar entry" [``Framework.Buffer.Scalar.Pack.implement] readOnly
+    [``Framework.Buffer.Scalar.Pack.Valid,``Framework.Buffer.Scalar.Pack.params,
+     ``Framework.Buffer.Scalar.implement,``Framework.Buffer.Scalar.bindAll] isolated
+  audit "Packed scalar observations and bounds"
+    [``Framework.Buffer.Scalar.Pack.premises,``Framework.Buffer.Scalar.Pack.bounds]
+    (``Framework.Buffer.Scalar.implement :: readOnly)
+    [``Framework.Buffer.Scalar.Pack.values,``Framework.Buffer.Scalar.Pack.Role.value,
+     ``Framework.Buffer.Scalar.Pack.FitsInput] isolated
+  audit "Affine proposals with immutable coordinates"
+    [``Framework.Buffer.Discovery.Space.ofScalars,``Framework.Buffer.Discovery.suggest]
+    [``Framework.Buffer.Scalar.implement,``Framework.Buffer.Mutable.implement,
+     ``Framework.Buffer.Runs.discover]
+    [``Framework.Buffer.Mutable.Flow.Plan.scalarIds,``Framework.Buffer.Discovery.Space.classify,
+     ``Framework.Buffer.Discovery.Space.edges,``Framework.Buffer.Discovery.Space.initialBounds] isolated
+  audit "Well-founded physical loop" [``Framework.Buffer.Runs.discover] physical
+    [``Framework.Buffer.Holds.values,``Indexed.inspect,``To.choose,
+     ``Framework.Buffer.Discovery.rank,``WellFounded.induction] isolated
+  audit "Mutable call and return" [``Framework.Buffer.Mutable.implement] physical
+    [``Framework.Buffer.wp_call_args,``Framework.Buffer.Mutable.invoke,
+     ``Framework.Buffer.Scalar.bindAll,``Framework.Buffer.Mutable.Body.finish,
+     ``Framework.Buffer.Frame.restore,``Framework.Buffer.Frame.visible] isolated
+  audit "Determined update and prefix frame"
+    [``Framework.Buffer.Mutable.Contract.project,``Framework.Buffer.Contract.onPrefix]
+    (``Framework.Buffer.Mutable.implement :: physical)
+    [``Framework.Buffer.Mutable.Contract,``Framework.Buffer.Contract,
+     ``Indexed.Range.sub,``Indexed.slice.split,``Indexed.slice.join] isolated
+  audit "Allocation-independent empty call" [``Framework.Buffer.Mutable.emptyOfBody]
+    (``Framework.Buffer.Mutable.implement :: readOnly)
+    [``Framework.Buffer.Mutable.invoke,``Framework.Buffer.Mutable.EmptyBody.finish,
+     ``Framework.Buffer.Scalar.Body.finish,``Framework.Buffer.Frame.leave] isolated
+  audit "Nullable caller" [``Framework.Buffer.Mutable.Nullable.call]
+    (``Framework.Buffer.Mutable.emptyOfBody :: ``Framework.Buffer.Mutable.implement :: physical)
+    [``Framework.Buffer.Mutable.Nullable.empty,``Framework.Buffer.Mutable.Nullable.allocated,
+     ``Framework.Buffer.wp_call_args,``Framework.Buffer.Frame.restore,
+     ``Framework.Buffer.Frame.visible] isolated
+
 -- The combined regression command elaborates several hundred independent checks.
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 50000000 in
-run_cmd Lean.Elab.Command.liftCoreM do
-  let (universal, isolated) ← modules
+-- Keep the import walk separate from the large term audit. The
+-- list-specific checks below reuse the same pair-rule exclusions.
+private def frameworkImports (shared : List Name) : CoreM (List Name) := do
   let header := (← getEnv).header
-  let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
   let applications := header.moduleNames.toList.filter fun m =>
     [`Theseus.Library, `Theseus.Trial, `Theseus.Applications].any (·.isPrefixOf m)
   let examples := [`Theseus.Logic.Programs, `Theseus.Logic.ReferenceSteps,
@@ -1788,6 +1855,15 @@ run_cmd Lean.Elab.Command.liftCoreM do
   importBarrier [`Theseus.Framework.PairConstructor]
     ((applications.erase `Theseus.Library.Initializer).filter (!direct.contains ·) ++ examples)
   importBarrier members (applications.filter (!direct.contains ·) ++ examples)
+  return pairs
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 50000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let (universal, isolated) ← modules
+  let header := (← getEnv).header
+  let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
+  let pairs ← frameworkImports shared
   importBarrier [`Theseus.Applications.RestoreCleanup]
     [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
      `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified]
@@ -2120,6 +2196,11 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Framework.Buffer.Runs.write,``Indexed.slice.update]
     [``Framework.Buffer.wp_call_args,``Framework.Buffer.Frame.restore,
      ``Indexed.slice.lookup,``Framework.Buffer.Scalar.Contract]
+  checkDiscovery isolated
+  audit "Linked residual rows" [``Framework.Residual.linkedRows]
+    [``Framework.Residual.interpret,``Framework.Residual.resumeAt,`Theseus.Applications]
+    [``Framework.Residual.complete,``Framework.Residual.linkedStatement,
+     ``Framework.Residual.selected,``Framework.Occurrence.At.link,``Header.Linked] isolated
   audit "Open client entry" [``Framework.PublicEntry.begin]
     [``Framework.PublicEntry.project,``Framework.PublicEntry.emit]
     [``Framework.PublicEntry,``Source.Main.begin,``VerifiedMain]

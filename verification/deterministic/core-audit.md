@@ -12,9 +12,9 @@ under that guard.
 
 ## Imports and proof terms
 
-The [dependency test](../../tests/LogicDependencies.lean) and
-[axiom inventory](../../tests/Audit.lean) import 47 additional roots.
-Their transitive closure includes all 109 framework modules added
+In the first study the [dependency test](../../tests/LogicDependencies.lean) and
+[axiom inventory](../../tests/Audit.lean) imported 47 additional roots.
+Their transitive closure included all 109 framework modules added
 between `3ad4f14` and `9a15e77`. The import check rejects application
 and trial modules and the listed logic examples even when their
 declarations are unused.
@@ -39,6 +39,83 @@ has a separate check that also requires the source step image, matched
 move, prefix simulation and ledger walk. All other roots retain the
 ban on `Steps`, including other declarations in those modules.
 
+## Current module coverage
+
+The previous comparison stopped at `9a15e77`. Through `6418c40` the source
+tree gained 37 more framework modules. Five were already reachable.
+Adding eight framework roots and the owner observation application to
+both inventories brought in the missing 32 framework modules and one
+application. The application imports the rule for returning from a
+nested scope. The 57 explicit library allowances still have the same
+18 dependency sets.
+
+We compared the actual module names and paths reported by
+[ReplayInventory](../../scripts/ReplayInventory.lean) in closure mode on
+`tests.Audit` with the current source and incremental build manifest.
+The 1,707 project modules in the output include all 289 framework files,
+all 279 application files and the framework entry point. Each resolved
+object and its source agreed with the manifest. This checks import
+coverage only. The separate [source audit](../../scripts/audit.py)
+accepted the reports for 5,786 declarations including 930 framework
+names, and checked 149 C++ proof scripts. The signature generator checks
+4,616 names. These include 110 newly audited names and nine previously
+audited scalar names missing from the old reference.
+
+The [client](../../tests/LogicClients.lean) checks the new interfaces
+before importing applications. The [examples](../../tests/LogicInterface.lean)
+recover bounds for arbitrary scalar roles, reject an altered target
+before trying its tactic plan and refute validity from a checked trial.
+Thirteen new term checks exercise these distinctions.
+
+* Eight check the scalar entry, its bounds, affine proposals, loop
+  execution, mutable execution, prefix restoration and both empty
+  paths. For example, the rank search uses the initial bounds. The
+  loop proof must use well-founded induction and the actual choice
+  rule. It cannot depend on the search procedure.
+* Four check loads, frame transfer, cleanup and the concrete owner
+  observation inside a nested scope. Using the previous getter in
+  the last proof fails the check.
+* One requires linked residual rows to use the linked statement,
+  occurrence evidence and header linkage.
+
+### Reproduce the dependency controls
+
+From the repository root with the imported modules built, forbid one
+exact declaration at a time using the same dependency walker. All eight
+checks must report the named dependency. A different exception or a
+successful walk fails the test. Exact names avoid rejecting a generated
+auxiliary declaration merely because it shares a prefix.
+
+```sh
+set -eu
+out=$(mktemp -d)
+awk '/^\/-- Check the imported modules too\./ {exit} {print}' tests/LogicDependencies.lean > "$out/Controls.lean"
+cat >> "$out/Controls.lean" <<'LEAN'
+private def fails (r d : Name) : CoreM Unit := do
+  let msg ← try
+    audit "control" [r] [] [] (({} : NameSet).insert d)
+    pure "accepted"
+  catch err =>
+    err.toMessageData.toString
+  unless msg == s!"control depends on {d}" do
+    throwError "unexpected result {msg}"
+  IO.println s!"rejected {d}"
+
+set_option maxHeartbeats 6000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  for (r,d) in [
+      (``Framework.Buffer.Scalar.Pack.implement,``Framework.Buffer.Scalar.Pack.params),
+      (``Framework.Buffer.Discovery.suggest,``Framework.Buffer.Discovery.Space.initialBounds),
+      (``Framework.Buffer.Runs.discover,``To.choose),
+      (``Framework.Buffer.Mutable.implement,``Framework.Buffer.Mutable.Body.finish),
+      (``Framework.Buffer.Mutable.Nullable.call,``Framework.Buffer.Mutable.Nullable.empty),
+      (``Framework.Automatic.Inside.deref,``Indexed.heap.transport),
+      (``Applications.Owning.getInside,``Applications.Owning.nestedStable),
+      (``Framework.Residual.linkedRows,``Framework.Residual.linkedStatement)] do fails r d
+LEAN
+lake env lean -j1 -DElab.async=false "$out/Controls.lean"
+```
+
 ## Fixture review
 
 From the project root run
@@ -50,13 +127,13 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 376 selected files the scanner found 1,833 tokens including 115
+In the 403 selected files the scanner found 1,897 tokens including 116
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 126 files that also contain machine terms, syntax, identifiers or
-coordinates. In 115 files those terms belong to supporting material with
+pins 130 files that also contain machine terms, syntax, identifiers or
+coordinates. In 119 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
-selected declaration from surrounding material. Its report retains
-1,935 category and line pairs in support and 17 within the selected
+13 calls in selected declarations from surrounding material. Its report retains
+1,956 category and line pairs in support and 17 within the selected
 declarations. This includes the low-level callers and effect proofs for
 [three more links](b1_links.md#three-more-executable-callers), two
 [owner controls](pair/bad-owner.md) and the equivalent and changed
@@ -83,7 +160,13 @@ keep both open commands and installations separate from the execution
 contract and audit. The latter includes a module named `invoke` in its
 exclusion list. It is a lexical hit. The depth and checksum checks,
 two erase modules, queue residual and tree sweep also remain visible
-with their own syntax, physical annotations or execution rules.
+with their own syntax, physical annotations or execution rules. The
+[hidden stack client](../../tests/framework/finite-hidden/HiddenClient.lean),
+[isolation tests](../../tests/framework/finite-hidden/StackIsolation.lean)
+and [returned value control](../../tests/framework/plan/returned/ReturnControl.lean)
+retain the operation pattern, synthetic blocks and residual positions.
+The stack command appears in the token list outside the original five
+names.
 
 The [controls](../../tests/framework_surface.py) reject changed hashes,
 extra calls, truncated spans, missing roots, unrecognized roles, and
@@ -99,7 +182,7 @@ final bindings. Linear replay must use coefficient checks and the
 validity lemmas. The [signature reference](../../docs/LogicSignatures.md)
 gives the exported types.
 
-Focused development checks traversed 10,747 declaration records in
+The first study traversed 10,747 declaration records in
 those 109 modules and checked 24 new axiom reports. Five negative
 controls prohibited a used library import, joint advance, mapped
 steps, revalidation and target steps in turn. Each failed on the

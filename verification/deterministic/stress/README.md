@@ -107,11 +107,14 @@ The [prefix](prefix/README.md) generator pins
 [LifetimeComposition.lean](../../../Theseus/Framework/LifetimeComposition.lean),
 whose import changed from `Theseus.Logic.Guard` to `Theseus.Logic.SegmentCut`.
 Each catalog includes its own generator's digest and source counts.
+The later [coverage update](../core-audit.md#current-module-coverage)
+changes the input pins in Queue and Branches. It leaves the extracted
+dependency walk and all catalog entries unchanged.
 
 | Catalog | Entries | Current SHA-256 |
 | --- | ---: | --- |
-| Queue | 20 | `75464c341a52b3b6231507091e4695761dcea6adec19a765cac0cdd32abcb740` |
-| Branches | 10 | `f3bd2d28b9914872dceac5b124705201914de74f0a8b3681bbd8be09e5831490` |
+| Queue | 20 | `4309c2ba01a709e63f50eadc2e5705211b19f3c7d49f8fc60e88d41cec8e7807` |
+| Branches | 10 | `89fe477329e7a02123ede8b93931888148406e509b29b0a5dc2883ccd4b4b345` |
 | Prefix | 10 | `ecdb874f1c7f74d2b5492ecbbf5f58a6ce44ce6bc64df78173aa2e07061ff2ff` |
 
 All 40 recipes retain their original bytes, including the fingerprints
