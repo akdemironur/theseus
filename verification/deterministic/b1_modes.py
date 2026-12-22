@@ -18,6 +18,8 @@ try:
     import b1_coverage as c
     import b1_mode_pure as pure
     import b1_mode_search as search
+    import b1_mode_refinement as refinement
+    import b1_mode_protocol as protocol
     import framework_replay as replay
     from b1_coverage import need, key, encode, digest, fields
 finally:
@@ -26,7 +28,7 @@ finally:
 SCHEMA = "theseus.b1-modes/1"
 PARTS = ("boundaries","fixed","fixed-check","fresh","fresh-check")
 REPLAY = "scripts/framework_replay.py"
-PROFILES = {p.MODE:p for p in (search.loops,pure,search.algorithms)}
+PROFILES = {p.MODE:p for p in (refinement,search.loops,pure,search.algorithms,protocol)}
 PREFIX = Path.home()/".elan/toolchains/leanprover--lean4---v4.37.1"
 GEN = ROOT/"fuzz/target/debug/examples/proofs"
 CLI = ROOT/".lake/build/bin/theseus"
@@ -82,7 +84,8 @@ def inputs():
 def sources(src):
     for m,name in [(sys.modules[__name__],SELF),(c,BASE+"b1_coverage.py"),
                    (c.order,BASE+"b1_order.py"),(replay,REPLAY),
-                   (pure,pure.SELF),(search,search.SELF)]:
+                   (pure,pure.SELF),(search,search.SELF),
+                   (refinement,refinement.SELF),(protocol,protocol.SELF)]:
         same(str(Path(m.__file__).resolve()),str(ROOT/name),"module "+name)
     need(sys.flags.isolated and sys.dont_write_bytecode and ROOT==Path.cwd(),"run python3 -IB in source root")
     for f in inputs():
@@ -364,10 +367,15 @@ def coordinates(t,p,part,seed):
         n = getattr(p,"SAMPLE_COUNT",32)
         sample = draw(t,p,"diversity","draw",options=dict(EPHYRA_TESTS=str(n),EPHYRA_SEED=str(p.SEED)),goal=n)
         same(sorted({x[0] for x in sample}),p.SHAPES,"shape diversity")
+        if p is protocol:
+            protocol.diversity(sample)
         need(len({p.generate(x)[1] for x in sample})>=16,"source diversity")
         children = draw(t,p,"shrink","shrink",*p.SHRINK)
-        need(all(x[0]==p.SHRINK[0] for x in children) and any(sum(x)<sum(p.SHRINK) for x in children),
-             "invalid shrink")
+        if p is protocol:
+            protocol.shrink(children)
+        else:
+            need(all(x[0]==p.SHRINK[0] for x in children) and any(sum(x)<sum(p.SHRINK) for x in children),
+                 "invalid shrink")
         return [("edge-"+str(i),p.domain(x)) for i,x in enumerate(p.EDGES)]
     need(part in ("fixed","fresh"),"not a generation stage")
     items = draw(t,p,"draw","draw",options=dict(EPHYRA_TESTS="6",EPHYRA_SEED=str(seed)),goal=6)
@@ -427,7 +435,9 @@ def translate(t,base,tag,data,profile):
     # Non-semantic updates to individual input bytes must invalidate a readback.
     mutations = [("stale-source","case.cpp"),("changed-declaration",None)]
     if getattr(profile,"LOCAL",()):
-        mutations += list(zip(("stale-header","stale-selector"),profile.LOCAL,strict=True))
+        labels = ("stale-header",) if profile is protocol or profile is refinement else (
+            "stale-header","stale-selector")
+        mutations += list(zip(labels,profile.LOCAL,strict=True))
     for label,file in mutations:
         bad = t.directory(base/label)
         copies = dict(data)
@@ -491,6 +501,8 @@ def generate(t,profile,part,seed):
     for point,value in items:
         case,src,roles = profile.generate(value)
         model = profile.oracle(value)
+        if profile is protocol:
+            model["fixed"],model["smallVisible"] = protocol.monitor(value)
         need(model["allowed"] and all(type(v) is int and v in range(256) for v in model["allowed"]),
              "ineligible native comparison")
         proposed.append(dict(case=case,point=point,source=digest(src.encode()),spec=model,
@@ -512,22 +524,30 @@ def generate(t,profile,part,seed):
         artifacts,imports,axioms = compile_roles(t,base,case,tag,profile,dict(Program=program,**roles))
         # No executed answer, native result or trace is an input to the symbolic proof.
         answers = intent["spec"]["allowed"]
-        need(len(answers)==1,"only deterministic singleton native profiles registered")
-        answer, = answers
-        flags = getattr(profile,"FLAGS",())
-        nodes = str(getattr(profile,"NODES",500000))
-        unchanged(base,files)
-        same(t.run(tag+"fixed",[CLI,*flags,"case.cpp"],cwd=base),f"ok {answer}\n","fixed observation")
-        unchanged(base,files)
-        same(t.run(tag+"all",[CLI,"--all","--nodes",nodes,"--fuel","2000",*flags,"case.cpp"],cwd=base),
-             f"complete\nok {answer}\n","bounded exploration")
-        unchanged(base,files)
-        same(t.run(tag+"native",[GEN,"native","case.cpp"],cwd=base),f"{answer}\n"*4,"native membership")
-        unchanged(base,files)
+        if profile is protocol:
+            unchanged(base,files)
+            obs = protocol.observe(t,base,tag,intent["case"],LEAN,GEN,SEARCH)
+            same([(x["picks"],x["visible"]) for x in obs["fixed"]],intent["spec"]["fixed"],"picks")
+            same(obs["complete"],intent["spec"]["smallVisible"],"exhaustive domain")
+            unchanged(base,files)
+        else:
+            need(len(answers)==1,"only deterministic singleton native profiles registered")
+            answer, = answers
+            flags = getattr(profile,"FLAGS",())
+            nodes = str(getattr(profile,"NODES",500000))
+            unchanged(base,files)
+            same(t.run(tag+"fixed",[CLI,*flags,"case.cpp"],cwd=base),f"ok {answer}\n","fixed observation")
+            unchanged(base,files)
+            same(t.run(tag+"all",[CLI,"--all","--nodes",nodes,"--fuel","2000",*flags,"case.cpp"],cwd=base),
+                 f"complete\nok {answer}\n","bounded exploration")
+            unchanged(base,files)
+            same(t.run(tag+"native",[GEN,"native","case.cpp"],cwd=base),f"{answer}\n"*4,"native membership")
+            unchanged(base,files)
+            obs = dict(fixed=answer,complete=[answer],native=[answer]*4)
         unchanged(case,files)
         row = dict(**intent,stage="pass",artifacts=artifacts,imports=imports,reports=axioms,
                    controls=profile.CHECKS,roleVisibility=profile.ORDER,bodyClass=profile.CONFIG["bodyClass"],
-                   observations=dict(fixed=answer,complete=[answer],native=[answer]*4))
+                   observations=obs)
         reports.append(row)
         t.put(case/"result.json",row)
     return reports

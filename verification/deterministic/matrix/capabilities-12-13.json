@@ -637,7 +637,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records. Four generated development cases across three profiles checked 25 Lean modules and 82 assumption reports. Three readers cover 34 serial reservations with 30 process-free controls.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records. Four generated development cases across three profiles checked 25 Lean modules and 82 assumption reports. Three readers cover 34 serial reservations with 30 process-free controls. The ownership and scheduler profiles added five development inputs, 31 modules and 134 assumption reports.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -802,6 +802,26 @@
       [
         "verification/deterministic/b1_reviewed.md",
         "## Generated artifacts"
+      ],
+      [
+        "verification/deterministic/b1_mode_refinement.py",
+        "def link(z):"
+      ],
+      [
+        "verification/deterministic/b1_mode_protocol.py",
+        "def witness("
+      ],
+      [
+        "verification/deterministic/b1_mode_protocol.py",
+        "def observe("
+      ],
+      [
+        "verification/deterministic/test_b1_mode_protocol.py",
+        "def test_fifo("
+      ],
+      [
+        "verification/deterministic/b1_modes.md",
+        "## Two new observation models"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",
