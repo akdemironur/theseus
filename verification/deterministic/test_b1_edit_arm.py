@@ -50,7 +50,7 @@ class Runtime(unittest.TestCase):
         guard = patch.object(subprocess, "Popen", side_effect=AssertionError("forbidden child"))
         guard.start()
         self.addCleanup(guard.stop)
-        folder = TemporaryDirectory(dir=HERE)
+        folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.src, self.runroot = self.root / "project", self.root / "jobs"
@@ -207,6 +207,15 @@ class Runtime(unittest.TestCase):
                     self.assertEqual(self.calls[-1][1],["leanchecker","-v",r["module"]])
                     self.assertEqual(len(result["payloads"]),{"direct":0,"declaration":1,"subproof":4}[r["mode"]])
                     self.assertFalse(result["acceptance"])
+
+    def test_ambiguous_toolchain(self):
+        with patch.dict("os.environ", {"ELAN_HOME": "/alternate/elan"}):
+            with self.assertRaisesRegex(ValueError, "edit toolchain location"):
+                self.arm.environment()
+
+    def test_measured_in_dependency_path(self):
+        out = "ℹ [3/3] Built EditInputs (118ms)\ntrace: /data/MeasuredCount/build/EditInputs.lean\n"
+        self.arm.outcome("EditInputs", "MeasuredCount", out, "")
 
     def test_stale_warm(self):
         self.setup_role()

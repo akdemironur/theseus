@@ -73,7 +73,9 @@ def request(row, case, trial, output, arm):
 def environment():
     tool = (ROOT / "lean-toolchain").read_text().strip()
     name = tool.replace("/", "--").replace(":", "---")
-    prefix = Path.home() / ".elan" / "toolchains" / name / "bin"
+    elan = Path.home() / ".elan"
+    need(Path(os.environ.get("ELAN_HOME", elan)).resolve() == elan, "edit toolchain location")
+    prefix = elan / "toolchains" / name / "bin"
     return dict(HOME=str(Path.home()), PATH=f"{prefix}:/usr/bin:/bin", LEAN_NUM_THREADS="1",
                 ELAN_TOOLCHAIN=tool, LC_ALL="C.UTF-8")
 
@@ -168,10 +170,10 @@ def outcome(stage, name, stdout, stderr):
     else:
         need(sum(f" Built {stage} (" in line for line in stdout.splitlines()) == 1
              and f"Replayed {stage}" not in stdout, "missing new module " + stage)
-        if stage == "EditInputs":
-            need("Measured" not in stdout, "cold dependency")
-        else:
+        if stage != "EditInputs":
             need(not stderr, "module diagnostics")
+        # cold_job checks the entire dependency transcript. Its absolute
+        # compiler path can legitimately contain a measured module name.
 
 
 def run(root, r):

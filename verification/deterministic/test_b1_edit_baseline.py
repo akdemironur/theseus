@@ -49,7 +49,7 @@ class Runtime(unittest.TestCase):
         guard = patch.object(subprocess, "Popen", side_effect=AssertionError("forbidden child"))
         guard.start()
         self.addCleanup(guard.stop)
-        folder = TemporaryDirectory(dir=HERE)
+        folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.src, self.runroot = self.root / "project", self.root / "jobs"

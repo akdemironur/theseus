@@ -152,6 +152,55 @@ before checkpoint 11. The later [delivery build](b1_installations.md)
 has a distinct checkout. Failed jobs block reduction. Their evidence and
 any new attempt require separate accounting.
 
+## Verifying the installed dependencies
+
+[The origin reader](b1_edit_support.py) authenticates the installed
+inputs used before checkpoint 11. The original seed and successful
+incremental build need independent supervision. A digest computed
+after the fact cannot establish the history of a cached object.
+
+Give the trusted supervisor the reviewed source roster and a
+`b1_edit_support.Request` with the review digest, seed and build
+receipt digests, monotonic build completion time, checkout and
+toolchain roots, and the paths of Python and Clang. Match the pinned
+`$HOME/.elan` location used in the Lake traces. Keep the checkout and
+libraries immutable from handoff through reinspection. Use the
+separate run and comparison directories for outputs.
+
+1. The producer of the inventory serializes
+   `b1_edit_support.describe(src, request, b1_edit_baseline.sources())`
+   with `b1_edit_support.encode`. Pin the exact bytes with their final
+   newline outside the checkout and toolchain. Establish the seed and
+   build identities before trusting the inventory.
+2. Call `b1_edit_review.preflight(src, review_pin, request, receipt, origin_pin)`
+   before launching the first slot. Pin this returned record separately.
+   The check rebuilds the inventory from supervisor-supplied paths. It
+   checks source sizes, executable modes, object headers, project coverage,
+   tool paths, search order and the absence of earlier proof modules.
+3. Use `b1_edit_review.supported` with the same arguments as `check` plus
+   keyword arguments `request`, `receipt`, `origin_pin`, `before` (the
+   preflight file) and `before_pin`. This path requires a completed
+   preflight by the first outer start. It recomputes the inventory
+   and follows the actual import log at all 60 preparations. It covers
+   project, package, local and system files including `.olean.private`,
+   `.olean.server`, `.ir` and `.ir.sig`. System inputs stay in place.
+   The result binds a digest of those inputs for each closure.
+4. Charge inventory generation, preflight, copying, import discovery,
+   hashing and independent verification to the outer record. The
+   original module heartbeat comparison stays unchanged.
+
+Two matching inventories cannot establish immutability between reads.
+The supervisor owns that property, package origin, system libraries
+outside the listed roots, process isolation, clocks and attempts.
+The slot CLI alone cannot supply these guarantees.
+
+The 19 origin tests and seven consumption tests use synthetic inputs.
+They cover a resealed substitution, changed tool locations, a changed
+system signature, late preflight and duplicate preparation. A metadata
+inspection of the installed Lean 4.37.1 library found 15,951 files,
+2,657 object headers and no orphan companions. This inspection does
+not certify any particular build.
+
 ## Development checks
 
 From the repository root the following commands exercise the public
@@ -159,13 +208,13 @@ source binders and synthetic records without launching proof jobs.
 
 ```sh
 v=verification/deterministic
-for suite in edit edit_trace edit_arm edit_baseline edit_join edit_review
+for suite in edit edit_trace edit_arm edit_baseline edit_join edit_review edit_support edit_consumption
 do
   python3 -IB -W error "$v/test_b1_$suite.py" -v || exit 1
 done
 ```
 
-The six suites passed 94 tests. The counter reader also consumed twelve
+The original six suites passed 94 tests. Two more arm tests cover the toolchain location and output paths that contain a module name. The counter reader also consumed twelve
 previous development views over both cases and all three source modes.
 The dependency and two original module log layouts matched existing
 Lake output. The six generated modules `JoinInputs`, `JoinLive`,

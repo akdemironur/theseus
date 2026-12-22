@@ -77,7 +77,7 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 678 file entries the 13 handler kinds generated
+unimplemented. Across 679 file entries the 13 handler kinds generated
 130 jobs for 154 of 1,072 keys. **918 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
 figures concern command identity only.

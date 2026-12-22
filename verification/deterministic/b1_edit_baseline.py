@@ -56,7 +56,7 @@ def sources():
     paths = {SELF, "lean-toolchain", "lakefile.toml", "lake-manifest.json",
              "scripts/ReplayInventory.lean", base + "warm/ExportGetter.lean"}
     for group, stems in [
-        ("", "b1_edit b1_edit_lake b1_edit_arm"),
+        ("", "b1_edit b1_edit_lake b1_edit_arm b1_edit_support"),
         ("warm", "bound whole check_whole check_ranked buildlog metrics ranked trial sources jobcost"),
         ("pair", "generate edits"), ("editor", "snapshots lsp"), ("maintenance", "envelope"),
         ("choice", "check check_observer retained probe observer reopen")]:

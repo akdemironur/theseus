@@ -1,6 +1,8 @@
 """Rebuild the edit subledger from independently reviewed routes and authenticated outer events."""
 from pathlib import Path
 import re
+import shutil
+from time import monotonic_ns
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -10,6 +12,7 @@ try:
     import b1_coverage as coverage
     import b1_edit as edit
     import b1_edit_join as join
+    import b1_edit_support as support
     from b1_edit_join import ROOT, base, need, key, same, digest
 finally:
     sys.path[:] = prior_path
@@ -113,3 +116,68 @@ def check(release, snapshot, plan, review, pin, run, joins, options, authorizati
     result = join.account(roles, observations, reports)
     return dict(schema="theseus.b1-edit-review/1", review=pin, authorization=authorization, events=event_pin,
                 nextWave=barrier, **result)
+
+
+def origin(src, review, request, receipt, origin_pin, started):
+    """Verify trusted supervisor inputs. No roots or executable paths come from the receipt."""
+    same(request.review, review, "origin review")
+    env = join.arm.environment()
+    prefix = Path(env["PATH"].split(":")[0]).parent
+    clang = shutil.which("clang++-22", path=env["PATH"])
+    need(request.project == ROOT and request.prefix == prefix and request.python == Path(sys.executable)
+         and clang and request.clang == Path(clang), "origin locations")
+    inv = support.verify(receipt, origin_pin, src, request, base.sources(), before_ns=started)
+    excluded = set(base.t.BLOCKED) | set(base.NATIVE) | {Path(p).stem for p in base.flat_sources()}
+    inv.prerequisites(*base.prerequisites(), excluded=excluded)
+    return inv
+
+
+def preflight(src, review, request, receipt, origin_pin):
+    """Call on a frozen origin before any producer starts. Retain and independently pin the result."""
+    start = monotonic_ns()
+    inv = origin(src, review, request, receipt, origin_pin, start)
+    return dict(schema="theseus.b1-edit-preflight/1", review=review, origin=inv.pin,
+                startNs=start, endNs=monotonic_ns())
+
+
+def consumed(inv, root, prep):
+    """Join the live preparation reader's in-memory output with the external inventory."""
+    folder = base.scope(root, prep["role"], prep["mode"])
+    same(prep["inputs"], dict(inv.inputs), "different preparation inputs")
+    status, raw = (folder / "logs" / ("closure." + ext) for ext in ("status", "stdout"))
+    stage, = [s for s in prep["stages"] if s["name"] == "closure"]
+    same(digest(status), stage["receipt"], "closure job")
+    pin = base.load(status)["stdout"]
+    same(digest(raw), pin, "closure transcript")
+    staged = base.load(folder / "prepare/support.json")
+    same(key({k: v["sha256"] for k, v in staged.items()}), prep["support"], "changed support")
+    local = folder / "objects"
+    built = base.tree(local)
+    names = set(base.NATIVE) | {Path(p).stem for p in base.flat_sources()}
+    same(sorted(n[:-6] for n in built if n.endswith(".olean")), sorted(names), "local module set")
+    evidence = inv.closure(raw.read_bytes(), pin, local=local, built=built, staged=staged, blocked=base.t.BLOCKED)
+    same(key({n: v for n, v in base.tree(folder).items() if n != "report.json"}), prep["tree"],
+         "changed preparation inventory")
+    return dict(slot=prep["role"]["key"], mode=prep["mode"], origin=inv.pin, inputs=prep["support"],
+                closure=pin, modules=evidence["modules"], system=key(evidence["system"]))
+
+
+def supported(release, snapshot, plan, review, pin, run, joins, options, authorization, events, event_pin,
+              *, request, receipt, origin_pin, before, before_pin):
+    """Require authenticated pre-use inventory, immutable handoff and consumption at all 60 preparations."""
+    lock = coverage.read(review, pin)
+    src = coverage.read(snapshot, lock["snapshot"])["source"]
+    stamp = coverage.read(before, before_pin)
+    coverage.fields(stamp, "schema review origin startNs endNs")
+    same([stamp["schema"], stamp["review"], stamp["origin"]],
+         ["theseus.b1-edit-preflight/1", pin, origin_pin], "preflight authority")
+    first = coverage.read(events, event_pin)["measured"][0]["startNs"]
+    start, stop = stamp["startNs"], stamp["endNs"]
+    need(type(start) is type(stop) is type(first) is int and 0 < start < stop <= first, "late preflight")
+    result = check(release, snapshot, plan, review, pin, run, joins, options, authorization, events, event_pin)
+    inv = origin(src, pin, request, receipt, origin_pin, start)
+    rows = [consumed(inv, run, p) for entry in result["measured"]["ledger"] for p in entry["preparation"]]
+    need(len({(r["slot"], r["mode"]) for r in rows}) == len(rows) == 60, "origin coverage")
+    # The first preflight and this recheck cannot establish immutability between samples.
+    return dict(schema="theseus.b1-edit-consumption/1", review=pin, preflight=before_pin,
+                origin=origin_pin, window=stamp, consumed=rows, series=result, acceptance=False)

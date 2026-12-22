@@ -97,7 +97,7 @@ class Trace(unittest.TestCase):
             spec.loader.exec_module(cls.reader)
 
     def setUp(self):
-        d = TemporaryDirectory(dir=HERE)
+        d = TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.pkg = Path(d.name)
         self.lake = NS(LIB=LIB, IR=IR, **fake_lake())
