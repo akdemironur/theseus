@@ -29,6 +29,7 @@ HANDLERS = {
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
@@ -239,6 +240,9 @@ def candidates(ctx, options):
         add(handler, list(jobs.values()), ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
+    def specialize():
+        projections("specialize", "specialize", "specialize")
+
     def linked_inference():
         projections("linked-infer", "linked_infer", "infer")
 
@@ -348,6 +352,7 @@ def candidates(ctx, options):
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
+                      ("specialize", specialize),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),
                       ("pure", pure),

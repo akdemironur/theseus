@@ -69,6 +69,9 @@ class Public(unittest.TestCase):
         self.assertEqual(len(edges),79)
         linked = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="linked-infer"]
         self.assertEqual(len(linked), 48)
+        selectors = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="specialize"]
+        self.assertEqual(len(selectors), 12)
+        edges = [[x, y] for x, y in zip(selectors, selectors[1:])] + edges
         edges = [[x, y] for x, y in zip(linked, linked[1:])] + edges
         apps = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="applications"]
         diagnostics = [k for k in apps if ctx["slots"][k]["row"] == "diagnostic-test"]
@@ -124,6 +127,9 @@ class Public(unittest.TestCase):
         self.assertIn("verification/deterministic/b1_projection.py", files)
         self.assertIn("tests/framework/pure/ChecksumCertificate.lean", files)
         self.assertIn("examples/library/conversion_method.cpp", files)
+        self.assertEqual(counts["specialize"], 12)
+        self.assertIn("Theseus/Framework/Residual.lean", files)
+        self.assertIn("tests/framework/residual/ResidualControls.lean", files)
         self.assertEqual(counts["lemma"], 9)
         self.assertEqual(counts["transport"], 8)
         self.assertEqual(counts["match"], 12)

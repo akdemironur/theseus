@@ -56,6 +56,7 @@ def fixture():
     add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
+    add("specialize", 12)
     add("pure", 15)
     add("lemma", 9)
     add("transport", 8)
@@ -132,6 +133,8 @@ def fixture():
                            routes=lambda *args: None),
                  pure=NS(project=lambda *args: (dict(zip(by_row["pure"],row("pure"),strict=True)), {}),
                          sources=lambda slots: []),
+                 specialize=NS(project=lambda *args: (dict(zip(by_row["specialize"],row("specialize"),strict=True)), {}),
+                               sources=lambda slots: []),
                  lemma=NS(project=lambda *args: (dict(zip(by_row["lemma"], row("lemma"), strict=True)), {}),
                           sources=lambda slots: []),
                  transport=NS(project=lambda *args: (dict(zip(by_row["transport"],row("transport"),strict=True)), {}),
@@ -386,6 +389,7 @@ class Signatures(unittest.TestCase):
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       pure={"project":4, "sources":1},
+                      specialize={"project":4, "sources":1},
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},

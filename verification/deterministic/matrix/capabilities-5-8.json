@@ -1553,7 +1553,7 @@
     "id": "specialize",
     "guide": "tests/framework/residual/README.md",
     "use": "Use cpp_residual% on at most eight closed queries with a definition index, path and statement form.",
-    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes. Three proofs of clear_all agree after replacing only the two dispatch proofs. They retire two slots, include a zero-count call one past the last element and give 17 in the open client. All eight Queue sites now drive both operations through all four outcomes and both public clients. Swapped success and refusal rows fail despite equal literal values.",
+    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes. Three proofs of clear_all agree after replacing only the two dispatch proofs. They retire two slots, include a zero-count call one past the last element and give 17 in the open client. All eight Queue sites now drive both operations through all four outcomes and both public clients. Swapped success and refusal rows fail despite equal literal values. Twelve isolated selector comparisons cover two and eight distinct positions per library. Sharing found zero eligible uses on the final short term.",
     "anchors": [
       [
         "Theseus/Framework/Residual.lean",
@@ -1678,6 +1678,34 @@
       [
         "tests/framework/residual/queue-pair.md",
         "## What the comparison establishes"
+      ],
+      [
+        "Theseus/Framework/Residual.lean",
+        "| .evaluating, .eval e =>"
+      ],
+      [
+        "verification/deterministic/b1_specialize.py",
+        "def skeleton(s):"
+      ],
+      [
+        "verification/deterministic/b1_specialize.py",
+        "theorem uniquePaths "
+      ],
+      [
+        "verification/deterministic/b1_specialize.py",
+        "theorem sameLength "
+      ],
+      [
+        "verification/deterministic/b1_specialize.py",
+        "def counters(s,line):"
+      ],
+      [
+        "verification/deterministic/test_b1_specialize.py",
+        "def test_reports("
+      ],
+      [
+        "verification/deterministic/b1_specialize.md",
+        "## Statements and sites"
       ]
     ],
     "limits": "The empty pop comparison starts after operand evaluation. Successful pop and push are outside this whole-invocation comparison. Paired end-to-end timing remains open.",

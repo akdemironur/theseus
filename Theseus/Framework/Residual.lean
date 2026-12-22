@@ -11,7 +11,7 @@ namespace Theseus.Framework.Residual
 open Logic Revalidate CoreLife
 
 inductive Form where
-  | loop | branch | block | skip | returning
+  | loop | branch | block | skip | returning | evaluating
 
 structure Site where
   key : String
@@ -35,6 +35,7 @@ def lower : Form → Stmt → Option Row
   | .block, .block ss => some (.enter (ss.map Instr.exec))
   | .skip, .skip => some (.emit [])
   | .returning, .ret (some e) => some (.emit [.eval e,.jump .ret])
+  | .evaluating, .eval e => some (.emit [.eval e,.drop])
   | _, _ => none
 
 def statement (p : Program) (q : Site) : Option Stmt := do
