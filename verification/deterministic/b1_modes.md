@@ -1,7 +1,7 @@
 # Generated proofs on public development inputs
 
-The [resolver](b1_resolver.md) assigns five proof profiles five
-separate serial commands each. The other eleven profiles remain
+The [resolver](b1_resolver.md) assigns seven proof profiles five
+separate serial commands each. The other nine profiles remain
 unbound. A full plan needs the generator controls, revision and build
 seal, all fixed checks, a separately authenticated opening and the
 aggregate. No child selects its seed or decides acceptance.
@@ -13,8 +13,10 @@ aggregate. No child selects its seed or decides acceptance.
 | [algorithms](b1_mode_search.py) | Cursor queries varying signedness, capacity and raw or object iteration. The link checks the selected declaration, iterator operations, result and slot charge. | The public seek schema, instances, operational runs and client rules. |
 | [refinement](b1_mode_refinement.py) | Move-only integer owners, including self-assignment and equal payloads at distinct allocations. | Getter synthesis under the checked view, assignment rules, loan closure and owner implementation. |
 | [protocol](b1_mode_protocol.py) | Two FIFO workers, reachable sizes and their exact return events. | Queue method laws, indexed histories, protected calls and scheduler witnesses. |
+| [invocation](b1_mode_invocation.py) | Bounded queue with a priming push and a generated continuation. | Circular view, open push contract, installation and sibling laws. |
+| [views](b1_mode_views.py) | Two disjoint lists with reversed allocation order, distinct output and successful allocations. | Recursive description, segment operations and structural reverse. |
 
-All five count as assisted. The generator reuses public Lean source,
+All seven count as assisted. The generator reuses public Lean source,
 including mathematical proofs. It emits the query, instantiation,
 caller, link, independent outcome witness and checks. The caller cannot
 import the implementation. Search checks the single application of
@@ -38,19 +40,21 @@ From the project root run
 ```sh
 python3 -IB -W error verification/deterministic/test_b1_modes.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_protocol.py -v
+python3 -IB -W error verification/deterministic/test_b1_mode_invocation.py -v
 ```
 
 The original 17 tests use synthetic events and cover 12,000 public oracle checks.
 Four more tests cover 192 ownership and 2,016 FIFO inputs.
+Four additional tests use 1,536 queue and 144 list coordinates.
 Changing flags, proof inputs, logs, observations, receipts or redraws
 exercises the reader without launching a campaign.
 
 A separate targeted elaboration used `PROFILES[mode].generate(EDGES[i])`,
-`translate` and `compile_roles` on nine public coordinates. Each source
+`translate` and `compile_roles` on fifteen public coordinates. Each source
 was written by the importer and read back. Each role was compiled with
 `lean -j1 -DElab.async=false -DmaxHeartbeats=4000000 -DmaxRecDepth=32768`.
 The named module set in `ORDER` was checked by `leanchecker -v` and
-`scripts/ReplayInventory.lean`. All 56 import sets matched the projection.
+`scripts/ReplayInventory.lean`. All 86 import sets matched the projection.
 
 | Mode and edge | Input | Modules | Axiom reports | Rejected translation edits |
 |---|---|---:|---:|---:|
@@ -63,6 +67,12 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | protocol 0 | Two failed pops | 7 | 30 | 3 |
 | protocol 2 | One push and one pop | 7 | 30 | 3 |
 | protocol 5 | Six calls with four attainable final sizes | 7 | 30 | 3 |
+| invocation 0 | Successful pop returns 5 | 5 | 15 | 3 |
+| invocation 2 | Mixed calls including a failed pop, result 23 | 5 | 15 | 3 |
+| invocation 7 | Full queue with a refused push, size 3 | 5 | 15 | 3 |
+| views 0 | All payloads zero | 5 | 15 | 3 |
+| views 1 | Different payloads and reuse, result 238 | 5 | 15 | 3 |
+| views 3 | Equal payloads and reuse, result 42 | 5 | 15 | 3 |
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.
@@ -86,6 +96,23 @@ the two-call cases at coordinates 0 and 2 produced exactly 6 and 10
 distinct visible traces as predicted. The tested fixed schedules
 appeared in those sets. The six-call case has four size witnesses and
 no exhaustive trace claim.
+
+## Queue installation and list order
+
+The queue consumer invokes the open push specification. Installation
+checks the four other methods in their declared order. The first
+diagnostic reader expected the installation summary before the provider
+list. Lean emitted the list first. After correcting the reader, the
+first case kept the earlier program, consumer and installation outputs
+with their recorded inputs. The remaining witness and audit passed.
+The reader rejects reordered providers, changed declarations and extra
+messages.
+
+The list client allocates through B before A. It checks the result and
+the identity of nodes acquired and released. The theorem `staleWord`
+evaluates the old allocation predicate on the new program in the kernel.
+It returns false even for the two equal-payload inputs. The structural
+provider is checked separately from the witness.
 
 The table covers the proof side only. Sampling, native comparison, full
 campaign receipts, and the opening and aggregate gates remain unmeasured.
