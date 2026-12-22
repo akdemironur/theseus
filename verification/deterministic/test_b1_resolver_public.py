@@ -181,7 +181,12 @@ class Public(unittest.TestCase):
                   "v3-snapshot", "v3-round1-recheck", "v3-round1-assisted", "v3-nested", "v3-fresh-paired",
                   "v3-round2-recheck", "v3-round2-assisted", "v3-transfer", "v3-history-audit",
             "generator-checks")]
+        inner = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-history-inner"]
+        self.assertEqual(inner, [k for k in historical[1:-1] if k not in [*archived, "legacy/v3-snapshot"]])
         edges.extend([x,y] for x,y in zip(historical,historical[1:]))
+        view = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-v3-view"]
+        self.assertEqual(view, ["legacy/v3-snapshot"])
+        edges.append(["registry", view[0]])
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)

@@ -144,10 +144,12 @@ def fixture():
                   "v3-snapshot", "v3-round1-recheck", "v3-round1-assisted", "v3-nested", "v3-fresh-paired",
                   "v3-round2-recheck", "v3-round2-assisted", "v3-transfer", "v3-history-audit",
     )]
+    register("registry")
     for k in history_keys:
         register(k)
     historical = ["legacy/ordinary", *history_keys, "legacy/generator-checks"]
     archive_jobs = [history_keys[0],history_keys[4]]
+    inner_jobs = [k for k in history_keys if k not in [*archive_jobs, "legacy/v3-snapshot"]]
     morelegacy_keys = ["legacy/" + n for n in ("generator-checks", "proof-20261218", "proof-8731209", "proof-20261219",
               "proof-report", "frozen", "fresh", "replay-20261218", "replay-8731209", "replay-20261219",
               "replay-scalar", "replay-guard", "replay-reverse", "replay-selected", "replay-search",
@@ -162,7 +164,6 @@ def fixture():
            "sources orders ownership conditions exceptions collections owners contracts growth workers".split()]
     for k in ext:
         register(k)
-    register("registry")
     seals = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
     for k in seals:
         register(k)
@@ -213,7 +214,9 @@ def fixture():
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
                      jobs=lambda *args: [descriptor(reserved[k]) for k in morelegacy_keys]),
+                 history_inner=NS(KEYS=inner_jobs, jobs=lambda *args: [descriptor(reserved[k]) for k in inner_jobs]),
                  history=NS(KEYS=archive_jobs, jobs=lambda *args: [descriptor(reserved[k]) for k in archive_jobs],
+                            V3="legacy/v3-snapshot", snapshot_proposal=lambda *args: descriptor(reserved["legacy/v3-snapshot"]),
                             orders=lambda: [[x,y] for x,y in zip(historical,historical[1:])]),
                  launch=NS(KEYS=launch_keys, jobs=lambda *args: [descriptor(reserved[k]) for k in launch_keys]),
                  extensions=NS(KEYS=ext, jobs=lambda *args: [descriptor(reserved[k]) for k in ext]),
@@ -646,7 +649,8 @@ class Signatures(unittest.TestCase):
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
-                      history={"jobs":3,"orders":0,"dispatch":6,"supervisor":7,"check":6},
+                      history_inner={"jobs":3,"dispatch":6,"requests":7,"supervisor":8,"check":7},
+                      history={"jobs":3,"orders":0,"snapshot_proposal":3,"dispatch":6,"supervisor":7,"check":6},
                       launch={"jobs":3,"dispatch":7,"supervisor":8,"check":7,"barrier":3},
                       extensions={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       legacyprice={"jobs":3,"dispatch":7,"supervisor":8,"check":7},

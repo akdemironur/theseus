@@ -85,6 +85,8 @@ HANDLERS = {
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
     "legacy-generated": ("b1_morelegacy.dispatch", "b1_morelegacy.check"),
     "legacy-launch": ("b1_launch.dispatch", "b1_launch.check"),
+    "legacy-history-inner": ("b1_history_inner.dispatch", "b1_history_inner.check"),
+    "legacy-v3-view": ("b1_history.dispatch", "b1_history.check"),
     "legacy-history": ("b1_history.dispatch", "b1_history.check"),
     "legacy-priced": ("b1_legacyprice.dispatch", "b1_legacyprice.check"),
     "legacy-extensions": ("b1_extensions.dispatch", "b1_extensions.check"),
@@ -519,6 +521,15 @@ def candidates(ctx, options):
         add("legacy-history", a.jobs(root, src, reserved), a.KEYS)
         out["requires"].extend(a.orders())
 
+    def legacy_history_inner():
+        a = adapter(src, "history_inner")
+        add("legacy-history-inner", a.jobs(root, src, reserved), a.KEYS)
+
+    def archived_snapshot():
+        a = adapter(src, "history")
+        add("legacy-v3-view", [a.snapshot_proposal(root, src, reserved)], [a.V3])
+        out["requires"].append(["registry", a.V3])
+
     def legacyprice():
         a = adapter(src, "legacyprice")
         add("legacy-priced", a.jobs(root, src, reserved), a.KEYS)
@@ -610,6 +621,8 @@ def candidates(ctx, options):
                       ("installations", installations),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),
+                      ("legacy-history-inner", legacy_history_inner),
+                      ("legacy-v3-view", archived_snapshot),
                       ("legacy-generated", morelegacy),
                       ("legacy-priced", legacyprice),
                       ("legacy-extensions", extensions),

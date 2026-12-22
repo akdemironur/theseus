@@ -63,12 +63,14 @@ class Coverage(unittest.TestCase):
                     seen.add(row["id"])
                     keys.extend(series[row["id"]])
             keys.append(f"checkpoint-{phase}")
+        built = series["legacy"].index("legacy/current-build") + 1
         keys += ["engine-freeze", "contract-seal", "client-seal", "transfer-publication",
                  *series["automatic"], "public-score", "selection",
                  *series["providers"], *series["combined-transfer"], *series["loop-transfer"],
                  "first-seal", *series["assist"], *series["maintenance"], *series["noise"],
                  *series["impact"], *series["decision"], series["acceptance"][0],
-                 *series["legacy"], "registry", *series["packages"], *series["workflow"],
+                 *series["legacy"][:built], "registry", *series["legacy"][built:],
+                 *series["packages"], *series["workflow"],
                  *series["confirm"], "generator-controls", "mode-freeze"]
         for part in ("boundaries", "fixed", "fixed-check", "fresh", "fresh-check"):
             if part == "fresh":
