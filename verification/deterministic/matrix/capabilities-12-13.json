@@ -327,7 +327,7 @@
     "id": "combined-transfer",
     "guide": "verification/deterministic/transfer/client.md",
     "use": "Apply PublicCalls.client to two integer operation contracts, an entry proof and a room bound.",
-    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. The synthetic maintenance graph retains both export edges and the presealed proof.",
+    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. The synthetic maintenance graph retains both export edges and the presealed proof. The unchanged script also links series and charge in both call orders on known source. Both links retire four slots. The results are 4 and 0. Five byte-identical objects have distinct dependency contexts.",
     "anchors": [
       [
         "tests/framework/transfer/PublicEntry.lean",
@@ -348,6 +348,66 @@
       [
         "verification/deterministic/test_b1_maint.py",
         "def test_first_graph("
+      ],
+      [
+        "tests/framework/transfer/composed/BindCalls.lean",
+        "theorem Entry.matches"
+      ],
+      [
+        "tests/framework/transfer/composed/BindCalls.lean",
+        "theorem pending"
+      ],
+      [
+        "tests/framework/transfer/composed/SeriesBound.lean",
+        "theorem selections"
+      ],
+      [
+        "tests/framework/transfer/composed/CreditQuery.lean",
+        "theorem different"
+      ],
+      [
+        "tests/framework/transfer/composed/EmptyQuery.lean",
+        "theorem different"
+      ],
+      [
+        "tests/framework/transfer/composed/ScalarProvider.lean",
+        "theorem scalarProvider"
+      ],
+      [
+        "tests/framework/transfer/composed/Charge.lean",
+        "theorem body"
+      ],
+      [
+        "tests/framework/transfer/composed/Install.lean",
+        "theorem linked"
+      ],
+      [
+        "tests/framework/transfer/composed/CreditAudit.lean",
+        "theorem characterized"
+      ],
+      [
+        "tests/framework/transfer/composed/EmptyAudit.lean",
+        "theorem characterized"
+      ],
+      [
+        "tests/framework/transfer/composed/check.sh",
+        "build shared/BindCalls"
+      ],
+      [
+        "tests/framework/transfer/composed/README.md",
+        "## Whole-file source costs"
+      ],
+      [
+        "verification/deterministic/transfer/contexts.py",
+        "def identify("
+      ],
+      [
+        "verification/deterministic/transfer/test_contexts.py",
+        "def controls("
+      ],
+      [
+        "verification/deterministic/transfer/quote.py",
+        "def role("
       ]
     ],
     "limits": "Both selected providers still need to discharge the sealed contracts and link the unchanged client in a separate installation.",

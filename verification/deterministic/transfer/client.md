@@ -1,7 +1,7 @@
 # Public composition script for two contracts
 
 The script fixes the client before selection. Its source is the three
-public modules in [tests/framework/transfer](../../../tests/framework/transfer).
+public modules in the same directory as [PublicCalls.lean](../../../tests/framework/transfer/PublicCalls.lean).
 From the repository root the following manifest digest is
 `458857079bc06396e27ff8b1980b789a012b6913ea31447d4182a4a0690d6caf`.
 
@@ -40,6 +40,17 @@ is exposed through a free-function wrapper. Charge those wrappers,
 adapters and laws. No prior source or generated example may be counted
 toward the transfer set. A digest alone cannot establish the chronology
 or independence of a selection.
+
+## Two operation keys
+
+The [two nested callers](../../../tests/framework/transfer/composed/README.md)
+reuse these three modules unchanged. A checked binder obtains the keys,
+sites and literal from each native program. For `charge(series(3))` the
+answer is 4. For `series(charge(3))` it is 0. Both links retire four slots.
+Each query rejects the other order before using either provider. The
+[context comparison](contexts.py) distinguishes five identical local
+objects by their different imported programs. These public applications
+precede selection.
 
 ## Public development check
 
