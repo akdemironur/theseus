@@ -54,6 +54,7 @@ def fixture():
     register("checkpoint-11")
     register("a5-check")
     add("specification", 8)
+    add("candidate", 30)
     add("packages", 2)
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
@@ -104,6 +105,8 @@ def fixture():
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
                  specification=NS(jobs=lambda root, src: row("specification")),
+                 infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
+                          candidate_sources=lambda slots: []),
                  invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
                  score=NS(SEALS=seals, NEXT="selection", jobs=lambda root, src, jobs: list(map(descriptor, jobs)),
                           score=NS(lock=NS(revision=lambda _: dict(planSha256="d"*64)))),

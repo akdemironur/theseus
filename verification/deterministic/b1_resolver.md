@@ -77,10 +77,12 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 679 file entries the 13 handler kinds generated
-130 jobs for 154 of 1,072 keys. **918 keys remained unresolved**,
+unimplemented. Across 808 file entries the 14 handler kinds generated
+160 jobs for 184 of 1,072 keys. **888 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
-figures concern command identity only.
+figures concern command identity only. The [numeric controller](b1_infer.md)
+supplies all 30 base candidate slots. Resolution verifies the union
+of their source inputs. It leaves all 48 inference keys open.
 
 The reader independently reproduced the twenty comparison policies.
 Changing `LEAN_PATH` on a single edit and renewing the plan and review
@@ -88,5 +90,6 @@ hashes removed the entire edit group from the resolved jobs and
 prevented comparison dispatch. The package loader now loads
 [occurrences.py](package-audit/occurrences.py) by its exact local file
 path even when the similarly named Python namespace is already loaded.
-All 33 tests passed with subprocess creation disabled for the public
-integration fixture.
+The resolver suites passed 13 tests with subprocess creation disabled
+for the public integration fixture. The numeric controller has nine
+additional isolated tests.

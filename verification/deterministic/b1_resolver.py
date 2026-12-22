@@ -24,6 +24,7 @@ SERIES = ("overlap", "specification", "edit", "reuse", "invoke", "substitution",
 # The named readers still require separately authenticated observations.
 HANDLERS = {
     "public": ("public supervisor", "b1_public.check"),
+    "candidate": ("b1_infer.produce", "b1_infer.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
@@ -191,6 +192,15 @@ def candidates(ctx, options):
             a.routes(seq, job, actual)
         add("invoke", [job], by_row["invoke"][:10])
 
+    def proposals():
+        a = adapter(src, "infer")
+        ids = [k for k,s in slots.items() if s["row"] == "candidate" and s["protocol"] == "compare"]
+        jobs, _ = a.project(root, src, slots, actual)
+        same(list(jobs), ids, "base candidate keys")
+        for path in a.candidate_sources([slots[k] for k in ids]):
+            source(src, path)
+        add("candidate", list(jobs.values()), ids)
+
     def pairs():
         a = adapter(src, "substitution")
         if approval:
@@ -251,7 +261,8 @@ def candidates(ctx, options):
                                    [*by_row["overlap"], "a5-check"]))
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
-    for label, fn in [("invoke", invoke), ("comparisons", pairs), ("edits", edits), ("score", score), ("installations", installations),
+    for label, fn in [("candidate", proposals), ("invoke", invoke), ("comparisons", pairs),
+                      ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
     return out
