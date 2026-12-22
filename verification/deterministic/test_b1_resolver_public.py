@@ -96,7 +96,7 @@ class Public(unittest.TestCase):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), 4)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
-        for kind, total in (("physical", 9), ("plan", 8), ("binding", 4), ("lowering", 4)):
+        for kind, total in (("editor", 2), ("physical", 9), ("plan", 8), ("binding", 4), ("lowering", 4)):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), total)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -157,6 +157,9 @@ class Public(unittest.TestCase):
             edges.extend([x, y] for x, y in zip(group, group[1:]))
         group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "record-change"]
         self.assertEqual(len(group), 2)
+        edges.extend([x, y] for x, y in zip(group, group[1:]))
+        group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "tutorial-preparation"]
+        self.assertEqual(len(group), 4)
         edges.extend([x, y] for x, y in zip(group, group[1:]))
         shadow = [e["job"]["keys"] for e in probe["entries"] if e["handler"]=="shadow"]
         self.assertEqual(list(map(len,shadow)),[1,1,1,3])
@@ -228,6 +231,11 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/assembly/Origin.lean", files)
         self.assertIn("verification/deterministic/b1_counters.py", files)
         self.assertIn("Theseus/Framework/ProtocolCounters.lean", files)
+        self.assertEqual(counts["editor"], 2)
+        self.assertIn("verification/deterministic/b1_editor.py", files)
+        self.assertIn("verification/deterministic/editor/check.py", files)
+        self.assertIn("tests/framework/receipts/ReceiptCount.lean", files)
+        self.assertIn("tests/framework/receipts/ReceiptReset.lean", files)
         self.assertEqual((counts["physical"], counts["plan"]), (9, 8))
         self.assertEqual((counts["binding"], counts["lowering"]), (4, 4))
         self.assertIn("verification/deterministic/b1_lowercuts.py", files)
@@ -252,6 +260,9 @@ class Public(unittest.TestCase):
         self.assertEqual((counts["record-map"], counts["record-reuse"]), (4, 4))
         self.assertEqual(counts["record-change"], 2)
         self.assertIn("verification/deterministic/b1_record_change.py", files)
+        self.assertEqual(counts["tutorial-preparation"], 4)
+        self.assertIn("verification/deterministic/b1_stamp.py", files)
+        self.assertIn("verification/deterministic/tutorial/StampProvider.lean", files)
         self.assertIn("verification/deterministic/b1_records.py", files)
         self.assertIn("verification/deterministic/b1_projected_laws.py", files)
         self.assertIn("tests/framework/algorithms/CountReached.lean", files)

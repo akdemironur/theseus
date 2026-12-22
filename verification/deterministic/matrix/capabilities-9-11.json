@@ -1343,7 +1343,7 @@
     "id": "editor",
     "guide": "verification/deterministic/editor/README.md",
     "use": "Run snapshots.py and its offline check.py against the fixed Count and Reset edits in a separate workspace.",
-    "result": "One Lean server observed both versions of four documents with diagnostic barriers, hover and goal checks. The reader rejects stale versions, worker reconnections and claims of fresh verification.",
+    "result": "One Lean server observed both versions of four documents with diagnostic barriers, hover and goal checks. The reader rejects stale versions, worker reconnections and claims of fresh verification. Two separate development sessions checked eight snapshots and ten stale controls per edit. Both parents passed independent named replay.",
     "anchors": [
       [
         "verification/deterministic/editor/snapshots.py",
@@ -1356,6 +1356,22 @@
       [
         "verification/deterministic/editor/check.py",
         "def controls(before, current, args)"
+      ],
+      [
+        "verification/deterministic/b1_editor.py",
+        "def collect("
+      ],
+      [
+        "verification/deterministic/b1_editor.py",
+        "def parent("
+      ],
+      [
+        "verification/deterministic/test_b1_editor.py",
+        "def test_exclusive_charges("
+      ],
+      [
+        "verification/deterministic/b1_editor.md",
+        "## Development observation"
       ]
     ],
     "limits": "The generated document and parent observations are separate. The session gives no evidence of dependent rebuild savings or skipped proof steps.",
@@ -1947,7 +1963,7 @@
     "id": "tutorial-preparation",
     "guide": "verification/deterministic/edit-package/workflow.md",
     "use": "Run workflow.sh all on a locally verified Both installation and its matching build directory.",
-    "result": "The operand edit reselects A, rechecks five B modules and relinks the original caller at seven. An incompatible increment reaches eight and refutes the unchanged result.",
+    "result": "The operand edit reselects A, rechecks five B modules and relinks the original caller at seven. An incompatible increment reaches eight and refutes the unchanged result. Four preparation jobs resolve. A five-module probe checked the bad invariant, repair and provider diagnostic.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -1972,6 +1988,22 @@
       [
         "verification/deterministic/tutorial/StampAudit.lean",
         "theorem wrong"
+      ],
+      [
+        "verification/deterministic/b1_prep.py",
+        "def observe("
+      ],
+      [
+        "verification/deterministic/b1_stamp.py",
+        "def validate_text("
+      ],
+      [
+        "verification/deterministic/test_b1_prep.py",
+        "def test_precise_tutorial("
+      ],
+      [
+        "verification/deterministic/b1_prep.md",
+        "## Focused observation"
       ]
     ],
     "limits": "The installation and prior local build are trusted. This workflow checks the selected public edit with module reuse, and the final candidate and fallback manifests remain unconfirmed.",

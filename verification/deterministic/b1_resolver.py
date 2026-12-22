@@ -37,6 +37,7 @@ HANDLERS = {
     "protected": ("b1_protected.produce", "b1_protected.check"),
     "map": ("b1_map.produce", "b1_map.check"),
     "counters": ("b1_counters.produce", "b1_counters.check"),
+    "editor": ("b1_editor.run", "b1_editor.checked_observation"),
     "physical": ("b1_physical.produce", "b1_physical.check"),
     "plan": ("b1_plan.produce", "b1_plan.check"),
     "binding": ("b1_binding.produce", "b1_binding.check"),
@@ -71,6 +72,7 @@ HANDLERS = {
     "record-map": ("b1_record_map.produce", "b1_record_map.check"),
     "record-reuse": ("b1_record_reuse.produce", "b1_record_reuse.check"),
     "record-change": ("b1_record_change.produce", "b1_record_change.check"),
+    "tutorial-preparation": ("b1_prep.produce", "b1_prep.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -306,6 +308,9 @@ def candidates(ctx, options):
     def trace_counters():
         projections("counters", "counters", "counters")
 
+    def editor():
+        projections("editor", "editor", "editor", protocol="editor")
+
     def physical():
         projections("physical", "physical", "physical")
 
@@ -418,6 +423,9 @@ def candidates(ctx, options):
 
     def record_change():
         projections("record-change", "record_change", "record-change", protocol="ordered")
+
+    def tutorial_preparation():
+        projections("tutorial-preparation", "prep", "tutorial-preparation", protocol="ordered")
 
     def diagnose():
         a = adapter(src, "diagnose")
@@ -549,6 +557,7 @@ def candidates(ctx, options):
                       ("certificate", certificate),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("map", map_headers), ("counters", trace_counters),
+                      ("editor", editor),
                       ("physical", physical), ("plan", reconstruct),
                       ("binding", binding), ("lowering", lowering),
                       ("specialize", specialize),
@@ -573,6 +582,7 @@ def candidates(ctx, options):
                       ("algorithm", algorithm), ("record-loop", record_loop),
                       ("record-map", record_map), ("record-reuse", record_reuse),
                       ("record-change", record_change),
+                      ("tutorial-preparation", tutorial_preparation),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("legacy-public", legacy_public),
                       ("legacy-generated", morelegacy),

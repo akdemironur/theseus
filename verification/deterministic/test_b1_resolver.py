@@ -69,6 +69,9 @@ def fixture():
     add("protected", 4)
     add("map", 4)
     add("counters", 4)
+    add("editor", 2)
+    for k in by_row["editor"]:
+        slots[k].update(protocol="editor", lane="serial")
     add("physical", 9)
     add("plan", 8)
     add("binding", 4)
@@ -109,6 +112,9 @@ def fixture():
     add("record-reuse", 4)
     add("record-change", 2)
     for k in by_row["record-change"]:
+        slots[k]["protocol"] = "ordered"
+    add("tutorial-preparation", 4)
+    for k in by_row["tutorial-preparation"]:
         slots[k]["protocol"] = "ordered"
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
@@ -220,6 +226,8 @@ def fixture():
                               sources=lambda slots: []),
                  counters=NS(project=lambda *args: (dict(zip(by_row["counters"],row("counters"),strict=True)), {}),
                               sources=lambda slots: []),
+                 editor=NS(project=lambda *args: (dict(zip(by_row["editor"],row("editor"),strict=True)), {}),
+                           sources=lambda slots: []),
                  physical=NS(project=lambda *args: (dict(zip(by_row["physical"],row("physical"),strict=True)), {}),
                              sources=lambda slots: []),
                  plan=NS(project=lambda *args: (dict(zip(by_row["plan"],row("plan"),strict=True)), {}),
@@ -288,6 +296,8 @@ def fixture():
                                  sources=lambda slots: []),
                  record_change=NS(project=lambda *args: (dict(zip(by_row["record-change"],row("record-change"),strict=True)), {}),
                                  sources=lambda slots: []),
+                 prep=NS(project=lambda *args: (dict(zip(by_row["tutorial-preparation"],
+                                     row("tutorial-preparation"),strict=True)), {}), sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -577,6 +587,7 @@ class Signatures(unittest.TestCase):
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},
                       map={"project":4, "sources":1}, counters={"project":4, "sources":1},
+                      editor={"project":4, "sources":1, "run":2, "checked_observation":5},
                       physical={"project":4,"sources":1}, plan={"project":4,"sources":1},
                       binding={"project":4,"sources":1}, lowering={"project":4,"sources":1},
                       specialize={"project":4, "sources":1},
@@ -595,6 +606,7 @@ class Signatures(unittest.TestCase):
                       algorithm={"project":4, "sources":1}, record_loop={"project":4, "sources":1},
                       record_map={"project":4, "sources":1}, record_reuse={"project":4, "sources":1},
                       record_change={"project":4, "sources":1},
+                      prep={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},
