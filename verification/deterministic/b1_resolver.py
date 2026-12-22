@@ -26,6 +26,7 @@ HANDLERS = {
     "panel": ("b1_panel.produce", "b1_panel.check"),
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
     "driver-tests": ("b1_driver_tests.dispatch", "b1_driver_tests.check"),
+    "maintenance": ("b1_maint.prepare", "b1_maint.check"),
     "checkpoint": ("b1_checkpoint.dispatch", "b1_checkpoint.check"),
     "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
     "public": ("public supervisor", "b1_public.check"),
@@ -80,11 +81,15 @@ HANDLERS = {
     "seals": ("b1_seals.produce", "b1_seals.check"),
     "score": ("score supervisor", "b1_score.check"),
     "selection": ("b1_draw.dispatch", "b1_draw.check"),
+    "first-pass": ("b1_first.prepare", "b1_first.check"),
+    "first-seal": ("b1_first.check_held", "b1_first.seal"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
     "specification": ("b1_specification.produce", "b1_specification.check"),
     "modes": ("b1_modes.produce", "b1_modes.check"),
     "modegate": ("b1_modegate.dispatch", "b1_modegate.check"),
+    "assist": ("b1_assist.Session.open", "b1_assist.Session.check"),
+    "confirm": ("b1_assist.Session.open", "b1_assist.Session.check"),
     "modeclose": ("b1_modeclose.dispatch", "b1_modeclose.check"),
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
@@ -236,6 +241,13 @@ def candidates(ctx, options):
     def drawing():
         a = adapter(src, "draw")
         add("selection", a.jobs(root, src, reserved), ["selection"])
+
+    def first_passes():
+        a = adapter(src, "first")
+        series = [k for k, s in slots.items() if s["row"] in ("providers", "combined-transfer", "loop-transfer")]
+        jobs = a.jobs(root, src, reserved, slots)
+        add("first-pass", jobs[:-1], series)
+        add("first-seal", jobs[-1:], ["first-seal"])
 
     def score():
         a = adapter(src, "score")
@@ -565,6 +577,11 @@ def candidates(ctx, options):
         a = adapter(src, "driver_tests")
         add("driver-tests", a.jobs(root, src, reserved), ["driver-tests"])
 
+    def maintenance():
+        a = adapter(src, "maint")
+        keys = [k for k, s in slots.items() if s["row"] == "maintenance" and s["protocol"] == "compare"]
+        add("maintenance", a.jobs(root, src, slots), keys)
+
     def checkpoints():
         a = adapter(src, "checkpoint")
         add("checkpoint", a.jobs(root, src, reserved, lock.get("decisions", [])), a.KEYS)
@@ -615,6 +632,14 @@ def candidates(ctx, options):
         add("modegate", a.jobs(root, src, reserved), a.KEYS)
         out["requires"].append(["legacy/current-build", "generator-controls"])
 
+    def assisted():
+        a = adapter(src, "assist")
+        jobs = a.jobs(root, src, reserved, slots)
+        seq = a.ids(slots)
+        add("assist", jobs[:4], seq[:4])
+        add("confirm", jobs[4:], seq[4:])
+        out["requires"].extend(a.chain(slots))
+
     def modeclose():
         a = adapter(src, "modeclose")
         add("modeclose", a.jobs(root, src, reserved), a.KEYS)
@@ -651,8 +676,10 @@ def candidates(ctx, options):
                       ("tutorial-preparation", tutorial_preparation),
                       ("edits", edits), ("seals", seals), ("score", score), ("legacy-launch", legacy_launch),
                       ("selection", drawing),
+                      ("first-pass", first_passes),
                       ("installations", installations),
                       ("driver-tests", driver_tests),
+                      ("maintenance", maintenance),
                       ("checkpoint", checkpoints),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),
@@ -660,6 +687,7 @@ def candidates(ctx, options):
                       ("legacy-v3-view", archived_snapshot),
                       ("modegate", modegate),
                       ("modeclose", modeclose),
+                      ("assist", assisted),
                       ("legacy-generated", morelegacy),
                       ("legacy-priced", legacyprice),
                       ("legacy-extensions", extensions),
@@ -771,6 +799,9 @@ def reconcile(ctx, book):
                  ("engine-freeze", "contract-seal", "client-seal", "transfer-publication"))
     edges.append([series["automatic"][0], "public-score"])
     edges.append(["public-score", "selection"])
+    first = [k for k,s in ctx["slots"].items() if s["row"] in ("providers", "combined-transfer", "loop-transfer")]
+    edges.extend(["selection", k] for k in first)
+    edges.extend([k, "first-seal"] for k in first)
     gaps = defaultdict(set)
     for left, right in edges:
         if left not in bound and right in bound:

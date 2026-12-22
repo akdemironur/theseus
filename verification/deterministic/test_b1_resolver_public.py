@@ -196,6 +196,13 @@ class Public(unittest.TestCase):
                          [["generator-controls"], ["mode-freeze"]])
         self.assertEqual([e["job"]["keys"] for e in probe["entries"] if e["handler"]=="modeclose"],
                          [["fresh-open"], ["fresh-aggregate"], ["root-replays"]])
+        support = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="assist"]
+        again = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="confirm"]
+        self.assertEqual(support,[k for k,v in ctx["slots"].items() if v["row"]=="assist"])
+        self.assertEqual(again,["confirm/"+k for row in c.order.CONFIRM
+                                for k,v in ctx["slots"].items() if v["row"]==row])
+        for group in (["first-seal",*support],again):
+            edges.extend([x,y] for x,y in zip(group,group[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -221,9 +228,16 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["selection"],1)
         self.assertEqual(table["selection"]["output"],"selection")
         self.assertIn("verification/deterministic/b1_draw.py",files)
+        self.assertEqual((counts["first-pass"], counts["first-seal"]), (8,1))
+        self.assertEqual(table["first-seal"]["output"],"first-seal")
+        self.assertEqual([e["owner"] for e in proposed["jobs"] if e["handler"]=="first-pass"],
+                         [k for k,s in ctx["slots"].items() if s["row"] in ("providers","combined-transfer","loop-transfer")])
+        self.assertIn("verification/deterministic/b1_first.py",files)
         self.assertEqual([e["job"]["output"] for e in proposed["jobs"] if e["handler"] == "seals"],
                          list(score.SEALS))
         self.assertEqual(counts["diagnose"], 4)
+        self.assertEqual(counts["maintenance"], 14)
+        self.assertIn("verification/deterministic/b1_maint.py",files)
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
@@ -234,6 +248,8 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["panel"], 20)
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
+        self.assertEqual((counts["assist"],counts["confirm"]),(4,13))
+        self.assertIn("verification/deterministic/b1_assist.py",files)
         self.assertEqual(counts["pure"], 15)
         self.assertEqual(counts["modes"], 80)
         for f in ("tests/framework/views/MixedAudit.lean","Theseus/Framework/Revalidate.lean",

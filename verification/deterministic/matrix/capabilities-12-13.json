@@ -269,7 +269,7 @@
     "id": "providers",
     "guide": "verification/deterministic/transfer/selection.md",
     "use": "Validate ordered candidate metadata for layout, owning topology and staged failure.",
-    "result": "The proposal reader rejects overlaps and substitutions on synthetic data. A public lock binds all 23 roles to Git file descriptors and the B1 plan. A renamed copy cannot distinguish two configurations. Eleven synthetic tests cover ordered selection, exhaustion, independent approvals and downstream bindings.",
+    "result": "The proposal reader rejects overlaps and substitutions on synthetic data. A public lock binds all 23 roles to Git file descriptors and the B1 plan. A renamed copy cannot distinguish two configurations. Eleven synthetic tests cover ordered selection, exhaustion, independent approvals and downstream bindings. The synthetic eight-owner release hides failures until both cohorts close.",
     "anchors": [
       [
         "verification/deterministic/transfer/selection.py",
@@ -306,6 +306,18 @@
       [
         "verification/deterministic/b1_draw.md",
         "## Controller protocol"
+      ],
+      [
+        "verification/deterministic/b1_first.py",
+        "def preflight("
+      ],
+      [
+        "verification/deterministic/b1_first.py",
+        "def seal("
+      ],
+      [
+        "verification/deterministic/test_b1_first.py",
+        "def test_first_passes("
       ]
     ],
     "limits": "Three real independent implementations and proof and client results must be bound after the engine freeze.",
@@ -315,7 +327,7 @@
     "id": "combined-transfer",
     "guide": "verification/deterministic/transfer/client.md",
     "use": "Apply PublicCalls.client to two integer operation contracts, an entry proof and a room bound.",
-    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots.",
+    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. The synthetic maintenance graph retains both export edges and the presealed proof.",
     "anchors": [
       [
         "tests/framework/transfer/PublicEntry.lean",
@@ -328,6 +340,14 @@
       [
         "tests/framework/transfer/SeriesAudit.lean",
         "theorem reject :"
+      ],
+      [
+        "verification/deterministic/b1_first.py",
+        "def graph("
+      ],
+      [
+        "verification/deterministic/test_b1_maint.py",
+        "def test_first_graph("
       ]
     ],
     "limits": "Both selected providers still need to discharge the sealed contracts and link the unchanged client in a separate installation.",
@@ -337,7 +357,7 @@
     "id": "loop-transfer",
     "guide": "verification/deterministic/transfer/selection.md",
     "use": "Bind two disjoint families of two loops each under the frozen grammar and input class.",
-    "result": "The proposal reader checks family assignment and requires separate attestations for the supplied laws. On two public updates the Lean law review rejects hidden formulas and instantiated steps.",
+    "result": "The proposal reader checks family assignment and requires separate attestations for the supplied laws. On two public updates the Lean law review rejects hidden formulas and instantiated steps. The first-pass ledger checks declared class and skipped lower classes on synthetic tasks.",
     "anchors": [
       [
         "verification/deterministic/transfer/selection.py",
@@ -354,6 +374,14 @@
       [
         "tests/framework/transfer/LawAudit.lean",
         "missed hidden binder"
+      ],
+      [
+        "verification/deterministic/b1_first.py",
+        "def ledger("
+      ],
+      [
+        "verification/deterministic/b1_first.md",
+        "## Required trust boundary"
       ]
     ],
     "limits": "Four unseen inputs and an independent proof-level review of every supplied law remain necessary.",
@@ -363,7 +391,7 @@
     "id": "assist",
     "guide": "verification/deterministic/transfer/selection.md",
     "use": "Retain every selected identity and record a stage and receipt for each failed attempt.",
-    "result": "The metadata format retains recorded failures at the original identity.",
+    "result": "The metadata format retains recorded failures at the original identity. Seven synthetic tests cover the decision boundary, failed repairs and ordered confirmations.",
     "anchors": [
       [
         "verification/deterministic/transfer/selection.py",
@@ -372,6 +400,22 @@
       [
         "verification/deterministic/transfer/test_selection.py",
         "def test_external_seals(self):"
+      ],
+      [
+        "verification/deterministic/b1_assist.py",
+        "def decision("
+      ],
+      [
+        "verification/deterministic/b1_assist.py",
+        "def submit("
+      ],
+      [
+        "verification/deterministic/test_b1_assist.py",
+        "def test_decision("
+      ],
+      [
+        "verification/deterministic/b1_assist.md",
+        "## Trusted handoffs"
       ]
     ],
     "limits": "Both first passes must precede residual inspection and assistance. Receipts cannot establish completeness of disclosure.",
@@ -381,7 +425,7 @@
     "id": "maintenance",
     "guide": "verification/deterministic/maintenance/history.md",
     "use": "Apply the edit protocol to selected implementations and their unchanged clients.",
-    "result": "The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion.",
+    "result": "The public controls exercise renamed parameters, moved sites, lookup changes and removed deletion. Eight synthetic tests cover fourteen ordered arms and the first-pass graph.",
     "anchors": [
       [
         "tests/framework/history/HistoryCount.lean",
@@ -390,6 +434,22 @@
       [
         "tests/framework/history/HistoryDestructor.lean",
         "theorem changed "
+      ],
+      [
+        "verification/deterministic/b1_maint.py",
+        "def paired("
+      ],
+      [
+        "verification/deterministic/b1_maint.py",
+        "def ledger("
+      ],
+      [
+        "verification/deterministic/test_b1_maint.py",
+        "def test_pairs("
+      ],
+      [
+        "verification/deterministic/b1_maint.md",
+        "## Owner and review protocol"
       ]
     ],
     "limits": "No public example supplies an independent transfer edit. Matched edit inputs, invalidations and assistance charges remain open.",

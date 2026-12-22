@@ -64,6 +64,7 @@ def fixture():
     reserved[conditional[0]]["condition"] = slots[conditional[0]]["condition"]
     add("diagnose", 12, 3)
     add("specification", 8)
+    add("maintenance", 14)
     add("candidate", 30)
     add("certificate", 4)
     add("saturate", 4)
@@ -175,7 +176,17 @@ def fixture():
     slots[auto].update(case="stack", arm="unassisted", input="specification-only", lane="sealed", protocol="first")
     register("public-score")
     register("selection")
+    add("providers", 3)
+    add("combined-transfer", 1)
+    add("loop-transfer", 4)
+    register("first-seal")
     register("confirm/" + auto)
+    add("assist", 4)
+    extra_confirm = ["confirm/" + k for row in ("providers","combined-transfer","loop-transfer","assist")
+                     for k in by_row[row]]
+    for k in extra_confirm:
+        register(k)
+    assist_keys = [*by_row["assist"],"confirm/" + auto,*extra_confirm]
     register("new/public-1-sample")
     register("mode/example/fixed")
     gate_keys = ["generator-controls", "mode-freeze"]
@@ -221,6 +232,7 @@ def fixture():
                                   row("invalidation"), strict=True)), {})),
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
                  driver_tests=NS(jobs=lambda *args: [descriptor(reserved["driver-tests"])]),
+                 maint=NS(jobs=lambda root, src, slots: row("maintenance")),
                  checkpoint=NS(KEYS=checkpoints, jobs=lambda *args: [descriptor(reserved[k]) for k in checkpoints]),
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
@@ -239,6 +251,8 @@ def fixture():
                  diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
                  specification=NS(jobs=lambda root, src: row("specification")),
                  modegate=NS(KEYS=gate_keys,jobs=lambda *args: [descriptor(reserved[k]) for k in gate_keys]),
+                 assist=NS(jobs=lambda *args: [descriptor(reserved[k]) for k in assist_keys],
+                           ids=lambda *_: assist_keys, chain=lambda *_: []),
                  modeclose=NS(KEYS=closer_keys,jobs=lambda *args: [descriptor(reserved[k]) for k in closer_keys]),
                  modes=NS(PROFILES=["pure"], keys=lambda m: observed,
                           jobs=lambda root, src: {k: descriptor(reserved[k]) for k in observed},
@@ -343,6 +357,8 @@ def fixture():
                  invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
                  seals=NS(SEALS=seals, jobs=lambda root, src, reserved: [descriptor(reserved[k]) for k in seals]),
                  draw=NS(jobs=lambda *args: [descriptor(reserved["selection"])]),
+                 first=NS(jobs=lambda *args: [descriptor(reserved[k]) for k in
+                           by_row["providers"] + by_row["combined-transfer"] + by_row["loop-transfer"] + ["first-seal"]]),
                  score=NS(SEALS=seals, NEXT="selection", jobs=lambda root, src, jobs: list(map(descriptor, jobs)),
                           score=NS(lock=NS(revision=lambda _: dict(planSha256="d"*64)))),
                  substitution=NS(bind=pair, inputs=lambda row: [], approved=approved),
@@ -395,7 +411,9 @@ class Fixture(unittest.TestCase):
         self.assertEqual(mode, ["mode/pure/"+s for s in
                                 ("boundaries", "fixed", "fixed-check", "fresh", "fresh-check")])
         self.assertIn(dict(row="substitution", keys=1), a["unresolvedByRow"])
-        self.assertIn(dict(row="confirm/automatic", keys=1), a["unresolvedByRow"])
+        self.assertFalse(any(k.startswith("confirm/") for k in a["unresolved"]))
+        self.assertEqual([e["owner"] for e in a["jobs"] if e["handler"]=="assist"],self.ctx["by_row"]["assist"])
+        self.assertEqual(len([e for e in a["jobs"] if e["handler"]=="confirm"]),13)
         self.assertEqual(a["reservations"], a["boundKeys"] + len(a["unresolved"]))
         review(self.ctx)
         b = self.table()
@@ -440,6 +458,10 @@ class Fixture(unittest.TestCase):
                 return r.dispatch("r", "s", "p", "review", self.ctx["pin"], "root", self.options, owner)
         self.assertEqual(dispatch("slot/overlap0")["binding"]["handler"], "overlap")
         self.assertEqual(dispatch("selection")["binding"]["handler"],"selection")
+        self.assertEqual(dispatch("slot/providers0")["binding"]["handler"],"first-pass")
+        self.assertEqual(dispatch("first-seal")["binding"]["handler"],"first-seal")
+        self.assertEqual(dispatch("slot/assist0")["binding"]["handler"],"assist")
+        self.assertEqual(dispatch("confirm/slot/automatic0")["binding"]["handler"],"confirm")
         for k in ("slot/overlap1", "slot/additional", "not-a-key"):
             with self.assertRaisesRegex(ValueError, "unresolved"):
                 dispatch(k)
@@ -625,10 +647,12 @@ class Signatures(unittest.TestCase):
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       modes={"jobs":2,"routes":2,"keys":1,"produce":11,"check":8},
                       modegate={"jobs":3,"dispatch":6,"after_build":7,"supervisor":7,"check":6},
+                      assist={"jobs":4,"ids":1,"chain":1},
                       modeclose={"jobs":3,"dispatch":6,"request":7,"supervisor":8,"check":7},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, seals={"jobs":3, "produce":9, "check":7},
                       draw={"jobs":3,"dispatch":7,"check":8,"require_dependency":3,"verify_role":4},
+                      first={"jobs":4,"preflight":5,"prepare":7,"check":10,"check_held":6,"seal":9,"require_seal":2},
                       score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       shadow={"jobs":3, "routes":2},
                       pure={"project":4, "sources":1},
@@ -667,6 +691,7 @@ class Signatures(unittest.TestCase):
                       icontrol={"project":4, "sources":0, "produce":10, "check":8},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       driver_tests={"jobs":3, "dispatch":3, "check":5},
+                      maint={"jobs":3, "prepare":8, "recipe":3, "check":12, "paired":2},
                       checkpoint={"jobs":4, "dispatch":4, "check":5},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
