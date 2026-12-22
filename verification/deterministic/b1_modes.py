@@ -26,6 +26,8 @@ try:
     import b1_mode_synthesis as synthesis
     import b1_mode_spatial as spatial
     import b1_mode_adapters as adapters
+    import b1_mode_reconstruction as reconstruction
+    import b1_mode_lifetime as lifetime
     import framework_replay as replay
     from b1_coverage import need, key, encode, digest, fields
 finally:
@@ -34,8 +36,8 @@ finally:
 SCHEMA = "theseus.b1-modes/1"
 PARTS = ("boundaries","fixed","fixed-check","fresh","fresh-check")
 REPLAY = "scripts/framework_replay.py"
-PROFILES = {p.MODE:p for p in (spatial,views,adapters,refinement,search.loops,synthesis,pure,
-                                      search.algorithms,protocol,invocation,specification)}
+PROFILES = {p.MODE:p for p in (spatial,views,adapters,refinement,search.loops,lifetime,synthesis,
+                                      reconstruction,pure,search.algorithms,protocol,invocation,specification)}
 PREFIX = Path.home()/".elan/toolchains/leanprover--lean4---v4.37.1"
 GEN = ROOT/"fuzz/target/debug/examples/proofs"
 CLI = ROOT/".lake/build/bin/theseus"
@@ -95,7 +97,8 @@ def sources(src):
                    (refinement,refinement.SELF),(protocol,protocol.SELF),
                    (views,views.SELF),(invocation,invocation.SELF),
                    (synthesis,synthesis.SELF),(specification,specification.SELF),
-                   (spatial,spatial.SELF),(adapters,adapters.SELF)]:
+                   (spatial,spatial.SELF),(adapters,adapters.SELF),
+                   (reconstruction,reconstruction.SELF),(lifetime,lifetime.SELF)]:
         same(str(Path(m.__file__).resolve()),str(ROOT/name),"module "+name)
     need(sys.flags.isolated and sys.dont_write_bytecode and ROOT==Path.cwd(),"run python3 -IB in source root")
     for f in inputs():
@@ -377,7 +380,7 @@ def coordinates(t,p,part,seed):
         n = getattr(p,"SAMPLE_COUNT",32)
         sample = draw(t,p,"diversity","draw",options=dict(EPHYRA_TESTS=str(n),EPHYRA_SEED=str(p.SEED)),goal=n)
         same(sorted({x[0] for x in sample}),p.SHAPES,"shape diversity")
-        if p in (spatial,views,adapters,synthesis,protocol,invocation,specification):
+        if p in (spatial,views,adapters,lifetime,synthesis,reconstruction,protocol,invocation,specification):
             p.diversity(sample)
         need(len({p.generate(x)[1] for x in sample})>=16,"source diversity")
         children = draw(t,p,"shrink","shrink",*p.SHRINK)
@@ -480,6 +483,10 @@ def reports(p,name,src,out):
     elif p is adapters:
         prefix = adapters.prefix(name)
         need(out.startswith(prefix),"adapter refusal controls "+name)
+        out = out[len(prefix):]
+    elif p is reconstruction:
+        prefix = reconstruction.prefix(name,src)
+        need(out.startswith(prefix),"reconstruction tree or manual edge "+name)
         out = out[len(prefix):]
     elif p is synthesis:
         prefix = synthesis.prefix(name,src,out)

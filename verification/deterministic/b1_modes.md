@@ -1,7 +1,7 @@
 # Generated proofs on public development inputs
 
-The [resolver](b1_resolver.md) assigns eleven proof profiles five
-separate serial commands each. The other five profiles remain
+The [resolver](b1_resolver.md) assigns thirteen proof profiles five
+separate serial commands each. The other three profiles remain
 unbound. A full plan needs the generator controls, revision and build
 seal, all fixed checks, a separately authenticated opening and the
 aggregate. No child selects its seed or decides acceptance.
@@ -19,8 +19,10 @@ aggregate. No child selects its seed or decides acceptance.
 | [synthesis](b1_mode_synthesis.py) | Two live lists with empty pop, optional clear and reuse, one or two reversals and successful pop. | Auxiliary equality discovery, segment and reverse laws, allocation trace. |
 | [spatial](b1_mode_spatial.py) | Two live lists, conditional pop and restoration of borrowed resources. | Guarded pop rules, two restoring implications and list implementation. |
 | [adapters](b1_mode_adapters.py) | A circular queue, empty pop, prime and a continuation with accepted and refused operations. | Public operation laws, view and two distinct client procedures. |
+| [reconstruction](b1_mode_reconstruction.py) | Guarded reads after a move, with four to six ownership splits. | Join rules, split certificate, explicit last leaf and provider proof. |
+| [lifetime](b1_mode_lifetime.py) | Replace a live owner, readopt, throw an integer and catch it after destruction. | Destruction and ownership laws, cleanup projection and automatic caller. |
 
-All eleven count as assisted. The generator reuses public Lean source,
+All thirteen count as assisted. The generator reuses public Lean source,
 including mathematical proofs. It emits the query, instantiation,
 caller, link, independent outcome witness and checks. The caller cannot
 import the implementation. Search checks the single application of
@@ -47,6 +49,7 @@ python3 -IB -W error verification/deterministic/test_b1_mode_protocol.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_invocation.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_specification.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_spatial.py -v
+python3 -IB -W error verification/deterministic/test_b1_mode_reconstruction.py -v
 ```
 
 The original 17 tests use synthetic events and cover 12,000 public oracle checks.
@@ -55,16 +58,17 @@ Four additional tests use 1,536 queue and 144 list coordinates.
 Six more tests cover 532 debit combinations and 144 list variants,
 including 16 changes to transcripts and results.
 Seven more tests cover 144 guarded list and 1,536 queue inputs and
-14 corrupt records.
+14 corrupt records. Seven tests cover 144 guard and 144 lifetime inputs
+with 15 changes to otherwise valid records.
 Changing flags, proof inputs, logs, observations, receipts or redraws
 exercises the reader without launching a campaign.
 
 A separate targeted elaboration used `PROFILES[mode].generate(EDGES[i])`,
-`translate` and `compile_roles` on 28 public coordinates. Each source
+`translate` and `compile_roles` on 34 public coordinates. Each source
 was written by the importer and read back. Each role was compiled with
 `lean -j1 -DElab.async=false -DmaxHeartbeats=4000000 -DmaxRecDepth=32768`.
 The named module set in `ORDER` was checked by `leanchecker -v` and
-`scripts/ReplayInventory.lean`. All 159 import sets matched the projection.
+`scripts/ReplayInventory.lean`. All 189 import sets matched the projection.
 
 | Mode and edge | Input | Modules | Axiom reports | Rejected translation edits |
 |---|---|---:|---:|---:|
@@ -96,6 +100,12 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | adapters 0 | One place, nonempty pop returns 16 | 5 | 20 | 3 |
 | adapters 3 | Three places, two refused pushes, final size 3 | 5 | 20 | 3 |
 | adapters 1 | One place, refused push and repeated pops, final size 0 | 5 | 20 | 3 |
+| reconstruction 0 | Four splits, result 7 | 5 | 15 | 3 |
+| reconstruction 2 | Five splits, result 247 | 5 | 15 | 3 |
+| reconstruction 3 | Six splits, result 95 | 5 | 15 | 3 |
+| lifetime 0 | Explicit reset, result 1 | 5 | 17 | 3 |
+| lifetime 1 | Retain through throw, result 21 | 5 | 17 | 3 |
+| lifetime 5 | Self-move and transfer to fourth owner, result 248 | 5 | 17 | 3 |
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.
@@ -165,6 +175,31 @@ For the queue, `cpp_client` and `Client.verify` each prove the open
 caller against the same public contract. The link assembles all five
 laws and discharges both proofs. The reader requires two diagnostics
 for the constructor, one with zero applicable laws and one with two.
+
+## Reconstructing a guarded read
+
+The initial client put `return *b.get();` inside a branch. Its last
+leaf required a local evaluation preserving memory. The method spends a
+slot, so the supplied split certificate could not solve that leaf. This
+form remains unsupported by the recipe. The three successful programs
+put a failure return under the negated guard and the read at function
+scope. An intermediate audit correctly rejected the old dependency on
+`Run.inner` and the final check requires `Run.ret` for these sources.
+
+The recipe enumerates the reads actually reached under short circuiting.
+It marks one leaf as manual and supplies the checked split there after
+reconstruction. The audit counts each use, checks both operand orders
+and rejects missing or duplicated resources.
+
+## Exception cleanup
+
+The cleanup lemma records entry order, disposal of all covered blocks,
+exactly one disposal of each owned live target and preservation of the
+remaining frame. The public caller uses the frame consequence. The
+destructor entry witness covers the fixed execution, including empty
+owners. An independent allocation trace distinguishes retaining a value
+through the throw from resetting it earlier. Safety and the normal result
+are checked through the linked public operations.
 
 The table covers the proof side only. Sampling, native comparison, full
 campaign receipts, and the opening and aggregate gates remain unmeasured.
