@@ -191,6 +191,9 @@ class Public(unittest.TestCase):
         view = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-v3-view"]
         self.assertEqual(view, ["legacy/v3-snapshot"])
         edges.append(["registry", view[0]])
+        edges.append(["legacy/current-build", "generator-controls"])
+        self.assertEqual([e["job"]["keys"] for e in probe["entries"] if e["handler"]=="modegate"],
+                         [["generator-controls"], ["mode-freeze"]])
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
