@@ -38,6 +38,8 @@ HANDLERS = {
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
+    "views": ("b1_views.produce", "b1_views.check"),
+    "matcher-adapter": ("b1_matcher_adapter.produce", "b1_matcher_adapter.check"),
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
@@ -275,6 +277,12 @@ def candidates(ctx, options):
     def matching():
         projections("match", "match", "match")
 
+    def views():
+        projections("views", "views", "views")
+
+    def matcher_adapter():
+        projections("matcher-adapter", "matcher_adapter", "matcher-adapter")
+
     def adapting():
         projections("adapter", "adapter", "adapter")
 
@@ -380,6 +388,7 @@ def candidates(ctx, options):
                       ("cleanup", cleanup),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
+                      ("views", views), ("matcher-adapter", matcher_adapter),
                       ("adapter", adapting),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:

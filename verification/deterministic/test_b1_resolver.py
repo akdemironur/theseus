@@ -65,6 +65,8 @@ def fixture():
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
+    add("views", 9)
+    add("matcher-adapter", 8)
     add("adapter", 15)
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
@@ -154,6 +156,10 @@ def fixture():
                               sources=lambda slots: []),
                  match=NS(project=lambda *args: (dict(zip(by_row["match"],row("match"),strict=True)), {}),
                           sources=lambda slots: []),
+                 views=NS(project=lambda *args: (dict(zip(by_row["views"],row("views"),strict=True)), {}),
+                          sources=lambda slots: []),
+                 matcher_adapter=NS(project=lambda *args: (dict(zip(by_row["matcher-adapter"],
+                                      row("matcher-adapter"),strict=True)), {}), sources=lambda slots: []),
                  adapter=NS(project=lambda *args: (dict(zip(by_row["adapter"],row("adapter"),strict=True)), {}),
                             sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
@@ -412,6 +418,7 @@ class Signatures(unittest.TestCase):
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},
+                      views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},

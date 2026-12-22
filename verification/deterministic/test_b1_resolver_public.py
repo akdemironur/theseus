@@ -104,6 +104,10 @@ class Public(unittest.TestCase):
         spatial = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="match"]
         self.assertEqual(len(spatial), 12)
         edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
+        for kind, size in (("views", 9), ("matcher-adapter", 8)):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
+            self.assertEqual(len(group), size)
+            edges.extend([x, y] for x, y in zip(group, group[1:]))
         paired = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="adapter"]
         self.assertEqual(len(paired), 15)
         edges.extend([x, y] for x, y in zip(paired, paired[1:]))
@@ -154,6 +158,10 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["lemma"], 9)
         self.assertEqual(counts["transport"], 8)
         self.assertEqual(counts["match"], 12)
+        self.assertEqual(counts["views"], 9)
+        self.assertEqual(counts["matcher-adapter"], 8)
+        self.assertIn("tests/framework/views/Queue.lean", files)
+        self.assertIn("tests/framework/views/Unique.lean", files)
         self.assertIn("Theseus/Applications/Spatial.lean", files)
         self.assertIn("tests/framework/planner/GuardAudit.lean", files)
         self.assertIn("tests/framework/guarded_pop.cpp", files)

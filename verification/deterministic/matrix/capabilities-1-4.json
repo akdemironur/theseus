@@ -198,7 +198,7 @@
     "id": "views",
     "guide": "verification/deterministic/views.md",
     "use": "Define a Structural.Description from block leaves and supply registration evidence to Description.table for automatic cleanup.",
-    "result": "The interpreter derives support, separation and framing for a wrapped borrow, a transferable handle and a decreasing chain. Linked queue clients return 0 and 20, owner clients return 42 and 20, and the reverse client returns 42.",
+    "result": "The interpreter derives support, separation and framing for a wrapped borrow, a transferable handle and a decreasing chain. Linked queue clients return 0 and 20, owner clients return 42 and 20, and the reverse client returns 42. Nine projections recover the same canonical operations from three installed interfaces per provider and link the open clients.",
     "anchors": [
       ["Theseus/Framework/Structural.lean", "theorem Valid.frame"],
       ["Theseus/Framework/Structural.lean", "theorem expose"],
@@ -206,7 +206,13 @@
       ["tests/framework/views/Unique.lean", "theorem movePair"],
       ["tests/framework/views/ChainLink.lean", "theorem client"],
       ["tests/framework/views/ChainDescription.lean", "theorem sharedChildRejected"],
-      ["tests/framework/views/Prefix.lean", "theorem staleTicket"]
+      ["tests/framework/views/Prefix.lean", "theorem staleTicket"],
+      ["verification/deterministic/b1_views.py", "def view_api(site):"],
+      ["verification/deterministic/b1_views.py", "def application(slot):"],
+      ["verification/deterministic/b1_views.py", "def requirements(slot):"],
+      ["verification/deterministic/b1_views.py", "def targets(slot):"],
+      ["verification/deterministic/test_b1_views.py", "def test_views("],
+      ["verification/deterministic/b1_views.md", "## Installed views"]
     ],
     "limits": "Supply layout tests, ownership boundaries, endpoint exclusion and method effects. The initialized-prefix fixture assumes its incoming heap.",
     "status": "checked-slice"
@@ -297,13 +303,19 @@
     "id": "matcher-adapter",
     "guide": "verification/deterministic/matching/README.md",
     "use": "Pair cpp_reserve with RefineQueue.popRule or cpp_ordered with RefineUnique.transferRule and replace either step with its explicit proof.",
-    "result": "Four routes preserve each original method type and yield sixteen checked links. Queue clients establish VerifiedMain at 0 and 20 and Unique clients establish Automatic.Complete at 20 and 47.",
+    "result": "Four routes preserve each original method type and yield sixteen checked links. Queue clients establish VerifiedMain at 0 and 20 and Unique clients establish Automatic.Complete at 20 and 47. Eight projections cross extraction and adaptation separately. The reader checks the selected trace and two caller links per operation.",
     "anchors": [
       ["tests/framework/views/MatchQueue.lean", "theorem bothA"],
       ["tests/framework/views/MatchQueue.lean", "theorem wrongAdapter"],
       ["tests/framework/views/MatchUnique.lean", "theorem gatherMatched"],
       ["tests/framework/views/MatchUnique.lean", "theorem bothC"],
-      ["tests/framework/views/MatchUnique.lean", "theorem missingPermission"]
+      ["tests/framework/views/MatchUnique.lean", "theorem missingPermission"],
+      ["verification/deterministic/b1_matcher_adapter.py", "def spans(slot):"],
+      ["verification/deterministic/b1_matcher_adapter.py", "def expected_trace(shape):"],
+      ["verification/deterministic/b1_matcher_adapter.py", "def audit(slot):"],
+      ["verification/deterministic/b1_matcher_adapter.py", "class Interaction(p.Adapter):"],
+      ["verification/deterministic/test_b1_views.py", "def test_matching("],
+      ["verification/deterministic/b1_views.md", "## Interaction"]
     ],
     "limits": "The audit checks proof dependencies in modules that import implementation support. This comparison leaves separate package isolation and end-to-end performance unconfirmed.",
     "status": "checked-slice"
