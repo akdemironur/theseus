@@ -10,7 +10,10 @@ map and physical directory must match. Nested tooling has its own gates.
 The inventory after adding [projection checks](b1_checkpoint.md#projection-controls)
 contains 107 suites and 967 methods, including nine projection role tests,
 nine checkpoint tests and seventeen scaling tests. The inventory counts
-methods from their source. The focused checks exercise six of the suites.
+methods from their source. The focused checks exercised six of the suites.
+The later [outcome checks](b1_complete.md#outcome-decisions) bring the
+inventory to 108 suites and 986 methods. Eight focused suites ran 123
+tests, including 25 delivery and 14 outcome tests.
 
 ## Discovery
 

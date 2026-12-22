@@ -11,6 +11,7 @@ import b1_coverage as c
 import b1_barrier as b
 import b1_checkpoint_join as cp
 import b1_driver_tests as tests
+import b1_outcomes as outcomes
 from b1_barrier import integer, same, sha
 from b1_coverage import fields, key, need
 
@@ -45,7 +46,7 @@ def entries(src,matrix,slots):
 def jobs(root,src,slots):
     need(root.is_dir() and root.is_absolute() and root.resolve()==root and not root.is_relative_to(ROOT),
          "external work root")
-    for module in (sys.modules[__name__],c,c.order,b,cp,cp.stress,tests):
+    for module in (sys.modules[__name__],c,c.order,b,cp,cp.stress,tests,outcomes):
         rel=SELF if module is sys.modules[__name__] else c.BASE+module.__name__+".py"
         path=ROOT/rel
         need(path==Path(module.__file__).resolve(),"adapter location")
@@ -70,6 +71,7 @@ class Context:
     custody: dict                # independent source isolation and frozen boundary
     readings: list               # Reading in exact owner order, excludes anchors
     impact: object = None        # From impact_evidence, only after legacy/effort
+    inspections: dict = None     # Independent findings for invocation and body coverage
 
 
 @dataclass(frozen=True)
@@ -353,7 +355,9 @@ def cover(ctx,book,prior,joins,seen,opening):
     due={r["id"] for r in ctx.matrix["rows"] if r.get("due",r["phase"])<=11 and r["id"]!="preserve"}
     same({k:projected[k] for k,s in ctx.slots.items() if s["row"] in due},point["observations"],"carried results")
     same(list(projected),[k for n in names for k in book[n]["keys"]],"gate projection")
+    verdicts=outcomes.summarize(ctx,projected,records,joins)
     return dict(owners=owners,keys=projected,joins=joins,opening=opening,checkpoints=chain,impact=key(impact),
+                outcomes=verdicts,
                 dispositions=dict(Counter(r["status"] for r in projected.values())),stops=ctx.outer["stops"],
                 historicalReferences=ctx.historical["receipts"],historicalCredits=0)
 

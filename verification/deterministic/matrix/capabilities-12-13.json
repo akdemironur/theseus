@@ -921,7 +921,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records. Four generated development cases across three profiles checked 25 Lean modules and 82 assumption reports. Three readers cover 34 serial reservations with 30 process-free controls. The ownership and scheduler profiles added five development inputs, 31 modules and 134 assumption reports. Queue installation and recursive lists added six development inputs, 30 modules and 90 assumption reports. Another fourteen serial keys cover vendor checks, three builds and ten extension groups in the static fixture. Seven debit and list inputs added 43 modules, 158 assumption reports and 32 typed replies. Sixteen further history keys have readers and synthetic checks. Twelve require independently measured specialist results. Six guarded list and queue clients added 30 modules and 126 assumption reports. Four cumulative projections matched the matrix and the companion audit checked 29 roots from 18 modules. The last preservation table job binds fifteen prerequisites and five outputs, tested on synthetic rows. Six assisted move and unwind clients added 30 modules and 96 assumption reports. The nested dereference return still lacks a local rule. The driver inventory found 842 methods across 94 scripts. The reader matched 37 real reports from five scripts. Five synthetic checks cover generator admission and mode freeze. Three closing stages have synthetic checks. Two development inventories resolve 44 claims among 451 local declarations. Composition, lowering and reuse add 57 named modules from nine inputs and 36 native comparisons. All 16 properties now have recipes. The static fixture binds all 1,071 keys to 1,017 jobs and checks delivery order. Twenty synthetic accounting tests retain partial outcomes and repeated charges. The direct monitor checked three small processes. A synthetic four-job projection retained 92 nested stages and exposed 1,066 missing keys. Both readers require the named control and endpoint paths for 38 single-slot readers covering 244 base slots in synthetic checks.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records. Four generated development cases across three profiles checked 25 Lean modules and 82 assumption reports. Three readers cover 34 serial reservations with 30 process-free controls. The ownership and scheduler profiles added five development inputs, 31 modules and 134 assumption reports. Queue installation and recursive lists added six development inputs, 30 modules and 90 assumption reports. Another fourteen serial keys cover vendor checks, three builds and ten extension groups in the static fixture. Seven debit and list inputs added 43 modules, 158 assumption reports and 32 typed replies. Sixteen further history keys have readers and synthetic checks. Twelve require independently measured specialist results. Six guarded list and queue clients added 30 modules and 126 assumption reports. Four cumulative projections matched the matrix and the companion audit checked 29 roots from 18 modules. The last preservation table job binds fifteen prerequisites and five outputs, tested on synthetic rows. Six assisted move and unwind clients added 30 modules and 96 assumption reports. The nested dereference return still lacks a local rule. The driver inventory found 842 methods across 94 scripts. The reader matched 37 real reports from five scripts. Five synthetic checks cover generator admission and mode freeze. Three closing stages have synthetic checks. Two development inventories resolve 44 claims among 451 local declarations. Composition, lowering and reuse add 57 named modules from nine inputs and 36 native comparisons. All 16 properties now have recipes. The static fixture binds all 1,071 keys to 1,017 jobs and checks delivery order. Twenty synthetic accounting tests retain partial outcomes and repeated charges. The direct monitor checked three small processes. A synthetic four-job projection retained 92 nested stages and exposed 1,066 missing keys. Both readers require the named control and endpoint paths for 38 single-slot readers covering 244 base slots in synthetic checks. A later inventory finds 108 suites and 986 methods. Thirty-nine delivery tests cover eight separate outcomes, all three theorem rows and the shared trial on synthetic inputs.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -1422,6 +1422,42 @@
       [
         "verification/deterministic/test_b1_projection_roles.py",
         "def test_metadata_is_not_evidence("
+      ],
+      [
+        "verification/deterministic/b1_outcomes.py",
+        "def summarize("
+      ],
+      [
+        "verification/deterministic/b1_outcomes.py",
+        "def inspect_scope("
+      ],
+      [
+        "verification/deterministic/b1_outcomes.py",
+        "def incremental_outcome("
+      ],
+      [
+        "verification/deterministic/b1_outcomes.py",
+        "def invocation_outcome("
+      ],
+      [
+        "verification/deterministic/b1_complete.py",
+        "verdicts=outcomes.summarize(ctx,projected,records,joins)"
+      ],
+      [
+        "verification/deterministic/test_b1_complete.py",
+        "def test_zero_gain_is_not_a_pass("
+      ],
+      [
+        "verification/deterministic/test_b1_outcomes.py",
+        "def test_missing_independent_work("
+      ],
+      [
+        "verification/deterministic/test_b1_outcomes.py",
+        "def test_replay_binding("
+      ],
+      [
+        "verification/deterministic/b1_complete.md",
+        "## Outcome decisions"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",

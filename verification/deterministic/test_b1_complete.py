@@ -12,7 +12,7 @@ import b1_complete as x
 from b1_complete import key as h, cp, c
 
 
-def paired(stamps,slots,review,policy):
+def paired(stamps,slots,review,policy,loss):
     groups=defaultdict(list)
     ledger,measure,consumed,rows,events=[],[],[],[],[]
     for n,s in slots.items():
@@ -35,13 +35,13 @@ def paired(stamps,slots,review,policy):
         pin=c.digest((json.dumps(event,sort_keys=True,indent=2)+"\n").encode())
         events.append(dict(name="join-"+h(group),command=h(group),receipt=pin,**event["clock"]))
     common=dict(authorization=h(policy),nextWave=dict(wave=104,startNs=lo+2))
-    totals=dict(ledger=ledger,baselines=40,counters=dict(editMediansPositive=True))
+    totals=dict(ledger=ledger,baselines=40,counters=Incremental().counters(loss))
     series=dict(schema="theseus.b1-edit-review/1",review=review,semantic=rows,measured=totals,**common)
     return (dict(measured=measure,joins=events,**common),
             dict(schema="theseus.b1-edit-consumption/1",review=review,series=series,consumed=consumed))
 
 
-def fixture():
+def fixture(loss=0):
     src=dict(commit="4"*40,tree="5"*40)
     review,run,clock=h("review"),h("run"),h("clock")
     row=dict(id="acceptance",phase=13,arms=x.ARMS,applications=["released"],input="interactive",
@@ -97,7 +97,7 @@ def fixture():
     table=dict(schema="theseus.b1-resolver/1",source=src["commit"],review=review,status="reviewed-static",conflicts=[],
                unresolved=[],missingInputs={},execution=False,acceptance=False,reservations=len(final),boundKeys=len(final),
                jobs=rows,semantic=dict(status="separate-approval-required",count=20,policy=policy,proposedPin=h(policy)))
-    ledger,edits=paired(stamps,slots,review,policy)
+    ledger,edits=paired(stamps,slots,review,policy,loss)
     outer=dict(schema="theseus.b1-barrier/2",stamps=stamps,review=review,clock=clock,run=run,editLedger=ledger,
                historicalCredits=0,acceptance=False,newBodyCredits=0,missingJoinCount=0,pilotRequired=True,
                stops=[],policy=h("policy"),events=h("events"),scopes={},
@@ -190,6 +190,66 @@ def seal(ctx,jobs):
     return report
 
 
+class Incremental(unittest.TestCase):
+    def counters(self,loss=0):
+        import test_b1_edit as sample
+        roles=sample.e.roles(*sample.fixture())
+        observations=list(map(sample.observation,roles))
+        for r,o in zip(roles,observations,strict=True):
+            if (r["case"],r["output"],r["arm"])==("edit-b","repeat","warm-lake"):
+                v=o["view"]
+                for costs in (v["parent"]["costs"],v["totals"]):
+                    costs["raw"]-=loss
+                    costs["elaboration"]-=loss
+                v["span"]-=loss
+        return sample.e.reduce_series(roles,observations)
+
+    def test_incremental(self):
+        report=self.counters()
+        result=x.outcomes.incremental_outcome(report)
+        self.assertEqual(result["counters"],h(report))
+        self.assertTrue(result["met"])
+        self.assertEqual(result["failed"],[])
+        self.assertEqual(len(result["comparisons"]),8)
+        # One trial loses. The median of paired differences is still one.
+        self.assertEqual(result["comparisons"][0]["median"],{"steps":6,"totals.elaboration":1})
+        self.assertLess(report["comparisons"][8]["median"]["totals.elaboration"],0)
+
+    def test_zero_and_negative(self):
+        for loss in (1,2):
+            result=x.outcomes.incremental_outcome(self.counters(loss))
+            self.assertFalse(result["met"])
+            self.assertEqual(result["failed"],[dict(case="edit-b",output="repeat",control="warm-lake",
+                                                     metrics=["totals.elaboration"])])
+            self.assertEqual(result["comparisons"][-1]["median"]["totals.elaboration"],1-loss)
+
+    def test_incomplete_and_crossed(self):
+        for corrupt in (lambda r:r["observations"].pop(),
+                        lambda r:r["comparisons"].pop(6),
+                        lambda r:r["comparisons"].__setitem__(4,r["comparisons"][0]),
+                        lambda r:r["comparisons"][0]["pairs"].pop(),
+                        lambda r:r["comparisons"][1]["pairs"].reverse(),
+                        lambda r:r["comparisons"][3]["pairs"][0].update(
+                            target=r["comparisons"][4]["pairs"][0]["target"]),
+                        lambda r:r["comparisons"][8].update(omittedFromParentTrace=[])):
+            report=self.counters()
+            corrupt(report)
+            with self.assertRaises(ValueError):
+                x.outcomes.incremental_outcome(report)
+
+    def test_changed_costs(self):
+        for corrupt in (lambda r:r["comparisons"][0]["median"].update(steps=0),
+                        lambda r:r["comparisons"][0]["pairs"][0]["difference"].update({"totals.elaboration":True}),
+                        lambda r:r["comparisons"][0].update(strictlyPositive=False),
+                        lambda r:r["observations"][0]["totals"].update(elaboration=1),
+                        lambda r:r["observations"][0].update(steps=True),
+                        lambda r:r.update(editMediansPositive=False)):
+            report=self.counters()
+            corrupt(report)
+            with self.assertRaises(ValueError):
+                x.outcomes.incremental_outcome(report)
+
+
 class Completion(unittest.TestCase):
     def setUp(self):
         self.ctx,self.jobs=fixture()
@@ -207,6 +267,21 @@ class Completion(unittest.TestCase):
         self.assertEqual(d["reservations"],len(d["account"]["keys"])+2)
         self.assertEqual(len(d["account"]["joins"]["joins"]),20)
         self.assertEqual(d["account"]["keys"]["workflow1"]["owner"],"workflow")
+        # A compact protocol fixture has no full public rows. Its command count proves no outcome.
+        outcomes=d["account"]["outcomes"]
+        self.assertEqual(set(outcomes),set("1234567")|{"integrated","theorem/joint","theorem/transport",
+                                                       "theorem/reuse","shared"})
+        self.assertEqual({v["status"] for v in outcomes.values()},{"incomplete"})
+        self.assertTrue(outcomes["3"]["details"]["met"])
+
+    def test_zero_gain_is_not_a_pass(self):
+        d=seal(*fixture(loss=1))
+        result=d["account"]["outcomes"]["3"]
+        self.assertEqual(result["status"],"failed")
+        self.assertIn("paired-medians",result["failed"])
+        self.assertEqual(result["details"]["failed"][0]["metrics"],["totals.elaboration"])
+        self.assertEqual(len(d["account"]["joins"]["joins"]),20)
+        self.assertFalse(d["acceptance"])
 
     def test_group(self):
         self.item("workflow").children.reverse()
