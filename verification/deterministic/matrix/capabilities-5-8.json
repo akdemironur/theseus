@@ -1991,7 +1991,7 @@
     "id": "composition",
     "guide": "verification/deterministic/pair/combined.md",
     "use": "Use Combined.verify with both public contracts, matching lifetime operations and an entry proof under AB or BA.",
-    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. Two standalone B method proofs preserve the same clients, returning 12 and 18 with 15 and 26 slots.",
+    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. Two standalone B method proofs preserve the same clients, returning 12 and 18 with 15 and 26 slots. A wrong transfer reply admits 1 and 2 in the unchanged clients and refutes both B specs at the concrete view.",
     "anchors": [
       [
         "tests/framework/clients/CombinedOpen.lean",
@@ -2060,6 +2060,30 @@
       [
         "verification/deterministic/pair/baseline-comparison.md",
         "## B and the common startup"
+      ],
+      [
+        "tests/framework/pair/BadOwnerBinding.lean",
+        "theorem exactEdit "
+      ],
+      [
+        "tests/framework/pair/BadOwnerWitness.lean",
+        "theorem incompatible "
+      ],
+      [
+        "tests/framework/pair/BadOwnerReject.lean",
+        "theorem transferFalse "
+      ],
+      [
+        "tests/framework/pair/BadOwnerReject.lean",
+        "theorem publicFailure "
+      ],
+      [
+        "tests/framework/pair/BadOwnerAudit.lean",
+        "let ban := [``Pair.clientTransferB"
+      ],
+      [
+        "verification/deterministic/pair/bad-owner.md",
+        "## What fails"
       ]
     ],
     "limits": "Bindings and lifetime require explicit proofs. Allocation evidence is existential and the stale cleanup control covers a local mutation.",

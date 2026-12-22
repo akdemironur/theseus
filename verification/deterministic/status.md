@@ -103,7 +103,7 @@ Each outcome requires its own final driver verdict.
    with the original four-slot construction charge. Its [source cost](pair/substitution-cost/README.md)
    increases by 814 mechanical tokens. [Three derivations](pair/countdown-comparison.md)
    retain both clients at 4 and 10. [Standalone comparisons](pair/baseline-comparison.md) check three routes on A and two on B. [OwnerCell](pair/owner.md)
-   covers transfer and recovery. [Standalone scopes](pair/isolation.md)
+   covers transfer and recovery. A [one-line change](pair/bad-owner.md) refutes both public specifications. [Standalone scopes](pair/isolation.md)
    check visibility. Both combined links return 7 with 19 slots and
    destroy receiver 11 before source 6. The allocation witness is existential.
 3. **Incremental savings** (`8fbff3e`, `ae9f6db`). [Ordinal replay](choice/probes.md)
