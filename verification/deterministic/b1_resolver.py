@@ -34,6 +34,7 @@ HANDLERS = {
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
+    "adapter": ("b1_adapter.produce", "b1_adapter.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -258,6 +259,9 @@ def candidates(ctx, options):
     def matching():
         projections("match", "match", "match")
 
+    def adapting():
+        projections("adapter", "adapter", "adapter")
+
     def diagnose():
         a = adapter(src, "diagnose")
         commands = a.jobs(root, src, slots)
@@ -358,6 +362,7 @@ def candidates(ctx, options):
                       ("pure", pure),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
+                      ("adapter", adapting),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)

@@ -61,6 +61,7 @@ def fixture():
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
+    add("adapter", 15)
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("stride", "series", "erase", "scan", "reverse", "checksum")[i // 8]
@@ -141,6 +142,8 @@ def fixture():
                               sources=lambda slots: []),
                  match=NS(project=lambda *args: (dict(zip(by_row["match"],row("match"),strict=True)), {}),
                           sources=lambda slots: []),
+                 adapter=NS(project=lambda *args: (dict(zip(by_row["adapter"],row("adapter"),strict=True)), {}),
+                            sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -393,6 +396,7 @@ class Signatures(unittest.TestCase):
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},
+                      adapter={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},

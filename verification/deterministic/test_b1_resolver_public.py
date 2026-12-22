@@ -95,6 +95,9 @@ class Public(unittest.TestCase):
         spatial = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="match"]
         self.assertEqual(len(spatial), 12)
         edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
+        paired = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="adapter"]
+        self.assertEqual(len(paired), 15)
+        edges.extend([x, y] for x, y in zip(paired, paired[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -137,6 +140,11 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/planner/GuardAudit.lean", files)
         self.assertIn("tests/framework/guarded_pop.cpp", files)
         self.assertIn("tests/framework/guarded_move.cpp", files)
+        self.assertEqual(counts["adapter"], 15)
+        self.assertIn("tests/framework/views/QueueDescription.lean", files)
+        self.assertIn("tests/framework/views/Unique.lean", files)
+        self.assertIn("tests/framework/clients/OwnerComplete.lean", files)
+        self.assertIn("tests/framework/pair/equal/accumulator.hpp", files)
         self.assertIn("tests/framework/shift/ShiftAudit.lean", files)
         self.assertIn("tests/framework/clients/CombinedWitness.lean", files)
         self.assertIn("Theseus/Framework/TransportBody.lean", files)

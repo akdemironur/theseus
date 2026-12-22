@@ -215,7 +215,7 @@
     "id": "adapter",
     "guide": "verification/deterministic/view-cost/direct.md",
     "use": "Pass an Accumulator.View, an Accumulator.Spec and a lifetime contract to the same step and refusal clients.",
-    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles. One constructed queue script returns 9 under both links with a 21-slot charge.",
+    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles. One constructed queue script returns 9 under both links with a 21-slot charge. Fifteen paired projections verify both callers. The bundle has the smallest application on four of five pairs and direct arguments on the owner.",
     "anchors": [
       ["tests/framework/AccumulatorPublic.lean", "structure Spec"],
       ["tests/framework/clients/AccumulatorResults.lean", "theorem stepAlternative_exact"],
@@ -242,7 +242,14 @@
       ["tests/framework/views/endpoint/EndpointResult.lean", "theorem onlyNine"],
       ["tests/framework/views/endpoint/EndpointWitness.lean", "theorem pathB"],
       ["tests/framework/views/endpoint/EndpointPaths.lean", "theorem exactB"],
-      ["tests/framework/views/endpoint/README.md", "## Storage and observations"]
+      ["tests/framework/views/endpoint/README.md", "## Storage and observations"],
+      ["verification/deterministic/b1_adapter.py", "def generated(site):"],
+      ["verification/deterministic/b1_adapter.py", "def application(site,arm):"],
+      ["verification/deterministic/b1_adapter.py", "def boundaries(site,arm,texts,case):"],
+      ["verification/deterministic/b1_adapter.py", "def reports(site,arm,texts,logs):"],
+      ["verification/deterministic/b1_adapter.py", "def price(site,arm,case,texts,raw):"],
+      ["verification/deterministic/test_b1_adapter.py", "def test_clients("],
+      ["verification/deterministic/b1_adapter.md", "## What the generator supplies"]
     ],
     "limits": "The direct adapter assembles Spec at the public call. Source counts cover selected imports. Provider effects and lifetime adapters still require proofs.",
     "status": "partial"
