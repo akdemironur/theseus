@@ -46,6 +46,8 @@ HANDLERS = {
     "matcher-adapter": ("b1_matcher_adapter.produce", "b1_matcher_adapter.check"),
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
     "composition-law": ("b1_composition_law.produce", "b1_composition_law.check"),
+    "algorithm": ("b1_algorithm.produce", "b1_algorithm.check"),
+    "record-loop": ("b1_record_loop.produce", "b1_record_loop.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -306,6 +308,12 @@ def candidates(ctx, options):
     def lifetime():
         projections("composition-law", "composition_law", "composition-law")
 
+    def algorithm():
+        projections("algorithm", "algorithm", "algorithm")
+
+    def record_loop():
+        projections("record-loop", "record_loop", "record-loop")
+
     def diagnose():
         a = adapter(src, "diagnose")
         commands = a.jobs(root, src, slots)
@@ -413,6 +421,7 @@ def candidates(ctx, options):
                       ("views", views), ("matcher-adapter", matcher_adapter),
                       ("adapter", adapting),
                       ("composition-law", lifetime),
+                      ("algorithm", algorithm), ("record-loop", record_loop),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)

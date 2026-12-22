@@ -73,6 +73,8 @@ def fixture():
     add("matcher-adapter", 8)
     add("adapter", 15)
     add("composition-law", 12)
+    add("algorithm", 6)
+    add("record-loop", 6)
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("stride", "series", "erase", "scan", "reverse", "checksum")[i // 8]
@@ -177,6 +179,10 @@ def fixture():
                             sources=lambda slots: []),
                  composition_law=NS(project=lambda *args: (dict(zip(by_row["composition-law"],
                                       row("composition-law"),strict=True)), {}), sources=lambda slots: []),
+                 algorithm=NS(project=lambda *args: (dict(zip(by_row["algorithm"],row("algorithm"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 record_loop=NS(project=lambda *args: (dict(zip(by_row["record-loop"],row("record-loop"),strict=True)), {}),
+                                sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -219,6 +225,10 @@ class Fixture(unittest.TestCase):
         self.assertEqual(set(e["handler"] for e in a["jobs"]), set(r.HANDLERS))
         self.assertEqual({k:len(e["keys"]) for e in a["jobs"] if (k:=e["handler"]) in ("invoke","composition","substitution")},
                          {"invoke":10, "composition":6, "substitution":6})
+        for name in ("algorithm","record-loop"):
+            role = [j for j in a["jobs"] if j["handler"]==name]
+            self.assertEqual(len(role),6)
+            self.assertEqual({k for j in role for k in j["keys"]},set(self.ctx["by_row"][name]))
         self.assertIn("slot/additional", a["unresolved"])
         self.assertIn(dict(row="substitution", keys=1), a["unresolvedByRow"])
         self.assertIn(dict(row="confirm/automatic", keys=1), a["unresolvedByRow"])
@@ -438,6 +448,7 @@ class Signatures(unittest.TestCase):
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
                       composition_law={"project":4, "sources":1},
+                      algorithm={"project":4, "sources":1}, record_loop={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},

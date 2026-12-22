@@ -2143,7 +2143,7 @@
     "id": "algorithm",
     "guide": "verification/deterministic/algorithm.md",
     "use": "Check selected raw or object iterator bodies with Algorithm.Checked and supply the exact operand runs.",
-    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. One direct invocation of instances composes all four calls from default memory, observes replies 3, 2, 3, 2 and retires all 48 new slots. The resolver agrees with signature lookup, including at generated call sites in shifted headers. The same read-only call rules verify ordinary lower_bound and count_equal with direct integer results, including null empty views. Both preserve the entire caller prefix. An independent four-argument example puts the pointer second.",
+    "result": "SeekSchema.contract gives first-match search for the signed and unsigned ranges and links three callers. The hit-count induction returns the number of matches, advances the cursor to the sentinel and covers all six argument orders at four selected expressions. One direct invocation of instances composes all four calls from default memory, observes replies 3, 2, 3, 2 and retires all 48 new slots. The resolver agrees with signature lookup, including at generated call sites in shifted headers. The same read-only call rules verify ordinary lower_bound and count_equal with direct integer results, including null empty views. Both preserve the entire caller prefix. An independent four-argument example puts the pointer second. Three projections per algorithm check the open provider and the three search clients or the four-call count stack.",
     "anchors": [
       [
         "tests/framework/algorithms/SeekSchema.lean",
@@ -2332,6 +2332,30 @@
       [
         "verification/deterministic/count.md",
         "## One invocation through all four calls"
+      ],
+      [
+        "verification/deterministic/b1_algorithm.py",
+        "def search(arm):"
+      ],
+      [
+        "verification/deterministic/b1_algorithm.py",
+        "def count(arm):"
+      ],
+      [
+        "verification/deterministic/b1_algorithm.py",
+        "def stack(arm):"
+      ],
+      [
+        "verification/deterministic/b1_projected_laws.py",
+        "private def compareType"
+      ],
+      [
+        "verification/deterministic/test_b1_projected_laws.py",
+        "def test_independent_endpoints("
+      ],
+      [
+        "verification/deterministic/b1_projected_laws.md",
+        "## Algorithm instances"
       ]
     ],
     "limits": "Each algorithm requires its own schema and local effects. The enclosing proof covers a particular header invocation. The three-way cost comparison remains open.",

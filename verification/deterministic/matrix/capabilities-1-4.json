@@ -113,14 +113,19 @@
     "id": "record-loop",
     "guide": "verification/deterministic/pair/shared.md",
     "use": "Build a Dependencies.advance fact from local loop laws and project Fact.charge, Fact.ownership and Fact.remaining.",
-    "result": "A search hit pays three slots with a nonempty suffix. Clear derives deletion and slot balance together, and partial drain preserves both removals and the surviving last node at the paid stop.",
+    "result": "A search hit pays three slots with a nonempty suffix. Clear derives deletion and slot balance together, and partial drain preserves both removals and the surviving last node at the paid stop. Three pairs rebuild the indexed rule through charge and ownership projections or a joint occurrence fact.",
     "anchors": [
       ["Theseus/Framework/Dependencies.lean", "theorem Fact.charge"],
       ["Theseus/Framework/Dependencies.lean", "theorem Fact.ownership"],
       ["tests/framework/edits/SharedLoops.lean", "theorem sharedHit"],
       ["tests/framework/edits/SharedLoops.lean", "theorem sharedRemoval"],
       ["tests/framework/edits/SharedLoops.lean", "theorem sharedWalk"],
-      ["tests/framework/partial/Controls.lean", "theorem incompatible"]
+      ["tests/framework/partial/Controls.lean", "theorem incompatible"],
+      ["verification/deterministic/b1_record_loop.py", "def transition(site,arm):"],
+      ["verification/deterministic/b1_record_loop.py", "def rejection(site):"],
+      ["verification/deterministic/b1_projected_laws.py", "private def forbid"],
+      ["verification/deterministic/test_b1_projected_laws.py", "def test_mutations("],
+      ["verification/deterministic/b1_projected_laws.md", "## Loop facts"]
     ],
     "limits": "Each site needs its own checked effect. These projections alone establish no reduction in construction or checking work.",
     "status": "checked-slice"

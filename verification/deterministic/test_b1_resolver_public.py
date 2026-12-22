@@ -122,6 +122,10 @@ class Public(unittest.TestCase):
         lifetimes = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="composition-law"]
         self.assertEqual(len(lifetimes),12)
         edges.extend([x, y] for x, y in zip(lifetimes,lifetimes[1:]))
+        for kind in ("algorithm", "record-loop"):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
+            self.assertEqual(len(group), 6)
+            edges.extend([x, y] for x, y in zip(group, group[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -173,6 +177,9 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/residual/ResidualControls.lean", files)
         self.assertEqual(counts["lemma"], 9)
         self.assertEqual(counts["transport"], 8)
+        self.assertEqual((counts["algorithm"], counts["record-loop"]), (6, 6))
+        self.assertIn("verification/deterministic/b1_projected_laws.py", files)
+        self.assertIn("tests/framework/algorithms/CountReached.lean", files)
         self.assertEqual(counts["match"], 12)
         self.assertEqual(counts["views"], 9)
         self.assertEqual(counts["matcher-adapter"], 8)
