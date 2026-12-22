@@ -1169,7 +1169,7 @@
     "id": "specialize",
     "guide": "tests/framework/residual/README.md",
     "use": "Use cpp_residual% on at most eight closed queries with a definition index, path and statement form.",
-    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes. Three proofs of clear_all agree after replacing only the two dispatch proofs. They retire two slots, include a zero-count call one past the last element and give 17 in the open client.",
+    "result": "The two erase and eight Queue rows preserve complete successor lists for arbitrary dynamic inputs and indexed continuation rules at valid sites. Both guard outcomes are covered given the guard evaluation. The two- and eight-row procedures also prove the full empty pop invocation for every linked client, including A and B, with unchanged output and one retired slot. Including table construction raised raw command work at both sizes. Three proofs of clear_all agree after replacing only the two dispatch proofs. They retire two slots, include a zero-count call one past the last element and give 17 in the open client. All eight Queue sites now drive both operations through all four outcomes and both public clients. Swapped success and refusal rows fail despite equal literal values.",
     "anchors": [
       [
         "Theseus/Framework/Residual.lean",
@@ -1254,6 +1254,46 @@
       [
         "tests/framework/residual/ResidualEraseAudit.lean",
         "let replaceSites :="
+      ],
+      [
+        "tests/framework/residual/ResidualDispatch.lean",
+        "theorem quartet "
+      ],
+      [
+        "tests/framework/residual/ResidualDispatch.lean",
+        "theorem residualDriver "
+      ],
+      [
+        "tests/framework/residual/ResidualCalls.lean",
+        "theorem pushFull "
+      ],
+      [
+        "tests/framework/residual/ResidualCalls.lean",
+        "theorem pushSuccess "
+      ],
+      [
+        "tests/framework/residual/ResidualCalls.lean",
+        "theorem popEmpty "
+      ],
+      [
+        "tests/framework/residual/ResidualCalls.lean",
+        "theorem popSuccess "
+      ],
+      [
+        "tests/framework/residual/ResidualQueueLink.lean",
+        "theorem residualPair "
+      ],
+      [
+        "tests/framework/residual/ResidualQueueChecks.lean",
+        "theorem rejected "
+      ],
+      [
+        "tests/framework/residual/ResidualQueueChecks.lean",
+        "theorem coincide "
+      ],
+      [
+        "tests/framework/residual/queue-pair.md",
+        "## What the comparison establishes"
       ]
     ],
     "limits": "The empty pop comparison starts after operand evaluation. Successful pop and push are outside this whole-invocation comparison. Paired end-to-end timing remains open.",
@@ -1293,7 +1333,7 @@
     "id": "pure",
     "guide": "verification/deterministic/dispatch.md",
     "use": "Use cpp_pure [h₁,h₂] after reducing a supported source obligation to a pure goal with explicit premises.",
-    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix. Contract-only proofs use scalar, pointwise and shifted projections for slice counts, observed folds, captured inputs and comparisons between current cells. The dispatcher, direct recurrence and checked linear route prove the same effect and successor for the selected checksum assignments. The pointer changes remain separate.",
+    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix. Contract-only proofs use scalar, pointwise and shifted projections for slice counts, observed folds, captured inputs and comparisons between current cells. The dispatcher, direct recurrence and checked linear route prove the same effect and successor for the selected checksum assignments. The pointer changes remain separate. Three arithmetic proofs each reach the full checksum invocation with both fixed and inferred progress, using an explicit path through the earlier proof bodies.",
     "anchors": [
       [
         "Theseus/Framework/DispatchMode.lean",
@@ -1390,6 +1430,34 @@
       [
         "verification/deterministic/development/phases.py",
         "def checksum_roles("
+      ],
+      [
+        "tests/framework/synthesis/edges/ProofEdge.lean",
+        "def build "
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumBridge.lean",
+        "theorem bridge "
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumDirect.lean",
+        "theorem fixed "
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumDispatch.lean",
+        "theorem generated "
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumEdgeControls.lean",
+        "run_meta do"
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumEdgeAudit.lean",
+        "private def collapse "
+      ],
+      [
+        "tests/framework/synthesis/edges/README.md",
+        "## How the argument is exposed"
       ]
     ],
     "limits": "Supply the source and resource bridges, arithmetic inputs and runtime fit obligations. Unsupported goals remain open and paired costs are unconfirmed.",
@@ -1433,7 +1501,7 @@
     "id": "certificate",
     "guide": "verification/deterministic/pure.md",
     "use": "Apply Linear.replay or Modular.replay with a valid premise vector and the checked result of a bounded trace.",
-    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges. Four linear traces establish the signed bounds for both updates of the checksum pair, with six missing-premise countermodels, a stale counter control and checked overflow at step 65536.",
+    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges. Four linear traces establish the signed bounds for both updates of the checksum pair, with six missing-premise countermodels, a stale counter control and checked overflow at step 65536. Both trace-based invocation proofs exclude the original arithmetic proof and the dispatcher.",
     "anchors": [
       [
         "Theseus/Framework/Pure.lean",
@@ -1562,6 +1630,14 @@
       [
         "tests/framework/pure/ChecksumControls.lean",
         "theorem overflow"
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumReplay.lean",
+        "theorem generated "
+      ],
+      [
+        "tests/framework/synthesis/edges/ChecksumEdgeAudit.lean",
+        "private def exactEdges "
       ]
     ],
     "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",

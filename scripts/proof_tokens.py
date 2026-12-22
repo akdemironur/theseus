@@ -83,6 +83,9 @@ REVIEWED = {
     "tests/framework/residual/ResidualQueueAudit.lean": (
         "4b9803c51ede12840e3a05725355fd973e903478562eefa982cf44f0bfd95ca1",
         {(93, 83): "ofReduceBool", (94, 11): "ofReduceNat"}),
+    "tests/framework/residual/ResidualQueueChecks.lean": (
+        "0adee934f419f26e3321c7d58cb3d0ee2fb6f2ce56f0eb5332d7cd8c947bad39",
+        {(66, 81): "ofReduceBool", (67, 11): "ofReduceNat"}),
     "tests/framework/scalar-auto/AuditInference.lean": (
         "6c48a419ccd8e616558cea7a1ca572b600bd1b937743265fff6cbcf2f3aa818a",
         {(118, 64): "ofReduceBool"}),

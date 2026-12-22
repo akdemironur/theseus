@@ -50,13 +50,18 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 342 selected files the scanner found 1,752 tokens including 114
+In the 345 selected files the scanner found 1,757 tokens including 114
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 105 files that also contain machine terms, syntax, identifiers or
-coordinates. In 94 files those terms belong to supporting material with
+pins 107 files that also contain machine terms, syntax, identifiers or
+coordinates. In 96 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 selected declaration from surrounding material. Its report retains
-all 1,600 category and line pairs across the 105 files. The two
+all 1,622 category and line pairs across the 107 files. The
+[Queue comparison](../../tests/framework/residual/ResidualDispatch.lean)
+specifies source positions and outgoing instructions for four rows per
+method. The [checksum comparison](../../tests/framework/synthesis/edges/ChecksumBridge.lean)
+names a memory premise, a loop and two earlier proof declarations.
+Neither introduces a public invocation. The two
 [current binder proofs](pair/current.md) each use a receipt and a
 retained proof. Their execution syntax stays visible. For example,
 the [signed proof](../../tests/framework/pure/Certified.lean) still
