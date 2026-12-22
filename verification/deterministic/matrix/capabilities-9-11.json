@@ -1087,7 +1087,7 @@
     "id": "invoke",
     "guide": "tests/framework/invoke/README.md",
     "use": "Run tests/framework/invoke/One.lean with award, erase, queue, unique or combined and a new output directory.",
-    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed. An additional paired constructor proof projects the local names, payload and outer plan in both orders and recovers both earlier open contracts.",
+    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed. An additional paired constructor proof projects the local names, payload and outer plan in both orders and recovers both earlier open contracts. A grouped controller separates ten matrix results from the physical order of their paired workers in synthetic tests.",
     "anchors": [
       [
         "tests/framework/invoke/One.lean",
@@ -1232,6 +1232,34 @@
       [
         "tests/framework/derived/owners/OuterControls.lean",
         "theorem stale ("
+      ],
+      [
+        "verification/deterministic/b1_invoke.py",
+        "def approved("
+      ],
+      [
+        "verification/deterministic/b1_invoke.py",
+        "def paired("
+      ],
+      [
+        "verification/deterministic/b1_invoke.py",
+        "def graphs("
+      ],
+      [
+        "verification/deterministic/b1_invoke.py",
+        "def summarize("
+      ],
+      [
+        "verification/deterministic/test_b1_invoke.py",
+        "def test_preparation_pins("
+      ],
+      [
+        "verification/deterministic/test_b1_invoke.py",
+        "def test_promoted_barriers("
+      ],
+      [
+        "verification/deterministic/b1_invoke.md",
+        "## Review and execution"
       ]
     ],
     "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the standalone accumulator storage lemmas.",

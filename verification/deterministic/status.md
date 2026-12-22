@@ -118,7 +118,7 @@ Each outcome requires its own final driver verdict.
    matched 41 local declarations across six pairs. [Including scope checks](warm/bound.md) saved 324,426 and 689,454 against declaration reuse. [Paired measurements](maintenance/README.md) remain open.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
    cover Award, Erase, Queue, Unique and Combined, with explicit exports.
-   The [input audit](invoke-audit/README.md) follows 47 roles per arm.
+   The [input audit](invoke-audit/README.md) follows 47 roles per arm. The [B1 reader](b1_invoke.md) keeps ten ordered results.
    Award uses specifications, the middle three use domain laws and
    Combined uses public contracts. The original history names blocks
    11 and 6. [Derivation from the entry](../../tests/framework/derived/README.md)

@@ -92,7 +92,7 @@ class Coverage(unittest.TestCase):
             with self.subTest(decisions=decisions):
                 inv = c.public(decisions)
                 self.assertEqual(reference.expand(m, decisions=decisions)["slots"], inv["slots"])
-                self.assertEqual(sorted(map(len, inv["controllers"])), [2, 3, 5])
+                self.assertEqual(sorted(map(len, inv["controllers"])), [2, 3, 5, 10])
         self.assertEqual(len(c.public([])["slots"]), 890)
         for d in (["unknown"], ["impact"], ["joint", "joint"]):
             with self.assertRaisesRegex(ValueError, "invalid decision"):
@@ -105,7 +105,7 @@ class Coverage(unittest.TestCase):
         pin = write(path, scope)
         with patch.object(c, "policies", return_value=self.policy):
             report = c.reservations(*self.paths[:2], path, pin)
-        self.assertEqual(len(report["jobs"]), 1061)
+        self.assertEqual(len(report["jobs"]), 1052)
         self.assertEqual(report["series"], self.series)
         for job in report["jobs"]:
             actual = self.job(job["keys"][0])
@@ -202,7 +202,7 @@ class Coverage(unittest.TestCase):
                                               job=self.waves.pop(i)["jobs"][0]))
         routes = self.verify()
         self.assertEqual(routes[k]["kind"], "additional")
-        for row in ("overlap", "workflow"):
+        for row in ("overlap", "workflow", "invoke"):
             members = [routes[key] for key in self.series[row]]
             self.assertEqual(len({r["command"] for r in members}), 1)
             self.assertEqual([r["ordinal"] for r in members], list(range(len(members))))
@@ -283,6 +283,7 @@ class Coverage(unittest.TestCase):
             (s["impact"][0], {"revision": self.source["commit"]}, "stale"),
             (s["overlap"][0], {"keys": s["overlap"][:1]}, "split"),
             (s["workflow"][0], {"keys": s["workflow"][::-1]}, "reordered"),
+            (s["invoke"][0], {"keys": s["invoke"][:2]}, "split"),
             (s["shadow"][-1], {"condition": None}, "condition"),
             (s["noise"][0], {"lane": "independent"}, "stale")]:
             with self.subTest(key=k, mutation=error), patch.dict(self.job(k), changes):
