@@ -44,10 +44,11 @@ assumption report. The final proof includes each manual repair.
 | `omit_invariant` | 6 | 2 cap goals, initialization and preservation |
 | `omit_fields` | 6 | 2 field goals, initialization and preservation |
 
-Only the **30 base candidate keys** enter the [resolver](b1_resolver.md).
+This controller supplies **30 base candidate keys** to the [resolver](b1_resolver.md).
 `project(..., include_numeric=True)` also returns 36 partial numeric
-recipes. They lack independent links. The twelve physical and helper
-comparisons and any promoted measurements require separate recipes.
+recipes. They lack independent links. A [separate controller](b1_linked_infer.md)
+provides linked arms for erase and reversal, including physical and
+helper comparisons. Promotions require separate recipes.
 The reverse operation already shares a helper across these numeric cuts.
 The [contract-only procedure](../../tests/framework/discovery/README.md)
 has a separate evaluation.

@@ -1,0 +1,653 @@
+"""One linked inference proof per slot. Supervisor-only execution, never a gate by itself."""
+from pathlib import Path
+import json
+import os
+import re
+import sys
+import time
+
+ROOT = Path.cwd()
+BASE = "verification/deterministic/"
+SELF = BASE + "b1_linked_infer.py"
+sys.path.insert(0, str(ROOT / BASE))
+import b1_infer as n
+import b1_links as links
+from b1_infer import (AUDIT, CAP, MEASURED, catalog, cov, digest, fields, intval, key, need,
+                      replay, same, stage_file, stage_row, steps)
+
+SCHEMA = "theseus.b1-linked-infer/1"
+SITES = {"erase": "InferWipe", "reverse": "InferTurn"}
+STEMS = {"explicit": "explicit", "templates": "template", "physical": "physical",
+         "mathematical": "math", "with-lemma": "assisted", "no-rank": "rank",
+         "no-invariant": "invariant", "no-fields": "fields"}
+PREFIX = "Theseus.Tests."
+# The two six-arm modules are projected by exact declaration boundaries.
+# Everything else that is projected, including the two redirected imports,
+# is also a reviewed input. All other files are bound by the source roster.
+PINS = {
+    "ReturnedAudit": "333cc251876d435e2c8083e249aae9c80a3c2ca4fa15e62cf325a3ba0a297fbc",
+    "EraseNumeric": "a874b805289d8b26d65069ca04dd48c859f153a3419329cab5ad8edb76515e23",
+    "TurnNumeric": "d323a60c4eb30961f60d73f3d4e2ebbd19759812ab3d5f7fd71e8573e3ee29c5",
+    "EraseAssisted": "db83b09a60a5791f9908920ab45c56bb65917971331dddd7f74e848daf426053",
+    "TurnAssisted": "facba054f577b38a9142ea4bd241160f15e539a2d377a90516676d1c408b8b73",
+    "TurnPhysical": "526e4410e7cd69ee7c62776d5ebb3b1fd39891291f307b93c8cbf6d0f84e2226",
+    "EraseReturned": "9ce4c6657c409afdb38baa8b4861488eb668b95ee0d6cb2740b196e23d9bef7a",
+    "ReturnedCells": "7bb440d90bd1417181fb43493a12ec6624c331d00c124cea9e458c83fa53adc9",
+}
+
+
+def numeric(arm):
+    return "mathematical" if arm in ("physical", "with-lemma") else arm
+
+
+def returned(slot):
+    return (slot["case"], slot["arm"]) == ("erase", "physical")
+
+
+def source(slot):
+    family = "Turn" if slot["case"] == "reverse" else "Erase"
+    if returned(slot):
+        return "EraseReturned"
+    return family + {"physical": "Physical", "with-lemma": "Assisted"}.get(slot["arm"], "Numeric")
+
+
+def origin(module):
+    return f"{links.DIRECTORY}/{module}.lean"
+
+
+def read(module):
+    raw = (ROOT / origin(module)).read_bytes()
+    same(cov.digest(raw), PINS[module], "projection source " + module)
+    return raw.decode()
+
+
+def endpoints(slot):
+    site, arm = slot["case"], slot["arm"]
+    ns = PREFIX + SITES[site] + "."
+    walk = PREFIX + ("Templates.Reverse.executeTurn" if site == "reverse" else "InferWipe.run")
+    rank = ("Templates.direct" if arm == "templates" else
+            "Remove.manualDrop" if arm in ("no-rank", "explicit") else "Remove.inferDrop")
+    stem = ns + STEMS[arm]
+    body, main = stem+"Body", stem+"Main"
+    if returned(slot):
+        body, main = ns+"Returned.body", ns+"Returned.client"
+        walk = PREFIX+"TraceBuffer.Run.loop"
+    return dict(invariant=PREFIX+"Templates.Facts.init", rank=PREFIX+rank, traversal=walk,
+                operation=body, link=main)
+
+
+def application(slot):
+    """Retain the hand wrapper and exactly one complete method and caller."""
+    module, arm = source(slot), slot["arm"]
+    text = read(module)
+    pre, sep, reports = text.partition("#print axioms ")
+    need(sep and reports, "missing report section")
+    end = reports[reports.rindex("\nend "):]
+    ep = endpoints(slot)
+    body, main = ep["operation"], ep["link"]
+    ns = body.rsplit(".", 1)[0]
+    same(end.strip(), "end " + ns, "projection boundary")
+    if module.endswith("Numeric"):
+        matches = list(re.finditer(r"^theorem (\w+) ", pre, re.M))
+        owners = [STEMS[x]+suffix for suffix in ("Body", "Main") for x in n.NUMERIC]
+        same([m[1] for m in matches], ["hand", *owners], "numeric declarations")
+        keep = {"hand", *(s.rsplit(".", 1)[1] for s in [body, main])}
+        pre = pre[:matches[0].start()] + "".join(
+            pre[m.start():end] for m, end in zip(matches, [t.start() for t in matches[1:]]+[len(pre)],
+                                                  strict=True) if m[1] in keep)
+        same(sorted(re.findall(r"^theorem (\w+) ", pre, re.M)), sorted(keep), "retained arm")
+    roots = ([ns+".helper"] if arm == "with-lemma" else []) + [body, main]
+    return pre.rstrip() + "\n\n" + "".join("#print axioms "+r+"\n" for r in roots) + end
+
+
+def targets(slot):
+    """Keep the exclusion sets even when the alternate proof is absent."""
+    site, arm = slot["case"], slot["arm"]
+    ep = endpoints(slot)
+    yes = list(ep.values()) + ["Templates.Facts.step"]
+    no = ("Templates.inferred Templates.same PropagationCases.checked PropagationCases.success "
+          "PropagationCases.proposal PropagationControls").split()
+    options = {w for _, ns, _ in n.NUMERIC.values() for w in ns.split()}
+    methods = n.NUMERIC[numeric(arm)][1].split()
+    yes.extend(["Templates.direct", "Basis.start", "Basis.move"] if arm == "templates" else
+               ["Remove.assemble", *("Remove."+x for x in methods)])
+    no.extend("Remove."+x for x in sorted(options.difference(methods)))
+    if arm != "templates":
+        no.append("Templates.direct")
+    hand = arm != "with-lemma"
+    ns = SITES[site]+"."
+    (no if hand else yes).append(ns+"helper")
+    if site == "reverse":
+        yes.extend(("ChainCompare.caller Library.IntList.Client.verify Library.IntList.linked "
+                    "InferTurn.realize Templates.Facts.read Templates.Reverse.stable Templates.Reverse.advance "
+                    "ChainCompare.update AuxiliaryReverse.accumulate").split())
+        no.extend(("ChainCompare.realize Templates.Reverse.template Templates.Reverse.automatic "
+                   "Templates.Reverse.operation AuxiliaryReverse.operation AuxiliaryReverse.client "
+                   "AuxiliaryReverse.update AuxiliaryCases.generated").split())
+        no.extend(["Theseus.Applications.Nodes.reversePath", "Theseus.Applications.Nodes.reverse",
+                   "Theseus.Applications.Nodes.invoke", "Theseus.Applications.Nodes.implementation",
+                   "Theseus.Library.IntList.verified", "Theseus.Library.IntList.implementation",
+                   "Theseus.Library.IntList.invoke_spec", "Theseus.Library.IntList.witness",
+                   "ChainCompare.byLibrary", "ChainCompare.bySearch"])
+        manual = ["InferTurn.manualFrame", "Library.IntList.Ready.reverse_effect",
+                  "Library.IntList.Ready.reverse_changes", "Library.IntList.Turn.writes"]
+        auto = ["InferTurn."+v for v in "inferredFrame effect changed project updates summary table".split()]
+        physical = arm == "physical"
+        yes.extend(auto if physical else manual)
+        no.extend(manual if physical else auto)
+        (yes if hand else no).extend(["ChainCompare.byHand", "ChainCompare.carry"])
+    else:
+        yes.extend(["EraseHelper.caller", "Templates.Erase.init", "Templates.Erase.advance",
+                    "Erase.target", "Erase.program"])
+        no.extend(("Templates.Erase.clear Templates.Erase.automatic Templates.Erase.template "
+                   "EraseHelper.byHand EraseHelper.bySearch EraseHelper.byLibrary EraseHelper.realize "
+                   "EraseHelper.generated EraseHelper.library EraseHelper.witness EraseHelper.sameData "
+                   "EraseHelper.oldStep EraseHelper.generatedMain").split())
+        no.extend(["Erase.clearAll", "Erase.oneMore", "Erase.remaining", "Theseus.Library.Execution.witness",
+                   "InferWipe.Layout.completed", "InferWipe.Layout.execute", "InferWipe.Layout.storeAt"])
+        fold = ("InferWipe.run InferWipe.realize EraseHelper.model EraseHelper.write EraseHelper.newest "
+                "Framework.Buffer.implement Framework.Buffer.Runs.write").split()
+        trace = ("InferWipe.Returned.checked InferWipe.Returned.execute InferWipe.Returned.addWrite "
+                 "InferWipe.Layout.advanceData InferWipe.Layout.model TraceBuffer.implement "
+                 "TraceBuffer.Run.write TraceBuffer.retire TraceBuffer.forget").split()
+        yes.extend(trace if returned(slot) else fold)
+        no.extend(fold if returned(slot) else trace)
+        (yes if hand and not returned(slot) else no).extend(["EraseHelper.manual", "EraseHelper.fold"])
+    for stem in STEMS.values():
+        no.extend(ns+stem+s for s in ("Main", "Body") if PREFIX+ns+stem+s not in ep.values())
+    if not returned(slot) and site == "erase":
+        no.append("InferWipe.Returned")
+    def absolute(m):
+        if m.startswith(("Theseus.", "Erase.")):
+            return m
+        return ("Theseus." if m.startswith(("Library.", "Framework.")) else PREFIX) + m
+    forbidden = sorted({absolute(m) for m in no} | {"Theseus.Framework.Propagation.infer"})
+    return sorted(set(yes)), forbidden
+
+
+def audit(slot):
+    """Independent witness, kernel dependencies and actual application of the method."""
+    site, arm = slot["case"], slot["arm"]
+    rev = site == "reverse"
+    ep = endpoints(slot)
+    body, main = ep["operation"], ep["link"]
+    required, forbidden = targets(slot)
+    control = ["PropagationCases.source", "noGhost", "shape", "PropagationControls.stalled",
+               "PropagationControls."+n.CONTROL[site][1]]
+    imports = [MEASURED, "PropagationControls", "tests.framework.AuditModules"]
+    if rev:
+        program, result, witness = "Library.IntList.program", 42, "Library.IntList.witness"
+        op_ref, main_ref = "Templates.Reverse.template", "AuxiliaryReverse.client"
+        caller, walk = "ChainCompare.caller", "InferTurn.realize"
+        imports.append(links.WITNESS)
+        if arm == "physical":
+            control.extend("InferTurn."+x for x in
+                           "preserve missingReceiver staleGeneration underpaid reclaimForbidden".split())
+    else:
+        program, result, witness = "_root_.Erase.program", 17, "EraseHelper.witness"
+        op_ref, main_ref = "Erase.clearAll", "EraseHelper.generatedMain"
+        caller, walk = "EraseHelper.caller", "InferWipe.run"
+        imports.append("EraseHelperControls")
+        if arm == "with-lemma":
+            control.extend("EraseHelper."+x for x in
+                           "spurious wrongInduction wrongOrientation bounded".split())
+        if returned(slot):
+            imports.append("LinkedResult")
+            control.extend("InferWipe.Returned."+x for x in
+                           "wrongGeneration overlap frame underpaid outsidePair aliasedCell".split())
+    checks = []
+    if arm == "with-lemma":
+        path = ["List.rec", "List.append_assoc"]
+        path.extend(["AuxiliaryCases.relink.eq_2", "Framework.Segments.Shape.rows_append", "List.reverse_cons"]
+                    if rev else ["List.foldl.eq_2", "List.replicate_succ'"])
+        checks.append(f"  checkPass env [``{SITES[site]}.helper] (blocked ++ "
+                      f"[``List.foldl_flip_cons_eq_append]) {n.names(path)}")
+    if rev and arm == "physical":
+        checks.append("  checkPass env [``InferTurn.staleGeneration] [``InferTurn.effect,"
+                      "``InferTurn.manualFrame] [``Framework.Physical.Edits.support]")
+    # The history-carrying arm has its own private tactic macro. Check all
+    # mathematical declarations explicitly without auditing Lean syntax primitives.
+    if returned(slot):
+        roots = ["InferWipe.Returned."+x for x in
+                 "scheduled beginAt addWrite Goal execute checked body client".split()]
+        checks.append("  checkPass env "+n.names(roots)+" blocked []")
+    else:
+        checks.append(f"  checkModules env [`NumericInput] blocked [``{main}, ``{body}]")
+    blocked = "[" + ", ".join("`"+x for x in forbidden) + "]"
+    extra = "\n".join(checks)
+    return "".join("import "+x+"\n" for x in imports) + f"""
+namespace Theseus.Tests.NumericCheck
+open Lean Logic Framework Framework.Propagation PropagationCases
+
+theorem shape : profile .{site} = ⟨1,{n.CASES[site][2]},false⟩ := rfl
+
+theorem noGhost (f : Templates.Facts .{site}) : ¬f.valid ⟨1,0,1,0⟩ := by
+  intro h
+  have bad : (0 : Nat) = 1*1 := (f.read h).stride
+  contradiction
+
+theorem exactResult (o : Outcome) : OutcomeOf {program} o ↔ o = .normal {result} :=
+  ⟨VerifiedMain.only {main},fun h => h.symm ▸ {witness}⟩
+
+set_option maxHeartbeats 25000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← getEnv
+  let .thmInfo b ← getConstInfo ``{body} | throwError "missing method"
+  let .thmInfo h ← getConstInfo ``{main} | throwError "missing caller"
+  unless Kernel.isDefEqGuarded env {{}} b.type (← getConstInfo ``{op_ref}).type &&
+      Kernel.isDefEqGuarded env {{}} h.type (← getConstInfo ``{main_ref}).type do
+    throwError "different public judgment"
+  let .app f x := h.value.eta | throwError "missing method installation"
+  unless f.equal (mkConst ``{caller}) && x.eta.equal (mkConst ``{body}) do
+    throwError "caller did not consume the selected operation"
+  let blocked := {blocked}
+  checkPass env [``{main}] blocked {n.names(required)}
+  checkPass env [``{witness}] [``{caller}, ``{walk}, ``{body}, ``{main}] []
+  checkPass env [``exactResult] [] [``{main}, ``{witness}]
+  checkPass env {n.names(control)} [] []
+{extra}
+
+end Theseus.Tests.NumericCheck
+"""
+
+
+def design(folder, slot, support=None):
+    """Construct an isolated measured import graph, followed by the audit."""
+    need(slot["row"] == "infer" and slot["protocol"] == "compare" and
+         slot["case"] in SITES and slot["arm"] in STEMS, "outside linked inference")
+    support, native = links.support() if support is None else support
+    graph = support.copy()
+    data = {MEASURED: application(slot), AUDIT: audit(slot)}
+    if returned(slot):
+        old = "import EraseReturned\n"
+        rest = read("ReturnedCells")
+        need(rest.startswith(old) and rest.count(old) == 1, "unexpected cells imports")
+        data["LinkedCells"] = "import NumericInput\n" + rest[len(old):]
+        audit_text = read("ReturnedAudit")
+        old = "import ReturnedCells\n"
+        need(audit_text.startswith(old) and audit_text.count(old)==1, "returned audit import")
+        data["LinkedResult"] = "import LinkedCells\n"+audit_text[len(old):]
+    for m, text in data.items():
+        need(m not in graph, "measured name collision")
+        deps = re.findall(r"^import (\S+)$", text, re.M)
+        if m == MEASURED:
+            same(deps, graph[source(slot)]["imports"], "edited imports")
+        graph[m] = dict(base=str(folder), path=str(folder / (m+".lean")), imports=deps, compile=True)
+    case = links.restrict(AUDIT, graph, native)
+    order = case["order"]
+    i = order.index(MEASURED)
+    present = set(case["graph"])
+    only = {"LinkedCells", "LinkedResult"} if returned(slot) else set()
+    excluded = {"TurnAudit", "EraseAudit", "RemoveSites", "RemoveAudit", "TemplateAudit",
+                "ErasePhysical", "LinkedCells", "LinkedResult", *PINS}
+    same(sorted(present & excluded), sorted(only), "parallel or stale arm")
+    same(sorted(case["native"]), ["Program", "RecurrenceSource", "StrideSource"], "native coverage")
+    witnesses = {links.WITNESS, "EraseHelperControls"}
+    witness = links.WITNESS if slot["case"] == "reverse" else "EraseHelperControls"
+    same(sorted(present & witnesses), [witness], "witness scope")
+    need({witness, "PropagationControls", *only} <= set(order[i+1:]) and order[-1] == AUDIT,
+         "control before application")
+    return data, case
+
+
+def archives(slot):
+    return [origin(source(slot))] + ([origin("ReturnedCells"),origin("ReturnedAudit")] if returned(slot) else [])
+
+
+def inputs(case, slot, texts):
+    generated = {case["graph"][m]["path"] for m in texts}
+    return sorted((set(links.inputs(case)) - generated) | set(archives(slot)) |
+                  {SELF, n.SELF, BASE+"b1_order.py", BASE+"b1_coverage.py", "scripts/framework_measure.py"})
+
+
+def sources(slots):
+    """Used by the resolver. Compute the shared support graph once."""
+    files, support = set(), links.support()
+    expected = [(s, a) for s in SITES for a in STEMS]
+    same([(s["case"], s["arm"]) for s in slots], expected, "linked roster")
+    for slot in slots:
+        texts, case = design(ROOT, slot, support)
+        files.update(inputs(case, slot, texts))
+    return sorted(files)
+
+
+def location(root, src):
+    n.location(root, src)
+    for module, rel in [(sys.modules[__name__], SELF), (links, BASE+"b1_links.py")]:
+        same(str(Path(module.__file__).resolve()), str(ROOT / rel), "installed controller")
+        same(src["files"][rel]["sha256"], digest(ROOT / rel), "controller revision")
+
+
+def command(root, src, slot, system):
+    out = "linked-" + slot["slot"]
+    folder = root/out
+    spec = dict(policy=key(slot), lane="serial", revision=src["commit"])
+    work = folder/"trial/objects"
+    argv = [system["tools"]["lean"]["path"], "-j1", "-R", str(folder), "-o",
+            str(work/(MEASURED+".olean")), str(folder/(MEASURED+".lean"))]
+    return dict(keys=["slot/"+slot["slot"]], output=out, revision=src["commit"],
+                policy=key([spec]), lane="serial", condition=None, argv=argv, env=replay.env(work, system))
+
+
+def base_slots(matrix):
+    return {k: s for k,s in n.rows(matrix).items() if s["row"] == "infer"}
+
+
+def bind(root, src, slot):
+    location(root, src)
+    same(slot, base_slots(cov.policies()[1])["slot/"+slot["slot"]], "pinned linked slot")
+    need(slot["case"] in SITES, "no independent link")
+    return command(root, src, slot, n.environment())
+
+
+def proposals(root, src, slots, routes, matrix, system):
+    """Pure binding for approved base slots, distinct from candidate and promotion."""
+    base = base_slots(matrix)
+    current = {k:s for k,s in slots.items() if s["row"] == "infer"}
+    same([k for k,s in current.items() if s["protocol"] == "compare"], list(base), "infer roster")
+    jobs, missing, wave = {}, {}, 0
+    for k, s in current.items():
+        if s["protocol"] != "compare":
+            missing[k] = "promotion requires its own protocol"
+            continue
+        same(s, base[k], "base inference slot")
+        if s["case"] not in SITES:
+            missing[k] = "no reviewed linked arm in this controller"
+            continue
+        job = command(root, src, s, system)
+        if routes is not None:
+            route = routes[k]
+            same([route[f] for f in ("command","output","ordinal")],
+                 [key(job),job["output"],0], "approved linked command")
+            need(wave < intval(route["wave"], 1), "comparison wave order")
+            wave = route["wave"]
+        jobs[k] = job
+    return jobs, missing
+
+
+def project(root, src, slots, routes=None):
+    location(root, src)
+    return proposals(root, src, slots, routes, cov.policies()[1], n.environment())
+
+
+def approved(release, snapshot, plan, review, pin, root):
+    routes = dict(cov.check(release, snapshot, plan, review, pin)["final"])
+    lock = cov.read(review, pin)
+    src = cov.read(snapshot, lock["snapshot"])["source"]
+    _, matrix, panel = cov.policies()
+    slots, _ = cov.inventory(matrix, panel, lock["decisions"])
+    return src, *project(root, src, slots, routes)
+
+
+def setup(root, src, slot, job):
+    """Rebuild and pin the selected case at both ends of the observation."""
+    same(job, bind(root, src, slot), "approved linked job")
+    folder = root/job["output"]
+    texts, case = design(folder, slot)
+    files = {}
+    for f in inputs(case, slot, texts):
+        p = ROOT/f
+        need(p.resolve() == p and p.is_relative_to(ROOT), "indirect source " + f)
+        files[f] = digest(p)
+        same(files[f], src["files"][f]["sha256"], "snapshot source " + f)
+    system = n.environment()
+    for tool in system["tools"].values():
+        tool["sha256"] = digest(Path(tool["path"]).resolve(strict=True))
+    for path in system["roots"]:
+        base = Path(path)
+        need(base.is_dir() and not any(os.path.lexists(base/catalog.obj(m)) for m in case["graph"]),
+             "external module shadowing")
+    pins = replay.support_pins(dict(cases={"linked":case}))
+    generated = {m:cov.digest(text.encode()) for m,text in texts.items()}
+    return folder, texts, dict(case=case, files=files, generated=generated, limits=CAP,
+                               system=system, pins=pins)
+
+
+def goals(slot):
+    """These sources open Remove but not PropagationCases, unlike the numeric-only reader."""
+    profile = "(PropagationCases.profile PropagationCases.Loop." + slot["case"] + ")"
+    def omitted(field):
+        return [f"Initial ({field} {profile})", f"Preserve {profile} ({field} {profile})"]
+    return {"omit_rank": ["Descent "+profile], "omit_invariant": omitted("Cap"),
+            "omit_fields": omitted("Fields"), "infer_all": []}[n.NUMERIC[numeric(slot["arm"])][0]]
+
+
+# Reviewed 4.37.1 output, excluding whitespace and the measured heartbeat
+# count. Include the chosen generalization, rejected goals and rewrite paths.
+AUXILIARY = {
+    "erase": "6fa8e8a808bf1f393eb52ab1064a2926ed278ae303db46cca34253ef20077dff",
+    "reverse": "ffc9ecf3d4f1dcf4aa4faa7b2c1d82ab2e99d94258cfd8021f4003ab9438556f",
+}
+
+
+def auxiliary(site, lines):
+    """Validate the successful search, diagnostic bounds and observed failures.
+    Exact pretty-printed generalized terms remain hashed. The downstream kernel
+    dependency audit, not a pretty-printed term, establishes helper use.
+    """
+    rev = site == "reverse"
+    winner, contexts, head = ((3, 1, "Theseus.Tests.AuxiliaryCases.relink") if rev else
+                              (1, 0, "List.foldl"))
+    discarded, unused = ([0,1,2,4], [5]) if rev else ([0], [])
+    trace = ("step Theseus.Tests.AuxiliaryCases.relink.eq_2 tailIH List.reverse_cons "
+             "Theseus.Framework.Segments.Shape.rows_append Theseus.Framework.Segments.Shape.rows.eq_2 "
+             "Theseus.Framework.Segments.Shape.rows.eq_1 Theseus.Framework.Segments.Shape.front.eq_1 "
+             "Theseus.Framework.Segments.Shape.front.eq_2 List.append_nil List.append_assoc" if rev else
+             "step List.foldl.eq_2 tailIH List.length_cons List.replicate_succ' List.append_assoc")
+    text = " ".join(" ".join(lines).split())
+    start = f"auxiliary discovery {winner} congruence={contexts} {{ shape := {{ head := `{head},"
+    body, sep, rest = text.partition("constructor and rewrite trace ")
+    need(sep and body.startswith(start) and len(body) > len(start) and
+         body.count("auxiliary discovery ") == 1 and " = " in body, "auxiliary method or goal")
+    printed, sep, rest = rest.partition(" discarded ")
+    need(sep and printed.replace(" ", "") == "[" + ",".join(trace.split()) + "]", "rewrite path")
+    failed, sep, rest = rest.partition(" unused successes ")
+    # The suffix of each rejection is the open, pretty-printed equality.
+    # It can contain tuples, commas, brackets and generated binder names.
+    got = re.findall(r"(?:^#?\[|\), )\((\d+), normal forms differ ", failed)
+    labels = re.findall(r"(?:^#?\[|\), )\((\d+), ", failed)
+    need(sep and labels == got == [str(i) for i in discarded] and failed.endswith(")]") and
+         failed.count("normal forms differ ") == len(discarded), "discarded candidates")
+    tail = re.fullmatch(r"#?\[(\d*)\] limits \{ conjectures := 24, rewrites := 64, depth := 5 \} "
+                        r"cut=none raw heartbeats ([1-9]\d*)", rest)
+    need(tail and tail[1] == "".join(map(str, unused)), "unused candidates or cutoff")
+    need(int(tail[2]) <= 2_000_000_000, "helper heartbeat limit")
+    same(cov.digest(text.rsplit(" raw heartbeats ", 1)[0].encode()),
+         AUXILIARY[site], "helper terms and exclusions")
+    return dict(winner=winner, congruence=contexts, discarded=discarded, unused=unused,
+                trace=trace.split(), rawHeartbeats=int(tail[2]), diagnostic=key(lines))
+
+
+def marker(slot, lines):
+    ep = endpoints(slot)
+    arm = slot["arm"]
+    need(not any(re.search(r"warning:|error:|panic|sorry|unsolved goals", x, re.I) for x in lines),
+         "unclassified diagnostics")
+    full = "propext, Classical.choice, Quot.sound"
+    expected = [(ep["operation"], full), (ep["link"], full)]
+    if arm == "with-lemma":
+        expected.insert(0, (PREFIX+SITES[slot["case"]]+".helper",
+                            full if slot["case"] == "reverse" else "propext"))
+    same(lines[-len(expected):], [f"'{r}' depends on axioms: [{a}]" for r,a in expected],
+         "assumption reports")
+    lines = lines[:-len(expected)]
+    response = None
+    if n.NUMERIC[numeric(arm)][0]:
+        need(lines, "missing numeric diagnostic")
+        response = json.loads(lines[-1])
+        fields(response, "root residuals")
+        same(lines[-1], json.dumps(response, ensure_ascii=False, separators=(",", ":")), "compact diagnostic")
+        owner = PREFIX+"InferWipe.Returned.checked" if returned(slot) else ep["operation"]
+        same(response["root"], owner, "residual owner")
+        tasks = response["residuals"]
+        need(type(tasks) is list and all(type(x) is str for x in tasks), "residual types")
+        same([" ".join(x.split()) for x in tasks], goals(slot), "omission targets")
+        lines = lines[:-1]
+    helper = auxiliary(slot["case"], lines) if arm == "with-lemma" else None
+    need(helper or not lines, "unexpected measured diagnostics")
+    return dict(numeric=response, helper=helper)
+
+
+def check_report(module, lines):
+    """Reports on both projected frame proofs and the final audit."""
+    names = {AUDIT: "", "LinkedCells": "touches frame outsidePair aliasedCell underpaid",
+             "LinkedResult": "exactResult wrongGeneration overlap"}
+    expected = [f"'Theseus.Tests.InferWipe.Returned.{r}' depends on axioms: "
+                "[propext, Classical.choice, Quot.sound]" for r in names[module].split()]
+    same(lines, expected, "linked reports " + module)
+
+
+def partitions(case, texts, slot, costs):
+    """Partition input tokens once. Archive totals cannot be added to active totals."""
+    files = costs.pop("wholeFiles").copy()
+    excluded = {f: files.pop(f) for f in archives(slot)}
+    order = case["order"]
+    split = order.index(MEASURED)
+    parts = {}
+    for title, names in [("support", sorted(set(case["graph"]) - set(order))),
+                         ("prerequisite", order[:split]), ("controlSupport", order[split+1:])]:
+        parts[title] = {case["graph"][m]["path"]:files.pop(case["graph"][m]["path"])
+                        for m in names if m not in texts and m not in case["native"]}
+    parts["nativeInputs"] = {f:files.pop(f) for f in list(files) if f.endswith((".cpp",".hpp"))}
+    costs["toolRoster"] = files
+    costs["active"] = parts
+    costs["archiveOnly"] = excluded
+    return costs
+
+
+def summarize(rows, start, end):
+    report = n.summarize(rows, start, end)
+    # The order is a verified postorder rooted at NumericCheck. Preserve
+    # n.summarize's wall and all individual event costs, partition only
+    # the otherwise ambiguous prerequisite bucket.
+    stages = report["stages"]
+    before = True
+    stages.pop("prerequisite", None)
+    for tag, ev in rows:
+        if tag == "compile-"+MEASURED:
+            before = False
+        elif tag.startswith("compile-") and tag != "compile-"+AUDIT:
+            part = "prerequisite" if before else "controlSupport"
+            cur = stages.setdefault(part, dict(commands=0, wallNs=0, userUs=0, systemUs=0, peakKiB=0))
+            cur["commands"] += 1
+            cur["wallNs"] += ev["endNs"] - ev["startNs"]
+            for field in ("userUs", "systemUs"):
+                cur[field] += ev[field]
+            cur["peakKiB"] = max(cur["peakKiB"], ev["peakKiB"])
+    same(sum(x["commands"] for x in stages.values()), len(rows), "unpriced stage")
+    same(sum(x["wallNs"] for x in stages.values())+report["otherNs"], end-start, "stage accounting")
+    return report
+
+
+# The event protocol below tracks b1_infer.record/produce/check, with
+# distinct report validation, source partitions and proof roles. A common
+# runner could take these hooks as private parameters after integration.
+def record(folder, ctx, texts, slot, job, pin, start, end, events):
+    """Reconstruct from live files. Never use a retained plan as the recipe."""
+    need(type(pin) is str and re.fullmatch("[a-f0-9]{64}", pin), "review pin")
+    need(intval(start, 1) < intval(end, 1) and type(events) is list, "job clock")
+    for m,text in texts.items():
+        need((folder/(m+".lean")).read_bytes() == text.encode(), "generated input drift")
+    trial = folder/"trial"
+    rows, prior = [], start
+    for step, ev in zip(steps(folder, ctx), events, strict=True):
+        tag, output = step["name"], step["output"]
+        log = stage_file(folder, tag, "log")
+        actual = digest(Path(output)) if output else None
+        saved = stage_row(step, log, ev, prior, end, actual)
+        same(replay.read(stage_file(folder,tag,"json")), saved, "child receipt " + tag)
+        if tag == "compile-" + MEASURED:
+            same([step["argv"],step["env"]], [job["argv"],job["env"]], "anchor")
+            observed = marker(slot, log.read_text().splitlines())
+        if tag.startswith("compile-") and tag[8:] in texts and tag[8:] != MEASURED:
+            check_report(tag[8:], log.read_text().splitlines())
+        if tag == "fresh-input":
+            same(log.read_text().splitlines(), ["replaying NumericInput with --fresh"], "fresh application")
+        rows.append((tag,ev))
+        prior = ev["endNs"]
+    inspected = replay.verify(trial, ctx["case"], ctx)
+    same(inspected["checked"], ctx["case"]["order"], "kernel scope")
+    need(inspected["fresh"] is True and MEASURED in inspected["checked"], "lost input replay")
+    # Seal the whole retained tree as well as command receipts, including generated source.
+    manifest = {}
+    for p in sorted(folder.rglob("*")):
+        need(not p.is_symlink(), "indirect artifact")
+        if p == folder/"receipt.json" or p.is_dir():
+            continue
+        need(p.is_file() and p.stat().st_nlink == 1, "aliased or special artifact")
+        manifest[str(p.relative_to(folder))] = digest(p)
+    ep = endpoints(slot)
+    same(list(ep), slot["replay"], "ordered proof roles")
+    prices = partitions(ctx["case"], texts, slot, n.costs(ctx,folder,texts))
+    return dict(schema=SCHEMA, scope="linked-projection", review=pin, command=key(job), slot=slot,
+                routedSource=origin(source(slot)), projections=ctx["generated"],
+                context=key(ctx), sealed=manifest, inspected=key(inspected), startNs=start, endNs=end, events=events,
+                elapsed=summarize(rows,start,end), prices=prices, endpoints=ep, observed=observed, missingRoles=[])
+
+
+def produce(root, src, slot, job, pin, invoke, clock=time.monotonic_ns):
+    """Call invoke(step, merged_binary_stream) once per stage. Retain every attempted folder."""
+    start = clock()
+    folder, texts, ctx = setup(root, src, slot, job)
+    folder.mkdir(mode=0o700)
+    trial = folder/"trial"
+    trial.mkdir()
+    (trial/"objects").mkdir()
+    (trial/"translations").mkdir()
+    events, pending = [], "preparation"
+    try:
+        for m,text in texts.items():
+            with (folder/(m+".lean")).open("xb") as out:
+                out.write(text.encode())
+        replay.stage(trial/"objects", ctx["case"], ctx["pins"])
+        replay.publish(trial/"environment.json", replay.env(trial/"objects",ctx["system"]))
+        for step in steps(folder,ctx):
+            tag, output = step["name"], step["output"]
+            pending = tag
+            log = stage_file(folder, tag, "log")
+            before = None
+            if output and tag.startswith("read-"):
+                before = digest(Path(output))
+            elif output:
+                need(not os.path.lexists(output), "preexisting result " + tag)
+            with log.open("xb") as out:
+                left = clock()
+                result = invoke(dict(step, limits=CAP.copy()), out)
+                right = clock()
+            events.append(dict(result, startNs=left, endNs=right))
+            after = digest(Path(output)) if output else None
+            if before:
+                same(before, after, "native read-back")
+            row = stage_row(step, log, events[-1], start if len(events)==1 else events[-2]["endNs"], right, after)
+            replay.publish(stage_file(folder,tag,"json"), row)
+            if tag == "support":
+                replay.verify_support(log.read_text().splitlines(),ctx["case"],trial,ctx["pins"])
+        pending = "inspection"
+        end = clock()
+        data = record(folder,ctx,texts,slot,job,pin,start,end,events)
+        same(setup(root,src,slot,job)[2], ctx, "inputs changed during operation")
+        replay.publish(folder/"receipt.json", data)
+    except BaseException as error:
+        replay.publish(folder/"failed.json", dict(pending=pending, error=type(error).__name__,
+                                                  startNs=start, endNs=clock(), events=events))
+        raise
+    return dict(command=key(job), startNs=start, endNs=end, exit=0, sha256=digest(folder/"receipt.json"))
+
+
+def check(root, src, slot, job, pin, before):
+    """The supervisor authenticates the stamp independently, including the job's interval."""
+    folder, texts, ctx = setup(root, src, slot, job)
+    fields(before, "command startNs endNs exit sha256")
+    same([before["command"], before["exit"]], [key(job),0], "slot stamp")
+    same(sorted(p.name for p in folder.iterdir()),
+         sorted(["trial","receipt.json","fresh-input.json","fresh-input.log",*(m+".lean" for m in texts)]),
+         "unexpected files")
+    path = folder/"receipt.json"
+    need(folder.resolve() == folder and path.stat().st_nlink == 1, "indirect or aliased job")
+    data = cov.read(path,before["sha256"])
+    summary = record(folder,ctx,texts,slot,job,pin,before["startNs"],before["endNs"],data["events"])
+    same(data,summary,"linked receipt")
+    same(digest(path),before["sha256"],"unstable receipt")
+    return dict(status="linked-projection", acceptance=False, newBodyCredits=0, observation=before["sha256"],
+                **{f:summary[f] for f in ("slot","elapsed","prices","endpoints","observed",
+                                          "routedSource","projections","missingRoles")})

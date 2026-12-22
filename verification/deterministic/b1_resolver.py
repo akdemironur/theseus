@@ -26,6 +26,7 @@ HANDLERS = {
     "public": ("public supervisor", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
+    "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
@@ -212,6 +213,17 @@ def candidates(ctx, options):
             source(src, path)
         add("candidate", list(jobs.values()), ids)
 
+    def linked_inference():
+        a = adapter(src, "linked_infer")
+        ids = [k for k, s in slots.items() if s["row"] == "infer" and s["protocol"] == "compare"
+               and s["case"] in ("erase", "reverse")]
+        jobs, _ = a.project(root, src, slots, actual)
+        same(list(jobs), ids, "linked inference keys")
+        for path in a.sources([slots[k] for k in ids]):
+            source(src, path)
+        add("linked-infer", list(jobs.values()), ids)
+        out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
+
     def pairs():
         a = adapter(src, "substitution")
         if approval:
@@ -272,7 +284,8 @@ def candidates(ctx, options):
                                    [*by_row["overlap"], "a5-check"]))
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
-    for label, fn in [("candidate", proposals), ("stress", stress), ("invoke", invoke),
+    for label, fn in [("candidate", proposals), ("linked-infer", linked_inference),
+                      ("stress", stress), ("invoke", invoke),
                       ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:

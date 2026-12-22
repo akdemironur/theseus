@@ -67,6 +67,9 @@ class Public(unittest.TestCase):
         scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)
+        linked = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="linked-infer"]
+        self.assertEqual(len(linked), 16)
+        edges = [[x, y] for x, y in zip(linked, linked[1:])] + edges
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -91,7 +94,10 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
-        self.assertIn(dict(row="infer",keys=48), result["unresolvedByRow"])
+        self.assertEqual(counts["linked-infer"], 16)
+        self.assertIn(dict(row="infer",keys=32), result["unresolvedByRow"])
+        self.assertIn("tests/framework/synthesis/links/TraceRule.lean", files)
+        self.assertIn("tests/framework/synthesis/links/TurnNumeric.lean", files)
         self.assertIn("examples/library/int_list.hpp", files)
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)
         self.assertEqual(counts["public"], len(proof["gates"]))
