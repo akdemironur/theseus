@@ -228,12 +228,25 @@ def validate_mode(m,out,q,steps,logs):
     edges = []
     for point,value in expected:
         case,source,roles = q.generate(value)
-        same(sorted(roles),sorted(set(q.ORDER)-{"Program"}),"incomplete proof recipe")
-        need(source and roles and all(roles.values()),"empty generated input")
         oracle = q.oracle(value)
+        native = {"Program"}
+        origin = {}
+        if q is getattr(m,"incremental",None):
+            before = oracle["previousSource"]
+            need(before.count("return x - 1;")==1 and before.replace("return x - 1;","return x;")==source,
+                 "prior source recipe")
+            same((q.PREVIOUS,q.ORIGIN),("Facts","Campaign.prior"),"previous import role")
+            native.add(q.PREVIOUS)
+            origin["previous"] = dict(role=q.PREVIOUS,name=q.ORIGIN,source=c.digest(before.encode()))
+        if q is getattr(m,"lowering",None):
+            same([c.digest(q.PREVIEW.encode()),q.PROJECT,list(q.LOCAL)],
+                 [q.CONFIG["typed"],q.CONFIG["typedOrigin"],q.CONFIG["typedInputs"]],"typed source recipe")
+            origin["projection"] = dict(role="Facts",input=q.PROJECT,headers=list(q.LOCAL),typed=q.TYPED)
+        same(sorted(roles),sorted(set(q.ORDER)-native),"incomplete proof recipe")
+        need(source and roles and all(roles.values()),"empty generated input")
         answers = oracle["allowed"]
         need(answers and all(type(v) is int and v in range(256) for v in answers),"invalid boundary oracle")
-        edges.append(dict(point=point,case=case,coordinates=value,oracle=key(oracle),
+        edges.append(dict(**origin,point=point,case=case,coordinates=value,oracle=key(oracle),
                           source=c.digest(source.encode()),roles={k:c.digest(v.encode()) for k,v in roles.items()}))
     return dict(family=q.FAMILY,draws=len(samples),sample=key(samples),uniqueSources=len(sources),
                 shrink=key(children),children=len(children),boundaries=edges,controls=q.CHECKS)

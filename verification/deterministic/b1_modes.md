@@ -1,8 +1,7 @@
 # Generated proofs on public development inputs
 
-The [resolver](b1_resolver.md) assigns thirteen proof profiles five
-separate serial commands each. The other three profiles remain
-unbound. A full plan needs the generator controls, revision and build
+The [resolver](b1_resolver.md) assigns five serial commands to each
+of fifteen proof profiles and one source profile. A full plan needs the generator controls, revision and build
 seal, all fixed checks, a separately authenticated opening and the
 aggregate. No child selects its seed or decides acceptance.
 
@@ -21,8 +20,11 @@ aggregate. No child selects its seed or decides acceptance.
 | [adapters](b1_mode_adapters.py) | A circular queue, empty pop, prime and a continuation with accepted and refused operations. | Public operation laws, view and two distinct client procedures. |
 | [reconstruction](b1_mode_reconstruction.py) | Guarded reads after a move, with four to six ownership splits. | Join rules, split certificate, explicit last leaf and provider proof. |
 | [lifetime](b1_mode_lifetime.py) | Replace a live owner, readopt, throw an integer and catch it after destruction. | Destruction and ownership laws, cleanup projection and automatic caller. |
+| [composition](b1_mode_composition.py) | Two lists and a relocated owner, with one or two insertions on either list. | Open client, both installations, linked main and a disposal witness. |
+| [lowering](b1_mode_lowering.py) | An actual call to one of two translated loops with a varied argument. | Typed projection, declaration bindings and exact call intervals. |
+| [incremental](b1_mode_incremental.py) | One return edit keeps the first assignment intact. | Prior rule, revalidated assignment and changed suffix. |
 
-All thirteen count as assisted. The generator reuses public Lean source,
+All sixteen count as assisted. The generator reuses public Lean source,
 including mathematical proofs. It emits the query, instantiation,
 caller, link, independent outcome witness and checks. The caller cannot
 import the implementation. Search checks the single application of
@@ -50,6 +52,7 @@ python3 -IB -W error verification/deterministic/test_b1_mode_invocation.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_specification.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_spatial.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_reconstruction.py -v
+python3 -IB -W error verification/deterministic/test_b1_mode_last.py -v
 ```
 
 The original 17 tests use synthetic events and cover 12,000 public oracle checks.
@@ -59,16 +62,17 @@ Six more tests cover 532 debit combinations and 144 list variants,
 including 16 changes to transcripts and results.
 Seven more tests cover 144 guarded list and 1,536 queue inputs and
 14 corrupt records. Seven tests cover 144 guard and 144 lifetime inputs
-with 15 changes to otherwise valid records.
+with 15 changes to otherwise valid records. Six more tests check the
+final three profiles including typed input and cross-revision controls.
 Changing flags, proof inputs, logs, observations, receipts or redraws
 exercises the reader without launching a campaign.
 
 A separate targeted elaboration used `PROFILES[mode].generate(EDGES[i])`,
-`translate` and `compile_roles` on 34 public coordinates. Each source
+`translate` and `compile_roles` on 43 public coordinates. Each source
 was written by the importer and read back. Each role was compiled with
 `lean -j1 -DElab.async=false -DmaxHeartbeats=4000000 -DmaxRecDepth=32768`.
 The named module set in `ORDER` was checked by `leanchecker -v` and
-`scripts/ReplayInventory.lean`. All 189 import sets matched the projection.
+`scripts/ReplayInventory.lean`. All 246 import sets matched the projection.
 
 | Mode and edge | Input | Modules | Axiom reports | Rejected translation edits |
 |---|---|---:|---:|---:|
@@ -106,6 +110,15 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | lifetime 0 | Explicit reset, result 1 | 5 | 17 | 3 |
 | lifetime 1 | Retain through throw, result 21 | 5 | 17 | 3 |
 | lifetime 5 | Self-move and transfer to fourth owner, result 248 | 5 | 17 | 3 |
+| composition 0 | First list, one node, result 0 | 5 | 21 | 5 |
+| composition 1 | Second list, one node, result 23 | 5 | 21 | 5 |
+| composition 3 | Second list, two nodes, result 239 | 5 | 21 | 5 |
+| lowering 0 | Sum 0 returns 0 in 74 steps | 7 | 23 | 4 |
+| lowering 2 | Reference search for 1 reaches 6 in 282 steps | 7 | 23 | 4 |
+| lowering 4 | Sum 14 returns 14 in 310 steps | 7 | 23 | 4 |
+| lowering 5 | Sum 15 returns 14 in 318 steps | 7 | 23 | 4 |
+| incremental 0 | Add 1 to 2, return edit changes 5 to 6 | 7 | 14 | 5 |
+| incremental 3 | Reversed operands and another increment, 55 to 56 | 7 | 14 | 5 |
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.
@@ -201,5 +214,32 @@ owners. An independent allocation trace distinguishes retaining a value
 through the throw from resetting it earlier. Safety and the normal result
 are checked through the linked public operations.
 
-The table covers the proof side only. Sampling, native comparison, full
-campaign receipts, and the opening and aggregate gates remain unmeasured.
+## Composition, lowering and reuse
+
+Each composition checks both installations under the actual prefix,
+then links the public client and separately checks a disposal witness.
+Each of the three included headers has its own stale read control.
+
+For lowering, the generator uses the [independent reader](../../tests/framework/lowering/project.py)
+on Clang's JSON tree. It checks both normalized digests, rejects a missing
+cast and an unsupported statement, and compares the typed text with the
+public preview. Import requires `--declarations`. Omitting this option in
+the first development check left the declaration queries unbound.
+`Entry.Complete` covers every permitted evaluation order at the extracted
+call. The listed counts exclude the surrounding main. Main itself has
+an independent execution witness. The two original loop bodies stay fixed.
+
+For reuse, `Facts` is an independent import under `Campaign.prior`.
+The old proof and assignment receipt cannot see the current program.
+The current caller cannot see that proof. The link uses `Plan.Checked.use`
+on the assignment and constructs the rest of the changed proof. Reading
+the previous translation against the new C++ fails. Initial attempts
+needed an explicit argument in the receipt projection, a separate prior
+caller and narrower imports in the outcome witness. Kernel reuse here
+does not measure time saved by an incremental build.
+
+The last nine rows also gave the predicted result in the ordinary
+interpreter, bounded exploration and 36 native checks with GCC and Clang
+at `-O0` and `-O2` in C++20 mode. These targeted checks used the public
+inputs above. Sampling, full campaign receipts and integrated approval
+of the opening and aggregate remain separate.

@@ -235,7 +235,10 @@ class Public(unittest.TestCase):
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["pure"], 15)
-        self.assertEqual(counts["modes"], 65)
+        self.assertEqual(counts["modes"], 80)
+        for f in ("tests/framework/views/MixedAudit.lean","Theseus/Framework/Revalidate.lean",
+                  "tests/framework/lowering/project.py","Theseus/Framework/LowerScopes.lean"):
+            self.assertIn(f,files)
         for f in ("tests/framework/plan/MixOwnerMethod.lean","Theseus/Framework/Reconstruction.lean",
                   "Theseus/Library/Unique/Leave.lean","Theseus/Library/Unique/Cleanup.lean"):
             self.assertIn(f,files)
@@ -251,7 +254,7 @@ class Public(unittest.TestCase):
         for f in ("fuzz/FifoContract.lean","tests/framework/protocol/ProtocolOpen.lean",
                   "tests/framework/views/RefineUnique.lean","examples/library/parallel_runtime.cpp"):
             self.assertIn(f,files)
-        self.assertEqual(len([k for k in result["unresolved"] if k.startswith("mode/")]),15)
+        self.assertEqual(len([k for k in result["unresolved"] if k.startswith("mode/")]),0)
         self.assertIn("fuzz/examples/proofs.rs",files)
         self.assertIn("tests/framework/pure/ScalarBounds.lean",files)
         self.assertIn("examples/library/search_selection.cpp",files)

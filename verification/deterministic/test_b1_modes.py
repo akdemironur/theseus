@@ -161,19 +161,20 @@ class Trial(unittest.TestCase):
                            seeds={m:i+1 for i,m in enumerate(MATRIX["modes"])})
 
     def test_policy(self):
-        self.assertEqual(len(b.unresolved(MATRIX)),3)
-        self.assertEqual(sum(map(len,b.unresolved(MATRIX).values())),15)
+        self.assertEqual(len(b.unresolved(MATRIX)),0)
+        self.assertEqual(sum(map(len,b.unresolved(MATRIX).values())),0)
         modes = ["spatial","views","adapters","refinement","loops","lifetime","synthesis",
-                 "reconstruction","pure","algorithms","protocol","invocation","specification"]
+                 "reconstruction","pure","algorithms","composition","lowering","protocol",
+                 "incremental","invocation","specification"]
         self.assertEqual(list(self.jobs),[k for m in modes for k in b.keys(m)])
-        self.assertEqual(len({key([j["argv"],j["env"]]) for j in self.jobs.values()}),65)
+        self.assertEqual(len({key([j["argv"],j["env"]]) for j in self.jobs.values()}),80)
         mk = MATRIX["schedule"]["campaignCounts"]
         route = {k:dict(wave=i) for i,k in enumerate(["generator-controls","mode-freeze",
                     *(k for m in modes for k in b.keys(m)[:3]),"fresh-open",
                     *(k for m in modes for k in b.keys(m)[3:]),"fresh-aggregate"])}
         for k,j in self.jobs.items():
             _,mode,part=k.split("/")
-            policy=key([mode,"proof",part,mk])
+            policy=key([mode,MATRIX["modes"][mode],part,mk])
             self.assertEqual(j["policy"],key([dict(policy=policy,revision=SRC["commit"],lane="serial")]))
             route[k].update(kind="driver",ordinal=0,output=j["output"],command=key(j))
         b.routes(self.jobs,route)
