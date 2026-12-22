@@ -537,7 +537,7 @@
     "id": "invalidation",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Run history.py and history_check.py with the public A and B reference translations.",
-    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit.",
+    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit. Four new getter replacements link the public two-read client in each separate library and both combined orders. All twelve reject the previous binding. The wide layout retains the tag and target resources.",
     "anchors": [
       [
         "tests/framework/history/HistoryInstall.lean",
@@ -626,6 +626,42 @@
       [
         "verification/deterministic/warm/check_whole.py",
         "def complete("
+      ],
+      [
+        "verification/deterministic/b1_versions.py",
+        "def order_proof(side, wide):"
+      ],
+      [
+        "verification/deterministic/b1_versions.py",
+        "def strengthen(item, side):"
+      ],
+      [
+        "verification/deterministic/b1_versions.py",
+        "def edit(state, side, change):"
+      ],
+      [
+        "verification/deterministic/b1_changes.py",
+        "def plan(src, matrix, slots, files, routes=None):"
+      ],
+      [
+        "verification/deterministic/b1_changes.py",
+        "def evidence(case):"
+      ],
+      [
+        "verification/deterministic/b1_changes.py",
+        "def native_text(unit, text, files):"
+      ],
+      [
+        "verification/deterministic/test_b1_changes.py",
+        "def test_unsuccessful_include("
+      ],
+      [
+        "verification/deterministic/test_b1_versions.py",
+        "def test_previous_identity("
+      ],
+      [
+        "verification/deterministic/b1_changes.md",
+        "## Four valid replacements"
       ]
     ],
     "limits": "Coverage is restricted to the declared reads and bounded resolver. The two local builds do not characterize invalidation across other edits.",
