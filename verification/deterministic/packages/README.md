@@ -2,8 +2,7 @@
 
 Use [SourcePackage.lean](../../../scripts/SourcePackage.lean) from the
 root of a built Theseus checkout with the pinned Lake dependencies, the
-native importer, Clang 22 and `sha256sum` available. The public commands
-use Lean. No registry, downloaded code or Python step is involved.
+importer, Clang 22 and `sha256sum` available.
 Only install and elaborate source that you trust. Lean macros and commands
 can run code. The manifest checks consistency, not authorship.
 

@@ -35,5 +35,5 @@ The development observation took 2,788 ms for the provider failure,
 See the [independent reader](../package-audit/bad_supply.md) for the
 19 raw commands and mutation tests. Use `RELINK="$edited"` and
 `REJECTED="$wrong/rejected"`. The reader independently compares both
-native texts and the logged commands. The Lean command requires no Python.
+native texts and the logged commands.
 The check is specific to this source and the commuted proof.

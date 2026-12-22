@@ -99,8 +99,8 @@ class SDK(unittest.TestCase):
             s.local_reader("../other")
 
     def test_local_reader(self):
-        # No Python is loaded from the SDK. The verifier's CLI and search roots
-        # alone are redirected, keeping package authority on the trusted side.
+        # Load the reader from the checkout. Only the verifier executable
+        # and its search roots come from the staged SDK.
         sdk = self.root / s.SOURCE
         s.stage_sdk(self.root, s.SOURCE)
         prefix = self.root / "toolchain"

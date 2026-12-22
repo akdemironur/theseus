@@ -3,8 +3,7 @@
 Use Bash 5 on the public checkout with the ordinary pinned Lean 4.37.1
 build and native importer already installed. All paths below are relative
 to the checkout root except the supplied output and recipe directories.
-This preparation has no dependency on Python, Git, prior trial outputs or
-the historical combined installation. It does not assign trial credit.
+The preparation step builds a fresh installation. Trial scoring is separate.
 
 ## Inspect
 

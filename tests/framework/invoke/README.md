@@ -3,7 +3,6 @@
 Run from the project root after installing the requested source modules. Use the
 pinned toolchain and a new directory for each run. The worker uses Lean and
 leanchecker offline. The launcher checks local file digests with `sha256sum`.
-It has no Python or network step.
 
 The [active combined worker](ScopeCombined.lean) reads its result and
 history from the selected entry. Use the [offline preparation](active/README.md)

@@ -85,7 +85,7 @@ bash verify.sh /absolute/path/to/theseus
 in its output directory and compares their hashes before and after each
 client. It checks both source translations, eight axiom reports in
 [checked.txt](checked.txt), [dependency checks](AuditScalar.lean) and seven
-named module acknowledgements. No Python or network service is needed.
+named module acknowledgements.
 The output path printed by the script contains the detailed logs.
 Each arm imports only the pinned scalar framework and its translated input.
 The dependency checks also exclude the other proof and the execution witness.

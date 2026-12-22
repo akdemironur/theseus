@@ -1,9 +1,8 @@
 # Source package evidence reader
 
-This read-only Python check is separate from the offline Lean installer and
-verifier in [SourcePackage.lean](../../../scripts/SourcePackage.lean).
-It never invokes a compiler, a prover or a package command. The supported
-targets are the exact [A, B and Both recipes](../packages). Choose A or B
+The reader checks evidence from [SourcePackage.lean](../../../scripts/SourcePackage.lean)
+using the recorded files. It never invokes a compiler, a prover or a package
+command. The supported targets are the exact [A, B and Both recipes](../packages). Choose A or B
 for an installation containing only that package. Both requires precisely A,
 B and Both.
 

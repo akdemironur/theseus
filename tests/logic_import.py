@@ -12,8 +12,8 @@ CLI = which(CLI) or CLI
 
 
 def user_environment(tmp):
-    # The test harness uses Python. Give the CLI and all of its children
-    # just the toolchain, Clang and the tools needed by Lake and the importer.
+    # Restrict the CLI and child processes to the toolchain, Clang and
+    # the utilities used by Lake and the importer.
     toolchain = subprocess.check_output(["lean", "--print-prefix"], text=True).strip()
     tools = Path(tmp) / "bin"
     tools.mkdir()

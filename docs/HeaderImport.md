@@ -2,7 +2,7 @@
 
 A header is a library of definitions without an entry point. A source
 file that includes it is an executable with its own `main`. Use separate
-Lean names for each. Neither input needs a registry entry or Python.
+Lean names for each.
 Run the commands at the repository root after `lake build theseus Theseus.Header`.
 
 ```sh
@@ -89,19 +89,19 @@ headers within the existing frontend fragment. It does not implement a
 general C++ linker, the One Definition Rule or a preprocessor equivalence
 proof. Anonymous namespaces, incomplete record types, globals,
 client-only template instantiations and unmodeled system facilities
-are outside this mode. See the limited system projection below. Existing modes
-for [standard headers](Frontend.md) and [named modules](Modules.md)
-are unchanged. Project inputs use relative paths. External test trees
-use names relative to the header, source or include directory. This
-mode rejects dependency paths requiring Make escapes.
+are outside this mode. For other import modes, see [standard headers](Frontend.md)
+and [named modules](Modules.md).
+
+Project inputs use relative paths. External test trees use names relative
+to the header, source or include directory. This mode rejects dependency
+paths requiring Make escapes.
 
 [The deterministic checks](../tests/header_import.py) exercise a
 transitive header, separate overloads, a complete 42 example, a
 caller-only edit and the kernel lookup lemmas. They reject stale
 comments, edited call targets, changed flags, wrong header selection,
 unresolved calls, incompatible signatures, conflicting method bodies
-and missing or misplaced entry points. Both importer modes run without
-Python on the command path.
+and missing or misplaced entry points.
 
 ## Borrowed queue and upstream probes
 
@@ -262,8 +262,6 @@ through [the false tag](../tests/header/tags.hpp). Its model result
 set is complete at 42. GCC 15.2 and Clang 22.1 at both optimization
 levels also returned 42. The importer checks reject a named tag
 parameter, a read of `std::true_type::value`, and `<iostream>`.
-This change moves both upstream probes to the call operator of
-`default_popper<int>` at line 407.
 
 ### Selected member operators and std::move
 

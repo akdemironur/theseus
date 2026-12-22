@@ -60,7 +60,7 @@ With the project's existing native CLI and dependencies built, run
 root. Use an absolute output path that does not exist. The script
 imports both translations with readback, compiles the open client before
 the provider, checks twelve axiom reports and matches all sixteen
-kernel acknowledgements. The offline proof path uses no Python.
+kernel acknowledgements.
 
 The first development caller exhausted available resources when reducing
 the complete retirement operation to decide a scope fact. It ended with

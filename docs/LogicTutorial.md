@@ -34,9 +34,8 @@ building a client. It compares the source digest and the exact generated
 file, repeats translation, and has Lean check the fresh term by reflexivity.
 A source edit, even a trailing comment, invalidates the old file. Review
 any change before refreshing with `--write`. Lake alone cannot see C++ edits.
-Existing modules from the previous Python importer can be checked in
-place. A refresh updates their generator comment. The importer refuses
-to overwrite an unrelated file.
+The importer recognizes older generator comments and updates them on
+refresh. It refuses to overwrite an unrelated file.
 
 Clang, the JSON frontend, printing and consistent declaration ID renaming
 are trusted for the correspondence to C++. The proof concerns the printed

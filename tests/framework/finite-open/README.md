@@ -42,7 +42,6 @@ Set `native` to the directory holding `StackHeader.olean` and
 `StackProgram.olean`. Set `helpers` to a module root containing only
 `tests/framework/{KernelDeps,AuditModules,AuditParts,PackageScope}.olean`.
 Use Bash from the repository root and an unused external directory `out`.
-The following commands need the installed toolchain and no Python.
 
 ~~~bash
 set -euo pipefail

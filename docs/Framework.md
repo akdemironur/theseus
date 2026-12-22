@@ -17,7 +17,7 @@ lake env lean --root "$work" -o "$work/Award.olean" "$work/Award.lean"
 ```
 
 Save the following as `$work/Proof.lean` and run
-`lake env lean "$work/Proof.lean"`. No registration step or Python is needed.
+`lake env lean "$work/Proof.lean"`.
 
 ```lean
 import Award

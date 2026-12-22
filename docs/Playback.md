@@ -149,11 +149,10 @@ unit with an externally visible C++ function and no competing main.
 
 ### Controls run on the installed CLI
 
-One local development run, including the full audit and independent
-replay. These are scripted checks with known solutions. Kernel times
-are milliseconds for the replay command across all modules. The source
-checkout includes the individual observations and a second run with the
-optional domain assessment in `verification/terminal/upstream-playback.json`.
+The table compares the modeled return value with the executable's output.
+The final column measures the kernel replay command across all modules.
+The source checkout includes the individual observations and a second run
+with the domain assessment in `verification/terminal/upstream-playback.json`.
 
 | Change | Model | Native | Kernel ms |
 | --- | --- | --- | ---: |

@@ -65,8 +65,7 @@ The aliases for year, month and day are all int. The selector also checks
 | boost/date_time/gregorian_calendar.ipp | `1ea9caa85322c817b7460143ce1c815cbd5fae994d8b65e5db4a38a22d405fb3` |
 | nonstd/ring_span.hpp | `9cdd8ffbfdaf35efe0050f53667370bee49082dc445118a76198d492a68ac9a3` |
 
-The earlier linked-header route encountered `cstdlib` before reaching this
-body. The projection uses Clang's actual instantiation and the executable
+The projection uses Clang's instantiation and the executable
 declarations needed by the selected function. The dependency receipt includes
 preprocessing inputs even for omitted bodies. Clang, projection and translation
 are trusted for correspondence to C++. Lean checks the resulting machine
@@ -105,10 +104,6 @@ show which right operands execute under short circuiting. Divisibility by
 by 100. Those facts let Lean prove the independent difference formula.
 `App.illustrate` instantiates the call in fresh memory at 1900 (false) and
 2000 (true). There is no finite-sampling step in the universal proof.
-The proof adapts arithmetic and expression lemmas from the earlier development
-demo. The actual static-member, arbitrary caller frame and independent client
-checks were added here. This is a development result, excluded from fresh
-author measurements.
 
 The client is checked first in `Client.lean` with a typed hypothesis about
 the callee selected by the imported call. Its result is conditional.
@@ -160,14 +155,9 @@ construction or reachability from a complete ring client. The proof reuses
 the public observer rule and checks the actual expression, load and field
 mapping against this selection.
 
-## Reproduction results
+## Expected results
 
-One installed development build completed the script above in 139.29 seconds,
-including preparation and negative controls. Independent kernel replay took
-2,318 ms for the member, 2,783 ms for the client, 1,834 ms for the refutation,
-2,330 ms for the restored member and 1,824 ms for the ring observer.
-Both obsolete requests returned `stale`. The original proof against the
-refreshed mutation returned `lean_error`. The source checkout records
-the binary, translation and lock digests alongside these observations in
-`verification/terminal/upstream-playback.json`. These are scripted checks
-of known solutions. Author time is unmeasured.
+Both requests against the old translation return `stale`. After refreshing
+the translation, the original proof returns `lean_error`. The source checkout
+records the binary, translation and lock digests with these observations in
+`verification/terminal/upstream-playback.json`.

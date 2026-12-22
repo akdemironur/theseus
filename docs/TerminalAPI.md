@@ -71,8 +71,8 @@ selection. Change it explicitly when switching translation units. See the
   caches, cancellation files and `.tasks` receipts local. On a different
   machine, configure and select again. Compare and approve any new identity.
   A new SDK path, changed spec or new task manifest requires `lock --revision`.
-  Preserve the old lock as the comparison point. Deleting it or accepting a
-  new contract cannot count as satisfying the previous benchmark.
+  Keep the previous lock to compare the two contracts. Verification after
+  a revision establishes the revised claim only.
 * A plain project compiles `Imported`, `Spec`, alphabetically ordered simple
   helper modules and `Proof`. Specify imports in Lean. Use `Spec` for the
   statement and its definitions. Keep proof-only laws in earlier helpers

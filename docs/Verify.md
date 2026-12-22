@@ -1,12 +1,11 @@
 # External verification commands
 
-For a native CLI using `compile_commands.json`, function contracts without
-`main` and interactive repair, see [the terminal workflow](Terminal.md).
+For compilation databases, function contracts and interactive repair, see
+[the terminal workflow](Terminal.md).
 
 `scripts/theseus-verify` checks an external application with one linked header,
-one translation unit and a single normal integer result. It uses the repository's
-Lean toolchain, built packages, native importer and Bash. The application directory
-needs no Lake setup or Python interpreter. Build the pinned checkout first with
+one translation unit and a single normal integer result. Run the script
+with Bash. First build the importer and proof libraries in the checkout using
 `lake build theseus Theseus.Framework Theseus.Framework.VCMode Theseus.Library.Execution Theseus.Logic`.
 See [the protocol](FrameworkProtocol.md) for pins, budgets and class definitions.
 

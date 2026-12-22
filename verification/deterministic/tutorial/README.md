@@ -10,9 +10,8 @@ then reuse the same consumer proof after editing the C++ expression.
 
 Start at the repository root in Bash or Zsh. Use an existing build of
 Theseus, its [pinned Lean](../../../lean-toolchain) and its dependencies
-with Clang 22 on Linux. These commands use a new external directory,
-the native importer and Lean. They need neither Python nor a network
-connection. Keep the same shell for all steps.
+with Clang 22 on Linux. Use a new directory outside the checkout.
+Keep the same shell for all steps.
 
 ```sh
 set -eu

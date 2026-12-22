@@ -10,8 +10,8 @@ native witness command compiles and runs trusted project code.
 
 The [review observations](review.json) identify the installed SDK used for
 the recorded correctness run. The author trials and paired timings below are
-from earlier builds. They remain unchanged. These reruns ran concurrently
-and are not additional performance samples.
+from earlier builds. The concurrent correctness runs are excluded from
+the timing samples.
 
 * Checked real Clang command records, including `-MJ` output, driver plans,
   preprocessed contents, implicit precompiled headers and time macros with
@@ -44,10 +44,9 @@ and are not additional performance samples.
   line present in the earlier measured file. Append one newline to recover
   SHA-256 `1b132a5db28dbd7f2192d5fb5081063cac505be1ee3bdeba1bf7e3ba509e5577`.
 
-These measurements predate the public SDK packaging changes. The archived
-baseline `cc59416` corresponds to `10258ed` in the published history.
-The original measurements retain their original identifiers.
-Reproducing a benchmark requires the corresponding tools and build.
+The measurements use an earlier SDK. The archived baseline `cc59416`
+corresponds to `10258ed` in this repository. To reproduce the timings,
+use the tools and build recorded for that run.
 The recorded platform was Linux x86-64, Lean 4.37.1, Clang 22.1.2 and Ninja.
 
 ## Correctness and negative controls
@@ -79,18 +78,11 @@ correspondence, supported direct calls and boundaries are in
 [Selection](../../docs/Selection.md). Imported declarations may be unmodeled
 when irrelevant. A required unsupported definition blocks the import.
 
-The first installed SDK experiment missed IR metadata and was repaired.
-Temporary space pressure interrupted one installation and one Dutch Flag
-run. Both were repeated with sufficient space. One early automatic search
-verification under heavy contention took about 129 s. An early restock
-assertion included the outer schema in a nested state. The comparison was
-corrected. An initial test for hidden elaboration inputs used `include_str`
-which failed when Lean could not compute the relative parent. The replacement
-uses an explicit test-only elaborator to vary its result with unchanged
-Spec text. The release lock rejected that change. These development failures
-are separate from the paired samples. Earlier [task and assessment runs](tasks.md),
+A test elaborator changed the meaning of `Spec` while its source text
+stayed the same. The lock rejected the change. See the
+[task and assessment runs](tasks.md),
 [upstream experiments](upstream-playback.json) and
-[59-request candidate workflow](workflow.json) remain available.
+[59-request workflow](workflow.json) for the recorded outcomes.
 
 In a separate application after CMake setup, PATH contained only SDK/bin and
 links to `elan`, `lean`, `clang++-22`, `sha256sum`, `timeout` and `diff`.
@@ -202,17 +194,13 @@ bash examples/tutorial/check.sh "$PWD"
 python3 verification/terminal/measure.py "$old_sdk" "$sdk"
 ```
 
-The [lifetime and overload commands](../../docs/Selection.md) and
-[second read-only example](../../docs/TerminalProof.md) give the remaining
-public reproductions. The original header-import tests and external
-tutorial passed. No predecessor campaigns were restarted.
+See [lifetime and overload checks](../../docs/Selection.md) and
+[the second read-only example](../../docs/TerminalProof.md) for their
+reproduction commands.
 
 The [diagnostic guide](../../docs/TerminalTroubleshooting.md) gives small
 reproductions. Principal limits are one Clang translation unit, the explicit
 C++20 flag allowlist, author-marked source associations, bounded question and
 step syntax, closed task propositions, trusted local Lean code, absolute
-path receipts and singleton playback. The most promising improvements are
-reducing repeated validation overhead without weakening freshness, preserving
-more proof work after edits before a branch, and supporting more source
-contexts without manual annotations. A larger independent study would be
+path receipts and singleton playback. A larger independent study would be
 needed to estimate author benefit.

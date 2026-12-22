@@ -136,8 +136,7 @@ export PATH="$sdk/bin:$PATH"
 theseus doctor --json
 ```
 
-The pinned toolchain must also be installed on the author's machine. The SDK
-uses the installed Lean, leanchecker, clang++-22, sha256sum, timeout and diff.
-The existing `theseus import` and interpreter commands retain their earlier
-invocations. For a repeatable handoff record the entire SDK and source/build
-paths. A relocated build needs explicit selection and a reviewed new lock.
+The SDK uses the pinned Lean toolchain, `leanchecker`, `clang++-22`,
+`sha256sum`, `timeout` and `diff`. Record the SDK version and the source and
+build directories. After moving a build, select the declaration again
+and review the new lock.

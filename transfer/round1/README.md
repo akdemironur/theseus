@@ -69,8 +69,7 @@ mathematical predictions. Every proof must cover all modeled choices.
 
 ## Expand the ledger
 
-From the built checkout use an empty working directory. The measurement
-tool requires Python. The external user verification path remains separate.
+Run the measurement script from the built checkout with an empty working directory.
 
 ```sh
 work=$(mktemp -d)
