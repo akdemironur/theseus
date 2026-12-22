@@ -12,6 +12,8 @@ The extension adds two exit-store modules, seven invocation modules and
 ten modules for the converse and concrete results. The command records
 the sources, objects, commands and acknowledgements in `check.json`.
 
+The [symbolic extension](symbolic.md) covers all initialized arguments in the same two layouts.
+
 ## Results at direct invocation
 
 [AllOrders](AllOrders.lean) proves termination and the full set of
