@@ -1,0 +1,2 @@
+{"checked":true,"contract":"transfer","key":"main","query":"Test.counterexample start leak","site":"tests/framework/specification/drop.cpp:7:10","source":"source","status":"contractCounterexample","theorem":"TransferCheck.Dropped.failsDisposal"}
+{"checked":true,"contract":"transfer","key":"main","query":"Test.equivalent observations","site":"tests/framework/specification/take.cpp:7:15","source":"source","status":"equivalentObservations","theorem":"TransferCheck.Readopted.sameDisposal"}

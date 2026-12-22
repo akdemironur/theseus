@@ -99,3 +99,8 @@ execution. The checked history covers one execution only. The existing
 all-choices caller proof is audited
 separately. The command handles normal integer results with explicit
 history predicates. It does not establish completeness of input search.
+
+[Two replacement bodies](../../../verification/deterministic/spec-audit/changes.md)
+keep the same contract and return 42. One leaks the allocation. The other
+transfers it again and preserves the observed disposal. The extension
+has its own [two expected status records](changes.expected).

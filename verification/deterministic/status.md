@@ -131,7 +131,7 @@ Each outcome requires its own final driver verdict.
    [UniqueInt ownership](spec-audit/ownership.md) holds through transfer
    and disposal on every covered history of program A. The
    [independent reader](spec-audit/README.md) separates 12 checked
-   claims from five synthetic notices.
+   claims from five synthetic notices. [Two ownership edits](spec-audit/changes.md) preserve 42. Only readoption preserves disposal.
 6. **Automatic public library** (`726d5a7`). The stack checks 36 rows,
    arbitrary legal finite operation words and a caller returning 20,120,111.
    The first caller exhausted resources. A generic scope proof enabled

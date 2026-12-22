@@ -1241,7 +1241,7 @@
     "id": "specification",
     "guide": "tests/framework/specification/README.md",
     "use": "Use cpp_check_spec on the translated debit or UniqueInt example with an explicit contract, observation and query.",
-    "result": "The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim. The linked UniqueInt program A also returns 42 and releases its owned storage for every covered history.",
+    "result": "The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim. The linked UniqueInt program A also returns 42 and releases its owned storage for every covered history. Returning through the released pointer keeps 42 but leaks the allocation. A third owner preserves both observations. The eight-arm controller has synthetic tests.",
     "anchors": [
       [
         "tests/framework/specification/DebitQuestions.lean",
@@ -1306,9 +1306,65 @@
       [
         "tests/framework/specification/owned/OwnedAudit.lean",
         "theorem distinction"
+      ],
+      [
+        "tests/framework/specification/drop.cpp",
+        "return *b.release()"
+      ],
+      [
+        "tests/framework/specification/take.cpp",
+        "UniqueInt c(b.release())"
+      ],
+      [
+        "tests/framework/specification/UniqueBehavior.lean",
+        "theorem observedReply "
+      ],
+      [
+        "tests/framework/specification/UniqueBodyEdit.lean",
+        "cpp_check_spec failsDisposal"
+      ],
+      [
+        "tests/framework/specification/UniqueEquivalent.lean",
+        "cpp_check_spec sameDisposal"
+      ],
+      [
+        "tests/framework/specification/UniqueChangesAudit.lean",
+        "theorem compareAll "
+      ],
+      [
+        "tests/framework/specification/UniqueChangesAudit.lean",
+        "theorem rejectsLeak "
+      ],
+      [
+        "tests/framework/specification/changes.expected",
+        "TransferCheck.Dropped.failsDisposal"
+      ],
+      [
+        "tests/framework/specification/changes.sh",
+        "import_spec_client drop "
+      ],
+      [
+        "verification/deterministic/b1_specification.py",
+        "def produce("
+      ],
+      [
+        "verification/deterministic/b1_specification.py",
+        "def adjudicate("
+      ],
+      [
+        "verification/deterministic/test_b1_specification.py",
+        "def test_full_reservations("
+      ],
+      [
+        "verification/deterministic/test_b1_specification.py",
+        "def test_interrupted("
+      ],
+      [
+        "verification/deterministic/spec-audit/changes.md",
+        "## Eight ordered specification jobs"
       ]
     ],
-    "limits": "Intent and feasibility are supplied. The universal ownership proof concerns one fixed entry. Diagnostic notices alone establish no equivalence.",
+    "limits": "Intent and feasibility are supplied. The ownership variants have one legal start. The eight supervised jobs and their replay counts remain to be measured.",
     "status": "checked-slice"
   },
   {
