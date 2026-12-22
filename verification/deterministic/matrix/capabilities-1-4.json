@@ -435,7 +435,7 @@
     "id": "composition-law",
     "guide": "verification/deterministic/lifetime.md",
     "use": "Apply splitScope to a known action prefix and use compose_recovery with selected calls, exclusions and expected handler data.",
-    "result": "Child and parent-body failures have exact terminating walks and VerifiedMain answers 42 and 24. The body failure retires Inner before Outer and preserves exception payload 7, while prefixRun lifts retirement over a live growth prefix.",
+    "result": "Child and parent-body failures have exact terminating walks and VerifiedMain answers 42 and 24. The body failure retires Inner before Outer and preserves exception payload 7, while prefixRun lifts retirement over a live growth prefix. Twelve projections compare direct proofs, explicit composition and a derived schedule at fixed continuations. Growth and recovery keep the final store and event suffix.",
     "anchors": [
       ["Theseus/Framework/LifetimeComposition.lean", "theorem splitScope"],
       ["tests/framework/lifetime/CompositionAudit.lean", "theorem childIff"],
@@ -444,7 +444,14 @@
       ["tests/framework/lifetime/CompositionControls.lean", "theorem swapped"],
       ["tests/framework/lifetime/CompositionControls.lean", "theorem unstarted"],
       ["Theseus/Logic/SegmentCut.lean", "theorem Segment.prefix"],
-      ["Theseus/Logic/SegmentCut.lean", "theorem Segment.factor"]
+      ["Theseus/Logic/SegmentCut.lean", "theorem Segment.factor"],
+      ["verification/deterministic/b1_composition_law.py", "theorem Route.replay {"],
+      ["verification/deterministic/b1_composition_law.py", "theorem Staged.resume {"],
+      ["verification/deterministic/b1_composition_law.py", "def growth(arm):"],
+      ["verification/deterministic/b1_composition_law.py", "def boundary(site,case):"],
+      ["verification/deterministic/b1_composition_law.py", "def projected(site,arm,texts,logs):"],
+      ["verification/deterministic/test_b1_composition_law.py", "def test_same_cuts("],
+      ["verification/deterministic/b1_composition_law.md", "## Continuations"]
     ],
     "limits": "Supply adoption and nonescape proofs, restored values and dormant addresses. Storage release needs its own proof after lifetime end.",
     "status": "checked-slice"

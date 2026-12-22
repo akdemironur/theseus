@@ -68,6 +68,7 @@ def fixture():
     add("views", 9)
     add("matcher-adapter", 8)
     add("adapter", 15)
+    add("composition-law", 12)
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("stride", "series", "erase", "scan", "reverse", "checksum")[i // 8]
@@ -162,6 +163,8 @@ def fixture():
                                       row("matcher-adapter"),strict=True)), {}), sources=lambda slots: []),
                  adapter=NS(project=lambda *args: (dict(zip(by_row["adapter"],row("adapter"),strict=True)), {}),
                             sources=lambda slots: []),
+                 composition_law=NS(project=lambda *args: (dict(zip(by_row["composition-law"],
+                                      row("composition-law"),strict=True)), {}), sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -420,6 +423,7 @@ class Signatures(unittest.TestCase):
                       match={"project":4, "sources":1},
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
+                      composition_law={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},

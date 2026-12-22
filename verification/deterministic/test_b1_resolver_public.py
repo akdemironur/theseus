@@ -111,6 +111,9 @@ class Public(unittest.TestCase):
         paired = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="adapter"]
         self.assertEqual(len(paired), 15)
         edges.extend([x, y] for x, y in zip(paired, paired[1:]))
+        lifetimes = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="composition-law"]
+        self.assertEqual(len(lifetimes),12)
+        edges.extend([x, y] for x, y in zip(lifetimes,lifetimes[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -171,6 +174,10 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/views/Unique.lean", files)
         self.assertIn("tests/framework/clients/OwnerComplete.lean", files)
         self.assertIn("tests/framework/pair/equal/accumulator.hpp", files)
+        self.assertEqual(counts["composition-law"],12)
+        self.assertIn("tests/framework/lifetime/CompositionRuns.lean",files)
+        self.assertIn("tests/framework/lifetime/InteractionCleanupFill.lean",files)
+        self.assertIn("examples/library/member_failure.cpp",files)
         self.assertIn("tests/framework/shift/ShiftAudit.lean", files)
         self.assertIn("tests/framework/clients/CombinedWitness.lean", files)
         self.assertIn("Theseus/Framework/TransportBody.lean", files)
