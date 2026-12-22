@@ -92,4 +92,4 @@ proof DAGs 10,048 and 46,255 bytes. Focused elaborations took 0.31,
 2.24, 1.90 and 2.90 seconds with installed inputs. All four modules
 replayed in 4.12 seconds together. The 23 axiom reports used only
 the three standard assumptions. The [ranked comparison](../warm/ranked.md)
-measured an earlier path. Its savings do not price this extra check.
+measured an earlier path. The [current comparison](../warm/bound.md) charges the declaration and scope check in all three arms.

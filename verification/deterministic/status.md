@@ -115,7 +115,7 @@ Each outcome requires its own final driver verdict.
    With [explicit ranking evidence](warm/ranked.md) the parents alone
    saved 362,705 and 1,965,051 including validation. [All commands after imports](warm/whole.md)
    saved 362,704 and 1,970,774 once. The [meter audit](warm/whole.md#does-the-counter-change-the-proof)
-   matched 41 local declarations across six pairs. [Paired measurements](maintenance/README.md) remain open.
+   matched 41 local declarations across six pairs. [Including scope checks](warm/bound.md) saved 324,426 and 689,454 against declaration reuse. [Paired measurements](maintenance/README.md) remain open.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
    cover Award, Erase, Queue, Unique and Combined, with explicit exports.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm.

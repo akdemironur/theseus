@@ -1,0 +1,71 @@
+/-! The measured parents check both projections in a single validation
+    interval. This site check is included in RankAudit by warm/bound.py.
+    Keep both sides of the exchange tied to the proper local variables. -/
+
+private def boundSite (j : Job) (value candidate : Expr) (marks : Array Expr) :
+    Except String (Array Expr) := do
+  let .lam _ _ (.lam _ _ (.letE _ ft file (.letE _ ty accepted node true) false) _) _ :=
+    value | throw "missing gate"
+  let .letE _ _ old (.letE _ ct current cases true) true := node | throw "missing plan or binding"
+  unless old.equal (mkApp candidate (mkBVar 3)) do throw "different retained lambda"
+  let ns := j.ns ++ `Bound
+  let components ← args accepted ``And.intro 4
+  unless file.isAppOfArity ``File.mk 3 && components[2]!.isAppOfArity ``Plan.Accepted.mk 8 &&
+      components[3]!.getAppFn.isConstOf (ns ++ `Current.mk) &&
+      (← args current ``And.right 3)[2]!.equal (mkBVar 1) do throw "different current inputs"
+  let call := (← args cases ``And.casesOn 5)[3]!
+  let exchange ← args call ``Plan.Checked.exchange 12
+  let gate ← args exchange[9]! (ns ++ `Current.valid) 4
+  let tape ← args exchange[10]! ``And.left 3
+  unless exchange[7]!.equal (mkBVar 3) && exchange[8]!.equal (mkBVar 1) &&
+      gate[0]!.equal (mkBVar 5) && gate[3]!.equal (mkBVar 0) &&
+      tape[2]!.equal (mkBVar 2) && exchange[11]!.equal (mkBVar 4) do throw "detached exchange"
+  let right ← splitAnd cases call
+  let rest ← splitAnd right (mkBVar 0)
+  let .letE _ _ recovered pair _ ← splitAnd rest (mkBVar 0) | throw "detached result"
+  let top ← args pair ``And.intro 4
+  let inner ← args top[3]! ``And.intro 4
+  unless recovered.equal (mkBVar 0) && top[2]!.equal (mkBVar 6) &&
+      inner[3]!.equal (mkBVar 4) do throw "detached result"
+  let part := inner[2]!.instantiateRev marks
+  let restored := marks.back!
+  let now := marks[5]!
+  if ns == `Count.Replay.Bound then
+    uses part ``Count.Replay.Bound.editedShape 2 1 now
+    uses part ``Count.Replay.Miss.branch 6 2 restored
+    uses part ``Count.Counter.assign 17 3 (mkConst ``Pair.editA)
+  else
+    let source := mkApp2 (mkConst ``OwnerReset.Replay.Bound.selected) marks[0]! now
+    let sides ← args part ``And.intro 4
+    let retained ← args sides[2]! ``OwnerReset.Replay.Retained.apply 9
+    unless retained[2]!.equal restored && retained[5]!.equal source do throw "detached cleanup"
+    for (i,n) in [(6,``OwnerReset.Replay.Bound.Current.record),
+        (7,``OwnerReset.Replay.Bound.Current.position),(8,``OwnerReset.Replay.Bound.Current.cleanup)] do
+      unless (← args retained[i]! n 4)[3]!.equal now do throw "different cleanup"
+    uses sides[3]! ``OwnerReset.Replace.enter 18 11 source
+    uses sides[3]! ``OwnerReset.Replace.revised 10 3 source
+    uses sides[3]! ``OwnerReset.Replace.assign 13 0 (mkConst ``Pair.editB)
+  return #[ft,file,ty,accepted,ct,current,exchange[9]!]
+
+private def inputs (env : Environment) (j : Job) (parent : TheoremVal) (candidate : Expr) :
+    CoreM (Array Expr) := do
+  let mut marks := #[]
+  for _ in [:13] do marks := marks.push (mkFVar (← mkFreshFVarId))
+  let ok ← ofExcept (boundSite j parent.value candidate marks)
+  let reduced := parent.value.replace fun e =>
+    if e.isApp && e.appFn!.equal candidate then some (candidate.bindingBody!.instantiate1 e.appArg!) else none
+  let bypass := parent.value.replace fun e =>
+    if e.isAppOfArity ``Plan.Checked.exchange 12 then
+      some (mkAppN e.getAppFn (e.getAppArgs.set! 8 (mkApp candidate (mkBVar 5))))
+    else none
+  for (term,reason) in [(reduced,"different retained lambda"),(bypass,"detached exchange")] do
+    let .ok inferred := Kernel.check env {} term | throwError "control changed typing"
+    unless Kernel.isDefEqGuarded env {} inferred parent.type do throwError "control changed endpoint"
+    let .error why := boundSite j term candidate marks | throwError "missed {reason}"
+    unless why == reason do throwError "wrong rejection for {reason}"
+  checkPass env [j.ns ++ `exchanged]
+    [``ProofRecall.applyChecked,``ProofData.decode,``File.propose,``Plan.encode,
+     ``OwnerReset.Replay.edited,``OwnerReset.Replay.destructor]
+    [j.ns ++ `Bound.Current.valid,``BindingRead.matches,``BindingRead.read,``BindingRead.sound,
+     ``BindingRead.substitution,``Plan.Checked.exchange,``Plan.coverage,j.cert]
+  return ok

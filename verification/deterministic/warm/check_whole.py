@@ -146,19 +146,13 @@ def audit(name, log):
         same(log, "", "unexpected audit log " + name)
 
 
-def report(base, out):
-    """Use direct paths supplied by the caller. No command from a log is executed."""
-    canonical(out)
-    stamp = support(base)
-    same(read(out / "support.json"), stamp, "support identity")
-    roots = ["meter", "meter-logs", "support.json"]
-    meter, shared = out / "meter", base / "support"
-    env = read(out / "meter-logs/ModuleCost.cmd")["env"]
+def readers(out, env, *, measured=False):
+    """Reconstruct ordered commands and artifacts without executing any recorded argv."""
     require(Path(env["HOME"]).is_absolute() and all(Path(p).is_absolute() for p in env["PATH"].split(":")),
             "nonabsolute command environment")
     common = dict(HOME=env["HOME"], PATH=env["PATH"], LC_ALL="C.UTF-8", LEAN_NUM_THREADS="1",
                   ELAN_TOOLCHAIN=text(src.ROOT / "lean-toolchain").strip())
-    records, inputs, objects, replayed, results = {}, {}, {}, {}, {}
+    records, inputs, objects, replayed = {}, {}, {}, {}
 
     def invoke(folder, tag, cwd, argv, lean_path):
         logs = out / (folder + "-logs")
@@ -166,7 +160,7 @@ def report(base, out):
         expected = dict(common, LEAN_PATH=lean_path) if lean_path else common
         command = dict(args=list(map(str, argv)), cwd=str(cwd), env=expected, timeout=240)
         raw = read(stem.with_suffix(".status"))
-        observed, status = jobcost.successful(read(stem.with_suffix(".cmd")), raw)
+        observed, status = jobcost.successful(read(stem.with_suffix(".cmd")), raw, measured=measured)
         same(observed, command, "invocation " + tag)
         elapsed = status["elapsedNs"]
         stdout = text(stem.with_suffix(".stdout"))
@@ -196,6 +190,30 @@ def report(base, out):
             require((root / leaf).read_bytes() == data, "different source " + leaf)
         return names
 
+    return invoke, unit, replay, sources, records, inputs, objects, replayed
+
+
+def complete(out, roots, records, sequence):
+    """Require the declared chronology as well as every log in each folder."""
+    same(sorted(sequence), sorted((folder, tag) for folder, jobs in records.items() for tag in jobs),
+         "command inventory")
+    jobcost.serial(records[f][tag] for f, tag in sequence)
+    for folder, jobs in records.items():
+        inventory(out / (folder + "-logs"), [tag + "." + ext for tag in jobs
+                                            for ext in ("cmd", "status", "stdout", "stderr")])
+    same(sorted(p.name for p in out.iterdir()), sorted(roots), "unexpected trial entry")
+
+
+def report(base, out):
+    """Use direct paths supplied by the caller. No command from a log is executed."""
+    canonical(out)
+    stamp = support(base)
+    same(read(out / "support.json"), stamp, "support identity")
+    roots = ["meter", "meter-logs", "support.json"]
+    meter, shared = out / "meter", base / "support"
+    env = read(out / "meter-logs/ModuleCost.cmd")["env"]
+    invoke, unit, replay, sources, records, inputs, objects, replayed = readers(out, env)
+    results = {}
     sources(meter, {"ModuleCost.lean": (ranked.SRC / "ModuleCost.lean").read_bytes()})
     same(unit("meter", meter, w.METER, str(shared)), "", "meter diagnostics")
     replay("meter", meter, w.search(meter, shared), [w.METER])
@@ -219,11 +237,7 @@ def report(base, out):
             for case in CASES:
                 log = invoke(arm, "goals" + case.name, src.ROOT, w.compare_args(out, case, arm), None)
                 same(log.splitlines(), case.roots(), "statement equality")
-    jobcost.serial(row for jobs in records.values() for row in jobs.values())
-    for folder, jobs in records.items():
-        inventory(out / (folder + "-logs"), [tag + "." + ext for tag in jobs
-                                            for ext in ("cmd", "status", "stdout", "stderr")])
-    same(sorted(p.name for p in out.iterdir()), sorted(roots), "unexpected trial entry")
+    complete(out, roots, records, [(f, tag) for f, jobs in records.items() for tag in jobs])
     return dict(schema="theseus.edited-command-observation/1", support=stamp, inputs=inputs, records=records,
                 objects=objects,
                 replay=replayed, measurements=results, acceptance=False, trials=1)
