@@ -457,7 +457,7 @@
     "id": "invalidation",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Run history.py and history_check.py with the public A and B reference translations.",
-    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch.",
+    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes.",
     "anchors": [
       [
         "tests/framework/history/HistoryInstall.lean",
@@ -522,6 +522,22 @@
       [
         "tests/LogicDependencies.lean",
         "audit \"Reconstructed judgment\""
+      ],
+      [
+        "tests/framework/edits/BindingCount.lean",
+        "theorem refRejected"
+      ],
+      [
+        "tests/framework/edits/BindingCount.lean",
+        "theorem scopeRejected"
+      ],
+      [
+        "tests/framework/edits/BindingReset.lean",
+        "theorem swappedRejected"
+      ],
+      [
+        "tests/framework/edits/BindingReset.lean",
+        "theorem crossedRejected"
       ]
     ],
     "limits": "Coverage is restricted to the declared reads and bounded resolver. The two local builds do not characterize invalidation across other edits.",
@@ -621,7 +637,7 @@
     "id": "reuse",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Use Plan.Checked.reconstruct after checking the complete current trace and settled substitutions for Count or Reset.",
-    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 41 local declarations matched across six command meter comparisons. Two additional stock Lean controls differ in macro scopes on bound names at seven values and four helper types.",
+    "result": "The changed parents consume the retained miss or null proof and its old ranking equality. With getter reuse fixed, Count and Reset saved 362,705 and 1,965,051 parent elaboration heartbeats including validation. Explicit choice visits fell from six and two to zero. With site and setup charges, the reductions against declaration reuse were 362,704 and 1,970,774 once. All 41 local declarations matched across six command meter comparisons. Two additional stock Lean controls differ in macro scopes on bound names at seven values and four helper types. A separate route binds the retained evidence to current declarations and enclosing statements. Both proof audits reject equivalent replacements that lose a required proof edge.",
     "anchors": [
       [
         "Theseus/Framework/Revalidate.lean",
@@ -702,6 +718,34 @@
       [
         "verification/deterministic/warm/whole.md",
         "## Does the counter change"
+      ],
+      [
+        "tests/framework/edits/BindingRead.lean",
+        "theorem sound"
+      ],
+      [
+        "tests/framework/edits/BindingRead.lean",
+        "theorem projected"
+      ],
+      [
+        "tests/framework/edits/BindingRead.lean",
+        "theorem «matches»"
+      ],
+      [
+        "tests/framework/edits/BindingCount.lean",
+        "theorem exchanged"
+      ],
+      [
+        "tests/framework/edits/BindingReset.lean",
+        "theorem exchanged"
+      ],
+      [
+        "tests/framework/edits/BindingAudit.lean",
+        "private def inspect"
+      ],
+      [
+        "verification/deterministic/pair/current.md",
+        "## What distinguishes the checks"
       ]
     ],
     "limits": "This comparison fixes getter reuse and measures selected commands. The resolver covers declared reads only and the observations provide no replicated speedup estimate.",

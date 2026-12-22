@@ -50,13 +50,15 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 340 selected files the scanner found 1,748 tokens including 114
+In the 342 selected files the scanner found 1,752 tokens including 114
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 103 files that also contain machine terms, syntax, identifiers or
-coordinates. In 92 files those terms belong to supporting material with
+pins 105 files that also contain machine terms, syntax, identifiers or
+coordinates. In 94 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 selected declaration from surrounding material. Its report retains
-all 1,568 category and line pairs across the 103 files. For example,
+all 1,600 category and line pairs across the 105 files. The two
+[current binder proofs](pair/current.md) each use a receipt and a
+retained proof. Their execution syntax stays visible. For example,
 the [signed proof](../../tests/framework/pure/Certified.lean) still
 uses a literal declaration ID inside its proof. The
 [count provider](count.md) reads source positions from the selected

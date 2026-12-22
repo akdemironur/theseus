@@ -48,6 +48,9 @@ It requires the retained primitives, edited branch and validation laws,
 and excludes the earlier completed proofs, replaced branch rules and
 opposite edit. The audit alone imports `ReuseChecks` for its witnesses.
 
+The [current declaration check](current.md) separately ties substitutions
+to actual parameter and local declaration reads, including reference bits.
+
 ## Focused reproduction
 
 Keep `LEAN_PATH` from [receipt exchange](receipts.md) with `ReceiptProfiles`,

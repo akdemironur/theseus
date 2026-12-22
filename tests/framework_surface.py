@@ -72,7 +72,12 @@ def fixture_controls():
         direct = decl.get("context", {})
         restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
         check(restored == scan(script), f"lost fixture context in {path}")
-    check(calls == 13 and len(reviews) == 103, "reviewed invocation coverage changed")
+    check(calls == 13 and len(reviews) == 105, "reviewed invocation coverage changed")
+    for name in ("Count", "Reset"):
+        key = f"tests/framework/edits/Binding{name}.lean"
+        check(reviews[key]["role"] == "execution" and "executable syntax" in reviews[key]["support"]
+              and [t for t, _, _ in tokens[key]] == ["cpp_receipt", "cpp_reopen"],
+              f"unaccounted receipt or proof use in {key}")
     check(reviews["tests/framework/pure/Certified.lean"]["declaration"]["context"]["declaration ID"] == [18],
           "manual declaration ID hidden")
     check(reviews["tests/framework/finite-open/OpenClient.lean"]["declaration"]["context"] ==

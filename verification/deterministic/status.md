@@ -86,7 +86,7 @@ complete typed trace to fresh resolution under the current arguments.
 The [retained proof experiment](choice/retained.md) consumes Count's
 original miss proof and Reset's original null branch inside their
 [edited parents](pair/reuse.md). Both rebuild the changed sibling.
-[Shared variables](pair/sibling.md) force revalidation after the final assignment (`5635fc0`).
+[Shared variables](pair/sibling.md) force revalidation after the final assignment (`5635fc0`). [Current declarations](pair/current.md) bind both retained proofs to their actual local variables and enclosing scopes.
 Priority, lifetime and stale binding controls guard a bounded resolver.
 Arbitrary tactic reads fall outside that model.
 
