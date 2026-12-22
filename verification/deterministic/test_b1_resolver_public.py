@@ -67,6 +67,10 @@ class Public(unittest.TestCase):
         scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)
+        owners = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="invalidation"]
+        self.assertEqual(owners,[k for k,s in ctx["slots"].items() if s["row"]=="invalidation"])
+        self.assertEqual(len(owners),152)
+        edges.extend([x,y] for x,y in zip(owners,owners[1:]))
         linked = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="linked-infer"]
         self.assertEqual(len(linked), 48)
         selectors = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="specialize"]
@@ -155,6 +159,10 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
+        self.assertEqual(counts["invalidation"], 152)
+        self.assertIn("verification/deterministic/b1_enclosing.py", files)
+        self.assertIn("verification/deterministic/b1_itrace.py", files)
+        self.assertIn("tests/framework/maintenance/IdleChallenge.lean", files)
         self.assertEqual(counts["panel"], 20)
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)

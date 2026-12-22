@@ -27,6 +27,7 @@ HANDLERS = {
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
     "public": ("public supervisor", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
+    "invalidation": ("b1_icontrol.produce", "b1_icontrol.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
     "saturate": ("b1_saturate.produce", "b1_saturate.check"),
@@ -236,6 +237,13 @@ def candidates(ctx, options):
         add("stress", jobs, ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
+    def invalidation():
+        ids = [k for k, s in slots.items() if s["row"] == "invalidation"]
+        jobs, _ = adapter(src, "icontrol").project(root, src, slots, actual)
+        same(list(jobs), ids, "invalidation keys")
+        add("invalidation", list(jobs.values()), ids)
+        out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
+
     def proposals():
         a = adapter(src, "infer")
         ids = [k for k,s in slots.items() if s["row"] == "candidate" and s["protocol"] == "compare"]
@@ -421,6 +429,7 @@ def candidates(ctx, options):
                       ("specialize", specialize),
                       ("normalize", normalize), ("join", proof_join),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
+                      ("invalidation", invalidation),
                       ("applications", applications), ("traversal", traversal),
                       ("pure", pure),
                       ("cleanup", cleanup),
@@ -469,7 +478,7 @@ def validate_entry(ctx, e):
     wave = routes[first]["wave"]
     for i, k in enumerate(job["keys"]):
         r = routes[k]
-        allowed = e["handler"] in ("traversal", "source-package", "plain-lake", "specification", "edit", "stress", "applications")
+        allowed = e["handler"] in ("traversal", "source-package", "plain-lake", "specification", "edit", "stress", "invalidation", "applications")
         need(r["kind"] == "driver" or (allowed and r["kind"] == "additional"), "route kind " + k)
         same([r["ordinal"], r["wave"], r["output"], r["command"]], [i, wave, job["output"], key(job)],
              "reviewed command " + k)

@@ -83,6 +83,7 @@ def fixture():
     add("noise", 20, 2)
     add("impact", 20, 2)
     add("stress-calls", 4)
+    add("invalidation", 152)
     add("public", 22)
     add("diagnostic-test", 22)
     add("joint", 18)
@@ -133,7 +134,9 @@ def fixture():
                 result.append(dict(key=k, row=row, wave=routes[k]["wave"], command=routes[k]["command"],
                                    directory=routes[k]["output"]))
         return result
-    mocks = dict(edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
+    mocks = dict(icontrol=NS(project=lambda *args: (dict(zip(by_row["invalidation"],
+                                  row("invalidation"), strict=True)), {})),
+                 edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
                  diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
@@ -227,6 +230,8 @@ class Fixture(unittest.TestCase):
     def test_proposal_and_review(self):
         a = self.table()
         self.assertFalse(a["conflicts"])
+        self.assertEqual([j["owner"] for j in a["jobs"] if j["handler"] == "invalidation"],
+                         self.ctx["by_row"]["invalidation"])
         self.assertEqual(a["status"], "proposal-only")
         self.assertEqual(set(e["handler"] for e in a["jobs"]), set(r.HANDLERS))
         self.assertEqual({k:len(e["keys"]) for e in a["jobs"] if (k:=e["handler"]) in ("invoke","composition","substitution")},
@@ -460,6 +465,7 @@ class Signatures(unittest.TestCase):
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       panel={"jobs":3, "routes":3, "row_keys":1},
                       stress={"jobs":3, "routes":3, "row_keys":1},
+                      icontrol={"project":4, "sources":0, "produce":10, "check":8},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       registry={"decode":1}, current_build={"environment":0})
         src = {"files": {}}
