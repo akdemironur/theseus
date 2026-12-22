@@ -72,7 +72,7 @@ def hook_sites(mod, script):
 # Only fixtures at these exact paths and digests qualify for mixed review.
 # The two newer invocation commands are inventoried alongside the original
 # public sites without changing the historical five-token denominator.
-FIXTURE_REVIEW = "4995fbb5c8a98868c1055f3563f0fe80d991478fa1b9611a4097daae6e2d6a4c"
+FIXTURE_REVIEW = "2eb3b44b748cb63991a94638f24d153bfc1751a26a6c0c5976f85980b2be61a3"
 FIXTURE_ROOT = Path("tests/framework")
 FIXTURE_ROLES = set("audit comparison contract control diagnostic execution link selection witness".split())
 COMMANDS = {"cpp_invoke", "cpp_install"}
@@ -93,6 +93,11 @@ FIXTURE_DECLS = {
     "invoke/ControlsCombined.lean":
         ("theorem rejectWrong", 26, 45, "control",
          [("cpp_client", 36, 78), ("cpp_client", 40, 7), ("cpp_client", 44, 7)], {}),
+    "invoke/search/RuleControls.lean":
+        ("theorem checked", 12, 31, "control",
+         [("cpp_client", 21, 35), ("cpp_client", 22, 31), ("cpp_client", 23, 37),
+          ("cpp_client", 24, 35), ("cpp_client", 27, 56), ("cpp_client", 30, 58),
+          ("cpp_client", 31, 3)], {}),
     "lifetime/BoundaryLink.lean":
         ("theorem provider", 31, 35, "provider", [("cpp_verify", 34, 70)], {}),
     "plan/JoinOwnerCompare.lean":

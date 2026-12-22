@@ -132,3 +132,6 @@ this package and contributes no new proof rule. This additional development
 test leaves the [priced worker](../../../../verification/deterministic/applications/costs/scope.md)
 and its original availability evidence intact. It gives no independent
 classification of the shape decoder or the common tactics.
+
+[Public law search](../search/README.md) reuses the projected AB worker
+with `Compose` absent and checks the same engine against two B clients.

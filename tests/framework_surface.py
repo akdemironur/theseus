@@ -72,7 +72,7 @@ def fixture_controls():
         direct = decl.get("context", {})
         restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
         check(restored == scan(script), f"lost fixture context in {path}")
-    check(calls == 13 and len(reviews) == 135, "reviewed invocation coverage changed")
+    check(calls == 20 and len(reviews) == 138, "reviewed invocation coverage changed")
     prefix = "tests/framework/invoke/"
     for worker, command, line in (("ScopeCombined", "cpp_invoke", 8), ("InstallScopeCombined", "cpp_install", 10)):
         key = prefix + worker + ".lean"
@@ -81,6 +81,15 @@ def fixture_controls():
     gate = reviews[prefix + "AuditScopeCombined.lean"]
     check(gate["role"] == "audit" and gate["support"]["block number"] == [14, 39],
           "combined endpoint checks lost")
+    search = prefix + "search/"
+    check(reviews[search + "OwnerExpect.lean"]["support"] == {"block number": [9]},
+          "missing independent recovery event")
+    for file, lines in (("OpenUses", [16, 22]), ("LinkUses", [9, 13])):
+        check(tokens[search + file + ".lean"] == [("cpp_client", n, 3) for n in lines],
+              f"lost public rule uses in {file}")
+    check(reviews[search + "RuleControls.lean"]["support"] == {"machine code": [35, 36]} and
+          reviews[search + "SequenceLaws.lean"]["support"] == {"machine code": [10]},
+          "missing module exposure checks")
     for kind, line in (("Queue", 9), ("Unique", 11)):
         base = prefix + "isolated/"
         client, link = base + f"Isolated{kind}.lean", base + f"Link{kind}.lean"

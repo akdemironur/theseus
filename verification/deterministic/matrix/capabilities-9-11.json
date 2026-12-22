@@ -1651,7 +1651,7 @@
     "id": "invoke",
     "guide": "tests/framework/invoke/README.md",
     "use": "Run tests/framework/invoke/One.lean with award, erase, queue, unique or combined and a new output directory.",
-    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed. An additional paired constructor proof projects the local names, payload and outer plan in both orders and recovers both earlier open contracts. A grouped controller separates ten matrix results from the physical order of their paired workers in synthetic tests. The active combined job decodes both owner scopes and passed both arms with eight endpoints each. Including support raises unmarked Lean by 3,663 tokens. Two further callers compile against public imports alone and use the checked provider installations for 0 and 20. Six controls reject changed answers, unused private imports and links to the original callers. The isolated AB worker and installer retain the decoded contract with 211 and 281 project modules and reject five controls. The old client and both single-client conclusions are absent through installation. Restricted provider installations exclude the old push, both API assemblies and giveUp. The original callers and generated operations still link with results 0 and 20. Both controls exposing prior proofs fail.",
+    "result": "The first four jobs export selected bodies and linked callers. The fifth checks an open client under two libraries and installs it with result seven, 19 slots and receiver destruction before source destruction. A separate opt-in installation derives the history and checks provider conversion without the handwritten constructor alias. Offline receipts bind workers, installers and audit roles to the requested job. Both arms passed for five jobs with 47 declarations and 34 named modules each across the jobs. Twenty report mutations and ten altered inputs failed. An additional paired constructor proof projects the local names, payload and outer plan in both orders and recovers both earlier open contracts. A grouped controller separates ten matrix results from the physical order of their paired workers in synthetic tests. The active combined job decodes both owner scopes and passed both arms with eight endpoints each. Including support raises unmarked Lean by 3,663 tokens. Two further callers compile against public imports alone and use the checked provider installations for 0 and 20. Six controls reject changed answers, unused private imports and links to the original callers. The isolated AB worker and installer retain the decoded contract with 211 and 281 project modules and reject five controls. The old client and both single-client conclusions are absent through installation. Restricted provider installations exclude the old push, both API assemblies and giveUp. The original callers and generated operations still link with results 0 and 20. Both controls exposing prior proofs fail. Public law search replaces the specialized client tactic in the projected AB worker. The same compiled engine closes two standalone open callers on B. Installation verifies results 7, 12 and 18. Six open controls, eight binding controls and a separate execution refutation check rejected changes.",
     "anchors": [
       [
         "tests/framework/invoke/One.lean",
@@ -1928,9 +1928,61 @@
       [
         "tests/framework/invoke/isolated/narrow.sh",
         "error: exposed predecessor $blocked"
+      ],
+      [
+        "Theseus/Framework/ClientSearch.lean",
+        "private def prepare ("
+      ],
+      [
+        "Theseus/Framework/ClientSearch.lean",
+        "def search : Tactic"
+      ],
+      [
+        "tests/framework/invoke/search/SequenceLaws.lean",
+        "attribute [cpp_client_law]"
+      ],
+      [
+        "tests/framework/invoke/search/OwnerLaws.lean",
+        "attribute [cpp_client_law]"
+      ],
+      [
+        "tests/framework/invoke/search/OpenUses.lean",
+        "theorem recover {"
+      ],
+      [
+        "tests/framework/invoke/search/OwnerExpect.lean",
+        "def expected : Logic.Word"
+      ],
+      [
+        "tests/framework/invoke/search/LinkUses.lean",
+        "theorem transferLinked :"
+      ],
+      [
+        "tests/framework/invoke/search/LinkControls.lean",
+        "example : Complete Pair.clientRecoverB"
+      ],
+      [
+        "tests/framework/invoke/search/RuleControls.lean",
+        "theorem checked :"
+      ],
+      [
+        "tests/framework/invoke/search/RuleRefutation.lean",
+        "theorem reversed ("
+      ],
+      [
+        "tests/framework/invoke/search/RuleData.lean",
+        "theorem last ("
+      ],
+      [
+        "tests/framework/invoke/search/check.sh",
+        "replay installation"
+      ],
+      [
+        "tests/framework/invoke/search/README.md",
+        "## Checking prepared inputs"
       ]
     ],
-    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the standalone accumulator storage lemmas. Across two observations the availability reader identified 16 excluded names in the AB worker, three in the Queue installer and one in the Unique installer. It keeps the later isolated experiments separate.",
+    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the standalone accumulator storage lemmas. Across two observations the availability reader identified 16 excluded names in the AB worker, three in the Queue installer and one in the Unique installer. It keeps the later isolated experiments separate. Public laws, the shape decoder, provider facts and the three specifications remain authored. The search bounds include one non-singleton data choice per law.",
     "status": "partial"
   },
   {

@@ -1,6 +1,8 @@
 # What the public proofs establish
 
-**Development evidence through `0ec6adb`. Acceptance remains open.** Start
+See the [soundness delivery](soundness.md) for current proof checks and scope.
+The table below records the earlier development evidence through `0ec6adb`
+and preserves the original experimental criteria. Start
 with the [offline tutorial](tutorial/README.md). The caller relies on a
 slice contract, retains the two outer cells and returns 42 after either
 implementation. The [phase index](status.md) links to individual proofs

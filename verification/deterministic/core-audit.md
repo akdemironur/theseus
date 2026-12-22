@@ -52,7 +52,7 @@ nested scope. The 57 explicit library allowances still have the same
 We compared the actual module names and paths reported by
 [ReplayInventory](../../scripts/ReplayInventory.lean) in closure mode on
 `tests.Audit` with the current source and incremental build manifest.
-The 1,707 project modules in the output include all 289 framework files,
+In the shared audit at `07126b9`, the 1,707 project modules include all 289 framework files then present,
 all 279 application files and the framework entry point. Each resolved
 object and its source agreed with the manifest. This checks import
 coverage only. The separate [source audit](../../scripts/audit.py)
@@ -128,17 +128,19 @@ compiled project. It scans the existing five public tactic names,
 dependencies and registrations.
 
 Including the [isolated installations](../../tests/framework/invoke/isolated/README.md),
-[return witnesses](../../tests/framework/discovery/witness/README.md)
-and [row diagnostics](../../tests/framework/discovery/explain.md),
-the scanner found 1,968 tokens in 425 selected files including 118
+[return witnesses](../../tests/framework/discovery/witness/README.md),
+[row diagnostics](../../tests/framework/discovery/explain.md),
+and the [public law tests](../../tests/framework/invoke/search/README.md),
+the scanner found 1,996 tokens in 433 selected files including 143
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 135 files that also contain machine terms, syntax, identifiers or
-coordinates. In 124 files those terms belong to supporting material with
-no public invocation. For the other 11 files the reader separates the
-13 calls in selected declarations from surrounding material. Its report retains
-1,966 category and line pairs in support and 17 within the selected
-declarations. Six support hits refer to the `invoke` module path in
+pins 138 files that also contain machine terms, syntax, identifiers or
+coordinates. In 126 files those terms belong to supporting material with
+no public invocation. For the other 12 files the reader separates the
+20 calls in selected declarations from surrounding material. Its report retains
+1,970 category and line pairs in support and 17 within the selected
+declarations. Nine support hits refer to the `invoke` module path in
 quoted names and one to `Bounded.construct` in the Queue audit. The
+B link expectation separately names block 14. The
 isolated callers and links have no such hits. Two audits require the
 execution theorem in the dependencies of the [return](../../tests/framework/discovery/ConcreteAudit.lean)
 and [cell](../../tests/framework/discovery/CellAudit.lean) counterexamples.

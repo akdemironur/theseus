@@ -1,7 +1,7 @@
 # Deterministic verification development index
 
-**Public development results.** Acceptance and decisions about
-default methods remain open. See [phase results, costs and open gates](accounting.md). The [shared rule audit](core-audit.md#current-module-coverage) covers 289 framework modules, 279 application modules and the framework entry point.
+**[Soundness delivery](soundness.md).** The original experimental criteria
+and [phase results](accounting.md) remain available for comparison. The [shared rule audit](core-audit.md#current-module-coverage) covered 289 framework modules, 279 application modules and the framework entry point.
 
 Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
@@ -124,7 +124,7 @@ Each outcome requires its own final driver verdict.
    cover Award, Erase, Queue, Unique and Combined, with explicit exports. [Isolated installations](../../tests/framework/invoke/isolated/README.md) check Queue, Unique and Combined before the providers become visible. [Restricted providers](../../tests/framework/invoke/isolated/narrow.md) preserve both Queue and Unique links with the watched prior solutions absent.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm. The [B1 reader](b1_invoke.md) keeps ten ordered results. The [active combined client](applications/costs/scope.md) uses the decoded entry. Both forms passed, with 3,663 extra Lean tokens including dependencies.
    Award uses specifications, the middle three use domain laws and
-   Combined uses public contracts. The original history names blocks
+   Combined uses public contracts. [Public law search](../../tests/framework/invoke/search/README.md) preserves the AB installation and proves two standalone B clients. The original history names blocks
    11 and 6. [Derivation from the entry](../../tests/framework/derived/README.md)
    recovers both in AB (`1f48b10`) and [BA](../../tests/framework/derived/reverse/README.md). [Checked conversion](pair/bridge.md)
    selects all nine provider arguments without a constructor alias.
