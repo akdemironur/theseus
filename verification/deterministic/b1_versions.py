@@ -188,6 +188,11 @@ def version(state, case, history, steps, prior):
         spec["projections"]["orders"] = ["Version.Ordered.At" + u + ".link" for u in ("AB","BA")]
         if wide:
             spec["projections"]["client"] = "Version.Ordered.AtB.link"
+    elif not valid:
+        spec["lean"]["InvNegative.lean"] = order_proof(side,wide,getter)
+        spec["importOrder"].append("InvNegative")
+        spec["projections"]["disagreement"] = [
+            "Version.Ordered.At" + u + ".disagreement" for u in (side,"AB","BA")]
     return spec
 
 
@@ -358,7 +363,7 @@ def read_case(side, getter, wide):
         value = ("(.num 4)" if getter == "transitive-include" else "(.num 0)") if wrong else "(.num n)"
         proof = "  exact eval_read (Eval.member (ready.direct.self trivial) ready.field) (Method.slot ready.slot) (by simp)"
         if getter == "transitive-include":
-            proof = ("  have fits : Fits ((3 : Int)+1) := by decide\n"
+            proof = ("  have fits : Fits ((3 : Int)+1) := by unfold Fits; decide\n"
                      "  refine Eval.add rfl (fun _ _ => rfl) ?_ Eval.lit fits\n") + proof
         if getter == "broken-substitute":
             proof = "  exact Eval.lit"
@@ -504,7 +509,7 @@ theorem bound : Selected {old} getter part :=
         text += f"""
 theorem different {args}
     {hyps} : {call} ∧ ({value} : Value) ≠ {promised} :=
-  ⟨observe {use}, by decide⟩
+  ⟨observe {use}, by intro eq; cases eq⟩
 
 #print axioms different
 """
@@ -688,21 +693,22 @@ theorem replaced : replacement exp = some part.field.id := rfl
 
 
 
-def selected(files, side, history):
+def selected(files, side, history, edit_name='valid-substitute'):
     """A targeted replacement only. No other case is rendered."""
+    need(edit_name in ("broken-substitute","transitive-include","valid-substitute"), "unreviewed substitution")
     need(side in BASE and len(side) == 1 and history in HISTORIES, "unknown case")
     need(set(files) == set(HEADERS), "wrong source set")
     state = dict(files=dict(files), roots=BASE[side][1].copy(), policy=dict.fromkeys(POLICY, False),
                  getter="original")
     case = "edit-" + side.lower()
     path = CASES[case]
-    steps = path[:path.index("valid-substitute") + 1] if history == "chronological" else ["valid-substitute"]
+    steps = path[:path.index(edit_name) + 1] if history == "chronological" else [edit_name]
     for change in steps:
         prior = identity(inputs(state))
         state = edit(state, side, change)
     return version(state, case, history, steps, prior)
 
-def order_proof(side, wide):
+def order_proof(side, wide, rejected=None):
     A = side == "A"
     ty, owner, member, value, valty = ((".int","Accumulator","value","(.num x)","Int")
         if A else ("(.ptr .int)","OwnerCell","ptr","(Unique.ptr (Unique.targetOf x))","Unique.Holding"))
@@ -808,6 +814,11 @@ theorem twice {{p : Program}} {{key : String}} (op : Operation p key l)
 #print axioms indexed
 #print axioms twice
 '''
+    if rejected is not None:
+        import b1_negative
+        prefix, separator, tail = initial.partition("def Operation ")
+        need(separator and "def Operation " not in tail, "ambiguous receiver model")
+        return b1_negative.proof(prefix, side, wide, rejected)
     result = initial
     for unit in ([side] if wide else []) + ["AB","BA"]:
         p = "Pair.inv" + unit

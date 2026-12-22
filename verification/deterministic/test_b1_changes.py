@@ -105,7 +105,68 @@ class Changes(unittest.TestCase):
                 self.assertEqual((d/"InvEvidence.lean").read_text(),a.evidence(row))
                 self.assertEqual((d/"InvImport.lean").exists(),h=="chronological" and case=="edit-a")
             with self.assertRaises(ValueError):
-                a.stage(self.versions["edit-b","independent","broken-substitute"],Path(parent)/"failed")
+                a.stage(self.seeds["edit-b","independent"],Path(parent)/"failed")
+
+    def test_live_failure(self):
+        count = 0
+        for (case, h, edit), row in self.versions.items():
+            if edit not in ("broken-substitute", "transitive-include"):
+                continue
+            count += 1
+            side = case[-1].upper()
+            self.assertEqual(row, v.selected(self.files, side, h, edit))
+            self.assertIsNone(row["projections"]["client"])
+            self.assertIsNone(row["projections"]["observer"])
+            self.assertEqual(row["projections"]["wrongReturn"], "Version.different")
+            self.assertEqual(row["projections"]["rejectOld"], "Version.rejectOld")
+            with tempfile.TemporaryDirectory() as parent:
+                folder = Path(parent)/"failure"
+                self.assertEqual(a.stage(row, folder), list(a.roots(row)))
+                self.assertFalse((folder/"InvOrders.lean").exists())
+                proof = (folder/"InvNegative.lean").read_text()
+                audit = (folder/"InvEvidence.lean").read_text()
+            self.assertIn("issue_checked", proof)
+            self.assertIn("theorem wrongTicket", proof)
+            if side == "A":
+                self.assertIn("def before := (3 : Int)", proof)
+                val = "4" if edit == "transitive-include" else "0"
+                self.assertIn("def actual : Value := (.num " + val + ")", proof)
+            else:
+                self.assertIn("some (7,41)", proof)
+                self.assertIn("def actual : Value := (Unique.ptr none)", proof)
+                self.assertEqual("⟨16,8,[(0,4),(8,8)]⟩" in proof, h == "chronological")
+            for unit in (side, "AB", "BA"):
+                prefix = "Version.Ordered.At" + unit
+                self.assertIn(prefix+".disagreement", row["projections"]["disagreement"])
+                self.assertIn(prefix+".changedClient", a.roots(row)["InvNegative"])
+                self.assertIn("checkPass env [``Ordered.At" + unit + ".disagreement]", audit)
+                self.assertIn("checkPass env [``Ordered.At" + unit + ".changedClient]", audit)
+            self.assertEqual(audit.count("``Maintenance.twice"), 3)
+        self.assertEqual(count, 8)
+
+    def test_missing_or_exchanged_report(self):
+        case = self.versions["edit-b", "chronological", "broken-substitute"]
+        names = a.roots(case)["InvNegative"]
+        self.assertEqual(len(names), 22)
+        text = "".join(f"'{name}' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
+                       for name in names)
+        self.assertEqual(a.output(case, "InvNegative", text)["roots"], names)
+        for bad in [text.replace("AtAB", "AtBA"), text.replace("wrongTicket", "live"),
+                    text.replace("Quot.sound", "sorryAx"), text.split("\n", 1)[1]]:
+            with self.assertRaises(ValueError):
+                a.output(case, "InvNegative", bad)
+        with self.assertRaises(ValueError):
+            v.selected(self.files, "A", "independent", "missing")
+
+    def test_shifted_null(self):
+        row = self.versions["edit-b", "independent", "broken-substitute"]
+        info = dict(schema="theseus.vc-diagnostic/1", proof="probe", first="ReadVC",
+                    site="examples/deterministic/b/owner.hpp:13:40", status="open", rule=None,
+                    cause="no-applicable-rule", obligation="open", refutation=False, residuals=1, extraneous=0)
+        self.assertEqual(a.diagnostic(row, "InvPolicy", a.encode(info).decode()), info)
+        old = dict(info, site=info["site"].replace(":40", ":38"))
+        with self.assertRaisesRegex(ValueError, "rule observation"):
+            a.diagnostic(row, "InvPolicy", a.encode(old).decode())
 
     def test_native_labels(self):
         row = self.versions["edit-b","independent","valid-substitute"]

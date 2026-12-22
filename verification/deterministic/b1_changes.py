@@ -215,9 +215,57 @@ def native_text(unit, text, files):
     return dict(program=name,source=digest(text.encode()),declarations=declarations,body=digest(body.encode()))
 
 
+BAD_GETTERS = {"transitive-include", "broken-substitute"}
+
+
+def counterexample(case):
+    """Check the live failure separately from the two-read client, per compilation unit."""
+    side = case["case"][-1].upper()
+    units = [side, "AB", "BA"]
+    names = [m for m in case["importOrder"] if m != "InvPolicyAudit"]
+    modules = "[" + ",".join(chr(96) + m for m in names) + "]"
+
+    def refs(values):
+        return "[" + ",".join(TICK + name for name in values) + "]"
+
+    checks = []
+    for unit in units:
+        head = "Ordered.At" + unit + "."
+        blocked = ["Ordered.At" + other + "." + key for other in units if other != unit
+                   for key in ("bad", "changedClient", "disagreement", "layout", "names", "refuse")]
+        bound = ["observe", "different", "attempt", "selectedRead", "lookup"]
+        required = [head + "bad", "Pair.inv" + unit, "Method.observe"]
+        if unit == side:
+            required.extend(bound)
+        else:
+            blocked.extend(bound)
+        if side == "A" and case["getter"] == "transitive-include":
+            required.append("Eval.add")
+        for target, path in [
+            ("disagreement", ["Ordered.specific", "Ordered.inputs", "Ordered.live", "Ordered.ready"]),
+            ("changedClient", ["Ordered.twice", "Maintenance.twice", "Ordered.read", "Ordered.preserve"]),
+        ]:
+            checks.append(f"  checkPass env {refs([head + target])} {refs(blocked)} {refs(required + path)}")
+    need_names = [x for group in roots(case).values() for x in group]
+    return f"""import InvNegative
+import tests.framework.AuditModules
+
+namespace Version
+open Theseus Theseus.Tests Theseus.Library Theseus.Logic Lean
+set_option maxHeartbeats 24000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← getEnv
+  checkModules env {modules} [] {refs(need_names)}
+{chr(10).join(checks)}
+end Version
+"""
+
+
 def evidence(case):
     """Read the actual application graph, including opaque proofs and generated support."""
-    need(case["getter"] == "valid-substitute", "replacement evidence requires a valid substitution")
+    if case["getter"] in BAD_GETTERS:
+        return counterexample(case)
+    need(case["getter"] == "valid-substitute", "unsupported getter evidence")
     side = case["case"][-1].upper()
     wide = case["wide"]
     names = ["Inv" + side, "InvAB", "InvBA", "InvBinding", "InvRead", "InvPolicy", "InvLink",
@@ -270,11 +318,23 @@ end Version
 
 
 def roots(case):
-    """Exact local reports, in compilation order, for the four stronger substitutions."""
-    need(case["getter"]=="valid-substitute", "unsupported proof roster")
+    """Exact local reports, in compilation order, for the supported getters."""
+    need(case["getter"] in BAD_GETTERS | {"valid-substitute"}, "unsupported proof roster")
     a = case["case"] == "edit-a"
     wide = case["wide"]
     result = {m:[] for m in case["importOrder"] + ["InvEvidence"]}
+    if case["getter"] in BAD_GETTERS:
+        result["InvBinding"] = ["current", "binders", *(["operatorBinding", "currentHit"] if a else
+                                 ["lifetimeBinding", "currentTail"])]
+        result["InvRead"] = ["selectedRead"]
+        result["InvPolicy"] = ["viaInstance", "attempt"]
+        result["InvLink"] = ["lookup", "observe", "rejectOld", "different"]
+        result["InvNegative"] = ["Ordered." + k for k in (
+            "inputs", "issued", "live", "ready", "wrongTicket", "specific", "twice")]
+        for unit in ("A" if a else "B", "AB", "BA"):
+            result["InvNegative"].extend(f"Ordered.At{unit}.{k}" for k in (
+                "layout", "refuse", "bad", "disagreement", "changedClient"))
+        return {m: ["Version." + x for x in names] for m, names in result.items()}
     result["InvBinding"] = ["current","binders",*(["operatorBinding","currentHit"] if a else
                              ["lifetimeBinding","currentTail"]),"replaced"]
     result["InvRead"] = ([] if a else ["cellAddress","cellDesignate"]) + ["selectedRead"]
@@ -292,7 +352,13 @@ def diagnostic(case, module, raw):
     same(json.dumps(info,sort_keys=True,separators=(",",":"),ensure_ascii=False),raw,"probe encoding")
     a = case["case"] == "edit-a"
     path = "a/accumulator.hpp" if a else "b/owner.hpp"
-    site = f"examples/deterministic/{path}:{case['getterLine']}:{37 if a else 38}"
+    file = "examples/deterministic/" + path
+    lines = case["files"][file].splitlines()
+    at = case["getterLine"]
+    need(0 < at <= len(lines), "getter line")
+    match = re.fullmatch(r" *int\*? get\(\) const noexcept \{ return +([^ ;][^;]*); *\}", lines[at-1])
+    need(match is not None, "unsupported getter site")
+    site = f"{file}:{at}:{match.start(1)+1}"
     direct = module=="InvResolution" and case["policy"]["different-attribute"]
     status = "closed" if direct else "open"
     first = None if direct else info["first"]

@@ -82,11 +82,66 @@ preparing dependencies and provide no paired performance result.
 
 Using [the project lexer](../../scripts/framework_measure.py), the four
 occurrences contain 204,323 translated tokens and 21,433 generated
-proof and audit tokens. The generator and reader cost 16,453 tokens
+proof and audit tokens. At `f2c5d5e` the generator and reader cost 16,453 tokens
 together including the handwritten Lean templates. Tests cost 4,285.
 This is assisted development work. The generator targets these public
 edits. The 152 ordered measurements, current parent proofs and
 cross-arm comparison remain open.
+
+## Live counterexamples
+
+[The failure generator](b1_negative.py) instantiates the same receiver
+model with a specific live state. The two corruption edits in each
+history have three current selections apiece, one standalone and both
+combined orders. The include edit changes the getter in the contributing
+header. In the B-only unit this header is direct. In the combined units
+it is transitive.
+
+| Library | Value in the supported field | Include edit | Broken replacement |
+| --- | --- | --- | --- |
+| A | 3 | 4 from `value + 1` | 0 |
+| B | Pointer to block 7, whose live cell holds 41 | Null | Null |
+
+A checks signed range and both addition orders. B has a live receiver
+at block 1, member at block 3 and a distinct dynamic target. In the
+chronological B examples the extra tag is at block 2 and the pointer
+has offset eight. The two null returns differ in source position. The
+diagnostic reader locates the actual expression, including extra spaces
+after `return`. Neither client dereferences a null result.
+
+For every program, `layout` checks field routing and unique selection.
+`refuse` rules out the old binding. `live`, `ready`, `inputs` and `issued`
+provide a supported state, current load, room and complete ticket issuance.
+`wrongTicket` rejects the returned value as evidence of the stored cell.
+`disagreement` proves an actual invocation from this state with an
+arbitrary stack suffix, together with inequality to the promised result.
+`changedClient` applies the public two-read client to the changed result
+under its ordinary continuation. The resource and frame guarantees
+survive. The old value guarantee fails at this invocation. The example
+does not establish entry-point reachability.
+
+Eight effective versions gave 24 successful importer write/read pairs,
+24 counterexamples and 24 changed two-read applications. In each version
+an additional Lean module traverses the compiled constants and checks
+the paths separately. Only the standalone pair may depend on
+`Version.different` or its policy application. The audit excludes the
+other two selections from each proof and requires the current getter
+and the appropriate invocation or indexed client proof. The 264
+printed reports use only the three standard axioms. Named checking
+acknowledged 82 modules including eight audits.
+
+The translations total 403,306 tokens and generated proofs and audits
+54,254. Across both getter studies the current three Python sources
+total 20,241 tokens including their templates. The two test files total
+5,263. The four prior successful replacements still produce identical
+source selections and report summaries. These costs omit preparation
+of public prerequisites. This development check does not exercise the
+enclosing operation, destructor, arm selection or maintenance savings.
+
+The successful commands took 14.56 seconds for writes, 14.66 for readback,
+59.29 for elaboration, 27.81 for downstream audits and 107.31 for named
+checking. Five failed attempts took 3.93 seconds together. Two superseded
+elaborations with redundant simplifier arguments took 3.79 seconds.
 
 ## Reproduce a replacement
 
@@ -98,6 +153,8 @@ Supply `support` as the ordered public Lean dependency paths for
 [getter comparison](choice/observer.md), [bindings](warm/ranked.md)
 and [diagnostic rules](maintenance/registrations.md) describe these
 dependencies. Choose `A` or `B` and `independent` or `chronological`.
+The optional third argument after the history defaults to `valid-substitute`.
+Use `broken-substitute` or `transitive-include` for a counterexample.
 
 ```sh
 v=verification/deterministic
