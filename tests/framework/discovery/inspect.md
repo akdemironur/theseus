@@ -47,3 +47,5 @@ checks selection failure, namespace protection, a bad frame, an oversized
 listing and independence of the certificates from the provider and search.
 Only the underlying abstract implication is refuted. Certifying an
 execution of the imported C++ body requires a separate execution proof.
+[Refuting the exact-length contract](concrete.md) checks this call at
+length one and derives the negation of the operational contract.

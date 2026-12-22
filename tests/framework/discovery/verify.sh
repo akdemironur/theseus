@@ -30,7 +30,7 @@ for item in "$lib"/Theseus/*; do
 done
 for item in "$lib"/Theseus/Framework/*; do
   file=${item##*/}
-  [[ " ${shared[*]} DiscoverFailure DiscoverExplain DiscoverInspect " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
+  [[ " ${shared[*]} DiscoverFailure DiscoverExplain DiscoverInspect CallRefutation DiscoverConcrete " == *" ${file%%.*} "* ]] || ln -s "$item" "$out/Theseus/Framework/"
 done
 export LEAN_PATH="$out:$packages/Qq/.lake/build/lib/lean:$packages/batteries/.lake/build/lib/lean:$packages/iris/Iris/.lake/build/lib/lean:$lib:$prefix/lib/lean"
 build() {
@@ -122,9 +122,10 @@ printf 'replaying %s\n' DepthCheck Staged | cmp - <(LC_ALL=C sort "$out/depth.re
 check
 # Separate the optional counterexample tests from the provider and its cost.
 check
-tools=(Theseus/Framework/Discover{Failure,Explain,Inspect})
+tools=(Theseus/Framework/Discover{Failure,Explain,Inspect} Theseus/Framework/{CallRefutation,DiscoverConcrete})
 for m in "${tools[@]}"; do build . "$m"; done
-examples=(FailureControls FailureChecks FailureAudit ExplainChecks ExplainAudit InspectChecks InspectAudit)
+examples=(FailureControls FailureChecks FailureAudit ExplainChecks ExplainAudit InspectChecks InspectAudit
+          ConcreteChecks ConcreteAudit)
 for m in "${examples[@]}"; do
   build "$src" "$m" 2>&1 | tee "$out/$m.log"
   if grep -Eq 'PANIC|sorryAx' "$out/$m.log"; then exit 1; fi

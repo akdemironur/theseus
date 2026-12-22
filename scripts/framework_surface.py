@@ -72,7 +72,7 @@ def hook_sites(mod, script):
 # Only fixtures at these exact paths and digests qualify for mixed review.
 # The two newer invocation commands are inventoried alongside the original
 # public sites without changing the historical five-token denominator.
-FIXTURE_REVIEW = "dd7ff8fffd935ac97eb756626d8e8b83618548cc27a521dca2954632c2bd4be4"
+FIXTURE_REVIEW = "26d66b63fe8851fbc45cd871d60a453f465b3c98baca4a03cb746c9056b3714b"
 FIXTURE_ROOT = Path("tests/framework")
 FIXTURE_ROLES = set("audit comparison contract control diagnostic execution link selection witness".split())
 COMMANDS = {"cpp_invoke", "cpp_install"}

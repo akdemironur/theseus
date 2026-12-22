@@ -130,16 +130,17 @@ dependencies and registrations.
 Including the [isolated installations](../../tests/framework/invoke/isolated/README.md),
 [return witnesses](../../tests/framework/discovery/witness/README.md)
 and [row diagnostics](../../tests/framework/discovery/explain.md),
-the scanner found 1,945 tokens in 421 selected files including 118
+the scanner found 1,957 tokens in 423 selected files including 118
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 133 files that also contain machine terms, syntax, identifiers or
-coordinates. In 122 files those terms belong to supporting material with
+pins 134 files that also contain machine terms, syntax, identifiers or
+coordinates. In 123 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 13 calls in selected declarations from surrounding material. Its report retains
-1,964 category and line pairs in support and 17 within the selected
+1,965 category and line pairs in support and 17 within the selected
 declarations. Six support hits refer to the `invoke` module path in
 quoted names and one to `Bounded.construct` in the Queue audit. The
-isolated callers and links have no such hits. Other reviewed files include the low-level callers and effect proofs for
+isolated callers and links have no such hits. A further audit checks
+[the dependency on the execution theorem](../../tests/framework/discovery/ConcreteAudit.lean). Other reviewed files include the low-level callers and effect proofs for
 [three more links](b1_links.md#three-more-executable-callers), two
 [owner controls](pair/bad-owner.md) and the equivalent and changed
 unique-ownership method bodies. The

@@ -797,7 +797,7 @@
     "id": "candidate",
     "guide": "verification/deterministic/propagation.md",
     "use": "Use PropagationCases.checked with a loop profile and one of the five numeric methods.",
-    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public. A separate checked diagnostic removes two affine candidates over successive rounds on expand. It preserves every inductive subset, and an independent universal proof checks the surviving rows and both exit inequalities. Thirty generated applications and their audits preserve the selected proof edges and exported operation types. Comparing a monotone direction with its initial image adds four rows on Offset. The retained bound relates the two locals to length and starting value, closing both increments. A typed journal exposes entry, branch and exit implications. Lean checks four refutations on three selected functions, including a later round. A separate inspection accepts just the program and contract. The projected stride step at length one returns three.",
+    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public. A separate checked diagnostic removes two affine candidates over successive rounds on expand. It preserves every inductive subset, and an independent universal proof checks the surviving rows and both exit inequalities. Thirty generated applications and their audits preserve the selected proof edges and exported operation types. Comparing a monotone direction with its initial image adds four rows on Offset. The retained bound relates the two locals to length and starting value, closing both increments. A typed journal exposes entry, branch and exit implications. Lean checks four refutations on three selected functions, including a later round. A separate inspection accepts just the program and contract. The projected stride step at length one returns three. Concrete executions at four inputs refute the proposed call contracts for stride, weigh and classify. The relaxed stride predicate follows from the all-input provider.",
     "anchors": [
       [
         "tests/framework/synthesis/PropagationCases.lean",
@@ -978,9 +978,33 @@
       [
         "tests/framework/discovery/inspect.md",
         "# Inspect a loop before attempting its proof"
+      ],
+      [
+        "Theseus/Framework/CallRefutation.lean",
+        "theorem consequence "
+      ],
+      [
+        "Theseus/Framework/DiscoverConcrete.lean",
+        "theorem checked "
+      ],
+      [
+        "Theseus/Framework/DiscoverConcrete.lean",
+        "elab \"cpp_refute_call \""
+      ],
+      [
+        "tests/framework/discovery/ConcreteChecks.lean",
+        "cpp_refute_call mixed"
+      ],
+      [
+        "tests/framework/discovery/ConcreteAudit.lean",
+        "theorem positive "
+      ],
+      [
+        "tests/framework/discovery/concrete.md",
+        "## Why a single call suffices"
       ]
     ],
-    "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs. Abstract refutations do not establish reachability. A bounded search can also remain inconclusive.",
+    "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs. Abstract refutations do not establish reachability. A bounded search can also remain inconclusive. Concrete refutation needs a supplied legal call input, a normal integer return and an impossible postcondition at that value. It is independent of reachability from main.",
     "status": "checked-slice"
   },
   {

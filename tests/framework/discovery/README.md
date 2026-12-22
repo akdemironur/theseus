@@ -14,7 +14,9 @@ for the six explicit examples and a backward partition.
 [Inspect a new contract](inspect.md) to see which affine implications
 remain open on entry, during iteration or on exit. [Explain a dropped
 row](explain.md) with a Lean-checked vector for the selected branch.
-This query also works when no provider theorem exists.
+This query also works when no provider theorem exists. A
+[concrete refutation](concrete.md) checks a real machine path and
+can disprove a call contract on a supplied input.
 [Exact return witnesses](witness/README.md) keep both bounds and an
 input-dependent equation about the same result, including after writes.
 
@@ -450,9 +452,10 @@ progress, four slots, unchanged array and return. The diagnostic has
 no role in accepting any of the 34 provider proofs above.
 
 The phase command runs [malformed and budget controls](FailureControls.lean)
-and checks ten additional named modules in `diagnostics`. The original
-four isolate the mathematics. The other six apply the checker to actual
-discovery rows, both before and after a successful proof. Their
+and checks fourteen additional named modules in `diagnostics`. The original
+four isolate the mathematics. Six apply the checker to actual
+discovery rows, both before and after a successful proof. The last four
+cover machine executions and contract refutations. Their
 [source pin](diagnostics.sha256) is separate. Using the same lexical
 meter as the provider study, the original optional library adds 184 active lines
 and 2,310 tokens. The three hand-written tests and audit add 220 active
