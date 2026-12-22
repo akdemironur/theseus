@@ -130,11 +130,24 @@ def fixture():
     add("packages", 2)
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
+    launch_keys = ["legacy/pins", "legacy/launch-build"]
+    for k in launch_keys:
+        register(k)
     register("legacy/current-build")
     originals = ["legacy/" + k for k in ("translations", "tutorial", "ordinary", "central-replay",
                                           "synthetic-replay", "differential")]
     for k in originals:
         register(k)
+    history_keys = ["legacy/" + s for s in (
+                  "v1-build", "evaluation-controls", "v1-transfer", "v1-controls",
+                  "v2-build", "v2-recheck", "v2-assisted", "v2-transfer", "v2-nested",
+                  "v3-snapshot", "v3-round1-recheck", "v3-round1-assisted", "v3-nested", "v3-fresh-paired",
+                  "v3-round2-recheck", "v3-round2-assisted", "v3-transfer", "v3-history-audit",
+    )]
+    for k in history_keys:
+        register(k)
+    historical = ["legacy/ordinary", *history_keys, "legacy/generator-checks"]
+    archive_jobs = [history_keys[0],history_keys[4]]
     morelegacy_keys = ["legacy/" + n for n in ("generator-checks", "proof-20261218", "proof-8731209", "proof-20261219",
               "proof-report", "frozen", "fresh", "replay-20261218", "replay-8731209", "replay-20261219",
               "replay-scalar", "replay-guard", "replay-reverse", "replay-selected", "replay-search",
@@ -144,6 +157,10 @@ def fixture():
         register(k)
     priced = ["legacy/" + name for name in ("measurement-legacy","measurement-framework","effort","stress")]
     for k in priced:
+        register(k)
+    ext = ["legacy/extension-" + g for g in
+           "sources orders ownership conditions exceptions collections owners contracts growth workers".split()]
+    for k in ext:
         register(k)
     register("registry")
     seals = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
@@ -196,6 +213,10 @@ def fixture():
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
                      jobs=lambda *args: [descriptor(reserved[k]) for k in morelegacy_keys]),
+                 history=NS(KEYS=archive_jobs, jobs=lambda *args: [descriptor(reserved[k]) for k in archive_jobs],
+                            orders=lambda: [[x,y] for x,y in zip(historical,historical[1:])]),
+                 launch=NS(KEYS=launch_keys, jobs=lambda *args: [descriptor(reserved[k]) for k in launch_keys]),
+                 extensions=NS(KEYS=ext, jobs=lambda *args: [descriptor(reserved[k]) for k in ext]),
                  legacyprice=NS(KEYS=priced, jobs=lambda *args: [descriptor(reserved[k]) for k in priced]),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
@@ -615,6 +636,9 @@ class Signatures(unittest.TestCase):
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
+                      history={"jobs":3,"orders":0,"dispatch":6,"supervisor":7,"check":6},
+                      launch={"jobs":3,"dispatch":7,"supervisor":8,"check":7,"barrier":3},
+                      extensions={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       legacyprice={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       registry={"decode":1}, current_build={"environment":0})
         src = {"files": {}}

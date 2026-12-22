@@ -77,10 +77,11 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 2,077 file entries the 68 handler kinds generated
-882 jobs for 936 of 1,072 keys. **136 keys remained unresolved**,
+unimplemented. Across 2,089 file entries the 71 handler kinds generated
+896 jobs for 950 of 1,072 keys. **122 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
 figures concern command identity only. [Three reviewed stage readers](b1_reviewed.md) bind 34 serial keys.
+[Build and extension readers](b1_release.md) add fourteen serial keys.
 The [editor](b1_editor.md) and [tutorial preparation](b1_prep.md) own
 two and four serial jobs respectively.
 The [panel reader](b1_panel.md)

@@ -25,7 +25,11 @@ class Coverage(unittest.TestCase):
         cls.paths = [Path(tmp.name).resolve() / n for n in ("release", "snapshot", "plan", "review")]
         launch, m, panel = cls.policy = c.policies()
         stages = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
-                  *[f"example-{i}" for i in range(18)], "generator-checks", "central-replay",
+                  "v1-build", "evaluation-controls", "v1-transfer", "v1-controls",
+                  "v2-build", "v2-recheck", "v2-assisted", "v2-transfer", "v2-nested",
+                  "v3-snapshot", "v3-round1-recheck", "v3-round1-assisted", "v3-nested", "v3-fresh-paired",
+                  "v3-round2-recheck", "v3-round2-assisted", "v3-transfer", "v3-history-audit",
+                  "generator-checks", "central-replay",
                   "synthetic-replay", "differential", "measurement-legacy", "measurement-framework", "effort", "stress",
                   "proof-20261218", "proof-8731209", "proof-20261219", "proof-report", "frozen", "fresh",
                   "replay-20261218", "replay-8731209", "replay-20261219", "replay-scalar", "replay-guard",

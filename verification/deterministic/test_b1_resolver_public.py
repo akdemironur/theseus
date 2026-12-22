@@ -75,6 +75,9 @@ class Public(unittest.TestCase):
               "fresh-replay-selected", "fresh-replay-search", "fresh-replay-fifo", "fresh-aggregate")])
         self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="legacy-priced"],
                          ["legacy/" + n for n in ("measurement-legacy","measurement-framework","effort","stress")])
+        self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="legacy-extensions"],
+                         ["legacy/extension-" + n for n in ("sources","orders","ownership","conditions",
+                          "exceptions","collections","owners","contracts","growth","workers")])
         scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)
@@ -166,6 +169,19 @@ class Public(unittest.TestCase):
         self.assertEqual([k for ks in shadow for k in ks],[k for k,s in ctx["slots"].items() if s["row"]=="shadow"])
         stages = ["a5-check",*(ks[0] for ks in shadow)]
         edges = [[x,y] for x,y in zip(stages, stages[1:])] + edges
+        launch = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-launch"]
+        self.assertEqual(launch, ["legacy/pins", "legacy/launch-build"])
+        edges.extend([[launch[0], launch[1]], [launch[1], "legacy/current-build"]])
+        archived = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-history"]
+        self.assertEqual(archived, ["legacy/v1-build", "legacy/v2-build"])
+        historical = ["legacy/" + n for n in (
+            "ordinary",
+                  "v1-build", "evaluation-controls", "v1-transfer", "v1-controls",
+                  "v2-build", "v2-recheck", "v2-assisted", "v2-transfer", "v2-nested",
+                  "v3-snapshot", "v3-round1-recheck", "v3-round1-assisted", "v3-nested", "v3-fresh-paired",
+                  "v3-round2-recheck", "v3-round2-assisted", "v3-transfer", "v3-history-audit",
+            "generator-checks")]
+        edges.extend([x,y] for x,y in zip(historical,historical[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)

@@ -210,8 +210,51 @@ def tutorial(logs, prefix):
     return dict(clean=True, external=True, pythonOnUserPath=False, tutorialCallers=2, customFrame=True)
 
 
+def suite_mounts(out):
+    """The two full suites retain five standalone and three fixed-client checks under TMPDIR."""
+    tmp = out / "tmp"
+
+    def direct(folder):
+        need(folder.resolve(strict=True) == folder and folder.is_dir(), "indirect suite folder")
+        return folder
+
+    def program(base, prefix):
+        need(re.fullmatch(re.escape(prefix) + r"[a-z0-9_]+", base.name), "unexpected suite directory")
+        return direct(base)
+
+    def only(prefix):
+        roots = list(tmp.glob(prefix + "*"))
+        need(len(roots) == 1, "missing or duplicate " + prefix)
+        return program(roots[0], prefix)
+
+    direct(tmp)
+    branch, renew = only("theseus-branch-"), only("theseus-renew-")
+    folders = [branch / sub for sub in ("original", "moved")] + [renew / f"{i:03}" for i in range(3)]
+    clients = {"theseus-range-clients-": "000-reverse", "theseus-borrowed-": "000", "theseus-circular-": "000"}
+    for sub in tmp.glob("fixed-client-*"):
+        roots = list(program(sub, "fixed-client-").iterdir())
+        need(len(roots) == 1, "unexpected fixed-client outputs")
+        path, = roots
+        labels = [label for label in clients if path.name.startswith(label)]
+        need(len(labels) == 1, "wrong or repeated fixed client")
+        label, = labels
+        folders.append(program(path, label) / clients.pop(label))
+    need(not clients, "missing fixed-client mounts")
+    mounts = {}
+    for path in folders:
+        direct(path)
+        for name in (".lake", "lean-toolchain", "lakefile.toml", "lake-manifest.json"):
+            mounted = path / name
+            target = ROOT / name
+            need(mounted.is_symlink() and os.readlink(mounted) == str(target)
+                 and target.resolve(strict=True) == target, "missing or changed suite mount")
+            mounts[mounted.relative_to(out).as_posix()] = ["mount", str(target),
+                                                          None if name == ".lake" else digest(target)]
+    return mounts
+
+
 def inventory(out, name, recipe):
-    """Only the tutorial's exact restricted tool links may leave the stage."""
+    """Only exact suite mounts and restricted tutorial tools may leave the stage."""
     files = {"commands.json", *(s["log"] for s in recipe)}
     folders = {"tmp", *(f"regressions-{i}" for i in range(len(recipe)))}
     if name == "translations":
@@ -224,9 +267,12 @@ def inventory(out, name, recipe):
     need(out.resolve(strict=True) == out, "indirect output")
     same(sorted(p.name for p in out.iterdir() if p.name != "receipt.json"), sorted(files | folders),
          "stage files")
+    mounts = suite_mounts(out) if name in ("ordinary", "differential") else {}
     for p in out.rglob("*"):
         rel = p.relative_to(out).as_posix()
-        if rel.startswith("tools/"):
+        if rel in mounts:
+            hashes[rel] = mounts[rel]
+        elif rel.startswith("tools/"):
             target = shutil.which(p.name, path=recipe[0]["env"]["PATH"])
             need(p.parent == out / "tools" and p.name in TOOLS and target and p.is_symlink()
                  and os.readlink(p) == target, "wrong tutorial tool")
@@ -237,6 +283,7 @@ def inventory(out, name, recipe):
         elif rel != "receipt.json":
             need(p.is_file() and not p.is_symlink() and p.stat().st_nlink == 1, "aliased file")
             hashes[rel] = digest(p)
+    need(mounts.keys() <= hashes.keys(), "incomplete suite mounts")
     need(files <= hashes.keys() and folders <= dirs, "missing files or scratch directories")
     if name == "tutorial":
         path = recipe[-1]["env"]["PATH"]

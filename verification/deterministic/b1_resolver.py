@@ -83,7 +83,10 @@ HANDLERS = {
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
     "legacy-generated": ("b1_morelegacy.dispatch", "b1_morelegacy.check"),
+    "legacy-launch": ("b1_launch.dispatch", "b1_launch.check"),
+    "legacy-history": ("b1_history.dispatch", "b1_history.check"),
     "legacy-priced": ("b1_legacyprice.dispatch", "b1_legacyprice.check"),
+    "legacy-extensions": ("b1_extensions.dispatch", "b1_extensions.check"),
     "current": ("b1_current_build.steps", "b1_current_build.check"),
     "registry": ("registry supervisor", "b1_registry.stage with receipt pin"),
     "source-package": ("b1_consumers.produce", "b1_packages.check_source"),
@@ -500,9 +503,24 @@ def candidates(ctx, options):
         a = adapter(src, "morelegacy")
         add("legacy-generated", a.jobs(root, src, reserved), a.KEYS)
 
+    def legacy_launch():
+        a = adapter(src, "launch")
+        add("legacy-launch", a.jobs(root, src, reserved), a.KEYS)
+        stages = [*a.KEYS, "legacy/current-build"]
+        out["requires"].extend([x, y] for x, y in zip(stages, stages[1:]))
+
+    def legacy_history():
+        a = adapter(src, "history")
+        add("legacy-history", a.jobs(root, src, reserved), a.KEYS)
+        out["requires"].extend(a.orders())
+
     def legacyprice():
         a = adapter(src, "legacyprice")
         add("legacy-priced", a.jobs(root, src, reserved), a.KEYS)
+
+    def extensions():
+        a = adapter(src, "extensions")
+        add("legacy-extensions", a.jobs(root, src, reserved), a.KEYS)
 
     def installations():
         a = adapter(src, "workflow")
@@ -583,10 +601,13 @@ def candidates(ctx, options):
                       ("record-map", record_map), ("record-reuse", record_reuse),
                       ("record-change", record_change),
                       ("tutorial-preparation", tutorial_preparation),
-                      ("edits", edits), ("score", score), ("installations", installations),
+                      ("edits", edits), ("score", score), ("legacy-launch", legacy_launch),
+                      ("installations", installations),
                       ("legacy-public", legacy_public),
+                      ("legacy-history", legacy_history),
                       ("legacy-generated", morelegacy),
                       ("legacy-priced", legacyprice),
+                      ("legacy-extensions", extensions),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
     return out
