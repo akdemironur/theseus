@@ -452,10 +452,11 @@ progress, four slots, unchanged array and return. The diagnostic has
 no role in accepting any of the 34 provider proofs above.
 
 The phase command runs [malformed and budget controls](FailureControls.lean)
-and checks fourteen additional named modules in `diagnostics`. The original
+and checks seventeen additional named modules in `diagnostics`. The original
 four isolate the mathematics. Six apply the checker to actual
-discovery rows, both before and after a successful proof. The last four
-cover machine executions and contract refutations. Their
+discovery rows, both before and after a successful proof. The last seven
+check machine executions and refute contracts using a return value
+or a [cell read after the call](concrete.md#checking-a-returned-cell). Their
 [source pin](diagnostics.sha256) is separate. Using the same lexical
 meter as the provider study, the original optional library adds 184 active lines
 and 2,310 tokens. The three hand-written tests and audit add 220 active
@@ -466,5 +467,10 @@ The [journal](../../../Theseus/Framework/DiscoverSearch.lean) adds 27
 active lines and 362 tokens to the common engine. The [explanation](explain.md)
 and [input inspection](inspect.md) modules together add 140 active lines
 and 1,827 tokens outside ordinary discovery. Their four checks and audits
-add 193 active lines and 2,170 tokens. The optional path leaves the domain
-and rows explicit in the certificate. It gives no reachability judgment.
+add 193 active lines and 2,170 tokens. The row certificate records the domain
+and inequalities. It gives no reachability judgment.
+
+[Concrete diagnostics](concrete.md) add 339 active lines and 4,795 tokens
+across three shared modules and 160 active lines and 1,813 tokens in four
+check files. These proofs establish individual executions from legal
+call states. They do not require a proof of the corresponding loop.

@@ -72,7 +72,7 @@ def fixture_controls():
         direct = decl.get("context", {})
         restored = {k: sorted(support.get(k, []) + direct.get(k, [])) for k in support.keys() | direct.keys()}
         check(restored == scan(script), f"lost fixture context in {path}")
-    check(calls == 13 and len(reviews) == 134, "reviewed invocation coverage changed")
+    check(calls == 13 and len(reviews) == 135, "reviewed invocation coverage changed")
     prefix = "tests/framework/invoke/"
     for worker, command, line in (("ScopeCombined", "cpp_invoke", 8), ("InstallScopeCombined", "cpp_install", 10)):
         key = prefix + worker + ".lean"

@@ -34,13 +34,14 @@ theorem executes {fuel : Nat}
   cases done
   exact path
 
-private def result (Q : Int → Prop) : Logic.Post := fun _ o =>
+def normalPost (Q : Int → Prop) : Logic.Post := fun _ o =>
   iprop(⌜match o with | .normal n => Q n | _ => True⌝)
 
-private theorem follow {Q : Int → Prop} (path : returns p e m z)
-    (proof : ∀ γ, world γ {} ⊢ wp p (.live [.eval e] [] m) [] (result Q)) : Q z := by
+theorem followNormal {Q : Int → Prop} {s : State}
+    (path : Reaches p .all s (.final (.normal z)))
+    (proof : ∀ γ, world γ {} ⊢ wp p s [] (normalPost Q)) : Q z := by
   obtain ⟨w, hw⟩ := observed path
-  obtain ⟨n, hn⟩ := wp_walk (Φ := result Q) (w := []) (φ := Q z) hw .rfl
+  obtain ⟨n, hn⟩ := wp_walk (Φ := normalPost Q) (w := []) (φ := Q z) hw .rfl
   apply pure_soundness (PROP := Assertion)
   apply laterN_soundness (n := n)
   refine (show iprop(⊢ |==> ▷^[n] ⌜Q z⌝) from ?_).trans bupd_elim
@@ -60,7 +61,7 @@ theorem consequence {fn : String} {layout : Scalar.Layout Int} {domain : List In
     (cells : (checkBatch m (grants a g xs)).isSome)
     (path : returns p (.call i fn args) m z) :
     ∃ ys, post xs key ys (.num z) ∧ ys.length = xs.length := by
-  apply follow (Q := fun r => ∃ ys, post xs key ys (.num r) ∧ ys.length = xs.length) path
+  apply followNormal (Q := fun r => ∃ ys, post xs key ys (.num r) ∧ ys.length = xs.length) path
   intro γ
   have run := h γ m a g xs key i args values valid permit room [] []
   refine of_scalar.trans ((issue_checked unique cells).trans ?_)
@@ -73,13 +74,13 @@ theorem consequence {fn : String} {layout : Scalar.Layout Int} {domain : List In
   rcases kind with rfl | ⟨r,rfl,_⟩
   · apply To.wp (t := finish [.unit]) (Segment.one rfl rfl)
     apply wp_end
-    unfold result
+    unfold normalPost
     iintro -
     ipureintro
     trivial
   · apply To.wp (t := .final (.normal r)) (Segment.one rfl rfl)
     apply wp_end
-    unfold result
+    unfold normalPost
     iintro -
     ipureintro
     exact ⟨ys,ok,len⟩
