@@ -64,6 +64,13 @@ class Public(unittest.TestCase):
         ctx["src"] = src
         probe = r.candidates(ctx, options)
         self.assertEqual(probe["errors"], [])
+        # The extra synthetic coverage-test gate has no implementation.
+        incomplete = r.reconcile(ctx, probe)
+        self.assertEqual([k for k in incomplete["unresolved"] if k.startswith("new/")], ["new/audit"])
+        self.assertEqual(lock["gates"].pop(0), {"id":"audit","policy":"4"*64})
+        self.assertEqual(lock["gates"], proof["gates"])
+        synthetic, = [s for s in driver["stages"] if [j["keys"] for j in s["jobs"]] == [["new/audit"]]]
+        driver["stages"].remove(synthetic)
         self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "checkpoint"],
                          ["checkpoint-2", "checkpoint-4", "checkpoint-7", "checkpoint-11"])
         self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-public"],
@@ -176,6 +183,7 @@ class Public(unittest.TestCase):
         launch = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-launch"]
         self.assertEqual(launch, ["legacy/pins", "legacy/launch-build"])
         edges.extend([[launch[0], launch[1]], [launch[1], "legacy/current-build"]])
+        edges.append([k for k,v in ctx["slots"].items() if v["row"]=="decision"])
         archived = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-history"]
         self.assertEqual(archived, ["legacy/v1-build", "legacy/v2-build"])
         historical = ["legacy/" + n for n in (
@@ -223,6 +231,12 @@ class Public(unittest.TestCase):
         result = r.resolve(release, snapshot, review, pin, root, options, plan)
         self.assertEqual(result["conflicts"], [])
         self.assertEqual({e["owner"]: e["job"] for e in result["jobs"]}, table)
+        closing = r.adapter(src,"complete")
+        checked = c.check(release,snapshot,plan,review,pin)
+        live = closing.Context(src,ctx["slots"],c.policies()[1],checked,result,None,None,None,None,None,[])
+        book,names = closing.catalog(live)
+        self.assertEqual(list(book),[e["owner"] for e in result["jobs"]])
+        self.assertEqual(names,[k for k,v in ctx["slots"].items() if v["row"]=="acceptance"])
         counts = Counter(e["handler"] for e in result["jobs"])
         self.assertEqual(counts["seals"], 4)
         self.assertEqual(counts["selection"],1)
@@ -238,6 +252,16 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["diagnose"], 4)
         self.assertEqual(counts["maintenance"], 14)
         self.assertIn("verification/deterministic/b1_maint.py",files)
+        self.assertEqual(counts["decision"], 2)
+        self.assertEqual([e["job"]["output"] for e in result["jobs"] if e["handler"]=="decision"],
+                         ["decision-fallback","decision-candidate"])
+        self.assertIn("verification/deterministic/b1_decision.py",files)
+        self.assertEqual(counts["complete"], 2)
+        self.assertEqual([e["owner"] for e in result["jobs"] if e["handler"]=="complete"],
+                         [k for k,s in ctx["slots"].items() if s["row"]=="acceptance"])
+        self.assertEqual(result["jobs"][-1]["handler"],"complete")
+        self.assertEqual(result["jobs"][-1]["job"]["output"],"delivery-independent-check")
+        self.assertIn("verification/deterministic/b1_complete.py", files)
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
@@ -390,7 +414,8 @@ class Public(unittest.TestCase):
         self.assertIn("examples/library/int_list.hpp", files)
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)
         self.assertEqual(counts["public"], len(proof["gates"]))
-        self.assertEqual(result["reservations"], result["boundKeys"] + len(result["unresolved"]))
+        self.assertEqual(result["unresolved"],[])
+        self.assertEqual(result["reservations"], result["boundKeys"])
         self.assertNotIn("driver-tests", result["unresolved"])
         self.assertEqual(counts["driver-tests"],1)
         self.assertIn("verification/deterministic/test_b1_driver_tests.py",files)

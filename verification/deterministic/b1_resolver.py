@@ -27,6 +27,8 @@ HANDLERS = {
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
     "driver-tests": ("b1_driver_tests.dispatch", "b1_driver_tests.check"),
     "maintenance": ("b1_maint.prepare", "b1_maint.check"),
+    "decision": ("b1_decision.prepare", "b1_decision.check"),
+    "complete": ("b1_complete.dispatch", "b1_complete.check"),
     "checkpoint": ("b1_checkpoint.dispatch", "b1_checkpoint.check"),
     "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
     "public": ("public supervisor", "b1_public.check"),
@@ -582,6 +584,15 @@ def candidates(ctx, options):
         keys = [k for k, s in slots.items() if s["row"] == "maintenance" and s["protocol"] == "compare"]
         add("maintenance", a.jobs(root, src, slots), keys)
 
+    def decisions():
+        keys = [k for k, slot in slots.items() if slot["row"] == "decision"]
+        add("decision", adapter(src, "decision").jobs(root, src, reserved, slots), keys)
+        out["requires"].append(keys)
+
+    def delivery():
+        keys = [k for k, slot in slots.items() if slot["row"] == "acceptance"]
+        add("complete", adapter(src, "complete").jobs(root, src, slots), keys)
+
     def checkpoints():
         a = adapter(src, "checkpoint")
         add("checkpoint", a.jobs(root, src, reserved, lock.get("decisions", [])), a.KEYS)
@@ -680,6 +691,8 @@ def candidates(ctx, options):
                       ("installations", installations),
                       ("driver-tests", driver_tests),
                       ("maintenance", maintenance),
+                      ("decision", decisions),
+                      ("complete", delivery),
                       ("checkpoint", checkpoints),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),

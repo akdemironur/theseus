@@ -76,11 +76,12 @@ done
 The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
-header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 2,261 file entries the 85 handler kinds generated
-1,013 jobs for 1,067 of 1,072 keys. **Five keys remained unresolved**,
-two each for decision and acceptance and one synthetic extra.
-These figures concern command identity only. [First passes](b1_first.md)
+header readback. A synthetic extra gate remains unresolved in a negative
+control. With only that extra removed, 2,267 file entries and 87 handler
+kinds generated **1,017 jobs for all 1,071 keys**. The [decision](b1_decision.md)
+and [delivery](b1_complete.md) readers own two jobs each. The latter
+checked the complete static catalog. These figures concern command
+identity only. [First passes](b1_first.md)
 add nine owners, [assistance and confirmation](b1_assist.md) supply
 seventeen and [maintenance](b1_maint.md) reserves fourteen. [Three reviewed stage readers](b1_reviewed.md) bind 34 serial keys.
 [Build, history, extension and table readers](b1_release.md) add 31 serial keys.

@@ -64,6 +64,8 @@ def fixture():
     reserved[conditional[0]]["condition"] = slots[conditional[0]]["condition"]
     add("diagnose", 12, 3)
     add("specification", 8)
+    add("acceptance", 2)
+    add("decision", 2)
     add("maintenance", 14)
     add("candidate", 30)
     add("certificate", 4)
@@ -233,6 +235,8 @@ def fixture():
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
                  driver_tests=NS(jobs=lambda *args: [descriptor(reserved["driver-tests"])]),
                  maint=NS(jobs=lambda root, src, slots: row("maintenance")),
+                 decision=NS(jobs=lambda *args: row("decision")),
+                 complete=NS(jobs=lambda root, src, slots: row("acceptance")),
                  checkpoint=NS(KEYS=checkpoints, jobs=lambda *args: [descriptor(reserved[k]) for k in checkpoints]),
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
@@ -692,6 +696,8 @@ class Signatures(unittest.TestCase):
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       driver_tests={"jobs":3, "dispatch":3, "check":5},
                       maint={"jobs":3, "prepare":8, "recipe":3, "check":12, "paired":2},
+                      decision={"jobs":4, "prepare":7, "check":9},
+                      complete={"jobs":3, "dispatch":3, "check":4, "delivery":2},
                       checkpoint={"jobs":4, "dispatch":4, "check":5},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},

@@ -522,7 +522,8 @@ def paired(jobs,reviewed):
                           matchedBefore=all(r["coverage"] and r["inspection"]["before"]["complete"] for r in arms),
                           comparisons=[dict(arm=r["arm"],gap=r["gap"],manual=r["manual"],
                           repairs=[a["revisions"] for a in r["inspection"]["interventions"]],
-                          attempts=[dict(costs=t["costs"],complete=t["complete"],failures=t["failures"])
+                          attempts=[dict(costs=t["costs"],complete=t["complete"],failures=t["failures"],
+                                         staleHits=t["staleHits"])
                           for t in (r["inspection"]["before"],*r["inspection"]["intermediate"],r["inspection"]["after"])])
                           for r in arms],matched=all(r["coverage"] and r["complete"] for r in arms),
                           user=a["user"]))
