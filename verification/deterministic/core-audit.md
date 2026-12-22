@@ -127,16 +127,17 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-Including the [isolated installations](../../tests/framework/invoke/isolated/README.md)
-and [return witnesses](../../tests/framework/discovery/witness/README.md),
-the scanner found 1,923 tokens in 416 selected files including 118
+Including the [isolated installations](../../tests/framework/invoke/isolated/README.md),
+[return witnesses](../../tests/framework/discovery/witness/README.md)
+and [row diagnostics](../../tests/framework/discovery/explain.md),
+the scanner found 1,945 tokens in 421 selected files including 118
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 132 files that also contain machine terms, syntax, identifiers or
-coordinates. In 121 files those terms belong to supporting material with
+pins 133 files that also contain machine terms, syntax, identifiers or
+coordinates. In 122 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 13 calls in selected declarations from surrounding material. Its report retains
-1,961 category and line pairs in support and 17 within the selected
-declarations. Four support hits refer to the `invoke` module path in
+1,964 category and line pairs in support and 17 within the selected
+declarations. Six support hits refer to the `invoke` module path in
 quoted names and one to `Bounded.construct` in the Queue audit. The
 isolated callers and links have no such hits. Other reviewed files include the low-level callers and effect proofs for
 [three more links](b1_links.md#three-more-executable-callers), two

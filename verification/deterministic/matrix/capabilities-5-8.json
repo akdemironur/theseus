@@ -797,7 +797,7 @@
     "id": "candidate",
     "guide": "verification/deterministic/propagation.md",
     "use": "Use PropagationCases.checked with a loop profile and one of the five numeric methods.",
-    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public. A separate checked diagnostic removes two affine candidates over successive rounds on expand. It preserves every inductive subset, and an independent universal proof checks the surviving rows and both exit inequalities. Thirty generated applications and their audits preserve the selected proof edges and exported operation types. Comparing a monotone direction with its initial image adds four rows on Offset. The retained bound relates the two locals to length and starting value, closing both increments.",
+    "result": "All 30 site and method pairs have checked proposals. The retained predicates agree with numeric deletion at every point, and the universal proofs cover initialization, preservation and decrease. The separate contract-only route refines affine rows and conditional facts over branch images, adds gcd residues and tries natural and paired affine ranks. The three frozen engines proved 3/7, 2/8 and 3/6 previously unseen valid development cases. These groups are now public. A separate checked diagnostic removes two affine candidates over successive rounds on expand. It preserves every inductive subset, and an independent universal proof checks the surviving rows and both exit inequalities. Thirty generated applications and their audits preserve the selected proof edges and exported operation types. Comparing a monotone direction with its initial image adds four rows on Offset. The retained bound relates the two locals to length and starting value, closing both increments. A typed journal exposes entry, branch and exit implications. Lean checks four refutations on three selected functions, including a later round. A separate inspection accepts just the program and contract. The projected stride step at length one returns three.",
     "anchors": [
       [
         "tests/framework/synthesis/PropagationCases.lean",
@@ -938,9 +938,49 @@
       [
         "tests/framework/discovery/strong/arguments/README.md",
         "## Initial values as bounds"
+      ],
+      [
+        "Theseus/Framework/DiscoverSearch.lean",
+        "def unprovedRows "
+      ],
+      [
+        "Theseus/Framework/DiscoverExplain.lean",
+        "theorem checked "
+      ],
+      [
+        "Theseus/Framework/DiscoverExplain.lean",
+        "elab \"cpp_explain_discovery \""
+      ],
+      [
+        "Theseus/Framework/DiscoverInspect.lean",
+        "elab \"cpp_inspect_discovery \""
+      ],
+      [
+        "tests/framework/discovery/ExplainChecks.lean",
+        "cpp_explain_discovery weakened"
+      ],
+      [
+        "tests/framework/discovery/ExplainAudit.lean",
+        "theorem mismatch "
+      ],
+      [
+        "tests/framework/discovery/InspectChecks.lean",
+        "theorem contrast "
+      ],
+      [
+        "tests/framework/discovery/InspectAudit.lean",
+        "unexpected provider"
+      ],
+      [
+        "tests/framework/discovery/explain.md",
+        "## Scope of the proof"
+      ],
+      [
+        "tests/framework/discovery/inspect.md",
+        "# Inspect a loop before attempting its proof"
       ]
     ],
-    "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs.",
+    "limits": "Widening with seven rounds leaves stride unresolved. Signed fit, nonlinear sums, ownership and source effects require separate proofs. Abstract refutations do not establish reachability. A bounded search can also remain inconclusive.",
     "status": "checked-slice"
   },
   {

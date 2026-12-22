@@ -20,11 +20,30 @@ private def display (s : Space) (f : Form) :=
 private def immediate (hs : List Form) (f : Form) :=
   hs.any fun h => h.coeffs == f.coeffs && h.bias ≥ f.bias
 
+/-- Failed affine implications in visit order. Indices refer to all edges,
+    including those excluded by the current abstract assumptions. The
+    step pool is the original hypothesis set for that round. -/
+inductive Unproved where
+  | entry (goal : Form)
+  | step (round edge branch : Nat) (pool : List Form) (goal : Form)
+  | exit (region : Nat) (pool : List Form) (goal : Form)
+  deriving Inhabited, Repr
+
+private structure Journal where
+  notes : Array String
+  capture : Option (Array Unproved)
+
+private def Journal.push (j : Journal) (msg : String) : Journal :=
+  { j with notes := j.notes.push msg }
+
+private def Journal.observe (j : Journal) (hit : Unproved) : Journal :=
+  { j with capture := j.capture.map (·.push hit) }
+
 /-- Every retained row must hold on entry. During iteration remove a row
     if any abstract successor fails the implication test. Revisit all
     survivors with the weakened hypotheses. Failure here is inconclusive. -/
 private def refineRows (s : Space) (domain : List Form) (edges : List Edge) (pool : List Form)
-    (log : Array String) : Except String (List Form × Array String) := do
+    (log : Journal) : Except String (List Form × Journal) := do
   let init := s.images s.plan.locals
   let fixed := domain ++ s.natural
   let mut keep := #[]
@@ -36,9 +55,10 @@ private def refineRows (s : Space) (domain : List Form) (edges : List Edge) (poo
     if (f.subst init).any (fun t => entails (domain ++ [(s.axis 0).mul (-1)]) t) then
       keep := keep.push f
     else
-      trace := trace.push ("entry unknown " ++ display s f ++ " ≤ 0")
+      trace := (trace.observe (.entry f)).push ("entry unknown " ++ display s f ++ " ≤ 0")
   for round in [:pool.length+1] do
-    let facts := fixed ++ keep.toList
+    let poolNow := keep.toList
+    let facts := fixed ++ poolNow
     let live := edges.zipIdx.filter (fun (e,_) => !inconsistent (e.guards ++ facts))
     trace := trace.push s!"step {round} retained {keep.size} assumptions, {live.length}/{edges.length} possible edges"
     let mut next := #[]
@@ -47,7 +67,8 @@ private def refineRows (s : Space) (domain : List Form) (edges : List Edge) (poo
       for (e,i) in live do
         let hs := e.guards ++ facts
         if (f.subst e.next).any (entails hs ·) then continue
-        trace := trace.push s!"step {round} edge {i} on path {e.branch} unknown {display s f} ≤ 0"
+        trace := (trace.observe (.step round i e.branch poolNow f)).push
+          s!"step {round} edge {i} on path {e.branch} unknown {display s f} ≤ 0"
         ok := false
         break
       if ok then next := next.push f
@@ -117,23 +138,23 @@ private def rank (s : Space) (edges : List Edge) (hs : List Form) (forms : List 
         return ⟨hs,first.form,some last.form,trace⟩
   throw (trace.push s!"no strict decrease found within {forms.length} natural and {alternatives.size}² paired candidates")
 
-private def needs (s : Space) (fixed goals : List Form) : List (Form × List Form) :=
-  (s.regions s.plan.guard false).flatMap fun exit =>
+private def needs (s : Space) (fixed goals : List Form) : List (Form × List Form × Nat) :=
+  (s.regions s.plan.guard false).zipIdx.flatMap fun (exit,i) =>
     goals.filterMap fun target =>
-      if entails (exit ++ fixed) target then none else some (target,exit)
+      if entails (exit ++ fixed) target then none else some (target,exit,i)
 
 /-- Failure of an exit implication suggests earlier bounds by adding
     signed multiples of the exit inequalities. Each new row must still
     be inductive. Unknown exit implications remain mandatory proof goals. -/
 private def strengthen (s : Space) (domain goals pool : List Form) (edges : List Edge)
-    (basis : List Form) (log : Array String) : Except (Array String) (List Form × Array String) := do
+    (basis : List Form) (log : Journal) : Except (Array String) (List Form × Journal) := do
   let fixed := s.natural ++ domain
   let missing := needs s (fixed ++ basis) goals
   if missing.isEmpty then return (basis, log.push s!"exit implied {goals.length} affine conditions")
   let mut next := []
   let mut trace := log
-  for (goal,exit) in missing do
-    trace := trace.push ("exit unknown " ++ display s goal ++ " ≤ 0")
+  for (goal,exit,i) in missing do
+    trace := (trace.observe (.exit i basis goal)).push ("exit unknown " ++ display s goal ++ " ≤ 0")
     for e in exit do
       for k in ([0,1,-1,2,-2,3,-3,4,-4] ++ s.constants).eraseDups do
         let f := goal.minus (e.mul k)
@@ -141,9 +162,13 @@ private def strengthen (s : Space) (domain goals pool : List Form) (edges : List
           trace := trace.push ("try exit consequence " ++ display s f ++ " ≤ 0")
           next := f :: next
   let .ok (basis',notes) := refineRows s domain edges (basis ++ next.reverse) trace
-    | throw (trace.push "strengthening budget")
+    | throw (trace.notes.push "strengthening budget")
   let remaining := needs s (fixed ++ basis') goals
-  return (basis',notes.push s!"exit after strengthening, {remaining.length} abstract implications unresolved")
+  let mut report := notes
+  if report.capture.isSome then
+    for (goal,_,i) in remaining do
+      report := report.observe (.exit i basis' goal)
+  return (basis',report.push s!"exit after strengthening, {remaining.length} abstract implications unresolved")
 
 /-- When an affine expression never increases, its initial image is
     an upper bound. Subtraction can introduce several immutable inputs
@@ -166,7 +191,8 @@ def Space.initialBounds (s : Space) (dirs : List Form) : List Form := Id.run do
       bounds := row :: bounds
   return bounds.reverse
 
-def suggest (s : Space) (domain goals : List Form := []) : Except (Array String) Proposal := do
+private def analyzeRows (s : Space) (domain goals : List Form) (capture : Bool) :
+    Except (Array String) (List Form × List Form × List Edge × Journal) := do
   unless 0 < s.plan.locals.length && s.plan.locals.length ≤ 5 do
     throw #["discovery supports one to five integer locals"]
   let edges ← s.edges.mapError (fun e => #[e])
@@ -183,9 +209,21 @@ def suggest (s : Space) (domain goals : List Form := []) : Except (Array String)
   let trace := if known.length + limits.length > 4096 && !limits.isEmpty then
     trace.push "initial bounds truncated by 4096-row limit" else trace
   if pool.length > 4096 then throw (trace.push "more than 4096 affine trials")
-  let .ok (basis,log) := refineRows s domain edges pool trace
+  let .ok (basis,log) := refineRows s domain edges pool ⟨trace, if capture then some #[] else none⟩
     | throw #["candidate elimination budget exceeded"]
   let (basis,notes) ← strengthen s domain goals pool edges basis log
+  return (basis,dirs,edges,notes)
+
+/-- Observe the actual implication attempts before ranking. Ordinary
+    proposals never retain this journal or consult the observations. -/
+def unprovedRows (s : Space) (domain goals : List Form) :
+    Except (Array String) (Array Unproved) := do
+  let (_,_,_,journal) ← analyzeRows s domain goals true
+  return journal.capture.getD #[]
+
+def suggest (s : Space) (domain goals : List Form := []) : Except (Array String) Proposal := do
+  let (basis,dirs,edges,journal) ← analyzeRows s domain goals false
+  let notes := journal.notes
   let forms := dirs.flatMap fun f => (0 :: 1 :: s.constants).eraseDups.map (f.offset ·)
   match rank s edges (domain ++ basis) forms notes with
   | .ok proposal => return {proposal with invariant := basis}

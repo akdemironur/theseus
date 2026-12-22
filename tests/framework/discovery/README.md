@@ -10,6 +10,11 @@ to prove the same scalar judgment on nine applications, including a loop
 with a lexicographic rank. [Mutable region inference](regions/README.md)
 adds single-cell propagation, list equations and returned prefix relations
 for the six explicit examples and a backward partition.
+
+[Inspect a new contract](inspect.md) to see which affine implications
+remain open on entry, during iteration or on exit. [Explain a dropped
+row](explain.md) with a Lean-checked vector for the selected branch.
+This query also works when no provider theorem exists.
 [Exact return witnesses](witness/README.md) keep both bounds and an
 input-dependent equation about the same result, including after writes.
 
@@ -445,9 +450,18 @@ progress, four slots, unchanged array and return. The diagnostic has
 no role in accepting any of the 34 provider proofs above.
 
 The phase command runs [malformed and budget controls](FailureControls.lean)
-and checks four additional named modules in `diagnostics`. Their
+and checks ten additional named modules in `diagnostics`. The original
+four isolate the mathematics. The other six apply the checker to actual
+discovery rows, both before and after a successful proof. Their
 [source pin](diagnostics.sha256) is separate. Using the same lexical
-meter as the provider study, the optional library adds 184 active lines
+meter as the provider study, the original optional library adds 184 active lines
 and 2,310 tokens. The three hand-written tests and audit add 220 active
 lines and 3,153 tokens. These costs cover the explanation of the failures.
 They exclude the earlier automated proofs.
+
+The [journal](../../../Theseus/Framework/DiscoverSearch.lean) adds 27
+active lines and 362 tokens to the common engine. The [explanation](explain.md)
+and [input inspection](inspect.md) modules together add 140 active lines
+and 1,827 tokens outside ordinary discovery. Their four checks and audits
+add 193 active lines and 2,170 tokens. The optional path leaves the domain
+and rows explicit in the certificate. It gives no reachability judgment.
