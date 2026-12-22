@@ -80,12 +80,18 @@ class Public(unittest.TestCase):
             order = [k for k in walk if ctx["slots"][k]["row"] == row]
             self.assertEqual(len(order), 18)
             edges.extend([x, y] for x, y in zip(order, order[1:]))
+        pure = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="pure"]
+        self.assertEqual(len(pure),15)
+        edges.extend([x, y] for x, y in zip(pure,pure[1:]))
         helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
         self.assertEqual(len(helpers), 9)
         edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
         shifts = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="transport"]
         self.assertEqual(len(shifts), 8)
         edges.extend([x, y] for x, y in zip(shifts, shifts[1:]))
+        spatial = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="match"]
+        self.assertEqual(len(spatial), 12)
+        edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -114,8 +120,17 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["panel"], 20)
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
+        self.assertEqual(counts["pure"], 15)
+        self.assertIn("verification/deterministic/b1_projection.py", files)
+        self.assertIn("tests/framework/pure/ChecksumCertificate.lean", files)
+        self.assertIn("examples/library/conversion_method.cpp", files)
         self.assertEqual(counts["lemma"], 9)
         self.assertEqual(counts["transport"], 8)
+        self.assertEqual(counts["match"], 12)
+        self.assertIn("Theseus/Applications/Spatial.lean", files)
+        self.assertIn("tests/framework/planner/GuardAudit.lean", files)
+        self.assertIn("tests/framework/guarded_pop.cpp", files)
+        self.assertIn("tests/framework/guarded_move.cpp", files)
         self.assertIn("tests/framework/shift/ShiftAudit.lean", files)
         self.assertIn("tests/framework/clients/CombinedWitness.lean", files)
         self.assertIn("Theseus/Framework/TransportBody.lean", files)

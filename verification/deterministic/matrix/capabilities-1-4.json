@@ -61,7 +61,7 @@
     "id": "match",
     "guide": "verification/deterministic/guarded.md",
     "use": "Compare cpp_spatial, cpp_ordered and cpp_reserve on the Take goals in GuardMove and GuardPop.",
-    "result": "The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop.",
+    "result": "The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop. Twelve isolated proofs cover borrowed and owned stores plus guarded list and owner clients with links, execution and disposal.",
     "anchors": [
       ["tests/framework/SpatialPlan.lean", "theorem retryBorrow"],
       ["tests/framework/SpatialPlan.lean", "theorem retryOwner"],
@@ -76,7 +76,14 @@
       ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 27"],
       ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 39"],
       ["tests/framework/planner/GuardControls.lean", "theorem rejectCharged"],
-      ["tests/framework/planner/GuardControls.lean", "theorem consumed"]
+      ["tests/framework/planner/GuardControls.lean", "theorem consumed"],
+      ["verification/deterministic/b1_projection.py", "def recipe(self, folder, slot, deps):"],
+      ["verification/deterministic/b1_match.py", "def guard(family, arm):"],
+      ["verification/deterministic/b1_match.py", "def audit(site, arm, parts):"],
+      ["verification/deterministic/b1_match.py", "def traces(site, arm, values):"],
+      ["verification/deterministic/b1_match.py", "def probes(arm, values):"],
+      ["verification/deterministic/test_b1_match.py", "def test_distinct_occurrences_and_cycle("],
+      ["verification/deterministic/b1_projection.md", "## Spatial matching"]
     ],
     "limits": "Neither guarded client needs backtracking. The bounded planner defaults to depth 32, eight nested transformations and 256 attempts.",
     "status": "checked-slice"
