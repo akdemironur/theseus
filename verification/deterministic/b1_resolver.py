@@ -25,6 +25,7 @@ SERIES = ("diagnose", "overlap", "specification", "edit", "reuse", "invoke", "su
 HANDLERS = {
     "panel": ("b1_panel.produce", "b1_panel.check"),
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
+    "checkpoint": ("b1_checkpoint.dispatch", "b1_checkpoint.check"),
     "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
     "public": ("public supervisor", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
@@ -547,6 +548,10 @@ def candidates(ctx, options):
             need(arm in ("current", "source-package", "plain-lake"), "installation arm")
             add(arm, [job], [k])
 
+    def checkpoints():
+        a = adapter(src, "checkpoint")
+        add("checkpoint", a.jobs(root, src, reserved, lock.get("decisions", [])), a.KEYS)
+
     def legacy_public():
         a = adapter(src, "publicroots")
         add("legacy-public", a.jobs(root, src, reserved), a.KEYS)
@@ -619,6 +624,7 @@ def candidates(ctx, options):
                       ("tutorial-preparation", tutorial_preparation),
                       ("edits", edits), ("seals", seals), ("score", score), ("legacy-launch", legacy_launch),
                       ("installations", installations),
+                      ("checkpoint", checkpoints),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),
                       ("legacy-history-inner", legacy_history_inner),

@@ -64,6 +64,8 @@ class Public(unittest.TestCase):
         ctx["src"] = src
         probe = r.candidates(ctx, options)
         self.assertEqual(probe["errors"], [])
+        self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "checkpoint"],
+                         ["checkpoint-2", "checkpoint-4", "checkpoint-7", "checkpoint-11"])
         self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-public"],
                          ["legacy/" + n for n in ("translations", "tutorial", "ordinary", "central-replay",
                                                  "synthetic-replay", "differential")])

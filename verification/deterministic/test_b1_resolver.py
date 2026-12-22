@@ -51,7 +51,9 @@ def fixture():
                         slots[k] = dict(s, lane="serial", condition=None, slot=k[5:])
                         by_row[row].append(k)
                         register(k)
-    register("checkpoint-11")
+    checkpoints = [f"checkpoint-{n}" for n in (2,4,7,11)]
+    for k in checkpoints:
+        register(k)
     register("a5-check")
     add("shadow", 6)
     conditional = by_row["shadow"][3:]
@@ -211,6 +213,7 @@ def fixture():
     mocks = dict(icontrol=NS(project=lambda *args: (dict(zip(by_row["invalidation"],
                                   row("invalidation"), strict=True)), {})),
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
+                 checkpoint=NS(KEYS=checkpoints, jobs=lambda *args: [descriptor(reserved[k]) for k in checkpoints]),
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
                      jobs=lambda *args: [descriptor(reserved[k]) for k in morelegacy_keys]),
@@ -647,6 +650,7 @@ class Signatures(unittest.TestCase):
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       icontrol={"project":4, "sources":0, "produce":10, "check":8},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
+                      checkpoint={"jobs":4, "dispatch":4, "check":5},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       history_inner={"jobs":3,"dispatch":6,"requests":7,"supervisor":8,"check":7},
