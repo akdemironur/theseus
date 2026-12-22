@@ -161,12 +161,12 @@ class Trial(unittest.TestCase):
                            seeds={m:i+1 for i,m in enumerate(MATRIX["modes"])})
 
     def test_policy(self):
-        self.assertEqual(len(b.unresolved(MATRIX)),7)
-        self.assertEqual(sum(map(len,b.unresolved(MATRIX).values())),35)
-        modes = ["views","refinement","loops","synthesis","pure","algorithms","protocol",
-                 "invocation","specification"]
+        self.assertEqual(len(b.unresolved(MATRIX)),5)
+        self.assertEqual(sum(map(len,b.unresolved(MATRIX).values())),25)
+        modes = ["spatial","views","adapters","refinement","loops","synthesis","pure",
+                 "algorithms","protocol","invocation","specification"]
         self.assertEqual(list(self.jobs),[k for m in modes for k in b.keys(m)])
-        self.assertEqual(len({key([j["argv"],j["env"]]) for j in self.jobs.values()}),45)
+        self.assertEqual(len({key([j["argv"],j["env"]]) for j in self.jobs.values()}),55)
         mk = MATRIX["schedule"]["campaignCounts"]
         route = {k:dict(wave=i) for i,k in enumerate(["generator-controls","mode-freeze",
                     *(k for m in modes for k in b.keys(m)[:3]),"fresh-open",

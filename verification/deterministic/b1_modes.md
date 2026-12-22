@@ -1,7 +1,7 @@
 # Generated proofs on public development inputs
 
-The [resolver](b1_resolver.md) assigns nine proof profiles five
-separate serial commands each. The other seven profiles remain
+The [resolver](b1_resolver.md) assigns eleven proof profiles five
+separate serial commands each. The other five profiles remain
 unbound. A full plan needs the generator controls, revision and build
 seal, all fixed checks, a separately authenticated opening and the
 aggregate. No child selects its seed or decides acceptance.
@@ -17,8 +17,10 @@ aggregate. No child selects its seed or decides acceptance.
 | [views](b1_mode_views.py) | Two disjoint lists with reversed allocation order, distinct output and successful allocations. | Recursive description, segment operations and structural reverse. |
 | [specification](b1_mode_specification.py) | A debit through an integer reference with two policies and two guard spellings. | Public reference update, caller interface and typed specification checks. |
 | [synthesis](b1_mode_synthesis.py) | Two live lists with empty pop, optional clear and reuse, one or two reversals and successful pop. | Auxiliary equality discovery, segment and reverse laws, allocation trace. |
+| [spatial](b1_mode_spatial.py) | Two live lists, conditional pop and restoration of borrowed resources. | Guarded pop rules, two restoring implications and list implementation. |
+| [adapters](b1_mode_adapters.py) | A circular queue, empty pop, prime and a continuation with accepted and refused operations. | Public operation laws, view and two distinct client procedures. |
 
-All nine count as assisted. The generator reuses public Lean source,
+All eleven count as assisted. The generator reuses public Lean source,
 including mathematical proofs. It emits the query, instantiation,
 caller, link, independent outcome witness and checks. The caller cannot
 import the implementation. Search checks the single application of
@@ -44,6 +46,7 @@ python3 -IB -W error verification/deterministic/test_b1_modes.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_protocol.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_invocation.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_specification.py -v
+python3 -IB -W error verification/deterministic/test_b1_mode_spatial.py -v
 ```
 
 The original 17 tests use synthetic events and cover 12,000 public oracle checks.
@@ -51,15 +54,17 @@ Four more tests cover 192 ownership and 2,016 FIFO inputs.
 Four additional tests use 1,536 queue and 144 list coordinates.
 Six more tests cover 532 debit combinations and 144 list variants,
 including 16 changes to transcripts and results.
+Seven more tests cover 144 guarded list and 1,536 queue inputs and
+14 corrupt records.
 Changing flags, proof inputs, logs, observations, receipts or redraws
 exercises the reader without launching a campaign.
 
 A separate targeted elaboration used `PROFILES[mode].generate(EDGES[i])`,
-`translate` and `compile_roles` on 22 public coordinates. Each source
+`translate` and `compile_roles` on 28 public coordinates. Each source
 was written by the importer and read back. Each role was compiled with
 `lean -j1 -DElab.async=false -DmaxHeartbeats=4000000 -DmaxRecDepth=32768`.
 The named module set in `ORDER` was checked by `leanchecker -v` and
-`scripts/ReplayInventory.lean`. All 129 import sets matched the projection.
+`scripts/ReplayInventory.lean`. All 159 import sets matched the projection.
 
 | Mode and edge | Input | Modules | Axiom reports | Rejected translation edits |
 |---|---|---:|---:|---:|
@@ -85,6 +90,12 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | synthesis 0 | No clear, one reversal, result 17 | 5 | 18 | 3 |
 | synthesis 1 | Double clear, one reversal, result 12 | 5 | 18 | 3 |
 | synthesis 3 | Double clear, two reversals, result 254 | 5 | 18 | 3 |
+| spatial 0 | Push A first, pop A, result 24 | 5 | 22 | 3 |
+| spatial 2 | Push A first, pop B, result 242 | 5 | 22 | 3 |
+| spatial 1 | Push B first, pop A, result 3 | 5 | 22 | 3 |
+| adapters 0 | One place, nonempty pop returns 16 | 5 | 20 | 3 |
+| adapters 3 | Three places, two refused pushes, final size 3 | 5 | 20 | 3 |
+| adapters 1 | One place, refused push and repeated pops, final size 0 | 5 | 20 | 3 |
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.
@@ -141,6 +152,19 @@ transcript and validates the variable heartbeat field separately. The
 first audit failed because both Iris and Theseus exported `wp`.
 Qualifying `Theseus.Logic.wp` in the witness exclusion list resolved the
 ambiguity. All three cases passed with this audit.
+
+## Guarded pop and queue laws
+
+A conditional pop consumes a node of the selected list, restores the
+output and the remaining list and keeps the other owner live. The
+witness checks release order against both the first allocation and
+the choice of receiver. The audit tracks both restoring implications
+and the consuming step.
+
+For the queue, `cpp_client` and `Client.verify` each prove the open
+caller against the same public contract. The link assembles all five
+laws and discharges both proofs. The reader requires two diagnostics
+for the constructor, one with zero applicable laws and one with two.
 
 The table covers the proof side only. Sampling, native comparison, full
 campaign receipts, and the opening and aggregate gates remain unmeasured.
