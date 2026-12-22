@@ -1,7 +1,7 @@
 # Inference proofs in callers
 
 A bound or a rank is useful only if the code that runs uses the proof.
-These five roots inspect the proof terms between individual obligations and
+These six roots inspect the proof terms between individual obligations and
 the public result. They supplement the earlier [numeric comparisons](b1_infer.md).
 The [source catalog](b1_links.py) selects just the import closure of a root.
 The figures below count the added Lean files once in their defining group.
@@ -15,7 +15,8 @@ after stripping comments.
 | [ReturnedAudit](../../tests/framework/synthesis/links/ReturnedAudit.lean) | 542 | 6,920 | The edit relation ends in the store passed to the continuation. The caller still returns 17. |
 | [ScanControl](../../tests/framework/synthesis/links/ScanControl.lean) | 223 | 2,765 | Seven object-mode invocations for any matching header link. |
 | [ChecksumControl](../../tests/framework/synthesis/links/ChecksumControl.lean) | 74 | 598 | Two proofs of the split-loan invocation at any legal cut. |
-| Total | 1,620 | 17,944 | 21 modules |
+| [ScanAudit](../../tests/framework/synthesis/links/ScanAudit.lean) | 549 | 6,187 | Eight object-iterator operations installed in one caller. The only outcome is normal 2. |
+| Total | 2,169 | 24,131 | 33 modules |
 
 ## Relating the call to the write history
 
@@ -51,7 +52,7 @@ second proof adds a stronger rule.
 
 ## Other proof boundaries
 
-For both complete callers the comparisons provide explicit arithmetic,
+For all three complete callers the comparisons provide explicit arithmetic,
 a direct template, inferred arithmetic, a physical calculation, a
 synthesized helper and three deliberate removals with explicit repairs.
 Each omission of a rank exposes one obligation. Removing the invariant
@@ -68,8 +69,28 @@ The helper route derives the endpoint equation by induction.
 [Scan](../../tests/framework/synthesis/links/ScanInstall.lean) binds the
 two declarations before entering the lifted traversal. The physical
 route applies the existing checked physical invocation to new numeric
-facts. A helper route and an independently executed matching main remain
-open. [Checksum](../../tests/framework/synthesis/links/ChecksumSplit.lean)
+facts.
+
+The [window caller](../../tests/framework/synthesis/links/scan.cpp)
+searches positions 1 and 2 of `[7, 3, 7, 7]` for 7. It skips 3 and
+returns the absolute index 2. A search from the start would return 0.
+The [public loan](../../tests/framework/synthesis/links/ScanPublic.lean)
+splits and rejoins both sides, then accounts for the conversion and
+automatic cleanup. The single `cpp_client` application imports the
+public operation and the translated executable. The provider proofs
+and independent witness come later. The tests consume seven slots
+including three on the terminal hit. The invocation consumes eleven
+and the contract reserves room for fifteen.
+
+The [history proof](../../tests/framework/synthesis/links/ScanTrace.lean)
+keeps the missed elements in reverse order. Restoring their source
+order establishes the current suffix and index. Both the manual proof
+and [checked induction](../../tests/framework/synthesis/links/ScanHelper.lean)
+provide the same law. Controls reject the wrong specialization, mode,
+prefix, order and terminal charge. Every linked route rules out 0 using
+the independent execution.
+
+[Checksum](../../tests/framework/synthesis/links/ChecksumSplit.lean)
 uses an endpoint law to split a returned loan. It preserves the 65,535
 length bound and length-plus-three charge. This is the
 `ChainCompare.Checksum` judgment. A link to a main remains open, as do
@@ -93,9 +114,25 @@ PY
 ```
 
 The tests construct the development driver's commands without launching
-them. Five plans together identify 416 source and tool files. Resolve
+them. Six plans together identify 453 source and tool files. Resolve
 `Program` from `tests/framework/erase.cpp` and the two header translations
-specified by `plan["native"]`. With their public prerequisites in the
+specified by `plan["native"]`. Scan also requires the executable below.
+Set `objects` to the external output directory.
+
+```bash
+cli="$PWD/.lake/build/bin/theseus"
+args=(import tests/framework/synthesis/links/scan.cpp "$objects/ScanProgram.lean"
+      --name Theseus.Tests.WalkInput.program --link examples/library/search.hpp
+      --include examples/library --instantiate examples/library/search_selection.cpp)
+"$cli" "${args[@]}" --write
+"$cli" "${args[@]}"
+```
+
+For a linked executable the reader checks the ordered source digests
+even when no declaration sidecar is requested. These changes add 20
+Python tokens to the [application inventory](applications/costs/closure.md).
+
+With the public prerequisites in the
 catalog order on `LEAN_PATH`, use an empty output directory for the
 new modules, prefix it to `LEAN_PATH` and compile in the printed order.
 For example, the extra proof after `EraseAudit` uses
@@ -110,7 +147,12 @@ done
 leanchecker -v "$@"
 ```
 
-Pinned Lean 4.37.1 elaborated all 21 new files. Named checking acknowledged
+The window example added twelve authored modules and one generated
+translation. All thirteen passed named kernel checking. Four development
+attempts needed corrections across the public interface, history and
+audit. The successful modules printed 22 assumption reports.
+
+Pinned Lean 4.37.1 elaborated all 21 earlier files. Named checking acknowledged
 16 and five in separate batches. Six initial elaborations needed repairs.
 The successful files printed 57 assumption reports. One uses no axioms,
 and the rest use subsets of `propext`, `Classical.choice` and `Quot.sound`.

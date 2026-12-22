@@ -31,7 +31,10 @@ class Links(unittest.TestCase):
                 self.assertEqual(files, sorted(set(files)))
                 self.assertTrue(all(Path(path).is_file() for path in files))
                 inputs.update(files)
-                self.assertEqual(set(job["native"]), {"Program", "StrideSource", "RecurrenceSource"})
+                wanted = {"Program", "StrideSource", "RecurrenceSource"}
+                if root == "ScanAudit":
+                    wanted.add("ScanProgram")
+                self.assertEqual(set(job["native"]), wanted)
                 self.assertEqual(job["native"]["Program"]["definition"], "Erase.program")
                 self.assertEqual(job["native"]["Program"]["files"], ["tests/framework/erase.cpp"])
                 seen = set()
@@ -53,7 +56,7 @@ class Links(unittest.TestCase):
                     self.assertEqual(writes, [[*reads[0], "--write"]])
                     self.assertEqual(len(reads), 1)
         self.assertEqual(reached & b.LOCAL, b.LOCAL)
-        self.assertEqual(len(b.LOCAL), 21)
+        self.assertEqual(len(b.LOCAL), 34)
         self.assertTrue({"examples/library/list.cpp", "tests/framework/erase.cpp",
                          "examples/library/int_list.hpp"} <= inputs)
 
@@ -77,6 +80,60 @@ class Links(unittest.TestCase):
                 b.restrict("ReturnedAudit", graph, native)
         with self.assertRaisesRegex(ValueError, "unknown inference"):
             b.case("RemoveAudit")
+
+    def test_linked_native(self):
+        from unittest.mock import Mock
+        unit = b.scan_unit()
+        headers = ["tests/framework/synthesis/links/scan.cpp", "examples/library/search.hpp",
+                   "examples/library/search_selection.cpp"]
+        self.assertEqual(unit["definition"], "Theseus.Tests.WalkInput.program")
+        self.assertEqual(unit["files"], headers)
+        self.assertEqual(unit["flags"], ["--link", headers[1], "--include", "examples/library",
+                                         "--instantiate", headers[2]])
+        values = {f: str(i)*64 for i,f in enumerate(headers)}
+        verify = b.phases.driver.replay.verify_native
+        src = Mock(spec=Path)
+        decl = "def Theseus.Tests.WalkInput.program : Theseus.Program :=\n"
+        def check(hdr, definition=decl, inputs=values, recipe=unit):
+            src.read_text.return_value = ("import Theseus.Syntax\n-- Declarations SHA256 " + "d"*64 + "\n"
+                                          + "".join(f"-- {p} SHA256 {values[p]}\n" for p in hdr) + definition)
+            verify(recipe, src, inputs)
+        check(headers)
+        check(headers, decl+"def Theseus.Tests.WalkInput.program_declarations : X := []\n",
+              recipe=dict(unit,flags=[*unit["flags"],"--declarations"]))
+        for bad in (headers[::-1], headers[1:], headers[:1], headers+[headers[0]]):
+            with self.assertRaises(ValueError):
+                check(bad)
+        with self.assertRaises(ValueError):
+            check(headers, inputs={**values, headers[-1]: "a"*64})
+        with self.assertRaises(ValueError):
+            check(headers, definition=decl.replace("WalkInput","Other"))
+        with self.assertRaises(ValueError):
+            check(headers, definition=decl+"def Theseus.Tests.WalkInput.program_declarations : X := []\n")
+        with self.assertRaises(ValueError):
+            check(headers, recipe=dict(unit,flags=[*unit["flags"],"--declarations"]))
+        with self.assertRaises(ValueError):
+            check(headers, recipe=dict(unit,flags=[]))
+
+    def test_scan(self):
+        graph, native = b.support()
+        job = b.case("ScanAudit")
+        order = job["order"]
+        self.assertLess(order.index("ScanCaller"), order.index("ScanInstall"))
+        self.assertLess(order.index("ScanFrame"), order.index("ScanWitness"))
+        self.assertEqual(set(b.case("ScanCaller")["graph"]) & b.LOCAL, b.CLIENT)
+        self.assertEqual(set(b.case("ScanWitness")["graph"]) & b.LOCAL, {"ScanProgram","ScanWitness"})
+        for root in ("ScanNumeric","ScanAssisted","ScanFrame"):
+            self.assertNotIn("ScanWitness",b.case(root)["graph"])
+        for changed in ("ScanPublic","ScanCaller","ScanWitness"):
+            old = graph[changed]["imports"]
+            graph[changed]["imports"] = old+["ScanInstall"]
+            with self.assertRaises(ValueError):
+                b.restrict("ScanAudit",graph,native)
+            graph[changed]["imports"] = old
+        native[b.SCAN]["definition"] = "Erase.program"
+        with self.assertRaises(ValueError):
+            b.restrict("ScanAudit",graph,native)
 
     def test_wrong_consumer(self):
         graph, native = b.support()

@@ -252,7 +252,7 @@ class Scope(unittest.TestCase):
             driver_sources.imports(driver_sources.DRIVER, "import missing_local_support")
         with self.assertRaisesRegex(ValueError, "conditional import"):
             driver_sources.imports(driver_sources.DRIVER, "if enabled: import catalog")
-        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1785, tokens=21160))
+        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1786, tokens=21180))
 
 
 if __name__ == "__main__":

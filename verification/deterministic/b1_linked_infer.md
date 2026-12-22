@@ -1,25 +1,26 @@
 # Measuring one linked proof at a time
 
-[The controller](b1_linked_infer.py) exposes sixteen independent commands
+[The controller](b1_linked_infer.py) exposes 24 independent commands
 for the public `infer` comparison. These cover all eight arms at each
-of two [caller sites](b1_links.md). The other four sites still need
+of three [caller sites](b1_links.md). The other three sites still need
 complete links. The [numeric comparison](b1_infer.md) retains all
 thirty `candidate` keys. Its optional numeric-only projections never
-bind one of these sixteen commands.
+bind one of these 24 commands.
 
 ## What each command proves
 
 The matrix supplies the arm and case. The projector checks the source
 digest and copies a single method and its caller into `NumericInput`.
-For the two multi-method sources it keeps the header and common hand
+For multi-method sources it keeps the header and common hand
 wrapper and requires an exact roster of declarations before selecting
-the method. Each physical or assisted source already contains one method.
+the method. The window comparison includes its selected prefix law in the
+measured source. The physical route uses the independent physical call.
 The downstream `NumericCheck` tests the public types and the exact
 installation of that method in the existing caller, then joins it to
 an independent witness. Every reversal reaches 42 and every erase
-reaches 17.
+reaches 17. Each window search reaches 2.
 
-The numeric alternatives and their residuals are the same for both sites.
+The numeric alternatives and their residuals are the same for all three sites.
 
 | Choice | Supplied part | Observed open conditions before repair per site |
 | --- | --- | ---: |
@@ -37,7 +38,8 @@ The helper arms also check the generalized term, rejected candidates,
 unused candidates and rewrite trace. On erase, candidate 1 succeeded
 after 0 failed. On reversal, candidate 3 succeeded with 0, 1, 2 and 4
 discarded and 5 unused. The measured search used 158,248 and 1,251,342
-raw heartbeats respectively. The term audit requires the selected
+raw heartbeats respectively. Window search rejected 0 and proved the
+history equation with 1, using 173,991 raw heartbeats. The term audit requires the selected
 helper on the proof path. Imported modules still contain earlier proofs,
 whose dependencies are forbidden on the measured path.
 
@@ -50,16 +52,16 @@ theorem, weakened public body and caller are separate in this arm.
 
 ## Costs and replay
 
-The sixteen selected input files cost 2,158 lexical tokens. The sixteen
-downstream audits add 19,646. The two extra physical erase checks add
-2,232. The controller and tests cost 9,176 and 3,402. The projected
-dependency and tool union covers 401 files. Full pricing separates the
+The 24 selected input files cost 3,630 lexical tokens. The 24
+downstream audits add 35,019. The two extra physical erase checks add
+2,232. The controller and tests cost 11,114 and 3,891. The projected
+dependency and tool union covers 451 files. Full pricing separates the
 retained projection sources, visible support, local prerequisites, later
 controls, C++ inputs, generated proofs, translations and tool files.
 Shared source already present in a projection must not count again as
 active archive text.
 
-All 34 projections compiled on their first attempt under Lean 4.37.1
+The 34 erase and reversal projections compiled on their first attempt under Lean 4.37.1
 with one thread, `-j1 -DElab.async=false`, a 235-second command limit
 and 12,500,000 KiB address space. The recorded commands used prepared
 public prerequisites. The sixteen measured files took 8.44 seconds
@@ -67,6 +69,15 @@ in total, their downstream audits 46.21 and the extra checks 2.89.
 Sixteen separate named checks acknowledged all 34 objects in 58.13
 seconds. These development sums exclude support preparation, native
 translation and supervisor costs.
+
+All sixteen window projections passed on their first elaboration.
+The eight inputs took 3.65 seconds in total and the audits 35.31.
+Eight named checks acknowledged the sixteen modules in 14.01 seconds.
+An intervening scheduling change required a new input inventory after
+the first arm. The projected Lean text and import graphs were unchanged.
+The controller reproduced the exact 50 projected sources across the
+three sites. No comparative speed conclusion follows from these
+development measurements.
 
 To inspect the projected sources with no child processes, run in the
 repository root.
@@ -95,7 +106,7 @@ Compile and check the selected modules in the printed order. For the
 example above the named command is
 `leanchecker -v NumericInput LinkedCells LinkedResult NumericCheck`.
 
-The [resolver](b1_resolver.md) checks all selected commands and fifteen
+The [resolver](b1_resolver.md) checks all selected commands and 23
 ordering edges. The supervisor authenticates the review, environment,
 clock and callback before `produce`. An independent reader reconstructs
 the recipe and checks the authenticated stamp against the retained

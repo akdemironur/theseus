@@ -29,9 +29,9 @@ python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`21d90ee32b5556117f243f763e1f6e5df7196c0003d2023d46185acc7a09135f`.
+`d8bedcee602ce00210cf2b038981ee34ed0565a7ad6df552005e75fb6d817091`.
 The optional `--source-set` check for this observation expects
-`4b603b0569ce683059a0cee26200831db8f9953b6c4c1d7018f21d5dcddf670f`.
+`33041e4d3007ddce7eb1d70b6fd98d501d21cbc14ef03a9cdcd2354151923a3b`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -104,16 +104,16 @@ rows overlap.
 |---|---:|---:|---:|---:|---:|
 | award | 505,642 | 33,895 | 844 | 0 | 642,073 |
 | erase | 720,301 | 287,062 | 2,656 | 0 | 723,317 |
-| reverse | 518,794 | 61,950 | 1,176 | 21,160 | 518,794 |
+| reverse | 518,794 | 61,950 | 1,176 | 21,180 | 518,794 |
 | queue | 582,657 | 58,545 | 1,709 | 0 | 719,088 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
 | unique | 511,418 | 46,740 | 1,036 | 0 | 645,574 |
-| tree | 224,664 | 13,698 | 217 | 21,160 | 224,664 |
+| tree | 224,664 | 13,698 | 217 | 21,180 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
 | combined | 503,921 | 200,551 | 1,104 | 0 | 645,543 |
-| Union | 1,414,089 | 524,263 | 6,081 | 21,160 | 1,417,105 |
+| Union | 1,414,089 | 524,263 | 6,081 | 21,180 | 1,417,105 |
 
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of

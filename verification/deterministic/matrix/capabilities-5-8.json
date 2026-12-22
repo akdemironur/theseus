@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected. Inferring quantified facts about moved cells and projecting list relations closes six mutable specifications and a backward partition. Five controls are rejected. The slot generator and reader agree on all 30 exact residuals in 36 numeric comparisons. Eight reversal and eight erase routes each reach the original caller. The stronger erase proof ties its exact written range to the returned store. Seven scan invocations and two split checksum proofs still need matching mains. Sixteen individual projections pass their exact caller and result checks, including ten residuals before explicit repairs.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected. Inferring quantified facts about moved cells and projecting list relations closes six mutable specifications and a backward partition. Five controls are rejected. The slot generator and reader agree on all 30 exact residuals in 36 numeric comparisons. Eight reversal and eight erase routes each reach the original caller. The stronger erase proof ties its exact written range to the returned store. Eight window search routes return 2 and reject 0 on the same executable. The 24 projections cover three callers and expose fifteen residuals before explicit repairs. Checksum, stride and series still need matching mains.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -468,6 +468,70 @@
       [
         "verification/deterministic/b1_linked_infer.md",
         "## What each command proves"
+      ],
+      [
+        "tests/framework/synthesis/links/scan.cpp",
+        "search::cursor_index(items, window)"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanPublic.lean",
+        "def Loan (p : Program)"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanCaller.lean",
+        "theorem caller"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanWitness.lean",
+        "theorem witness"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanHistory.lean",
+        "def Past (key : Int)"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanManual.lean",
+        "theorem manual"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanHelper.lean",
+        "theorem generated"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanTrace.lean",
+        "theorem provide"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanLink.lean",
+        "theorem linked"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanNumeric.lean",
+        "theorem explicitMain"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanAssisted.lean",
+        "theorem applyHelper"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanFrame.lean",
+        "theorem physicalBody"
+      ],
+      [
+        "tests/framework/synthesis/links/ScanAudit.lean",
+        "theorem wholeArrayRejected"
+      ],
+      [
+        "verification/deterministic/b1_links.py",
+        "def scan_unit()"
+      ],
+      [
+        "verification/deterministic/test_b1_links.py",
+        "def test_linked_native("
+      ],
+      [
+        "verification/deterministic/test_b1_linked_infer.py",
+        "def test_scan_sites("
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",

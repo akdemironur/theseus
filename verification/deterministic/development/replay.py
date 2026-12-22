@@ -183,9 +183,10 @@ def verify_native(unit, path, sources):
     text = path.read_text()
     decl = f"def {unit['definition']} : Theseus.Program :=\n"
     require(text.count(decl) == 1, f"unexpected native definition {path}")
-    if "--declarations" in unit["flags"]:
-        require(text.count(f"def {unit['definition']}_declarations :") == 1,
-                f"missing declaration map {path}")
+    sidecar = "--declarations" in unit["flags"]
+    if sidecar or "--link" in unit["flags"]:
+        require(text.count(f"def {unit['definition']}_declarations :") == int(sidecar),
+                f"unexpected declaration map count {path}")
         inputs = re.findall(r"^-- (\S+) SHA256 ([0-9a-f]{64})$", text, re.M)
         inputs = [(p, h) for p, h in inputs if p != "Declarations"]
         wanted = [(p, sources[p]) for p in unit["files"]]

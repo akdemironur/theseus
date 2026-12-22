@@ -18,9 +18,30 @@ GROUPS = {
     "EraseAudit": "EraseFold EraseSchedule EraseNumeric ErasePhysical EraseAssisted",
     "ReturnedAudit": "TraceBuffer TraceRule EraseReturned ReturnedCells",
     "ScanControl": "ScanInstall",
+    "ScanAudit": ("ScanInstall ScanProgram ScanPublic ScanCaller ScanHistory ScanManual ScanHelper "
+                  "ScanTrace ScanLink ScanNumeric ScanAssisted ScanFrame ScanWitness"),
     "ChecksumControl": "ChecksumSplit",
 }
 LOCAL = {m for root, deps in GROUPS.items() for m in [root, *deps.split()]}
+SCAN_DEPS = {
+    *("Theseus.Applications.SeekClient."+m for m in "Start Cleanup Exit Calls Observe Interface".split()),
+    *("Theseus.Library.Search."+m for m in "ClientSyntax RangeInit RangeStorage RangeOwnership RangeExit".split()),
+    *("Theseus.Framework."+m for m in "AggregateClient AggregateMode ResultGuard".split()),
+}
+SCAN = "ScanProgram"
+CLIENT = {"ScanProgram", "ScanPublic", "ScanCaller"}
+SCAN_INPUT = DIRECTORY + "/scan.cpp"
+SCAN_SOURCE = "6b847f079c2d5223ca3a35b60b806dece74e2f209e8aa613a37bc012f02fe90e"
+SCAN_NATIVE = "b96d493ee94c1b51a05a07a26fad90dac07616b0fc1bb2436f7d7054ef5bf17f"
+
+
+def scan_unit():
+    return dict(definition="Theseus.Tests.WalkInput.program",
+                files=[SCAN_INPUT, "examples/library/search.hpp", "examples/library/search_selection.cpp"],
+                flags=["--link", "examples/library/search.hpp", "--include", "examples/library",
+                       "--instantiate", "examples/library/search_selection.cpp"])
+
+
 SOURCES = {
     "Theseus.Library.IntList.Program": ["examples/library/list.cpp", "examples/library/int_list.hpp"],
     "Theseus.Library.IntList.Library": ["examples/library/int_list.hpp"],
@@ -37,7 +58,12 @@ def support():
                 for name, item in job[key].items():
                     same(dest.setdefault(name, item), item, "ambiguous " + name)
     require(not LOCAL.intersection(graph), "shadowed link module")
-    for name in sorted(LOCAL | {WITNESS} | DYNAMIC):
+    require(not SCAN_DEPS.intersection(graph), "ambiguous scan support")
+    for name in sorted(LOCAL | {WITNESS} | DYNAMIC | SCAN_DEPS):
+        if name == SCAN:
+            graph[name] = dict(base="@translations", path=name+".lean", imports=["Theseus.Syntax"], compile=True)
+            native[name] = scan_unit()
+            continue
         if name not in LOCAL:
             base, path = c.source(name)
         else:
@@ -68,6 +94,26 @@ def restrict(root, graph, native):
 
     visit(root)
     require(order and order[-1] == root, "missing local root")
+    if SCAN in seen:
+        same(native[SCAN], scan_unit(), "scan import recipe")
+        same(graph[SCAN], dict(base="@translations", path="ScanProgram.lean",
+                               imports=["Theseus.Syntax"], compile=True), "scan translation module")
+        if "ScanWitness" in seen:
+            same(graph["ScanWitness"]["imports"], [SCAN,"Theseus.Library.Execution"], "witness imports")
+        if "ScanCaller" in seen:
+            same(graph["ScanCaller"]["imports"], ["ScanPublic",SCAN], "open scan imports")
+            same(graph["ScanPublic"]["imports"], ["Theseus.Applications.SeekClient.Interface"],
+                 "loan interface imports")
+            # Preserve all literal import lists. Stage the open consumer and
+            # its reachable inputs before the selected operation is compiled.
+            public = restrict("ScanCaller", graph, native) if root != "ScanCaller" else None
+            if public:
+                first = public["order"]
+                order = first + [m for m in order if m not in first]
+            else:
+                same(sorted(seen & LOCAL), sorted(CLIENT), "scan provider visible to caller")
+            if "ScanWitness" in seen:
+                require(order.index("ScanCaller") < order.index("ScanWitness"), "scan witness before client")
     return dict(root=root, order=order, graph={m: graph[m] for m in sorted(seen)},
                 native={m: native[m] for m in order if m in native})
 
@@ -89,6 +135,8 @@ def case(root):
 def inputs(job):
     files = set(c.TOOLS) | {BASE + p for p in ("b1_links.py", "pair/generate.py",
                                                 "matrix/check.py", "matrix/plan.json")}
+    if SCAN in job["native"]:
+        same(c.digest(c.ROOT / SCAN_INPUT), SCAN_SOURCE, "scan source")
     for name, item in job["graph"].items():
         if name in job["native"]:
             files.update(job["native"][name]["files"])

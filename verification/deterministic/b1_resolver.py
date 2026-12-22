@@ -218,7 +218,7 @@ def candidates(ctx, options):
     def linked_inference():
         a = adapter(src, "linked_infer")
         ids = [k for k, s in slots.items() if s["row"] == "infer" and s["protocol"] == "compare"
-               and s["case"] in ("erase", "reverse")]
+               and s["case"] in ("erase", "reverse", "scan")]
         jobs, _ = a.project(root, src, slots, actual)
         same(list(jobs), ids, "linked inference keys")
         for path in a.sources([slots[k] for k in ids]):

@@ -46,9 +46,9 @@ class Linked(unittest.TestCase):
     def test_scope(self):
         jobs, missing = self.proposals()
         self.assertEqual(list(jobs), ["slot/"+x["slot"] for x in self.series])
-        self.assertEqual(len(jobs), 16)
-        self.assertEqual(len(missing), 32)
-        self.assertEqual(len({j["output"] for j in jobs.values()}), 16)
+        self.assertEqual(len(jobs), 24)
+        self.assertEqual(len(missing), 24)
+        self.assertEqual(len({j["output"] for j in jobs.values()}), 24)
         self.assertFalse(any(self.slots[k]["row"] == "candidate" for k in [*jobs,*missing]))
         routes = {k:dict(command=a.key(j), ordinal=0, output=j["output"], wave=i)
                   for i,(k,j) in enumerate(jobs.items(),1)}
@@ -82,7 +82,7 @@ class Linked(unittest.TestCase):
             order = case["order"]
             self.assertEqual(order[-1], "NumericCheck")
             for name in ("PropagationControls", "EraseHelperControls" if slot["case"] == "erase"
-                         else "Theseus.Library.IntList.Witness"):
+                         else "ScanWitness" if slot["case"] == "scan" else "Theseus.Library.IntList.Witness"):
                 self.assertLess(order.index("NumericInput"), order.index(name))
             commands = list(a.steps(folder, dict(case=case, system=FAKE)))
             anchor, = [st for st in commands if st["name"] == "compile-NumericInput"]
@@ -128,20 +128,53 @@ class Linked(unittest.TestCase):
                     dep = ("Theseus." if dep.startswith(("Library.","Framework.")) else a.PREFIX) + dep
                 self.assertFalse(any(dep == x or dep.startswith(x+".") for x in blocked), dep)
             if slot["arm"] in a.n.NUMERIC:
-                self.assertEqual(len(re.findall(r"^theorem ", body, re.M)),3)
+                self.assertEqual(len(re.findall(r"^theorem ", body, re.M)), 5 if slot["case"]=="scan" else 3)
                 self.assertIn("theorem hand ", body)
             if slot["arm"] == "with-lemma":
                 self.assertIn("fail_if_success cpp_aux_lookup",body)
                 self.assertIn("List.rec",check)
             if slot["arm"] == "physical":
-                self.assertIn("staleGeneration" if slot["case"]=="reverse" else "wrongGeneration",check)
+                self.assertIn({"reverse":"staleGeneration", "erase":"wrongGeneration",
+                               "scan":"PhysicalScan.wrongFinal"}[slot["case"]], check)
                 if slot["case"] == "erase":
                     self.assertIn("TraceBuffer.forget checked",body)
                     self.assertIn(a.PREFIX+"TraceBuffer.Run.loop",required)
                     self.assertIn("Theseus.Framework.Buffer.implement",blocked)
+                elif slot["case"] == "scan":
+                    self.assertIn("PhysicalScan.invoke", required)
+                    self.assertIn(a.PREFIX+"Skipped.provide", blocked)
                 else:
                     self.assertIn("InferTurn.effect",required)
                     self.assertIn("Theseus.Tests.InferTurn.manualFrame",blocked)
+
+    def test_scan_sites(self):
+        for slot in self.series:
+            if slot["case"] != "scan":
+                continue
+            texts, case = a.design(HERE, slot, self.support)
+            measured, checks = texts[a.MEASURED], texts[a.AUDIT]
+            names = set(case["graph"])
+            self.assertEqual(case["native"]["ScanProgram"],a.links.scan_unit())
+            self.assertEqual(case["native"]["Program"]["definition"],"Erase.program")
+            self.assertFalse({"ScanManual","ScanHelper","ScanNumeric","ScanAssisted","ScanFrame",
+                              "ScanAudit","ScanControl"} & names)
+            self.assertIn("checkModules env [`ScanCaller,`ScanPublic]",checks)
+            for test in ("wrongMode","wrongWindow","wholeArrayRejected","Skipped.crossed",
+                         "PropagationControls.terminal","PhysicalScan.rejected"):
+                self.assertIn(test, checks)
+            for m in ("ScanCaller", "ScanInstall", a.MEASURED, "ScanWitness", "PhysicalReject", a.AUDIT):
+                self.assertIn(m,case["order"])
+            if slot["arm"]=="physical":
+                self.assertIn("PhysicalScan.invoke", measured)
+                self.assertNotIn("Skipped.",measured)
+            else:
+                choice = slot["arm"]=="with-lemma"
+                self.assertIn("Skipped.provide",measured)
+                self.assertEqual("theorem generated : Restore" in measured,choice)
+                self.assertEqual("theorem manual : Restore" in measured,not choice)
+                self.assertEqual("fail_if_success cpp_aux_lookup" in measured,choice)
+                self.assertEqual("cpp_aux_lookup" in measured,choice)
+            self.assertIn(a.origin("ScanAudit"),a.archives(slot))
 
     def test_drift_or_early_control(self):
         s = self.slot("erase","physical")

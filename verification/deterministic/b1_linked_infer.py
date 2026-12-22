@@ -16,7 +16,7 @@ from b1_infer import (AUDIT, CAP, MEASURED, catalog, cov, digest, fields, intval
                       replay, same, stage_file, stage_row, steps)
 
 SCHEMA = "theseus.b1-linked-infer/1"
-SITES = {"erase": "InferWipe", "reverse": "InferTurn"}
+SITES = {"erase": "InferWipe", "scan": "WindowClient", "reverse": "InferTurn"}
 STEMS = {"explicit": "explicit", "templates": "template", "physical": "physical",
          "mathematical": "math", "with-lemma": "assisted", "no-rank": "rank",
          "no-invariant": "invariant", "no-fields": "fields"}
@@ -25,6 +25,12 @@ PREFIX = "Theseus.Tests."
 # Everything else that is projected, including the two redirected imports,
 # is also a reviewed input. All other files are bound by the source roster.
 PINS = {
+    "ScanNumeric": "c54dcd4a6e9a18f2962d3586be206ca2b0a434b2be30cbf51e61f235675158d3",
+    "ScanAssisted": "d0ad679ae0cb2d449441deca817515cf0c40a6f93db029fe17bf298699ab486a",
+    "ScanFrame": "31ec8c51c2729632f1da4c8254659c2016075a4c5ff011baac3c344de89c621b",
+    "ScanManual": "759ea7714304d5c5e745e76f97c378a1e6e81209d151a7b6d2de101857870797",
+    "ScanHelper": "5b7af78d5ac4f73de65dde904cfe5a4da7669a19151a4973b24f4e6662f80d88",
+    "ScanAudit": "c0dafae446759b60c2cc19a875e3b495a34c802bc1afd08a3d57eea13f781c86",
     "ReturnedAudit": "333cc251876d435e2c8083e249aae9c80a3c2ca4fa15e62cf325a3ba0a297fbc",
     "EraseNumeric": "a874b805289d8b26d65069ca04dd48c859f153a3419329cab5ad8edb76515e23",
     "TurnNumeric": "d323a60c4eb30961f60d73f3d4e2ebbd19759812ab3d5f7fd71e8573e3ee29c5",
@@ -45,6 +51,8 @@ def returned(slot):
 
 
 def source(slot):
+    if slot["case"] == "scan":
+        return {"physical":"ScanFrame", "with-lemma":"ScanAssisted"}.get(slot["arm"], "ScanNumeric")
     family = "Turn" if slot["case"] == "reverse" else "Erase"
     if returned(slot):
         return "EraseReturned"
@@ -65,6 +73,8 @@ def endpoints(slot):
     site, arm = slot["case"], slot["arm"]
     ns = PREFIX + SITES[site] + "."
     walk = PREFIX + ("Templates.Reverse.executeTurn" if site == "reverse" else "InferWipe.run")
+    if site == "scan":
+        walk = PREFIX + ("PhysicalScan.walk" if arm == "physical" else "Skipped.traverse")
     rank = ("Templates.direct" if arm == "templates" else
             "Remove.manualDrop" if arm in ("no-rank", "explicit") else "Remove.inferDrop")
     stem = ns + STEMS[arm]
@@ -74,6 +84,34 @@ def endpoints(slot):
         walk = PREFIX+"TraceBuffer.Run.loop"
     return dict(invariant=PREFIX+"Templates.Facts.init", rank=PREFIX+rank, traversal=walk,
                 operation=body, link=main)
+
+
+def scan_law(arm):
+    return "ScanHelper" if arm == "with-lemma" else "ScanManual"
+
+
+def merge_law(pre, arm):
+    """Charge either proof of the prefix law in the method's compilation.
+    Import lists are merged, then theorem bodies are copied verbatim.
+    """
+    law = scan_law(arm)
+    text = read(law)
+    imports, sep, decl = text.partition("\n\nnamespace Theseus.Tests.Skipped\n")
+    need(sep and pre.count("import "+law+"\n") == 1, "missing scan law")
+    parts, sep, rest = pre.partition("\n\nnamespace Theseus.Tests.WindowClient\n")
+    need(sep and decl.count("#print axioms ") == 1, "unexpected scan declaration")
+    copied = decl[:decl.index("#print axioms ")] + "end Theseus.Tests.Skipped\n"
+    header = parts.replace("import "+law, imports)
+    return (header + "\n\nnamespace Theseus.Tests.Skipped\n" + copied +
+            "\nnamespace Theseus.Tests.WindowClient\n" + rest)
+
+
+def law_name(slot):
+    if slot["case"] == "scan" and slot["arm"] != "physical":
+        return PREFIX+"Skipped."+("generated" if slot["arm"] == "with-lemma" else "manual")
+    if slot["arm"] == "with-lemma":
+        return PREFIX+SITES[slot["case"]]+".helper"
+    return None
 
 
 def application(slot):
@@ -96,7 +134,10 @@ def application(slot):
             pre[m.start():end] for m, end in zip(matches, [t.start() for t in matches[1:]]+[len(pre)],
                                                   strict=True) if m[1] in keep)
         same(sorted(re.findall(r"^theorem (\w+) ", pre, re.M)), sorted(keep), "retained arm")
-    roots = ([ns+".helper"] if arm == "with-lemma" else []) + [body, main]
+    if slot["case"] == "scan" and arm != "physical":
+        pre = merge_law(pre, arm)
+    proof = law_name(slot)
+    roots = ([proof] if proof else []) + [body, main]
     return pre.rstrip() + "\n\n" + "".join("#print axioms "+r+"\n" for r in roots) + end
 
 
@@ -116,8 +157,32 @@ def targets(slot):
         no.append("Templates.direct")
     hand = arm != "with-lemma"
     ns = SITES[site]+"."
-    (no if hand else yes).append(ns+"helper")
-    if site == "reverse":
+    if site != "scan":
+        (no if hand else yes).append(ns+"helper")
+    if site == "scan":
+        yes.extend(("WindowClient.close WindowClient.linked WindowClient.bind Templates.Facts.read "
+                    "Applications.Seek.return_value Applications.Seek.finish_call").split())
+        yes.extend(SCAN_CONSUMER)
+        no.extend(("WhileSearch.scan Templates.Scan.scan Templates.Scan.automatic Templates.Scan.template "
+                   "JointSearch.invoke PhysicalScan.generated PhysicalScan.manualRank PhysicalScan.manualFields "
+                   "Theseus.Applications.Seek.Objects.dispatch Theseus.Applications.Seek.Operations.traverse "
+                   "InferScan.install InferScan.walk InferScan.math InferScan.fixed InferScan.explicitBody "
+                   "InferScan.noRank InferScan.noInvariant InferScan.noFields Theseus.Applications.SeekClient.verify "
+                   "Theseus.Applications.SeekClient.callAt Library.Search.Spec.framed Library.Search.Spec.call "
+                   "WalkInput.witness Library.Execution.witness WindowClient.query").split())
+        trace = ("Skipped.provide Skipped.traverse Skipped.history Skipped.push Skipped.account "
+                 "InferScan.roomAt InferScan.moveAt Templates.Scan.terminal Framework.VC.Plan.run").split()
+        auto = ("PhysicalScan.invoke PhysicalScan.count PhysicalScan.walk Framework.Physical.Checked.advance "
+                "Framework.Physical.Checked.stop Framework.Physical.Edits.frame").split()
+        manual = ["Skipped.manual", "Skipped.append"]
+        generated = ["Skipped.generated"]
+        if arm == "physical":
+            yes.extend(auto)
+            no.extend(trace+manual+generated)
+        else:
+            yes.extend(trace+(manual if hand else generated))
+            no.extend(auto+(generated if hand else manual))
+    elif site == "reverse":
         yes.extend(("ChainCompare.caller Library.IntList.Client.verify Library.IntList.linked "
                     "InferTurn.realize Templates.Facts.read Templates.Reverse.stable Templates.Reverse.advance "
                     "ChainCompare.update AuxiliaryReverse.accumulate").split())
@@ -165,9 +230,75 @@ def targets(slot):
     return sorted(set(yes)), forbidden
 
 
+SCAN_CONSUMER = ("WindowClient.caller WindowClient.single WindowClient.framed WindowClient.finishOne "
+                 "Indexed.Invocation.template2 Library.Search.values.split Library.Search.values.join "
+                 "Applications.SeekClient.start Applications.SeekClient.leave Applications.SeekClient.convert "
+                 "Framework.Aggregate.close").split()
+
+
+def scan_audit(slot):
+    """Use independent selected-source, permission, guard and witness controls."""
+    text = read("ScanAudit")
+    start = text.index("namespace Theseus.Tests.WindowClient")
+    pre = text[start:text.index("theorem explicitResult")]
+    rejection = text[text.index("theorem wholeArrayRejected"):text.index("set_option maxHeartbeats 25000000 in")]
+    arm = slot["arm"]
+    ep = endpoints(slot)
+    body, main = ep["operation"], ep["link"]
+    required, forbidden = targets(slot)
+    blocked = "[" + ", ".join("`"+x for x in forbidden) + "]"
+    check = ""
+    if arm != "physical":
+        path = ["List.rec", "List.reverse_cons", "List.append_assoc"]
+        if arm == "with-lemma":
+            path.append("List.foldl.eq_2")
+        check = (f"  checkPass env [``{law_name(slot)}] (blocked ++ "
+                 f"[``List.foldl_flip_cons_eq_append]) {n.names(path)}\n")
+    pre += "open Framework.Propagation\n\n"
+    return """import NumericInput
+import ScanHistory
+import ScanWitness
+import PhysicalReject
+import PropagationControls
+import tests.framework.AuditModules
+
+""" + pre + rejection + f"""theorem exactResult : Observation := exactMain {main}
+
+set_option maxHeartbeats 25000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← getEnv
+  let .thmInfo b ← getConstInfo ``{body} | throwError "missing method"
+  let .thmInfo h ← getConstInfo ``{main} | throwError "missing call"
+  let .forallE _ _ result _ := (← getConstInfo ``WindowClient.close).type
+    | throwError "missing caller"
+  unless Kernel.isDefEqGuarded env {{}} b.type (← getConstInfo ``JointSearch.invoke).type &&
+      Kernel.isDefEqGuarded env {{}} h.type result do
+    throwError "different public judgment"
+  let .app f x := h.value.eta | throwError "missing method installation"
+  unless f.equal (mkConst ``WindowClient.close) && x.eta.equal (mkConst ``{body}) do
+    throwError "caller did not consume the selected operation"
+  let blocked := {blocked}
+  let measured := [``{main}, ``{body}]
+  checkPass env [``{main}] blocked {n.names(required)}
+  checkModules env [`NumericInput] blocked measured
+  checkModules env [`ScanCaller,`ScanPublic] (blocked ++ measured ++ [``WindowClient.bind,``linked])
+    {n.names(SCAN_CONSUMER)}
+  checkPass env [``witness] (measured ++ [``caller,``WindowClient.close]) [``Library.Execution.witness]
+  checkPass env [``exactResult] [] [``{main},``witness]
+{check}  checkPass env [``selected,``ordinary,``wrongWindow,``wrongMode,``Skipped.crossed,``Skipped.wrongOrder,
+    ``noGhost,``PropagationCases.source,``PropagationControls.stalled,``PropagationControls.terminal,
+    ``PhysicalScan.rejected,``PhysicalScan.wrongFinal] measured []
+  checkPass env [``wholeArrayRejected] measured [``witness]
+
+end Theseus.Tests.WindowClient
+"""
+
+
 def audit(slot):
     """Independent witness, kernel dependencies and actual application of the method."""
     site, arm = slot["case"], slot["arm"]
+    if site == "scan":
+        return scan_audit(slot)
     rev = site == "reverse"
     ep = endpoints(slot)
     body, main = ep["operation"], ep["link"]
@@ -271,7 +402,12 @@ def design(folder, slot, support=None):
         need(m not in graph, "measured name collision")
         deps = re.findall(r"^import (\S+)$", text, re.M)
         if m == MEASURED:
-            same(deps, graph[source(slot)]["imports"], "edited imports")
+            expected = graph[source(slot)]["imports"]
+            if slot["case"] == "scan" and slot["arm"] != "physical":
+                law = scan_law(slot["arm"])
+                expected = [dep for name in expected for dep in
+                            (graph[law]["imports"] if name == law else [name])]
+            same(deps, expected, "edited imports")
         graph[m] = dict(base=str(folder), path=str(folder / (m+".lean")), imports=deps, compile=True)
     case = links.restrict(AUDIT, graph, native)
     order = case["order"]
@@ -281,9 +417,14 @@ def design(folder, slot, support=None):
     excluded = {"TurnAudit", "EraseAudit", "RemoveSites", "RemoveAudit", "TemplateAudit",
                 "ErasePhysical", "LinkedCells", "LinkedResult", *PINS}
     same(sorted(present & excluded), sorted(only), "parallel or stale arm")
-    same(sorted(case["native"]), ["Program", "RecurrenceSource", "StrideSource"], "native coverage")
-    witnesses = {links.WITNESS, "EraseHelperControls"}
-    witness = links.WITNESS if slot["case"] == "reverse" else "EraseHelperControls"
+    natives = ["Program", "RecurrenceSource", "StrideSource"]
+    witnesses = {links.WITNESS, "EraseHelperControls", "ScanWitness"}
+    witness = {"reverse": links.WITNESS, "erase": "EraseHelperControls", "scan": "ScanWitness"}[slot["case"]]
+    if slot["case"] == "scan":
+        natives.append(links.SCAN)
+        need(order.index("ScanCaller") < order.index("ScanInstall") < i < order.index("PhysicalReject"),
+             "scan comparison boundaries")
+    same(sorted(case["native"]), sorted(natives), "native coverage")
     same(sorted(present & witnesses), [witness], "witness scope")
     need({witness, "PropagationControls", *only} <= set(order[i+1:]) and order[-1] == AUDIT,
          "control before application")
@@ -291,6 +432,9 @@ def design(folder, slot, support=None):
 
 
 def archives(slot):
+    if slot["case"] == "scan":
+        law = [scan_law(slot["arm"])] if slot["arm"] != "physical" else []
+        return [origin(m) for m in [source(slot), "ScanAudit", *law]]
     return [origin(source(slot))] + ([origin("ReturnedCells"),origin("ReturnedAudit")] if returned(slot) else [])
 
 
@@ -415,6 +559,7 @@ def goals(slot):
 # Reviewed 4.37.1 output, excluding whitespace and the measured heartbeat
 # count. Include the chosen generalization, rejected goals and rewrite paths.
 AUXILIARY = {
+    "scan": "d1d90432bc5a0ea9284bda193ca0ac43346553f3da5eedc08eb1ba64ca3cdd0a",
     "erase": "6fa8e8a808bf1f393eb52ab1064a2926ed278ae303db46cca34253ef20077dff",
     "reverse": "ffc9ecf3d4f1dcf4aa4faa7b2c1d82ab2e99d94258cfd8021f4003ab9438556f",
 }
@@ -434,6 +579,8 @@ def auxiliary(site, lines):
              "Theseus.Framework.Segments.Shape.rows.eq_1 Theseus.Framework.Segments.Shape.front.eq_1 "
              "Theseus.Framework.Segments.Shape.front.eq_2 List.append_nil List.append_assoc" if rev else
              "step List.foldl.eq_2 tailIH List.length_cons List.replicate_succ' List.append_assoc")
+    if site == "scan":
+        trace = "step List.foldl.eq_2 tailIH List.reverse_cons List.append_assoc"
     text = " ".join(" ".join(lines).split())
     start = f"auxiliary discovery {winner} congruence={contexts} {{ shape := {{ head := `{head},"
     body, sep, rest = text.partition("constructor and rewrite trace ")
@@ -465,9 +612,8 @@ def marker(slot, lines):
          "unclassified diagnostics")
     full = "propext, Classical.choice, Quot.sound"
     expected = [(ep["operation"], full), (ep["link"], full)]
-    if arm == "with-lemma":
-        expected.insert(0, (PREFIX+SITES[slot["case"]]+".helper",
-                            full if slot["case"] == "reverse" else "propext"))
+    if law := law_name(slot):
+        expected.insert(0, (law, full if slot["case"] == "reverse" else "propext"))
     same(lines[-len(expected):], [f"'{r}' depends on axioms: [{a}]" for r,a in expected],
          "assumption reports")
     lines = lines[:-len(expected)]
@@ -554,6 +700,8 @@ def record(folder, ctx, texts, slot, job, pin, start, end, events):
         tag, output = step["name"], step["output"]
         log = stage_file(folder, tag, "log")
         actual = digest(Path(output)) if output else None
+        if tag in ("write-"+links.SCAN, "read-"+links.SCAN):
+            same(actual, links.SCAN_NATIVE, "signed four-element executable translation")
         saved = stage_row(step, log, ev, prior, end, actual)
         same(replay.read(stage_file(folder,tag,"json")), saved, "child receipt " + tag)
         if tag == "compile-" + MEASURED:
