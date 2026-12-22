@@ -78,3 +78,12 @@ worker. At installation the reverse selector is available again for the
 dual-order providers. A dependency check still excludes it from the
 installed claim. The older observations above retain their original
 classification.
+
+In the separate [provider check](../../../tests/framework/invoke/isolated/narrow.md)
+the Queue installation no longer imports the old push or the two
+assemblies and the Unique installation lacks `Owner.giveUp`. This uses the
+original generated operations and caller objects. It changes the sibling
+modules available during installation. Both links still check all eight
+endpoints. Importing the old provider in either control fails the name
+check even when the proof never refers to a previous solution. Move and
+assignment retain their dependency on the lower-level release law.

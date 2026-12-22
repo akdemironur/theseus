@@ -57,6 +57,12 @@ lookup and `OutcomeOf` in both directions. Each installed replay checks
 nine named modules. The five assumption lists per family contain only
 `propext`, `Classical.choice` and `Quot.sound`.
 
+A [second installation check](narrow.md) retains those open callers and
+generated bodies. It selects only the required sibling operations before
+elaborating each link. This also removes specific older proofs that were
+visible but unused in the original installation. To reuse the results
+above, set `prepared="$out/results"` before following that guide.
+
 ## Controls and additional source
 
 For each client the script requires three failures at specific stages.
