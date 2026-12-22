@@ -78,7 +78,8 @@ elab "cpp_discover_regions " prog:ident key:str " requires " pre:term:arg
   let pts ← points "point" ((← liftTermElabM do extractPost post) ++ pr.point)
   let atRet ← points "atResult" (← liftTermElabM do extractReturned post)
   let parts ← points "relation" pr.slice
-  let s := (Space.ofPlan p).classify
+  let observed ← liftTermElabM do declareCut ns
+  let s := { (Space.ofPlan p).classify with observed }
   let query ← liftTermElabM do readQuery s (ns ++ `allowed) post
   let domain := query.domain
   let proposal ← match suggest s domain query.result with

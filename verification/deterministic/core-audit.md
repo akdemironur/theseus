@@ -127,7 +127,8 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 403 selected files the scanner found 1,897 tokens including 116
+With the added specification and ordered predicate controls the scanner
+found 1,909 tokens in 407 selected files including 116
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
 pins 130 files that also contain machine terms, syntax, identifiers or
 coordinates. In 119 files those terms belong to supporting material with

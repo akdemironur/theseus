@@ -39,15 +39,15 @@ private def refineRows (s : Space) (domain : List Form) (edges : List Edge) (poo
       trace := trace.push ("entry unknown " ++ display s f ++ " ≤ 0")
   for round in [:pool.length+1] do
     let facts := fixed ++ keep.toList
-    let live := edges.filter (fun e => !inconsistent (e.guards ++ facts))
+    let live := edges.zipIdx.filter (fun (e,_) => !inconsistent (e.guards ++ facts))
     trace := trace.push s!"step {round} retained {keep.size} assumptions, {live.length}/{edges.length} possible edges"
     let mut next := #[]
     for f in keep do
       let mut ok := true
-      for e in live do
+      for (e,i) in live do
         let hs := e.guards ++ facts
         if (f.subst e.next).any (entails hs ·) then continue
-        trace := trace.push s!"step {round} path {e.branch} unknown {display s f} ≤ 0"
+        trace := trace.push s!"step {round} edge {i} on path {e.branch} unknown {display s f} ≤ 0"
         ok := false
         break
       if ok then next := next.push f
@@ -90,19 +90,23 @@ private def rank (s : Space) (edges : List Edge) (hs : List Form) (forms : List 
     (log : Array String) : Except (Array String) Proposal := do
   let fixed := s.natural ++ hs
   let mut trace := log
-  let mut live := []
-  for e in edges do
+  -- A split guard can produce several edges for one source path.
+  -- Preserve original indices when reporting the live subset.
+  let mut numbered := []
+  for (e,i) in edges.zipIdx do
     if inconsistent (e.guards ++ fixed) then
-      trace := trace.push s!"path {e.branch} inconsistent in abstraction, replay required"
-    else live := e :: live
-  live := live.reverse
+      trace := trace.push s!"edge {i} on path {e.branch} inconsistent in abstraction, replay required"
+    else
+      trace := trace.push s!"edge {i} on path {e.branch} requires descent"
+      numbered := (e,i) :: numbered
+  let (live,ids) := numbered.reverse.unzip
   let mut alternatives := #[]
   for f in forms do
     let d := classify live fixed f
     if d.strict.length == live.length then
       trace := trace.push ("natural rank " ++ display s f)
       return ⟨hs,f,none,trace⟩
-    let missing := (List.range live.length).filter (!d.strict.contains ·)
+    let missing := ids.zipIdx.filterMap fun (i,k) => if d.strict.contains k then none else some i
     trace := trace.push s!"no strict descent on edges {missing} for {display s f}"
     if !d.strict.isEmpty then alternatives := alternatives.push d
   for first in alternatives do

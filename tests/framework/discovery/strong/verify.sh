@@ -18,7 +18,7 @@ mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
         ScalarBind ScalarOrders ScalarRead ScalarCall ScalarPack ScalarLaws
         MutableCall MutableFlow MutableLaws MutableVC MutableInfer
-        DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverQuery DiscoverSearch DiscoverPost DiscoverCut DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
+        DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 core=(StrongLoop StrongCall StrongSteps StrongRender StrongDiscover)
 providers=(StrongCount StrongLower StrongBelow StrongAfter StrongLength StrongDifferent StrongGap StrongClassify StrongReload)
 for item in "$lib"/Theseus/*; do

@@ -76,6 +76,8 @@ through the actual C++ return or fallthrough.
    [Ordered observations](../../../Theseus/Framework/DiscoverCut.lean)
    add `findIdx` as a scalar dimension. Its correspondence with each read
    comparison needs a checked rising predicate and order proof.
+   [Binding the predicate](cuts/README.md) distinguishes two queries on
+   the same array and supports a threshold computed from several arguments.
 6. [Proof construction](../../../Theseus/Framework/DiscoverRender.lean)
    emits positional annotations and branch successors. Only fixed syntax,
    coordinates and numbers enter the generated script. Each trial checks

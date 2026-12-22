@@ -100,14 +100,8 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
   let properties ← liftTermElabM do extractPost (ns ++ `result)
   let projected ← points "point" properties
   let returned ← points "atResult" (← liftTermElabM do extractReturned (ns ++ `result))
-  let obs ← liftTermElabM do cut? (ns ++ `result)
-  if let some value := obs then
-    liftTermElabM do
-      let name := ns ++ `observation
-      let type ← inferType value
-      addDecl (.defnDecl { name, levelParams := [], type, value, hints := .regular 1, safety := .safe })
-      enableRealizationsForConst name
-  let s := { (Space.ofPlan p).classify with observed := obs.isSome }
+  let observed ← liftTermElabM do declareCut ns
+  let s := { (Space.ofPlan p).classify with observed }
   let query ← liftTermElabM do readQuery s (ns ++ `allowed) (ns ++ `result)
   let domain := query.domain
   meter "projection" start ticks

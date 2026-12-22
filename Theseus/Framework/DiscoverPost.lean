@@ -74,12 +74,15 @@ def extractReduction (post : Name) (space : Option Space := none) : MetaM (Array
     let #[xs,key,a,ret] := args | throwError "postcondition must have four parameters"
     let applied := d.value.betaRev args.reverse (useZeta := true)
     let body ← zetaReduce applied (zetaDelta := false)
+    let cut ← match space with
+      | some s => s.boundCut? post xs key
+      | none => pure none
     for leaf in conjuncts body [] do
       unless leaf.isAppOfArity ``Eq 3 do continue
       let l := leaf.appFn!.appArg!.consumeMData
       let r := leaf.appArg!.consumeMData
       unless l == ret || r == ret do continue
-      if space.any (·.projects xs key a ret leaf) then continue
+      if space.any (·.projects xs key a ret leaf cut) then continue
       let val := if l == ret then r else l
       unless val.isAppOfArity ``Theseus.Value.num 1 && val.containsFVar xs.fvarId! do continue
       let candidate ← mkLambdaFVars #[xs,key] val.appArg!

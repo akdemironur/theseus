@@ -18,7 +18,7 @@ mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
         ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
         MutableCall MutableFlow MutableLaws MutableVC MutableInfer
-        DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverQuery DiscoverSearch DiscoverPost DiscoverCut DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
+        DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverCut DiscoverQuery DiscoverSearch DiscoverPost DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 shared+=(EmptyCall EmptyMode)
 core=(RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover)
 providers=(RegionFlag RegionReverse RegionPartition RegionRemove RegionFill RegionFrame RegionVariation)

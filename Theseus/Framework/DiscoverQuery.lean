@@ -1,4 +1,5 @@
 import Theseus.Framework.DiscoverSpace
+import Theseus.Framework.DiscoverCut
 import Lean
 
 /-! Read the linear fragment of the actual contract. The result vocabulary
@@ -21,6 +22,15 @@ private structure Inputs where
   current : Option Lean.Expr := none
   answer : Option Lean.Expr := none
   witness : Option Lean.Expr := none
+  cut : Option Lean.Expr := none
+
+/-- The optional coordinate belongs to one predicate on the input.
+    Rebind it to the current array and scalar parameters. -/
+def Space.boundCut? (s : Space) (post : Name) (xs key : Lean.Expr) :
+    MetaM (Option Lean.Expr) := do
+  unless s.observed do return none
+  let some obs ← cut? post | throwError "missing or ambiguous ordered observation"
+  return some (obs.beta #[xs,key]).consumeMData
 
 private def atom (c : Inputs) (e : Lean.Expr) : Option Form := do
   let s := c.space
@@ -35,7 +45,7 @@ private def atom (c : Inputs) (e : Lean.Expr) : Option Form := do
   if e.isApp && e.isAppOf ``List.length && (e.appArg! == c.xs || some e.appArg! == c.current) then
     return s.axis 0
   if some e == c.answer || some e == c.witness then return ← s.affine (← s.plan.ret)
-  if s.observed && e.isApp && e.isAppOf ``List.findIdx && e.appArg! == c.xs then return s.axis s.ids.length
+  if s.observed && some e == c.cut then return s.axis s.ids.length
   if e.isAppOfArity ``OfNat.ofNat 3 then return s.lit (Int.ofNat (← e.appFn!.appArg!.rawNatLit?))
   none
 
@@ -45,7 +55,8 @@ private def numeric (c : Inputs) (e : Lean.Expr) : Option Form :=
   | .app fn right => do
       if let some a := atom c e then return a
       if e.isAppOf ``Neg.neg then return (← numeric c right).mul (-1)
-      if e.isAppOf ``Nat.cast || e.isAppOf ``Int.ofNat || e.isAppOf ``Value.num then
+      if e.isAppOf ``Nat.cast || e.isAppOf ``NatCast.natCast || e.isAppOf ``Int.ofNat ||
+          e.isAppOf ``Value.num then
         return ← numeric c right
       if e.isAppOf ``HAdd.hAdd || e.isAppOf ``HSub.hSub || e.isAppOf ``HMul.hMul then
         match fn with
@@ -78,8 +89,9 @@ private def combine (c : Inputs) (e : Lean.Expr) : List Form := Id.run do
 
 /-- Ask about this leaf with its own binders. A linear sibling says
 nothing about whether the current equation still needs a slice. -/
-def Space.projects (s : Space) (xs key current answer leaf : Lean.Expr) : Bool :=
-  !(combine {space := s, xs, key, current := some current, answer := some answer} leaf).isEmpty
+def Space.projects (s : Space) (xs key current answer leaf : Lean.Expr)
+    (cut : Option Lean.Expr := none) : Bool :=
+  !(combine {space := s, xs, key, current := some current, answer := some answer, cut} leaf).isEmpty
 
 private def leaves : Lean.Expr → List Lean.Expr
   | .mdata _ e => leaves e
@@ -106,7 +118,8 @@ def readQuery (s : Space) (allowed post : Name) : MetaM Query := do
   let result ← readDecl post
   lambdaTelescope result fun args body => do
     let #[xs,k,a,v] := args | throwError "expected four contract binders"
-    let c : Inputs := {space := s, xs, key := k, current := some a, answer := some v}
+    let cut ← s.boundCut? post xs k
+    let c : Inputs := {space := s, xs, key := k, current := some a, answer := some v, cut}
     let observation := s.axis s.ids.length
     let facts := if s.observed then [observation.mul (-1),observation.minus (s.axis 0)] else []
     let domain := facts ++ (leaves (pre.beta #[xs,k])).flatMap (combine c)

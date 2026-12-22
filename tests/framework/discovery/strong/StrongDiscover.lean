@@ -33,9 +33,7 @@ private def project (ns : Name) : TermElabM Bool := do
         let value ← mkAppM ``Value.num #[f.value.beta #[xs,k]]
         mkLambdaFVars #[xs,k,a,v] (mkAnd (← mkEq a xs) (← mkEq v value))
   define (ns ++ `result) post
-  let some expr ← cut? (ns ++ `result) | return false
-  define (ns ++ `observation) expr
-  return true
+  declareCut ns
 
 private def replay (s : Space) (plan : Proposal) (choices : List (List String)) :
     CommandElabM Unit := do

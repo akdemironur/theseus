@@ -89,8 +89,8 @@ the parent limits of 128 abstract edges and 4,096 initial rows. New bounds
 use only the remaining row budget. Search may omit a useful projection,
 miss a nonlinear change or fail to find a ranking. Read-only bodies must
 end in a scalar return and have no array writes. This extension covers
-affine and slice observations. Ordered cut extraction still expects one
-scalar key. Mutable entry points retain their earlier arity.
+affine and slice observations. The later [ordered example](../../cuts/README.md)
+uses a sum of two scalar inputs. Mutable entry points retain their earlier arity.
 
 ## Source counts
 
