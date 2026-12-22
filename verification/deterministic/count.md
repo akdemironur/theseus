@@ -10,7 +10,8 @@ checks all four overloads. It reads the iterator layout, parameter IDs
 and local binding from the selected definitions. It resolves the
 algorithm and three operator keys in the imported declaration table.
 A [provider](../../Theseus/Framework/AlgorithmCount.lean) supplies those
-keys, four proofs of direct dispatch and 20 named source positions.
+keys, four proofs of direct dispatch and 20 named source positions. The [edited count proof](b1_count.md)
+uses two additional labels when the counter is updated by assignment.
 [The position reader](../../tests/framework/algorithms/CountSelection.lean)
 follows structural paths in the body and operator definitions. It
 requires nonempty expression labels. The raw iterator has no record

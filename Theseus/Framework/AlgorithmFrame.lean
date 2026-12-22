@@ -85,10 +85,24 @@ theorem Ready.increment (h : Ready w m i c) (safe : Fits ((n : Int)+1)) :
     rw [Method.put_pad (h.counter (n := n))]
     simp [put,active,Reverse.localMem,Reverse.localAddr,Array.setIfInBounds,Array.set_push]
     rfl
-  refine ⟨OrdinaryEval.plain (Eval.preinc (Eval.var lookup) rfl current.modifiable
-    (current.load (by simp)) safe ?_),?_⟩
-  · rw [current.write]
-    exact congrArg Except.ok (congrArg (fun t : Memory => t.enter.enter) write)
+  refine ⟨OrdinaryEval.plain ?_,?_⟩
+  · change Eval p d.bump _ _ _
+    unfold Dict.bump
+    cases mode : d.sites.assignment with
+    | none =>
+      refine Eval.preinc (Eval.var lookup) rfl current.modifiable (current.load (by simp)) safe ?_
+      rw [current.write]
+      exact congrArg Except.ok (congrArg (fun t : Memory => t.enter.enter) write)
+    | some loc =>
+      obtain ⟨read,one⟩ := loc
+      have unit : Eval p (.lit (Dict.info one .int) 1) (state w m n paid).enter.enter
+          (.num 1) (state w m n paid).enter.enter := by
+        have eq : literal (Dict.info one .int) 1 = .num 1 := by change convert .int 1 = _; rfl
+        rw [← eq]
+        exact Eval.lit
+      rw [← write]
+      exact eval_assign (Eval.add rfl (fun _ _ => rfl)
+        (eval_read (Eval.var lookup) current (by simp)) unit safe) (Eval.var lookup) current
   · change (state w m (n+1) paid).blocks.size = (state w m n paid).blocks.size + 0
     simp only [size,Nat.add_zero]
 

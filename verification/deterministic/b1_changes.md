@@ -200,8 +200,8 @@ cost 24,665 tokens including templates, with 7,013 in their tests.
 The counts for older studies use their own source revisions. No savings
 are inferred from the presence of a revalidated proof. In particular,
 the original policy model does not identify the immediately preceding
-trial in a chronological comparison. The enclosing count and reset
-operations, affected roots and arm-specific costs need their own evidence.
+trial in a chronological comparison. [Five signed count versions](b1_count.md) check the enclosing operation
+separately. Reset, affected roots and arm-specific costs need their own evidence.
 
 ## Reproduce a replacement
 

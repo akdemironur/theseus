@@ -32,6 +32,7 @@ structure Sites where
   advance : String
   advanceArg : String
   result : String
+  assignment : Option (String × String) := none
 
 /-- Direct dispatch is a property of each actual key. A name alone
     never supplies a body, layout or successful lookup. -/
@@ -105,7 +106,16 @@ def current := match d.mode with
   | .object => Expr.call (info d.sites.compare d.elem .lvalue) d.read [d.thisPtr d.sites.compare d.sites.cursor]
 def needle := load d.sites.key d.elem (var d.sites.key d.elem d.key)
 def compare := Expr.binary (info d.sites.compare .bool) "==" (load d.sites.compare d.elem d.current) d.needle
-def bump := Expr.unary (info d.sites.bump .int .lvalue) "++" false (var d.sites.counter .int d.hits)
+/-- The key and hits locations are common. An assignment also needs the
+    locations of its read and literal. Only an addition of one is accepted. -/
+def bump :=
+  let localVar := var d.sites.counter .int d.hits
+  let atUpdate := info d.sites.bump .int .lvalue
+  match d.sites.assignment with
+  | none => Expr.unary atUpdate "++" false localVar
+  | some (read,one) =>
+    Expr.binary atUpdate "=" localVar
+      (.binary (info read .int) "+" (load read .int (var read .int d.hits)) (.lit (info one .int) 1))
 def stepArg := Expr.unary (info d.sites.advance (.ptr d.obj)) "&" false
   (var d.sites.advanceArg d.obj d.it)
 def step := match d.mode with

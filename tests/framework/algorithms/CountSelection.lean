@@ -37,6 +37,12 @@ def positions (r : Mode) (f object deref inc cmp : Func) : Except (List String) 
   let arg := match r with
     | .raw => [1,1,1,0,0]
     | .object => [1,1,1,0,0,0]
+  -- Labels identify positions. The complete expression, including the operator,
+  -- operands, literal, scalar types and result category, is checked by the schema.
+  let assignment : Option (String × String) ← match (Occurrence.Node.stmt f.body).atPath [1,1,0,1,0,0] with
+    | some (.expr (.binary _ "=" _ _)) => do
+      pure (some (← location f [1,1,0,1,0,0,1,0],← location f [1,1,0,1,0,0,1,1]))
+    | _ => pure none
   let dispatch := match r with | .raw => object | .object => f
   return {
     deref := ← location deref [0,0,0]
@@ -58,7 +64,8 @@ def positions (r : Mode) (f object deref inc cmp : Func) : Except (List String) 
     counter := ← location f [1,1,0,1,0,0,0]
     advance := ← location f [1,1,1,0]
     advanceArg := ← location f arg
-    result := ← location f [2,0] }
+    result := ← location f [2,0]
+    assignment := assignment }
 
 def read (t : Library.Search.Scalar) (r : Mode) : Except (List String) Dict := do
   let f := (selected t r).fn
