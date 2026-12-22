@@ -18,11 +18,11 @@ python3 -IB -W error "$v/test_b1_coverage.py" -v
 
 Inventory reads the pinned launch, matrix and panel. It independently
 expands trial, arm, history, edit, control, condition and replay fields.
-The nine test methods use the real public policy. All 890 base slots
+The ten test methods use the real public policy. All 890 base slots
 match the matrix expansion in order, as do two expanded decision sets.
 The tests invent the 66-stage release, source roster, review and driver
-for the full join. One additional reviewed gate gives **1,065 keys in
-1,058 job records** in that fixture. Its 13 confirmation keys keep
+for the full join. One additional reviewed gate gives **1,068 keys in
+1,061 job records** in that fixture. Its 13 confirmation keys keep
 reproduction separate from transfer scoring. Mutations include same-wave
 dependencies, premature assistance, early seed opening, a registry check
 before the build, repeated commands, changed pins and an omitted confirmation.
@@ -79,6 +79,16 @@ installation and relink. It requires the current build before registry
 inspection. All fixed mode checks precede fresh seed opening. The last
 wave contains only the independent reader. The historical map and final
 routes remain distinct.
+
+## Before selection
+
+The schedule follows the [public selection protocol](transfer/selection.md).
+After freezing the engine, seal the contracts and the generic client
+script, then publish the policy. Only then can the unassisted stack
+attempt start. Record its [first outcome](transfer/public_score.md)
+before opening selection. Each step uses a different wave. A retry
+cannot move the first result. This fixes a conflict in the earlier
+planning check, which placed the stack before the client seal.
 
 The check authenticates only the pinned planning inputs. It cannot show
 that a command performs its advertised task, that the owner actually

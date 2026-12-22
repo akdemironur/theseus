@@ -49,7 +49,8 @@ class Coverage(unittest.TestCase):
                     seen.add(row["id"])
                     keys.extend(series[row["id"]])
             keys.append(f"checkpoint-{phase}")
-        keys += ["engine-freeze", *series["automatic"], "client-seal", "selection",
+        keys += ["engine-freeze", "contract-seal", "client-seal", "transfer-publication",
+                 *series["automatic"], "public-score", "selection",
                  *series["providers"], *series["combined-transfer"], *series["loop-transfer"],
                  "first-seal", *series["assist"], *series["maintenance"], *series["noise"],
                  *series["impact"], *series["decision"], series["acceptance"][0],
@@ -104,12 +105,12 @@ class Coverage(unittest.TestCase):
         pin = write(path, scope)
         with patch.object(c, "policies", return_value=self.policy):
             report = c.reservations(*self.paths[:2], path, pin)
-        self.assertEqual(len(report["jobs"]), 1058)
+        self.assertEqual(len(report["jobs"]), 1061)
         self.assertEqual(report["series"], self.series)
         for job in report["jobs"]:
             actual = self.job(job["keys"][0])
             self.assertEqual(job, {k: actual[k] for k in job})
-        self.assertEqual(sum(len(row["keys"]) for row in report["jobs"]), 1065)
+        self.assertEqual(sum(len(row["keys"]) for row in report["jobs"]), 1068)
 
     def test_binding(self):
         self.review["plan"] = write(self.paths[2], self.candidate)
@@ -175,7 +176,12 @@ class Coverage(unittest.TestCase):
             (s["loop-transfer"][-1], "first-seal", "complete first"),
             ("first-seal", s["assist"][0], "assistance"),
             ("selection", s["providers"][0], "selection"),
-            ("client-seal", "selection", "client-seal before selection"),
+            ("engine-freeze", "contract-seal", "engine-freeze before contract-seal"),
+            ("contract-seal", "client-seal", "contract-seal before client-seal"),
+            ("client-seal", "transfer-publication", "client-seal before transfer-publication"),
+            ("transfer-publication", s["automatic"][0], "publication before public attempt"),
+            (s["automatic"][0], "public-score", "public attempt before score"),
+            ("public-score", "selection", "public-score before selection"),
             (s["providers"][-1], s["combined-transfer"][0], "combined client"),
             (s["noise"][-1], s["impact"][0], "crossover"),
             (s["joint"][-1], "checkpoint-4", "checkpoint-4"),
@@ -187,6 +193,19 @@ class Coverage(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     self.verify()
                 self.waves[:] = old
+
+    def test_public_receipts(self):
+        # Independent of driver order and argv. A same-wave pair also
+        # fails even if every finish is reported as successful.
+        order = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication",
+                 *self.series["automatic"], "public-score", "selection"]
+        for a, b in zip(order, order[1:]):
+            with self.subTest(left=a, right=b), self.assertRaisesRegex(ValueError, "out of order"):
+                c.order.validate(self.policy[1], self.series, {**self.at, b: self.at[a]}, [], [])
+        # The former plan ran before sealing the generic client.
+        self.waves.insert(self.at["client-seal"], self.waves.pop(self.at[self.series["automatic"][0]]))
+        with self.assertRaisesRegex(ValueError, "publication before public attempt"):
+            self.verify()
 
     def test_corruption(self):
         s = self.series

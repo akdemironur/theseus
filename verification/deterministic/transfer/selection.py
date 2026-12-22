@@ -138,6 +138,16 @@ def register(seen, fp):
 
 
 def validate(doc, policy_pin, journal_pin, lock_pin=None):
+    return _validate(doc, policy_pin, journal_pin, lock_pin, publication_only=False)
+
+
+def validate_publication(doc, policy_pin, publication_pin, lock_pin):
+    """The three public seals must be available before requesting a score."""
+    pin(lock_pin)
+    return _validate(doc, policy_pin, publication_pin, lock_pin, publication_only=True)
+
+
+def _validate(doc, policy_pin, journal_pin, lock_pin, *, publication_only):
     check_script()
     rows, panel, public_cases = public()
     exact(doc, "policy events", "document")
@@ -197,6 +207,10 @@ def validate(doc, policy_pin, journal_pin, lock_pin=None):
                   allowed=p["lock"]["visibleInputs"])
     require(event("script") == script, "script seal")
     require(event("publication") == policy_pin, "publication")
+    if publication_only:
+        require(cursor == len(events) and chain == journal_pin, "publication prefix")
+        return dict(scope="published-metadata-only", transferCredit=0,
+                    lockSha256=lock_sha, publication=chain)
     stack = event("public-score")
     exact(stack, "engine stack", "public score")
     require(stack["engine"] == p["lock"]["engine"] and stack["stack"] in ["recorded", "miss"], "stack score")

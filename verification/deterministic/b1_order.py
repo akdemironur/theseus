@@ -3,7 +3,8 @@ from collections import defaultdict
 
 
 CONTROL = ("a5-check", "checkpoint-2", "checkpoint-4", "checkpoint-7", "checkpoint-11",
-           "engine-freeze", "client-seal", "selection", "first-seal", "generator-controls",
+           "engine-freeze", "contract-seal", "client-seal", "transfer-publication",
+           "public-score", "selection", "first-seal", "generator-controls",
            "mode-freeze", "fresh-open", "fresh-aggregate", "root-replays", "registry")
 PARTS = ("boundaries", "fixed", "fixed-check", "fresh", "fresh-check")
 GUARD = "no identical import pair in A5"
@@ -62,9 +63,12 @@ def validate(matrix, series, positions, parallel, requires):
                row.get("due", row["phase"]) <= phase for k in series[row["id"]]]
         before(due, [milestone], milestone)
     before(["checkpoint-7"], series["tutorial-preparation"], "tutorial")
-    before(["engine-freeze"], series["automatic"], "unassisted public input")
-    before(series["automatic"], ["client-seal"], "public outcome")
-    chain(["client-seal", "selection"])
+    # The first four receipts follow transfer/selection.py. Preparation
+    # and publication must precede the automatic attempt, even on a miss.
+    chain(["engine-freeze", "contract-seal", "client-seal", "transfer-publication"])
+    before(["transfer-publication"], series["automatic"], "publication before public attempt")
+    before(series["automatic"], ["public-score"], "public attempt before score")
+    chain(["public-score", "selection"])
     first = [k for row in FIRST for k in series[row]]
     before(["selection"], first, "selection")
     before(series["providers"], series["combined-transfer"], "combined client")

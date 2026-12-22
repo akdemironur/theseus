@@ -61,7 +61,10 @@ positions per role and 4096 events. An oversized proposal stays unreviewed.
    recomputed. Publish the policy, then record the clean unassisted
    public stack score against the frozen engine. A public miss stays visible.
    This version uses the early-script route. No inspection or self-authorship
-   event can precede these four receipts.
+   event can precede these four receipts. The [public score reader](public_score.md)
+   checks the first three before binding the fourth to the original
+   stack attempt. The [driver order](../b1_coverage.md#before-selection)
+   checks the corresponding wave boundaries.
 2. Review `new-layout`, `new-owner`, `new-failure`, then `new-loop-1`
    through `new-loop-4` in order. For each position require an `inspect`
    receipt and the decision on exactly that candidate. Recompute rejection
