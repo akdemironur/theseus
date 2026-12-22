@@ -10,6 +10,8 @@ to prove the same scalar judgment on nine applications, including a loop
 with a lexicographic rank. [Mutable region inference](regions/README.md)
 adds single-cell propagation, list equations and returned prefix relations
 for the six explicit examples and a backward partition.
+[Exact return witnesses](witness/README.md) keep both bounds and an
+input-dependent equation about the same result, including after writes.
 
 For example, one development program [reloads a counter](development.cpp)
 on a branch that reduces another counter. The comparison `i > 0` says

@@ -98,16 +98,29 @@ private def leaves : Lean.Expr → List Lean.Expr
   | .app (.app (.const ``And _) l) r => leaves l ++ leaves r
   | e => [e]
 
+/-- Open one natural witness only when the same conjunction binds its
+numeric value to this return. Do not combine evidence across existentials,
+implications or disjunctions. Keep the witness local to the callback. -/
+def withResultWitness {α : Type} (ret leaf : Lean.Expr) (fallback : α)
+    (visit : Lean.Expr → List Lean.Expr → MetaM α) : MetaM α := do
+  unless leaf.isAppOfArity ``Exists 2 do return fallback
+  unless ← isDefEq leaf.appFn!.appArg! (mkConst ``Nat) do return fallback
+  withLocalDeclD `witness (mkConst ``Nat) fun t => do
+    let parts := leaves (leaf.appArg!.beta #[t])
+    let num ← mkAppM ``Value.num #[← mkAppM ``Int.ofNat #[t]]
+    for part in parts do
+      unless part.isAppOfArity ``Eq 3 do continue
+      let lhs := part.appFn!.appArg!.consumeMData
+      let rhs := part.appArg!.consumeMData
+      if (lhs == ret && (← isDefEq rhs num)) || (rhs == ret && (← isDefEq lhs num)) then
+        return ← visit t parts
+    return fallback
+
 private def conclusion (c : Inputs) (e : Lean.Expr) : MetaM (List Form) := do
-  unless e.isAppOf ``Exists && e.appFn!.appArg!.isConstOf ``Nat do return combine c e
-  withLocalDeclD `r (mkConst ``Nat) fun r => do
-    let body := leaves (e.appArg!.beta #[r])
-    let some v := c.answer | return []
-    let val ← mkAppM ``Value.num #[← mkAppM ``Int.ofNat #[r]]
-    unless ← body.anyM (fun h => do
-      if !h.isAppOf ``Eq then return false
-      isDefEq h (← mkEq v val)) do return []
-    return body.flatMap (combine {c with witness := some r})
+  unless e.isAppOf ``Exists do return combine c e
+  let some ret := c.answer | return []
+  withResultWitness ret e [] fun t parts =>
+    pure (parts.flatMap (combine {c with witness := some t}))
 
 private def readDecl (name : Name) : MetaM Lean.Expr := do
   let .defnInfo ci ← getConstInfo name | throwError "expected a contract definition"

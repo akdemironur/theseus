@@ -62,10 +62,32 @@ def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
       out := out.push candidate
     return out
 
-/-- A scalar result defined by the input and the key can be proposed on
-an input slice. Opening only the input binders rejects any dependence on
-the current array or on the returned value itself. With a search space,
-skip equations already represented in its linear query. -/
+/-- Propose the opposite side of one return equation. A natural
+witness gives an integer observation by the same embedding as Value.num.
+Reject output-dependent equations, including self references. -/
+private def reduction? (space : Option Space) (cut : Option Lean.Expr)
+    (xs key a target leaf : Lean.Expr) (natural : Bool) : MetaM (Option Lean.Expr) := do
+  unless leaf.isAppOfArity ``Eq 3 do return none
+  let l := leaf.appFn!.appArg!.consumeMData
+  let r := leaf.appArg!.consumeMData
+  unless l == target || r == target do return none
+  if space.any (·.projects xs key a target leaf cut) then return none
+  let val := if l == target then r else l
+  unless val.containsFVar xs.fvarId! do return none
+  unless natural || val.isAppOfArity ``Theseus.Value.num 1 do return none
+  let term ← if natural then mkAppOptM ``Nat.cast #[some (mkConst ``Int), none, some val]
+    else pure val.appArg!
+  let candidate ← mkLambdaFVars #[xs,key] term
+  if candidate.hasFVar || candidate.hasLooseBVars || candidate.hasMVar then return none
+  check candidate
+  let original := if natural then mkApp (mkConst ``Int.ofNat) val else val.appArg!
+  unless ← isDefEq (candidate.beta #[xs,key]) original do
+    throwError "scalar projection does not reconstruct its conjunct"
+  return some candidate
+
+/-- Keep the first non-affine observation in source order, whether it
+binds the return directly or specifies its natural witness. Check the
+entire postcondition independently at loop exit. -/
 def extractReduction (post : Name) (space : Option Space := none) : MetaM (Array Lean.Expr) := do
   let .defnInfo d ← getConstInfo post | throwError "expected a postcondition definition"
   unless d.levelParams.isEmpty && (← isDefEq d.type (mkConst ``Mutable.Post)) do
@@ -78,19 +100,12 @@ def extractReduction (post : Name) (space : Option Space := none) : MetaM (Array
       | some s => s.boundCut? post xs key
       | none => pure none
     for leaf in conjuncts body [] do
-      unless leaf.isAppOfArity ``Eq 3 do continue
-      let l := leaf.appFn!.appArg!.consumeMData
-      let r := leaf.appArg!.consumeMData
-      unless l == ret || r == ret do continue
-      if space.any (·.projects xs key a ret leaf cut) then continue
-      let val := if l == ret then r else l
-      unless val.isAppOfArity ``Theseus.Value.num 1 && val.containsFVar xs.fvarId! do continue
-      let candidate ← mkLambdaFVars #[xs,key] val.appArg!
-      if candidate.hasFVar || candidate.hasLooseBVars || candidate.hasMVar then continue
-      check candidate
-      unless ← isDefEq (candidate.beta #[xs,key]) val.appArg! do
-        throwError "scalar projection does not reconstruct its conjunct"
-      return #[candidate]
+      if let some c ← reduction? space cut xs key a ret leaf false then return #[c]
+      let found ← withResultWitness ret leaf none fun t parts => do
+        for part in parts do
+          if let some c ← reduction? space cut xs key a t part true then return some c
+        return none
+      if let some c := found then return #[c]
     return #[]
 
 /-- Generalize a specification x[j] = F(input, key, j+1) to a
@@ -125,25 +140,8 @@ def shiftedResults (points : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
 
 private abbrev ReturnedPoint := List Int → Int → Nat → Nat → Int → Prop
 
-/-- Match the actual return binder against the numeric value of this
-specific opened witness, in either orientation. -/
-private def bindsResult (ret num leaf : Lean.Expr) : MetaM Bool := do
-  unless leaf.isAppOfArity ``Eq 3 do return false
-  let lhs := leaf.appFn!.appArg!.consumeMData
-  let rhs := leaf.appArg!.consumeMData
-  if lhs == ret then isDefEq rhs num
-  else if rhs == ret then isDefEq lhs num
-  else return false
-
 private def fromWitness (xs key a ret leaf : Lean.Expr) : MetaM (Array Lean.Expr) := do
-  unless leaf.isAppOfArity ``Exists 2 do return #[]
-  unless ← isDefEq leaf.appFn!.appArg! (mkConst ``Nat) do return #[]
-  withLocalDeclD `witness (mkConst ``Nat) fun t => do
-    let inner := leaf.appArg!.beta #[t]
-    let parts := conjuncts inner []
-    let num := mkApp (mkConst ``Theseus.Value.num) (mkApp (mkConst ``Int.ofNat) t)
-    check num
-    unless ← parts.anyM (bindsResult ret num) do return #[]
+  withResultWitness ret leaf #[] fun t parts => do
     let mut out := #[]
     for part in parts do
       unless part.isAppOfArity ``Mutable.Each 2 && part.appFn!.appArg!.consumeMData == a do continue

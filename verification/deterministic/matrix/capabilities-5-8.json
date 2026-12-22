@@ -2125,7 +2125,7 @@
     "id": "pure",
     "guide": "verification/deterministic/dispatch.md",
     "use": "Use cpp_pure [h₁,h₂] after reducing a supported source obligation to a pure goal with explicit premises.",
-    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix. Contract-only proofs use scalar, pointwise and shifted projections for slice counts, observed folds, captured inputs and comparisons between current cells. The dispatcher, direct recurrence and checked linear route prove the same effect and successor for the selected checksum assignments. The pointer changes remain separate. Three arithmetic proofs each reach the full checksum invocation with both fixed and inferred progress, using an explicit path through the earlier proof bodies. Fifteen projections verify five common operation types. Directed search took 28 attempts on 22 positive leaves.",
+    "result": "The dispatcher closed 31 leaves in ten enclosing declarations, including complete next-code and offset calls. Queue, reversal and checksum evidence covers local source operations. The same six mutable calls check quantified regions, aliases, exchanges, untouched cells and stable filtering. A caller recovers a sorted prefix with an arbitrary suffix. Contract-only proofs use scalar, pointwise and shifted projections for slice counts, observed folds, captured inputs and comparisons between current cells. The dispatcher, direct recurrence and checked linear route prove the same effect and successor for the selected checksum assignments. The pointer changes remain separate. Three arithmetic proofs each reach the full checksum invocation with both fixed and inferred progress, using an explicit path through the earlier proof bodies. Fifteen projections verify five common operation types. Directed search took 28 attempts on 22 positive leaves. Two further five-line contracts prove exact equations and bounds for the same return witness. The proofs also cover null at zero and one covers a store followed by a read of that cell.",
     "anchors": [
       [
         "Theseus/Framework/DispatchMode.lean",
@@ -2286,6 +2286,42 @@
       [
         "verification/deterministic/b1_projection.md",
         "## Pure reasoning"
+      ],
+      [
+        "Theseus/Framework/DiscoverQuery.lean",
+        "def withResultWitness"
+      ],
+      [
+        "Theseus/Framework/DiscoverPost.lean",
+        "private def reduction?"
+      ],
+      [
+        "tests/framework/discovery/witness/README.md",
+        "## From an equation to a loop fact"
+      ],
+      [
+        "tests/framework/discovery/witness/check.sh",
+        "reject WeightResult BadSibling"
+      ],
+      [
+        "tests/framework/discovery/witness/WitnessBinding.lean",
+        "private def affineFirst"
+      ],
+      [
+        "tests/framework/discovery/witness/WeightResult.lean",
+        "cpp_discover Examples.program"
+      ],
+      [
+        "tests/framework/discovery/witness/FillResult.lean",
+        "cpp_discover_regions Demo.Transfer.program"
+      ],
+      [
+        "tests/framework/discovery/witness/WitnessNull.lean",
+        "cpp_allow_empty Witnessed.Fill"
+      ],
+      [
+        "tests/framework/discovery/witness/WitnessAudit.lean",
+        "def requests : List Provider"
       ]
     ],
     "limits": "Supply the source and resource bridges, arithmetic inputs and runtime fit obligations. Unsupported goals remain open and paired costs are unconfirmed.",

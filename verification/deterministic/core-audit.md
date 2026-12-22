@@ -127,8 +127,9 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-With the additional [isolated installations](../../tests/framework/invoke/isolated/README.md)
-the scanner found 1,919 tokens in 413 selected files including 118
+Including the [isolated installations](../../tests/framework/invoke/isolated/README.md)
+and [return witnesses](../../tests/framework/discovery/witness/README.md),
+the scanner found 1,923 tokens in 416 selected files including 118
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
 pins 132 files that also contain machine terms, syntax, identifiers or
 coordinates. In 121 files those terms belong to supporting material with
