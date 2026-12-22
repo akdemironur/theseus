@@ -215,14 +215,17 @@ class Public(unittest.TestCase):
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["pure"], 15)
-        self.assertEqual(counts["modes"], 35)
+        self.assertEqual(counts["modes"], 45)
+        for f in ("tests/framework/specification/DebitSource.lean","Theseus/Framework/SpecCheckMode.lean",
+                  "tests/framework/synthesis/ChainCompareCaller.lean","Theseus/Framework/AuxiliaryMode.lean"):
+            self.assertIn(f,files)
         for f in ("tests/framework/views/ChainLink.lean","tests/framework/invoke/CircularView.lean",
                   "Theseus/Framework/InvokeInstall.lean","Theseus/Framework/RecursiveView.lean"):
             self.assertIn(f,files)
         for f in ("fuzz/FifoContract.lean","tests/framework/protocol/ProtocolOpen.lean",
                   "tests/framework/views/RefineUnique.lean","examples/library/parallel_runtime.cpp"):
             self.assertIn(f,files)
-        self.assertEqual(len([k for k in result["unresolved"] if k.startswith("mode/")]),45)
+        self.assertEqual(len([k for k in result["unresolved"] if k.startswith("mode/")]),35)
         self.assertIn("fuzz/examples/proofs.rs",files)
         self.assertIn("tests/framework/pure/ScalarBounds.lean",files)
         self.assertIn("examples/library/search_selection.cpp",files)

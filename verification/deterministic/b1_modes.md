@@ -1,7 +1,7 @@
 # Generated proofs on public development inputs
 
-The [resolver](b1_resolver.md) assigns seven proof profiles five
-separate serial commands each. The other nine profiles remain
+The [resolver](b1_resolver.md) assigns nine proof profiles five
+separate serial commands each. The other seven profiles remain
 unbound. A full plan needs the generator controls, revision and build
 seal, all fixed checks, a separately authenticated opening and the
 aggregate. No child selects its seed or decides acceptance.
@@ -15,8 +15,10 @@ aggregate. No child selects its seed or decides acceptance.
 | [protocol](b1_mode_protocol.py) | Two FIFO workers, reachable sizes and their exact return events. | Queue method laws, indexed histories, protected calls and scheduler witnesses. |
 | [invocation](b1_mode_invocation.py) | Bounded queue with a priming push and a generated continuation. | Circular view, open push contract, installation and sibling laws. |
 | [views](b1_mode_views.py) | Two disjoint lists with reversed allocation order, distinct output and successful allocations. | Recursive description, segment operations and structural reverse. |
+| [specification](b1_mode_specification.py) | A debit through an integer reference with two policies and two guard spellings. | Public reference update, caller interface and typed specification checks. |
+| [synthesis](b1_mode_synthesis.py) | Two live lists with empty pop, optional clear and reuse, one or two reversals and successful pop. | Auxiliary equality discovery, segment and reverse laws, allocation trace. |
 
-All seven count as assisted. The generator reuses public Lean source,
+All nine count as assisted. The generator reuses public Lean source,
 including mathematical proofs. It emits the query, instantiation,
 caller, link, independent outcome witness and checks. The caller cannot
 import the implementation. Search checks the single application of
@@ -41,20 +43,23 @@ From the project root run
 python3 -IB -W error verification/deterministic/test_b1_modes.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_protocol.py -v
 python3 -IB -W error verification/deterministic/test_b1_mode_invocation.py -v
+python3 -IB -W error verification/deterministic/test_b1_mode_specification.py -v
 ```
 
 The original 17 tests use synthetic events and cover 12,000 public oracle checks.
 Four more tests cover 192 ownership and 2,016 FIFO inputs.
 Four additional tests use 1,536 queue and 144 list coordinates.
+Six more tests cover 532 debit combinations and 144 list variants,
+including 16 changes to transcripts and results.
 Changing flags, proof inputs, logs, observations, receipts or redraws
 exercises the reader without launching a campaign.
 
 A separate targeted elaboration used `PROFILES[mode].generate(EDGES[i])`,
-`translate` and `compile_roles` on fifteen public coordinates. Each source
+`translate` and `compile_roles` on 22 public coordinates. Each source
 was written by the importer and read back. Each role was compiled with
 `lean -j1 -DElab.async=false -DmaxHeartbeats=4000000 -DmaxRecDepth=32768`.
 The named module set in `ORDER` was checked by `leanchecker -v` and
-`scripts/ReplayInventory.lean`. All 86 import sets matched the projection.
+`scripts/ReplayInventory.lean`. All 129 import sets matched the projection.
 
 | Mode and edge | Input | Modules | Axiom reports | Rejected translation edits |
 |---|---|---:|---:|---:|
@@ -73,6 +78,13 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | views 0 | All payloads zero | 5 | 15 | 3 |
 | views 1 | Different payloads and reuse, result 238 | 5 | 15 | 3 |
 | views 3 | Equal payloads and reuse, result 42 | 5 | 15 | 3 |
+| specification 0 | Debit 4 from 5 | 7 | 26 | 2 |
+| specification 2 | Debit 3 from 5 | 7 | 26 | 2 |
+| specification 5 | Exact payment, guard uses the next integer | 7 | 26 | 2 |
+| specification 8 | Debit 7 from 2 | 7 | 26 | 2 |
+| synthesis 0 | No clear, one reversal, result 17 | 5 | 18 | 3 |
+| synthesis 1 | Double clear, one reversal, result 12 | 5 | 18 | 3 |
+| synthesis 3 | Double clear, two reversals, result 254 | 5 | 18 | 3 |
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.
@@ -113,6 +125,22 @@ the identity of nodes acquired and released. The theorem `staleWord`
 evaluates the old allocation predicate on the new program in the kernel.
 It returns false even for the two equal-payload inputs. The structural
 provider is checked separately from the witness.
+
+## Contract queries and auxiliary lemmas
+
+Each debit audit checks eight records in order. They distinguish an
+inconsistent domain, excluded input, permission, witnessed result,
+unreachable branch with a reachable sibling, changed postcondition,
+observational equivalence and a surviving input. The reader checks the
+declaration key, branch location, query, contract, theorem and status.
+
+In the list client, B is constructed first and A acquires the first node.
+The link uses `cpp_aux` to discover an equality for both the reverse
+operation and a segment split. The reader checks the normalized search
+transcript and validates the variable heartbeat field separately. The
+first audit failed because both Iris and Theseus exported `wp`.
+Qualifying `Theseus.Logic.wp` in the witness exclusion list resolved the
+ambiguity. All three cases passed with this audit.
 
 The table covers the proof side only. Sampling, native comparison, full
 campaign receipts, and the opening and aggregate gates remain unmeasured.

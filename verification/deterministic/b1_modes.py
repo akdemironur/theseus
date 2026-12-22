@@ -22,6 +22,8 @@ try:
     import b1_mode_protocol as protocol
     import b1_mode_invocation as invocation
     import b1_mode_views as views
+    import b1_mode_specification as specification
+    import b1_mode_synthesis as synthesis
     import framework_replay as replay
     from b1_coverage import need, key, encode, digest, fields
 finally:
@@ -30,7 +32,8 @@ finally:
 SCHEMA = "theseus.b1-modes/1"
 PARTS = ("boundaries","fixed","fixed-check","fresh","fresh-check")
 REPLAY = "scripts/framework_replay.py"
-PROFILES = {p.MODE:p for p in (views,refinement,search.loops,pure,search.algorithms,protocol,invocation)}
+PROFILES = {p.MODE:p for p in (views,refinement,search.loops,synthesis,pure,search.algorithms,
+                                      protocol,invocation,specification)}
 PREFIX = Path.home()/".elan/toolchains/leanprover--lean4---v4.37.1"
 GEN = ROOT/"fuzz/target/debug/examples/proofs"
 CLI = ROOT/".lake/build/bin/theseus"
@@ -88,7 +91,8 @@ def sources(src):
                    (c.order,BASE+"b1_order.py"),(replay,REPLAY),
                    (pure,pure.SELF),(search,search.SELF),
                    (refinement,refinement.SELF),(protocol,protocol.SELF),
-                   (views,views.SELF),(invocation,invocation.SELF)]:
+                   (views,views.SELF),(invocation,invocation.SELF),
+                   (synthesis,synthesis.SELF),(specification,specification.SELF)]:
         same(str(Path(m.__file__).resolve()),str(ROOT/name),"module "+name)
     need(sys.flags.isolated and sys.dont_write_bytecode and ROOT==Path.cwd(),"run python3 -IB in source root")
     for f in inputs():
@@ -370,7 +374,7 @@ def coordinates(t,p,part,seed):
         n = getattr(p,"SAMPLE_COUNT",32)
         sample = draw(t,p,"diversity","draw",options=dict(EPHYRA_TESTS=str(n),EPHYRA_SEED=str(p.SEED)),goal=n)
         same(sorted({x[0] for x in sample}),p.SHAPES,"shape diversity")
-        if p in (protocol,views,invocation):
+        if p in (protocol,views,invocation,specification,synthesis):
             p.diversity(sample)
         need(len({p.generate(x)[1] for x in sample})>=16,"source diversity")
         children = draw(t,p,"shrink","shrink",*p.SHRINK)
@@ -438,7 +442,7 @@ def translate(t,base,tag,data,profile):
     # Non-semantic updates to individual input bytes must invalidate a readback.
     mutations = [("stale-source","case.cpp"),("changed-declaration",None)]
     if getattr(profile,"LOCAL",()):
-        labels = ("stale-header",) if profile in (protocol,refinement,views,invocation) else (
+        labels = ("stale-header",) if profile in (protocol,refinement,views,invocation,synthesis) else (
             "stale-header","stale-selector")
         mutations += list(zip(labels,profile.LOCAL,strict=True))
     for label,file in mutations:
@@ -465,6 +469,13 @@ def reports(p,name,src,out):
     if p is invocation:
         prefix = invocation.prefix(name)
         need(out.startswith(prefix),"invocation roles or sibling order "+name)
+        out = out[len(prefix):]
+    elif p is specification:
+        prefix = specification.prefix(name,src)
+        need(out.startswith(prefix),"typed specification replies "+name)
+        out = out[len(prefix):]
+    elif p is synthesis:
+        prefix = synthesis.prefix(name,src,out)
         out = out[len(prefix):]
     # The public parser checks the axiom allowlist. Also require exact order,
     # multiplicity and no ignored output (including warnings or blank lines).
