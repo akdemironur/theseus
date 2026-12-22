@@ -193,6 +193,9 @@ def version(state, case, history, steps, prior):
         spec["importOrder"].append("InvNegative")
         spec["projections"]["disagreement"] = [
             "Version.Ordered.At" + u + ".disagreement" for u in (side,"AB","BA")]
+    elif steps:
+        import b1_current
+        b1_current.extend(spec, side, order_proof, OPEN)
     return spec
 
 
@@ -694,21 +697,21 @@ theorem replaced : replacement exp = some part.field.id := rfl
 
 
 def selected(files, side, history, edit_name='valid-substitute'):
-    """A targeted replacement only. No other case is rendered."""
-    need(edit_name in ("broken-substitute","transitive-include","valid-substitute"), "unreviewed substitution")
+    """Render one requested edit, including its chronological inputs."""
     need(side in BASE and len(side) == 1 and history in HISTORIES, "unknown case")
     need(set(files) == set(HEADERS), "wrong source set")
     state = dict(files=dict(files), roots=BASE[side][1].copy(), policy=dict.fromkeys(POLICY, False),
                  getter="original")
     case = "edit-" + side.lower()
     path = CASES[case]
+    need(edit_name in path, "unreviewed substitution")
     steps = path[:path.index(edit_name) + 1] if history == "chronological" else [edit_name]
     for change in steps:
         prior = identity(inputs(state))
         state = edit(state, side, change)
     return version(state, case, history, steps, prior)
 
-def order_proof(side, wide, rejected=None):
+def order_proof(side, wide, rejected=None, ordinary=False):
     A = side == "A"
     ty, owner, member, value, valty = ((".int","Accumulator","value","(.num x)","Int")
         if A else ("(.ptr .int)","OwnerCell","ptr","(Unique.ptr (Unique.targetOf x))","Unique.Holding"))
@@ -820,6 +823,12 @@ theorem twice {{p : Program}} {{key : String}} (op : Operation p key l)
         need(separator and "def Operation " not in tail, "ambiguous receiver model")
         return b1_negative.proof(prefix, side, wide, rejected)
     result = initial
+    if ordinary:
+        result += """
+def replacement : Expr → Option String
+  | .cast _ "LValueToRValue" (.member _ _ field) => some field
+  | _ => none
+"""
     for unit in ([side] if wide else []) + ["AB","BA"]:
         p = "Pair.inv" + unit
         getter = "getter" if unit == side else "frontGetter" if unit[0] == side else "backGetter"
@@ -854,13 +863,19 @@ theorem run : Operation {p} {getter}.key names := by
   have access : (Method.body "{owner}" s.loc .none m).member (.loc s.loc) names.member = .ok (.loc s.field) :=
     r.direct.inside.member (f := ⟨names.member,false,some s.field,{offset}⟩) rfl rfl
 '''
+        if ordinary:
+            current = current[:current.index("theorem refuse")] + current[current.index("theorem run"):]
+            current = current.replace("intro s x m bound r","intro s x m _ r")
         if unit == side:
-            current += "  exact Version.observe r.direct rfl access r.slot rfl rfl rfl\n"
+            current += "  exact Version.observe r.direct rfl access r.slot" + ("" if ordinary else " rfl rfl rfl") + "\n"
         else:
             current += f"""  refine Method.observe (result := {ty}) (e := expr) r.direct (.inl rfl) trivial rfl rfl ?_
   have stored := Method.slot (cls := "{owner}") (a := s.loc) (arg := .none) r.slot
 """
-            if A:
+            if ordinary:
+                readable = "(by simp)" if A else "(Unique.ptr_readable _)"
+                current += f"  exact eval_read (Eval.member (r.direct.self trivial) access) stored {readable}\n"
+            elif A:
                 current += f"""  have fits : Fits (x+0) := by unfold Accumulator.Bound at bound; unfold Fits; omega
   suffices Eval {p} expr (Method.body "{owner}" s.loc .none m)
       (.num (x+0)) (Method.body "{owner}" s.loc .none m) by simpa only [Int.add_zero] using this
@@ -884,6 +899,8 @@ theorem link (s : Site) (x : {valty}) {"(bound : Accumulator.Bound x)" if A else
 #print axioms link
 end At{unit}
 '''
+        if ordinary:
+            current = current.replace("#print axioms refuse\n","")
         result += current
     return result + "\nend\nend Ordered\n" + END
 

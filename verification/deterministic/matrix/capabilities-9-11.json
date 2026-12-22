@@ -537,7 +537,7 @@
     "id": "invalidation",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Run history.py and history_check.py with the public A and B reference translations.",
-    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit. Four new getter replacements link the public two-read client in each separate library and both combined orders. All twelve reject the previous binding. The wide layout retains the tag and target resources. Eight incorrect getter versions have 24 live invocation counterexamples. Each different result survives a two-read call with the original resources.",
+    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit. Four new getter replacements link the public two-read client in each separate library and both combined orders. All twelve reject the previous binding. The wide layout retains the tag and target resources. Eight incorrect getter versions have 24 live invocation counterexamples. Each different result survives a two-read call with the original resources. Two current programs apply stored implementations through checked plans. Three reject old choices on policy, layout or lifetime changes. All five retain both aggregate client orders.",
     "anchors": [
       [
         "tests/framework/history/HistoryInstall.lean",
@@ -690,6 +690,42 @@
       [
         "verification/deterministic/b1_changes.md",
         "## Live counterexamples"
+      ],
+      [
+        "tests/framework/maintenance/GetterPlan.lean",
+        "theorem carry (stored"
+      ],
+      [
+        "tests/framework/maintenance/GetterPlan.lean",
+        "theorem staleAbsent"
+      ],
+      [
+        "tests/framework/maintenance/GetterPlan.lean",
+        "theorem staleLifetime"
+      ],
+      [
+        "verification/deterministic/b1_current.py",
+        "def extend(item, side, order_proof, opens):"
+      ],
+      [
+        "verification/deterministic/b1_current.py",
+        "theorem changedOrder :"
+      ],
+      [
+        "verification/deterministic/b1_changes.py",
+        "def current_evidence(case):"
+      ],
+      [
+        "verification/deterministic/test_b1_changes.py",
+        "def test_provider_order("
+      ],
+      [
+        "verification/deterministic/test_b1_current.py",
+        "def test_reject_and_retain("
+      ],
+      [
+        "verification/deterministic/b1_changes.md",
+        "## Checking a stored implementation against a new program"
       ]
     ],
     "limits": "Coverage is restricted to the declared reads and bounded resolver. The two local builds do not characterize invalidation across other edits.",

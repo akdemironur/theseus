@@ -168,6 +168,39 @@ class Changes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rule observation"):
             a.diagnostic(row, "InvPolicy", a.encode(old).decode())
 
+    def test_current_paths(self):
+        ordinary = [(k, row) for k, row in self.versions.items() if row["getter"] == "original"]
+        self.assertEqual(len(ordinary), 26)
+        for (case, h, edit), row in ordinary:
+            self.assertEqual(row, v.selected(self.files, case[-1].upper(), h, edit))
+            self.assertEqual(list(a.roots(row)), [*row["importOrder"], "InvEvidence"])
+            proof = a.evidence(row)
+            self.assertIn("checkModules env [`GetterPlan,", proof)
+            for unit in ("AB", "BA"):
+                self.assertIn(f"checkPass env [``Ordered.At{unit}.link]", proof)
+            self.assertEqual("checkPass env [``Current.retained]" in proof,
+                             "retained" in row["projections"])
+        case = self.versions["edit-b", "independent", "change-destructor-or-exception"]
+        self.assertIn("``GetterPlan.staleLifetime", a.evidence(case))
+        self.assertIn("Version.Current.sameBody", a.roots(case)["InvAudit"])
+        self.assertNotIn("retained", case["projections"])
+
+    def test_provider_order(self):
+        row = self.versions["edit-a", "chronological", "flags"]
+        def text(m):
+            return "".join(f"'{x}' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
+                           for x in a.roots(row)[m])
+        reports = text("InvCurrent")
+        start = ("getter rules [Version.selectedRead] before instances [(Version.localRead, 10000),\n"
+                 " (Version.importedRead, 900),\n (Version.fallback, 100)]\n")
+        a.output(row, "InvCurrent", start+reports)
+        for bad in ("", start.replace("localRead", "importedRead"), start.replace("900", "100"),
+                    start.replace("[Version.selectedRead]", "[]"), start+"extra\n"):
+            with self.assertRaises(ValueError):
+                a.output(row, "InvCurrent", bad+reports)
+        with self.assertRaises(ValueError):
+            a.output(row, "InvAudit", text("InvAudit")+"checked getter route Version.Current.retained\n")
+
     def test_native_labels(self):
         row = self.versions["edit-b","independent","valid-substitute"]
         u = row["translations"][0]

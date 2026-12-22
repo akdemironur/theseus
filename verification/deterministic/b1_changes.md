@@ -131,7 +131,7 @@ printed reports use only the three standard axioms. Named checking
 acknowledged 82 modules including eight audits.
 
 The translations total 403,306 tokens and generated proofs and audits
-54,254. Across both getter studies the current three Python sources
+54,254. At `a2e8aa4` the three Python sources
 total 20,241 tokens including their templates. The two test files total
 5,263. The four prior successful replacements still produce identical
 source selections and report summaries. These costs omit preparation
@@ -143,6 +143,66 @@ The successful commands took 14.56 seconds for writes, 14.66 for readback,
 checking. Five failed attempts took 3.93 seconds together. Two superseded
 elaborations with redundant simplifier arguments took 3.79 seconds.
 
+## Checking a stored implementation against a new program
+
+[GetterPlan](../../tests/framework/maintenance/GetterPlan.lean) builds
+two `Plan.Checked` values on `Pair.a` and `Pair.b`. Each proof supplies
+the implementation for any later method and field satisfying the
+selection relation. The plan checks the ordered functions, constancy,
+record, absence of a foreign method, ordered proof policy, expression
+site and lifetime dependency. A uses the complete method site for
+trivial finalization. B conservatively keeps its destructor dependency.
+Both keep the argument and field substitution.
+
+`carry` applies `Plan.Checked.use` to the current reads. It reconstructs
+selection using the current lookup, layout, field slot and identifier,
+then instantiates the stored implementation. [The generator](b1_current.py)
+installs it in the unchanged two-read client when the plan matches.
+Each combined order checks a direct proof against its own program.
+A separate direct proof remains available for comparison on each
+standalone program.
+
+| Input | History | Checked plan result | Standalone client |
+| --- | --- | --- | --- |
+| A `reachable-definition` | Independent | Retained after changing the hit assignment | `Current.retained` |
+| B `add-local-and-charge` | Independent | Retained after adding a local to reset | `Current.retained` |
+| A `flags` | Chronological | Earlier policy changes prevent reuse | `Version.link` |
+| B `change-destructor-or-exception` | Chronological | Changed field and two-member layout prevent reuse | `Ordered.AtB.link` |
+| B `change-destructor-or-exception` | Independent | Lifetime read changed with identical getter body | `Version.link` |
+
+The original policy is an explicit fallback model. For the new program,
+the generated code reads the local rule registry, ordered instances,
+priorities, selected instance and import presence. The chronological
+A case has the direct rule before local, imported and fallback
+instances. Its priority 20,000 models tactic precedence. It also
+checks that reversing the candidate list invalidates a receipt even
+with an unchanged winner. Other controls repeat a candidate, replace
+a method body under the same key and make a previously absent method
+available. The retained path must actually depend on revalidation,
+coverage and `Maintenance.twice` while excluding the new direct proof.
+The independently generated `InvEvidence` checks the full local
+module payload and each client path. Header and flag provenance remain
+separate checks.
+
+The public generator covers 26 direct-member edit descriptions.
+Five were elaborated here. Fifteen native writes and readbacks,
+one shared module, 56 case modules and five downstream audits passed.
+Named checking acknowledged each of these 62 modules. The successful
+files printed 158 standard assumption reports. With the same development
+limits the writes took 9.03 seconds, reads 8.98, shared proof 0.82,
+case modules 42.16, audits 20.06 and named checks 81.08. Two early
+elaboration errors took 1.48 seconds. The lifetime completeness proof
+needed the call read and the layout projection needed an explicit type.
+
+The shared Lean proof costs 1,689 tokens, the 15 translations 250,319
+and generated proofs and audits 30,513. The four current Python files
+cost 24,665 tokens including templates, with 7,013 in their tests.
+The counts for older studies use their own source revisions. No savings
+are inferred from the presence of a revalidated proof. In particular,
+the original policy model does not identify the immediately preceding
+trial in a chronological comparison. The enclosing count and reset
+operations, affected roots and arm-specific costs need their own evidence.
+
 ## Reproduce a replacement
 
 Run from the repository root with the installed toolchain on `PATH`.
@@ -153,13 +213,26 @@ Supply `support` as the ordered public Lean dependency paths for
 [getter comparison](choice/observer.md), [bindings](warm/ranked.md)
 and [diagnostic rules](maintenance/registrations.md) describe these
 dependencies. Choose `A` or `B` and `independent` or `chronological`.
-The optional third argument after the history defaults to `valid-substitute`.
+The optional edit following the history defaults to `valid-substitute`.
 Use `broken-substitute` or `transitive-include` for a counterexample.
+For a direct getter use the edit in the table above. With `support` on
+`LEAN_PATH`, compile the common dependency and prepend its directory
+to `support` before the Python command.
+
+```sh
+src=tests/framework/maintenance
+out=$(mktemp -d)
+LEAN_PATH="$support" lean -j1 -DElab.async=false -R "$src" \
+  -o "$out/GetterPlan.olean" "$src/GetterPlan.lean" || exit 1
+support="$out:$support"
+LEAN_PATH="$support" leanchecker -v GetterPlan || exit 1
+```
 
 ```sh
 v=verification/deterministic
 python3 -IB -W error "$v/test_b1_versions.py" -v
 python3 -IB -W error "$v/test_b1_changes.py" -v
+python3 -IB -W error "$v/test_b1_current.py" -v
 export support
 python3 -IB - B chronological <<'PY'
 import os, shutil, subprocess, sys, tempfile

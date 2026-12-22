@@ -261,8 +261,72 @@ end Version
 """
 
 
+def direct_stale(case):
+    """A decision about the original policy and layout, before inspecting generated evidence."""
+    return bool(set(case["edits"]) & {
+        "different-import", "different-instance", "different-attribute",
+        "change-layout", "change-destructor-or-exception"})
+
+
+def current_evidence(case):
+    side = case["case"][-1].upper()
+    wide, stale = case["wide"], direct_stale(case)
+    units = [side, "AB", "BA"]
+    names = ["GetterPlan"] + [m for m in case["importOrder"] if m != "InvPolicyAudit"]
+    modules = "[" + ",".join(chr(96) + m for m in names) + "]"
+
+    def refs(values):
+        return "[" + ",".join(TICK + name for name in values) + "]"
+
+    def check(target, blocked, needed):
+        return f"  checkPass env {refs([target])} {refs(blocked)} {refs(needed)}"
+
+    checks = []
+    carried = ["GetterPlan.carry", "GetterPlan.source" + side, "Plan.Checked.use",
+               "Plan.Checked.revalidate", "Plan.coverage", "Observers.Selected.observe"]
+    direct = ["lookup", "observe", "attempt", "selectedRead"]
+    for unit in units:
+        ordered = unit != side or wide
+        head = "Ordered.At" + unit + "." if ordered else ""
+        target = head + "link"
+        blocked = ["Ordered.At" + x + ".link" for x in units[1:] if x != unit] + carried[:3]
+        required = ["Pair.inv" + unit, "Maintenance.twice", "Method.observe"]
+        if ordered:
+            required.extend([head + "run", "Ordered.twice", "Ordered.indexed"])
+        if unit == side:
+            required.extend(direct + ([] if wide else ["method"]))
+        else:
+            blocked.extend(direct)
+        checks.append(check(target, blocked, required))
+    if not stale:
+        checks.append(check("Current.retained", direct + ["link", "method"],
+                            ["Pair.inv" + side, "Maintenance.twice", "Current.matching",
+                             "Current.recovered", *carried]))
+    elif not wide:
+        why = "stalePolicy" if any(case["policy"].values()) else "staleLifetime"
+        checks.append(check("Current.invalid", carried[:3], ["GetterPlan." + why]))
+    for name, source in [("changedKey", "staleBody"), ("nowPresent", "staleAbsent"),
+                         ("changedTable", "stalePolicy")]:
+        checks.append(check("Current." + name, carried[:3], ["GetterPlan." + source]))
+    need_names = [x for group in roots(case).values() for x in group]
+    return f"""import InvAudit
+import tests.framework.AuditModules
+
+namespace Version
+open Theseus Theseus.Tests Theseus.Library Theseus.Logic Theseus.Framework.Revalidate Lean
+set_option maxHeartbeats 30000000 in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let env ← getEnv
+  checkModules env {modules} [] {refs(need_names)}
+{chr(10).join(checks)}
+end Version
+"""
+
+
 def evidence(case):
     """Read the actual application graph, including opaque proofs and generated support."""
+    if case["getter"] == "original" and case["edits"]:
+        return current_evidence(case)
     if case["getter"] in BAD_GETTERS:
         return counterexample(case)
     need(case["getter"] == "valid-substitute", "unsupported getter evidence")
@@ -319,10 +383,27 @@ end Version
 
 def roots(case):
     """Exact local reports, in compilation order, for the supported getters."""
-    need(case["getter"] in BAD_GETTERS | {"valid-substitute"}, "unsupported proof roster")
+    need(case["edits"] and case["getter"] in BAD_GETTERS | {"valid-substitute", "original"},
+         "unsupported proof roster")
     a = case["case"] == "edit-a"
     wide = case["wide"]
     result = {m:[] for m in case["importOrder"] + ["InvEvidence"]}
+    if case["getter"] == "original":
+        result["InvBinding"] = ["current", "binders", *(["operatorBinding", "currentHit"] if a else
+                                 ["lifetimeBinding", "currentTail"])]
+        result["InvRead"] = ["selectedRead"]
+        result["InvPolicy"] = ["viaInstance", "attempt"]
+        result["InvLink"] = ["lookup", "observe"] + (["rejectOld"] if wide else ["bound", "method", "link"])
+        result["InvOrders"] = ["Ordered.indexed", "Ordered.twice"]
+        for unit in (["B"] if wide else []) + ["AB", "BA"]:
+            result["InvOrders"].extend(f"Ordered.At{unit}.{k}" for k in ("layout", "run", "link"))
+        result["InvCurrent"] = ["Current." + k for k in ["winner", "absent", "nowPresent", "changedKey",
+            "changedTable", *(["invalid"] if direct_stale(case) else ["matching", "recovered", "retained"])]]
+        result["InvAudit"] = ["Current.actualOrder", "Current.layoutRead",
+                              "Current.layoutReject" if wide else "Current.sameBody"]
+        if any(case["policy"].values()):
+            result["InvAudit"].append("Current.changedOrder")
+        return {m: ["Version." + x for x in names] for m, names in result.items()}
     if case["getter"] in BAD_GETTERS:
         result["InvBinding"] = ["current", "binders", *(["operatorBinding", "currentHit"] if a else
                                  ["lifetimeBinding", "currentTail"])]
@@ -379,6 +460,25 @@ def diagnostic(case, module, raw):
 def output(case, module, text):
     report = roots(case)[module]
     lines = text.splitlines()
+    if module == "InvCurrent":
+        cfg = case["policy"]
+        instances = ["(Version.fallback, 100)"]
+        if cfg["different-import"]:
+            instances.insert(0, "(Version.importedRead, 900)")
+        if cfg["different-instance"]:
+            instances.insert(0, "(Version.localRead, 10000)")
+        rules = "[Version.selectedRead]" if cfg["different-attribute"] else "[]"
+        prefix = f"getter rules {rules} before instances ["
+        # Lean can wrap its list of candidates. Accept only a wrap after a comma.
+        count = len(lines) - len(report)
+        need(1 <= count <= len(instances), "missing current policy")
+        same("\n".join(lines[:count]).replace(",\n ", ", "), prefix + ", ".join(instances) + "]",
+             "current rule or instance order")
+        del lines[:count]
+    if module == "InvAudit":
+        expected = "Version.Current.retained" if not direct_stale(case) else (
+            "Version.Ordered.AtB.link" if case["wide"] else "Version.link")
+        need(lines and lines.pop() == "checked getter route " + expected, "wrong getter route")
     need(len(lines)==len(report)+{"InvPolicy":2,"InvResolution":1}.get(module,0),"output length "+module)
     probe = None
     if module == "InvPolicy":
