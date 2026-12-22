@@ -45,8 +45,8 @@ and reads the new pointer with one additional slot. The concrete case
 issues resources for two payloads with tag 31. Separate proofs check
 the old payload is gone and the tag and other allocation survive.
 These are indexed instruction sequences over imported methods. A
-complete translated driver, aggregate inclusion, timing and the later
-destructor edit are separate obligations.
+complete translated driver, aggregate inclusion and timing remain separate
+obligations. [Changing the destructor](b1_idle.md) breaks the old null arm.
 
 ## Checking the sources
 

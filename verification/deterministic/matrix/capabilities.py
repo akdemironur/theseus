@@ -16,7 +16,7 @@ GROUPS = {"0": (0,), "1-4": range(1, 5), "5-8": range(5, 9),
           "9-11": range(9, 12), "12-13": (12, 13)}
 SCOPE = ("checked-slice", "partial", "reserved")
 FIELDS = set("id guide use result anchors limits status".split())
-PIN = "5147f1c81a1b2e8cfd10dd2f34d71489042d234ea835639bc1ca4f0aaa3f801d"
+PIN = "fb16dcbb0c7e22c71994080ec6fad6d9b2a895263a44534c7e8db84eb524f0e8"
 
 
 def public_file(path):

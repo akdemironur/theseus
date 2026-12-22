@@ -76,5 +76,6 @@ shared reports, each listing `propext`, `Classical.choice` and `Quot.sound`.
 The last assembly initially failed at a namespace opening. The corrected
 consumer and its audit passed with the same dependencies. Four native
 writes and one prepared translation supplied these inputs. See the [two-field proof](b1_wide.md) for the next edit.
-Independent native readback, the changed destructor and the remaining
-maintenance arms are outside this result.
+[The changed destructor](b1_idle.md) has separate execution proofs.
+Independent native readback and the remaining maintenance arms are
+outside this result.

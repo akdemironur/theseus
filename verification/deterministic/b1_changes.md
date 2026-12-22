@@ -203,7 +203,9 @@ The counts for older studies use their own source revisions. No savings
 are inferred from the presence of a revalidated proof. In particular,
 the original policy model does not identify the immediately preceding
 trial in a chronological comparison. [Five signed count versions](b1_count.md) check the enclosing operation
-separately. Reset, affected roots and arm-specific costs need their own evidence.
+separately. The [one-field](b1_reset.md) and [two-field](b1_wide.md)
+parents have separate checks. [Five changed destructor bindings](b1_idle.md)
+reject the old null-arm post. Cross-arm costs remain open.
 
 ## Reproduce a replacement
 

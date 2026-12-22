@@ -585,7 +585,7 @@
     "id": "invalidation",
     "guide": "verification/deterministic/warm/ranked.md",
     "use": "Run history.py and history_check.py with the public A and B reference translations.",
-    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit. Four new getter replacements link the public two-read client in each separate library and both combined orders. All twelve reject the previous binding. The wide layout retains the tag and target resources. Eight incorrect getter versions have 24 live invocation counterexamples. Each different result survives a two-read call with the original resources. Two current programs apply stored implementations through checked plans. Three reject old choices on policy, layout or lifetime changes. All five retain both aggregate client orders. Five edited imports have signed pointer proofs. Three also satisfy the object contract and two give executed counterexamples. Five one-field owner headers satisfy reset. Two saved versions retain the verified null arm and refute a stale replacement charge. The same reset and getter consumer on both two-field edits excludes one-field support at any matching root.",
+    "result": "The observer still links across five versions. Count and Reset reject a stale local application when a resource sibling fixes a different binder. Both parents check the final assignment and rebuild the changed branch. Additional current-source checks reject a changed reference bit, lost scope, moved destructor and both crossed Reset suffixes. The measured parent checks the actual binding alongside the receipt. Bypassing the stored lambda at the same type fails the site audit. Four new getter replacements link the public two-read client in each separate library and both combined orders. All twelve reject the previous binding. The wide layout retains the tag and target resources. Eight incorrect getter versions have 24 live invocation counterexamples. Each different result survives a two-read call with the original resources. Two current programs apply stored implementations through checked plans. Three reject old choices on policy, layout or lifetime changes. All five retain both aggregate client orders. Five edited imports have signed pointer proofs. Three also satisfy the object contract and two give executed counterexamples. Five one-field owner headers satisfy reset. Two saved versions retain the verified null arm and refute a stale replacement charge. The same reset and getter consumer on both two-field edits excludes one-field support at any matching root. Five current imports with an empty destructor reject the previous null arm at the same event and slot charge. The replacement proofs survive.",
     "anchors": [
       [
         "tests/framework/history/HistoryInstall.lean",
@@ -894,6 +894,58 @@
       [
         "verification/deterministic/b1_wide.md",
         "## What changes at the call"
+      ],
+      [
+        "tests/framework/maintenance/IdleBody.lean",
+        "theorem emptyBody ("
+      ],
+      [
+        "tests/framework/maintenance/IdleBody.lean",
+        "theorem resume ("
+      ],
+      [
+        "tests/framework/maintenance/IdleNarrow.lean",
+        "theorem localOnly ("
+      ],
+      [
+        "tests/framework/maintenance/IdleNarrow.lean",
+        "theorem narrow ("
+      ],
+      [
+        "tests/framework/maintenance/IdleWide.lean",
+        "theorem Checked.idle ("
+      ],
+      [
+        "tests/framework/maintenance/IdleWide.lean",
+        "theorem changedOutput ("
+      ],
+      [
+        "tests/framework/maintenance/IdleChallenge.lean",
+        "theorem stale ("
+      ],
+      [
+        "tests/framework/maintenance/IdleChallenge.lean",
+        "def Witness ("
+      ],
+      [
+        "tests/framework/maintenance/IdleChallenge.lean",
+        "theorem small {"
+      ],
+      [
+        "tests/framework/maintenance/IdleChallenge.lean",
+        "theorem large {"
+      ],
+      [
+        "verification/deterministic/b1_idle.py",
+        "def observe(files, item, native, proofs, logs):"
+      ],
+      [
+        "verification/deterministic/test_b1_idle.py",
+        "def test_getter_edits("
+      ],
+      [
+        "verification/deterministic/b1_idle.md",
+        "## What the current proof establishes"
       ]
     ],
     "limits": "Coverage is restricted to the declared reads and bounded resolver. The two local builds do not characterize invalidation across other edits.",
