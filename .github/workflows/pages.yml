@@ -1,6 +1,11 @@
 name: Catalog Pages
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/pages.yml
+      - site/**
   workflow_dispatch:
     inputs:
       publish:
@@ -29,6 +34,7 @@ jobs:
           done
           unzip -tq "$RUNNER_TEMP/pages/catalog/catalog.zip"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name == 'workflow_dispatch'
         with:
           path: ${{ runner.temp }}/pages
 
