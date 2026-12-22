@@ -50,6 +50,7 @@ def original_inputs(case,texts):
 class Adapter:
     """Override the constants and six hooks below, plus optional support()."""
     ROW: str
+    INPUT_MODE = "domain-assisted"
     POLICY: str
     SELF: str
     SITES: list
@@ -89,7 +90,7 @@ class Adapter:
         result = {}
         for s in cov.slots(dict(matrix,rows=[row]),[]):
             same([s[k] for k in "trial protocol output lane input cohort condition".split()],
-                 [1,"compare","first","serial","domain-assisted","public",None],"base comparison")
+                 [1,"compare","first","serial",self.INPUT_MODE,"public",None],"base comparison")
             same(s["controls"],list(self.controls(s)),"controls")
             same(s["replay"],list(self.endpoints(s)),"proof roles")
             result["slot/"+s["slot"]] = s

@@ -1915,7 +1915,7 @@
     "id": "saturate",
     "guide": "verification/deterministic/pure.md",
     "use": "Apply Saturate.Proof.replay to a checked equality path within one offset or sequence interpretation.",
-    "result": "Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively.",
+    "result": "Directed and replayed proofs cover the same queue pop and list reversal step. The two finite graphs extract eight and seven proof nodes respectively. Four isolated projections retain the typed goals. Directed rewriting uses fewer application tokens in both comparisons.",
     "anchors": [
       [
         "Theseus/Framework/Saturate.lean",
@@ -1940,6 +1940,30 @@
       [
         "tests/framework/pure/SaturateProposals.lean",
         "theorem witnessCosts"
+      ],
+      [
+        "verification/deterministic/b1_saturate.py",
+        "def projection(s):"
+      ],
+      [
+        "verification/deterministic/b1_saturate.py",
+        "def audit(s,mods,names_to_check):"
+      ],
+      [
+        "verification/deterministic/b1_traces.py",
+        "def compare_type(target,expected):"
+      ],
+      [
+        "verification/deterministic/b1_traces.py",
+        "def report(mods,s):"
+      ],
+      [
+        "verification/deterministic/test_b1_traces.py",
+        "def test_islands("
+      ],
+      [
+        "verification/deterministic/b1_traces.md",
+        "## Equality"
       ]
     ],
     "limits": "Dependent casts and state changes stay outside the equality search. The node counts and primitive rewrite counts measure different operations.",

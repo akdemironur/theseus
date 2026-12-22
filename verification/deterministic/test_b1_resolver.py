@@ -56,6 +56,9 @@ def fixture():
     add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
+    add("saturate", 4)
+    add("prefix", 4)
+    add("protected", 4)
     add("specialize", 12)
     add("pure", 15)
     add("cleanup", 12)
@@ -133,6 +136,12 @@ def fixture():
                           row_keys=lambda slots: by_row["noise"]+by_row["impact"], routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
+                 saturate=NS(project=lambda *args: (dict(zip(by_row["saturate"],row("saturate"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 prefix=NS(project=lambda *args: (dict(zip(by_row["prefix"],row("prefix"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 protected=NS(project=lambda *args: (dict(zip(by_row["protected"],row("protected"),strict=True)), {}),
+                              sources=lambda slots: []),
                  pure=NS(project=lambda *args: (dict(zip(by_row["pure"],row("pure"),strict=True)), {}),
                          sources=lambda slots: []),
                  cleanup=NS(project=lambda *args: (dict(zip(by_row["cleanup"],row("cleanup"),strict=True)), {}),
@@ -396,6 +405,9 @@ class Signatures(unittest.TestCase):
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       pure={"project":4, "sources":1},
                       cleanup={"project":4, "sources":1},
+                      saturate={"project":4, "sources":1},
+                      prefix={"project":4, "sources":1},
+                      protected={"project":4, "sources":1},
                       specialize={"project":4, "sources":1},
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},

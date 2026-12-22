@@ -29,6 +29,9 @@ HANDLERS = {
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "saturate": ("b1_saturate.produce", "b1_saturate.check"),
+    "prefix": ("b1_prefix.produce", "b1_prefix.check"),
+    "protected": ("b1_protected.produce", "b1_protected.check"),
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
     "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
@@ -242,6 +245,15 @@ def candidates(ctx, options):
         add(handler, list(jobs.values()), ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
+    def trace_saturate():
+        projections("saturate", "saturate", "saturate")
+
+    def trace_prefix():
+        projections("prefix", "prefix", "prefix")
+
+    def trace_protected():
+        projections("protected", "protected", "protected")
+
     def specialize():
         projections("specialize", "specialize", "specialize")
 
@@ -360,6 +372,7 @@ def candidates(ctx, options):
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
+                      ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("specialize", specialize),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),

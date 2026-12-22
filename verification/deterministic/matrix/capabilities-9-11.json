@@ -329,7 +329,7 @@
     "id": "prefix",
     "guide": "verification/deterministic/protocol-comparison.md",
     "use": "Use Extension.tracks and Extension.grows at the exact replay boundary. Delivery.read_iff takes a priced plan to characterize every running log.",
-    "result": "The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment. Every accepted public prefix has a reachable pool with the decoded log. Supplying only the committing workers recovers 36 of 42 completed record fields. With the same projection at a live FIFO cut, nine supplementary codes are necessary and sufficient for the index.",
+    "result": "The scalar and FIFO proofs recover each reply by worker and sequence through pending work. The FIFO failed pop keeps output 123 and costs one slot at commitment. Every accepted public prefix has a reachable pool with the decoded log. Supplying only the committing workers recovers 36 of 42 completed record fields. With the same projection at a live FIFO cut, nine supplementary codes are necessary and sufficient for the index. Four projections link the selected cuts. Induction reconstructs 6 and 12 admission and record pairs on the supplied traces.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolIdentity.lean",
@@ -410,6 +410,30 @@
       [
         "verification/deterministic/protocol-commits.md",
         "## Nine distinguishable live cuts"
+      ],
+      [
+        "verification/deterministic/b1_prefix.py",
+        "def application(s):"
+      ],
+      [
+        "verification/deterministic/b1_prefix.py",
+        "def link(s):"
+      ],
+      [
+        "verification/deterministic/b1_prefix.py",
+        "class Prefix(t.Review):"
+      ],
+      [
+        "verification/deterministic/b1_traces.py",
+        "def reports(self,case,s,texts,logs):"
+      ],
+      [
+        "verification/deterministic/test_b1_traces.py",
+        "def test_prefix("
+      ],
+      [
+        "verification/deterministic/b1_traces.md",
+        "## Pending operations"
       ]
     ],
     "limits": "The extension starts with the exact history and state. Physical resumption needs ownership, reservation and a free mutex with both workers active. Silent ticks are absent from the projection.",
@@ -419,7 +443,7 @@
     "id": "protected",
     "guide": "verification/deterministic/protocol-realize.md",
     "use": "Apply Protocol.Plan.all to a path. In reverse, supply the priced plan and a terminating teardown segment for Delivery.paid_run.",
-    "result": "Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively. At reached releases a missing scalar, output or whole FIFO ticket cannot be reconstructed. The 20 scalar and 924 FIFO histories each have a normal race-free path. Each log fixes the integer result. With checked quotas the last committing worker fixes the FIFO result. An actual pending cut shares the commit order but retains a different reply obligation.",
+    "result": "Both routes retain external assertions and race freedom for the selected scalar and FIFO clients. Completed paths have two commitments costing zero and four costing six respectively. At reached releases a missing scalar, output or whole FIFO ticket cannot be reconstructed. The 20 scalar and 924 FIFO histories each have a normal race-free path. Each log fixes the integer result. With checked quotas the last committing worker fixes the FIFO result. An actual pending cut shares the commit order but retains a different reply obligation. Four projections preserve the provider, paid prefix and arbitrary outer frame. Generation covers four balance equations per case.",
     "anchors": [
       [
         "Theseus/Framework/ProtocolStep.lean",
@@ -528,6 +552,30 @@
       [
         "tests/framework/protocol/ProtocolCommitAudit.lean",
         "checkPass env [``LiveCuts.necessary]"
+      ],
+      [
+        "verification/deterministic/b1_protected.py",
+        "def provider(s):"
+      ],
+      [
+        "verification/deterministic/b1_protected.py",
+        "def plan(s):"
+      ],
+      [
+        "verification/deterministic/b1_protected.py",
+        "class Protected(t.Review):"
+      ],
+      [
+        "verification/deterministic/b1_traces.py",
+        "def prices(self,case,s,texts,raw):"
+      ],
+      [
+        "verification/deterministic/test_b1_traces.py",
+        "def test_protected("
+      ],
+      [
+        "verification/deterministic/b1_traces.md",
+        "## Protected resources"
       ]
     ],
     "limits": "The two-worker model assumes a single mutex. The wrappers, operation laws and prices remain supplied, with no fairness premise.",

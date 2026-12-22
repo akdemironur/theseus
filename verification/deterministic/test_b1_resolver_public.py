@@ -72,6 +72,12 @@ class Public(unittest.TestCase):
         selectors = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="specialize"]
         self.assertEqual(len(selectors), 12)
         edges = [[x, y] for x, y in zip(selectors, selectors[1:])] + edges
+        trace_edges = []
+        for kind in ("saturate", "prefix", "protected"):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
+            self.assertEqual(len(group), 4)
+            trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
+        edges = trace_edges + edges
         edges = [[x, y] for x, y in zip(linked, linked[1:])] + edges
         apps = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="applications"]
         diagnostics = [k for k in apps if ctx["slots"][k]["row"] == "diagnostic-test"]
@@ -136,6 +142,12 @@ class Public(unittest.TestCase):
         self.assertIn("verification/deterministic/b1_projection.py", files)
         self.assertIn("tests/framework/pure/ChecksumCertificate.lean", files)
         self.assertIn("examples/library/conversion_method.cpp", files)
+        for kind in ("saturate", "prefix", "protected"):
+            self.assertEqual(counts[kind], 4)
+        self.assertIn("verification/deterministic/b1_traces.py", files)
+        self.assertIn("tests/framework/pure/SaturateProposals.lean", files)
+        self.assertIn("tests/framework/protocol/ProtocolPrefixAudit.lean", files)
+        self.assertIn("tests/framework/protocol/ProtocolProtectedAudit.lean", files)
         self.assertEqual(counts["specialize"], 12)
         self.assertIn("Theseus/Framework/Residual.lean", files)
         self.assertIn("tests/framework/residual/ResidualControls.lean", files)
