@@ -71,6 +71,10 @@ def fixture():
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
+    add("wand", 6)
+    add("prune", 6)
+    for k in by_row["prune"]:
+        slots[k]["protocol"] = "ordered"
     add("views", 9)
     add("matcher-adapter", 8)
     add("adapter", 15)
@@ -180,6 +184,10 @@ def fixture():
                               sources=lambda slots: []),
                  match=NS(project=lambda *args: (dict(zip(by_row["match"],row("match"),strict=True)), {}),
                           sources=lambda slots: []),
+                 wand=NS(project=lambda *args: (dict(zip(by_row["wand"],row("wand"),strict=True)), {}),
+                         sources=lambda slots: []),
+                 prune=NS(project=lambda *args: (dict(zip(by_row["prune"],row("prune"),strict=True)), {}),
+                          sources=lambda slots: []),
                  views=NS(project=lambda *args: (dict(zip(by_row["views"],row("views"),strict=True)), {}),
                           sources=lambda slots: []),
                  matcher_adapter=NS(project=lambda *args: (dict(zip(by_row["matcher-adapter"],
@@ -253,6 +261,16 @@ class Fixture(unittest.TestCase):
         self.assertFalse(b["execution"] or b["acceptance"])
         self.assertEqual(b["openPrerequisites"]["driver-tests"], ["*"])
         self.assertEqual(b["openPrerequisites"]["engine-freeze"], ["slot/automatic0"])
+
+    def test_wand_and_ordered_pruning(self):
+        review(self.ctx)
+        book = self.table()
+        for name in ("wand", "prune"):
+            ids = self.ctx["by_row"][name]
+            self.assertEqual([j["keys"] for j in book["jobs"] if j["handler"] == name],
+                             [[k] for k in ids])
+            for a, b in zip(ids, ids[1:]):
+                self.assertIn([a, b], book["requires"])
 
     def test_only_owner_resolution(self):
         review(self.ctx)
@@ -457,6 +475,7 @@ class Signatures(unittest.TestCase):
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},
+                      wand={"project":4, "sources":1}, prune={"project":4, "sources":1},
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
                       composition_law={"project":4, "sources":1},

@@ -120,7 +120,7 @@ class Public(unittest.TestCase):
         spatial = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="match"]
         self.assertEqual(len(spatial), 12)
         edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
-        for kind, size in (("views", 9), ("matcher-adapter", 8)):
+        for kind, size in (("wand", 6), ("prune", 6), ("views", 9), ("matcher-adapter", 8)):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
             self.assertEqual(len(group), size)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -167,6 +167,8 @@ class Public(unittest.TestCase):
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["pure"], 15)
+        self.assertEqual((counts["wand"],counts["prune"]),(6,6))
+        self.assertIn("tests/framework/pruning/prune.py", files)
         self.assertEqual(counts["cleanup"], 12)
         self.assertEqual((counts["recovery"], counts["loop-cleanup"]), (8, 8))
         self.assertIn("tests/framework/strict.cpp", files)

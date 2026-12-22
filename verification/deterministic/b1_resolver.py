@@ -45,6 +45,8 @@ HANDLERS = {
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
+    "wand": ("b1_wand.produce", "b1_wand.check"),
+    "prune": ("b1_prune.produce", "b1_prune.check"),
     "views": ("b1_views.produce", "b1_views.check"),
     "matcher-adapter": ("b1_matcher_adapter.produce", "b1_matcher_adapter.check"),
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
@@ -253,9 +255,9 @@ def candidates(ctx, options):
             source(src, path)
         add("candidate", list(jobs.values()), ids)
 
-    def projections(handler, module, row, cases=None):
+    def projections(handler, module, row, cases=None, protocol="compare"):
         a = adapter(src, module)
-        ids = [k for k, s in slots.items() if s["row"] == row and s["protocol"] == "compare"
+        ids = [k for k, s in slots.items() if s["row"] == row and s["protocol"] == protocol
                and (cases is None or s["case"] in cases)]
         jobs, _ = a.project(root, src, slots, actual)
         same(list(jobs), ids, handler + " keys")
@@ -311,6 +313,12 @@ def candidates(ctx, options):
 
     def matching():
         projections("match", "match", "match")
+
+    def wand():
+        projections("wand", "wand", "wand")
+
+    def prune():
+        projections("prune", "prune", "prune", protocol="ordered")
 
     def views():
         projections("views", "views", "views")
@@ -436,6 +444,7 @@ def candidates(ctx, options):
                       ("recovery", recovery), ("loop-cleanup", loop_cleanup),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
+                      ("wand", wand), ("prune", prune),
                       ("views", views), ("matcher-adapter", matcher_adapter),
                       ("adapter", adapting),
                       ("composition-law", lifetime),

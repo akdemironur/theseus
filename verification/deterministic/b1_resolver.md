@@ -77,8 +77,8 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 1,812 file entries the 42 handler kinds generated
-725 jobs for 777 of 1,072 keys. **295 keys remained unresolved**,
+unimplemented. Across 1,857 file entries the 44 handler kinds generated
+737 jobs for 789 of 1,072 keys. **283 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
 figures concern command identity only. The [panel reader](b1_panel.md)
 binds 40 pass keys to 20 commands in crossover order. The [numeric controller](b1_infer.md)
@@ -94,6 +94,8 @@ and eleven ordering edges.
 The [transport projections](b1_transport.md) bind eight shifted calls
 and seven adjacent edges. The [pure and spatial comparisons](b1_projection.md)
 add 15 and 12 jobs with 14 and 11 adjacent edges, respectively.
+[Loan recovery and hint removal](b1_separation.md) each add six
+jobs with five ordering edges.
 The [installed views and matcher comparisons](b1_views.md) bind 9 and 8
 jobs with 8 and 7 edges.
 The [five client pairs](b1_adapter.md) use 15 jobs and 14 edges.
@@ -124,6 +126,6 @@ hashes removed the entire edit group from the resolved jobs and
 prevented comparison dispatch. The package loader now loads
 [occurrences.py](package-audit/occurrences.py) by its exact local file
 path even when the similarly named Python namespace is already loaded.
-The resolver suites passed 13 tests with subprocess creation disabled
+The resolver suites passed 14 tests with subprocess creation disabled
 for the public integration fixture. The numeric controller has nine
 additional isolated tests.

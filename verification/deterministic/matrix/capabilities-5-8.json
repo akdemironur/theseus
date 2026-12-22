@@ -969,7 +969,7 @@
       ],
       [
         "verification/deterministic/b1_resolver.py",
-        "def projections(handler, module, row, cases=None):"
+        "def projections(handler, module, row, cases=None, protocol=\"compare\"):"
       ]
     ],
     "limits": "Lookup alone does not prove the custom relinking law. Library completion uses an induction. The checksum endpoint is an indexed invocation. Prices cover application source only.",

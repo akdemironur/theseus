@@ -92,7 +92,7 @@
     "id": "wand",
     "guide": "verification/deterministic/guarded.md",
     "use": "Use cpp_reserve [@lendOutput, @lendCell] to expose the pop output and cpp_reserve to restore both loans.",
-    "result": "Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload.",
+    "result": "Two restoring implications return the output allocation and then the caller inventory with the new value on a hit or the old value on a miss. Controls reject either missing token, double use and restoration of a freed payload. Three pairs check the same applications through explicit or automatic recovery in 24 projected modules.",
     "anchors": [
       ["Theseus/Framework/ResourceLaws.lean", "theorem restoreThrough"],
       ["tests/framework/SpatialPlan.lean", "theorem twoReturns"],
@@ -104,7 +104,11 @@
       ["tests/framework/planner/GuardPop.lean", "theorem consume"],
       ["tests/framework/planner/GuardControls.lean", "theorem outputOnlyOnce"],
       ["tests/framework/planner/GuardControls.lean", "theorem noReturn"],
-      ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 39"]
+      ["tests/framework/planner/GuardResults.lean", "OutcomeOf program r ↔ r = .normal 39"],
+      ["verification/deterministic/b1_wand.py", "def returns(arm):"],
+      ["verification/deterministic/b1_wand.py", "def checkscript(site,"],
+      ["verification/deterministic/test_b1_separation.py", "def test_wand("],
+      ["verification/deterministic/b1_separation.md", "## Returning a loan"]
     ],
     "limits": "The provider supplies exposure laws and the method adapter by hand. The linked pop client takes a hit and skips the final pop.",
     "status": "checked-slice"

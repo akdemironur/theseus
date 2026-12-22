@@ -1317,7 +1317,7 @@
     "id": "prune",
     "guide": "tests/framework/pruning/README.md",
     "use": "Use prune.py and account.py to test eight reversible hint removals in the isolated scan and UniqueInt packages.",
-    "result": "Four entries could be removed together, cutting 38 lexical tokens across the selected packages. Four others were required by the original proof scripts.",
+    "result": "Four entries could be removed together, cutting 38 lexical tokens across the selected packages. Four others were required by the original proof scripts. All eight changed registration controls rejected indirect exposure or an omitted operation.",
     "anchors": [
       [
         "tests/framework/pruning/prune.py",
@@ -1334,6 +1334,22 @@
       [
         "tests/framework/pruning/prune.py",
         "def integrity(package, edits, texts)"
+      ],
+      [
+        "verification/deterministic/b1_prune.py",
+        "def check_delta(site,"
+      ],
+      [
+        "verification/deterministic/b1_prune.py",
+        "def combine(root,"
+      ],
+      [
+        "verification/deterministic/test_b1_separation.py",
+        "def test_both_reductions("
+      ],
+      [
+        "verification/deterministic/b1_separation.md",
+        "## Removing a hint"
       ]
     ],
     "limits": "The candidate set is handwritten and the experiment covers private copies only. Added study infrastructure exceeds the removed tokens.",
