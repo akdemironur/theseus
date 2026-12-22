@@ -1,8 +1,6 @@
 """Reconstruct the plain Lake package arm from reviewed sources and authenticated records.
 No trial command is evaluated. The caller authenticates B1 coverage and the supervisor.
 """
-from collections import Counter
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,123 +14,7 @@ SCHEMA = "theseus.b1-plain-lake/1"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import b1_packages as pkg
 from b1_packages import c, coverage, digest, key, need, same, w, ORDER
-
-LIBS = [Path(".lake/packages") / n / ".lake/build/lib/lean" for n in ("Qq", "batteries", "iris/Iris")]
-LIBS.append(Path(".lake/build/lib/lean"))
-CLI = Path(".lake/build/bin/theseus")
-
-
-def tree(files):
-    """Same identity as workflow.snapshot, including all and only necessary directories."""
-    dirs = {str(d): None for name in files for d in Path(name).parents if d != Path(".")}
-    need(not set(files).intersection(dirs), "file also directory")
-    return key({**files, **dirs})
-
-
-def support_modules():
-    """Follow ordinary import headers from the pinned source bundles and audit tools."""
-    bundles = c.expectations("Both")
-    plans = [b["plan"] for b in bundles.values()]
-    files = {p: w.ROOT/p for bundle in bundles.values() for p,_ in bundle["files"]}
-    imports = c.declarations(files, plans)
-    pending = {"Theseus.Declarations", *c.TOOLS}
-    pending.update(n for ns in imports.values() for n in ns if n.partition(".")[0] == "Theseus")
-    seen = set()
-    while pending:
-        mod = min(pending)
-        pending.remove(mod)
-        if mod in seen:
-            continue
-        seen.add(mod)
-        need(not mod.startswith("Theseus.Applications."), "application in SDK " + mod)
-        source = c.regular(w.ROOT/(mod.replace(".", "/") + ".lean")).read_text()
-        names = re.findall(r"^import ([A-Za-z0-9_.]+)$", source, re.M)
-        lines = source.splitlines()
-        same(lines[:len(names)], ["import " + n for n in names], "SDK imports " + mod)
-        need(not any(re.match(r"\s*(?:(?:public|meta)\s+)*import\b", line)
-                     for line in lines[len(names):]), "nonstandard SDK header " + mod)
-        pending.update(n for n in names if n.partition(".")[0] == "Theseus")
-    return {m.replace(".", "/") for m in seen if m not in c.TOOLS}
-
-
-def sdk_files():
-    """Return the exact restricted consumer SDK inventory from the trusted current build."""
-    names = ["lean-toolchain", str(CLI)]
-    support = support_modules()
-    for folder in LIBS:
-        base = c.canonical(w.ROOT/folder)
-        objects = []
-        for f in base.rglob("*"):
-            rel = f.relative_to(base)
-            need(not f.is_symlink(), "indirect SDK object")
-            if f.is_file() and (".olean" in f.suffixes or f.suffix in {".ir",".so"}):
-                if folder == LIBS[-1] and str(rel).split(".", 1)[0] not in support:
-                    continue
-                objects.append(str(folder/rel))
-        need(objects, "missing trusted support " + str(folder))
-        names.extend(sorted(objects))
-    need({str(LIBS[-1]/(m+".olean")) for m in support} <= set(names), "missing SDK object")
-    return {n:digest(w.ROOT/n) for n in names}
-
-
-def stage_sdk(root):
-    """Supervisor operation after registry validation. Preserve a separately charged copy."""
-    need(c.canonical(root).is_dir() and not root.is_relative_to(w.ROOT), "external SDK parent")
-    files = sdk_files()
-    sdk = root/"plain-sdk"
-    sdk.mkdir(mode=0o700)
-    for name in sorted(files):
-        dest = sdk/name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("xb") as stream:
-            stream.write((w.ROOT/name).read_bytes())
-        dest.chmod(0o500 if dest == sdk/CLI else 0o400)
-    pin = tree(files)
-    same(w.snapshot(sdk), pin, "copied SDK")
-    return pin
-
-
-def roots(sdk, prefix):
-    return [sdk/d for d in LIBS] + [prefix/"lib/lean"]
-
-
-def readers(sdk):
-    """Load private instances of the pinned *local* readers.
-    Only redirect the CLI and support roots. Recipes and sources stay in the trusted tree.
-    """
-    def local(name):
-        spec = importlib.util.spec_from_file_location("plain_"+name, w.ROOT/w.AUDIT/(name+".py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-    audit, occ = local("check"), local("occurrences")
-    def schedule(plans, selection):
-        for role,name,cmd,args,dirs,obj in c.schedule(plans,selection):
-            if role in ("write","check"):
-                same(cmd,str(w.ROOT/CLI),"native verifier path")
-                cmd = str(sdk/CLI)
-            yield role,name,cmd,args,dirs,obj
-    audit.schedule = schedule
-    audit.search_roots = lambda prefix: [c.canonical(p) for p in roots(sdk,prefix)]
-    occ.c = audit
-    return audit,occ
-
-
-def shape(plans):
-    owners, claims = {}, []
-    for p in plans:
-        claims.extend(p["roots"]+p["controls"])
-        for mod in c.module_list(p):
-            need(mod not in owners, "duplicate application")
-            owners[mod] = p["name"]
-    charge = {}
-    for role,name,_,_,_,_ in c.schedule(plans,False):
-        mod = name.partition("-")[2] if role in ("write","check") else name
-        need(name not in charge,"duplicate child")
-        charge[name] = "shared" if role in ("tool","scope","replay") else owners[mod]
-    replay = ["PackageAudit", *owners, *c.TOOLS]
-    same([len(claims),len(replay),len(charge)], w.SIZES[plans[-1]["name"]],"scope sizes")
-    return dict(jobs=list(charge),replay=replay,claims=claims,charge=charge)
+from b1_sdk import CLI, LIBS, PLAIN, check_sdk, readers, roots, sdk_files, stage_sdk, support_modules, tree
 
 
 def expected(src,case):
@@ -166,7 +48,7 @@ def expected(src,case):
     files["plain_lake.py"] = digest(w.ROOT/GEN)
     for f in ("check.py","Occurrences.lean"):
         files[str(w.AUDIT/f)] = digest(w.ROOT/w.AUDIT/f)
-    item = dict(schema="theseus.plain-lake/1",case=case,order=ORDER[case],coverage=shape(plans),
+    item = dict(schema="theseus.plain-lake/1",case=case,order=ORDER[case],coverage=pkg.shape(plans),
                 files=files,contents=parts)
     return item,bundles
 
@@ -189,7 +71,7 @@ def setup(item):
 
 
 def steps(folder,item):
-    kit,build,sdk = folder/"kit",folder/"build",folder.parent/"plain-sdk"
+    kit,build,sdk = folder/"kit",folder/"build",folder.parent/PLAIN
     prefix = c.canonical(c.default_prefix())
     run = [sys.executable,"-IB",str(kit/"plain_lake.py")]
     pin = setup(item)["prepare"][0]
@@ -254,22 +136,11 @@ def supervisor(folder,item,job,review,lo,hi,records,sdk_pin):
                 startNs=lo,endNs=hi,exit=0,steps=records)
 
 
-def prices(profile,report,elapsed):
-    """One owner per child. Replay, scope and audit helpers are shared."""
-    charges = Counter()
-    same(list(report["invocations"]),profile["jobs"],"child order")
-    for name,row in report["invocations"].items():
-        charges[profile["charge"][name]] += row["endMs"]-row["startMs"]
-    same(sum(charges.values()),elapsed,"child allocation")
-    same(sum(report["totalChildMs"].values()),elapsed,"role allocation")
-    return dict(charges)
-
-
 def results(folder,item,bundles,records):
     target = item["order"][-1]
     profile = item["coverage"]
     build = folder/"build"
-    audit,occ = readers(folder.parent/"plain-sdk")
+    audit,occ = readers(folder.parent/PLAIN)
     plans = [bundles[n]["plan"] for n in c.GROUPS[target]]
     files = {p:w.ROOT/p for b in bundles.values() for p,_ in b["files"]}
     for group in item["contents"].values():
@@ -283,7 +154,7 @@ def results(folder,item,bundles,records):
     same(report["replay"],profile["replay"],"named replay")
     verify = records["verify"]
     elapsed = w.nested(build/"logs","verify-"+target,profile["jobs"],verify["startNs"],verify["endNs"])
-    owners = prices(profile,report,elapsed)
+    owners = pkg.prices(profile,report,elapsed)
     raw = coverage.read(folder/"occurrences.json",records["occurrences"]["stdout"])
     obs = occ.verify(raw,occ.reference(target,build))
     same([obs["schema"],obs["target"],obs["output"],obs["moduleAcknowledgements"],obs["ordinaryCredits"]],
@@ -302,9 +173,7 @@ def check_plain(root,src,slot,job,review_pin,before):
     same(job,bind(root,src,slot),"reviewed plain job")
     folder = root/job["output"]
     item,bundles = expected(src,slot["case"])
-    sdk_pin = tree(sdk_files())
-    same(w.snapshot(root/"plain-sdk"),sdk_pin,"standalone SDK")
-    need(os.access(root/"plain-sdk"/CLI, os.X_OK), "SDK executable")
+    sdk_pin = check_sdk(root, PLAIN)
     same(sorted(f.name for f in c.canonical(folder).iterdir()),
          sorted("setup kit build stdout stderr occurrences.json occurrences.stderr receipt.json".split()),
          "outer inventory")

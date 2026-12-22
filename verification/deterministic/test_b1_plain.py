@@ -171,6 +171,17 @@ class Data(unittest.TestCase):
         self.assertEqual(got["childMs"],18)
         self.assertFalse(got["acceptance"])
 
+    def test_isolated_costs(self):
+        got = self.checked()
+        self.assertEqual(got["roleMs"], dict(result=6, tool=8, scope=2, replay=2))
+        self.assertEqual(sum(got["ownerMs"].values()), sum(got["roleMs"].values()))
+        self.assertEqual(self.steps[-1]["env"]["LEAN_PATH"].split(":")[:-1],
+                         [str(self.sdk / d) for d in b.LIBS])
+        self.assertNotIn("source-sdk", self.steps[-1]["env"]["LEAN_PATH"])
+        self.steps[-1]["env"]["LEAN_PATH"] = str(self.root / "source-sdk")
+        with self.assertRaisesRegex(ValueError, "stage occurrences"):
+            self.checked()
+
     def test_merged(self):
         self.rec["steps"][1]["snapshot"]=self.rec["steps"][2]["snapshot"]
         with self.assertRaisesRegex(ValueError,"stage first"):

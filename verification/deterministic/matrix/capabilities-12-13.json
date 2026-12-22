@@ -385,7 +385,7 @@
     "id": "packages",
     "guide": "verification/deterministic/packages/README.md",
     "use": "Use SourcePackage create, install and verify with local source bundles and pinned dependencies.",
-    "result": "A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. Four source kits match the plain Lake installer at each source boundary. The new comparison uses synthetic process records.",
+    "result": "A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. Four source kits match the plain Lake installer at each source boundary. The new comparison uses synthetic process records. All eight consumer bindings check package contents before use with synthetic child observations.",
     "anchors": [
       [
         "scripts/SourcePackage.lean",
@@ -424,7 +424,7 @@
         "def test_stale_object("
       ],
       [
-        "verification/deterministic/b1_plain.py",
+        "verification/deterministic/b1_sdk.py",
         "def support_modules("
       ],
       [
@@ -438,6 +438,30 @@
       [
         "verification/deterministic/b1_installations.md",
         "## Package records"
+      ],
+      [
+        "verification/deterministic/b1_sdk.py",
+        "def stage_sdk("
+      ],
+      [
+        "verification/deterministic/test_b1_sdk.py",
+        "def test_unapproved_members("
+      ],
+      [
+        "verification/deterministic/b1_consumers.py",
+        "def source_boundary("
+      ],
+      [
+        "verification/deterministic/b1_consumers.py",
+        "def produce("
+      ],
+      [
+        "verification/deterministic/test_b1_consumers.py",
+        "def test_before_first_install("
+      ],
+      [
+        "verification/deterministic/test_b1_consumers.py",
+        "def test_eight_bindings("
       ]
     ],
     "limits": "Package installation is local. Full paired installation and additional-client costs remain open.",

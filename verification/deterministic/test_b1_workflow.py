@@ -34,7 +34,7 @@ class Controller(unittest.TestCase):
         cls.src = deepcopy(f.source)
         for name, path in [(b.SELF, Path(b.__file__)), (w.SELF, w.SELF),
                            (b.registry.SELF, b.registry.SELF), (b.current.SELF, b.current.SELF),
-                           *[(p,p) for p in (b.packages.SELF, b.plain.SELF, b.plain.GEN)]]:
+                           *[(p,p) for p in (b.packages.SELF, b.packages.sdk.SELF, b.consumers.SELF, b.plain.SELF, b.plain.GEN)]]:
             cls.src["files"][str(name)] = dict(sha256=w.digest(path))
         cls.keys = f.series["workflow"]
         cls.slots = f.series["packages"]

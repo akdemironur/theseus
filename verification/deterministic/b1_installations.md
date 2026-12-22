@@ -60,27 +60,63 @@ The checker follows quoted headers and checks the selected entry against
 the installation order. The result 7 alone cannot distinguish them.
 Each row has a source-package arm and a plain Lake arm. On each side,
 `streams(folder, name)` in [b1_packages.py](b1_packages.py) locates the
-raw stdout and stderr files. For each ordered command preserve `name`,
-`argv`, `startNs`, `endNs`, `exit`, `stdout` and `stderr`. The last two
+raw stdout and stderr files. Each step supplies `(name, cwd, env, argv)`.
+Record the absolute working directory as a string and the exact environment.
+Preserve these four fields, `startNs`, `endNs`, `exit`, `stdout` and `stderr`. The last two
 are file digests. Keep all failures separately. A successful receipt requires
 every child to succeed.
 
-**Source package.** Create `bundles` and stream parents. Use the reviewed
-environment at the project root. Follow `steps(folder, case)` to create and
-install each source bundle, verify the assembled consumer and collect the
-physical occurrences. Each installer uses the same target project. Its first
-invocation creates the project. Only the verifier creates `build`.
-The supervisor seals the resulting three trees. `check_source` compares
-bundle bytes and declarations with the authorized source, rechecks role
-visibility, translation readback, claims, raw observations and named replay.
+**Prepare two consumer SDKs.** After registry validation call
+[`b1_sdk.stage_sdk`](b1_sdk.py) once for each arm, passing
+`(root, b1_sdk.PLAIN)` and `(root, b1_sdk.SOURCE)`. Retain the two returned
+pins independently and charge both copies as setup. These are fresh copies
+of the CLI, toolchain pin, dependency libraries and required project objects
+from the reviewed current build. Both use the same support closure from the
+public bundles, native declarations and audit tools. Neither contains any
+producer test object or application module. Only `source-sdk` adds the files
+read by `SourcePackage.pins` and the [observer](package-audit/Occurrences.lean).
+Each reader checks its own complete SDK and loads Python audit code solely
+from the trusted checkout.
 
-**Plain Lake.** After registry validation the supervisor can call
-`stage_sdk(root)` from [b1_plain.py](b1_plain.py) once. Charge this copy
-separately. It selects the CLI, toolchain pin, dependency libraries and
-project objects in the transitive import closure of the public bundles,
-native declarations and audit tools. The current closure has 227 Theseus
-modules. It excludes the application namespace and all producer test objects.
+The supervisor must prevent consumer access to the producer, the other SDK
+and any earlier trials after creation or export. Check each SDK pin against
+`b1_sdk.check_sdk(root, kind)` before use and keep it immutable. The reader
+checks recorded files, paths and environments. Filesystem isolation still
+requires the supervisor.
 
+Call [`produce`](b1_consumers.py) with the reviewed slot, job, review pin,
+independently retained SDK pin and supervisor callback. The callback
+`invoke(step, stdout, stderr)` runs one child with the exact descriptor
+and returns its exit code. Grant access to the checkout only for steps
+marked `producer`. The controller checks command identity and sources
+before launch, verifies each created and installed bundle before the next
+step, and validates the complete installation before verification. It
+checks the SDK again after observation and reopens the result with the
+corresponding reader before returning a receipt digest. The supervisor
+must keep failed steps, timeouts and validation failures outside the
+success ledger. Charge the outer preparation and validation time separately.
+
+**Source package.** The controller creates `bundles` and stream parents. Follow
+`b1_packages.steps(folder, case)` with exactly the supplied working
+directories, environment dictionaries and argument lists. Only `create-*`
+runs at the producer. All `install-*`, `verify` and `occurrences` steps run
+in `source-sdk` via `lean -j1 --run`. The explicit `LEAN_PATH` consists of
+the four SDK roots in the order required by
+[SourcePackage.lean](../../scripts/SourcePackage.lean) and the pinned Lean
+library. Use the command supplied for `verify` in the reviewed job. Do not
+load the producer's Lake environment during consumption. Each installer
+uses the same target project. Its first invocation creates the project.
+Only the verifier creates `build`.
+
+For each successful slot seal the object from
+`b1_packages.supervisor(folder, case, job, review_pin, lo, hi, records, sdk_pin)`
+as `receipt.json`. The `theseus.b1-source-package/2` receipt records the
+source SDK pin and working directory and environment per step. The supervisor
+seals the bundles, project and build. `check_source` compares bundle bytes
+and declarations with the authorized source and checks visibility, native
+readback, claims, raw observations and named replay against the consumer SDK.
+
+**Plain Lake.** Use `plain-sdk` for this arm.
 For each slot, `expected` derives a source kit from the pinned recipes.
 `steps(folder, item)` supplies the exact working directories, environments
 and arguments. [The exporter](plain_lake.py) prepares the kit on the producer
@@ -91,7 +127,7 @@ job `add` installs the client and audit inputs. The consumer runs `lake env`
 in its own project. It invokes the native translator, Lean and named replay
 directly with the approved per-role paths. The observer runs separately.
 
-For plain Lake record `cwd`, `env` and `snapshot` on each step as well.
+For plain Lake record `snapshot` on each step as well.
 Snapshot the kit after preparation, the project after each install, and the
 full build after verification and observation. The first install's inventory
 must be observed before the additional client arrives. `check_plain` uses
@@ -107,8 +143,13 @@ module counts and credit. A change to a previously inspected receipt during
 another prerequisite check invalidates the observation. The controller
 must keep the whole submission sealed throughout review.
 
-`ownerMs` and `roleMs` partition the same child time. The enclosing intervals
-also include that time. Charge each operation once. The additional installation
+In both arms `ownerMs` and `roleMs` partition the same `childMs`. Attribute
+each translation write, check and compilation to its package. The four audit
+tools, generated scope and aggregate replay are shared. For combined jobs
+compare `ownerMs["Both"]` and the separately measured `elapsedNs` for
+`install-Both` or `add`. The latter includes copying the audit inputs in
+the plain arm. The enclosing verification intervals include all child time.
+Charge each operation once. The additional installation
 precedes the only compilation here. This measures copying a client and
 attributes its verification work inside a full compilation. A warm incremental
 build requires separate evidence. Host isolation, negative installations,
@@ -117,14 +158,19 @@ No reader grants body credit from an acknowledgement.
 
 ```sh
 v=verification/deterministic
-for x in b1_current_build b1_packages plain_lake b1_plain b1_workflow
+for x in b1_current_build b1_sdk b1_packages plain_lake b1_plain b1_consumers b1_workflow
 do
   python3 -IB -W error "$v/test_$x.py" -v
 done
 ```
 
-The 60 tests cover 9 build, 11 source package, 7 exporter, 16 plain receipt
-and 17 workflow cases. They block child processes and use synthetic observations.
-The workflow suite also assembles the four real source kits in temporary
-directories and compares every installation snapshot with an independent
-reconstruction. No compilation or timing claim follows from this test.
+The 79 tests cover 9 build, 5 SDK, 14 source package, 7 exporter, 17 plain
+receipt, 10 consumer and 17 workflow cases. They block child processes
+and use synthetic observations. The consumer suite exercises all eight
+base bindings against the public source files. It replaces SDK checks and
+the two inner verification reports with fixtures. Its controls include a
+changed header or source, early installation, unexpected object, observer
+write, failed child and timeout. The workflow suite assembles the four
+real source kits in temporary directories and compares every installation
+snapshot with an independent reconstruction. These tests establish no
+compilation or timing result.

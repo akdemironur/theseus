@@ -1,4 +1,5 @@
 """Synthetic records only. Mock each producer-dependent interface."""
+from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 import subprocess
@@ -34,15 +35,18 @@ class Packages(unittest.TestCase):
         self.enterContext(patch.object(b.coverage, "policies", return_value=(None, MATRIX, None)))
         self.enterContext(patch.object(b.w, "environment", return_value={"LEAN_NUM_THREADS": "1"}))
         self.enterContext(patch.object(b, "local_sources"))
+        self.enterContext(patch.object(b.c, "default_prefix", side_effect=lambda: self.root / "toolchain"))
+        self.enterContext(patch.object(b.sdk, "check_sdk", return_value="b"*64))
+        self.reader = self.enterContext(patch.object(b.sdk, "readers", return_value=(b.c, b.occurrences)))
         self.enterContext(patch.object(b.c, "expectations", side_effect=lambda t: self.bundles))
         self.enterContext(patch.object(b.c, "installed", side_effect=lambda *a: (self.plans, {}, {})))
         self.check_output = self.enterContext(patch.object(b.c, "check_output", side_effect=lambda *a: self.report))
-        self.enterContext(patch.object(b.c, "schedule", side_effect=lambda *_: [(None, j) for j in self.jobs]))
         self.enterContext(patch.object(b.occurrences, "reference"))
         self.enterContext(patch.object(b.occurrences, "verify", side_effect=lambda obj, _: obj))
 
     def fixture(self, case="install-ba"):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (self.root / "toolchain").mkdir()
         self.slot = next(s for s in b.coverage.slots(MATRIX, [])
                          if s["arm"] == "source-package" and s["case"] == case)
         self.src = dict(commit="c"*40, files={})
@@ -62,8 +66,7 @@ class Packages(unittest.TestCase):
             if pkg == "Both":
                 names += ["InvokeCases.CombinedAB." + k for k in ("caller", "installed", "safe", "witness")]
             controls = [pkg + ".control" + str(j) for j in range((12 if pkg == "Both" else 6) - len(names))]
-            self.plans.append(dict(name=pkg, roots=names, controls=controls,
-                                   translations=b.c.recipe(pkg)["translations"]))
+            self.plans.append(dict(b.c.recipe(pkg), roots=names, controls=controls))
             all_names.extend(names + controls)
             for i, name in enumerate(names + controls):
                 claim = [mod, i, "result"]
@@ -73,13 +76,18 @@ class Packages(unittest.TestCase):
                              i, "selector" if selector else "link"]
                 claims[name] = claim
         write(f / "build/verified.json", all_names)
-        self.jobs = ["child" + str(i) for i in range(n)]
+        # Public recipe order with synthetic one-millisecond measurements.
+        schedule = list(b.c.schedule(self.plans, False))
+        self.jobs = [j for _, j, *_ in schedule]
+        self.assertEqual(len(self.jobs), n)
         statuses = {j: dict(startMs=1000+i, endMs=1001+i, elapsedMs=1, exit=0)
                     for i, j in enumerate(self.jobs)}
         for j, status in statuses.items():
             write(f / "build/logs" / j / "status.json", status)
-        modules = ["m" + str(i) for i in range(size)]
-        self.report = dict(invocations=statuses, replay=modules, totalChildMs=dict(child=n),
+        modules = schedule[-1][3][1:]
+        invocations = {j: dict(statuses[j], role=r) for r, j, *_ in schedule}
+        roles = Counter(r for r, *_ in schedule)
+        self.report = dict(invocations=invocations, replay=modules, totalChildMs=dict(roles),
                            coverage=dict(compiled=size, replayAcknowledgements=size, individuallyFresh=False,
                                          newBodyCredits=0, measuredClaims=count))
         obs = dict(schema="theseus.package.occurrence-audit/1", target=target, output=str(f / "build"),
@@ -87,7 +95,7 @@ class Packages(unittest.TestCase):
                    moduleAcknowledgements=size, duplicateChecks=0, ordinaryCredits=0)
         write(f / "occurrences.json", obs)
         rows = []
-        for i, (name, argv) in enumerate(b.steps(f, case), 1):
+        for i, (name, cwd, env, argv) in enumerate(b.steps(f, case), 1):
             out, err = b.streams(f, name)
             out.parent.mkdir(parents=True, exist_ok=True)
             err.touch()
@@ -102,8 +110,9 @@ class Packages(unittest.TestCase):
                 verb = "created" if action == "create" else "installed"
                 out.write_text(f"{verb} {pkg} v1 (1 sources)\n")
                 lo, hi = 100*i, 100*(i+1)
-            rows.append(dict(name=name, argv=argv, startNs=lo*10**6, endNs=hi*10**6, exit=0))
-        self.receipt = dict(schema=b.SCHEMA, review=REVIEW, command=b.key(self.job), cwd=str(b.w.ROOT),
+            rows.append(dict(name=name, cwd=str(cwd), env=env, argv=argv,
+                             startNs=lo*10**6, endNs=hi*10**6, exit=0))
+        self.receipt = dict(schema=b.SCHEMA, review=REVIEW, command=b.key(self.job), sdk="b"*64,
                             target=target, startNs=1, endNs=1600*10**6, exit=0, steps=rows)
         self.reseal()
 
@@ -124,10 +133,58 @@ class Packages(unittest.TestCase):
             result = self.check()
             self.assertEqual([r["normal"] for r in result["normal"].values()], values)
             self.assertEqual(result["installationOrder"], b.ORDER[case])
+            # Each translated unit costs write, readback and compile. The four
+            # audit tools, scope and complete named replay remain shared.
+            expected = {p["name"]: 3 * len(p["translations"]) + sum(len(g["modules"])
+                        for g in p["parts"]) for p in self.plans}
+            self.assertEqual(result["ownerMs"], dict(expected, shared=6))
+            self.assertEqual(sum(result["roleMs"].values()), result["childMs"])
             self.assertFalse(result["acceptance"] or result["ordinaryCredits"] or result["newBodyCredits"])
             self.assertIs(self.check_output.call_args.args[-1], False)
             with self.assertRaises(ValueError):
                 b.bind(self.root, self.src, self.slot, True)
+
+    def test_consumer_transition(self):
+        self.fixture("install-ba")
+        self.check()
+        sdk = self.root / b.sdk.SOURCE
+        self.reader.assert_called_once_with(sdk)
+        steps = self.receipt["steps"]
+        self.assertEqual([r["name"] for r in steps],
+                         ["create-B", "create-A", "create-Both", "install-B", "install-A",
+                          "install-Both", "verify", "occurrences"])
+        for row in steps[:3]:
+            self.assertEqual(row["cwd"], str(b.w.ROOT))
+            self.assertNotIn("LEAN_PATH", row["env"])
+        paths = [sdk/d for d in b.sdk.LIBS] + [self.root/"toolchain/lib/lean"]
+        for row in steps[3:]:
+            self.assertEqual(row["cwd"], str(sdk))
+            self.assertEqual(row["argv"][:3], ["lean", "-j1", "--run"])
+            self.assertEqual(row["env"]["LEAN_PATH"], ":".join(map(str, paths)))
+            self.assertNotIn(str(b.w.ROOT), str(row))
+        self.assertEqual(self.job["env"], steps[-2]["env"])
+        self.assertEqual(self.job["argv"], steps[-2]["argv"])
+
+    def test_resealed_producer(self):
+        self.fixture()
+        original = deepcopy(self.receipt)
+        for edit in (lambda r: r.update(sdk="a"*64),
+                     lambda r: r["steps"][3].update(cwd=str(b.w.ROOT)),
+                     lambda r: r["steps"][-1]["env"].update(LEAN_PATH=str(b.w.ROOT)),
+                     lambda r: r["steps"][-2]["argv"].__setitem__(0, "lake")):
+            self.receipt = deepcopy(original)
+            edit(self.receipt)
+            self.reseal()
+            with self.assertRaises(ValueError):
+                self.check()
+
+    def test_preserved_total_wrong_role(self):
+        self.fixture("install-ab")
+        stats = self.report["totalChildMs"]
+        stats["write"] -= 1
+        stats["provider"] += 1
+        with self.assertRaisesRegex(ValueError, "role allocation"):
+            self.check()
 
     def test_crossed_headers(self):
         self.fixture("install-ba")
@@ -158,10 +215,12 @@ class Packages(unittest.TestCase):
             self.check()
 
     def test_reader_pins(self):
-        modules = [b.SELF, b.w.SELF, b.w.AUDIT / "check.py", b.w.AUDIT / "occurrences.py",
+        modules = [b.SELF, b.sdk.SELF, b.w.SELF, b.w.AUDIT / "check.py", b.w.AUDIT / "occurrences.py",
                    b.w.AUDIT / "Occurrences.lean", *b.c.PINS, b.BASE / "packages/A.json"]
         synthetic = {"files": {str(m): {"sha256": "b"*64} for m in modules}}
-        with patch.object(b, "__file__", str(b.w.ROOT / b.SELF)), patch.object(b, "digest", return_value="b"*64):
+        with patch.object(b, "__file__", str(b.w.ROOT / b.SELF)), \
+             patch.object(b.sdk, "__file__", str(b.w.ROOT / b.sdk.SELF)), \
+             patch.object(b, "digest", return_value="b"*64):
             LOCAL(synthetic, "A")
             synthetic["files"][str(b.w.AUDIT / "Occurrences.lean")]["sha256"] = "9"*64
             with self.assertRaisesRegex(ValueError, "package source"):

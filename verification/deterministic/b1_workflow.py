@@ -15,6 +15,7 @@ import b1_registry as registry
 import b1_current_build as current
 import b1_packages as packages
 import b1_plain as plain
+import b1_consumers as consumers
 from development import workflow
 from b1_coverage import need, key
 from development.workflow import digest, same
@@ -31,7 +32,7 @@ def bind(root, src, reservation, fresh):
     parent = root / OUTPUT
     need(not fresh or not os.path.lexists(parent), "reused workflow directory")
     for module in [SELF, workflow.SELF, Path(registry.SELF), Path(current.SELF),
-                   packages.SELF, plain.SELF, plain.GEN]:
+                   packages.SELF, packages.sdk.SELF, consumers.SELF, plain.SELF, plain.GEN]:
         same(src["files"][str(module)]["sha256"], digest(workflow.ROOT / module),
              "gate source " + str(module))
     need(reservation["revision"] == src["commit"] and reservation["lane"] == "serial"

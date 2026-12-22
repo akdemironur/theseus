@@ -3,6 +3,7 @@
 The caller first verifies the review, resolves the requested package slot in
 that review and supplies its exact job and authenticated before row. No launch.
 """
+from collections import Counter
 import os
 from pathlib import Path
 import re
@@ -12,13 +13,14 @@ BASE = Path("verification/deterministic")
 SELF = BASE / "b1_packages.py"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import b1_coverage as coverage
+import b1_sdk as sdk
 from b1_coverage import key, need
 from development import workflow as w
 from development.workflow import digest, same
 import occurrences
 
 c = w.c
-SCHEMA = "theseus.b1-source-package/1"
+SCHEMA = "theseus.b1-source-package/2"
 ORDER = {"install-a": ["A"], "install-b": ["B"],
          "install-ab": ["A", "B", "Both"], "install-ba": ["B", "A", "Both"]}
 # The numeric readings below refer to these reviewed equivalences.
@@ -38,18 +40,23 @@ NORMAL = {
 
 
 def steps(folder, case):
-    """Ordered supervisor steps. Each uses the approved job's cwd and environment."""
-    pkg = ["lake", "env", "lean", "-j1", "--run", w.SOURCE]
+    """Only create runs at the producer. All consumers use the restricted source SDK."""
+    consumer = folder.parent / sdk.SOURCE
+    env = w.environment()
+    prefix = c.canonical(c.default_prefix())
+    worker = dict(env, LEAN_PATH=os.pathsep.join(map(str, sdk.roots(consumer, prefix))))
+    lean = ["lean", "-j1", "--run"]
     names = ORDER[case]
     project, build = str(folder / "project"), str(folder / "build")
-    result = []
     for name in names:
         recipe = str(BASE / "packages" / (name + ".json"))
-        result.append(("create-" + name, [*pkg, "create", recipe, str(folder / "bundles" / name)]))
+        yield "create-" + name, w.ROOT, env, [
+            "lake", "env", *lean, w.SOURCE, "create", recipe, str(folder / "bundles" / name)]
     for name in names:
-        result.append(("install-" + name, [*pkg, "install", str(folder / "bundles" / name), project]))
-    return [*result, ("verify", [*pkg, "verify", project, names[-1], build]),
-            ("occurrences", [*pkg[:-1], str(w.AUDIT / "Occurrences.lean"), build])]
+        yield "install-" + name, consumer, worker, [
+            *lean, w.SOURCE, "install", str(folder / "bundles" / name), project]
+    yield "verify", consumer, worker, [*lean, w.SOURCE, "verify", project, names[-1], build]
+    yield "occurrences", consumer, worker, [*lean, str(sdk.OBSERVER), build]
 
 
 def streams(folder, name):
@@ -71,10 +78,11 @@ def approved_slot(slot):
 
 def local_sources(src, target):
     need(Path.cwd() == w.ROOT == c.ROOT and Path(__file__).absolute() == w.ROOT / SELF
+         and Path(sdk.__file__).resolve() == w.ROOT / sdk.SELF
          and Path(occurrences.__file__).resolve() == w.ROOT / w.AUDIT / "occurrences.py"
          and Path(c.__file__).resolve() == w.ROOT / w.AUDIT / "check.py"
          and occurrences.c is c, "wrong local package reader")
-    for f in [SELF, w.SELF, w.AUDIT / "check.py", w.AUDIT / "occurrences.py",
+    for f in [SELF, sdk.SELF, w.SELF, w.AUDIT / "check.py", w.AUDIT / "occurrences.py",
               w.AUDIT / "Occurrences.lean", *c.PINS,
               *(BASE / "packages" / (n + ".json") for n in c.GROUPS[target])]:
         same(digest(w.ROOT / f), src["files"][str(f)]["sha256"], "package source " + str(f))
@@ -90,29 +98,29 @@ def bind(root, src, slot, fresh=False):
     output = "pkg-" + case + "-" + slot["slot"]
     folder = root / output
     need(not fresh or not os.path.lexists(folder), "package output already exists")
+    (_, _, env, argv), = [row for row in steps(folder, case) if row[0] == "verify"]
     obligation = dict(policy=key(slot), lane="serial", revision=src["commit"])
     return dict(keys=["slot/" + slot["slot"]], lane="serial", revision=src["commit"],
-                condition=None, policy=key([obligation]), output=output, env=w.environment(),
-                argv=dict(steps(folder, case))["verify"])
+                condition=None, policy=key([obligation]), output=output, env=env, argv=argv)
 
 
-def supervisor(folder, case, job, review, lo, hi, records):
+def supervisor(folder, case, job, review, lo, hi, records, sdk_pin):
     """Reconstruct the complete successful receipt from clocks, streams and trees."""
     need(re.fullmatch("[0-9a-f]{64}", review) and type(lo) is type(hi) is int and 0 < lo < hi,
          "invalid review or interval")
-    ordered = steps(folder, case)
-    same([r["name"] for r in records], [n for n, _ in ordered], "supervisor order")
+    ordered = list(steps(folder, case))
+    same([r["name"] for r in records], [n for n, *_ in ordered], "supervisor order")
     previous = lo
-    for (name, argv), row in zip(ordered, records, strict=True):
+    for (name, cwd, env, argv), row in zip(ordered, records, strict=True):
         out, err = streams(folder, name)
         a, b = row["startNs"], row["endNs"]
         need(type(a) is type(b) is int and previous <= a < b <= hi, "stage clock " + name)
-        same(row, dict(name=name, argv=argv, startNs=a, endNs=b, exit=0,
+        same(row, dict(name=name, cwd=str(cwd), env=env, argv=argv, startNs=a, endNs=b, exit=0,
                        stdout=digest(out), stderr=digest(err)), "supervisor step " + name)
         need(out.stat().st_nlink == err.stat().st_nlink == 1 and err.stat().st_size == 0,
              "aliased streams or diagnostics at " + name)
         previous = b
-    return dict(schema=SCHEMA, review=review, command=key(job), cwd=str(w.ROOT),
+    return dict(schema=SCHEMA, review=review, command=key(job), sdk=sdk_pin,
                 target=ORDER[case][-1], startNs=lo, endNs=hi, exit=0, steps=records,
                 artifacts={n: w.snapshot(folder / n) for n in ("bundles", "project", "build")})
 
@@ -176,6 +184,37 @@ def judgments(plans, case, obs):
     return orders, normal
 
 
+def shape(plans):
+    """Use the same ownership rules for the source-package and plain Lake checks."""
+    owners, claims = {}, []
+    for p in plans:
+        claims.extend(p["roots"] + p["controls"])
+        for mod in c.module_list(p):
+            need(mod not in owners, "duplicate application")
+            owners[mod] = p["name"]
+    charge = {}
+    for role, name, *_ in c.schedule(plans, False):
+        mod = name.partition("-")[2] if role in ("write", "check") else name
+        need(name not in charge, "duplicate child")
+        charge[name] = "shared" if role in ("tool", "scope", "replay") else owners[mod]
+    replay = ["PackageAudit", *owners, *c.TOOLS]
+    same([len(claims), len(replay), len(charge)], w.SIZES[plans[-1]["name"]], "scope sizes")
+    return dict(jobs=list(charge), replay=replay, claims=claims, charge=charge)
+
+
+def prices(profile, report, elapsed):
+    """One owner per child. Replay, scope and audit helpers are shared."""
+    charges, roles = Counter(), Counter()
+    same(list(report["invocations"]), profile["jobs"], "child order")
+    for name, row in report["invocations"].items():
+        cost = row["endMs"] - row["startMs"]
+        charges[profile["charge"][name]] += cost
+        roles[row["role"]] += cost
+    same(sum(charges.values()), elapsed, "child allocation")
+    same(dict(roles), report["totalChildMs"], "role allocation")
+    return dict(charges)
+
+
 def results(folder, src, case, verify, observation):
     target = ORDER[case][-1]
     project, build = folder / "project", folder / "build"
@@ -194,17 +233,19 @@ def results(folder, src, case, verify, observation):
             need(out.read_bytes() == text.encode(), "setup acknowledgment " + action + "-" + n)
 
     plans, files, imports = c.installed(project, target, bundles)
-    report = c.check_output(build, c.default_prefix(), plans, files, imports, bundles, False)
+    audit, occ = sdk.readers(folder.parent / sdk.SOURCE)
+    report = audit.check_output(build, c.default_prefix(), plans, files, imports, bundles, False)
     claims = [n for p in plans for n in p["roots"] + p["controls"]]
     same(c.read(build / "verified.json"), claims, "completed claims")
     count, replay, size = w.SIZES[target]
     same(report["coverage"], dict(compiled=replay, replayAcknowledgements=replay, individuallyFresh=False,
                                   newBodyCredits=0, measuredClaims=count), "full verifier coverage")
-    jobs = [job for _, job, *_ in c.schedule(plans, False)]
-    same(list(report["invocations"]), jobs, "package schedule")
+    profile = shape(plans)
+    jobs = profile["jobs"]
+    same(report["replay"], profile["replay"], "named replay")
     same([len(claims), len(set(claims)), len(jobs)], [count, count, size], "recipe sizes")
     total = w.nested(build / "logs", "verify-" + target, jobs, verify["startNs"], verify["endNs"])
-    same(sum(report["totalChildMs"].values()), total, "child duration")
+    owners = prices(profile, report, total)
     lines = []
     for name, rec in report["invocations"].items():
         lines.append(f"{name} 0 ({rec['endMs'] - rec['startMs']} ms)\n")
@@ -212,7 +253,7 @@ def results(folder, src, case, verify, observation):
     need((folder / "stdout").read_bytes() == "".join(lines).encode(), "verify stream")
 
     raw = coverage.read(folder / "occurrences.json", observation["stdout"])
-    obs = occurrences.verify(raw, occurrences.reference(target, build))
+    obs = occ.verify(raw, occ.reference(target, build))
     same([obs["schema"], obs["target"], obs["output"], obs["moduleAcknowledgements"], obs["ordinaryCredits"]],
          ["theseus.package.occurrence-audit/1", target, str(build), replay, 0], "occurrence coverage")
     same([m["module"] for m in obs["modules"]], report["replay"], "occurrence module order")
@@ -220,7 +261,8 @@ def results(folder, src, case, verify, observation):
     orders, normal = judgments(plans, case, obs)
     return dict(target=target, installationOrder=ORDER[case], includeOrders=orders,
                 normal=normal, claims=obs["claims"],
-                children=size, childMs=total, moduleAcknowledgements=replay, duplicateChecks=obs["duplicateChecks"],
+                children=size, childMs=total, ownerMs=owners, roleMs=report["totalChildMs"],
+                moduleAcknowledgements=replay, duplicateChecks=obs["duplicateChecks"],
                 individuallyFresh=False, ordinaryCredits=0)
 
 
@@ -236,7 +278,9 @@ def check_source(root, src, slot, job, review_pin, before):
          "package predecessor")
     need(path.stat().st_nlink == 1, "aliased package receipt")
     inventory(folder, case)
-    same(receipt, supervisor(folder, case, job, review_pin, lo, hi, receipt["steps"]), "package receipt")
+    pin = sdk.check_sdk(root, sdk.SOURCE)
+    same(receipt, supervisor(folder, case, job, review_pin, lo, hi, receipt["steps"], pin),
+         "package receipt")
     stages = {r["name"]: r for r in receipt["steps"]}
     result = results(folder, src, case, stages["verify"], stages["occurrences"])
     same(digest(path), before["sha256"], "receipt during inspection")

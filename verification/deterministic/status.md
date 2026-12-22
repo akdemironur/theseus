@@ -161,4 +161,4 @@ the three stages and rejects 38 mutations (`405d602`). Comparing
 [both projections](edit-package/comparison.md) extends that to 53.
 The original projection was checked retrospectively. The ordered test
 rejects that sequence. The [ordered package driver](development/workflow.md)
-has synthetic protocol tests. The [B1 adapter](b1_workflow.md) binds both arms to one reviewed job and compares [both installation paths](b1_installations.md) on synthetic receipts. The live comparison and final verdict remain open.
+has synthetic protocol tests. The [B1 adapter](b1_workflow.md) binds both arms to one reviewed job and compares [both installation paths](b1_installations.md) on synthetic receipts. The [consumer controller](b1_consumers.py) checks input bytes before use and separates both SDKs. The live comparison and final verdict remain open.
