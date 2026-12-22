@@ -28,6 +28,7 @@ HANDLERS = {
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -216,16 +217,22 @@ def candidates(ctx, options):
             source(src, path)
         add("candidate", list(jobs.values()), ids)
 
-    def linked_inference():
-        a = adapter(src, "linked_infer")
-        ids = [k for k, s in slots.items() if s["row"] == "infer" and s["protocol"] == "compare"
-               and s["case"] in ("erase", "reverse", "scan")]
+    def projections(handler, module, row, cases=None):
+        a = adapter(src, module)
+        ids = [k for k, s in slots.items() if s["row"] == row and s["protocol"] == "compare"
+               and (cases is None or s["case"] in cases)]
         jobs, _ = a.project(root, src, slots, actual)
-        same(list(jobs), ids, "linked inference keys")
+        same(list(jobs), ids, handler + " keys")
         for path in a.sources([slots[k] for k in ids]):
             source(src, path)
-        add("linked-infer", list(jobs.values()), ids)
+        add(handler, list(jobs.values()), ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
+
+    def linked_inference():
+        projections("linked-infer", "linked_infer", "infer", ("erase", "reverse", "scan"))
+
+    def lemma():
+        projections("lemma", "lemma", "lemma")
 
     def diagnose():
         a = adapter(src, "diagnose")
@@ -322,7 +329,8 @@ def candidates(ctx, options):
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("stress", stress), ("invoke", invoke),
-                      ("applications", applications), ("traversal", traversal), ("comparisons", pairs),
+                      ("applications", applications), ("traversal", traversal),
+                      ("lemma", lemma), ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)

@@ -56,6 +56,7 @@ def fixture():
     add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
+    add("lemma", 9)
     add("infer", 24)
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = ("erase", "reverse", "scan")[i // 8]
@@ -122,6 +123,8 @@ def fixture():
                               plan=lambda *args: None, routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
+                 lemma=NS(project=lambda *args: (dict(zip(by_row["lemma"], row("lemma"), strict=True)), {}),
+                          sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
                                  sources=lambda slots: []),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
@@ -369,7 +372,7 @@ class Signatures(unittest.TestCase):
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
-                      linked_infer={"project":4, "sources":1},
+                      linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       stress={"jobs":3, "routes":3, "row_keys":1},

@@ -80,6 +80,9 @@ class Public(unittest.TestCase):
             order = [k for k in walk if ctx["slots"][k]["row"] == row]
             self.assertEqual(len(order), 18)
             edges.extend([x, y] for x, y in zip(order, order[1:]))
+        helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
+        self.assertEqual(len(helpers), 9)
+        edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -106,6 +109,8 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
         self.assertEqual(counts["traversal"], 36)
+        self.assertEqual(counts["lemma"], 9)
+        self.assertIn("tests/framework/synthesis/ChainCompareControls.lean", files)
         self.assertEqual(counts["applications"], 44)
         self.assertIn("tests/framework/invoke/AuditCombined.lean", files)
         self.assertIn("tests/framework/diagnostics/DiagnosticAudit.lean", files)
