@@ -52,6 +52,7 @@ HANDLERS = {
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
     "composition-law": ("b1_composition_law.produce", "b1_composition_law.check"),
     "algorithm": ("b1_algorithm.produce", "b1_algorithm.check"),
+    "controls": ("b1_controls.produce", "b1_controls.check"),
     "record-loop": ("b1_record_loop.produce", "b1_record_loop.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
@@ -335,6 +336,17 @@ def candidates(ctx, options):
     def algorithm():
         projections("algorithm", "algorithm", "algorithm")
 
+    def controls():
+        # Single reservations can share a wave. The independent schedule
+        # checker orders each of the six before checkpoint 2.
+        a = adapter(src, "controls")
+        ids = [k for k, s in slots.items() if s["row"] == "controls" and s["protocol"] == "single"]
+        jobs, missing = a.project(root, src, slots, actual)
+        same((list(jobs), missing), (ids, {}), "public controls")
+        for path in a.sources([slots[k] for k in ids]):
+            source(src, path)
+        add("controls", list(jobs.values()), ids)
+
     def record_loop():
         projections("record-loop", "record_loop", "record-loop")
 
@@ -448,6 +460,7 @@ def candidates(ctx, options):
                       ("views", views), ("matcher-adapter", matcher_adapter),
                       ("adapter", adapting),
                       ("composition-law", lifetime),
+                      ("controls", controls),
                       ("algorithm", algorithm), ("record-loop", record_loop),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:

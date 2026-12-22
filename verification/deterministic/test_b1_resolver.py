@@ -80,6 +80,10 @@ def fixture():
     add("adapter", 15)
     add("composition-law", 12)
     add("algorithm", 6)
+    add("controls", 6)
+    for k in by_row["controls"]:
+        slots[k].update(protocol="single", lane="independent")
+        reserved[k]["lane"] = "independent"
     add("record-loop", 6)
     add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
@@ -198,6 +202,8 @@ def fixture():
                                       row("composition-law"),strict=True)), {}), sources=lambda slots: []),
                  algorithm=NS(project=lambda *args: (dict(zip(by_row["algorithm"],row("algorithm"),strict=True)), {}),
                               sources=lambda slots: []),
+                 controls=NS(project=lambda *args: (dict(zip(by_row["controls"],row("controls"),strict=True)), {}),
+                             sources=lambda slots: []),
                  record_loop=NS(project=lambda *args: (dict(zip(by_row["record-loop"],row("record-loop"),strict=True)), {}),
                                 sources=lambda slots: []),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
@@ -261,6 +267,14 @@ class Fixture(unittest.TestCase):
         self.assertFalse(b["execution"] or b["acceptance"])
         self.assertEqual(b["openPrerequisites"]["driver-tests"], ["*"])
         self.assertEqual(b["openPrerequisites"]["engine-freeze"], ["slot/automatic0"])
+
+    def test_single_controls(self):
+        review(self.ctx)
+        table = self.table()
+        keys = self.ctx["by_row"]["controls"]
+        actual = [job["keys"] for job in table["jobs"] if job["handler"] == "controls"]
+        self.assertEqual(actual, [[k] for k in keys])
+        self.assertFalse(any(x in keys and y in keys for x, y in table["requires"]))
 
     def test_wand_and_ordered_pruning(self):
         review(self.ctx)
@@ -479,6 +493,7 @@ class Signatures(unittest.TestCase):
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
                       composition_law={"project":4, "sources":1},
+                      controls={"project":4, "sources":1, "produce":7, "check":6},
                       algorithm={"project":4, "sources":1}, record_loop={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},

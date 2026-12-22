@@ -185,7 +185,7 @@
     "id": "controls",
     "guide": "verification/deterministic/panel/README.md",
     "use": "Check the reviewed target list and retain the strong operation and client judgments.",
-    "result": "The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations.",
+    "result": "The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. Six projections checked 65 reports, including contradictions for changed slot, capacity and operator definitions.",
     "anchors": [
       [
         "verification/deterministic/panel/panel.py",
@@ -198,6 +198,34 @@
       [
         "verification/deterministic/invoke-audit/audit.py",
         "def audit(out):"
+      ],
+      [
+        "verification/deterministic/b1_control_terms.py",
+        "theorem changedIndex ("
+      ],
+      [
+        "verification/deterministic/b1_control_terms.py",
+        "theorem changedOperator ("
+      ],
+      [
+        "verification/deterministic/b1_control_terms.py",
+        "def checks(site):"
+      ],
+      [
+        "verification/deterministic/b1_controls.py",
+        "def scope(site,case):"
+      ],
+      [
+        "verification/deterministic/b1_controls.py",
+        "def require_companions("
+      ],
+      [
+        "verification/deterministic/test_b1_controls.py",
+        "def test_mutation_receipt("
+      ],
+      [
+        "verification/deterministic/b1_controls.md",
+        "## Development checks"
       ]
     ],
     "limits": "Static checks cannot establish the original judgments over current imported definitions.",

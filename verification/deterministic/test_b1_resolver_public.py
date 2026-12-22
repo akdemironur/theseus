@@ -219,6 +219,12 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/clients/CombinedWitness.lean", files)
         self.assertIn("Theseus/Framework/TransportBody.lean", files)
         self.assertIn("tests/framework/synthesis/ChainCompareControls.lean", files)
+        self.assertEqual(counts["controls"], 6)
+        self.assertEqual([j["keys"] for j in result["jobs"] if j["handler"]=="controls"],
+                         [[k] for k,s in ctx["slots"].items() if s["row"]=="controls"])
+        for dep in ("tests/framework/IntegralControls.lean", "tests/framework/Slots.lean",
+                    "tests/framework/planner/GuardWitness.lean", "verification/deterministic/b1_control_terms.py"):
+            self.assertIn(dep, files)
         self.assertEqual(counts["applications"], 44)
         self.assertIn("tests/framework/invoke/AuditCombined.lean", files)
         self.assertIn("tests/framework/diagnostics/DiagnosticAudit.lean", files)
