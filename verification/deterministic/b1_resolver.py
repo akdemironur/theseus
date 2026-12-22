@@ -79,6 +79,7 @@ HANDLERS = {
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "seals": ("b1_seals.produce", "b1_seals.check"),
     "score": ("score supervisor", "b1_score.check"),
+    "selection": ("b1_draw.dispatch", "b1_draw.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
     "specification": ("b1_specification.produce", "b1_specification.check"),
@@ -230,6 +231,10 @@ def candidates(ctx, options):
     def seals():
         a = adapter(src, "seals")
         add("seals", a.jobs(root, src, reserved), list(a.SEALS))
+
+    def drawing():
+        a = adapter(src, "draw")
+        add("selection", a.jobs(root, src, reserved), ["selection"])
 
     def score():
         a = adapter(src, "score")
@@ -640,6 +645,7 @@ def candidates(ctx, options):
                       ("record-change", record_change),
                       ("tutorial-preparation", tutorial_preparation),
                       ("edits", edits), ("seals", seals), ("score", score), ("legacy-launch", legacy_launch),
+                      ("selection", drawing),
                       ("installations", installations),
                       ("driver-tests", driver_tests),
                       ("checkpoint", checkpoints),
@@ -758,6 +764,7 @@ def reconcile(ctx, book):
     edges.extend([k, series["automatic"][0]] for k in
                  ("engine-freeze", "contract-seal", "client-seal", "transfer-publication"))
     edges.append([series["automatic"][0], "public-score"])
+    edges.append(["public-score", "selection"])
     gaps = defaultdict(set)
     for left, right in edges:
         if left not in bound and right in bound:

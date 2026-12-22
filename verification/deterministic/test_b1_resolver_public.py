@@ -216,6 +216,9 @@ class Public(unittest.TestCase):
         self.assertEqual({e["owner"]: e["job"] for e in result["jobs"]}, table)
         counts = Counter(e["handler"] for e in result["jobs"])
         self.assertEqual(counts["seals"], 4)
+        self.assertEqual(counts["selection"],1)
+        self.assertEqual(table["selection"]["output"],"selection")
+        self.assertIn("verification/deterministic/b1_draw.py",files)
         self.assertEqual([e["job"]["output"] for e in proposed["jobs"] if e["handler"] == "seals"],
                          list(score.SEALS))
         self.assertEqual(counts["diagnose"], 4)

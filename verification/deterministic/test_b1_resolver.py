@@ -338,6 +338,7 @@ def fixture():
                           candidate_sources=lambda slots: []),
                  invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
                  seals=NS(SEALS=seals, jobs=lambda root, src, reserved: [descriptor(reserved[k]) for k in seals]),
+                 draw=NS(jobs=lambda *args: [descriptor(reserved["selection"])]),
                  score=NS(SEALS=seals, NEXT="selection", jobs=lambda root, src, jobs: list(map(descriptor, jobs)),
                           score=NS(lock=NS(revision=lambda _: dict(planSha256="d"*64)))),
                  substitution=NS(bind=pair, inputs=lambda row: [], approved=approved),
@@ -434,7 +435,8 @@ class Fixture(unittest.TestCase):
             with patch.object(r, "context", return_value=self.ctx):
                 return r.dispatch("r", "s", "p", "review", self.ctx["pin"], "root", self.options, owner)
         self.assertEqual(dispatch("slot/overlap0")["binding"]["handler"], "overlap")
-        for k in ("slot/overlap1", "slot/additional", "selection", "not-a-key"):
+        self.assertEqual(dispatch("selection")["binding"]["handler"],"selection")
+        for k in ("slot/overlap1", "slot/additional", "not-a-key"):
             with self.assertRaisesRegex(ValueError, "unresolved"):
                 dispatch(k)
         # Re-sign the substituted job and change the route digest too. It
@@ -621,6 +623,7 @@ class Signatures(unittest.TestCase):
                       modegate={"jobs":3,"dispatch":6,"after_build":7,"supervisor":7,"check":6},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, seals={"jobs":3, "produce":9, "check":7},
+                      draw={"jobs":3,"dispatch":7,"check":8,"require_dependency":3,"verify_role":4},
                       score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       shadow={"jobs":3, "routes":2},
                       pure={"project":4, "sources":1},

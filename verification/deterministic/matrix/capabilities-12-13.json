@@ -269,7 +269,7 @@
     "id": "providers",
     "guide": "verification/deterministic/transfer/selection.md",
     "use": "Validate ordered candidate metadata for layout, owning topology and staged failure.",
-    "result": "The proposal reader rejects overlaps and substitutions on synthetic data. A public lock binds all 23 roles to Git file descriptors and the B1 plan. A renamed copy cannot distinguish two configurations.",
+    "result": "The proposal reader rejects overlaps and substitutions on synthetic data. A public lock binds all 23 roles to Git file descriptors and the B1 plan. A renamed copy cannot distinguish two configurations. Eleven synthetic tests cover ordered selection, exhaustion, independent approvals and downstream bindings.",
     "anchors": [
       [
         "verification/deterministic/transfer/selection.py",
@@ -290,6 +290,22 @@
       [
         "verification/deterministic/transfer/test_selection.py",
         "def test_lock_agreement(self):"
+      ],
+      [
+        "verification/deterministic/b1_draw.py",
+        "def decide("
+      ],
+      [
+        "verification/deterministic/b1_draw.py",
+        "def close("
+      ],
+      [
+        "verification/deterministic/test_b1_draw.py",
+        "def test_first_eligible("
+      ],
+      [
+        "verification/deterministic/b1_draw.md",
+        "## Controller protocol"
       ]
     ],
     "limits": "Three real independent implementations and proof and client results must be bound after the engine freeze.",
