@@ -2,6 +2,11 @@
 
 The [selection controller](b1_draw.md) supplies the inputs to eight sealed owners and one joint release. Each owner anchors its private records independently. No digest command establishes the underlying result.
 
+A [public calibration](transfer/calibrate/README.md) uses the same
+request and ledger operations with two calls to the series provider.
+It checks the actual invocation, physical imports and outcome on known
+source. It has no selection or release authority.
+
 ## Required trust boundary
 
 Use the independently reviewed B1 source roster, resolver and schedule. Use `b1_draw.check`'s live checked-selection return as `selection`. Neither an exhausted selection nor an unchecked JSON replacement qualifies. An isolated non-inspecting supervisor has exclusive access to all approved material, children, raw files, validator responses and the diagnostic vault. The human, launcher and other workers must not see any outcomes or diagnostics until the joint release. No diagnosis between the two cohorts, after a miss, or after completing only one cohort.

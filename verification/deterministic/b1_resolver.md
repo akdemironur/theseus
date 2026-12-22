@@ -77,7 +77,7 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. A synthetic extra gate remains unresolved in a negative
-control. With only that extra removed, 2,281 file entries and 87 handler
+control. With only that extra removed, 2,282 file entries and 87 handler
 kinds generated **1,017 jobs for all 1,071 keys**. The [decision](b1_decision.md)
 and [delivery](b1_complete.md) readers own two jobs each. The latter
 checked the complete static catalog. These figures concern command

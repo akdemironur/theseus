@@ -19,11 +19,11 @@ SCHEMA = "theseus.b1-driver-tests/1"
 # The independent snapshot pins every byte and the reader derives exact method IDs for the revision.
 FLOOR = """
 active:7 adapter:7 apps:11 barrier:10 barrier_review:1 certificate:5 changes:12
-checkpoint:8 cleanup:5 composition_law:7 consumers:10 controls:9 count:4 countmap:4
+checkpoint:8 cleanup:5 components:11 composition_law:7 consumers:10 controls:9 count:4 countmap:4
 coverage:11 current:4 current_build:9 diagnose:7 edit:25 edit_arm:16 edit_baseline:19
 edit_consumption:7 edit_join:22 edit_review:7 edit_support:19 edit_trace:7 editor:5 enclosing:7
 extensions:16 extract:4 for:5 history:7 history_inner:12 icontrol:9 idle:5
-infer:9 invalidations:7 invoke:12 isupport:6 join:9 launch:8 legacyprice:11
+infer:9 invalidations:7 invoke:14 isupport:6 join:9 launch:8 legacyprice:11
 lemma:6 lifetime:6 linked_infer:13 links:11 loopcuts:6 match:9 mixed:7
 mode_invocation:4 mode_protocol:4 mode_reconstruction:7 mode_spatial:7 mode_specification:6 modes:17 morelegacy:9 overlap:12
 packages:14 panel:8 plain:17 prep:8 projected_laws:5 projection:4 public:13

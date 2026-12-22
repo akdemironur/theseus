@@ -327,7 +327,7 @@
     "id": "combined-transfer",
     "guide": "verification/deterministic/transfer/client.md",
     "use": "Apply PublicCalls.client to two integer operation contracts, an entry proof and a room bound.",
-    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. The synthetic maintenance graph retains both export edges and the presealed proof. The unchanged script also links series and charge in both call orders on known source. Both links retire four slots. The results are 4 and 0. Five byte-identical objects have distinct dependency contexts.",
+    "result": "The public nested series example links a single provider twice. It proves the empty event trace and result 40 with six new retired slots. The synthetic maintenance graph retains both export edges and the presealed proof. The unchanged script also links series and charge in both call orders on known source. Both links retire four slots. The results are 4 and 0. Five byte-identical objects have distinct dependency contexts. The public series comparison checked 14 roles over two contexts. An updated counter shifted a trace intercept from zero to one.",
     "anchors": [
       [
         "tests/framework/transfer/PublicEntry.lean",
@@ -408,6 +408,26 @@
       [
         "verification/deterministic/transfer/quote.py",
         "def role("
+      ],
+      [
+        "verification/deterministic/b1_components.py",
+        "def recurrence("
+      ],
+      [
+        "verification/deterministic/b1_components.py",
+        "def observe("
+      ],
+      [
+        "verification/deterministic/test_b1_components.py",
+        "def test_collect_check("
+      ],
+      [
+        "verification/deterministic/transfer/calibrate/portal.py",
+        "def exact("
+      ],
+      [
+        "verification/deterministic/transfer/calibrate/README.md",
+        "## Development evidence"
       ]
     ],
     "limits": "Both selected providers still need to discharge the sealed contracts and link the unchanged client in a separate installation.",

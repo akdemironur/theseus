@@ -54,6 +54,10 @@ precede selection.
 
 ## Public development check
 
+The [component calibration](calibrate/README.md) exercises the open
+query and the full provider, link, witness and audit graph. It records
+the original rejected recurrence trace and the separate continuation.
+
 [SeriesClient.cpp](../../../tests/framework/transfer/SeriesClient.cpp)
 calls the existing `series` twice. The main expression maps 3 to 8 to
 40. Both calls consume three slots and leave no new live blocks.
