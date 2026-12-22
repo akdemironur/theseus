@@ -40,6 +40,25 @@ the generation and attempt to drop the live frame after successful selection.
 The correct proof is then applied on that same goal. The pointee write leaves
 restoration of the updated asset to the user.
 
+## Discovering repeated leaves
+
+Use [DischargePlan](../../Theseus/Framework/DischargePlan.lean) for an
+entry with one child followed by a variable number of similar goals.
+
+~~~lean
+example (a b : Prop) (ha : a) (hb : b) : True → a ∧ b := by
+  cpp_discharge? against (True → a ∧ b)
+  | intro _
+  | constructor
+  | assumption
+~~~
+
+The command discovers the branch count and ordered tags, then checks
+the generated script and prints it. The question mark selects printing.
+Both forms require a closed proof. They run the first two tactics during
+discovery and again during reconstruction. The [guarded clients](../../tests/framework/plan/returned/README.md)
+exercise three and four checked splits and compile the displayed scripts.
+
 ## Matched judgments
 
 The [audit](../../tests/framework/plan/RecipeAudit.lean) checks seven

@@ -210,6 +210,12 @@ It marks one leaf as manual and supplies the checked split there after
 reconstruction. The audit counts each use, checks both operand orders
 and rejects missing or duplicated resources.
 
+A [separate public example](../../tests/framework/plan/returned/README.md) now
+proves the inner dereference with its actual post-store and one spent
+slot. It discovers the four split goals, checks the same rule on each
+and closes the result without a manual leaf. The original generated
+comparison here retains its earlier source, recipe and classification.
+
 ## Exception cleanup
 
 The cleanup lemma records entry order, disposal of all covered blocks,
