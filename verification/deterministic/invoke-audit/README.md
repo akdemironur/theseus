@@ -1,5 +1,9 @@
 # Public invocation inputs and registrations
 
+[Inspect the earlier worker environments](availability.md) to separate
+available declarations from proof dependencies and check which registration
+sites have an unchanged source review.
+
 This focused extension of [the framework surface audit](../../../docs/FrameworkSurface.md)
 examines the five public [invocation jobs](../../../tests/framework/invoke/README.md).
 It reads both completed arms in place. Use trusted local jobs with their original

@@ -1900,9 +1900,25 @@
       [
         "tests/framework/invoke/isolated/ScopeVisibility.lean",
         "visible prior declaration"
+      ],
+      [
+        "verification/deterministic/invoke-audit/availability.py",
+        "def surface("
+      ],
+      [
+        "verification/deterministic/invoke-audit/availability.py",
+        "def stage("
+      ],
+      [
+        "verification/deterministic/invoke-audit/test_availability.py",
+        "def test_source_span_follows_registration_owner"
+      ],
+      [
+        "verification/deterministic/invoke-audit/availability.md",
+        "# What the invocation workers could see"
       ]
     ],
-    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the standalone accumulator storage lemmas.",
+    "limits": "Award uses a supplied specification. Erase, Queue and Unique rely on domain laws. Combined takes a supplied history in the original job. DerivedPair computes the history from the selected entry and uses a checked contract conversion at installation. The five jobs cover fixed task shapes. Paired construction still uses the two concrete declaration shapes, existing method proofs and the standalone accumulator storage lemmas. Across two observations the availability reader identified 16 excluded names in the AB worker, three in the Queue installer and one in the Unique installer. It keeps the later isolated experiments separate.",
     "status": "partial"
   },
   {
