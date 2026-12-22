@@ -45,7 +45,7 @@ def entries(src,matrix,slots):
 def jobs(root,src,slots):
     need(root.is_dir() and root.is_absolute() and root.resolve()==root and not root.is_relative_to(ROOT),
          "external work root")
-    for module in (sys.modules[__name__],c,c.order,b,cp,tests):
+    for module in (sys.modules[__name__],c,c.order,b,cp,cp.stress,tests):
         rel=SELF if module is sys.modules[__name__] else c.BASE+module.__name__+".py"
         path=ROOT/rel
         need(path==Path(module.__file__).resolve(),"adapter location")
@@ -251,6 +251,10 @@ def checks(ctx,entry,item,pilot):
         same(result,{"registry":stamp["sha256"]},"registry.stage returned digest")
     if name=="root-replays":
         occurrences(result,outer["stamps"])
+    if entry["reader"]=="b1_stress.check" or any(
+            k in ctx.slots and ctx.slots[k]["row"].startswith("stress-") for k in entry["keys"]):
+        return cp.checked_owner(obs,entry,outer["stamps"],ctx.slots,pilot,ctx.approved["review"])
+    cp.require_projection(obs,entry,ctx.slots)
     same([r["key"] for r in obs.children],entry["keys"],"missing or duplicate projection")
     links=[]
     seen=set()

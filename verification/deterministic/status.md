@@ -101,7 +101,7 @@ Each outcome requires its own final driver verdict.
 1. **Parallel execution** (`a19864f`). The [pilot](pilot/README.md)
    independently confirmed at least 7.103 seconds of overlap between
    two kernel processes. Memory pressure limited the full 23-job mix
-   to one worker. The [B1 reader](b1_overlap.md) checks both child lifetimes and limits later waves to the full group’s ceiling. The [occurrence comparison](b1_shadow.md) binds the role pair to this verdict. The [outer ledger](b1_barrier.md) prices interrupted attempts and shared commands. [Cumulative checkpoints](b1_checkpoint.md) check four schedules and 36 companion roots.
+   to one worker. The [B1 reader](b1_overlap.md) checks both child lifetimes and limits later waves to the full group’s ceiling. The [occurrence comparison](b1_shadow.md) binds the role pair to this verdict. The [outer ledger](b1_barrier.md) prices interrupted attempts and shared commands. [Cumulative checkpoints](b1_checkpoint.md) check four schedules and 36 companion roots. [Role checks](b1_checkpoint.md#projection-controls) bind 244 public slots in synthetic readings and carry the outstanding obligations of four timeouts.
 2. **Independent composition** (`3afa9c5`, `f13badb`, `870d559`).
    [Accumulator](pair/accumulator.md) has a [countdown substitute](pair/equal.md)
    with the original four-slot construction charge. Its [source cost](pair/substitution-cost/README.md)

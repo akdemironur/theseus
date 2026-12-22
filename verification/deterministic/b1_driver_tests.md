@@ -7,6 +7,11 @@ static count. Every subsequently added direct `test_b1_*.py` suite is
 also required, along with `test_plain_lake.py`. The independent source
 map and physical directory must match. Nested tooling has its own gates.
 
+The inventory after adding [projection checks](b1_checkpoint.md#projection-controls)
+contains 107 suites and 967 methods, including nine projection role tests,
+nine checkpoint tests and seventeen scaling tests. The inventory counts
+methods from their source. The focused checks exercise six of the suites.
+
 ## Discovery
 
 The reader parses Python syntax without importing the suites. It checks

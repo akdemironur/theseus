@@ -65,10 +65,10 @@ def check_sources(root, src, groups):
     need(Path.cwd() == ROOT and root.is_absolute() and root == root.resolve() and not root.is_relative_to(ROOT)
          and not set(":\r\n\\").intersection(str(root)), "checkpoint workspace")
     for module, path in [(c, BASE+"b1_coverage.py"), (barrier, BASE+"b1_barrier.py"), (join, VIEW),
-                         (build, build.SELF)]:
+                         (join.stress, BASE+"b1_stress.py"), (build, build.SELF)]:
         need(Path(module.__file__).resolve() == ROOT/path, "shadowed checkpoint dependency")
     need(Path(__file__).resolve() == ROOT/SELF, "checkpoint installation")
-    files = [SELF, VIEW, MATRIX, BASE+"b1_coverage.py", BASE+"b1_order.py", BASE+"b1_barrier.py", build.SELF,
+    files = [SELF, VIEW, BASE+"b1_stress.py", MATRIX, BASE+"b1_coverage.py", BASE+"b1_order.py", BASE+"b1_barrier.py", build.SELF,
              "verification/continuation/predecessor.py", "tests/framework_conditions.py",
              "tests/framework/count_down.cpp", "tests/LogicDependencies.lean", "fuzz/source_views.py",
              "scripts/framework_measure.py", "scripts/axiom_report.py", "lean-toolchain",

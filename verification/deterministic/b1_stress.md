@@ -103,3 +103,41 @@ tool hashes, resolution paths and local object digests. It cannot prove
 that the ambient libraries came from that build. Historical compatibility,
 the synthetic tests and command resolution give no supervised timings,
 performance decision or acceptance credit.
+
+## Checkpoint handoff
+
+At checkpoint 7 obtain the checked series and its per-owner projections
+together. Use the same public slot inventory and authenticated command
+order as the supervisor.
+
+```python
+report, readings = b1_checkpoint_join.stress_readings(
+    root, src, slots, commands, pin, signed, outer)
+```
+
+This calls `b1_stress.check` internally. Supply the original inner stamps
+as `signed` and the live barrier projection as `outer`. The supervisor must
+independently authenticate the monitored deadline. Each enclosing collector
+must finish successfully with the same command, receipt digest and reserved
+inner interval. Its exit zero records collection, even when the proof child
+exits −9. Neither the last kernel command nor any later command runs after
+a proof timeout.
+
+Keep the exact readings in owner order at checkpoints 7 and 11 and wrap
+them in `b1_complete.Reading` for the final ledger. Use the independent
+outer charges once. The full report retains the paired comparisons,
+including failures and suppressed comparisons. Its digest binds each
+owner to that report. The in-memory mutation check cannot authenticate
+a supplied archive.
+
+Completed owners retain the two checked controls and six replay roles.
+The plan role identifies the compiled proof for direct execution and
+the specific plan module for the planned route. The wrong-result role
+points to the audited `Stress.wrong` theorem and also requires rejection
+of the changed proof. Branches prove a separate provider.
+Queue closes its operations in the link and the prefix caller proves
+cleanup directly, so roles can share a theorem. A censored proof has
+disposition `stopped`, empty credited controls and replay, and all
+required roles listed as outstanding. The series remains incomplete.
+These entries supply no proof, rejection, comparison, promotion or
+acceptance credit. No skipped requirement is waived.

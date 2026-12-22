@@ -212,6 +212,49 @@ class Checkpoint(unittest.TestCase):
         self.assertFalse(now["comparison"]["positiveMedians"])
         self.assertEqual(now["supplements"]["checkpoint-11"]["subjects"]["freeze-preparation"],14)
 
+    def test_carry_proof_timeouts(self):
+        # The stress reader itself has 80-slot fixtures. Here retain only
+        # the four censored slots to exercise the cumulative checkpoints.
+        matrix,panel = model()
+        _, full, _ = cp.c.policies()
+        row, = [r for r in full["rows"] if r["id"]=="stress-prefix"]
+        matrix["rows"].append(dict(row,sizes=[16]))
+        matrix["cases"]["failed-body"] = dict(cohort="public")
+        self.enterContext(patch(__name__+".model", return_value=(matrix,panel)))
+        previous = None
+        for phase in cp.PHASES:
+            args = fixture(phase,previous)
+            if phase < 7:
+                previous = j.reconcile(*args)
+                continue
+            ctx = args[-1]
+            slots = {"slot/"+s["slot"]:s for s in args[4]["slots"] if s["row"]=="stress-prefix"}
+            self.assertEqual(len(slots),4)
+            stamps = ctx.barrier["stamps"]
+            inner = [dict(stamps[k],exit=-9,status="proof-timeout") for k in slots]
+            observations = [dict(key=k,status="proof-timeout",peakComplete=False,
+                                 receipt=stamps[k]["sha256"],review=REVIEW) for k in slots]
+            report = dict(observations=observations,complete=False,proofTimeouts=list(slots))
+            with patch.object(j.stress,"check",return_value=report):
+                _, readings = j.stress_readings(None,SRC,slots,[],REVIEW,inner,ctx.barrier)
+            for entry in ctx.table["jobs"]:
+                if entry["owner"] in slots:
+                    entry.update(handler="stress",reader="b1_stress.check")
+            ctx.observations[:] = [readings.get(o.owner,o) for o in ctx.observations]
+            result = j.reconcile(*args)
+            self.assertFalse(result["acceptance"])
+            self.assertEqual(result["dispositions"]["stopped"],4)
+            for k in slots:
+                self.assertIn(k,result["firstObserved" if phase==7 else "carried"])
+                item = result["observations"][k]
+                self.assertEqual([item["status"],item["controls"],item["replay"]],["stopped",[],[]])
+                self.assertEqual(item["outstanding"]["replay"],slots[k]["replay"])
+            if phase==11:
+                previous["observations"][next(iter(slots))]["outstanding"]["replay"] = []
+                with self.assertRaisesRegex(ValueError,"stale carried obligations"):
+                    j.reconcile(*args)
+            previous = result
+
     def test_carry(self):
         previous = j.reconcile(*fixture())
         for prev in (None,dict(previous,clock=key("other")),dict(previous,companions={}),

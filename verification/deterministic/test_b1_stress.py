@@ -13,6 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import b1_stress as s
     import b1_coverage as coverage
+    import b1_checkpoint_join as cp
+    import b1_complete as complete
 finally:
     sys.path.pop(0)
 
@@ -141,7 +143,7 @@ def fake_layout(axis, arm):
     support=["CompositionMode","tests.framework.KernelDeps"] if axis=="prefix" else []
     targets=[m for m in local if m not in support]
     roots={"Stress.provider" if axis=="branches" else "Stress.caller":"Proof",
-           "Stress.safe":"Link","Stress.wrong":"Audit","Stress.witness":"Witness"}
+           "Stress.linked":"Link","Stress.safe":"Link","Stress.wrong":"Audit","Stress.witness":"Witness"}
     if axis=="branches":
         roots["Stress.caller"]="Caller"
     return targets,support,roots
@@ -198,7 +200,8 @@ def engines(axis,src):
 def observe(p,a,work,text):
     names=p.targets
     s.same(text.splitlines(),names,"object inventory")
-    return dict(modules={n:dict(sha256=s.digest(work/s.module_file(n))) for n in names})
+    return dict(roots={r:dict(owner=m) for r,m in p.owners.items()},
+                modules={n:dict(sha256=s.digest(work/s.module_file(n))) for n in names})
 
 
 def queue_failure(axis,n):
@@ -307,9 +310,10 @@ class Synthetic(unittest.TestCase):
         self.seals.append(signed)
 
     def test_series(self):
-        for i in range(80):
-            self.run_index(i)
-        data=s.check(*self.args,self.seals)
+        ids = self.projection()
+        data = self.report
+        states = [self.bind(k, self.by_key[k])["status"] for k in ids]
+        self.assertEqual(states, ["checked"] * 76 + ["stopped"] * 4)
         self.assertFalse(data["complete"])
         self.assertEqual(len(data["proofTimeouts"]),4)
         self.assertEqual(sum(x["compared"] for x in data["pairs"]),38)
@@ -328,9 +332,16 @@ class Synthetic(unittest.TestCase):
 
     def test_completed(self):
         self.stop.clear()
-        for i in range(80):
-            self.run_index(i)
-        data=s.check(*self.args,self.seals)
+        ids = self.projection()
+        data = self.report
+        for k in ids:
+            result = self.bind(k,self.by_key[k])
+            self.assertEqual(result["status"],"checked")
+            obs = self.by_key[k]
+            self.assertEqual(result["controls"][0][1],cp.pointer(obs.result,["observed","terms","roots","Stress.wrong"]))
+            item = self.slots[k]
+            plan = s.PLANS[item["row"][7:]] if item["arm"]=="lazy" else "Proof"
+            self.assertEqual(result["replay"][0][1],cp.pointer(obs.result,["observed","terms","modules",plan]))
         self.assertTrue(data["complete"])
         self.assertFalse(data["acceptance"])
         self.assertEqual(len(data["pairs"]),40)
@@ -357,6 +368,85 @@ class Synthetic(unittest.TestCase):
 
     def test_second_only_timeout(self):
         self.one_sided("lazy")
+
+    def projection(self):
+        ids = s.row_keys(self.slots)
+        for i in range(len(ids)):
+            self.run_index(i)
+        # The collector exits normally even when a nested proof was killed.
+        stamps = {}
+        for k,seal in zip(ids,self.seals,strict=True):
+            stamp = dict(seal,exit=0)
+            del stamp["status"]
+            stamps[k] = stamp
+        self.outer = dict(review=REVIEW,stamps=stamps)
+        self.context = NS(outer=self.outer,slots=self.slots,approved=dict(review=REVIEW))
+        self.report,self.by_key = cp.stress_readings(*self.args,self.seals,self.outer)
+        self.assertEqual(list(self.by_key),ids)
+        return ids
+
+    def bind(self, k, obs):
+        e = dict(owner=k,keys=[k],handler="stress",reader="b1_stress.check")
+        at_checkpoint = cp.checked_owner(obs,e,self.outer["stamps"],self.slots,[],REVIEW)
+        at_delivery = complete.checks(self.context,e,complete.Reading(obs,1,[]),"unused")
+        self.assertEqual(at_checkpoint,at_delivery)
+        return at_checkpoint[k]
+
+    def test_censored_projection(self):
+        self.stop = {"eager"}
+        ids = self.projection()
+        self.assertFalse(self.report["complete"])
+        self.assertEqual(self.report["proofTimeouts"],ids[-4:-2])
+        for k in ids:
+            bound = self.bind(k,self.by_key[k])
+            receipt = self.outer["stamps"][k]["sha256"]
+            self.assertEqual(bound["receipt"],receipt)
+            stopped = k in ids[-4:-2]
+            self.assertEqual(bound["status"],"stopped" if stopped else "checked")
+            if stopped:
+                self.assertEqual(bound["outstanding"],dict(reason="proof-timeout",controls=self.slots[k]["controls"],
+                                                           replay=self.slots[k]["replay"]))
+            else:
+                self.assertNotIn("outstanding",bound)
+            for field in ("controls","replay"):
+                self.assertEqual([r[0] for r in bound[field]],[] if stopped else self.slots[k][field])
+        self.assertEqual(sum(p["compared"] for p in self.report["pairs"]),38)
+        self.assertGreaterEqual(self.report["proofTimeoutNs"],2*s.NS_LIMIT)
+
+    def test_monitor_cross_binding(self):
+        k = self.projection()[-1]
+        last = self.seals[-1]
+        with self.assertRaisesRegex(ValueError,"supervised attempt"):
+            cp.stress_readings(*self.args,[*self.seals[:-1],dict(last,exit=0)],self.outer)
+        outs = self.outer["stamps"]
+        for field,value in (("exit",-9),("sha256","4"*64),("command","8"*64),("startNs",0),("endNs",1)):
+            other = dict(self.outer,stamps={**outs,k:dict(outs[k],**{field:value})})
+            with patch.object(s,"check",return_value=self.report), self.assertRaisesRegex(ValueError,"stress (monitor|receipt)"):
+                cp.stress_readings(*self.args,self.seals,other)
+        with self.assertRaisesRegex(ValueError,"stress barrier review"):
+            cp.stress_readings(*self.args,self.seals,dict(self.outer,review="9"*64))
+
+    def test_no_censor_credit(self):
+        ids = self.projection()
+        k = ids[-1]
+        o = self.by_key[k]
+        ok = self.by_key[ids[0]]
+        with patch.dict(ok.children[0],controls=[["proof:wrong-result",["observed","metrics","wrong"]]]), \
+                self.assertRaisesRegex(ValueError,"stress disposition"):
+            self.bind(ids[0],ok)
+        self.assertEqual(self.bind(k,o)["status"],"stopped")
+        with self.assertRaisesRegex(ValueError,"checked stress series"):
+            self.bind(k,cp.Checked(o.owner,o.stamp,o.reader,o.result,o.children))
+        for field,value in (("disposition","checked"),("controls",[["dummy",["observed"]]]),
+                            ("replay",[["dummy",["observed"]]]),("evidence",["monitor"])):
+            with patch.dict(o.children[0],{field:value}), self.assertRaisesRegex(ValueError,"stress disposition"):
+                self.bind(k,o)
+        with patch.dict(o.result["observed"],replayed=["Proof"]), self.assertRaisesRegex(ValueError,"later credit"):
+            self.bind(k,o)
+        with patch.dict(o.result["monitor"],exit=0), self.assertRaisesRegex(ValueError,"changed stress"):
+            self.bind(k,o)
+        with patch.dict(self.slots[k],size=8), self.assertRaisesRegex(ValueError,"stress censor scope"):
+            self.bind(k,o)
 
     def test_recomputed(self):
         self.run_index(0)

@@ -1385,7 +1385,7 @@
     "id": "stress-prefix",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use prefix_plan with the published member classes, reverse block order and matching destructor keys.",
-    "result": "The two original methods link at 24 with reverse cleanup through eight members. Both hit the proof time limit at sixteen. Grouping and cuts then prove the same 16-member result with 32 events, 11 audit roots and nine named kernel acknowledgements. Synthetic stops in either proof retain the completed side but leave the pair incomplete.",
+    "result": "The two original methods link at 24 with reverse cleanup through eight members. Both hit the proof time limit at sixteen. Grouping and cuts then prove the same 16-member result with 32 events, 11 audit roots and nine named kernel acknowledgements. Synthetic stops in either proof retain the completed side but leave the pair incomplete. Both joins preserve charge and outstanding roles on censored trials. A synthetic phase 7 to 11 carry rejects a missing replay list.",
     "anchors": [
       [
         "verification/deterministic/stress/prefix/PrefixPlan.lean",
@@ -1482,6 +1482,34 @@
       [
         "verification/deterministic/b1_resolver.py",
         "def stress():"
+      ],
+      [
+        "verification/deterministic/b1_checkpoint_join.py",
+        "def stress_readings("
+      ],
+      [
+        "verification/deterministic/b1_checkpoint_join.py",
+        "def _stress_owner("
+      ],
+      [
+        "verification/deterministic/b1_stress.md",
+        "## Checkpoint handoff"
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_censored_projection("
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_monitor_cross_binding("
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_no_censor_credit("
+      ],
+      [
+        "verification/deterministic/test_b1_checkpoint.py",
+        "def test_carry_proof_timeouts("
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",

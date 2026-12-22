@@ -50,6 +50,16 @@ labels with their paths. A path consists of dictionary keys and list
 indices. The adapter supplying paths must establish their meaning.
 No submitted archive can supply its own trusted observations.
 
+For a single slot in `b1_checkpoint_join.PROJECTION_PROTOCOLS`, use
+`children=[projection_child(slot)]` with the live checked result. This
+covers the named maps exported by [Adapter.check](b1_projection.py)
+and [transport](b1_transport.py). The complete observation is at
+`["observed"]`. Each control uses `["controls", label]` and each replay
+uses `["endpoints", label]`, in slot order. A list of targets stays
+intact. A single theorem may serve two roles under distinct paths.
+The trusted reader still establishes the meaning of the returned maps.
+Other result formats require their own projections.
+
 Use the independent preservation reference and the immediately previous
 checkpoint verdict. Supply the live edit review at phase 11. Each
 phase-end supplement requires a separate approved policy and checked
@@ -58,6 +68,32 @@ panel cases, neighboring examples, proof and differential checks,
 replay, required theorems and the shared dependency trial. The reader
 rejects missing subjects, overlapping charges and unsupported omissions.
 Forward the four vectors of 36 declarations to `b1_controls.require_companions`.
+
+The [scaling handoff](b1_stress.md#checkpoint-handoff) carries measured
+timeouts as stopped trials. Retain both the independent monitor's status
+and the collector's exit. An incomplete series keeps its time charges
+and outstanding roles at each subsequent checkpoint.
+
+## Projection controls
+
+From the project root, the following tests use public inputs and
+synthetic observations. They launch no proof jobs.
+
+```sh
+for suite in projection_roles stress checkpoint complete driver_tests projection; do
+  python3 -IB -W error "verification/deterministic/test_b1_${suite}.py" -v || exit 1
+done
+```
+
+The [projection tests](test_b1_projection_roles.py) use the actual
+resolver names and role maps of 38 readers over 244 base slots. They
+compare both handoffs and reject a path to case metadata, a swapped
+endpoint, a truncated list and a missing control. Their stamps and
+observations are synthetic. The [scaling tests](test_b1_stress.py)
+also exercise both handoffs on the complete 80-slot series and on
+one-sided and two-sided proof timeouts. The [checkpoint test](test_b1_checkpoint.py)
+uses four synthetic stops to check retention from phase 7 to phase 11.
+Removing a single outstanding replay list breaks the carry check.
 
 ## Development evidence
 
