@@ -37,6 +37,8 @@ HANDLERS = {
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
     "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
+    "recovery": ("b1_recovery.produce", "b1_recovery.check"),
+    "loop-cleanup": ("b1_loop_cleanup.produce", "b1_loop_cleanup.check"),
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
@@ -277,6 +279,12 @@ def candidates(ctx, options):
     def cleanup():
         projections("cleanup", "cleanup", "cleanup")
 
+    def recovery():
+        projections("recovery", "recovery", "recovery")
+
+    def loop_cleanup():
+        projections("loop-cleanup", "loop_cleanup", "loop-cleanup")
+
     def lemma():
         projections("lemma", "lemma", "lemma")
 
@@ -399,6 +407,7 @@ def candidates(ctx, options):
                       ("applications", applications), ("traversal", traversal),
                       ("pure", pure),
                       ("cleanup", cleanup),
+                      ("recovery", recovery), ("loop-cleanup", loop_cleanup),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
                       ("views", views), ("matcher-adapter", matcher_adapter),

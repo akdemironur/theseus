@@ -64,6 +64,8 @@ def fixture():
     add("specialize", 12)
     add("pure", 15)
     add("cleanup", 12)
+    add("recovery", 8)
+    add("loop-cleanup", 8)
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
@@ -155,6 +157,10 @@ def fixture():
                          sources=lambda slots: []),
                  cleanup=NS(project=lambda *args: (dict(zip(by_row["cleanup"],row("cleanup"),strict=True)), {}),
                             sources=lambda slots: []),
+                 recovery=NS(project=lambda *args: (dict(zip(by_row["recovery"],row("recovery"),strict=True)), {}),
+                             sources=lambda slots: []),
+                 loop_cleanup=NS(project=lambda *args: (dict(zip(by_row["loop-cleanup"],
+                                      row("loop-cleanup"),strict=True)), {}), sources=lambda slots: []),
                  specialize=NS(project=lambda *args: (dict(zip(by_row["specialize"],row("specialize"),strict=True)), {}),
                                sources=lambda slots: []),
                  lemma=NS(project=lambda *args: (dict(zip(by_row["lemma"], row("lemma"), strict=True)), {}),
@@ -420,6 +426,7 @@ class Signatures(unittest.TestCase):
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       pure={"project":4, "sources":1},
                       cleanup={"project":4, "sources":1},
+                      recovery={"project":4, "sources":1}, loop_cleanup={"project":4, "sources":1},
                       saturate={"project":4, "sources":1},
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},

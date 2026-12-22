@@ -514,7 +514,7 @@
     "id": "recovery",
     "guide": "verification/deterministic/renew.md",
     "use": "Apply the public recovery and replacement contracts. For the placement client supply entry, the initial world equation and a generation-changing contract for statement 3.",
-    "result": "Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired.",
+    "result": "Growth refusal returns 42. Restore admits 38 or 193. UniqueInt returns 20 after retiring c, b and a with all 42 slots empty. Two providers preserve the placement alias and give 48. A separate throwing initializer recovers to 42 with all ten permissions retired. Four pairs compare open recovery clients before installation and check their links, outcomes and private dependencies.",
     "anchors": [
       ["tests/framework/lifetime/GrowthOperation.lean", "theorem execute"],
       ["tests/framework/lifetime/GrowthCases.lean", "theorem refusal"],
@@ -540,7 +540,13 @@
       ["tests/framework/recovery/RenewRecover.lean", "theorem reclaim"],
       ["tests/framework/recovery/RenewControls.lean", "theorem noStaleRead"],
       ["tests/framework/recovery/RenewControls.lean", "theorem exactRetry"],
-      ["tests/framework/recovery/RenewAudit.lean", "checkParts env [`RenewClient]"]
+      ["tests/framework/recovery/RenewAudit.lean", "checkParts env [`RenewClient]"],
+      ["verification/deterministic/b1_recovery.py", "def recover(public):"],
+      ["verification/deterministic/b1_recovery.py", "def placement(public):"],
+      ["verification/deterministic/b1_recovery.py", "def privateCut (env"],
+      ["verification/deterministic/b1_recovery.py", "def read_checks(slot,log):"],
+      ["verification/deterministic/test_b1_lifetime.py", "def test_recovery("],
+      ["verification/deterministic/b1_lifetime.md", "## Changing the client proof"]
     ],
     "limits": "Growth requires an in-range destruction counter. UniqueInt assumes successful acquisition before an explicit throw. Scalar cancellation and retry use a public embedded program and manual memory and continuation shapes.",
     "status": "checked-slice"
@@ -549,7 +555,7 @@
     "id": "loop-cleanup",
     "guide": "verification/deterministic/interaction.md",
     "use": "Pair Manual.run or Laws.atTest with direct return or an IndexedCut for partial drain and choose the corresponding growth proofs.",
-    "result": "All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot.",
+    "result": "All four growth routes establish VerifiedMain at 42 and all four partial-drain routes preserve the open call and its six-, eight- and two-slot cases. Controls reject a lost caller action and an unpaid slot. Eight projections vary the traversal and finalizer independently with fixed consumers and failure cuts.",
     "anchors": [
       ["tests/framework/lifetime/InteractionLoop.lean", "theorem inferred ("],
       ["tests/framework/lifetime/InteractionLink.lean", "theorem directVerified"],
@@ -557,7 +563,12 @@
       ["tests/framework/partial/Interaction.lean", "theorem direct"],
       ["tests/framework/partial/Interaction.lean", "theorem both"],
       ["tests/framework/partial/InteractionAudit.lean", "theorem lostAction"],
-      ["tests/framework/partial/InteractionAudit.lean", "theorem unpaid"]
+      ["tests/framework/partial/InteractionAudit.lean", "theorem unpaid"],
+      ["verification/deterministic/b1_loop_cleanup.py", "def pieces(slot):"],
+      ["verification/deterministic/b1_loop_cleanup.py", "def growth_audit(slot):"],
+      ["verification/deterministic/b1_loop_cleanup.py", "def partial_audit(slot):"],
+      ["verification/deterministic/test_b1_lifetime.py", "def test_loop("],
+      ["verification/deterministic/b1_lifetime.md", "## Changing two proof choices"]
     ],
     "limits": "Throwing growth uses a separate budget fold because the extent changes. Partial drain starts at a call state and its cleanup choice covers method return.",
     "status": "checked-slice"

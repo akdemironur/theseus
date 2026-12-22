@@ -99,6 +99,10 @@ class Public(unittest.TestCase):
         cleanup = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="cleanup"]
         self.assertEqual(len(cleanup),12)
         edges.extend([x,y] for x,y in zip(cleanup,cleanup[1:]))
+        for kind in ("recovery", "loop-cleanup"):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
+            self.assertEqual(len(group), 8)
+            edges.extend([x, y] for x, y in zip(group, group[1:]))
         helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
         self.assertEqual(len(helpers), 9)
         edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
@@ -148,6 +152,7 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["pure"], 15)
         self.assertEqual(counts["cleanup"], 12)
+        self.assertEqual((counts["recovery"], counts["loop-cleanup"]), (8, 8))
         self.assertIn("tests/framework/strict.cpp", files)
         self.assertIn("examples/library/mini_vector.hpp", files)
         self.assertIn("verification/deterministic/b1_projection.py", files)
