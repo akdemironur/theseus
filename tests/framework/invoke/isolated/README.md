@@ -80,3 +80,49 @@ tokens over seven files. The two calls each to `cpp_client` and `cpp_install`
 reuse the existing implementation. The domain laws, provider proofs, original
 worker, public rules and execution witness remain required. These incremental
 figures exclude that existing code, generated terms and the shell driver.
+
+## Isolating the two-library caller
+
+[The AB test](pair.sh) checks whether the selected consumer and its real
+installation still elaborate after removing the old client. Use the flat
+SDK and pair translations from [the active comparison](../active/README.md),
+plus installed Theseus objects from the same checkout. Only the SDK and
+translation directories are input arguments. The script also accepts a
+fourth argument for the installed library.
+
+```bash
+out=$(mktemp -d)
+bash tests/framework/invoke/isolated/pair.sh "$out/ab" "$sdk" "$pair"
+```
+
+The script partitions pinned declarations in its output directory. Open
+bindings contain the public stability predicate, source selectors and AB
+selection. The shape and public predicates are unchanged. Both single-client
+conclusions, the literal composite client, its concrete body matches and
+the other header order are absent. The public counter traversal and owner
+rules remain available. Theseus checks the linked C++ translation and the
+header before Lean elaborates either file.
+
+| Stage | What Lean sees and checks |
+|---|---|
+| Open | 211 project modules. The only edit to [the worker](../ScopeCombined.lean) is the first import. The command produces the caller, entry selection, lookup, header link and separate execution witness. |
+| Install | 281 project modules. The dual-order method providers also need the BA selectors. Every open module is byte-identical at installation. The [installer](../InstallScopeCombined.lean) supplies nine arguments and exports completion, safety and the exact outcome. |
+| Audit | [Visibility](ScopeVisibility.lean) rejects old declarations in the installed environment, checks proof dependencies, restricts axioms and matches result 7, 19 slots and destruction of receiver 11 before source 6. Only the subsequent [statement comparison](../AuditScopeCombined.lean) imports the original literal definitions. |
+
+The inventory includes the project and example modules. Lean and external
+packages are counted separately from those sets. Inspect `open-names`,
+`linked-names`, `actual`, `installed`, `src` and `log` under the output
+directory. Kernel replay checks the named open, installed, visibility and
+comparison objects. Five controls reject an open import of the old client,
+an open provider import, an omitted constructor provider, a requested normal
+outcome of 8 and an unused import that makes the literal body visible.
+
+The two invocation files retain 45 and 80 Lean tokens. The source meter
+counts 477 and 468 in the projected bindings and contract, 2,738 and 1,263
+in the two reduced libraries and 549 in the new visibility audit. The last
+file and the shell driver are new. These counts exclude the unchanged
+dependency tree and generated terms. The source partition is specific to
+this package and contributes no new proof rule. This additional development
+test leaves the [priced worker](../../../../verification/deterministic/applications/costs/scope.md)
+and its original availability evidence intact. It gives no independent
+classification of the shape decoder or the common tactics.

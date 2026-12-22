@@ -121,7 +121,7 @@ Each outcome requires its own final driver verdict.
    saved 362,704 and 1,970,774 once. The [meter audit](warm/whole.md#does-the-counter-change-the-proof)
    matched 41 local declarations across six pairs. [Including scope checks](warm/bound.md) saved 324,426 and 689,454 against declaration reuse. The [edit reader](b1_edit.md) binds 100 measurements and 20 comparisons. The [origin checks](b1_edit.md#verifying-the-installed-dependencies) cover 60 preparations. [Paired measurements](maintenance/README.md) remain open.
 4. **One invocation** (`5b5a3b2`, `8784838`). [Five jobs](../../tests/framework/invoke/README.md)
-   cover Award, Erase, Queue, Unique and Combined, with explicit exports. [Two isolated installations](../../tests/framework/invoke/isolated/README.md) check Queue and Unique before either provider is visible to its client.
+   cover Award, Erase, Queue, Unique and Combined, with explicit exports. [Isolated installations](../../tests/framework/invoke/isolated/README.md) check Queue, Unique and Combined before the providers become visible.
    The [input audit](invoke-audit/README.md) follows 47 roles per arm. The [B1 reader](b1_invoke.md) keeps ten ordered results. The [active combined client](applications/costs/scope.md) uses the decoded entry. Both forms passed, with 3,663 extra Lean tokens including dependencies.
    Award uses specifications, the middle three use domain laws and
    Combined uses public contracts. The original history names blocks
