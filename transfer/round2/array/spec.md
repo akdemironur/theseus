@@ -1,7 +1,7 @@
 # BandLatch
 
 This is the first array candidate selected after the second framework
-freeze at `38f8f9b`. The header, callers and history model were written
+freeze at `df32bcf`. The header, callers and history model were written
 for this trial outside the examples tree. The author knew the development
 libraries, the first transfer and the public class API. These are
 predictions made before translation, native execution or proof attempts.

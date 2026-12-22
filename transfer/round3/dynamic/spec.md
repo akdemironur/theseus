@@ -3,7 +3,7 @@
 ## Selection and provenance
 
 Gauge is the first qualifying dynamically owned candidate selected after
-the [third freeze](../../../docs/FrameworkFreezeV3.md) at `c4d5dd1`. The
+the [third freeze](../../../docs/FrameworkSnapshots.md#third-snapshot) at `6b9d881`. The
 header, both native callers and the oracle were written for this trial,
 outside the examples tree. This is a self-authored transfer exercise.
 The author knew the development corpus, both earlier transfer rounds,

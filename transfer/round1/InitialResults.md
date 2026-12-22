@@ -60,7 +60,7 @@ invocations are costs, with no credit for completing the underlying task.
 
 ## Reproduction
 
-Use the engine at `13e2297` with the measurement scripts in this directory,
+Use the engine at `6f6d6f3` with the measurement scripts in this directory,
 or the revision containing this report and preceding the first repair.
 Start with [the initial commands](FirstPass.md). Keep the same shell,
 working directory and paths for the following commands.

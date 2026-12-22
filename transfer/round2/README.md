@@ -1,7 +1,7 @@
 # Second selection
 
 These are self-authored applications selected after the
-[second freeze](../../docs/FrameworkFreezeV2.md) at `38f8f9b`.
+[second freeze](../../docs/FrameworkSnapshots.md#second-snapshot) at `df32bcf`.
 The authors knew the development corpus and first selection. Each
 category retains its first qualifying candidate. No C++ execution,
 translation or proof attempt on these sources preceded this ledger.

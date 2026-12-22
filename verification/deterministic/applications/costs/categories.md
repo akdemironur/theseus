@@ -109,7 +109,10 @@ python3 -IB -W error "$d/test_attribute.py" "$out/closure.json" "$out/categories
 sha256sum "$out/categories.json"
 ~~~
 
-The category report had SHA256
+For the [measured checkout](../README.md#reproduce-the-source-inventory)
+and the dependency report starting with `d0c8a103`, the category report has SHA256
+`0d3823d367dcf4d156fea56a57cfa4c0fe1955a87bf23ef682eb62ebbc5d7670`.
+The earlier category report had SHA256
 `2d1d00dea758ea8257980a498bc964501ff9682024bb0b444ac7ebfba67e4698`.
 [The second reader](reviewed.py) parses the five source ledgers directly,
 including literal tables and range masks. [The checks](test_attribute.py)

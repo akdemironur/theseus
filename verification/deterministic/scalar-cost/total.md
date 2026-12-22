@@ -15,7 +15,7 @@ search limits and of the number of loop iterations. The extra reduction may
 cost time or exhaust an elaborator budget. This change supplies no bound on
 Lean's own evaluation machinery.
 
-## Compared with the public tree at `f842f28`
+## Compared with the public tree at `b46e830`
 
 | Charged source | Earlier lines / tokens | Current lines / tokens |
 |---|---:|---:|

@@ -70,7 +70,7 @@ Seed 470127 with one draw plus four boundaries yielded five audited
 programs in five classes, 20 native observations and two complete
 companion enumerations. Replaying draw zero alongside a new draw at
 470131 gave two audited programs with eight native observations. After
-integration at `bd6e144`, two fresh draws at 470149 passed with two
+integration at `66a467b`, two fresh draws at 470149 passed with two
 classes and eight native observations. Neither follow-up batch had
 a complete companion enumeration. Keep the repeated program in the
 replay results only. Each audit checks both the universal proof and

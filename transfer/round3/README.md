@@ -1,7 +1,7 @@
 # Third transfer selection
 
-These are the first qualifying choices after the [third framework freeze](../../docs/FrameworkFreezeV3.md)
-at `c4d5dd1`. This is a self-authored trial. The authors knew the prior
+These are the first qualifying choices after the [third framework freeze](../../docs/FrameworkSnapshots.md#third-snapshot)
+at `6b9d881`. This is a self-authored trial. The authors knew the prior
 selections, their implementation proofs, the development examples and
 the public operations available in the frozen engine. The headers,
 observations and client sites were written for this trial. They do not

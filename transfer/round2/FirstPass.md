@@ -1,7 +1,7 @@
 # Initial proof plan on the second engine
 
-The [selection](README.md) was committed at `8f08c8e` after the
-[engine freeze](../../docs/FrameworkFreezeV2.md). The [plan](attempt.py)
+The [selection](README.md) was committed at `e860707` after the
+[engine freeze](../../docs/FrameworkSnapshots.md#second-snapshot). The [plan](attempt.py)
 and [fingerprints](initial.json) fix every proof file and its class.
 No import, compilation or execution of any selected case or provider
 preceded this plan. These are untested first attempts. Two independent

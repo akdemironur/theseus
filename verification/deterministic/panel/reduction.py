@@ -13,6 +13,7 @@ import framework_cost as cost
 
 APP = "Theseus.Applications."
 BASE = "3ad4f147fc360b54f6ecb357b85a3d14c4752df7"
+SOURCE = "2340ec346b87c879bb8b8e635107e545394e567b"
 MODULES = "QueueOriginalLink QueueParallel ChainOriginalLink CircularOriginalLink SeekOriginalLink GrowthLink"
 SELECT = {"body": ["IntList", "Queue", "Mini"], "client": ["Ring", "Search"]}
 PANEL = "1ff15aac6de8fd6f4553a1734cf3a3cf1862a7f14cdcf9f2c8a0508e7ab73394"
@@ -153,7 +154,7 @@ def prices(module, before, after):
         return dict(tokens=sum(charges), lines=sum(bool(n) for n in charges))
 
     rel = "Theseus/Applications/" + module.replace(".", "/") + ".lean"
-    old = subprocess.check_output(["git", "show", BASE + ":" + rel], cwd=ROOT)
+    old = subprocess.check_output(["git", "show", SOURCE + ":" + rel], cwd=ROOT)
     new = (ROOT / rel).read_bytes()
     require(digest(new) + "  " + rel in (ROOT / "docs/LogicVersion.sha256").read_text().splitlines(),
             "unreviewed application " + rel)

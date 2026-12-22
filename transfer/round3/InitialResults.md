@@ -1,6 +1,6 @@
 # Third transfer on the frozen engine
 
-All three implementations met the [first-attempt target](../../docs/FrameworkFreezeV3.md).
+All three implementations met the [first-attempt target](../../docs/FrameworkSnapshots.md#third-snapshot).
 **39 of 39 clients closed automatically.** This includes all 30 single-library
 cases and the nine combined applications. Each implementation had an
 interactive proof, including its representation predicate and operation
@@ -8,8 +8,8 @@ laws. **Zero bodies earned automatic credit.** No second attempt was
 needed on these sources. This was a [self-authored selection](README.md)
 with knowledge of the previous examples.
 
-The engine was frozen at `c4d5dd1`, the selection at `96bb044` and the
-[full proof plan](FirstPass.md) at `8e7ac45`. The indexed plan covered
+The engine was frozen at `6b9d881`, the selection at `a157786` and the
+[full proof plan](FirstPass.md) at `3b99766`. The indexed plan covered
 39 distinct programs, 36 normalized shapes, 24 generated draws, eight
 fixed generator boundaries and seven independent fixed applications.
 A separate export of the plan commit matched the engine snapshot.

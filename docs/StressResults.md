@@ -1,4 +1,4 @@
-# Development stress results
+# Stress test results
 
 The [stress experiment](Stress.md) isolated two obstacles to automatic
 verification. At depth two a proof rule could not return from a nested
@@ -29,10 +29,10 @@ warm repeat, each in a fresh project directory with no proof output reused.
 | calls | 8 | 141 | 45.149 / 47.304 | 1.467 / 1.316 | 1.417 / 1.517 |
 | calls | 16 | 245 | proof timeout 240.001 / proof timeout 240.001 | import timeout 240.320 / 2.969 | 2.218 / 2.168 |
 
-The original revision `15fe5c5` verified 18 of 20 rows. Both 16-call
+The original revision `8db523b` verified 18 of 20 rows. Both 16-call
 proofs timed out. Eight calls succeeded on both tries. A separate
 nine-call run reproduced the timeout in the same proof stage at 240.001 s.
-With the state reduction from `d6d0add` the identical nine-call proof
+With the state reduction from `a9b2b7a` the identical nine-call proof
 took 1.467 s and all checks passed. This extra case is outside the sweep.
 
 The first improved sweep verified 19 of 20 rows. During host memory
@@ -78,9 +78,9 @@ measurement stages that actually ran. A dash indicates no sample.
 
 ## Nested update
 
-The two-level `--spot` regression on `45547ed` stopped after 0.615 s
+The two-level `--spot` regression on `6f0d9b6` stopped after 0.615 s
 with the hypothesis `x < 2` and an unresolved `Source.Body` for a block
-containing the second guard. After the fallthrough rule in `15fe5c5`,
+containing the second guard. After the fallthrough rule in `8db523b`,
 the same proof took 0.866 s and all checks passed. A separate `--smoke`
 run passed eight of eight endpoints. Sixteen updates and sixteen nested
 guards took 1.217 s and 2.318 s respectively in the primary open proof.
@@ -88,7 +88,7 @@ guards took 1.217 s and 2.318 s respectively in the primary open proof.
 ## Reproduction
 
 Use the [commands](Stress.md#reproduction) with the driver and meter from
-`bc8b570` and `THESEUS_PROJECT` pointing to separate built exports of
+`92aa397` and `THESEUS_PROJECT` pointing to separate built exports of
 the two revisions. Use `--borrowed` for each sweep and `--neighbor` for
 the nine-call diagnostic. The historical timeout and unresolved proof
 return a nonzero status on both measurement and validation.
@@ -103,10 +103,8 @@ acceptance runs are separate measurements.
 
 ### Constructor failure
 
-A separate development attempt on a partially constructed record was
-interrupted after rapid memory growth. No peak was recorded for that
-process. Reducing the trace to the first lookup of the receiver after
-19 steps reproduced the growth with a single reflexivity goal for
+A partially constructed record triggered high memory use. A trace of
+19 steps isolated the first receiver lookup and its reflexivity goal for
 `fieldOwner m none`. A watchdog stopped that check at 2,749,900 KiB.
 The reduced prefix alone used 1,397,796 KiB. The repair instantiates
 missing constructor arguments before asking the kernel for reflexivity

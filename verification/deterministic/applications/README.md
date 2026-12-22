@@ -27,6 +27,33 @@ now cover all eleven tasks.
   obligation per task. Restoring the omitted input closes it.
   A moved award expression supplies an additional location check.
 
+## Reproduce the source inventory
+
+The counts include proof files, tests and guides. The readers check the
+contents of each file before counting it. Use the measured revision in a
+separate checkout so later edits to those files do not change the inputs.
+Start at the root of a full clone with the dependencies in `.lake/packages`.
+
+```sh
+kit=$PWD
+run=$(mktemp -d)
+git clone --quiet --no-local --single-branch --branch master "$kit" "$run/source"
+cd "$run/source"
+git checkout --quiet --detach e87469067dfeae25efaf129703c763bebbfc9bfc
+mkdir .lake
+cp -a "$kit/.lake/packages" .lake/
+lake build theseus
+reader=verification/deterministic/applications/costs/support.py
+cp "$kit/$reader" "$reader"
+```
+
+The importer generates the C++ translations. The copy of
+[`support.py`](costs/support.py) locates the original Lean sources in the
+current Git history for [the optional history check](costs/support.md#check-the-review).
+Run the commands below and the [inventory](costs/README.md#reproduce-offline)
+and [dependency](costs/closure.md#reproduce-the-source-counts) checks from
+`$run/source`.
+
 ## Inspect a task
 
 From the repository root, run the following offline commands.

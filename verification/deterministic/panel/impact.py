@@ -12,6 +12,8 @@ import b1_impact as impact
 from b1_impact import c, v, same, need
 
 HISTORICAL="8772193d19f1f150ca49e62bc7a63001c370762a"
+SOURCE="509b0b64bfcbb5d89ede1c4fb648d653248736f8"
+PANEL_SOURCE="2340ec346b87c879bb8b8e635107e545394e567b"
 
 
 def git(*args):
@@ -23,7 +25,7 @@ class Source:
     def __init__(self,inventory):
         same(inventory["baseline"], HISTORICAL, "inventory reference")
         self.files=inventory["files"]
-        self.paths=set(git("ls-tree","-r","--name-only",HISTORICAL).decode().splitlines())
+        self.paths=set(git("ls-tree","-r","--name-only",SOURCE).decode().splitlines())
 
     def __truediv__(self,path):
         return Blob(self,path)
@@ -37,7 +39,7 @@ class Blob:
         return self.path in self.tree.paths
 
     def read_bytes(self):
-        data=git("cat-file","blob",HISTORICAL+":"+self.path)
+        data=git("cat-file","blob",SOURCE+":"+self.path)
         same(c.digest(data),self.tree.files[self.path],"frozen specification")
         return data
 
@@ -164,7 +166,8 @@ def analyze(folder=None):
     bills={k:products[k+".json"] for k in impact.SCOPES}
     summary=impact.evaluate(bills,full,panel,inv)
     summary["graph"]=counts
-    summary["review"]=role_review(panel["revision"],loaded,bills,meter,panel)
+    same(panel["revision"],"3ad4f147fc360b54f6ecb357b85a3d14c4752df7","recorded panel revision")
+    summary["review"]=role_review(PANEL_SOURCE,loaded,bills,meter,panel)
     summary["extra"]={k:full[k] for k in ("links","callers","callers_by_span")}
     return summary
 

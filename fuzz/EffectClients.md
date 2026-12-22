@@ -112,7 +112,7 @@ Both also refuted the incomplete observation using a real execution.
 ### Reproduction and scaling on the direct-contract revision
 
 After a session interruption, the archived run on the engine at
-`5441c40` repeated the reduction above, checked the five stress points
+`0f950da` repeated the reduction above, checked the five stress points
 and used `EPHYRA_SEED=549223 EPHYRA_TESTS=3` with `--boundaries`.
 The seven distinct pairs and seven shapes passed, including 28 native
 observations. The new draws returned 124, 112 and 124.

@@ -2,8 +2,7 @@
 
 The [verification guide](Logic.md) lists the closed results and client
 files. [LogicSignatures.md](LogicSignatures.md) records the types printed
-by Lean. The [progress record](LogicProgress.md) identifies the baseline
-failure, checks and tutorial versions.
+by Lean. See [the worked applications](LogicTrial.md) for checked examples.
 
 ## Reproduction
 
@@ -21,8 +20,8 @@ The ordinary check is deterministic. The optional differential fuzz suite
 is separate. The isolated reproduction copies sources from the Lake package
 checkouts and builds without build products or downloaded build caches.
 The manifest covers the tutorial, public API, interpreter, frontend,
-importer and pins. The [relocation record](LogicProgress.md#fixture-relocation)
-explains the one translation digest updated after the final trial.
+importer and pins. The [archived manifest](LogicVersion-2a97447.sha256) includes the
+translation digest after the four C++ fixture paths changed.
 The [campaign](Ephyra.md) preserves that snapshot and records the
 subsequent rule changes. Its opt-in clients use the same dependency
 traversal and axiom allowlist in a separate [audit](../fuzz/ProofAudit.lean).

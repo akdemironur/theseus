@@ -12,6 +12,11 @@ The [five local reductions](reduction.md) link the three body and two
 client changes to the selected public roots. Their source counts have
 a narrower scope than the panel totals.
 
+For source comparisons in this checkout, the three corresponding revisions
+are `2340ec3` for B0, `509b0b6` for the earlier baseline and
+`acb6d8c` for the proof sources. Checking an original ledger requires
+the exact archived Git trees.
+
 ## Read-only reproduction
 
 Run from the checkout containing this directory. Set `b0` to the clean

@@ -62,8 +62,8 @@ proceeding. Keep the entire output directory, including failed attempts.
   source crates. Populate that registry before starting, for example with
   `cargo fetch --locked --manifest-path fuzz/Cargo.toml`.
 * The current arm is a detached clean clone. The legacy arm uses a Git
-  archive of `8772193d19f1f150ca49e62bc7a63001c370762a`, checked against
-  the frozen tree. A separate archive of `d7a1194` supplies the v1 engine
+  archive of `509b0b64bfcbb5d89ede1c4fb648d653248736f8`, checked against
+  the frozen tree. A separate archive of `219eab1` supplies the v1 engine
   and the original measurement scripts. The v2 archive uses the
   [plan's revision and tree pins](../scripts/framework_accept_plan.py).
   The original working tree contributes no untracked files, previous
@@ -112,7 +112,7 @@ proceeding. Keep the entire output directory, including failed attempts.
 | Translation and tutorial | Fresh and read-only native imports for every checked-in generated module, byte comparisons, native probes, clean tutorial and the verifier's Lake dependency lookup, both award examples and the [external tutorial](Tutorial.md) with a restricted tool search path |
 | Ordinary checks | Full deterministic suite, current axiom inventory, contracts, links, controls, source and registration audit |
 | Rust and generators | Formatting, Clippy with warnings denied, all 16 generator, shrinker, diversity and replay checks, frozen draw manifest |
-| Evaluator controls | Match the complete [v1 snapshot](FrameworkFreeze.md) and check six development reports, including blocked groups, hidden dependencies and unchanged rechecks. Validate two separate stateful open callers and eight module replay invocations |
+| Evaluator controls | Match the complete [v1 snapshot](FrameworkSnapshots.md#first-snapshot) and check six development reports, including blocked groups, hidden dependencies and unchanged rechecks. Validate two separate stateful open callers and eight module replay invocations |
 | Transfer | [First selection](#first-transfer-and-its-controls), [second selection](#second-transfer-on-the-archived-engine), [third selection and history proofs](#third-transfer-and-history-proofs). Reconstruct nine ledgers including the failed attempts, original controls and assistance |
 | Central replay | New `tests.Audit` object and complete resolved import inventory, including every framework and application module, followed by `leanchecker --fresh` |
 | Synthetic replay | Two intentionally conflicting synthetic cases, a fresh root, and rejection of altered or incomplete evidence |
@@ -142,14 +142,11 @@ on failed submissions. The two other open callers exercise public storage
 and method contracts. Their native translations, contract modules and
 callers are replayed independently. These are development checks only.
 
-The standalone [ordinary script](../scripts/check.sh) checks the open
-interfaces before the default full build. An export of `f722ae7` with no
-project build products failed at the first import in `tests/LogicClients.lean`.
-The one-line reproducer was `import Theseus.Framework.Automatic.Series`.
-Building that module before the early checks also provides `ScalarMode`.
-The [standalone import test](../tests/framework_accept.py) checks the
-transitive imports of the early targets so a preceding full build cannot
-hide this ordering error.
+The [check script](../scripts/check.sh) builds
+`Theseus.Framework.Automatic.Series` before checking the open interfaces.
+This also supplies `ScalarMode` for `tests/LogicClients.lean`.
+The [standalone import test](../tests/framework_accept.py) checks transitive
+imports before the full build so cached modules cannot hide a missing dependency.
 
 The original generated proof campaigns rerun the legacy scripts against the
 current checkout. They preserve each selected C++ input and prediction, and
@@ -243,9 +240,9 @@ comparison failure and is labeled `D1 mismatch`. The controller requires
 the full two-outcome model and proof. An unclassified mismatch or any
 mismatch on the new draw stops the run. Preserve that attempt for review.
 
-### Development rehearsals
+### Independent selector checks
 
-The [opt-in rehearsal](../scripts/framework_development.py) uses separate
+The [selector test](../scripts/framework_development.py) uses separate
 seeds 84026001 through 84026031. It preserves the stage command logs and
 attempted rows even when a comparison fails. Use a built checkout, with
 the prerequisites for each driver. Keep the output at its original path.
@@ -294,7 +291,7 @@ check still gives zero first-attempt linked cases.
 
 ## Rechecking the first selection
 
-After the v1 controls, `v2-build` builds the archived [second engine](FrameworkFreezeV2.md)
+After the v1 controls, `v2-build` builds the archived [second engine](FrameworkSnapshots.md#second-snapshot)
 and saves its CLI. The [two subsequent stages](../scripts/framework_accept_round1.py)
 use that archive and CLI on the same first-round sources. These are
 requirements for clean acceptance. Both receive zero automatic credit.
@@ -326,7 +323,7 @@ again without executing saved commands.
 ## Second transfer on the archived engine
 
 The serial stage [`v2-transfer`](../scripts/framework_accept_round2.py)
-uses the full source tree at `0b2d9377` with its own build products and
+uses the full source tree at `82266022` with its own build products and
 the [second selection](../transfer/round2/InitialResults.md). It checks
 the streams, explicit replay and generation of all 39 inputs and proof
 plans. It runs the proof and observation checks, then joins the two
@@ -349,7 +346,7 @@ Require 80 groups across the nine cases, six taken early returns, nine
 matched controls, 36 native observations and seven corruption checks.
 These draws use the repaired providers and receive zero first credit.
 
-The third engine first checks its [freeze](FrameworkFreezeV3.md) in
+The third engine first checks its [freeze](FrameworkSnapshots.md#third-snapshot) in
 `v3-snapshot`. After the controls, `v3-round2-recheck` and
 `v3-round2-assisted` each validate and copy the original proof archive.
 The first requires the original attempts, including all 29 helper

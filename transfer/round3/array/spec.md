@@ -1,7 +1,7 @@
 # PairFold
 
 This is the first qualifying array candidate after the third framework
-freeze at `c4d5dd1`. The header, callers and independent history oracle
+freeze at `6b9d881`. The header, callers and independent history oracle
 were authored for this selection outside the examples tree. The authors
 knew the development corpus, both previous transfers and the public
 class API. These are predictions made before translation, execution or

@@ -28,7 +28,7 @@ over ten copies. The cost includes unchanged helpers and blocked proofs.
 
 ## Replaying the full selection
 
-Both runs used the [third engine](../../docs/FrameworkFreezeV3.md).
+Both runs used the [third engine](../../docs/FrameworkSnapshots.md#third-snapshot).
 The [unchanged plans](recheck-results.json) now pass all 39 open
 callers and 39 controls. The three nested returns and the related
 negative claims closed. With 29 unchanged helper failures and 146

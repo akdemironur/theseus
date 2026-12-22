@@ -108,8 +108,8 @@ The [binary call campaign](fuzz/argument_orders.py) exposed the same
 value-capture question when one operand was an assignment. This is a
 possible external difference. The model, oracle and kernel proofs agree.
 The profile, versions and flags at the top of this file apply. The first
-draw below and the boundary ran on base `f6698e0`, the fresh draw and
-proof replays on `c1418ab`, with the new campaign and Order rules.
+draw below and the boundary ran on base `f7f87cb`, the fresh draw and
+proof replays on `bbc9039`, with the new campaign and Order rules.
 The reduced source for zero-based draw `427007:1` is
 
 ```cpp
@@ -189,7 +189,7 @@ EPHYRA_REPLAY=427021:0 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink -
 ```
 
 The last three rows use a fresh seed after the reporting change, base
-`6d0ac41`. Both use `10*x+y`. The first uses `cell+2*out`, the second
+`becf188`. Both use `10*x+y`. The first uses `cell+2*out`, the second
 `out+cell`. Both proofs, including the independent witnesses for each
 permitted result, pass. Both source digests are outside the original
 eight recorded inputs. The commands below remain strict failures even
@@ -203,7 +203,7 @@ EPHYRA_REPLAY=427031:1 EPHYRA_TESTS=0 python3 fuzz/argument_orders.py --shrink -
 
 ### D1 during development of the clean-run checks, 2026-12-20
 
-The [order campaign](fuzz/argument_orders.py) at `436cce5`, with a local
+The [order campaign](fuzz/argument_orders.py) at `45fe0ec`, with a local
 reader change confined to range-client numbering, reached the same
 assignment argument case on a new draw, its neighbor and a fresh seed.
 These were development points. The command for the first pair included
@@ -284,7 +284,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 ### Recurrence with a scope guard, 2026-12-19
 
-On the profile and tool versions above, base `2a97447`, the proof
+On the profile and tool versions above, base `47957c6`, the proof
 campaign's [guard renderer](fuzz/proof_guard.py) varies only the saved
 integer in [this complete source](tests/fixtures/logic/restore.cpp).
 Set `int x = 120;` for the first draw below or `int x = 1;` for the
@@ -350,7 +350,7 @@ by the proof-mode repairs. There is no outstanding interpretation for
 these cases.
 
 The [library reproduction](docs/LibraryReproduction.md#opt-in-campaigns)
-at `2eba136` repeated this choice on all 17 guard inputs. For each
+at `0bf3078` repeated this choice on all 17 guard inputs. For each
 saved value `n` below, the original oracle, complete search and two
 kernel witnesses gave exactly `{2*n - 1, 2*n + 3}`. Fixed Theseus and
 Clang 22.1.2 selected the lower value. GCC 15.2.0 selected the higher
@@ -1046,7 +1046,7 @@ bound was inferred. The fixed inputs included `(8,0,0,false)` and
 int main(){int a[]{42,a[0]};return a[1];}
 ```
 
-On the working tree based on `0bfc51a`, the new regression in
+On the working tree based on `d148ad0`, the new regression in
 `tests/frontend.lean` first failed at column 23 with
 `unsupported type 'int[]' (DeclRefExpr)`. GCC 15.2.0 and Clang 22.1.2
 returned 42 at both `-O0` and `-O2` with `-std=c++20`,
@@ -1074,7 +1074,7 @@ EPHYRA_REPLAY=20261218:56 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.t
 
 ## D24 · A write started an array element's lifetime too soon
 
-A hand-written probe on the local initialization extension of `0bfc51a`
+A hand-written probe on the local initialization extension of `d148ad0`
 reduced to
 
 ```cpp
@@ -1182,7 +1182,7 @@ The original temporary bound to a function parameter survives through the
 call under [[class.temporary]/6.9](https://timsong-cpp.github.io/cppwp/n4861/class.temporary#6.9).
 The destructor therefore writes after the scalar has received its initial value.
 
-The strict test first ran on `a52c18a`, where Theseus rejected the
+The strict test first ran on `0068abe`, where Theseus rejected the
 self-reference. The same test now reports 42. The
 [CLI regression](tests/inplace_scalar_cleanup.cpp) also expects 42
 when the function returns 40 and the destructor adds 2.
@@ -1208,7 +1208,7 @@ EPHYRA_REPLAY=20261218:8 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 
 ## D27 · Calling a member before the bases are initialized
 
-A hand-written lifetime probe on `a52c18a` reduced to this case.
+A hand-written lifetime probe on `0068abe` reduced to this case.
 No seed was involved.
 
 ```cpp
@@ -1244,7 +1244,7 @@ argument. The later call still returns 42.
 
 ## D28 · A default member initializer destroyed a temporary too early
 
-A hand-written probe on `a52c18a` used a temporary in an aggregate's
+A hand-written probe on `0068abe` used a temporary in an aggregate's
 default member initializer. Removing the helper call left this reduction.
 No random seed was involved.
 
@@ -1292,7 +1292,7 @@ EPHYRA_REPLAY=20261218:5 EPHYRA_TESTS=0 cargo test --manifest-path fuzz/Cargo.to
 
 ## D29 · Writing to a later member during initialization
 
-A second hand-written probe on `a52c18a` reduced to this example.
+A second hand-written probe on `0068abe` reduced to this example.
 No seed was involved.
 
 ```cpp
@@ -1330,7 +1330,7 @@ member whose lifetime has yet to start.
 ## D30 · A nested aggregate was invisible until completion
 
 Two hand-written probes for the declaration-time lifetime extension
-on top of `a52c18a` exposed the same missing identity. No seed was
+on top of `0068abe` exposed the same missing identity. No seed was
 involved. One saves the address of a later member. The other reads a
 completed field of a member which is still being initialized.
 
@@ -1381,7 +1381,7 @@ as an exact native oracle.
 A hand-written variant of D28 passed an aggregate temporary to a reference
 parameter. Removing the call, the reference and all default member
 initializers reduced the failure to a single class. This occurred in the
-development tree based on `a52c18a` after enabling direct initialization
+development tree based on `0068abe` after enabling direct initialization
 of flat aggregates. No seed was involved.
 
 ```cpp
@@ -1419,7 +1419,7 @@ default member initializer in the original call remains covered by D28.
 ## D32 · A base conversion needs both storage identity and a valid path
 
 These two hand-written reductions used the declaration-time lifetime
-extension recorded in `1d139eb`. The initial probes had no seed.
+extension recorded in `4ad1dea`. The initial probes had no seed.
 
 ```cpp
 struct B { int n; B(B* p) : n(p == this ? 42 : 1) {} };
@@ -1487,7 +1487,7 @@ destroyed target, as opposed to a destroyed intermediate.
 
 ## D33 · An address remains usable during sibling teardown
 
-On `5c4e9d9`, the following hand-written case reported an object
+On `78afc9f`, the following hand-written case reported an object
 outside its lifetime while forming the address of a direct member.
 
 ```cpp
@@ -1534,7 +1534,7 @@ of unwinding. This was a storage-lifetime defect in Theseus.
 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
-This hand-written reduction on `5c4e9d9` needed no random seed.
+This hand-written reduction on `78afc9f` needed no random seed.
 The fixed command returned 0. The new `--all` command also listed only
 0 and reported the search complete.
 
@@ -1570,7 +1570,7 @@ The generator avoids relying on a proposed resolution of that issue.
 ## D35 · The hypothetical copy of a class exception
 
 The [syntax-only reduction](tests/exception_copy.cpp) came from checking
-the frontend boundary by hand after `1273eda`. There is no random seed.
+the frontend boundary by hand after `fd74827`. There is no random seed.
 
 ```cpp
 struct E { E() = default; E(const E&) = delete; };
@@ -1602,7 +1602,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --exa
 
 ## D36 · An independent call between a child and its parent
 
-The [hand-written reduction](examples/nested_calls.cpp) on `96bb49d`
+The [hand-written reduction](examples/nested_calls.cpp) on `684c9b7`
 failed the new `nested_call_orders` regression before any random draw.
 
 ```cpp
@@ -1643,7 +1643,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 The [pointer example](examples/argument_conversion.cpp) failed the fixed
-case of `converted_call_orders` on `12ecea6` before the first random draw.
+case of `converted_call_orders` on `c43a586` before the first random draw.
 
 ```cpp
 int*& g(int*& p) { ++p; return p; }
@@ -1695,7 +1695,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 The [saved example](examples/recursive_lifetime.cpp) binds
 `const Holder& h = Holder{Log{&n}, &n}`. The two destructors append
-4 and 2 to an initially zero counter. Theseus at `b53d1db` gave 24.
+4 and 2 to an initially zero counter. Theseus at `3e38af2` gave 24.
 GCC 15.2.0 and Clang 22.1.2 at both optimization levels gave 42.
 The simpler `struct R{const int& a;}; int main(){const R& r=R{42};return r.a;}`
 produced a spurious lifetime fault. These were hand reductions. D38–D40
@@ -1778,7 +1778,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ign
 `D` sets the counter to zero. The return statement reads it before leaving
 the scope. No operation reads the reference after the declaration.
 
-| Hand reduction | Theseus at `8ca67db` | GCC 15.2.0 | Clang 22.1.2 | Model now |
+| Hand reduction | Theseus at `22606dc` | GCC 15.2.0 | Clang 22.1.2 | Model now |
 | --- | ---: | ---: | ---: | ---: |
 | Direct braces `R x{D{&n}}` | 42 | 42 | 42 | 42 |
 | Explicit prvalue `R x = R{D{&n}}` | 0 | 42 | 0 | 42 |
@@ -1843,7 +1843,7 @@ cargo test --manifest-path fuzz/Cargo.toml --locked --test differential -- --ign
 object or a temporary through a cast. In the latter case a destructor
 appends 2 after the block has written 4. In the former case the local
 must survive the inner block, so the log is still 4. The example checks
-both branches and returns 42. Theseus at `ab4d3d9` rejected the declaration
+both branches and returns 42. Theseus at `fe9d927` rejected the declaration
 even when the local was selected. GCC 15.2.0 and Clang 22.1.2 returned
 42 on x86-64 Linux. The hand reductions in D43–D45 use no random seed.
 All native observations below repeated at `-O0` and `-O2` with
@@ -1936,7 +1936,7 @@ The return expression reads `box.leaf.z` while the box is alive.
 D46–D48 are hand reductions on x86-64 Linux, with no random seed.
 The flags were `-std=c++20 -pedantic-errors -ffp-contract=off` at
 `-O0` and `-O2`. Both optimization levels gave the same results.
-The pre-extension interpreter at `39ad049` rejected the parenthesized
+The pre-extension interpreter at `2ce0046` rejected the parenthesized
 initializers. The fixed and complete Lean results now agree in each case.
 
 The omitted member has no default member initializer. N4861
@@ -2063,7 +2063,7 @@ not authorize evaluating a skipped initializer. The optimized braced
 case throws the integer in Clang's IR. We classify this as a potential
 Clang conformance defect. The stage responsible remains open.
 
-Theseus at `cc01c4a` also returned 7 for braces, a model defect.
+Theseus at `a9edd3d` also returned 7 for braces, a model defect.
 It scheduled the initializer before allocation. Separately, converting
 [a signed negative bound](tests/array_negative.cpp) to unsigned too early
 produced an unsupported allocation limit. Both now use the pre-conversion
@@ -2124,7 +2124,7 @@ In [the reduction](examples/empty_rows.cpp), `new E[0][2]{}` has no
 first row. The default constructor would throw if reached. The valid
 empty allocation is deleted and the program returns 42. This is a
 hand reduction with the D50 target, versions and flags. GCC and Clang
-returned 42 in all four runs. Theseus at `3f50571` rejected the program
+returned 42 in all four runs. Theseus at `23085fb` rejected the program
 with “missing class initializer”. A variable bound of zero and a fixed
 zero with `()` both worked.
 
@@ -2179,7 +2179,7 @@ The note in [[except.ctor]/3](https://timsong-cpp.github.io/cppwp/n4861/except.c
 about an unfinished object's reference member applies to the pending
 element. The completed first element still has to be destroyed.
 
-This exposed a Theseus model defect. At `e106d08`, the array rollback
+This exposed a Theseus model defect. At `21c5d2b`, the array rollback
 entry retained its reservation order until the entire array succeeded.
 [Reading the reference in Lean](examples/rollback_reference.cpp) then
 produced a spurious lifetime fault. On successful attachment, Theseus
@@ -2207,7 +2207,7 @@ This unseeded [retry](examples/placement_retry.cpp) saves 7, increments
 a separate counter and throws 34 from the initializer. The handler
 reuses the same storage and returns 42. In the [nested reduction](tests/placement_nested.cpp)
 a throw interrupts both pending placements. The handler must be able
-to reuse both slots. At `8210f32` the frontend required a literal or
+to reuse both slots. At `be2bfb6` the frontend required a literal or
 empty initializer. Both examples now return 42 in fixed and exhaustive
 bounded execution. GCC 15.2.0 and Clang 22.1.2 agree at `-O0` and `-O2`
 on x86-64 Linux with `-std=c++20 -pedantic-errors -ffp-contract=off`.
@@ -2238,7 +2238,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 In [the control](examples/placement_default.cpp) a reference assigns
 40 after `::new (&x) int`. A later `::new (&x) int()` supplies zero.
-Lean at `c128990` rejected the first placement with “expected a
+Lean at `d3e34e7` rejected the first placement with “expected a
 placement argument and initializer”. Clang emits just one child and
 no initializer style. This was a translation coverage exclusion. Both
 Lean modes now give 42, matching GCC 15.2.0 and Clang 22.1.2 on x86-64
@@ -2260,7 +2260,7 @@ expanded property and its 20 separate diagnostics.
 ## D57 · Completion could overwrite a live automatic array
 
 This is a model invariant defect found by an unseeded Lean probe.
-At `81dbc00`, the following sequence returned zero. The final fill
+At `70ef834`, the following sequence returned zero. The final fill
 was accepted after an ordinary write to a completed array.
 
 ```lean
@@ -2297,7 +2297,7 @@ an [indeterminate neighbor](tests/default_neighbor.cpp).
 ## D58 · Selecting a replacement through a reference
 
 The following unseeded control was outside the translation subset at
-`f340267`. The reader rejected the reference at the placement argument
+`51081cf`. The reader rejected the reference at the placement argument
 with “expected a direct mutable automatic int local in main”.
 
 ```cpp
@@ -2344,7 +2344,7 @@ struct X {};
 int main() { X x; ::new (&x) X; return 42; }
 ```
 
-The previous CLI at `c462570` rejected the record definition following
+The previous CLI at `1d58e1c` rejected the record definition following
 `#include <new>` in this control and [the example](examples/class_replacement.cpp).
 The reduced source now gives 42 in both Lean modes and all four native
 configurations below. The remaining question is how to preserve cleanup
@@ -2401,7 +2401,7 @@ struct X {};
 int main() { X x; X& r = x; ::new (&r) X; return 42; }
 ```
 
-At `180e205` a named `X&` could observe a replacement but could not
+At `b32e850` a named `X&` could observe a replacement but could not
 select its destination. The reduced source above now gives 42 in both
 Lean modes and all four native configurations below. Whether an arbitrary
 pointer selects a suitable complete object is still outside this frontend.
@@ -2475,7 +2475,7 @@ struct X { E e; X(int n) : e{n} {} };
 int main() { X x(0); int* p = &x.e.n; ::new (&x) X(42); return *p; }
 ```
 
-At `5909cfe` the frontend rejected this destination at `x` with
+At `c405a33` the frontend rejected this destination at `x` with
 `class lifetime target requires scalar fields`. This was a coverage gap.
 Under N4861 [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
 the ordinary subobjects correspond recursively. Both Lean modes and
@@ -2508,14 +2508,14 @@ int main() { X x(42); return x.d.n; }
 ```
 
 The handwritten reduction removes even the placement operation from
-[the saved example](examples/deleted_default.cpp). At `ff69e60`, Theseus
+[the saved example](examples/deleted_default.cpp). At `bb5c205`, Theseus
 expected an inline body for the unused default constructor. Clang marks
 the defaulted declaration as deleted because `D` lacks a default
 constructor. Its presence does not invalidate the selected overload
 under N4861 [[class.default.ctor]/2](https://timsong-cpp.github.io/cppwp/n4861/class.default.ctor#2)
 and [[dcl.fct.def.delete]/2](https://timsong-cpp.github.io/cppwp/n4861/dcl.fct.def.delete#2).
 
-This was a frontend defect. Commit `2c1962c` excludes both encodings of
+This was a frontend defect. Commit `71f59e1` excludes both encodings of
 deleted functions from callable definitions. It also avoids generating a
 default constructor from field defaults alone. The reduction and example
 return 42 in both modes and with GCC 15.2.0 and Clang 22.1.2 at `-O0`
@@ -2568,7 +2568,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 ## D66 · A second exception escapes cleanup
 
-At `2c1962c`, a completed member threw during constructor rollback.
+At `71f59e1`, a completed member threw during constructor rollback.
 The [Lean-only reduction](tests/class_cleanup_sibling.cpp) reached an
 invalid sibling store and reported a null pointer at line 5 instead of
 terminating. A trace of the [replacement case](tests/class_member_terminate.cpp)
@@ -2666,7 +2666,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 See the [2026-12-19 replay table](#permitted-choices-revisited-on-2026-12-19).
 
 From the evaluation-order review, fixed reproducer, no random seed.
-At `07a4ddb`, `theseus --all examples/order_load.cpp` reported complete
+At `dc84b84`, `theseus --all examples/order_load.cpp` reported complete
 with just 1. Wrapping the left operand in a by-value identity function
 ([source](examples/order_load_id.cpp)) already gave 1 and 2.
 
@@ -2738,7 +2738,7 @@ EPHYRA_SEED=20261218 cargo test --manifest-path fuzz/Cargo.toml --locked --test 
 
 ## Permitted choices revisited on 2026-12-19
 
-These are recurrences in the serial differential suite at `2a9744728ddbc15887438aa5a66811c036965116`.
+These are recurrences in the serial differential suite at `47957c65b6b4dfd5a75292d249848ce3098020f1`.
 Use the x86-64 Linux LP64 target and versions above, with `-std=c++20` throughout.
 Publication also uses `-pthread`. Native pairs are `-O0 / -O2`.
 Each row shows the campaign oracle and the **complete** Theseus `--all`
@@ -2888,7 +2888,7 @@ was needed for these recurrences.
 **Frontend coverage gap, resolved.** The first fixed case in
 [`tracked_moves`](fuzz/tests/differential.rs) with the
 [three-object renderer](fuzz/tests/differential/tracked.rs) stopped at
-the first self-assignment on the frontend at `52e9ebd`. The run used
+the first self-assignment on the frontend at `523f5a6`. The run used
 seed 623231 with four draws. The failure preceded generated iteration
 zero. The initial CLI (SHA-256
 `6b52db30eb8f435ed152edca01adfdc86f51a5a4ed5faf93a39d9faf242a8e1a`)
@@ -2971,8 +2971,8 @@ priority at the mutex. The independent oracle and both Theseus witnesses
 allowed both results from the start. No change to the semantics or oracle
 was needed.
 
-The original batch used `c114f35` with the campaign patch committed as
-`742fcbf`. The committed replay and reduction used `9d9fa15`. These are
+The original batch used `280f5b8` with the campaign patch committed as
+`58cf68c`. The committed replay and reduction used `fd71ab7`. These are
 x86-64 Linux LP64 observations with GCC 15.2.0 and Clang 22.1.2 at
 `-std=c++20 -pthread`. Each compiler column gives `-O0 / -O2`. Each script
 digit is one command, with 0 for a pop and 1 through 3 for a push of that
@@ -3069,7 +3069,7 @@ independent atomic coherence rule for the mutex or scheduling fairness.
 
 ### Recurrence in the library reproduction
 
-The clean run at `2eba136` used the same C++20 profile, flags,
+The clean run at `0bf3078` used the same C++20 profile, flags,
 compilers and [runtime](examples/library/parallel_runtime.cpp).
 These are all inputs with more than one permitted final size in the
 three proof batches. Each set is both the independent prediction and

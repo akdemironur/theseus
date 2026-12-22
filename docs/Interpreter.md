@@ -290,4 +290,5 @@ hypotheses, C++20 choices, shared primitives, and trusted frontend and native
 build boundary. These are proofs about the specified fragment. They do not
 establish full C++ conformance.
 
-See [the roadmap](../ROADMAP.md) for the next independent milestones.
+See [supported C++ constructs](../COVERAGE.md#supported-slices) and
+[exclusions](../COVERAGE.md#exclusions) before interpreting a new input.

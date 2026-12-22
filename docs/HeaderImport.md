@@ -121,7 +121,7 @@ Fixed execution returned 0 and 20 respectively. Both explorations with
 `--all` at the default node budget observed these results with
 `incomplete nodes` (status 6). They cannot exclude additional results.
 
-At `ea45a8e`, both [pinned ring-span-lite probes](LibraryProbes.md)
+At `6c6da0f`, both [pinned ring-span-lite probes](LibraryProbes.md)
 advanced past the include restriction to the namespace at
 `ring_span.hpp:292:11`. Reproduce on that revision using the
 following commands. A status 1 with `NamespaceDecl` is an unsupported

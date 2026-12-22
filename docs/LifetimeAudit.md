@@ -1,9 +1,9 @@
-# Review of the six lifetime milestones
+# Lifetime guarantees and proof dependencies
 
 The [integrated result](../Theseus/CoreLifetime.lean)
 is `Theseus.CoreLife.lifetime_guarantees`. See [the Lean signatures](LifetimeSignatures.md)
 for its exact type and [the profile](CoreLifetime.md) for the restrictions on
-admission. The interpreter and the earlier lifetime theorems are unchanged.
+admission.
 
 ## 1. What must a program supply?
 
@@ -167,19 +167,24 @@ path suffices to refute admission. The general proofs use neither fixture
 addresses nor an execution budget. Lean's reduction settings affect proof
 construction. They are absent from the theorem hypotheses.
 
-Run `lake build` and `scripts/check.sh` from the repository root. The
-[progress record](LifetimeProgress.md) includes the final commands and
-counts. The [axiom audit](../tests/Audit.lean) retains the existing
+Run `lake build` and `scripts/check.sh` from the repository root. To
+inspect the permitted outcomes of the lifetime fixtures, run
+
+```sh
+for file in tests/fixtures/lifetime/*.cpp; do
+  .lake/build/bin/theseus --all "$file"
+done
+```
+
+The [axiom audit](../tests/Audit.lean) retains the existing
 allowlist of `propext`, `Classical.choice` and `Quot.sound`. The Lean
 kernel and the stated model remain trusted. No assertion of general
 C++ conformance follows from these checks.
 
 ### Replaying the compiled declarations
 
-The review also ran the installed Lean kernel on the complete import
-graph of `tests/Audit.lean` in an empty environment. Replay passed for all
-180 imported project modules and their dependencies. To reproduce it
-after building, use a temporary directory for the target module.
+Replay the compiled declarations and their imports in an empty kernel
+environment. Build the target module in a temporary directory.
 
 ```sh
 audit_dir=$(mktemp -d)

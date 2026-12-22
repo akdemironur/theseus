@@ -1,7 +1,8 @@
 # Launch verification inventory
 
 [The frozen snapshot](../verification/inventory.json) describes commit
-`8772193d19f1f150ca49e62bc7a63001c370762a`. The [comparison protocol](FrameworkProtocol.md)
+`8772193d19f1f150ca49e62bc7a63001c370762a`. Use [the corresponding source tree](FrameworkSnapshots.md#reproduce-the-boundary)
+at `509b0b6` for a fresh comparison. The [comparison protocol](FrameworkProtocol.md)
 defines scoring and separates the [generated trials](../verification/draws.tsv).
 The [selection](../verification/selection.py) is the short, editable source for
 the task descriptions. Make any correction in a new round and keep the

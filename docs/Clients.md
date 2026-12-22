@@ -1,7 +1,7 @@
 # Development clients and their proofs
 
 This supplement to [Capabilities](Capabilities.md#modular-clients) fixes a
-development set at `c6686b345110f639053e81d09284dc48457b8828`. The unit
+development set at `0f2223e7e132f041ebe29a13282d10b5ecc8e80b`. The unit
 is one C++ caller and target. A second provider, a type adapter, a second
 proof of the same caller or a repeated build earns no extra row.
 

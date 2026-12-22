@@ -6,8 +6,8 @@ written callers. The other implementations still had open work. Keep
 these self-authored results separate from repairs. A further trial needs a
 new freeze and a fresh selection in every category.
 
-The [inputs](README.md) at `8f08c8e` and the [complete initial plan](FirstPass.md)
-at `6fc1e84` preceded execution. The [v2 snapshot](../../docs/FrameworkFreezeV2.md)
+The [inputs](README.md) at `e860707` and the [complete initial plan](FirstPass.md)
+at `c9072bc` preceded execution. The [v2 snapshot](../../docs/FrameworkSnapshots.md#second-snapshot)
 matched before the first run. Both the proof and observation ledgers were
 completed and checked before reviewing any diagnostics. The [joined report](initial-results.json)
 retains each case, its group outcomes, source hash and measured costs.

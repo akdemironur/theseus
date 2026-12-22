@@ -4,7 +4,7 @@ The [reader](reduction.py) selects eight existing links from
 [direct-v1.json](direct-v1.json). Its two queue claims use the same task
 ID. Its two search clients use the same open theorem. The table counts
 each source line once within a column, including shared helpers. It
-compares the source at `3ad4f14` with the changed modules. Current
+compares the source at `2340ec3` with the changed modules. Current
 declaration ranges and use come from [Ranges.lean](../../Ranges.lean).
 The old intervals are explicit in `SITES` and `FINAL` and the reader compares the
 theorem headers. Counts include statement text in both columns.

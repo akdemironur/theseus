@@ -1,6 +1,10 @@
 # Independent applications of the public interface
 
-## Dial rotation after the independent review
+## Dial rotation
+
+The [tutorial](LogicTutorial.md) introduces the proof rules used here.
+See the [archived interface](LogicVersion-2a97447.sha256) and the
+[current source manifest](LogicVersion.sha256) for the two versions.
 
 The [C++ program](../Theseus/Trial/Dial/dial.cpp) advances a 12-hour
 dial by five positions. A call on 10 wraps to 3. A second call on
@@ -121,7 +125,7 @@ and then `python3 scripts/logic_tutorial.py --clean`. The
 source checkouts into a temporary project, omits all build directories
 and passes `--no-cache` to Lake.
 
-## Earlier application and the tutorial change
+## Temperature charge
 
 [The first application](../Theseus/Trial/penalty.cpp) measures the
 distance of a temperature reading from 20. It stores the distance and

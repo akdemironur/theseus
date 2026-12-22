@@ -57,7 +57,7 @@ transfer credit.
 Use a fresh directory for each run. Set `attempt` to the preserved
 second [initial attempt](FirstPass.md) directory. For the original
 diagnostics set `THESEUS_PROJECT` to the absolute path of a built
-checkout of `0b2d9377` and choose that build's CLI. For the repair
+checkout of `82266022` and choose that build's CLI. For the repair
 use the current checkout and add `--repaired` as below.
 
 ```bash

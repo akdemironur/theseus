@@ -80,7 +80,7 @@ authoring cost and run time.
 
 ## Development result
 
-On the [frozen engine](FrameworkFreezeV3.md) the three completed plans
+On the [frozen engine](FrameworkSnapshots.md#third-snapshot) the three completed plans
 gave five history contexts per round. The three standalone contexts
 covered ten cases each and the two combined contexts covered nine each.
 All 117 caller audits and 15 history completions passed. The 264 module

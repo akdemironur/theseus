@@ -8,7 +8,7 @@ measure differential checks and generated proofs separately.
 
 ## Starting point
 
-At `d6a2bdd` the clean checkout used Lean 4.37.1, Iris-Lean `2875e0d`,
+At `1e6bdb6` the clean checkout used Lean 4.37.1, Iris-Lean `2875e0d`,
 Cargo 1.100.1 and Ephyra 0.0.1. The target was C++20 on x86-64 Linux
 LP64 with GCC 15.2.0 and Clang 22.1.2 at `-O0` and `-O2`. Clang resolves
 names, overloads and templates. The kernel checks the resulting deep
@@ -20,7 +20,7 @@ checks passed separately. The `member_layout` smoke test and replay
 `20261218:0` passed. The reference proof batch at that seed checked six
 sources. Replay `8731209:5` also passed. The
 [earlier paired experiment](Ephyra.md#paired-measurements)
-started at `2a97447`. Its postfix and counted-loop repairs predate this
+started at `47957c6`. Its postfix and counted-loop repairs predate this
 baseline.
 
 The [native probes](LibraryProbes.md) agreed across all configurations.
@@ -28,7 +28,7 @@ Reverse returned 42, the queue clients 0 and 20, and the upstream
 clients 20 and 50. Reverse imported. The standalone queue header lacked
 `main`. All four clients with headers stopped at the include filter.
 
-## Evidence by phase
+## Checks by library
 
 [Proof commands](../fuzz/README.md#manual-proof-campaign) list the
 prerequisites and boundary switches. Draw indices start at zero.
@@ -81,10 +81,10 @@ exact counter sum must fit in a signed int. Generated
 
 [D71](../DISAGREEMENTS.md#d71--assigning-through-named-object-pointers)
 documents the rejection of the first fixed `tracked_moves` input at
-`52e9ebd` before draw zero. One named pointer,
+`523f5a6` before draw zero. One named pointer,
 a live object and self-assignment retained the diagnostic
 `move assignment requires fixed objects and a direct xvalue cast`.
-After `4816d02` the original and minimum completed with 0. The fixed
+After `ddd4d9d` the original and minimum completed with 0. The fixed
 inputs, replay `623231:0` and fresh seed 623233 passed. The
 [operand controls](../tests/header_import.py) isolate the assignment
 so a surrounding comparison cannot trigger a different restriction.

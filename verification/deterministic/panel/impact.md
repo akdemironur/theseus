@@ -1,7 +1,7 @@
 # Source impact on the fixed public panel
 
-The [frozen table](direct-v1.json) defines the comparison at `3ad4f14`.
-The development projection at `3df68a4` uses all 27 target entries,
+The [frozen table](direct-v1.json) defines the comparison at `2340ec3`.
+The development projection at `eb36d73` uses all 27 target entries,
 including both links for Search. It prices every selected physical
 line once within each scope. Each cost pair below is mechanical work M
 and all handwritten work U, both in lexical tokens. The scopes overlap.
@@ -56,7 +56,7 @@ and proof visibility is still required for a decision.
 
 Use the repository root with project modules compiled from those sources
 and the two public historical Git objects available locally. The source
-reader uses the inventory revision `8772193` only for historical file
+reader uses the inventory revision `509b0b6` only for historical file
 membership and original specification bytes. The economic reference
 is the frozen panel. The development command performs no historical build.
 

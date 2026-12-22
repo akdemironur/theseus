@@ -39,7 +39,7 @@ done
 Alternatively reproduce both input arms offline using a local Git clone,
 the pinned dependency repositories already in `.lake/packages`, and the
 locked Cargo registry cache. These commands build the original verification
-sources at `527c565` in a separate checkout. The generator uses
+sources at `acb6d8c` in a separate checkout. The generator uses
 `EPHYRA_SEED=20261218 EPHYRA_TESTS=1` for the launch driver and
 `--frozen --point 20261218:0` for the framework. Both report checks
 must pass before the pilot. This sequence does not run the predecessor.

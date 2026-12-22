@@ -1,6 +1,6 @@
 # Unassisted proof plan
 
-The [frozen inputs](README.md) were committed at `242c93d`. This first plan
+The [frozen inputs](README.md) were committed at `e589298`. This first plan
 tries the supported common invocation with only each public specification.
 Its [digest](initial.json) fixes every mathematical statement, binder,
 import, proof group and proof body. No generated executable syntax,

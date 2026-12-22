@@ -21,7 +21,7 @@ EVALUATE = "scripts/framework_evaluate.py"
 R1, R2, R3 = (f"transfer/round{i}" for i in range(1, 4))
 CHECKS = ("run", "check")
 PIN = {
-    "scripts/framework_accept_history.py": "0795455ab3380b082c23ea708f004a56e9e8e9c309d40d8ffb94065e058e8899",
+    "scripts/framework_accept_history.py": "1e991ee6bfd363664dc293c2196263572189b7cdd7d9253b49a85c20070175c8",
     "scripts/framework_accept_round1.py": "2a64436c7110fc09be9e052beff9153fa71ca0ddd2e844eabb1c87caffb70911",
     "scripts/framework_accept_round2.py": "76df3aa1fae86a25863bf344ba07c5b4ac0305d32ae79a9bcfafb5cd189289b6",
     "scripts/framework_accept_round3.py": "120ba068131edbe8f17450281a1466bde3e032ae4301128d8fa94b2d69638dde",

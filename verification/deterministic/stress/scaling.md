@@ -104,7 +104,7 @@ These observations retain the eager default.
 
 ## Inspect one input
 
-The exact observer tool pins apply to `38525f5`. Keep each observation with
+The exact observer tool pins apply to `3b25c7e`. Keep each observation with
 the sources and tools used to make it. Generate the catalog and support
 objects following the [Queue](queue/README.md) or [constructor](prefix/README.md)
 instructions. Use absolute external paths. For each completed new input

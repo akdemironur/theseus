@@ -65,7 +65,7 @@ Two plain searches completed. Ten exhausted nodes before the complete
 coalesced runs. Replay 391021:0 exercised both templates and the synthetic
 invariant control. Reduction from (5,184,3) through (5,184,2) to (5,0,2)
 kept the residual and the repaired proof. On the integrated engine at
-`bd6e144`, two fresh draws at 391049 passed four assisted proofs, four
+`66a467b`, two fresh draws at 391049 passed four assisted proofs, four
 witnesses and 16 native runs in four classes. All four plain searches
 exhausted nodes and the coalesced runs completed. The driver does not
 claim a new open client proof.

@@ -1,6 +1,6 @@
 # Initial proof plan on the third engine
 
-The [selection](README.md) at `96bb044` followed the [engine freeze](../../docs/FrameworkFreezeV3.md).
+The [selection](README.md) at `a157786` followed the [engine freeze](../../docs/FrameworkSnapshots.md#third-snapshot).
 The [plan](attempt.py) and [receipt](initial.json) fix every provider,
 helper, contract-only caller, negative control, link, safety theorem and
 witness before translating, running or checking any of the 39 subjects.

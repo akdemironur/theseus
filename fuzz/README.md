@@ -352,7 +352,7 @@ the pinned Lake package checkouts.
 
 ```sh
 old=$(mktemp -d)
-git archive 2a97447 | tar -x -C "$old"
+git archive 47957c6 | tar -x -C "$old"
 mkdir -p "$old/.lake"
 cp -a .lake/packages "$old/.lake/"
 (cd "$old" && lake build)
@@ -1507,7 +1507,7 @@ python3 -uB fuzz/framework_campaign.py run "$work/pilot" --frozen --point 202612
 python3 -uB fuzz/framework_campaign.py check "$work/pilot" --frozen --point 20261218:0
 ```
 
-The full frozen run and its independent check passed at `fadd2f89`.
+The full frozen run and its independent check passed at `de3720a0`.
 The fresh seed below remains reserved for clean acceptance.
 Keep the original checkout, CLI and campaign directory available for
 reimport. Choose a new directory for each run.

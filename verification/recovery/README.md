@@ -5,7 +5,10 @@ at revision `646c981695e914c96395bf8e974896cfde3aa23e`. It can save repeated
 inventory scans when different cases exceed their initial process group
 memory reservations. Use it after diagnosing a replay RSS stop. Confirm the
 prior writer has exited, preserve the entire evidence directory and use the
-same environment as the original run.
+same environment as the original run. Run these commands in the original
+checkout. The launcher checks that the recorded revision is an ancestor
+of the commit that supplied the launcher. For a new run, follow the
+[verification procedure](../../docs/FrameworkAcceptance.md#start-and-resume).
 
 ```bash
 python3 -I -B -W error verification/recovery/test_resume.py

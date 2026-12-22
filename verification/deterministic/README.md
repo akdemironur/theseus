@@ -19,11 +19,15 @@ client and measurement policy before any build.
 Short commit IDs in the guides point to the corresponding source trees in
 this repository. Archived measurements retain their original revision IDs.
 
+To check the original ledgers, use the archived checkout at the exact
+revisions recorded in each file. For a fresh comparison from this tree,
+follow the [framework reproduction procedure](../../docs/FrameworkAcceptance.md).
+
 The [versioned evidence map](baseline-policy.json) identifies three different revisions.
-The published proofs are from `527c565`, the continuation checker is pinned
-to `646c981` and the launch checkout is `3ad4f14`. The 2,660 verification
+The published proofs are from `acb6d8c`, the continuation checker is pinned
+to `e3d229e` and the launch checkout is `2340ec3`. The 2,660 verification
 files were unchanged at launch. The 34 additions implement continuation and
-recovery. `8772193` remains the older comparator. Its timings cannot serve
+recovery. `509b0b6` remains the older comparator. Its timings cannot serve
 as measurements of launch.
 
 The public continuation describes 32 serial and 34 successor stages with

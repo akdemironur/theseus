@@ -15,8 +15,8 @@ SCHEMA = "theseus.b1-publicroots/1"
 NAMES = ("translations", "tutorial", "ordinary", "central-replay", "synthetic-replay", "differential")
 KEYS = ["legacy/" + name for name in NAMES]
 RECIPES = {
-    "scripts/framework_accept.py": "2059a496b1c33fa28e65409e214ccfa6a9fe7fc5a5d22d79ed033a44e66e439a",
-    "scripts/framework_accept_plan.py": "2e4189f134a9a950063325280dc4041d5b24a1aa8e54ed17ee09081f7e527954",
+    "scripts/framework_accept.py": "f984b2df16767bf9010b4a1e83bd1f4510a309aa1f1c3ddd99d1d7e894f4eaba",
+    "scripts/framework_accept_plan.py": "b9dd5aeb5ea15d62d868b2b00f63d0b9fe80fd2bfcb232620da2501029b7d868",
 }
 TOOLS = "bash printenv dirname cat cp mv mkdir grep sed wc timeout cmp mktemp rm git sha256sum clang++-22".split()
 COVERAGE = "Trace table, outcome counts and proof inventory match COVERAGE.md"

@@ -34,7 +34,7 @@ Ephyra.
 
 For a historical comparison, build a separate export of the given revision.
 Point `THESEUS_PROJECT` to its absolute root when calling the **current**
-driver. For instance, given an already built export of `15fe5c5` in
+driver. For instance, given an already built export of `8db523b` in
 `$old`, the command below retains failed measurements and finishes the
 remaining sizes. It returns a nonzero exit status when any row fails,
 including an expected historical timeout. Checking those results validates
@@ -131,9 +131,9 @@ and a new destination.
 
 ## Development diagnostics
 
-The two-level case on `45547ed` first stopped with `x < 2` and an open
+The two-level case on `6f0d9b6` first stopped with `x < 2` and an open
 `Source.Body` goal for a singleton block containing a branch at
-`adjust.hpp:4:7`. Depth one succeeded. `15fe5c5` added a fallthrough rule
+`adjust.hpp:4:7`. Depth one succeeded. `8db523b` added a fallthrough rule
 that executes both branches, enters and leaves the real lexical block and
 passes the resulting value to the untouched suffix. The same source
 then passed both automatic proofs and the independent checks.
@@ -143,7 +143,7 @@ earlier scope and model during unification. On the development host eight
 pushes took 46.55 seconds and sixteen live locals took 54.76 seconds in
 the primary proof command. `Meta.whnf` accounted for about 817510 of
 829359 profiled units and 907995 of 948983 respectively. Sixteen pushes
-timed out after 240 seconds. At `d6d0add` the tactic reduces the scope,
+timed out after 240 seconds. At `a9b2b7a` the tactic reduces the scope,
 allocation cursor and each object's current state before the next plan
 step. Lean rechecks definitional equality. The program, method contracts,
 array payloads and semantic rules are unchanged. This avoids repeated

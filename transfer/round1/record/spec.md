@@ -1,7 +1,7 @@
 # Previous record high
 
 This is the first self-authored array candidate following the Theseus v1
-freeze recorded at `f28396a`. Its header, callers and oracle were written
+freeze recorded at `3b288d5`. Its header, callers and oracle were written
 for this round outside the examples tree. The author had seen the development
 libraries and public class rules. This is an informed transfer exercise.
 All predictions below precede import, compilation and proof attempts.

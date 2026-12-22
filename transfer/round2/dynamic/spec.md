@@ -3,8 +3,8 @@
 ## Selection
 
 This is the first dynamic candidate selected after the
-[second freeze](../../../docs/FrameworkFreezeV2.md), recorded at
-`38f8f9b`. The header and two callers were written for this evaluation,
+[second freeze](../../../docs/FrameworkSnapshots.md#second-snapshot), recorded at
+`df32bcf`. The header and two callers were written for this evaluation,
 outside the examples tree. The author knew the existing development
 examples, public class interface and first transfer round. The choice,
 specification, source and oracle precede any translation, execution or

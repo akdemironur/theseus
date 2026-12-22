@@ -595,7 +595,7 @@ paired control. Rechecks and assistance cannot recover that credit.
 
 ### Original v1 results
 
-The [v1 snapshot](FrameworkFreeze.md) precedes [the first selection](../transfer/round1/README.md).
+The [v1 snapshot](FrameworkSnapshots.md#first-snapshot) precedes [the first selection](../transfer/round1/README.md).
 Seven fixed programs and 32 generated ones cover the three interfaces
 below and [a redemption caller using two of them](../transfer/round1/paired/redeem.cpp).
 The [original plan](../transfer/round1/attempt.py) tries
@@ -615,7 +615,7 @@ and [reproduction](../transfer/round1/InitialResults.md#reproduction)
 for all 369 groups, the three reduced failures and a separate synthetic
 wrong-target reduction on the historical engine.
 
-The [second engine](FrameworkFreezeV2.md) exposes the five provider
+The [second engine](FrameworkSnapshots.md#second-snapshot) exposes the five provider
 obligations, handles both [return forms](#returning-and-composing-calls)
 and supports independent replay of colliding goal paths. Three other
 failures concerned unused public parameters. The assisted caller template
@@ -645,7 +645,7 @@ keep the original ledger, exact caller edits and helper charges visible.
 
 ### Second selection
 
-The [v2 freeze](FrameworkFreezeV2.md) precedes [BandLatch, Echo, Deposit
+The [v2 freeze](FrameworkSnapshots.md#second-snapshot) precedes [BandLatch, Echo, Deposit
 and Pricing](../transfer/round2/README.md). Their policies, independent
 predictions, fixed callers and generated draws are frozen. [The first
 attempt plan](../transfer/round2/FirstPass.md) specifies 39 programs and
@@ -669,7 +669,7 @@ exercise early returns on different generated inputs.
 
 ### Third selection
 
-The [v3 snapshot](FrameworkFreezeV3.md) preceded the
+The [v3 snapshot](FrameworkSnapshots.md#third-snapshot) preceded the
 [third selection](../transfer/round3/README.md). Each library has two
 independent fixed callers and eight generated cases. Nine other callers
 combine PairFold and Interlock. The [proof plan](../transfer/round3/FirstPass.md)
@@ -694,7 +694,7 @@ then checks actual use of the public laws in all 117 callers.
 
 ## Reproduction and limits
 
-Use the [snapshot command](FrameworkFreeze.md#reproduce-the-boundary)
+Use the [snapshot command](FrameworkSnapshots.md#reproduce-the-boundary)
 in each pinned engine export with its own snapshot. The
 [clean reproduction driver](FrameworkAcceptance.md) separates launch,
 historical and current builds, matched trials, reports and kernel replays.

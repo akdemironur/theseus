@@ -1,6 +1,6 @@
 # From a C++ declaration to a proof obligation
 
-This traces the interfaces at `8772193d19f1f150ca49e62bc7a63001c370762a`.
+This traces the interfaces at `509b0b64bfcbb5d89ede1c4fb648d653248736f8`.
 There are three separate questions. Is the saved translation fresh? Which
 definition will the machine use? What does executing it guarantee? For
 example, changing the body of `IntQueue::try_pop` can leave its name and

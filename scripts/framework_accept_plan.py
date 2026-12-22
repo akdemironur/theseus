@@ -122,8 +122,8 @@ EXTENSION_TOTALS = {
 }
 
 V3_SNAPSHOT = "514a3bfb442ff934dcedd732be72acefac11174e7c95dea5a766891b25bf851a"
-REVISION_V2 = "0b2d9377ab65facc1f657feb02f921f6bc5116d6"
-TREE_V2 = "299b38fc18dbded03c0e721a57a87a055464ab0e"
+REVISION_V2 = "822660225dd32b487c6615246e08671e1938f8b5"
+TREE_V2 = "9c73ca68846a58001365549388e5660b2c7167c7"
 V2_STAGES = ("v2-build", *round1.STAGES, *round2.STAGES)
 STAGES = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
           *history.STAGES, *V2_STAGES, "v3-snapshot", *round1.CURRENT_STAGES, *round2.CURRENT_STAGES,
@@ -576,7 +576,7 @@ def aggregate(c, fresh):
 
 
 def tables(c):
-    c.call("git", "diff", "--check", "8772193d19f1f150ca49e62bc7a63001c370762a", "HEAD")
+    c.call("git", "diff", "--check", "509b0b64bfcbb5d89ede1c4fb648d653248736f8", "HEAD")
     c.call("git", "status", "--porcelain", "--ignored")
     arms = [obj(c.done["measurement-" + arm] / "runs/summary.json") for arm in ARMS]
     metrics = obj(c.done["effort"] / "cost/effort.json")

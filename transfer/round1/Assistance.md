@@ -81,8 +81,8 @@ the imports of each distinct program. Peak measured stage RSS was
 heartbeats per command and 240 seconds per stage. Other jobs ran
 concurrently. These timings are separate from clean serial acceptance.
 
-The proof engine and CLI matched `34aaf1d` before the sibling diagnostic
-change. The provider files match `9cea17f`. The reader at `cd33b70`
+The proof engine and CLI matched `b5722f8` before the sibling diagnostic
+change. The provider files match `7e32790`. The reader at `973f066`
 recomputed the costs. A second read with subprocesses disabled checked
 the raw evidence. The [acceptance stage](../../scripts/framework_accept_round1.py)
 compares each case, proof input, stage count and charge with this archive

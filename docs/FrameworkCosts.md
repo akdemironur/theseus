@@ -106,7 +106,7 @@ checks the matched total against the meter. A module serves only one
 reporting category here, even if it implements more than one mechanism.
 The source hash and category of each module are available for review.
 
-## First integrated development measurement
+## Matched proof results
 
 The [full plan](../verification/measurement-framework.json) covers nine
 body tasks and twelve caller tasks, with 27 theorem targets in 19 source
@@ -221,7 +221,7 @@ their dependencies, including shared application-specific helpers.
 See the per-caller entries of `effort.json` for standalone and marginal
 costs. The two tables cannot be added to compute a repository total.
 
-### Development performance
+### Timing and memory
 
 The identical meter order used one target at a time and one Lean worker.
 The machine also ran other development checks. Dependencies were built.

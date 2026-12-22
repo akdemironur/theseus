@@ -3,7 +3,7 @@
 ## Selection
 
 This is the first lifetime-sensitive candidate chosen after the second
-framework freeze at `38f8f9b`. It is self-authored with prior knowledge of
+framework freeze at `df32bcf`. It is self-authored with prior knowledge of
 the development corpus and first-round applications. The header, two
 callers, public model and mathematical oracle were written before
 translation, proof or execution of this selection. They live outside the

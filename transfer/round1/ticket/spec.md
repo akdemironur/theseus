@@ -3,7 +3,7 @@
 ## Selection and scope
 
 This is the first self-authored lifetime-sensitive candidate selected
-after the framework freeze at `f28396a`. The author knew the development
+after the framework freeze at `3b288d5`. The author knew the development
 examples and read the public interface and storage semantics. It is
 intended for an external source directory. The header, callers, mathematical
 contract and oracle were written before any attempt to import, execute

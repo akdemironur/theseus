@@ -8,7 +8,7 @@ for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean
             docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
     test -s "$sdk/$file"
 done
-for file in docs/FrameworkFreeze.md docs/LogicProgress.md lib/lean/Main.olean \
+for file in docs/Framework.md docs/LogicAudit.md lib/lean/Main.olean \
             lib/lean/Theseus/{Applications,Trial,Terminal} verification; do
     test ! -e "$sdk/$file"
 done

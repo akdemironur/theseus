@@ -10,8 +10,9 @@ now has 13,698 generated Lean tokens instead of zero.
 
 ## Reproduce the source counts
 
-From the repository root use the pinned Lean, the existing importer and
-Clang 22. Choose an unused external destination. Inspect the shell file
+Use the [measured checkout](../README.md#reproduce-the-source-inventory)
+with the pinned Lean, the native importer and Clang 22.
+Choose an unused external destination. Inspect the shell file
 before use. It creates directories and calls only the native importer.
 
 ~~~sh

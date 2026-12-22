@@ -9,3 +9,11 @@ __pycache__/
 /verification/terminal/study/
 /verification/terminal/pilot/
 /verification/terminal/plan.md
+
+# Local planning and progress notes
+/ROADMAP.md
+/docs/LogicProgress.md
+/docs/LifetimeProgress.md
+/docs/FrameworkFreeze.md
+/docs/FrameworkFreezeV2.md
+/docs/FrameworkFreezeV3.md

@@ -19,6 +19,9 @@ import spans
 
 REV = "3ad4f147fc360b54f6ecb357b85a3d14c4752df7"
 TREE = "18b395be0cc84bc85188f7768ae6bc13e47352b3"
+# The ledger identifies the recorded run. Read the same Lean blobs from this checkout.
+SOURCE_REV = "2340ec346b87c879bb8b8e635107e545394e567b"
+SOURCE_TREE = "a0805e2ddee79633c9946ddbb6c4c229ed8c5fff"
 CATEGORIES = dict(s="setup", c="specification", m="model", r="representation", i="invariant",
                   d="domain", p="proof", a="adapter", h="hint", z="audit")
 LEDGER = HERE / "support.json"
@@ -30,9 +33,9 @@ def original(paths):
     def git(*args, payload=None):
         return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT, input=payload)
 
-    require(git("rev-parse", REV + "^{tree}").decode().strip() == TREE, "unexpected source tree")
+    require(git("rev-parse", SOURCE_REV + "^{tree}").decode().strip() == SOURCE_TREE, "unexpected source tree")
     index = {}
-    for item in git("ls-tree", "-rz", TREE).split(b"\0"):
+    for item in git("ls-tree", "-rz", SOURCE_TREE).split(b"\0"):
         if not item:
             continue
         meta, path = item.split(b"\t", 1)

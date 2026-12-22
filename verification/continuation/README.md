@@ -6,6 +6,12 @@ available. The verification inputs come from Git revision
 `527c5657f0aff3b2dd33bf4f2e20e8fc4098486f`. Use trusted local builds and
 the same pinned Linux environment as the original procedure.
 
+Run these commands in the original checkout with its Git history and
+run directory. The reader checks every file in the original export and
+the runner checks the ancestry of the recorded revision. A source copy
+alone cannot resume a run. For a new run, use the
+[clean reproduction procedure](../../docs/FrameworkAcceptance.md#start-and-resume).
+
 ## Freeze the reader
 
 Make an independent export of the original driver and **all** its readers,

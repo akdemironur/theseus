@@ -92,7 +92,7 @@ independent of compiled sizes or kernel term complexity.
 
 ## Historical data-only check
 
-The launch archive at `8772193` and comparison at `fadd2f89` matched all
+The launch archive at `509b0b6` and comparison at `de3720a0` matched all
 309 cases per arm. Each had 308 distinct C++ inputs and emitted 5,178
 lines and 34,879 tokens of C++ across the 309 draws.
 

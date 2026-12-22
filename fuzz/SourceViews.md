@@ -4,7 +4,7 @@
 
 This opt-in property is separate from the [matched comparison and transfer
 sets](../docs/FrameworkProtocol.md). The starting implementation is
-`8772193d19f1f150ca49e62bc7a63001c370762a`. Before trying the new prover,
+`509b0b64bfcbb5d89ede1c4fb648d653248736f8`. Before trying the new prover,
 fix the following population and expectations.
 
 * Use Ephyra 0.0.1. Draw tuples in the order (declaration layout 0–3,

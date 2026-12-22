@@ -32,7 +32,7 @@ The link applies the checked implementation through the
 [provider adapter](../Theseus/Applications/Mixed/ClassProviders.lean).
 A dependency check requires each operation projection, the lifts,
 cleanup, the adapter and the implementation in the appropriate proof.
-Revision `ad2adcd` retains the earlier open proof through the two
+Revision `64d7dc5` retains the earlier open proof through the two
 library-specific signatures. An independent execution witness proves reachability
 and the allocation projection for one run. Lean checks the import
 barriers, transitive dependencies, axiom inventory and a refutation of

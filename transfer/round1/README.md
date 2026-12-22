@@ -1,8 +1,8 @@
 # First independent selection
 
 These are self-authored examples. Their authors knew the development
-examples and the [frozen public interface](../../docs/FrameworkFreeze.md).
-All four designs were selected after commit `f28396a`. The first candidate
+examples and the [frozen public interface](../../docs/FrameworkSnapshots.md#first-snapshot).
+All four designs were selected after commit `3b288d5`. The first candidate
 in each category was retained. The source files, specifications, manual
 predictions, typed draws and rejection goals precede any C++ execution,
 translation or proof attempt on these inputs.

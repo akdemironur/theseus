@@ -10,8 +10,8 @@ summed over stages, including failed attempts and excluding project builds.
 | Engine | Open callers | Controls matched | Provider outcomes | Linked | All stage seconds | Median caller seconds | Largest caller RSS (KiB) |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
 | [Initial](InitialResults.md) | 17/39 | 20/39 | 48 syntax failures | 0/39 | 889.10 | 4.77 | 1,822,328 |
-| Return repair `d21e676` | 36/39 | 39/39 | 48 syntax failures | 0/39 | 1,153.76 | 9.11 | 1,835,648 |
-| [Second freeze](../../docs/FrameworkFreezeV2.md) | 36/39 | 39/39 | 48 open implementations | 0/39 | 1,016.20 | 8.26 | 1,840,668 |
+| Return repair `0021821` | 36/39 | 39/39 | 48 syntax failures | 0/39 | 1,153.76 | 9.11 | 1,835,648 |
+| [Second freeze](../../docs/FrameworkSnapshots.md#second-snapshot) | 36/39 | 39/39 | 48 open implementations | 0/39 | 1,016.20 | 8.26 | 1,840,668 |
 
 The repairs cover a terminal literal and a return of an initialized scalar
 outside the current object scope. All ten Lag callers and the nine
@@ -33,10 +33,10 @@ three unused-binder failures and 78 blocked link and safety groups. The
 ## Reproduce
 
 Preserve `work` from the [v1 run](FirstPass.md). In a built export of
-the [second engine](../../docs/FrameworkFreezeV2.md), point `THESEUS`
+the [second engine](../../docs/FrameworkSnapshots.md#second-snapshot), point `THESEUS`
 at that build, then run the following. The clean acceptance stage
 `v2-recheck` verifies the result and the precise missing premises.
-Use the engine at `d21e6769355bf4c04e9cbd8d3cd21cf5d7fe7796` and a distinct
+Use the engine at `0021821dc907302fece0d4bb2a13ea97fa5a5b50` and a distinct
 destination for the intermediate recheck. Only the final repair is a
 required fresh acceptance stage.
 
@@ -61,7 +61,7 @@ implementation proofs in full.
 
 ## Replaying both plans on the third engine
 
-An isolated build of the [third freeze](../../docs/FrameworkFreezeV3.md)
+An isolated build of the [third freeze](../../docs/FrameworkSnapshots.md#third-snapshot)
 replayed the original and assisted proofs without regenerating either.
 The [reader](../../scripts/framework_accept_round1.py) matched all group
 outcomes against the earlier recheck and assisted ledger respectively.

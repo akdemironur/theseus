@@ -1,7 +1,7 @@
 # Lag
 
 This is a self-authored first selection for dynamic ownership after the
-framework v1 freeze at `f28396a`. The two callers and the header were
+framework v1 freeze at `3b288d5`. The two callers and the header were
 written for this round. No earlier implementation is embedded. A sample
 window has two independent owning edges. Unlike the development list, it
 has no links between nodes and no recursive cleanup. Unlike the single

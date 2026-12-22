@@ -8,9 +8,9 @@ incorrect frontend, machine or mathematical result was found.
 
 ## Paired measurements
 
-The baseline was a clean `2a9744728ddbc15887438aa5a66811c036965116`.
-The [two version records](LogicProgress.md#one-off-proof-campaign-2026-12-19)
-identify the interfaces. Each seed supplied six draws per family.
+The baseline was a clean `47957c65b6b4dfd5a75292d249848ce3098020f1`.
+Compare the [baseline manifest](LogicVersion-2a97447.sha256) with the
+[campaign manifest](LogicVersion-fc098d6.sha256) for the exact interfaces. Each seed supplied six draws per family.
 Seed **20261218** went from 24/30 to 30/30 and **8731209** from
 22/30 to 30/30. Each pair used the same C++ bytes, normalized program,
 inputs and independent specification. The first attempt on each interface
@@ -168,8 +168,8 @@ edited declaration ID were rejected independently by the importer.
    checks any reported audit count against source. [Regressions](../tests/coverage_check.py)
    cover stale history, mixed traces and truncated logs. Both final log
    formats passed. Prefixing the fresh array log with the replay left
-   all 326,801 measured transitions unchanged. The
-   [historical record](../COVERAGE.md#historical-measurements) is preserved.
+   all 326,801 measured transitions unchanged. See the
+   [coverage measurements](../COVERAGE.md#current-measurements).
 
 ### Infrastructure and limits
 
@@ -269,7 +269,7 @@ the directory until replay and reduction are complete.
 
 ## List search limits
 
-During integration of the generated list family at `0b92138`, draw
+During integration of the generated list family at `702d2ff`, draw
 `623146:1` and the corresponding fixed boundary reached the ten-million
 node limit. Both clear twice, reuse the list, and reverse twice. Reducing
 the generated initializer and delta to zero retained the same cutoff.

@@ -4,7 +4,7 @@ All ten original programs have **one permitted normal result each**.
 The [serial measurement](../COVERAGE.md#current-measurements) still counts
 54 complete searches and ten node cutoffs for this property. This separate
 follow-up on 2026-12-19 used the original generator, oracle, CLI and
-`Step` relation at base `2a9744728ddbc15887438aa5a66811c036965116`.
+`Step` relation at base `47957c65b6b4dfd5a75292d249848ce3098020f1`.
 No new semantic disagreement arose.
 
 ## Reproduced inputs

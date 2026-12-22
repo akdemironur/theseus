@@ -91,8 +91,9 @@ study. Matched cost improvements and complete attribution remain open.
 ## Check the review
 
 Use `out` and `d` from the [category commands](categories.md#check-the-partition).
-The optional history check reads the fixed Git tree without changing the
-checkout. Omit the flag on both commands in a source export without the
+The optional history check uses the reader in the
+[checkout instructions](../README.md#reproduce-the-source-inventory)
+to read the fixed Git tree. Omit the flag on both commands in a source export without the
 original objects. That mode relies on the pinned original hash map and
 sets `historyChecked` to false.
 
@@ -108,5 +109,8 @@ of its expander. It checks 1,536 intervals, full-file charges, individual
 tasks, first consumers in both orders and the remaining unclassified lines.
 It shares the lexical meter, graph and historical blob reader. It rejects
 a substituted source, an omitted file, invalid ranges and altered totals.
-The report with history checking had SHA256
+For the category report starting with `0d3823d3`, the report with history
+checking has SHA256
+`6ebe5d50f19ce575fef57cf2e5c594b089bfc0172d35fa0f63ab2979e2a8ac73`.
+The earlier report with history checking had SHA256
 `136ffa7cda71a4681c512ab0e661be92a9fc4637f6d7bcbf3ff5413398d10982`.

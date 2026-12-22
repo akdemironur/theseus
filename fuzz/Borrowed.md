@@ -44,7 +44,7 @@ witness proves the predicted linked outcome reachable. This campaign
 does not count an open function or a verified client. Check the
 generated audit for both required and forbidden dependencies.
 
-Development on the spatial rules in `7e5018e` gave the following
+Development on the spatial rules in `16bdff5` gave the following
 results with one Lean thread, fuel 2000 and the default toolchain.
 The times are elapsed seconds for the Body command during development
 with other checks in progress.

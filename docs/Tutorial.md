@@ -15,7 +15,7 @@ command-line tools and a built Theseus checkout.
 Start in the checkout containing [the example files](../examples/tutorial).
 These commands use that checkout for the tools too. To reproduce the frozen
 engine, keep `kit` pointing to these files and set `repo` to a separate
-checkout of `f28396aeb1c895bfad7c184855c31957fbcb4cab` before building.
+checkout of `3b288d5640e5b8a044e559797400aca6c6aa4f2d` before building.
 The tutorial files were added after that revision.
 
 ```bash

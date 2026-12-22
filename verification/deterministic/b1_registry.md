@@ -57,7 +57,7 @@ supervising driver. This assumes trusted scripts, local tools, reviewed
 expectations, reliable logs and exclusive access. It cannot authenticate
 replacement of both evidence and trusted pins.
 
-The source comparison at `0884271` matched all five groups against the
+The source comparison at `2f1f61e` matched all five groups against the
 original file grouping function. Among 536 framework and application
 modules, 91 contain 279 procedure sites. The eleven synthetic test
 groups mock Git and the query process and use temporary files for the

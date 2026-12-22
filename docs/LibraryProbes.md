@@ -2,7 +2,7 @@
 
 The five [programs](../examples/library) have one expected result each on
 the x86-64 Linux LP64 profile. The table records measurements using the
-frontend at `d6a2bdd` and GCC 15.2.0 and Clang 22.1.2, both at `-std=c++20`
+frontend at `1e6bdb6` and GCC 15.2.0 and Clang 22.1.2, both at `-std=c++20`
 with `-O0` and `-O2`. These are source probes. They provide no proof of
 safety or universal behavior.
 

@@ -29,7 +29,8 @@ PINS = {
     TEST: "31c402b3816d02bd5aca04ee732a2ff63da01ccbab781ec205f19eda1721bbb0",
     TRIAL_SCRIPT: "2b19ef953254be5a0286664c10dd98d0539ce53ebd981f2a40d129e4f9e140fb",
 }
-CANONICAL = "8772193d19f1f150ca49e62bc7a63001c370762a"
+RECORDED = "8772193d19f1f150ca49e62bc7a63001c370762a"
+CANONICAL = "509b0b64bfcbb5d89ede1c4fb648d653248736f8"
 PRODUCTS = ("comparison.md", "supplement.json", "supplement.md", "transfer.md", "transfer.json")
 ARMS = ("legacy", "framework")
 PRICES = ["effort", *("measurement-"+a for a in ARMS)]
@@ -91,7 +92,7 @@ def sources(root, src):
         same(src["files"][path]["sha256"],actual,path)
         if path in PINS:
             same(actual,PINS[path],"recipe "+path)
-    same(p.c.policies()[0]["canonical"],CANONICAL,"launch commit")
+    same(p.c.policies()[0]["canonical"],RECORDED,"launch commit")
 
 
 def reservation(src):

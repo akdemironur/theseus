@@ -45,7 +45,7 @@ the timing samples.
   SHA-256 `1b132a5db28dbd7f2192d5fb5081063cac505be1ee3bdeba1bf7e3ba509e5577`.
 
 The measurements use an earlier SDK. The archived baseline `cc59416`
-corresponds to `10258ed` in this repository. To reproduce the timings,
+corresponds to `10936e3` in this repository. To reproduce the timings,
 use the tools and build recorded for that run.
 The recorded platform was Linux x86-64, Lean 4.37.1, Clang 22.1.2 and Ninja.
 

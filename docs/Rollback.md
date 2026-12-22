@@ -195,5 +195,17 @@ uses an independent arithmetic prediction for two noncommuting updates.
 Native exit codes check that bounded observation only. The escaping case
 and failed replacement diagnostic are excluded from native validation.
 
-See [coverage and replay](../COVERAGE.md#rollback-execution-checkpoint)
-and the [six levels of evidence](Evaluation.md#what-is-established).
+The [serial comparison](../COVERAGE.md#current-measurements) includes
+24 generated cases and three fixed cases of nested rollback. Their 27
+complete outcome sets were compared with 108 native executions. Repeat
+the separate 64-draw run with the following command.
+
+```sh
+EPHYRA_SEED=8731209 EPHYRA_TESTS=64 EPHYRA_REGRESSIONS_DIR=$(mktemp -d) \
+  cargo test --manifest-path fuzz/Cargo.toml --locked --test differential \
+  nested_rollback_orders -- --exact --nocapture
+```
+
+Including the fixed cases, this run checked 67 complete sets and 268
+native executions. See the [six levels of evidence](Evaluation.md#what-is-established)
+for the distinction between testing and proof.

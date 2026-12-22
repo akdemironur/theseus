@@ -9,7 +9,7 @@ on Linux. Verification through the CLI and Lean is independent of it.
 ## Reproduce the launch counts and instrumentation pilot
 
 Run from the checkout containing the harness. Set `THESEUS_PROJECT` to an
-already built export of `8772193d19f1f150ca49e62bc7a63001c370762a`
+already built export of `509b0b64bfcbb5d89ede1c4fb648d653248736f8`
 using the [library build](LibraryReproduction.md). The harness never
 needs Git in the export. Without this variable it uses the project
 containing the harness. Pin the CLI before overlapping any builds.
@@ -226,7 +226,7 @@ provides no fresh proof timing.
 
 The [plan](../verification/measurement-reference.json) measures the
 implementation and client in project revision
-`c1418abb0d3e6ae18b7cd9726129f3b5a396e37d`. Use the meter from the
+`bbc90396e85daff81e6302887de8142883946bc7`. Use the meter from the
 revision introducing this plan. Later edits to the measured framework
 will change the hashes. Use an export to replay the earlier measurement.
 
@@ -235,7 +235,7 @@ set -euo pipefail
 work=$(mktemp -d)
 export THESEUS_PROJECT="$work/project"
 mkdir "$THESEUS_PROJECT"
-git archive c1418abb0d3e6ae18b7cd9726129f3b5a396e37d | tar -x -C "$THESEUS_PROJECT"
+git archive bbc90396e85daff81e6302887de8142883946bc7 | tar -x -C "$THESEUS_PROJECT"
 (
   cd "$THESEUS_PROJECT"
   lake build theseus Theseus.Applications.IncrementLink \
@@ -319,7 +319,7 @@ peak resident memory across the pair of runs.
 | New | `reference_client` | 0.916 | 0.515 | 7.827 | 8.582 | 1,848,484 |
 
 Launch observations are from the full launch run with the meter at
-`8388358`. The new pilot used an export with Lake-checked cached dependencies,
+`f9cd4a7`. The new pilot used an export with Lake-checked cached dependencies,
 one worker, the protocol limits and overlapping external work. The new
 audits do more checks. The new client link module also includes four
 other links and five adequacy corollaries. The body adapter module is
@@ -331,7 +331,7 @@ as a separate untimed check.
 ## Direct contract follow-up
 
 The [second plan](../verification/measurement-direct.json) measures
-`53092e217884b73afc22aac994d15ccbe00b7117`. It reruns exactly the same
+`f430d1caeb338e484c33ec1969c4be7313522717`. It reruns exactly the same
 two tasks and three targets. Keep the first pilot above, including its
 caller regression. This is a subsequent revision on known examples,
 outside the transfer set.
@@ -341,7 +341,7 @@ set -euo pipefail
 work=$(mktemp -d)
 export THESEUS_PROJECT="$work/project"
 mkdir "$THESEUS_PROJECT"
-git archive 53092e217884b73afc22aac994d15ccbe00b7117 | tar -x -C "$THESEUS_PROJECT"
+git archive f430d1caeb338e484c33ec1969c4be7313522717 | tar -x -C "$THESEUS_PROJECT"
 (
   cd "$THESEUS_PROJECT"
   lake build theseus Theseus.Applications.IncrementLink \

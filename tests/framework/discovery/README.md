@@ -133,7 +133,7 @@ An independent author fixed [ten declarations](first/intent.json)
 and [one translation unit](first/transfer.cpp) before engine development
 finished. The author inventory was sealed at 17:23:11 UTC on 2026-12-21,
 SHA-256 `36532d4ff9708fd2afcf4b17869b451b157b2ea8c9b88c4d3373baf80556611a`.
-The source list at `2e41c48:tests/framework/discovery/frozen.sha256` and corresponding compiled objects,
+The source list at `594247d:tests/framework/discovery/frozen.sha256` and corresponding compiled objects,
 driver, policy and incoming digest were locked before opening the cases,
 at 17:48:11 UTC. One attempted proof per case used an unchanged command
 with import, namespace and open declarations only. Internal search could
@@ -195,7 +195,7 @@ command and script columns.
 
 After making the first inputs public, revision two proved all seven
 original valid commands. These are development results. The first
-observations above belong to revision `2e41c48`. Use that revision for
+observations above belong to revision `594247d`. Use that revision for
 its pins, diagnostic expectations and source costs.
 
 * [Affine elimination](../../../Theseus/Framework/DiscoverSpace.lean)
@@ -269,7 +269,7 @@ lines. Independent auditors and regression checks are separate.
 
 After exposure the eight valid second declarations passed, and all
 three invalid cases failed at the intended obligations. This includes
-a content obligation after the forward overwrite. Revision `da1c34b`
+a content obligation after the forward overwrite. Revision `404773d`
 records the unchanged second trial.
 
 [Congruences](../../../Theseus/Framework/DiscoverResidue.lean) use
@@ -329,8 +329,8 @@ The named module check covers 38, ten and five modules in three groups.
 
 ## Public regression results
 
-Version four (`0ff8c12`) adds three operations after publishing the third
-set at `c845bd0`. Every one of these cases is now a regression case.
+Version four (`137bfaa`) adds three operations after publishing the third
+set at `0ead426`. Every one of these cases is now a regression case.
 
 * [Scalar projection](../../../Theseus/Framework/DiscoverPost.lean)
   opens a numeric return equation over input and key. Discard a term
@@ -362,7 +362,7 @@ live operational rules, strict descent, writes and approved axioms.
 It excludes dependencies on the proposal algorithms and peer proofs.
 The reviewer's expected values are absent from the discovery path.
 
-| Public inputs at `81cf332` | Valid proofs | Invalid, intended failure | User lines including invalid | Emitted lines for proofs |
+| Public inputs at `938bb17` | Valid proofs | Invalid, intended failure | User lines including invalid | Emitted lines for proofs |
 |---|---:|---:|---:|---:|
 | Development | 13/13 | — | 53 | 728 |
 | First | 7/7 | 3/3 | 44 | 407 |

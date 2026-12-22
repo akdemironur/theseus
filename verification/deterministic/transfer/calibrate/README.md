@@ -61,7 +61,7 @@ The tests use synthetic events, temporary files, mock Git responses and an inert
 
 The prototype observed revision `9cfbb598247af635ad54e7f1f8162aac63c467ba`
 before publication. The corresponding source revision in this history is
-`eb3ae84856c4e7b736757cbb7e107d794babab5e`.
+`6cd2bb8f2c053d96df8fdbc8131196d3f4390d00`.
 The open query used 74 project modules, checked seven assumption lists
 and replayed five named modules. All 22 commands passed. A separate
 reader reconstructed the same receipt. Twelve mutations failed.

@@ -7,7 +7,7 @@ for the checks and limits of each library.
 
 ## Build from committed sources
 
-Use Bash in a checkout with the [documented prerequisites](../README.md#verify-and-reproduce).
+Use Bash in a checkout with the [documented prerequisites](Development.md#run-the-regression-suite).
 The recorded environment was x86-64 Linux LP64, Lean 4.37.1,
 Python 3.14.4, rustc and Cargo 1.100.1, Ephyra 0.0.1, GCC 15.2.0 and
 Clang 22.1.2. The native checks use C++20 at `-O0` and `-O2`.
@@ -108,7 +108,7 @@ the two-worker property, run
 
 ## Pair the original five families
 
-Use the original driver from `d6a2bdd` with its own executable. This
+Use the original driver from `1e6bdb6` with its own executable. This
 comparison starts after the [earlier scalar repairs](Ephyra.md#paired-measurements).
 The driver's `--before` flag targets that earlier experiment.
 The comparison here matches the same replay points, actual C++ bytes,
@@ -117,7 +117,7 @@ witness counts. Each set of native results must satisfy its own oracle.
 
 ```bash
 mkdir "$work/baseline"
-git archive d6a2bdd | tar -xf - -C "$work/baseline"
+git archive 1e6bdb6 | tar -xf - -C "$work/baseline"
 (
   cd "$work/baseline"
   unset THESEUS THESEUS_FIFO
@@ -132,10 +132,10 @@ python3 fuzz/proof_report.py "$first" "$second" --baseline \
 
 ## Build and focused results on 2026-12-19
 
-The implementation and public audits were in `3aeb319`. The measurements
-use `2eba136`, which added the regeneration check. The scope clarification
-in `d81e32e` changed the hash of `docs/Logic.md` in the version manifest.
-The report reader arrived in `5c7e750`. The CLI digest in
+The implementation and public audits were in `96bcec3`. The measurements
+use `0bf3078`, which added the regeneration check. The scope clarification
+in `2af20e9` changed the hash of `docs/Logic.md` in the version manifest.
+The report reader arrived in `dadf17a`. The CLI digest in
 the clean run and the working tree was
 `112cc4e7db5660ef0bed18446a0c15992c2ba0de37d5c7e7c8c9710d34920ab7`.
 
@@ -223,7 +223,7 @@ use literal pushes followed by a pop. The [hand proofs](Ring.md) and
 [trace checks](../fuzz/tests/differential/ring.rs) additionally cover
 named values, observation, drainage, reuse and traversal across wrap.
 
-On the matching five-family corpus, `d6a2bdd` and `2eba136` each checked
+On the matching five-family corpus, `1e6bdb6` and `0bf3078` each checked
 60 draws, 59 sources, 15 shapes, 60 complete model sets, 240 native
 observations, 60 proofs, 72 witnesses and 18 controls. Every pair matched
 the criteria above. These current cases are already included in the
