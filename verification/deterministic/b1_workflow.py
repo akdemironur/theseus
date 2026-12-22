@@ -12,6 +12,9 @@ SELF = BASE / "b1_workflow.py"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import b1_coverage as coverage
 import b1_registry as registry
+import b1_current_build as current
+import b1_packages as packages
+import b1_plain as plain
 from development import workflow
 from b1_coverage import need, key
 from development.workflow import digest, same
@@ -27,7 +30,8 @@ def bind(root, src, reservation, fresh):
          and not any(c in str(root) for c in ":\n\r\\"), "external job root")
     parent = root / OUTPUT
     need(not fresh or not os.path.lexists(parent), "reused workflow directory")
-    for module in [SELF, workflow.SELF, Path(registry.SELF)]:
+    for module in [SELF, workflow.SELF, Path(registry.SELF), Path(current.SELF),
+                   packages.SELF, plain.SELF, plain.GEN]:
         same(src["files"][str(module)]["sha256"], digest(workflow.ROOT / module),
              "gate source " + str(module))
     need(reservation["revision"] == src["commit"] and reservation["lane"] == "serial"
@@ -41,6 +45,34 @@ def propose(release, snapshot, scope, pin, root):
     src = coverage.read(snapshot, coverage.read(scope, pin)["snapshot"])["source"]
     job, = [j for j in spec["jobs"] if j["keys"] == spec["series"]["workflow"]]
     return bind(root, src, job, True)
+
+
+def installation_jobs(root, source, slots, fresh=False):
+    """Derive the exact build and installation commands, including every promoted slot."""
+    build = current.bind(root, source, current.reservation(source), fresh)
+    jobs = {current.KEY: build}
+    for k, slot in slots.items():
+        if slot["row"] != "packages":
+            continue
+        reader = plain if slot["arm"] == "plain-lake" else packages
+        job = reader.bind(root, source, slot, fresh)
+        same(job["keys"], [k], "installation slot")
+        jobs[k] = job
+    return jobs
+
+
+def installations(release, snapshot, scope, pin, root):
+    spec = coverage.reservations(release, snapshot, scope, pin)
+    lock = coverage.read(scope, pin)
+    source = coverage.read(snapshot, lock["snapshot"])["source"]
+    _, matrix, panel = coverage.policies()
+    slots, _ = coverage.inventory(matrix, panel, lock["decisions"])
+    jobs = installation_jobs(root, source, slots, True)
+    same(list(jobs), [current.KEY, *spec["series"]["packages"]], "installation coverage")
+    reservations = {r["keys"][0]: r for r in spec["jobs"]}
+    for k, job in jobs.items():
+        same({f:job[f] for f in reservations[k]}, reservations[k], "installation reservation")
+    return jobs
 
 
 def approved(release, snapshot, plan, review, pin, root):
@@ -66,11 +98,18 @@ def approved(release, snapshot, plan, review, pin, root):
     # Bind the expected registry observation before opening any run logs.
     reviewed = coverage.read(plan, lock["plan"])
     stage, = [j for s in reviewed["stages"] for j in s["jobs"] if j["keys"] == ["registry"]]
-    return source, lock["snapshot"], job, {k: routes[k] for k in before}, stage["argv"]
+    # Only the reviewed route can own a prerequisite, including commands outside the driver.
+    commands = [j for wave in reviewed["stages"] for j in wave["jobs"]]
+    commands += [extra["job"] for extra in lock["additional"]]
+    owners = {k: j for j in commands for k in j["keys"] if k in before}
+    same(sorted(owners), sorted(before), "prerequisite commands")
+    for k in before:
+        same([owners[k]["keys"], key(owners[k])], [[k], routes[k]["command"]], "prerequisite owner")
+    return source, lock["snapshot"], job, {k: routes[k] for k in before}, stage["argv"], owners, slots
 
 
-def predecessor(root, before, receipt, snapshot_pin, registry_argv):
-    """The supervisor attests successful build and package checks. Recheck the registry here."""
+def predecessor(root, before, receipt, snapshot_pin, registry_argv, source, owners, slots):
+    """First check outer chronology and bindings, then reopen each supported prerequisite."""
     prior = receipt["before"]
     need(isinstance(prior, dict) and prior.keys() == before.keys(), "predecessor keys")
     seen = set()
@@ -97,7 +136,36 @@ def predecessor(root, before, receipt, snapshot_pin, registry_argv):
          pin, "registry verification")
     need(prior["registry"]["startNs"] <= reg["start"] < reg["end"] <= prior["registry"]["endNs"],
          "registry interval")
-    return reg["context"]["build"]
+    review = receipt["review"]
+    build = current.check(root, source, owners[current.KEY], review, prior[current.KEY], reg)
+    same([build["build"], build["planSha256"]], [reg["context"]["build"], snapshot_pin],
+         "current build and registry")
+    details = {current.KEY: build, "registry": dict(observation=pin)}
+    pairs = {}
+    for k in before:
+        if k in (current.KEY, "registry"):
+            continue
+        slot = slots[k]
+        if slot["arm"] == "source-package":
+            details[k] = packages.check_source(root, source, slot, owners[k], review, prior[k])
+        else:
+            same(slot["arm"], "plain-lake", "package comparison")
+            details[k] = plain.check_plain(root, source, slot, owners[k], review, prior[k])
+        pair = tuple(slot[f] for f in ("case", "protocol", "trial", "output"))
+        reading = details[k]
+        same([reading["key"], reading["case"]], [k, slot["case"]], "package key")
+        peers = pairs.setdefault(pair, {})
+        need(slot["arm"] not in peers, "duplicate comparison arm")
+        peers[slot["arm"]] = [reading[f] for f in ("target", "installationOrder", "includeOrders",
+            "normal", "claims", "children", "moduleAcknowledgements", "individuallyFresh", "ordinaryCredits")]
+    for pair, peers in pairs.items():
+        same(sorted(peers), ["plain-lake", "source-package"], "comparison coverage")
+        same(peers["plain-lake"], peers["source-package"], "comparison observations " + str(pair))
+    # Detect replacement between independent readers and before inspecting the workflow.
+    for k, item in details.items():
+        same([item["observation"], digest(root / before[k]["output"] / "receipt.json")],
+             [prior[k]["sha256"]] * 2, "changed prerequisite " + k)
+    return build["build"], details
 
 
 def result(root, source, job, pin, receipt, build):
@@ -154,7 +222,8 @@ def result(root, source, job, pin, receipt, build):
 
 
 def check(release, snapshot, plan, review, pin, root, observation):
-    src, snapshot_pin, job, before, registry_argv = approved(release, snapshot, plan, review, pin, root)
+    src, snapshot_pin, job, before, registry_argv, owners, slots = approved(
+        release, snapshot, plan, review, pin, root)
     path = root / OUTPUT / "receipt.json"
     receipt = coverage.read(path, observation)
     same(receipt["review"], pin, "receipt review")
@@ -163,10 +232,10 @@ def check(release, snapshot, plan, review, pin, root, observation):
     fd = os.open(trial, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        build = predecessor(root, before, receipt, snapshot_pin, registry_argv)
+        build, prior = predecessor(root, before, receipt, snapshot_pin, registry_argv, src, owners, slots)
         data = result(root, src, job, pin, receipt, build)
         same(digest(path), observation, "receipt during check")
-        return dict(data, observation=observation)
+        return dict(data, observation=observation, prerequisites=prior)
     finally:
         os.close(fd)
 
@@ -176,7 +245,8 @@ def main():
          "use python3 -IB at the project root")
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest="action", required=True)
-    for name, args in (("job", "release snapshot scope root"), ("check", "release snapshot plan review root")):
+    for name, args in (("job", "release snapshot scope root"), ("installations", "release snapshot scope root"),
+                       ("check", "release snapshot plan review root")):
         p = sub.add_parser(name, allow_abbrev=False)
         for arg in args.split():
             p.add_argument(arg, type=Path)
@@ -185,7 +255,7 @@ def main():
             p.add_argument("--observation", required=True)
     options = vars(parser.parse_args())
     action = options.pop("action")
-    data = (check if action == "check" else propose)(**options)
+    data = {"check": check, "job": propose, "installations": installations}[action](**options)
     sys.stdout.buffer.write(coverage.encode(data) + b"\n")
 
 

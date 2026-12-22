@@ -33,7 +33,8 @@ class Controller(unittest.TestCase):
         cls.addClassCleanup(stub.stop)
         cls.src = deepcopy(f.source)
         for name, path in [(b.SELF, Path(b.__file__)), (w.SELF, w.SELF),
-                           (b.registry.SELF, b.registry.SELF)]:
+                           (b.registry.SELF, b.registry.SELF), (b.current.SELF, b.current.SELF),
+                           *[(p,p) for p in (b.packages.SELF, b.plain.SELF, b.plain.GEN)]]:
             cls.src["files"][str(name)] = dict(sha256=w.digest(path))
         cls.keys = f.series["workflow"]
         cls.slots = f.series["packages"]
@@ -83,6 +84,10 @@ class Controller(unittest.TestCase):
             sha = schedule.write(path / "receipt.json", record)
             before[name] = dict(command=c.key(step), startNs=i*10, endNs=i*10+5, exit=0, sha256=sha)
         self.registry = self.mock(b.registry, "stage", return_value=before["registry"]["sha256"])
+        self.build_check = self.mock(b.current, "check", return_value=dict(
+            build=self.build, planSha256=self.lock["snapshot"], observation=before[b.current.KEY]["sha256"]))
+        self.source_check = self.mock(b.packages, "check_source", side_effect=self.installation)
+        self.plain_check = self.mock(b.plain, "check_plain", side_effect=self.installation)
         self.context = dict(revision=self.src["commit"], tree=self.src["tree"],
                             directory=str(self.out), cwd=str(w.ROOT), schema=w.SCHEMA,
                             inputs={str(w.SELF): w.digest(w.SELF)}, tools=self.build["tools"].copy(),
@@ -111,6 +116,13 @@ class Controller(unittest.TestCase):
                         stderr=w.digest(self.folder / "stderr"), index=w.digest(self.out / "index.json"),
                         manifest=w.digest(self.out / "manifest.json"))
 
+    def installation(self, root, src, slot, job, review, prior):
+        order = b.packages.ORDER[slot["case"]]
+        return dict(observation=prior["sha256"], target=order[-1], key=job["keys"][0], case=slot["case"],
+                    installationOrder=order, includeOrders={}, normal=b.packages.NORMAL[slot["case"]],
+                    claims={"a": ["M", 3, "result"]}, children=1, moduleAcknowledgements=1,
+                    individuallyFresh=False, ordinaryCredits=0)
+
     def proposal(self):
         return b.propose(self.release, self.snapshot, self.scope, self.scope_pin, self.root)
 
@@ -135,9 +147,101 @@ class Controller(unittest.TestCase):
         self.assertIs(result["acceptance"], False)
         self.assertEqual(result["newBodyCredits"], 0)
         self.assertEqual(self.registry.call_args.args[-1], self.obs["before"]["registry"]["sha256"])
+        self.assertEqual(set(result["prerequisites"]), set(self.obs["before"]))
+        self.build_check.assert_called_once()
+        self.assertEqual(self.build_check.call_args.args[2], self.jobs[b.current.KEY])
+        self.assertEqual(self.build_check.call_args.args[-1]["context"]["build"], self.build)
+        for reader, arm in [(self.source_check, "source-package"), (self.plain_check, "plain-lake")]:
+            self.assertEqual(reader.call_count, 4)
+            for call in reader.call_args_list:
+                root, src, slot, job, review, prior = call.args
+                self.assertEqual([root, src, review], [self.root, self.src, self.pin])
+                self.assertEqual(slot["arm"], arm)
+                name = "slot/" + slot["slot"]
+                self.assertEqual([job, prior], [self.jobs[name], self.obs["before"][name]])
         self.checker.assert_called_once()
         with self.assertRaisesRegex(ValueError, "reused workflow directory"):
             self.proposal()
+
+    def test_inner_failure(self):
+        with patch.dict(self.build_check.return_value, planSha256="5"*64), \
+                self.assertRaisesRegex(ValueError, "current build and registry"):
+            self.check()
+        self.source_check.assert_not_called()
+        self.source_check.side_effect = ValueError("bad installed bundle")
+        with self.assertRaisesRegex(ValueError, "bad installed bundle"):
+            self.check()
+        self.checker.assert_not_called()
+
+    def test_comparison(self):
+        for changes, reason in [({"key": "different"}, "package key"),
+                                ({"claims": {"a": ["M", 4, "result"]}}, "comparison observations"),
+                                ({"ordinaryCredits": 2}, "comparison observations")]:
+            self.plain_check.side_effect = lambda *a: dict(self.installation(*a), **changes)
+            with self.subTest(changes), self.assertRaisesRegex(ValueError, reason):
+                self.check()
+        self.plain_check.side_effect = ValueError("SDK changed")
+        with self.assertRaisesRegex(ValueError, "SDK changed"):
+            self.check()
+        self.checker.assert_not_called()
+
+    def test_installation_jobs(self):
+        # All current public sources, synthetic commits and approvals. Do not call a compiler.
+        import plain_lake as kit
+        src = deepcopy(self.src)
+        bundles = w.c.expectations("Both")
+        paths = [*b.current.READERS, b.current.snap.VERSION, w.AUDIT / "check.py",
+                 w.AUDIT / "occurrences.py", w.AUDIT / "Occurrences.lean"]
+        for name, bundle in bundles.items():
+            paths.append(b.BASE / "packages" / (name + ".json"))
+            paths.extend(p for p, _ in bundle["files"] + bundle["pins"])
+        for path in paths:
+            src["files"][str(path)] = dict(sha256=w.digest(w.ROOT/path))
+        snapshot = self.root / "other-snapshot"
+        roster = dict(schema="theseus.b1-source/1", kind="git-objects", source=src, count=len(src["files"]),
+                      checks={}, sourceSha256=c.digest(c.encode(src)+b"\n"))
+        self.lock["snapshot"] = schedule.write(snapshot, roster)
+        scope = {k: self.lock[k] for k in ("launch", "snapshot", "decisions", "gates")}
+        pin = schedule.write(self.scope, dict(scope, schema="theseus.b1-scope/1"))
+        jobs = b.installations(self.release, snapshot, self.scope, pin, self.root)
+        self.assertEqual(list(jobs), [b.current.KEY, *self.slots])
+        for k, command in jobs.items():
+            self.jobs[k].update(command)
+        self.review()
+        result = b.approved(self.release, snapshot, self.plan, self.approval, self.pin, self.root)
+        slots = result[-1]
+        self.assertEqual(b.installation_jobs(self.root, src, slots), jobs)
+        for k in self.slots:
+            if slots[k]["arm"] != "plain-lake":
+                continue
+            case = slots[k]["case"]
+            item, _ = b.plain.expected(src, case)
+            where = self.root / jobs[k]["output"]
+            where.mkdir()
+            steps = b.plain.setup(item)
+            digest = kit.prepare(w.ROOT, case, where / "kit")
+            self.assertEqual((digest, w.snapshot(where / "kit")), steps["prepare"])
+            recipe = kit.authenticate(where / "kit", digest)
+            self.assertEqual(recipe, item)
+            for stage in list(steps)[1:]:
+                labels = kit.install(where / "kit", recipe, where / "build", stage == "add")
+                self.assertEqual((json.dumps(labels), w.snapshot(where / "build")), steps[stage])
+            self.assertFalse(any(where.rglob("*.olean")))
+        with self.assertRaisesRegex(ValueError, "existing trial"):
+            b.installations(self.release, snapshot, self.scope, pin, self.root)
+        support = b.plain.support_modules()
+        self.assertIn("Theseus/Declarations", support)
+        self.assertFalse(any("Applications/" in name for name in support))
+
+    def test_substitution_between_readers(self):
+        def replace(*args):
+            path = self.root / self.jobs[b.current.KEY]["output"] / "receipt.json"
+            schedule.write(path, dict(component="other"))
+            return self.installation(*args)
+        self.source_check.side_effect = replace
+        with self.assertRaisesRegex(ValueError, "changed prerequisite legacy/current-build"):
+            self.check()
+        self.checker.assert_not_called()
 
     def test_routes(self):
         job = self.jobs[self.keys[0]]
@@ -180,7 +284,7 @@ class Controller(unittest.TestCase):
         waves.insert(next(i for i, s in enumerate(waves) if s["jobs"][0] is self.jobs[self.keys[0]]) + 1,
                      late)
         self.review()
-        with self.assertRaisesRegex(ValueError, "missing prerequisite barrier"):
+        with self.assertRaisesRegex(ValueError, "registry before installation"):
             self.check()
         self.registry.assert_not_called()
 

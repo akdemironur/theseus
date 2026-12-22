@@ -48,10 +48,10 @@ All intervals use the same system monotonic clock in nanoseconds. Each
 Every `before` value has exactly `command`, `startNs`, `endNs`, `exit` and
 `sha256` for the corresponding command, successful interval and child
 receipt digest. The supervisor must validate the build and package receipts
-before publishing this record. The adapter checks those references and
-intervals, leaving their semantics to their dedicated checkers. It validates
-the registry receipt independently against the submitted snapshot pin and
-the expected report pinned by the approved registry command.
+before publishing this record. The adapter reopens each prerequisite
+through its [dedicated checker](b1_installations.md). The registry is
+bound to the snapshot and reviewed expectation. Both package arms must
+agree on the checked claims and selected results of every installation.
 
 The third command reconstructs coverage and the local workflow, takes the
 workflow lock and checks the retained stages through `workflow.verify`.
@@ -63,12 +63,12 @@ the underlying stage records for costs and controls.
 
 ## Synthetic checks
 
-The 13 tests use the public matrix, the invented coverage plan fixture,
+The 17 tests use the public matrix, the invented coverage plan fixture,
 the real command builder and the package report cross-check. They block
 subprocesses and mock Git context, registry execution checks and the inner
 workflow verifier. Moving the registry behind its consumer, altering the manifest
 or the index with newly computed hashes, following an indirect path and
 replacing the receipt during inspection all fail. No live evidence is established.
-Build provenance,
-producer-tree isolation, plain Lake comparisons and a full independent
+The four real source kits and installation boundaries are checked without
+compiling. Build provenance, isolation, live comparison and a full independent
 delivery verdict still require the supervising driver.

@@ -385,7 +385,7 @@
     "id": "packages",
     "guide": "verification/deterministic/packages/README.md",
     "use": "Use SourcePackage create, install and verify with local source bundles and pinned dependencies.",
-    "result": "A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads.",
+    "result": "A, B and Both checked 6, 6 and 24 claims. The separate occurrence reader checked 35 repeated theorem payloads. Four source kits match the plain Lake installer at each source boundary. The new comparison uses synthetic process records.",
     "anchors": [
       [
         "scripts/SourcePackage.lean",
@@ -398,6 +398,46 @@
       [
         "verification/deterministic/package-audit/test_occurrences.py",
         "def exercise(ref, data):"
+      ],
+      [
+        "verification/deterministic/b1_packages.py",
+        "def include_orders("
+      ],
+      [
+        "verification/deterministic/b1_packages.py",
+        "def check_source("
+      ],
+      [
+        "verification/deterministic/test_b1_packages.py",
+        "def test_crossed_headers("
+      ],
+      [
+        "verification/deterministic/plain_lake.py",
+        "def prepare("
+      ],
+      [
+        "verification/deterministic/plain_lake.py",
+        "def execute("
+      ],
+      [
+        "verification/deterministic/test_plain_lake.py",
+        "def test_stale_object("
+      ],
+      [
+        "verification/deterministic/b1_plain.py",
+        "def support_modules("
+      ],
+      [
+        "verification/deterministic/b1_plain.py",
+        "def check_plain("
+      ],
+      [
+        "verification/deterministic/test_b1_plain.py",
+        "def test_sdk_imports("
+      ],
+      [
+        "verification/deterministic/b1_installations.md",
+        "## Package records"
       ]
     ],
     "limits": "Package installation is local. Full paired installation and additional-client costs remain open.",
@@ -407,7 +447,7 @@
     "id": "workflow",
     "guide": "verification/deterministic/edit-package/comparison.md",
     "use": "Check the projected caller on the initial Both installation, then commute the increment, revalidate B and relink. Compare both recorded projections with --initial and check sequencing with --ordered.",
-    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open. Thirteen synthetic tests bind both arms to one approved job and exercise prerequisite and report checks.",
+    "result": "The same caller proves 7 and 19 slots under both installations. The field read moves from left to right. Both links use the transported B proof. Adding two gives 8. The independent reader rejects 53 mutations and identifies the retrospective order. The independent incompatible installation gives 8 in both orders. Its reader rejects 39 mutations. The ordered driver binds 34 commands and 440 nested jobs in synthetic protocol tests. The live comparison remains open. Seventeen workflow tests bind both arms, compare prerequisites and check the installed sources.",
     "anchors": [
       [
         "verification/deterministic/edit-package/Relink.lean",
@@ -520,6 +560,18 @@
       [
         "verification/deterministic/b1_workflow.md",
         "## Synthetic checks"
+      ],
+      [
+        "verification/deterministic/b1_workflow.py",
+        "def installations("
+      ],
+      [
+        "verification/deterministic/test_b1_workflow.py",
+        "def test_comparison("
+      ],
+      [
+        "verification/deterministic/test_b1_workflow.py",
+        "def test_installation_jobs("
       ]
     ],
     "limits": "The initial projection was checked after the edit. The ordered check correctly rejects that sequence. A fully ordered comparison and final driver verdict remain open.",
@@ -529,7 +581,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -614,6 +666,22 @@
       [
         "verification/deterministic/b1_public.md",
         "## Static and synthetic checks"
+      ],
+      [
+        "verification/deterministic/b1_current_build.py",
+        "def barrier("
+      ],
+      [
+        "verification/deterministic/b1_current_build.py",
+        "def preflight("
+      ],
+      [
+        "verification/deterministic/test_b1_current_build.py",
+        "def test_object_header("
+      ],
+      [
+        "verification/deterministic/b1_installations.md",
+        "## Build and registry"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",
