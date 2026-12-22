@@ -68,7 +68,7 @@ class Public(unittest.TestCase):
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)
         linked = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="linked-infer"]
-        self.assertEqual(len(linked), 24)
+        self.assertEqual(len(linked), 48)
         edges = [[x, y] for x, y in zip(linked, linked[1:])] + edges
         apps = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="applications"]
         diagnostics = [k for k in apps if ctx["slots"][k]["row"] == "diagnostic-test"]
@@ -116,12 +116,13 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["applications"], 44)
         self.assertIn("tests/framework/invoke/AuditCombined.lean", files)
         self.assertIn("tests/framework/diagnostics/DiagnosticAudit.lean", files)
-        self.assertEqual(counts["linked-infer"], 24)
-        self.assertIn(dict(row="infer",keys=24), result["unresolvedByRow"])
+        self.assertEqual(counts["linked-infer"], 48)
+        self.assertFalse(any(row["row"] == "infer" for row in result["unresolvedByRow"]))
         self.assertIn("tests/framework/synthesis/links/TraceRule.lean", files)
         self.assertIn("tests/framework/synthesis/links/TurnNumeric.lean", files)
         self.assertIn("tests/framework/synthesis/links/ScanTrace.lean", files)
-        self.assertIn("tests/framework/synthesis/links/scan.cpp", files)
+        for name in ("scan", "series", "progress", "checksum"):
+            self.assertIn(f"tests/framework/synthesis/links/{name}.cpp", files)
         self.assertIn("examples/library/int_list.hpp", files)
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)
         self.assertEqual(counts["public"], len(proof["gates"]))

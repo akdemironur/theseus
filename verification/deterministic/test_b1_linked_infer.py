@@ -46,9 +46,9 @@ class Linked(unittest.TestCase):
     def test_scope(self):
         jobs, missing = self.proposals()
         self.assertEqual(list(jobs), ["slot/"+x["slot"] for x in self.series])
-        self.assertEqual(len(jobs), 24)
-        self.assertEqual(len(missing), 24)
-        self.assertEqual(len({j["output"] for j in jobs.values()}), 24)
+        self.assertEqual(len(jobs), 48)
+        self.assertEqual(len(missing), 0)
+        self.assertEqual(len({j["output"] for j in jobs.values()}), 48)
         self.assertFalse(any(self.slots[k]["row"] == "candidate" for k in [*jobs,*missing]))
         routes = {k:dict(command=a.key(j), ordinal=0, output=j["output"], wave=i)
                   for i,(k,j) in enumerate(jobs.items(),1)}
@@ -82,6 +82,9 @@ class Linked(unittest.TestCase):
             order = case["order"]
             self.assertEqual(order[-1], "NumericCheck")
             for name in ("PropagationControls", "EraseHelperControls" if slot["case"] == "erase"
+                         else "ChecksumWitness" if slot["case"] == "checksum"
+                         else "StrideWitness" if slot["case"] == "stride"
+                         else "SeriesWitness" if slot["case"] == "series"
                          else "ScanWitness" if slot["case"] == "scan" else "Theseus.Library.IntList.Witness"):
                 self.assertLess(order.index("NumericInput"), order.index(name))
             commands = list(a.steps(folder, dict(case=case, system=FAKE)))
@@ -116,6 +119,7 @@ class Linked(unittest.TestCase):
             self.assertNotIn("PropagationControls",body)
             for field in ["Kernel.isDefEqGuarded", "x.eta.equal (mkConst ``"+op,
                           "checkPass env [``"+main, "PropagationControls.stalled", "noGhost",
+                          "RecurrenceControls.staleStride" if slot["case"] == "series" else
                           "PropagationControls."+a.n.CONTROL[slot["case"]][1], "exactResult", "witness"]:
                 self.assertIn(field,check)
             required, blocked = a.targets(slot)
@@ -128,13 +132,16 @@ class Linked(unittest.TestCase):
                     dep = ("Theseus." if dep.startswith(("Library.","Framework.")) else a.PREFIX) + dep
                 self.assertFalse(any(dep == x or dep.startswith(x+".") for x in blocked), dep)
             if slot["arm"] in a.n.NUMERIC:
-                self.assertEqual(len(re.findall(r"^theorem ", body, re.M)), 5 if slot["case"]=="scan" else 3)
+                count = 5 if slot["case"] in {"stride","series","scan"} else 3
+                self.assertEqual(len(re.findall(r"^theorem ", body, re.M)), count)
                 self.assertIn("theorem hand ", body)
             if slot["arm"] == "with-lemma":
                 self.assertIn("fail_if_success cpp_aux_lookup",body)
                 self.assertIn("List.rec",check)
             if slot["arm"] == "physical":
                 self.assertIn({"reverse":"staleGeneration", "erase":"wrongGeneration",
+                               "stride":"needLastCheck", "checksum":"staleGeneration",
+                               "series":"missingSecond",
                                "scan":"PhysicalScan.wrongFinal"}[slot["case"]], check)
                 if slot["case"] == "erase":
                     self.assertIn("TraceBuffer.forget checked",body)
@@ -143,9 +150,125 @@ class Linked(unittest.TestCase):
                 elif slot["case"] == "scan":
                     self.assertIn("PhysicalScan.invoke", required)
                     self.assertIn(a.PREFIX+"Skipped.provide", blocked)
+                elif slot["case"] == "checksum":
+                    self.assertIn("SumProof.project", required)
+                    self.assertIn(a.PREFIX+"SumProof.manualFrame", blocked)
+                elif slot["case"] in a.SCALARS:
+                    stem = a.SCALARS[slot["case"]]
+                    self.assertIn(stem+"Schedule.ledger", required)
+                    self.assertIn(a.PREFIX+stem+"History.ordered", blocked)
                 else:
                     self.assertIn("InferTurn.effect",required)
                     self.assertIn("Theseus.Tests.InferTurn.manualFrame",blocked)
+
+    def test_series_sites(self):
+        for arm in a.STEMS:
+            slot = self.slot("series",arm)
+            texts, case = a.design(HERE,slot,self.support)
+            body, checks = texts[a.MEASURED], texts[a.AUDIT]
+            self.assertEqual(case["native"]["SeriesProgram"],a.links.series_unit())
+            self.assertNotIn("overlay",case)
+            self.assertFalse({"SeriesManual","SeriesNumeric","SeriesPhysical","SeriesAssisted","SeriesAudit",
+                              "StrideCaller","ChecksumProgram"} & set(case["graph"]))
+            order = case["order"]
+            self.assertLess(order.index("SeriesCaller"),order.index("SeriesStep"))
+            self.assertLess(order.index("SeriesStep"),order.index("SeriesInstall"))
+            self.assertLess(order.index(a.MEASURED),order.index("SeriesWitness"))
+            self.assertIn("checkModules env [`SeriesCaller,`SeriesPublic]",checks)
+            for field in ["updatedRejected","roundedDown","underpaid","marginRequired","wrongOrder",
+                          "RecurrenceControls.staleStride","InferSeries.walk","RecurrenceActivation.close"]:
+                self.assertIn(field,checks)
+            self.assertEqual("SeriesSchedule" in order,arm=="physical")
+            self.assertEqual("SeriesHistory" in order,arm!="physical")
+            self.assertEqual("theorem manual : Restore" in body,arm in a.n.NUMERIC)
+            self.assertEqual("theorem generated : Restore" in body,arm=="with-lemma")
+            self.assertEqual(a.origin("SeriesManual") in a.archives(slot),arm in a.n.NUMERIC)
+            self.assertIn(a.origin("SeriesAudit"),a.archives(slot))
+        graph, native = deepcopy(self.support)
+        graph["SeriesStep"]["imports"].append("SeriesWitness")
+        with self.assertRaises(ValueError):
+            a.design(HERE,self.slot("series","physical"),(graph,native))
+        with patch.dict(a.PINS, SeriesManual="e"*64), self.assertRaises(ValueError):
+            a.design(HERE,self.slot("series","explicit"),self.support)
+
+    def test_stride_sites(self):
+        for arm in a.STEMS:
+            slot = self.slot("stride",arm)
+            texts, case = a.design(HERE,slot,self.support)
+            body, checks = texts[a.MEASURED], texts[a.AUDIT]
+            self.assertEqual(case["native"]["StrideProgram"],a.links.stride_unit())
+            self.assertFalse({"StrideManual","StrideNumeric","StridePhysical","StrideAssisted","StrideAudit"}
+                             & set(case["graph"]))
+            order = case["order"]
+            self.assertLess(order.index("StrideCaller"),order.index("StrideInstall"))
+            self.assertLess(order.index(a.MEASURED),order.index("StrideWitness"))
+            self.assertIn("checkModules env [`StrideCaller,`StridePublic]",checks)
+            for field in ["wrongClamp","staleCursor","marginRequired","wrongStride","PropagationControls.changedStride"]:
+                self.assertIn(field,checks)
+            self.assertEqual("StrideSchedule" in order,arm=="physical")
+            self.assertEqual("StrideHistory" in order,arm!="physical")
+            self.assertEqual("theorem manual : Restore" in body,arm in a.n.NUMERIC)
+            self.assertEqual("theorem generated : Restore" in body,arm=="with-lemma")
+            self.assertEqual(a.origin("StrideManual") in a.archives(slot),arm in a.n.NUMERIC)
+            self.assertIn(a.origin("StrideAudit"),a.archives(slot))
+        graph, native = deepcopy(self.support)
+        graph["StrideInstall"]["imports"].append("StrideWitness")
+        with self.assertRaises(ValueError):
+            a.design(HERE,self.slot("stride","physical"),(graph,native))
+        with patch.dict(a.PINS, StrideManual="e"*64), self.assertRaises(ValueError):
+            a.design(HERE,self.slot("stride","explicit"),self.support)
+
+    def test_checksum_sites(self):
+        for arm in a.STEMS:
+            slot = self.slot("checksum",arm)
+            texts,case = a.design(HERE,slot,self.support)
+            order = case["order"]
+            i = order.index(a.MEASURED)
+            self.assertEqual("ChecksumEffects" in order[:i], arm=="physical")
+            self.assertEqual("ChainCompareManual" in order[:i], arm!="with-lemma")
+            self.assertNotIn(a.links.CHECKSUM,case["native"])
+            self.assertEqual(case["overlay"],a.links.checksum_unit())
+            self.assertEqual("cpp_aux" in texts[a.MEASURED], arm=="with-lemma")
+            self.assertIn("SumProof.memoryEq",texts[a.AUDIT])
+            self.assertIn("wrongHead",texts[a.AUDIT])
+            self.assertIn("wrongChecksum",texts[a.AUDIT])
+            commands = list(a.steps(HERE,dict(case=case,system=FAKE)))
+            names = [s["name"] for s in commands]
+            launch = names.index("compile-ChecksumProgram")
+            self.assertEqual(names[launch-2:launch],list(a.SUM_STAGES))
+            write,read,compile = commands[launch-2:launch+1]
+            self.assertEqual(write["cwd"],str(HERE/"client"))
+            self.assertEqual(write["cwd"],read["cwd"])
+            self.assertEqual(read["output"],compile["argv"][-1])
+            self.assertEqual(write["argv"],read["argv"]+["--write"])
+            self.assertEqual(read["env"],compile["env"])
+            self.assertNotEqual(read["cwd"],commands[names.index("read-RecurrenceSource")]["cwd"])
+            for tag in a.SUM_STAGES:
+                self.assertEqual(a.stage_file(HERE,tag,"log").parent,HERE)
+            self.assertIn(a.SUM_FILE, a.overlay_files(slot))
+        graph,native=deepcopy(self.support)
+        native[a.links.CHECKSUM]["files"].reverse()
+        with self.assertRaisesRegex(ValueError,"checksum import recipe"):
+            a.design(HERE,self.slot("checksum","physical"),(graph,native))
+        with patch.dict(a.PINS,ChecksumAudit="0"*64), self.assertRaises(ValueError):
+            a.design(HERE,self.slot("checksum","physical"),self.support)
+
+    def test_checksum_inputs(self):
+        unit=a.links.checksum_unit()
+        values={p:a.cov.digest(v) for p,v in a.links.checksum_overlay().items()}
+        ack=[f"Checked {unit['files'][0]} as {unit['definition']} in {HERE/a.SUM_FILE}"]
+        text="".join(f"-- {p} SHA256 {values[p]}\n" for p in unit["files"])
+        text += "def "+unit["definition"]+" : Theseus.Program :=\n"
+        old = (a.ROOT/a.links.INT_LIST).read_bytes()
+        original=a.cov.digest(old)
+        with patch.object(a,"overlay",return_value=values), patch.object(Path,"read_text",return_value=text):
+            a.check_import(HERE,ack,a.links.CHECKSUM_NATIVE)
+            for response,digest in [(ack,original),([],a.links.CHECKSUM_NATIVE)]:
+                with self.assertRaises(ValueError):
+                    a.check_import(HERE,response,digest)
+            with patch.object(Path,"read_text",return_value=text.replace(values[a.links.INT_LIST],original)), \
+                    self.assertRaisesRegex(ValueError,"native include order"):
+                a.check_import(HERE,ack,a.links.CHECKSUM_NATIVE)
 
     def test_scan_sites(self):
         for slot in self.series:

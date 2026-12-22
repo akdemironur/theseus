@@ -34,6 +34,12 @@ class Links(unittest.TestCase):
                 wanted = {"Program", "StrideSource", "RecurrenceSource"}
                 if root == "ScanAudit":
                     wanted.add("ScanProgram")
+                if root == "StrideAudit":
+                    wanted.add("StrideProgram")
+                if root == "SeriesAudit":
+                    wanted.add("SeriesProgram")
+                if root == "ChecksumAudit":
+                    wanted.add("ChecksumProgram")
                 self.assertEqual(set(job["native"]), wanted)
                 self.assertEqual(job["native"]["Program"]["definition"], "Erase.program")
                 self.assertEqual(job["native"]["Program"]["files"], ["tests/framework/erase.cpp"])
@@ -56,9 +62,31 @@ class Links(unittest.TestCase):
                     self.assertEqual(writes, [[*reads[0], "--write"]])
                     self.assertEqual(len(reads), 1)
         self.assertEqual(reached & b.LOCAL, b.LOCAL)
-        self.assertEqual(len(b.LOCAL), 34)
+        self.assertEqual(len(b.LOCAL), 79)
         self.assertTrue({"examples/library/list.cpp", "tests/framework/erase.cpp",
                          "examples/library/int_list.hpp"} <= inputs)
+
+    def test_checksum(self):
+        job = b.case("ChecksumAudit")
+        self.assertEqual(job["native"][b.CHECKSUM], b.checksum_unit())
+        self.assertIn(b.INT_LIST,job["native"]["RecurrenceSource"]["files"])
+        order = job["order"]
+        self.assertLess(order.index("ChecksumCaller"),order.index("ChecksumEntry"))
+        self.assertLess(order.index("ChecksumLink"),order.index("ChecksumWitness"))
+        public = b.case("ChecksumCaller")["graph"]
+        self.assertNotIn("Theseus.Library.IntList.Implementation", public)
+        self.assertNotIn("RecurrenceSource", public)
+        for m in ("ChecksumPublic","ChecksumClient","ChecksumCaller","ChecksumWitness"):
+            graph,native = b.support()
+            graph[m]["imports"].append("RecurrenceSource")
+            with self.assertRaisesRegex(ValueError,"imports"):
+                b.restrict("ChecksumAudit", graph,native)
+        overlay = b.checksum_overlay()
+        self.assertEqual(overlay[b.INT_LIST].replace(b"IntList { public:",b"IntList {"),
+                         (b.c.ROOT/b.INT_LIST).read_bytes())
+        self.assertNotEqual(overlay[b.INT_LIST],(b.c.ROOT/b.INT_LIST).read_bytes())
+        with patch.object(b,"CHECKSUM_INPUT",b.CHECKSUM_HEADER),self.assertRaises(ValueError):
+            b.checksum_overlay()
 
     def test_witness(self):
         a = b.case("TurnAudit")
@@ -140,6 +168,47 @@ class Links(unittest.TestCase):
         graph["TraceRule"]["compile"] = False
         with self.assertRaisesRegex(ValueError, "prebuilt consumer"):
             b.restrict("ReturnedAudit", graph, native)
+
+    def test_series(self):
+        graph, native = b.support()
+        job = b.restrict("SeriesAudit",graph,native)
+        self.assertEqual(native[b.SERIES],b.series_unit())
+        self.assertEqual(native[b.SERIES]["files"], [b.SERIES_INPUT,b.CHECKSUM_HEADER,b.INT_LIST])
+        self.assertNotIn(b.CHECKSUM,job["graph"])
+        self.assertLess(job["order"].index("SeriesCaller"),job["order"].index("SeriesStep"))
+        self.assertEqual(b.LOCAL & set(b.restrict("SeriesCaller",graph,native)["graph"]),
+                         {"SeriesPublic","SeriesCaller",b.SERIES})
+        for dep in ["SeriesCaller","SeriesPublic","SeriesWitness"]:
+            graph[dep]["imports"].append("SeriesStep")
+            with self.assertRaises(ValueError):
+                b.restrict("SeriesAudit",graph,native)
+            graph[dep]["imports"].pop()
+        native[b.SERIES]["files"].pop()
+        with self.assertRaises(ValueError):
+            b.restrict("SeriesAudit",graph,native)
+        with patch.object(b,"SERIES_SOURCE","a"*64), self.assertRaises(ValueError):
+            b.inputs(job)
+
+    def test_stride(self):
+        graph, native = b.support()
+        order = b.restrict("StrideAudit",graph,native)["order"]
+        self.assertEqual(native[b.STRIDE],b.stride_unit())
+        self.assertLess(order.index("StrideCaller"),order.index("StrideInstall"))
+        self.assertEqual(b.LOCAL & set(b.restrict("StrideCaller",graph,native)["graph"]),
+                         {"StridePublic","StrideCaller",b.STRIDE})
+        for arm in ["StrideNumeric","StrideAssisted","StridePhysical"]:
+            self.assertLess(order.index(arm),order.index("StrideWitness"))
+            self.assertNotIn("StrideWitness",b.restrict(arm,graph,native)["graph"])
+        for dep in ["StrideCaller","StridePublic","StrideWitness"]:
+            graph[dep]["imports"].append("StrideInstall")
+            with self.assertRaises(ValueError):
+                b.restrict("StrideAudit",graph,native)
+            graph[dep]["imports"].pop()
+        native[b.STRIDE]["files"].reverse()
+        with self.assertRaises(ValueError):
+            b.restrict("StrideAudit",graph,native)
+        with patch.object(b,"STRIDE_HPIN","a"*64), self.assertRaises(ValueError):
+            b.inputs(b.case("StrideAudit"))
 
     def test_crossed_groups(self):
         graph, native = b.support()

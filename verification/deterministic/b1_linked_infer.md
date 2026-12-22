@@ -1,11 +1,11 @@
 # Measuring one linked proof at a time
 
-[The controller](b1_linked_infer.py) exposes 24 independent commands
+[The controller](b1_linked_infer.py) exposes 48 independent commands
 for the public `infer` comparison. These cover all eight arms at each
-of three [caller sites](b1_links.md). The other three sites still need
-complete links. The [numeric comparison](b1_infer.md) retains all
+of six [caller sites](b1_links.md). The checksum command requires the
+[documented caller access change](b1_links.md#three-more-executable-callers). The [numeric comparison](b1_infer.md) retains all
 thirty `candidate` keys. Its optional numeric-only projections never
-bind one of these 24 commands.
+bind one of these 48 commands.
 
 ## What each command proves
 
@@ -18,9 +18,10 @@ measured source. The physical route uses the independent physical call.
 The downstream `NumericCheck` tests the public types and the exact
 installation of that method in the existing caller, then joins it to
 an independent witness. Every reversal reaches 42 and every erase
-reaches 17. Each window search reaches 2.
+reaches 17. Each window search reaches 2. The stride, series and
+checksum callers return 22, 74 and 34 respectively.
 
-The numeric alternatives and their residuals are the same for all three sites.
+The numeric alternatives and their residuals are the same for all six sites.
 
 | Choice | Supplied part | Observed open conditions before repair per site |
 | --- | --- | ---: |
@@ -39,7 +40,9 @@ unused candidates and rewrite trace. On erase, candidate 1 succeeded
 after 0 failed. On reversal, candidate 3 succeeded with 0, 1, 2 and 4
 discarded and 5 unused. The measured search used 158,248 and 1,251,342
 raw heartbeats respectively. Window search rejected 0 and proved the
-history equation with 1, using 173,991 raw heartbeats. The term audit requires the selected
+history equation with 1, using 173,991 raw heartbeats. The new stride and series
+induction searches used 176,863 and 175,751 heartbeats. The list split
+used 1,266,898. The term audit requires the selected
 helper on the proof path. Imported modules still contain earlier proofs,
 whose dependencies are forbidden on the measured path.
 
@@ -52,10 +55,10 @@ theorem, weakened public body and caller are separate in this arm.
 
 ## Costs and replay
 
-The 24 selected input files cost 3,630 lexical tokens. The 24
-downstream audits add 35,019. The two extra physical erase checks add
-2,232. The controller and tests cost 11,114 and 3,891. The projected
-dependency and tool union covers 451 files. Full pricing separates the
+The 48 selected input files cost 7,235 lexical tokens. The 48
+downstream audits add 79,093. The two extra physical erase checks add
+2,232. The controller and tests cost 16,123 and 5,957. The projected
+dependency and tool union covers 504 files. Full pricing separates the
 retained projection sources, visible support, local prerequisites, later
 controls, C++ inputs, generated proofs, translations and tool files.
 Shared source already present in a projection must not count again as
@@ -75,9 +78,24 @@ The eight inputs took 3.65 seconds in total and the audits 35.31.
 Eight named checks acknowledged the sixteen modules in 14.01 seconds.
 An intervening scheduling change required a new input inventory after
 the first arm. The projected Lean text and import graphs were unchanged.
-The controller reproduced the exact 50 projected sources across the
-three sites. No comparative speed conclusion follows from these
-development measurements.
+The other three sites each added eight independent input and audit
+pairs. The linked reader reproduced all 48 new sources, checked every
+residual and matched every named kernel acknowledgment. Each row
+uses the same command limits and prepared dependencies as above.
+
+| Site | Input tokens | Audit tokens | Input seconds | Audit seconds | Named checks in seconds |
+|---|---:|---:|---:|---:|---:|
+| Stride | 1,401 | 13,518 | 3.77 | 28.17 | 29.06 |
+| Series | 1,377 | 14,968 | 3.87 | 31.77 | 29.81 |
+| Checksum | 827 | 15,588 | 3.87 | 41.79 | 29.56 |
+
+For checksum the reader verifies the separate import directory and its
+complete contents. It charges the altered header's extra tokens and the
+translation, binds both write and read to the caller directory and keeps
+the original library provenance in the main graph. The caller translation
+fails the original header digest check. A coincident logical filename
+cannot hide the visibility change. No comparative speed conclusion follows
+from these development measurements.
 
 To inspect the projected sources with no child processes, run in the
 repository root.
@@ -106,7 +124,7 @@ Compile and check the selected modules in the printed order. For the
 example above the named command is
 `leanchecker -v NumericInput LinkedCells LinkedResult NumericCheck`.
 
-The [resolver](b1_resolver.md) checks all selected commands and 23
+The [resolver](b1_resolver.md) checks all selected commands and 47
 ordering edges. The supervisor authenticates the review, environment,
 clock and callback before `produce`. An independent reader reconstructs
 the recipe and checks the authenticated stamp against the retained

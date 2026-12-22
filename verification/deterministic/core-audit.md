@@ -50,13 +50,17 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-In the 345 selected files the scanner found 1,757 tokens including 114
+In the 376 selected files the scanner found 1,833 tokens including 115
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 107 files that also contain machine terms, syntax, identifiers or
-coordinates. In 96 files those terms belong to supporting material with
+pins 126 files that also contain machine terms, syntax, identifiers or
+coordinates. In 115 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 selected declaration from surrounding material. Its report retains
-all 1,622 category and line pairs across the 107 files. The
+1,935 category and line pairs in support and 17 within the selected
+declarations. This includes the low-level callers and effect proofs for
+[three more links](b1_links.md#three-more-executable-callers), two
+[owner controls](pair/bad-owner.md) and the equivalent and changed
+unique-ownership method bodies. The
 [Queue comparison](../../tests/framework/residual/ResidualDispatch.lean)
 specifies source positions and outgoing instructions for four rows per
 method. The [checksum comparison](../../tests/framework/synthesis/edges/ChecksumBridge.lean)

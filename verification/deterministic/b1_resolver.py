@@ -237,7 +237,7 @@ def candidates(ctx, options):
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
     def linked_inference():
-        projections("linked-infer", "linked_infer", "infer", ("erase", "reverse", "scan"))
+        projections("linked-infer", "linked_infer", "infer")
 
     def lemma():
         projections("lemma", "lemma", "lemma")

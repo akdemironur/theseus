@@ -1,7 +1,7 @@
 # Inference proofs in callers
 
 A bound or a rank is useful only if the code that runs uses the proof.
-These six roots inspect the proof terms between individual obligations and
+These nine roots inspect the proof terms between individual obligations and
 the public result. They supplement the earlier [numeric comparisons](b1_infer.md).
 The [source catalog](b1_links.py) selects just the import closure of a root.
 The figures below count the added Lean files once in their defining group.
@@ -16,7 +16,10 @@ after stripping comments.
 | [ScanControl](../../tests/framework/synthesis/links/ScanControl.lean) | 223 | 2,765 | Seven object-mode invocations for any matching header link. |
 | [ChecksumControl](../../tests/framework/synthesis/links/ChecksumControl.lean) | 74 | 598 | Two proofs of the split-loan invocation at any legal cut. |
 | [ScanAudit](../../tests/framework/synthesis/links/ScanAudit.lean) | 549 | 6,187 | Eight object-iterator operations installed in one caller. The only outcome is normal 2. |
-| Total | 2,169 | 24,131 | 33 modules |
+| [StrideAudit](../../tests/framework/synthesis/links/StrideAudit.lean) | 799 | 9,892 | Eight reference updates. The caller adds the returned and stored values to obtain 22. |
+| [SeriesAudit](../../tests/framework/synthesis/links/SeriesAudit.lean) | 803 | 9,294 | Eight ordered recurrences. The caller retains the bound and returns 74. |
+| [ChecksumAudit](../../tests/framework/synthesis/links/ChecksumAudit.lean) | 995 | 12,086 | Eight list operations. With the access change below, the caller returns 34. |
+| Total | 4,766 | 55,403 | 75 authored Lean modules |
 
 ## Relating the call to the write history
 
@@ -52,7 +55,7 @@ second proof adds a stronger rule.
 
 ## Other proof boundaries
 
-For all three complete callers the comparisons provide explicit arithmetic,
+For all six complete callers the comparisons provide explicit arithmetic,
 a direct template, inferred arithmetic, a physical calculation, a
 synthesized helper and three deliberate removals with explicit repairs.
 Each omission of a rank exposes one obligation. Removing the invariant
@@ -93,8 +96,55 @@ the independent execution.
 [Checksum](../../tests/framework/synthesis/links/ChecksumSplit.lean)
 uses an endpoint law to split a returned loan. It preserves the 65,535
 length bound and length-plus-three charge. This is the
-`ChainCompare.Checksum` judgment. A link to a main remains open, as do
-the stride and series caller proofs.
+`ChainCompare.Checksum` judgment.
+
+## Three more executable callers
+
+The [stride caller](../../tests/framework/synthesis/links/progress.cpp)
+starts at 2 with limit 9. Three increments of 3 leave 11 in the caller
+and return 11. A stale cursor would give 13, clamping would give 18.
+The open rule uses two disjoint live integers and requires a signed
+threshold at most 2,147,483,645. It spends no slots. The
+[effect proof](../../tests/framework/synthesis/links/StrideEffect.lean)
+tracks the two selected guard reads and one write per step on the
+actual stores. The rejected undercount omits the last test.
+
+The [series caller](../../tests/framework/synthesis/links/series.cpp)
+adds the preserved bound 9 to the result 65. Contributions use the old
+samples 0, 2, 4, 6 and 8. Updating too early would give 104, stopping
+after four iterations would give 49. The linked rule covers natural
+bounds up to 50,000 with the original signed arithmetic obligations.
+The [two ordered writes](../../tests/framework/synthesis/links/SeriesStep.lean)
+use successive actual stores. The frame proof covers both assignments
+and the unchanged store when there are zero iterations. The operation
+retires three slots.
+
+The [list caller](../../tests/framework/synthesis/links/checksum.cpp)
+requires a **visibility change**. The header declares `IntList::head`
+private. The [source reader](b1_links.py) inserts only ` public:` after
+the class opening brace in a separate caller copy at line 9.
+`Recurrence.hpp` and the two original library inputs stay unchanged.
+The [link proofs](../../tests/framework/synthesis/links/ChecksumEntry.lean)
+check both original functions and record layouts against that imported
+caller. This verifies the access variant. The unmodified private
+declaration would reject the caller at the C++ level.
+
+The caller pushes 34 and 71, checks the checksum 3 and pops 34.
+The [consumer](../../tests/framework/synthesis/links/ChecksumClient.lean)
+covers both operand orders and separate live storage for the second
+list and output. The operation spends five slots for the two nodes.
+The frame proof reconstructs the public writes at the same endpoint
+using the traversal's scope, exterior preservation and retirement
+facts. The write histories omit private activations and expression
+instructions. All three callers have a separate execution witness.
+The operation proofs use supplied physical laws, history definitions
+and numeric projections.
+
+The three C++ files cost 38, 31 and 87 tokens respectively. The
+visibility edit adds two. Their translations cost 1,339, 13,056
+and 14,480. Named kernel checks acknowledged the three translations
+and all 42 new authored modules. The [individual projections](b1_linked_infer.md)
+use separate checks and cost scopes.
 
 ## Reproduce the source selection
 
@@ -114,9 +164,15 @@ PY
 ```
 
 The tests construct the development driver's commands without launching
-them. Six plans together identify 453 source and tool files. Resolve
+them. Nine plans together identify 505 source and tool files. Resolve
 `Program` from `tests/framework/erase.cpp` and the two header translations
-specified by `plan["native"]`. Scan also requires the executable below.
+specified by `plan["native"]`. For the three added executables use
+`stride_unit()`, `series_unit()` and `checksum_unit()` in the source
+catalog. Each gives the source at `files[0]`, `definition` and `flags`
+for the two importer commands below. For checksum construct the private
+caller directory with `b1_linked_infer.overlay(folder, create=True)`
+and use `folder/client` as its working directory. Use the original inputs
+for the other translations. The ordinary window example is shown below.
 Set `objects` to the external output directory.
 
 ```bash

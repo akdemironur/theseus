@@ -47,7 +47,7 @@ assumption report. The final proof includes each manual repair.
 This controller supplies **30 base candidate keys** to the [resolver](b1_resolver.md).
 `project(..., include_numeric=True)` also returns 36 partial numeric
 recipes. They lack independent links. A [separate controller](b1_linked_infer.md)
-provides linked arms for erase and reversal, including physical and
+provides 48 linked arms across all six public sites, including physical and
 helper comparisons. Promotions require separate recipes.
 The reverse operation already shares a helper across these numeric cuts.
 The [contract-only procedure](../../tests/framework/discovery/README.md)

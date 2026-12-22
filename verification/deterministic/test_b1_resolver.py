@@ -57,9 +57,9 @@ def fixture():
     add("specification", 8)
     add("candidate", 30)
     add("lemma", 9)
-    add("infer", 24)
+    add("infer", 48)
     for i, k in enumerate(by_row["infer"]):
-        slots[k]["case"] = ("erase", "reverse", "scan")[i // 8]
+        slots[k]["case"] = ("stride", "series", "erase", "scan", "reverse", "checksum")[i // 8]
     add("noise", 20, 2)
     add("impact", 20, 2)
     add("stress-calls", 4)
