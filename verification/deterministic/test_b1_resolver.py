@@ -166,6 +166,7 @@ def fixture():
            "sources orders ownership conditions exceptions collections owners contracts growth workers".split()]
     for k in ext:
         register(k)
+    register("legacy/tables")
     seals = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
     for k in seals:
         register(k)
@@ -223,6 +224,7 @@ def fixture():
                             orders=lambda: [[x,y] for x,y in zip(historical,historical[1:])]),
                  launch=NS(KEYS=launch_keys, jobs=lambda *args: [descriptor(reserved[k]) for k in launch_keys]),
                  extensions=NS(KEYS=ext, jobs=lambda *args: [descriptor(reserved[k]) for k in ext]),
+                 tables=NS(KEYS=["legacy/tables"],jobs=lambda *args: [descriptor(reserved["legacy/tables"])]),
                  legacyprice=NS(KEYS=priced, jobs=lambda *args: [descriptor(reserved[k]) for k in priced]),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
@@ -657,6 +659,7 @@ class Signatures(unittest.TestCase):
                       history={"jobs":3,"orders":0,"snapshot_proposal":3,"dispatch":6,"supervisor":7,"check":6},
                       launch={"jobs":3,"dispatch":7,"supervisor":8,"check":7,"barrier":3},
                       extensions={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
+                      tables={"jobs":3,"dispatch":6,"render":7,"supervisor":7,"check":6},
                       legacyprice={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       registry={"decode":1}, current_build={"environment":0})
         src = {"files": {}}

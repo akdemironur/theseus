@@ -91,6 +91,7 @@ HANDLERS = {
     "legacy-history": ("b1_history.dispatch", "b1_history.check"),
     "legacy-priced": ("b1_legacyprice.dispatch", "b1_legacyprice.check"),
     "legacy-extensions": ("b1_extensions.dispatch", "b1_extensions.check"),
+    "legacy-tables": ("b1_tables.dispatch", "b1_tables.check"),
     "current": ("b1_current_build.steps", "b1_current_build.check"),
     "registry": ("registry supervisor", "b1_registry.stage with receipt pin"),
     "source-package": ("b1_consumers.produce", "b1_packages.check_source"),
@@ -539,6 +540,10 @@ def candidates(ctx, options):
         a = adapter(src, "extensions")
         add("legacy-extensions", a.jobs(root, src, reserved), a.KEYS)
 
+    def tables():
+        a = adapter(src, "tables")
+        add("legacy-tables", a.jobs(root, src, reserved), a.KEYS)
+
     def installations():
         a = adapter(src, "workflow")
         jobs = a.installation_jobs(root, src, slots)
@@ -632,6 +637,7 @@ def candidates(ctx, options):
                       ("legacy-generated", morelegacy),
                       ("legacy-priced", legacyprice),
                       ("legacy-extensions", extensions),
+                      ("legacy-tables", tables),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
     return out

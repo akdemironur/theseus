@@ -80,6 +80,8 @@ class Public(unittest.TestCase):
         self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="legacy-extensions"],
                          ["legacy/extension-" + n for n in ("sources","orders","ownership","conditions",
                           "exceptions","collections","owners","contracts","growth","workers")])
+        self.assertEqual([e["job"]["keys"] for e in probe["entries"] if e["handler"]=="legacy-tables"],
+                         [["legacy/tables"]])
         scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)

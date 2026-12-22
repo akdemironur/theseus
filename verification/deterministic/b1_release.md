@@ -1,6 +1,6 @@
 # Source checks and extension receipts
 
-These readers account for thirty serial jobs in the
+These readers account for 31 serial jobs in the
 [command resolver](b1_resolver.md). Their outputs require independent
 review of sources, preparation and command records. A successful
 observation carries zero acceptance credit.
@@ -82,17 +82,43 @@ three renewal examples and three fixed clients each link exactly four
 project entries. The reader requires the expected layout and literal
 target and rejects missing, extra and indirect links.
 
+## Reconstructing the tables
+
+The [table reader](b1_tables.py) takes fifteen checked receipts plus
+current and launch build verdicts. Its inputs cover nine historical
+trials, both measurement arms, the effort report, two campaign reports
+and the worker extension. Supply `build`, `launch` and `previous` via
+the supervisor. The last field maps the exact names in `NEEDED` to the
+respective stage verdicts. The reader checks each original receipt and
+recomputes the artifact inventory before and after reading.
+
+Execute the five commands from `dispatch` in order. Keep merged logs
+`000.log` through `004.log` and the same `commands.json` format as for
+[public roots](b1_reviewed.md). After all five close, use `render`
+to obtain the exact five product byte strings. Write each exclusively.
+Use `supervisor` to construct the final receipt and independently retain
+its digest and interval. The independent `check` rebuilds the tables and
+checks every byte against the inputs.
+
+The paired reader requires 27 targets for 21 tasks on each arm with
+two observations per target. Each historical trial reconciles 39 groups
+by module, charging repeated files both in full and by distinct contents.
+A blocked group remains in the denominator. Only eligible first-pass
+clients in complete groups receive the original automation label.
+
 ## Static checks
 
 ```sh
-for suite in launch history extensions suite_mounts publicroots coverage history_inner resolver resolver_public
+for suite in launch history extensions suite_mounts publicroots coverage history_inner tables resolver resolver_public
 do
   python3 -IB -W error "verification/deterministic/test_b1_$suite.py" -v || exit 1
 done
 ```
 
 The first four suites passed 8, 7, 16 and 4 tests. Public roots and
-coverage passed 10 and 11. The inner reader passed 12 tests. The resolver passed 14 focused checks and
+coverage passed 10 and 11. The inner reader passed 12 tests.
+Five table tests cover synthetic rows, identities, charges, command
+logs and product replacement. The resolver passed 14 focused checks and
 one combined fixture. The outputs, archive roots, selectors, launch
 approvals and attempts in the fixtures are synthetic. The live layout,
 execution, selector provenance and original discrepancy still require
