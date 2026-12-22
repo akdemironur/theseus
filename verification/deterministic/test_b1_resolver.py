@@ -59,6 +59,8 @@ def fixture():
     add("saturate", 4)
     add("prefix", 4)
     add("protected", 4)
+    add("physical", 9)
+    add("plan", 8)
     add("specialize", 12)
     add("pure", 15)
     add("cleanup", 12)
@@ -145,6 +147,10 @@ def fixture():
                               sources=lambda slots: []),
                  protected=NS(project=lambda *args: (dict(zip(by_row["protected"],row("protected"),strict=True)), {}),
                               sources=lambda slots: []),
+                 physical=NS(project=lambda *args: (dict(zip(by_row["physical"],row("physical"),strict=True)), {}),
+                             sources=lambda slots: []),
+                 plan=NS(project=lambda *args: (dict(zip(by_row["plan"],row("plan"),strict=True)), {}),
+                         sources=lambda slots: []),
                  pure=NS(project=lambda *args: (dict(zip(by_row["pure"],row("pure"),strict=True)), {}),
                          sources=lambda slots: []),
                  cleanup=NS(project=lambda *args: (dict(zip(by_row["cleanup"],row("cleanup"),strict=True)), {}),
@@ -417,6 +423,7 @@ class Signatures(unittest.TestCase):
                       saturate={"project":4, "sources":1},
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},
+                      physical={"project":4,"sources":1}, plan={"project":4,"sources":1},
                       specialize={"project":4, "sources":1},
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},

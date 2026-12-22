@@ -1295,7 +1295,7 @@
     "id": "plan",
     "guide": "verification/deterministic/reconstruction.md",
     "use": "Preview the preorder with cpp_recipe? and use cpp_reconstruct against the current proposition, marking manual leaves by_hand.",
-    "result": "Seven reconstructed judgments match the eager proofs for two stores, range lending and restoration, scan, live or destroying drain and clear. Rejected scripts leave the original goal available for manual proof.",
+    "result": "Seven reconstructed judgments match the eager proofs for two stores, range lending and restoration, scan, live or destroying drain and clear. Rejected scripts leave the original goal available for manual proof. Eight projections compare seven judgments. Emitted previews confirm 26 node positions with a manual leaf in the owned store.",
     "anchors": [
       [
         "Theseus/Framework/SeparationHints.lean",
@@ -1344,6 +1344,30 @@
       [
         "tests/framework/plan/RecipeControls.lean",
         "theorem transaction"
+      ],
+      [
+        "verification/deterministic/b1_plan.py",
+        "def outline(name):"
+      ],
+      [
+        "verification/deterministic/b1_plan.py",
+        "def boundary(s):"
+      ],
+      [
+        "verification/deterministic/b1_plan.py",
+        "class Plan(b.Review):"
+      ],
+      [
+        "verification/deterministic/b1_loopcuts.py",
+        "def reports(self,case,s,texts,logs):"
+      ],
+      [
+        "verification/deterministic/test_b1_loopcuts.py",
+        "def test_outlines("
+      ],
+      [
+        "verification/deterministic/b1_loopcuts.md",
+        "## Reconstruction"
       ]
     ],
     "limits": "The 256-node bound counts each tactic block as one step. Replay checks the current target and children, without tracking hidden tactic inputs across edits.",

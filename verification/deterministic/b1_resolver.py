@@ -32,6 +32,8 @@ HANDLERS = {
     "saturate": ("b1_saturate.produce", "b1_saturate.check"),
     "prefix": ("b1_prefix.produce", "b1_prefix.check"),
     "protected": ("b1_protected.produce", "b1_protected.check"),
+    "physical": ("b1_physical.produce", "b1_physical.check"),
+    "plan": ("b1_plan.produce", "b1_plan.check"),
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
     "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
@@ -257,6 +259,12 @@ def candidates(ctx, options):
     def trace_protected():
         projections("protected", "protected", "protected")
 
+    def physical():
+        projections("physical", "physical", "physical")
+
+    def reconstruct():
+        projections("plan", "plan", "plan")
+
     def specialize():
         projections("specialize", "specialize", "specialize")
 
@@ -385,6 +393,7 @@ def candidates(ctx, options):
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
+                      ("physical", physical), ("plan", reconstruct),
                       ("specialize", specialize),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),

@@ -77,6 +77,10 @@ class Public(unittest.TestCase):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), 4)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
+        for kind, total in (("physical", 9), ("plan", 8)):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
+            self.assertEqual(len(group), total)
+            trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
         edges = trace_edges + edges
         edges = [[x, y] for x, y in zip(linked, linked[1:])] + edges
         apps = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="applications"]
@@ -152,6 +156,10 @@ class Public(unittest.TestCase):
         for kind in ("saturate", "prefix", "protected"):
             self.assertEqual(counts[kind], 4)
         self.assertIn("verification/deterministic/b1_traces.py", files)
+        self.assertEqual((counts["physical"], counts["plan"]), (9, 8))
+        self.assertIn("verification/deterministic/b1_loopcuts.py", files)
+        self.assertIn("tests/framework/PhysicalCalls.lean", files)
+        self.assertIn("tests/framework/plan/RecipeDrain.lean", files)
         self.assertIn("tests/framework/pure/SaturateProposals.lean", files)
         self.assertIn("tests/framework/protocol/ProtocolPrefixAudit.lean", files)
         self.assertIn("tests/framework/protocol/ProtocolProtectedAudit.lean", files)
