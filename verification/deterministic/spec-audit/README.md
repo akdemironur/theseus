@@ -47,6 +47,23 @@ selected inspection is normalized to `inspection/`. A different object
 encoding or changed panel requires review. Other inspection attempts
 are listed separately and contribute no acknowledgement.
 
+## Status constructors
+
+The earlier command could label a diagnostic `contractCounterexample`
+when given an opaque constant with that name in the `Notice` namespace.
+The record still had `checked=false` and a null theorem. The
+[command](../../../Theseus/Framework/SpecCheckMode.lean) now checks
+the constructor list of the expected inductive type. The
+[focused test](../../../tests/framework/specification/DebitTags.lean)
+covers both channels separately from the panel. The independent reader
+continues to check the expected strings against the source queries.
+
+For the update we retained the four translations and four supporting
+objects, then recompiled the 26 dependents against the revised command.
+All 34 panel objects and 17 status records matched byte for byte.
+The changed command module is outside the 34-object group. Its source
+is part of the 32-file source inventory.
+
 ## Predicate and edge coverage
 
 The [debit check](../../../tests/framework/specification/README.md#guard-evidence)

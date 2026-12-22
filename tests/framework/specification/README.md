@@ -79,6 +79,24 @@ is involved.
   search. These are synthetic notices and make no claim about elapsed
   searches. A failed proof stops elaboration.
 
+## Distinguishing reports from proofs
+
+The command reduces a diagnostic to a constructor of `Notice`. For
+checked evidence it reduces the status of the proved test to a
+constructor of `Status`. A transparent abbreviation for `.timeout`
+therefore reports a timeout. An opaque definition named
+`Notice.contractCounterexample` is rejected before any JSON is emitted.
+Use both `checked` and `theorem` when reading the record.
+
+Check [the report controls](DebitTags.lean) against the saved original
+translation with the command below. It checks the complete records for
+five notices and a checked contradiction. It also checks two errors.
+These controls leave the 17 panel records unchanged.
+
+```sh
+lake env bash -c 'LEAN_PATH="$1/original:$1/common:$LEAN_PATH" lean -j1 tests/framework/specification/DebitTags.lean' _ "$root"
+```
+
 ## Scope of the examples
 
 At five the original debit stores and returns one. A contract requiring two

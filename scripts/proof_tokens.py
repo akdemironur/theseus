@@ -30,8 +30,8 @@ REVIEWED = {
         "6be616b08cad565ba2fb583ab4dabfed9c2c403fb02062a1e30d5f98973d67ce",
         {(405, 62): "partial"}),
     "Theseus/Framework/SpecCheckMode.lean": (
-        "33a21ec4f580fd83128e60a8e0893391012858c917aac939ea7739f52fdce483",
-        {(42, 61): "axiom"}),
+        "4f47c12f3ae38c236cb2c69190b760320efb2129d509add1fa373028c3129fec",
+        {(49, 61): "axiom"}),
     "tests/framework/discovery/DiscoveryAudit.lean": (
         "5ec6c429e20b81b38cbbcf551c126db1458e9984aa438ce19539d033765c6218",
         {(219, 48): "ofReduceBool", (219, 68): "ofReduceNat"}),

@@ -23,8 +23,15 @@ private def location (src : Lean.Expr) : MetaM (String × String) := withTranspa
     | throwError "source definition is unresolved"
   return (key,site)
 
-private def report (src contract : Lean.Expr) (tag : Name) (evidence : Option Name)
+/-- A name in the right namespace can still be an opaque user definition.
+    Accept only the actual nullary constructors for this channel. -/
+private def report (src contract value : Lean.Expr) (evidence : Option Name)
     (q : String) : MetaM String := do
+  let kind := if evidence.isSome then ``Status else ``Notice
+  let .const tag _ := (← whnf value).consumeMData
+    | throwError "expected a constructor of {kind.getString!}"
+  unless (← getConstInfoInduct kind).ctors.contains tag do
+    throwError "expected a constructor of {kind.getString!}"
   let (key,site) ← location src
   let status := tag.getString!
   return Json.compress (Json.mkObj [
@@ -40,10 +47,7 @@ private def closed (n : Name) : MetaM String := do
   for ax in ← collectAxioms n do
     unless [``propext,``Classical.choice,``Quot.sound].contains ax do
       throwError "specification evidence {n} uses forbidden axiom {ax}"
-  let result ← whnf (← mkAppM ``Test.status #[q])
-  let some tag := result.getAppFn.constName? | throwError "unresolved specification status"
-  unless tag.getPrefix == ``Status do throwError "unresolved specification status"
-  report s c tag (some n) (← ppExpr q).pretty
+  report s c (← mkAppM ``Test.status #[q]) (some n) (← ppExpr q).pretty
 
 elab "cpp_check_spec " n:ident " on " s:term:arg " against " c:term:arg
     " checks " q:term:arg " := " proof:term : command => do
@@ -58,10 +62,8 @@ elab "cpp_check_spec " "on " s:term:arg " against " c:term:arg
     let check ← Term.elabTermAndSynthesize (← `(Checks $s $c Test.inconsistent)) none
     let_expr Checks _ _ src contract _ := check.consumeMData
       | throwError "expected a source and matching contract"
-    let kind ← whnf (← Term.elabTermAndSynthesize note (some (mkConst ``Notice)))
-    let some tag := kind.getAppFn.constName? | throwError "unresolved notice"
-    unless tag.getPrefix == ``Notice do throwError "unresolved notice"
-    report src contract tag none "diagnostic"
+    let value ← Term.elabTermAndSynthesize note (some (mkConst ``Notice))
+    report src contract value none "diagnostic"
   logInfoAt note result
 
 /-- Reduce just the listed contract and observation definitions. Execution

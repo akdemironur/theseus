@@ -13,7 +13,7 @@ ENGINE = ["Theseus.Framework.SpecCheck" + s for s in ("", "Mode", "Branch")]
 UNIQUE = "Theseus/Library/Unique/ProgramA.lean"
 CPP = "examples/library/unique_a.cpp"
 HEADER = "examples/library/unique_int.hpp"
-SOURCES = "a1a075af7f429df0abaf2e50f5c9d220a16d3b73de7ea604d56c7857686ab3ac"
+SOURCES = "c55a93e3fd73b7b90d69746649ccca418f7dfc25ee424aff1282b1a2185a5af2"
 OBJECTS = "9add3da3acabfa00c2d940b7500ad8201f6498b0b7c5fb3c01e4673a23f19321"
 NATIVE = {
     "debit": "c40aa287693b2a941b9936f8036ea749d20a8fa7b7e89677ee557564b234851d",
