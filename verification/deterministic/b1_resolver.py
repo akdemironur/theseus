@@ -24,6 +24,7 @@ SERIES = ("overlap", "specification", "edit", "reuse", "invoke", "substitution",
 # The named readers still require separately authenticated observations.
 HANDLERS = {
     "public": ("public supervisor", "b1_public.check"),
+    "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
@@ -152,7 +153,8 @@ def candidates(ctx, options):
             return
         a = adapter(src, "public")
         spec = a.proposal(root, src, a.specs(src, names), fresh=False)
-        out.update(gates=spec["gates"], requires=spec["requires"])
+        out["gates"] = spec["gates"]
+        out["requires"].extend(spec["requires"])
         gates = [g for g in lock["gates"] if g["id"].startswith("public-")]
         if not gates and actual is None:
             out["missing"]["public"] = "add the proposed gates to the independently pinned scope"
@@ -191,6 +193,15 @@ def candidates(ctx, options):
         if actual is not None:
             a.routes(seq, job, actual)
         add("invoke", [job], by_row["invoke"][:10])
+
+    def stress():
+        a = adapter(src, "stress")
+        jobs = a.jobs(root, src, slots)
+        ids = a.row_keys(slots)
+        if actual is not None:
+            a.routes(slots, jobs, actual)
+        add("stress", jobs, ids)
+        out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
     def proposals():
         a = adapter(src, "infer")
@@ -261,7 +272,8 @@ def candidates(ctx, options):
                                    [*by_row["overlap"], "a5-check"]))
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
-    for label, fn in [("candidate", proposals), ("invoke", invoke), ("comparisons", pairs),
+    for label, fn in [("candidate", proposals), ("stress", stress), ("invoke", invoke),
+                      ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
@@ -300,7 +312,7 @@ def validate_entry(ctx, e):
     wave = routes[first]["wave"]
     for i, k in enumerate(job["keys"]):
         r = routes[k]
-        allowed = e["handler"] in ("source-package", "plain-lake", "specification", "edit")
+        allowed = e["handler"] in ("source-package", "plain-lake", "specification", "edit", "stress")
         need(r["kind"] == "driver" or (allowed and r["kind"] == "additional"), "route kind " + k)
         same([r["ordinal"], r["wave"], r["output"], r["command"]], [i, wave, job["output"], key(job)],
              "reviewed command " + k)

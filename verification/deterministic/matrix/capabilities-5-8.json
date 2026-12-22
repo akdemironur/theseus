@@ -727,7 +727,7 @@
     "id": "stress-calls",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with buffer, construct, repeated push and answer for a queue over 16 zeroed cells.",
-    "result": "All five Queue push counts link at 23 under either proof. Each plan saves seven distinct expressions but its invocation grows from 14 tokens at one to 44 at sixteen.",
+    "result": "All five Queue push counts link at 23 under either proof. Each plan saves seven distinct expressions but its invocation grows from 14 tokens at one to 44 at sixteen. Five new direct controls fail at the required equality with the expected push count in the diagnostic.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -776,6 +776,22 @@
       [
         "verification/deterministic/stress/test_check.py",
         "def test_shifted_error("
+      ],
+      [
+        "verification/deterministic/b1_stress.py",
+        "def wrong(p, a, text):"
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_control(self):"
+      ],
+      [
+        "verification/deterministic/b1_stress.md",
+        "## Public inputs and control checks"
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def stress():"
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
@@ -785,7 +801,7 @@
     "id": "stress-live",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use queue_plan with localInt entries followed by pop and read for an empty queue.",
-    "result": "The oldest scalar remains 23 after the failed pop at all five sizes under either proof. At sixteen locals the plan saves seven distinct expressions but adds 42 invocation tokens.",
+    "result": "The oldest scalar remains 23 after the failed pop at all five sizes under either proof. At sixteen locals the plan saves seven distinct expressions but adds 42 invocation tokens. Five new direct controls expose the expected live size update at the wrong answer.",
     "anchors": [
       [
         "verification/deterministic/stress/queue/QueuePlan.lean",
@@ -830,6 +846,22 @@
       [
         "verification/deterministic/development/phases.py",
         "SAMPLES = tuple("
+      ],
+      [
+        "verification/deterministic/b1_stress.py",
+        "def mate(s, other):"
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_mate(self):"
+      ],
+      [
+        "verification/deterministic/b1_stress.md",
+        "## Public inputs and control checks"
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def stress():"
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",
@@ -839,7 +871,7 @@
     "id": "stress-branches",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Replay branch_plan over a signed reference or inspect one nested guard with branch_step.",
-    "result": "At depths one and two both methods prove the signed update for every valid input. The linked mains return one. Both proof routes have 505 and 702 distinct expressions respectively. At depths 4, 8 and 16 both strategies have 1,078, 1,878 and 3,670 distinct expressions. The eager proof invocation stays at six tokens.",
+    "result": "At depths one and two both methods prove the signed update for every valid input. The linked mains return one. Both proof routes have 505 and 702 distinct expressions respectively. At depths 4, 8 and 16 both strategies have 1,078, 1,878 and 3,670 distinct expressions. The eager proof invocation stays at six tokens. The static recipe includes independent caller and witness comparison commands after replay.",
     "anchors": [
       [
         "verification/deterministic/stress/branches/BranchPlan.lean",
@@ -880,6 +912,22 @@
       [
         "verification/deterministic/stress/paired.md",
         "## Guard depths 4, 8 and 16"
+      ],
+      [
+        "verification/deterministic/b1_stress.py",
+        "def compared(p, mod):"
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_full_recipe_table(self):"
+      ],
+      [
+        "verification/deterministic/b1_stress.md",
+        "## Timing and missing results"
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def stress():"
       ]
     ],
     "limits": "Each pair shares common inputs and a witness. Independent trials, full import and replay charges and separate search and reconstruction costs remain open.",
@@ -889,7 +937,7 @@
     "id": "stress-prefix",
     "guide": "verification/deterministic/stress/paired.md",
     "use": "Use prefix_plan with the published member classes, reverse block order and matching destructor keys.",
-    "result": "The two original methods link at 24 with reverse cleanup through eight members. Both hit the proof time limit at sixteen. Grouping and cuts then prove the same 16-member result with 32 events, 11 audit roots and nine named kernel acknowledgements.",
+    "result": "The two original methods link at 24 with reverse cleanup through eight members. Both hit the proof time limit at sixteen. Grouping and cuts then prove the same 16-member result with 32 events, 11 audit roots and nine named kernel acknowledgements. Synthetic stops in either proof retain the completed side but leave the pair incomplete.",
     "anchors": [
       [
         "verification/deterministic/stress/prefix/PrefixPlan.lean",
@@ -970,6 +1018,22 @@
       [
         "verification/deterministic/stress/prefix/test_variant.py",
         "def stopped("
+      ],
+      [
+        "verification/deterministic/b1_stress.py",
+        "def timing(p, name, row, prev, hi, rss):"
+      ],
+      [
+        "verification/deterministic/test_b1_stress.py",
+        "def test_first_only_timeout(self):"
+      ],
+      [
+        "verification/deterministic/b1_stress.md",
+        "## Timing and missing results"
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def stress():"
       ]
     ],
     "limits": "Two proofs share previously compiled input and witness objects. The sample gives no speed estimate. Larger sizes and independent trials remain open.",

@@ -64,6 +64,11 @@ class Public(unittest.TestCase):
         ctx["src"] = src
         probe = r.candidates(ctx, options)
         self.assertEqual(probe["errors"], [])
+        scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
+        edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
+        self.assertEqual(len(edges),79)
+        self.assertEqual(probe["requires"], edges+proof["requires"])
+        lock["requires"].extend(edges)
         src["files"] = dict(files)
         proposed = r.resolve(release, snapshot, scope, proposal(), root, options)
         self.assertEqual(proposed["conflicts"], [])
@@ -85,6 +90,7 @@ class Public(unittest.TestCase):
         counts = Counter(e["handler"] for e in result["jobs"])
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
+        self.assertEqual(counts["stress"], 80)
         self.assertIn(dict(row="infer",keys=48), result["unresolvedByRow"])
         self.assertIn("examples/library/int_list.hpp", files)
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)

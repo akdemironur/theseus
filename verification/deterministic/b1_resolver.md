@@ -77,12 +77,16 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 808 file entries the 14 handler kinds generated
-160 jobs for 184 of 1,072 keys. **888 keys remained unresolved**,
+unimplemented. Across 827 file entries the 15 handler kinds generated
+240 jobs for 264 of 1,072 keys. **808 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
 figures concern command identity only. The [numeric controller](b1_infer.md)
 supplies all 30 base candidate slots. Resolution verifies the union
 of their source inputs. It leaves all 48 inference keys open.
+The [stress controller](b1_stress.md) binds 80 keys and 79 adjacent
+ordering edges. Its tests also expand four explicit promotions to 480
+keys outside the base fixture. Keep the stress ordering edges and the
+public proof edges together when preparing the review.
 
 The reader independently reproduced the twenty comparison policies.
 Changing `LEAN_PATH` on a single edit and renewing the plan and review

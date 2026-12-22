@@ -55,6 +55,7 @@ def fixture():
     register("a5-check")
     add("specification", 8)
     add("candidate", 30)
+    add("stress-calls", 4)
     add("packages", 2)
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
@@ -105,6 +106,8 @@ def fixture():
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
                  specification=NS(jobs=lambda root, src: row("specification")),
+                 stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
+                           routes=lambda *args: None),
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
                           candidate_sources=lambda slots: []),
                  invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
@@ -349,7 +352,8 @@ class Signatures(unittest.TestCase):
         # Import the current local readers only. No proposal or actual review.
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
-                      edit_join={"bind":4}, score={"jobs":3},
+                      edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
+                      stress={"jobs":3, "routes":3, "row_keys":1},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       registry={"decode":1}, current_build={"environment":0})
         src = {"files": {}}
