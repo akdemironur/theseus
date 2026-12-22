@@ -91,7 +91,7 @@
     "id": "impact",
     "guide": "verification/deterministic/panel/README.md",
     "use": "Match task identities and charge the union of proof, adapter and hint intervals.",
-    "result": "The panel fixes 21 tasks, 27 task and target pairs and both Search links. At eight public links the changed sections save 940 tokens and the seven complete files save 983. These local counts cover three body and two client families. The matched reader checks stage streams and suppresses incomplete timing contrasts in synthetic tests.",
+    "result": "The 16-task projection saves 940 mechanical and authored tokens by declaration, 983 by whole module and 961 across all nine changed files in the loaded and charged scope. Three body and two client families improve. Timing and execution remain open.",
     "anchors": [
       [
         "verification/deterministic/panel/panel.py",
@@ -176,6 +176,26 @@
       [
         "verification/deterministic/test_b1_panel.py",
         "def test_pass_streams("
+      ],
+      [
+        "verification/deterministic/b1_impact.py",
+        "def demand("
+      ],
+      [
+        "verification/deterministic/b1_impact.py",
+        "def evaluate("
+      ],
+      [
+        "verification/deterministic/test_b1_impact.py",
+        "def test_stale_graph("
+      ],
+      [
+        "verification/deterministic/panel/impact.py",
+        "def role_review("
+      ],
+      [
+        "verification/deterministic/panel/impact.md",
+        "## Sensitivity"
       ]
     ],
     "limits": "A positive decision needs paired evidence and net authored and mechanical savings at the original strength.",

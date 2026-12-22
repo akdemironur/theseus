@@ -94,5 +94,5 @@ This comparison measures only the changed locations and the seven files.
 The reader assumes the input objects correspond to the listed sources.
 It checks current use and selected obligations. It cannot authenticate a
 supplied transcript or infer the full price of every other reachable
-declaration. Full-panel impact, independent trials and promotion remain
-open.
+declaration. The [full source panel](impact.md) gives both lexical unions. Independent
+trials and promotion remain open.
