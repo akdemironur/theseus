@@ -46,13 +46,17 @@
     "id": "extract",
     "guide": "verification/deterministic/spatial.md",
     "use": "Supply a Take P Q F proof to ResourceLaw.Checked.framed or use cpp_reserve_store with both evaluation proofs and a focus law.",
-    "result": "The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused.",
+    "result": "The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused. Registered acquisition reduced the positive module by 42 and 41 tokens on two store proofs.",
     "anchors": [
       ["Theseus/Framework/ResourceLaws.lean", "theorem framed"],
       ["tests/framework/ResourceLaws.lean", "theorem prefixStore"],
       ["tests/framework/ResourceLaws.lean", "theorem pointeeStore"],
       ["tests/framework/ResourceLaws.lean", "theorem keepOnlyPersistent"],
-      ["tests/framework/ResourceLaws.lean", "theorem rejectReuse"]
+      ["tests/framework/ResourceLaws.lean", "theorem rejectReuse"],
+      ["verification/deterministic/b1_extract.py", "def acquire("],
+      ["verification/deterministic/b1_extract.py", "def application("],
+      ["verification/deterministic/b1_extract.py", "def registry_audit("],
+      ["verification/deterministic/test_b1_extract.py", "def test_import_isolation("]
     ],
     "limits": "Supply exposure, evaluation and alias facts. Duplication needs persistence and existential opening must leave the conclusion fixed.",
     "status": "checked-slice"

@@ -1377,7 +1377,7 @@
     "id": "structural",
     "guide": "verification/deterministic/separation.md",
     "use": "Supply the input, request and frame links to Separation.replay for unit, opaque leaf and separating conjunction trees.",
-    "result": "Checked deletions yield an exact Take split with distinct occurrences even for equal assertions. The checked and direct routes cover two indexed stores and adjacent range splitting and restoration.",
+    "result": "Checked deletions yield an exact Take split with distinct occurrences even for equal assertions. The checked and direct routes cover two indexed stores and adjacent range splitting and restoration. Checked deletion cost 321 additional positive source tokens at each of two sites.",
     "anchors": [
       [
         "Theseus/Framework/Separation.lean",
@@ -1414,6 +1414,22 @@
       [
         "scripts/test_proof_tokens.py",
         "def test_quoted_exclusions_do_not_allow_uses("
+      ],
+      [
+        "verification/deterministic/b1_structural.py",
+        "def certificate():"
+      ],
+      [
+        "verification/deterministic/b1_structural.py",
+        "def control(checker):"
+      ],
+      [
+        "verification/deterministic/b1_structural.py",
+        "class Structural("
+      ],
+      [
+        "verification/deterministic/b1_extract.md",
+        "## Checked projections"
       ]
     ],
     "limits": "Persistence, write safety, generation and wand restoration require separate evidence. Closing an unused frame requires an entailment to the unit.",

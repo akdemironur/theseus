@@ -85,7 +85,7 @@ class Public(unittest.TestCase):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), 4)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
-        for kind, total in (("physical", 9), ("plan", 8)):
+        for kind, total in (("physical", 9), ("plan", 8), ("binding", 4), ("lowering", 4)):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), total)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -120,7 +120,8 @@ class Public(unittest.TestCase):
         spatial = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="match"]
         self.assertEqual(len(spatial), 12)
         edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
-        for kind, size in (("wand", 6), ("prune", 6), ("views", 9), ("matcher-adapter", 8)):
+        for kind, size in (("extract", 4), ("structural", 4), ("wand", 6), ("prune", 6),
+                           ("views", 9), ("matcher-adapter", 8)):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
             self.assertEqual(len(group), size)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -193,6 +194,11 @@ class Public(unittest.TestCase):
             self.assertEqual(counts[kind], 4)
         self.assertIn("verification/deterministic/b1_traces.py", files)
         self.assertEqual((counts["physical"], counts["plan"]), (9, 8))
+        self.assertEqual((counts["binding"], counts["lowering"]), (4, 4))
+        self.assertIn("verification/deterministic/b1_lowercuts.py", files)
+        self.assertIn("tests/framework/lowering/project.py", files)
+        self.assertIn("tests/framework/lowering/key.hpp", files)
+        self.assertIn("tests/framework/lowering/EntryProof.lean", files)
         self.assertIn("verification/deterministic/b1_loopcuts.py", files)
         self.assertIn("tests/framework/PhysicalCalls.lean", files)
         self.assertIn("tests/framework/plan/RecipeDrain.lean", files)
@@ -211,6 +217,10 @@ class Public(unittest.TestCase):
         self.assertIn("verification/deterministic/b1_projected_laws.py", files)
         self.assertIn("tests/framework/algorithms/CountReached.lean", files)
         self.assertEqual(counts["match"], 12)
+        self.assertEqual((counts["extract"], counts["structural"]), (4, 4))
+        self.assertIn("tests/framework/plan/ExtractionReplay.lean", files)
+        self.assertIn("tests/framework/plan/ExtractionControls.lean", files)
+        self.assertIn("tests/framework/ResourceLaws.lean", files)
         self.assertEqual(counts["views"], 9)
         self.assertEqual(counts["matcher-adapter"], 8)
         self.assertIn("tests/framework/views/Queue.lean", files)

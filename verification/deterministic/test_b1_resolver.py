@@ -68,6 +68,8 @@ def fixture():
     add("protected", 4)
     add("physical", 9)
     add("plan", 8)
+    add("binding", 4)
+    add("lowering", 4)
     add("specialize", 12)
     add("normalize", 6)
     add("join", 6)
@@ -78,6 +80,8 @@ def fixture():
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
+    add("extract", 4)
+    add("structural", 4)
     add("wand", 6)
     add("prune", 6)
     for k in by_row["prune"]:
@@ -182,6 +186,10 @@ def fixture():
                              sources=lambda slots: []),
                  plan=NS(project=lambda *args: (dict(zip(by_row["plan"],row("plan"),strict=True)), {}),
                          sources=lambda slots: []),
+                 binding=NS(project=lambda *args: (dict(zip(by_row["binding"],row("binding"),strict=True)), {}),
+                            sources=lambda slots: []),
+                 lowering=NS(project=lambda *args: (dict(zip(by_row["lowering"],row("lowering"),strict=True)), {}),
+                             sources=lambda slots: []),
                  pure=NS(project=lambda *args: (dict(zip(by_row["pure"],row("pure"),strict=True)), {}),
                          sources=lambda slots: []),
                  cleanup=NS(project=lambda *args: (dict(zip(by_row["cleanup"],row("cleanup"),strict=True)), {}),
@@ -202,6 +210,10 @@ def fixture():
                               sources=lambda slots: []),
                  match=NS(project=lambda *args: (dict(zip(by_row["match"],row("match"),strict=True)), {}),
                           sources=lambda slots: []),
+                 extract=NS(project=lambda *args: (dict(zip(by_row["extract"],row("extract"),strict=True)), {}),
+                            sources=lambda slots: []),
+                 structural=NS(project=lambda *args: (dict(zip(by_row["structural"],
+                                 row("structural"),strict=True)), {}), sources=lambda slots: []),
                  wand=NS(project=lambda *args: (dict(zip(by_row["wand"],row("wand"),strict=True)), {}),
                          sources=lambda slots: []),
                  prune=NS(project=lambda *args: (dict(zip(by_row["prune"],row("prune"),strict=True)), {}),
@@ -300,7 +312,7 @@ class Fixture(unittest.TestCase):
     def test_wand_and_ordered_pruning(self):
         review(self.ctx)
         book = self.table()
-        for name in ("wand", "prune"):
+        for name in ("extract", "structural", "wand", "prune"):
             ids = self.ctx["by_row"][name]
             self.assertEqual([j["keys"] for j in book["jobs"] if j["handler"] == name],
                              [[k] for k in ids])
@@ -507,11 +519,13 @@ class Signatures(unittest.TestCase):
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},
                       physical={"project":4,"sources":1}, plan={"project":4,"sources":1},
+                      binding={"project":4,"sources":1}, lowering={"project":4,"sources":1},
                       specialize={"project":4, "sources":1},
                       normalize={"project":4, "sources":1}, join={"project":4, "sources":1},
                       linked_infer={"project":4, "sources":1}, lemma={"project":4, "sources":1},
                       transport={"project":4, "sources":1},
                       match={"project":4, "sources":1},
+                      extract={"project":4, "sources":1}, structural={"project":4, "sources":1},
                       wand={"project":4, "sources":1}, prune={"project":4, "sources":1},
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},

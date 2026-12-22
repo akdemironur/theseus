@@ -3,7 +3,7 @@
     "id": "binding",
     "guide": "tests/framework/lowering/README.md",
     "use": "Run project.py with --check for the pinned sum and find headers.",
-    "result": "The native selection reader and typed projection agree on the loop binder and loads in both functions. Swapped owners, a missing conversion and a stale included field are rejected. Changing the owner of the increment operand while keeping its emission fixed fails both binding checks.",
+    "result": "The native selection reader and typed projection agree on the loop binder and loads in both functions. Swapped owners, a missing conversion and a stale included field are rejected. Changing the owner of the increment operand while keeping its emission fixed fails both binding checks. On two inputs each, the typed and selection readers checked 12 generated modules and 28 reports in total.",
     "anchors": [
       [
         "tests/framework/lowering/Check.lean",
@@ -44,6 +44,22 @@
       [
         "tests/framework/lowering/TickBinding.lean",
         "theorem findSwapped"
+      ],
+      [
+        "verification/deterministic/b1_lowercuts.py",
+        "def binding(f,typed):"
+      ],
+      [
+        "verification/deterministic/b1_for.py",
+        "def verified_projection("
+      ],
+      [
+        "verification/deterministic/test_b1_for.py",
+        "def test_projection("
+      ],
+      [
+        "verification/deterministic/b1_for.md",
+        "## Binding"
       ]
     ],
     "limits": "The Clang JSON projection and pinned frontend are trusted. The checked correspondence covers the selected fragment.",
@@ -53,7 +69,7 @@
     "id": "lowering",
     "guide": "tests/framework/lowering/README.md",
     "use": "Pass --orders to project.py. Entry.simulate accepts an evaluated argument under Flat memory. Entry.reflect also requires ScalarOrders after binding.",
-    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return. From direct invocation, the value and reference witnesses return 2 after 160 and 144 steps. Binding faults occur at step 1. The reverse implication preserves all finite costs under a scalar comparison condition. Six checked inputs satisfy it and terminate. The two fallback calls take 318 and 282 steps. The uninitialized field faults at exactly 38 or 41 steps. Limits 14 and 15 both return 14. Exchanging their costs of 310 and 318 steps is impossible for any final outcome. Both loops now have exact source and imported outcomes and step counts for every initialized argument in the selected calling layouts.",
+    "result": "Both proof routes match each source step to one imported step under either operand order, preserving the pending control, memory, observations and faults. Safety and partial postconditions transfer from the imported machine to the typed one. Reached stores show one increment before retest after continue and unchanged index and result across return. From direct invocation, the value and reference witnesses return 2 after 160 and 144 steps. Binding faults occur at step 1. The reverse implication preserves all finite costs under a scalar comparison condition. Six checked inputs satisfy it and terminate. The two fallback calls take 318 and 282 steps. The uninitialized field faults at exactly 38 or 41 steps. Limits 14 and 15 both return 14. Exchanging their costs of 310 and 318 steps is impossible for any final outcome. Both loops now have exact source and imported outcomes and step counts for every initialized argument in the selected calling layouts. Four direct and certificate projections checked 16 modules and 80 reports, including the actual and skipped increments.",
     "anchors": [
       [
         "Theseus/Framework/LowerCheck.lean",
@@ -270,6 +286,22 @@
       [
         "tests/framework/lowering/symbolic.md",
         "## How the proofs split"
+      ],
+      [
+        "verification/deterministic/b1_lowercuts.py",
+        "def lowering(f,checked):"
+      ],
+      [
+        "verification/deterministic/b1_lowercuts.py",
+        "def bad_lowering(f,checked):"
+      ],
+      [
+        "verification/deterministic/b1_for.py",
+        "def price_slot("
+      ],
+      [
+        "verification/deterministic/b1_for.md",
+        "## Simulation"
       ]
     ],
     "limits": "Invocation assumes runtime mode, an evaluated argument, no caller suffix and no pending class destructors. The Clang projection is trusted. Unspecified pointer equality can break reflection on arbitrary stacks. Termination needs a separate bound.",

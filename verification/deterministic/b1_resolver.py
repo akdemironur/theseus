@@ -35,6 +35,8 @@ HANDLERS = {
     "protected": ("b1_protected.produce", "b1_protected.check"),
     "physical": ("b1_physical.produce", "b1_physical.check"),
     "plan": ("b1_plan.produce", "b1_plan.check"),
+    "binding": ("b1_binding.produce", "b1_binding.check"),
+    "lowering": ("b1_lowering.produce", "b1_lowering.check"),
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "normalize": ("b1_normalize.produce", "b1_normalize.check"),
     "join": ("b1_join.produce", "b1_join.check"),
@@ -45,6 +47,8 @@ HANDLERS = {
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
+    "extract": ("b1_extract.produce", "b1_extract.check"),
+    "structural": ("b1_structural.produce", "b1_structural.check"),
     "wand": ("b1_wand.produce", "b1_wand.check"),
     "prune": ("b1_prune.produce", "b1_prune.check"),
     "views": ("b1_views.produce", "b1_views.check"),
@@ -284,6 +288,12 @@ def candidates(ctx, options):
     def reconstruct():
         projections("plan", "plan", "plan")
 
+    def binding():
+        projections("binding", "binding", "binding")
+
+    def lowering():
+        projections("lowering", "lowering", "lowering")
+
     def specialize():
         projections("specialize", "specialize", "specialize")
 
@@ -316,6 +326,12 @@ def candidates(ctx, options):
 
     def matching():
         projections("match", "match", "match")
+
+    def extract():
+        projections("extract", "extract", "extract")
+
+    def structural():
+        projections("structural", "structural", "structural")
 
     def wand():
         projections("wand", "wand", "wand")
@@ -469,6 +485,7 @@ def candidates(ctx, options):
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("physical", physical), ("plan", reconstruct),
+                      ("binding", binding), ("lowering", lowering),
                       ("specialize", specialize),
                       ("normalize", normalize), ("join", proof_join),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
@@ -479,6 +496,7 @@ def candidates(ctx, options):
                       ("recovery", recovery), ("loop-cleanup", loop_cleanup),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
+                      ("extract", extract), ("structural", structural),
                       ("wand", wand), ("prune", prune),
                       ("views", views), ("matcher-adapter", matcher_adapter),
                       ("adapter", adapting),
