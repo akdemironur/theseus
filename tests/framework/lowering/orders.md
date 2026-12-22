@@ -15,13 +15,14 @@ the sources, objects, commands and acknowledgements in `check.json`.
 ## Results at direct invocation
 
 [AllOrders](AllOrders.lean) proves termination and the full set of
-result and transition-count pairs for five inputs. The counts below
+result and transition-count pairs for six inputs. The counts below
 include binding and the final machine step.
 
 | Argument | All possible outcomes | Exact step counts |
 |---|---|---:|
 | `for_sum(2)` | Returns 2 | 160 |
 | `for_find(key)` with `key.value = 2` | Returns 2 | 144 |
+| `for_sum(14)` | Returns 14 inside the final iteration | 310 |
 | `for_sum(15)` | Returns 14 after the loop | 318 |
 | `for_find(key)` with `key.value = 1` | Returns 6 after skipping index 1 | 282 |
 | Reference to a record with an uninitialized member | Located indeterminate-read fault | 38 or 41 |
@@ -32,6 +33,14 @@ three extra transitions before the same fault. `faultCosts` proves both
 paths exist, excludes steps 39 and 40 as final costs for any result and
 excludes normal return at any cost. Both fallbacks exercise a false
 loop test. The largest sum is `0 + 2 + 3 + 4 + 5 = 14`.
+
+The two calls returning 14 discriminate between exits that a return-value
+check would conflate. At limit 14 the last addition suffices. At limit
+15 the increment, failed retest and fallthrough cost eight more steps.
+`EqualExit.sumLastProfile` certifies 309 steps after binding independently
+of the earlier profiles. `sumLast` adds the invocation step. Only
+`distinctCosts` uses the proof for limit 15. It establishes both paths and
+excludes each exchanged cost for **every** possible final outcome.
 
 ## Correspondence in both directions
 
@@ -59,7 +68,7 @@ statements for value and reference arguments.
 `ScalarOrders` excludes one pattern at every reachable typed point.
 The pending instruction must never be equality on two pointers for
 which `Memory.unspecifiedEq` holds. This is a condition on source
-prefixes alone. In the five results above it is proved from the input.
+prefixes alone. In the six results above it is proved from the input.
 
 [ReflectNegative](ReflectNegative.lean) constructs a store with two
 complete blocks. An equality instruction receives a pointer one past
@@ -100,10 +109,17 @@ are unchanged.
 
 ## Focused evidence
 
-The ten additional modules occupied 33,583 source bytes and 1,864,376
+The original ten additional modules occupied 33,583 source bytes and 1,864,376
 object bytes. One development observation against the existing projection
 and base imports took 25.74 seconds across the ten elaborations and
 19.27 seconds for ten named kernel checks. The 35-module plan was
 checked separately for coverage and order. The timing covers only the
 ten additions. Three deliberately invalid certificates left unsolved
 goals for a single fault cost, a wrong normal return and a misplaced cut.
+
+The sixth input and its dependency checks extend two of those modules,
+[AllOrders](AllOrders.lean) and [ReflectAudit](ReflectAudit.lean).
+With the existing imports, their two elaborations took 6.17 and 7.62
+seconds. The two named kernel checks together took 5.86 seconds. All
+nine axiom reports use only the three standard assumptions. The
+35-module order check includes both updated files.

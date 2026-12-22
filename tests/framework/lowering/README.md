@@ -94,7 +94,7 @@ stack, pending controls and outcomes. The Ledger event word is empty.
 and partial result assertions from the selected target to this source.
 These base statements are **one-way**. The [converse](orders.md)
 adds a condition on equality at reachable scalar comparisons. A
-separate prefix bound proves termination for five concrete invocations.
+separate prefix bound proves termination for six concrete invocations.
 There is no general frontend or ISO conformance claim.
 
 `Direct.lean` uses direct equality of the two selected definitions.

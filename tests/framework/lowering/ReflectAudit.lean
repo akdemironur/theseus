@@ -43,6 +43,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
     checkPass env [root] (other :: prior ++ direct)
       ([required,profile,``Entry.complete,``Entry.final_iff,``Entry.steps_iff,``Entry.silent_endpoint,
         ``Profile.bound,``Profile.finals,``Acc.intro] ++ transfer ++ proof ++ select)
+  let older := [`Theseus.Tests.Lowering.AllOrders,`Theseus.Tests.Lowering.Profiles]
+  checkPass env [``EqualExit.sumLastProfile] (target ++ prior ++ direct ++ checked ++ older) proof
+  checkPass env [``EqualExit.sumLast] (``findOK :: prior ++ direct ++ older)
+    ([``sumOK,``EqualExit.sumLastProfile,``Entry.complete,``Entry.final_iff,``Entry.steps_iff,
+      ``Entry.silent_endpoint,``Profile.bound,``Profile.finals,``Acc.intro] ++ transfer ++ proof ++ select)
+  checkPass env [``EqualExit.distinctCosts] (``findOK :: prior ++ direct)
+    [``EqualExit.sumLast,``AllOrders.sumFallback,``Profiles.sumFallback]
   for (d,c,left,right,bridge) in [
       (``EntryDirect.sumStepsIff,``EntryChecked.sumStepsIff,``Direct.sumBody,``sumOK,``Entry.steps_iff),
       (``EntryDirect.findStepsIff,``EntryChecked.findStepsIff,``Direct.findBody,``findOK,``Entry.steps_iff),
@@ -61,6 +68,6 @@ run_cmd Lean.Elab.Command.liftCoreM do
       `tests.framework.lowering.ReflectNegative] (samples ++ excluded)
     ([``AllOrders.faultCosts,``ReflectNegative.targetFalse,``ReflectNegative.noConverse] ++
       proof ++ transfer ++ select)
-  logInfo "checked nine modules, five all-order invocations and a counterexample to unrestricted reflection"
+  logInfo "checked nine modules, six all-order invocations and a counterexample to unrestricted reflection"
 
 end Theseus.Tests.Lowering
