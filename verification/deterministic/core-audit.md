@@ -127,15 +127,17 @@ compiled project. It scans the existing five public tactic names,
 [the audit](../../scripts/framework_surface.py) still checks proof
 dependencies and registrations.
 
-With the added specification and ordered predicate controls the scanner
-found 1,909 tokens in 407 selected files including 116
+With the additional [isolated installations](../../tests/framework/invoke/isolated/README.md)
+the scanner found 1,919 tokens in 413 selected files including 118
 uses of the five public names. The [review list](../SurfaceFixtures.tsv)
-pins 130 files that also contain machine terms, syntax, identifiers or
-coordinates. In 119 files those terms belong to supporting material with
+pins 132 files that also contain machine terms, syntax, identifiers or
+coordinates. In 121 files those terms belong to supporting material with
 no public invocation. For the other 11 files the reader separates the
 13 calls in selected declarations from surrounding material. Its report retains
-1,956 category and line pairs in support and 17 within the selected
-declarations. This includes the low-level callers and effect proofs for
+1,961 category and line pairs in support and 17 within the selected
+declarations. Four support hits refer to the `invoke` module path in
+quoted names and one to `Bounded.construct` in the Queue audit. The
+isolated callers and links have no such hits. Other reviewed files include the low-level callers and effect proofs for
 [three more links](b1_links.md#three-more-executable-callers), two
 [owner controls](pair/bad-owner.md) and the equivalent and changed
 unique-ownership method bodies. The
