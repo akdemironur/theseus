@@ -16,7 +16,7 @@ out=$1
 mkdir -- "$out"
 mkdir -p "$out/Theseus/Framework" "$out/tests/framework"
 shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
-        ScalarBind ScalarOrders ScalarRead ScalarCall ScalarLaws
+        ScalarBind ScalarOrders ScalarRead ScalarCall ScalarPack ScalarLaws
         MutableCall MutableFlow MutableLaws MutableVC MutableInfer
         DiscoverFM DiscoverLoop DiscoverSpace DiscoverResidue DiscoverDivision DiscoverQuery DiscoverSearch DiscoverPost DiscoverCut DiscoverOps DiscoverRender DiscoverPaths DiscoverRegion DiscoverObserve Discover)
 core=(StrongLoop StrongCall StrongSteps StrongRender StrongDiscover)

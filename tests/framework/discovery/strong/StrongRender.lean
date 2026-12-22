@@ -50,12 +50,14 @@ private def walk (s : Space) : Nat → List Path → Except String (List String)
 def scalarProof (s : Space) : Except String String := do
   let p := s.plan
   let (_,start) ← s.state "xs" ⟨[],p.locals,[]⟩
+  let binding := if p.scalarIds.length ≤ 1 then "rfl"
+    else "Scalar.Pack.params selected roles binding c.base xs.length key"
   let script := [
     "apply Scalar.implementChecked selected (by rfl) (by decide)",
     "intro c key dom room", "generalize same : c.xs = xs at dom room ⊢", "unfold allowed at dom"] ++
     (if s.observed then ["have limited : observation xs key ≤ xs.length := by discovery_cut_bound observation"] else []) ++ [
     "have arity : (layout c.base xs.length key).length = " ++ toString p.params.length ++ " := rfl",
-    "refine ⟨rfl, of_decide_eq_true rfl, of_decide_eq_true rfl, ?_⟩",
+    "refine ⟨" ++ binding ++ ", of_decide_eq_true rfl, of_decide_eq_true rfl, ?_⟩",
     "scalar_steps same", "scalar_ready \"loop\"",
     "apply Scalar.Run.discover (inferred xs key) " ++ start,
     "all_goals try rfl",

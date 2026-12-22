@@ -40,7 +40,7 @@ for the model and the separate rule for pure argument expressions.
    equality for the [common search](../../../../Theseus/Framework/DiscoverSearch.lean).
    It rejects paths with array writes. Input equality in that projection
    is useful for search. Caller preservation follows from the execution proof.
-2. The unchanged [discovery engine](../inference.sha256) proposes affine
+2. The common [discovery engine](../inference.sha256) proposes affine
    facts and ranks over all transitions, including a two-component rank
    when needed. It also proposes observations on input slices and ordered
    indices from the contract. Count maintains a prefix observation. Lower
@@ -90,8 +90,13 @@ measures or slot descriptions. The full provider files cost 81 lines and
 and 6,755 tokens. It excludes syntax-built definitions and internal proof
 terms. The five new shared modules cost 364 lines and 4,464 tokens. The
 31 reused modules cost 4,885 lines and 59,596 tokens at the original
-measurement. The [updated list](../inference.sha256) costs 4,905 lines
-and 59,762 tokens, counting each whole file. The independent audit
+measurement. After per-conjunct projection the same scope cost 4,905
+lines and 59,762 tokens. The [current inventory](../inference.sha256)
+costs 4,987 lines and 60,698 tokens. The five scalar modules now cost 4,761
+tokens and the role layer costs 1,367. The [multi-input comparison](arguments/README.md#source-counts)
+charges each once. The original table retains its historical candidate
+counts. For example, close_gap now tries 110 rows including two initial
+bounds. The independent audit
 costs another 157 lines and 2,114 tokens.
 
 [Eight controls](controls.sh) reject an incorrect count, a strict cut,
@@ -103,11 +108,13 @@ The changed C++ sources are translated only.
 
 ## Limits and reproduction
 
-One integer pointer, a length and at most one additional integer are
-supported here. When two integer parameters are present, the guard and
-initializers must identify a unique length. The body has one to five
-initialized integer locals, a single supported while loop and a trailing
-integer return. This backend supports a subset of the operations in
+One integer pointer, a length and optional additional integers are
+supported. The guard and initializers must identify a unique length
+when other integer parameters are present. [Window and Offset](arguments/README.md)
+show how to refer to two and three extra scalars in declaration order.
+The body has one or more initialized integer locals, a single supported
+while loop and a trailing integer return. Locals plus extra scalars
+beyond the first must fit in five coordinates. This backend supports a subset of the operations in
 [the parent engine](../README.md). The same search limits apply, including
 128 abstract edges, 4,096 initial rows and at most four replay proposals.
 Each replay has a six-million-heartbeat limit. A failure retains an open

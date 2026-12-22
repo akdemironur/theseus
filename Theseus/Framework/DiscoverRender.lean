@@ -12,11 +12,22 @@ open Mutable.Flow Linear
 
 namespace Space
 
+/-- A single key retains its scalar type. Larger signatures index their
+    extra arguments in declaration order, independent of the pointer and
+    length positions. These coordinates are never local bindings. -/
+def keyType (p : Plan) : String :=
+  if p.scalarIds.length ≤ 1 then "Int" else "(Fin " ++ toString p.scalarIds.length ++ " → Int)"
+
+def selectKey (p : Plan) (arg id : String) : String :=
+  if p.scalarIds.length ≤ 1 then arg else "(" ++ arg ++ " " ++ toString (p.scalarIds.idxOf id) ++ ")"
+
 def coordinate (s : Space) (id : String) (asInt : Bool := true) : Except String String := do
   let i := s.ids.idxOf id
   unless i < s.ids.length do throw "unknown scalar"
-  let t := if i == 0 then "xs.length" else if i == 1 then "key"
-    else "s" ++ String.join (List.replicate (i-1) ".2") ++ (if i+1 == s.ids.length then "" else ".1")
+  let t := if i == 0 then "xs.length"
+    else if i == 1 || s.plan.scalarIds.contains id then selectKey s.plan "key" id
+    else "s" ++ String.join (List.replicate (i-1) ".2") ++
+      (if i+1 == s.ids.length - (s.plan.scalarIds.length - 1) then "" else ".1")
   if !asInt && s.signed.contains id then return "(" ++ t ++ ".toNat)"
   return if asInt && !s.signed.contains id then "(↑" ++ t ++ " : Int)" else t
 
@@ -51,22 +62,26 @@ def state (s : Space) (origin : String) (q : Path) : Except String (Array String
 def render (s : Space) (proposal : Proposal) (extra : List String) : Except String String := do
   let cols := (← s.ids.mapM fun id => s.coordinate id) ++ ["(↑(observation xs key) : Int)"]
   let p := s.plan
-  let types := (s.ids.drop 2).map (fun id => if s.signed.contains id then "Int" else "Nat")
+  let localIds := (s.ids.drop 2).filter fun id => !p.scalarIds.contains id
+  let types := localIds.map (fun id => if s.signed.contains id then "Int" else "Nat")
   let ty := String.intercalate " × " ("List Int" :: types)
   let measure := fun (f : Form) => "(" ++ f.showAs cols ++ " : Int).toNat"
   let (range,rank) := match proposal.second with
     | none => ("Nat",measure proposal.rank)
     | some f => ("(Nat × Nat)","(" ++ measure proposal.rank ++ ", " ++ measure f ++ ")")
-  let fixed := ["s.1.length = xs.length","outside writes xs key s.1"]
+  let fixed := ["s.1.length = xs.length"] ++
+    (if p.scalarIds.length ≤ 1 then ["outside writes xs key s.1"] else [])
+  if p.scalarIds.length > 1 && !p.paths.all (·.writes.isEmpty) then
+    throw "multiple scalar inputs require a read-only proof"
   let immutable := if p.paths.all (·.writes.isEmpty) then ["s.1 = xs"] else []
   let rows := proposal.invariant.map fun a => "(" ++ a.showAs cols ++ " ≤ (0 : Int))"
   let residues := s.residues.map fun (f,m) => "(" ++ f.showAs cols ++ " % (" ++ toString m ++ " : Int) = 0)"
   let ok := String.intercalate " ∧\n    " (fixed ++ immutable ++ rows ++ residues ++ extra)
-  let order := (s.ids.drop 2).reverse ++ (p.params.erase p.ptr).reverse
+  let order := localIds.reverse ++ (p.params.erase p.ptr).reverse
   let slots ← order.mapM fun id => s.coordinate id
   let active ← s.expression #["s.1"] true p.guard
   return String.intercalate "\n" [
-    "def inferred (xs : List Int) (key : Int) : Discovery (" ++ ty ++ ") " ++ range ++ " where",
+    "def inferred (xs : List Int) (key : " ++ keyType p ++ ") : Discovery (" ++ ty ++ ") " ++ range ++ " where",
     "  valid s := " ++ ok,
     "  slots _ := " ++ toString p.slots,
     "  locals s := [" ++ String.intercalate ", " slots ++ "]",

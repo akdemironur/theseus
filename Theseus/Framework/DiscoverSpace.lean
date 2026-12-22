@@ -25,13 +25,15 @@ private def data (ints : List String) : Val → Bool
 
 /-- Positions zero and one denote size and the optional scalar. The
     remaining coordinates follow the actual local declaration order. -/
-def ofPlan (p : Plan) : Space := Id.run do
+private def prepare (p : Plan) (extra : List String) : Space := Id.run do
   let locals := p.locals.map Prod.fst
-  let mut ints := [p.arg.getD ""]
+  let mut ints := p.arg.getD "" :: extra
   for _ in locals do
     for (id,v) in p.locals ++ p.paths.flatMap (·.values) do
       if !ints.contains id && data ints v then ints := id :: ints
   return ⟨p,p.len :: p.arg.getD "" :: locals,ints,false⟩
+
+def ofPlan (p : Plan) : Space := prepare p []
 
 def width (s : Space) := s.ids.length + (if s.observed then 1 else 0)
 
@@ -101,6 +103,15 @@ def classify (s : Space) : Space := Id.run do
     for (name,v) in s.plan.paths.flatMap (·.values) do
       if !ints.contains name && data ints v then ints := name :: ints
   return {s with signed := ints}
+
+/-- Analysis only. Append signed, identity-mapped coordinates after
+    the real locals for the remaining immutable parameters. Use the original
+    plan `p` for slot order, state construction and physical replay. -/
+def ofScalars (p : Plan) : Space :=
+  let extra := p.scalarIds.drop 1
+  let fixed := extra.map fun id => (id, Val.var id)
+  let paths := p.paths.map fun q => {q with values := q.values ++ fixed}
+  (prepare {p with locals := p.locals ++ fixed, paths} extra).classify
 
 def observe (s : Space) (rows : List (Option Form)) :=
   if s.observed then rows ++ [some (s.axis s.ids.length)] else rows

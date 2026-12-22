@@ -98,7 +98,9 @@ files cost 92 lines and 719 tokens. Successful emitted layouts, annotations
 and scripts cost 449 lines and 6,178 tokens. This excludes syntax-built
 declarations, discarded trials and proof terms. The new inference modules
 cost 551 lines and 5,783 tokens. The 31 common files cost 4,905 lines and
-59,762 tokens. The optional empty extension adds 27 lines and 218 tokens,
+59,762 tokens in that comparison. The [subsequent extension](../strong/arguments/README.md)
+brings them to 4,987 lines and 60,698 tokens. The current initial-bound
+pass adds six rows on Flag and two on Reverse. The optional empty extension adds 27 lines and 218 tokens,
 uses 194 lines and 2,325 tokens of empty-view support and has a 29-line
 application file costing 113 tokens. [Controls](RegionChecks.lean) and the
 new term audit cost 794 and 1,826 tokens respectively.

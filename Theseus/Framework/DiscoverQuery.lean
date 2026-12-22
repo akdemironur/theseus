@@ -24,7 +24,14 @@ private structure Inputs where
 
 private def atom (c : Inputs) (e : Lean.Expr) : Option Form := do
   let s := c.space
-  if e == c.key then return s.axis 1
+  let args := s.plan.scalarIds
+  if args.length ≤ 1 && e == c.key then return s.axis 1
+  if args.length > 1 && e.isApp && e.appFn!.consumeMData == c.key then
+    let idx := e.appArg!.consumeMData
+    guard (idx.isAppOfArity ``OfNat.ofNat 3)
+    let j ← idx.appFn!.appArg!.rawNatLit?
+    let id ← args[j]?
+    return ← s.affine (.var id)
   if e.isApp && e.isAppOf ``List.length && (e.appArg! == c.xs || some e.appArg! == c.current) then
     return s.axis 0
   if some e == c.answer || some e == c.witness then return ← s.affine (← s.plan.ret)

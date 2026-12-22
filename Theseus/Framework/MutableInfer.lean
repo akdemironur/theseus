@@ -136,9 +136,9 @@ private def optional {α : Type} (read : Lean.Expr → MetaM α) (e : Lean.Expr)
   if v.isAppOf ``Option.none then return none
   return some (← read (← fields v ``Option.some 2)[1]!)
 
-/-- Decode the selected definition for either array command. -/
-def analyzePlan (label : String) (d : Ident) : CommandElabM Plan := liftTermElabM do
-  let q ← Term.elabTermAndSynthesize (← `(discover (Definition.fn $d))) none
+private def analyzeWith (label : String) (d : Ident) (many : Bool) : CommandElabM Plan := liftTermElabM do
+  let t ← if many then `(discoverScalars (Definition.fn $d)) else `(discover (Definition.fn $d))
+  let q ← Term.elabTermAndSynthesize t none
   withTransparency .all do
     let e ← whnf (← instantiateMVars q)
     if e.isAppOf ``Except.error then
@@ -149,6 +149,13 @@ def analyzePlan (label : String) (d : Ident) : CommandElabM Plan := liftTermElab
       ← evalStringExpr a[2]!, ← optional evalStringExpr a[3]!, ← readStore a[4]!,
       ← readVal a[5]!, ← evalListExpr readPath a[6]!, ← evalNatExpr a[7]!,
       ← optional readVal a[8]!⟩
+
+def analyzePlan (label : String) (d : Ident) : CommandElabM Plan :=
+  analyzeWith label d false
+
+/-- Read-only discovery may bind additional scalar parameters. -/
+def analyzeScalars (label : String) (d : Ident) : CommandElabM Plan :=
+  analyzeWith label d true
 
 /-- A local that can receive general signed data cannot be used as a
     natural coordinate. Propagate this fact along loop-carried copies. -/

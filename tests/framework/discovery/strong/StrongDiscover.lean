@@ -1,4 +1,5 @@
 import StrongRender
+import Theseus.Framework.ScalarPack
 
 /-! The command accepts an ordinary scalar result. Only the search sees
     its relational projection. The theorem uses the original result and
@@ -25,10 +26,12 @@ private def define (name : Name) (value : Lean.Expr) : TermElabM Unit := do
 
 private def project (ns : Name) : TermElabM Bool := do
   let .defnInfo f ← getConstInfo (ns ++ `answer) | throwError "missing scalar answer"
-  let post ← forallTelescopeReducing (mkConst ``Mutable.Post) fun args _ => do
-    let #[xs,k,a,v] := args | throwError "expected a four-argument array post"
-    let value ← mkAppM ``Value.num #[f.value.beta #[xs,k]]
-    mkLambdaFVars args (mkAnd (← mkEq a xs) (← mkEq v value))
+  let post ← forallBoundedTelescope f.type (some 2) fun inputs _ => do
+    let #[xs,k] := inputs | throwError "expected an array and scalar inputs"
+    withLocalDeclD `a (← inferType xs) fun a =>
+      withLocalDeclD `v (mkConst ``Theseus.Value) fun v => do
+        let value ← mkAppM ``Value.num #[f.value.beta #[xs,k]]
+        mkLambdaFVars #[xs,k,a,v] (mkAnd (← mkEq a xs) (← mkEq v value))
   define (ns ++ `result) post
   let some expr ← cut? (ns ++ `result) | return false
   define (ns ++ `observation) expr
@@ -68,15 +71,20 @@ elab "cpp_discover_scalar " prog:ident key:str " requires " pre:term:arg
   let layout := mkIdent `layout
   let spec := mkIdent `spec
   elabCommand (← `(def $selected := cpp_select% (definition $prog $key)))
-  let p ← Mutable.Flow.analyzePlan "scalar discovery" selected
-  unless p.ret.isSome do throwError "expected an integer return"
-  unless p.paths.all (·.writes.isEmpty) do throwError "array write in read-only body"
-  elabCommand (← `(def $allowed : List Int → Int → Prop := $pre))
-  elabCommand (← `(def $answer : List Int → Int → Int := $post))
-  elabCommand (← `(def $writes : List Int → Int → Nat → Prop := fun _ _ _ => False))
+  let p ← Mutable.Flow.analyzeScalars "scalar discovery" selected
+  let count := p.scalarIds.length
+  if p.locals.isEmpty || p.locals.length + (count - 1) > 5 then
+    throwError "expected at least one local and at most five locals plus trailing scalar coordinates"
+  let num := Syntax.mkNumLit (toString count)
+  let ty ← if count ≤ 1 then `(Int) else `(Fin $num → Int)
+  elabCommand (← `(def $allowed : List Int → $ty → Prop := $pre))
+  elabCommand (← `(def $answer : List Int → $ty → Int := $post))
+  elabCommand (← `(def $writes : List Int → $ty → Nat → Prop := fun _ _ _ => False))
   let ns ← getCurrNamespace
   let observed ← liftTermElabM do project ns
-  let s := { (Space.ofPlan p).classify with observed }
+  let s := { (Space.ofScalars p) with observed }
+  if count > 1 then
+    trace[Theseus.discovery.search] "parameter coordinates {p.scalarIds}, {p.locals.length} locals, {p.slots} slots"
   let query ← liftTermElabM do readQuery s (ns ++ `allowed) (ns ++ `result)
   let proposal ← match suggest s query.domain query.result with
     | .ok v => do
@@ -85,10 +93,19 @@ elab "cpp_discover_scalar " prog:ident key:str " requires " pre:term:arg
     | .error notes => do
       trace[Theseus.discovery.search] "{String.intercalate "\n" notes.toList}"
       throwError "scalar discovery failed: {notes.back!}"
-  let args := p.params.map fun id =>
-    if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
-  emit ("def layout : Scalar.Layout Int := Scalar.layoutOf selected fun a n x => [" ++
-    String.intercalate ", " args ++ "]")
+  if count ≤ 1 then
+    let args := p.params.map fun id =>
+      if id == p.ptr then ".ptr a" else if id == p.len then ".int n" else ".int x"
+    emit ("def layout : Scalar.Layout Int := Scalar.layoutOf selected fun a n x => [" ++
+      String.intercalate ", " args ++ "]")
+  else
+    let args := p.params.map fun id =>
+      if id == p.ptr then ".base" else if id == p.len then ".length"
+      else ".arg " ++ toString (p.scalarIds.idxOf id)
+    emit ("def roles : List (Scalar.Pack.Role " ++ toString count ++ ") := [" ++
+      String.intercalate ", " args ++ "]")
+    emit "theorem binding : Scalar.Pack.Valid selected roles := by decide"
+    emit "def layout := Scalar.Pack.layout selected roles"
   let n := Syntax.mkNumLit (toString p.slots)
   elabCommand (← `(abbrev $spec := Scalar.Contract $prog $key $layout $allowed (fun _ => $n) $answer))
   let mut choices := [[]]
@@ -97,6 +114,8 @@ elab "cpp_discover_scalar " prog:ident key:str " requires " pre:term:arg
     choices := observations.map (fun o => [o]) ++ choices
   let facts ← requirePlan (s.implications query.domain proposal)
   let plans := if facts.isEmpty then choices else (choices.take 3).map (facts ++ ·) ++ choices
-  replay s proposal plans
+  -- Emit only the actual local and path updates, keeping the positions
+  -- of the constant coordinates used in the search.
+  replay {s with plan := p} proposal plans
 
 end Theseus.Framework.Buffer.Discovery.Strong

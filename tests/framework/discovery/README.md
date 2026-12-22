@@ -379,7 +379,9 @@ maximum with a value only known to be above the initial floor.
 
 The [current source list](inference.sha256) includes the shared plan decoder
 and per-conjunct projection. The latter adds 20 lines and 166 tokens to
-the discovery modules, now 1,813 lines and 20,340 tokens. See the
+the discovery modules, then 1,813 lines and 20,340 tokens.
+The [additional parameter study](strong/arguments/README.md) includes
+the subsequent role and initial-bound extensions. See the
 [separate regression](regions/README.md#mixed-postconditions) for its
 three commands, rejected candidates and independent audits. The table
 above keeps its original cohort and measurement.

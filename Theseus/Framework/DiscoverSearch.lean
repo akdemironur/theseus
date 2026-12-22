@@ -141,6 +141,27 @@ private def strengthen (s : Space) (domain goals pool : List Form) (edges : List
   let remaining := needs s (fixed ++ basis') goals
   return (basis',notes.push s!"exit after strengthening, {remaining.length} abstract implications unresolved")
 
+/-- When an affine expression never increases, its initial image is
+    an upper bound. Subtraction can introduce several immutable inputs
+    absent from the direction, even when no equality is conserved.
+    Reject unknown changes and leave every proposal to the usual checks. -/
+def Space.initialBounds (s : Space) (dirs : List Form) : List Form := Id.run do
+  let init := s.images s.plan.locals
+  let updates := s.plan.paths.map fun p => s.images p.values
+  let mut bounds := []
+  for f in dirs do
+    -- Include a direction only once, without adding fixed coordinates.
+    if (f.coeffs.zip init).zipIdx.any (fun ((k,start),i) =>
+        k != 0 && start == some (s.axis i)) then continue
+    let some start := f.subst init | continue
+    let row := f.minus start
+    if row.closed || bounds.contains row then continue
+    let some after := updates.mapM (f.subst ·) | continue
+    if after.all (fun t => t.coeffs == f.coeffs && t.bias ≤ f.bias) &&
+        after.any (·.bias < f.bias) then
+      bounds := row :: bounds
+  return bounds.reverse
+
 def suggest (s : Space) (domain goals : List Form := []) : Except (Array String) Proposal := do
   unless 0 < s.plan.locals.length && s.plan.locals.length ≤ 5 do
     throw #["discovery supports one to five integer locals"]
@@ -148,9 +169,15 @@ def suggest (s : Space) (domain goals : List Form := []) : Except (Array String)
   let dirs := s.directions
   let trials := dirs.flatMap fun f => s.constants.map (f.offset ·)
   let balances := s.conserved.filter (!trials.contains ·)
-  let pool := trials ++ balances
+  let known := trials ++ balances
+  let limits := (s.initialBounds dirs).filter (!known.contains ·)
+  let pool := known ++ limits.take (4096 - known.length)
   let trace := #[s!"{dirs.length} directions, {pool.length} rows, {edges.length} abstract edges"]
   let trace := trace ++ (balances.map (fun f => "conserved candidate " ++ display s f ++ " ≤ 0")).toArray
+  let trace := trace ++ ((pool.drop known.length).map fun f =>
+    "initial bound " ++ display s f ++ " ≤ 0").toArray
+  let trace := if known.length + limits.length > 4096 && !limits.isEmpty then
+    trace.push "initial bounds truncated by 4096-row limit" else trace
   if pool.length > 4096 then throw (trace.push "more than 4096 affine trials")
   let .ok (basis,log) := refineRows s domain edges pool trace
     | throw #["candidate elimination budget exceeded"]

@@ -140,17 +140,16 @@ private def sequence : Nat → List Stmt → Except String (List Stmt)
   | n+1, .seq items :: tail => return (← sequence n items) ++ (← sequence n tail)
   | n+1, s :: tail => return s :: (← sequence n tail)
 
-/-- One by-value integer pointer and one or two integer formals. The
-    zero-based lengthIndex is relative to the integer formals alone.
-    The supported body has initialized integer locals, one pre-test loop
-    and either void fallthrough or one trailing integer return. -/
-def infer (f : Theseus.Func) (lengthIndex : Nat := 0) : Except String Plan := do
+/-- The index is relative to the integer formals alone. Only the
+    read-only scalar entry point enables additional integer arguments. -/
+private def inferCore (f : Theseus.Func) (lengthIndex : Nat) (many : Bool) : Except String Plan := do
   let params := f.params.map Param.id
   unless params.eraseDups == params && f.params.all (fun d =>
       !d.id.isEmpty && d.id != "this" && !d.isRef) do throw "expected distinct by-value parameters"
   let [ptr] := f.params.filter (·.ty == .ptr .int) | throw "expected one integer pointer"
   let ints := (f.params.filter (·.ty == .int)).map Param.id
-  unless (ints.length == 1 || ints.length == 2) && params.length == ints.length + 1 do
+  unless !ints.isEmpty && (many || ints.length ≤ 2) && params.length == ints.length + 1 do
+    if many then throw "expected by-value integers alongside the pointer"
     throw "expected one or two integer arguments alongside the pointer"
   let some len := ints[lengthIndex]? | throw "length index outside integer parameters"
   let c : Context := ⟨ptr.id, ints⟩
@@ -176,22 +175,38 @@ def infer (f : Theseus.Func) (lengthIndex : Nat := 0) : Except String Plan := do
   return ⟨params, ptr.id, len, (ints.erase len).head?, locals, cond, paths,
     params.length + locals.length, result⟩
 
+/-- Original mutable fragment with one or two integer arguments. -/
+def infer (f : Theseus.Func) (lengthIndex : Nat := 0) : Except String Plan :=
+  inferCore f lengthIndex false
+
+/-- Immutable non-length integers, in parameter order. `arg` is their head. -/
+def Plan.scalarIds (p : Plan) := (p.params.erase p.ptr).erase p.len
+
 private def uses (id : String) : Val → Bool
   | .var v => id == v
   | .read _ i => uses id i
   | .op _ l r => uses id l || uses id r
   | .lit _ => false
 
-/-- With two scalar formals identify the length from the loop comparison
-    and resolved initializers of its local operands. Reject ambiguity. -/
-def discover (f : Theseus.Func) : Except String Plan := do
-  let plan ← infer f
-  let some other := plan.arg | return plan
+/-- Resolve the length using the guard and the substituted initializers
+    of any local operands. Never choose between ambiguous candidates. -/
+private def identify (plan : Plan) : Except String Plan := do
+  if plan.arg.isNone then return plan
   let mentions := fun id => uses id plan.guard ||
     plan.locals.any fun (name,init) => uses name plan.guard && uses id init
-  match mentions plan.len, mentions other with
-  | true, false => return plan
-  | false, true => return {plan with len := other, arg := some plan.len}
-  | _, _ => throw "expected a unique length argument in the loop comparison"
+  let ints := plan.params.erase plan.ptr
+  let [len] := ints.filter mentions
+    | throw "expected a unique length argument in the loop comparison"
+  return {plan with len, arg := (ints.erase len).head?}
+
+def discover (f : Theseus.Func) : Except String Plan := do
+  identify (← infer f)
+
+/-- Physical plan only. No argument becomes a writable local. -/
+def discoverScalars (f : Theseus.Func) : Except String Plan := do
+  let plan ← identify (← inferCore f 0 true)
+  unless plan.ret.isSome do throw "expected an integer return"
+  unless plan.paths.all (·.writes.isEmpty) do throw "array write in read-only body"
+  return plan
 
 end Theseus.Framework.Buffer.Mutable.Flow
