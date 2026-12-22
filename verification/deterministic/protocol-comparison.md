@@ -93,7 +93,8 @@ with 2,336 for its use and audit. Open clients and their links cost
 1,870. The earlier inventory of 91 files counts 105,555 tokens, including
 10,961 of generated translation and 534 of C++ input. The pinned inventory
 now adds 4,528 tokens for the three release-frame modules and 11,404 for
-the eight realization modules. Its 102 files total 121,487 tokens. It excludes
+the eight realization modules. The [commit and live observations](protocol-commits.md)
+add 9,806 tokens in seven modules. The 109 files total 131,293 tokens. It excludes
 unlisted sequential implementations and core dependencies.
 
 [The prefix audit](../../tests/framework/protocol/ProtocolPrefixAudit.lean)

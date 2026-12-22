@@ -49,6 +49,9 @@ WHOLE = {
     "realization": (T, "ProtocolDelivery ProtocolQuota ProtocolShuffle ProtocolEnumeration"),
     "realization-links": (T, "ProtocolFinish ProtocolRealize"),
     "realization-controls": (T, "ProtocolCases ProtocolRealizeAudit"),
+    "commits": (T, "ProtocolCommits ProtocolLive"),
+    "commit-links": (T, "ProtocolCommitLink ProtocolCommitRecords"),
+    "commit-controls": (T, "ProtocolCommitCases ProtocolLiveCuts ProtocolCommitAudit"),
     "examples": (T, "ProtocolExamples ProtocolWitness ProtocolPaths ProtocolEqual ProtocolEqualLink"),
     "controls": (T, "ProtocolControls"),
     "links-audits": (T, "ProtocolDeps ProtocolMeasure ProtocolClosure ProtocolEqualAudit "
