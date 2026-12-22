@@ -441,7 +441,7 @@
     "id": "cleanup",
     "guide": "verification/deterministic/lifetime.md",
     "use": "Build a LifetimeBoundary.Plan from nonescaping leaves and use Plan.suspend when outer actions remain pending.",
-    "result": "Strict and gate barriers preserve the exact termination reason, and the permitted and declined handlers return 38 and 34. The linked recovery program admits exactly 38 and 193 after retiring the younger scalar before Restore.",
+    "result": "Strict and gate barriers preserve the exact termination reason, and the permitted and declined handlers return 38 and 34. The linked recovery program admits exactly 38 and 193 after retiring the younger scalar before Restore. Twelve selected application proofs compare direct, explicit and derived cleanup for recovery, growth, stop and catch.",
     "anchors": [
       ["Theseus/Framework/LifetimeBoundary.lean", "theorem Plan.suspend"],
       ["tests/framework/lifetime/BoundaryApplications.lean", "theorem strictVerified"],
@@ -449,7 +449,14 @@
       ["tests/framework/lifetime/BoundaryLink.lean", "theorem observed"],
       ["tests/framework/lifetime/BoundaryControls.lean", "theorem missingStop"],
       ["tests/framework/lifetime/BoundaryControls.lean", "theorem wrongCatch"],
-      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"]
+      ["tests/framework/lifetime/BoundaryControls.lean", "theorem recoveredExact"],
+      ["verification/deterministic/b1_cleanup.py", "def recover(arm):"],
+      ["verification/deterministic/b1_cleanup.py", "def send(site,arm):"],
+      ["verification/deterministic/b1_cleanup.py", "theorem Schedule.replay "],
+      ["verification/deterministic/b1_cleanup.py", "def growth(arm):"],
+      ["verification/deterministic/b1_cleanup.py", "def projected(self,slot,logs):"],
+      ["verification/deterministic/test_b1_cleanup.py", "def test_report_mutations("],
+      ["verification/deterministic/b1_cleanup.md", "## Claims and controls"]
     ],
     "limits": "The two-action recovery schedule is specific to this provider. The rule makes no reclamation claim after termination.",
     "status": "checked-slice"

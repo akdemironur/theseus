@@ -86,6 +86,9 @@ class Public(unittest.TestCase):
         pure = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="pure"]
         self.assertEqual(len(pure),15)
         edges.extend([x, y] for x, y in zip(pure,pure[1:]))
+        cleanup = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="cleanup"]
+        self.assertEqual(len(cleanup),12)
+        edges.extend([x,y] for x,y in zip(cleanup,cleanup[1:]))
         helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
         self.assertEqual(len(helpers), 9)
         edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
@@ -127,6 +130,9 @@ class Public(unittest.TestCase):
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["pure"], 15)
+        self.assertEqual(counts["cleanup"], 12)
+        self.assertIn("tests/framework/strict.cpp", files)
+        self.assertIn("examples/library/mini_vector.hpp", files)
         self.assertIn("verification/deterministic/b1_projection.py", files)
         self.assertIn("tests/framework/pure/ChecksumCertificate.lean", files)
         self.assertIn("examples/library/conversion_method.cpp", files)

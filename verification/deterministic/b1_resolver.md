@@ -77,8 +77,8 @@ The combined fixture binds the actual public inputs and recipes to
 an invented release, revision, review, overlay names and registry
 expectation. It uses three additional public proofs and the required
 header readback. An unrelated gate in the base fixture remains
-unimplemented. Across 1,336 file entries the 26 handler kinds generated
-463 jobs for 515 of 1,072 keys. **557 keys remained unresolved**,
+unimplemented. Across 1,657 file entries the 27 handler kinds generated
+475 jobs for 527 of 1,072 keys. **545 keys remained unresolved**,
 including driver tests, checkpoints and campaign barriers. These
 figures concern command identity only. The [panel reader](b1_panel.md)
 binds 40 pass keys to 20 commands in crossover order. The [numeric controller](b1_infer.md)
@@ -91,6 +91,7 @@ The [transport projections](b1_transport.md) bind eight shifted calls
 and seven adjacent edges. The [pure and spatial comparisons](b1_projection.md)
 add 15 and 12 jobs with 14 and 11 adjacent edges, respectively.
 The [five client pairs](b1_adapter.md) use 15 jobs and 14 edges.
+[Cleanup](b1_cleanup.md) binds twelve jobs with eleven edges.
 The [stress controller](b1_stress.md) binds 80 keys and 79 adjacent
 ordering edges. Its tests also expand four explicit promotions to 480
 keys outside the base fixture. The [loop and branch comparisons](b1_traversal.md) bind 36 jobs

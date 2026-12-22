@@ -31,6 +31,7 @@ HANDLERS = {
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
     "specialize": ("b1_specialize.produce", "b1_specialize.check"),
     "pure": ("b1_pure.produce", "b1_pure.check"),
+    "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
@@ -250,6 +251,9 @@ def candidates(ctx, options):
     def pure():
         projections("pure", "pure", "pure")
 
+    def cleanup():
+        projections("cleanup", "cleanup", "cleanup")
+
     def lemma():
         projections("lemma", "lemma", "lemma")
 
@@ -360,6 +364,7 @@ def candidates(ctx, options):
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),
                       ("pure", pure),
+                      ("cleanup", cleanup),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
                       ("adapter", adapting),
