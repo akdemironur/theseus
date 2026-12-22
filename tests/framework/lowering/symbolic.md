@@ -45,7 +45,8 @@ step count for both exits with result 14.
 
 ## Focused check
 
-Use the existing [order check](orders.md) directory `base` with
+The [order check](orders.md) now includes these eight modules. For an
+isolated build of the extension use its directory `base` with
 `base/objects`, the same project toolchain and a new absolute directory
 `out`. The local copy keeps all test modules under one namespace root.
 From the repository root use Bash.

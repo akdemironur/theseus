@@ -23,9 +23,7 @@ The crossed `Header.Linked` propositions are false.
   uses the shifted OwnerCell destructor in AB and the shifted advance
   in BA. Involutivity of the memory relabeling lets each transported
   rule accept arbitrary supported target heaps. The unshifted prefix
-  methods use the original links. This route proves the shifted observer locally.
-  The [additional link](assembly.md#reading-the-shifted-field) transports
-  both accumulator operations from A.
+  methods use the original links. The shifted observer is proved locally.
 * [CombinedDeclare](../../../tests/framework/clients/CombinedDeclare.lean)
   installs the two handles under an arbitrary outer frame. The grant
   requires prior blocks to be unchanged and validates the new tickets

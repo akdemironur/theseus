@@ -29,9 +29,9 @@ python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
 The detailed JSON had SHA256
-`43c0b3336be3f4a95113fb382a08467b94b2720879ee473c16c96a0a5e09f78e`.
+`21d90ee32b5556117f243f763e1f6e5df7196c0003d2023d46185acc7a09135f`.
 The optional `--source-set` check for this observation expects
-`ff36c145fa8824cf49da2aee63e44e37217364ab9a9f4a7630713095775fe319`.
+`4b603b0569ce683059a0cee26200831db8f9953b6c4c1d7018f21d5dcddf670f`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -85,7 +85,7 @@ at the package boundary. Implicit Init imports are excluded.
   development driver. Both reach the same eight local files via top-level
   imports. The two declared Python files cost 4,310 tokens. Six imported
   files add 16,850. The six files touched only by the catalog's digest
-  check contribute another 48,335 if counted as source data. A function-local
+  check contribute another 51,067 if counted as source data. A function-local
   import in `load(reader)` is outside both calls. Both are charged for
   the complete stack worker module. Its stack-specific reader runs
   only for `finite-open` and is outside these two jobs.

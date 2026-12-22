@@ -16,21 +16,21 @@ STRESS = """calls-1 calls-2 calls-4 calls-8 calls-16 live-1 live-2 live-4 live-8
 EXPECTED = [
     "matrix panel overlap-controls pilot",
     "occurrence inspect moved resources spatial events write direct shared record-policy record-prices record-controls",
-    "views direct-adapters mixed matching view-cost view-cost-controls",
+    "views direct-adapters mixed matching queue-endpoint view-cost view-cost-controls",
     "physical scan drain joint separate agreement manual explicit interleaved potential partial-source",
     "composition active-cut active-frame boundaries growth growth-traversal growth-combinations "
     "partial-combinations interaction-costs",
     "recurrence invariant scalar-infer mutable-vc auxiliary auxiliary-binary chain-compare physical-scan owned-progress templates "
     "remove-inference erase-helper propagation discovery scalar-discovery region-discovery scalar-discovery-cost region-discovery-cost",
-    "extraction normalize normalize-budget proof-tokens join residual shadow shadow-controls prefix-16-timeout "
+    "extraction normalize normalize-budget residual-queue proof-tokens join residual shadow shadow-controls prefix-16-timeout "
     + " ".join(STRESS + [f"{s}-{a}" for s in STRESS for a in ("pair", "review")]),
-    "pure dispatch checksum-linear linked-room",
-    "seek clients count pair transport routes route-costs substitution-cost substitution-controls",
+    "pure dispatch checksum-linear linked-room checksum-edges",
+    "seek clients count pair transport routes route-costs substitution-cost substitution-controls shifted-getter",
     "lowering exit-stores tick-binding",
-    "protocol equal bookkeeping release-frame protocol-costs",
+    "protocol equal bookkeeping release-frame commit-ledger protocol-costs",
     """spec-ownership invoke-depth tree edits reuse choice choice-controls warm warm-review warm-records warm-controls warm-costs
        ranked ranked-check ranked-controls command-cost command-cost-check command-terms command-terms-check command-cost-controls
-        editor maintenance prune-controls diagnostic-test
+        current-binding bound bound-check bound-controls editor maintenance prune-controls diagnostic-test
        diagnostic-panel diagnostic-review public-spans public-spans-controls
        one-award one-erase one-queue one-unique one-combined invoke invoke-controls spec spec-check spec-controls""",
     "finite finite-outcome finite-open finite-cost finite-cost-controls finite-public open-cost open-cost-controls",
@@ -134,7 +134,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(rows), 75)
         self.assertTrue(set(p.c.PLAN) <= p.JOBS.keys())
         self.assertTrue(p.JOBS.keys().isdisjoint(p.CALLS))
-        self.assertEqual(len(p.CALLS) + len(p.JOBS), 218)
+        self.assertEqual(len(p.CALLS) + len(p.JOBS), 227)
         for number, expected in enumerate(EXPECTED):
             group = p.description(number)
             self.assertFalse(group["credit"])
@@ -536,16 +536,85 @@ class Selection(unittest.TestCase):
             with p.register("active-cut"):
                 self.fail()
 
+    def test_audited_families(self):
+        for job, root, module, hidden in (
+            ("queue-endpoint", "EndpointPaths", "EndpointResult", "EndpointLinked"),
+            ("checksum-edges", "ChecksumEdgeAudit", "ChecksumBridge", "tests.framework.pure.ChecksumCertificate"),
+            ("residual-queue", "ResidualQueueChecks", "ResidualCalls", "Theseus.Library.Queue.Implementation"),
+            ("commit-ledger", "ProtocolCommitAudit", "ProtocolLive", "ProtocolCommitLink"),
+        ):
+            with self.subTest(job=job), p.register(job) as case:
+                self.assertEqual(case["order"][-1], root)
+                graph = case["graph"]
+                # Add the leak through a shared import. All local headers still match.
+                parent = {"EndpointResult": "Theseus.Library.Reverse.ClientCleanup",
+                          "ChecksumBridge": "TemplateChecksum",
+                          "ResidualCalls": "Theseus.Library.Queue.Calls",
+                          "ProtocolLive": "Theseus.Framework.ProtocolTotals"}[module]
+                graph[parent]["imports"].append(hidden)
+                with self.assertRaisesRegex(ValueError, "unexpected dependency of " + module):
+                    p.family_roles(job, case)
+                graph[parent]["imports"].pop()
+                graph[root]["imports"].pop()
+                with self.assertRaisesRegex(ValueError, "proof inputs"):
+                    p.family_roles(job, case)
+        with p.register("residual-queue") as case:
+            self.assertEqual(case["graph"]["EraseInput"]["imports"], ["Theseus.Syntax"])
+            case["native"]["EraseInput"]["definition"] = "Erase.program"
+            with self.assertRaisesRegex(ValueError, "residual translation"):
+                p.family_roles("residual-queue", case)
+
+    @patch.object(p.subprocess, "run")
+    def test_prepared_audits(self, run):
+        run.return_value.returncode = 0
+        for phase, name, requested in (
+            (8, "shifted-getter", ["Getter", "GetterResults", "GetterAudit"]),
+            (11, "current-binding", ["BindingRead", "BindingCount", "BindingReset", "BindingAudit"]),
+        ):
+            argv = ["leanchecker", "-v", *requested]
+            job = p.select(phase, name, False)
+            self.assertEqual((job["inputs"], job["argv"]), (["@paths"], argv))
+            for result in (requested[::-1], requested[:-1], requested + requested[-1:], requested[:-1] + ["Other"]):
+                run.return_value.stdout = "".join("replaying " + n + "\n" for n in result)
+                with patch.object(p.sys.stdout, "write"):
+                    if result == requested[::-1]:
+                        self.assertEqual(p.invoke(phase, name, [str(p.HERE)]), 0)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "requested modules"):
+                            p.invoke(phase, name, [str(p.HERE)])
+                self.assertEqual(run.call_args.args[0], argv)
+                self.assertEqual(run.call_args.kwargs["env"]["LEAN_PATH"], str(p.HERE))
+
+    @patch.object(p.subprocess, "run")
+    def test_current_commands(self, run):
+        root = str(p.HERE)
+        obs = str(p.HERE / "test_phases.py")
+        run.return_value.returncode = 8
+        with tempfile.TemporaryDirectory() as folder:
+            out = str(Path(folder).resolve() / "output")
+            for name, module, mode, args, tail in (
+                ("bound", "bound", ["run"], [root, root, out], []),
+                ("bound-check", "bound", ["check"], [root, root, root], ["--against", obs]),
+                ("bound-controls", "test_bound", [], [root, root, root], []),
+            ):
+                self.assertEqual(p.invoke(11, name, [*args, *tail[1:]]), 8)
+                self.assertEqual(run.call_args.args[0], ["python3", "-I", "-B",
+                    p.D + "warm/" + module + ".py", *mode, *args, *tail])
+        with self.assertRaisesRegex(ValueError, "observation"):
+            p.invoke(11, "bound-check", [root] * 4)
+
     def test_ordered_lowering(self):
         selection = p.select(9, "lowering", False)
         self.assertEqual(selection["argv"][-3:], ["@new", "--check", "--orders"])
         project = p.c.ROOT / "tests/framework/lowering/project.py"
         modules = runpy.run_path(str(project))["modules"]
         base, extended = modules(), modules(True)
-        self.assertEqual((len(base), len(extended), len(set(extended))), (16, 35, 35))
+        self.assertEqual((len(base), len(extended), len(set(extended))), (16, 43, 43))
         self.assertEqual(base, extended[:len(base)])
-        self.assertEqual(extended[-1], "tests.framework.lowering.ReflectAudit")
         family = "tests.framework.lowering."
+        self.assertEqual(extended[-9:], [family + m for m in
+            ("ReflectAudit", "BranchProfile", "JoinChecks", "FindSymbolic", "SumSymbolic",
+             "SymbolicComplete", "SymbolicControls", "SymbolicResults", "SymbolicAudit")])
         seen = set()
         for name in extended:
             if name.startswith(family):

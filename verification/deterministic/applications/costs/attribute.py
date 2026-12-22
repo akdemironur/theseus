@@ -19,7 +19,7 @@ TRUST = {
     D + "view-cost/inputs.sha256": "72b7dd072aa62512c964a3f3d147c797f2e4c00c1a63afcc60392693710633e9",
     D + "pair/substitution-cost/count.py": "518f2c6aa772d147b6a56696029c11ebc0ca3a1c0f8fc9fcfcc3e328c5b005d6",
     D + "pair/substitution-cost/inputs.sha256": "cb8ba49d961de244fc3b483cc7ed3bc7285f300f03e4b917ef1b8e790bdc5e8b",
-    D + "traversals/inputs.sha256": "c94571211cb3d6e8ee8e1bdd299b43e9a70998bf57d5b1e5f647496c89371333",
+    D + "traversals/inputs.sha256": "f802a8b21f06f8451020c53db2255dba1f59b38d83ac4ce07b3120f1372bc5eb",
 }
 
 

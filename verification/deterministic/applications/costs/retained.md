@@ -26,7 +26,7 @@ python3 -IB -W error "$d/test_retained.py" "$out/closure.json" "$out/categories.
 ~~~
 
 The report with history checking had SHA256
-`fce36ee1c5df6ae3cc19c42df68016dd8cfa897e4ecd88ba3cff1ae044fb3d7f`.
+`58ce2167cffb40418750626e3589949740f5875b87c1010fc30c3e6bf5705bab`.
 The [reader](retained.py) reopens the upstream records. The
 [second reader](test_retained.py) derives the assignment per line and
 uses the lexical span meter. It checks every interval, source hash,

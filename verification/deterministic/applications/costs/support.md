@@ -109,4 +109,4 @@ tasks, first consumers in both orders and the remaining unclassified lines.
 It shares the lexical meter, graph and historical blob reader. It rejects
 a substituted source, an omitted file, invalid ranges and altered totals.
 The report with history checking had SHA256
-`33649aa01c39d2ca163fab82ad11a34cce470dc719c06af09bae3f85db368e6b`.
+`5121bfeedfe255d265054a7cb8847bb6ad60e87a2f80c4d0c6fcf0b7cf9bd2c7`.

@@ -30,6 +30,50 @@ LOOP_INPUTS = """tests.framework.partial.Separate tests.framework.partial.Witnes
     tests.framework.JointLoop tests.framework.JointDrain Theseus.Framework.SeparateLoop Theseus.Framework.JointLoop"""
 ACTIVE_INPUTS = ("Theseus.Framework.LifetimeComposition CompositionMode ActiveCut ActiveCutResume ActiveCutEnd "
                  "ActiveCutControls tests.framework.KernelDeps")
+# Each additional proof family has a separate audit root and import boundary.
+# The directories are relative to tests/framework. Keep the fixed panel unchanged.
+FAMILIES = {
+    "queue-endpoint": (2, "adapter refine", "views/endpoint", "EndpointPaths", {
+        "Endpoint": "Theseus.Library.Queue.History",
+        "EndpointCase": "Endpoint Theseus.Library.Queue.ClientBranches Theseus.Logic.Subscript",
+        "EndpointExit": "EndpointCase Theseus.Library.Reverse.ClientCleanup",
+        "EndpointLinked": "Endpoint RefineQueue",
+        "EndpointAudit": "EndpointLinked EndpointExit tests.framework.KernelDeps",
+        "EndpointResult": "EndpointExit",
+        "EndpointWitness": "EndpointResult EndpointLinked Theseus.Run",
+        "EndpointPaths": "EndpointAudit EndpointWitness",
+    }, "RefineQueue"),
+    "residual-queue": (6, "specialize", "residual", "ResidualQueueChecks", {
+        "ResidualPrograms": "Theseus.Framework.ResidualMode EraseInput Theseus.Library.Queue.Library",
+        "ResidualOperations": "ResidualPrograms Theseus.Framework.Normalize",
+        "ResidualDispatch": "ResidualOperations Theseus.Framework.ResidualLink Theseus.Library.Queue.Calls",
+        "ResidualCalls": "ResidualDispatch",
+        "ResidualQueueLink": "ResidualCalls Theseus.Framework.MethodRefinement Theseus.Library.Queue.Implementation "
+                             "Theseus.Library.Queue.ClientA Theseus.Library.Queue.ClientB Theseus.Library.Queue.Links",
+        "ResidualQueueChecks": "ResidualQueueLink tests.framework.AuditParts",
+    }, "EraseInput Theseus.Framework.Residual Theseus.Framework.ResidualMode Theseus.Framework.ResidualLink"),
+    "checksum-edges": (7, "pure certificate", "synthesis/edges", "ChecksumEdgeAudit", {
+        "ProofEdge": "Lean",
+        "ChecksumBridge": "ProofEdge TemplateChecksum",
+        "ChecksumReplay": "ChecksumBridge tests.framework.pure.ChecksumCertificate",
+        "ChecksumDispatch": "ChecksumBridge tests.framework.pure.DispatchChecksum",
+        "ChecksumDirect": "ChecksumBridge",
+        "ChecksumEdgeControls": "ChecksumBridge",
+        "ChecksumEdgeAudit": "ChecksumReplay ChecksumDispatch ChecksumDirect ChecksumEdgeControls "
+                             "tests.framework.AuditModules",
+    }, "TemplateChecksum RecurrenceSource RecurrenceCall tests.framework.pure.ChecksumCertificate "
+       "tests.framework.pure.DispatchChecksum"),
+    "commit-ledger": (10, "counters prefix protected", "protocol", "ProtocolCommitAudit", {
+        "ProtocolCommits": "Theseus.Framework.ProtocolTotals",
+        "ProtocolCommitLink": "ProtocolCommits ProtocolRealize",
+        "ProtocolCommitCases": "ProtocolCommitLink ProtocolCases",
+        "ProtocolCommitRecords": "ProtocolCommitLink ProtocolCases",
+        "ProtocolLive": "ProtocolCommits",
+        "ProtocolLiveCuts": "ProtocolLive ProtocolCommitCases",
+        "ProtocolCommitAudit": "ProtocolCommitRecords ProtocolLiveCuts tests.framework.AuditModules",
+    }, "ProtocolRealize ProtocolCases ProtocolCompressed Theseus.Framework.ProtocolTotals"),
+}
+
 # (phase, affected matrix rows, root, mandatory applications and controls).
 # These are source/command selections, never assertions that a row passed.
 JOBS = {
@@ -149,6 +193,8 @@ JOBS = {
     "finite": (12, "automatic", "StackAudit", "StackClient StackProvider StackControls StackWitness"),
     "finite-outcome": (12, "automatic", "StackOutcomeAudit", "StackClient StackProvider StackLink StackWitness "
                        "StackOutcome StackOutcomeControls Theseus.Framework.FiniteOutcome"),
+    **{name: (phase, rows, root, " ".join([*(m for m in imports if m != root), extra]))
+       for name, (phase, rows, _, root, imports, extra) in FAMILIES.items()},
     "finite-open": (12, "automatic", stack.ROOT, " ".join(stack.GROUP) +
                     " tests.framework.PackageScope Theseus.Framework.FiniteOutcome"),
 }
@@ -510,6 +556,59 @@ def inference_roles(name, case):
              [c.digest(c.ROOT / (base + p)) + "  " + p for p in paths], kind + " " + pin + " pins")
 
 
+def register_family(name):
+    _, _, group, _, imports, _ = FAMILIES[name]
+    require(imports.keys().isdisjoint(c.FLAT) and imports.keys().isdisjoint(c.NATIVE),
+            "ambiguous proof family")
+    c.FLAT = {**c.FLAT, **dict.fromkeys(imports, T + group)}
+    if name in ("queue-endpoint", "residual-queue"):
+        header = c.LIB + "/queue.hpp"
+        for suffix, inputs in (("Library", [header]), ("A", [c.LIB + "/queue_a.cpp", header]),
+                               ("B", [c.LIB + "/queue_b.cpp", header])):
+            translated = c.ROOT / f"Theseus/Library/Queue/{suffix}.lean"
+            same([line for line in translated.read_text().splitlines() if line.startswith("-- examples/")],
+                 [f"-- {src} SHA256 {c.digest(c.ROOT / src)}" for src in inputs], "queue translation")
+        c.TOOLS = c.TOOLS + [header, c.LIB + "/queue_a.cpp", c.LIB + "/queue_b.cpp"]
+    if name == "residual-queue":
+        c.ENGINES |= {"Residual", "ResidualMode", "ResidualLink", "Revalidate", "MethodRefinement"}
+        c.NATIVE = dict(c.NATIVE, EraseInput=("InvokeCases.erase", [T + "erase.cpp"], []))
+        old_imports = c.imports
+
+        def syntax_only(module, path):
+            return ["Theseus.Syntax"] if module == "EraseInput" else old_imports(module, path)
+
+        c.imports = syntax_only
+
+
+def family_roles(name, case):
+    _, _, group, root, imports, _ = FAMILIES[name]
+    graph = case["graph"]
+    same(case["root"], root, "proof family root")
+    require(case["order"][-1] == root, "expected final proof audit")
+    for mod, deps in imports.items():
+        entry = graph.get(mod)
+        require(entry and entry["compile"] and entry["base"] == T + group and
+                entry["path"] == T + group + "/" + mod + ".lean", "wrong proof source " + mod)
+        same(entry["imports"], deps.split(), "proof inputs " + mod)
+    if name == "residual-queue":
+        same(case["native"], {"EraseInput": dict(definition="InvokeCases.erase",
+              files=[T + "erase.cpp"], flags=[])}, "residual translation")
+    if name == "checksum-edges":
+        same(sorted(case["native"]), ["Program", "RecurrenceSource", "StrideSource"], "checksum translations")
+    for arm, forbidden in {
+        "queue-endpoint": [("EndpointResult", "EndpointLinked RefineQueue Theseus.Library.Queue.Implementation"),
+                           ("EndpointAudit", "EndpointWitness")],
+        "residual-queue": [("ResidualCalls", "ResidualQueue Theseus.Library.Queue.Implementation"),
+                           ("ResidualQueueLink", "Theseus.Applications.QueueTransitions")],
+        "checksum-edges": [("ChecksumBridge", "tests.framework.pure.ChecksumCertificate "
+                                               "tests.framework.pure.DispatchChecksum")],
+        "commit-ledger": [("ProtocolLive", "ProtocolCommitLink ProtocolLink ProtocolCases"),
+                          (root, "ProtocolWitness ProtocolPaths Theseus.Library.Concurrent.FifoWitness "
+                                 "Theseus.Applications.CellWitness")],
+    }[name]:
+        require(closure(graph, arm).isdisjoint(forbidden.split()), "unexpected dependency of " + arm)
+
+
 @contextmanager
 def register(name):
     """Use the existing single-case driver without changing its panel or other jobs."""
@@ -525,6 +624,8 @@ def register(name):
             c.FLAT = {**c.FLAT, **flat}
             c.SUPPORT = c.SUPPORT + ["tests.framework." + m for m in DOTTED.split()]
             c.ENGINES = c.ENGINES | set(ENGINES.split())
+            if name in FAMILIES:
+                register_family(name)
             if name == "matching":
                 c.SUPPORT = c.SUPPORT + ["tests.framework.invoke.Check"]
                 c.ENGINES |= {"Invoke", "InvokePlan", "InvokeCell", "InvokeStore"}
@@ -579,6 +680,8 @@ def register(name):
                         "stale partial header, require native readback")
                 c.TOOLS = c.TOOLS + [PARTIAL]
         case = c.case(name)
+        if name in FAMILIES:
+            family_roles(name, case)
         if name == "auxiliary-binary":
             binary_roles(case)
         if name == "finite-open":
@@ -764,6 +867,7 @@ CALLS = {
     "route-costs": (8, "transport", P + "pair/route_costs.py"),
     "substitution-cost": (8, "substitution", P + "pair/substitution-cost/count.py"),
     "substitution-controls": (8, "substitution", P + "pair/substitution-cost/test.py"),
+    "shifted-getter": (8, "composition map transport", "leanchecker -v Getter GetterResults GetterAudit"),
     "protocol-costs": (10, "counters prefix protected", P + "protocol_costs.py"),
     "lowering": (9, "binding lowering", PYTHON + T + "lowering/project.py @new --check --orders"),
     "exit-stores": (9, "lowering", "leanchecker -v tests.framework.lowering.ExitSites "
@@ -787,6 +891,10 @@ CALLS = {
     "command-terms": (11, "edit reuse", P + "warm/compare_whole.py run @ranked @work @new"),
     "command-terms-check": (11, "edit reuse", P + "warm/compare_whole.py check @ranked @work @logs"),
     "command-cost-controls": (11, "edit reuse", P + "warm/test_whole.py @ranked @work @logs"),
+    "current-binding": (11, "invalidation reuse", "leanchecker -v BindingRead BindingCount BindingReset BindingAudit"),
+    "bound": (11, "edit invalidation reuse", P + "warm/bound.py run @ranked @meter @new"),
+    "bound-check": (11, "edit invalidation reuse", P + "warm/bound.py check @ranked @meter @work --against @observation"),
+    "bound-controls": (11, "edit invalidation reuse", P + "warm/test_bound.py @ranked @meter @work"),
     "editor": (11, "editor", P + "editor/check.py @maintenance @snapshots"),
     "maintenance": (11, "invalidation", P + "maintenance/test_maintenance.py @maintenance"),
     "prune-controls": (11, "prune", "python3 -B " + T + "pruning/test_prune.py"),
@@ -835,12 +943,13 @@ CALLS = {
 }
 # Each prepared command needs the complete ordered search path as one argument.
 PREPARED = {"direct", "shared", "record-policy", "join", "residual", "exit-stores", "tick-binding",
-            "one-erase", "one-combined", "warm"}
+            "one-erase", "one-combined", "warm", "shifted-getter", "current-binding"}
 # Cross-references are pointers to the original job, never a second run.
 RELATED = {
     2: {"operators": ["seek", "clients", "count"]},
     3: {"physical": ["physical-scan", "owned-progress"]},
     4: {"loop-cleanup": ["separate"]},
+    5: {"infer": ["checksum-edges"], "recurrence": ["checksum-edges"]},
     7: {"pure": ["mutable-vc", "discovery", "scalar-discovery", "region-discovery"]},
     8: {"composition": ["package-A", "package-B", "package-Both"]},
     11: {"tutorial-preparation": ["package-Both", "relink"]},

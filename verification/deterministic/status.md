@@ -7,7 +7,7 @@ Start with the [offline slice tutorial](tutorial/README.md) to verify a
 caller, repair a loop invariant and change the implementation (`ffbc183`).
 [Read-only array calls](../../tests/framework/scalar/README.md) have [inferred proofs](../../tests/framework/scalar-auto/README.md) and [source costs](scalar-cost/README.md). [Mutable arrays](../../tests/framework/mutable/README.md) accept invariants and measures. [Contract-only discovery](../../tests/framework/discovery/README.md) searches for both. [Scalar replay](../../tests/framework/discovery/strong/README.md) proves nine full caller-preservation contracts using that search. [Cell propagation](../../tests/framework/discovery/regions/README.md) proves seven mutable contracts with no supplied invariant or rank. The [decoder comparison](scalar-cost/total.md) checks all three interfaces. [Null at zero](../../tests/framework/discovery/empty.md) extends all 34 public proofs.
 The [eleven applications](applications/README.md) list statements, assumptions, controls and witnesses.
-Inspect any of the 218 [public jobs](development/phases.md) from the project root.
+Inspect any of the 227 [public jobs](development/phases.md) from the project root.
 
 ```sh
 python3 -IB verification/deterministic/development/phases.py details 3 agreement --fresh

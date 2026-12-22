@@ -113,7 +113,7 @@ in PhysicalDrain. These additions increase source burden.
 |---|---:|---:|---:|---:|
 | Direct joint | 11,492 / 12,984 | 12,507 / 13,999 | 12,507 / 13,999 | 5,825 |
 | Each of the four matched routes | See above | 18,301 / 20,120 | 20,900 / 22,719 | 9,422 |
-| Physical extension | 15,799 / 17,291 | 20,791 / 22,283 | 20,791 / 22,283 | 12,003 |
+| Physical extension | 15,799 / 17,291 | 20,791 / 22,283 | 20,791 / 22,283 | 13,118 |
 
 Whole selected files include the other proofs and checks in the same
 files. Whole bounded imports also follow simple import lines among the
@@ -124,12 +124,15 @@ outside M and U. The accompanying C++ header is 54 lines and 309 tokens.
 A single route's import set can contain unused applications.
 
 The engine column counts whole imported modules among JointLoop (5,825),
-SeparateLoop (3,597), Physical (4,087) and PhysicalWalk (2,091).
+SeparateLoop (3,597), Physical (4,087) and PhysicalWalk (3,206).
+The [additional progress lemmas](../owned-progress.md) in PhysicalWalk
+add 1,115 tokens to this whole-module charge. The operation intervals
+are unchanged.
 The joint comparison wrapper also imports SeparateLoop. These
-15,600 tokens on 1,234 lines remain visible without any approved
+16,715 tokens on 1,338 lines remain visible without any approved
 shared-code discount. Charging all reached engine text in addition
 to whole bounded application imports would give 19,824 authored
-tokens for direct joint, 32,141 for each matched row and 34,286
+tokens for direct joint, 32,141 for each matched row and 35,401
 for physical.
 
 ## Supplemental ledger and limits
@@ -151,7 +154,7 @@ routes combined. Distinct copies in different files count separately.
 These groups include the partial and physical control suites. The
 new JointAudit is outside this inventory. All six groups together
 with the selected routes give 2,837 lines and 36,446 U. The four
-engine modules bring this bounded development total to 52,046 tokens
+engine modules bring this bounded development total to 53,161 tokens
 before generated data. There is no complete installation, historic
 provider or client closure here. In particular, the Seek dictionary,
 node laws, public library contracts, links and adequacy remain outside

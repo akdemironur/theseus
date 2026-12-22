@@ -25,7 +25,7 @@ python3 -IB -W error "$dev/test_phases.py"
 python3 -IB -W error "$dev/test_open_stack.py"
 ```
 
-The fourteen phases list 218 jobs, related checks in other phases and unassigned
+The fourteen phases list 227 jobs, related checks in other phases and unassigned
 [policy rows](../matrix/README.md). A row next to a job means that the job
 exercises part of its subject. Every row remains open for acceptance. A
 cross-reference points to the original job and adds no trial. The mapping
@@ -106,6 +106,19 @@ ProtocolWitness. ProtocolEqualLink tests two equal payloads on one FIFO
 path and rejects reuse of the key. The `bookkeeping` job checks
 [schedule recovery, prefix and protected traces](../protocol-comparison.md)
 with the public proofs separated from their scheduler witnesses.
+
+Four additional source jobs each end at a distinct audit module.
+The shared registration checks the source paths and direct imports. It
+also excludes selected indirect dependencies before compilation. The
+driver checks actual object imports and replays each local module by name.
+The Lean audits check dependencies inside the proof terms.
+
+| Phase | Job | Scope |
+| --- | --- | --- |
+| 2 | `queue-endpoint` | For both linked programs the prepared invocation stream has exactly the normal result 9. The proof and independent paths start at the same lexical cut, outside the imported main entry. |
+| 6 | `residual-queue` | Eight Queue control rows through push, pop and both callers. The shared selector module also needs the native EraseInput translation. |
+| 7 | `checksum-edges` | Direct, replayed and dispatched arithmetic under the same checksum invocation, each with fixed and generated invariant evidence. Phase 5 references this same job. |
+| 10 | `commit-ledger` | [Commitments and nine live cuts](../protocol-commits.md) with the generic decoder checked separately from its applications. |
 
 These commands print pinned source inventories, without running Lean.
 
@@ -264,9 +277,12 @@ are removed. The worker uses one Lean thread.
 | 8 | `pair` checks the [native pair](../pair/README.md). `transport` needs that directory and the [installed transport modules](../pair/transport.md), then writes the proof directory. |
 | 8 | `routes` takes a verified Both build and a new output path for the [four binding choices](../pair/routes.md) in both include orders. |
 | 8 | `substitution-cost` and `substitution-controls` check the [three provider inventories](../pair/substitution-cost/README.md) and both client orders. |
+| 8 | `shifted-getter` replays the three prepared [getter modules](../pair/assembly.md#reading-the-shifted-field). Provide the complete ordered object path including assembly, link and audit support. |
 | 9 | `lowering` runs [the focused check](../../../tests/framework/lowering/README.md) into a new output with the pinned Clang version, native importer, Algorithm, Binding and SelectionMode available. |
 | 9 | `tick-binding` takes one ordered search path containing both prepared [increment binding modules](../../../tests/framework/lowering/tick-binding.md) and their dependencies. |
 | 9 | `exit-stores` takes the complete module path for the two prepared [reached exit modules](../../../tests/framework/lowering/exits.md) and their imports. |
+| 11 | `current-binding` replays [four prepared modules](../pair/current.md). Supply their full ordered object path. The checker does not rerun the DAG or receipt elaborators. |
+| 11 | [Binding costs](../warm/bound.md). `bound` takes ranked inputs, meter directory and a new output. Save stdout separately. `bound-check` takes the same inputs, the completed output directory and the saved stdout file. `bound-controls` takes just the three directories. |
 | 11 | `warm` takes the [ordered getter and support path](../warm/README.md) and a new directory. `warm-review` and `warm-records` read that directory. `warm-controls` and `warm-costs` take no arguments. |
 | 11 | `ranked` takes the [original object directory, audit support, client and new output](../warm/ranked.md). `ranked-check` and `ranked-controls` take the resulting directory. |
 | 11 | [Edited command measurement](../warm/whole.md). `command-cost` and `command-cost-check` take the ranked directory and a new or completed observation. `command-terms` takes those two completed directories and a new comparison directory. `command-terms-check` and `command-cost-controls` use all three completed directories. |

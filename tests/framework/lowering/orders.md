@@ -9,7 +9,8 @@ python3 -I -B tests/framework/lowering/project.py "$out" --check --orders
 
 `--orders` includes checking. The first 16 modules are the base certificate.
 The extension adds two exit-store modules, seven invocation modules and
-ten modules for the converse and concrete results. The command records
+ten modules for the converse and concrete results, followed by eight for
+all initialized arguments. The command records
 the sources, objects, commands and acknowledgements in `check.json`.
 
 The [symbolic extension](symbolic.md) covers all initialized arguments in the same two layouts.
@@ -124,4 +125,4 @@ The sixth input and its dependency checks extend two of those modules,
 With the existing imports, their two elaborations took 6.17 and 7.62
 seconds. The two named kernel checks together took 5.86 seconds. All
 nine axiom reports use only the three standard assumptions. The
-35-module order check includes both updated files.
+first 35 of the current 43 modules include both updated files.

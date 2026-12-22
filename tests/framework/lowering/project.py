@@ -290,7 +290,9 @@ def modules(orders=False):
                       "EntryChecked", "EntryDirect", "EntryCases", "EntryControls", "EntryAudit",
                       "Reflect", "EntryReflect", "EntryReflectChecked", "EntryReflectDirect",
                       "ReflectNegative", "Profile", "Profiles", "EntryComplete", "AllOrders",
-                      "ReflectAudit"])
+                      "ReflectAudit", "BranchProfile", "JoinChecks", "FindSymbolic",
+                      "SumSymbolic", "SymbolicComplete", "SymbolicControls", "SymbolicResults",
+                      "SymbolicAudit"])
     return (["tests.framework.KernelDeps", "tests.framework.AuditModules"] +
             ["Theseus.Framework.Lower" + name for name in
              ("", "Scopes", "Target", "Proof", "Check", "Control")] +
