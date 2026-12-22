@@ -1,0 +1,250 @@
+# Terminal protocol v1
+
+Use [the quickstart](Terminal.md) to install and start a project. All project
+commands run at its root. Run `theseus --help` to discover both command
+families. The existing interpreter and `theseus import` keep their own syntax.
+
+## Commands and decisions
+
+For a machine response, add `--json` to a project command. `--detail` also
+prints the full JSON. Help is text. Read exactly one UTF-8 JSON object on
+stdout except for a session, which uses one object per line. Check `schema`
+and `status` first. Reject unknown major versions, ignore extra fields and
+treat unrecognized statuses as inconclusive. Example of a complete exchange
+before initialization, with the SDK already provisioned.
+
+```sh
+theseus inspect --json
+```
+
+```json
+{"message":"Run theseus init from the application root","schema":"theseus.project/v1","status":"missing_input"}
+```
+
+Run `theseus doctor --json` first. Require `ready` and, for a distribution,
+`installed: true`. Its `commands` and `session` arrays advertise operations.
+It checks the Lean pin, executable paths, Clang target, `sha256sum`, `diff`,
+`timeout` and importability of the modules used by the examples. It cannot
+check every project dependency. The SDK installation
+command is `theseus install NEW_DIRECTORY` from the built binary.
+
+Here are the decision fields for the [search starter](Terminal.md). The JSON
+examples are projections, with local paths and long identities abbreviated.
+Obtain actual names, IDs and fingerprints from the current response.
+
+| Command after `theseus` | Example fields | Next action |
+|---|---|---|
+| `init --json` | `{"status":"initialized","entry":{"index":0,"flags":["-std=c++20"]}}` | Check `database`, `directory`, `file`, `argv` and effective `flags` inside `entry`. |
+| `init --tu search.cpp --json` | `{"status":"ambiguous","choices":[{"index":0},{"index":1}]}` | On a multi-build project use `init --compile-commands PATH --entry 0` after reviewing that row. |
+| `inspect --json` | `{"status":"candidates","candidates":[{"qualified":"lower_bound"}]}` | Select by `signature`. Ambiguous and missing declarations need an explicit choice or a compiled instantiation. |
+| `inspect --target search --function 'lower_bound(int const*, int, int)' --json` | `{"status":"selected","signature":"lower_bound(const int *, int, int)","result":"int","receiver":null}` | Inspect parameters, owner, file, line, included and excluded definitions, layouts and translation. |
+| `generate --json` | `{"status":"generated","created":["Spec.lean","Proof.lean"]}` | Read `choices`, check the memory bindings and supply the intent. |
+| `lock --json` | `{"status":"locked","lock":"…","statement":["…"]}` | Compare the statement, model and spec with the request. Preserve the lock separately for evaluation. |
+| `goals --json` | `{"status":"open","module":"Proof","goals":[{"id":"G","target":"Claim program"}]}` | Use the latest ID at a `cpp_inspect` checkpoint. Read `diagnostics` even when there are no checkpoints. |
+| `explain G --json` | `{"status":"context","goal":{"path":[],"phase":"proof"}}` | Inspect binders, premise, guards and ownership. |
+| `suggest G --json` | `{"status":"suggestions","typeMatches":[{"name":"App.correct","status":"type_match"}],"untried":["unfold Claim","assumption","rfl"]}` | Inspect `examples` and `imports`. Request session trials for checked premises. |
+| `check --changed --json` | `{"status":"checked","profile":[{"module":"Imported","action":"cached"}]}` | Inspect all rows. Use `check --fresh` to disable object reuse. |
+| `profile --json` | `{"profile":[{"module":"Proof","action":"elaborated","dependencies":["Spec"]}]}` | Inspect dependency fingerprints, changed inputs, costs and `steps`. Dependencies may also include Init. |
+| `verify --target search --json` | `{"status":"verified","theorem":"App.result : App.Claim App.program","replayed":["Imported","Spec","Proof","TerminalAudit"]}` | Match the source, lock and named theorem. Inspect the audit. |
+| `replay --json` | `{"status":"stale","diff":"…"}` | For changed source, review `generate` then `generate --apply`. Compare `lock` before `lock --update-source`. Replay again. |
+| `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
+| `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
+
+`--target NAME` selects a saved target. Names begin with a letter and continue
+with letters, digits, underscores or hyphens. Without it, commands use the
+last selected target, initially `default`. `init` changes the common build
+selection. Change it explicitly when switching translation units. See the
+[flag profile](CompilationDatabase.md) and [provenance fields](Selection.md).
+
+## Files and acceptance
+
+* Keep C++ sources, build inputs, author-owned `verification/NAME/Spec.lean`,
+  `Proof.lean`, any helper modules, `tasks.json` and task answers under version
+  control. Keep the reviewed `contract.lock.json` and prior versions in
+  `history/` with the handoff. Include any witness input such as `playback.json`.
+* `Imported.lean` and `source.json` are a machine-owned pair. Preserve both
+  with a reproducible snapshot or regenerate both from the same pinned build.
+  `generate` writes missing drafts only. Review `diff` and `provenance` on
+  stale imports. `--apply` replaces a known generated pair and refuses an
+  edited module. `Tasks.lean` is the generated link for task projects.
+* `.theseus/project.json` records local absolute paths and selection. Keep
+  caches, cancellation files and `.tasks` receipts local. On a different
+  machine, configure and select again. Compare and approve any new identity.
+  A new SDK path, changed spec or new task manifest requires `lock --revision`.
+  Preserve the old lock as the comparison point. Deleting it or accepting a
+  new contract cannot count as satisfying the previous benchmark.
+* A plain project compiles `Imported`, `Spec`, alphabetically ordered simple
+  helper modules and `Proof`. Specify imports in Lean. Use `Spec` for the
+  statement and its definitions. Keep proof-only laws in earlier helpers
+  or in `Proof`. `TerminalAudit` and the optional checker names are reserved.
+  Build in the supported deterministic fragment with self-contained modules.
+  Declare all inputs. Direct uses of `include_str`, `include_bytes`, `IO.FS.`
+  and `IO.getEnv` disable object reuse for that file. This text check cannot
+  track arbitrary I/O by macros. Keep such inputs out of live sessions and
+  incremental checks. Code, toolchain installation, filesystem and build are trusted.
+* `lock` refuses an untouched draft. Define `App.Claim` in `Spec` as a predicate
+  that uses its program parameter. The checker follows local definitions for a
+  reference to `App.symbol` or, for the selected `main`, `Theseus.Logic.VerifiedMain`.
+  These are structural checks. They cannot rule out a tautology or an unused
+  condition in an arbitrary formula. Review the proposition and its witnesses.
+  The lock records the selected Clang declaration,
+  source, build, installed tools and libraries, approved assumptions, full
+  spec, compiled Spec object digest, printed claim and optional task manifest.
+  A reader reviews any extra premises, hidden choices, cost and exit guarantees.
+  There is no automatic check that an arbitrary proposition captures prose.
+  `--update-source` accepts only build or translation drift. `--revision`
+  explicitly accepts a changed target after comparison. The lock is a local
+  agreement. Record the approved digest independently when evaluating work.
+* `verify` and `replay` perform the same independent check from disk. They
+  retranslate the current source, rebuild modules with warnings as errors,
+  check the origins of `App.program`, `App.symbol`, `App.Claim` and `App.result`,
+  require the literal theorem type and any task dependencies, inspect types,
+  bodies and inductive constructors for unapproved assumptions and invoke
+  `leanchecker` on all application units and the audit. Source and tool
+  identity are rechecked. The allowed axioms are `propext`, `Classical.choice`
+  and `Quot.sound`. Pinned upstream Lean packages are prerequisites, not
+  independently rebuilt each time. See [source correspondence](Selection.md).
+
+## Session requests
+
+Run `theseus session --target search --timeout 60`. Send one JSON object per
+line. There is no greeting. Wait for the reply before the next request.
+Requests can include `"schema":"theseus.project/v1"` and a Boolean `compact`.
+Unknown request fields, unsupported schemas, empty IDs and ill-typed selectors
+return `invalid_input`. Send a corrected request in the same session.
+An error on launch ends the process. Commands targeting a proof use a
+`cpp_inspect` line in `Proof.lean`. Existing `cpp_report` points populate
+`obligations` too. Ordinary Lean edits are always possible on disk.
+
+```jsonl
+{"op":"state","compact":true}
+{"op":"branches"}
+{"op":"inspect","file":"search.cpp","line":7,"position":"before"}
+{"op":"why","goal":"G"}
+{"op":"suggest","goal":"G","laws":["correct"]}
+{"op":"fork"}
+{"op":"try","goal":"G","tactic":"assumption"}
+{"op":"step","goal":"G","tactic":"intro c"}
+{"op":"try","from":"CHILD","tactic":"intro key"}
+{"op":"diff","from":"CHILD"}
+{"op":"abandon","from":"CHILD"}
+{"op":"ask","goal":"READ","question":"w.lo ≤ m ∧ m < w.hi"}
+{"op":"try","goal":"G","tactic":"exact correct"}
+{"op":"commit","from":"CLOSING"}
+{"op":"profile"}
+{"op":"replay"}
+{"op":"reload"}
+{"op":"close"}
+```
+
+These are examples across two proof states. Use [the worked proof](TerminalProof.md)
+to get READ. A complete close exchange is `{"op":"close"}` followed by
+`{"schema":"theseus.project/v1","status":"closed"}`. Piped input defaults to
+full replies. Interactive terminals summarize routine operations. Set
+`"compact":false` for the full trace, including local definitions and attempts.
+
+* `state`, `goals` and `branches` show the selected snapshot. Omit `goal` only
+  for a unique checkpoint. IDs are scoped to recorded inputs, module,
+  checkpoint line and occurrence. `path` identifies a Lean obligation within
+  a checkpoint. `parent` and `siblings` represent required work. Distinct
+  tactics are alternatives. A `checkpoint` in an overall `checked` proof is
+  historical. A `focused` point in a failing module may precede the actual
+  error. Check the full diagnostics.
+* `inspect` filters by C++ `file` (basename or full path), positive `line`,
+  structural occurrence `path` (string) and `position` (`before`, `after` or
+  `unspecified`). Use a full path if basenames collide. `contexts` keeps
+  alternatives separate. A proof annotation
+  `cpp_inspect -- @7 before` or `-- @4 after` produces `point.origin = author`.
+  Other origins are `rule` and `unavailable`. Line associations are navigation
+  aids. Only the typed context justifies a fact. An empty list means no
+  recorded proof observation. `why` and `explain` return the goal with
+  `locals`, `expanded` type, rule, span, `details` and available `resources`.
+  Missing fields are unknown. No inferred concrete run is attached.
+* `ask` takes a short Lean proposition using those bindings, arithmetic,
+  comparisons, logic and list indexing. A checked local term or its negation
+  gives `proved` or `refuted`, with `scope`, `reference`, `step` and `fork`.
+  The new fact is available in that fork. A refutation here proves the
+  negation in this context. `unknown` means neither direction succeeded,
+  including some elaboration failures. The strategy tries `assumption`,
+  `omega`, `decide` and `simp_all`. No unreachability claim follows.
+* `try` and `step` apply one step to a private text version. Example result
+  fields are `{"status":"checked","fork":"F","trial":{"committed":true,"proof":{"constants":["App.correct"],"requiredChildren":[]}}}`.
+  `trial.committed` describes only the private attempt. `failed_attempt`
+  carries `failure`, `trial` and the full `unchanged` state in detailed mode.
+  `open` reports remaining children and siblings. A change that breaks the
+  following proof may have a local success and a later `lean_error`.
+* `fork` names an immutable state. Explicit `from` selects it, otherwise each
+  operation starts at the disk root. Use IDs from that state. Up to 32 recent
+  entries are kept. `abandon` forgets one. `diff` compares against the root,
+  or the previous disk state without `from`. Equal printed contexts are
+  suggestions only. `commit` re-elaborates a changed fork with ordinary Lean,
+  checks freshness and atomically updates `Proof.lean`. It does no Git work.
+  Partial progress may be saved. Only the disk version can be replayed.
+* `profile` includes `workerVersion`, `barrier_ms`, prerequisite `profile`
+  rows, rule attempts and measured `steps`. Prefix a tactic with `cpp_meter`
+  for its module, line, text and raw heartbeat delta. Measured replay steps
+  directly under a checkpoint include the occurrence, source point, rule and
+  proof dependencies where available. A module's `reason` distinguishes
+  `unchanged`, `fresh`, `cold`, `source`, `dependencies`, `tools`, `trial`,
+  `external_input`, `unknown_dependencies`, `invalid_receipt` and `invalid_object`.
+  Invalid cache entries trigger elaboration. Prior observations can
+  be reused by Lean. Measure elapsed time and new runs separately.
+  A cached module has zero elaboration time. Scanning and validation still
+  cost time. Keep all timing and heartbeat observations separate from IDs.
+* Save a new proof and request `state`. A persistent Lean worker waits for
+  diagnostics with the right document and version. The next disk edit
+  invalidates forks. For a changed prerequisite refresh generated files as
+  necessary and `reload`. From another terminal use `theseus cancel --target search`
+  to interrupt worker elaboration. Then send `reload` or restart. Use one
+  session per target. `--timeout` is 1–240 seconds per bounded Lean process
+  or worker request, default 240. It is not a total job deadline.
+  `session --fresh` skips the prerequisite cache at startup. To avoid all
+  incremental elaboration use `check --fresh` in a new process.
+
+### Authoring and suggesting a local law
+
+Import `Theseus.Framework.Inspect` in a project helper or state a theorem
+above the current proof. For example, after `cpp_readonly_prove selected`
+in the search quickstart, register a law inside `namespace App` with
+
+```lean
+@[theseus_law] theorem copyResult : Claim program := correct
+```
+
+Import the helper from `Proof.lean` if applicable. The checkpoint examines
+up to 32 distinct registered names including the default candidate `App.correct`.
+Lean compares theorem types and conclusions with the current target using
+reducible transparency. Up to eight matches appear in `goals[].matches`
+and `suggest`'s `typeMatches`. A match has no checked application yet.
+Ask `{"op":"suggest","laws":["copyResult"]}` at the single open claim.
+The session tries up to three supplied names via `apply`, then type matches
+and candidate tactics, at most four trials in all. Read `accepted`, `premises`,
+`error`, `steps` and `proof` for each.
+Use `{"op":"try","tactic":"apply copyResult"}` to produce a selectable edit.
+
+The small step language accepts `assumption`, `omega`, `rfl`, `decide`,
+`constructor`, `simp`, `contradiction`, `skip`, `cpp_scalar_body`,
+`cpp_scalar_run`, `cpp_scalar_step`, `cpp_vc_run`, `cpp_vc_auto`,
+`cpp_vc_step`, `cpp_vc_store`, `cpp_scope_cleanup` and `cpp_scope_step`.
+`exact`, `apply`, `intro`, `unfold`, `cpp_scalar_enter`, `cpp_range_enter`
+and `cpp_vc_next` accept simple identifiers or natural numbers. Normal Lean
+scope and imports still apply. No arbitrary scripts in protocol steps.
+This isolation restores proof state. It cannot undo I/O by project code.
+
+## Task commands and outcomes
+
+For a manifest project use `theseus task graph`, `theseus task export Client --out DIR`,
+`theseus task worker DIR`, `theseus task check Client --from DIR`,
+`theseus task diff DIR` and `theseus task compose`. Use `--replace` on
+the last command or after `--from DIR` only after reviewing drift. A local
+answer uses `theseus task check Client`. A detached worker needs no parent
+directory. Example projection for a checked implication is
+`{"status":"conditional","nodes":{"Client":{"status":"conditional","open":["Provider","Representation","Store"]}}}`.
+Read the actual node order and types. See [tasks](Tasks.md) for both complete
+examples, resource rules, graph closure and revisions.
+
+CLI exit 0 signals the requested operation succeeded. Only `verified` means
+the full named target passed acceptance. `conditional` and `composed` are
+task outcomes. `checked` is feedback or an isolated result. `open` exits 2.
+All other failures exit 1. Session subrequests use the JSON status directly.
+See [diagnostics](TerminalTroubleshooting.md) for recovery.

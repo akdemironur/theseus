@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Selection LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_library(selection STATIC client.cpp)
+target_compile_features(selection PRIVATE cxx_std_20)
+target_include_directories(selection PRIVATE "library files")

@@ -1,5 +1,9 @@
 import Theseus.Framework.Obligations
 import Theseus.Framework.Occurrence
+import Lean.LabelAttribute
+
+/-- Include a theorem in bounded, scoped type lookup at proof checkpoints. -/
+register_label_attr theseus_law
 
 namespace Theseus.Framework.VC.Inspect
 open Lean Meta Elab Tactic
@@ -72,6 +76,28 @@ private def selected (proof : Lean.Expr) (fallback : Json) : MetaM Json := do
       ("evidence",toJson (← expanded arg))]
   return fallback
 
+/-- These are suggestions only. Unification cannot assign any metavariable
+    of the live goal. Actual application is separately checked by replay. -/
+private def matchingLaws (target : Lean.Expr) : MetaM (Array Json) := do
+  let env ← getEnv
+  let mut out := #[]
+  let names := (← labelled `theseus_law).push `App.correct
+  for name in names.toList.eraseDups.take 32 do
+    let some info := env.find? name | continue
+    unless info.isTheorem do continue
+    let matchesTarget ← withoutModifyingState <| withNewMCtxDepth <| withTransparency .reducible do
+      let t ← inferType (← mkConstWithFreshMVarLevels name)
+      if ← isDefEq t target then return true
+      let (_,_,conclusion) ← forallMetaTelescope t
+      isDefEq conclusion target
+    if matchesTarget then
+      let origin := (env.getModuleIdxFor? name).map fun i => env.header.moduleNames[i.toNat]!
+      out := out.push (Json.mkObj [("name", toJson name.toString),
+        ("module", toJson (origin.getD env.mainModule).toString),
+        ("type",toJson (← ppExpr info.type).pretty),("status",toJson "type_match")])
+      if out.size == 8 then break
+  return out
+
 def describe (n : Node) : MetaM Json := n.goal.withContext do
   let ty ← instantiateMVars (← n.goal.getType)
   let c ← source (context (← n.goal.getTag)) ty
@@ -90,7 +116,8 @@ def describe (n : Node) : MetaM Json := n.goal.withContext do
       ("type",toJson (← expanded d.type)), ("value",toJson (← d.value?.mapM expanded))]
   return Json.mkObj [
     ("parent",toJson (n.parent.map Occurrence.render)), ("declaration",n.selection),
-    ("details",← details ty), ("occurrence",toJson n.id.render), ("path",toJson n.id.path), ("label",toJson c.route),
+    ("details",← details ty), ("matches",toJson (← matchingLaws ty)),
+    ("occurrence",toJson n.id.render), ("path",toJson n.id.path), ("label",toJson c.route),
     ("phase",toJson c.kind), ("rule",toJson c.rule), ("resources",toJson c.resources),
     ("first",toJson c.first), ("last",toJson c.last), ("locals",Json.arr locals),
     ("target",toJson (← ppExpr ty).pretty), ("expanded",toJson (← expanded ty))]
@@ -185,5 +212,34 @@ elab_rules : tactic
   let result := Json.mkObj [("schema",toJson 2), ("trials",Json.arr trials), ("remaining",toJson rows),
     ("firstFailure",toJson firstFailure)]
   logInfo m!"{result.compress}"
+
+end Theseus.Framework.VC.Inspect
+
+namespace Theseus.Framework.VC.Inspect
+open Lean Meta Elab Tactic
+
+/-- Reusable evidence at a particular proof point. The kernel sees exactly
+    the current telescope. No unconstrained or admitted proof can escape. -/
+elab "cpp_fact " label:ident " : " claim:term " := " value:term : tactic => withMainContext do
+  let ty ← instantiateMVars (← elabTerm claim (some (mkSort .zero)))
+  let proof ← instantiateMVars (← elabTerm value (some ty))
+  if ty.hasMVar || proof.hasMVar || proof.hasSorry then throwError "unresolved fact"
+  let env ← getEnv
+  let ctx ← instantiateLCtxMVars (← getLCtx)
+  let actual ← ofExceptKernelException (Kernel.check (.ofKernelEnv env.checked.get) ctx proof)
+  let .ok true := Kernel.isDefEq env ctx actual ty | throwError "local fact has the wrong type"
+  for constant in proof.getUsedConstants do
+    for ax in ← collectAxioms constant do
+      unless [``propext,``Classical.choice,``Quot.sound].contains ax do
+        throwError "unapproved assumption {ax}"
+  let (_,g) ← (← (← getMainGoal).assert label.getId ty proof).intro1P
+  replaceMainGoal [g]
+
+/-- Record a bounded step independently of logical identity. -/
+elab "cpp_meter " step:tacticSeq : tactic => do
+  let start ← IO.getNumHeartbeats
+  evalTactic step
+  let cost := (← IO.getNumHeartbeats) - start
+  logInfo m!"{(Json.mkObj [("stepHeartbeats",toJson cost)]).compress}"
 
 end Theseus.Framework.VC.Inspect

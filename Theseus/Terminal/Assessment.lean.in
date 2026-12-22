@@ -1,0 +1,82 @@
+import Proof
+import Lean
+
+namespace TerminalAssessment
+open Lean Meta
+
+-- Follow named definitions and their types. Stop at opaque framework
+-- proofs. The independent acceptance pass audits the entire proof closure.
+private def dependencies (root : Name) : MetaM NameSet := do
+  let mut seen : NameSet := {}
+  let mut pending := [root]
+  while let n :: rest := pending do
+    pending := rest
+    if seen.contains n then continue
+    seen := seen.insert n
+    let info ← getConstInfo n
+    pending := info.type.getUsedConstants.toList ++ pending
+    if let some body := info.value? then
+      pending := body.getUsedConstants.toList ++ pending
+    if let .inductInfo ind := info then pending := ind.ctors ++ pending
+  return seen
+
+private def reportTheorem (n : Name) : MetaM Json := do
+  let .thmInfo t ← getConstInfo n | throwError "expected a theorem {n}"
+  let unused ← lambdaTelescope t.value fun args body => do
+    let mut rows := #[]
+    for x in args do
+      let decl ← x.fvarId!.getDecl
+      if !(← isProp decl.type) || body.containsFVar x.fvarId! then continue
+      if ← args.anyM (fun y => do return (← inferType y).containsFVar x.fvarId!) then continue
+      rows := rows.push (Json.mkObj [("name", toJson decl.userName.toString),
+        ("type", toJson (← ppExpr decl.type).pretty)])
+    return rows
+  let axioms ← collectAxioms n
+  for ax in axioms do
+    unless [``propext,``Classical.choice,``Quot.sound].contains ax do
+      throwError "{n} depends on unapproved assumption {ax}"
+  let direct := (t.value.getUsedConstants.map Name.toString).toList.mergeSort
+  return Json.mkObj [("name", toJson n.toString), ("statement", toJson (← ppExpr t.type).pretty),
+    ("unused_by_this_term", .arr unused), ("direct", toJson direct),
+    ("axioms", toJson (axioms.map Name.toString))]
+
+private def domain (seen : NameSet) : MetaM Json := do
+  let env ← getEnv
+  let has := env.contains `App.nonempty
+  let empty := env.contains `App.noInputs
+  if !has && !empty then
+    return Json.mkObj [("status", toJson "unknown"),
+      ("next", toJson "Prove App.nonempty : App.allowed <sample> or App.noInputs : ∀ args, ¬ App.allowed args")]
+  if has && empty then throwError "provide exactly one domain assessment"
+  unless seen.contains `App.allowed do
+    throwError "App.allowed must occur in the definitions or type of App.Claim"
+  let n := if has then `App.nonempty else `App.noInputs
+  let info ← getConstInfo n
+  if has then
+    unless info.type.consumeMData.isAppOf `App.allowed do
+      throwError "App.nonempty must prove an explicit application of App.allowed with no extra premises"
+  else
+    forallTelescope info.type fun xs conclusion => do
+      let_expr Not pred := conclusion | throwError "expected ∀ args, ¬ App.allowed args"
+      unless pred.isAppOf `App.allowed && pred.getAppArgs == xs do
+        throwError "App.noInputs must quantify all arguments in order, without restrictions"
+  return Json.mkObj [("status", toJson (if has then "witnessed" else "contradictory")),
+    ("evidence", ← reportTheorem n)]
+
+set_option maxHeartbeats 25000000 in
+run_cmd Lean.Elab.Command.liftTermElabM do
+  let env ← getEnv
+  let seen ← dependencies ``App.Claim
+  let mut probes := #[]
+  for data in env.header.moduleData do
+    for d in data.constants do
+      if d.name.getPrefix == `App.Audit && d.isTheorem then probes := probes.push d.name
+  let report := Json.mkObj [
+    ("format", toJson "theseus.assessment/v1"), ("domain", ← domain seen),
+    ("claim_dependencies", toJson ((seen.toList.filter ((`App).isPrefixOf ·)).map Name.toString).mergeSort),
+    ("proof", ← reportTheorem ``App.result),
+    ("observations", .arr (← (probes.qsort Name.quickLt).mapM (fun n => do reportTheorem n))),
+    ("scope", toJson "Only App.allowed is tested for inhabitance. Omitted antecedents and operational reachability need separate witnesses. Proving redundancy requires a separate implication theorem.")]
+  logInfo m!"{report.compress}"
+
+end TerminalAssessment

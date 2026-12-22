@@ -1,5 +1,8 @@
 # External verification commands
 
+For a native CLI using `compile_commands.json`, function contracts without
+`main` and interactive repair, see [the terminal workflow](Terminal.md).
+
 `scripts/theseus-verify` checks an external application with one linked header,
 one translation unit and a single normal integer result. It uses the repository's
 Lean toolchain, built packages, native importer and Bash. The application directory

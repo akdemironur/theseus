@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tasks": {
+    "Representation": {"needs": [], "site": "stamp.hpp:4 loop entry and exit"},
+    "Store": {"needs": ["Representation"], "site": "stamp.hpp:6 write"},
+    "Provider": {
+      "needs": ["Representation", "Store"],
+      "site": "stamp.hpp:3-8",
+      "exclusive": ["stamp.slice"],
+      "uses": ["Theseus.Framework.Buffer.implement", "Theseus.Framework.VC.advance"],
+      "forbid": ["Theseus.run", "Theseus.Library.Execution.witness"]
+    },
+    "Client": {
+      "needs": ["Provider"],
+      "site": "main.cpp:5 call, prefix and suffix framed",
+      "uses": ["App.registered", "Theseus.Framework.Buffer.Caller.ClientPlan.call", "consume"],
+      "forbid": ["Theseus.run", "Theseus.Library.Execution.witness", "Theseus.Framework.Buffer.implement"]
+    }
+  }
+}

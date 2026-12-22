@@ -1,0 +1,1085 @@
+{
+ "sdk_sha256": "047a393d7c802875051261b49a5f5cac50fc3259ca975703ac72ff2f52892175",
+ "upstream": {
+  "calendar/calendar.json": {
+   "status": "verified",
+   "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+   "line": 169,
+   "lock": "241e87fc7338b1ba219335a8edcd98f1a8b0667ae6e7dccef7bbb7e877e52bfa",
+   "translation": "1a82c8f859c1bbd8ed4a801f1ae6c171a4f0ac4c769f53750e96ad371b978821",
+   "kernel_ms": 2249,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Provider",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "calendar/client.json": {
+   "status": "verified",
+   "signature": "client(int)",
+   "line": 12,
+   "lock": "975acaa140ef194b90ddde74f51f534e28018460cb30d58bf0332a1ff79eae45",
+   "translation": "a024c265dffe4d93b70ee4e1068e6afb4994953dfb57397b6254319552b04c08",
+   "kernel_ms": 2675,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Client",
+    "Provider",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "calendar/failed.json": {
+   "status": "lean_error",
+   "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+   "line": 169,
+   "translation": "887a023eece8f5918a7a9ef4e0c18a8d056b32e246d6c23841ee2d951291f6c4"
+  },
+  "calendar/refutation.json": {
+   "status": "verified",
+   "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+   "line": 169,
+   "lock": "68b10aecaa3f5291a60ea45db1009008cea16bbf6e659071c6d3b07272993e02",
+   "translation": "887a023eece8f5918a7a9ef4e0c18a8d056b32e246d6c23841ee2d951291f6c4",
+   "kernel_ms": 1709,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "calendar/restored.json": {
+   "status": "verified",
+   "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+   "line": 169,
+   "lock": "241e87fc7338b1ba219335a8edcd98f1a8b0667ae6e7dccef7bbb7e877e52bfa",
+   "translation": "1a82c8f859c1bbd8ed4a801f1ae6c171a4f0ac4c769f53750e96ad371b978821",
+   "kernel_ms": 2207,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Provider",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "calendar/stale-client.json": {
+   "status": "stale"
+  },
+  "calendar/stale.json": {
+   "status": "stale"
+  },
+  "ring/ring.json": {
+   "status": "verified",
+   "signature": "nonstd::ring_span_lite::ring_span<int, nonstd::ring_span_lite::default_popper<int>, false>::empty() const",
+   "line": 563,
+   "lock": "5cd25f4972832ef24cf4f3f8ea21cfd72fca9f9806b1d8491fffb7950a6e8fd2",
+   "translation": "5607eb4fe6526f8769976ed074f39d6f36a81aedf254af81070e850e55b6cc81",
+   "kernel_ms": 1795,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  }
+ },
+ "playback": {
+  "Constant/result.json": {
+   "status": "played",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "24ad2ff52bb5cc35e82e8d11923f828efb0847471af42114bab42a7410645582",
+   "translation": "6fd1669068bc1864192063bd581b0710782dead08e4b25473896f1d2ac40c98c",
+   "kernel_ms": 2623,
+   "model": "witnessed_mismatch",
+   "expected": 1,
+   "observed": 0,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Evidence",
+    "Proof",
+    "TerminalWitness",
+    "TerminalAudit"
+   ]
+  },
+  "Correct/assessment.json": {
+   "status": "audited",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "00d8262b2525d14db8ca73ba0a9aa7b4464858771a824cbf96a3b8ebd9ddc52a",
+   "translation": "417bbce675bb8222d05ffd275e500e177d293887de550006b39f3bd93b9b0eff",
+   "kernel_ms": 3645,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Evidence",
+    "Search",
+    "Proof",
+    "TerminalAssessment",
+    "TerminalAudit"
+   ]
+  },
+  "Correct/compile-error.json": {
+   "status": "import_failure"
+  },
+  "Correct/equivalent.json": {
+   "status": "played",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "a55547c505194db9e2a084c3cdccca84d28545103ca1624b6a31f5a1d8ebbecf",
+   "translation": "9779d097bdce7be3fc86daee64ecd51712c1c1b87e816bf578ee4d7c41d72994",
+   "kernel_ms": 3680,
+   "model": "matching_sample",
+   "expected": 0,
+   "observed": 0,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Evidence",
+    "Search",
+    "Proof",
+    "TerminalWitness",
+    "TerminalAudit"
+   ]
+  },
+  "Correct/inconclusive.json": {
+   "status": "lean_error",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "translation": "9779d097bdce7be3fc86daee64ecd51712c1c1b87e816bf578ee4d7c41d72994"
+  },
+  "Correct/repair.json": {
+   "status": "open",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "translation": "9779d097bdce7be3fc86daee64ecd51712c1c1b87e816bf578ee4d7c41d72994"
+  },
+  "Correct/result.json": {
+   "status": "played",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "00d8262b2525d14db8ca73ba0a9aa7b4464858771a824cbf96a3b8ebd9ddc52a",
+   "translation": "417bbce675bb8222d05ffd275e500e177d293887de550006b39f3bd93b9b0eff",
+   "kernel_ms": 3559,
+   "model": "matching_sample",
+   "expected": 0,
+   "observed": 0,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Evidence",
+    "Search",
+    "Proof",
+    "TerminalWitness",
+    "TerminalAudit"
+   ]
+  },
+  "Correct/wrong.json": {
+   "status": "rejected"
+  },
+  "LessEqual/result.json": {
+   "status": "played",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "9adb26c452d67be9d7803e685d341dbe7fbd9f7f4c7e31d3e56fcf4eb4d918e8",
+   "translation": "296d866e2a14675f00107a66521625e177bf754aeb3eb014e7f040ef2555b21b",
+   "kernel_ms": 2746,
+   "model": "witnessed_mismatch",
+   "expected": 0,
+   "observed": 1,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Evidence",
+    "Proof",
+    "TerminalWitness",
+    "TerminalAudit"
+   ]
+  }
+ },
+ "count": {
+  "audit-auto.json": {
+   "status": "audited",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "80146026facfd0127790bda75541052bfaa16679e3554cca3d6d9f6ba1adf5ab",
+   "translation": "33da58bebd944d5093c87da44478a1412442a0f6cf287ecb4fd80a6862ca2264",
+   "kernel_ms": 2383,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAssessment",
+    "TerminalAudit"
+   ]
+  },
+  "lock-auto.json": {
+   "status": "locked",
+   "signature": "lower_bound(const int *, int, int)",
+   "line": 1,
+   "lock": "80146026facfd0127790bda75541052bfaa16679e3554cca3d6d9f6ba1adf5ab",
+   "translation": "33da58bebd944d5093c87da44478a1412442a0f6cf287ecb4fd80a6862ca2264"
+  },
+  "lock.json": {
+   "status": "locked",
+   "signature": "count_equal(const int *, int, int)",
+   "line": 15,
+   "lock": "05ee43f98e65a791231510886536f36cca2714d96b498fdbaea7d2b0f0ba5ab8",
+   "translation": "98030f550df4f8d2d58b2d52a0aa4eb3cbfaf5ede478ed624a644c46db610dd1"
+  },
+  "replay.json": {
+   "status": "verified",
+   "signature": "count_equal(const int *, int, int)",
+   "line": 15,
+   "lock": "05ee43f98e65a791231510886536f36cca2714d96b498fdbaea7d2b0f0ba5ab8",
+   "translation": "98030f550df4f8d2d58b2d52a0aa4eb3cbfaf5ede478ed624a644c46db610dd1",
+   "kernel_ms": 1804,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "verify.json": {
+   "status": "verified",
+   "signature": "count_equal(const int *, int, int)",
+   "line": 15,
+   "lock": "05ee43f98e65a791231510886536f36cca2714d96b498fdbaea7d2b0f0ba5ab8",
+   "translation": "98030f550df4f8d2d58b2d52a0aa4eb3cbfaf5ede478ed624a644c46db610dd1",
+   "kernel_ms": 1793,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  }
+ },
+ "lifetime": {
+  "check.json": {
+   "status": "checked",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea"
+  },
+  "generate.json": {
+   "status": "generated",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea"
+  },
+  "init.json": {
+   "status": "initialized"
+  },
+  "inspect.json": {
+   "status": "selected",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea"
+  },
+  "lock.json": {
+   "status": "locked",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "lock": "4f5e0979f7f5d8b4376af7d52c00288794402ea6a493d7cbec43f80449358985",
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea"
+  },
+  "replay-monotonic.json": {},
+  "replay.json": {
+   "status": "verified",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "lock": "4f5e0979f7f5d8b4376af7d52c00288794402ea6a493d7cbec43f80449358985",
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea",
+   "kernel_ms": 1751,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  },
+  "verify-monotonic.json": {},
+  "verify.json": {
+   "status": "verified",
+   "signature": "Retirer::release(int *) const",
+   "line": 2,
+   "lock": "4f5e0979f7f5d8b4376af7d52c00288794402ea6a493d7cbec43f80449358985",
+   "translation": "eb5dd06bcd4b986192daa44a40c226b49af974f696b5bd1ff54c7366d3959fea",
+   "kernel_ms": 1755,
+   "replayed": [
+    "Imported",
+    "Spec",
+    "Proof",
+    "TerminalAudit"
+   ]
+  }
+ },
+ "debugger": [
+  "search ('init',) initialized None None",
+  "search ('inspect', '--function', 'lower_bound(int const*, int, int)', '--target', 'search') selected None None",
+  "search ('generate',) generated None None",
+  "search ('lock',) locked None None",
+  "search ('goals',) checked None None",
+  "search state checked 2642 None",
+  "search inspect context None None",
+  "search why context None None",
+  "search why missing_goal None None",
+  "search try unsupported None None",
+  "search try failed_attempt 1690 None",
+  "search ask proved 1704 None",
+  "search state checked 1704 None",
+  "search ask unknown None None",
+  "search ask proved 1744 None",
+  "search ask refuted 517 None",
+  "search state checked 2642 None",
+  "search abandon abandoned None None",
+  "search state stale None None",
+  "search state checked 432 None",
+  "search diff compared None None",
+  "search profile checked 432 None",
+  "search state stale None None",
+  "search ('generate',) stale None None",
+  "search ('generate', '--apply') generated None None",
+  "search reload open 3038 None",
+  "search ('generate', '--apply') generated None None",
+  "search reload checked 3007 None",
+  "search close closed None None",
+  "search ('replay',) verified None 2076",
+  "restock ('init',) initialized None None",
+  "restock ('inspect', '--function', 'restock(int*, int)', '--target', 'restock') selected None None",
+  "restock ('generate',) generated None None",
+  "restock ('lock',) locked None None",
+  "restock ('goals',) checked None None",
+  "restock state open 1187 None",
+  "restock try failed_attempt 229 None",
+  "restock suggest suggestions None None",
+  "restock state checked 721 None",
+  "restock diff compared None None",
+  "restock close closed None None",
+  "restock ('verify',) verified None 1756"
+ ],
+ "database": [
+  "#[init] -> missing_input (97 ms)",
+  "#[init] -> ambiguous (101 ms)",
+  "#[init, --compile-commands, APP/separate tree/compile_commands.json] -> ambiguous (126 ms)",
+  "#[init, --entry, 0] -> initialized (114 ms)",
+  "#[inspect, --target, chosen, --function, configured(int)] -> selected (220 ms)",
+  "#[generate] -> generated (222 ms)",
+  "#[lock] -> draft (2806 ms)",
+  "#[lock] -> locked (3373 ms)",
+  "#[verify] -> verified (9274 ms)",
+  "#[replay] -> stale (228 ms)",
+  "#[replay] -> import_failure (121 ms)",
+  "#[check] -> invalid_input (94 ms)",
+  "#[replay] -> stale (97 ms)",
+  "#[init, --entry, 0] -> unsupported_option (98 ms)",
+  "#[init, --compile-commands, APP/array.json] -> initialized (97 ms)",
+  "#[check] -> stale (224 ms)",
+  "#[generate, --apply] -> generated (222 ms)",
+  "#[check, --fresh] -> checked (1613 ms)",
+  "#[init, --entry, 0] -> initialized (100 ms)",
+  "#[generate] -> stale (233 ms)",
+  "#[generate, --apply] -> generated (232 ms)",
+  "#[check, --changed] -> checked (1544 ms)",
+  "#[replay] -> stale (3385 ms)",
+  "#[lock, --update-source] -> locked (3391 ms)",
+  "#[replay] -> verified (9292 ms)",
+  "#[init, --compile-commands, APP/separate tree/compile_commands.json, --entry, 1] -> initialized (99 ms)",
+  "#[replay] -> stale (226 ms)",
+  "#[generate, --apply] -> generated (226 ms)",
+  "#[lock, --update-source] -> locked (3393 ms)",
+  "#[verify] -> lean_error (4040 ms)",
+  "#[inspect, --target, eight, --function, configured(int)] -> selected (230 ms)",
+  "#[generate] -> generated (233 ms)",
+  "#[lock] -> locked (3486 ms)",
+  "#[verify] -> verified (9890 ms)",
+  "#[init, --entry, 0] -> initialized (101 ms)",
+  "#[generate, --target, chosen, --apply] -> generated (223 ms)",
+  "#[lock, --target, chosen, --update-source] -> locked (3443 ms)",
+  "#[replay, --target, chosen] -> verified (9651 ms)",
+  "Both concrete calls replayed. Incompatible configuration rejected for the locked claim."
+ ],
+ "tasks": [
+  {
+   "command": [
+    "init"
+   ],
+   "status": "initialized",
+   "exit": 0,
+   "seconds": 0.105,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "inspect",
+    "--target",
+    "stamp",
+    "--function",
+    "main()"
+   ],
+   "status": "selected",
+   "exit": 0,
+   "seconds": 0.22,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "generate"
+   ],
+   "status": "generated",
+   "exit": 0,
+   "seconds": 0.221,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 3.582,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "missing",
+   "exit": 1,
+   "seconds": 0.363,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "export",
+    "Client",
+    "--out",
+    "APP/client"
+   ],
+   "status": "exported",
+   "exit": 0,
+   "seconds": 1.725,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "worker",
+    "APP/client"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 5.001,
+   "kernel_ms": 1711
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Client",
+    "--from",
+    "APP/client"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 5.327,
+   "kernel_ms": 1733
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Provider"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 5.41,
+   "kernel_ms": 1758
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Store"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 4.135,
+   "kernel_ms": 1747
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Representation"
+   ],
+   "status": "checked",
+   "exit": 0,
+   "seconds": 4.179,
+   "kernel_ms": 1706
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Provider"
+   ],
+   "status": "rejected",
+   "exit": 1,
+   "seconds": 2.36,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "composed",
+   "exit": 0,
+   "seconds": 9.651,
+   "kernel_ms": 3179
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "composed",
+   "exit": 0,
+   "seconds": 9.792,
+   "kernel_ms": 3169
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "verified",
+   "exit": 0,
+   "seconds": 19.832,
+   "kernel_ms": 4346
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 0.219,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "generate",
+    "--apply"
+   ],
+   "status": "generated",
+   "exit": 0,
+   "seconds": 0.216,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "graph"
+   ],
+   "status": "graph",
+   "exit": 0,
+   "seconds": 0.343,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock",
+    "--update-source"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 3.618,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "blocked",
+   "exit": 1,
+   "seconds": 0.344,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose",
+    "--replace"
+   ],
+   "status": "composed",
+   "exit": 0,
+   "seconds": 9.857,
+   "kernel_ms": 3250
+  },
+  {
+   "command": [
+    "replay"
+   ],
+   "status": "verified",
+   "exit": 0,
+   "seconds": 20.186,
+   "kernel_ms": 4400
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 0.222,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "generate",
+    "--apply"
+   ],
+   "status": "generated",
+   "exit": 0,
+   "seconds": 0.212,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "graph"
+   ],
+   "status": "graph",
+   "exit": 0,
+   "seconds": 0.345,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock",
+    "--update-source"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 3.604,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "blocked",
+   "exit": 1,
+   "seconds": 0.343,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose",
+    "--replace"
+   ],
+   "status": "rejected",
+   "exit": 1,
+   "seconds": 3.516,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 2.04,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "init"
+   ],
+   "status": "initialized",
+   "exit": 0,
+   "seconds": 0.099,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "inspect",
+    "--target",
+    "flag",
+    "--function",
+    "dutch_flag(int*, int)"
+   ],
+   "status": "selected",
+   "exit": 0,
+   "seconds": 0.219,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "generate"
+   ],
+   "status": "generated",
+   "exit": 0,
+   "seconds": 0.217,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 3.629,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "missing",
+   "exit": 1,
+   "seconds": 0.362,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "graph"
+   ],
+   "status": "invalid_input",
+   "exit": 1,
+   "seconds": 0.23,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "graph"
+   ],
+   "status": "invalid_input",
+   "exit": 1,
+   "seconds": 0.229,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "graph"
+   ],
+   "status": "invalid_input",
+   "exit": 1,
+   "seconds": 0.223,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Exchange"
+   ],
+   "status": "rejected",
+   "exit": 1,
+   "seconds": 2.525,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Exchange"
+   ],
+   "status": "rejected",
+   "exit": 1,
+   "seconds": 2.544,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "export",
+    "Red",
+    "--out",
+    "APP/old"
+   ],
+   "status": "exported",
+   "exit": 0,
+   "seconds": 1.806,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "worker",
+    "APP/old"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 4.193,
+   "kernel_ms": 1762
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "missing",
+   "exit": 1,
+   "seconds": 0.349,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "missing",
+   "exit": 1,
+   "seconds": 2.048,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "diff",
+    "APP/old"
+   ],
+   "status": "compared",
+   "exit": 0,
+   "seconds": 0.366,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Red",
+    "--from",
+    "APP/old"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 0.347,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 3.663,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "lock",
+    "--revision"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 4.108,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "export",
+    "Red",
+    "--out",
+    "APP/red"
+   ],
+   "status": "exported",
+   "exit": 0,
+   "seconds": 1.854,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "check",
+    "Red",
+    "--from",
+    "APP/red"
+   ],
+   "status": "conditional",
+   "exit": 0,
+   "seconds": 4.596,
+   "kernel_ms": 1783
+  },
+  {
+   "command": [
+    "task",
+    "compose"
+   ],
+   "status": "composed",
+   "exit": 0,
+   "seconds": 8.477,
+   "kernel_ms": 3288
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "verified",
+   "exit": 0,
+   "seconds": 25.587,
+   "kernel_ms": 4615
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "stale",
+   "exit": 1,
+   "seconds": 0.231,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "generate",
+    "--apply"
+   ],
+   "status": "generated",
+   "exit": 0,
+   "seconds": 0.222,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "task",
+    "compose",
+    "--replace"
+   ],
+   "status": "composed",
+   "exit": 0,
+   "seconds": 8.803,
+   "kernel_ms": 3349
+  },
+  {
+   "command": [
+    "lock",
+    "--update-source"
+   ],
+   "status": "locked",
+   "exit": 0,
+   "seconds": 3.735,
+   "kernel_ms": null
+  },
+  {
+   "command": [
+    "verify"
+   ],
+   "status": "lean_error",
+   "exit": 1,
+   "seconds": 16.172,
+   "kernel_ms": null
+  }
+ ],
+ "audit": [
+  [
+   [
+    "init"
+   ],
+   0,
+   "initialized"
+  ],
+  [
+   [
+    "inspect",
+    "--target",
+    "mut",
+    "--function",
+    "dutch_flag(int*, int)"
+   ],
+   0,
+   "selected"
+  ],
+  [
+   [
+    "generate"
+   ],
+   0,
+   "generated"
+  ],
+  [
+   [
+    "lock"
+   ],
+   0,
+   "locked"
+  ],
+  [
+   [
+    "audit"
+   ],
+   0,
+   "audited"
+  ],
+  [
+   [
+    "verify"
+   ],
+   1,
+   "stale"
+  ],
+  [
+   [
+    "lock",
+    "--revision"
+   ],
+   0,
+   "locked"
+  ],
+  [
+   [
+    "audit"
+   ],
+   2,
+   "open"
+  ],
+  [
+   [
+    "lock",
+    "--revision"
+   ],
+   0,
+   "locked"
+  ],
+  [
+   [
+    "audit"
+   ],
+   1,
+   "rejected"
+  ],
+  [
+   [
+    "lock",
+    "--revision"
+   ],
+   0,
+   "locked"
+  ],
+  [
+   [
+    "audit"
+   ],
+   0,
+   "audited"
+  ]
+ ]
+}

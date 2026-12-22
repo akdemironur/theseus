@@ -1,0 +1,158 @@
+import Theseus.Terminal.Audit
+import Theseus.Terminal.Session
+import Theseus.Terminal.Playback
+
+namespace Theseus.Terminal
+open Lean System
+
+def commands := ["doctor","install","init","inspect","generate","check","goals","explain",
+  "suggest","lock","verify","replay","profile","task","session","cancel","audit","playback","help"]
+
+def guide := "Theseus terminal (theseus.project/v1)
+  theseus doctor | install NEW_DIRECTORY
+  theseus init [--compile-commands PATH] [--tu FILE] [--entry INDEX]
+  theseus inspect [--function SIGNATURE] [--target NAME]
+  theseus generate [--apply]                   create or refresh Imported.lean
+  theseus check [--changed | --fresh]         feedback only
+  theseus goals | explain ID | suggest ID | profile
+  theseus lock [--update-source | --revision] freeze the reviewed claim
+  theseus verify | replay                     fresh audit and kernel replay
+  theseus session | cancel                    JSON lines, or interrupt a worker
+  theseus audit | playback [--native]          optional contract and witness checks
+  theseus task graph | export | worker | check | compose | diff
+Use --target NAME to override the active target. Use --json for protocol responses.
+Read docs/Terminal.md for examples, the trust boundary and failure codes."
+
+structure Options where
+  target : Option String := none
+  file : Option String := none
+  unit : Option String := none
+  index : Option Nat := none
+  query : Option String := none
+  apply : Bool := false
+  fresh : Bool := false
+  detail : Bool := false
+  native : Bool := false
+  timeout : Nat := 240
+  lock : String := "lock"
+  args : List String := []
+
+private def parse (op : String) (o : Options) : List String → IO Options
+  | [] => pure o
+  | "--target" :: v :: xs => parse op {o with target := v} xs
+  | "--detail" :: xs => parse op {o with detail := true} xs
+  | "--timeout" :: v :: xs => do
+    let some t := v.toNat? | reject "invalid_input" "Use --timeout SECONDS"
+    unless 0 < t && t ≤ 240 do reject "invalid_input" "Use 1..240 seconds"
+    parse op {o with timeout := t} xs
+  | "--entry" :: v :: xs => do
+    let some n := v.toNat? | reject "invalid_input" "Use a numeric --entry"
+    if op != "init" then reject "invalid_input" "Use init --entry INDEX"
+    parse op {o with index := n} xs
+  | "--tu" :: v :: xs => if op == "init" then parse op {o with unit := v} xs else reject "invalid_input" guide
+  | "--compile-commands" :: v :: xs =>
+    if op == "init" then parse op {o with file := v} xs else reject "invalid_input" guide
+  | "--function" :: v :: xs =>
+    if op == "inspect" then parse op {o with query := v} xs else reject "invalid_input" guide
+  | "--apply" :: xs => if op == "generate" then parse op {o with apply := true} xs else reject "invalid_input" guide
+  | "--native" :: xs => if op == "playback" then parse op {o with native := true} xs else reject "invalid_input" guide
+  | "--fresh" :: xs => parse op {o with fresh := true} xs
+  | "--changed" :: xs => parse op o xs
+  | a :: xs =>
+    if op == "lock" && ["--revision","--update-source"].contains a && o.lock == "lock" then
+      parse op {o with lock := a} xs
+    else if op == "task" || ["install","explain","suggest"].contains op && !a.startsWith "--" then
+      parse op {o with args := o.args ++ [a]} xs
+    else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
+
+private def options (op : String) (args : List String) : IO Options := do
+  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout"] do
+    if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
+  if args.contains "--changed" && args.contains "--fresh" then
+    reject "invalid_input" "Choose --changed or --fresh"
+  if args.contains "--target" && ["init","doctor","install"].contains op then
+    reject "invalid_input" "Select a target with inspect --function SIGNATURE --target NAME"
+  parse op {} args
+
+def dispatch (op : String) (o : Options) : IO Json := do
+  unless commands.contains op do reject "invalid_input" s!"Unknown command {op}. Run theseus help."
+  let rt ← runtime
+  if op == "doctor" then
+    return (← rt.doctor).mergeObj (obj [("commands",toJson commands),("session",toJson
+      ["state","goals","inspect","why","explain","suggest","branches","ask","step","try","fork","abandon",
+       "diff","commit","reload","replay","profile","close"])])
+  if op == "install" then
+    let [dir] := o.args | reject "invalid_input" "Use install NEW_DIRECTORY"
+    return ← install rt dir
+  if op == "init" then return ← init o.file o.unit o.index
+  if op == "task" && o.args.head? == some "worker" then
+    return ← Tasks.dispatch rt o.args (← IO.currentDir) ""
+  let p ← load rt o.target
+  if op == "inspect" then return ← p.inspect o.query
+  if op == "generate" then return ← p.generate o.apply
+  if op == "cancel" then return ← Session.cancel p
+  let p ← p.refresh
+  if op == "task" then
+    let answer ← Tasks.dispatch rt o.args p.dir p.revision
+    discard p.refresh
+    return answer
+  if op == "session" then
+    Session.run p o.timeout o.fresh
+    return status "finished"
+  if op == "playback" then return ← Playback.run p o.timeout o.native
+  if op == "audit" then return ← Audit.run p o.timeout
+  let result ← p.check (if op == "lock" then o.lock else op) o.fresh o.timeout
+  if ["explain","suggest"].contains op then
+    let [id] := o.args | reject "invalid_input" s!"Expected {op} ID"
+    let g ← goalById result id
+    if op == "suggest" then return suggest g
+    return status "context" [("goal",g),("snapshot",field result "snapshot")]
+  return result
+
+def exitCode (code : String) : UInt32 :=
+  if ["ready","installed","initialized","selected","candidates","generated","locked",
+      "verified","checked","context","suggestions","graph","exported","compared","conditional",
+      "composed","played","cancelling","audited"].contains code then 0 else if code == "open" then 2 else 1
+
+def envelope (answer : Json) := answer.setObjVal! "schema" (js schema)
+
+private def printAnswer (op : String) (r : Json) : IO Unit := do
+  let code := str r "status"
+  IO.println <| String.intercalate "  " <|
+    ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
+  if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
+  if ["inspect","init"].contains op then
+    let e := field r "entry"
+    if !e.isNull then IO.println s!"{str e "database"} [{num e "index"}] {str e "file"} {field e "flags"}"
+  for key in ["diff","directory","next","log"] do
+    unless (str r key).isEmpty do IO.println (str r key)
+  for key in ["candidates","choices","diagnostics","chain","typeMatches","untried"] do
+    for item in rows r key do
+      let text := str item "data"
+      if !text.isEmpty then IO.println (text.take 1000).toString
+      else if !(str item "signature").isEmpty then IO.println (str item "signature")
+      else IO.println item.compress
+  for g in rows r "goals" do
+    IO.println s!"{str g "id"}  {str g "state"}  {str g "first"}  ⊢ {(str g "target").take 200}"
+  if op == "inspect" && code == "selected" then
+    IO.println s!"result {field r "result"}  receiver {field r "receiver"}  key {field r "key"}"
+  if code == "open" then IO.println "Inspect with theseus explain ID or use theseus session"
+  if op == "profile" then
+    for row in rows r "profile" do
+      IO.println s!"{str row "module"}  {str row "action"}  {str row "reason"}  {num row "elapsed_ms"} ms  {field row "dependencies"}"
+    for row in rows r "steps" do IO.println row.compress
+  if ["doctor","task","explain","playback","audit"].contains op then IO.println r.pretty
+
+def cli (args : List String) : IO UInt32 := do
+  let json := args.contains "--json"
+  let op :: rest := args.filter (· != "--json") | do
+    IO.println (envelope (status "invalid_input" [("message",js guide)])).compress
+    return 1
+  if op == "help" || rest.contains "--help" then IO.println guide; return 0
+  let r ← try dispatch op (← options op rest) catch e => pure (diagnostic e)
+  if str r "status" == "finished" then return 0
+  let r := envelope r
+  if json || op == "session" || args.contains "--detail" then IO.println r.compress else printAnswer op r
+  return exitCode (str r "status")
+
+end Theseus.Terminal

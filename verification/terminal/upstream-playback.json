@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "baseline": "cc59416adee931222659aeca62137dc138daccff",
+  "scope": "Development controls using known solutions. Each script built separate CMake applications outside the checkout. Paths and large diagnostics omitted. Digests identify runs and include their machine paths.",
+  "toolchain": "Lean 4.37.1, x86_64 Linux, Clang 22.1.2, CMake Ninja",
+  "request_timeout_s": 240,
+  "kernel_ms": "Independent replay over all listed modules. Other steps and earlier failed construction attempts excluded.",
+  "installed": {
+    "sdk_binary_sha256": "6444d1f6fddc2832a4285a3f54313a4e30451d8a195c1b98e97fa8bdda67b973",
+    "calendar": {
+      "command": "bash examples/terminal/calendar/check.sh \"$DEB\" \"$RING\"",
+      "inputs": "docs/Calendar.md",
+      "seconds": 139.29,
+      "reports": [
+        {
+          "report": "calendar/calendar.json",
+          "status": "verified",
+          "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+          "translation": "b9bcb87378756e27e2f90e51eb97a684b50f44700ee6eaa007dd8de11bc48024",
+          "lock": "7a6f12ebe4f5369e0002a9471717b8588854f58411fb9206042f2eb0f917371c",
+          "kernel_ms": 2318,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Provider",
+            "Proof",
+            "TerminalAudit"
+          ]
+        },
+        {
+          "report": "calendar/client.json",
+          "status": "verified",
+          "signature": "client(int)",
+          "translation": "2c251ffff0b920e3b8a5639a3f135887b0befea7de901e5bb20f4e606771627f",
+          "lock": "d0efd4c77937ed8e860a5fc3057f531858a9a886bfad7d0655b4f967b094e28d",
+          "kernel_ms": 2783,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Client",
+            "Provider",
+            "Proof",
+            "TerminalAudit"
+          ]
+        },
+        {
+          "report": "calendar/stale.json",
+          "status": "stale"
+        },
+        {
+          "report": "calendar/failed.json",
+          "status": "lean_error",
+          "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+          "translation": "9952cbf597a8261c4b398d87c8fc8ecd2106bbfd41f4b3513eea111f24eacf22"
+        },
+        {
+          "report": "calendar/stale-client.json",
+          "status": "stale"
+        },
+        {
+          "report": "calendar/refutation.json",
+          "status": "verified",
+          "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+          "translation": "9952cbf597a8261c4b398d87c8fc8ecd2106bbfd41f4b3513eea111f24eacf22",
+          "lock": "baf80d64ac7b41f656baef53a78e8f13b7194830f21d2544a5eff5eb033bbb2b",
+          "kernel_ms": 1834,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Proof",
+            "TerminalAudit"
+          ]
+        },
+        {
+          "report": "calendar/restored.json",
+          "status": "verified",
+          "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+          "translation": "b9bcb87378756e27e2f90e51eb97a684b50f44700ee6eaa007dd8de11bc48024",
+          "lock": "7a6f12ebe4f5369e0002a9471717b8588854f58411fb9206042f2eb0f917371c",
+          "kernel_ms": 2330,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Provider",
+            "Proof",
+            "TerminalAudit"
+          ]
+        },
+        {
+          "report": "ring/ring.json",
+          "status": "verified",
+          "signature": "nonstd::ring_span_lite::ring_span<int, nonstd::ring_span_lite::default_popper<int>, false>::empty() const",
+          "translation": "b8dd844b3dbd7b0192b0f7f4149831c813630ab999f52284070236360aaa050e",
+          "lock": "ca315cae955482db69e53716f046f84c5d02032c25810f7ee0e4c82dde381a2e",
+          "kernel_ms": 1824,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Proof",
+            "TerminalAudit"
+          ]
+        }
+      ]
+    },
+    "playback": {
+      "command": "bash examples/terminal/playback/check.sh",
+      "note": "The equivalent edit, fuel and compilation controls were added and checked on the original external application after the first three runs. The separate audit command came later.",
+      "reports": [
+        {
+          "report": "Correct/result.json",
+          "status": "played",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "5f3bd86b53aa6f8936f4aa854105aada982b6b8cf4098404eb9ecb764282cc53",
+          "lock": "707169f050875196b58a380c5040695037ffb679abc56d33be057d4f1d584a15",
+          "kernel_ms": 3567,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Evidence",
+            "Search",
+            "Proof",
+            "TerminalWitness",
+            "TerminalAudit"
+          ],
+          "model": "matching_sample",
+          "input": {
+            "key": 7,
+            "observed": 0,
+            "schema": 1,
+            "value": 7
+          },
+          "expected": 0,
+          "observed": 0,
+          "native": {
+            "actual": 0,
+            "diagnostic": "",
+            "exit": 0,
+            "status": "passed"
+          }
+        },
+        {
+          "report": "LessEqual/result.json",
+          "status": "played",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "e720427e0f1a8774c1cb53174153b1e495518088676dd7590262d44270e6baf5",
+          "lock": "293f7a6486282281ef153be174b46d05550c400313287e9323842b0a63b2c81b",
+          "kernel_ms": 2676,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Evidence",
+            "Proof",
+            "TerminalWitness",
+            "TerminalAudit"
+          ],
+          "model": "witnessed_mismatch",
+          "input": {
+            "key": 7,
+            "observed": 1,
+            "schema": 1,
+            "value": 7
+          },
+          "expected": 0,
+          "observed": 1,
+          "native": {
+            "actual": 1,
+            "diagnostic": "",
+            "exit": 1,
+            "status": "regression_reproduced"
+          }
+        },
+        {
+          "report": "Constant/result.json",
+          "status": "played",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "7391e1a1918aaec222271c63ea47f46dfe11b55d5c53a123f038dde4329b049d",
+          "lock": "8db6a7b517b547254ff795f2149fc282183bd203a3cc366ad3b2f8f911f50535",
+          "kernel_ms": 2649,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Evidence",
+            "Proof",
+            "TerminalWitness",
+            "TerminalAudit"
+          ],
+          "model": "witnessed_mismatch",
+          "input": {
+            "key": 2,
+            "observed": 0,
+            "schema": 1,
+            "value": 1
+          },
+          "expected": 1,
+          "observed": 0,
+          "native": {
+            "actual": 0,
+            "diagnostic": "",
+            "exit": 1,
+            "status": "regression_reproduced"
+          }
+        },
+        {
+          "report": "Correct/wrong.json",
+          "status": "rejected"
+        },
+        {
+          "report": "Correct/repair.json",
+          "status": "open",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "9871edf7f78ddfe86124c9b13f00e1a680de7c03af2dc528393c50e2b0aa6a81"
+        },
+        {
+          "report": "Correct/equivalent.json",
+          "status": "played",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "9871edf7f78ddfe86124c9b13f00e1a680de7c03af2dc528393c50e2b0aa6a81",
+          "lock": "f1391db583bf757fac3e07bff48297ecf655ac473b25382b436804f8301ea7e0",
+          "kernel_ms": 3726,
+          "replayed": [
+            "Imported",
+            "Spec",
+            "Evidence",
+            "Search",
+            "Proof",
+            "TerminalWitness",
+            "TerminalAudit"
+          ],
+          "model": "matching_sample",
+          "input": {
+            "key": 7,
+            "observed": 0,
+            "schema": 1,
+            "value": 7
+          },
+          "expected": 0,
+          "observed": 0,
+          "native": {
+            "actual": 0,
+            "diagnostic": "",
+            "exit": 0,
+            "status": "passed"
+          }
+        },
+        {
+          "report": "Correct/inconclusive.json",
+          "status": "lean_error",
+          "signature": "lower_bound(const int *, int, int)",
+          "translation": "9871edf7f78ddfe86124c9b13f00e1a680de7c03af2dc528393c50e2b0aa6a81"
+        },
+        {
+          "report": "Correct/compile-error.json",
+          "status": "import_failure"
+        }
+      ]
+    }
+  },
+  "integrated_playback": {
+    "command": "bash examples/terminal/playback/check.sh",
+    "note": "Fresh applications, updated proof helpers, added audit. Used the latest build-tree binary via PATH.",
+    "binary_sha256": "823cb65c34a5a90c857f8f03eb96dd4118f2af9d190f2e8dd8cdd298b0407937",
+    "reports": [
+      {
+        "report": "Correct/result.json",
+        "status": "played",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "efeabb92a443e7dff4c99e25e8f8c522b44f8572efd9f294a9e3e08f0034e77f",
+        "lock": "782c3c61b43a00ef820c8c367d1317d474762364e91efe8c7f6f852e51d576ca",
+        "kernel_ms": 4293,
+        "replayed": [
+          "Imported",
+          "Spec",
+          "Evidence",
+          "Search",
+          "Proof",
+          "TerminalWitness",
+          "TerminalAudit"
+        ],
+        "model": "matching_sample",
+        "input": {
+          "key": 7,
+          "observed": 0,
+          "schema": 1,
+          "value": 7
+        },
+        "expected": 0,
+        "observed": 0,
+        "native": {
+          "actual": 0,
+          "diagnostic": "",
+          "exit": 0,
+          "status": "passed"
+        }
+      },
+      {
+        "report": "Correct/assessment.json",
+        "status": "audited",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "efeabb92a443e7dff4c99e25e8f8c522b44f8572efd9f294a9e3e08f0034e77f",
+        "lock": "782c3c61b43a00ef820c8c367d1317d474762364e91efe8c7f6f852e51d576ca",
+        "kernel_ms": 4374,
+        "replayed": [
+          "Imported",
+          "Spec",
+          "Evidence",
+          "Search",
+          "Proof",
+          "TerminalAssessment",
+          "TerminalAudit"
+        ],
+        "domain": "witnessed",
+        "observations": [
+          "App.Audit.abstractExit",
+          "App.Audit.sortedLoss",
+          "App.Audit.contractGap"
+        ]
+      },
+      {
+        "report": "Correct/wrong.json",
+        "status": "rejected"
+      },
+      {
+        "report": "Correct/repair.json",
+        "status": "open",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "3d5accea4f075b27cfbc250a97b2682603819fcc22f0bbfeb85390c68b1ff65d"
+      },
+      {
+        "report": "Correct/equivalent.json",
+        "status": "played",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "3d5accea4f075b27cfbc250a97b2682603819fcc22f0bbfeb85390c68b1ff65d",
+        "lock": "d44cc311e22f454c6af92ad652c6924d55d95fcefae94bef8f37ea2f655a502c",
+        "kernel_ms": 4377,
+        "replayed": [
+          "Imported",
+          "Spec",
+          "Evidence",
+          "Search",
+          "Proof",
+          "TerminalWitness",
+          "TerminalAudit"
+        ],
+        "model": "matching_sample",
+        "input": {
+          "key": 7,
+          "observed": 0,
+          "schema": 1,
+          "value": 7
+        },
+        "expected": 0,
+        "observed": 0,
+        "native": {
+          "actual": 0,
+          "diagnostic": "",
+          "exit": 0,
+          "status": "passed"
+        }
+      },
+      {
+        "report": "Correct/inconclusive.json",
+        "status": "lean_error",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "3d5accea4f075b27cfbc250a97b2682603819fcc22f0bbfeb85390c68b1ff65d"
+      },
+      {
+        "report": "Correct/compile-error.json",
+        "status": "import_failure"
+      },
+      {
+        "report": "LessEqual/result.json",
+        "status": "played",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "c7d8517e204a42e94418c0a80285e3f7eca5f2a8049a8232449f26301dc865fb",
+        "lock": "f59aeed61b1bd0f75f6b8e0ba50d3a1944121576e5b1ffc278fcc43be8cf4ccd",
+        "kernel_ms": 3345,
+        "replayed": [
+          "Imported",
+          "Spec",
+          "Evidence",
+          "Proof",
+          "TerminalWitness",
+          "TerminalAudit"
+        ],
+        "model": "witnessed_mismatch",
+        "input": {
+          "key": 7,
+          "observed": 1,
+          "schema": 1,
+          "value": 7
+        },
+        "expected": 0,
+        "observed": 1,
+        "native": {
+          "actual": 1,
+          "diagnostic": "",
+          "exit": 1,
+          "status": "regression_reproduced"
+        }
+      },
+      {
+        "report": "Constant/result.json",
+        "status": "played",
+        "signature": "lower_bound(const int *, int, int)",
+        "translation": "0bdc0e146c5cf2694d9cf66f6fae0a2e7ad69557a6102c484253f2520915889d",
+        "lock": "abe36c48913754b96b5ab339cd51230dc3bb01bf420a1d56fa87aae77bb19a84",
+        "kernel_ms": 3258,
+        "replayed": [
+          "Imported",
+          "Spec",
+          "Evidence",
+          "Proof",
+          "TerminalWitness",
+          "TerminalAudit"
+        ],
+        "model": "witnessed_mismatch",
+        "input": {
+          "key": 2,
+          "observed": 0,
+          "schema": 1,
+          "value": 1
+        },
+        "expected": 1,
+        "observed": 0,
+        "native": {
+          "actual": 0,
+          "diagnostic": "",
+          "exit": 1,
+          "status": "regression_reproduced"
+        }
+      }
+    ]
+  }
+}

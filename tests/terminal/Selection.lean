@@ -1,0 +1,185 @@
+import Theseus.Frontend.Project
+
+/-! Run with `lake env lean --run tests/terminal/Selection.lean` after
+    building Theseus.Frontend.Project. No installed test files are needed. -/
+open Lean System Theseus.Frontend
+open Theseus.Terminal.Database (selectEntry evidence)
+
+private def ensure (ok : Bool) (what : String) : IO Unit := do
+  unless ok do throw <| IO.userError what
+
+private def expect (entry : Json) (query status : String) : IO Json := do
+  try
+    discard <| Project.select entry (some query)
+  catch e =>
+    let j ← IO.ofExcept <| Json.parse e.toString
+    ensure (str j "status" == status) s!"{query}: {e}"
+    return j
+  throw <| IO.userError s!"Unexpected success for {query}"
+
+private def header := "#pragma once
+namespace lib {
+int choose(bool x) { return x ? 1 : 2; }
+int choose(int x) { return x + 3; }
+int bad(int x) { switch (x) { case 1: return 6; default: return 7; } }
+int via(int x) { return bad(x); }
+struct Data {
+    int inner;
+    int value() const { return inner; }
+    int extra() const { return bad(inner); }
+};
+template<class T> struct M {
+    static bool positive(T x) { return 0 < x; }
+};
+}
+"
+
+private def unit := "#include <lib.hpp>
+int runner(int x) { return lib::choose(x); }
+bool check(int x) { return lib::M<int>::positive(x); }
+bool effect(lib::M<int>& m, int x) { return (++x, m).positive(x); }
+int read(const lib::Data& d) { return d.value(); }
+int take(int, int);
+int unresolved(int x) { return take(x,x); }
+int global = 1;
+int hidden() { return global; }
+"
+
+def main : IO Unit := IO.FS.withTempDir fun dir => do
+  IO.FS.createDirAll (dir / "my headers")
+  IO.FS.writeFile (dir / "my headers/lib.hpp") header
+  IO.FS.writeFile (dir / "unit.cpp") unit
+  let db := dir / "compile_commands.json"
+  IO.FS.writeFile db (toJson [Json.mkObj [
+    ("directory", .str dir.toString), ("file", .str "unit.cpp"),
+    ("arguments", toJson ["clang++-22", "-std=c++20", "-I./my headers", "-c", "./unit.cpp"])]]).compress
+  let entry ← selectEntry (some db.toString) none none none
+  let start ← evidence entry
+  let ambiguous ← expect entry "choose" "ambiguous"
+  ensure ((← IO.ofExcept (field ambiguous "candidates").getArr?).size == 2) "overload count"
+  let known ← Project.select entry (some "lib::choose(int)")
+  ensure (str known "signature" == "lib::choose(int)") "overload selection"
+  let caller ← Project.select entry (some "runner")
+  let included ← IO.ofExcept (field caller "included").getArr?
+  ensure (included.size == 2) "callee closure"
+  let points ← IO.ofExcept (field caller "occurrences").getArr?
+  for d in included, i in [:included.size] do
+    ensure (points.any fun p =>
+      str p "path" == toString i && str p "file" == str d "file" &&
+      str p "key" == str d "key" && str p "signature" == str d "signature") "lost body origin"
+  ensure (points.any fun p => (str p "path").startsWith "1." &&
+    str p "expression" == "x + 3" && field p "line" == toJson 4 &&
+    str p "signature" == "lib::choose(int)") "wrong callee expression"
+  ensure (!(str caller "source").contains "bad") "irrelevant body included"
+  let read ← Project.select entry (some "read")
+  ensure ((str read "source").contains "field:lib::Data/inner") "missing field"
+  ensure (!(str read "source").contains "extra") "unused method included"
+  let selected ← Project.select entry (some "lib::M<int>::positive(int)")
+  ensure (flag selected "static" && (field selected "receiver").isNull) "invented receiver"
+  ensure ((str selected "file").endsWith "/my headers/lib.hpp") "wrong header"
+  let qualified ← Project.select entry (some "check")
+  ensure ((← IO.ofExcept (field qualified "included").getArr?).size == 2) "lost static call"
+  let effect ← expect entry "effect" "unsupported"
+  ensure ((str effect "message").contains "unsupported callee") "lost evaluated object expression"
+  let missing ← expect entry "lib::M<long>::positive(long)" "missing_input"
+  ensure ((str missing "message").contains "instantiate") "missing guidance"
+  let undefined ← expect entry "unresolved" "unsupported"
+  ensure ((str undefined "message").contains "take(int, int)") "missing callee signature"
+  let hidden ← expect entry "hidden" "unsupported"
+  let chain ← IO.ofExcept (field hidden "chain").getArr?
+  ensure (chain.size == 2 && str chain[1]! "use" == "global") "missing external use site"
+  IO.FS.writeFile (dir / "unit.cpp") (unit.replace "return lib::choose(x)" "return lib::via(x)")
+  ensure ((← evidence entry) != start) "changed source not detected"
+  let unsupported ← expect entry "runner" "unsupported"
+  ensure ((str unsupported "message").contains "SwitchStmt") "expected switch diagnostic"
+  let path ← IO.ofExcept (field unsupported "chain").getArr?
+  ensure (path.size == 5 && str path[4]! "declaration" == "lib::bad") "lost transitive chain"
+  -- Clang omits the repeated .ipp filename on the second sibling.
+  IO.FS.writeFile (dir / "my headers/lib.hpp")
+    "template<class T> struct A { static int a(); static int b(); };\n#include \"defs.ipp\"\n"
+  IO.FS.writeFile (dir / "my headers/defs.ipp")
+    "template<class T>\nint A<T>::a() { return 42; }\n\ntemplate<class T>\nint A<T>::b() { return 43; }\n"
+  IO.FS.writeFile (dir / "unit.cpp")
+    "#include <lib.hpp>\nint main() { return A<int>::a() + A<int>::b(); }\n"
+  let second ← Project.select entry (some "A<int>::b()")
+  ensure ((str second "file").endsWith "/defs.ipp" && field second "line" == toJson 5 &&
+    (str second "source").contains "defs.ipp:5:") "elided origin"
+  IO.FS.writeFile (dir / "unit.cpp") "void operator delete(void*) noexcept {}\nvoid freeInt(int *p){delete p;}\n"
+  let replaced ← expect entry "freeInt" "unsupported"
+  ensure ((str replaced "message").contains "deallocation") "ignored replacement operator"
+  IO.FS.writeFile (dir / "unit.cpp")
+    "struct B { friend void operator delete(void*) noexcept {} };\nvoid freeInt(int *p){delete p;}\n"
+  let friendOp ← expect entry "freeInt" "unsupported"
+  ensure ((str friendOp "message").contains "deallocation") "ignored friend replacement operator"
+  IO.FS.writeFile (dir / "unit.cpp") "int f() { return 1; } int counter = f(); int main() { return 0; }\n"
+  discard <| expect entry "main" "unsupported"
+  for startup in ["struct S { inline static int x = f(); };",
+      "__attribute__((constructor)) void early() { throw 13; }",
+      "__attribute__((destructor)) void late() { throw 13; }"] do
+    IO.FS.writeFile (dir / "unit.cpp")
+      ("int f() { return 1; }\n" ++ startup ++ "\nint main() { return 0; }\n")
+    let failed ← expect entry "main" "unsupported"
+    ensure ((str failed "message").contains "startup or teardown") "ignored global effect"
+  -- The only field access is on left::T. Projection must not use the left
+  -- record to interpret the unrelated short spelling of right::T.
+  IO.FS.writeFile (dir / "unit.cpp") "namespace left { struct T { int a; }; }
+namespace right { struct T { bool b; };
+  int mix(const T& x, const left::T& y) { return y.a; }
+  int qualified(const right::T& x, const left::T& y) { return y.a; }
+}
+"
+  let ambiguousType ← expect entry "right::mix" "unsupported"
+  ensure ((str ambiguousType "message").contains "Ambiguous record type") "conflated namespace types"
+  let both ← Project.select entry (some "right::qualified")
+  ensure (field both "layouts" == toJson ["left::T","right::T"]) "unused parameter type dropped"
+  IO.FS.writeFile (dir / "unit.cpp") "namespace example { int f(int); }
+int example::f(int x) { return x; }
+struct Box { static int get(int); int read(int) const; };
+int Box::get(int x) { return example::f(x); }
+int Box::read(int x) const { return x; }
+struct CompileOnly { consteval int read(int x) const { return x; } };
+int va(int x,...) { return x; }
+"
+  let stat ← Project.select entry (some "Box::get(int)")
+  ensure (flag stat "static" && (field stat "receiver").isNull &&
+    str stat "owner" == "Box") "static redeclaration lost its owner"
+  let deps ← IO.ofExcept (field stat "included").getArr?
+  ensure (deps.size == 2 && str deps[1]! "signature" == "example::f(int)") "wrong semantic namespace"
+  let separate ← expect entry "Box::read(int) const" "unsupported"
+  ensure ((str separate "message").contains "inline member") "out-of-line member diagnostic"
+  let immediate ← expect entry "CompileOnly::read(int) const" "unsupported"
+  ensure ((str immediate "message").contains "consteval") "runtime call of immediate function"
+  discard <| expect entry "va(int, ...)" "unsupported"
+  IO.FS.writeFile (dir / "unit.cpp") "template<bool X> struct B { static int f() { return 1; } };
+template<> struct B<true> { static int f() { return 2; } };
+template<bool X> int g() { return 11; }
+template<> int g<true>() { return 22; }
+int main() { return B<true>::f() + B<false>::f() + g<true>() + g<false>(); }
+"
+  let yes ← Project.select entry (some "B<true>::f()")
+  let no ← Project.select entry (some "B<false>::f()")
+  ensure (str yes "key" != str no "key" && field yes "line" == toJson 2 &&
+    field no "line" == toJson 1) "wrong boolean specialization"
+  let checkFn ← Project.select entry (some "g<true>()")
+  ensure (field checkFn "line" == toJson 4) "wrong explicit function specialization"
+  IO.FS.writeFile (dir / "unit.cpp") "template<unsigned X> int q() { return 1; }
+template<auto X> int h() { return 2; }
+int use() { return q<4294967295U>() + h<true>(); }
+int id(unsigned int x) { return 1; }
+"
+  discard <| Project.select entry (some "q<4294967295>()")
+  discard <| expect entry "q<-1>()" "missing_input"
+  discard <| expect entry "h<-1>()" "missing_input"
+  discard <| expect entry "h" "unsupported"
+  discard <| expect entry "id(unsignedint)" "missing_input"
+  IO.FS.writeFile (dir / "my headers/fragment.inc") "return 13;\n"
+  IO.FS.writeFile (dir / "unit.cpp") "int split() {\n#include <fragment.inc>\n}\n"
+  let split ← expect entry "split" "unsupported"
+  ensure ((str split "message").contains "fragment.inc") "misattributed statement offsets"
+  IO.FS.writeFile (dir / "my headers/open.hpp") "namespace ns {\n"
+  IO.FS.writeFile (dir / "unit.cpp")
+    "#include <open.hpp>\nint f() { return 11; }\n}\nint g() { return 12; }\n"
+  let last ← Project.select entry (some "g()")
+  ensure ((str last "file").endsWith "/unit.cpp" && field last "line" == toJson 4)
+    "lost origin after a split namespace"
+  IO.println "Selection passed. Overload, instantiation, layout, exclusion and rejection controls checked."

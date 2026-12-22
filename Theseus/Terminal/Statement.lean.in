@@ -1,0 +1,35 @@
+import Spec
+import Lean
+
+#check (App.Claim : Theseus.Program → Prop)
+set_option pp.all true in
+#print App.Claim
+#check (App.Claim App.program : Prop)
+
+-- The literal theorem type alone would also accept a predicate that discards
+-- its program and proves an unrelated fact. Check the specification before
+-- any proof is loaded. Only Spec definitions can provide the selected binding.
+open Lean in
+run_cmd Lean.Elab.Command.liftTermElabM do
+  let env ← getEnv
+  let .defnInfo claim ← getConstInfo ``App.Claim |
+    throwError "Define App.Claim as a predicate on the imported program"
+  Meta.withLocalDeclD `p (mkConst ``Theseus.Program) fun p => do
+    let applied := (mkApp claim.value p).headBeta
+    unless applied.containsFVar p.fvarId! do
+      throwError "App.Claim ignores the program argument"
+  let mut todo := [``App.Claim]
+  let mut seen : NameSet := {}
+  while let name :: rest := todo do
+    todo := rest
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some idx := env.getModuleIdxFor? name | continue
+    if env.header.moduleNames[idx.toNat]! != `Spec then continue
+    let info ← getConstInfo name
+    if let some value := info.value? then todo := value.getUsedConstants.toList ++ todo
+    if let .inductInfo ind := info then todo := ind.ctors ++ todo
+    if let .ctorInfo ctor := info then todo := ctor.type.getUsedConstants.toList ++ todo
+  unless seen.contains ``App.symbol ||
+      (App.symbol == "main" && seen.contains `Theseus.Logic.VerifiedMain) do
+    throwError "Bind the contract to App.symbol or use VerifiedMain for the selected main"

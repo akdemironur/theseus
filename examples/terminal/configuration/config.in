@@ -1,0 +1,4 @@
+#ifndef CHOICE
+#error Expected a configured choice
+#endif
+#define ANSWER CHOICE

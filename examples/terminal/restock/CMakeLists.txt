@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(Restock LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_library(restock STATIC restock.cpp)
+target_compile_features(restock PRIVATE cxx_std_20)

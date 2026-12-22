@@ -1,3 +1,4 @@
+import Theseus.Terminal.Cli
 import Theseus.Frontend.Import
 import Theseus.Frontend.Modules
 import Theseus.Observation
@@ -107,7 +108,7 @@ private def execute (path : String) (opts : Options)
     | none => IO.println "fuel"; return 4
 
 private def parseArgs (opts : Options) : List String → IO UInt32
-  | ["--help"] => do IO.println usage; return 0
+  | ["--help"] => do IO.println (Terminal.guide ++ "\n" ++ usage); return 0
   | "--trace" :: rest => parseArgs {opts with trace := true} rest
   | "--allocations" :: rest => parseArgs {opts with allocations := true} rest
   | "--coalesce" :: rest => parseArgs {opts with coalescing := true} rest
@@ -141,4 +142,5 @@ private def parseArgs (opts : Options) : List String → IO UInt32
 
 def main : List String → IO UInt32
   | "import" :: args => Frontend.Import.main args
-  | args => parseArgs {} args
+  | args@(op :: _) => if Terminal.commands.contains op || args.contains "--json" then Terminal.cli args else parseArgs {} args
+  | [] => parseArgs {} []

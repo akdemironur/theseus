@@ -1,0 +1,4 @@
+def Claim (p : Program) := Query p first ∧ observed p 7 7 0 ∧
+  observed p 1 2 1 ∧ observed p 3 2 0 ∧ (∀ m, observed p 1 2 m → m = 1)
+
+end App

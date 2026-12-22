@@ -1,0 +1,29 @@
+import Imported
+import Theseus.Framework.Playback
+
+namespace App
+open Theseus Framework Framework.Buffer.Scalar Logic
+
+def answer (xs : List Int) (key : Int) : Nat :=
+  xs.findIdx (fun x => decide (key ≤ x))
+
+def allowed (xs : List Int) (key : Int) : Prop :=
+  xs.length ≤ 2147483647 ∧ xs.Pairwise (· ≤ ·) ∧ Fits key
+
+def selected := cpp_select% (definition program symbol)
+def layout : Layout Int := layoutOf selected fun a n key => [.ptr a,.int n,.int key]
+
+/-- Same arguments, preserved memory and six-slot upper bound in both contracts.
+Only the property of the returned integer changes. -/
+def Query (p : Program) (post : List Int → Int → Int → Prop) : Prop :=
+  ∀ (c : View) (key : Int), allowed c.xs key → c.caller.blocks.size + 6 ≤ 2^31 →
+    ∀ (i : Info) (k : Code) (vs : Stack) (order : List Nat) (stack : Stack),
+    gather order stack = ([.ptr c.base,.num c.xs.length,.num key],vs) →
+    ∃ z n out, Fits z ∧ post c.xs key z ∧ n ≤ 6 ∧ StateAt c out n [] ∧
+      To p (.live (.invoke i symbol order :: k) stack c.caller) (.live k (.num z :: vs) out)
+
+def weak (xs : List Int) (_ z : Int) : Prop := 0 ≤ z ∧ z ≤ xs.length
+def first (xs : List Int) (key z : Int) : Prop := z = answer xs key
+
+def observed (p : Program) (x key z : Int) : Prop :=
+  Reaches p .all (Playback.start symbol (Playback.singleton x) key) (.final (.normal z))

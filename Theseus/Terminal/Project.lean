@@ -1,0 +1,173 @@
+import Theseus.Frontend.Project
+import Theseus.Terminal.Draft
+import Theseus.Terminal.Tasks
+
+namespace Theseus.Terminal
+open Lean System
+
+def schema := "theseus.project/v1"
+def configFile : FilePath := ".theseus/project.json"
+
+def init (path unit : Option String) (index : Option Nat) : IO Json := do
+  let e ← Database.selectEntry path unit index none
+  let cfg ← if ← configFile.pathExists then read configFile
+    else pure (obj [("schema",js schema),("targets",obj [])])
+  unless str cfg "schema" == schema do reject "invalid_input" "Incompatible project schema"
+  write configFile (cfg.mergeObj (obj [("database",field e "database"),("entry",field e "index"),
+    ("identity",field e "id")]))
+  return status "initialized" [("entry",e),("next",js "theseus inspect")]
+
+structure Project where
+  rt : Runtime
+  cfg : Json
+  target : String
+  dir : FilePath
+  entry : Json
+  decl : Json := obj []
+  code : String := ""
+
+def load (rt : Runtime) (target : Option String) : IO Project := do
+  unless ← configFile.pathExists do reject "missing_input" "Run theseus init from the application root"
+  let cfg ← read configFile
+  unless str cfg "schema" == schema do reject "invalid_input" "Incompatible project schema"
+  unless (field cfg "targets").getObj?.isOk && (field cfg "entry").getNat?.isOk &&
+      !(str cfg "identity").isEmpty && !(str cfg "database").isEmpty &&
+      (!(cfg.getObjVal? "active").isOk || !(str cfg "active").isEmpty) do
+    reject "invalid_input" "Invalid .theseus/project.json. Check the recorded selection and run init again."
+  let name := target.getD ((field cfg "active").getStr?.toOption.getD "default")
+  unless valid (name.replace "-" "_") do reject "invalid_input" "Use a simple --target name"
+  let entry ← Database.selectEntry (some (str cfg "database")) none (some (num cfg "entry"))
+    (some (str cfg "identity"))
+  return ⟨rt,cfg,name,(← IO.currentDir)/"verification"/name,entry,obj [],""⟩
+
+namespace Project
+
+def revision (p : Project) := str p.decl "translation"
+def summary (p : Project) : Json := obj <|
+  [("target",js p.target),("entry",p.entry)] ++
+  ["signature","file","line","result","key","translation"].map fun k => (k,field p.decl k)
+
+def translate (p : Project) (query : String) : IO Project := do
+  let ev ← Database.evidence p.entry
+  let raw ← Frontend.Project.select p.entry (some query)
+  if (← Database.evidence p.entry) != ev then reject "stale" "Build changed during translation"
+  let decl := (without raw ["source"]).mergeObj (obj [("build",ev),("schema",js schema)])
+  let code := "-- Theseus source " ++ (← sha decl.compress) ++ "\n" ++ str raw "source" ++
+    "\ndef App.symbol : String := " ++ reprStr (str raw "key") ++ "\n"
+  return {p with code, decl := decl.setObjVal! "translation" (js (← sha code))}
+
+private def selection (d : Json) := obj (["signature","key","result","file"].map fun k => (k,field d k))
+
+def inspect (p : Project) (query : Option String) : IO Json := do
+  let some q := query | do
+    discard <| Database.evidence p.entry
+    return (status "candidates" [("entry",p.entry)]).mergeObj (← Frontend.Project.select p.entry none)
+  let s ← p.translate q
+  let targets := (field p.cfg "targets").setObjVal! p.target (selection s.decl)
+  write configFile (p.cfg.mergeObj (obj [("active",js p.target),("targets",targets)]))
+  return ((status "selected" [("next",js s!"theseus generate --target {p.target}")]).mergeObj
+    s.summary).mergeObj s.decl
+
+def refresh (p : Project) (generate apply : Bool := false) : IO Project := do
+  let sel := field (field p.cfg "targets") p.target
+  if sel.isNull then reject "missing_input" "Run theseus inspect --function SIGNATURE --target NAME"
+  let p ← p.translate (str sel "signature")
+  unless selection p.decl == sel do
+    reject "stale" "Declaration changed. Repeat inspect." [("old",sel),("new",selection p.decl)]
+  let imp := p.dir/"Imported.lean"
+  let metadata := p.dir/"source.json"
+  let present ← imp.pathExists
+  if present != (← metadata.pathExists) then
+    reject "stale" "Incomplete generated pair. Move Imported.lean and source.json aside and regenerate."
+  if present then
+    let old ← read metadata
+    let text ← IO.FS.readFile imp
+    if (← sha text) != str old "translation" then
+      reject "stale" "Imported.lean edited. Move the generated pair aside and regenerate."
+        [("diff",js (← difference text p.code))]
+    if old == p.decl && text == p.code then return p
+    unless generate && apply do
+      reject "stale" s!"Review changes and run theseus generate --apply --target {p.target}"
+        [("diff",js (← difference text p.code)),("provenance",js (← difference old.pretty p.decl.pretty))]
+  else if !generate then reject "missing_input" s!"Run theseus generate --target {p.target}"
+  save imp p.code
+  write metadata p.decl
+  return p
+
+def generate (p : Project) (apply : Bool) : IO Json := do
+  let p ← p.refresh true apply
+  let (spec,proof,choices) := draft p.decl
+  let mut created := #[]
+  for (name,text) in [("Spec.lean",spec),("Proof.lean",proof)] do
+    unless ← (p.dir/name).pathExists do
+      save (p.dir/name) text
+      created := created.push name
+  return p.summary.mergeObj (status "generated" [("created",toJson created),
+    ("directory",js p.dir.toString),("choices",toJson choices),("next",js "theseus check")])
+
+def projectFiles (p : Project) : IO (Array FilePath) := do
+  let files := (← p.dir.readDir).map (·.path)
+  return (files.filter (fun f => ["lean","json"].contains (f.extension.getD ""))).qsort
+    (fun a b => a.toString < b.toString)
+
+def snapshotWith (p : Project) (tools : String) : IO String := do
+  let files ← hashFiles ((← p.projectFiles).push configFile)
+  sha (files ++ tools)
+
+def snapshot (p : Project) : IO String := do
+  p.snapshotWith (← p.rt.toolId false)
+
+def current (p : Project) (snap : String) : IO Unit := do
+  if (← Database.evidence p.entry) != field p.decl "build" || (← p.snapshot) != snap ||
+      (← read configFile) != p.cfg || (← read (p.dir/"source.json")) != p.decl ||
+      (← IO.FS.readFile (p.dir/"Imported.lean")) != p.code then
+    reject "stale" "Project changed during the request. Retry on the latest version."
+
+def modules (p : Project) : IO (List String) := do
+  if ← (p.dir/"tasks.json").pathExists then return ← Tasks.order p.dir
+  let names := (← p.projectFiles).toList.filterMap fun f =>
+    if f.extension == some "lean" then f.fileStem else none
+  let middle := names.filter fun n => !["Imported","Proof","Spec"].contains n
+  return ["Imported","Spec"] ++ middle ++ ["Proof"]
+
+private def withoutNotes (s : String) :=
+  String.join <| (s.splitOn "\n").map fun l =>
+    String.ofList (((l.splitOn "--").headD "").toList.filter (!·.isWhitespace))
+
+def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
+  let path := p.dir/"contract.lock.json"
+  let spec ← IO.FS.readFile (p.dir/"Spec.lean")
+  let initial := (draft p.decl).1
+  let body := withoutNotes spec
+  let placeholder := if initial.contains "def objective" then
+      (initial.splitOn "def objective").drop 1 |>.headD "" |>.splitOn "\n" |>.headD ""
+    else (initial.splitOn "def Claim").drop 1 |>.headD "" |>.splitOn "\n\n" |>.headD ""
+  if spec.contains draftMarker || body == withoutNotes initial ||
+      (!placeholder.isEmpty && body.contains (withoutNotes placeholder)) then
+    reject "draft" "State the intended property in Spec.lean and remove THESEUS_DRAFT before locking."
+  let tasks ← if ← (p.dir/"tasks.json").pathExists then read (p.dir/"tasks.json") else pure Json.null
+  let item := obj [("schema",js schema),("selection",selection p.decl),("build",field p.decl "build"),
+    ("translation",js p.revision),("spec",js spec),("statement",← b.statement),("tasks",tasks),
+    ("elaboratedSpec",js (← objectHash (b.work/"Spec.olean"))),
+    ("assumptions",toJson ["propext","Classical.choice","Quot.sound"]),("tools",js b.tools)]
+  let hash ← sha item.compress
+  p.current snap
+  let answer := status "locked" [("lock",js hash),("statement",field item "statement")]
+  if ← path.pathExists then
+    let old ← read path
+    if old == item then return answer
+    let sourceOnly := without old ["build","translation"] == without item ["build","translation"]
+    let cmd := if sourceOnly then "--update-source" else "--revision"
+    let delta ← difference old.pretty item.pretty
+    unless action == cmd do
+      reject "stale" s!"Target drift. Compare and explicitly accept with theseus lock {cmd}"
+        [("diff",js delta),("proposed",js hash)]
+    write (p.dir/"history"/((← sha old.compress) ++ ".json")) old
+    write path item
+    return answer.setObjVal! "diff" (js delta)
+  if action != "lock" then reject "missing_input" "Review the claim and run theseus lock"
+  write path item
+  return answer
+
+end Project
+end Theseus.Terminal

@@ -224,6 +224,28 @@ private def headerIndex (s : Source) (decls : List (Source × Json)) (files : Li
     linkedHeader := true, emptyTags := tags, stdMoves := moves, assertions, assignmentTraits
     pathSources, hasOverlap := Selection.hasOverlap decls}
 
+/-- One already elaborated translation unit, projected onto a declaration
+    closure by the project driver. No linking, injected functions, or system
+    models. The driver owns source freshness and checks the root identity.
+    Static members have a direct function ABI and no receiver parameter.
+    Preserve the selected ID, symbol, concrete types, and entire body. -/
+def project (rows : List (File × Json)) (target : String) : Check Program := do
+  let (first, _) :: _ := rows | throw "Empty declaration projection"
+  let decls ← rows.mapM fun (file, d) => do
+    let direct := kind d == "CXXMethodDecl" && str d "storageClass" == "static"
+    let d := if direct then d.setObjVal! "kind" (.str "FunctionDecl") else d
+    unless ["FunctionDecl", "CXXRecordDecl"].contains (kind d) do
+      file.source.reject d "unsupported projected declaration"
+    SystemHeaders.checkVariables file.source d
+    pure (file.source, d)
+  let ds ← Selection.renamed "" decls
+  let idx ← headerIndex first.source ds (rows.map Prod.fst)
+  let p ← readPart idx ds
+  unless distinct (p.funcs.map Func.name) && distinct (p.records.map Record.name) &&
+      p.funcs.any (·.name == target) && !p.funcs.any (·.name == assertionTarget) do
+    throw "Missing selected definition or conflicting declarations"
+  return p
+
 /-- Only explicitly named declarations in the client may denote operations
 implemented by a surrounding semantics. No body is supplied to the interpreter.
 The ordinary parameter and attribute checks still run in readPart. -/

@@ -1,0 +1,315 @@
+{
+  "purpose": "Final correctness rerun. Durations are observations under concurrent load.",
+  "native_sha256": "3fd07f8e211b0459a41b523a53b55e35a871110a30a5f80aa89b8696ebe457bd",
+  "schema": "theseus.project/v1",
+  "lean": "Lean (version 4.37.1, x86_64-unknown-linux-gnu, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)",
+  "clang": "Ubuntu clang version 22.1.2 (1ubuntu1)",
+  "installed": true,
+  "source_sha256": {
+    "examples/terminal/search/search.cpp": "b689b397d0073ac3cff13bcf31ba3e114d95e1223a683e11df3d6f421cf52e4b",
+    "examples/terminal/calendar/selector.cpp": "9ff3f369fe11798d1018f8d47e2b23b13bbff4593dc98a49a89bbbde74deafae",
+    "examples/terminal/tasks/flag/flag.cpp": "7c3faa0fdd817a1674e7a2e29084c149b087778c1964c2fc5a74315fa543b37e",
+    "examples/terminal/tasks/stamp/stamp.hpp": "c4f7a4ee14ee7869abcaeeb43ac89419934c815cde8c3f12ca7cdaaeda846842"
+  },
+  "requests": {
+    "workflow": {
+      "responses": 86,
+      "outcomes": {
+        "abandoned": 1,
+        "cancelling": 1,
+        "candidates": 1,
+        "checked": 10,
+        "closed": 2,
+        "compared": 1,
+        "context": 1,
+        "draft": 2,
+        "failed_attempt": 1,
+        "generated": 5,
+        "initialized": 1,
+        "interrupted": 2,
+        "invalid_input": 13,
+        "lean_error": 3,
+        "locked": 5,
+        "missing_goal": 1,
+        "open": 10,
+        "ready": 1,
+        "rejected": 3,
+        "selected": 1,
+        "stale": 14,
+        "suggestions": 2,
+        "unsupported": 1,
+        "verified": 4
+      },
+      "verified_kernel_ms": [
+        2089,
+        2082,
+        2439,
+        1918
+      ]
+    },
+    "search_debugger": {
+      "responses": 39,
+      "outcomes": {
+        "abandoned": 1,
+        "checked": 7,
+        "closed": 2,
+        "compared": 1,
+        "context": 4,
+        "failed_attempt": 1,
+        "generated": 3,
+        "initialized": 1,
+        "locked": 1,
+        "missing_goal": 1,
+        "open": 6,
+        "proved": 2,
+        "refuted": 1,
+        "selected": 1,
+        "stale": 3,
+        "suggestions": 1,
+        "unknown": 1,
+        "unsupported": 1,
+        "verified": 1
+      },
+      "verified_kernel_ms": [
+        2167
+      ]
+    },
+    "restock_debugger": {
+      "responses": 12,
+      "outcomes": {
+        "checked": 2,
+        "closed": 1,
+        "compared": 1,
+        "failed_attempt": 1,
+        "generated": 1,
+        "initialized": 1,
+        "locked": 1,
+        "open": 1,
+        "selected": 1,
+        "suggestions": 1,
+        "verified": 1
+      },
+      "verified_kernel_ms": [
+        1787
+      ]
+    },
+    "audit": {
+      "responses": 12,
+      "outcomes": {
+        "audited": 2,
+        "generated": 1,
+        "initialized": 1,
+        "locked": 4,
+        "open": 1,
+        "rejected": 1,
+        "selected": 1,
+        "stale": 1
+      },
+      "verified_kernel_ms": []
+    },
+    "stamp": {
+      "responses": 32,
+      "outcomes": {
+        "blocked": 3,
+        "checked": 1,
+        "composed": 3,
+        "conditional": 4,
+        "exported": 1,
+        "generated": 3,
+        "graph": 3,
+        "initialized": 1,
+        "locked": 3,
+        "missing": 1,
+        "rejected": 3,
+        "selected": 1,
+        "stale": 3,
+        "verified": 2
+      },
+      "verified_kernel_ms": [
+        4823,
+        5477
+      ]
+    },
+    "flag": {
+      "responses": 30,
+      "outcomes": {
+        "compared": 1,
+        "composed": 2,
+        "conditional": 2,
+        "exported": 2,
+        "generated": 2,
+        "initialized": 1,
+        "invalid_input": 3,
+        "lean_error": 1,
+        "locked": 3,
+        "missing": 3,
+        "rejected": 4,
+        "selected": 1,
+        "stale": 4,
+        "verified": 1
+      },
+      "verified_kernel_ms": [
+        4474
+      ]
+    }
+  },
+  "build_control": {
+    "ambiguous": 2,
+    "checked": 2,
+    "draft": 1,
+    "generated": 6,
+    "import_failure": 1,
+    "initialized": 5,
+    "invalid_input": 1,
+    "lean_error": 1,
+    "locked": 5,
+    "missing_input": 1,
+    "selected": 2,
+    "stale": 6,
+    "unsupported_option": 1,
+    "verified": 4
+  },
+  "isolated_PATH": {
+    "status": "verified",
+    "theorem": "App.result : App.Claim App.program",
+    "signature": "count_equal(const int *, int, int)",
+    "kernel_ms": 2206
+  },
+  "calendar": {
+    "calendar.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+      "kernel_ms": 2448
+    },
+    "client.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "client(int)",
+      "kernel_ms": 3642
+    },
+    "failed.json": {
+      "status": "lean_error",
+      "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)"
+    },
+    "refutation.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+      "kernel_ms": 1959
+    },
+    "restored.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "boost::date_time::gregorian_calendar_base<Parts, int>::is_leap_year(int)",
+      "kernel_ms": 2591
+    },
+    "stale-client.json": {
+      "status": "stale"
+    },
+    "stale.json": {
+      "status": "stale"
+    }
+  },
+  "ring": {
+    "ring.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "nonstd::ring_span_lite::ring_span<int, nonstd::ring_span_lite::default_popper<int>, false>::empty() const",
+      "kernel_ms": 2242
+    }
+  },
+  "lifetime": {
+    "changed.json": {
+      "status": "stale"
+    },
+    "loan.json": {
+      "status": "lean_error",
+      "signature": "Retirer::release(int *) const"
+    },
+    "repaired.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "Retirer::release(int *) const",
+      "kernel_ms": 2020
+    },
+    "restored.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "Retirer::release(int *) const",
+      "kernel_ms": 2259
+    },
+    "verify.json": {
+      "status": "verified",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "Retirer::release(int *) const",
+      "kernel_ms": 1882
+    }
+  },
+  "playback": {
+    "Constant/result.json": {
+      "status": "played",
+      "signature": "lower_bound(const int *, int, int)",
+      "kernel_ms": 2560,
+      "model": "witnessed_mismatch",
+      "expected": 1,
+      "observed": 0,
+      "native": "regression_reproduced"
+    },
+    "Correct/assessment.json": {
+      "status": "audited",
+      "theorem": "App.result : App.Claim App.program",
+      "signature": "lower_bound(const int *, int, int)",
+      "kernel_ms": 4351
+    },
+    "Correct/compile-error.json": {
+      "status": "import_failure"
+    },
+    "Correct/equivalent.json": {
+      "status": "played",
+      "signature": "lower_bound(const int *, int, int)",
+      "kernel_ms": 3729,
+      "model": "matching_sample",
+      "expected": 0,
+      "observed": 0,
+      "native": "passed"
+    },
+    "Correct/inconclusive.json": {
+      "status": "lean_error",
+      "signature": "lower_bound(const int *, int, int)"
+    },
+    "Correct/repair.json": {
+      "status": "open",
+      "signature": "lower_bound(const int *, int, int)"
+    },
+    "Correct/result.json": {
+      "status": "played",
+      "signature": "lower_bound(const int *, int, int)",
+      "kernel_ms": 3957,
+      "model": "matching_sample",
+      "expected": 0,
+      "observed": 0,
+      "native": "passed"
+    },
+    "Correct/wrong.json": {
+      "status": "rejected"
+    },
+    "LessEqual/result.json": {
+      "status": "played",
+      "signature": "lower_bound(const int *, int, int)",
+      "kernel_ms": 2694,
+      "model": "witnessed_mismatch",
+      "expected": 0,
+      "observed": 1,
+      "native": "regression_reproduced"
+    }
+  },
+  "other_passed": [
+    "Database (unpinned and SOURCE_DATE_EPOCH=1700000000)",
+    "Selection",
+    "manual overload and required switch",
+    "framework Inspect",
+    "legacy header imports",
+    "external tutorial"
+  ]
+}

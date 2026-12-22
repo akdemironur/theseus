@@ -59,6 +59,11 @@ private def normalize (text : String) (initial : Ids := {}) : Check (String × I
   if quoted then throw "Unterminated string in printed program"
   return (out, ids)
 
+/-- Use the same ID normalization and printer for a project selection. -/
+def renderProject (p : Program) : Check String := do
+  let (term, _) ← normalize (repr p).pretty
+  return header ++ s!"def App.program : Theseus.Program :=\n{term}\n"
+
 /-- Reserve the header's IDs before numbering caller declarations. A field
     first used by a caller is still the field from the standalone library.
     Renaming is injective and preserves all repeated uses within the dump. -/

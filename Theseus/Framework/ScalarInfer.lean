@@ -287,3 +287,22 @@ elab "cpp_readonly " prog:ident key:str " requires " pre:term:arg " ensures " po
   emit (← requirePlan (proof c))
 
 end Theseus.Framework.Buffer.Scalar.Flow
+
+namespace Theseus.Framework.Buffer.Scalar.Flow
+open Lean Elab Command
+
+/-- The terminal scaffold provides selected, layout, allowed, objective and
+    spec. Expose the same proof plan to authors as ordinary editable Lean.
+    The preview alone provides no evidence for any generated condition. -/
+elab "cpp_readonly_plan " sel:ident : command => do
+  let candidate ← requirePlan (propose (← analyze sel))
+  let inv ← requirePlan (annotation candidate)
+  let script ← requirePlan (proof candidate)
+  logInfo m!"{(Json.mkObj [("candidate",toJson inv), ("script",toJson script)]).compress}"
+
+elab "cpp_readonly_prove " sel:ident : command => do
+  let candidate ← requirePlan (propose (← analyze sel))
+  emit (← requirePlan (annotation candidate))
+  emit (← requirePlan (proof candidate))
+
+end Theseus.Framework.Buffer.Scalar.Flow

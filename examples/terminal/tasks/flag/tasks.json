@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "tasks": {
+    "Exchange": {"needs": [], "site": "flag.cpp:9-11,18-20 swap, including aliasing"},
+    "Red": {"needs": ["Exchange"], "site": "flag.cpp:8-13 first branch"},
+    "White": {"needs": [], "site": "flag.cpp:14-15 second branch"},
+    "Blue": {"needs": ["Exchange"], "site": "flag.cpp:16-20 final branch"}
+  }
+}

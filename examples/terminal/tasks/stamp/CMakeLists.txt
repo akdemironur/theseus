@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(stamp LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_executable(stamp main.cpp)
+target_compile_features(stamp PRIVATE cxx_std_20)

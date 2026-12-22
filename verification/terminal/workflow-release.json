@@ -1,0 +1,655 @@
+[
+  {
+    "request": [
+      "doctor"
+    ],
+    "status": "ready",
+    "exit": 0,
+    "elapsed_ms": 508,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "--json",
+      "verfiy"
+    ],
+    "status": "invalid_input",
+    "exit": 1,
+    "elapsed_ms": 34,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "init"
+    ],
+    "status": "initialized",
+    "exit": 0,
+    "elapsed_ms": 98,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "inspect"
+    ],
+    "status": "candidates",
+    "exit": 0,
+    "elapsed_ms": 170,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "inspect",
+      "--function",
+      "lower_bound(int const*, int, int)",
+      "--target",
+      "search"
+    ],
+    "status": "selected",
+    "exit": 0,
+    "elapsed_ms": 218,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate"
+    ],
+    "status": "generated",
+    "exit": 0,
+    "elapsed_ms": 214,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "check"
+    ],
+    "status": "open",
+    "exit": 2,
+    "elapsed_ms": 1651,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock"
+    ],
+    "status": "draft",
+    "exit": 1,
+    "elapsed_ms": 2867,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate"
+    ],
+    "status": "generated",
+    "exit": 0,
+    "elapsed_ms": 221,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock"
+    ],
+    "status": "locked",
+    "exit": 0,
+    "elapsed_ms": 3384,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "goals"
+    ],
+    "status": "open",
+    "exit": 2,
+    "elapsed_ms": 3546,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"state\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 3087,
+    "kernel_ms": null,
+    "barrier_ms": 2430
+  },
+  {
+    "request": "{\"op\": \"state\", \"compact\": true}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 148,
+    "kernel_ms": null,
+    "barrier_ms": 2430
+  },
+  {
+    "request": "{\"op\": \"ask\", \"question\": \"(by trivial)\"}",
+    "status": "unsupported",
+    "exit": null,
+    "elapsed_ms": 148,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"why\", \"goal\": \"missing\"}",
+    "status": "missing_goal",
+    "exit": null,
+    "elapsed_ms": 150,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"suggest\", \"laws\": [\"correct\", \"NoSuchLaw\"]}",
+    "status": "suggestions",
+    "exit": null,
+    "elapsed_ms": 1346,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"assumption\"}",
+    "status": "failed_attempt",
+    "exit": null,
+    "elapsed_ms": 457,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"intro c\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 466,
+    "kernel_ms": null,
+    "barrier_ms": 218
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"exact correct\"}",
+    "status": "checked",
+    "exit": null,
+    "elapsed_ms": 462,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"replay\", \"from\": \"41bf3b3962dc8231343dcb4c351861205af49ed44d98a57bcb8229284385c53a\"}",
+    "status": "invalid_input",
+    "exit": null,
+    "elapsed_ms": 148,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"commit\", \"from\": \"41bf3b3962dc8231343dcb4c351861205af49ed44d98a57bcb8229284385c53a\"}",
+    "status": "checked",
+    "exit": null,
+    "elapsed_ms": 3110,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"close\"}",
+    "status": "closed",
+    "exit": null,
+    "elapsed_ms": 0,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "check",
+      "--changed"
+    ],
+    "status": "checked",
+    "exit": 0,
+    "elapsed_ms": 3065,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify",
+      "--target",
+      "search"
+    ],
+    "status": "verified",
+    "exit": 0,
+    "elapsed_ms": 11696,
+    "kernel_ms": 1886,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay",
+      "--target",
+      "search"
+    ],
+    "status": "verified",
+    "exit": 0,
+    "elapsed_ms": 11539,
+    "kernel_ms": 1899,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"state\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 3050,
+    "kernel_ms": null,
+    "barrier_ms": 2427
+  },
+  {
+    "request": "{",
+    "status": "invalid_input",
+    "exit": null,
+    "elapsed_ms": 0,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"intro c\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 447,
+    "kernel_ms": null,
+    "barrier_ms": 218
+  },
+  {
+    "request": "{\"op\": \"step\", \"tactic\": \"intro k\", \"from\": \"f530fb05a6c834f5feca1c49544943579eb37a70ea4c50c16dd531e2796ac6ad\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 449,
+    "kernel_ms": null,
+    "barrier_ms": 218
+  },
+  {
+    "request": "{\"op\": \"abandon\", \"from\": \"11e541e3b838e999effa62397f91b80da9bb2c796d3cc2c103352c63606d0ba5\"}",
+    "status": "abandoned",
+    "exit": null,
+    "elapsed_ms": 147,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"commit\", \"from\": \"11e541e3b838e999effa62397f91b80da9bb2c796d3cc2c103352c63606d0ba5\"}",
+    "status": "stale",
+    "exit": null,
+    "elapsed_ms": 146,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"exact correct\"}",
+    "status": "checked",
+    "exit": null,
+    "elapsed_ms": 437,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"commit\", \"from\": \"41bf3b3962dc8231343dcb4c351861205af49ed44d98a57bcb8229284385c53a\"}",
+    "status": "stale",
+    "exit": null,
+    "elapsed_ms": 436,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"state\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 439,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"diff\"}",
+    "status": "compared",
+    "exit": null,
+    "elapsed_ms": 148,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "cancel"
+    ],
+    "status": "cancelling",
+    "exit": 0,
+    "elapsed_ms": 96,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"try\", \"tactic\": \"exact correct\"}",
+    "status": "interrupted",
+    "exit": null,
+    "elapsed_ms": 170,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"state\"}",
+    "status": "interrupted",
+    "exit": null,
+    "elapsed_ms": 0,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": "{\"op\": \"reload\"}",
+    "status": "open",
+    "exit": null,
+    "elapsed_ms": 2776,
+    "kernel_ms": null,
+    "barrier_ms": 2390
+  },
+  {
+    "request": "{\"op\": \"state\"}",
+    "status": "checked",
+    "exit": null,
+    "elapsed_ms": 432,
+    "kernel_ms": null,
+    "barrier_ms": 213
+  },
+  {
+    "request": "{\"op\": \"close\"}",
+    "status": "closed",
+    "exit": null,
+    "elapsed_ms": 0,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 216,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 222,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate",
+      "--apply"
+    ],
+    "status": "generated",
+    "exit": 0,
+    "elapsed_ms": 215,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "check",
+      "--changed"
+    ],
+    "status": "checked",
+    "exit": 0,
+    "elapsed_ms": 3379,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "check",
+      "--fresh"
+    ],
+    "status": "checked",
+    "exit": 0,
+    "elapsed_ms": 3410,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 3327,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock",
+      "--update-source"
+    ],
+    "status": "locked",
+    "exit": 0,
+    "elapsed_ms": 3352,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify",
+      "--target",
+      "search"
+    ],
+    "status": "verified",
+    "exit": 0,
+    "elapsed_ms": 11079,
+    "kernel_ms": 1798,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 219,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 217,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate",
+      "--apply"
+    ],
+    "status": "generated",
+    "exit": 0,
+    "elapsed_ms": 217,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock",
+      "--update-source"
+    ],
+    "status": "locked",
+    "exit": 0,
+    "elapsed_ms": 3366,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "lean_error",
+    "exit": 1,
+    "elapsed_ms": 4510,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 222,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 223,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate",
+      "--apply"
+    ],
+    "status": "generated",
+    "exit": 0,
+    "elapsed_ms": 216,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock",
+      "--update-source"
+    ],
+    "status": "locked",
+    "exit": 0,
+    "elapsed_ms": 3342,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 223,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "generate",
+      "--apply"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 221,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "rejected",
+    "exit": 1,
+    "elapsed_ms": 4456,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "rejected",
+    "exit": 1,
+    "elapsed_ms": 4728,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "rejected",
+    "exit": 1,
+    "elapsed_ms": 7095,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 3326,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock",
+      "--update-source"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 3317,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "replay",
+      "--target",
+      "search"
+    ],
+    "status": "verified",
+    "exit": 0,
+    "elapsed_ms": 11081,
+    "kernel_ms": 1811,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "lock",
+      "--revision"
+    ],
+    "status": "locked",
+    "exit": 0,
+    "elapsed_ms": 3328,
+    "kernel_ms": null,
+    "barrier_ms": null
+  },
+  {
+    "request": [
+      "verify"
+    ],
+    "status": "stale",
+    "exit": 1,
+    "elapsed_ms": 3325,
+    "kernel_ms": null,
+    "barrier_ms": null
+  }
+]

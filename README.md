@@ -2,9 +2,15 @@
 
 Theseus evaluates a growing subset of **C++20 on x86-64 Linux (LP64)**.
 Clang resolves names and types. Lean translates the elaborated AST and executes
-it using a small-step machine. The CLI never generates or runs native object
-code for your input. Differential tests separately build generated, defined
-programs.
+it using a small-step machine. Verification and import do not run native object
+code for your input. The optional `playback --native` runs a trusted regression.
+Differential tests build defined programs.
+
+For a CMake project, start with the [installed terminal workflow](docs/Terminal.md).
+Select a Clang declaration from `compile_commands.json`, edit its contract and
+proof, query a live Lean context and independently replay the named theorem.
+See the [JSON reference](docs/TerminalAPI.md), [Boost example](docs/Calendar.md)
+and [terminal verification results](verification/terminal/results.md).
 
 ## Verify a function in Lean
 

@@ -1,0 +1,3 @@
+def Claim (p : Program) := Query p weak ∧ observed p 1 2 0 ∧ ¬ Query p first
+
+end App
