@@ -1,0 +1,74 @@
+name: SDK verification
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sdk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check the logic and CLI source manifest
+        run: sha256sum -c --quiet docs/LogicVersion.sha256
+
+      - name: Compare the downloadable project with the Catalog recording
+        run: python3 tests/terminal/catalog_snapshot.py
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-22 cmake ninja-build elan zstd unzip jq
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          clang++-22 --version
+
+      - name: Build the SDK
+        run: |
+          lake build theseus Theseus.Framework Theseus.Framework.Inspect Theseus.Framework.VCMode \
+            Theseus.Framework.ScalarInfer Theseus.Framework.MutableInfer Theseus.Framework.InvokePlan \
+            Theseus.Framework.Discover Theseus.Framework.DiscoverFailure Theseus.Framework.UnaryCall \
+            Theseus.Framework.Playback Theseus.Library.Execution Theseus.Library.Ring.Observers \
+            Theseus.Library.Direct Theseus.Library.Unique.Target Theseus.Library.Dynamic.Rules \
+            Theseus.Logic Theseus.Logic.Normal
+          git diff --exit-code -- lean-toolchain lake-manifest.json
+          .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
+
+      - name: Check compilation databases and declaration selection
+        run: |
+          lake env lean --run tests/terminal/Database.lean
+          SOURCE_DATE_EPOCH=1700000000 lake env lean --run tests/terminal/Database.lean
+          lake env lean --run tests/terminal/Selection.lean
+
+      - name: Exercise the installed CLI with a restricted PATH
+        run: bash tests/terminal/installed.sh "$RUNNER_TEMP/sdk"
+
+      - name: Check project configuration changes and replay
+        run: lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"
+
+      - name: Verify the README, break the Boost predicate and replay the repair
+        run: bash scripts/ci-catalog.sh "$RUNNER_TEMP/sdk"
+
+      - name: Test interactive sessions, proof tasks and contract diagnostics
+        run: |
+          sdk="$RUNNER_TEMP/sdk"
+          python3 tests/terminal/workflow.py "$sdk/bin/theseus"
+          python3 tests/terminal/debugger.py "$sdk/bin/theseus"
+          python3 tests/terminal/tasks.py "$sdk"
+          python3 tests/terminal/audit.py "$sdk"
+          PATH="$sdk/bin:$PATH" bash "$sdk/examples/terminal/playback/check.sh"

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>Theseus · Verifying C++ with Lean 4</title>
+<style>
+*{box-sizing:border-box}body{background:#fafbf8;color:#19333a;font:16px/1.55 Lato,system-ui,sans-serif;margin:0}header,main,footer{width:min(1090px,92%);margin:auto}header,nav,footer,.choices,.links{display:flex;align-items:center;gap:22px;flex-wrap:wrap}header,footer{justify-content:space-between}header{padding:19px 0;border-bottom:1px solid #cdd8d1}header b{font:bold 29px Georgia;letter-spacing:-1.2px}a{color:#076352;text-underline-offset:4px;text-decoration-color:#99bcb2}nav a{font-size:15px}h1,h2{font:normal clamp(32px,4vw,51px)/1.1 Georgia,serif;letter-spacing:-1.4px;margin:0 0 14px}h2{font-size:31px;letter-spacing:-.6px}.lead{max-width:800px;margin:12px 0 0;color:#425960;font-size:19px}.intro{margin:38px 0 32px}.panel{display:grid;grid-template-columns:42% 58%;border:1px solid #c4d2cb;border-radius:7px;overflow:hidden;background:white}.panel>div{min-width:0}.explain{padding:29px 30px 31px}.small{color:#466868;text-transform:uppercase;font-size:12px;letter-spacing:1.5px;font-weight:650;margin-bottom:12px}.explain p{margin:12px 0}.choices{gap:0;margin:22px 0 17px;border-bottom:1px solid #c6d3cf}.choices button{font:inherit;font-weight:600;font-size:14px;padding:7px 13px;border:0;border-bottom:3px solid transparent;background:none;color:#465d60;cursor:pointer}.choices button[aria-pressed=true]{border-color:#086956;color:#045c4d;background:#eff6f0}.terminal{background:#182d33;color:#dceeea;font-size:14px;padding:24px 27px}.bar{display:flex;justify-content:space-between;gap:12px;padding:0 0 12px;border-bottom:1px solid #3f595e;color:#bdd4d2}.bar span{color:#d4e4e1;font-size:12px}code,pre{font: .92em/1.55 "DejaVu Sans Mono",monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap;margin:0;color:#d9e8e6;font-size:13px}.terminal strong{font-weight:550;color:#a7edcc}#line{font-size:15px;color:white}#n{color:#84a5a3}#line b{color:#a9f1cb}#line.mutant b,#result.mutant{color:#ffb58c}.chunk{margin-top:18px}#result{color:#a9f1cb}.links{margin-top:24px;gap:16px;font-size:15px}a.main{color:white;background:#0b6153;text-decoration:none;padding:10px 15px;border-radius:4px;font-weight:600}a.main:hover{background:#094a40}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:50px;padding:30px 0 20px}.bottom p{margin:0 0 10px;color:#41595d}footer{padding:16px 0 35px;border-top:1px solid #cdd8d1;color:#4d6368;font-size:14px}button:focus-visible,a:focus-visible{outline:3px solid #d08a3e;outline-offset:2px}
+@media(max-width:930px){.panel{grid-template-columns:1fr}.bottom{gap:20px}.explain,.terminal{padding:20px}.intro{margin:24px 0}.choices{margin-top:17px}}
+@media(max-width:590px){.bottom{grid-template-columns:1fr}header,nav{gap:13px}header b{font-size:25px}.explain,.terminal{padding:17px}.lead{font-size:16px}nav a,.links{font-size:14px}h2{font-size:26px}.choices button{padding:7px 9px}.bar{flex-wrap:wrap;gap:3px}pre{font-size:12px}#line{font-size:13px}}
+</style></head>
+<body>
+<header><b>Theseus</b><nav><a href="catalog/index.html">Catalog demo</a><a href="https://github.com/akdemironur/theseus/blob/master/docs/Terminal.md">CLI guide</a><a href="https://github.com/akdemironur/theseus">GitHub ↗</a></nav></header>
+<main>
+<section class="intro"><h1>Verifying C++ with Lean 4</h1>
+<p class="lead">Select a function from a CMake build, state what it should do and prove the claim against the code that Clang resolved. See what happens when one integer changes.</p></section>
+<section class="panel">
+<div class="explain"><div class="small">Catalog &nbsp; / &nbsp; Boost.Spirit</div>
+<h2>Should byte 128 get through?</h2>
+<p>Catalog checks supplier product codes one byte at a time. A code such as <code>BK-042</code> passes. Replace the digit <code>0</code> with byte <code>0x80</code> and the ASCII check should fail.</p>
+<div class="choices" role="group" aria-label="Compare recorded runs"><button aria-pressed="true">Original</button><button aria-pressed="false">Change 127 to 128</button><button aria-pressed="false">Repair</button></div>
+<p id="why" aria-live="polite"></p>
+<div class="links"><a class="main" href="catalog/index.html">Follow the proof →</a><a href="catalog/catalog.zip" download>Get the CMake project ↓</a></div></div>
+<div class="terminal" aria-live="polite">
+<div class="bar"><code>boost/spirit/…/ascii.hpp</code><span>Recorded excerpts</span></div>
+<pre class="chunk">    static bool strict_ischar(int ch)
+    {
+<span id="n">209</span>     <span id="line"></span>
+    }</pre>
+<pre class="chunk"><strong>$ ./build/catalog</strong>
+<span id="out"></span></pre>
+<pre class="chunk"><strong id="cmd"></strong>
+<span id="result"></span></pre>
+</div></section>
+<section class="bottom">
+<div><div class="small">Run it locally</div><p>Build Catalog with CMake, Ninja and Clang 22 on x86-64 Linux. Use the Theseus SDK with Lean 4.37.1 to check the proof.</p><a href="https://github.com/akdemironur/theseus#build-the-sdk">Build the SDK</a></div>
+<div><div class="small">What the result covers</div><p>The theorem covers the imported Boost call on every signed 32-bit integer under the caller’s memory assumptions. The Catalog loop and executable have regression tests.</p><a href="https://github.com/akdemironur/theseus/blob/master/docs/TerminalProof.md">Read the call model</a></div></section>
+</main><footer><span>The demo shows recorded commands and results.</span><a href="https://github.com/akdemironur/theseus/blob/master/COVERAGE.md">Supported C++ subset ↗</a></footer>
+<script>
+const data=[{"code":"return ch >= 0 && ch \u003c= 127;","output":"BK-042      ASCII = 1  expected 1\nBK-\\x8042   ASCII = 0  expected 0","exit":0,"command":"theseus verify --target catalog --json","status":"verified","theorem":"App.result : App.Claim App.program","message":null},{"code":"return ch >= 0 && ch \u003c= 128;","output":"BK-042      ASCII = 1  expected 1\nBK-\\x8042   ASCII = 1  expected 0","exit":1,"command":"theseus verify --target catalog --json","status":"lean_error","theorem":null,"message":"Type mismatch\n  Eval.lit\nhas type\n  Eval ?m.112 (Expr.lit ?m.113 127) ?m.114 (literal ?m.113 127) ?m.114\nbut is expected to have type\n  Eval program (Expr.lit { ty := Ty.int, cat := Cat.prvalue, atLoc := \"ascii.hpp:209:37\" } 128) m (Value.num 127) m"},{"code":"return ch >= 0 && ch \u003c= 127;","output":"BK-042      ASCII = 1  expected 1\nBK-\\x8042   ASCII = 0  expected 0","exit":0,"command":"theseus replay --target catalog --json","status":"verified","theorem":"App.result : App.Claim App.program","message":null}];
+const text=['Boost accepts exactly the integers from 0 through 127. The proof covers both boundaries and every high byte from 128 to 255.','The client now accepts the invalid code. After refreshing the import and updating only the source lock, Lean reports a mismatch at Provider.lean line 36.','Restore 127, rebuild and refresh the import. Independent kernel replay accepts the original statement and proof again.'];
+const el=id=>document.getElementById(id),buttons=[...document.querySelectorAll('.choices button')];
+function show(i){const d=data[i];buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
+el('why').textContent=text[i];el('line').textContent=d.code.slice(0,-4);
+const bound=document.createElement('b');bound.textContent=d.code.slice(-4,-1);el('line').append(bound,';');
+el('out').textContent=d.output+'\nexit '+d.exit;el('cmd').textContent='$ '+d.command;
+el('result').textContent=d.status+'\n'+(d.theorem||d.message);
+for(let id of ['line','result'])el(id).classList.toggle('mutant',i===1)}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+</script></body></html>

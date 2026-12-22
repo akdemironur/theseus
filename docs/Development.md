@@ -14,6 +14,21 @@ This test builds an application in a temporary directory, restricts
 the JSON protocol, compilation databases, interactive proof steps, task
 composition and contract checks.
 
+## Check the Catalog walkthrough
+
+Run these from the repository root with `jq` and `unzip` installed.
+
+```bash
+python3 tests/terminal/catalog_snapshot.py
+bash scripts/ci-catalog.sh "$sdk"
+```
+
+The first check compares the downloadable CMake project with the files
+embedded in the recording. The second extracts the quickstart from the
+README and runs it on a fresh copy. It changes the upper bound in
+Boost.Spirit, checks the native failure and Lean diagnostic, restores the
+header and verifies that the original imported program and proofs replay.
+
 ## Run the regression suite
 
 Lake manages the pinned Iris-Lean dependencies for program logic.

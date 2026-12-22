@@ -1,0 +1,48 @@
+name: Catalog Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Deploy this revision of master to the public Pages site
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  stage:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Stage only the introduction, walkthrough and example
+        run: |
+          python3 tests/terminal/catalog_snapshot.py
+          for file in index.html catalog/index.html catalog/catalog.zip; do
+            test "$(realpath "site/$file")" = "$PWD/site/$file"
+            test -s "site/$file"
+            install -Dm644 "site/$file" "$RUNNER_TEMP/pages/$file"
+          done
+          unzip -tq "$RUNNER_TEMP/pages/catalog/catalog.zip"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    if: inputs.publish && github.ref == 'refs/heads/master' && github.event.repository.visibility == 'public'
+    needs: stage
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
