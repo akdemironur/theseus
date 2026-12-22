@@ -52,8 +52,40 @@ It accepts a proposed mapping only after the following checks.
   the independent witnesses. The [audit](../../../tests/framework/assembly/BlocksAudit.lean)
   compares 15 boundary types by kernel conversion, checks proof bodies
   and forbids the old specialized map proofs and completed clients.
-  Body correspondence for the other 17 functions confers no general
-  simulation theorem for their executions.
+  This first installation transports two methods. The extension below
+  transports a third. Body correspondence alone gives no simulation
+  theorem for the other functions.
+
+## Reading the shifted field
+
+[Getter](../../../tests/framework/assembly/Getter.lean) installs A's
+advance and getter together in the unchanged BA client. The local
+getter proof takes the existing `Accumulator.get` execution at the
+empty continuation. One receiver slot is spent. The call returns the
+stored integer, preserves the accumulator and emits no events.
+
+* `enters` checks the field read, cast, return, scope cleanup and
+  barrier independently of the execution proof. The identifier pair,
+  destination program and continuation are arbitrary.
+* `exactGet` reuses the execution with `Transport.method`. The target
+  body and program are parameters subject to `Realization`. Neither
+  this theorem nor its region proof depends on the BA import.
+* `mapped` obtains the checked move from function index 2 to 7 and
+  record index 0 to 1. `linked` extends that lookup to the executable.
+  `observer` recovers the getter's original target interface by applying
+  the inverse relabeling to the caller's supported heap.
+* `shiftedSpec` pairs that observer with `Blocks.step` for index 1 to 6.
+  [GetterResults](../../../tests/framework/assembly/GetterResults.lean)
+  combines the all-choice proof with the independent BA execution.
+  The exact word, result 7 and 19-slot client guarantee are unchanged.
+
+[GetterAudit](../../../tests/framework/assembly/GetterAudit.lean)
+compares six endpoint types, requires both original A execution proofs
+and excludes the direct target observer and earlier BA client proofs.
+Replacing just the getter body by the version reading the old field
+leaves the record table, slot and signature intact. The shifted lookup
+fails at that field. This control makes no claim about C++ acceptance
+of the mutated internal data.
 
 ## Distinguishing controls
 
@@ -84,16 +116,17 @@ for m in AssemblyScope Assembly; do
 done
 src=tests/framework/assembly
 export LEAN_PATH="$out:$build/native:$build/proofs"
-for m in ScopePair ScopeControls Origin OriginAudit Blocks BlocksControls BlocksInstall; do
+for m in ScopePair ScopeControls Origin OriginAudit Blocks BlocksControls BlocksInstall Getter; do
   lake env lean -j1 -R "$src" -o "$out/$m.olean" "$src/$m.lean"
 done
 export LEAN_PATH="$LEAN_PATH:$build/witness"
-for m in BlocksResults BlocksAudit; do
+for m in BlocksResults BlocksAudit GetterResults GetterAudit; do
   lake env lean -j1 -R "$src" -o "$out/$m.olean" "$src/$m.lean"
 done
 lake env leanchecker -v Theseus.Framework.AssemblyScope ScopePair ScopeControls
 lake env leanchecker -v Origin OriginAudit
 lake env leanchecker -v Theseus.Framework.Assembly Blocks BlocksInstall BlocksControls BlocksResults BlocksAudit
+lake env leanchecker -v Getter GetterResults GetterAudit
 ```
 
 The three development groups used separate output directories, the
@@ -107,3 +140,10 @@ and prior transport rules. The specialized [Shift](../../../tests/framework/Shif
 and [LinkedShift](../../../tests/framework/LinkedShift.lean) files contain
 1,950 tokens and check a narrower set of declarations. These counts
 describe the additional coverage and cannot establish a saving.
+
+The getter extension adds 1,559 proof and binding tokens, 124 for
+the result bridges and 1,160 for controls and audit. Its three module
+elaborations took 1.82, 0.72 and 4.84 seconds with existing imports.
+The three named kernel checks took 4.24 seconds together. The 13
+assumption reports use only the three standard axioms. The earlier
+route prices above exclude this separate extension.

@@ -70,7 +70,7 @@ separately. These spans exclude engine costs and cannot justify promotion.
 [Transport.method](../../Theseus/Framework/Transport.lean) lifts a local indexed
 proof under checked dispatch, closure and correspondence of all successors.
 In the [two shifts](pair/transport.md), A's advance moves from function
-1 to 6 in BA. B's destructor moves from 1 to 15 in AB.
+1 to 6 in BA. The [transported getter](pair/assembly.md#reading-the-shifted-field) moves from 2 to 7 in that same caller. B's destructor moves from 1 to 15 in AB.
 [Both header maps](pair/assembly.md) cover all 37 local IDs and 19 functions (`f64006c`).
 Competing lookups, dropped deletion and omitted choices
 break the checks. The rule covers direct nullary methods on one field.

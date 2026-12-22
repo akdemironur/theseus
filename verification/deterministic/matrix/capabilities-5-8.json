@@ -1937,7 +1937,7 @@
     "id": "map",
     "guide": "verification/deterministic/pair/assembly.md",
     "use": "Give Shift.Checked the original and aggregate method, field layout, positions and ordered lookup evidence.",
-    "result": "Both include orders cover 37 local IDs, 19 functions and four records. The assembly proof checks injectivity and scope, both deleted declarations remain absent and both links retain all 15 compared judgments.",
+    "result": "Both include orders cover 37 local IDs, 19 functions and four records. The assembly proof checks injectivity and scope, both deleted declarations remain absent and both links retain all 15 compared judgments. A stale getter read at the correct slot and signature fails the field check.",
     "anchors": [
       [
         "tests/framework/Shift.lean",
@@ -2010,6 +2010,18 @@
       [
         "tests/framework/assembly/OriginAudit.lean",
         "theorem falseAbsence"
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem mapped"
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem linked"
+      ],
+      [
+        "tests/framework/assembly/GetterAudit.lean",
+        "theorem staleField"
       ]
     ],
     "limits": "The map covers the entire public header pair. Operational transport uses the direct nullary advance and destructor methods and requires separate proofs for new syntax.",
@@ -2019,7 +2031,7 @@
     "id": "transport",
     "guide": "verification/deterministic/pair/routes.md",
     "use": "Apply Transport.method with a local indexed proof, dispatch realization, region closure and complete successor correspondence.",
-    "result": "Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order.",
+    "result": "Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order. The additional BA link transports the getter from 2 to 7 beside advance. Both operation proofs come from A.",
     "anchors": [
       [
         "Theseus/Framework/Transport.lean",
@@ -2056,6 +2068,34 @@
       [
         "tests/LogicDependencies.lean",
         "audit \"Mapped progress\""
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem localGet"
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem enters"
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem exactGet"
+      ],
+      [
+        "tests/framework/assembly/Getter.lean",
+        "theorem shiftedSpec"
+      ],
+      [
+        "tests/framework/assembly/GetterResults.lean",
+        "theorem trace"
+      ],
+      [
+        "tests/framework/assembly/GetterAudit.lean",
+        "checkPass env [``exactGet]"
+      ],
+      [
+        "verification/deterministic/pair/assembly.md",
+        "## Reading the shifted field"
       ]
     ],
     "limits": "Direct nullary methods require a checked edge for each active instruction and ordinary dispatch. Independent witnesses supply reachability and no paired runtime claim follows.",
