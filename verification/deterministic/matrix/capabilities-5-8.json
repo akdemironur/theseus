@@ -2607,7 +2607,7 @@
     "id": "transport",
     "guide": "verification/deterministic/pair/routes.md",
     "use": "Apply Transport.method with a local indexed proof, dispatch realization, region closure and complete successor correspondence.",
-    "result": "Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order. The additional BA link transports the getter from 2 to 7 beside advance. Both operation proofs come from A.",
+    "result": "Advance moves from function 1 to 6 and destruction from 1 to 15 with all choices, progress, costs, frame and history preserved. The live accumulator observer resumes after destruction and all four routes agree on the outcome and entry order. The additional BA link transports the getter from 2 to 7 beside advance. Both operation proofs come from A. The eight separate projections pass named checks on 32 modules. Each includes imported support in the source count and rejects treating a direct reproof as transport.",
     "anchors": [
       [
         "Theseus/Framework/Transport.lean",
@@ -2672,6 +2672,38 @@
       [
         "verification/deterministic/pair/assembly.md",
         "## Reading the shifted field"
+      ],
+      [
+        "verification/deterministic/b1_transport.py",
+        "def projections("
+      ],
+      [
+        "verification/deterministic/b1_transport.py",
+        "def reject("
+      ],
+      [
+        "verification/deterministic/b1_transport.py",
+        "def design("
+      ],
+      [
+        "verification/deterministic/b1_transport.py",
+        "def pair_scope("
+      ],
+      [
+        "verification/deterministic/b1_transport.py",
+        "def report("
+      ],
+      [
+        "verification/deterministic/test_b1_transport.py",
+        "def test_reports_and_bad_origins("
+      ],
+      [
+        "verification/deterministic/test_b1_transport.py",
+        "def test_disjoint_prices_and_time("
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def transport()"
       ]
     ],
     "limits": "Direct nullary methods require a checked edge for each active instruction and ordinary dispatch. Independent witnesses supply reachability and no paired runtime claim follows.",

@@ -30,6 +30,7 @@ HANDLERS = {
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
+    "transport": ("b1_transport.produce", "b1_transport.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
@@ -242,6 +243,9 @@ def candidates(ctx, options):
     def lemma():
         projections("lemma", "lemma", "lemma")
 
+    def transport():
+        projections("transport", "transport", "transport")
+
     def diagnose():
         a = adapter(src, "diagnose")
         commands = a.jobs(root, src, slots)
@@ -338,7 +342,7 @@ def candidates(ctx, options):
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("panel", panel), ("stress", stress), ("invoke", invoke),
                       ("applications", applications), ("traversal", traversal),
-                      ("lemma", lemma), ("comparisons", pairs),
+                      ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)

@@ -83,6 +83,9 @@ class Public(unittest.TestCase):
         helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
         self.assertEqual(len(helpers), 9)
         edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
+        shifts = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="transport"]
+        self.assertEqual(len(shifts), 8)
+        edges.extend([x, y] for x, y in zip(shifts, shifts[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -112,6 +115,10 @@ class Public(unittest.TestCase):
         self.assertTrue(all(len(e["keys"]) == 2 for e in result["jobs"] if e["handler"] == "panel"))
         self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["lemma"], 9)
+        self.assertEqual(counts["transport"], 8)
+        self.assertIn("tests/framework/shift/ShiftAudit.lean", files)
+        self.assertIn("tests/framework/clients/CombinedWitness.lean", files)
+        self.assertIn("Theseus/Framework/TransportBody.lean", files)
         self.assertIn("tests/framework/synthesis/ChainCompareControls.lean", files)
         self.assertEqual(counts["applications"], 44)
         self.assertIn("tests/framework/invoke/AuditCombined.lean", files)
