@@ -418,6 +418,12 @@ class Public(unittest.TestCase):
         self.assertIn("examples/library/int_list.hpp", files)
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)
         self.assertEqual(counts["public"], len(proof["gates"]))
+        self.assertFalse(result["openPrerequisites"])
+        for file in ("b1_direct.py", "b1_barrier.py", "warm/jobcost.py"):
+            self.assertIn(str(r.BASE / file), files)
+        registered = [j for j in result["jobs"] if j["handler"] == "public"]
+        self.assertEqual([j["job"] for j in registered], list(proof["jobs"].values()))
+        self.assertTrue(all(j["controller"] == "b1_direct.produce" for j in registered))
         self.assertEqual(result["unresolved"],[])
         self.assertEqual(result["reservations"], result["boundKeys"])
         self.assertNotIn("driver-tests", result["unresolved"])

@@ -29,6 +29,7 @@ Append `gates` in order to the [scope and review](b1_coverage.md),
 driver stage in order after registry verification. Each job holds a
 single `new/public-` key. The policy covers the selected graph and
 source hashes, including the adapters and registered direct imports.
+The [direct controller](b1_direct.md) supervises one such job.
 Use the exact job environment and argv. In the output directory capture
 the outer streams in `stdout` and `stderr`. Keep the proof driver's own
 directory at `trial`. The readback has no trial directory.

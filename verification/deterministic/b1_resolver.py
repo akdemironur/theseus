@@ -31,7 +31,7 @@ HANDLERS = {
     "complete": ("b1_complete.dispatch", "b1_complete.check"),
     "checkpoint": ("b1_checkpoint.dispatch", "b1_checkpoint.check"),
     "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
-    "public": ("public supervisor", "b1_public.check"),
+    "public": ("b1_direct.produce", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "invalidation": ("b1_icontrol.produce", "b1_icontrol.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
@@ -224,6 +224,8 @@ def candidates(ctx, options):
             out["missing"]["public"] = "no independently selected extra public gates"
             return
         a = adapter(src, "public")
+        for file in ("b1_direct.py", "b1_barrier.py", "warm/jobcost.py"):
+            source(src, BASE / file)
         spec = a.proposal(root, src, a.specs(src, names), fresh=False)
         out["gates"] = spec["gates"]
         out["requires"].extend(spec["requires"])

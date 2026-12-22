@@ -189,7 +189,7 @@ def inspect(root, entries, jobs, pin, observations, system, registry_pin, regist
                 review=pin, observations=seen)
 
 
-def check(release, snapshot, plan, review, pin, root, names, observations, system, registry_pin):
+def prepare(release, snapshot, plan, review, pin, root, names, system, registry_pin):
     """system is a trusted, independently captured replay.toolchain() from the reviewed build."""
     actual = dict(coverage.check(release, snapshot, plan, review, pin)["final"])
     policy = coverage.read(review, pin)
@@ -217,4 +217,9 @@ def check(release, snapshot, plan, review, pin, root, names, observations, syste
     same(digest(Path(sys.executable).resolve()), tools[str(Path(sys.executable).resolve())], "Python")
     for tool in system["tools"].values():
         same(digest(Path(tool["path"]).resolve()), tool["sha256"], "changed tool")
-    return inspect(root, entries, expected["jobs"], pin, observations, system, registry_pin, registry["end"])
+    return entries, expected["jobs"], registry["end"], src
+
+
+def check(release, snapshot, plan, review, pin, root, names, observations, system, registry_pin):
+    entries, jobs, end, _ = prepare(release, snapshot, plan, review, pin, root, names, system, registry_pin)
+    return inspect(root, entries, jobs, pin, observations, system, registry_pin, end)

@@ -17,7 +17,7 @@ def kill_group(child):
         pass
 
 
-def run(command, stdout, stderr):
+def run(command, stdout, stderr, *, stdin=None, observe=None):
     """Retain both streams on disk even when a Lake process must be stopped."""
     load = [round(n * 1000) for n in os.getloadavg()]
     utc = time.time_ns()
@@ -25,7 +25,7 @@ def run(command, stdout, stderr):
     deadline = start + command["timeout"] * NS
     try:
         child = subprocess.Popen(command["args"], cwd=command["cwd"], env=command["env"],
-                                 stdout=stdout, stderr=stderr, start_new_session=True)
+                                 stdin=stdin, stdout=stdout, stderr=stderr, start_new_session=True)
     except OSError as error:
         stderr.write((str(error) + "\n").encode())
         end = time.monotonic_ns()
@@ -34,6 +34,8 @@ def run(command, stdout, stderr):
             utcNs=utc, loadMilli=load))
     killed = False
     try:
+        if observe is not None:
+            observe(child.pid)
         # poll the child itself. A closed output stream is not an exit.
         fd = os.pidfd_open(child.pid)
         try:

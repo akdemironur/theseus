@@ -207,6 +207,9 @@ def fixture():
     gates = [dict(id="public-1-sample", policy="d" * 64)]
     ctx = dict(root=Path("/fixture"), reserved=reserved, slots=slots, by_row=by_row, reviewed=None, supplied=[],
                src=dict(commit="a" * 40), roster={}, pin="c" * 64, approval=None, lock=dict(gates=gates, snapshot="d"*64))
+    ctx["src"]["files"] = {str(p): {"sha256":r.c.digest(p.read_bytes())}
+                           for p in (r.BASE / "b1_direct.py", r.BASE / "b1_barrier.py",
+                                     r.BASE / "warm/jobcost.py")}
     options = dict(public=["sample"], prepared={"erase": {}, "combined": {}}, registry={})
     def row(name):
         return [descriptor(reserved[k]) for k in by_row[name] if k in reserved]
@@ -523,6 +526,13 @@ class Fixture(unittest.TestCase):
         self.ctx["reviewed"]["slot/overlap1"]["kind"] = "additional"
         self.assertTrue(self.table()["conflicts"])
 
+    def test_public_monitor_inputs(self):
+        for path, entry in self.ctx["src"]["files"].items():
+            with self.subTest(path=path), patch.dict(entry, sha256="0"*64):
+                conflict, = self.table()["conflicts"]
+                self.assertEqual(conflict["family"], "public")
+                self.assertIn(path, conflict["reason"])
+
     def test_missing_public_gate(self):
         self.ctx["lock"]["gates"] = []
         out = self.table()
@@ -566,7 +576,7 @@ class Fixture(unittest.TestCase):
 class Signatures(unittest.TestCase):
     def test_edit_and_joins(self):
         ctx, options, mocks = fixture()
-        pins = defaultdict(lambda: {"sha256":"0"*64})
+        pins = defaultdict(lambda: {"sha256":"0"*64}, ctx["src"]["files"])
         for name in ("edit", "edit_baseline", "edit_join", "edit_review"):
             path = r.BASE / ("b1_" + name + ".py")
             pins[str(path)] = {"sha256":r.c.digest(path.read_bytes())}
