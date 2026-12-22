@@ -26,12 +26,13 @@ def groups(slots):
         need(slot["condition"] == (GUARD if conditional else None), "conditional policy")
         if conditional:
             by_role["conditional"].append(k)
-        elif row == "invoke" and slot["protocol"] == "compare":
-            by_role["invoke"].append(k)
+        elif row in ("invoke", "substitution", "composition") and slot["protocol"] == "compare":
+            by_role[row].append(k)
         elif row in ("workflow", "overlap"):
             by_role[row].append(k)
     need({r: len(v) for r, v in by_role.items()} ==
-         {"overlap": 5, "workflow": 2, "conditional": 3, "invoke": 10}, "atomic groups")
+         {"overlap": 5, "workflow": 2, "conditional": 3, "invoke": 10,
+          "substitution": 6, "composition": 6}, "atomic groups")
     return {k: group for group in by_role.values() for k in group}
 
 

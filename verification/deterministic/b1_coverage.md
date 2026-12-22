@@ -22,7 +22,7 @@ The eleven test methods use the real public policy. All 890 base slots
 match the matrix expansion in order, as do two expanded decision sets.
 The tests invent the 66-stage release, source roster, review and driver
 for the full join. One additional reviewed gate gives **1,068 keys in
-1,052 job records** in that fixture. Its 13 confirmation keys keep
+1,042 job records** in that fixture. Its 13 confirmation keys keep
 reproduction separate from transfer scoring. Mutations include same-wave
 dependencies, premature assistance, early seed opening, a registry check
 before the build, repeated commands, changed pins and an omitted confirmation.
@@ -76,9 +76,18 @@ python3 -IB "$v/b1_coverage.py" check "$release" "$snapshot" "$plan" "$review" \
    The independent reviewer pins this complete choice including the exact
    command strings and any supplemental jobs.
 
-[Ordering checks](b1_order.py) group the pilot, conditional import
-comparison, [five invocation pairs](b1_invoke.md) and integrated edit
-sequence separately. Results stay in manifest order. The invocation
+[Ordering checks](b1_order.py) give each of the following one command
+owner. Results stay in manifest order.
+
+* The [overlap pilot](b1_overlap.md) and the conditional import comparison
+  each have a separate job.
+* The [five invocation pairs](b1_invoke.md) share one invocation job.
+* The six substitution keys and six composition keys use [two jobs](b1_substitution.md).
+  The comparison arms share inputs within a row. Any promoted trials
+  remain separate.
+* The two integrated edit arms share a single ordered job.
+
+The invocation
 reader also records physical order. Eligibility and stopped children require
 separate results. The checker orders cumulative deadlines, selection and
 seals, first passes and assistance, crossover and decision, package

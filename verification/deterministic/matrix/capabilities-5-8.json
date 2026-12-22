@@ -1845,7 +1845,7 @@
     "id": "substitution",
     "guide": "verification/deterministic/pair/countdown-comparison.md",
     "use": "Instantiate the existing step and refusal proofs with Accumulator.Equal.spec and the selected countdown constructor links.",
-    "result": "Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot. The same search accepts only 0 plus n for the original. All three original routes preserve 7 and 8 slots.",
+    "result": "Direct, manual and generated countdown proofs all meet the original Spec with four constructor slots and one slot per method. Two unchanged clients return 4 and 10. Matching chooses 10 minus n from 22 candidates. A two-field alternative needs a fifth constructor slot. The same search accepts only 0 plus n for the original. All three original routes preserve 7 and 8 slots. The comparison reader identified 68 required declaration records in public development outputs.",
     "anchors": [
       [
         "tests/framework/clients/AccumulatorClient.lean",
@@ -1982,6 +1982,22 @@
       [
         "verification/deterministic/pair/baseline-comparison.md",
         "## A and its substitute"
+      ],
+      [
+        "verification/deterministic/b1_substitution.py",
+        "def claims("
+      ],
+      [
+        "verification/deterministic/b1_substitution.py",
+        "def price("
+      ],
+      [
+        "verification/deterministic/test_b1_substitution.py",
+        "def test_substitution_roots("
+      ],
+      [
+        "verification/deterministic/b1_substitution.md",
+        "## Evidence and prices"
       ]
     ],
     "limits": "The new routes share selection, physical execution and lifetime proofs. The direct route needs the fewest new tokens. The separate countdown implementation inventory increases by 814 mechanical and 1,011 authored tokens.",
@@ -1991,7 +2007,7 @@
     "id": "composition",
     "guide": "verification/deterministic/pair/combined.md",
     "use": "Use Combined.verify with both public contracts, matching lifetime operations and an entry proof under AB or BA.",
-    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. Two standalone B method proofs preserve the same clients, returning 12 and 18 with 15 and 26 slots. A wrong transfer reply admits 1 and 2 in the unchanged clients and refutes both B specs at the concrete view.",
+    "result": "The same consumer returns 7 under both header orders with destructor entries 11 then 6 and 19 positions after cleanup. Separate witnesses establish existence and the universal proofs constrain all terminating walks. The entry-derived caller also works in reverse order. Both installations admit exactly the same terminating words and outcomes. Two standalone B method proofs preserve the same clients, returning 12 and 18 with 15 and 26 slots. A wrong transfer reply admits 1 and 2 in the unchanged clients and refutes both B specs at the concrete view. The adapter identified 104 required declaration records in development outputs.",
     "anchors": [
       [
         "tests/framework/clients/CombinedOpen.lean",
@@ -2084,6 +2100,26 @@
       [
         "verification/deterministic/pair/bad-owner.md",
         "## What fails"
+      ],
+      [
+        "verification/deterministic/b1_substitution.py",
+        "def approved("
+      ],
+      [
+        "verification/deterministic/b1_substitution.py",
+        "def before_use("
+      ],
+      [
+        "verification/deterministic/test_b1_substitution.py",
+        "def test_both_owners("
+      ],
+      [
+        "verification/deterministic/test_b1_substitution.py",
+        "def test_early_input_checks("
+      ],
+      [
+        "verification/deterministic/b1_substitution.md",
+        "## What each job measures"
       ]
     ],
     "limits": "Bindings and lifetime require explicit proofs. Allocation evidence is existential and the stale cleanup control covers a local mutation.",
