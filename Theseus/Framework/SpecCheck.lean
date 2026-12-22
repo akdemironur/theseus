@@ -68,6 +68,60 @@ def Source.Took (s : Source I O) (b : Bool) : Prop :=
     Step s.program .all (.live (.choose i yes no :: k) (v :: vs) m)
       (.live ((if b then yes else no) ++ k) vs m)
 
+/-- The leading branch of a function with one signed reference. Use the
+    machine's literal conversion. Reject other formals and preceding code. -/
+def Source.threshold (s : Source Int O) : Option Int :=
+  match s.index, s.selected.fn.params, s.selected.fn.body with
+  | 0, [⟨id,.int,true⟩], .block (.branch
+      (.binary ⟨.bool,.prvalue,_⟩ "<"
+        (.cast ⟨.int,.prvalue,_⟩ "LValueToRValue" (.var ⟨.int,.lvalue,_⟩ arg))
+        (.lit i@⟨.int,.prvalue,_⟩ n)) _ _ :: _) =>
+    if id == arg then
+      match literal i n with
+      | .num k => some k
+      | _ => none
+    else none
+  | _, _, _ => none
+
+/-- Bind the actual input, selected function and entire body at entry to
+    the pending choice, including both arms and the caller continuation. -/
+def Source.pending (s : Source Int O) (b : Bool) (x : Int) (entry edge : State) : Prop :=
+  match s.index, s.selected.fn.params, s.selected.fn.body, entry, edge with
+  | 0, [param], .block (.branch test yes no :: rest),
+      .live (.exec body :: .endCall name result :: k) vs m,
+      .live (.choose info left right :: tail) (v :: stack) out =>
+      name = s.selected.key ∧ result = s.selected.fn.result ∧ body = s.selected.fn.body ∧
+      (m.lookup param.id >>= m.load) = .ok (.num x) ∧ info = test.info ∧
+      left = [.exec yes] ∧ right = [.exec no] ∧
+      tail = rest.map Instr.exec ++ .leave :: .endCall name result :: k ∧
+      stack = vs ∧ out = m.enter ∧ truth v = .ok b
+  | _, _, _, _, _ => False
+
+def Source.Reached (s : Source Int O) (b : Bool) (x : Int) : Prop :=
+  ∃ entry edge, Reaches s.program .all (initial s.program) entry ∧
+    Reaches s.program .all entry edge ∧ s.pending b x entry edge
+
+/-- Each admitted guard has a checked interpretation on every abstract
+    input and a concrete sibling. This rule covers both directions of
+    the leading signed comparison. -/
+inductive Guard : {I : Type} → Source I O → Bool → (I → Prop) → I → Prop where
+  | lt {s : Source Int O} {dead : Bool} {branch : Int → Prop} {input : Int} (n : Int)
+      (selected : s.threshold = some n)
+      (agrees : ∀ x, branch x ↔ decide (x < n) = dead)
+      (sibling : s.Reached (!dead) input) :
+      Guard s dead branch input
+
+theorem Guard.operation {s : Source Int O} {b pred i}
+    (h : Guard s b pred i) (x : Int) (m : Memory) :
+    ∃ n, s.threshold = some n ∧
+      (pred x ↔ binaryOp m .bool "<" (.num x) (.num n) = .ok (m,boolean b)) := by
+  cases h with
+  | lt n sel agrees _ =>
+    refine ⟨n,sel,?_⟩
+    rw [agrees]
+    change _ ↔ Except.ok (ε := Fault) (m,boolean (decide (x < n))) = .ok (m,boolean b)
+    cases b <;> cases decide (x < n) <;> simp [boolean]
+
 inductive Test (I O : Type) where
   | inconsistent
   | excluded (input admitted : I)
@@ -114,7 +168,8 @@ def Checks (s : Source I O) (c : Contract I O) : Test I O → Prop
   | .inconsistent => ∀ i, ¬c.pre i
   | .excluded i j => c.intended i ∧ c.resources i ∧ ¬c.pre i ∧ c.Legal j
   | .unreachable dead branch i y =>
-    (∀ j, c.pre j → ¬branch j) ∧ c.Legal i ∧ ¬branch i ∧ s.Took (!dead) ∧ s.Actual i y
+    (∀ j, c.pre j → ¬branch j) ∧ c.Legal i ∧ ¬branch i ∧ s.Took (!dead) ∧ s.Actual i y ∧
+    Guard s dead branch i ∧ ¬s.Took dead
   | .permission i y => c.Allows i y ∧ ¬c.observe i y
   | .witness i y => c.Allows i y ∧ c.observe i y ∧ s.Actual i y
   | .counterexample i y => c.Legal i ∧ c.feasible i y ∧ s.Actual i y ∧ ¬c.post i y

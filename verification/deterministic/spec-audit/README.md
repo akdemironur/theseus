@@ -47,6 +47,18 @@ selected inspection is normalized to `inspection/`. A different object
 encoding or changed panel requires review. Other inspection attempts
 are listed separately and contribute no acknowledgement.
 
+## Predicate and edge coverage
+
+The [debit check](../../../tests/framework/specification/README.md#guard-evidence)
+now includes a machine interpretation for every signed input and a
+separate proof of absence on all paths of the concrete entry. An
+incremental check used the reviewed four program objects and four
+support objects. All 26 dependents were rebuilt. Seven object files
+changed. The per-module reports and coverage notices stayed
+identical. Named replay acknowledged all 36 entries. The reader checked
+12 claims and five diagnostics, then rejected 22 in-memory mutations.
+This comparison supplies no new archive receipts.
+
 Where the development recorder's outer logs are available, append
 `--archive "$command" "$pins" "$log" "$time"` to either command.
 These are the recorded `command.json` beside the replay directory, the

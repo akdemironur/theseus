@@ -27,7 +27,7 @@ CHECKS=["stale-source","changed-declaration","contradiction","excluded","weakPer
         "noSpuriousDefect"]
 REPORTS=dict(Facts=("Campaign",["selected","guardValue","legitimate"]),Body=("Campaign",["formula","effect"]),
              Caller=("Campaign",["caller"]),Link=("Campaign",["verified","safe","fixed"]),
-             Witness=("Campaign",["paid","took"]),
+             Witness=("Campaign",["paid","took","atGuard","noChoice"]),
              Audit=("Campaign",["positive","sameObservations","survived","exactResult",*CHECKS[2:]]))
 CONFIG=dict(mode=MODE,kind="proof",family=FAMILY,fixedSeed=SEED,edges=EDGES,shapes=SHAPES,
             shrink=SHRINK,checks=CHECKS,order=ORDER,sdk=SDK,modules=list(ORDER),reports=REPORTS,
@@ -182,6 +182,7 @@ def witness(m):
     x,=m["inputs"]
     y,=m["allowed"]
     bit=str(m["taken"]).lower()
+    dead=str(not m["taken"]).lower()
     return begin(["Facts",SDK[3],SDK[4]])+f"""
 set_option maxRecDepth 8192
 
@@ -190,6 +191,12 @@ theorem paid : source.Actual {x} {y} :=
     (Library.Execution.witness 160 (by decide +kernel))
 
 theorem took : source.Took {bit} := sourceTook source {bit} 120 (by decide +kernel)
+
+theorem atGuard : source.Reached {bit} {x} :=
+  reachedSibling source {bit} {x} 120 ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem noChoice : ¬source.Took {dead} :=
+  noEdge source {dead} 1 160 (by decide +kernel)
 """+end("Witness")
 
 
@@ -231,12 +238,14 @@ def audit(value,m):
         f"by cpp_spec [weak, exactly, {current}, policy, Fits]",
         f"by cpp_spec [paid, exactly, {current}, policy, Fits]",
         f"""by
-  refine ⟨?_,?_,?_,took,paid⟩
+  refine ⟨?_,?_,?_,took,paid,Guard.lt {m["guard"]} rfl ?_ atGuard,noChoice⟩
   · intro n h
     simp [forbidden,guardValue,restricted] at *
     omega
   · cpp_spec [restricted, exactly, {current}, policy, Fits]
-  · simp [forbidden,guardValue]""",
+  · simp [forbidden,guardValue]
+  · intro n
+    simp [forbidden,guardValue]""",
         f"by cpp_spec [paid, opposite, {mutant}, policy, Fits]",
         f"""by
   intro n _ z
@@ -295,6 +304,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   audit "contract" [``contradiction,``excluded,``weakPermission,``wrongWitness,``permissionOnly,
     ``noSpuriousDefect,``noPromotion] runs
     [``impossible,``clipped,``weak,``fixed,``refuted,``Checks,``Test.status]
+  audit "absence" [``noChoice] runs [``noEdge,``excludes_sound,``successors_complete,``program]
+  audit "predicate" [``deadBranch] [``verified,``effect,``fixed]
+    [``atGuard,``reachedSibling,``noChoice,``Source.threshold,``Guard.lt]
   audit "reachability" [``positive,``deadBranch,``noInference,``changedPost,``badSpecification]
     [``formula,``caller,``verified,``effect,``fixed] [``selected,``limit,``paid,``took,``sourceTook,
       ``probe,``Library.Execution.witness,``Source.actualOfOutcome,``refuted]

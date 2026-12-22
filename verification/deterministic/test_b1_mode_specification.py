@@ -95,7 +95,11 @@ class Roles(unittest.TestCase):
             self.assertIn("caller effect",r["Link"])
             self.assertNotIn("verified",r["Witness"])
             self.assertIn("Execution.witness",r["Witness"])
+            self.assertIn("reachedSibling source",r["Witness"])
+            self.assertIn("noEdge source",r["Witness"])
             audit=r["Audit"]
+            self.assertIn('audit "absence"',audit)
+            self.assertIn('audit "predicate"',audit)
             rows=[json.loads(v) for v in s.prefix("Audit",audit).splitlines()]
             self.assertEqual([x["status"] for x in rows],statuses)
             self.assertEqual([x["theorem"] for x in rows],
@@ -135,7 +139,7 @@ class Roles(unittest.TestCase):
             b.reports(h,"Link",r["Link"],COMPLETE+fixture.text_reports(h,"Link"))
 
     def test_observations(self):
-        for p,idx,expect in [(s,5,26),(h,1,18)]:
+        for p,idx,expect in [(s,5,28),(h,1,18)]:
             row,steps=fake(p,idx)
             self.assertEqual(row["controls"],p.CHECKS)
             self.assertEqual(sum(map(len,row["reports"].values())),expect)

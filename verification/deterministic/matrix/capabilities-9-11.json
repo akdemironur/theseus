@@ -1833,7 +1833,7 @@
     "id": "specification",
     "guide": "tests/framework/specification/README.md",
     "use": "Use cpp_check_spec on the translated debit or UniqueInt example with an explicit contract, observation and query.",
-    "result": "The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim. The linked UniqueInt program A also returns 42 and releases its owned storage for every covered history. Returning through the released pointer keeps 42 but leaks the allocation. A third owner preserves both observations. The eight-arm controller has synthetic tests.",
+    "result": "The checks distinguish contradictory input conditions, excluded legal inputs, unreachable branches and weak permissions. Debit on five returns one, although its weak contract permits two, and a UniqueInt execution refutes the retained ownership claim. The linked UniqueInt program A also returns 42 and releases its owned storage for every covered history. Returning through the released pointer keeps 42 but leaks the allocation. A third owner preserves both observations. The eight-arm controller has synthetic tests. Guard interpretation and complete expansion exclude the forbidden edge. The previous false-predicate control now fails. Four generated cases checked both polarities.",
     "anchors": [
       [
         "tests/framework/specification/DebitQuestions.lean",
@@ -1954,6 +1954,38 @@
       [
         "verification/deterministic/spec-audit/changes.md",
         "## Eight ordered specification jobs"
+      ],
+      [
+        "Theseus/Framework/SpecCheck.lean",
+        "theorem Guard.operation"
+      ],
+      [
+        "Theseus/Framework/SpecCheckBranch.lean",
+        "theorem excludes_sound"
+      ],
+      [
+        "Theseus/Framework/SpecCheckBranch.lean",
+        "theorem noEdge"
+      ],
+      [
+        "tests/framework/specification/DebitGood.lean",
+        "theorem excludesThen"
+      ],
+      [
+        "tests/framework/specification/DebitControls.lean",
+        "theorem noVacuousBranch"
+      ],
+      [
+        "tests/framework/specification/DebitAudit.lean",
+        "checkPass env [``excludesThen]"
+      ],
+      [
+        "verification/deterministic/b1_mode_specification.py",
+        "theorem atGuard"
+      ],
+      [
+        "verification/deterministic/spec-audit/README.md",
+        "## Predicate and edge coverage"
       ]
     ],
     "limits": "Intent and feasibility are supplied. The ownership variants have one legal start. The eight supervised jobs and their replay counts remain to be measured.",

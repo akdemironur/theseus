@@ -15,6 +15,13 @@ run_cmd Lean.Elab.Command.liftCoreM do
   checkPass env [``contradiction,``excludedFive,``tooWeak,``noWrongObservation,
     ``noPromotion,``noSpuriousDefect,``disjoint] witnesses
     [``impossible,``clipped,``weak,``fixed,``refuted,``Checks,``Test.status]
+  checkPass env [``excludesThen] (witnesses ++ [``main,``fixed,``specification])
+    [``noEdge,``excludes_sound,``successors_complete,``program]
+  checkPass env [``deadBranch] [``main,``fixed,``specification]
+    [``interprets,``atElse,``excludesThen,``reachedSibling,``reachesStop,``Source.threshold]
+  checkPass env [``noVacuousBranch,``wrongDirection,``wrongStatement,``wrongThreshold,
+      ``shortFuel,``incomplete,``cannotExcludeLive] [``deadBranch,``fixed,``main]
+    [``source,``tookElse,``paid,``Guard,``excludes,``noEdge]
   checkPass env [``positive,``deadBranch,``noInference] [``specification,``client,``main,``fixed]
     [``selected,``paid,``tookElse,``sourceTook,``probe,``Library.Execution.witness,
       ``Source.actualOfOutcome,``limit,``program]

@@ -57,12 +57,11 @@ is involved.
 - `.inconsistent` rules out every input satisfying the precondition.
   `.excluded i j` requires an intended, resourced input excluded by the
   precondition and a separate admitted input.
-- `.unreachable dead branch i y` proves exclusion of the supplied branch
-  predicate under the precondition. It also requires an admitted sibling,
-  a real machine choice edge at the selected location in the opposite
-  direction, and a real execution outcome. The application binds the
-  predicate to the imported guard. The probe and outcome may use separate
-  executions. A failed bounded probe has no negative force.
+- `.unreachable dead branch i y` proves both exclusion of the branch
+  predicate under the precondition and absence of that edge from every
+  execution of this program entry. The [guard rule](#guard-evidence)
+  requires a concrete sibling and a checked input interpretation.
+  The final outcome may have a separate execution witness.
 - `.permission i y` demonstrates a feasible, allowed outcome violating the
   observation. Feasibility is an explicit domain predicate. Only execution
   evidence includes the initial-to-final machine projection.
@@ -104,3 +103,35 @@ history predicates. It does not establish completeness of input search.
 keep the same contract and return 42. One leaks the allocation. The other
 transfers it again and preserves the observed disposal. The extension
 has its own [two expected status records](changes.expected).
+
+## Guard evidence
+
+The [Debit proof](DebitGood.lean) selects the first statement of
+`debit(int&)`. Its guard reads the reference and compares it with the
+integer literal 4. Under `funded.pre` no admitted input satisfies
+`credit < 4`. At the concrete entry the reference holds 5, the else arm
+executes, and the outcome is 1.
+
+The check has three independent requirements.
+
+* [`Guard.lt`](../../../Theseus/Framework/SpecCheck.lean) reads the
+  actual formal and leading comparison. It requires equivalence to
+  the supplied predicate on **every** integer, in the requested
+  polarity. `Guard.operation` derives agreement with the machine
+  operation. Guards outside this fragment need a checked interpretation.
+* `reachedSibling` checks the bound input, selected body, value,
+  continuations, memory and both arms at a reachable sibling choice.
+  The ordinary edge witness checks that the machine can take this step.
+* [`noEdge`](../../../Theseus/Framework/SpecCheckBranch.lean) uses
+  `successors_complete` at every expansion. Induction on the search
+  budget proves that every reachable state misses the forbidden edge.
+  A truncated expansion or exhausted budget fails the check. This
+  conclusion concerns the program entry, including every allowed
+  evaluation order. An unrelated choice at the same source location
+  can cause conservative failure.
+
+The [controls](DebitControls.lean) exhibit an always-false predicate
+satisfying the former abstract and witness premises. The guard rule
+rejects it. They also cover reversed polarity, another statement, a
+different threshold, insufficient fuel, incomplete choice enumeration
+and attempted exclusion of the witnessed arm.

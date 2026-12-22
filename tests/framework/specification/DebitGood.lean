@@ -22,8 +22,21 @@ def overdrawn (n : Int) := ∃ cap, limit = some cap ∧ n < cap
 set_option maxRecDepth 8192 in
 theorem tookElse : source.Took false := sourceTook source false 120 (by decide +kernel)
 
+set_option maxRecDepth 8192 in
+theorem atElse : source.Reached false 5 :=
+  reachedSibling source false 5 120 ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem interprets : Guard source true overdrawn 5 := by
+  refine Guard.lt 4 rfl ?_ atElse
+  intro n
+  simp [overdrawn,selectedLimit]
+
+set_option maxRecDepth 8192 in
+theorem excludesThen : ¬source.Took true :=
+  noEdge source true 1 160 (by decide +kernel)
+
 cpp_check_spec deadBranch on source against funded checks (.unreachable true overdrawn 5 1) := by
-  refine ⟨?_,?_,?_,tookElse,paid⟩
+  refine ⟨?_,?_,?_,tookElse,paid,interprets,excludesThen⟩
   · intro x h
     simp [overdrawn,selectedLimit,funded] at *
     omega

@@ -91,10 +91,10 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | views 0 | All payloads zero | 5 | 15 | 3 |
 | views 1 | Different payloads and reuse, result 238 | 5 | 15 | 3 |
 | views 3 | Equal payloads and reuse, result 42 | 5 | 15 | 3 |
-| specification 0 | Debit 4 from 5 | 7 | 26 | 2 |
-| specification 2 | Debit 3 from 5 | 7 | 26 | 2 |
-| specification 5 | Exact payment, guard uses the next integer | 7 | 26 | 2 |
-| specification 8 | Debit 7 from 2 | 7 | 26 | 2 |
+| specification 0 | Debit 4 from 5 | 7 | 28 | 2 |
+| specification 2 | Debit 3 from 5 | 7 | 28 | 2 |
+| specification 5 | Exact payment, guard uses the next integer | 7 | 28 | 2 |
+| specification 8 | Debit 7 from 2 | 7 | 28 | 2 |
 | synthesis 0 | No clear, one reversal, result 17 | 5 | 18 | 3 |
 | synthesis 1 | Double clear, one reversal, result 12 | 5 | 18 | 3 |
 | synthesis 3 | Double clear, two reversals, result 254 | 5 | 18 | 3 |
@@ -119,6 +119,12 @@ The named module set in `ORDER` was checked by `leanchecker -v` and
 | lowering 5 | Sum 15 returns 14 in 318 steps | 7 | 23 | 4 |
 | incremental 0 | Add 1 to 2, return edit changes 5 to 6 | 7 | 14 | 5 |
 | incremental 3 | Reversed operands and another increment, 55 to 56 | 7 | 14 | 5 |
+
+The four debit inputs were rechecked with the
+[guard interpretation and all-path exclusion](../../tests/framework/specification/README.md#guard-evidence).
+They use the same C++ translations and eight status queries. The two
+additional axiom reports cover `atGuard` and `noChoice`. All 28 named
+module checks and dependency inventories matched across those four inputs.
 
 The first loops 8 audit incorrectly rejected an eta-expanded implementation.
 After correction only Audit and Final needed elaboration for that case.

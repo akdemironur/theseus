@@ -130,7 +130,7 @@ Each outcome requires its own final driver verdict.
    selects all nine provider arguments without a constructor alias.
    [Paired construction](../../tests/framework/derived/owners/README.md) derives both owner sites, the payload and the counter plan. One lifetime theorem covers both layouts and both original open contracts hold.
 5. **Specification checks** (`4050317`). [Offline queries](../../tests/framework/specification/README.md)
-   distinguish contradictions, excluded inputs, unreachable branches and
+   distinguish contradictions, excluded inputs, [unreachable branches](../../tests/framework/specification/README.md#guard-evidence) and
    weak posts. Debit at five returns one. A weak post permits two.
    [UniqueInt ownership](spec-audit/ownership.md) holds through transfer
    and disposal on every covered history of program A. The
