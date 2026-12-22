@@ -16,7 +16,10 @@ client and measurement policy before any build.
 
 ## Launch record
 
-The [versioned evidence map](launch.json) identifies three different revisions.
+Short commit IDs in the guides point to the corresponding source trees in
+this repository. Archived measurements retain their original revision IDs.
+
+The [versioned evidence map](baseline-policy.json) identifies three different revisions.
 The published proofs are from `527c565`, the continuation checker is pinned
 to `646c981` and the launch checkout is `3ad4f14`. The 2,660 verification
 files were unchanged at launch. The 34 additions implement continuation and
@@ -110,13 +113,19 @@ python3 -I -B "$d/matrix/check.py" --expand > "$work/jobs.json"
 python3 -I -B "$d/matrix/check.py" --check-expanded "$work/jobs.json"
 ```
 
-For historical verification only, use the original machine and paths.
+Historical verification requires the original machine, paths and archived
+launch record. The [published policy](baseline-policy.json) omits the workstation
+directories and tool search path. It retains the source pins, stage budgets
+and result digests. The historical reader checks both the original file
+digest and the public fields before loading the original paths. Set
+`archive` to the original record to reproduce that run. The public policy
+alone supports the plan and new runs, without certifying an earlier run.
 The unrestricted command below rechecks the old prefix and continuation.
 An unsuccessful invocation preserves its log and receipt. It supplies no
 verified manifest. Do not repair or resume that run.
 
 ```bash
-python3 -I -B "$d/baseline.py" historical --source "$b0" --audit "$work/historical"
+python3 -I -B "$d/baseline.py" historical --launch-record "$archive" --source "$b0" --audit "$work/historical"
 ```
 
 For a new run, use fresh external paths on a persistent volume with

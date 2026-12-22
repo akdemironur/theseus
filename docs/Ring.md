@@ -27,8 +27,8 @@ python3 tests/ring_import.py
 
 The [test driver](../tests/ring_import.py) validates the header and
 license digests before importing. Pass `--write` to regenerate all
-three modules and then check them again. The Python-free equivalent
-for read-only imports and execution is
+three modules and then check them again. To check the imports and run
+the example directly, use the following commands.
 
 ```sh
 set -e

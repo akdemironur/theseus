@@ -1,10 +1,9 @@
 # Verify a C++ function from the terminal
 
-Start with an installed Theseus SDK on x86-64 Linux, Lean 4.37.1, Clang 22,
-CMake, Ninja, GNU coreutils and GNU diffutils. Put the SDK's `bin` on PATH. All project
-commands run in the application directory. No Python, Lake project, model,
-network service or editor is needed there. Only check trusted code. Lean
-metaprograms and project builds can perform I/O.
+Start with an [installed Theseus SDK](#build-the-sdk-once) on x86-64 Linux,
+Lean 4.37.1, Clang 22, CMake, Ninja, GNU coreutils and GNU diffutils. Add the
+SDK's `bin` directory to `PATH`. Run the examples in Bash. Use trusted projects
+because Lean metaprograms and project builds can perform I/O.
 
 ## Quickstart
 
@@ -115,14 +114,14 @@ that is an admitted input. `theseus audit` checks the witness's scope.
 - [Calendar and ring](Calendar.md) verify original upstream methods.
 - [Independent tasks](Tasks.md) shows how to link a provider and client and split an in-place loop.
 - [Playback](Playback.md) and [contract audit](ContractAudit.md) distinguish an open proof from a counterexample.
-- [Direct Lean conditions](Conditions.md) and the [existing header driver](Verify.md) remain available.
 
 ## Build the SDK once
 
-A distributor needs the checkout, the exact `lean-toolchain` and the dependencies
-pinned by `lake-manifest.json` already provisioned locally. From the repository
-root run the following commands. Use a new directory. The installer includes
-the native executable, compiled Lean modules, examples and documentation.
+From a checkout with the toolchain in `lean-toolchain` and the dependencies
+in `lake-manifest.json` installed locally, run these commands at the repository
+root. The installer requires a new directory. It packages the CLI, the compiled
+imports of the proof modules listed below, the terminal examples, their guides
+and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ```sh
 lake build theseus Theseus.Framework Theseus.Framework.Inspect Theseus.Framework.VCMode \

@@ -16,7 +16,7 @@ import b1_panel as p
 def synthetic():
     """Do not expand or execute a proposed driver."""
     slots = {}
-    launch = json.loads(Path(p.BASE+"launch.json").read_text())
+    launch = json.loads(Path(p.BASE+"baseline-policy.json").read_text())
     panel = json.loads(Path(p.BASE+p.c.PANEL).read_text())
     rows = json.loads(Path(p.BASE+p.c.MATRIX).read_text())["rows"]
     for line in panel["schedule"]:

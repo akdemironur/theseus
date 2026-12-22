@@ -294,5 +294,5 @@ Keep these limits in mind.
   origins with the same filename are rejected to avoid ambiguous source labels.
 * Lookup is confined to one translation unit. A declaration such as
   `int helper(int);` with its only definition elsewhere gives no call model.
-  The original [linked importer](HeaderImport.md) is still available for its
-  existing fragment. The two import modes have distinct source receipts.
+  The separate `theseus import --link` workflow has its own source receipts.
+  See `docs/HeaderImport.md` in the source checkout for its supported cases.

@@ -129,7 +129,7 @@ The development surface report SHA256 is
   provider lists. Internal signatures follow their implementations.
   A mixed invocation line is proof, a separate contract line specification.
 * `lean` marks language. `historic` means identical bytes at the same path
-  in [launch](../../launch.json) revision `3ad4f14`, including the six
+  in [launch](../../baseline-policy.json) revision `3ad4f14`, including the six
   translations. The other 52 files are `development`. `launch` marks
   files named in that evidence role. `helper`, `law`, `registration`,
   `generator`, `command`, `dependency`, `infrastructure` and `collateral`

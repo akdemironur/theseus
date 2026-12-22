@@ -2,7 +2,7 @@
 
 The [two three-line commands](../../../tests/framework/scalar-auto/Automatic.lean)
 select the same imported definitions and prove the same contracts as
-[the original pair](../../../tests/framework/scalar/README.md) at `88c6998`.
+[the original pair](../../../tests/framework/scalar/README.md) at `0884271`.
 [Parity](../../../tests/framework/scalar-auto/Parity.lean) checks the earlier
 types downstream. The automatic applications have **zero** lines of local
 invariants, progress measures, proof scripts, lemma definitions and hints.

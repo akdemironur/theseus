@@ -3,16 +3,13 @@
 The [quickstart](../../docs/Terminal.md), [protocol](../../docs/TerminalAPI.md),
 [worked proof](../../docs/TerminalProof.md) and
 [troubleshooting guide](../../docs/TerminalTroubleshooting.md) are the author
-entry points. No editor, service, future skill or model is involved in the product.
-CLI, database reader, scaffolding, checking, automation, task tools, session,
-diagnostics and assessment use Lean 4. Clang supplies the original elaborated
-translation unit. The optional native witness command compiles and runs trusted
-project code. Python and shell experiments are development tooling.
+entry points. Clang supplies the elaborated translation unit. The optional
+native witness command compiles and runs trusted project code.
 
-## Final review on master
+## Recorded checks
 
 The [review observations](review.json) identify the installed SDK used for
-the last correctness run. The author trials and paired timings below are
+the recorded correctness run. The author trials and paired timings below are
 from earlier builds. They remain unchanged. These reruns ran concurrently
 and are not additional performance samples.
 
@@ -24,8 +21,7 @@ and are not additional performance samples.
 * Checked the installed workflow in a separate CMake tree with a restricted
   PATH. A missing `diff` produced an installation diagnostic. With the
   documented tools, `count_equal` passed generation, lock, incremental
-  checking, live state and fresh kernel replay without Python or a shell
-  available to the application.
+  checking, live state and fresh kernel replay.
 * The 86-request quickstart regression covers malformed selectors, stale
   edits, cancellation, broken feedback objects and receipts, draft text,
   disconnected claims and hidden elaboration inputs. Author intent still
@@ -47,34 +43,12 @@ and are not additional performance samples.
   existing tutorial. The public C++ search starter omits the final blank
   line present in the earlier measured file. Append one newline to recover
   SHA-256 `1b132a5db28dbd7f2192d5fb5081063cac505be1ee3bdeba1bf7e3ba509e5577`.
-  The [pilot](pilot/README.md) records its own exact input reconstruction.
 
-## Progress and scope
-
-1. Started from clean master `cc59416adee931222659aeca62137dc138daccff`.
-   Read the released guides and results, exercised the original external
-   driver, caller and broken loop and reproduced the Boost stop at `cstdlib`.
-   The [launch record and plan](plan.md) precede the route change.
-2. Added project selection over the original Clang frontend, receipt checks,
-   contract drafts, Lean checking and detached tasks. Verified the calendar
-   member, its separate caller and the ring observer. Added witnesses, direct
-   proof checkpoints, a persistent worker and edits in ordinary Lean.
-3. Froze the candidate for the [public author pilot](pilot/README.md).
-   Agent authoring and tool timings are distinct experiments.
-4. After exposure, tightened helper and task auditing, bound the elaborated
-   Spec object, rejected unknown protocol commands and replay of unsaved forks,
-   checked private copies of cached objects, removed timestamps from diffs and
-   added compact interactive output, goal invalidation on tool metadata changes,
-   query filtering, measured step positions and suggestion examples. These
-   changes do not enter the original author score. Rechecked the affected
-   workflows with native executable SHA-256
-   `047a393d7c802875051261b49a5f5cac50fc3259ca975703ac72ff2f52892175`.
-
-Linux x86-64, Lean 4.37.1, Clang 22.1.2, Ninja and the existing Lake lock.
-The executable digest identifies the local binary. A contract lock also covers
-the project, selected build, compiled libraries and actual tools. Paths and
-machine-specific hashes change on relocation. No edits to external originals,
-reserved evaluation inputs or earlier evidence were needed.
+These measurements predate the public SDK packaging changes. The archived
+baseline `cc59416` corresponds to `10258ed` in the published history.
+The original measurements retain their original identifiers.
+Reproducing a benchmark requires the corresponding tools and build.
+The recorded platform was Linux x86-64, Lean 4.37.1, Clang 22.1.2 and Ninja.
 
 ## Correctness and negative controls
 
@@ -120,15 +94,15 @@ are separate from the paired samples. Earlier [task and assessment runs](tasks.m
 
 In a separate application after CMake setup, PATH contained only SDK/bin and
 links to `elan`, `lean`, `clang++-22`, `sha256sum`, `timeout` and `diff`.
-No Python or shell on that PATH. The driver resolved the pinned toolchain's
+The driver resolved the pinned toolchain's
 bin directory. The compiler link path change caused a stale receipt. After
 explicit init, selection, regeneration and lock update, `doctor`, `check --fresh`,
 session state and `replay` passed on count, kernel 1.696 s.
 
 ## Paired feedback experiment
 
-Use [measure.py](measure.py) on the two locally provisioned SDKs with the
-layout specified by the [pilot](pilot/README.md). Each result file records
+The [measurement driver](measure.py) takes the earlier SDK and candidate SDK
+directories as arguments. Each result file records
 the binary and source hashes, commands, elapsed milliseconds, outcomes,
 worker revisions, module actions and marker visits. The [candidate run](measure.jsonl)
 is preserved. The [delivery run](measure-release.jsonl) follows the additional
@@ -196,33 +170,18 @@ optional. The full fresh command regresses for both edits.
   The additional acceptance work is substantial. A slow replay is never
   replaced by a feedback cache hit.
 
-## Actual authors and limits
+## Scope of the measurements
 
-[The command log and rubric](pilot/README.md) preserve both initial outcomes,
-including setup failures. Each arm completed the one shared public task
-without rescue. Clock interval through independent replay was 141 s with
-three proof versions on the handoff and 50 s with one on the candidate.
-For the operand-swap repair it was 11 s with two versions versus 33 s with
-unchanged proof text. The new author invoked two full acceptance commands.
-The old author invoked only one kernel replay. These are observed choices.
-This tiny, unblinded pilot cannot establish comparative productivity.
-First-proof timestamps, token totals and complete tool waiting in the
-handoff arm are unavailable. No human study was run.
+A separate first-use exercise used one coding agent per configuration on
+the same task. Both reached a checked result. The exercise was unblinded,
+used different numbers of verification commands and included no human
+participants. It does not establish a difference in author productivity.
 
-Six fresh transfer tasks across three families with fixed rubrics, budget,
-witnesses and three repair edits were prepared separately under evaluator
-control. Their native sanity checks do not constitute verified solutions.
-They were excluded from the SDK and live trials. There is no independent
-seal or live transfer estimate. Neither that material nor the prior Boost
-demo was used to score a fresh task. Parallel author productivity remains
-unmeasured.
-
-## Reproduce and choose the next improvement
+## Reproduce the checks
 
 Follow the [installation instructions](../../docs/Terminal.md). From this
 checkout supply an absolute SDK path, the local Boost archive and the pinned
-ring directory. These commands are developer tests. The proof workflow in
-the application has no scripting language dependency.
+ring directory. These commands are developer tests.
 
 ```sh
 export PATH="$sdk/bin:$PATH"

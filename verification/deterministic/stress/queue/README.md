@@ -33,7 +33,7 @@ python3 -I -B -W error "$src/sample.py" "$out/catalog.json" "$out/calls-02-lazy"
 python3 -I -B -W error "$src/sample.py" "$out/catalog.json" "$out/live-02-lazy" live 2 lazy --support "$s"
 ```
 
-The measured catalog SHA256 at `5eb30a8` was
+The measured catalog SHA256 at `7fc7a91` was
 `8d50334172536558e1729afe285f78ef643ef141e63e5aeee6ff1c30ab4d85d8`.
 Use the [current catalog](../README.md#catalog-revisions) for new jobs.
 The importer SHA256 was

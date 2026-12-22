@@ -6,9 +6,9 @@ checkout, build, toolchain and support objects from that sample. Give the
 catalog path, sample directory, axis, size, arm and trusted support
 directory explicitly. The axis, size and arm identify one row below.
 
-The original queue and branch generators are at `5eb30a8` and the prefix
-generator is at `48009d8`. Revision `5e4c2c2` introduced the reader.
-Revision `7114815` retains all three catalogs and the profile checks.
+The original queue and branch generators are at `7fc7a91` and the prefix
+generator is at `78899b4`. Revision `eafc3f9` introduced the reader.
+Revision `8550db1` retains all three catalogs and the profile checks.
 Use those historical inputs for the original receipts. The [current
 catalogs](README.md#catalog-revisions) pin revised source files. A reader
 must reject a receipt from another catalog even when its recipe matches.

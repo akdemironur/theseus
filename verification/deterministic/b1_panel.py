@@ -32,7 +32,7 @@ PASSES = ["fresh", "repeat"]
 ROWS = {"noise": ["B0a", "B0b"], "impact": ["B0", "B1"]}
 LIB = ".lake/build/lib/lean"
 READERS = [SELF, *(BASE + f for f in ("b1_order.py", "b1_coverage.py", "b1_current_build.py",
-                                      "b1_snapshot.py", "launch.json", c.MATRIX, c.PANEL)),
+                                      "b1_snapshot.py", "baseline-policy.json", c.MATRIX, c.PANEL)),
            METER, INV, LEGACY, PLAN, "tests/LogicDependencies.lean", "lake-manifest.json",
            "lean-toolchain", "lakefile.toml", "docs/LogicVersion.sha256"]
 FAIL = b"one or more stages failed, retained in evidence\n"

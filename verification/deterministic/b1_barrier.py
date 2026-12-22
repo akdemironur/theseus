@@ -425,7 +425,7 @@ def check(approved, review, plan, policy, policy_pin, events, event_pin, *,
     scope = capture(policy, policy_pin)
     log = capture(events, event_pin)
     # Read the launch policy and its two fixed children only from the trusted code root.
-    launch = capture(c.HERE / "launch.json", c.LAUNCH)
+    launch = capture(c.HERE / "baseline-policy.json", c.LAUNCH)
     matrix, panel = (capture(c.HERE / f, launch["preservation"][f]) for f in (c.MATRIX, c.PANEL))
     slots, _ = c.inventory(matrix, panel, lock["decisions"])
     return account(approved, lock, doc, slots, launch["launch"], scope, policy_pin, log, event_pin,

@@ -2,6 +2,30 @@
 # Developer regression. Restrict the application's PATH after configuring CMake.
 set -euo pipefail
 sdk=$(realpath "${1:?pass the SDK directory}")
+# Check the distribution before restricting the tool search path. Unrelated
+# modules and experiment records in a developer build must stay in the checkout.
+for file in LICENSE THIRD_PARTY_NOTICES.md licenses/{iris,batteries,Qq,Lean,Lean-dependencies,Boost-1.0}.txt \
+            docs/{Terminal,TerminalAPI,TerminalProof,TerminalTroubleshooting,CompilationDatabase,Selection,Calendar,Tasks,ContractAudit,Playback}.md; do
+    test -s "$sdk/$file"
+done
+for file in docs/FrameworkFreeze.md docs/LogicProgress.md lib/lean/Main.olean \
+            lib/lean/Theseus/{Applications,Trial,Terminal} verification; do
+    test ! -e "$sdk/$file"
+done
+for script in "$sdk"/examples/terminal/{calendar,playback}/check.sh; do
+    test -x "$script"
+done
+for guide in "$sdk/THIRD_PARTY_NOTICES.md" "$sdk"/docs/*.md; do
+    while IFS= read -r target; do
+        case "$target" in
+            https://*|http://*|'#'*) continue ;;
+        esac
+        if [[ ! -e "${guide%/*}/${target%%#*}" ]]; then
+            echo "Broken SDK link in $guide to $target" >&2
+            exit 1
+        fi
+    done < <(grep -oP '\]\(\K[^)]+(?=\))' "$guide")
+done
 src="$sdk/examples/terminal/search"
 root=$(mktemp -d)
 echo "Installed SDK reports in $root"

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "launch": "3ad4f147fc360b54f6ecb357b85a3d14c4752df7",
+  "tree": "18b395be0cc84bc85188f7768ae6bc13e47352b3",
+  "verification": "527c5657f0aff3b2dd33bf4f2e20e8fc4098486f",
+  "continuation": "646c981695e914c96395bf8e974896cfde3aa23e",
+  "canonical": "8772193d19f1f150ca49e62bc7a63001c370762a",
+  "plan_sha256": "360bff6465899a3e6f044c3607b897ad03b2759f9c8b7abcba781e04b7adbfbe",
+  "preservation": {
+    "machine_at_launch": "345ad3d15734612a86d8bde97059e33215e04ba19a2c936202f88e2e4cd7d617",
+    "machine_published": "de0f0647ea339a0eac22ba327a808c25ea5d1b802b0e62395fc79726b4071fa2",
+    "exported_sources": [
+      "3e1ce5c86c03cb7b6295095ad917acaa4572ff6376b4f24f69cdbf711b5740c8",
+      "f20fd2ae4ea2e7be3e810ea0f16967f773eb8d01a8883a651fe9a26623ffde01",
+      "a1afdfacbae1fa15516badcc4f470f60ba8de285a716cd1e4e671a5d9c0e0026"
+    ],
+    "panel/direct-v1.json": "1ff15aac6de8fd6f4553a1734cf3a3cf1862a7f14cdcf9f2c8a0508e7ab73394",
+    "matrix/plan.json": "3be08a162ac4c81660537a387d71e974cb8b8189be70f120243e752a769a293d",
+    "disposition": "Historical unrestricted check returned 1 on machine identity. No inherited stage credit. Recover all 66 via the serial launch driver.",
+    "supplement": [
+      {"stage":"reverse_slices-8","requires":["tables","unrestricted-check"],"resource":"serial","seed":20261218,"tests":8},
+      {"stage":"reverse_slices-replay","requires":["reverse_slices-8"],"resource":"serial","point":"20261218:0","tests":0}
+    ]
+  },
+  "campaign_keys": {
+    "frozen": "5c03bf111283109fce24aebfdee5daffa265b807333f49546aab9f9e994245b9",
+    "fresh": "238154f9848d9218a40363ecb0085bbb0750917e5435f294adc095ce117e526f"
+  },
+  "ledger_sha256": "10cc5cb7e10fd5c2b9639789cb22496bd9071d1461ebe317c6abc821dbb8bbb0",
+  "context_sha256": "05e87cfcbc8f1cf7f814949bccb22195bf7f09248703e598cdbe0ce4bace5f40",
+  "head": "fbca3f70867ef503dee8d00cd5b4cad863e224db76b424614d4d96fe7833ee42",
+  "summary_sha256": "2fdb38412c6bf369665630ac376969a6b96619b5063420f5bfc50dcd24ece3cb",
+  "arms": {
+    "preservation": "Only unrestricted successor check of the historical plan, no new trials",
+    "canonical": "Historical measurement-legacy only, never a B0 observation",
+    "direct": "New B0 export and new B1 export for each paired repetition",
+    "noise": "Two independent B0 exports per paired repetition",
+    "acceptance": "New clean B1 run and independent check of all gates",
+    "development": "Public inputs, no transfer or acceptance credit",
+    "recovery": "A3 full unrestricted serial run using clean launch commit in a separate new directory"
+  },
+  "resources": {
+    "serial": "Exclusive in plan order, one Lean thread, original command budgets",
+    "central": "Exclusive, two Lean threads for fresh replay",
+    "paired": "Exclusive, one Lean thread, 240 seconds per stage, original heartbeat caps",
+    "campaign": "Four slots, 14400 seconds, 10240 MiB per seed, 3584/5120/9728 per family, 4096 per merge",
+    "cases": "Six slots, 540 seconds, 240 seconds per child, 3072/4096/8192/10240 MiB by family",
+    "aggregate": "Exclusive, 1800 seconds per child, one Lean thread",
+    "extensions": "Two slots, 7200 seconds and 5500 MiB per group",
+    "retry": "Original v2 admission, 3072 MiB headroom, retry reservation at least 12288 MiB only on outer RSS stop"
+  },
+  "inputs_sha256": "f2e106d2c5eaf2c71c7526bfbaea1ccb297a3c682370eed58e3b7bef54e76a1e",
+  "pins": [
+    "fuzz/Cargo.lock",
+    "lake-manifest.json",
+    "lean-toolchain",
+    "third_party/ring-span-lite/SHA256SUMS"
+  ],
+  "sources": {
+    "3ad4f147fc360b54f6ecb357b85a3d14c4752df7": "f1f1029e1b763a08c1d6898749bcc1f0bc3809ef6f80ee91d243b6da3b693ed2",
+    "527c5657f0aff3b2dd33bf4f2e20e8fc4098486f": "2ce955bdcc1ebaa1bc1e88cbedf12df816b0625c3b6a304da81abf7850e3a228"
+  }
+}

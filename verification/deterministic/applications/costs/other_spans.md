@@ -49,7 +49,7 @@ in this set occurs in the other five rows' direct evidence.
   witness and a control. Deduplicate by path and line before summing.
 * `lean` and `direct` identify language and scope. `interactive` records
   the public row's assistance class. `historic` means byte equality at
-  the same path in [launch](../../launch.json) revision `3ad4f14`.
+  the same path in [launch](../../baseline-policy.json) revision `3ad4f14`.
   `development` marks the remaining files. `launch` singles out named
   reference endpoints. `side-charge` marks the frozen Search overrides.
 * `physical` marks source bindings, machine state, resource or layout

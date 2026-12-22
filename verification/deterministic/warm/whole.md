@@ -126,7 +126,7 @@ the heartbeat table. The [132 reader controls](test_whole.py) include
 missing or crossed objects, replay counts and changes to the reported
 scope differences. The version two reader requires process counters for
 each new comparison job. Earlier four-pair records remain readable with
-the earlier reader at `0229271`.
+the earlier reader at `5425f7c`.
 
 This is a bounded command comparison with existing support and exports.
 The two edits still need independent paired trials under matching Lake

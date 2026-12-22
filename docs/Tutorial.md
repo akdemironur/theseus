@@ -7,10 +7,8 @@ updated balance to its receipt. [Another](../examples/tutorial/repeated/checkout
 redeems twice, crosses the low-credit boundary and reads an unrelated local.
 The header also supplies a small `restock` loop for practicing invariant repair.
 
-This self-authored tutorial is a development example. Its commands require
-Bash, the usual Linux command-line tools, Clang and a built Theseus checkout.
-You can run the project outside that checkout without Python, a Lake file or
-an editor plugin.
+Run the following commands in Bash with Clang, the standard Linux
+command-line tools and a built Theseus checkout.
 
 ## Set up the tools
 

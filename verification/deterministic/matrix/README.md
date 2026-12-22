@@ -4,7 +4,7 @@
 the proof engine. **Every row is planned.** Neither an experiment nor a Lean
 result receives credit from this file. The [matched panel](../panel/README.md)
 fixes the known targets and historical charges. The
-[launch record](../launch.json) identifies the predecessor evidence and
+[launch record](../baseline-policy.json) identifies the predecessor evidence and
 its checking environment. Use the same evidence map for both.
 
 ## Check the allocation

@@ -1,3 +1,11 @@
 .lake/
 **/target/
 __pycache__/
+
+# Local project state and research runs
+/.theseus/
+/*-goal/
+/verification/deterministic/launch.json
+/verification/terminal/study/
+/verification/terminal/pilot/
+/verification/terminal/plan.md

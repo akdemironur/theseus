@@ -1,7 +1,7 @@
 # Verify an integer reference function
 
 Run these commands at the repository root with the pinned Lean toolchain,
-Clang and `sha256sum` on PATH. Python is unnecessary for this workflow.
+Clang and `sha256sum` on PATH.
 A clean checkout needs access to Lake's pinned
 dependencies on its first build. The proof files use Iris-Lean. The
 interpreter and CLI have no Iris import. `Theseus.Logic` provides only

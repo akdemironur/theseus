@@ -3,6 +3,7 @@ from pathlib import Path
 from copy import deepcopy
 import sys
 import unittest
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import baseline as b
@@ -16,6 +17,19 @@ class Baseline(unittest.TestCase):
                          for i, k in enumerate(self.stages)]
         self.state = dict(finished=True, attempts=self.attempts)
         self.plan = dict(stages=self.stages)
+
+    def test_public_policy(self):
+        self.assertFalse(b.LOCATION_KEYS.intersection(b.load_policy()))
+        with TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "record.json"
+            fake.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "archived launch digest"):
+                b.load_policy(fake)
+
+    def test_replay_path_must_match_run_type(self):
+        for continuation, path in [(True, None), (False, Path("/example"))]:
+            with self.assertRaisesRegex(ValueError, "archived successor path"):
+                r.analyze(None, {"continuation": continuation}, {}, None, successor=path)
 
     def test_missing_stage(self):
         b.accepted_prefix(self.state, self.stages, True)

@@ -46,7 +46,7 @@ class Build(unittest.TestCase):
             files[name] = dict(sha256=pin, mode="100644", bytes=len(data), blob="a"*40)
             return pin
 
-        launch = "verification/deterministic/launch.json"
+        launch = "verification/deterministic/baseline-policy.json"
         pin = source(launch, b.snap.encoded(dict(plan_sha256="4"*64)))
         self.enterContext(patch.object(b.coverage, "LAUNCH", pin))
         self.enterContext(patch.object(b.coverage, "policies", return_value=(

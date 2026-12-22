@@ -53,7 +53,7 @@ assumption reporting. The three emitted fragments cover the layout,
 annotation and proof script. These figures exclude compiler elaboration
 and terms created directly in the environment. Using the
 [source meter](../../../../verification/deterministic/scalar-cost/discovery.py),
-the two edited discovery modules add 110 tokens together over `beb013b`.
+the two edited discovery modules add 110 tokens together over `f7de7d7`.
 The `Discover*` modules in [the inference inventory](../inference.sha256)
 now total 21,505. The [region modules](../regions/engine.sha256) add 5,794.
 The [scope controls](WitnessBinding.lean), [empty extensions](WitnessNull.lean)

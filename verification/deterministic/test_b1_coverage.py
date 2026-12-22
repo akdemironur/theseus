@@ -41,7 +41,7 @@ class Coverage(unittest.TestCase):
                   "extension-workers", "tables"]
         launch["plan_sha256"] = write(cls.paths[0], dict(stages=stages, pending=[]))
         files = {c.BASE + name: dict(sha256=c.digest((c.HERE / name).read_bytes()))
-                 for name in ("launch.json", c.MATRIX, c.PANEL, "b1_order.py", "b1_coverage.py")}
+                 for name in ("baseline-policy.json", c.MATRIX, c.PANEL, "b1_order.py", "b1_coverage.py")}
         files["example.py"] = dict(sha256="1" * 64)
         src = cls.source = dict(commit="2"*40, tree="3"*40, files=files)
         roster = dict(schema="theseus.b1-source/1", kind="git-objects", count=len(files),

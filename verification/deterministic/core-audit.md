@@ -15,7 +15,7 @@ under that guard.
 In the first study the [dependency test](../../tests/LogicDependencies.lean) and
 [axiom inventory](../../tests/Audit.lean) imported 47 additional roots.
 Their transitive closure included all 109 framework modules added
-between `3ad4f14` and `9a15e77`. The import check rejects application
+between `3ad4f14` and `43a1ce8`. The import check rejects application
 and trial modules and the listed logic examples even when their
 declarations are unused.
 
@@ -41,7 +41,7 @@ ban on `Steps`, including other declarations in those modules.
 
 ## Current module coverage
 
-The previous comparison stopped at `9a15e77`. Through `6418c40` the source
+The previous comparison stopped at `43a1ce8`. Through `71c187d` the source
 tree gained 37 more framework modules. Five were already reachable.
 Adding eight framework roots and the owner observation application to
 both inventories brought in the missing 32 framework modules and one
@@ -52,7 +52,7 @@ nested scope. The 57 explicit library allowances still have the same
 We compared the actual module names and paths reported by
 [ReplayInventory](../../scripts/ReplayInventory.lean) in closure mode on
 `tests.Audit` with the current source and incremental build manifest.
-In the shared audit at `07126b9`, the 1,707 project modules include all 289 framework files then present,
+In the shared audit at `4025fad`, the 1,707 project modules include all 289 framework files then present,
 all 279 application files and the framework entry point. Each resolved
 object and its source agreed with the manifest. This checks import
 coverage only. The separate [source audit](../../scripts/audit.py)

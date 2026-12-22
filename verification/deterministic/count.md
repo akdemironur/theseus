@@ -148,7 +148,7 @@ the same prefix in this order.
 
 Inspect the precise source list with
 `python3 -IB verification/deterministic/development/phases.py details 8 count --fresh`.
-The provider check at `eba579c` matched a fresh translation of A byte
+The provider check at `6dde03e` matched a fresh translation of A byte
 for byte and replayed the eight shared modules and five original test
 modules in 22.03 seconds. The earlier nine-module check with installed shared proofs took
 21.20 seconds on one worker. The seven additional modules for the enclosing

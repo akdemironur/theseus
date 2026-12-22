@@ -1,0 +1,10 @@
+-- Report only the compiled imports of the SDK's public entry points.
+-- Lean, Std and Init come from the pinned toolchain.
+run_cmd do
+  let h := (← Lean.getEnv).header
+  let mut modules := #[]
+  for name in h.moduleNames, data in h.moduleData do
+    if [`Theseus, `Iris, `Qq, `Batteries].contains name.getRoot then
+      let olean ← Lean.findOLean name
+      modules := modules.push (olean.toString, data.isModule)
+  IO.println (Lean.toJson modules).compress

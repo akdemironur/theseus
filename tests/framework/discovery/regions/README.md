@@ -150,7 +150,7 @@ length as its measure. All three use five slots and zero supplied proofs,
 hints, invariants or measures. The three provider files cost 294 tokens
 including 202 in the commands. The accepted scripts cost 2,215 tokens.
 The [audit](ConjunctAudit.lean) adds 987 tokens. The common rules gained
-166 tokens and the region layer lost four relative to `83ad008`.
+166 tokens and the region layer lost four relative to `26ffd90`.
 The meter reports the three commands separately under `mixed`.
 
 An initial joint file shared a generated proof helper between the

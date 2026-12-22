@@ -24,8 +24,7 @@ theorem, independently of process limits. The toolchain at launch is
   `18769424d1fbdc9c879be31a1c59d2f3aa5622b1`, Qq
   `18f91fdfbd847b5caa9f53cab0431d61a070bb7e` from the Lake manifest.
 * Python 3.14.4 for measurement, Rust and Cargo 1.100.1, Ephyra 0.0.1
-  from the locked Rust dependencies. The normal import and Lean workflow
-  requires no Python.
+  from the locked Rust dependencies.
 * Clang 22.1.2 with the original frontend flags including
   `--target=x86_64-pc-linux-gnu -std=c++20 -pedantic-errors -ffp-contract=off`.
   Preserve the exact per-input includes, instantiations and external symbols.

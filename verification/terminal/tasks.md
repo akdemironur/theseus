@@ -9,10 +9,9 @@ From the checkout, set `sdk` to the absolute prefix of the native installation.
 ```sh
 python3 tests/terminal/tasks.py "$sdk"
 python3 tests/terminal/audit.py "$sdk"
-python3 verification/terminal/study/prepare.py check
 ```
 
-Only the development harness uses Python. The [task](../../docs/Tasks.md) and [assessment](../../docs/ContractAudit.md) walkthroughs use public terminal commands. The [study kit](study/README.md) is evaluator-only.
+The [task](../../docs/Tasks.md) and [assessment](../../docs/ContractAudit.md) walkthroughs use public terminal commands.
 
 ## What the checks discriminate
 

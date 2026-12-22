@@ -111,7 +111,7 @@ tokens. Its evidence is additional to both providers. The audit costs
 1,048 and the two synthetic check modules 2,465. These are source counts
 and carry no timing claim.
 
-| Whole-file support | Before (`50e96b0`) | Current | Change |
+| Whole-file support | Before (`aa2cd7c`) | Current | Change |
 |---|---:|---:|---:|
 | 31 discovery dependencies | 59,762 | 60,698 | +936 |
 | Five scalar replay modules | 4,464 | 4,761 | +297 |

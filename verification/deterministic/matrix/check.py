@@ -121,7 +121,7 @@ def validate(plan, panel):
 def load():
     same(digest(PLAN), PIN, "frozen matrix")
     plan = read(PLAN)
-    same(plan["launch"], read(HERE.parent / "launch.json")["launch"], "launch revision")
+    same(plan["launch"], read(HERE.parent / "baseline-policy.json")["launch"], "launch revision")
     validate(plan, read(PANEL))
     return plan
 

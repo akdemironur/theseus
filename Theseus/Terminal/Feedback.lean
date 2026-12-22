@@ -159,11 +159,11 @@ def suggest (g : Json) : Json := Id.run do
       [("Theseus.Framework.VCMode","examples/terminal/restock/Proof.lean")]
     else if ty.contains "Run " || ty.contains "answer" || ty.contains "Claim" then
       [("Theseus.Framework.ScalarCall","examples/terminal/search/manual/Proof.lean")]
-    else [("Theseus.Framework.Inspect","docs/Conditions.md")]
+    else [("Theseus.Framework.Inspect","docs/TerminalProof.md")]
   return status "suggestions" [("goal",g),("untried",toJson rules),("candidates",toJson notes),
     ("typeMatches",field g "matches"),
     ("examples",toJson (index.map fun (name,path) => obj [("module",js name),("path",js path)])),
     ("imports",toJson ["Theseus.Framework.Inspect","Theseus.Framework.ScalarCall","Theseus.Framework.VCMode"]),
-    ("guide",js "Terminal.md"),("evidence",js "Candidate only. Try it in this context to expose premises.")]
+    ("guide",js "docs/Terminal.md"),("evidence",js "Candidate only. Try it in this context to expose premises.")]
 
 end Theseus.Terminal

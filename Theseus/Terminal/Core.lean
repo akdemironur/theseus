@@ -107,7 +107,13 @@ def runtime : IO Runtime := do
     reject "missing_input" s!"Expected {toolchain} with leanchecker, found {version}"
   return ⟨root,paths,lean,version.trimAscii.toString,env,installed⟩
 
-def Runtime.doctor (rt : Runtime) : IO Json := do
+private def sdkModules := ["Framework", "Framework.Inspect", "Framework.VCMode",
+  "Framework.ScalarInfer", "Framework.MutableInfer", "Framework.InvokePlan",
+  "Framework.Discover", "Framework.DiscoverFailure", "Framework.UnaryCall",
+  "Framework.Playback", "Library.Execution", "Library.Ring.Observers",
+  "Library.Direct", "Library.Unique.Target", "Library.Dynamic.Rules", "Logic", "Logic.Normal"]
+
+private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × String) := do
   let version (cmd : String) : IO String := do
     try IO.Process.run {cmd, args := #["--version"]}
     catch _ => reject "missing_input" s!"Cannot run {cmd} --version. Check the installation and PATH."
@@ -115,17 +121,17 @@ def Runtime.doctor (rt : Runtime) : IO Json := do
   let clang ← version "clang++-22"
   unless clang.contains "version 22." && clang.contains "Target: x86_64" do
     reject "unsupported" s!"Expected x86-64 Clang 22, found {clang}"
-  let modules := ["Framework.Inspect","Framework.ScalarInfer","Framework.VCMode",
-    "Framework.UnaryCall","Framework.MutableInfer","Framework.InvokePlan","Framework.Playback",
-    "Library.Direct","Library.Dynamic.Rules","Library.Execution","Library.Ring.Observers",
-    "Library.Unique.Target","Logic.Normal"]
-  let imports := String.join (modules.map fun name => s!"import Theseus.{name}\n")
+  let imports := String.join (sdkModules.map fun name => s!"import Theseus.{name}\n")
+  let query := if installing then include_str "SDKImports.lean.in" else ""
   let probe ← IO.Process.output {cmd := rt.lean.toString, args := #["--stdin"], env := rt.env}
-    (some imports)
+    (some (imports ++ query))
   unless probe.exitCode == 0 do
     reject "missing_input" s!"Incompatible SDK or package. Reinstall. {probe.stdout}{probe.stderr}"
-  return status "ready" [("lean",js rt.version),("clang",js clang),("installed",toJson rt.installed),
+  let report := status "ready" [("lean",js rt.version),("clang",js clang),("installed",toJson rt.installed),
     ("paths",toJson (rt.paths.map toString)),("root",js rt.root.toString)]
+  return (report, probe.stdout)
+
+def Runtime.doctor (rt : Runtime) : IO Json := return (← rt.probe false).1
 
 def artifacts (dir : FilePath) : IO (Array FilePath) := do
   return ((← dir.walkDir).filter (fun p => ["olean","private","server","ir","sig"].contains
@@ -153,26 +159,67 @@ def Runtime.toolId (rt : Runtime) (strong : Bool) : IO String := do
     state := state ++ s!"{p}:{m.byteSize}:{m.modified.sec}:{m.modified.nsec}\n"
   sha state
 
+-- Do not ship arbitrary checkout files or build products left in an example.
+private def sdkFiles : List String :=
+  let sample (dir : String) (files : List String) :=
+    ("CMakeLists.txt" :: files).map fun f => s!"examples/terminal/{dir}/{f}"
+  let proof := ["Proof.lean", "Spec.lean"]
+  ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md"] ++
+  (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map
+    fun name => s!"licenses/{name}.txt") ++
+  (["Terminal", "TerminalAPI", "TerminalProof", "TerminalTroubleshooting", "CompilationDatabase",
+    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback"].map
+    fun name => s!"docs/{name}.md") ++
+  sample "audit" ("flag.cpp" :: proof) ++
+  sample "calendar" (proof ++ ["selector.cpp", "Provider.lean", "check.sh", "caller/Client.lean",
+    "caller/Proof.lean", "caller/Spec.lean", "mutant/Proof.lean"]) ++
+  sample "configuration" (proof ++ ["config.in", "policy.hpp", "selected value.cpp"]) ++
+  sample "lifetime" ("release.cpp" :: proof) ++
+  sample "playback" ["Constant.lean", "Constant.lean.in", "Correct.lean.in", "Evidence.lean",
+    "Intent.lean.in", "LessEqual.lean", "LessEqual.lean.in", "Search.lean", "Strong.lean",
+    "check.sh", "search.cpp"] ++
+  sample "restock" ("restock.cpp" :: proof) ++
+  sample "ring" ("selector.cpp" :: proof) ++
+  sample "search" ("search.cpp" :: ["automatic", "manual", "count"].flatMap
+    fun dir => proof.map fun f => s!"{dir}/{f}") ++
+  sample "selection" ["client.cpp", "library files/values.hpp"] ++
+  sample "tasks/flag" (proof ++ ["flag.cpp", "tasks.json", "TaskBlue.lean", "TaskExchange.lean",
+    "TaskRed.lean", "TaskWhite.lean"]) ++
+  sample "tasks/stamp" (proof ++ ["main.cpp", "stamp.hpp", "tasks.json", "TaskClient.lean",
+    "TaskProvider.lean", "TaskRepresentation.lean", "TaskStore.lean"])
+
+private def Runtime.packageFiles (rt : Runtime) : IO (Array (FilePath × FilePath)) := do
+  let (_, output) ← rt.probe true
+  let .ok modules := Json.parse output >>= fromJson? (α := Array (String × Bool))
+    | reject "missing_input" s!"Cannot read the compiled SDK imports. {output}"
+  let mut files := sdkFiles.toArray.map fun (path : String) => (rt.root / path, FilePath.mk path)
+  for (path, split) in modules do
+    let some dir := rt.paths.find? fun root => path.startsWith (root.toString ++ "/")
+      | reject "missing_input" s!"SDK import outside the build directories: {path}"
+    let rel := FilePath.mk (path.drop (dir.toString.length + 1)).toString
+    let parts := if split then ["olean", "olean.server", "olean.private", "ir.sig", "ir"] else ["olean"]
+    for ext in parts do
+      let part := rel.withExtension ext
+      files := files.push (dir / part, "lib/lean" / part)
+  -- Resolve and validate everything before creating the installation directory.
+  for (src, _) in files do
+    unless (← src.pathExists) && (← IO.FS.realPath src) == src && (← src.metadata).type == .file do
+      reject "missing_input" s!"Expected a regular SDK input at {src}"
+  return files
+
 def install (rt : Runtime) (dst : FilePath) : IO Json := do
   if rt.installed then reject "invalid_input" "Run install from the build tree"
   if ← dst.pathExists then reject "invalid_input" "Choose a new installation directory"
-  discard rt.doctor
+  let files ← rt.packageFiles
   IO.FS.createDirAll (dst/"bin")
-  let copy (src out : FilePath) : IO Unit := do
+  let copyExecutable (src out : FilePath) : IO Unit := do
+    discard <| IO.Process.run {cmd := "cp", args := #["--", src.toString, out.toString]}
+  copyExecutable (← IO.appPath) (dst/"bin/theseus")
+  for (src, rel) in files do
+    let out := dst / rel
     IO.FS.createDirAll (out.parent.getD ".")
-    discard <| IO.Process.run {cmd := "cp",args := #["--",src.toString,out.toString]}
-  copy (← IO.appPath) (dst/"bin/theseus")
-  copy (rt.root/"lean-toolchain") (dst/"lean-toolchain")
-  copy (rt.root/"lake-manifest.json") (dst/"lake-manifest.json")
-  for dir in rt.paths do
-    for path in ← artifacts dir do
-      let rel := (path.toString.drop (dir.toString.length+1)).toString
-      let out := dst/"lib/lean"/rel
-      IO.FS.createDirAll (out.parent.getD ".")
-      IO.FS.writeBinFile out (← IO.FS.readBinFile path)
-  for name in ["examples/terminal","docs"] do
-    IO.FS.createDirAll (dst/name)
-    discard <| IO.Process.run {cmd := "cp", args := #["-R","--",(rt.root/name).toString ++ "/.",(dst/name).toString]}
+    if src.extension == some "sh" then copyExecutable src out
+    else IO.FS.writeBinFile out (← IO.FS.readBinFile src)
   return status "installed" [("path",js (← IO.FS.realPath (dst/"bin/theseus")).toString)]
 
 end Theseus.Terminal

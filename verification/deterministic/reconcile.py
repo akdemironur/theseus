@@ -195,7 +195,9 @@ def generated(src, gates, plan, replay_src):
                            for arm, (_, _, r) in arms.items()})
 
 
-def analyze(src, data, plan, audit):
+def analyze(src, data, plan, audit, *, successor=None):
+    require(bool(data["continuation"]) == (successor is not None),
+            "continuation replay requires the archived successor path")
     gates = {r["stage"]: r for r in data["gates"]}
     same(list(gates), plan["stages"], "denominator")
     history = history_calls(read(Path(gates["v3-history-audit"]["path"]) / "post/summary.json"),
@@ -205,8 +207,8 @@ def analyze(src, data, plan, audit):
     matched = records.assemble(src, Path(data["context"]["run"]))
     save(audit / "matched.json", matched)
     records.validate(matched, read(audit / "matched.json"))
-    replay_src = (Path(POLICY["successor"]) / "jobs/resolver.0000/current"
-                  if data["continuation"] else Path(data["context"]["run"]) / "current")
+    replay_src = (Path(successor) / "jobs/resolver.0000/current"
+                  if successor is not None else Path(data["context"]["run"]) / "current")
     replay = generated(src, gates, plan, replay_src)
     save(audit / "generated.json", replay)
     return dict(history=history, panel=key(result), matched=digest(audit / "matched.json"),

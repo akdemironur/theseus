@@ -16,7 +16,7 @@ python3 -I -B "$d/gates.py" check "${args[@]}"
 Both commands take the serial lock and check the launch inventory, ledger,
 unrestricted check receipt and log, verified gate list, reconciliation files,
 isolated `current` sources, machine and `current-build` executable. The
-supplement uses the two gate IDs from [launch.json](../launch.json). The
+supplement uses the two gate IDs from [baseline-policy.json](../baseline-policy.json). The
 launch driver's `Step` runs each command in `serial/current` with separate
 empty Cargo targets, temporary and regression directories. It sets `THESEUS`
 to the accepted CLI copy, uses one Lean thread, and preserves the original

@@ -18,6 +18,9 @@ def observe(app, request, response, expected):
     print(app.name, request, data.get('status'), data.get('barrier_ms'), data.get('kernel_ms'), flush=True)
     (app/f'{len(list(app.glob("*.json")))}.json').write_text(response)
     assert data['status'] in expected.split(), str(data)[:800]
+    if data['status'] == 'suggestions':
+        for guide in [data['guide'], *(x['path'] for x in data['examples'])]:
+            assert (exe.parent.parent / guide).is_file(), guide
     return data
 
 

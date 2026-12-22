@@ -82,7 +82,7 @@ Each succeeded on the first replay of the stated input. No application
 proof body, lemma or hint was supplied. The [independent audit](OrderedAudit.lean)
 adds 945 tokens and the projection controls add 1,504. The seven changed
 shared Lean sources grew from 10,705 to 11,021 tokens relative to
-`e4fe241`. Counts use [charge](../../../../verification/deterministic/scalar-cost/discovery.py)
+`9233daa`. Counts use [charge](../../../../verification/deterministic/scalar-cost/discovery.py)
 on the command up to `#print`, each full file, and the indented commands
 from the emit trace. The latter counts rendered scripts. It excludes
 term definitions introduced directly by elaboration, the imported

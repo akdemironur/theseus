@@ -84,7 +84,7 @@ Theseus invokes its installed driver separately with validated argument arrays.
 | Discarded outputs | `-c`, `-MD`, `-MMD`, `-MP`, separate `-o FILE`, and `-MF`, `-MT`, `-MQ`, `-MJ` with separate or joined values |
 
 The option list describes import only. Each operation still requires
-[modeled semantics](Capabilities.md). A system include may be tracked
+[support in the execution model](Selection.md#correspondence-and-limits). A system include may be tracked
 for freshness while the selector only indexes user declarations. Consider
 the actual user include configuration when bringing in an upstream header.
 A driver wrapper, `-m32`, `-fwrapv`, `-Xclang`, a precompiled header,

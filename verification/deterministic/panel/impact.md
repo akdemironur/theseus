@@ -1,7 +1,7 @@
 # Source impact on the fixed public panel
 
 The [frozen table](direct-v1.json) defines the comparison at `3ad4f14`.
-The development projection at `d28713c` uses all 27 target entries,
+The development projection at `3df68a4` uses all 27 target entries,
 including both links for Search. It prices every selected physical
 line once within each scope. Each cost pair below is mechanical work M
 and all handwritten work U, both in lexical tokens. The scopes overlap.

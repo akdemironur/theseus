@@ -49,11 +49,11 @@ def read(path, pin):
 BASE = "verification/deterministic/"
 MATRIX = "matrix/plan.json"
 PANEL = "panel/direct-v1.json"
-LAUNCH = "88cf18a2033071b302fb1ed7ed6e7380a9fdf7555c1c52a8c9ccba56f910e064"
+LAUNCH = "26b7344866674b333306243947ef40151bfea25913e3343fb2d60df919089b92"
 
 
 def policies():
-    launch = read(HERE / "launch.json", LAUNCH)
+    launch = read(HERE / "baseline-policy.json", LAUNCH)
     policy = launch["preservation"]
     matrix, panel = (read(HERE / f, policy[f]) for f in (MATRIX, PANEL))
     need(all(type(n) is int and n == 1 for n in
@@ -78,7 +78,7 @@ def inputs(launch, release, snapshot, review):
          and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", src["commit"])
          and src["commit"] != launch["launch"] and len(src["commit"]) == len(src["tree"])
          and re.fullmatch("[0-9a-f]+", src["tree"]), "source binding")
-    for f, pin in (("launch.json", LAUNCH), (MATRIX, launch["preservation"][MATRIX]),
+    for f, pin in (("baseline-policy.json", LAUNCH), (MATRIX, launch["preservation"][MATRIX]),
                    (PANEL, launch["preservation"][PANEL])):
         need(src["files"][BASE + f]["sha256"] == pin, "policy differs in B1")
     for name in ("b1_coverage.py", "b1_order.py"):

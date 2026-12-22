@@ -84,7 +84,7 @@ preparing dependencies and provide no paired performance result.
 
 Using [the project lexer](../../scripts/framework_measure.py), the four
 occurrences contain 204,323 translated tokens and 21,433 generated
-proof and audit tokens. At `f2c5d5e` the generator and reader cost 16,453 tokens
+proof and audit tokens. At `b5cc1e0` the generator and reader cost 16,453 tokens
 together including the handwritten Lean templates. Tests cost 4,285.
 This is assisted development work. The generator targets these public
 edits. The 152 ordered measurements, current parent proofs and
@@ -133,7 +133,7 @@ printed reports use only the three standard axioms. Named checking
 acknowledged 82 modules including eight audits.
 
 The translations total 403,306 tokens and generated proofs and audits
-54,254. At `a2e8aa4` the three Python sources
+54,254. At `8e029af` the three Python sources
 total 20,241 tokens including their templates. The two test files total
 5,263. The four prior successful replacements still produce identical
 source selections and report summaries. These costs omit preparation

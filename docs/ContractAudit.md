@@ -48,7 +48,7 @@ The checked call proof covers all lengths from zero through signed INT_MAX with 
 }
 ```
 
-Look up the three `assessment.observations` by name. `App.Audit.bounded` ignores its color hypothesis while proving a length fact. `App.Audit.redundancy` proves a specific arithmetic equivalence. `App.Audit.loss` proves that [0,0] is sorted but fails the permutation requirement on [2,1]. The optional [development test](../tests/terminal/audit.py) separately compiles and runs that defined example and checks both native output cells. A native sample cannot exclude other behaviors. The [full partition proof](Tasks.md) establishes sorting and permutation together over the real three-way implementation.
+Look up the three `assessment.observations` by name. `App.Audit.bounded` ignores its color hypothesis while proving a length fact. `App.Audit.redundancy` proves a specific arithmetic equivalence. `App.Audit.loss` proves that [0,0] is sorted but fails the permutation requirement on [2,1]. The [full partition proof](Tasks.md) establishes sorting and permutation together over the real three-way implementation.
 
 Strengthen this disposable contract and inspect the change before explicitly adopting the proposed revision.
 
@@ -69,6 +69,6 @@ In a fresh copy of the weak example, change `App.allowed` to add `False ∧` imm
 theorem noInputs : ∀ xs key, ¬ allowed xs key := fun _ _ h => h.2.1
 ```
 
-After `theseus lock --revision`, run `theseus audit --json`. The theorem is still provable. The domain status is `contradictory`. In a separate control, keeping the weak contract and replacing the witness by `theorem nonempty : True := trivial` leads to `rejected`, since a proof of True gives no domain sample. The deterministic regression runs these steps with `python3 tests/terminal/audit.py "$sdk"` from a development checkout. The product commands and the checked evidence use Lean only.
+After `theseus lock --revision`, run `theseus audit --json`. The theorem is still provable. The domain status is `contradictory`. In a separate control, keeping the weak contract and replacing the witness by `theorem nonempty : True := trivial` leads to `rejected`, since a proof of True gives no domain sample.
 
 For a checked distinction between an insufficient postcondition, an abstract bad loop exit and an implementation counterexample, see [concrete playback](Playback.md). Classification of mutations depends on the scope of each proof or observation. Treat compilation failures, stale files, unresolved obligations and exhausted budgets separately.

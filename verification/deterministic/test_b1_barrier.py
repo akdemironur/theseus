@@ -330,7 +330,7 @@ class Barrier(unittest.TestCase):
             fake = {"launch":"1"*40, "preservation":{f:key({}) for f in (c.MATRIX, c.PANEL)}}
             for f in fake["preservation"]:
                 save(f,{})
-            save("launch.json",fake)
+            save("baseline-policy.json",fake)
             with patch.object(c, "LAUNCH", key(fake)):
                 x = fixture()
                 with patch.object(c,"inventory",return_value=(x["slots"],{})):

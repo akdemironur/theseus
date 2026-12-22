@@ -13,13 +13,35 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "continuation"))
 from predecessor import canonical, digest, key, read, require, same
 
-POLICY = read(HERE / "launch.json")
+# The archived driver bound absolute directories as well as the comparison
+# policy. Never substitute a local machine's paths in a historical receipt.
+ARCHIVE_SHA256 = "88cf18a2033071b302fb1ed7ed6e7380a9fdf7555c1c52a8c9ccba56f910e064"
+LOCATION_KEYS = {"infrastructure", "original", "reader", "successor", "path"}
+
+
+def load_policy(record=None):
+    public = read(HERE / "baseline-policy.json")
+    require(not LOCATION_KEYS.intersection(public), "machine paths in public policy")
+    if record is None:
+        return public
+    require(record.is_file() and not record.is_symlink(), "missing archived launch record")
+    data = record.read_bytes()
+    same(sha256(data).hexdigest(), ARCHIVE_SHA256, "archived launch digest")
+    archived = json.loads(data)
+    same({k: v for k, v in archived.items() if k not in LOCATION_KEYS},
+         public, "archived comparison policy")
+    return archived
+
+
+POLICY = load_policy()
 DRIVER = "scripts/framework_accept.py"
 RUNNER = "verification/continuation/runner.py"
 
 
 def env():
-    return dict(HOME=os.environ["HOME"], PATH=POLICY["path"], GIT_NO_REPLACE_OBJECTS="1",
+    home = os.environ["HOME"]
+    path = POLICY.get("path", f"{home}/.elan/bin:{home}/.cargo/bin:/usr/local/bin:/usr/bin:/bin")
+    return dict(HOME=home, PATH=path, GIT_NO_REPLACE_OBJECTS="1",
                 GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0")
 
 
@@ -235,7 +257,8 @@ def readback(src, root, plan, hashes, history, audit, against):
         historical(plan)
     same(release(src), (plan, hashes), "launch after independent check")
     from reconcile import analyze
-    analysis = analyze(src, data, plan, audit)
+    analysis = analyze(src, data, plan, audit,
+                       successor=POLICY["successor"] if history else None)
     same(digest(root / "ledger.json"), ledger, "ledger after reconciliation")
     verified = dict(data, receipt=receipt, analysis=analysis)
     if against:
@@ -260,7 +283,15 @@ def main():
     parser.add_argument("--audit", type=canonical)
     parser.add_argument("--against", type=canonical, help="earlier audit to independently cross-check")
     parser.add_argument("--packages", type=canonical)
+    parser.add_argument("--launch-record", type=canonical,
+                        help="original machine record, required only for historical verification")
     args = parser.parse_args()
+    if args.action == "historical" and args.launch_record is None:
+        parser.error("historical verification requires the original --launch-record")
+    if args.launch_record is not None:
+        if args.action != "historical":
+            parser.error("--launch-record applies only to historical verification")
+        POLICY.update(load_policy(args.launch_record))
     require(not args.against or args.action in ("check", "historical"), "comparison needs a check")
     for policy in ("panel/direct-v1.json", "matrix/plan.json"):
         same(digest(HERE / policy), POLICY["preservation"][policy], policy)
@@ -274,12 +305,14 @@ def main():
     require(history == (args.out is None), "supply --out for serial runs only")
     root = canonical(POLICY["original"]) if history else args.out
     if args.action in ("check", "historical"):
-        require(args.audit is not None and not any(args.audit.is_relative_to(p) for p in
-                (src, root, Path(POLICY["reader"]), Path(POLICY["successor"]))), "external --audit needed")
+        protected = [src, root]
+        if history:
+            protected.extend((Path(POLICY["reader"]), Path(POLICY["successor"])))
+        require(args.audit is not None and not any(args.audit.is_relative_to(p)
+                                                   for p in protected), "external --audit needed")
         return readback(src, root, plan, hashes, history, args.audit, args.against)
     require(not args.audit and not root.is_relative_to(src), "use new external output")
-    require(not any(root.is_relative_to(Path(POLICY[k])) for k in
-                    ("original", "successor", "reader")), "reserved output")
+    require(not root.is_relative_to(HERE.parent.parent), "use output outside the checkout")
     cmd = ["python3", "-B", DRIVER, args.action, str(root)]
     if args.action == "resume":
         require(not args.packages, "cannot change packages on resume")

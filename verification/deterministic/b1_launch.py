@@ -70,7 +70,7 @@ def sources(root, src):
          and not any(ch in str(root) for ch in ":\r\n\\"), "external root")
     policy = c.policies()[0]
     same([policy["canonical"], policy["pins"]], [EXPORTS["launch"][0], PINS], "launch policy")
-    for rel in [SELF, build.SELF, public.SELF, panel.SELF, c.BASE + "launch.json", *PINS, *public.RECIPES]:
+    for rel in [SELF, build.SELF, public.SELF, panel.SELF, c.BASE + "baseline-policy.json", *PINS, *public.RECIPES]:
         value = digest(ROOT / rel)
         same(src["files"][rel]["sha256"], value, rel)
         if rel in public.RECIPES:

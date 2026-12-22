@@ -118,7 +118,7 @@ Growth falls from 608,642 to 608,331 tokens including imports. The union
 also drops 311 tokens and 16 lines. Direct, declared and generated counts
 and the other ten rows are unchanged.
 
-At `9a15e77` the full unmarked Lean union was 1,417,077 tokens in
+At `43a1ce8` the full unmarked Lean union was 1,417,077 tokens in
 109,273 lines. The source set digest was
 `f5843b9183caa47717ffac21e73e5489f9e6becae3a68ac3e53dad67abf36a83`
 and the detailed report SHA256 was
@@ -135,13 +135,13 @@ Moving the lemmas removes 382 tokens from Guard and adds 404 in SegmentCut.
 The union therefore grows by 22 unmarked tokens, with no change to generated
 totals, direct or declared prices, or evidence locations.
 
-At `972cca8` the full unmarked Lean union was 1,417,593 tokens in
+At `5f9092f` the full unmarked Lean union was 1,417,593 tokens in
 109,290 lines. The source set digest was
 `e6f55992a44bcd459ad40f13abc7ab9dfbee8ec633b4901569808629c9047786`
 and the detailed report SHA256 was
 `b8a00b98b0a223ffa517b6ebd1df15a5b0f3d28eb3518b7dc3410ed7672c6ad0`.
 Three imported files account for the decrease of 516 tokens and 17 lines
-from `972cca8` to `9a15e77`.
+from `5f9092f` to `43a1ce8`.
 All direct and declared prices are unchanged.
 
 | Changed import | Rows reaching it | Tokens removed once |
@@ -150,15 +150,15 @@ All direct and declared prices are unchanged.
 | [ChainTurn](../../../../Theseus/Applications/ChainTurn.lean) | erase, reverse | 169 |
 | [SeekClient.Calls](../../../../Theseus/Applications/SeekClient/Calls.lean) | search | 317 |
 
-Restoring only those three earlier file digests in the `9a15e77` source set
-reproduces the `972cca8` digest. No row reaches `CircularMode` or `CircularRead`, so the
+Restoring only those three earlier file digests in the `43a1ce8` source set
+reproduces the `5f9092f` digest. No row reaches `CircularMode` or `CircularRead`, so the
 Ring edits have no effect on this inventory.
 
-At `f823b59` the source set was
+At `9235f7a` the source set was
 `ea2c96504602482148f6acd2019e940c0b7bfe54a6f153eb6979e652bea6ddb0`
 and the detailed report SHA256 was
 `4e08bdfe9d57666951024d404b19462574512ff39724de72dbeeb4acc2b028fb`.
-Between `f823b59` and `972cca8`, two of the 202 map inputs changed.
+Between `9235f7a` and `5f9092f`, two of the 202 map inputs changed.
 All 182 evidence locations and all direct prices stayed the same.
 
 * Removing `partial` from `exposeFacts` in
@@ -171,7 +171,7 @@ All 182 evidence locations and all direct prices stayed the same.
   `PHASE_ONLY` for direct views and synthesis modules. Reverse and tree
   both declare this Python input. The union adds ten lines and 57 tokens
   to the 359 lines and 4,237 tokens recorded after the earlier matching
-  extension at `8ad3acd`. The fixed panel is unchanged.
+  extension at `a11d6be`. The fixed panel is unchanged.
 
 The [traversal reader](../../traversals/count.py) supplies closure and
 whole-file lexical counting. It uses the [meter](../../../../scripts/framework_measure.py)

@@ -120,7 +120,7 @@ dependency walk and all catalog entries unchanged.
 All 40 recipes retain their original bytes, including the fingerprints
 of generated programs, proofs and controls. Substituting only the old
 source metadata for the generator and its one changed input reproduces
-the historical catalog digests from `5eb30a8` and `48009d8`.
+the historical catalog digests from `7fc7a91` and `78899b4`.
 The 30 queue and branch audits still copy the same 3,064 bytes from
 `private def dependencies` up to the comment starting `/-- Coverage follows`.
 Prefix uses its own [audit](prefix/Audit.lean). These static checks
