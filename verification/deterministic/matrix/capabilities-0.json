@@ -163,7 +163,7 @@
     "id": "overlap",
     "guide": "verification/deterministic/pilot/README.md",
     "use": "Use the fixed replay batch under the host pressure policy.",
-    "result": "The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. The new reader recovered the same stop and overlap from the development data. Twelve process-free controls check the adapter.",
+    "result": "The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. The new reader recovered the same stop and overlap from the development data. Twelve process-free controls check the adapter. The outer ledger checked 122 synthetic process owners over a 111-key projection and twenty comparisons.",
     "anchors": [
       [
         "verification/deterministic/pilot/run.py",
@@ -196,6 +196,26 @@
       [
         "verification/deterministic/b1_overlap.md",
         "## Supervisor API"
+      ],
+      [
+        "verification/deterministic/b1_barrier.py",
+        "def attempts("
+      ],
+      [
+        "verification/deterministic/b1_barrier.py",
+        "def summed("
+      ],
+      [
+        "verification/deterministic/test_b1_barrier.py",
+        "def test_outer_recovery("
+      ],
+      [
+        "verification/deterministic/test_b1_barrier_review.py",
+        "def test_join_projection("
+      ],
+      [
+        "verification/deterministic/b1_barrier.md",
+        "## Reading the costs"
       ]
     ],
     "limits": "A replay overlap does not measure proof construction or a general throughput gain.",

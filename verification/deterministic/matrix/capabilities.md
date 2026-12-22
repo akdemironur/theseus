@@ -40,7 +40,7 @@ The 227 jobs touch 67 rows. An empty list indicates that no job has
 been assigned. A reference to the same job in two rows adds no trial.
 All queries check the entire index before filtering. Totals describe
 the full [matrix](README.md) of 75 rows and 890 planned arm slots.
-The fingerprint binds 1335 locations across 899 distinct files including
+The fingerprint binds 1340 locations across 903 distinct files including
 the guides. Every snippet must occur exactly once in its file. This
 checks the location of a proof or control. Kernel checking, linking,
 witnesses and external measurements require their own evidence.
@@ -68,7 +68,7 @@ and [ownership transfer](../replacement.md) use different public clients.
 | 0 | [`noise`](../panel/README.md) | reserved | The policy reserves independent matched observations in alternating order. |
 | 0 | [`impact`](../panel/README.md) | partial | The panel fixes 21 tasks, 27 task and target pairs and both Search links. At eight public links the changed sections save 940 tokens and the seven complete files save 983. These local counts cover three body and two client families. |
 | 0 | [`controls`](../panel/README.md) | partial | The inventory identifies the public cases and their original role boundaries. The separate public invocation audit distinguishes registered support from used declarations. |
-| 0 | [`overlap`](../pilot/README.md) | checked-slice | The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. The new reader recovered the same stop and overlap from the development data. Twelve process-free controls check the adapter. |
+| 0 | [`overlap`](../pilot/README.md) | checked-slice | The smaller pair demonstrated at least 7.103 seconds of concurrent checking. The full 23-job mix was limited to one worker. The new reader recovered the same stop and overlap from the development data. Twelve process-free controls check the adapter. The outer ledger checked 122 synthetic process owners over a 111-key projection and twenty comparisons. |
 | 1 | [`diagnose`](../inspect-move.md) | partial | Award keeps the same label at 5:10 and 7:10. The moved expression replays alone with the original telescope. The paired proof rejects exchanged bindings and separates missing registration from missing ownership. Erase isolates one of seven obligations. |
 | 1 | [`extract`](../spatial.md) | checked-slice | The indexed rule carries the unused frame through every exit with the original continuation, slot charge and history. Slice and pointee stores preserve the ownership obligations, and a released list payload cannot be reused. |
 | 1 | [`match`](../guarded.md) | checked-slice | The three-request borrow and ownership cases need a retry to recover the exact remainder. Manual, scan, ordered and bounded proofs all link the guarded clients with cleanup and exact results 27 for move and 39 for pop. |
