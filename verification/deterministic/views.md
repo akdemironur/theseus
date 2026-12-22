@@ -40,6 +40,7 @@ output facts to a supplied indexed rule. Functional synthesis requires
 a proved choice and uniqueness. A relational escape keeps possible
 outputs explicit. A loan exposes a part and a linear obligation to close
 it with the updated value. RefineQueue checks pop and cleanup.
+[The same-allocation caller](../../tests/framework/views/endpoint/README.md) keeps an output and a trailing cell outside the borrow.
 RefineUnique checks observation, assignment, self-assignment and
 write-back. These are adaptations of existing provider rules. No
 inference of a method body from its postcondition is assumed.

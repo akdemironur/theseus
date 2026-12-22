@@ -199,7 +199,7 @@
     "id": "adapter",
     "guide": "verification/deterministic/view-cost/direct.md",
     "use": "Pass an Accumulator.View, an Accumulator.Spec and a lifetime contract to the same step and refusal clients.",
-    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles.",
+    "result": "Accumulator step and refusal give 4 and 10. OwnerCell transfer and recovery yield 12 and 18. With both client orders, generated Queue and Unique views cost 1,408 and 1,267 more authored tokens than the concrete bundles. Passing individual rules into both clients adds 194 and 283 respectively over the bundles. One constructed queue script returns 9 under both links with a 21-slot charge.",
     "anchors": [
       ["tests/framework/AccumulatorPublic.lean", "structure Spec"],
       ["tests/framework/clients/AccumulatorResults.lean", "theorem stepAlternative_exact"],
@@ -218,7 +218,15 @@
       ["tests/framework/views/DirectQueueLink.lean", "theorem verifiedB"],
       ["tests/framework/views/DirectUniqueLink.lean", "theorem verifiedA"],
       ["tests/framework/views/DirectControls.lean", "theorem cleanup"],
-      ["tests/framework/views/DirectAudit.lean", "private def verify"]
+      ["tests/framework/views/DirectAudit.lean", "private def verify"],
+      ["tests/framework/views/endpoint/Endpoint.lean", "theorem useQueue"],
+      ["tests/framework/views/endpoint/EndpointCase.lean", "theorem checked"],
+      ["tests/framework/views/endpoint/EndpointExit.lean", "theorem observed"],
+      ["tests/framework/views/endpoint/EndpointAudit.lean", "theorem runA"],
+      ["tests/framework/views/endpoint/EndpointResult.lean", "theorem onlyNine"],
+      ["tests/framework/views/endpoint/EndpointWitness.lean", "theorem pathB"],
+      ["tests/framework/views/endpoint/EndpointPaths.lean", "theorem exactB"],
+      ["tests/framework/views/endpoint/README.md", "## Storage and observations"]
     ],
     "limits": "The direct adapter assembles Spec at the public call. Source counts cover selected imports. Provider effects and lifetime adapters still require proofs.",
     "status": "partial"
@@ -227,7 +235,7 @@
     "id": "refine",
     "guide": "verification/deterministic/views.md",
     "use": "Apply Operation.Checked.synthesize with a proved functional choice or Operation.Checked.escape for relational outputs of an indexed rule.",
-    "result": "Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value.",
+    "result": "Queue pop recovers a unique output while cleanup admits no such synthesis. Unique transfer invalidates the old destination asset and a payload loan must close with the updated value. The queue excludes output permission anywhere inside its capacity and one past the allocation.",
     "anchors": [
       ["Theseus/Framework/Refinement.lean", "theorem Checked.synthesize"],
       ["Theseus/Framework/Refinement.lean", "theorem Checked.escape"],
@@ -236,7 +244,10 @@
       ["tests/framework/views/RefineUnique.lean", "theorem transferRule"],
       ["tests/framework/views/RefineUnique.lean", "theorem writeBack"],
       ["tests/framework/views/RefineUnique.lean", "theorem noSecondOwner"],
-      ["tests/framework/views/RefineUnique.lean", "theorem invalidated"]
+      ["tests/framework/views/RefineUnique.lean", "theorem invalidated"],
+      ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem overlap"],
+      ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem sameBlock"],
+      ["tests/framework/views/endpoint/EndpointLinked.lean", "theorem onePast"]
     ],
     "limits": "The raw indexed operation, phase and output relation require provider evidence. An open loan leaves a linear obligation.",
     "status": "checked-slice"
