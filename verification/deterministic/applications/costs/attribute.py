@@ -10,15 +10,15 @@ sys.path.insert(0, str(HERE))
 from bindings import ROOT, count, require
 import spans
 
-POLICY = "7855f0be936feff04581d9b94e47da9c644ff09bfa857b7bba638547d56b21d4"
+POLICY = "fdd496d0bf5a952ae521d58d18d3f7d2cf38027acc3ad8db68710ad332a06681"
 D = count.BASE
 INVENTORY = "verification/inventory.json"
 TRUST = {
     INVENTORY: "bfa1d111fd12c32d505f8bb115d049ac2fe418374c9cfd965b8c9e5c8d003dc8",
-    D + "view-cost/count.py": "dd5e8cc2af275b5c57b5497c9e87a857972508bce5619035b0ca3c12902454c1",
-    D + "view-cost/inputs.sha256": "72b7dd072aa62512c964a3f3d147c797f2e4c00c1a63afcc60392693710633e9",
-    D + "pair/substitution-cost/count.py": "518f2c6aa772d147b6a56696029c11ebc0ca3a1c0f8fc9fcfcc3e328c5b005d6",
-    D + "pair/substitution-cost/inputs.sha256": "cb8ba49d961de244fc3b483cc7ed3bc7285f300f03e4b917ef1b8e790bdc5e8b",
+    D + "view-cost/count.py": "3c8fef873123ac5665206b267e67e55b8722f450d2fca2a7bfef76e7d52d2562",
+    D + "view-cost/inputs.sha256": "96a9fb8c912aca6e3c118bc35a0f6514f2aaac83ca8df3bccff647f8b97b3c36",
+    D + "pair/substitution-cost/count.py": "76c9d7f7e62e296b7d649c394d2283754fe5d653bfb144b3b4c25ffb3d63e7f6",
+    D + "pair/substitution-cost/inputs.sha256": "4fca9f59f30ee0f2f2ea7833dec2e81905ea2685eea7c96d5143cc1c99b5f421",
     D + "traversals/inputs.sha256": "f802a8b21f06f8451020c53db2255dba1f59b38d83ac4ce07b3120f1372bc5eb",
 }
 

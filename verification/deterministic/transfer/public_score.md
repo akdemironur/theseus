@@ -18,6 +18,34 @@ through the existing readers. Use the original paths and installation.
 The Git revision, public driver source-map hash and run context are
 distinct identities.
 
+## Engine and example boundary
+
+The stack check requires the following sixteen implementation inputs in
+`roles.engine.files`. Each must occur exactly once in the compilation order,
+with its canonical module name, source path, compilation root and a true
+compile flag. The source map must match the independently pinned Git bytes.
+Additional ordered `Theseus.Framework.Finite*` modules also need this review.
+
+| Source directory | Required modules |
+| --- | --- |
+| `Theseus/Framework` | Finite, FiniteAPI, FiniteClient, FiniteLink, FiniteMode, FiniteOutcome, FiniteSequence, FiniteWitness, PublicEntry |
+| `tests/framework/finite-open` | ParametricClient, EntryLink, ProjectEntry |
+| `tests/framework/finite-hidden` | HiddenTable, HiddenClient, HiddenInstall, HiddenSequences |
+
+[ProjectEntry](../../../tests/framework/finite-open/ProjectEntry.lean)
+is included because it emits the statement used by the client. Its
+entry point names this program and its output declaration. Reviewing it
+as a tool gives no evidence of generality. The [public contract](../../../tests/framework/finite-hidden/StackContract.lean)
+and [private representation](../../../tests/framework/finite-hidden/StackRepresentation.lean)
+remain application inputs. Keep every other file under the four
+`tests/framework` directories `finite`, `finite-open`, `finite-hidden` and
+`finite-rows` out of `roles.engine.files`. This includes C++ fixtures,
+the stack-specific proofs, witnesses, controls and audits. Their source
+identities are bound separately by the plan. They may also appear under
+`roles.engine.evidence` or another appropriate role. Listing an engine
+input only as evidence fails the implementation check. These rules apply
+to the stack receipt. The general Git lock still permits overlapping roles.
+
 ## Interface
 
 Begin with an independently retained policy pin, public Git lock pin
@@ -62,10 +90,9 @@ reviewed lock roles and an independent witness of the original attempt.
 ## Focused checks
 
 From the repository root run `python3 -IB -W error verification/deterministic/transfer/test_public_score.py`.
-One test checks the registered public source graph directly. Its 33
-ordered modules and 141 input paths include all eight finite engine
-modules. Omitting any one from the engine role fails the check. Eleven
-further tests use the public synthetic selection and lock fixtures,
+One test checks the registered public source graph directly.
+Omitting any of the sixteen required modules from the engine role fails
+the check. Fourteen further tests use the public synthetic selection and lock fixtures,
 with invented Git objects and a small temporary journal. They exercise
 the actual checkpoint and index readers while substituting the worker
 verifier, registered plan and toolchain. No Git or external process is
@@ -74,3 +101,8 @@ as the first score and reseals the entire selection journal. The metadata
 reader accepts it and this binding rejects it. A second control replaces
 the entire run with a later success. The retained first pin catches the
 substitution.
+Other controls swap two reviewed source paths, remove a graph node,
+change a compilation root or flag, omit a source digest, alter the
+compilation order's membership, move an implementation input to evidence,
+or classify example material as implementation. A synthetic additional
+finite module also requires explicit engine review.

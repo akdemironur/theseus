@@ -12,7 +12,7 @@ import runpy
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-OPEN = "e3d7d39c0f4648bf6b0da91c59c457016721db1764116cae720e57f40d0abd5d"
+OPEN = "03573404b976df23f846fc2943bef799da9a679e2b2df4a9875b945f2eba80fc"
 BASE = "tests/framework/public-entry/"
 # Inclusive ends, category codes as in check.py, and site names.
 ADDED = {

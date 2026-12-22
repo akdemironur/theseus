@@ -105,16 +105,16 @@ private def refusal (reason : String) (act : MetaM Unit) : MetaM Unit := do
   unless rejected do throwError "accepted control {reason}"
   logInfo m!"rejected {reason}"
 
-set_option maxHeartbeats 8000000 in
-run_meta do
-  let .thmInfo provider ← getConstInfo ``BitStack.operations | throwError "missing public provider"
+def inspect (operations model : Name) (verbose : Bool) : MetaM Unit := do
+  let .thmInfo provider ← getConstInfo operations | throwError "missing public provider"
   lambdaTelescope provider.value fun binders body => do
     unless binders.size == 2 do throwError "expected program and link"
-    let rows ← leaves (mkConst ``BitStack.api) binders[0]! body 7 4
+    let rows ← leaves (mkConst model) binders[0]! body 7 4
     unless rows.size == 36 && expected.size == rows.size do throwError "wrong row count"
     for leaf in rows, row in expected do
       matchRow binders[0]! binders[1]! (mkConst ``BitStack.header) leaf row
-      logInfo m!"{row.key} {row.before} {row.after} {row.result} {row.route}"
+      if verbose then logInfo m!"{row.key} {row.before} {row.after} {row.result} {row.route}"
+    if !verbose then return
     let checkRow := matchRow binders[0]! binders[1]! (mkConst ``BitStack.header)
     -- Both failed pushes have identical words, responses and guard paths.
     refusal "row mismatch in push_zero, argument 1" (checkRow rows[18]! expected[11]!)
@@ -125,7 +125,7 @@ run_meta do
     refusal "expected FSFSWR, saw FSTBWR for stack_pop"
       (checkRow rows[23]! { expected[23]! with route := "FSFSWR" })
     -- Same proposition as the original proof, no direct body at this use.
-    let prior := mkApp2 (mkConst ``BitStack.operations) binders[0]! binders[1]!
+    let prior := mkApp2 (mkConst operations) binders[0]! binders[1]!
     let projected ← mkAppM ``Table.create #[prior]
     let ty ← inferType rows[0]!
     unless ← isDefEq ty (← inferType projected) do throwError "proxy type mismatch"
@@ -134,5 +134,8 @@ run_meta do
     for (label, probe) in [("projection", projected), ("dead body", masked)] do
       refusal "expected Theseus.Framework.Finite.Direct.prove" (checkRow probe expected[0]!)
       logInfo m!"checked {label} control"
+
+set_option maxHeartbeats 8000000 in
+run_meta inspect ``BitStack.operations ``BitStack.api true
 
 end ProviderRows

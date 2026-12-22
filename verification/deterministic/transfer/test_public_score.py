@@ -17,6 +17,19 @@ import test_selection as proposal
 
 s, d, job = score.s, score.d, score.CASE
 engine_file = "Theseus/Framework/Finite.lean"
+framework = ("Finite", "FiniteAPI", "FiniteSequence", "FiniteClient", "FiniteMode",
+             "FiniteWitness", "FiniteLink", "FiniteOutcome", "PublicEntry")
+engine_files = sorted(
+    ["Theseus/Framework/" + n + ".lean" for n in framework]
+    + ["tests/framework/finite-open/" + n + ".lean"
+       for n in ("ProjectEntry", "ParametricClient", "EntryLink")]
+    + ["tests/framework/finite-hidden/" + n + ".lean"
+       for n in ("HiddenClient", "HiddenTable", "HiddenSequences", "HiddenInstall")])
+examples = ("tests/framework/finite/stack.hpp", "tests/framework/finite/client.cpp",
+            "tests/framework/finite-open/OpenModel.lean", "tests/framework/finite-rows/ClientRows.lean",
+            "tests/framework/finite-hidden/StackContract.lean", "tests/framework/finite-hidden/StackLibrary.lean",
+            "tests/framework/finite-hidden/StackRepresentation.lean", "tests/framework/finite-hidden/HiddenLink.lean",
+            "tests/framework/finite-hidden/HiddenControls.lean", "tests/framework/finite-hidden/HiddenAudit.lean")
 
 
 def write(path, value):
@@ -30,13 +43,12 @@ class PublicSource(unittest.TestCase):
                 score.phases.register(job):
             plan = d.c.manifest([job])
         case = plan["cases"][job]
-        names = ["Finite", "FiniteAPI", "FiniteSequence", "FiniteClient", "FiniteMode",
-                 "FiniteWitness", "FiniteLink", "FiniteOutcome"]
-        engine = {"files": sorted("Theseus/Framework/" + n + ".lean" for n in names)}
+        engine = {"files": engine_files}
         files = {path: dict(sha256=sha256((score.snapshot.ROOT / path).read_bytes()).hexdigest())
                  for path in plan["files"]}
         score.scope(plan, files, engine)
         self.assertTrue(set(score.phases.stack.INSPECTIONS) <= set(case["order"]))
+        self.assertTrue(set(examples) <= set(plan["files"]))
         for path in engine["files"]:
             with self.subTest(missing=path), self.assertRaisesRegex(ValueError, "engine scope"):
                 score.scope(plan, files, {"files": [f for f in engine["files"] if f != path]})
@@ -57,10 +69,14 @@ class PublicScore(unittest.TestCase):
 
         self.review, self.git = git_fixture.proposal()
         files = self.git["source"]["files"]
-        files[engine_file] = dict(files[git_fixture.ENGINE])
+        for path in (*engine_files, *examples):
+            data = path.encode()
+            files[path] = dict(mode="100644", bytes=len(data), sha256=sha256(data).hexdigest(),
+                               blob=sha256(f"blob {len(data)}\0".encode() + data).hexdigest())
         reader = score.lock.TRANSFER + "public_score.py"
         files[reader] = dict(files[engine_file], bytes=len(reader), sha256=sha256(reader.encode()).hexdigest())
-        self.review["roles"]["engine"]["files"] = sorted([engine_file, score.snapshot.VERSION])
+        self.review["roles"]["engine"]["files"] = sorted([*engine_files, score.snapshot.VERSION])
+        self.review["roles"]["engine"]["evidence"] = sorted(examples)
         self.git["count"] = len(files)
         self.git["sourceSha256"] = sha256(score.snapshot.encoded(self.git["source"])).hexdigest()
         self.review["revision"] = score.lock.revision(self.git)
@@ -83,10 +99,14 @@ class PublicScore(unittest.TestCase):
         self.publication = s.digest(self.doc["events"][2])
         self.prefix = deepcopy(dict(policy=self.doc["policy"], events=self.doc["events"][:3]))
 
-        order = ["Theseus.Framework.Finite", *sorted(set(score.phases.stack.GROUP) - {"LinkedRows"}),
-                 "LinkedRows"]
-        self.case = dict(order=order, root="LinkedRows", graph={order[0]: dict(path=engine_file)})
-        pins = {engine_file: files[engine_file]["sha256"]}
+        graph = {}
+        for path in engine_files:
+            flat = path.startswith("tests/")
+            name = Path(path).stem if flat else path[:-5].replace("/", ".")
+            graph[name] = dict(path=path, compile=True, base=str(Path(path).parent) if flat else ".")
+        order = sorted((set(graph) | set(score.phases.stack.GROUP)) - {"LinkedRows"}) + ["LinkedRows"]
+        self.case = dict(order=order, root="LinkedRows", graph=graph)
+        pins = {p: files[p]["sha256"] for p in (*engine_files, *examples)}
         manifest = dict(schema=1, selection=[job], cases={job: self.case}, files=pins,
                         revision=d.key(pins), complete=False)
         self.enterContext(patch.object(d.c, "manifest", return_value=manifest))
@@ -258,6 +278,7 @@ class PublicScore(unittest.TestCase):
         for why, edit in [
             ("isolated", lambda p: p.update(selection=["finite"])),
             ("incomplete", lambda p: p["cases"][job]["order"].remove("ClientRows")),
+            ("incomplete", lambda p: p["cases"][job]["order"].clear()),
             ("stack revision", lambda p: p.update(revision="d"*64)),
             ("engine scope", lambda p: p["cases"][job]["graph"]["Theseus.Framework.Finite"].update(
                 path=git_fixture.ENGINE)),
@@ -271,6 +292,66 @@ class PublicScore(unittest.TestCase):
         wrong["revision"] = d.key(wrong["files"])
         with self.assertRaisesRegex(ValueError, "stack Git input"):
             score.scope(wrong, files, engine)
+
+    def test_every_engine_root(self):
+        files, engine = self.git["source"]["files"], self.review["roles"]["engine"]
+        self.assertEqual(len(engine_files), 16)
+        score.scope(self.plan, files, engine)
+        for path in engine_files:
+            moved = deepcopy(engine)
+            moved["files"].remove(path)
+            moved["evidence"] = sorted([path, *moved["evidence"]])
+            with self.subTest(evidence_only=path), self.assertRaisesRegex(ValueError, "engine scope"):
+                score.scope(self.plan, files, moved)
+        for path in examples:
+            polluted = dict(engine, files=sorted([path, *engine["files"]]))
+            with self.subTest(example=path), self.assertRaisesRegex(ValueError, "stack example"):
+                score.scope(self.plan, files, polluted)
+
+    def test_binding_mutations(self):
+        files, engine = self.git["source"]["files"], self.review["roles"]["engine"]
+
+        def swap(graph):
+            a, b = graph["HiddenClient"], graph["HiddenTable"]
+            a["path"], b["path"] = b["path"], a["path"]
+
+        for label, mutate in (
+            ("swap reviewed modules", swap),
+            ("missing implementation", lambda g: g.pop("EntryLink")),
+            ("wrong flat root", lambda g: g["ParametricClient"].update(base=".")),
+            ("prebuilt", lambda g: g["Theseus.Framework.PublicEntry"].update(compile=False)),
+            ("boolean coercion", lambda g: g["ProjectEntry"].update(compile=1)),
+        ):
+            plan = deepcopy(self.plan)
+            mutate(plan["cases"][job]["graph"])
+            with self.subTest(mutation=label), self.assertRaisesRegex(ValueError, "engine scope"):
+                score.scope(plan, files, engine)
+        for count in (0, 2):
+            plan = deepcopy(self.plan)
+            order = plan["cases"][job]["order"]
+            order.remove("Theseus.Framework.PublicEntry")
+            order[:0] = ["Theseus.Framework.PublicEntry"] * count
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "engine scope"):
+                score.scope(plan, files, engine)
+        plan = deepcopy(self.plan)
+        del plan["files"]["tests/framework/finite-hidden/HiddenInstall.lean"]
+        plan["revision"] = d.key(plan["files"])
+        with self.assertRaisesRegex(ValueError, "engine scope"):
+            score.scope(plan, files, engine)
+
+    def test_additional_finite_module(self):
+        files, engine = self.git["source"]["files"], self.review["roles"]["engine"]
+        plan = deepcopy(self.plan)
+        case = plan["cases"][job]
+        name, path = "Theseus.Framework.FiniteExtra", "Theseus/Framework/FiniteExtra.lean"
+        case["order"].insert(0, name)
+        case["graph"][name] = dict(path=path, compile=True, base=".")
+        plan["files"][path] = sha256(path.encode()).hexdigest()
+        plan["revision"] = d.key(plan["files"])
+        files[path] = dict(sha256=plan["files"][path])
+        with self.assertRaisesRegex(ValueError, "engine scope"):
+            score.scope(plan, files, engine)
+        score.scope(plan, files, dict(engine, files=sorted([path, *engine["files"]])))
 
 
 if __name__ == "__main__":

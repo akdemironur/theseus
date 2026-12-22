@@ -44,7 +44,7 @@ the sequence and in the final safety argument. Each inspection must
 fail at the intended receiver. The check compares live syntax since
 proof irrelevance would make a type-only test insensitive to the change.
 
-The three inspections add 409 lines and 4,825 lexical tokens to the
+Before the hidden provider was added, the three inspections added 409 lines and 4,825 lexical tokens to the
 [entry audit inventory](open.md). The client contributes 1,655, the
 provider 1,642 and the installed certificate 1,528. With these checks
 the source total through audit is 236,619 tokens across 133 files,
@@ -69,8 +69,12 @@ python3 -IB "$dev/phases.py" check 12 finite-open "$trial"
 
 For just the inspections, choose an unused directory for `rows`.
 Use Bash at the project root with `native`, `base`, `LEAN_PATH` and `out` from the
-[open stack build](../../../tests/framework/finite-open/README.md).
-Keep the two import paths separate until the installed certificate audit.
+[open stack build](../../../tests/framework/finite-open/README.md). Build the
+[representation-independent branch](../../../tests/framework/finite-hidden/README.md#reproduce)
+in the same shell to obtain `hiddenRoots`. Keep both caller paths separate
+from their providers until installation. The joint inspection checks each
+of the 36 rows again on the second provider. Its success log retains the
+original two lines. The [updated costs](hidden.md) cover both inspections.
 
 ```sh
 set -eu
@@ -87,6 +91,7 @@ LEAN_PATH="$lib:$base" lean -j1 -DElab.async=false -R "$a" \
   -o "$rows/ProviderRows.olean" "$a/ProviderRows.lean" > "$rows/provider"
 export LEAN_PATH="$rows:$LEAN_PATH"
 lean -j1 -DElab.async=false -R "$a" -o "$rows/LiveInstall.olean" "$a/LiveInstall.lean"
+export LEAN_PATH="$hiddenRoots:$LEAN_PATH"
 lean -j1 -DElab.async=false -R "$a" -o "$rows/LinkedRows.olean" \
   "$a/LinkedRows.lean" > "$rows/linked"
 leanchecker -v LiveCalls LiveInstall ProviderRows ClientRows LinkedRows > "$rows/replay"

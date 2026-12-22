@@ -115,6 +115,11 @@ def execute(folder, case, system, pins, limits):
     stage(work, case, pins)
     workers = environments(folder, case, system, limits.fresh)
     publish(folder / "environment.json", workers)
+    if stack.active(case):
+        # Earlier stages may have left objects on a later role's search path.
+        # stage precreates all output directories, but only support is ready.
+        ready = {stack.location(case, n) for n in support(case)}
+        layout = {stack.location(case, n) for n in case["order"]}
     for tag, argv, output in commands(folder, case, system, limits.fresh):
         before = digest(Path(output)) if tag.startswith("read-") else None
         require(not output or before or not Path(output).exists(), f"preexisting output {output}")
@@ -122,6 +127,8 @@ def execute(folder, case, system, pins, limits):
         try:
             worker = workers[tag] if stack.active(case) else workers
             log = folder / f"{tag}.log"
+            if stack.active(case):
+                exact_dir(work, ready, planned=layout)
             lines = replay.invoke(log, argv, worker, limits, entries)
             if tag == "project-OpenEntry":
                 stack.projection(log, Path(output), write=True)
@@ -133,17 +140,18 @@ def execute(folder, case, system, pins, limits):
                 verify_compile(tag, lines)
                 if stack.active(case):
                     stack.compile_output(tag, lines, folder)
+                    ready.add(stack.location(case, tag.removeprefix("compile-")))
         finally:
             if entries:
                 after = digest(Path(output)) if output and Path(output).is_file() else None
                 publish(folder / f"{tag}.json", dict(entries[0], before=before, after=after))
 
 
-def exact_dir(directory, paths):
+def exact_dir(directory, paths, *, planned=()):
     """Reject unregistered objects, extra directories, links and non-regular files."""
     expected = {Path(p) for p in paths}
     require(directory.is_dir() and not directory.is_symlink(), f"missing or indirect {directory}")
-    dirs = {d for p in expected for d in p.parents if d != Path(".")}
+    dirs = {d for p in (*expected, *planned) for d in p.parents if d != Path(".")}
     for path in directory.rglob("*"):
         rel = path.relative_to(directory)
         require(not path.is_symlink() and (

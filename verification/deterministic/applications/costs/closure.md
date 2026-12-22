@@ -28,10 +28,10 @@ sha256sum "$out/closure.json"
 python3 -IB -W error "$d/test_closure.py" "$out/inputs" "$out/closure.json"
 ~~~
 
-The detailed JSON had SHA256
-`d8bedcee602ce00210cf2b038981ee34ed0565a7ad6df552005e75fb6d817091`.
+The current detailed JSON has SHA256
+`d0c8a1035d343b488762ecce426abf10268ea3ea4ec86ea7c8e66986016acc29`.
 The optional `--source-set` check for this observation expects
-`33041e4d3007ddce7eb1d70b6fd98d501d21cbc14ef03a9cdcd2354151923a3b`.
+`cc3811ff4ffd48bb57483440c596a5606623bb8041f7448320cf7331f2795631`.
 Drop `--details` for a short summary. The source set includes the files
 rejected by scope resolution and the Python files read only for hashing.
 The report records their paths separately. Changing a reader can also
@@ -83,12 +83,14 @@ at the package boundary. Implicit Init imports are excluded.
   Lean module and six more C++ files.
 * [Python imports](driver_sources.py) follow the two jobs using the public
   development driver. Both reach the same eight local files via top-level
-  imports. The two declared Python files cost 4,310 tokens. Six imported
-  files add 16,850. The six files touched only by the catalog's digest
-  check contribute another 51,067 if counted as source data. A function-local
-  import in `load(reader)` is outside both calls. Both are charged for
-  the complete stack worker module. Its stack-specific reader runs
-  only for `finite-open` and is outside these two jobs.
+  imports. The declared `driver.py` and `catalog.py` cost 4,310 tokens in
+  373 lines. Six imported files add 18,088 tokens in 1,519 lines. This
+  includes all 3,605 tokens of [open_stack.py](../../development/open_stack.py)
+  and all 3,965 of [replay.py](../../development/replay.py), even though
+  the stack-specific checks run only for `finite-open`. A function-local
+  import in `load(reader)` is outside both calls. Six other files supply
+  only bytes for the catalog's digest check. They would add 52,892 tokens
+  in 3,457 lines if counted as source data.
 
 ## Whole files and physical overlap
 
@@ -104,22 +106,30 @@ rows overlap.
 |---|---:|---:|---:|---:|---:|
 | award | 505,642 | 33,895 | 844 | 0 | 642,073 |
 | erase | 720,301 | 287,062 | 2,656 | 0 | 723,317 |
-| reverse | 518,794 | 61,950 | 1,176 | 21,180 | 518,794 |
+| reverse | 518,794 | 61,950 | 1,176 | 22,398 | 518,794 |
 | queue | 582,657 | 58,545 | 1,709 | 0 | 719,088 |
 | growth | 608,331 | 77,634 | 1,268 | 0 | 608,331 |
 | unique | 511,418 | 46,740 | 1,036 | 0 | 645,574 |
-| tree | 224,664 | 13,698 | 217 | 21,180 | 224,664 |
+| tree | 224,664 | 13,698 | 217 | 22,398 | 224,664 |
 | failed-body | 273,398 | 5,437 | 295 | 0 | 273,398 |
 | search | 293,520 | 116,616 | 649 | 0 | 293,520 |
 | fifo | 405,557 | 26,814 | 1,230 | 0 | 405,557 |
 | combined | 503,921 | 200,551 | 1,104 | 0 | 645,543 |
-| Union | 1,414,089 | 524,263 | 6,081 | 21,180 | 1,417,105 |
+| Union | 1,414,089 | 524,263 | 6,081 | 22,398 | 1,417,105 |
 
-The Python column above is the recorded measurement. With per-module
-source validation in `development/replay.py`, the same eight reviewed
-Python files now cost 1,792 lines and 21,258 tokens in each of reverse,
-tree and their union. This source-only recount leaves the recorded
-measurements unchanged.
+Reverse and tree share the same eight Python files. Their union charges
+1,892 lines and 22,398 tokens once. The earlier recount with per-module
+source validation recorded 1,792 lines and 21,258 tokens. The new stack
+and replay checks increase that scope by 100 lines and 1,140 tokens.
+The Lean and C++ totals are unchanged.
+
+The original table recorded 21,180 Python tokens and separately listed
+51,067 for digest-only files. Its stated breakdown of 4,310 plus 16,850
+adds to 21,160, leaving a 20-token discrepancy in that older account.
+The historical report and source set had SHA256
+`d8bedcee602ce00210cf2b038981ee34ed0565a7ad6df552005e75fb6d817091` and
+`33041e4d3007ddce7eb1d70b6fd98d501d21cbc14ef03a9cdcd2354151923a3b`
+respectively. This recount leaves the earlier records intact.
 
 The shared launcher `tests/framework/invoke/One.lean` adds 3,016 tokens
 to the declared union. It is already present in expanded scope. Of

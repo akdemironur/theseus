@@ -16,19 +16,45 @@ import phases
 d, require, CASE = phases.driver, s.require, "finite-open"
 SCHEMA = "theseus.transfer.public-score/1"
 
+# The standalone planner and projection adapters are implementation inputs
+# even when installed from the public example directories.
+FRAMEWORK = ("Finite FiniteAPI FiniteClient FiniteLink FiniteMode FiniteOutcome "
+             "FiniteSequence FiniteWitness PublicEntry").split()
+STACK_ROOTS = ("tests/framework/finite/", "tests/framework/finite-open/",
+               "tests/framework/finite-hidden/", "tests/framework/finite-rows/")
+ENGINE = {
+    **{"Theseus.Framework." + n: "Theseus/Framework/" + n + ".lean" for n in FRAMEWORK},
+    **{n: "tests/framework/finite-open/" + n + ".lean"
+       for n in ("ParametricClient", "EntryLink", "ProjectEntry")},
+    **{n: "tests/framework/finite-hidden/" + n + ".lean"
+       for n in ("HiddenTable", "HiddenClient", "HiddenInstall", "HiddenSequences")},
+}
+
 
 def scope(plan, files, engine):
     """The public driver's revision is a source-map digest, not a Git commit."""
     require(plan["selection"] == [CASE] and set(plan["cases"]) == {CASE}, "not isolated finite-open")
     case = plan["cases"][CASE]
-    require(case["root"] == "LinkedRows" and case["order"][-1] == "LinkedRows"
+    require(case["root"] == "LinkedRows" and case["order"] and case["order"][-1] == "LinkedRows"
             and set(phases.stack.GROUP) <= set(case["order"]), "incomplete open stack")
     require(plan["revision"] == d.key(plan["files"]), "stack revision")
     for path, sha in plan["files"].items():
         require(path in files and sha == files[path]["sha256"], "stack Git input " + path)
-    # Require the actual finite engine as a reviewed implementation input.
-    roots = {case["graph"][m]["path"] for m in case["order"] if m.startswith("Theseus.Framework.Finite")}
-    require(roots and roots <= set(plan["files"]) and roots <= set(engine["files"]), "engine scope")
+    # Keep the existing coverage of any further ordered Finite modules. Bind
+    # names individually so that swapped paths cannot pass a set comparison.
+    required = ENGINE | {n: n.replace(".", "/") + ".lean" for n in case["order"]
+                         if n.startswith("Theseus.Framework.Finite")}
+    reviewed = set(engine["files"])
+    for name, path in required.items():
+        node = case["graph"].get(name, {})
+        base = "." if name.startswith("Theseus.") else path.rsplit("/", 1)[0]
+        require(case["order"].count(name) == 1 and node.get("compile") is True
+                and node.get("path") == path and node.get("base") == base
+                and path in plan["files"] and path in reviewed, "engine scope " + name)
+    # The stack-specific proof, contracts, controls and translations can be
+    # reviewed as evidence. None of them define the shared implementation.
+    examples = {p for p in reviewed if p.startswith(STACK_ROOTS)} - set(required.values())
+    require(not examples, "stack example in engine files " + str(sorted(examples)))
 
 
 def attempts(out, plan):

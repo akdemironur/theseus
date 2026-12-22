@@ -2,8 +2,8 @@
   {
     "id": "automatic",
     "guide": "tests/framework/finite/README.md",
-    "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state.",
-    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks. The same live checks reach the PublicEntry caller and its automatic outcome. Two further substitutions fail at the certificate and independent witness. With support this arm costs 6,631 authored tokens. A separate reader binds the score to attempt zero. A successful retry cannot replace the original failure in the synthetic journal. The score reader binds the first close to the reviewed command before selection in synthetic tests. The four pre-score jobs bind the 23 public roles, contracts, client and publication in a synthetic chain.",
+    "use": "Use cpp_verify finite, cpp_client finite and cpp_finite_link on finite reference state. Use cpp_hidden_client and cpp_install_hidden to hide the representation.",
+    "result": "The public stack covers 36 transitions, seven model states, release, arbitrary legal words and a separate caller returning 20120111. Charging the engine raises 394 authored tokens to 5,795. Adding the outcome classification rule and replacing its application gives 5,933. Projecting main and isolating all six bodies from the caller raises the total to 6,466. The shared PublicEntry rule also binds both the finite caller and scalar Award to their own projected blocks. Both installations and outcome proofs passed. This separate control is outside the earlier price. The live proof arguments of all 36 rows and nine public calls agree with the list model and native call sites. The installed link passes one provider through the public projections, client and sequence proof. Four type-correct proxy terms fail the live checks. The same live checks reach the PublicEntry caller and its automatic outcome. Two further substitutions fail at the certificate and independent witness. With support this arm costs 6,631 authored tokens. A separate reader binds the score to attempt zero. A successful retry cannot replace the original failure in the synthetic journal. The score reader binds the first close to the reviewed command before selection in synthetic tests. The four pre-score jobs bind the 23 public roles, contracts, client and publication in a synthetic chain. The representation-independent caller shares only the projected body, interface and generic rules with its environment. Its link has 36 provider rows, nine calls and the same outcome. A public arbitrary-sequence theorem hides the state inventory and coding. A full-push success contract fails for every such choice. The exact-result route costs 8,310 authored tokens with support. Six extra-object controls fail before the affected command.",
     "anchors": [
       [
         "tests/framework/finite/StackLink.lean",
@@ -260,6 +260,94 @@
       [
         "verification/deterministic/b1_seals.md",
         "## Order and inputs"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenTable.lean",
+        "def Hidden (view"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenClient.lean",
+        "private def commands"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenInstall.lean",
+        "theorem Certified.hidden"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenSequences.lean",
+        "theorem Certified.publicSequences"
+      ],
+      [
+        "tests/framework/finite-hidden/StackRepresentation.lean",
+        "def encode"
+      ],
+      [
+        "tests/framework/finite-hidden/StackContract.lean",
+        "def contract"
+      ],
+      [
+        "tests/framework/finite-hidden/StackConsumer.lean",
+        "cpp_hidden_client using publicAPI"
+      ],
+      [
+        "tests/framework/finite-hidden/StackIsolation.lean",
+        "theorem assumingFull"
+      ],
+      [
+        "tests/framework/finite-hidden/StackLibrary.lean",
+        "cpp_verify finite using link"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenLink.lean",
+        "cpp_install_hidden operations"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenOutcome.lean",
+        "cpp_finite_outcome linked"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenControls.lean",
+        "theorem impossibleFull"
+      ],
+      [
+        "tests/framework/finite-hidden/StackCalls.lean",
+        "def inspect (caller"
+      ],
+      [
+        "tests/framework/finite-hidden/HiddenAudit.lean",
+        "checkPass env [``Contract.Sequences]"
+      ],
+      [
+        "tests/framework/finite-hidden/README.md",
+        "## Beyond the fixed client"
+      ],
+      [
+        "tests/framework/finite-rows/LinkedRows.lean",
+        "theorem sameAnswer"
+      ],
+      [
+        "tests/framework/finite-rows/ProviderRows.lean",
+        "def inspect (operations model"
+      ],
+      [
+        "verification/deterministic/finite-cost/hidden.py",
+        "def partition(base, meter"
+      ],
+      [
+        "verification/deterministic/development/open_stack.py",
+        "def hidden_paths()"
+      ],
+      [
+        "verification/deterministic/development/replay.py",
+        "exact_dir(work, ready, planned=layout)"
+      ],
+      [
+        "verification/deterministic/development/test_open_stack.py",
+        "def test_before_invoke"
+      ],
+      [
+        "verification/deterministic/transfer/public_score.py",
+        "stack example in engine files"
       ]
     ],
     "limits": "The user supplies the model and encoding. Development required a generic scope proof and gives no frozen first-attempt score.",

@@ -24,7 +24,7 @@ python3 -I -B -W error "$src/test.py" --report "$out/inventory.json"
 ```
 
 The detailed report SHA256 is
-`6362175a74cd4c7ce4c497f24dca74ce9d793bcde950c76060cc8d2367da1bfe`.
+`0d8ab820ed191953a3d8c6fdd687d26ef4cb2ee68c5204438fdb4f3be56cc89e`.
 The [reader](count.py) checks the reviewed map with its own checker and
 pins three readers. The source set digest covers sorted measured paths and
 their exact byte digests. The report additionally records the reader and

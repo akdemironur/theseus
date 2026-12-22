@@ -196,7 +196,7 @@ JOBS = {
     **{name: (phase, rows, root, " ".join([*(m for m in imports if m != root), extra]))
        for name, (phase, rows, _, root, imports, extra) in FAMILIES.items()},
     "finite-open": (12, "automatic", stack.ROOT, " ".join(stack.GROUP) +
-                    " tests.framework.PackageScope Theseus.Framework.FiniteOutcome"),
+                    " tests.framework.PackageScope Theseus.Framework.FiniteOutcome Theseus.Framework.PublicEntry"),
 }
 
 # Explicitly bound module paths. Avoid probing .lake to decide which modules
@@ -206,6 +206,7 @@ FLAT = {
     "joint": """OpenClear Interleaved PaidClear InterleavedAudit Destructor DestructorAudit DualClear
         JointResults JointComparison""",
     "finite-open": " ".join(stack.FLAT),
+    "finite-hidden": " ".join(stack.HIDDEN),
     "finite-rows": " ".join(stack.INSPECTIONS),
     "finite-automatic": "StackOutcome StackOutcomeControls StackOutcomeAudit",
     "specification": "UniqueContract UniqueWitness",
@@ -648,6 +649,7 @@ def register(name):
             if name in ("finite-outcome", "finite-open"):
                 c.ENGINES |= {"FiniteOutcome"}
             if name == "finite-open":
+                c.ENGINES |= {"PublicEntry"}
                 c.SUPPORT = c.SUPPORT + ["tests.framework.PackageScope"]
                 c.NATIVE = dict(c.NATIVE, OpenEntry=stack.GENERATED)
                 c.TOOLS = c.TOOLS + list(stack.ROW_TOOLS)

@@ -23,7 +23,7 @@ TOOLS |= {'scripts/framework_surface.py','scripts/framework_measure.py'} | {
     V+n for n in ('b1_invoke.py','b1_order.py','b1_coverage.py','development/workflow.py',
                   'package-audit/check.py','package-audit/bad_supply.py','package-audit/relink.py',
                   'package-audit/projected.py')}
-LEGACY = '06aadc88e8f68870a3dbaca3c97d8a1bb9a55618cef8b7199f3e62bd417850c2'
+LEGACY = '616b215805774e399fb309b5011c9f1a134a654ccd7f0b3421315b7fbcf676f2'
 PLAN = 'c0f87cd8aaf6b77cb3a5177d6a95da6fd8793e9e5cd0a59621495a86a2e9fdfb'
 NOTE = '0cbd6947b7695de9575e4a76f3c58a2133f9b03a1478651cc27bb413afa0d402'
 CARDS = dict(s='setup',h='hint',z='audit',p='proof',a='adapter',c='specification',
@@ -138,7 +138,7 @@ def translations(units, pair, meter):
 
 def report(data, details=False, pair_dir=None):
     c.require(c.digest((HERE/'count.py').read_bytes())==
-              'c61d059b6f1901a9de8ebf0908687821b5ac62fb5973d75e9176c273d7c8dd59', 'import reader')
+              '39c286d40407d61bf43f282c7c6f0a94326a2571f8c3838f103ca3c115efc9d0', 'import reader')
     old = load(HERE.parent/'applications.json',LEGACY)['rows'][-1]
     c.require(old['id']=='combined' and old['fullChargedCost'] is None, 'original case')
     live = row_for(old,data)

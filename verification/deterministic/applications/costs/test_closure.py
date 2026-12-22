@@ -168,7 +168,7 @@ class Scope(unittest.TestCase):
         self.assertEqual(len(self.r["hashOnly"]), 6)
 
     def test_table(self):
-        text = (c.HERE / "closure.md").read_text()
+        text = Path(__file__).with_name("closure.md").read_text()
         for name in [*self.r["declared"]["tasks"], "Union"]:
             def subtotal(arm):
                 rows = self.r[arm]
@@ -179,7 +179,8 @@ class Scope(unittest.TestCase):
 
     def test_double_charge(self):
         bad = deepcopy(self.r)
-        bad["expanded"]["union"]["whole"]["python"]["tokens"] += 21003
+        duplicate = self.r["expanded"]["tasks"]["tree"]["whole"]["python"]["tokens"]
+        bad["expanded"]["union"]["whole"]["python"]["tokens"] += duplicate
         with self.assertRaisesRegex(AssertionError, "union"):
             audit(bad, self.book, self.assigned)
 
@@ -252,7 +253,15 @@ class Scope(unittest.TestCase):
             driver_sources.imports(driver_sources.DRIVER, "import missing_local_support")
         with self.assertRaisesRegex(ValueError, "conditional import"):
             driver_sources.imports(driver_sources.DRIVER, "if enabled: import catalog")
-        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1792, tokens=21258))
+        files = self.r["sources"]
+        charged = set(self.r["python"])
+        direct = {driver_sources.DRIVER, driver_sources.CATALOG}
+        self.assertEqual(charged, set(driver_sources.PINS))
+        self.assertEqual(price(files, direct)["python"], dict(files=2, lines=373, tokens=4310))
+        self.assertEqual(price(files, charged - direct)["python"], dict(files=6, lines=1519, tokens=18088))
+        self.assertEqual(self.r["all"]["whole"]["python"], dict(files=8, lines=1892, tokens=22398))
+        self.assertTrue(charged.isdisjoint(self.r["hashOnly"]))
+        self.assertEqual(self.r["hashPrice"], price(files, self.r["hashOnly"])["python"])
 
 
 if __name__ == "__main__":

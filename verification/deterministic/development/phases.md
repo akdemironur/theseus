@@ -224,21 +224,29 @@ uses the same two native imports as `finite`. Its `project-OpenEntry`
 stage runs the Lean emitter against the program and copies its entire
 output into a new translation only if it matches the reviewed digest.
 The plan checks the native inputs, projected input and Lean sources
-against the [cost inventory](../finite-cost/open.md).
+against the [original inventory](../finite-cost/open.md) and the
+additional source pins for the [hidden representation](../finite-cost/hidden.md).
 
 Inspect `objectRoots` in `details`. The worker paths in `environment.json`
 are specific to each stage. The client sees the projected entry and
 model. The provider sees the header and model. The witness sees only
 the program among application modules. These restrictions apply in
 addition to shared support, framework objects and toolchain dependencies.
-The entry audit imports the emitter and the main audit. Three downstream
-[proof inspections](../finite-cost/rows.md) and two shared inspection
-modules complete the 42-stage plan. The client inspector can import
-the client and its public inputs. The
-provider inspector can import the provider, header and model. The root
-`LinkedRows` joins their results with the entry audit. The checker
-validates the paths, module graph, transitive closure, projection bytes,
-both sets of assumption reports and all three inspection logs. The
+The [additional consumer](../../../tests/framework/finite-hidden/README.md)
+sees the entry and contract before either provider or encoding is compiled.
+It gets the same projected body. Its proof carries the unknown representation
+through every call. The generic installation can import EntryLink with
+neither concrete link on its search path. Immediately before each command
+the worker checks all object directories against staged support and
+successful compilations so far. This assumes one writer per case.
+
+The plan now has 48 compilations and 57 commands with ordinary replay.
+The separate per-root replay option adds a command. The entry audit
+imports the emitter and the main audit. The [proof inspections](../finite-cost/rows.md)
+follow both client proofs and check all 36 provider proofs on each branch.
+`LinkedRows` joins them after the two installations. The checker validates
+the paths, module graph, transitive closure, projection bytes, all three
+sets of assumption reports and all four inspection logs. The
 `stack` field in the trial receipt identifies the entry, row numbers,
 source positions, replies, answer and scope.
 
