@@ -58,7 +58,7 @@ test payment and indexed ownership update from the same guard and body
 effects. [Object search, list clear and partial drain](joint.md) use
 the rule. [Numeric and physical search](physical-synthesis.md) shares one induction (`d1d9785`). After two deletions from three nodes, the false guard costs
 one slot and the suffix survives. [Numeric synthesis](owned-progress.md)
-also works for that prefix. [Both clear sites](../../tests/framework/joint/README.md)
+uses local room bounds for both machine paths and projects releases without a suffix cost theorem. [Both clear sites](../../tests/framework/joint/README.md)
 use the same loop in the interleaved caller and preserve exact result 17.
 [Agreement](agreement.md) excludes combining equally priced deletions
 at incompatible cursors. The [matched routes](traversals/routes.md)

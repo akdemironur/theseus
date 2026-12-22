@@ -3,6 +3,106 @@ import OwnedProgress
 /-! Each step couples the numeric descent to a paid physical transition
 and the ownership exchange. The terminal guard also edits the store. -/
 noncomputable section
+/-! Establish drain_until's actual primitive executions from local charges.
+    The table, live input, selected program and public result are unchanged.
+    No formula for the length or payment of the consumed prefix is used. -/
+namespace Theseus.Tests.LocalPrimitive
+open Framework Framework.Physical Logic Logic.Indexed Library Library.IntList
+open JointPartial Iris
+open PhysicalPartial (table)
+
+variable {m : Memory} {s : Site} {a : Addr}
+
+section
+variable {xs : List Node} {key : Int} {γ : GName}
+  {z t : JointDrain.Mark m}
+
+theorem guardRun (live : (model γ m s xs a key).Live z) :
+    let D := model γ m s xs a key
+    OrdinaryEval program condition (D.store z) (boolean (D.turn z).flag) (D.tested z) := by
+  rcases z with ⟨u,ys,j⟩
+  intro D
+  have room := (model γ m s xs a key).guardRoom live
+  rw [fee] at room
+  dsimp only [D]
+  rw [JointLoop.Model.tested,flag,fee]
+  obtain ⟨_,_,slot⟩ := live.owns.2.2
+  exact guardPath (m := u.val) (j := j) live.owns.1 live.owns.2.1 slot room
+
+theorem bodyRun (live : (model γ m s xs a key).Live z)
+    (move : (model γ m s xs a key).Move z t) :
+    let D := model γ m s xs a key
+    CheckedExec program iteration (D.tested z) (D.store t) := by
+  intro D
+  have room := D.moveRoom live move
+  have paid := D.movePaid move
+  obtain ⟨u,n,ys,j,rfl,rfl,_⟩ := JointPartial.shape move
+  dsimp only [D] at room paid ⊢
+  rw [fee] at paid
+  have one : (model γ m s xs a key).bodyFee ⟨u,n::ys,j⟩ = 1 :=
+    Nat.add_left_cancel (n := j+1) paid.symm
+  rw [one] at room
+  rw [JointLoop.Model.tested,fee,JointLoop.Model.store,Method.padded_add] at room ⊢
+  exact fun k vs _ => bodyPath (j := j+1) (n := n) (xs := ys) live.owns.1 room k vs
+
+theorem laws : (model γ m s xs a key).Laws γ site := by
+  refine ⟨?_,?_,fun _ live => guardRun live,fun _ _ live move => bodyRun live move,?_,?_,?_,?_⟩
+  · intro z live
+    exact (show Ready z.state.val s z.rest from live.owns.1).runtime
+  · intro z live x mem i own
+    have ready : Ready z.state.val s z.rest := live.owns.1
+    exact ready.layout.present (.inr ⟨x,mem,own⟩)
+  · intro z t live move
+    obtain ⟨u,n,ys,j,rfl,rfl,_⟩ := JointPartial.shape move
+    exact ⟨fun x hx => live.holds.1.1 x (.tail _ hx),live.holds.1.2⟩
+  · intro z t live move
+    obtain ⟨u,n,ys,j,rfl,rfl,_⟩ := JointPartial.shape move
+    have h : Ready u.val s (n::ys) := live.owns.1
+    obtain ⟨b,g,slot⟩ := live.owns.2.2
+    have away : ¬footprint s (n::ys) a.block := by
+      rintro (hs|⟨x,hx,own⟩)
+      · exact live.holds.1.2 (.inl hs)
+      · exact live.holds.1.2 (.inr ⟨x,live.holds.1.1 x hx,own⟩)
+    exact ⟨h.detach,h.detach_guard live.owns.2.1,
+      b,g,slot.transport (JointDrain.unchanged away) h.detach.runtime⟩
+  · intro z t _ move
+    obtain ⟨u,n,ys,j,rfl,rfl,ne⟩ := JointPartial.shape move
+    change suffix key ys = suffix key (n::ys)
+    rw [suffix,ite_eq_right ne]
+  · intro z t live move
+    obtain ⟨u,n,ys,j,rfl,rfl,_⟩ := JointPartial.shape move
+    have change := JointDrain.exchange (u := u) (n := n) (ys := ys) (s := s) (phase := .live)
+      (xs := xs) (j := j) (γ := γ) live.owns.1 live.holds.1.1
+    exact ⟨change.scopes,change.update,change.gone,change.staysDead,change.kept,change.outside⟩
+
+end
+
+theorem verified {key : Int} {xs : List Node} {γ : GName} :
+    Physical.Checked (table m s a key) (model γ m s xs a key) γ site := by
+  refine ⟨LocalPrimitive.laws,PhysicalPartial.matchesPlan,?_,?_⟩
+  · rintro ⟨u,ys,j⟩ live
+    have ready : Ready u.val s ys := live.owns.1
+    have run := PhysicalPartial.guard (j := j) (a := a) ready
+    rw [JointLoop.Model.tested,fee]
+    cases ys with
+    | nil => exact run
+    | cons x tail =>
+      obtain ⟨_,_,slot⟩ := live.owns.2.2
+      have next := PhysicalPartial.comparison (j := j+1) ready slot
+      change Edits (Method.padded (active u.val s a j) 1)
+        (Method.padded (active u.val s a j) 1) _ at next
+      by_cases eq : key = x.value <;>
+        simp only [Table.guard,table,eq,↓reduceIte] <;> exact run.thenDo next
+  · intro z t live edge
+    obtain ⟨u,n,ys,j,rfl,rfl,miss⟩ := JointPartial.shape edge
+    have ready : Ready u.val s (n::ys) := live.owns.1
+    rw [JointLoop.Model.tested,fee]
+    simp only [Table.body,table,miss,↓reduceIte]
+    exact PhysicalDrain.consumeEdits (j := j+1) (arg := .ref keyId a)
+      (show keyId ≠ "this" by decide) rfl ready
+
+end Theseus.Tests.LocalPrimitive
+
 namespace Theseus.Tests.OwnedProgress
 open Framework Framework.VC Framework.Physical Logic Logic.Indexed Library Library.IntList
 open JointPartial Iris
@@ -67,7 +167,7 @@ theorem walk (begins : (model γ m s xs a key).Live (first m xs))
         (.live k vs (D.tested z)) := by
   intro D i
   let T := table m s a key
-  let check : Physical.Checked T D γ site := PhysicalPartial.verified
+  let check : Physical.Checked T D γ site := LocalPrimitive.verified
   let inv := fun z u => D.plan.Live z u ∧ D.Prefix γ i z ∧ Accumulated T D i z ∧ Numeric xs z
   let done := fun answer v => ∃ z log, D.Finished γ site i z answer ∧ v = D.tested z ∧
     T.script i.state i.rest = some log ∧ Edits (D.store i) v log ∧ Numeric xs z ∧

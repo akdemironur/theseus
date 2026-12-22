@@ -40,21 +40,60 @@ theorem count (done : (model γ m s xs a key).Cleanup (first m xs) z)
   change 1+(z.paid+(D.turn z).fee) = _
   omega
 
+/-- Project the affected identities from just the selected test and move.
+    Neither the loop bill nor a terminal memory is an input. -/
+structure Impact (s : Site) (key : Int) (xs : List Node) (edits : List Atom) : Prop where
+  freed : released edits = (consumed key xs).flatMap PhysicalPartial.blocks
+  changed : writes edits = (consumed key xs).map (fun _ => (s.field,0))
+
+theorem impact (γ : GName) (plan : (table m s a key).script (first m xs).state xs = some edits) :
+    Impact s key xs edits := by
+  have ok := PhysicalPartial.matchesPlan (γ := γ) (xs := xs) (m := m) (s := s) (a := a) (key := key)
+  refine ok.fold (fun z log => Impact s key z.rest log) ?_ ?_ (z := first m xs) plan
+  · rintro ⟨u,_|⟨n,ys⟩,j⟩ no
+    · exact ⟨rfl,rfl⟩
+    · rw [flag] at no
+      have same : key = n.value := by simpa [keepGoing] using no
+      constructor <;> simp only [Table.guard,table,same,↓reduceIte,consumed] <;> rfl
+  · intro z t log edge tail
+    obtain ⟨u,n,ys,j,rfl,rfl,miss⟩ := JointPartial.shape edge
+    obtain ⟨freed,changed⟩ := tail
+    constructor
+    · simp only [Table.guard,Table.body,table,miss,↓reduceIte,consumed,List.flatMap_cons]
+      exact congrArg (PhysicalPartial.blocks n ++ ·) freed
+    · simp only [Table.guard,Table.body,table,miss,↓reduceIte,consumed,List.map_cons]
+      exact congrArg ((s.field,0) :: ·) changed
+
+theorem Impact.apart (cert : Impact s key xs edits) {j : Nat} (away : ¬footprint s xs j) :
+    j ∉ affected edits := by
+  rw [affected,cert.freed,cert.changed]
+  intro hit
+  apply away
+  rcases List.mem_append.mp hit with write | retired
+  · obtain ⟨_,mem,rfl⟩ := List.mem_map.mp write
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
+    exact .inl s.ownsField
+  · obtain ⟨n,was,owned⟩ := List.mem_flatMap.mp retired
+    refine .inr ⟨n,?_,?_⟩
+    · rw [partition key xs]
+      exact List.mem_append_left _ was
+    · change j ∈ [n.root,n.root+1,n.root+2] at owned
+      simp at owned
+      unfold Node.owns
+      rcases owned with rfl | rfl | rfl <;> omega
+
 /-- The removal proof uses the released block identities from the actual
 script. No receipt for a different prefix can establish this projection. -/
 theorem releasedAt
-    (summary : Summary (table m s a key) (model γ m s xs a key) (first m xs) z edits)
+    (cert : Impact s key xs edits)
     (frame : Frame ((model γ m s xs a key).store (first m xs))
       ((model γ m s xs a key).tested z) edits)
     (ready : Ready m s xs) {j : Nat} (insidePrefix : inside (consumed key xs) j) :
     ((model γ m s xs a key).returned z).blocks[j]? = some none := by
   let D := model γ m s xs a key
-  obtain ⟨log,schedule,freed,_,_⟩ :=
-    PhysicalPartial.compile (m := m) ⟨m,rfl⟩ xs s a key
-  have same : log = edits := Option.some.inj (schedule.symm.trans summary.plan)
   obtain ⟨n,mem,own⟩ := insidePrefix
   have listed : j ∈ released edits := by
-    rw [← same,freed]
+    rw [cert.freed]
     refine List.mem_flatMap.mpr ⟨n,mem,?_⟩
     simp [PhysicalPartial.blocks,Node.data,Node.next]
     unfold Node.owns at own
@@ -83,6 +122,7 @@ theorem execute {b : Block} (γ : GName) (vs : Stack)
   have init : D.Live (first m xs) := live ready guard apart slot room
   obtain ⟨z,edits,finish,summary,report,done,frame,path⟩ :=
     walk (vs := vs) (k := tail k) init ordinary
+  have cert := impact (m := m) (xs := xs) (a := a) (key := key) (s := s) γ summary.plan
   obtain ⟨last,size⟩ := count done report
   have finalReady : Ready z.state.val s z.rest := done.ready.1
   have after : Ready (D.returned z) s z.rest :=
@@ -90,8 +130,8 @@ theorem execute {b : Block} (γ : GName) (vs : Stack)
       finalReady.runtime
   refine ⟨D.returned z,?_,?_,?_⟩
   · refine ⟨last ▸ after,done.scopes,done.total.trans (congrArg (m.blocks.size + ·) size),
-      done.bound,done.locals,done.dead,fun _ => PhysicalPartial.outside summary,
-      fun _ => releasedAt summary frame ready,?_⟩
+      done.bound,done.locals,done.dead,fun _ lt away => summary.outside lt (cert.apart away),
+      fun _ => releasedAt cert frame ready,?_⟩
     rintro j ⟨n,mem,own⟩
     exact done.kept n (last ▸ mem) j own
   · intro info order args given

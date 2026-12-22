@@ -54,6 +54,10 @@ completed judgments. The selected sites still need manual local effects,
 an invariant, support and answer laws, initialization and exit proofs.
 The adapter code and its registrations count as authored input.
 
+[Partial deletion with numeric inference](owned-progress.md) uses the same
+edit rows with local test and move bounds. A separate script induction
+projects writes and releases without computing the remaining cost.
+
 ## Focused reproduction
 
 Use the `objects` directory from the

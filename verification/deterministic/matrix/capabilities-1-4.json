@@ -303,7 +303,7 @@
     "id": "physical",
     "guide": "verification/deterministic/physical.md",
     "use": "Apply Physical.Checked.walk to a finite guard and body table with checked local laws and a live starting cursor.",
-    "result": "Search, clear and partial drain preserve the frame and exact charge. The int4 search uses generated descent with physical edits and spends four per miss plus two on exhaustion or three on a hit, before adding four activation slots. Deletion restores the key and frame after spending twice the deleted length plus two.",
+    "result": "Search, clear and partial drain preserve the frame and exact charge. The int4 search uses generated descent with physical edits and spends four per miss plus two on exhaustion or three on a hit, before adding four activation slots. Deletion restores the key and frame after spending twice the deleted length plus two. The whole invocation derives both primitive room bounds from local charges. The write and release projection uses no recursive bill.",
     "anchors": [
       ["Theseus/Framework/Physical.lean", "theorem Edits.support"],
       ["Theseus/Framework/Physical.lean", "theorem Edits.frame"],
@@ -320,7 +320,16 @@
       ["tests/framework/synthesis/PhysicalMixedAudit.lean", "private def readProof"],
       ["tests/framework/synthesis/OwnedProgressWalk.lean", "theorem walk"],
       ["tests/framework/synthesis/OwnedProgressInvoke.lean", "theorem generated"],
-      ["tests/framework/synthesis/OwnedProgressCases.lean", "theorem noExtraRelease"]
+      ["tests/framework/synthesis/OwnedProgressCases.lean", "theorem noExtraRelease"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem Matches.fold"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem Summary.outside"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem guardRoom"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem moveRoom"],
+      ["Theseus/Framework/PhysicalWalk.lean", "theorem moveResidual"],
+      ["tests/framework/synthesis/OwnedProgressWalk.lean", "theorem guardRun"],
+      ["tests/framework/synthesis/OwnedProgressWalk.lean", "theorem bodyRun"],
+      ["tests/framework/synthesis/OwnedProgressInvoke.lean", "theorem impact"],
+      ["tests/framework/synthesis/OwnedProgressAudit.lean", "checkPass env [``impact]"]
     ],
     "limits": "Supply the invariant, edit proofs, entry and exit. The summary covers boundary reads and net writes, with separate reasoning for transient accesses and destructor continuations.",
     "status": "checked-slice"

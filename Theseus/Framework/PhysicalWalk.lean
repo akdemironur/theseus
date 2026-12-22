@@ -49,6 +49,30 @@ theorem Matches.next (ok : T.Matches D) (step : D.Move z t) :
     simp only [Model.turn,chosen]
     rfl
 
+/-- Project a fact from the script using just the selected row and the
+    projection for its actual successor. A stop still contributes its test. -/
+theorem Matches.fold (ok : T.Matches D) (P : Cursor σ α → List Atom → Prop)
+    (last : ∀ z, (D.turn z).flag = false → P z (T.guard z))
+    (step : ∀ z t xs, D.Move z t → P t xs → P z ((T.guard z ++ T.body z) ++ xs))
+    {xs : List Atom} (plan : T.script z.state z.rest = some xs) : P z xs := by
+  induction h : z.rest.length using Nat.strongRecOn generalizing z xs with
+  | ind n ih =>
+    cases test : (D.turn z).flag with
+    | false =>
+      rw [ok.last test] at plan
+      cases Option.some.inj plan
+      exact last z test
+    | true =>
+      obtain ⟨t,move⟩ := D.enabled test
+      rw [ok.next move] at plan
+      cases dec : T.script t.state t.rest with
+      | none => rw [dec] at plan; cases plan
+      | some ys =>
+        rw [dec] at plan
+        cases Option.some.inj plan
+        have lt : t.rest.length < z.rest.length := by cases move; simp
+        exact step _ _ _ move (ih _ (show t.rest.length < n by omega) dec rfl)
+
 end Table
 
 /-- Store the consumed part as a proof which can prepend it to any
@@ -79,6 +103,20 @@ theorem Summary.protect {xs : List Atom} (s : Summary T D start z xs)
     {projections : List Projection} {pr : Projection} (kept : pr ∈ keep xs projections) :
     pr.Kept (D.store start) (D.tested z) :=
   s.edits.frame.kept kept
+
+/-- A projected frame survives both entry and retirement of the activation. -/
+theorem Summary.outside {xs : List Atom} (s : Summary T D start z xs)
+    {j : Nat} (old : j < D.extent) (away : j ∉ affected xs) :
+    (D.returned z).blocks[j]? = (D.publicStore start).blocks[j]? := by
+  have kept : Projection.block j ∈ keep xs [.block j] := by
+    simp [keep,Projection.blocked,away]
+  have preserved : (D.tested z).blocks[j]? = (D.store start).blocks[j]? :=
+    s.protect kept (by rw [D.storeSize]; omega)
+  have bound : j < (D.publicStore z).blocks.size := by
+    rw [Model.publicStore,D.baseSize]
+    exact old
+  exact (Object.holes_at bound (D.finalCount z)).trans
+    ((D.priorTest z old).symm.trans (preserved.trans (D.priorStore start old)))
 
 theorem Checked.walk (check : Checked T D γ site) (init : D.Live start)
     (phase : Object.Ordinary k) :
@@ -155,3 +193,69 @@ theorem Checked.rule (check : Checked T D γ site) (init : D.Live start)
   exact ⟨cleanup,⟨xs,summary⟩,rfl,rfl,rfl⟩
 
 end Theseus.Framework.Physical
+
+/-! Charge the two local evaluations from one live cursor.
+    These equations inspect the selected decision and its actual successor.
+    No closed formula for the cost of a suffix is needed. -/
+namespace Theseus.Framework.JointLoop.Model
+open Library
+
+variable {σ α β : Type} (D : Model σ α β) {z t : Cursor σ α}
+
+/-- The body contributes no slots on either kind of stop. -/
+def bodyFee (z : Cursor σ α) : Nat :=
+  match D.turn z with
+  | .stop _ => 0
+  | .advance _ b _ => b
+
+theorem movePaid (move : D.Move z t) :
+    t.paid = z.paid + (D.turn z).fee + D.bodyFee z := by
+  cases move with
+  | step selected => simp only [turn,bodyFee,selected,Decision.fee]
+
+theorem moveSlots (move : D.Move z t) :
+    D.slots z = (D.turn z).fee + D.bodyFee z + D.slots t := by
+  have sum := D.chargeMove move
+  rw [D.movePaid move] at sum
+  omega
+
+theorem guardSlots (z : Cursor σ α) : (D.turn z).fee ≤ D.slots z := by
+  cases test : (D.turn z).flag with
+  | false => exact Nat.le_of_eq (D.chargeStop test).symm
+  | true =>
+    obtain ⟨t,move⟩ := D.enabled test
+    rw [D.moveSlots move]
+    omega
+
+/-- Exact budget after testing, including a possible early stop. -/
+theorem guardResidual (z : Cursor σ α) :
+    (D.tested z).blocks.size + (D.slots z - (D.turn z).fee) =
+      (D.store z).blocks.size + D.slots z := by
+  rw [tested,Method.padded_size]
+  have := D.guardSlots z
+  omega
+
+theorem guardRoom (live : D.Live z) :
+    (D.store z).blocks.size + (D.turn z).fee ≤ 2^31 :=
+  Nat.le_trans (Nat.add_le_add_left (D.guardSlots z) _) live.room
+
+theorem moveSize (move : D.Move z t) :
+    (D.store t).blocks.size = (D.tested z).blocks.size + D.bodyFee z := by
+  rw [tested,Method.padded_size,D.storeSize,D.storeSize,D.movePaid move]
+  omega
+
+/-- The entire budget after a successful test is the body charge and
+    the suffix budget of the successor selected by the same move. -/
+theorem moveResidual (move : D.Move z t) :
+    (D.tested z).blocks.size + D.bodyFee z + D.slots t =
+      (D.store z).blocks.size + D.slots z := by
+  rw [← D.guardResidual z,D.moveSlots move]
+  omega
+
+theorem moveRoom (live : D.Live z) (move : D.Move z t) :
+    (D.tested z).blocks.size + D.bodyFee z ≤ 2^31 := by
+  have room : (D.store z).blocks.size + D.slots z ≤ 2^31 := live.room
+  rw [← D.moveResidual move] at room
+  exact Nat.le_trans (Nat.le_add_right _ _) room
+
+end Theseus.Framework.JointLoop.Model

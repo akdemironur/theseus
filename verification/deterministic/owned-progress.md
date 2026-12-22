@@ -29,14 +29,14 @@ frame, retires the prefix and returns the identified suffix unchanged.
   runs one `While.account` induction on the imported loop. It uses that
   distance rank, the remaining table bill, ownership of the current list,
   the history of transfers and the accumulated physical edit script.
-  The [checked effects](../../tests/framework/PhysicalPartial.lean)
-  justify each observation, receiver update and release. The final
+  `LocalPrimitive.verified` combines the [edit rows](../../tests/framework/PhysicalPartial.lean)
+  with test and body executions justified by the local room equations below. The final
   `more()` test spends one slot even when short-circuiting. The activation
   takes the other slot outside the back-edge total.
 * [OwnedProgressInvoke](../../tests/framework/synthesis/OwnedProgressInvoke.lean)
   derives the return count from the payment projection, the actual last
-  bill and the identified suffix. The [ordered release projection](../../tests/framework/PhysicalPrefix.lean)
-  supplies the root, data and link blocks of every consumed node.
+  bill and the identified suffix. `impact` projects the receiver writes
+  and the ordered root, data and link releases of every consumed node.
   `Frame.gone` proves their absence in the terminal activation. The
   prior-block laws carry this through retirement. `Summary.protect`
   supplies the outside frame. Execution and ownership use one endpoint.
@@ -70,10 +70,33 @@ checks the invocation and witness types by kernel conversion. Each root
 must reach numeric inference, physical projection, the local ownership
 exchange and cleanup. Prior complete walks and calls, inherited suffix
 descent, old start and endpoint conversions and scan terminal charges
-are excluded. Local `JointPartial.laws` still uses `JointPartial.cost`
-for primitive guard and body room proofs. The audit separately excludes
-that formula from `live` and `count`. The profile, projection, local
-semantics and ownership laws, entry and exit remain supplied.
+are excluded. The old primitive package reaches `JointPartial.cost`
+and has the same type as the new one. The audit excludes that package,
+its closed cost proof and the earlier combined script theorem from
+the entire new invocation and both witnesses. It also rejects the
+consumed-prefix definition itself in the new primitive package. A
+compiler-shared list matcher named under that definition is permitted.
+The profile, projection, local semantics and ownership laws, entry and
+exit remain supplied. The public allowance still names the length of
+the consumed prefix.
+
+## How the local budget reaches the machine
+
+[PhysicalWalk](../../Theseus/Framework/PhysicalWalk.lean) proves these
+equations for any joint cursor. Write `g` for the selected test fee,
+`b` for the body fee and `R` for the slots still owed. A stop has
+`R = g` with no body, including a stop at positive rank. A move from
+`z` to `t` satisfies `R(z) = g + b + R(t)`. Testing spends exactly
+`g` slots. The tested size plus `b + R(t)` equals the original size
+plus `R(z)`. From the starting live bound, `guardRoom` and `moveRoom`
+give the two allocation bounds required by the actual C++ paths.
+
+The row still reads local `spent` to form its decision. `Table.Matches.fold`
+uses the selected stop or the selected successor to project facts from
+the scheduled edits. `impact` needs no recursive cost, prefix balance
+or initial capacity theorem. `Summary.outside` takes an unaffected old
+block through the final test and local retirement. The indexed exchange
+and the checked edits remain necessary for the actual heap claims.
 
 ## Focused reproduction
 
@@ -95,10 +118,13 @@ done
 leanchecker -v "${mods[@]}"
 ```
 
-All five names replayed. The audit reported four matching types and
-the 23 axiom reports used only `propext`, `Classical.choice` and
-`Quot.sound`. The [project lexer](../../scripts/framework_measure.py)
-counts 1,615, 1,967, 1,726, 1,294 and 857 tokens in module order.
-The 7,459 total covers the five new sources including controls and
-audit. It excludes prior proof inputs and framework infrastructure.
-This check gives no paired cost or performance result.
+All five names and `Theseus.Framework.PhysicalWalk` replayed together in
+7.83 seconds. The audit reported six matching types. All 29 axiom
+reports used only `propext`, `Classical.choice` and `Quot.sound`.
+
+The [project lexer](../../scripts/framework_measure.py) counts 1,615,
+3,298, 2,251, 1,294 and 1,671 tokens in module order. The five sources
+including controls and audit grew from 7,459 to 10,129 tokens. The
+shared module grew separately from 2,091 to 3,206. These totals include
+the alternative local laws kept beside the original comparison route.
+They exclude earlier imported proofs and provide no paired cost estimate.
