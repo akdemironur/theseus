@@ -60,6 +60,7 @@ HANDLERS = {
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
     "specification": ("b1_specification.produce", "b1_specification.check"),
+    "modes": ("b1_modes.produce", "b1_modes.check"),
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
     "current": ("b1_current_build.steps", "b1_current_build.check"),
@@ -456,6 +457,15 @@ def candidates(ctx, options):
     collect("shadow", shadow)
     collect("specification", lambda: add("specification", adapter(src, "specification").jobs(root, src),
                                          by_row["specification"]))
+
+    def modes():
+        a = adapter(src, "modes")
+        jobs = a.jobs(root, src)
+        if actual is not None:
+            a.routes(jobs, actual)
+        add("modes", list(jobs.values()), [k for m in a.PROFILES for k in a.keys(m)])
+
+    collect("modes", modes)
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("physical", physical), ("plan", reconstruct),

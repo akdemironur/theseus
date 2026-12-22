@@ -637,7 +637,7 @@
     "id": "acceptance",
     "guide": "verification/deterministic/matrix/README.md",
     "use": "Inspect the complete phase and trial map with the matrix checker.",
-    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records.",
+    "result": "The plan reserves 75 rows and 890 ordered arm slots. A slot can represent an entire group of proofs. The post-build gate reconstructed five source groups and 279 procedural sites from the public tree. Its command and evidence controls used synthetic files. The reservation reader matches all base slots and rejects broken wave order in synthetic schedules. The plan requires contract and client seals and publication before the public attempt and its score before selection. One workflow observation covers both arms, with a separate receipt pin. Static registration covers 61 public proof roots and a shared header readback. The integrated synthetic plan rejects replacement of a proof or score input command. The build reader matches the registry inventory on synthetic records. Four generated development cases across three profiles checked 25 Lean modules and 82 assumption reports.",
     "anchors": [
       [
         "verification/deterministic/matrix/check.py",
@@ -738,6 +738,34 @@
       [
         "verification/deterministic/b1_installations.md",
         "## Build and registry"
+      ],
+      [
+        "verification/deterministic/b1_modes.py",
+        "def catalog(matrix):"
+      ],
+      [
+        "verification/deterministic/b1_modes.py",
+        "def opening("
+      ],
+      [
+        "verification/deterministic/b1_modes.py",
+        "def replays("
+      ],
+      [
+        "verification/deterministic/b1_mode_pure.py",
+        "def generate(value):"
+      ],
+      [
+        "verification/deterministic/b1_mode_search.py",
+        "def binding("
+      ],
+      [
+        "verification/deterministic/test_b1_modes.py",
+        "def test_search_rendering("
+      ],
+      [
+        "verification/deterministic/b1_modes.md",
+        "## Development checks"
       ]
     ],
     "limits": "The map verifies accounting structure. Acceptance needs an independently checked execution record at the delivered revision.",

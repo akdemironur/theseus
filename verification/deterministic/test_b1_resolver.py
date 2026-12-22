@@ -119,6 +119,9 @@ def fixture():
     register("confirm/" + auto)
     register("new/public-1-sample")
     register("mode/example/fixed")
+    observed = ["mode/pure/"+s for s in ("boundaries","fixed","fixed-check","fresh","fresh-check")]
+    for ident in observed:
+        register(ident)
     paired = "slot/additional"
     register(paired)
     slots[paired] = dict(slot="additional", row="substitution", protocol="paired", condition=None)
@@ -157,6 +160,9 @@ def fixture():
                  shadow=NS(jobs=lambda root, src, slots: row("shadow"), routes=lambda *args: None),
                  diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
                  specification=NS(jobs=lambda root, src: row("specification")),
+                 modes=NS(PROFILES=["pure"], keys=lambda m: observed,
+                          jobs=lambda root, src: {k: descriptor(reserved[k]) for k in observed},
+                          routes=lambda *args: None),
                  apps=NS(jobs=lambda *args: row("public")+row("diagnostic-test"),
                          readers=lambda src: None, build_plan=lambda *args: None, routes=lambda *args: None),
                  traversal=NS(row_keys=lambda slots: by_row["joint"] + by_row["combine"],
@@ -266,6 +272,10 @@ class Fixture(unittest.TestCase):
             self.assertEqual(len(role),6)
             self.assertEqual({k for j in role for k in j["keys"]},set(self.ctx["by_row"][name]))
         self.assertIn("slot/additional", a["unresolved"])
+        self.assertIn("mode/example/fixed", a["unresolved"])
+        mode = [j["owner"] for j in a["jobs"] if j["handler"]=="modes"]
+        self.assertEqual(mode, ["mode/pure/"+s for s in
+                                ("boundaries", "fixed", "fixed-check", "fresh", "fresh-check")])
         self.assertIn(dict(row="substitution", keys=1), a["unresolvedByRow"])
         self.assertIn(dict(row="confirm/automatic", keys=1), a["unresolvedByRow"])
         self.assertEqual(a["reservations"], a["boundKeys"] + len(a["unresolved"]))
@@ -486,6 +496,7 @@ class Signatures(unittest.TestCase):
     def test_adapter_import_signatures(self):
         # Import the current local readers only. No proposal or actual review.
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
+                      modes={"jobs":2,"routes":2,"keys":1,"produce":11,"check":8},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       shadow={"jobs":3, "routes":2},
