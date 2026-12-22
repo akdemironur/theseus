@@ -1087,7 +1087,7 @@
     "id": "public",
     "guide": "verification/deterministic/applications/README.md",
     "use": "Use applications/check.py --case fifo or omit the filter to locate all eleven public proofs, links and controls.",
-    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,885 tokens across 87 new or changed support files. Another 127,795 tokens have both a historical sharing label and a primary category. No reuse discount applies. The whole Lean dependency graph has one label per line. The 1,417,105 handwritten tokens include 874,724 mechanical tokens under this source policy.",
+    "result": "The panel covers eleven distinct application categories. For example, the tree caller returns three while a shared child violates the shape predicate and the altered caller reaches four. The source reader resolves the two erase bindings separately. The union includes 45 generated Lean files and 49 C++ files. Comparing reviewed categories adds 30,252 classified tokens. Of these, 5,831 tokens fall outside the original comparison arms. Another 301 lines have conflicting labels. The second reader recovers all 6,681 intervals. A separate whole-file ledger covers 183,885 tokens across 87 new or changed support files. Another 127,795 tokens have both a historical sharing label and a primary category. No reuse discount applies. The whole Lean dependency graph has one label per line. The 1,417,105 handwritten tokens include 874,724 mechanical tokens under this source policy. The 22 projected endpoints cover eleven public pairs with separate proofs, witnesses and dependency checks.",
     "anchors": [
       [
         "tests/framework/tree/TreeLink.lean",
@@ -1228,6 +1228,34 @@
       [
         "verification/deterministic/applications/costs/test_retained.py",
         "def prior_rows("
+      ],
+      [
+        "verification/deterministic/b1_apps.md",
+        "## Which claim each pair checks"
+      ],
+      [
+        "verification/deterministic/b1_apps.py",
+        "def claim(r):"
+      ],
+      [
+        "verification/deterministic/b1_apps.py",
+        "def build_plan(src,s,a):"
+      ],
+      [
+        "verification/deterministic/b1_apps.py",
+        "def evaluate(src,prepared,folder,job,p,a,records,lo,hi):"
+      ],
+      [
+        "verification/deterministic/b1_app_projection.py",
+        "def endpoint(b,idx,a,p,sdk,book):"
+      ],
+      [
+        "verification/deterministic/test_b1_apps.py",
+        "def test_arms("
+      ],
+      [
+        "verification/deterministic/b1_resolver.py",
+        "def applications()"
       ]
     ],
     "limits": "The source graph counts imports. Per-declaration proof use and 804,618 tokens in unchanged files remain unclassified. No automatic or reuse credit from membership.",
@@ -1237,7 +1265,7 @@
     "id": "diagnostic-test",
     "guide": "verification/deterministic/applications/paired.md",
     "use": "Apply #cpp_probe_vc to the selected expression and proposition, then use cpp_apply_vc with the missing premise or registration restored.",
-    "result": "Across all eleven tasks, each omission produced one unresolved goal at the expected site with no extraneous goals. All repairs closed and a supplemental moved expression preserved its new location.",
+    "result": "Across all eleven tasks, each omission produced one unresolved goal at the expected site with no extraneous goals. All repairs closed and a supplemental moved expression preserved its new location. The projected modules separate the omissions from the repair and reconstruct the parent audit in order.",
     "anchors": [
       [
         "tests/framework/diagnostics/Probe.lean",
@@ -1258,6 +1286,26 @@
       [
         "verification/deterministic/applications/test_diagnostics.py",
         "def controls(folder)"
+      ],
+      [
+        "verification/deterministic/b1_apps.md",
+        "## Omission and repair"
+      ],
+      [
+        "verification/deterministic/b1_apps.py",
+        "def split_site(case,data,blind):"
+      ],
+      [
+        "verification/deterministic/b1_apps.py",
+        "def check_reports(a,records):"
+      ],
+      [
+        "verification/deterministic/b1_app_projection.py",
+        "def diagnosis(a,p):"
+      ],
+      [
+        "verification/deterministic/test_b1_apps.py",
+        "def test_parent_drift("
       ]
     ],
     "limits": "The scripted classifier tries one registered rule plus assumptions. Its failure cannot establish refutation or measure human usability.",

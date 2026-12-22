@@ -59,6 +59,8 @@ def fixture():
     for i, k in enumerate(by_row["infer"]):
         slots[k]["case"] = "erase" if i < 8 else "reverse"
     add("stress-calls", 4)
+    add("public", 22)
+    add("diagnostic-test", 22)
     add("packages", 2)
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
@@ -109,6 +111,8 @@ def fixture():
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
                  specification=NS(jobs=lambda root, src: row("specification")),
+                 apps=NS(jobs=lambda *args: row("public")+row("diagnostic-test"),
+                         readers=lambda src: None, build_plan=lambda *args: None, routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
@@ -359,6 +363,7 @@ class Signatures(unittest.TestCase):
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       linked_infer={"project":4, "sources":1},
+                      apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       registry={"decode":1}, current_build={"environment":0})

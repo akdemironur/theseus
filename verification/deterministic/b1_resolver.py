@@ -27,6 +27,7 @@ HANDLERS = {
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
@@ -224,6 +225,19 @@ def candidates(ctx, options):
         add("linked-infer", list(jobs.values()), ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
+    def applications():
+        a = adapter(src, "apps")
+        ids = [k for k, s in slots.items() if s["row"] in ("public", "diagnostic-test")]
+        jobs = a.jobs(root, src, slots)
+        readers = a.readers(src)
+        for k in ids:
+            a.build_plan(src, slots[k], readers)
+        if actual is not None:
+            a.routes(slots, jobs, actual)
+        add("applications", jobs, ids)
+        ordered = [k for k in ids if slots[k]["row"] == "diagnostic-test"]
+        out["requires"].extend([x, y] for x, y in zip(ordered, ordered[1:]))
+
     def pairs():
         a = adapter(src, "substitution")
         if approval:
@@ -286,7 +300,7 @@ def candidates(ctx, options):
                                          by_row["specification"]))
     for label, fn in [("candidate", proposals), ("linked-infer", linked_inference),
                       ("stress", stress), ("invoke", invoke),
-                      ("comparisons", pairs),
+                      ("applications", applications), ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
@@ -325,7 +339,7 @@ def validate_entry(ctx, e):
     wave = routes[first]["wave"]
     for i, k in enumerate(job["keys"]):
         r = routes[k]
-        allowed = e["handler"] in ("source-package", "plain-lake", "specification", "edit", "stress")
+        allowed = e["handler"] in ("source-package", "plain-lake", "specification", "edit", "stress", "applications")
         need(r["kind"] == "driver" or (allowed and r["kind"] == "additional"), "route kind " + k)
         same([r["ordinal"], r["wave"], r["output"], r["command"]], [i, wave, job["output"], key(job)],
              "reviewed command " + k)
