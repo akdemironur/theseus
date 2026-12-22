@@ -3,7 +3,7 @@
     "id": "diagnose",
     "guide": "verification/deterministic/inspect-move.md",
     "use": "Use cpp_inspect to probe the erase store bound, then run cpp_replay_at [0,0,5,0] in the same loop context.",
-    "result": "Award keeps the same label at 5:10 and 7:10. The moved expression replays alone with the original telescope. The paired proof rejects exchanged bindings and separates missing registration from missing ownership. Erase isolates one of seven obligations.",
+    "result": "Award keeps the same label at 5:10 and 7:10. The moved expression replays alone with the original telescope. The paired proof rejects exchanged bindings and separates missing registration from missing ownership. Erase isolates one of seven obligations. Four inspected parents retain each report, replay and continuation in one command. The reader followed 75 actions and rejected 32 altered traces.",
     "anchors": [
       ["tests/framework/Inspect.lean", "theorem award"],
       ["tests/framework/Inspect.lean", "theorem branch"],
@@ -28,7 +28,16 @@
       ["tests/framework/inspection/MovedReplay.lean", "theorem rejectExchange"],
       ["tests/framework/inspection/MovedReplay.lean", "theorem one "],
       ["tests/framework/inspection/MovedReplay.lean", "theorem pair "],
-      ["tests/framework/inspection/MovedAudit.lean", "private def rightType"]
+      ["tests/framework/inspection/MovedAudit.lean", "private def rightType"],
+      ["verification/deterministic/b1_diagnose.md", "## Selecting the same goal"],
+      ["verification/deterministic/b1_diagnose.py", "def projection(src,role):"],
+      ["verification/deterministic/b1_diagnose.py", "def frontier(root,script,actions,event):"],
+      ["verification/deterministic/b1_diagnose.py", "def claims(p,events):"],
+      ["verification/deterministic/b1_diagnose.py", "def transcript(p,outputs):"],
+      ["verification/deterministic/b1_order.py", "inspected = series"],
+      ["verification/deterministic/test_b1_diagnose.py", "def test_mutations("],
+      ["verification/deterministic/test_b1_coverage.py", "def test_within_wave("],
+      ["verification/deterministic/b1_resolver.py", "def diagnose()"]
     ],
     "limits": "The moved site starts after the store. The two expressions use separate binding proofs. Blind scoring and automatic transfer remain open.",
     "status": "partial"

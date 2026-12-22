@@ -20,11 +20,14 @@ def need(ok, why):
 def groups(slots):
     """Atomic owners. A stopped or ineligible child still has an identity."""
     by_role = defaultdict(list)
+    diagnostic = defaultdict(list)
     for k, slot in slots.items():
         row = slot["row"]
         conditional = row == "shadow" and slot["case"] == "identical"
         need(slot["condition"] == (GUARD if conditional else None), "conditional policy")
-        if conditional:
+        if row == "diagnose":
+            diagnostic[slot["case"]].append(k)
+        elif conditional:
             by_role["conditional"].append(k)
         elif row in ("invoke", "substitution", "composition") and slot["protocol"] == "compare":
             by_role[row].append(k)
@@ -33,7 +36,12 @@ def groups(slots):
     need({r: len(v) for r, v in by_role.items()} ==
          {"overlap": 5, "workflow": 2, "conditional": 3, "invoke": 10,
           "substitution": 6, "composition": 6}, "atomic groups")
-    return {k: group for group in by_role.values() for k in group}
+    # One Lean tactic block produces the three ordered observations. A
+    # separate execution could not retain the same unresolved metavariables.
+    need(list(diagnostic) == ["award", "erase", "owner-gate", "list-gate"] and
+         all([slots[k]["arm"] for k in group] == ["report", "replay", "continue"]
+             for group in diagnostic.values()), "inspector order")
+    return {k: group for group in [*by_role.values(), *diagnostic.values()] for k in group}
 
 
 def validate(matrix, series, positions, parallel, requires):
@@ -51,8 +59,11 @@ def validate(matrix, series, positions, parallel, requires):
         need(isinstance(pair, list) and len(pair) == 2 and all(k in positions for k in pair),
              "unknown dependency")
         chain(pair)
-    for name in ("diagnose", "specification"):
-        chain(series[name])
+    inspected = series["diagnose"]
+    need(len(inspected) == 12 and all(len({positions[k] for k in inspected[i:i+3]}) == 1
+         for i in range(0, 12, 3)), "split inspector")
+    chain(inspected[::3])
+    chain(series["specification"])
     start, close = series["acceptance"]
     before(["driver-tests"], positions.keys() - {"driver-tests"}, "driver tests")
     before(positions.keys() - {close}, [close], "independent check")

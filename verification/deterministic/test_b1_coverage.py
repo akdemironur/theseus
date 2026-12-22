@@ -92,7 +92,7 @@ class Coverage(unittest.TestCase):
             with self.subTest(decisions=decisions):
                 inv = c.public(decisions)
                 self.assertEqual(reference.expand(m, decisions=decisions)["slots"], inv["slots"])
-                self.assertEqual(sorted(map(len, inv["controllers"])), [2, 3, 5, 6, 6, 10])
+                self.assertEqual(sorted(map(len, inv["controllers"])), [2, 3, 3, 3, 3, 3, 5, 6, 6, 10])
         self.assertEqual(len(c.public([])["slots"]), 890)
         for d in (["unknown"], ["impact"], ["joint", "joint"]):
             with self.assertRaisesRegex(ValueError, "invalid decision"):
@@ -105,7 +105,7 @@ class Coverage(unittest.TestCase):
         pin = write(path, scope)
         with patch.object(c, "policies", return_value=self.policy):
             report = c.reservations(*self.paths[:2], path, pin)
-        self.assertEqual(len(report["jobs"]), 1042)
+        self.assertEqual(len(report["jobs"]), 1034)
         self.assertEqual(report["series"], self.series)
         for job in report["jobs"]:
             actual = self.job(job["keys"][0])
@@ -202,6 +202,9 @@ class Coverage(unittest.TestCase):
                                               job=self.waves.pop(i)["jobs"][0]))
         routes = self.verify()
         self.assertEqual(routes[k]["kind"], "additional")
+        inspected = [routes[k] for k in self.series["diagnose"]]
+        self.assertEqual([r["ordinal"] for r in inspected], [0, 1, 2]*4)
+        self.assertEqual(len({r["command"] for r in inspected}), 4)
         for row in ("overlap", "workflow", "invoke", "substitution", "composition"):
             members = [routes[key] for key in self.series[row]]
             self.assertEqual(len({r["command"] for r in members}), 1)
@@ -283,6 +286,8 @@ class Coverage(unittest.TestCase):
             (s["impact"][0], {"revision": self.source["commit"]}, "stale"),
             (s["overlap"][0], {"keys": s["overlap"][:1]}, "split"),
             (s["workflow"][0], {"keys": s["workflow"][::-1]}, "reordered"),
+            (s["diagnose"][0], {"keys": s["diagnose"][:2]}, "split"),
+            (s["diagnose"][0], {"keys": s["diagnose"][:3][::-1]}, "reordered"),
             (s["invoke"][0], {"keys": s["invoke"][:2]}, "split"),
             (s["substitution"][0], {"keys": s["substitution"][:3]}, "split"),
             (s["composition"][0], {"keys": s["composition"][::-1]}, "reordered"),
@@ -298,7 +303,7 @@ class Coverage(unittest.TestCase):
             self.verify()
 
     def test_within_wave(self):
-        first, second = self.series["diagnose"][:2]
+        first, second = self.series["diagnose"][:6:3]
         self.review["eligible"] = sorted([first, second])
         self.waves[self.at[first]]["jobs"].extend(self.waves.pop(self.at[second])["jobs"])
         with self.assertRaisesRegex(ValueError, "before"):

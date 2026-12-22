@@ -25,7 +25,7 @@ class Bridge(unittest.TestCase):
         slots = f.prepared[1]
         jobs = b.schedule(approved, f.lock, f.plan, slots, launch["launch"])
         roles, joins = b.inserts(approved, f.lock, f.plan, slots, f.policy, f.approval)
-        self.assertEqual(len(jobs), 1042)
+        self.assertEqual(len(jobs), 1034)
         self.assertEqual(sum(len(j["keys"]) for j in jobs), 1068)
         group = next(j for j in jobs if j["scope"] == "matrix/invoke")
         self.assertEqual(len(group["keys"]), 10)

@@ -22,7 +22,7 @@ The eleven test methods use the real public policy. All 890 base slots
 match the matrix expansion in order, as do two expanded decision sets.
 The tests invent the 66-stage release, source roster, review and driver
 for the full join. One additional reviewed gate gives **1,068 keys in
-1,042 job records** in that fixture. Its 13 confirmation keys keep
+1,034 job records** in that fixture. Its 13 confirmation keys keep
 reproduction separate from transfer scoring. Mutations include same-wave
 dependencies, premature assistance, early seed opening, a registry check
 before the build, repeated commands, changed pins and an omitted confirmation.
@@ -79,6 +79,8 @@ python3 -IB "$v/b1_coverage.py" check "$release" "$snapshot" "$plan" "$review" \
 [Ordering checks](b1_order.py) give each of the following one command
 owner. Results stay in manifest order.
 
+* Each of the four [inspected proofs](b1_diagnose.md) has one job for
+  the report, replay and continuation in the same Lean session.
 * The [overlap pilot](b1_overlap.md) and the conditional import comparison
   each have a separate job.
 * The [five invocation pairs](b1_invoke.md) share one invocation job.

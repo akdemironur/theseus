@@ -53,6 +53,7 @@ def fixture():
                         register(k)
     register("checkpoint-11")
     register("a5-check")
+    add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
     add("infer", 16)
@@ -110,6 +111,7 @@ def fixture():
     mocks = dict(edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
+                 diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
                  specification=NS(jobs=lambda root, src: row("specification")),
                  apps=NS(jobs=lambda *args: row("public")+row("diagnostic-test"),
                          readers=lambda src: None, build_plan=lambda *args: None, routes=lambda *args: None),
