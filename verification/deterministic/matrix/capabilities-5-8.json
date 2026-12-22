@@ -1359,7 +1359,7 @@
     "id": "combine",
     "guide": "verification/deterministic/mix-iterator.md",
     "use": "Compare IteratorJoin.Mix.runAll and MixOwner.combined with their eager proofs using the same public method contracts.",
-    "result": "Nine routes per caller preserve the same judgment. The linked iterator proofs retain both pointer outcomes across reserve and size, and the open owner proofs retain all three reads, both short-circuit paths and complete cleanup at result 27.",
+    "result": "Nine routes per caller preserve the same judgment. The linked iterator proofs retain both pointer outcomes across reserve and size, and the open owner proofs retain all three reads, both short-circuit paths and complete cleanup at result 27. Counting all primary module bodies, typed joins reduced the iterator from 459,818 to 309,793 expanded nodes and increased the owner from 64,889 to 114,891.",
     "anchors": [
       [
         "tests/framework/plan/JoinIteratorCompare.lean",
@@ -1404,6 +1404,30 @@
       [
         "tests/framework/plan/MixOwnerControls.lean",
         "theorem rejectLostOrder"
+      ],
+      [
+        "verification/deterministic/b1_traversal.md",
+        "## Combining branches"
+      ],
+      [
+        "verification/deterministic/b1_traversal.py",
+        "def combine(src,s):"
+      ],
+      [
+        "verification/deterministic/b1_traversal.py",
+        "def term_report(p,work,raw):"
+      ],
+      [
+        "verification/deterministic/b1_traversal.py",
+        "def details(p,log,auditlog,metrics):"
+      ],
+      [
+        "verification/deterministic/test_b1_traversal.py",
+        "def test_combinations("
+      ],
+      [
+        "verification/deterministic/test_b1_traversal.py",
+        "def test_terms("
       ]
     ],
     "limits": "The measurements cover individual development runs. Paired costs and separate iterator search and reconstruction times remain open.",

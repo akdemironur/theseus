@@ -74,6 +74,12 @@ class Public(unittest.TestCase):
         diagnostics = [k for k in apps if ctx["slots"][k]["row"] == "diagnostic-test"]
         self.assertEqual((len(apps), len(diagnostics)), (44, 22))
         edges.extend([x, y] for x, y in zip(diagnostics, diagnostics[1:]))
+        walk = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "traversal"]
+        self.assertEqual(len(walk), 36)
+        for row in ("joint", "combine"):
+            order = [k for k in walk if ctx["slots"][k]["row"] == row]
+            self.assertEqual(len(order), 18)
+            edges.extend([x, y] for x, y in zip(order, order[1:]))
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)
@@ -99,6 +105,7 @@ class Public(unittest.TestCase):
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)
         self.assertEqual(counts["stress"], 80)
+        self.assertEqual(counts["traversal"], 36)
         self.assertEqual(counts["applications"], 44)
         self.assertIn("tests/framework/invoke/AuditCombined.lean", files)
         self.assertIn("tests/framework/diagnostics/DiagnosticAudit.lean", files)

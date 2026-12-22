@@ -62,6 +62,8 @@ def fixture():
     add("stress-calls", 4)
     add("public", 22)
     add("diagnostic-test", 22)
+    add("joint", 18)
+    add("combine", 18)
     add("packages", 2)
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
@@ -115,6 +117,9 @@ def fixture():
                  specification=NS(jobs=lambda root, src: row("specification")),
                  apps=NS(jobs=lambda *args: row("public")+row("diagnostic-test"),
                          readers=lambda src: None, build_plan=lambda *args: None, routes=lambda *args: None),
+                 traversal=NS(row_keys=lambda slots: by_row["joint"] + by_row["combine"],
+                              jobs=lambda *args: row("joint")+row("combine"),
+                              plan=lambda *args: None, routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
                  linked_infer=NS(project=lambda *args: (dict(zip(by_row["infer"], row("infer"), strict=True)), {}),
@@ -366,6 +371,7 @@ class Signatures(unittest.TestCase):
                       edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       linked_infer={"project":4, "sources":1},
                       apps={"jobs":3, "readers":1, "build_plan":3, "routes":3},
+                      traversal={"jobs":3, "routes":3, "row_keys":1, "plan":2},
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
                       registry={"decode":1}, current_build={"environment":0})

@@ -358,7 +358,7 @@
     "id": "joint",
     "guide": "verification/deterministic/joint.md",
     "use": "Use JointLoop.Model.Laws.rule with a selected silent loop, ordinary continuation, checked guard and body laws and room.",
-    "result": "Search, clear and partial drain derive slot balance and indexed ownership from the same steps, including a paid false guard at positive rank. Partial, full and empty calls spend six, eight and two slots, and equal-cost deletions cannot exchange endpoints. The interleaved caller uses the loop at both the ordinary and destructor sites and returns exactly 17.",
+    "result": "Search, clear and partial drain derive slot balance and indexed ownership from the same steps, including a paid false guard at positive rank. Partial, full and empty calls spend six, eight and two slots, and equal-cost deletions cannot exchange endpoints. The interleaved caller uses the loop at both the ordinary and destructor sites and returns exactly 17. Eighteen projected comparisons cover six methods per traversal. In partial drain the joint proof adds 59 expanded nodes across the primary modules compared with the separate proof.",
     "anchors": [
       ["Theseus/Framework/JointLoop.lean", "theorem Laws.advance"],
       ["Theseus/Framework/JointLoop.lean", "theorem Laws.stop"],
@@ -377,7 +377,14 @@
       ["tests/framework/joint/JointResults.lean", "theorem noFallback"],
       ["tests/framework/joint/JointComparison.lean", "run_meta do"],
       ["tests/LogicDependencies.lean", "audit \"Joint traversal and frame\""],
-      ["tests/LogicDependencies.lean", "audit \"Joint cursor agreement\""]
+      ["tests/LogicDependencies.lean", "audit \"Joint cursor agreement\""],
+      ["verification/deterministic/b1_traversal.md", "## Loop construction"],
+      ["verification/deterministic/b1_traversal.py", "def traversal(src,s):"],
+      ["verification/deterministic/b1_traversal.py", "theorem missingTombstone"],
+      ["verification/deterministic/b1_traversal.py", "def close(src,s):"],
+      ["verification/deterministic/test_b1_traversal.py", "def test_separate_scope("],
+      ["verification/deterministic/test_b1_traversal.py", "def test_nonamortized("],
+      ["verification/deterministic/b1_resolver.py", "def traversal()"]
     ],
     "limits": "Local effects, descent data, entry and return remain explicit. The loop requires common endpoints for all permitted orders and a fixed public extent.",
     "status": "checked-slice"

@@ -28,6 +28,7 @@ HANDLERS = {
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
@@ -246,6 +247,19 @@ def candidates(ctx, options):
         ordered = [k for k in ids if slots[k]["row"] == "diagnostic-test"]
         out["requires"].extend([x, y] for x, y in zip(ordered, ordered[1:]))
 
+    def traversal():
+        a = adapter(src, "traversal")
+        ids = a.row_keys(slots)
+        jobs = a.jobs(root, src, slots)
+        for k in ids:
+            a.plan(src, slots[k])
+        if actual is not None:
+            a.routes(slots, jobs, actual)
+        add("traversal", jobs, ids)
+        for row in ("joint", "combine"):
+            order = [k for k in ids if slots[k]["row"] == row]
+            out["requires"].extend([x, y] for x, y in zip(order, order[1:]))
+
     def pairs():
         a = adapter(src, "substitution")
         if approval:
@@ -308,7 +322,7 @@ def candidates(ctx, options):
                                          by_row["specification"]))
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("stress", stress), ("invoke", invoke),
-                      ("applications", applications), ("comparisons", pairs),
+                      ("applications", applications), ("traversal", traversal), ("comparisons", pairs),
                       ("edits", edits), ("score", score), ("installations", installations),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
@@ -347,7 +361,7 @@ def validate_entry(ctx, e):
     wave = routes[first]["wave"]
     for i, k in enumerate(job["keys"]):
         r = routes[k]
-        allowed = e["handler"] in ("source-package", "plain-lake", "specification", "edit", "stress", "applications")
+        allowed = e["handler"] in ("traversal", "source-package", "plain-lake", "specification", "edit", "stress", "applications")
         need(r["kind"] == "driver" or (allowed and r["kind"] == "additional"), "route kind " + k)
         same([r["ordinal"], r["wave"], r["output"], r["command"]], [i, wave, job["output"], key(job)],
              "reviewed command " + k)
