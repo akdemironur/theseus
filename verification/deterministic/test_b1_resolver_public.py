@@ -64,6 +64,17 @@ class Public(unittest.TestCase):
         ctx["src"] = src
         probe = r.candidates(ctx, options)
         self.assertEqual(probe["errors"], [])
+        self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == "legacy-public"],
+                         ["legacy/" + n for n in ("translations", "tutorial", "ordinary", "central-replay",
+                                                 "synthetic-replay", "differential")])
+        self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="legacy-generated"],
+                         ["legacy/" + n for n in ("generator-checks", "proof-20261218", "proof-8731209", "proof-20261219",
+              "proof-report", "frozen", "fresh", "replay-20261218", "replay-8731209", "replay-20261219",
+              "replay-scalar", "replay-guard", "replay-reverse", "replay-selected", "replay-search",
+              "replay-fifo", "aggregate", "fresh-replay-scalar", "fresh-replay-guard", "fresh-replay-reverse",
+              "fresh-replay-selected", "fresh-replay-search", "fresh-replay-fifo", "fresh-aggregate")])
+        self.assertEqual([e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="legacy-priced"],
+                         ["legacy/" + n for n in ("measurement-legacy","measurement-framework","effort","stress")])
         scaled = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="stress"]
         edges = [[x, y] for x,y in zip(scaled,scaled[1:])]
         self.assertEqual(len(edges),79)

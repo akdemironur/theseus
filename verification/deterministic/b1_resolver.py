@@ -25,6 +25,7 @@ SERIES = ("diagnose", "overlap", "specification", "edit", "reuse", "invoke", "su
 HANDLERS = {
     "panel": ("b1_panel.produce", "b1_panel.check"),
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
+    "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
     "public": ("public supervisor", "b1_public.check"),
     "stress": ("b1_stress.produce", "b1_stress.check"),
     "invalidation": ("b1_icontrol.produce", "b1_icontrol.check"),
@@ -79,6 +80,8 @@ HANDLERS = {
     "modes": ("b1_modes.produce", "b1_modes.check"),
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
+    "legacy-generated": ("b1_morelegacy.dispatch", "b1_morelegacy.check"),
+    "legacy-priced": ("b1_legacyprice.dispatch", "b1_legacyprice.check"),
     "current": ("b1_current_build.steps", "b1_current_build.check"),
     "registry": ("registry supervisor", "b1_registry.stage with receipt pin"),
     "source-package": ("b1_consumers.produce", "b1_packages.check_source"),
@@ -485,6 +488,14 @@ def candidates(ctx, options):
                 same([r["command"], r["directory"]], [key(job), job["output"]], "edit baseline command")
         add("edit", jobs, ids)
 
+    def morelegacy():
+        a = adapter(src, "morelegacy")
+        add("legacy-generated", a.jobs(root, src, reserved), a.KEYS)
+
+    def legacyprice():
+        a = adapter(src, "legacyprice")
+        add("legacy-priced", a.jobs(root, src, reserved), a.KEYS)
+
     def installations():
         a = adapter(src, "workflow")
         jobs = a.installation_jobs(root, src, slots)
@@ -493,6 +504,10 @@ def candidates(ctx, options):
             arm = "current" if k == "legacy/current-build" else slots[k]["arm"]
             need(arm in ("current", "source-package", "plain-lake"), "installation arm")
             add(arm, [job], [k])
+
+    def legacy_public():
+        a = adapter(src, "publicroots")
+        add("legacy-public", a.jobs(root, src, reserved), a.KEYS)
 
     def reg():
         if options["registry"] is None:
@@ -559,6 +574,9 @@ def candidates(ctx, options):
                       ("record-map", record_map), ("record-reuse", record_reuse),
                       ("record-change", record_change),
                       ("edits", edits), ("score", score), ("installations", installations),
+                      ("legacy-public", legacy_public),
+                      ("legacy-generated", morelegacy),
+                      ("legacy-priced", legacyprice),
                       ("registry", reg), ("workflow", flow), ("public", public)]:
         collect(label, fn)
     return out

@@ -24,7 +24,17 @@ class Coverage(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         cls.paths = [Path(tmp.name).resolve() / n for n in ("release", "snapshot", "plan", "review")]
         launch, m, panel = cls.policy = c.policies()
-        stages = ["pins", "launch-build", "current-build"] + [f"example-{i}" for i in range(62)] + ["tables"]
+        stages = ["pins", "launch-build", "current-build", "translations", "tutorial", "ordinary",
+                  *[f"example-{i}" for i in range(18)], "generator-checks", "central-replay",
+                  "synthetic-replay", "differential", "measurement-legacy", "measurement-framework", "effort", "stress",
+                  "proof-20261218", "proof-8731209", "proof-20261219", "proof-report", "frozen", "fresh",
+                  "replay-20261218", "replay-8731209", "replay-20261219", "replay-scalar", "replay-guard",
+                  "replay-reverse", "replay-selected", "replay-search", "replay-fifo", "aggregate",
+                  "fresh-replay-scalar", "fresh-replay-guard", "fresh-replay-reverse", "fresh-replay-selected",
+                  "fresh-replay-search", "fresh-replay-fifo", "fresh-aggregate", "extension-sources",
+                  "extension-orders", "extension-ownership", "extension-conditions", "extension-exceptions",
+                  "extension-collections", "extension-owners", "extension-contracts", "extension-growth",
+                  "extension-workers", "tables"]
         launch["plan_sha256"] = write(cls.paths[0], dict(stages=stages, pending=[]))
         files = {c.BASE + name: dict(sha256=c.digest((c.HERE / name).read_bytes()))
                  for name in ("launch.json", c.MATRIX, c.PANEL, "b1_order.py", "b1_coverage.py")}

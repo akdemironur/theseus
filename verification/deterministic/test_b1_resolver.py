@@ -125,6 +125,20 @@ def fixture():
     for k, arm in zip(by_row["packages"], ["source-package", "plain-lake"]):
         slots[k]["arm"] = arm
     register("legacy/current-build")
+    originals = ["legacy/" + k for k in ("translations", "tutorial", "ordinary", "central-replay",
+                                          "synthetic-replay", "differential")]
+    for k in originals:
+        register(k)
+    morelegacy_keys = ["legacy/" + n for n in ("generator-checks", "proof-20261218", "proof-8731209", "proof-20261219",
+              "proof-report", "frozen", "fresh", "replay-20261218", "replay-8731209", "replay-20261219",
+              "replay-scalar", "replay-guard", "replay-reverse", "replay-selected", "replay-search",
+              "replay-fifo", "aggregate", "fresh-replay-scalar", "fresh-replay-guard", "fresh-replay-reverse",
+              "fresh-replay-selected", "fresh-replay-search", "fresh-replay-fifo", "fresh-aggregate")]
+    for k in morelegacy_keys:
+        register(k)
+    priced = ["legacy/" + name for name in ("measurement-legacy","measurement-framework","effort","stress")]
+    for k in priced:
+        register(k)
     register("registry")
     seals = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
     for k in seals:
@@ -173,6 +187,10 @@ def fixture():
     mocks = dict(icontrol=NS(project=lambda *args: (dict(zip(by_row["invalidation"],
                                   row("invalidation"), strict=True)), {})),
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
+                 publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
+                 morelegacy=NS(KEYS=morelegacy_keys,
+                     jobs=lambda *args: [descriptor(reserved[k]) for k in morelegacy_keys]),
+                 legacyprice=NS(KEYS=priced, jobs=lambda *args: [descriptor(reserved[k]) for k in priced]),
                  public=NS(specs=lambda src, names: names, proposal=public, routes=lambda *args: None),
                  overlap=NS(jobs=lambda root, src: row("overlap") + [descriptor(reserved["a5-check"])]),
                  shadow=NS(jobs=lambda root, src, slots: row("shadow"), routes=lambda *args: None),
@@ -583,6 +601,9 @@ class Signatures(unittest.TestCase):
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       icontrol={"project":4, "sources":0, "produce":10, "check":8},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
+                      publicroots={"jobs":3, "steps":2, "check":6},
+                      morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
+                      legacyprice={"jobs":3,"dispatch":7,"supervisor":8,"check":7},
                       registry={"decode":1}, current_build={"environment":0})
         src = {"files": {}}
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected process")):
