@@ -68,8 +68,8 @@ Authored excludes setup and audit. Here all inputs are Lean.
 
 The task sum is 908,480. Counting each line once with the
 [previously priced union](support.md) yields 456,069 handwritten tokens,
-including 269,498 mechanical and 415,229 authored. The remaining
-unclassified 676,823 tokens occupy 57,062 lines in 697 files. Keeping
+including 269,498 mechanical and 415,229 authored. The [full line review](retained.md) covers the remaining
+676,823 tokens in 57,062 lines across 697 files. Keeping
 the 277,979 declaration-only, 1,490 traversal-only and 4,744 disputed
 tokens separate reconciles all 1,417,105 unmarked Lean tokens. These
 figures describe a source union. They do not establish user effort for a
