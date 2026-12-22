@@ -51,7 +51,6 @@ private def report (log : Array String) : CommandElabM Unit := do
     The last failure is reported with its full context. -/
 private def replay (s : Space) (plan : Proposal) (points : List String)
     (choices : List (List String)) : CommandElabM Unit := do
-  let choices := choices.eraseDups.take 4
   if choices.isEmpty then throwError "no candidate survived"
   for (extra,i) in choices.zipIdx do
     let id := i+1
@@ -128,28 +127,30 @@ elab "cpp_discover " prog:ident key:str " requires " pre:term:arg
     (fun xs k a v => Mutable.outside $writes xs k a ∧ $result xs k a v)))
   let regions ← requirePlan (s.proposeRegions domain proposal projected)
   let base := if query.permutation then ["s.1.Perm xs"] else []
-  let mut choices := regions.map (base ++ ·)
+  let plain := regions.map (base ++ ·)
+  let mut isolated := []
   let mut fields := projected ++ returned
-  if query.result.isEmpty && p.paths.all (·.writes.isEmpty) then
-    let observations ← requirePlan (s.observations domain proposal)
-    choices := observations.map (fun o => [o]) ++ choices
-  else if query.result.isEmpty && p.ret.isSome then
-    let reductions ← points "reduction" (← liftTermElabM do extractReduction (ns ++ `result))
+  if p.ret.isSome then
+    let reductions ← points "reduction" (← liftTermElabM do extractReduction (ns ++ `result) (some s))
     if let some name := reductions.head? then
       let slices ← requirePlan (s.observations domain proposal (some name))
       fields := fields ++ reductions
-      choices := (choices.flatMap fun extra => slices.map (· :: extra)) ++ choices
+      isolated := plain.flatMap fun extra => slices.map (· :: extra)
+  -- Preserve the preferred whole-post trial for a read-only observation.
+  -- Its other conjuncts need not hold on prefixes. Retain the isolated equation.
+  let whole ← if query.result.isEmpty && p.paths.all (·.writes.isEmpty) then
+      requirePlan (s.observations domain proposal)
+    else pure []
+  let mut groups := [whole.map (fun o => [o]), isolated, plain]
   let shifted ← points "boundary" (← liftTermElabM do shiftedResults properties)
   if !shifted.isEmpty then
     let terms ← requirePlan (s.boundaryFacts domain proposal shifted)
     fields := fields ++ shifted
-    choices := (choices.flatMap fun extra => terms.map (· :: extra)) ++ choices
+    groups := groups.map fun group =>
+      (group.flatMap fun extra => terms.map (· :: extra)) ++ group
   let cuts ← requirePlan (s.resultRegions domain returned)
   let conditions ← requirePlan (s.implications domain proposal)
-  let combos := choices.flatMap fun extra => cuts.map (extra ++ ·)
-  let plans := if conditions.isEmpty then combos else
-    -- Retain a trial without conditional facts even at the proposal limit.
-    (combos.take 3).map (conditions ++ ·) ++ combos
-  replay s proposal fields plans
+  let combos := groups.map fun group => group.flatMap fun extra => cuts.map (extra ++ ·)
+  replay s proposal fields (replayOrder combos conditions)
 
 end Theseus.Framework.Buffer.Discovery

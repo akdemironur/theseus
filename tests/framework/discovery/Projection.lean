@@ -9,6 +9,10 @@ private def scalar (xs : List Int) (k : Int) : Int := (xs.length : Int) - k
 private def atPos (xs : List Int) (k : Int) (i : Nat) : Int := scalar xs k * (i : Int)
 private def extra (xs : List Int) (k : Int) (i : Nat) := atPos xs (k + 2) i
 
+private def tally (xs : List Int) (k : Int) : Int := xs.count k
+private def twoEquations : Mutable.Post := fun xs k _ v =>
+  v = .num ((xs.length : Int) - k) ∧ .num (tally xs k) = v
+
 private def forward : Mutable.Post := fun xs k a v =>
   a = xs ∧ v = .num (scalar xs k) ∧ Mutable.Each a (fun j x => x = atPos xs k (j + 1))
 
@@ -58,6 +62,11 @@ private def shifted (post : Name) (count : Nat) (wanted : List Name) : MetaM Uni
   expect post (← shiftedResults points) wanted
 
 run_meta do
+  let s := Space.ofPlan { (default : Mutable.Flow.Plan) with len := "n", ret := some (.lit 0) }
+  expect ``twoEquations (← extractReduction ``twoEquations) [``scalar]
+  expect ``twoEquations (← extractReduction ``twoEquations (some s)) [``tally]
+  -- The affine reader does not unfold user-defined functions.
+  expect ``forward (← extractReduction ``forward (some s)) [``scalar]
   for post in [``forward, ``backward] do
     expect post (← extractReduction post) [``scalar]
     shifted post 1 [``atPos]

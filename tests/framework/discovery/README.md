@@ -71,6 +71,8 @@ through the actual C++ return or fallthrough.
    Keep input contents inside, require the projected result outside.
    [Observation lifting](../../../Theseus/Framework/DiscoverObserve.lean)
    tries the original postcondition on an initial or final segment.
+   It also isolates a [scalar equation](regions/README.md#mixed-postconditions)
+   when another clause need only hold on the final array.
    [Ordered observations](../../../Theseus/Framework/DiscoverCut.lean)
    add `findIdx` as a scalar dimension. Its correspondence with each read
    comparison needs a checked rising predicate and order proof.
@@ -349,7 +351,7 @@ live operational rules, strict descent, writes and approved axioms.
 It excludes dependencies on the proposal algorithms and peer proofs.
 The reviewer's expected values are absent from the discovery path.
 
-| Current public inputs | Valid proofs | Invalid, intended failure | User lines including invalid | Emitted lines for proofs |
+| Public inputs at `973d4d7` | Valid proofs | Invalid, intended failure | User lines including invalid | Emitted lines for proofs |
 |---|---:|---:|---:|---:|
 | Development | 13/13 | — | 53 | 728 |
 | First | 7/7 | 3/3 | 44 | 407 |
@@ -375,7 +377,12 @@ and the composition of the scalar and pointwise proposals. Inspect
 `FinalNegative2.log` to see the branch trying to replace a running
 maximum with a value only known to be above the initial floor.
 
-The [current source list](inference.sha256) includes the shared plan decoder.
+The [current source list](inference.sha256) includes the shared plan decoder
+and per-conjunct projection. The latter adds 20 lines and 166 tokens to
+the discovery modules, now 1,813 lines and 20,340 tokens. See the
+[separate regression](regions/README.md#mixed-postconditions) for its
+three commands, rejected candidates and independent audits. The table
+above keeps its original cohort and measurement.
 The [historical list](frozen.sha256) remains at version four. The
 [decoder comparison](../../../verification/deterministic/scalar-cost/total.md)
 explains the change in costs and the separate two-store test.

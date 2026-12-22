@@ -47,6 +47,9 @@ REVIEWED = {
     "tests/framework/invoke/One.lean": (
         "4c95f67a1cf77bad7823fbabfd51a2510616f3a68b8a0d5e7e451645429df9fd",
         {(4, 27): "partial", (48, 45): "sorry"}),
+    "tests/framework/invoke/active/One.lean": (
+        "44b9fe37bc5f0b2d93db6aed6cb7c8143841f1d21e63fd69aaf37d39e2a9c4cb",
+        {(4, 27): "partial", (48, 45): "sorry"}),
     "tests/framework/maintenance/MaintenanceTrace.lean": (
         "8605ca832b11a092e296d606ea85dfd49ebf89460d34726d866029ab2df9d2a6",
         {(93, 32): "axiom"}),

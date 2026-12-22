@@ -22,6 +22,7 @@ shared=(RangeFrame RangeRules RangeCall RangeLocals RangeReads RangeMode
 shared+=(EmptyCall EmptyMode)
 core=(RegionOrigins RegionZones RegionTransfer RegionProject RegionSlices RegionNormalize RegionDiscover)
 providers=(RegionFlag RegionReverse RegionPartition RegionRemove RegionFill RegionFrame RegionVariation)
+mixed=(ConjunctRead ConjunctList ConjunctWrite)
 for item in "$lib"/Theseus/*; do
     [[ ${item##*/} == Framework ]] || ln -s "$item" "$out/Theseus/"
 done
@@ -49,6 +50,7 @@ for mod in KernelDeps AuditModules AuditParts PackageScope; do build . "tests/fr
 translate "$src/../../mutable" flag FlagProgram Demo.Flag.program
 translate "$src/../../mutable" transfer TransferProgram Demo.Transfer.program
 translate "$src/../../mutable" frame FrameProgram Demo.Frame.program
+translate "$src/../../scalar" search Program Demo.program
 translate "$src" Variation Variation Demo.Variation.program
 (cd "$src"; "$cli" Variation.cpp) | tee "$out/witness"
 grep -Fx 'ok 337' "$out/witness"
@@ -64,20 +66,23 @@ build "$src/.." EmptyReview
 for mod in "${core[@]}"; do build "$src" "$mod"; done
 {
     for mod in "${shared[@]}"; do sha256sum "$out/Theseus/Framework/$mod.olean"; done
-    for mod in "${core[@]}" FlagProgram TransferProgram FrameProgram Variation; do sha256sum "$out/$mod.olean"; done
+    for mod in "${core[@]}" FlagProgram TransferProgram FrameProgram Variation Program; do sha256sum "$out/$mod.olean"; done
 } > "$out/engine.oleans"
-for mod in "${providers[@]}"; do
+for mod in "${providers[@]}" "${mixed[@]}"; do
     sha256sum --quiet -c "$out/engine.oleans"
     build "$src" "$mod" -Dtrace.Theseus.discovery.search=true -Dtrace.Theseus.discovery.emit=true \
         >"$out/$mod.log" 2>&1 || { tail -50 "$out/$mod.log"; exit 1; }
     if grep -Eq 'PANIC|sorryAx' "$out/$mod.log"; then exit 1; fi
     grep -F 'depends on axioms: [propext, Classical.choice, Quot.sound]' "$out/$mod.log"
 done
-for mod in RegionNullable RegionEmpty RegionChecks RegionAudit; do
+for mod in RegionNullable RegionEmpty RegionChecks RegionAudit ConjunctAudit; do
     build "$src" "$mod" | tee "$out/$mod.log"
 done
+grep -Fx '    ⊢ [] ≠ []' "$out/ConjunctList.log"
+bash "$src/conjuncts.sh" "$out/conjuncts" | tee "$out/conjunct-rejections"
 bash "$src/controls.sh" "$cli" "$out/controls" "$src" | tee "$out/rejections"
 names=(Variation "${core[@]}" "${providers[@]}" RegionNullable RegionEmpty RegionChecks RegionAudit)
+names+=(Program "${mixed[@]}" ConjunctAudit)
 leanchecker -v "${names[@]}" | tee "$out/replayed"
 LC_ALL=C sort "$out/replayed" > "$out/sorted"
 printf 'replaying %s\n' "${names[@]}" | LC_ALL=C sort | cmp - "$out/sorted"

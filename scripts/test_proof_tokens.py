@@ -47,7 +47,8 @@ class Surface(unittest.TestCase):
             self.assertIn(old, text)
             for edit in ("Lean." + target, old + ", Lean." + target):
                 self.assertIsNotNone(scan.forbidden(path, text.replace(old, edit, 1)))
-        for mod in ("Discover", "DiscoverQuery", "MutableInfer", "MutableVC", "ScalarInfer"):
+        for mod in ("Discover", "DiscoverQuery", "DiscoverPost", "DiscoverObserve",
+                    "MutableInfer", "MutableVC", "ScalarInfer"):
             source = Path("Theseus/Framework", mod + ".lean")
             self.assertNotIn(source.as_posix(), scan.REVIEWED)
             self.assertEqual(scan.forbidden(source, "private partial def f := f"), (1, "partial"))

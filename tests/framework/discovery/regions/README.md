@@ -97,11 +97,70 @@ counts 33 lines and 483 lexical tokens for the commands. Whole provider
 files cost 92 lines and 719 tokens. Successful emitted layouts, annotations
 and scripts cost 449 lines and 6,178 tokens. This excludes syntax-built
 declarations, discarded trials and proof terms. The new inference modules
-cost 551 lines and 5,787 tokens. The 31 common files cost 4,885 lines and
-59,596 tokens. The optional empty extension adds 27 lines and 218 tokens,
+cost 551 lines and 5,783 tokens. The 31 common files cost 4,905 lines and
+59,762 tokens. The optional empty extension adds 27 lines and 218 tokens,
 uses 194 lines and 2,325 tokens of empty-view support and has a 29-line
 application file costing 113 tokens. [Controls](RegionChecks.lean) and the
 new term audit cost 794 and 1,826 tokens respectively.
+
+## Mixed postconditions
+
+The [linear reader](../../../../Theseus/Framework/DiscoverQuery.lean)
+can represent a length bound even when a second conjunct needs a fact
+about list contents. Previously, finding the bound stopped the search
+for an equation. On the imported [count](../../scalar/search.cpp) this
+left the equality between the final counter and `xs.count key` open.
+The [projector](../../../../Theseus/Framework/DiscoverPost.lean)
+now skips each equation already represented in the linear query.
+It considers the first remaining direct equality between the return
+and a numeric expression over the original input and key, in either
+orientation. Reapplication must reconstruct that expression. The
+[controls](../Projection.lean) distinguish explicit affine syntax
+from an application of a user function. Projection does not generally
+unfold functions or solve arbitrary conjunctions.
+
+For a possible slice boundary the engine checks initial and final
+coverage across all false guard regions. It tries the isolated equation
+with the other array facts. The full postcondition remains mandatory on
+exit. An array that is nonempty at return can have an empty initial
+prefix. The [list test](ConjunctList.lean) exposes this distinction.
+The first candidate needs `[] ≠ []`. The second only requires the
+counter to equal the count on the visited prefix. Both the initial
+and final arrays must still be nonempty.
+
+The [shared order](../../../../Theseus/Framework/DiscoverObserve.lean)
+tries the head of each available group before the other candidates.
+The groups cover whole observations, isolated equations and the
+original state facts. With conditional hypotheses, up to three
+strengthened choices precede the original head. At most four distinct
+trials reach Lean. A later valid candidate may still be omitted.
+
+| Extra contract on an existing body | Successful trial | Command lines / tokens | Emitted lines / tokens |
+|---|---:|---:|---:|
+| [Positive length and exact count](ConjunctRead.lean) | 1 of 2 | 4 / 66 | 61 / 679 |
+| [Nonempty list and exact count](ConjunctList.lean) | 2 of 3 | 4 / 64 | 61 / 679 |
+| [Positive length, all cells and exact count after writes](ConjunctWrite.lean) | 1 of 4 | 5 / 72 | 63 / 857 |
+
+These additional checks constrain the input to nonempty arrays on
+purpose. The existing unrestricted count and fill proofs remain separate.
+Each new command used 228 linear rows, two abstract edges and remaining
+length as its measure. All three use five slots and zero supplied proofs,
+hints, invariants or measures. The three provider files cost 294 tokens
+including 202 in the commands. The accepted scripts cost 2,215 tokens.
+The [audit](ConjunctAudit.lean) adds 987 tokens. The common rules gained
+166 tokens and the region layer lost four relative to `83ad008`.
+The meter reports the three commands separately under `mixed`.
+
+An initial joint file shared a generated proof helper between the
+count statements. Separate provider modules now import only their
+command and program. The audit checks imports, independent types,
+definition selection, live steps, descent, frames, writes and assumptions.
+The generated unfolding equations for `outside` and `allCells` still
+occur in more than one module. Each provider was replayed by name
+separately. [Three rejection checks](conjuncts.sh) require the first
+candidate's diagnostic and the final unsolved goals for a stronger
+length bound, an extra count and a shifted cell value. A one-element
+input refutes each change.
 
 ## Limits and reproduction
 

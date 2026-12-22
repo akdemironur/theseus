@@ -6,6 +6,17 @@ import Theseus.Framework.DiscoverRegion
 namespace Theseus.Framework.Buffer.Discovery
 open Linear Mutable
 
+/-- Try the head of each nonempty group before spending
+the remaining budget in source order. With at most three groups, even
+conditional strengthening leaves one slot for the unstrengthened head. -/
+def replayOrder (groups : List (List (List String))) (conditions : List String := []) :
+    List (List String) :=
+  let first := groups.filterMap (·.head?)
+  let order := (first ++ groups.flatten).eraseDups
+  let strengthened := if conditions.isEmpty then [] else
+    (order.take 3).map (conditions ++ ·)
+  (strengthened ++ order).eraseDups.take 4
+
 theorem dropPrevious {xs : List Int} {i : Nat} (h : 0 < i) (k : i ≤ xs.length) :
     xs.drop (i-1) = cell xs (i-1) :: xs.drop i := by
   have ok : i-1 < xs.length := by omega

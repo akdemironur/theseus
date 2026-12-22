@@ -89,8 +89,10 @@ measures or slot descriptions. The full provider files cost 81 lines and
 494 tokens. Emission covers layout, annotation and proof text, 551 lines
 and 6,755 tokens. It excludes syntax-built definitions and internal proof
 terms. The five new shared modules cost 364 lines and 4,464 tokens. The
-31 reused modules cost 4,885 lines and 59,596 tokens, counting each whole
-file. The independent audit costs another 157 lines and 2,114 tokens.
+31 reused modules cost 4,885 lines and 59,596 tokens at the original
+measurement. The [updated list](../inference.sha256) costs 4,905 lines
+and 59,762 tokens, counting each whole file. The independent audit
+costs another 157 lines and 2,114 tokens.
 
 [Eight controls](controls.sh) reject an incorrect count, a strict cut,
 missing ordering, a flipped branch, stalled progress, a one-past subscript,

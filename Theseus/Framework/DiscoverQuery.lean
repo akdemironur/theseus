@@ -69,6 +69,11 @@ private def combine (c : Inputs) (e : Lean.Expr) : List Form := Id.run do
   if e.isAppOf ``GT.gt then return [(r.minus l).offset 1]
   return [l.minus r, r.minus l]
 
+/-- Ask about this leaf with its own binders. A linear sibling says
+nothing about whether the current equation still needs a slice. -/
+def Space.projects (s : Space) (xs key current answer leaf : Lean.Expr) : Bool :=
+  !(combine {space := s, xs, key, current := some current, answer := some answer} leaf).isEmpty
+
 private def leaves : Lean.Expr → List Lean.Expr
   | .mdata _ e => leaves e
   | .app (.app (.const ``And _) l) r => leaves l ++ leaves r

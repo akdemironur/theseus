@@ -34,8 +34,7 @@ private def points (tag : String) (exprs : Array Lean.Expr) : CommandElabM (List
   return ids.reverse
 
 private def replay (s : Space) (p : Proposal) (fields : List String)
-    (choices : List (List String)) : CommandElabM Unit := do
-  let plans := choices.eraseDups.take 4
+    (plans : List (List String)) : CommandElabM Unit := do
   if plans.isEmpty then throwError "no interval candidate survived"
   let script ← requirePlan (s.proof fields)
   for (extra,i) in plans.zipIdx do
@@ -106,12 +105,13 @@ elab "cpp_discover_regions " prog:ident key:str " requires " pre:term:arg
     if !graph.assertions.isEmpty then choices := choices ++ [facts ++ graph.assertions]
     choices := choices ++ guarded.map (facts ++ ·)
   let mut fields := pts ++ atRet ++ parts
-  if query.result.isEmpty && p.ret.isSome then
-    let projected ← points "reduction" (← liftTermElabM do extractReduction post)
+  let mut isolated := []
+  if p.ret.isSome then
+    let projected ← points "reduction" (← liftTermElabM do extractReduction post (some s))
     if let some f := projected.head? then
       let terms ← requirePlan (s.observations domain proposal (some f))
       fields := fields ++ projected
-      choices := (choices.flatMap fun rest => terms.map (· :: rest)) ++ choices
-  replay s proposal fields choices
+      isolated := choices.flatMap fun rest => terms.map (· :: rest)
+  replay s proposal fields (replayOrder [isolated, choices])
 
 end Theseus.Framework.Buffer.Discovery.Region

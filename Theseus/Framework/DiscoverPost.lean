@@ -1,4 +1,5 @@
 import Theseus.Framework.MutableInfer
+import Theseus.Framework.DiscoverQuery
 
 /-! Project pointwise predicates out of an elaborated relational postcondition.
 The results are candidate terms for later proof obligations. No predicate
@@ -63,13 +64,14 @@ def extractPost (post : Name) : MetaM (Array Lean.Expr) := do
 
 /-- A scalar result defined by the input and the key can be proposed on
 an input slice. Opening only the input binders rejects any dependence on
-the current array or on the returned value itself. -/
-def extractReduction (post : Name) : MetaM (Array Lean.Expr) := do
+the current array or on the returned value itself. With a search space,
+skip equations already represented in its linear query. -/
+def extractReduction (post : Name) (space : Option Space := none) : MetaM (Array Lean.Expr) := do
   let .defnInfo d ← getConstInfo post | throwError "expected a postcondition definition"
   unless d.levelParams.isEmpty && (← isDefEq d.type (mkConst ``Mutable.Post)) do
     throwError "expected a definition of type Mutable.Post"
   forallBoundedTelescope d.type (some 4) fun args _ => do
-    let #[xs,key,_,ret] := args | throwError "postcondition must have four parameters"
+    let #[xs,key,a,ret] := args | throwError "postcondition must have four parameters"
     let applied := d.value.betaRev args.reverse (useZeta := true)
     let body ← zetaReduce applied (zetaDelta := false)
     for leaf in conjuncts body [] do
@@ -77,6 +79,7 @@ def extractReduction (post : Name) : MetaM (Array Lean.Expr) := do
       let l := leaf.appFn!.appArg!.consumeMData
       let r := leaf.appArg!.consumeMData
       unless l == ret || r == ret do continue
+      if space.any (·.projects xs key a ret leaf) then continue
       let val := if l == ret then r else l
       unless val.isAppOfArity ``Theseus.Value.num 1 && val.containsFVar xs.fvarId! do continue
       let candidate ← mkLambdaFVars #[xs,key] val.appArg!

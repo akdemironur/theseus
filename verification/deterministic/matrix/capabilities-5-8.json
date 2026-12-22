@@ -3,7 +3,7 @@
     "id": "infer",
     "guide": "verification/deterministic/inference-removal.md",
     "use": "Apply Series.template or Series.automatic .deletion to the same bounded signed invocation.",
-    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected. Inferring quantified facts about moved cells and projecting list relations closes six mutable specifications and a backward partition. Five controls are rejected. The slot generator and reader agree on all 30 exact residuals in 36 numeric comparisons. Eight reversal and eight erase routes each reach the original caller. The stronger erase proof ties its exact written range to the returned store. Eight window search routes return 2 and reject 0 on the same executable. The 48 linked projections cover six callers and expose 30 residuals before explicit repairs. Stride returns 22, series 74 and the checksum caller 34. Its private header copy makes the head public and both original header links are proved.",
+    "result": "Six loops have four proofs each. Omitting rank, upper bound or numeric progress and spend leaves one, two or two propositions per loop. Explicit repairs close all 30. Search also combines inferred progress and physical edits in one induction. Partial drain combines the same numeric search with prefix release and an unchanged suffix. Six read-only loops derive prefix or interval invariants, layouts, slots, ranks and branch updates from the selected definition and result. Seven invalid inputs fail their proof obligations. The two original applications save 1,279 tokens and the shared additions cost 6,791. Eight generated C++ callers cover all six parameter orders with a separate open client, provider and source link. Six mutable calls derive layout, slots and branch states with explicit invariants and measures. The 54 lines of commands include no proof bodies. Eleven mutations fail. The additional opt-in command discovers invariants and measures for 34 public array applications, including mutable loops. It requires no application proof input. Nine invalid declarations fail. The base proof requires an allocated range. An additional command proves the empty path separately in all 34 cases and allows null with zero length. Shared plan decoding preserves both versions of a cell across two writes and 16 additions. Nine scalar applications use general discovery to prove the original read-only call contract with every caller block preserved. Eight controls are rejected. Inferring quantified facts about moved cells and projecting list relations closes six mutable specifications and a backward partition. Five controls are rejected. The slot generator and reader agree on all 30 exact residuals in 36 numeric comparisons. Eight reversal and eight erase routes each reach the original caller. The stronger erase proof ties its exact written range to the returned store. Eight window search routes return 2 and reject 0 on the same executable. The 48 linked projections cover six callers and expose 30 residuals before explicit repairs. Stride returns 22, series 74 and the checksum caller 34. Its private header copy makes the head public and both original header links are proved. Three extra contracts on count and fill combine a slice equation with a length or nonempty requirement. One rejects its first prefix trial. The 13 command lines cost 202 tokens. Three false postconditions fail on the expected residuals.",
     "anchors": [
       [
         "tests/framework/synthesis/TemplateFacts.lean",
@@ -620,6 +620,58 @@
       [
         "verification/deterministic/test_b1_linked_infer.py",
         "def test_checksum_sites("
+      ],
+      [
+        "Theseus/Framework/DiscoverQuery.lean",
+        "def Space.projects ("
+      ],
+      [
+        "Theseus/Framework/DiscoverPost.lean",
+        "if space.any ("
+      ],
+      [
+        "Theseus/Framework/DiscoverObserve.lean",
+        "def replayOrder ("
+      ],
+      [
+        "Theseus/Framework/Discover.lean",
+        "replayOrder combos conditions"
+      ],
+      [
+        "tests/framework/discovery/regions/RegionDiscover.lean",
+        "replayOrder [isolated, choices]"
+      ],
+      [
+        "tests/framework/discovery/Projection.lean",
+        "private def twoEquations"
+      ],
+      [
+        "tests/framework/discovery/regions/ConjunctRead.lean",
+        "namespace Mixed.Length"
+      ],
+      [
+        "tests/framework/discovery/regions/ConjunctList.lean",
+        "namespace Mixed.Nonempty"
+      ],
+      [
+        "tests/framework/discovery/regions/ConjunctWrite.lean",
+        "namespace Mixed.Fill"
+      ],
+      [
+        "tests/framework/discovery/regions/ConjunctAudit.lean",
+        "private def requests"
+      ],
+      [
+        "tests/framework/discovery/regions/conjuncts.sh",
+        "reject cells ConjunctWrite"
+      ],
+      [
+        "tests/framework/discovery/regions/README.md",
+        "## Mixed postconditions"
+      ],
+      [
+        "verification/deterministic/scalar-cost/regions.py",
+        "mixedAudit=charge("
       ]
     ],
     "limits": "The ablation keeps physical permissions, local effects and exit bridges. It charges numeric progress and paid slots. Joint physical and helper comparisons have separate scope.",
