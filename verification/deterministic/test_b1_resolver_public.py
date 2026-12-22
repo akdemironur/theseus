@@ -203,6 +203,9 @@ class Public(unittest.TestCase):
         self.assertEqual(result["conflicts"], [])
         self.assertEqual({e["owner"]: e["job"] for e in result["jobs"]}, table)
         counts = Counter(e["handler"] for e in result["jobs"])
+        self.assertEqual(counts["seals"], 4)
+        self.assertEqual([e["job"]["output"] for e in proposed["jobs"] if e["handler"] == "seals"],
+                         list(score.SEALS))
         self.assertEqual(counts["diagnose"], 4)
         self.assertEqual(counts["edit"], 100)
         self.assertEqual(counts["candidate"], 30)

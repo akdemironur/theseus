@@ -324,6 +324,7 @@ def fixture():
                  infer=NS(project=lambda *args: (dict(zip(by_row["candidate"],row("candidate"),strict=True)), {}),
                           candidate_sources=lambda slots: []),
                  invoke=NS(bind=lambda root, src, seq, prep: pair(root, src, seq), routes=lambda *args: None),
+                 seals=NS(SEALS=seals, jobs=lambda root, src, reserved: [descriptor(reserved[k]) for k in seals]),
                  score=NS(SEALS=seals, NEXT="selection", jobs=lambda root, src, jobs: list(map(descriptor, jobs)),
                           score=NS(lock=NS(revision=lambda _: dict(planSha256="d"*64)))),
                  substitution=NS(bind=pair, inputs=lambda row: [], approved=approved),
@@ -386,7 +387,15 @@ class Fixture(unittest.TestCase):
         self.assertNotIn("driver-tests", [j["owner"] for j in b["jobs"]])
         self.assertFalse(b["execution"] or b["acceptance"])
         self.assertEqual(b["openPrerequisites"]["driver-tests"], ["*"])
-        self.assertEqual(b["openPrerequisites"]["engine-freeze"], ["slot/automatic0"])
+        chain = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
+        self.assertEqual([j["owner"] for j in b["jobs"] if j["handler"] == "seals"], chain)
+        for k in chain:
+            self.assertNotIn(k, b["openPrerequisites"])
+        with patch.dict(self.ctx["reviewed"]["contract-seal"],
+                        {"wave": self.ctx["reviewed"]["engine-freeze"]["wave"]}):
+            rejected = self.table()
+            self.assertTrue(rejected["conflicts"])
+            self.assertIn("slot/automatic0", rejected["unresolved"])
 
     def test_single_controls(self):
         review(self.ctx)
@@ -597,7 +606,8 @@ class Signatures(unittest.TestCase):
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       modes={"jobs":2,"routes":2,"keys":1,"produce":11,"check":8},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
-                      edit_join={"bind":4}, score={"jobs":3}, infer={"project":4, "candidate_sources":1},
+                      edit_join={"bind":4}, seals={"jobs":3, "produce":9, "check":7},
+                      score={"jobs":3}, infer={"project":4, "candidate_sources":1},
                       shadow={"jobs":3, "routes":2},
                       pure={"project":4, "sources":1},
                       cleanup={"project":4, "sources":1},

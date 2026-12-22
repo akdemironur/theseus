@@ -75,6 +75,7 @@ HANDLERS = {
     "tutorial-preparation": ("b1_prep.produce", "b1_prep.check"),
     "traversal": ("b1_traversal.produce", "b1_traversal.check"),
     "applications": ("b1_apps.produce", "b1_apps.check"),
+    "seals": ("b1_seals.produce", "b1_seals.check"),
     "score": ("score supervisor", "b1_score.check"),
     "invoke": ("b1_invoke.produce", "b1_invoke.check"),
     "edit": ("b1_edit_baseline.run", "b1_edit_baseline.checked_observation"),
@@ -219,6 +220,10 @@ def candidates(ctx, options):
         if actual is not None:
             a.routes(spec, lock, actual)
         add("public", list(spec["jobs"].values()), ["new/" + g["id"] for g in spec["gates"]])
+
+    def seals():
+        a = adapter(src, "seals")
+        add("seals", a.jobs(root, src, reserved), list(a.SEALS))
 
     def score():
         a = adapter(src, "score")
@@ -601,7 +606,7 @@ def candidates(ctx, options):
                       ("record-map", record_map), ("record-reuse", record_reuse),
                       ("record-change", record_change),
                       ("tutorial-preparation", tutorial_preparation),
-                      ("edits", edits), ("score", score), ("legacy-launch", legacy_launch),
+                      ("edits", edits), ("seals", seals), ("score", score), ("legacy-launch", legacy_launch),
                       ("installations", installations),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),
