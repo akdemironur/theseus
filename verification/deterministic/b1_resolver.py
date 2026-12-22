@@ -85,6 +85,7 @@ HANDLERS = {
     "specification": ("b1_specification.produce", "b1_specification.check"),
     "modes": ("b1_modes.produce", "b1_modes.check"),
     "modegate": ("b1_modegate.dispatch", "b1_modegate.check"),
+    "modeclose": ("b1_modeclose.dispatch", "b1_modeclose.check"),
     "overlap": ("b1_overlap.produce", "b1_overlap.check"),
     "shadow": ("b1_shadow.produce", "b1_shadow.check"),
     "legacy-generated": ("b1_morelegacy.dispatch", "b1_morelegacy.check"),
@@ -614,6 +615,10 @@ def candidates(ctx, options):
         add("modegate", a.jobs(root, src, reserved), a.KEYS)
         out["requires"].append(["legacy/current-build", "generator-controls"])
 
+    def modeclose():
+        a = adapter(src, "modeclose")
+        add("modeclose", a.jobs(root, src, reserved), a.KEYS)
+
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
                       ("certificate", certificate),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
@@ -654,6 +659,7 @@ def candidates(ctx, options):
                       ("legacy-history-inner", legacy_history_inner),
                       ("legacy-v3-view", archived_snapshot),
                       ("modegate", modegate),
+                      ("modeclose", modeclose),
                       ("legacy-generated", morelegacy),
                       ("legacy-priced", legacyprice),
                       ("legacy-extensions", extensions),

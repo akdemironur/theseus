@@ -194,6 +194,8 @@ class Public(unittest.TestCase):
         edges.append(["legacy/current-build", "generator-controls"])
         self.assertEqual([e["job"]["keys"] for e in probe["entries"] if e["handler"]=="modegate"],
                          [["generator-controls"], ["mode-freeze"]])
+        self.assertEqual([e["job"]["keys"] for e in probe["entries"] if e["handler"]=="modeclose"],
+                         [["fresh-open"], ["fresh-aggregate"], ["root-replays"]])
         self.assertEqual(probe["requires"], edges+proof["requires"])
         lock["requires"].extend(edges)
         src["files"] = dict(files)

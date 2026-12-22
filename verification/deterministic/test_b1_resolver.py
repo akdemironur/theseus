@@ -181,6 +181,9 @@ def fixture():
     gate_keys = ["generator-controls", "mode-freeze"]
     for k in gate_keys:
         register(k)
+    closer_keys = ["fresh-open", "fresh-aggregate", "root-replays"]
+    for k in closer_keys:
+        register(k)
     observed = ["mode/pure/"+s for s in ("boundaries","fixed","fixed-check","fresh","fresh-check")]
     for ident in observed:
         register(ident)
@@ -236,6 +239,7 @@ def fixture():
                  diagnose=NS(jobs=lambda root, src, slots: row("diagnose"), routes=lambda *args: None),
                  specification=NS(jobs=lambda root, src: row("specification")),
                  modegate=NS(KEYS=gate_keys,jobs=lambda *args: [descriptor(reserved[k]) for k in gate_keys]),
+                 modeclose=NS(KEYS=closer_keys,jobs=lambda *args: [descriptor(reserved[k]) for k in closer_keys]),
                  modes=NS(PROFILES=["pure"], keys=lambda m: observed,
                           jobs=lambda root, src: {k: descriptor(reserved[k]) for k in observed},
                           routes=lambda *args: None),
@@ -621,6 +625,7 @@ class Signatures(unittest.TestCase):
         counts = dict(overlap={"jobs":2}, specification={"jobs":2}, invoke={"bind":4,"routes":3},
                       modes={"jobs":2,"routes":2,"keys":1,"produce":11,"check":8},
                       modegate={"jobs":3,"dispatch":6,"after_build":7,"supervisor":7,"check":6},
+                      modeclose={"jobs":3,"dispatch":6,"request":7,"supervisor":8,"check":7},
                       substitution={"inputs":1,"bind":3,"approved":6}, edit={"roles":2}, edit_baseline={"bind":3},
                       edit_join={"bind":4}, seals={"jobs":3, "produce":9, "check":7},
                       draw={"jobs":3,"dispatch":7,"check":8,"require_dependency":3,"verify_role":4},
