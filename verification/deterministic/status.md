@@ -97,7 +97,7 @@ Each outcome requires its own final driver verdict.
 1. **Parallel execution** (`a19864f`). The [pilot](pilot/README.md)
    independently confirmed at least 7.103 seconds of overlap between
    two kernel processes. Memory pressure limited the full 23-job mix
-   to one worker. The smaller pair supports only the overlap claim.
+   to one worker. The [B1 reader](b1_overlap.md) checks both child lifetimes and limits later waves to the full group’s ceiling.
 2. **Independent composition** (`3afa9c5`, `f13badb`, `870d559`).
    [Accumulator](pair/accumulator.md) has a [countdown substitute](pair/equal.md)
    with the original four-slot construction charge. Its [source cost](pair/substitution-cost/README.md)
