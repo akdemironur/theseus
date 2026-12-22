@@ -27,8 +27,8 @@ jobs:
       - name: Check the logic and CLI source manifest
         run: sha256sum -c --quiet docs/LogicVersion.sha256
 
-      - name: Compare the downloadable project with the Catalog recording
-        run: python3 tests/terminal/catalog_snapshot.py
+      - name: Check the Dart download and walkthrough against the README
+        run: python3 tests/terminal/dart_example.py
 
       - name: Install the toolchain
         run: |
@@ -61,8 +61,8 @@ jobs:
       - name: Check project configuration changes and replay
         run: lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"
 
-      - name: Verify the README, break the Boost predicate and replay the repair
-        run: bash scripts/ci-catalog.sh "$RUNNER_TEMP/sdk"
+      - name: Reproduce the Dart bug and verify the upstream fix
+        run: bash scripts/ci-dart.sh "$RUNNER_TEMP/sdk"
 
       - name: Test interactive sessions, proof tasks and contract diagnostics
         run: |

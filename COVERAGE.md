@@ -123,7 +123,7 @@ proofs, tests and limits for each feature.
 
 | Feature | Example or property | Additional evidence and boundaries |
 | --- | --- | --- |
-| Selected functions in headers | [Boost.Spirit ASCII test](README.md#verify-a-boostspirit-function), [declaration selection](docs/Selection.md) | The proof covers the selected body and the caller assumptions in its contract. The surrounding executable is tested separately. |
+| Selected functions in headers | [Dart's power-of-two test](README.md#1-check-darts-power-of-two-test), [declaration selection](docs/Selection.md) | The proof covers all unsigned 32-bit inputs to one imported template specialization in fresh memory. The C++ caller runs seven examples. |
 | Primary module interface and importer | [counter](examples/modules), `module_imports`, `module_internal_linkage` | `module_init_order`, kernel-checked startup, shared field identity, internal linkage and visibility regressions. |
 | Clang translation and native execution | `tests/frontend.lean`, `tests/cli.py` | Tested outside the proof boundary |
 

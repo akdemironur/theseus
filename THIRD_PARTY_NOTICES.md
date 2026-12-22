@@ -31,7 +31,8 @@ The original header carries the following notices.
 >
 > Copyright 2017-2019 by Martin Moene
 
-The Catalog walkthrough and project archive include headers from
-[Boost 1.90.0](https://www.boost.org/releases/1.90.0/).
-The archive retains the individual header notices and the
-[Boost Software License 1.0](licenses/Boost-1.0.txt) in `vendor/LICENSE_1_0.txt`.
+The [Dart example](https://github.com/akdemironur/theseus/blob/master/examples/dart/SOURCES.md)
+and its downloadable archive include five headers from the Dart SDK.
+They retain their original notices,
+[BSD license](https://github.com/akdemironur/theseus/blob/master/examples/dart/platform/LICENSE)
+and [list of authors](https://github.com/akdemironur/theseus/blob/master/examples/dart/platform/AUTHORS).

@@ -1,2 +1,2 @@
-site/catalog/index.html linguist-generated=true
-site/catalog/catalog.zip binary
+site/dart.zip binary
+examples/dart/platform/** linguist-vendored=true

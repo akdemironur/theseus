@@ -14,20 +14,22 @@ This test builds an application in a temporary directory, restricts
 the JSON protocol, compilation databases, interactive proof steps, task
 composition and contract checks.
 
-## Check the Catalog walkthrough
+## Check the Dart walkthrough
 
 Run these from the repository root with `jq` and `unzip` installed.
 
 ```bash
-python3 tests/terminal/catalog_snapshot.py
-bash scripts/ci-catalog.sh "$sdk"
+python3 tests/terminal/dart_example.py
+bash scripts/ci-dart.sh "$sdk"
 ```
 
-The first check compares the downloadable CMake project with the files
-embedded in the recording. The second extracts the quickstart from the
-README and runs it on a fresh copy. It changes the upper bound in
-Boost.Spirit, checks the native failure and Lean diagnostic, restores the
-header and verifies that the original imported program and proofs replay.
+The first command compares the ZIP with [the example](../examples/dart/)
+and matches the commands and Lean files on the site against the README.
+Use `python3 tests/terminal/dart_example.py --write-zip` to rebuild the archive.
+
+The second command runs those instructions on the original Dart source.
+It checks the counterexample at zero, applies Dart's one-line fix and
+replays the proof without changing the Lean files.
 
 ## Run the regression suite
 
