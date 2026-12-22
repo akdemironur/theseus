@@ -767,7 +767,7 @@
     "id": "recurrence",
     "guide": "verification/deterministic/recurrence.md",
     "use": "Apply Bound.apply to the selected signed addition pair with live slots, its closed invariant and checked intermediate bounds.",
-    "result": "The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535.",
+    "result": "The full series invocation returns the quadratic sum using three slots for inputs through 50000. The checksum invocation reverses the original nodes and returns the triangular sum with length plus three slots for lengths through 65535. The synthesized module saved 320 and 307 lexical tokens against induction.",
     "anchors": [
       [
         "Theseus/Framework/Recurrence.lean",
@@ -796,6 +796,22 @@
       [
         "tests/framework/synthesis/RecurrenceControls.lean",
         "theorem tooLarge"
+      ],
+      [
+        "verification/deterministic/b1_recurrence.py",
+        "def measured(site,synth):"
+      ],
+      [
+        "verification/deterministic/b1_recurrence.py",
+        "def checksum_operation():"
+      ],
+      [
+        "verification/deterministic/test_b1_active.py",
+        "def test_recurrence("
+      ],
+      [
+        "verification/deterministic/b1_active.md",
+        "## Recurrences"
       ]
     ],
     "limits": "The selected updates must fit the two supported orders. Pointer steps, activation and safety bounds are handwritten, and direct induction compares only the arithmetic laws.",
@@ -2077,7 +2093,7 @@
     "id": "certificate",
     "guide": "verification/deterministic/pure.md",
     "use": "Apply Linear.replay or Modular.replay with a valid premise vector and the checked result of a bounded trace.",
-    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges. Four linear traces establish the signed bounds for both updates of the checksum pair, with six missing-premise countermodels, a stale counter control and checked overflow at step 65536. Both trace-based invocation proofs exclude the original arithmetic proof and the dispatcher.",
+    "result": "The queue proof derives signed sum and single-wrap bounds, and the next-code proof covers the 32-bit increment from the signed maximum to the signed minimum. Seven searches return exact traces and three return unknown. Two replayed linear certificates pay for the next list reversal step through the linked caller. Both signed bounds of the first update reached six imported reference programs and their public links, including two fixed edges. Four linear traces establish the signed bounds for both updates of the checksum pair, with six missing-premise countermodels, a stale counter control and checked overflow at step 65536. Both trace-based invocation proofs exclude the original arithmetic proof and the dispatcher. Four development projections checked 94 reports. Explicit traces increased positive input by 297 and 221 tokens.",
     "anchors": [
       [
         "Theseus/Framework/Pure.lean",
@@ -2214,6 +2230,22 @@
       [
         "tests/framework/synthesis/edges/ChecksumEdgeAudit.lean",
         "private def exactEdges "
+      ],
+      [
+        "verification/deterministic/b1_certificate.py",
+        "def obligation(s):"
+      ],
+      [
+        "verification/deterministic/b1_certificate.py",
+        "def refusals(s):"
+      ],
+      [
+        "verification/deterministic/test_b1_certificate.py",
+        "def test_rejections("
+      ],
+      [
+        "verification/deterministic/b1_certificate.md",
+        "## Checked projections"
       ]
     ],
     "limits": "Linear forms use three integers and modular steps support widths 32 and 64. Interpretation, conversion, effect and write premises remain explicit.",

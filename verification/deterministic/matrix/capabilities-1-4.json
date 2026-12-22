@@ -298,7 +298,7 @@
     "id": "mixed",
     "guide": "verification/deterministic/mixed.md",
     "use": "Use cpp_client with a tagged inventory and apply MixedTable.coverage and MixedTable.remaining under a single live cover.",
-    "result": "The interleaved list and owner caller has exact answer 42, a six-slot cleanup and a witness destroying roots 7, 4 and 1 in order. The AB and BA links have identical terminating event words and result 7.",
+    "result": "The interleaved list and owner caller has exact answer 42, a six-slot cleanup and a witness destroying roots 7, 4 and 1 in order. The AB and BA links have identical terminating event words and result 7. The combined record added six input tokens. Selection saved 259 on the list client.",
     "anchors": [
       ["Theseus/Framework/MixedTable.lean", "theorem coverage"],
       ["Theseus/Framework/MixedTable.lean", "theorem remaining"],
@@ -307,7 +307,11 @@
       ["tests/framework/views/MixedList.lean", "theorem lostOwner"],
       ["tests/framework/clients/CombinedResults.lean", "theorem sameWalk"],
       ["tests/framework/clients/CombinedResults.lean", "theorem rejectReversed"],
-      ["tests/framework/views/MixedWitness.lean", "theorem trace"]
+      ["tests/framework/views/MixedWitness.lean", "theorem trace"],
+      ["verification/deterministic/b1_mixed.py", "def pair_input("],
+      ["verification/deterministic/b1_mixed.py", "def list_input("],
+      ["verification/deterministic/test_b1_mixed.py", "def test_mixed("],
+      ["verification/deterministic/b1_mixed.md", "## Linked providers"]
     ],
     "limits": "Relocated members need checked bindings. The list witness exhibits one word, and regrouping resources must preserve the original cleanup order.",
     "status": "checked-slice"
@@ -337,7 +341,7 @@
     "id": "operators",
     "guide": "verification/deterministic/count.md",
     "use": "Bind each materialized operand with Algorithm.Checked.applyAt and supply Hole.Run for the selected pointer or object iterator.",
-    "result": "Eight search specializations preserve the first index or end position, frame and storage charge. Four count expressions cover six argument orders each, returning 3 for signed and 2 for unsigned inputs at two slots for pointers or fifteen for objects. One stale initializer position invalidates the signed object expansion with every key unchanged. All four instances recover 20 source labels from expressions and read local IDs from the caller declarations.",
+    "result": "Eight search specializations preserve the first index or end position, frame and storage charge. Four count expressions cover six argument orders each, returning 3 for signed and 2 for unsigned inputs at two slots for pointers or fifteen for objects. One stale initializer position invalidates the signed object expansion with every key unchanged. All four instances recover 20 source labels from expressions and read local IDs from the caller declarations. Checked dictionaries saved 442 and 486 positive tokens at two sites.",
     "anchors": [
       ["Theseus/Framework/Algorithm.lean", "theorem Checked.applyAt"],
       ["tests/framework/algorithms/SeekSchema.lean", "theorem realize"],
@@ -353,7 +357,11 @@
       ["tests/framework/algorithms/CountPositions.lean", "theorem original ("],
       ["tests/framework/algorithms/CountPositions.lean", "theorem wrongLiteral"],
       ["tests/framework/algorithms/CountPositions.lean", "theorem wrongOperator"],
-      ["tests/framework/algorithms/CountExpressions.lean", "theorem bindings"]
+      ["tests/framework/algorithms/CountExpressions.lean", "theorem bindings"],
+      ["verification/deterministic/b1_operators.py", "def operator_path("],
+      ["verification/deterministic/b1_operators.py", "def dictionary("],
+      ["verification/deterministic/test_b1_mixed.py", "def test_operators("],
+      ["verification/deterministic/b1_mixed.md", "## Operation records"]
     ],
     "limits": "The developer supplies concrete overloads, operator laws, range bounds and conversions. The count witnesses begin at the selected expression with a proved incoming store.",
     "status": "checked-slice"
@@ -504,7 +512,7 @@
     "id": "active",
     "guide": "verification/deterministic/growth.md",
     "use": "Use IndexedCut.bind to join a destructor entry to its body and suffix at matching ports and ownership.",
-    "result": "On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. An interior destructor cut fixes the remaining word. Two writes preserve the caller frame and exception ticket up to propagation with values 31 and 7. The handler returns 24.",
+    "result": "On parent failure Inner remains allocated at entry and Outer stays live and pending. Growth separates the decreasing retirement prefix from table release and independently proves rollback at the exceptional cursor. An interior destructor cut fixes the remaining word. Two writes preserve the caller frame and exception ticket up to propagation with values 31 and 7. The handler returns 24. Four projections separately checked the live rule and installed operation with 52 assumption reports.",
     "anchors": [
       ["Theseus/Framework/LifetimeGrowth.lean", "theorem IndexedCut.bind"],
       ["tests/framework/lifetime/CompositionActive.lean", "theorem insideInner"],
@@ -518,7 +526,11 @@
       ["tests/framework/lifetime/ActiveCutControls.lean", "theorem earlyRelease"],
       ["tests/framework/lifetime/ActiveFrame.lean", "theorem compose"],
       ["tests/framework/lifetime/ActiveFrameMain.lean", "theorem verified"],
-      ["tests/framework/lifetime/ActiveFrameRead.lean", "theorem stale"]
+      ["tests/framework/lifetime/ActiveFrameRead.lean", "theorem stale"],
+      ["verification/deterministic/b1_active.py", "def trial_growth("],
+      ["verification/deterministic/b1_active.py", "def trial_failure("],
+      ["verification/deterministic/test_b1_active.py", "def test_active("],
+      ["verification/deterministic/b1_active.md", "## Active destruction"]
     ],
     "limits": "The original growth operation uses the existing dropTemp cut. The separate prefix proof reaches the linked client through its destructor.",
     "status": "checked-slice"

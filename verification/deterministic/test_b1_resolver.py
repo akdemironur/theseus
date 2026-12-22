@@ -63,6 +63,7 @@ def fixture():
     add("diagnose", 12, 3)
     add("specification", 8)
     add("candidate", 30)
+    add("certificate", 4)
     add("saturate", 4)
     add("prefix", 4)
     add("protected", 4)
@@ -77,6 +78,8 @@ def fixture():
     add("cleanup", 12)
     add("recovery", 8)
     add("loop-cleanup", 8)
+    add("active", 4)
+    add("recurrence", 4)
     add("lemma", 9)
     add("transport", 8)
     add("match", 12)
@@ -88,6 +91,8 @@ def fixture():
         slots[k]["protocol"] = "ordered"
     add("views", 9)
     add("matcher-adapter", 8)
+    add("operators", 4)
+    add("mixed", 4)
     add("adapter", 15)
     add("composition-law", 12)
     add("algorithm", 6)
@@ -176,6 +181,8 @@ def fixture():
                           row_keys=lambda slots: by_row["noise"]+by_row["impact"], routes=lambda *args: None),
                  stress=NS(jobs=lambda *args: row("stress-calls"), row_keys=lambda slots: by_row["stress-calls"],
                            routes=lambda *args: None),
+                 certificate=NS(project=lambda *args: (dict(zip(by_row["certificate"],row("certificate"),strict=True)), {}),
+                                sources=lambda slots: []),
                  saturate=NS(project=lambda *args: (dict(zip(by_row["saturate"],row("saturate"),strict=True)), {}),
                               sources=lambda slots: []),
                  prefix=NS(project=lambda *args: (dict(zip(by_row["prefix"],row("prefix"),strict=True)), {}),
@@ -198,6 +205,10 @@ def fixture():
                              sources=lambda slots: []),
                  loop_cleanup=NS(project=lambda *args: (dict(zip(by_row["loop-cleanup"],
                                       row("loop-cleanup"),strict=True)), {}), sources=lambda slots: []),
+                 active=NS(project=lambda *args: (dict(zip(by_row["active"],row("active"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 recurrence=NS(project=lambda *args: (dict(zip(by_row["recurrence"],row("recurrence"),strict=True)), {}),
+                              sources=lambda slots: []),
                  specialize=NS(project=lambda *args: (dict(zip(by_row["specialize"],row("specialize"),strict=True)), {}),
                                sources=lambda slots: []),
                  normalize=NS(project=lambda *args: (dict(zip(by_row["normalize"],row("normalize"),strict=True)), {}),
@@ -222,6 +233,10 @@ def fixture():
                           sources=lambda slots: []),
                  matcher_adapter=NS(project=lambda *args: (dict(zip(by_row["matcher-adapter"],
                                       row("matcher-adapter"),strict=True)), {}), sources=lambda slots: []),
+                 operators=NS(project=lambda *args: (dict(zip(by_row["operators"],row("operators"),strict=True)), {}),
+                              sources=lambda slots: []),
+                 mixed=NS(project=lambda *args: (dict(zip(by_row["mixed"],row("mixed"),strict=True)), {}),
+                              sources=lambda slots: []),
                  adapter=NS(project=lambda *args: (dict(zip(by_row["adapter"],row("adapter"),strict=True)), {}),
                             sources=lambda slots: []),
                  composition_law=NS(project=lambda *args: (dict(zip(by_row["composition-law"],
@@ -515,6 +530,8 @@ class Signatures(unittest.TestCase):
                       pure={"project":4, "sources":1},
                       cleanup={"project":4, "sources":1},
                       recovery={"project":4, "sources":1}, loop_cleanup={"project":4, "sources":1},
+                      active={"project":4, "sources":1}, recurrence={"project":4, "sources":1},
+                      certificate={"project":4, "sources":1},
                       saturate={"project":4, "sources":1},
                       prefix={"project":4, "sources":1},
                       protected={"project":4, "sources":1},
@@ -528,6 +545,7 @@ class Signatures(unittest.TestCase):
                       extract={"project":4, "sources":1}, structural={"project":4, "sources":1},
                       wand={"project":4, "sources":1}, prune={"project":4, "sources":1},
                       views={"project":4, "sources":1}, matcher_adapter={"project":4, "sources":1},
+                      operators={"project":4, "sources":1}, mixed={"project":4, "sources":1},
                       adapter={"project":4, "sources":1},
                       composition_law={"project":4, "sources":1},
                       controls={"project":4, "sources":1, "produce":7, "check":6},

@@ -81,7 +81,7 @@ class Public(unittest.TestCase):
             edges = [[x, y] for x, y in zip(group, group[1:])] + edges
         edges = [[x, y] for x, y in zip(selectors, selectors[1:])] + edges
         trace_edges = []
-        for kind in ("saturate", "prefix", "protected"):
+        for kind in ("certificate", "saturate", "prefix", "protected"):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]==kind]
             self.assertEqual(len(group), 4)
             trace_edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -111,6 +111,10 @@ class Public(unittest.TestCase):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
             self.assertEqual(len(group), 8)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
+        for kind in ("active", "recurrence"):
+            group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
+            self.assertEqual(len(group), 4)
+            edges.extend([x, y] for x, y in zip(group, group[1:]))
         helpers = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"]=="lemma"]
         self.assertEqual(len(helpers), 9)
         edges.extend([x, y] for x, y in zip(helpers, helpers[1:]))
@@ -121,7 +125,8 @@ class Public(unittest.TestCase):
         self.assertEqual(len(spatial), 12)
         edges.extend([x, y] for x, y in zip(spatial, spatial[1:]))
         for kind, size in (("extract", 4), ("structural", 4), ("wand", 6), ("prune", 6),
-                           ("views", 9), ("matcher-adapter", 8)):
+                           ("views", 9), ("matcher-adapter", 8),
+                           ("operators", 4), ("mixed", 4)):
             group = [e["job"]["keys"][0] for e in probe["entries"] if e["handler"] == kind]
             self.assertEqual(len(group), size)
             edges.extend([x, y] for x, y in zip(group, group[1:]))
@@ -185,11 +190,19 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/pruning/prune.py", files)
         self.assertEqual(counts["cleanup"], 12)
         self.assertEqual((counts["recovery"], counts["loop-cleanup"]), (8, 8))
+        self.assertEqual((counts["active"], counts["recurrence"]), (4, 4))
+        for f in ("tests/framework/lifetime/ActiveCutResume.lean", "tests/framework/lifetime/GrowthActive.lean",
+                  "tests/framework/synthesis/Recurrence.hpp", "Theseus/Framework/Recurrence.lean"):
+            self.assertIn(f, files)
         self.assertIn("tests/framework/strict.cpp", files)
         self.assertIn("examples/library/mini_vector.hpp", files)
         self.assertIn("verification/deterministic/b1_projection.py", files)
         self.assertIn("tests/framework/pure/ChecksumCertificate.lean", files)
         self.assertIn("examples/library/conversion_method.cpp", files)
+        self.assertEqual(counts["certificate"], 4)
+        self.assertIn("verification/deterministic/b1_certificate.py", files)
+        self.assertIn("tests/framework/pure/Proposals.lean", files)
+        self.assertIn("Theseus/Framework/PureHints.lean", files)
         for kind in ("saturate", "prefix", "protected"):
             self.assertEqual(counts[kind], 4)
         self.assertIn("verification/deterministic/b1_traces.py", files)
@@ -223,6 +236,10 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/ResourceLaws.lean", files)
         self.assertEqual(counts["views"], 9)
         self.assertEqual(counts["matcher-adapter"], 8)
+        self.assertEqual((counts["operators"], counts["mixed"]), (4, 4))
+        for f in ("Theseus/Applications/Seek/CursorOps.lean", "Theseus/Framework/MixedTable.lean",
+                  "tests/framework/views/mixed_list.cpp", "tests/framework/clients/CombinedOpen.lean"):
+            self.assertIn(f, files)
         self.assertIn("tests/framework/views/Queue.lean", files)
         self.assertIn("tests/framework/views/Unique.lean", files)
         self.assertIn("Theseus/Applications/Spatial.lean", files)

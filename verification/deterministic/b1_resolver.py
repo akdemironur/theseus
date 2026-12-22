@@ -30,6 +30,7 @@ HANDLERS = {
     "invalidation": ("b1_icontrol.produce", "b1_icontrol.check"),
     "candidate": ("b1_infer.produce", "b1_infer.check"),
     "linked-infer": ("b1_linked_infer.produce", "b1_linked_infer.check"),
+    "certificate": ("b1_certificate.produce", "b1_certificate.check"),
     "saturate": ("b1_saturate.produce", "b1_saturate.check"),
     "prefix": ("b1_prefix.produce", "b1_prefix.check"),
     "protected": ("b1_protected.produce", "b1_protected.check"),
@@ -44,6 +45,8 @@ HANDLERS = {
     "cleanup": ("b1_cleanup.produce", "b1_cleanup.check"),
     "recovery": ("b1_recovery.produce", "b1_recovery.check"),
     "loop-cleanup": ("b1_loop_cleanup.produce", "b1_loop_cleanup.check"),
+    "active": ("b1_active.produce", "b1_active.check"),
+    "recurrence": ("b1_recurrence.produce", "b1_recurrence.check"),
     "lemma": ("b1_lemma.produce", "b1_lemma.check"),
     "transport": ("b1_transport.produce", "b1_transport.check"),
     "match": ("b1_match.produce", "b1_match.check"),
@@ -53,6 +56,8 @@ HANDLERS = {
     "prune": ("b1_prune.produce", "b1_prune.check"),
     "views": ("b1_views.produce", "b1_views.check"),
     "matcher-adapter": ("b1_matcher_adapter.produce", "b1_matcher_adapter.check"),
+    "operators": ("b1_operators.produce", "b1_operators.check"),
+    "mixed": ("b1_mixed.produce", "b1_mixed.check"),
     "adapter": ("b1_adapter.produce", "b1_adapter.check"),
     "composition-law": ("b1_composition_law.produce", "b1_composition_law.check"),
     "algorithm": ("b1_algorithm.produce", "b1_algorithm.check"),
@@ -273,6 +278,9 @@ def candidates(ctx, options):
         add(handler, list(jobs.values()), ids)
         out["requires"].extend([x, y] for x, y in zip(ids, ids[1:]))
 
+    def certificate():
+        projections("certificate", "certificate", "certificate")
+
     def trace_saturate():
         projections("saturate", "saturate", "saturate")
 
@@ -318,6 +326,12 @@ def candidates(ctx, options):
     def loop_cleanup():
         projections("loop-cleanup", "loop_cleanup", "loop-cleanup")
 
+    def active():
+        projections("active", "active", "active")
+
+    def recurrence():
+        projections("recurrence", "recurrence", "recurrence")
+
     def lemma():
         projections("lemma", "lemma", "lemma")
 
@@ -344,6 +358,12 @@ def candidates(ctx, options):
 
     def matcher_adapter():
         projections("matcher-adapter", "matcher_adapter", "matcher-adapter")
+
+    def operators():
+        projections("operators", "operators", "operators")
+
+    def mixed():
+        projections("mixed", "mixed", "mixed")
 
     def adapting():
         projections("adapter", "adapter", "adapter")
@@ -483,6 +503,7 @@ def candidates(ctx, options):
 
     collect("modes", modes)
     for label, fn in [("diagnose", diagnose), ("candidate", proposals), ("linked-infer", linked_inference),
+                      ("certificate", certificate),
                       ("saturate", trace_saturate), ("prefix", trace_prefix), ("protected", trace_protected),
                       ("physical", physical), ("plan", reconstruct),
                       ("binding", binding), ("lowering", lowering),
@@ -494,11 +515,13 @@ def candidates(ctx, options):
                       ("pure", pure),
                       ("cleanup", cleanup),
                       ("recovery", recovery), ("loop-cleanup", loop_cleanup),
+                      ("active", active), ("recurrence", recurrence),
                       ("lemma", lemma), ("transport", transport), ("comparisons", pairs),
                       ("match", matching),
                       ("extract", extract), ("structural", structural),
                       ("wand", wand), ("prune", prune),
                       ("views", views), ("matcher-adapter", matcher_adapter),
+                      ("operators", operators), ("mixed", mixed),
                       ("adapter", adapting),
                       ("composition-law", lifetime),
                       ("controls", controls),
