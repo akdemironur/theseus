@@ -364,7 +364,9 @@ class Public(unittest.TestCase):
         self.assertIn("tests/framework/synthesis/TemplateReverse.lean", files)
         self.assertEqual(counts["public"], len(proof["gates"]))
         self.assertEqual(result["reservations"], result["boundKeys"] + len(result["unresolved"]))
-        self.assertIn("driver-tests", result["unresolved"])
+        self.assertNotIn("driver-tests", result["unresolved"])
+        self.assertEqual(counts["driver-tests"],1)
+        self.assertIn("verification/deterministic/test_b1_driver_tests.py",files)
         self.assertFalse(result["acceptance"] or result["execution"])
         policy = reader.prepare(release, snapshot, plan, review, pin, root, joins, c.key(options))[-1]
         self.assertEqual(policy, result["semantic"]["policy"])

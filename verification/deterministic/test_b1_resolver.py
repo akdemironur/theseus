@@ -214,6 +214,7 @@ def fixture():
     mocks = dict(icontrol=NS(project=lambda *args: (dict(zip(by_row["invalidation"],
                                   row("invalidation"), strict=True)), {})),
                  edit=NS(roles=roles), edit_baseline=NS(bind=lambda root, src, s: descriptor(reserved["slot/"+s["slot"]])),
+                 driver_tests=NS(jobs=lambda *args: [descriptor(reserved["driver-tests"])]),
                  checkpoint=NS(KEYS=checkpoints, jobs=lambda *args: [descriptor(reserved[k]) for k in checkpoints]),
                  publicroots=NS(KEYS=originals, jobs=lambda *args: [descriptor(reserved[k]) for k in originals]),
                  morelegacy=NS(KEYS=morelegacy_keys,
@@ -392,9 +393,9 @@ class Fixture(unittest.TestCase):
         self.assertFalse(b["conflicts"])
         self.assertEqual(b["status"], "reviewed-static")
         self.assertEqual(a["boundKeys"], b["boundKeys"])
-        self.assertNotIn("driver-tests", [j["owner"] for j in b["jobs"]])
+        self.assertIn("driver-tests", [j["owner"] for j in b["jobs"]])
         self.assertFalse(b["execution"] or b["acceptance"])
-        self.assertEqual(b["openPrerequisites"]["driver-tests"], ["*"])
+        self.assertNotIn("driver-tests", b["openPrerequisites"])
         chain = ["engine-freeze", "contract-seal", "client-seal", "transfer-publication"]
         self.assertEqual([j["owner"] for j in b["jobs"] if j["handler"] == "seals"], chain)
         for k in chain:
@@ -652,6 +653,7 @@ class Signatures(unittest.TestCase):
                       stress={"jobs":3, "routes":3, "row_keys":1},
                       icontrol={"project":4, "sources":0, "produce":10, "check":8},
                       workflow={"installation_jobs":3,"bind":4}, public={"specs":2,"proposal":4,"routes":3},
+                      driver_tests={"jobs":3, "dispatch":3, "check":5},
                       checkpoint={"jobs":4, "dispatch":4, "check":5},
                       publicroots={"jobs":3, "steps":2, "check":6},
                       morelegacy={"jobs":3,"dispatch":7,"supervisor":8,"check":7},

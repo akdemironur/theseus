@@ -25,6 +25,7 @@ SERIES = ("diagnose", "overlap", "specification", "edit", "reuse", "invoke", "su
 HANDLERS = {
     "panel": ("b1_panel.produce", "b1_panel.check"),
     "diagnose": ("b1_diagnose.produce", "b1_diagnose.check"),
+    "driver-tests": ("b1_driver_tests.dispatch", "b1_driver_tests.check"),
     "checkpoint": ("b1_checkpoint.dispatch", "b1_checkpoint.check"),
     "legacy-public": ("b1_publicroots.steps", "b1_publicroots.check"),
     "public": ("public supervisor", "b1_public.check"),
@@ -553,6 +554,10 @@ def candidates(ctx, options):
             need(arm in ("current", "source-package", "plain-lake"), "installation arm")
             add(arm, [job], [k])
 
+    def driver_tests():
+        a = adapter(src, "driver_tests")
+        add("driver-tests", a.jobs(root, src, reserved), ["driver-tests"])
+
     def checkpoints():
         a = adapter(src, "checkpoint")
         add("checkpoint", a.jobs(root, src, reserved, lock.get("decisions", [])), a.KEYS)
@@ -629,6 +634,7 @@ def candidates(ctx, options):
                       ("tutorial-preparation", tutorial_preparation),
                       ("edits", edits), ("seals", seals), ("score", score), ("legacy-launch", legacy_launch),
                       ("installations", installations),
+                      ("driver-tests", driver_tests),
                       ("checkpoint", checkpoints),
                       ("legacy-public", legacy_public),
                       ("legacy-history", legacy_history),
