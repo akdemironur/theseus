@@ -3,9 +3,12 @@ import Theseus.Framework.Assembly
 import Theseus.Framework.AuxiliaryBinary
 import Theseus.Framework.AuxiliaryMode
 import Theseus.Framework.ChoiceMode
+import Theseus.Framework.ClientSearch
 import Theseus.Framework.Dependencies
 import Theseus.Framework.DischargePlan
+import Theseus.Framework.DiscoverConcrete
 import Theseus.Framework.DiscoverFailure
+import Theseus.Framework.DiscoverInspect
 import Theseus.Framework.DispatchMode
 import Theseus.Framework.EmptyMode
 import Theseus.Framework.FiniteClient
@@ -27,6 +30,7 @@ import Theseus.Framework.MixedTable
 import Theseus.Framework.MutableBridge
 import Theseus.Framework.NormalizeMeasure
 import Theseus.Framework.PhysicalWalk
+import Theseus.Framework.Playback
 import Theseus.Framework.Potential
 import Theseus.Framework.ProofRecall
 import Theseus.Framework.PropagationProof
@@ -53,6 +57,7 @@ import Theseus.Framework.SpatialPlan
 import Theseus.Framework.SpecCheckBranch
 import Theseus.Framework.SpecCheckMode
 import Theseus.Framework.TransportBody
+import Theseus.Framework.UnaryCall
 import Theseus.Framework.TreeMeasure
 import Theseus.Framework.Wrapped
 import Theseus.Framework.Automatic.Series
@@ -285,6 +290,7 @@ import Theseus.Logic.Many
 import Theseus.Logic.Tutorial
 import Theseus.Logic.RestoreResults
 import Theseus.Logic.Results
+import Theseus.Logic.SegmentSound
 
 /-!
 Dependency regression checks for the logic and its clients. Follow both
@@ -505,6 +511,12 @@ private def simulationClaims : List Name :=
    ``Framework.Lower.Certificate.simulate, ``Framework.Lower.Certificate.safe,
    ``Framework.Lower.Certificate.partialPost]
 
+-- A concrete execution can refute a universal claim. Keep all its helpers
+-- out of positive proofs, and check the execution evidence separately.
+private def concreteClients : List Name :=
+  [`Theseus.Framework.CallRefutation, `Theseus.Framework.CallObservation,
+   `Theseus.Framework.DiscoverConcrete, `Theseus.Framework.Playback]
+
 private def modules : CoreM (List Name × NameSet) := do
   let header := (← getEnv).header
   checkCoverage header.moduleNames
@@ -564,7 +576,9 @@ private def modules : CoreM (List Name × NameSet) := do
         let fixed := fun (e : Lean.Expr) => e.getUsedConstants.contains ``Policy.fixed
         if fixed c.type || (c.value? (allowOpaque := true)).any fixed then
           throwError "{c.name} directly selects the fixed policy"
-        unless simulationClaims.contains c.name do
+        if concreteClients.contains mod then
+          isolated := isolated.insert c.name
+        else unless simulationClaims.contains c.name do
           universal := c.name :: universal
   return (universal, isolated)
 
@@ -1029,8 +1043,8 @@ private def checkOwnerClients (ownerModules ownerForbidden oldOwner : List Name)
      `Theseus.Applications.OwnerCompat,`Theseus.Applications.OwnerClientCompat,
      `Theseus.Applications.OwnerExact]
   importBarrier owningAPI (owningBlocked ++ owningInputs ++ owningClients)
-  for mod in owningClients, input in owningInputs do
-    importBarrier [mod] (owningBlocked ++ owningInputs.erase input ++ owningClients.erase mod)
+  for mod in owningClients, source in owningInputs do
+    importBarrier [mod] (owningBlocked ++ owningInputs.erase source ++ owningClients.erase mod)
   importBarrier [`Theseus.Applications.OwnerClientLink] (owningOld ++
     [`Theseus.Applications.OwnerCompat,`Theseus.Applications.OwnerWitness,
      `Theseus.Applications.OwnerClientCompat,`Theseus.Applications.OwnerExact])
@@ -1285,8 +1299,8 @@ private def checkLists (bounded executions localRules pairs : List Name) (isolat
     `Theseus.Applications.ChainLink,`Theseus.Applications.ChainResult]
   let blockedCalls := methods ++ listBlocked ++ listBoundaries
   importBarrier listCalls (blockedCalls ++ listPrograms ++ listInputs)
-  for mod in listPrograms, input in listInputs do
-    importBarrier [mod] (blockedCalls ++ listPrograms.erase mod ++ listInputs.erase input)
+  for mod in listPrograms, source in listInputs do
+    importBarrier [mod] (blockedCalls ++ listPrograms.erase mod ++ listInputs.erase source)
   let oldCallers := header.moduleNames.toList.filter fun mod =>
     mod.toString.startsWith "Theseus.Library.IntList.Client"
   importBarrier [`Theseus.Applications.ChainCallerNative]
@@ -1864,6 +1878,9 @@ run_cmd Lean.Elab.Command.liftCoreM do
   let header := (← getEnv).header
   let shared := header.moduleNames.toList.filter fun m => (`Theseus.Framework).isPrefixOf m
   let pairs ← frameworkImports shared
+  importBarrier [`Theseus.Logic.SegmentSound, `Theseus.Logic.Arguments, `Theseus.Logic.ManyRules]
+    [`Theseus.CoreRules, `Theseus.Ledger, `Theseus.Explore, `Theseus.Traversal,
+     `Theseus.MemberRollback]
   importBarrier [`Theseus.Applications.RestoreCleanup]
     [`Theseus.Logic.GuardLifecycle,`Theseus.Logic.Guard,`Theseus.Logic.GuardLink,
      `Theseus.Logic.GuardIris,`Theseus.Logic.GuardActions,`Theseus.Logic.RestoreVerified]
@@ -2214,13 +2231,18 @@ run_cmd Lean.Elab.Command.liftCoreM do
      ``Framework.Pure.Valid.cons,``Framework.Pure.Affine.other]
   audit "Universal proofs" universal bounded
     [``CoreLife.mem_outgoing, ``Segment.trans, ``Arguments.call3, ``Eval.postinc, ``Arguments.catchInt] isolated
+  audit "All executions" [``To.sound] (bounded ++ executions)
+    [``Segment.sound, ``Behavior.MustReach, ``Behavior.exists_run, ``Step] isolated
   for mod in header.moduleNames, data in header.moduleData do
     if shared.contains mod && !data.constants.isEmpty then
       let roots := (data.constants.toList.map (·.name)).filter (!simulationClaims.contains ·)
-      audit s!"Generic source infrastructure {mod}" roots
-        (bounded ++ [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
-         `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix])
-        [] isolated
+      let clients := [`Theseus.Trial,`Theseus.Applications,`Theseus.Logic.Counter,`Theseus.Logic.Guard,
+         `Theseus.Logic.reference,`Theseus.Logic.restore,`Theseus.Logic.bumpMany,`Theseus.Logic.bumpManyPrefix]
+      if concreteClients.contains mod then
+        audit s!"Concrete execution {mod}" roots (bounded.erase ``Theseus.run ++ clients)
+          [``Theseus.run_sound, ``Reaches]
+      else
+        audit s!"Generic source infrastructure {mod}" roots (bounded ++ clients) [] isolated
   let restoration := [`Theseus.Applications.RestoreActivated,`Theseus.Applications.RestoreActivatedLink,
     `Theseus.Applications.RestoreContracts,`Theseus.Applications.RestoreCleanup,
     `Theseus.Applications.RestoreLifecycle,`Theseus.Applications.RestoreAttempt,

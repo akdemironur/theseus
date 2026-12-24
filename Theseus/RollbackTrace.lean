@@ -1,4 +1,4 @@
-import Theseus.MemberRollback
+import Theseus.Semantics
 
 /-! Lifetime observations on *transitions*, not on generated cleanup lists.
 Only owned record adoption and named automatic destructor entry are in the

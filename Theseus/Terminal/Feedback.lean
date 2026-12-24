@@ -133,6 +133,7 @@ def Project.check (p : Project) (op : String) (fresh : Bool) (timeout : Nat)
       replay := replay ++ [name]
     let audit ← b.accept replay (← Tasks.required p.dir)
     result := (result.mergeObj audit).mergeObj (without agreement ["status"])
+    result := result.setObjVal! "installation" (js tools)
     let boundary := field agreement "boundary"
     if str boundary "profile" == "semantic" then
       let report ← b.trust #["--check",(p.dir/"contract.lock.json").toString,str agreement "lock"]

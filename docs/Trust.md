@@ -4,6 +4,52 @@ Use `theseus trust` when the property you intend to publish must be independent
 of changes to tactics, search, the interpreter and program logic. The command
 requires a reviewed lock and returns a nonzero exit code on a boundary violation.
 
+## Build the model in isolation
+
+From a source checkout, use the pinned Lean toolchain and `sha256sum`.
+The package in `core/` reads the same Lean files as the SDK and has no
+external Lake dependencies. It has its own build directory.
+
+```bash
+cd core
+lake build
+lake env lean --run ../scripts/Trust.lean --model
+```
+
+`--model` checks every transitive import of `Theseus.Behavior` against the
+reviewed list, including imports that no current claim uses. The only
+external modules allowed are from Lean's `Init` and `Std`. The command prints
+the module names and the model digest. The statement report for a particular
+contract covers only the definitions that contract actually uses.
+
+| Layer | Entry point | Responsibility |
+|---|---|---|
+| C++ conversion | `Theseus.Frontend.Project` | Select a declaration and translate the configured Clang AST to a program. |
+| Model | `Theseus.Behavior` | Define the machine, permitted steps, observations and all-run properties. |
+| Proof | `Theseus.Logic.SegmentSound` | Prove that a segment implies the execution property. |
+| SDK | `Theseus.SDK` | Collect the public proof libraries for installation. |
+
+For an existing contract, set `target` to its absolute verification directory
+and `reviewed_digest` to the digest recorded by the reviewer. From `core/` run
+
+```bash
+lake env lean --run ../scripts/Trust.lean --review "$target" "$reviewed_digest"
+```
+
+This rebuilds `Imported`, `Spec` and their imports. It checks the source and
+object identities, the selected symbol and the statement boundary. The
+result is marked `statement-only`. It makes no assertion that the claim is
+true. A spec that imports additional packages needs those packages to
+elaborate. Keep proof automation in the proof modules.
+
+For a proof using the argument and many-step rules, stay in `core/` and
+build just those additional proof dependencies before replay.
+
+```bash
+lake build Theseus.Logic.SegmentSound Theseus.Logic.Arguments Theseus.Logic.ManyRules
+lake env lean --run ../scripts/Trust.lean "$target" "$reviewed_digest"
+```
+
 ## Write the statement
 
 In `Spec.lean`, express the property using the imported program, the selected
@@ -16,7 +62,7 @@ Behavior.MustReach p (.live (.invoke i symbol order :: k) stack m)
   (.live k (boolean b :: vs) out) (fun x y => RollbackTrace.observe x y = [])
 ```
 
-Import `Theseus.Behavior` and, for this observation, `Theseus.RollbackTrace`.
+Import `Theseus.Behavior`. It includes `Theseus.RollbackTrace`.
 The optional last argument defaults to allowing every transition. A run follows
 `Step p .all` and repeats its last state when no successor is available. There
 must be a run. Every run must reach the designated return state after finitely
@@ -42,7 +88,14 @@ theseus trust --target validator --expect-lock "$reviewed_digest" --json
 Review the generated program, selection, compilation flags, definitions in
 the specification and the model before recording the returned `lock` digest
 outside the project. The digest is over Lean's compact JSON serialization.
-An old lock with no boundary data needs an explicit `lock --revision`. Use
+For a semantic claim the lock pins the translator executable, Lean,
+`leanchecker` and the independent checker by content. The model, imported
+program and spec are pinned separately. Proof libraries can change between
+runs. Each final check still fingerprints the entire installation before and
+after the run and reports that digest as `installation`. Any change during
+verification fails the check. Library contracts still pin the full installation.
+For older semantic locks that pinned the whole installation, or locks without
+boundary data, review the diff and run `lock --revision` explicitly. Use
 `lock --update-source` only when the translation or build is the only change.
 Neither replay nor trust updates a lock. Passing `--expect-lock` to `trust`,
 `verify` or `replay` also detects a replacement of the entire local agreement.
@@ -58,8 +111,8 @@ Neither replay nor trust updates a lock. Passing `--expect-lock` to `trust`,
   The claim must reference `App.symbol`, `Step` and `Policy.all`. This check
   stops before expanding the constructors of `Step` and `Policy`, so a fixed
   policy alone cannot satisfy it. Inspect `outside` and `missing` on failure.
-  Structural checks cannot
-  establish that a formula is nonvacuous or expresses the desired guarantee.
+  Structural checks cannot establish that a formula is nonvacuous or expresses
+  the desired guarantee.
 * `trust.proof` includes the theorem's transitive proof dependencies and actual
   axioms. Module lists omit `Init` and `Std`. The checker audits the exact type
   and origins of the result, follows theorem bodies, checks the axiom allowlist

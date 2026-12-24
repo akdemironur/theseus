@@ -1,3 +1,4 @@
+import Theseus.MemberRollback
 import Theseus.RollbackTrace
 
 /-! The direct class members of a failed non-delegating constructor.

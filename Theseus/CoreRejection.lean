@@ -1,4 +1,5 @@
 import Theseus.CoreExamples
+import Theseus.Explore
 
 /-! Two counterexamples to validating the ledger and the forest separately.
 Only a cut with a mismatched roster proves the first two rejections. Exhaustion of

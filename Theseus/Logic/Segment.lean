@@ -1,4 +1,4 @@
-import Theseus.CoreRules
+import Theseus.Successors
 import Theseus.RollbackTrace
 
 namespace Theseus.Logic

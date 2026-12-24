@@ -1,4 +1,4 @@
-import Theseus.Semantics
+import Theseus.RollbackTrace
 
 /-! Public execution properties. Only the unrestricted transition relation
     determines a run. No interpreter, search budget or proof rules enter it. -/

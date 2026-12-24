@@ -89,8 +89,11 @@ selection. Change it explicitly when switching translation units. See the
   These are structural checks. They cannot rule out a tautology or an unused
   condition in an arbitrary formula. Review the proposition and its witnesses.
   The lock records the selected Clang declaration,
-  source, build, installed tools and libraries, approved assumptions, full
+  source, build, tools, approved assumptions, full
   spec, compiled Spec object digest, printed claim and optional task manifest.
+  Semantic locks bind the translator and checker binaries, checker script
+  and referenced model. Library locks bind the whole installation. A final
+  check reports the full per-run tool and library digest as `installation`.
   A reader reviews any extra premises, hidden choices, cost and exit guarantees.
   There is no automatic check that an arbitrary proposition captures prose.
   `--update-source` accepts only build or translation drift. `--revision`

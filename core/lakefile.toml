@@ -1,0 +1,8 @@
+# Build the C++ model from the same sources with only the pinned Lean toolchain.
+name = "theseus"
+version = "0.1.0"
+defaultTargets = ["Theseus.Behavior"]
+
+[[lean_lib]]
+name = "Theseus"
+srcDir = ".."

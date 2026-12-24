@@ -125,6 +125,15 @@ private def modelDigest (modules : List String) : IO String := do
 private def checkOrigin (env : Environment) (n mod : Name) : IO Unit := do
   unless (← origin env n) == mod do throw <| IO.userError s!"Expected {n} in {mod}"
 
+/-- Check imports, including unused ones, separately from a claim's dependencies. -/
+private def checkModel : IO Json := do
+  let env ← importModules #[{module := `Theseus.Behavior}] {}
+  let imports := env.header.moduleNames.toList.filter fun n => ![`Init, `Std].contains n.getRoot
+  let modules := (imports.map Name.toString).mergeSort
+  unless modules == (modelModules.map ("Theseus." ++ ·)).mergeSort do
+    throw <| IO.userError s!"Model imports differ from the reviewed set: {modules}"
+  return obj [("modules", toJson modules), ("model", toJson (← modelDigest modules))]
+
 def statement (env : Environment) : IO Json := do
   checkOrigin env `App.Claim `Spec
   checkOrigin env `App.program `Imported
@@ -168,13 +177,19 @@ private def objects (dir : FilePath) (lock : Json) : IO Unit := do
     unless (← hashes [path]).map toJson == [field lock key] do
       throw <| IO.userError s!"Changed {mod} kernel input"
 
-def check (dir : FilePath) (lock : Json) : IO Json := do
+def check (dir : FilePath) (lock : Json) (review := false) : IO Json := do
   checkSources dir lock
   objects dir lock
-  let env ← importModules #[{module := `Proof}] {}
+  let env ← importModules #[{module := if review then `Spec else `Proof}] {}
   let report ← statement env
   unless report == field lock "boundary" do
     throw <| IO.userError "Semantic dependencies differ from the approved statement"
+  let some (.defnInfo symbol) := env.checked.get.find? `App.symbol
+    | throw <| IO.userError "Expected a generated App.symbol"
+  unless symbol.value.consumeMData == mkStrLit (← IO.ofExcept ((field (field lock "selection") "key").getStr?)) do
+    throw <| IO.userError "Imported symbol differs from the selected C++ declaration"
+  let result := obj [("statement", report), ("translation", field lock "translation")]
+  if review then return result.setObjVal! "review" (toJson "statement-only")
   checkOrigin env `App.result `Proof
   let c ← proofClosure env
   let tasks := field lock "tasks"
@@ -187,7 +202,7 @@ def check (dir : FilePath) (lock : Json) : IO Json := do
   replay env c
   let elapsed := (← IO.monoMsNow) - start
   let modules := c.modules.toList.filter fun n => ![`Init, `Std].contains n.getRoot
-  return obj [("statement", report), ("translation", field lock "translation"),
+  return result.mergeObj <| obj [
     ("proof", obj [("modules", toJson ((modules.map Name.toString).mergeSort)),
       ("declarations", toJson c.decls.size), ("axioms", toJson (names c.axioms))]),
     ("replay", toJson "empty-kernel"), ("replay_ms", toJson elapsed)]
@@ -216,17 +231,21 @@ private partial def build (src work : FilePath) (name : String) (stack : List St
 def run (args : List String) : IO Json := do
   initSearchPath (← findSysroot)
   match args with
+  | ["--model"] => checkModel
   | ["--statement"] => statement (← importModules #[{module := `Spec}] {})
   | ["--check", path, expected] => check (← IO.currentDir) (← approved path expected)
-  | [src, expected] =>
+  | [src, expected] | ["--review", src, expected] =>
+    let review := args.length == 3
     let src ← IO.FS.realPath src
     let lock ← approved (src / "contract.lock.json") expected
     checkSources src lock
     IO.FS.withTempDir fun work => do
       searchPathRef.modify (work :: ·)
-      for name in ["Imported", "Spec", "Proof"] do build src work name []
-      return (← check work lock).setObjVal! "lock" (toJson expected)
-  | _ => throw <| IO.userError "Usage: lean --run scripts/Trust.lean TARGET_DIRECTORY REVIEWED_LOCK_DIGEST"
+      build src work "Imported" []
+      build src work "Spec" []
+      unless review do build src work "Proof" []
+      return (← check work lock review).setObjVal! "lock" (toJson expected)
+  | _ => throw <| IO.userError "Usage: lean --run scripts/Trust.lean [--review] TARGET_DIRECTORY REVIEWED_LOCK_DIGEST"
 
 end Trust
 

@@ -107,13 +107,6 @@ def runtime : IO Runtime := do
     reject "missing_input" s!"Expected {toolchain} with leanchecker, found {version}"
   return ⟨root,paths,lean,version.trimAscii.toString,env,installed⟩
 
-private def sdkModules := ["Behavior", "Logic.SegmentSound", "Logic.Arguments", "Logic.ManyRules",
-  "Framework", "Framework.Inspect", "Framework.VCMode",
-  "Framework.ScalarInfer", "Framework.MutableInfer", "Framework.InvokePlan",
-  "Framework.Discover", "Framework.DiscoverFailure", "Framework.UnaryCall",
-  "Framework.Playback", "Library.Execution", "Library.Ring.Observers",
-  "Library.Direct", "Library.Unique.Target", "Library.Dynamic.Rules", "Logic", "Logic.Normal"]
-
 private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × String) := do
   let version (cmd : String) : IO String := do
     try IO.Process.run {cmd, args := #["--version"]}
@@ -123,7 +116,7 @@ private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × Strin
   unless clang.contains "version 22." &&
       (clang.contains "Target: x86_64" || clang.contains "Target: arm64-apple-darwin") do
     reject "unsupported" s!"Expected LP64 Clang 22, found {clang}"
-  let imports := String.join (sdkModules.map fun name => s!"import Theseus.{name}\n")
+  let imports := "import Theseus.SDK\n"
   let query := if installing then include_str "SDKImports.lean.in" else ""
   let probe ← IO.Process.output {cmd := rt.lean.toString, args := #["--stdin"], env := rt.env}
     (some (imports ++ query))
@@ -139,8 +132,13 @@ def artifacts (dir : FilePath) : IO (Array FilePath) := do
   return ((← dir.walkDir).filter (fun p => ["olean","private","server","ir","sig"].contains
     (p.extension.getD ""))).qsort (fun x y => x.toString < y.toString)
 
+def Runtime.checkers (rt : Runtime) : IO (Array FilePath) := do
+  return #[← IO.appPath, rt.lean, (rt.lean.parent.getD ".")/"leanchecker", rt.root/"scripts/Trust.lean"]
+
+-- The full installation identifies a build session and its caches. It can
+-- change between two proofs of the same semantic contract.
 def Runtime.toolId (rt : Runtime) (strong : Bool) : IO String := do
-  let mut ps := #[← IO.appPath,rt.lean,(rt.lean.parent.getD ".")/"leanchecker",rt.root/"scripts/Trust.lean"]
+  let mut ps ← rt.checkers
   for dir in rt.paths do ps := ps ++ (← artifacts dir)
   if strong then
     -- Check the actual installed artifacts, including split IR and signatures.

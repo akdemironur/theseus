@@ -1,4 +1,5 @@
 """Run from theseus/ with python3 tests/terminal/trust.py [path/to/theseus]."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -42,8 +43,8 @@ def Claim""").replace("  ∀ (i", "  Hidden p ∧ ∀ (i")
 
 
 def exercise(app, exe):
-    def cli(*args, status):
-        run = subprocess.run([exe, *args, "--json"], cwd=app, text=True,
+    def cli(*args, status, binary=exe):
+        run = subprocess.run([binary, *args, "--json"], cwd=app, text=True,
                              capture_output=True, timeout=360)
         data = json.loads(run.stdout)
         print(args[0], data["status"], flush=True)
@@ -51,14 +52,20 @@ def exercise(app, exe):
         assert (run.returncode != 0) == (status in {"stale", "rejected", "invalid_input"})
         return data
 
-    def standalone(digest, failure=None):
-        run = subprocess.run(["lake", "env", "lean", "--run", "scripts/Trust.lean",
-                              case, digest], capture_output=True, text=True, timeout=360)
+    def standalone(digest, failure=None, *, review=False):
+        args = ["lake", "env", "lean", "--run", "../scripts/Trust.lean"]
+        run = subprocess.run([*args, *(["--review"] if review else []), case, digest],
+                             cwd="core", capture_output=True, text=True, timeout=360)
         if failure:
             assert run.returncode != 0 and failure in run.stderr, (run.stdout, run.stderr)
         else:
             assert run.returncode == 0, (run.stdout, run.stderr)
-            assert json.loads(run.stdout)["replay"] == "empty-kernel"
+            data = json.loads(run.stdout)
+            assert data["lock"] == digest and data["statement"] == agreement["boundary"]
+            if review:
+                assert data["review"] == "statement-only" and "replay" not in data and "proof" not in data
+            else:
+                assert data["replay"] == "empty-kernel"
 
     cpp = app / "demo.cpp"
     cpp.write_text("int demo() { return 17; }\n")
@@ -71,21 +78,41 @@ def exercise(app, exe):
     case = app / "verification/demo"
     spec, proof, lock = (case / f for f in ["Spec.lean", "Proof.lean", "contract.lock.json"])
     spec.write_text(SPEC)
-    proof.write_text(PROOF)
     agreement = cli("lock", status="locked")
     expected = agreement["lock"]
     assert agreement["boundary"]["profile"] == "semantic"
     assert len(agreement["boundary"]["model"]) == 64
+    # The statement is independently reviewable before anyone writes a proof.
+    proof.unlink()
+    standalone(expected, review=True)
+    proof.write_text(PROOF)
     cli("trust", "--expect-lock", "bad", status="invalid_input")
     cli("replay", "--expect-lock", "0" * 64, status="stale")
-    report = cli("trust", "--expect-lock", expected, status="verified")["trust"]
+    verified = cli("trust", "--expect-lock", expected, status="verified")
+    report = verified["trust"]
+    assert len(verified["installation"]) == 64
     assert report["statement"] == agreement["boundary"]
     assert report["statement"]["outside"] == [] and report["statement"]["missing"] == []
     assert "Theseus.Logic.SegmentSound" in report["proof"]["modules"]
     assert "Theseus.Logic.SegmentSound" not in report["statement"]["modules"]
     assert report["replay"] == "empty-kernel"
+    assert not {"Theseus.Ledger", "Theseus.CoreRules", "Theseus.Explore"} & set(report["proof"]["modules"])
+    # An installed SDK and its larger build tree have different inventories.
+    # Both must accept the same contract with the same translator and model.
+    checkout = Path(".lake/build/bin/theseus").resolve()
+    if exe != checkout and checkout.is_file():
+        other = cli("trust", "--expect-lock", expected, status="verified", binary=checkout)
+        assert other["installation"] != verified["installation"]
+        assert other["lock"] == expected and other["trust"]["proof"] == report["proof"]
     standalone(expected)
     original = lock.read_text()
+    # Even a matching digest cannot make the selected declaration disagree
+    # with the symbol in the compiled translation.
+    wrong = json.loads(original)
+    wrong["selection"]["key"] = "other"
+    raw = json.dumps(wrong, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    lock.write_text(raw)
+    standalone(sha256(raw.encode()).hexdigest(), "Imported symbol differs", review=True)
     changed = json.loads(original)
     changed["boundary"]["model"] = "0" * 64
     lock.write_text(json.dumps(changed))
@@ -95,6 +122,7 @@ def exercise(app, exe):
     spec.write_text(SPEC + "\n-- revised contract\n")
     cli("lock", "--update-source", status="stale")
     standalone(expected, "Spec.lean differs")
+    standalone(expected, "Spec.lean differs", review=True)
     spec.write_text(SPEC)
     proof.write_text("""import Spec
 axiom hidden : App.Claim App.program
@@ -128,6 +156,7 @@ end App
 
 
 if __name__ == "__main__":
+    subprocess.run(["lake", "build", "Theseus.Logic.SegmentSound"], cwd="core", check=True)
     with tempfile.TemporaryDirectory() as root:
         binary = Path(sys.argv[1] if len(sys.argv) > 1 else ".lake/build/bin/theseus")
         exercise(Path(root).resolve(), binary.resolve(strict=True))

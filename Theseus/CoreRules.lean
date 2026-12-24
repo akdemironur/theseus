@@ -1,6 +1,5 @@
 import Theseus.Ledger
-import Theseus.Explore
-import Theseus.Run
+import Theseus.Successors
 
 /-! Local verification conditions. A region can be open at a cutpoint.
 Assertions concern a single control stack, store and ghost state. A label
@@ -34,14 +33,6 @@ theorem next_iff : x.next c t = some y ↔
   cases y
   cases h : c.edit x.state t <;> cases a : update x.book x.state t <;>
     simp [Point.next, guard, h, a, Option.bind, failure, eq_comm, and_comm]
-
-/-- Generate one local obligation per permitted instruction successor.
-Use its actual arity, including the alternatives of scalar regions. -/
-def outgoing (p : Program) (s : State) := (successors p (choiceArity p s) s).1
-
-theorem mem_outgoing : t ∈ outgoing p s ↔ Step p .all s t := by
-  refine ⟨successors_sound _ _ _ _,successors_complete _ _ _ _ ?_⟩
-  simp [successors, Nat.le_max_right]
 
 /-- Positive labels for point sets. A label can name a single point
 or a symbolic family of points at one program rank. There is no

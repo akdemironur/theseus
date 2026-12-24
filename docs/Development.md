@@ -19,6 +19,7 @@ composition and contract checks.
 After building the SDK, run these tests from the checkout.
 
 ```bash
+(cd core && lake build && lake env lean --run ../scripts/Trust.lean --model)
 lake env lean -DwarningAsError=true tests/Behavior.lean
 lake env lean -DwarningAsError=true tests/LedgerCall.lean
 python3 tests/terminal/trust.py "$sdk/bin/theseus"
@@ -27,10 +28,14 @@ python3 tests/terminal/trust.py "$sdk/bin/theseus"
 The behavior test checks the segment bridge, early faults and transition
 observations. The ledger test checks that only direct calls can run the
 `memcpy` builtin, that declared functions take precedence and that copies
-preserve the caller's scope while writing memory. The Python test exercises
-the CLI and standalone replay, including
-rejections for a replaced digest, a changed spec, a hidden axiom, an unrelated
-theorem, an indirect logic dependency and a fixed-only claim.
+preserve the caller's scope while writing memory. The Python test reviews a
+statement before the proof exists, then checks the same lock in the SDK and
+build tree. It tests rejections for a changed symbol, replaced digest, changed
+spec, hidden axiom, unrelated theorem, indirect logic dependency and fixed-only claim.
+
+After a full `lake build`, run `lake env lean tests/LogicDependencies.lean`.
+This also checks the imports of the segment and argument rules, the proof of
+`To.sound`, and the separation of concrete executions from universal proofs.
 
 ## Check the Dart walkthrough
 

@@ -9,6 +9,11 @@ can run and reason about.
 [Follow the example in your browser](https://akdemironur.github.io/theseus/)
 or [download the CMake project](site/dart.zip).
 
+To examine just the C++ model, run `(cd core && lake build)`. This builds
+`Theseus.Behavior` from the same sources using the pinned Lean toolchain
+and no external packages. See [the review procedure](docs/Trust.md) to
+check a contract before loading any of its proof code.
+
 ## 1. Check Dart's power-of-two test
 
 In 2013, Dart's compiler used this
@@ -40,12 +45,7 @@ Lake uses the versions in [lake-manifest.json](lake-manifest.json).
 
 <!-- dart:install -->
 ```bash
-lake build theseus Theseus.Framework Theseus.Framework.Inspect Theseus.Framework.VCMode \
-  Theseus.Framework.ScalarInfer Theseus.Framework.MutableInfer Theseus.Framework.InvokePlan \
-  Theseus.Framework.Discover Theseus.Framework.DiscoverFailure Theseus.Framework.UnaryCall \
-  Theseus.Framework.Playback Theseus.Library.Execution Theseus.Library.Ring.Observers \
-  Theseus.Library.Direct Theseus.Library.Unique.Target Theseus.Library.Dynamic.Rules \
-  Theseus.Logic Theseus.Logic.Normal
+lake build theseus Theseus.SDK
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"

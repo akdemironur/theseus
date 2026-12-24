@@ -151,11 +151,16 @@ def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
   unless str boundary "format" == "theseus.trust/v1" &&
       ["semantic","library"].contains (str boundary "profile") do
     reject "rejected" "Missing statement boundary"
+  -- The semantic boundary already pins the model. Bind the translator and
+  -- checkers by content, independently of paths and proof-only libraries.
+  let tools ← if str boundary "profile" == "semantic" then
+      sha (toJson (← (← p.rt.checkers).mapM objectHash)).compress
+    else pure b.tools
   let item := obj [("schema",js schema),("selection",selection p.decl),("build",field p.decl "build"),
     ("translation",js p.revision),("spec",js spec),("statement",statement),("tasks",tasks),
     ("boundary",boundary),("elaboratedProgram",js (← objectHash (b.work/"Imported.olean"))),
     ("elaboratedSpec",js (← objectHash (b.work/"Spec.olean"))),
-    ("assumptions",toJson ["propext","Classical.choice","Quot.sound"]),("tools",js b.tools)]
+    ("assumptions",toJson ["propext","Classical.choice","Quot.sound"]),("tools",js tools)]
   let hash ← sha item.compress
   p.current snap
   let answer := status "locked" [("lock",js hash),("statement",statement),("boundary",boundary)]

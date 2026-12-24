@@ -120,16 +120,11 @@ that is an admitted input. `theseus audit` checks the witness's scope.
 From a checkout with the toolchain in `lean-toolchain` and the dependencies
 in `lake-manifest.json` installed locally, run these commands at the repository
 root. The installer requires a new directory. It packages the CLI, the compiled
-imports of the proof modules listed below, the terminal examples, their guides
+imports of the `Theseus.SDK` module, the terminal examples, their guides
 and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ```sh
-lake build theseus Theseus.Framework Theseus.Framework.Inspect Theseus.Framework.VCMode \
-  Theseus.Framework.ScalarInfer Theseus.Framework.MutableInfer Theseus.Framework.InvokePlan \
-  Theseus.Framework.Discover Theseus.Framework.DiscoverFailure Theseus.Framework.UnaryCall \
-  Theseus.Framework.Playback Theseus.Library.Execution Theseus.Library.Ring.Observers \
-  Theseus.Library.Direct Theseus.Library.Unique.Target Theseus.Library.Dynamic.Rules \
-  Theseus.Logic Theseus.Logic.Normal
+lake build theseus Theseus.SDK
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"

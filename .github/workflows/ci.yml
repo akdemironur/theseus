@@ -38,14 +38,16 @@ jobs:
           lean --version
           clang++-22 --version
 
+      - name: Build the model without the SDK or third-party packages
+        working-directory: core
+        run: |
+          lake build
+          lake env lean --run ../scripts/Trust.lean --model
+          git diff --exit-code -- lake-manifest.json
+
       - name: Build the SDK
         run: |
-          lake build theseus Theseus.Framework Theseus.Framework.Inspect Theseus.Framework.VCMode \
-            Theseus.Framework.ScalarInfer Theseus.Framework.MutableInfer Theseus.Framework.InvokePlan \
-            Theseus.Framework.Discover Theseus.Framework.DiscoverFailure Theseus.Framework.UnaryCall \
-            Theseus.Framework.Playback Theseus.Library.Execution Theseus.Library.Ring.Observers \
-            Theseus.Library.Direct Theseus.Library.Unique.Target Theseus.Library.Dynamic.Rules \
-            Theseus.Logic Theseus.Logic.Normal
+          lake build theseus Theseus.SDK
           git diff --exit-code -- lean-toolchain lake-manifest.json
           .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
 
@@ -67,6 +69,7 @@ jobs:
       - name: Test interactive sessions, proof tasks and contract diagnostics
         run: |
           sdk="$RUNNER_TEMP/sdk"
+          python3 tests/terminal/trust.py "$sdk/bin/theseus"
           python3 tests/terminal/workflow.py "$sdk/bin/theseus"
           python3 tests/terminal/debugger.py "$sdk/bin/theseus"
           python3 tests/terminal/tasks.py "$sdk"

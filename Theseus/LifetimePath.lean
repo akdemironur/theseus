@@ -1,3 +1,4 @@
+import Theseus.Run
 import Theseus.RollbackTrace
 
 /-! Composable fragments of the core relation. An assertion holds at each
