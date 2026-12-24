@@ -133,6 +133,7 @@ python3 -B scripts/framework_surface.py
 python3 -B tests/framework_surface.py
 lake env lean tests/LifetimeDependencies.lean
 lake env lean tests/LifetimeChecks.lean
+lake env lean -DwarningAsError=true tests/LedgerCall.lean
 lake env lean tests/Choices.lean
 lake env lean tests/lifetime.lean
 lake env lean tests/owned.lean

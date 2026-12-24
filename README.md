@@ -319,6 +319,11 @@ Both commands should report `verified` for `App.result : App.Claim App.program`.
 They retranslate the source, rebuild and audit the proof, and use `leanchecker`
 to check the compiled Lean modules independently.
 
+For a public result stated directly over the C++ model, see
+[semantic contracts and independent replay](docs/Trust.md). Use
+`theseus trust` to require this stronger check. It reports statement
+dependencies separately from the libraries used to prove the result.
+
 ## Scope and limitations
 
 - The C++ executable prints seven examples. The proof covers all 4,294,967,296

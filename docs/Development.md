@@ -14,6 +14,24 @@ This test builds an application in a temporary directory, restricts
 the JSON protocol, compilation databases, interactive proof steps, task
 composition and contract checks.
 
+## Check the semantic boundary
+
+After building the SDK, run these tests from the checkout.
+
+```bash
+lake env lean -DwarningAsError=true tests/Behavior.lean
+lake env lean -DwarningAsError=true tests/LedgerCall.lean
+python3 tests/terminal/trust.py "$sdk/bin/theseus"
+```
+
+The behavior test checks the segment bridge, early faults and transition
+observations. The ledger test checks that only direct calls can run the
+`memcpy` builtin, that declared functions take precedence and that copies
+preserve the caller's scope while writing memory. The Python test exercises
+the CLI and standalone replay, including
+rejections for a replaced digest, a changed spec, a hidden axiom, an unrelated
+theorem, an indirect logic dependency and a fixed-only claim.
+
 ## Check the Dart walkthrough
 
 Run these from the repository root with `jq` and `unzip` installed.

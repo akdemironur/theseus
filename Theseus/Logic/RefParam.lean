@@ -39,6 +39,6 @@ theorem ref_entry {p : Program} {fn id : String} {body : Stmt}
       (.live (.exec body :: .endCall fn .int :: k) vs (bindRef m id a)) := by
     simp [enterFunction, defn, runtime, method, List.foldlM, bind_reference h id,
       Bind.bind, Except.bind, Pure.pure, Except.pure]
-  simp [invoke, hg, hm, enter, checked]
+  simp [invoke, hg, hm, defn, enter, checked]
 
 end Theseus.Logic

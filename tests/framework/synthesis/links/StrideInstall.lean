@@ -61,7 +61,7 @@ theorem enter (link : Header.Linked program p) (s : Slots d x m)
   refine To.step (u := .live (.exec (.block body) :: .endCall strideDecl.key .int :: k)
     vs (binding d m)) ?_ rfl Arguments.block
   change [(dispatch p (.invoke i strideDecl.key order) k args m).2] = _
-  simp [dispatch,direct,invoke,given,ordinary,dispatchOk,checked]
+  simp [dispatch,direct,invoke,given,ordinary,code,dispatchOk,checked]
 
 theorem leave (s : Slots d x m) :
     To p (.live (rest k) vs (active d m)) (.live k (.num x :: vs) m) := by

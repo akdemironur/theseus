@@ -146,17 +146,24 @@ def locked (p : Project) (b : Build) (action snap : String) : IO Json := do
       (!placeholder.isEmpty && body.contains (withoutNotes placeholder)) then
     reject "draft" "State the intended property in Spec.lean and remove THESEUS_DRAFT before locking."
   let tasks ← if ← (p.dir/"tasks.json").pathExists then read (p.dir/"tasks.json") else pure Json.null
+  let statement ← b.statement
+  let boundary ← b.trust #["--statement"]
+  unless str boundary "format" == "theseus.trust/v1" &&
+      ["semantic","library"].contains (str boundary "profile") do
+    reject "rejected" "Missing statement boundary"
   let item := obj [("schema",js schema),("selection",selection p.decl),("build",field p.decl "build"),
-    ("translation",js p.revision),("spec",js spec),("statement",← b.statement),("tasks",tasks),
+    ("translation",js p.revision),("spec",js spec),("statement",statement),("tasks",tasks),
+    ("boundary",boundary),("elaboratedProgram",js (← objectHash (b.work/"Imported.olean"))),
     ("elaboratedSpec",js (← objectHash (b.work/"Spec.olean"))),
     ("assumptions",toJson ["propext","Classical.choice","Quot.sound"]),("tools",js b.tools)]
   let hash ← sha item.compress
   p.current snap
-  let answer := status "locked" [("lock",js hash),("statement",field item "statement")]
+  let answer := status "locked" [("lock",js hash),("statement",statement),("boundary",boundary)]
   if ← path.pathExists then
     let old ← read path
     if old == item then return answer
-    let sourceOnly := without old ["build","translation"] == without item ["build","translation"]
+    let sourceFields := ["build","translation","elaboratedProgram"]
+    let sourceOnly := without old sourceFields == without item sourceFields
     let cmd := if sourceOnly then "--update-source" else "--revision"
     let delta ← difference old.pretty item.pretty
     unless action == cmd do

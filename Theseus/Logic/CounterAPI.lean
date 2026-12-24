@@ -289,7 +289,7 @@ theorem function (novirtual : isVirtual name = false) (plain : id ≠ "this")
     else ("invoke",invoke p i name [0] k (.loc c.loc :: vs) m)).2] = _
   rw [novirtual]
   have hg : gather [0] (.loc c.loc :: vs) = ([.loc c.loc],vs) := rfl
-  simp [invoke,hg,hm,enter,checked]
+  simp [invoke,hg,hm,lookup,enter,checked]
 
 /-- Check lookup, the reference binder and the translated block. -/
 macro "cpp_object_function" : tactic =>

@@ -30,7 +30,7 @@ theorem invoke (defn : p.funcs.find? (·.name == name) = some ⟨name,[arg],.int
   refine To.step (u := .live (.exec (.block ss) :: .endCall name .int :: .barrier :: k) vs bound)
     ?_ rfl Arguments.block
   change [(dispatch p (.invoke i name order) k args m).2] = _
-  simp [dispatch,direct,Theseus.invoke,given,method,call,checked]
+  simp [dispatch,direct,Theseus.invoke,given,method,defn,call,checked]
 
 structure Base where
   first : Block

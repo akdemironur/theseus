@@ -6,7 +6,7 @@ namespace Theseus.Terminal
 open Lean System
 
 def commands := ["doctor","install","init","inspect","generate","check","goals","explain",
-  "suggest","lock","verify","replay","profile","task","session","cancel","audit","playback","help"]
+  "suggest","lock","verify","replay","trust","profile","task","session","cancel","audit","playback","help"]
 
 def guide := "Theseus terminal (theseus.project/v1)
   theseus doctor | install NEW_DIRECTORY
@@ -17,6 +17,7 @@ def guide := "Theseus terminal (theseus.project/v1)
   theseus goals | explain ID | suggest ID | profile
   theseus lock [--update-source | --revision] freeze the reviewed claim
   theseus verify | replay                     fresh audit and kernel replay
+  theseus trust [--expect-lock DIGEST]        require a semantic claim and independent replay
   theseus session | cancel                    JSON lines, or interrupt a worker
   theseus audit | playback [--native]          optional contract and witness checks
   theseus task graph | export | worker | check | compose | diff
@@ -35,11 +36,17 @@ structure Options where
   native : Bool := false
   timeout : Nat := 240
   lock : String := "lock"
+  expectedLock : Option String := none
   args : List String := []
 
 private def parse (op : String) (o : Options) : List String → IO Options
   | [] => pure o
   | "--target" :: v :: xs => parse op {o with target := v} xs
+  | "--expect-lock" :: v :: xs => do
+    unless ["trust","verify","replay"].contains op && v.length == 64 &&
+        v.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
+      reject "invalid_input" "Use trust, verify or replay --expect-lock SHA256"
+    parse op {o with expectedLock := some v} xs
   | "--detail" :: xs => parse op {o with detail := true} xs
   | "--timeout" :: v :: xs => do
     let some t := v.toNat? | reject "invalid_input" "Use --timeout SECONDS"
@@ -66,7 +73,7 @@ private def parse (op : String) (o : Options) : List String → IO Options
     else reject "invalid_input" s!"Unexpected argument {a}. Run theseus help."
 
 private def options (op : String) (args : List String) : IO Options := do
-  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout"] do
+  for flag in ["--target","--function","--entry","--tu","--compile-commands","--timeout","--expect-lock"] do
     if args.count flag > 1 then reject "invalid_input" s!"Specify {flag} only once"
   if args.contains "--changed" && args.contains "--fresh" then
     reject "invalid_input" "Choose --changed or --fresh"
@@ -102,6 +109,7 @@ def dispatch (op : String) (o : Options) : IO Json := do
   if op == "playback" then return ← Playback.run p o.timeout o.native
   if op == "audit" then return ← Audit.run p o.timeout
   let result ← p.check (if op == "lock" then o.lock else op) o.fresh o.timeout
+    (expectedLock := o.expectedLock)
   if ["explain","suggest"].contains op then
     let [id] := o.args | reject "invalid_input" s!"Expected {op} ID"
     let g ← goalById result id
@@ -121,6 +129,17 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
   IO.println <| String.intercalate "  " <|
     ([code, str r "signature", str r "theorem",str r "message"]).filter (!·.isEmpty)
   if !(str r "file").isEmpty then IO.println s!"{str r "file"}:{num r "line"}"
+  let boundary := field r "boundary"
+  if !boundary.isNull then
+    IO.println s!"Contract {str boundary "profile"}  lock {str r "lock"}"
+    if op == "trust" then
+      IO.println s!"Model {str boundary "model"}  ({(rows boundary "modules").size} modules)"
+      IO.println s!"Outside model {field boundary "outside"}  missing {field boundary "missing"}"
+      if !(field r "trust").isNull then
+        let proof := field (field r "trust") "proof"
+        IO.println s!"Translation {str r "translation"}"
+        IO.println s!"Axioms {field proof "axioms"}"
+        IO.println s!"Empty-kernel replay passed for {num proof "declarations"} declarations"
   if ["inspect","init"].contains op then
     let e := field r "entry"
     if !e.isNull then IO.println s!"{str e "database"} [{num e "index"}] {str e "file"} {field e "flags"}"

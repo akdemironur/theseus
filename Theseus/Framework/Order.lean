@@ -86,7 +86,7 @@ theorem invoke {order : List Nat} {stack : Stack} {id other : String} {body : St
       (.live (.exec body :: .endCall f .int :: k) vs out) := by
     simp [enterFunction, lookup, runtime, free, List.foldlM, first, second,
       Bind.bind, Except.bind, Pure.pure, Except.pure]
-  simp [dispatch, direct, Theseus.invoke, args, hm, enter, checked]
+  simp [dispatch, direct, Theseus.invoke, args, hm, lookup, enter, checked]
 
 theorem endCall (empty : m.actions = []) :
     To p (.live (.jump .ret :: .endCall f .int :: k) (x :: vs) m)

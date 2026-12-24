@@ -64,7 +64,7 @@ theorem Observation.evaluated (d : Definition p) {e : Expr} (direct : isVirtual 
         (.live (.exec d.fn.body :: .endCall d.key .int :: .barrier :: k) vs m.enter) := by
       simp [enterFunction,d.found,runtime,ps,safe,ret,
         Bind.bind,Except.bind,Pure.pure,Except.pure]
-    simp [dispatch,direct,Theseus.invoke,gather,free,enter,Theseus.checked]
+    simp [dispatch,direct,Theseus.invoke,gather,free,d.found,enter,Theseus.checked]
   have read := value m.enter.enter
   rw [body] at call
   refine first.trans (call.trans (Arguments.block.trans ((Arguments.ret read).trans ?_)))

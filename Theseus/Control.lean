@@ -501,10 +501,11 @@ def builtinMemcpy (args : Stack) (k : Code) (vs : Stack) (m : Memory) : Checked 
   | _, _ =>
     throw (.unsupported "unsupported std::memcpy types or size")
 
+/-- Enter a declared function and open its call frame. Constructors and
+    destructors also use this path, so it must never run a builtin inline. -/
 def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
     (vs : Stack) (m : Memory) (setup : Code := []) : Checked State := do
   let some f := p.funcs.find? (·.name == name) |
-    if name == memcpyTarget then return ← builtinMemcpy args k vs m
     throw (if name == assertionTarget && args.isEmpty && !m.inConstant then
       .assertion "assertion failed" else .unsupported s!"missing function {name}")
   if m.inConstant && !p.constantFns.contains name then
@@ -537,6 +538,8 @@ def invoke (p : Program) (i : Info) (name : String) (order : List Nat)
     if isMethod p name then
       let (ptr, _) ← pop args
       m.checkCall (dispatchPhase m (← m.mostDerived ptr) k)
+    else if name == memcpyTarget && (p.funcs.find? (·.name == name)).isNone then
+      return ← builtinMemcpy args k rest m
     enterFunction p name args k rest m
 
 def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)

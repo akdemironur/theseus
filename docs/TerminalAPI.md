@@ -46,6 +46,7 @@ Obtain actual names, IDs and fingerprints from the current response.
 | `check --changed --json` | `{"status":"checked","profile":[{"module":"Imported","action":"cached"}]}` | Inspect all rows. Use `check --fresh` to disable object reuse. |
 | `profile --json` | `{"profile":[{"module":"Proof","action":"elaborated","dependencies":["Spec"]}]}` | Inspect dependency fingerprints, changed inputs, costs and `steps`. Dependencies may also include Init. |
 | `verify --target search --json` | `{"status":"verified","theorem":"App.result : App.Claim App.program","replayed":["Imported","Spec","Proof","TerminalAudit"]}` | Match the source, lock and named theorem. Inspect the audit. |
+| `trust --target validator --expect-lock DIGEST --json` | `{"status":"verified","boundary":{"profile":"semantic"},"trust":{"replay":"empty-kernel"}}` | Require a [semantic contract](Trust.md), the supplied lock and independent replay of the proof dependencies. |
 | `replay --json` | `{"status":"stale","diff":"…"}` | For changed source, review `generate` then `generate --apply`. Compare `lock` before `lock --update-source`. Replay again. |
 | `audit --json` | `{"status":"audited","assessment":{"domain":{"status":"witnessed"}}}` | Inspect proof dependencies, unused premises and the exact witness scope in [assessment](ContractAudit.md). |
 | `playback --json` | `{"status":"played","model":"witnessed_mismatch","expected":0,"observed":1}` | Save `evidence` and `regression_cpp`. Only use `--native` on a trusted defined case. See [playback](Playback.md). |
@@ -102,8 +103,9 @@ selection. Change it explicitly when switching translation units. See the
   bodies and inductive constructors for unapproved assumptions and invoke
   `leanchecker` on all application units and the audit. Source and tool
   identity are rechecked. The allowed axioms are `propext`, `Classical.choice`
-  and `Quot.sound`. Pinned upstream Lean packages are prerequisites, not
-  independently rebuilt each time. See [source correspondence](Selection.md).
+  and `Quot.sound`. For a semantic contract they also replay the complete
+  proof dependency closure in an empty kernel. See [trust profiles](Trust.md)
+  and [source correspondence](Selection.md).
 
 ## Session requests
 

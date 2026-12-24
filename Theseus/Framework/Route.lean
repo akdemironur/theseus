@@ -23,7 +23,7 @@ theorem Definition.enterBlock (d : Definition p) (shape : d.fn.body = .block ss)
   refine To.step (u := .live (.exec d.fn.body :: .endCall d.key d.fn.result ::
     barrier d.fn.nonThrowing k) vs out) ?_ rfl ?_
   · change [(dispatch p (.invoke i d.key order) k stack m).2] = _
-    simp [dispatch,direct,invoke,gathered,free,entry,Theseus.checked]
+    simp [dispatch,direct,invoke,gathered,free,d.found,entry,Theseus.checked]
   · rw [shape]
     exact Arguments.block
 

@@ -107,7 +107,8 @@ def runtime : IO Runtime := do
     reject "missing_input" s!"Expected {toolchain} with leanchecker, found {version}"
   return ⟨root,paths,lean,version.trimAscii.toString,env,installed⟩
 
-private def sdkModules := ["Framework", "Framework.Inspect", "Framework.VCMode",
+private def sdkModules := ["Behavior", "Logic.SegmentSound", "Logic.Arguments", "Logic.ManyRules",
+  "Framework", "Framework.Inspect", "Framework.VCMode",
   "Framework.ScalarInfer", "Framework.MutableInfer", "Framework.InvokePlan",
   "Framework.Discover", "Framework.DiscoverFailure", "Framework.UnaryCall",
   "Framework.Playback", "Library.Execution", "Library.Ring.Observers",
@@ -139,7 +140,7 @@ def artifacts (dir : FilePath) : IO (Array FilePath) := do
     (p.extension.getD ""))).qsort (fun x y => x.toString < y.toString)
 
 def Runtime.toolId (rt : Runtime) (strong : Bool) : IO String := do
-  let mut ps := #[← IO.appPath,rt.lean,(rt.lean.parent.getD ".")/"leanchecker"]
+  let mut ps := #[← IO.appPath,rt.lean,(rt.lean.parent.getD ".")/"leanchecker",rt.root/"scripts/Trust.lean"]
   for dir in rt.paths do ps := ps ++ (← artifacts dir)
   if strong then
     -- Check the actual installed artifacts, including split IR and signatures.
@@ -165,11 +166,11 @@ private def sdkFiles : List String :=
   let sample (dir : String) (files : List String) :=
     ("CMakeLists.txt" :: files).map fun f => s!"examples/terminal/{dir}/{f}"
   let proof := ["Proof.lean", "Spec.lean"]
-  ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md"] ++
+  ["lean-toolchain", "lake-manifest.json", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/Trust.lean"] ++
   (["Lean", "Lean-dependencies", "iris", "batteries", "Qq", "Boost-1.0"].map
     fun name => s!"licenses/{name}.txt") ++
   (["Terminal", "TerminalAPI", "TerminalProof", "TerminalTroubleshooting", "CompilationDatabase",
-    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback"].map
+    "Selection", "Calendar", "Tasks", "ContractAudit", "Playback", "Trust"].map
     fun name => s!"docs/{name}.md") ++
   sample "audit" ("flag.cpp" :: proof) ++
   sample "calendar" (proof ++ ["selector.cpp", "Provider.lean", "check.sh", "caller/Client.lean",

@@ -92,11 +92,11 @@ def answerFor (b : Build) (p : Project) (name snap : String) (ok : Bool) : IO Js
   return (answer.mergeObj p.summary).setObjVal! "profile" (.arr b.profile)
 
 def Project.check (p : Project) (op : String) (fresh : Bool) (timeout : Nat)
-    (extra : Option (String × String) := none) : IO Json :=
+    (extra : Option (String × String) := none) (expectedLock : Option String := none) : IO Json :=
     IO.FS.withTempDir fun dir => do
   let snap ← p.snapshot
   let lock := ["lock","--revision","--update-source"].contains op
-  let final := ["verify","replay"].contains op
+  let final := ["verify","replay","trust"].contains op
   let strong := final || lock
   let start ← IO.monoMsNow
   let tools ← p.rt.toolId strong
@@ -115,6 +115,9 @@ def Project.check (p : Project) (op : String) (fresh : Bool) (timeout : Nat)
       p.current snap
       agreement ← p.locked b op snap
       if lock then return p.summary.mergeObj agreement
+      if let some expected := expectedLock then
+        unless expected == str agreement "lock" do
+          reject "stale" "Reviewed lock digest does not match" [("lock",field agreement "lock")]
   let mut result ← answerFor b p "Proof" snap true
   if final then
     let mut replay := modules
@@ -130,6 +133,16 @@ def Project.check (p : Project) (op : String) (fresh : Bool) (timeout : Nat)
       replay := replay ++ [name]
     let audit ← b.accept replay (← Tasks.required p.dir)
     result := (result.mergeObj audit).mergeObj (without agreement ["status"])
+    let boundary := field agreement "boundary"
+    if str boundary "profile" == "semantic" then
+      let report ← b.trust #["--check",(p.dir/"contract.lock.json").toString,str agreement "lock"]
+      unless field report "statement" == boundary && str report "replay" == "empty-kernel" &&
+          str report "translation" == p.revision do
+        reject "rejected" "Independent replay did not confirm the approved boundary"
+      result := result.setObjVal! "trust" report
+    else if op == "trust" then
+      reject "rejected" "Library contract. State the claim using Step p .all and reviewed model definitions."
+        [("boundary",boundary),("lock",field agreement "lock")]
     let latest ← p.refresh
     unless latest.revision == p.revision && (← p.rt.toolId true) == tools do
       reject "stale" "Import or installed tools changed during verification"

@@ -134,4 +134,14 @@ def Build.statement (b : Build) : IO Json := do
   unless ok do reject "lean_error" "Expected App.Claim (p : Theseus.Program) : Prop" [("diagnostics",field b.messages "Statement")]
   return toJson ((rows b.messages "Statement").map (str · "data"))
 
+/-- Run the same standalone Lean checker a reviewer can run without Theseus.
+    Its input is the fresh module directory, never elaborator messages. -/
+def Build.trust (b : Build) (args : Array String) : IO Json := do
+  if b.cache.isSome then reject "invalid_input" "Trust checks require a clean build"
+  let r ← b.run b.rt.lean.toString (#["--run",(b.rt.root/"scripts/Trust.lean").toString] ++ args)
+  unless r.exitCode == 0 do
+    reject "rejected" "Independent trust check failed" [("log", js (r.stdout ++ r.stderr))]
+  let .ok report := Json.parse r.stdout | reject "rejected" "Invalid trust report" [("log",js r.stdout)]
+  return report
+
 end Theseus.Terminal

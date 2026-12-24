@@ -65,9 +65,9 @@ theorem dispatch (d : Dispatch p f) (runtime : m.inConstant = false) (site : Str
       (first site a m).image := by
     cases b : prepare m a with
     | ok start =>
-      simp [Theseus.invoke,one,plain,enter d runtime,binding,b,first] <;> rfl
+      simp [Theseus.invoke,one,plain,d.found,enter d runtime,binding,b,first] <;> rfl
     | error e =>
-      cases e <;> simp [Theseus.invoke,one,plain,enter d runtime,binding,b,first] <;> rfl
+      cases e <;> simp [Theseus.invoke,one,plain,d.found,enter d runtime,binding,b,first] <;> rfl
   rw [← eq]
   exact Step.invoke d.ordinary
 
