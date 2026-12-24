@@ -19,10 +19,13 @@ def kind (j : Json) := str j "kind"
 def children (j : Json) : List Json :=
   -- An inferred analysis result accompanies a throw-only function in Clang
   -- 22. Its body supplies all effects. Clang checks override/final constraints.
+  -- WarnUnusedResultAttr ([[nodiscard]]) and AlwaysInlineAttr are compile-time
+  -- diagnostic/inlining attributes with no abstract-machine runtime effect.
   -- The virtual slot map is computed from method signatures and base classes.
   ((field j "inner").getArr?.toOption.getD #[]).toList.filter fun x =>
     !(kind x == "InferredNoReturnAttr" && flag x "implicit") &&
-    kind x != "OverrideAttr" && kind x != "FinalAttr"
+    kind x != "OverrideAttr" && kind x != "FinalAttr" &&
+    kind x != "WarnUnusedResultAttr" && kind x != "AlwaysInlineAttr"
 
 def qual (j : Json) : String :=
   let t := field j "type"

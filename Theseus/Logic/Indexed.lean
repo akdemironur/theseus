@@ -12,7 +12,7 @@ local bi (IProp CppGF)
 and pointer provenance are separate operation-specific obligations. -/
 def Shape : Ty → Value → Prop
   | t, .uninit => Memory.scalarElement t = true
-  | .ptr _, .ptr _ | .int, .num _ | .uint, .num _ | .bool, .num _
+  | .ptr _, .ptr _ | .uchar, .num _ | .int, .num _ | .uint, .num _ | .bool, .num _
   | .long, .num _ | .ulong, .num _ | .float32, .fp .binary32 _
   | .float64, .fp .binary64 _ => True
   | _, _ => False

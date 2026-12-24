@@ -15,7 +15,7 @@ private def scalarEq : (v w : Value) → Option (Evidence (v = w))
   | _,_ => none
 
 private def shape : (ty : Ty) → (v : Value) → Option (Evidence (Shape ty v))
-  | .int,.num _ | .uint,.num _ | .ulong,.num _ | .long,.num _ | .bool,.num _
+  | .uchar,.num _ | .int,.num _ | .uint,.num _ | .ulong,.num _ | .long,.num _ | .bool,.num _
   | .ptr _,.ptr _ => some ⟨(),trivial⟩
   | _,_ => none
 

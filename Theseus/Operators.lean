@@ -23,6 +23,7 @@ def truth : Value → Checked Bool
   | _ => .error (.unsupported "expected a contextual conversion to bool")
 
 def Ty.bits : Ty → Nat
+  | .uchar => 8
   | .long | .ulong | .float64 => 64
   | _ => 32
 

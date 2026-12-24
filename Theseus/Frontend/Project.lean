@@ -79,7 +79,7 @@ private def Decl.fields (d : Decl) : Fields :=
 
 private def normal (s : String) : String := Id.run do
   let mut text := (s.dropPrefix "::").toString
-  for ty in ["unsigned int","unsigned long","int","bool","long","char"] do
+  for ty in ["unsigned char","unsigned int","unsigned long long","unsigned long","long long","int","bool","long","char"] do
     text := text.replace (ty ++ " const") ("const " ++ ty)
   -- Ignore whitespace around punctuation, never between two identifiers.
   -- In particular "unsigned int" and a type named "unsignedint" differ.
@@ -286,7 +286,11 @@ private def layoutFor (cat : Catalog) (f : Header.File) (chain : Chain) (j : Jso
   let spelling := if ["FunctionDecl","CXXMethodDecl"].contains (kind j) then
     (functionParts j).1 else qual j
   let ty := typeStem spelling
-  if ty.isEmpty || ["void","int","bool","unsigned int","long","unsigned long","float","double"].contains ty then
+  if ty.isEmpty || ["void","unsigned char","uint8_t","std::uint8_t",
+      "int","int32_t","std::int32_t","bool","unsigned int","uint32_t","std::uint32_t",
+      "long","long long","int64_t","std::int64_t","ptrdiff_t","std::ptrdiff_t",
+      "unsigned long","unsigned long long","uint64_t","std::uint64_t",
+      "size_t","std::size_t","__size_t","float","double"].contains ty then
     return none
   let suffixMatch := fun name : String => name == ty || name.endsWith ("::" ++ ty)
   let some r := cat.records.find? (fun r => suffixMatch r.qualified) | return none
@@ -314,6 +318,7 @@ private def references (cat : Catalog) (f : Header.File) (chain : Chain) :
     Nat → Json → IO (List (Need × Chain))
   | 0, _ => fail "dependency nesting limit" [("chain", toJson chain)]
   | n+1, j => do
+    if kind j == "StaticAssertDecl" then return []
     let mut needs := []
     -- A sized compiler-selected delete can delegate to a user replacement
     -- of *unsized* delete, even if their IDs and signatures differ.
@@ -341,6 +346,10 @@ private def references (cat : Catalog) (f : Header.File) (chain : Chain) :
       else if let some r := cat.records.find? fun r => (children r.node).any
           (fun m => ["FieldDecl","CXXDestructorDecl"].contains (kind m) && str m "id" == id) then
         needs := [(.layout r.qualified, path)]
+      else if useFn && name == "memcpy" &&
+          (qual ref == "void *(void *, const void *, size_t)" ||
+           qual ref == "void *(void *, const void *, unsigned long)") then
+        pure ()
       else fail s!"Unresolved declaration {name} at {f.source.loc j}" [("chain", toJson path)]
     if let some ty ← layoutFor cat f chain j then needs := (.layout ty, chain) :: needs
     let nested ← (children j ++ filler j).mapM (references cat f chain n)
@@ -386,7 +395,7 @@ private def close (cat : Catalog) : Nat → Closure → Need × Chain → IO Clo
       | fail s!"Expected one definition of {(group.head?.map Decl.signature).getD key} in this translation unit"
           (("chain", toJson path) :: choices group)
     let path := path ++ [note d.file d.node "declaration" d.qualified]
-    if d.qualified.contains "(anonymous)" || d.qualified.contains "(unresolved)" || d.qualified.contains "?" then
+    if d.qualified.contains "(unresolved)" || d.qualified.contains "?" then
       fail "Unsupported unnamed or unresolved scope or template argument" [("chain", toJson path)]
     if flag d.node "immediate" then
       fail s!"A consteval function has no runtime invocation: {d.signature}" [("chain", toJson path)]

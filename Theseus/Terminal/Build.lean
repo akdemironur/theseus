@@ -80,8 +80,8 @@ def Build.compile (b : Build) (name : String) (source : Option String := none) :
       for (n,v) in pairs inputs do
         if field (field prior "inputs") n != v then changes := changes.push n
   let start ← IO.monoMsNow
-  let r ← b.run b.rt.lean.toString #["-j1","-DmaxHeartbeats=25000000","-DwarningAsError=true",
-    "--json","-R",".","-o",output,file]
+  let r ← b.run b.rt.lean.toString #["-j1","-DmaxHeartbeats=25000000","-DmaxRecDepth=8192",
+    "-DwarningAsError=true","--json","-R",".","-o",output,file]
   let elapsed := (← IO.monoMsNow) - start
   let msgs := Json.arr (parseMessages (r.stdout ++ "\n" ++ r.stderr))
   let key ← if external && r.exitCode == 0 && (← (b.work/output).pathExists) then

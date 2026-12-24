@@ -118,9 +118,10 @@ private def Runtime.probe (rt : Runtime) (installing : Bool) : IO (Json × Strin
     try IO.Process.run {cmd, args := #["--version"]}
     catch _ => reject "missing_input" s!"Cannot run {cmd} --version. Check the installation and PATH."
   for cmd in ["sha256sum","timeout","diff"] do discard (version cmd)
-  let clang ← version "clang++-22"
-  unless clang.contains "version 22." && clang.contains "Target: x86_64" do
-    reject "unsupported" s!"Expected x86-64 Clang 22, found {clang}"
+  let clang ← try version "clang++-22" catch _ => version "clang++"
+  unless clang.contains "version 22." &&
+      (clang.contains "Target: x86_64" || clang.contains "Target: arm64-apple-darwin") do
+    reject "unsupported" s!"Expected LP64 Clang 22, found {clang}"
   let imports := String.join (sdkModules.map fun name => s!"import Theseus.{name}\n")
   let query := if installing then include_str "SDKImports.lean.in" else ""
   let probe ← IO.Process.output {cmd := rt.lean.toString, args := #["--stdin"], env := rt.env}

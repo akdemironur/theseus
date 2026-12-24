@@ -8,7 +8,7 @@ namespace Theseus
     preserve the location. Neither creates a temporary or a scope. -/
 def chainCast (i : Info) (kind : String) : Bool :=
   match i.ty with
-  | .int | .uint | .long | .ulong | .bool | .ptr _ =>
+  | .uchar | .int | .uint | .long | .ulong | .bool | .ptr _ =>
     ["NoOp", "LValueToRValue", "IntegralCast", "IntegralToBoolean", "PointerToBoolean"].contains kind
   | _ => false
 

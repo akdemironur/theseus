@@ -65,6 +65,7 @@ private def unionAssignment? (s : Source) (idx : Index) (j : Json) : Check (Opti
 
 private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
   checkAttributes s j
+  if kind j == "StaticAssertDecl" then return .skip
   if kind j == "TypeAliasDecl" || kind j == "TypedefDecl" then
     if (idx.aliases.lookup (str j "name")).isSome then
       s.reject j "local declaration shadows a class alias"
@@ -93,7 +94,7 @@ private def localDecl (s : Source) (idx : Index) (j : Json) : Check Stmt := do
     | _ => idx
   let site := if idx.extending == some p.id then some Binding.Site.result else none
   let selfRef := usesDecl p.id 513 init
-  let integral := [Ty.int, .long, .uint, .ulong, .bool].contains p.ty
+  let integral := [Ty.uchar, .int, .long, .uint, .ulong, .bool].contains p.ty
   let numeric := !p.isRef && (integral || p.ty == .float32 || p.ty == .float64)
   if selfRef && !ordinary && !numeric then s.reject j "self-reference in local initializer"
   if let .array .. := p.ty then

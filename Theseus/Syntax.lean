@@ -4,8 +4,12 @@ namespace Theseus
     This spelling is outside the supported C++ mangling grammar. -/
 def assertionTarget := "builtin:assert:abort"
 
+/-- Internal call target for modeled std::memcpy on LP64 little-endian storage.
+    This spelling is outside the supported C++ mangling grammar. -/
+def memcpyTarget := "builtin:std:memcpy"
+
 inductive Ty where
-  | int | uint | bool | long | ulong | void
+  | uchar | int | uint | bool | long | ulong | void
   | float32 | float64
   | ptr (base : Ty)
   | array (base : Ty) (size : Nat)

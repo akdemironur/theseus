@@ -432,9 +432,79 @@ def gather (order : List Nat) (vs : Stack) : Stack × Stack :=
   let args := order.zip (vs.take order.length).reverse
   ((List.range order.length).filterMap (fun i => args.lookup i), vs.drop order.length)
 
+/-- Little-endian unsigned integer value of a sequence of byte values [b₀, b₁, ...]. -/
+def leBytes : List Nat → Nat
+  | [] => 0
+  | b :: bs => b + 256 * leBytes bs
+
+def readByte (m : Memory) (a : Addr) : Checked Nat := do
+  let b ← m.element a
+  unless b.ty == some .uchar do
+    throw (.unsupported "std::memcpy source must point to unsigned char elements")
+  let v ← m.load (.loc a)
+  let .num n := v | throw (.unsupported "std::memcpy expected integer byte value")
+  unless 0 ≤ n && n < 256 do throw (.unsupported "std::memcpy byte out of range")
+  return n.toNat
+
+def readBytes (m : Memory) (a : Addr) : Nat → Checked (List Nat)
+  | 0 => pure []
+  | n + 1 => do
+    let first ← readByte m a
+    let rest ← readBytes m ⟨a.block, a.index + 1⟩ n
+    return first :: rest
+
+def copyBytes (m : Memory) (dst src : Addr) : Nat → Checked Memory
+  | 0 => pure m
+  | n + 1 => do
+    let byte ← readByte m src
+    let db ← m.element dst
+    unless db.ty == some .uchar do
+      throw (.unsupported "std::memcpy destination type mismatch")
+    m.modifiable (.loc dst)
+    let m' ← m.write (.loc dst) (.num byte)
+    copyBytes m' ⟨dst.block, dst.index + 1⟩ ⟨src.block, src.index + 1⟩ n
+
+/-- Modeled C++20 std::memcpy on LP64 little-endian storage:
+    - 8 bytes from unsigned char* into uint64_t (ulong)
+    - 4 bytes from unsigned char* into uint32_t (uint)
+    - n bytes between non-overlapping unsigned char* ranges
+    - 0 bytes on valid pointers (C17 7.24.1/2). -/
+def builtinMemcpy (args : Stack) (k : Code) (vs : Stack) (m : Memory) : Checked State := do
+  if m.inConstant then
+    throw (.unsupported "non-constexpr call in constant evaluation")
+  let [.ptr dst, .ptr src, .num count] := args
+    | throw (.unsupported "std::memcpy expects (void*, const void*, size_t)")
+  if count < 0 then throw (.unsupported "negative std::memcpy size")
+  let n := count.toNat
+  if n == 0 then
+    let _ ← m.offset (.ptr dst) 0
+    let _ ← m.offset (.ptr src) 0
+    return .live k (.ptr dst :: vs) m
+  let dstBlock ← m.element dst
+  match dstBlock.ty, n with
+  | some .ulong, 8 =>
+    m.modifiable (.loc dst)
+    let bytes ← readBytes m src 8
+    let m' ← m.write (.loc dst) (.num (leBytes bytes))
+    return .live k (.ptr dst :: vs) m'
+  | some .uint, 4 =>
+    m.modifiable (.loc dst)
+    let bytes ← readBytes m src 4
+    let m' ← m.write (.loc dst) (.num (leBytes bytes))
+    return .live k (.ptr dst :: vs) m'
+  | some .uchar, _ =>
+    if dst.block == src.block &&
+        !(dst.index + n ≤ src.index || src.index + n ≤ dst.index) then
+      throw (.ub "overlapping std::memcpy ranges")
+    let m' ← copyBytes m dst src n
+    return .live k (.ptr dst :: vs) m'
+  | _, _ =>
+    throw (.unsupported "unsupported std::memcpy types or size")
+
 def enterFunction (p : Program) (name : String) (args : Stack) (k : Code)
     (vs : Stack) (m : Memory) (setup : Code := []) : Checked State := do
   let some f := p.funcs.find? (·.name == name) |
+    if name == memcpyTarget then return ← builtinMemcpy args k vs m
     throw (if name == assertionTarget && args.isEmpty && !m.inConstant then
       .assertion "assertion failed" else .unsupported s!"missing function {name}")
   if m.inConstant && !p.constantFns.contains name then

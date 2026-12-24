@@ -151,8 +151,17 @@ private def installed (name : String) : IO FilePath := do
     if dir.isAbsolute && (← regular (dir / name)) then return dir / name
   error "missing_input" s!"Install {name} on PATH. Configure CMake with -DCMAKE_CXX_COMPILER=clang++-22"
 
+private def installedClang22 : IO FilePath := do
+  try installed "clang++-22"
+  catch _ =>
+    let p ← installed "clang++"
+    let v ← IO.Process.output { cmd := p.toString, args := #["--version"] }
+    if v.exitCode == 0 && v.stdout.contains "version 22." then return p
+    error "missing_input" "Install Clang 22 (clang++-22 or clang++) on PATH."
+
 private def targetOK (s : String) : Bool :=
-  ["x86_64-linux-gnu","x86_64-pc-linux-gnu","x86_64-unknown-linux-gnu"].contains s
+  ["x86_64-linux-gnu","x86_64-pc-linux-gnu","x86_64-unknown-linux-gnu"].contains s ||
+  s.startsWith "arm64-apple-darwin"
 
 private def standardOK (s : String) : Bool :=
   ["c++20","gnu++20","c++2a","gnu++2a"].contains s
@@ -162,8 +171,10 @@ private def outputOptions := ["-o","-MF","-MT","-MQ","-MJ"]
 private def singleFlag (arg : String) : Bool :=
   ["-O","-O0","-O1","-O2","-O3","-Og","-Os","-Oz","-g","-g0","-g1","-g2","-g3",
    "-m64","-fPIC","-fpic","-fPIE","-fpie","-fexceptions","-frtti","-fno-omit-frame-pointer",
-   "-ffp-contract=off","-pedantic","-pedantic-errors","-pthread","-stdlib=libstdc++"].contains arg ||
+   "-ffp-contract=off","-pedantic","-pedantic-errors","-pthread","-stdlib=libstdc++",
+   "-stdlib=libc++","--no-default-config"].contains arg ||
   (arg.startsWith "--target=" && targetOK (arg.drop 9).toString) ||
+  (arg.startsWith "-mmacosx-version-min=" && arg.length > 21) ||
   (arg.startsWith "-W" && arg.toList.all fun c => c.isAlphanum || ['-','_','='].contains c) ||
   (arg != "-I-" && !arg.startsWith "-isystem-after" && !arg.startsWith "-include-" &&
     ["-I","-D","-U","-isystem","-iquote","-idirafter","-include","-imacros","-isysroot",
@@ -180,8 +191,8 @@ private def configure (choice : Json) : IO Json := do
   let argv ← IO.ofExcept (choice.getObjValAs? (Array String) "argv")
   let raw := argv[0]!
   let base := (FilePath.mk raw).fileName.getD ""
-  let driver ← installed "clang++-22"
-  let unsupported := "Expected the installed clang++-22 driver. Configure with -DCMAKE_CXX_COMPILER=clang++-22"
+  let driver ← installedClang22
+  let unsupported := "Expected the installed Clang 22 driver (clang++-22 or clang++)."
   -- Clang's own -MJ rows spell the resolved binary as clang, with
   -- --driver-mode=g++. In both forms require the very same installed file.
   let cppName := ["clang++","clang++-22"].contains base
@@ -213,6 +224,8 @@ private def configure (choice : Json) : IO Json := do
           forcedCpp := true
         if valueFor == "-target" && !targetOK arg then
           error "unsupported_option" s!"Unsupported target {arg}"
+        if valueFor == "-arch" && !["arm64","x86_64"].contains arg then
+          error "unsupported_option" s!"Unsupported arch {arg}"
         if valueFor == "--std" then
           unless standardOK arg do error "unsupported_option" s!"Unsupported language standard {arg}"
           lang := true
@@ -220,7 +233,7 @@ private def configure (choice : Json) : IO Json := do
       valueFor := ""
     else if arg == "--" then endOptions := true
     else if outputOptions.contains arg || ["-I","-D","-U","-isystem","-iquote","-idirafter",
-             "-include","-imacros","-isysroot","--sysroot","-x","-target","--std"].contains arg then
+             "-include","-imacros","-isysroot","--sysroot","-x","-target","-arch","--std"].contains arg then
       valueFor := arg
     else if ["-c","-MD","-MMD","-MP"].contains arg ||
         ["-MF","-MT","-MQ","-MJ"].any (arg.startsWith ·) then continue
@@ -321,7 +334,7 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
   unless current == entry do error "stale" "Build selection changed. Re-run init."
   let dir := FilePath.mk (field entry "directory")
   let file := FilePath.mk (field entry "file")
-  let compiler ← installed "clang++-22"
+  let compiler ← installedClang22
   unless field entry "compiler" == compiler.toString do
     error "stale" "The installed compiler changed. Run init again."
   let flags ← IO.ofExcept (entry.getObjValAs? (Array String) "flags")
@@ -337,13 +350,17 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
   if plan.exitCode == 124 then error "budget_exhausted" "Clang driver exceeded 120 seconds"
   let lines := plan.stderr.splitOn "\n"
   let version := String.intercalate "\n" (lines.take 4)
+  let isDarwin := lines.any (fun line => line.startsWith "Target: arm64-apple-darwin")
   unless plan.exitCode == 0 && version.contains "clang version 22." &&
       lines.any (fun line => line.startsWith "Target: " && targetOK (line.drop 8).toString) &&
       plan.stderr.contains "\"-cc1\"" do
-    error "unsupported_option" s!"Expected x86-64 Linux Clang 22. Driver reported {plan.stderr}"
-  if lines.any (·.startsWith "Configuration file: ") then
+    error "unsupported_option" s!"Expected LP64 Clang 22. Driver reported {plan.stderr}"
+  let cfgFiles := lines.filterMap fun line =>
+    (line.dropPrefix? "Configuration file: ").map (·.trimAscii.toString)
+  if !cfgFiles.isEmpty && !isDarwin then
     error "unsupported_option" "Implicit Clang configuration files are unsupported"
       [("driverPlan",.str plan.stderr)]
+  let cfgHashes ← if cfgFiles.isEmpty then pure (Json.mkObj []) else hashes cfgFiles.toArray
   if plan.stderr.contains "\"-include-pch\"" then
     error "unsupported_option" "Clang selected a precompiled header via -include. Use a build without .pch or .gch files."
       [("driverPlan",.str plan.stderr)]
@@ -384,6 +401,7 @@ def evidence (entry : Json) : IO Json := IO.FS.withTempDir fun temp => do
     environment := (key,toJson (← IO.getEnv key)) :: environment
   return Json.mkObj [("entry",entry),("clang",.str version),
     ("dependencies",deps),("database",tools.getObjValD db),
+    ("configFiles",cfgHashes),
     ("driverPlanHash",.str (← digest plan.stderr)),("preprocessedHash",tools.getObjValD output),
     ("driverHash",tools.getObjValD compiler.toString),("environment",.mkObj environment)]
 

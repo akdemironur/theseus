@@ -435,7 +435,7 @@ def commitMarked (m : Memory) : Except Fault Memory :=
 /-- LP64 sizes and natural alignments for supported scalar fields.
     A reference occupies a pointer slot without creating a referent. -/
 private def scalarBytes : Ty → Nat
-  | .bool => 1
+  | .bool | .uchar => 1
   | .int | .uint | .float32 => 4
   | _ => 8
 

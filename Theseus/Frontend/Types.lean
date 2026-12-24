@@ -372,11 +372,13 @@ private def readType (s : Source) (idx : Index) (j : Json) : Nat → Bool → St
   | depth + 1, newArray, name => do
     let name := unqualify name
     match name with
-    | "int" => return .int
-    | "unsigned int" => return .uint
+    | "unsigned char" | "uint8_t" | "std::uint8_t" => return .uchar
+    | "int" | "int32_t" | "std::int32_t" => return .int
+    | "unsigned int" | "uint32_t" | "std::uint32_t" => return .uint
     | "bool" => return .bool
-    | "long" => return .long
-    | "unsigned long" => return .ulong
+    | "long" | "long long" | "int64_t" | "std::int64_t" | "ptrdiff_t" | "std::ptrdiff_t" => return .long
+    | "unsigned long" | "unsigned long long" | "uint64_t" | "std::uint64_t"
+    | "size_t" | "std::size_t" | "__size_t" => return .ulong
     | "float" => return .float32
     | "double" => return .float64
     | "void" => return .void

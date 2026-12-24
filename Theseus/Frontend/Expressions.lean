@@ -8,21 +8,83 @@ private def assignmentOps := ["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "
 private def arithmeticOps := ["+", "-", "*", "/", "%", "&", "|", "^", "==", "!=", "<", ">", "<=", ">="]
 private def sequencedOps := [",", "&&", "||", "<<", ">>"]
 
+/-- A direct access to a non-reference local variable or parameter cannot alias
+    any distinct non-reference local variable or parameter ([basic.compound]). -/
+private def directLocalId? : Nat → Json → Option String
+  | 0, _ => none
+  | n + 1, j =>
+    match kind j, children j with
+    | "ParenExpr", [x] => directLocalId? n x
+    | "ImplicitCastExpr", [x] =>
+      if str j "castKind" == "NoOp" then directLocalId? n x else none
+    | "DeclRefExpr", [] =>
+      let d := field j "referencedDecl"
+      let id := str d "id"
+      let ty := qual d
+      if ["VarDecl", "ParmVarDecl"].contains (kind d) && !id.isEmpty && !ty.contains "&" then
+        some id
+      else none
+    | _, _ => none
+
+private structure Accesses where
+  directReads : List String := []
+  directWrites : List String := []
+  anyRead : Bool := false
+  anyWrite : Bool := false
+
+private def Accesses.merge (a b : Accesses) : Accesses :=
+  { directReads := a.directReads ++ b.directReads
+    directWrites := a.directWrites ++ b.directWrites
+    anyRead := a.anyRead || b.anyRead
+    anyWrite := a.anyWrite || b.anyWrite }
+
+private def Accesses.hasRead (a : Accesses) : Bool := a.anyRead || !a.directReads.isEmpty
+private def Accesses.hasWrite (a : Accesses) : Bool := a.anyWrite || !a.directWrites.isEmpty
+
+private def Accesses.conflicts (x y : Accesses) : Bool :=
+  (x.anyWrite && (y.hasRead || y.hasWrite)) ||
+  (y.anyWrite && (x.hasRead || x.hasWrite)) ||
+  (x.hasWrite && y.anyRead) ||
+  (y.hasWrite && x.anyRead) ||
+  x.directWrites.any (fun id => y.directReads.contains id || y.directWrites.contains id) ||
+  y.directWrites.any (fun id => x.directReads.contains id || x.directWrites.contains id)
+
 /-- Conservatively approximate memory accesses in an operand, including those
-    in argument expressions. Function body execution is indeterminately sequenced
-    with other evaluations under [intro.execution]. -/
-private def accesses : Nat → Json → Bool × Bool
-  | 0, _ => (true, true)
+    in argument expressions. Distinct non-reference locals cannot alias each
+    other, while indirect accesses, references, and shared locals still conflict.
+    Function body execution is indeterminately sequenced with other evaluations
+    under [intro.execution]. -/
+private def accesses : Nat → Json → Accesses
+  | 0, _ => { anyRead := true, anyWrite := true }
   | n + 1, j =>
     let op := str j "opcode"
-    let reads := str j "castKind" == "LValueToRValue" || kind j == "BuiltinBitCastExpr"
-    let writes := assignmentOps.contains op || op == "++" || op == "--" ||
-      kind j == "CXXDeleteExpr" || kind j == "CXXPseudoDestructorExpr" ||
-      (kind j == "MemberExpr" && (str j "name").startsWith "~") ||
-      (kind j == "CXXNewExpr" && flag j "isPlacement")
-    (children j ++ filler j).foldl (fun (r,w) c =>
-      let (cr,cw) := accesses n c
-      (r || cr, w || cw)) (reads, writes)
+    if str j "castKind" == "LValueToRValue" then
+      match children j with
+      | [x] =>
+        if let some id := directLocalId? n x then { directReads := [id] }
+        else Accesses.merge { anyRead := true } (accesses n x)
+      | xs => xs.foldl (fun acc c => Accesses.merge acc (accesses n c)) { anyRead := true }
+    else if op == "++" || op == "--" then
+      match children j with
+      | [x] =>
+        if let some id := directLocalId? n x then { directReads := [id], directWrites := [id] }
+        else Accesses.merge { anyRead := true, anyWrite := true } (accesses n x)
+      | xs => xs.foldl (fun acc c => Accesses.merge acc (accesses n c)) { anyRead := true, anyWrite := true }
+    else if assignmentOps.contains op then
+      match children j with
+      | [lhs, rhs] =>
+        let l := if let some id := directLocalId? n lhs then
+            { directReads := if op == "=" then [] else [id], directWrites := [id] }
+          else Accesses.merge { anyRead := op != "=", anyWrite := true } (accesses n lhs)
+        Accesses.merge l (accesses n rhs)
+      | xs => xs.foldl (fun acc c => Accesses.merge acc (accesses n c)) { anyWrite := true }
+    else
+      let base : Accesses := {
+        anyRead := kind j == "BuiltinBitCastExpr"
+        anyWrite := kind j == "CXXDeleteExpr" || kind j == "CXXPseudoDestructorExpr" ||
+          (kind j == "MemberExpr" && (str j "name").startsWith "~") ||
+          (kind j == "CXXNewExpr" && flag j "isPlacement") }
+      (children j ++ filler j).foldl (fun acc c => Accesses.merge acc (accesses n c)) base
 
 /-- A declaration ID repeats across recursive calls. An initializer using
     its own ID needs the current activation's storage before evaluation. -/
@@ -42,9 +104,9 @@ private def checkBinary (s : Source) (idx : Index) (i : Info) (j x y : Json) :
       let t ← readTy s idx j 32 name
       unless t == i.ty do s.reject j "compound assignment with promoted left operand"
   if arithmeticOps.contains op then
-    let (rx, wx) := accesses 512 x
-    let (ry, wy) := accesses 512 y
-    if (wx && (ry || wy)) || (wy && rx) then
+    let ax := accesses 512 x
+    let ay := accesses 512 y
+    if Accesses.conflicts ax ay then
       s.reject j "potentially conflicting unsequenced accesses"
   else unless assignmentOps.contains op || sequencedOps.contains op do
     s.reject j s!"unsupported binary operator '{op}'"
@@ -69,7 +131,7 @@ private def arrayBound (s : Source) (j : Json) (converted : Expr) : Check Expr :
   if kind j == "ImplicitCastExpr" && str j "castKind" == "IntegralCast" &&
       !flag j "isPartOfExplicitCast" then
     let .cast _ "IntegralCast" before := converted | s.reject j "malformed new[] bound conversion"
-    unless before.info.cat == .prvalue && [Ty.int, .uint, .long, .ulong, .bool].contains before.info.ty do
+    unless before.info.cat == .prvalue && [Ty.uchar, .int, .uint, .long, .ulong, .bool].contains before.info.ty do
       s.reject j "expected an integral array bound"
     return before
   return converted
@@ -399,6 +461,13 @@ def unionAccess? (s : Source) (idx : Index) (j : Json) : Check (Option UnionAcce
     s.reject j "union member requires a direct automatic union local"
   return some ⟨str decl "id", f, fields.any (·.ty != f.ty)⟩
 
+private def tySize? : Ty → Option Nat
+  | .bool | .uchar => some 1
+  | .int | .uint | .float32 => some 4
+  | .long | .ulong | .float64 | .ptr _ => some 8
+  | .array elem n => (tySize? elem).map (· * n)
+  | _ => none
+
 /-- Pass the automatic destination only through syntax which initializes
     that object or designates the corresponding temporary. The default
     recursive call is a barrier, including arguments and new-initializers. -/
@@ -416,6 +485,15 @@ private def readExpr (s : Source) (idx : Index) :
     | "IntegerLiteral", [] =>
       let some n := (str j "value").toInt? | s.reject j "invalid integer literal"
       return .lit i n
+    | "UnaryExprOrTypeTraitExpr", [] =>
+      unless str j "name" == "sizeof" && i.ty == .ulong && i.cat == .prvalue do
+        s.reject j "unsupported type trait expression"
+      let argType := field j "argType"
+      let name := (field argType "desugaredQualType").getStr?.toOption.getD (str argType "qualType")
+      if name.isEmpty then s.reject j "missing sizeof argument type"
+      let ty ← readTy s idx j 32 name
+      let some bytes := tySize? ty | s.reject j s!"unsupported sizeof target '{name}'"
+      return .lit i bytes
     | "FloatingLiteral", [] =>
       let value := str j "value"
       unless value.toList.any Char.isDigit &&
@@ -482,6 +560,15 @@ private def readExpr (s : Source) (idx : Index) :
       return .cond i (← sub c) (← along selected x) (← along selected y)
     | "CallExpr", f :: args =>
       if SystemHeaders.assertionFailure idx j f args then return .call i assertionTarget []
+      if let some (dst, src, count) := SystemHeaders.memcpyCall? f args then
+        let dst' ← sub dst
+        let src' ← sub src
+        let count' ← sub count
+        unless (match dst'.info.ty with | .ptr _ => true | _ => false) &&
+            (match src'.info.ty with | .ptr _ => true | _ => false) &&
+            count'.info.ty == .ulong do
+          s.reject j "unsupported std::memcpy argument types"
+        return .call i memcpyTarget [dst', src', count']
       if kind f == "CXXPseudoDestructorExpr" then
         let [x] := children f | s.reject f "expected scalar pseudo-destructor receiver"
         unless args.isEmpty && i.ty == .void do s.reject j "invalid scalar pseudo-destructor call"

@@ -3,7 +3,7 @@ import Theseus.Control
 namespace Theseus.Scalar
 
 def integral : Ty → Bool
-  | .int | .uint | .long | .ulong | .bool => true
+  | .uchar | .int | .uint | .long | .ulong | .bool => true
   | _ => false
 
 def conversion (kind : String) : Bool :=

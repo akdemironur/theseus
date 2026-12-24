@@ -242,7 +242,8 @@ def project (rows : List (File × Json)) (target : String) : Check Program := do
   let idx ← headerIndex first.source ds (rows.map Prod.fst)
   let p ← readPart idx ds
   unless distinct (p.funcs.map Func.name) && distinct (p.records.map Record.name) &&
-      p.funcs.any (·.name == target) && !p.funcs.any (·.name == assertionTarget) do
+      p.funcs.any (·.name == target) && !p.funcs.any (·.name == assertionTarget) &&
+      !p.funcs.any (·.name == memcpyTarget) do
     throw "Missing selected definition or conflicting declarations"
   return p
 
@@ -300,7 +301,8 @@ private def translate (root : Source) (files : List File) (defs : List (Source �
     funcs := linked.funcs ++ extra.funcs
     records := linked.records ++ extra.records
     constantFns := linked.constantFns ++ extra.constantFns }
-  if program.funcs.any (·.name == assertionTarget) then throw "Reserved system call target"
+  if program.funcs.any (fun f => f.name == assertionTarget || f.name == memcpyTarget) then
+    throw "Reserved system call target"
   unless distinct (program.funcs.map Func.name) && distinct (program.records.map Record.name) do
     throw "Conflicting definitions in linked program"
   if client.isSome && !extra.funcs.any (·.name == "main") then

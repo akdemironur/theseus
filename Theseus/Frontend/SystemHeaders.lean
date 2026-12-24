@@ -13,6 +13,102 @@ private def string (bytes : ByteArray) (a b : Nat) : Check String := do
     | throw "Invalid UTF-8 in root declaration"
   return text
 
+open Std.Internal.Parsec Std.Internal.Parsec.String in
+/-- Clang 22's JSONNodeDumper emits a duplicate `"type"` key inside
+    `UsingType` AST nodes (e.g., `std::uint32_t` in C++20 concepts).
+    Parse strictly first; only fall back to permitting a duplicate `"type"`
+    key inside a `"kind": "UsingType"` object. -/
+private partial def parseClangValue : Parser Json := do
+  let c ← peek!
+  if c == '{' then
+    skip
+    ws
+    let mut obj : Std.TreeMap.Raw String Json compare := ∅
+    let next ← peek!
+    if next == '}' then
+      skip
+      ws
+      return Json.obj obj
+    repeat
+      skipChar '"'
+      let k ← Lean.Json.Parser.str
+      ws
+      skipChar ':'
+      ws
+      let v ← parseClangValue
+      if obj.contains k then
+        unless k == "type" && obj.get? "kind" == some (.str "UsingType") do
+          fail s!"duplicate object key \"{k}\""
+      obj := obj.insert k v
+      let sep ← peek!
+      if sep == ',' then
+        skip
+        ws
+      else if sep == '}' then
+        skip
+        ws
+        break
+      else
+        fail s!"unexpected character '{sep}' in JSON object"
+    return Json.obj obj
+  else if c == '[' then
+    skip
+    ws
+    let mut arr := #[]
+    let next ← peek!
+    if next == ']' then
+      skip
+      ws
+      return Json.arr arr
+    repeat
+      let v ← parseClangValue
+      arr := arr.push v
+      let sep ← peek!
+      if sep == ',' then
+        skip
+        ws
+      else if sep == ']' then
+        skip
+        ws
+        break
+      else
+        fail s!"unexpected character '{sep}' in JSON array"
+    return Json.arr arr
+  else if c == '"' then
+    skip
+    let s ← Lean.Json.Parser.str
+    ws
+    return Json.str s
+  else if c == 't' then
+    skipString "true"
+    ws
+    return Json.bool true
+  else if c == 'f' then
+    skipString "false"
+    ws
+    return Json.bool false
+  else if c == 'n' then
+    skipString "null"
+    ws
+    return Json.null
+  else
+    let n ← Lean.Json.Parser.num
+    ws
+    return Json.num n
+
+private def parseClangRoot (text : String) : Check Json :=
+  match Json.parse text with
+  | .ok j => .ok j
+  | .error e =>
+    if e.contains "duplicate object key \"type\"" then
+      let p : Std.Internal.Parsec.String.Parser Json := do
+        Std.Internal.Parsec.String.ws
+        let v ← parseClangValue
+        Std.Internal.Parsec.eof
+        return v
+      p.run text
+    else .error e
+
 private def rootOrigin (bytes : ByteArray) (a b : Nat) : Check Json := do
   let endPos := min (a + 4096) b
   let some first := ([0, 1, 2, 3] : List Nat).findSome? fun n =>
@@ -45,7 +141,7 @@ def roots (output : String) (keep : String → Bool) : Check (List (String × Js
     let origin ← rootOrigin bytes cursor i
     let path := str (position origin) "file"
     if !path.isEmpty then file := path
-    if keep file then roots := roots.push (file, ← Json.parse (← string bytes cursor i))
+    if keep file then roots := roots.push (file, ← parseClangRoot (← string bytes cursor i))
     if bytes[i]? == some 44 then
       unless (← string bytes i (i+7)) == ",\n    {" do throw "Unexpected Clang root separator"
       cursor := i+6
@@ -204,9 +300,30 @@ def shadowsStd : Nat → Json → Bool
     ((kind j).endsWith "Decl" && (name == "std" || name.endsWith "::std")) ||
       (children j ++ filler j).any (shadowsStd n)
 
+/-- Recognize direct calls to standard library memcpy(void*, const void*, size_t)
+    whose pointer arguments undergo standard implicit BitCast conversions to
+    void* / const void*, preserving the underlying typed pointers for the
+    modeled LP64 little-endian builtin. -/
+def memcpyCall? (f : Json) (args : List Json) : Option (Json × Json × Json) := do
+  let [ref] := children f | none
+  let d := field ref "referencedDecl"
+  let sig := qual d
+  guard (kind f == "ImplicitCastExpr" && str f "castKind" == "FunctionToPointerDecay" &&
+    kind ref == "DeclRefExpr" && kind d == "FunctionDecl" && str d "name" == "memcpy" &&
+    (sig == "void *(void *, const void *, size_t)" ||
+     sig == "void *(void *, const void *, unsigned long)"))
+  let [dst, src, count] := args | none
+  guard (kind dst == "ImplicitCastExpr" && str dst "castKind" == "BitCast" && qual dst == "void *")
+  guard (kind src == "ImplicitCastExpr" && str src "castKind" == "BitCast" &&
+    (qual src == "const void *" || qual src == "void *"))
+  let [dstInner] := children dst | none
+  let [srcInner] := children src | none
+  return (dstInner, srcInner, count)
+
 private def variables : Nat → Json → Check (List String × List String)
   | 0, _ => throw "System reference nesting limit"
   | n+1, j => do
+    if kind j == "StaticAssertDecl" then return ([], [])
     let nested ← (children j ++ filler j).mapM (variables n)
     let defs := nested.flatMap Prod.fst
     let refs := nested.flatMap Prod.snd
