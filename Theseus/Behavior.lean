@@ -19,16 +19,4 @@ def MustReach (p : Program) (s t : State)
   (∃ ρ, Run p s ρ) ∧ ∀ ρ, Run p s ρ →
     ∃ n, ρ n = t ∧ ∀ i < n, Step p .all (ρ i) (ρ (i+1)) ∧ allow (ρ i) (ρ (i+1))
 
-theorem exists_run (p : Program) (s : State) : ∃ ρ, Run p s ρ := by
-  classical
-  have total (x : State) : ∃ y, Step p .all x y ∨
-      ((¬ ∃ u, Step p .all x u) ∧ y = x) := by
-    by_cases h : ∃ u, Step p .all x u
-    · obtain ⟨u, hu⟩ := h
-      exact ⟨u, .inl hu⟩
-    · exact ⟨x, .inr ⟨h, rfl⟩⟩
-  let advance (x : State) := Classical.choose (total x)
-  let ρ (n : Nat) : State := Nat.rec (motive := fun _ => State) s (fun _ x => advance x) n
-  exact ⟨ρ, rfl, fun i => Classical.choose_spec (total (ρ i))⟩
-
 end Theseus.Behavior

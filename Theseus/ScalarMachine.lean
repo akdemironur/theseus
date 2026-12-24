@@ -4,32 +4,10 @@ import Theseus.Exceptions
 
 namespace Theseus.Scalar
 
-/-- Execute a single reduction using the same primitive instructions,
-memory and call frames as the enclosing program. The continuation holds
-all other work in the region, including already computed operand values. -/
-def launch (k : Code) (vs : Stack) (m : Memory) (pick : Pick) : State :=
-  let next := Instr.resumeScalar pick.2 :: k
-  match pick.1 with
-  | .eval e => .live (.eval e :: next) vs m
-  | .apply (.cast i kind) v => .live (.cast i kind :: next) (v :: vs) m
-  | .apply (.invoke i f) v => .live (.invoke i f [0] :: next) (v :: vs) m
-  | .combine (.free i op) l r | .combine (.ordered i op) l r =>
-    .live (.binary i op false :: next) (r :: l :: vs) m
-  | .combine (.logical ..) _ r => .live next (r :: vs) m
-  | .short (.logical i _) l =>
-    .live (.choose i [.push (boolean true)] [.push (boolean false)] :: next) (l :: vs) m
-  | .short _ _ => invalid "invalid short-circuit context"
-
 /-- A thrown exception crossing the selection site loses the *whole*
 region. User cleanup and handler instructions in k remain active. -/
 theorem discard (ex : ExceptionObject) (c : Context) (k : Code) :
     nextUnwind ex (.resumeScalar c :: k) = nextUnwind ex k := rfl
-
-inductive Resume (c : Context) (k : Code) (m : Memory) : Stack → State → Prop where
-  | empty : Resume c k m [] (invalid "missing scalar result")
-  | done : c.fill v = .done w → Resume c k m (v :: vs) (.live k (w :: vs) m)
-  | next : Ready false (c.fill v) a d →
-      Resume c k m (v :: vs) (launch k vs m (a,d))
 
 def resume (c : Context) (k : Code) (m : Memory) : Stack → State
   | [] => invalid "missing scalar result"

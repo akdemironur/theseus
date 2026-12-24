@@ -17,10 +17,12 @@ lake env lean --run ../scripts/Trust.lean --model
 ```
 
 `--model` checks every transitive import of `Theseus.Behavior` against the
-reviewed list, including imports that no current claim uses. The only
-external modules allowed are from Lean's `Init` and `Std`. The command prints
-the module names and the model digest. The statement report for a particular
-contract covers only the definitions that contract actually uses.
+reviewed list. Each Theseus module must contribute a declaration reachable
+from `Behavior.MustReach` or `RollbackTrace.observe`. The only external
+modules allowed are from Lean's `Init` and `Std`. Along with the module names
+and digest, `declarations` counts all loaded Theseus declarations, including
+Lean-generated ones. `reachable` counts the subset used by those two roots.
+A contract's statement report starts from its own program and claim.
 
 | Layer | Entry point | Responsibility |
 |---|---|---|
@@ -28,6 +30,43 @@ contract covers only the definitions that contract actually uses.
 | Model | `Theseus.Behavior` | Define the machine, permitted steps, observations and all-run properties. |
 | Proof | `Theseus.Logic.SegmentSound` | Prove that a segment implies the execution property. |
 | SDK | `Theseus.SDK` | Collect the public proof libraries for installation. |
+
+## Where the model ends
+
+The 20 model modules define all the cases of `Step`, including exceptions,
+class replacement and concurrent publication. A scalar contract sees the
+same relation as a contract about object lifetimes. The split keeps each
+relation together with the operations its rules call directly. The executable
+checks and their correspondence proofs can be imported separately.
+Of the former 40 model modules, 12 remain in the model. The other 28 now
+sit on the proof or interpreter side. Eight new modules hold the rules
+that the execution model needs from those files.
+
+| Subject | Model modules | Examples of proof or interpreter imports |
+|---|---|---|
+| Program and values | `Syntax`, `Float`, `Memory`, `Operators` | `FloatLaws`, `MemoryLaws` |
+| Storage and subobjects | `ObjectStorage`, `MemberReentry` | `ClassStorage`, `ClassShape`, `NestedSlot`, `TreeTransition`, `LocalTarget`, `ClassTarget`, `ScalarTarget` |
+| Replacement | `ObjectReplacement` | `Replacement`, `Placement`, `ClassPlacement` |
+| Control and calls | `Control`, `Dispatch`, `Scalar`, `Evaluation` | `ControlSteps`, `ScalarFragment`, `ScalarChoices`, `ScalarMachine`, `CallChains` |
+| Ordering | `Sequencing` | `Shuffles`, `Partition`, `GuardOrder` |
+| Construction | `Initialization`, `Unions` | `Aggregate`, `DefaultDeclaration`, `ArrayDeclaration`, `NewArray`, `UnionData` |
+| Cleanup and exceptions | `Cleanup`, `Unwinding` | `Extension`, `MemberCleanup`, `Rollback`, `Exceptions`, `ExceptionSearch` |
+| Message passing | `Publication` | `Concurrency` |
+| Execution properties | `Semantics`, `RollbackTrace`, `Behavior` | `SemanticLaws`, `PlacementUnwind`, `ScalarPrefix`, `Logic.SegmentSound` |
+
+For example, `Step` refers to `Scalar.Ready` and `MP.Permitted`. The
+interpreter uses `Scalar.choices` and `MP.eval` and proves the correspondence.
+Importing a helper in a proof does not enlarge the statement. Using that
+helper in the claim selects the `library` profile, even if its namespace
+also contains model definitions.
+
+Existing proofs may need an explicit import from the last column. For
+`FP.pack`, `FP.Category` and `FP.classify`, import `Theseus.FloatLaws`.
+For `RollbackTrace.Walk.trans`, import `Theseus.SemanticLaws`. For
+`Behavior.exists_run`, import `Theseus.Logic.SegmentSound`. Review the
+change in model identity before revising an existing lock.
+
+## Review a statement and replay its proof
 
 For an existing contract, set `target` to its absolute verification directory
 and `reviewed_digest` to the digest recorded by the reviewer. From `core/` run

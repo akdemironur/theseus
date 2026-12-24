@@ -1,19 +1,7 @@
-import Theseus.Control
+import Theseus.Cleanup
+import Theseus.ControlSteps
 
 namespace Theseus
-
-/-- [class.temporary]/6–7, [except.ctor]/2–3. The array owns the
-    completed prefix. The two independent lists track storage retirement
-    and destructor calls. The root is absent for new[] and class fields. -/
-inductive Rollback : Option Nat → Memory → Memory → Prop where
-  | unchanged : Rollback none m m
-  | empty : Rollback (some rootId) ⟨bs, []⟩ ⟨bs, []⟩
-  | ordered {s : Scope} :
-      GuardOrder (· == rootId) s.extended.contains s.owned owners →
-      GuardOrder (Memory.selectedCleanup (· == rootId))
-        (Memory.selectedCleanup s.extended.contains) s.exits actions →
-      Rollback (some rootId) ⟨bs, s :: rest⟩
-        ⟨bs, {s with owned := owners, exits := actions} :: rest⟩
 
 theorem rollback_iff : Rollback root m out ↔ m.orderRollback root = out := by
   constructor
@@ -73,18 +61,6 @@ theorem Rollback.aligned {s : Scope} {out : Memory}
     intro x hx
     have eq : x = rootId := by simpa using hx
     exact eq.symm ▸ scheduled
-
-/-- No change in cleanup order is permitted before a successful
-    attachment. A failure to attach propagates the primitive fault. -/
-inductive ElementAttachment (i : Info) (arr : Value) (k : Code) (m : Memory) :
-    Stack → State → Prop where
-  | empty : ElementAttachment i arr k m []
-      (checked i (.error (.unsupported "empty operand stack")))
-  | error : m.recordElement arr v = .error f →
-      ElementAttachment i arr k m (v :: vs) (checked i (.error f))
-  | attach {mid : Memory} : m.recordElement arr v = .ok mid →
-      Rollback (mid.rollbackTarget arr) mid out →
-      ElementAttachment i arr k m (v :: vs) (.live k vs out)
 
 theorem elementAttachment_iff :
     ElementAttachment i arr k m vs out ↔ attachElement i arr k vs m = out := by

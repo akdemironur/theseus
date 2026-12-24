@@ -32,6 +32,8 @@ preserve the caller's scope while writing memory. The Python test reviews a
 statement before the proof exists, then checks the same lock in the SDK and
 build tree. It tests rejections for a changed symbol, replaced digest, changed
 spec, hidden axiom, unrelated theorem, indirect logic dependency and fixed-only claim.
+It also checks that importing the scalar scheduler leaves the claim semantic
+while using its enumeration in the claim selects the library profile.
 
 After a full `lake build`, run `lake env lean tests/LogicDependencies.lean`.
 This also checks the imports of the segment and argument rules, the proof of

@@ -1,3 +1,4 @@
+import Theseus.ClassPlacement
 import Theseus.ClassLifetime
 
 namespace Theseus

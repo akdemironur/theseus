@@ -1,15 +1,8 @@
+import Theseus.Sequencing
+
 namespace Theseus
 
 variable {α : Type u}
-
-/-- Route each occurrence to exactly one list, preserving source order
-    in both. This applies equally to storage owners and cleanup actions. -/
-inductive Separated (p : α → Bool) : List α → List α → List α → Prop where
-  | nil : Separated p [] [] []
-  | take {x : α} {xs yes no : List α} : p x = true → Separated p xs yes no →
-      Separated p (x :: xs) (x :: yes) no
-  | skip {x : α} {xs yes no : List α} : p x = false → Separated p xs yes no →
-      Separated p (x :: xs) yes (x :: no)
 
 variable {p : α → Bool} {xs yes no : List α} {x : α}
 

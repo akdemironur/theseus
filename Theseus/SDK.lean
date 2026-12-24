@@ -1,3 +1,7 @@
+import Theseus.FloatLaws
+import Theseus.PlacementUnwind
+import Theseus.ScalarPrefix
+import Theseus.SemanticLaws
 import Theseus.Logic.SegmentSound
 import Theseus.Logic.Arguments
 import Theseus.Logic.ManyRules

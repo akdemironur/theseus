@@ -1,4 +1,5 @@
-import Theseus.Control
+import Theseus.Initialization
+import Theseus.ControlSteps
 
 namespace Theseus
 
@@ -7,28 +8,6 @@ theorem localScalarArray_iff :
     ty = .array t n ∧ Memory.scalarElement t = true ∧ 0 < n := by
   cases ty <;> simp [localScalarArray]
   grind
-
-/-- [basic.scope.pdecl]/1, [dcl.init]/7.2–3. A declaration without an
-    initializer reserves a named slot before starting any lifetime. An
-    array starts with an empty prefix. No element expression is evaluated. -/
-inductive DefaultDeclaration (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) :
-    State → Prop where
-  | scalar : x.isRef = false → Memory.scalarElement x.ty = true →
-      m.reserveLocal x = .ok (mid, a) →
-      DefaultDeclaration i x k vs m (.live (.initLocal i x a :: k) (.uninit :: vs) mid)
-  | scalarError : x.isRef = false → Memory.scalarElement x.ty = true →
-      m.reserveLocal x = .error f → DefaultDeclaration i x k vs m (checked i (.error f))
-  | array : x.isRef = false → x.ty = .array t n → Memory.scalarElement t = true → 0 < n →
-      m.reserveLocalArray x.id t n = .ok (mid, a) →
-      DefaultDeclaration i x k vs m (.live (.defaultArray i a :: k) vs mid)
-  | arrayError : x.isRef = false → x.ty = .array t n → Memory.scalarElement t = true → 0 < n →
-      m.reserveLocalArray x.id t n = .error f →
-      DefaultDeclaration i x k vs m (checked i (.error f))
-  | reference : x.isRef = true → DefaultDeclaration i x k vs m
-      (checked i (.error (.unsupported "missing reference initializer")))
-  | invalid : x.isRef = false → Memory.scalarElement x.ty = false →
-      (∀ t n, x.ty = .array t n → Memory.scalarElement t = true → 0 < n → False) →
-      DefaultDeclaration i x k vs m (checked i (.error (.unsupported "expected scalar storage")))
 
 theorem defaultDeclaration_iff : DefaultDeclaration i x k vs m s ↔ uninitialized i x k vs m = s := by
   constructor
@@ -71,14 +50,6 @@ theorem defaultDeclaration_iff : DefaultDeclaration i x k vs m s ↔ uninitializ
         rcases hs : m.reserveLocalArray x.id t n with f | ⟨mid, a⟩
         · exact .arrayError hr eq scalar pos hs
         · exact .array hr eq scalar pos hs
-
-/-- Empty list-initialization supplies the element's zero. In contrast,
-    an omitted initializer completes with indeterminate cells. Both
-    completions respect the prefix already stored. -/
-inductive ScalarTail (i : Info) (a : Addr) (start : Nat) (v : Value)
-    (k : Code) (vs : Stack) (m : Memory) : State → Prop where
-  | done : m.fillScalarTail a start v = .ok out → ScalarTail i a start v k vs m (.live k vs out)
-  | error : m.fillScalarTail a start v = .error f → ScalarTail i a start v k vs m (checked i (.error f))
 
 theorem scalarTail_iff : ScalarTail i a n v k vs m s ↔ finishTail i a n v k vs m = s := by
   constructor

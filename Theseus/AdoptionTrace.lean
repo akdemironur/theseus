@@ -1,5 +1,5 @@
+import Theseus.SemanticLaws
 import Theseus.MemberRollback
-import Theseus.RollbackTrace
 
 /-! The direct class members of a failed non-delegating constructor.
     Constructors run in declaration order [class.base.init]/13. We start

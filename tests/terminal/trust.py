@@ -81,7 +81,11 @@ def exercise(app, exe):
     agreement = cli("lock", status="locked")
     expected = agreement["lock"]
     assert agreement["boundary"]["profile"] == "semantic"
-    assert len(agreement["boundary"]["model"]) == 64
+    model = json.loads(subprocess.check_output(
+        ["lake", "env", "lean", "--run", "../scripts/Trust.lean", "--model"], cwd="core"))
+    assert len(model["model"]) == 64 and model["model"] == agreement["boundary"]["model"]
+    assert model["modules"] == agreement["boundary"]["modules"]
+    assert 0 < model["reachable"] <= model["declarations"]
     # The statement is independently reviewable before anyone writes a proof.
     proof.unlink()
     standalone(expected, review=True)
@@ -93,6 +97,10 @@ def exercise(app, exe):
     assert len(verified["installation"]) == 64
     assert report["statement"] == agreement["boundary"]
     assert report["statement"]["outside"] == [] and report["statement"]["missing"] == []
+    statement_modules = set(report["statement"]["modules"])
+    assert {"Theseus.Evaluation", "Theseus.Publication", "Theseus.Unwinding"} <= statement_modules
+    assert not {"Theseus.ScalarChoices", "Theseus.ScalarMachine", "Theseus.Concurrency",
+                "Theseus.MemoryLaws", "Theseus.ControlSteps"} & statement_modules
     assert "Theseus.Logic.SegmentSound" in report["proof"]["modules"]
     assert "Theseus.Logic.SegmentSound" not in report["statement"]["modules"]
     assert report["replay"] == "empty-kernel"
@@ -141,6 +149,17 @@ theorem App.result : App.Claim App.program := hidden
     assert "trust" not in cli("verify", status="verified")
     cli("trust", status="rejected")
     assert (case / "history" / (expected + ".json")).read_text() == original
+    # The abstract relation and the executable scheduler share a namespace.
+    # Importing the scheduler is harmless. Using it in the claim crosses the boundary.
+    with_choices = SPEC.replace("import Theseus.RollbackTrace", "import Theseus.ScalarChoices")
+    spec.write_text(with_choices)
+    imported = cli("lock", "--revision", status="locked")["boundary"]
+    assert imported == agreement["boundary"]
+    spec.write_text(with_choices.replace(
+        "  ∀ (i", "  Scalar.choices true (.done .unit) = [] ∧ ∀ (i"))
+    executable = cli("lock", "--revision", status="locked")["boundary"]
+    assert executable["profile"] == "library" and executable["missing"] == []
+    assert "Theseus.ScalarChoices" in executable["outside"]
     # Step and Policy both mention .all internally, even on a fixed-only claim.
     spec.write_text("""import Imported
 import Theseus.Semantics

@@ -1,19 +1,11 @@
+import Theseus.Sequencing
+
 /-! Interleavings preserve order within each input strand. The generator
     needs no equality test, even when several occurrences look alike. -/
 
 namespace Theseus
 
 variable {α : Type u} {xs ys zs : List α} {xss : List (List α)}
-
-inductive Weave : List α → List α → List α → Prop where
-  | nil : Weave [] [] []
-  | left {xs ys zs : List α} {x : α} : Weave xs ys zs → Weave (x :: xs) ys (x :: zs)
-  | right {xs ys zs : List α} {y : α} : Weave xs ys zs → Weave xs (y :: ys) (y :: zs)
-
-inductive Shuffled : List (List α) → List α → Prop where
-  | nil : Shuffled [] []
-  | cons {xss : List (List α)} {xs ys zs : List α} :
-      Shuffled xss ys → Weave xs ys zs → Shuffled (xs :: xss) zs
 
 /-- Either take x now, or first take one more element from the right.
     Separating the two recursions keeps both structurally decreasing. -/

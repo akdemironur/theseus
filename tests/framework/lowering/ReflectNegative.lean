@@ -1,4 +1,5 @@
 import Theseus.Framework.LowerProof
+import Theseus.MemoryLaws
 
 /-!
 Clean controls scheduled exits. It leaves the operand stack unrestricted.

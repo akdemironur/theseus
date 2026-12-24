@@ -3,13 +3,6 @@ import Theseus.ClassStorage
 
 namespace Theseus.Memory
 
-/-- [expr.type]/1, [dcl.init.ref]/2, [basic.life]/6–8. A class lvalue
-    can use exactly the complete object to which it is bound. The slot
-    still belongs to the original automatic declaration. -/
-inductive ClassTarget (p : Program) (m : Memory) (id name : String) : ClassKey → Prop where
-  | bound : m.lookup id = .ok (.loc key.addr) → ClassSlot p m key.id name key →
-      ClassTarget p m id name key
-
 def classTarget? (m : Memory) (p : Program) (id name : String) : Option ClassKey := do
   let owner ← m.localOwner? id
   m.classSlot? p owner name

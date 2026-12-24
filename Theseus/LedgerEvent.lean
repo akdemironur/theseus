@@ -1,4 +1,4 @@
-import Theseus.RollbackTrace
+import Theseus.SemanticLaws
 
 /-! The additional observations record instructions at the boundary of a
 lifetime. Reservation and constructor entry are separate: arguments can

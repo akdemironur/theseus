@@ -1,3 +1,15 @@
+import Theseus.Aggregate
+import Theseus.CallChains
+import Theseus.ClassPlacement
+import Theseus.Concurrency
+import Theseus.DefaultDeclaration
+import Theseus.ExceptionSearch
+import Theseus.Extension
+import Theseus.NewArray
+import Theseus.Placement
+import Theseus.Rollback
+import Theseus.ScalarMachine
+import Theseus.UnionData
 import Theseus.Semantics
 
 namespace Theseus

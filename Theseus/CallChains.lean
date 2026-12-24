@@ -1,45 +1,7 @@
-import Theseus.Control
+import Theseus.Evaluation
 import Theseus.Shuffles
 
 namespace Theseus
-
-/-- N4861 [conv.lval]/3, [dcl.init.ref]/5 and [conv.integral]. A load
-    captures a value at a specific point. A qualification conversion can
-    preserve the location. Neither creates a temporary or a scope. -/
-def chainCast (i : Info) (kind : String) : Bool :=
-  match i.ty with
-  | .uchar | .int | .uint | .long | .ulong | .bool | .ptr _ =>
-    ["NoOp", "LValueToRValue", "IntegralCast", "IntegralToBoolean", "PointerToBoolean"].contains kind
-  | _ => false
-
-/-- Split only chains originating in a direct free call. In particular
-    a load from a plain variable is not itself a nested call. -/
-def argumentCall (p : Program) : Expr → Bool
-  | .call _ f _ | .specialization _ f _ => !isMethod p f
-  | .cast i kind child => chainCast i kind && argumentCall p child
-  | _ => false
-
-/-- [intro.execution]/10–11 and [expr.call]/8. Each argument and all its
-    conversions must finish before the caller can run. Receiver evaluation,
-    temporary materialization and multi-argument calls stay together. -/
-def callChain (p : Program) (slot : Nat) : Expr → List CallStage → List CallStage
-  | e@(.call i f [child]), tail | e@(.specialization i f [child]), tail =>
-    if !isMethod p f && argumentCall p child then
-      callChain p slot child (.parent slot i (.invoke f) :: tail)
-    else .start slot e :: tail
-  | e@(.cast i kind child), tail =>
-    if chainCast i kind && argumentCall p child then
-      callChain p slot child (.parent slot i (.convert kind) :: tail)
-    else .start slot e :: tail
-  | e, tail => .start slot e :: tail
-
-def callChains (p : Program) (tree : CallTree) : List (List CallStage) :=
-  tree.leaves.zipIdx.map fun (e, slot) => callChain p slot e []
-
-/-- Avoid duplicating the ordinary leaf permutations on flat trees. -/
-def nestedChains (p : Program) (tree : CallTree) : Option (List (List CallStage)) :=
-  let chains := callChains p tree
-  if chains.any (fun xs => xs.length > 1) then some chains else none
 
 def CallStage.slot : CallStage → Nat
   | .start n _ | .parent n _ _ => n
@@ -190,25 +152,6 @@ theorem replay_ready (order : Shuffled (callChains p tree) done) (h : Recorded d
     obtain ⟨vs, hvs, len⟩ := ih fun k hk => found k (.tail _ hk)
     exact ⟨v :: vs, by simp [hv, hvs], by simp [len]⟩
 
-/-- The newest value of a slot shadows only its own child. There is no
-    reevaluation of the child, nor an extra scope between invocations. -/
-inductive CallPlan (tree : CallTree) (saved : CallResults) (k : Code) (vs : Stack) (m : Memory) :
-    List CallStage → State → Prop where
-  | start : CallPlan tree saved k vs m (.start slot e :: todo)
-      (.live (.eval e :: .saveCall tree slot todo saved :: k) vs m)
-  | parent : saved.lookup slot = some v →
-      CallPlan tree saved k vs m (.parent slot i (.invoke f) :: todo)
-        (.live (.invoke i f [0] :: .saveCall tree slot todo saved :: k) (v :: vs) m)
-  | convert : saved.lookup slot = some v →
-      CallPlan tree saved k vs m (.parent slot i (.convert kind) :: todo)
-        (.live (.cast i kind :: .saveCall tree slot todo saved :: k) (v :: vs) m)
-  | replay : (List.range tree.leaves.length).mapM (fun slot => saved.lookup slot) = some vals →
-      CallPlan tree saved k vs m [] (.live (tree.replay vals ++ k) vs m)
-  | missing : saved.lookup slot = none →
-      CallPlan tree saved k vs m (.parent slot i f :: todo) (invalid "missing argument result")
-  | incomplete : (List.range tree.leaves.length).mapM (fun slot => saved.lookup slot) = none →
-      CallPlan tree saved k vs m [] (invalid "missing call tree result")
-
 def nextStage (tree : CallTree) (saved : CallResults) (k : Code) (vs : Stack) (m : Memory) :
     List CallStage → State
   | [] =>
@@ -244,12 +187,6 @@ theorem callPlan_iff :
       · cases f
         · exact .parent h
         · exact .convert h
-
-inductive SaveCall (tree : CallTree) (slot : Nat) (todo : List CallStage)
-    (saved : CallResults) (k : Code) (m : Memory) : Stack → State → Prop where
-  | empty : SaveCall tree slot todo saved k m [] (invalid "missing call result")
-  | result : CallPlan tree ((slot, v) :: saved) k vs m todo out →
-      SaveCall tree slot todo saved k m (v :: vs) out
 
 def saveCall (tree : CallTree) (slot : Nat) (todo : List CallStage)
     (saved : CallResults) (k : Code) (m : Memory) : Stack → State

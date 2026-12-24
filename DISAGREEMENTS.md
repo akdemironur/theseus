@@ -1625,7 +1625,7 @@ the bodies cannot overlap and `g` must precede `f`. Passing the reference
 does not read the integer. The right operand has no ordering edge to
 either body. All three orders are permitted. This was a model defect.
 
-The [chain rules](Theseus/CallChains.lean) recover all three. With
+The [chain rules](Theseus/Evaluation.lean) recover all three. With
 `--arity 2` the search reports an incomplete result. A supplemental
 60-case sweep across ten shapes previously missed at least one order
 in every case. All 60 sets now match the independent digit oracle and
@@ -1679,7 +1679,7 @@ The old fixed policy agreed. Its complete search found only the first
 and last rows. The typed AST retained the load or qualification conversion,
 but the scheduler stopped at the conversion. This was a model defect.
 
-[Call chains](Theseus/CallChains.lean) now retain intervening scalar
+[Call chains](Theseus/Evaluation.lean) now retain intervening scalar
 conversions as ordered stages. All 75 supplemental sets matched, including
 24 same-call controls that already passed. All 300 native executions chose
 permitted values. Twelve explicitly sequenced witnesses also produced the
@@ -1709,7 +1709,7 @@ the same extending declaration twice. Translation discarded the inner
 annotation, so promotion saved only the outer object. A named aggregate
 or array with the same member could instead be rejected.
 
-[Promotion](Theseus/Extension.lean) now moves every selected complete
+[Promotion](Theseus/Cleanup.lean) now moves every selected complete
 object in its original cleanup order. An [ordinary argument](tests/extended_members.cpp)
 still expires after the declaration. In a separate sweep of 22 shapes,
 two variants and three numeric inputs, only 15 of 132 programs previously
@@ -2580,7 +2580,7 @@ stop affected [rethrow](tests/class_cleanup_rethrow.cpp), a
 This was a model defect. Under N4861
 [[except.terminate]/1–2](https://timsong-cpp.github.io/cppwp/n4861/except.terminate#2)
 a destructor escaping during unwinding requires immediate termination.
-The new [search](Theseus/ExceptionSearch.lean) checks for a matching
+The new [search](Theseus/Unwinding.lean) checks for a matching
 handler before the suspended exception. All four escaping cases now
 stop in the throwing step with exactly one destruction action. A
 [locally caught throw](tests/class_cleanup_caught.cpp) still permits

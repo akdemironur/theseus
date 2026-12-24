@@ -57,7 +57,7 @@ use a separate shared slot.
 ## Which union member can be read?
 
 A live automatic union can have no active member, as in `U u;`. The
-[union state](../Theseus/UnionData.lean) records one active declaration at
+[union state](../Theseus/Memory.lean) records one active declaration at
 most, as required by [[class.union]/2](https://timsong-cpp.github.io/cppwp/n4861/class.union#2).
 A direct read requires that field's lifetime to have started and still
 be current under [[basic.life]/7](https://timsong-cpp.github.io/cppwp/n4861/basic.life#7).
@@ -323,7 +323,7 @@ for changes of type, const objects, user-defined placement forms or
 
 ## What survives replacement of a complete class object?
 
-The [storage rules](../Theseus/ClassStorage.lean) cover a mutable automatic
+The [storage rules](../Theseus/ObjectStorage.lean) cover a mutable automatic
 class with ordinary scalar fields, scalar references and nested class
 members. The store checks
 the original declaration, record shape, field coordinates, containing
@@ -368,7 +368,7 @@ requires every descendant to be live and every class member adopted.
 [The invariants](../Theseus/TreeInvariants.lean) preserve the checked
 tree, field coordinates, unrelated blocks and original lexical exit.
 
-[Cleanup](../Theseus/MemberCleanup.lean) pushes actions in declaration
+[Cleanup](../Theseus/Cleanup.lean) pushes actions in declaration
 order so the last completed member executes first. Ordinary destruction
 releases complete storage. Explicit destruction and failed replacement
 instead schedule `finishClass` after the actions. If a child throws, the

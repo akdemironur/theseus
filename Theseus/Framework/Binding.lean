@@ -77,16 +77,15 @@ theorem Holds.destroyStep (s : Holds p r) (t : Holds q r)
     (mode : Policy) (obj : Value) (k : Code) (vs : Stack) (m : Memory) (u : State) :
     Step p mode (.live (.destroy r.key obj :: k) vs m) u ↔
     Step q mode (.live (.destroy r.key obj :: k) vs m) u := by
-  have eq : autoDestroy p r.key obj k vs m = autoDestroy q r.key obj k vs m := by
-    unfold autoDestroy
-    rw [s.destroyEq t]
-  constructor
-  · intro step
+  have forward {p q : Program} (hp : Holds p r) (hq : Holds q r)
+      (step : Step p mode (.live (.destroy r.key obj :: k) vs m) u) :
+      Step q mode (.live (.destroy r.key obj :: k) vs m) u := by
     cases step with
-    | destroy auto => exact .destroy (autoDestroy_iff.mpr (eq.symm.trans (autoDestroy_iff.mp auto)))
-  · intro step
-    cases step with
-    | destroy auto => exact .destroy (autoDestroy_iff.mpr (eq.trans (autoDestroy_iff.mp auto)))
+    | destroy auto =>
+      cases auto with
+      | ordinary ok => rw [hp.destroyEq hq]; exact .destroy (.ordinary ok)
+      | missing owed => exact .destroy (.missing owed)
+  exact ⟨forward s t, forward t s⟩
 
 /-- The same layout, call and ABI observations are consumed together.
     This describes a named, defined destructor. Implicit destruction,

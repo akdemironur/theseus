@@ -26,7 +26,7 @@ and its declaration IDs are meaningful only within the current dump.
 [Scalar regression checks](../tests/frontend.lean) inspect both reference
 results and calling conversions. They also check that exchanging summands
 preserves the division node, its site and its enclosing handler. The
-inductive [region grammar](../Theseus/ScalarFragment.lean) begins after
+inductive [region grammar](../Theseus/Evaluation.lean) begins after
 this translation. The raw AST access check conservatively rejects
 unsequenced writes against reads or other writes, including writes in
 arguments of opposing calls. Calls in the two operands can still modify

@@ -72,4 +72,6 @@ inductive Ready (any : Bool) : Term → Action → Context → Prop where
   | right : Allows any j l → Ready any r a c →
       Ready any (.two j l r) a (.right j l c)
 
+abbrev Pick := Action × Context
+
 end Theseus.Scalar

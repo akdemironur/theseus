@@ -1,47 +1,7 @@
-import Theseus.Memory
+import Theseus.ObjectStorage
+import Theseus.MemoryLaws
 
 namespace Theseus.Memory
-
-/-- The frontend checks the original qualification and selected allocation
-    function. The store independently checks the declaration identity,
-    complete extent and storage kind. Even int[1] lacks this authority. -/
-structure IntSlot (m : Memory) (id : String) (a : Addr) (b : Block) : Prop where
-  runtime : m.inConstant = false
-  name : m.lookup id = .ok (.loc a)
-  nonnull : a.block ≠ 0
-  start : a.index = 0
-  block : m.blocks[a.block]? = some (some b)
-  owner : b.localDecl = some id
-  kind : b.storage = .auto
-  whole : b.position = none
-  scalar : b.scalarPrefix = none
-  direct : b.arraySite = none
-  size : b.size = 1
-  type : b.ty = some .int
-
-inductive ScalarAction where
-  | destroy | reuse
-  deriving Repr, DecidableEq
-
-/-- N4861 [expr.prim.id.dtor]/2, [basic.life]/1,5,8. Destruction retains
-    the slot. Reuse of either a live or an explicitly ended slot reserves
-    a distinct object. Only the ensuing Initialization starts its lifetime. -/
-inductive ScalarTransition (m : Memory) (id : String) :
-    ScalarAction → Except Fault (Memory × Addr) → Prop where
-  | destroy {a b} : IntSlot m id a b → b.phase = .live →
-      ScalarTransition m id .destroy (.ok ({m with
-        blocks := m.blocks.setIfInBounds a.block
-          (some {b with phase := .ended, cells := ∅, fill := .uninit})}, a))
-  | reuse {a b} : IntSlot m id a b → (b.phase = .live ∨ b.phase = .ended) →
-      ScalarTransition m id .reuse (.ok ({m with
-        blocks := m.blocks.setIfInBounds a.block
-          (some {b with phase := .reserved, generation := b.generation + 1,
-                          cells := ∅, fill := .uninit})}, a))
-  | absent : (∀ a b, ¬IntSlot m id a b) →
-      ScalarTransition m id action (.error (.unsupported "expected a complete automatic int"))
-  | inactive {a b} : IntSlot m id a b → b.phase ≠ .live →
-      (action = .reuse → b.phase ≠ .ended) →
-      ScalarTransition m id action (.error (.unsupported "invalid scalar lifetime transition"))
 
 def intSlot? (m : Memory) (id : String) : Option (Addr × Block) := do
   let .ok (.loc a) := m.lookup id | none
@@ -267,19 +227,6 @@ theorem no_revival {m out : Memory} {id : String}
   obtain ⟨_, _, slot, _⟩ := changeScalar_spec h
   have live := slot.block
   simp [released] at live
-
-/-- [expr.new]/25, [new.delete.placement]/7–9, CWG 2721. Reuse preceded
-    the throwing initializer. The old object cannot revive and the new
-    one never became live. Matching placement delete retains the storage. -/
-inductive CancelPlacement (m : Memory) (id : String) (a : Addr) : Except Fault Memory → Prop where
-  | cancel {b} : IntSlot m id a b → b.phase = .reserved →
-      CancelPlacement m id a (.ok {m with
-        blocks := m.blocks.setIfInBounds a.block
-          (some {b with phase := .ended, cells := ∅, fill := .uninit})})
-  | absent : (∀ b, ¬IntSlot m id a b) →
-      CancelPlacement m id a (.error (.unsupported "invalid placement destination"))
-  | inactive {b} : IntSlot m id a b → b.phase ≠ .reserved →
-      CancelPlacement m id a (.error (.unsupported "placement destination is not reserved"))
 
 def cancelPlacement (m : Memory) (id : String) (a : Addr) : Except Fault Memory :=
   match m.intSlot? id with

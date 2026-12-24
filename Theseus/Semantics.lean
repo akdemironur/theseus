@@ -1,16 +1,8 @@
-import Theseus.ScalarMachine
-import Theseus.ExceptionSearch
-import Theseus.ClassPlacement
-import Theseus.Placement
-import Theseus.DefaultDeclaration
-import Theseus.Rollback
-import Theseus.NewArray
-import Theseus.ArrayDeclaration
-import Theseus.Aggregate
-import Theseus.Exceptions
-import Theseus.CallChains
+import Theseus.Evaluation
+import Theseus.Initialization
+import Theseus.ObjectReplacement
 import Theseus.Unions
-import Theseus.Extension
+import Theseus.Unwinding
 
 namespace Theseus
 
@@ -116,14 +108,6 @@ inductive BaseConversion (p : Program) (i : Info) (path : BasePath) (k : Code) (
   | failure : m.baseCast path v = .error f →
       BaseConversion p i path k m (v :: vs) (checked i (.error f))
   | empty : BaseConversion p i path k m [] (checked i (.error (.unsupported "empty operand stack")))
-
-theorem BaseConversion.null (p : Program) (i : Info) (path : BasePath) (k : Code)
-    (m : Memory) (vs : Stack) :
-    BaseConversion p i path k m (.ptr .null :: vs) (.live k (.ptr .null :: vs) m) := by
-  refine .ok (Memory.baseCast_null m path) ?_
-  intro route hr
-  cases hr with
-  | via _ hc _ => contradiction
 
 /-- [class.dtor]/14. Completion removes access to this subobject. Only
     completion of the storage owner releases the entire allocation. -/
@@ -426,114 +410,6 @@ inductive Reaches (p : Program) (mode : Policy) : State → State → Prop where
 inductive Steps (p : Program) (mode : Policy) : Nat → State → State → Prop where
   | refl : Steps p mode 0 s s
   | cons : Step p mode s t → Steps p mode n t u → Steps p mode (n+1) s u
-
-/-- CWG 2721. Every expression, including a load through the old
-    address, starts in the gap between the two object lifetimes. -/
-theorem placement_gap {m mid : Memory} {x : String}
-    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
-    (mode : Policy) (i : Info) (e : Expr) (k : Code) (vs : Stack) :
-    Step p mode (.live (.eval (.place i x (some e)) :: k) vs m)
-      (.live (.eval e :: .commitPlacement i x a :: k) vs mid) ∧
-    mid.liveScalar? x = none ∧ mid.load (.loc a) = .error (.ub "object outside its lifetime") := by
-  have gap := Memory.changeScalar_gap reserve .unit
-  exact ⟨.place (.reserve (Memory.select_direct reserve)), gap.1, gap.2.2.1⟩
-
-/-- [expr.new]/22.1, [basic.indet]/1–2. Vacuous initialization needs
-    no expression evaluation. The published pointer already designates
-    the new live generation. Reading it still requires a first write. -/
-theorem placement_default {m mid : Memory} {x : String}
-    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
-    (mode : Policy) (i : Info) (k : Code) (vs : Stack) :
-    ∃ b out, Memory.IntSlot m x a b ∧
-      Steps p mode 3 (.live (.eval (.place i x none) :: k) vs m)
-        (.live k (.ptr a :: vs) out) ∧
-      out.liveScalar? x = some (a, b.generation + 1) ∧ Memory.SlotFrame m out a ∧
-      out.load (.loc a) = .error (.ub "read of indeterminate value") := by
-  obtain ⟨b, out, slot, init, live, frame, _, read⟩ := Memory.default_replacement reserve
-  exact ⟨b, out, slot, .cons (.placeDefault (.vacuous (Memory.select_direct reserve)))
-    (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl)), live, frame, read⟩
-
-/-- [expr.new]/23. Only a successful store supplies the result pointer.
-    No hypothesis constrains how the initializer produced its value. -/
-theorem placement_publish {m out : Memory} (init : m.initScalar a v = .ok out)
-    (p : Program) (mode : Policy) (i : Info) (x : String) (k : Code) (vs : Stack) :
-    Steps p mode 3 (.live (.commitPlacement i x a :: k) (v :: vs) m)
-      (.live k (.ptr a :: vs) out) :=
-  .cons .commitPlacement (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl))
-
-/-- [expr.new]/25. No initializing store or result pointer on the
-    exceptional path. Propagation resumes with the original exception. -/
-theorem placement_unwind {m out : Memory} {x : String}
-    (cancel : m.cancelPlacement x a = .ok out) (p : Program) (mode : Policy)
-    (i : Info) (ex : ExceptionObject) (k : Code) (vs : Stack) :
-    Steps p mode 2 (.live (.propagate ex :: .commitPlacement i x a :: k) vs m)
-      (.live (.propagate ex :: k) vs out) :=
-  .cons (.unwindCleanup (code := [.abortPlacement i x a]) (rest := k) rfl)
-    (.cons (.abortPlacement (.cancel (Memory.cancelPlacement_iff.mpr cancel))) .refl)
-
-/-- Row reservation for a matrix with a scalar or record leaf type.
-    Relate successive stores independently of the instruction machine. -/
-inductive BuiltRows (outer : Addr) : Nat → Nat → Memory → Memory → Prop where
-  | done : BuiltRows outer j 0 m m
-  | row : m.addRow outer j = .ok (m', child, .array t cols) →
-      (∀ sub n, t ≠ .array sub n) →
-      BuiltRows outer (j+1) n m' out → BuiltRows outer j (n+1) m out
-
-/-- A rank-two object with n remaining rows needs exactly n row reservations
-    and one completion step before its initializer can run. -/
-theorem buildRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
-    (h : BuiltRows outer j n m out) :
-    Steps p mode (n+1) (.live (.buildRows i outer j n :: k) vs m) (.live k vs out) := by
-  induction h with
-  | done => exact .cons .rowsReady .refl
-  | @row t _ _ _ _ _ _ _ ha ht _ ih =>
-    apply Steps.cons .buildRow
-    cases t <;> try exact (ht _ _ rfl).elim
-    all_goals
-      simp only [buildRow, ha, Bind.bind, Except.bind]
-      exact ih
-
-/-- Default initialization allocates the rows, performs no scalar stores,
-    and leaves completion of the owning array as the next instruction. -/
-theorem defaultRows_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
-    (h : BuiltRows a 0 n m out) :
-    Steps p mode (n+2) (.live (.startRows i a n none :: k) vs m)
-      (.live (.arrayNext i (.loc a) 0 [] none :: k) vs out) :=
-  .cons .defaultRows (buildRows_steps p mode i _ vs h)
-
-/-- Elementwise scalar copy on memory alone. Each read observes the state
-    left by the previous element. No control stack or execution fuel occurs
-    in this relation. -/
-inductive ScalarCopies (dst : Addr) (src : Value) : Nat → Nat → Memory → Memory → Prop where
-  | done : ScalarCopies dst src j 0 m (m.markLive dst)
-  | item : copySource m src j = .ok loc → m.load loc = .ok v →
-      m.initItem {dst with index := j} v = .ok m' →
-      ScalarCopies dst src (j+1) n m' out → ScalarCopies dst src j (n+1) m out
-
-/-- A successful copy of n scalar elements takes exactly n item steps and
-    a final transition to the continuation. It leaves the operand stack intact. -/
-theorem scalarCopy_steps (p : Program) (mode : Policy) (i : Info) (k : Code) (vs : Stack)
-    (h : ScalarCopies dst src j n m out) :
-    Steps p mode (n+1) (.live (.copyNext i dst src j n none :: k) vs m) (.live k vs out) := by
-  induction h with
-  | done => exact .cons .copyScalarDone .refl
-  | item hs hr hw _ ih =>
-    apply Steps.cons .copyScalar
-    simp only [copyScalar, hs, Bind.bind, Except.bind, hr, hw]
-    exact ih
-
-/-- The copy of a class element runs the selected constructor before
-    committing that element to the destination's completed prefix. -/
-theorem classCopy_pending (p : Program) (mode : Policy) (i : Info) (dst : Addr)
-    (k : Code) (vs : Stack) (n : Nat) (ctor : String)
-    (h : copySource m src j = .ok arg) :
-    Step p mode (.live (.copyNext i dst src j (n+1) (some ctor) :: k) vs m)
-      (.live (.construct i ctor [0] :: .attachElement i (.loc dst) ::
-        .copyNext i dst src (j+1) n (some ctor) :: k) (arg :: vs) m) := by
-  have hs := Step.copyClass (p := p) (mode := mode) (i := i) (dst := dst)
-    (src := src) (j := j) (n := n) (ctor := ctor) (k := k) (vs := vs) (m := m)
-  simp only [copyClass, h, Bind.bind, Except.bind] at hs
-  exact hs
 
 def OutcomeOf (p : Program) (o : Outcome) : Prop :=
   ∃ t, Reaches p .all (initial p) t ∧ Final t o

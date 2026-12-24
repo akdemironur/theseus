@@ -92,7 +92,7 @@ exceptional cases based only on the host machine's behavior. See
 
 ## Checks and proof boundary
 
-Run `lake build Theseus.Float` followed by `lake env lean tests/float.lean`.
+Run `lake build Theseus.FloatLaws` followed by `lake env lean tests/float.lean`.
 The test file has 110 guards and prints the axioms of ten theorems.
 
 | Theorems in `Theseus.FP` | What they establish |

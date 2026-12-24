@@ -1,4 +1,4 @@
-import Theseus.Memory
+import Theseus.MemoryLaws
 
 namespace Theseus.Memory
 

@@ -49,68 +49,6 @@ def nestedFields (m : Memory) (p : Program) (a : Addr) (b : Block) (r : Record) 
   guard ids.Nodup
   return ids
 
-/-- The physical child relation is independent of the lifetime phase.
-    In particular a failed constructor does not sever these links. -/
-structure ChildSlot (m : Memory) (a : Addr) (f : Member) (t : Param) (x : Addr) (c : Block) : Prop where
-  binding : f.binding = some x
-  present : m.blocks[x.block]? = some (some c)
-  start : x.index = 0
-  later : a.block < x.block
-  storage : c.storage = .member
-  position : c.position = some (a.block, f.offset)
-  size : c.size = 1
-  ty : c.ty = some t.ty
-  localDecl : c.localDecl = none
-  scalarPrefix : c.scalarPrefix = none
-  elements : c.elements = none
-  arraySite : c.arraySite = none
-  rowSite : c.rowSite = none
-  pending : c.pending = none
-  whole : c.whole = none
-  derivedRoot : c.derivedRoot = none
-  variants : c.variants = none
-
-structure OrdinaryMember (f : Member) (t : Param) : Prop where
-  same : f.id = t.id
-  ref : f.isRef = t.isRef
-  noBase : t.id.startsWith "base:" = false
-  noVirtual : t.id.startsWith "virtual:" = false
-
-/-- One declaration contributes either no storage, one scalar, or the
-    root of a class member followed by its own ordered descendants. -/
-inductive MemberShape (m : Memory) (p : Program) (a : Addr)
-    (sub : Addr → Block → Record → List Nat → Prop) (f : Member) (t : Param) :
-    List Nat → Prop where
-  | reference : OrdinaryMember f t → f.isRef = true → scalarElement t.ty = true →
-      MemberShape m p a sub f t []
-  | scalar : OrdinaryMember f t → f.isRef = false → ChildSlot m a f t x c →
-      scalarElement t.ty = true → c.destructor = none → c.fields = [] →
-      MemberShape m p a sub f t [x.block]
-  | record : OrdinaryMember f t → f.isRef = false → ChildSlot m a f t x c →
-      t.ty = .record name → p.records.find? (·.name == name) = some r →
-      (c.destructor = none ∨ c.destructor = some (r.dtor.getD "")) → sub x c r ids →
-      MemberShape m p a sub f t (x.block :: ids)
-
-inductive MembersShape (m : Memory) (p : Program) (a : Addr)
-    (sub : Addr → Block → Record → List Nat → Prop) :
-    List Member → List Param → List Nat → Prop where
-  | nil : MembersShape m p a sub [] [] []
-  | cons : MemberShape m p a sub f t first → MembersShape m p a sub fs ts rest →
-      MembersShape m p a sub (f :: fs) (t :: ts) (first ++ rest)
-
-/-- The bound limits by-value nesting depth, independently of the
-    number of siblings. Each record must have exactly the declared fields. -/
-def RecordShape (m : Memory) (p : Program) : Nat → Addr → Block → Record → List Nat → Prop
-  | 0, _, _, _, _ => False
-  | n + 1, a, b, r, ids =>
-    r.virtuals = [] ∧ r.virtualDtor = false ∧ b.variants = none ∧ b.derivedRoot = none ∧
-      MembersShape m p a (RecordShape m p n) b.fields r.fields ids
-
-inductive NestedFields (m : Memory) (p : Program) (a : Addr) (b : Block) (r : Record) :
-    List Nat → Prop where
-  | checked : (∃ t ∈ r.fields, t.isRef = false ∧ ∃ name, t.ty = .record name) →
-      RecordShape m p (p.records.length + 1) a b r ids → ids.Nodup → NestedFields m p a b r ids
-
 private theorem guard_iff {P : Prop} [Decidable P] {f : Unit → Option α} :
     ((guard P : Option Unit).bind f = some x) ↔ P ∧ f () = some x := by
   by_cases h : P <;> simp [guard, h]

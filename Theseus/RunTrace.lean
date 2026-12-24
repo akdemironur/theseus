@@ -1,5 +1,5 @@
+import Theseus.SemanticLaws
 import Theseus.Run
-import Theseus.RollbackTrace
 
 namespace Theseus.RollbackTrace
 

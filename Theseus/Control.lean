@@ -1,8 +1,7 @@
 import Theseus.Scalar
 import Theseus.Dispatch
 import Theseus.MemberReentry
-import Theseus.Replacement
-import Theseus.Concurrency
+import Theseus.Publication
 
 namespace Theseus
 
@@ -145,6 +144,7 @@ def initial (p : Program) : State :=
   | none => .final (.fault (.unsupported "missing main"))
 
 abbrev Code := List Instr
+
 abbrev Stack := List Value
 
 def staticInit (g : Global) : Instr :=
@@ -158,11 +158,6 @@ def dynamicInit (g : Global) : Option Instr := do
 def moduleCode (link : ModuleLink) : Code :=
   (link.interfaceGlobals ++ link.importerGlobals).map staticInit ++
     [.initUnit link.interfaceGlobals, .initUnit link.importerGlobals]
-
-theorem module_init_order (link : ModuleLink) :
-    (moduleCode link).drop (link.interfaceGlobals.length + link.importerGlobals.length) =
-    [.initUnit link.interfaceGlobals, .initUnit link.importerGlobals] := by
-  simp [moduleCode, List.map_append, List.drop_append]
 
 def invalid (msg : String) : State := .final (.fault (.unsupported msg))
 
@@ -197,22 +192,6 @@ def localScalarArray : Ty → Option (Ty × Nat)
   | .array t n => if Memory.scalarElement t && 0 < n then some (t, n) else none
   | _ => none
 
-/-- [dcl.init]/7. No user code intervenes between the reservation
-    and vacuous completion of a scalar or a row of scalar cells. -/
-def uninitialized (i : Info) (x : Param) (k : Code) (vs : Stack) (m : Memory) : State :=
-  if x.isRef then checked i (.error (.unsupported "missing reference initializer"))
-  else if Memory.scalarElement x.ty then
-    match m.reserveLocal x with
-    | .error f => checked i (.error f)
-    | .ok (mid, a) => .live (.initLocal i x a :: k) (.uninit :: vs) mid
-  else
-    match localScalarArray x.ty with
-    | none => checked i (.error (.unsupported "expected scalar storage"))
-    | some (t, n) =>
-      match m.reserveLocalArray x.id t n with
-      | .error f => checked i (.error f)
-      | .ok (mid, a) => .live (.defaultArray i a :: k) vs mid
-
 /-- Stop at the first scope exit and resume the jump only after cleanup.
     A throwing destructor can still transfer control to an enclosing handler
     and cancel the jump, including a pending return value. -/
@@ -232,10 +211,6 @@ def unwind (j : Jump) : Code → Code
     | .cont => .again t body incr :: k
   | .endCall .. :: k => .leave :: k
   | _ :: k => unwind j k
-
-theorem jump_preserves_handlers (j : Jump) (hs : Handlers) (saved : Stack) (k : Code) :
-    unwind j (.leave :: .handler hs saved :: k) =
-      .leave :: .jump j :: .handler hs saved :: k := rfl
 
 def fallthrough (name : String) (result : Ty) (k : Code) (vs : Stack) (m : Memory) : State :=
   if name == "main" then .live (.leave :: k) (.num 0 :: vs) m
@@ -368,44 +343,9 @@ def declareOuter (i : Info) (p : Param) (k : Code) (vs : Stack) (m : Memory) : S
     let m ← bindParam { m with scopes } p v
     return .live k rest { m with scopes := tmp :: m.scopes }
 
-/-- References bind after evaluation. An object declaration instead reserves
-    a destination before entering its initializer. Built-in arrays carry
-    their element loop in a separate instruction. -/
-def referenceCode (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  match e with
-  | .cleanup i a =>
-    .live (.eval a :: .commitReference i :: .bindOuter i x :: .leave :: k) vs m.enter
-  | _ => .live (.eval e :: .bind e.info x :: k) vs m
-
 def arrayType : Ty → Bool
   | .array .. => true
   | _ => false
-
-def startLocal (x : Param) (e : Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  if x.isRef then referenceCode x e k vs m
-  else if arrayType x.ty then .live (.exec (.arrayDecl x e) :: k) vs m
-  else match e with
-    | .cleanup i init =>
-      match m.enter.reserveLocal x with
-      | .error f => checked i (.error f)
-      | .ok (m', a) =>
-        .live (.eval init :: .initLocal i x a :: .push (.loc a) :: .promote i ::
-          .bindOuter i {x with isRef := true} :: .leave :: k) vs m'
-    | _ =>
-      match m.reserveLocal x with
-      | .error f => checked e.info (.error f)
-      | .ok (m', a) => .live (.eval e :: .initLocal e.info x a :: k) vs m'
-
-/-- A class initializer returns its already constructed result object. A
-    scalar initializer supplies the value that starts the object's lifetime. -/
-def finishLocal (i : Info) (x : Param) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let (v, rest) ← pop vs
-    if let .record _ := x.ty then
-      unless v == .loc a && m.phaseAt a.block == some .live do
-        throw (.unsupported "initializer did not construct the named result object")
-      return .live k rest m
-    return .live k rest (← m.initScalar a v)
 
 def endIntCode (i : Info) (k : Code) (vs : Stack) : Checked (String × Memory × Addr) → State
   | .error f => checked i (.error f)
@@ -554,17 +494,6 @@ def invokeVirtual (p : Program) (i : Info) (name : String) (order : List Nat)
     let (fn, receiver) ← resolveVirtual p m phase obj key
     enterFunction p fn ((← m.address receiver) :: xs) k rest m
 
-def convertBase (p : Program) (i : Info) (path : List (String × Bool)) (k : Code)
-    (vs : Stack) (m : Memory) : State :=
-  match vs with
-  | [] => checked i (.error (.unsupported "empty operand stack"))
-  | v :: rest =>
-    match m.baseCast path v with
-    | .error f => checked i (.error f)
-    | .ok target =>
-      if (baseRequirements p m v path).all (activeBase m v) then .live k (target :: rest) m
-      else checked i (.error (.ub "base conversion through an object outside its lifetime"))
-
 def newObjectCode (i : Info) (init : Option Expr) : Code :=
   match i.ty, init with
   | .ptr (.record _), some e => [.eval e, .heapObject i]
@@ -653,14 +582,6 @@ def startField (i : Info) (dest : Option Value) (field : Param) (e : Expr) (k : 
       | _ => pure m
     return .live (fieldCode i dest field e k) vs m
 
-/-- A mem-initializer is a full-expression. Transfer ownership of its result
-    before destroying argument temporaries, even for an elided construction. -/
-def evalField (dest : Option Value) (field : Param) (e : Expr) (k : Code)
-    (vs : Stack) (m : Memory) : State :=
-  match e with
-  | .cleanup i a => startField i dest field a (.leave :: k) vs m.enter
-  | _ => startField e.info dest field e k vs m
-
 def initializeField (i : Info) (dest : Option Value) (field : Param) (k : Code)
     (vs : Stack) (m : Memory) : State :=
   checked i do
@@ -696,65 +617,6 @@ def aggregateReservation (p : Program) (m : Memory) (x : Param) (t : Ty) (n : Na
   let (m, arr) ← m.reserveArray t n false p.records
   let .loc a := arr | throw (.unsupported "missing local array")
   return (← m.bind x.id true arr, a)
-
-/-- An array of rows needs a structural pass before any initializer.
-    Vacuous default initialization of scalar rows performs no stores. -/
-def routeArray (loc i : Info) (t : Ty) (n : Nat) (a : Addr)
-    (xs : List Expr) (fill : Option Expr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  if arrayType t then
-    if xs.isEmpty && fill.isNone then
-      match t.arrayShape.1 with
-      | .record _ => checked loc (.error (.unsupported "missing class initializer"))
-      | _ => .live (.startRows i a n none :: k) vs m
-    else
-      match m.beginArray a (.array t n) with
-      | .error f => checked loc (.error f)
-      | .ok m' => .live (.startRows i a n (some (xs, fill)) :: k) vs m'
-  else .live (.arrayNext i (.loc a) n xs fill :: k) vs m
-
-def prepareArray (p : Program) (x : Param) (loc : Info) (t : Ty) (n : Nat)
-    (k : Code) (vs : Stack) (m : Memory) : Expr → State
-  | .initList i xs =>
-    if xs.length > n then checked loc (.error (.unsupported "excess local array initializers"))
-    else match scalarReservation m x with
-    | .error f => checked loc (.error f)
-    | .ok (m', a) => .live (scalarItems i a t 0 xs (.push (.loc a) :: k)) vs m'
-  | .recordArray i xs fill =>
-    if xs.length > n then checked loc (.error (.unsupported "excess local array initializers"))
-    else match aggregateReservation p m x t n with
-    | .error f => checked loc (.error f)
-    | .ok (m', a) => routeArray loc i t n a xs fill k vs m'
-  | _ => checked loc (.error (.unsupported "expected local array initializers"))
-
-def localArray (p : Program) (x : Param) (loc : Info) (init : Expr)
-    (k : Code) (vs : Stack) (m : Memory) : State :=
-  match x.ty with
-  | .array t n =>
-    if !x.isRef && n > 0 && init.info.ty == x.ty then
-      prepareArray p x loc t n k vs m init
-    else checked loc (.error (.unsupported "invalid local array initializer"))
-  | _ => checked loc (.error (.unsupported "expected array declaration"))
-
-/-- [basic.scope.pdecl], [dcl.init]/17.5 and [dcl.init.aggr]. Bind the
-    array before evaluating any clause. An initializer scope transfers
-    the result to the enclosing scope before destroying temporaries. -/
-def declareArray (p : Program) (x : Param) (e : Expr) (k : Code)
-    (vs : Stack) (m : Memory) : State :=
-  match e with
-  | .cleanup i init => localArray p x i init
-      (.promote i :: .bindOuter i { x with isRef := true } :: .leave :: k) vs m.enter
-  | _ => localArray p x e.info e (.drop :: k) vs m
-
-def storeItem (i : Info) (a : Addr) (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let (v, rest) ← pop vs
-    return .live k rest (← m.initItem a v)
-
-def finishTail (i : Info) (a : Addr) (n : Nat) (v : Value)
-    (k : Code) (vs : Stack) (m : Memory) : State :=
-  match m.fillScalarTail a n v with
-  | .error f => checked i (.error f)
-  | .ok out => .live k vs out
 
 /-- Build the array tree before any user initializer, including when
     default initialization of scalar elements performs no stores. -/
@@ -850,24 +712,10 @@ def reserveComposite (p : Program) (i : Info) (dynamic : Bool) (xs : List Expr)
   let .loc a := arr | throw (.unsupported "missing array destination")
   return (m, a, ty, length.toNat, rest)
 
-/-- An empty array has no rows to build or elements to initialize.
-    Keep the completion step, which checks the prefix and releases
-    dynamic storage from the lexical cleanup stack. -/
-def startArray (i : Info) (xs : List Expr) (fill : Option Expr) (k : Code) :
-    Checked (Memory × Addr × Ty × Nat × Stack) → State
-  | .error f => checked i (.error f)
-  | .ok (m, a, _, 0, vs) => .live (.arrayNext i (.loc a) 0 [] none :: k) vs m
-  | .ok (m, a, t, n+1, vs) => routeArray i i t (n+1) a xs fill k vs m
-
 def finishArray (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
   checked i do
     let (m, v) ← m.finishArray arr
     return .live k (v :: vs) m
-
-def attachElement (i : Info) (arr : Value) (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let (v, rest) ← pop vs
-    return .live k rest (← m.attachElement arr v)
 
 /-- These wrappers preserve a class prvalue's result object. Look through
     them for the destination only. They remain on the actual continuation.
@@ -877,10 +725,6 @@ def constructionSite : Code → Code
   | .cast ⟨.record _, .prvalue, _⟩ "NoOp" :: k
   | .binary ⟨.record _, .prvalue, _⟩ "," false :: k => constructionSite k
   | k => k
-
-theorem bound_result_site (i : Info) (k : Code) :
-    constructionSite (.cast i "CXXBindTemporaryExpr" :: k) = constructionSite k := by
-  simp [constructionSite]
 
 /-- Local and class-member initializers consume a previously reserved
     destination. A temporary or a reference initializer needs a fresh one. -/
@@ -912,15 +756,6 @@ def inheritedZero (m : Memory) : Code → Checked Bool
     m.preZeroed (← fieldOwner m obj)
   | _ => .ok false
 
-theorem zero_array_destination (m : Memory) (i : Info) (arr : Value) (k : Code) :
-    inheritedZero m (.attachElement i arr :: k) = m.preZeroed arr := rfl
-
-theorem zero_reference_independent (m : Memory) (i : Info) (owner : Option Value)
-    (x : Param) (k : Code) (ref : x.isRef = true) :
-    inheritedZero m (.initField i owner x :: k) = .ok false := by
-  simp [inheritedZero, ref]
-  rfl
-
 /-- Clang need not emit a body for trivial default construction. Supply
     only its class subobjects. The scalar storage already has its correct
     initial contents. An array bound never expands into a list of calls. -/
@@ -937,10 +772,6 @@ def trivialFields (i : Info) (obj : Value) (fields : List Param) : Code :=
     match trivialClassInit i f.ty with
     | some e => return .evalField (some obj) f e
     | none => return .defaultField i (some obj) f
-
-theorem trivialFields_bound (i : Info) (obj : Value) (fields : List Param) :
-    (trivialFields i obj fields).length ≤ fields.length := by
-  exact List.length_filterMap_le _ _
 
 /-- The constructor body is shared by fresh and replacement construction.
     Its continuation determines how the completed object is published. -/
@@ -986,17 +817,6 @@ def returnStorage (m : Memory) (k : Code) : Checked (Memory × Option Addr) := d
   | .cast _ "MaterializeTemporaryExpr" :: _ | .leave :: .drop :: _ | .drop :: _ =>
     return (m, none)
   | _ => throw (.unsupported "unsupported class return destination")
-
-/-- The named site keeps all unrelated scopes and bindings. A successful
-    handoff transfers only the reserved slot and schedules no cleanup yet. -/
-theorem returnStorage_named (m : Memory) (expr body params caller : Scope)
-    (rest : List Scope) (i : Info) (x name : String) (a : Addr) (k : Code)
-    (scopes : m.scopes = expr :: body :: params :: caller :: rest)
-    (owned : a.block ∈ caller.owned) :
-    returnStorage m (.initLocal i ⟨x, .record name, false⟩ a :: k) =
-      .ok ({m with scopes := {expr with owned := a.block :: expr.owned} :: body ::
-        params :: {caller with owned := caller.owned.erase a.block} :: rest}, some a) := by
-  simp [returnStorage, scopes, constructionSite, owned, pure, Except.pure]
 
 def returnObject (p : Program) (i : Info) (ctor : String) (r : Record)
     (args rest : Stack) (k : Code) (m : Memory) (valueInit : Bool) : Checked State := do
@@ -1050,13 +870,5 @@ def destroyObject (p : Program) (name : String) (obj : Value) (k : Code)
     match action with
     | .ok s => s
     | .error f => .final (.fault f)
-
-def memberCode (obj : Value) (m : Memory) : Code :=
-  (m.memberActions obj).map (fun (d, sub) => .destroy d sub) ++ [.endObject obj]
-
-def promoteObject (i : Info) (k : Code) (vs : Stack) (m : Memory) : State :=
-  checked i do
-    let (obj, _) ← pop vs
-    return .live k vs (← m.promote obj)
 
 end Theseus

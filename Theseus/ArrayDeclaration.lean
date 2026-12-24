@@ -1,14 +1,7 @@
-import Theseus.Control
+import Theseus.Initialization
+import Theseus.ControlSteps
 
 namespace Theseus
-
-/-- Each initializer supplies exactly one value, to its own cell. The
-    final suffix fill must be sequenced after every explicit store. -/
-inductive ScalarItems (i : Info) (a : Addr) (t : Ty) : Nat → List Expr → Code → Code → Prop where
-  | done : ScalarItems i a t n [] k (.fillTail i a n t :: k)
-  | next {x : Expr} : ScalarItems i a t (n+1) xs k code →
-      ScalarItems i a t n (x :: xs) k
-        (.eval x :: .storeItem x.info {a with index := n} :: code)
 
 theorem scalarItems_iff :
     ScalarItems i a t n xs k code ↔ scalarItems i a t n xs k = code := by
@@ -35,14 +28,6 @@ theorem ScalarItems.ordered (h : ScalarItems i a t n xs k code) :
       ← Nat.add_assoc, Nat.add_right_comm _ 1]
     rfl
 
-/-- [dcl.init.aggr]/6. A completed clause supplies exactly one operand.
-    Propagation from the clause itself never reaches this instruction.
-    Store failures are reported at the clause location. -/
-inductive ScalarStore (i : Info) (a : Addr) (k : Code) (m : Memory) : Stack → State → Prop where
-  | done : m.initItem a v = .ok out → ScalarStore i a k m (v :: vs) (.live k vs out)
-  | error : m.initItem a v = .error f → ScalarStore i a k m (v :: vs) (checked i (.error f))
-  | empty : ScalarStore i a k m [] (checked i (.error (.unsupported "empty operand stack")))
-
 theorem scalarStore_iff : ScalarStore i a k m vs t ↔ storeItem i a k vs m = t := by
   constructor
   · intro h
@@ -58,24 +43,6 @@ theorem scalarStore_iff : ScalarStore i a k m vs t ↔ storeItem i a k vs m = t 
       cases h : m.initItem a v with
       | ok => exact .done h
       | error => exact .error h
-
-/-- After reservation, record construction and row setup share
-    the same complete array identity. Default scalar rows are distinct
-    from a list with an implicit value-initialized tail. -/
-inductive ArrayRoute (loc i : Info) (t : Ty) (n : Nat) (a : Addr)
-    (k : Code) (vs : Stack) (m : Memory) : List Expr → Option Expr → State → Prop where
-  | records : arrayType t = false → ArrayRoute loc i t n a k vs m xs fill
-      (.live (.arrayNext i (.loc a) n xs fill :: k) vs m)
-  | vacuous : arrayType t = true → (∀ name, t.arrayShape.1 ≠ .record name) →
-      ArrayRoute loc i t n a k vs m [] none (.live (.startRows i a n none :: k) vs m)
-  | missing : arrayType t = true → t.arrayShape.1 = .record name →
-      ArrayRoute loc i t n a k vs m [] none
-        (checked loc (.error (.unsupported "missing class initializer")))
-  | rows : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a (.array t n) = .ok m' →
-      ArrayRoute loc i t n a k vs m xs fill
-        (.live (.startRows i a n (some (xs, fill)) :: k) vs m')
-  | failure : arrayType t = true → (xs ≠ [] ∨ fill ≠ none) → m.beginArray a (.array t n) = .error f →
-      ArrayRoute loc i t n a k vs m xs fill (checked loc (.error f))
 
 private theorem supplied_iff {xs : List Expr} {fill : Option Expr} :
     (xs.isEmpty && fill.isNone) = false ↔ xs ≠ [] ∨ fill ≠ none := by
@@ -104,17 +71,6 @@ theorem arrayRoute_iff : ArrayRoute loc i t n a k vs m xs fill out ↔
       obtain ⟨rfl, rfl⟩ := hs
       cases he : t.arrayShape.1 <;> first | exact .missing ht he | exact .vacuous ht (by simp [he])
 
-/-- N4861 [expr.new]/9. A valid zero bound still requires allocation.
-    Even when a filler is present no subobject is initialized. For a
-    nonempty array use the same element rules as a declaration. -/
-inductive CompositeStart (i : Info) (xs : List Expr) (fill : Option Expr) (k : Code) :
-    Checked (Memory × Addr × Ty × Nat × Stack) → State → Prop where
-  | error : CompositeStart i xs fill k (.error f) (checked i (.error f))
-  | empty : CompositeStart i xs fill k (.ok (m, a, t, 0, vs))
-      (.live (.arrayNext i (.loc a) 0 [] none :: k) vs m)
-  | nonempty : ArrayRoute i i t (n+1) a k vs m xs fill out →
-      CompositeStart i xs fill k (.ok (m, a, t, n+1, vs)) out
-
 theorem compositeStart_iff : CompositeStart i xs fill k r out ↔
     startArray i xs fill k r = out := by
   constructor
@@ -127,28 +83,6 @@ theorem compositeStart_iff : CompositeStart i xs fill k r out ↔
     · exact .error
     · exact .empty
     · exact .nonempty (arrayRoute_iff.mpr rfl)
-
-/-- N4861 [dcl.init]/17.5 and [dcl.init.aggr]. Bounds are checked before
-    reservation. Neither a failed reservation nor excess clauses schedule
-    any element evaluation. Both initialization forms use the same loops. -/
-inductive ArrayPreparation (p : Program) (x : Param) (loc : Info) (t : Ty) (n : Nat)
-    (k : Code) (vs : Stack) (m : Memory) : Expr → State → Prop where
-  | scalar : xs.length ≤ n → scalarReservation m x = .ok (m', a) →
-      ScalarItems i a t 0 xs (.push (.loc a) :: k) code →
-      ArrayPreparation p x loc t n k vs m (.initList i xs) (.live code vs m')
-  | scalarError : xs.length ≤ n → scalarReservation m x = .error f →
-      ArrayPreparation p x loc t n k vs m (.initList i xs) (checked loc (.error f))
-  | aggregate : xs.length ≤ n → aggregateReservation p m x t n = .ok (m', a) →
-      ArrayRoute loc i t n a k vs m' xs fill out →
-      ArrayPreparation p x loc t n k vs m (.recordArray i xs fill) out
-  | aggregateError : xs.length ≤ n → aggregateReservation p m x t n = .error f →
-      ArrayPreparation p x loc t n k vs m (.recordArray i xs fill) (checked loc (.error f))
-  | excess : xs.length > n → (e = .initList i xs ∨ ∃ fill, e = .recordArray i xs fill) →
-      ArrayPreparation p x loc t n k vs m e
-        (checked loc (.error (.unsupported "excess local array initializers")))
-  | invalid : (∀ i xs, e ≠ .initList i xs) → (∀ i xs fill, e ≠ .recordArray i xs fill) →
-      ArrayPreparation p x loc t n k vs m e
-        (checked loc (.error (.unsupported "expected local array initializers")))
 
 theorem arrayPreparation_iff : ArrayPreparation p x loc t n k vs m e out ↔
     prepareArray p x loc t n k vs m e = out := by
@@ -181,18 +115,6 @@ theorem arrayPreparation_iff : ArrayPreparation p x loc t n k vs m e out ↔
       · exact .aggregate (Nat.le_of_not_gt h) hr (arrayRoute_iff.mpr rfl)
     all_goals exact .invalid (by simp) (by simp)
 
-/-- The declaration and initializer must agree on the complete array type. -/
-inductive LocalArray (p : Program) (x : Param) (loc : Info) (init : Expr)
-    (k : Code) (vs : Stack) (m : Memory) : State → Prop where
-  | ready : x.ty = .array t n → x.isRef = false → 0 < n → (init.info.ty == x.ty) = true →
-      ArrayPreparation p x loc t n k vs m init out → LocalArray p x loc init k vs m out
-  | mismatch : x.ty = .array t n →
-      ¬(x.isRef = false ∧ 0 < n ∧ (init.info.ty == x.ty) = true) →
-      LocalArray p x loc init k vs m
-        (checked loc (.error (.unsupported "invalid local array initializer")))
-  | invalid : (∀ t n, x.ty ≠ .array t n) → LocalArray p x loc init k vs m
-      (checked loc (.error (.unsupported "expected array declaration")))
-
 theorem localArray_iff : LocalArray p x loc init k vs m out ↔
     localArray p x loc init k vs m = out := by
   constructor
@@ -223,16 +145,6 @@ theorem localArray_iff : LocalArray p x loc init k vs m out ↔
     all_goals
       simp only [localArray, ht]
       exact .invalid (by simp [ht])
-
-/-- The initializer's temporary scope is committed only after the array
-    finishes. Its final value is then bound in the enclosing scope. -/
-inductive ArrayDeclaration (p : Program) (x : Param) :
-    Expr → Code → Stack → Memory → State → Prop where
-  | direct {e : Expr} : (∀ i init, e ≠ .cleanup i init) →
-      LocalArray p x e.info e (.drop :: k) vs m out → ArrayDeclaration p x e k vs m out
-  | cleanup {m : Memory} : LocalArray p x i init
-      (.promote i :: .bindOuter i {x with isRef := true} :: .leave :: k) vs m.enter out →
-      ArrayDeclaration p x (.cleanup i init) k vs m out
 
 theorem arrayDeclaration_iff :
     ArrayDeclaration p x e k vs m t ↔ declareArray p x e k vs m = t := by

@@ -1,4 +1,5 @@
 import Theseus.Library.Concurrent.Adequacy
+import Theseus.SemanticLaws
 
 /-! Recover the actual resources at the last join. After that transition
 the assertion describes the suspended *start* of the sequential suffix,

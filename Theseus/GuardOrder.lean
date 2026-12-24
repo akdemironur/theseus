@@ -14,16 +14,6 @@ def orderGuard (isGuard marked : α → Bool) (xs : List α) : List α :=
     let (moved, ordinary) := (xs.takeWhile (not ∘ isGuard)).partition marked
     ordinary ++ g :: (moved ++ rest)
 
-/-- A logical first-guard decomposition. No equality test on actions is
-    needed, even when several actions refer to the same object. -/
-inductive GuardOrder (isGuard marked : α → Bool) : List α → List α → Prop where
-  | noGuard {xs : List α} : (∀ x ∈ xs, isGuard x = false) →
-      GuardOrder isGuard marked xs xs
-  | split {before moved ordinary rest : List α} {g : α} :
-      (∀ x ∈ before, isGuard x = false) → isGuard g = true →
-      Separated marked before moved ordinary →
-      GuardOrder isGuard marked (before ++ g :: rest) (ordinary ++ g :: (moved ++ rest))
-
 variable {isGuard marked : α → Bool} {xs ys before rest : List α} {g : α}
 
 theorem orderGuard_noGuard (clear : ∀ x ∈ xs, isGuard x = false) :

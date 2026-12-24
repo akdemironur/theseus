@@ -4,12 +4,6 @@ import Theseus.TreeTransition
 
 namespace Theseus.Memory
 
-/-- A complete automatic declaration together with its entire owned
-    member tree. A reference binding is not an ownership edge. -/
-inductive NestedSlot (p : Program) (m : Memory) (id name : String) : ClassKey → List Nat → Prop where
-  | owned : ClassOwner p m id name key b r → NestedFields m p key.addr b r ids →
-      NestedSlot p m id name key ids
-
 def nestedSlot? (m : Memory) (p : Program) (id name : String) : Option (ClassKey × List Nat) := do
   let (key,b,r) ← m.classOwner? p id name
   let ids ← m.nestedFields p key.addr b r
@@ -25,10 +19,6 @@ theorem nestedSlot_iff {id name : String} :
     cases fields : m.nestedFields p key'.addr b r <;> simp [fields] at h
     obtain ⟨rfl, rfl⟩ := h
     exact .owned (classOwner_iff.mpr he) (nestedFields_iff.mpr fields)
-
-inductive NestedTarget (p : Program) (m : Memory) (id name : String) : ClassKey → Prop where
-  | bound : LocalTarget m id owner → NestedSlot p m owner name key ids →
-      NestedTarget p m id name key
 
 def nestedTarget? (m : Memory) (p : Program) (id name : String) : Option ClassKey := do
   let owner ← m.localOwner? id
@@ -55,7 +45,6 @@ theorem treeAt_iff :
     NestedSlot p m key.id key.name key ids ↔ m.treeAt? p key = some ids := by
   rw [nestedSlot_iff]
   rcases hs : m.nestedSlot? p key.id key.name with _ | ⟨k,xs⟩ <;> simp [treeAt?, hs]
-
 
 theorem NestedSlot.not_flat {id : String} (slot : NestedSlot p m id name key ids) :
     ∀ k, ¬ClassSlot p m id name k := by

@@ -1,6 +1,51 @@
+import Theseus.Placement
 import Theseus.Semantics
 
 namespace Theseus
+
+/-- CWG 2721. Every expression, including a load through the old
+    address, starts in the gap between the two object lifetimes. -/
+theorem placement_gap {m mid : Memory} {x : String}
+    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
+    (mode : Policy) (i : Info) (e : Expr) (k : Code) (vs : Stack) :
+    Step p mode (.live (.eval (.place i x (some e)) :: k) vs m)
+      (.live (.eval e :: .commitPlacement i x a :: k) vs mid) ∧
+    mid.liveScalar? x = none ∧ mid.load (.loc a) = .error (.ub "object outside its lifetime") := by
+  have gap := Memory.changeScalar_gap reserve .unit
+  exact ⟨.place (.reserve (Memory.select_direct reserve)), gap.1, gap.2.2.1⟩
+
+/-- [expr.new]/22.1, [basic.indet]/1–2. Vacuous initialization needs
+    no expression evaluation. The published pointer already designates
+    the new live generation. Reading it still requires a first write. -/
+theorem placement_default {m mid : Memory} {x : String}
+    (reserve : m.changeScalar x .reuse = .ok (mid, a)) (p : Program)
+    (mode : Policy) (i : Info) (k : Code) (vs : Stack) :
+    ∃ b out, Memory.IntSlot m x a b ∧
+      Steps p mode 3 (.live (.eval (.place i x none) :: k) vs m)
+        (.live k (.ptr a :: vs) out) ∧
+      out.liveScalar? x = some (a, b.generation + 1) ∧ Memory.SlotFrame m out a ∧
+      out.load (.loc a) = .error (.ub "read of indeterminate value") := by
+  obtain ⟨b, out, slot, init, live, frame, _, read⟩ := Memory.default_replacement reserve
+  exact ⟨b, out, slot, .cons (.placeDefault (.vacuous (Memory.select_direct reserve)))
+    (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl)), live, frame, read⟩
+
+/-- [expr.new]/23. Only a successful store supplies the result pointer.
+    No hypothesis constrains how the initializer produced its value. -/
+theorem placement_publish {m out : Memory} (init : m.initScalar a v = .ok out)
+    (p : Program) (mode : Policy) (i : Info) (x : String) (k : Code) (vs : Stack) :
+    Steps p mode 3 (.live (.commitPlacement i x a :: k) (v :: vs) m)
+      (.live k (.ptr a :: vs) out) :=
+  .cons .commitPlacement (.cons (.initLocal (.scalar (by simp) init)) (.cons .push .refl))
+
+/-- [expr.new]/25. No initializing store or result pointer on the
+    exceptional path. Propagation resumes with the original exception. -/
+theorem placement_unwind {m out : Memory} {x : String}
+    (cancel : m.cancelPlacement x a = .ok out) (p : Program) (mode : Policy)
+    (i : Info) (ex : ExceptionObject) (k : Code) (vs : Stack) :
+    Steps p mode 2 (.live (.propagate ex :: .commitPlacement i x a :: k) vs m)
+      (.live (.propagate ex :: k) vs out) :=
+  .cons (.unwindCleanup (code := [.abortPlacement i x a]) (rest := k) rfl)
+    (.cons (.abortPlacement (.cancel (Memory.cancelPlacement_iff.mpr cancel))) .refl)
 
 /-- [dcl.init.ref]/2. Once bound, either name gives exactly the same
     transitions, including the canonical commit or cancellation target.

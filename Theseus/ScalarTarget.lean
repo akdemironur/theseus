@@ -3,25 +3,11 @@ import Theseus.LocalTarget
 
 namespace Theseus.Memory
 
-/-- Owner resolution is shared with classes. The scalar transition
-    separately checks that the complete destination is an integer. -/
-abbrev ScalarTarget := LocalTarget
 abbrev scalarOwner? := localOwner?
 
 theorem scalarTarget_iff {name owner : String} :
     ScalarTarget m name owner ↔ m.scalarOwner? name = some owner :=
   localTarget_iff
-
-/-- Preserve the owner ID for pending commits and exceptional cleanup.
-    Only the owner has authority to operate on the complete int slot. -/
-inductive SelectedTransition (m : Memory) (name : String) (action : ScalarAction) :
-    Except Fault (String × Memory × Addr) → Prop where
-  | change : ScalarTarget m name owner → ScalarTransition m owner action (.ok (out, a)) →
-      SelectedTransition m name action (.ok (owner, out, a))
-  | failure : ScalarTarget m name owner → ScalarTransition m owner action (.error f) →
-      SelectedTransition m name action (.error f)
-  | absent : (∀ owner, ¬ScalarTarget m name owner) →
-      SelectedTransition m name action (.error (.unsupported "expected a complete automatic int"))
 
 def changeSelected (m : Memory) (name : String) (action : ScalarAction) :
     Except Fault (String × Memory × Addr) := do

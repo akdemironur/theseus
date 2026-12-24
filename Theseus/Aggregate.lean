@@ -1,14 +1,7 @@
-import Theseus.Control
+import Theseus.Initialization
+import Theseus.ControlSteps
 
 namespace Theseus
-
-/-- N4861 [dcl.init.aggr]/2,6 and [dcl.init]/17.6.2.2. Each supplied
-    clause initializes the next base or field before the next clause runs.
-    The remainder is reserved for the implicit suffix. -/
-inductive Elements (obj : Value) : List Param → List Expr → Code → Prop where
-  | done : Elements obj fs [] []
-  | next : Elements obj fs xs code →
-      Elements obj (f :: fs) (x :: xs) (.evalField (some obj) f x :: code)
 
 def explicitElements (obj : Value) (fs : List Param) (xs : List Expr) : Code :=
   (fs.zip xs).map fun (f, e) => .evalField (some obj) f e
@@ -32,51 +25,6 @@ theorem Elements.count (h : Elements obj fs xs code) : code.length = xs.length :
   induction h with
   | done => rfl
   | next _ ih => exact congrArg Nat.succ ih
-
-/-- The memory primitive reserves the destination and prepares its rows.
-    It cannot inspect, evaluate or reorder any initializer. -/
-structure AggregateSite where
-  record : Record
-  obj : Value
-  setup : Code
-  memory : Memory
-
-def aggregateSite (p : Program) (i : Info) (k : Code) (m : Memory) : Checked AggregateSite := do
-  let .record name := i.ty | throw (.unsupported "aggregate result type")
-  let some r := p.records.find? (·.name == name) | throw (.unsupported "missing aggregate")
-  let site := constructionSite k
-  let (m, obj) ← m.beginRecord r.fields (some i.ty) p.records (arrayDestination site) (baseDestination site)
-    (← inheritedZero m site) (← recordDestination m site)
-  return ⟨r, obj, ← rowSetup i obj r.fields m, m⟩
-
-/-- The source form selects the elaborated suffix. Only that suffix runs
-    with the new receiver. Registration follows the last successful field. -/
-inductive AggregateInit (i : Info) (form : AggregateForm) (xs : List Expr) (k : Code)
-    (vs : Stack) : Checked AggregateSite → State → Prop where
-  | error : AggregateInit i form xs k vs (.error f) (checked i (.error f))
-  | excess {s : AggregateSite} : s.record.fields.length < xs.length →
-      AggregateInit i form xs k vs (.ok s)
-        (checked i (.error (.unsupported "excess aggregate initializers")))
-  | full {s : AggregateSite} : xs.length = s.record.fields.length →
-      Elements s.obj s.record.fields xs code →
-      AggregateInit i form xs k vs (.ok s) (.live
-        (s.setup ++ code ++ .register (s.record.dtor.getD "") s.obj :: k) vs s.memory)
-  | omitted {s : AggregateSite} : xs.length < s.record.fields.length →
-      Elements s.obj s.record.fields xs code →
-      s.record.aggregateTails.lookup (form, xs.length) = some tail →
-      tail.map Prod.fst = s.record.fields.drop xs.length →
-      AggregateInit i form xs k vs (.ok s) (.live
-        (s.setup ++ code ++ .defaults i s.obj tail :: .register (s.record.dtor.getD "") s.obj :: k)
-        vs s.memory)
-  | missing {s : AggregateSite} : xs.length < s.record.fields.length →
-      s.record.aggregateTails.lookup (form, xs.length) = none →
-      AggregateInit i form xs k vs (.ok s)
-        (checked i (.error (.unsupported "missing aggregate default initializers")))
-  | mismatch {s : AggregateSite} : xs.length < s.record.fields.length →
-      s.record.aggregateTails.lookup (form, xs.length) = some tail →
-      tail.map Prod.fst ≠ s.record.fields.drop xs.length →
-      AggregateInit i form xs k vs (.ok s)
-        (checked i (.error (.unsupported "incorrect aggregate default fields")))
 
 def assembleAggregate (i : Info) (form : AggregateForm) (xs : List Expr) (k : Code)
     (vs : Stack) : Checked AggregateSite → State

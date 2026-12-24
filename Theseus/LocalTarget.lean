@@ -1,14 +1,6 @@
-import Theseus.Memory
+import Theseus.ObjectStorage
 
 namespace Theseus.Memory
-
-/-- [expr.type]/1, [dcl.init.ref] and [basic.life]/5–8. A reference selects
-    a storage coordinate. Its declaration and the owning
-    declaration must still designate that very same coordinate. No
-    lvalue-to-rvalue conversion is required, even in the lifetime gap. -/
-inductive LocalTarget (m : Memory) (name : String) : String → Prop where
-  | named {a b} : m.lookup name = .ok (.loc a) → m.blocks[a.block]? = some (some b) →
-      b.localDecl = some owner → m.lookup owner = .ok (.loc a) → LocalTarget m name owner
 
 def localOwner? (m : Memory) (name : String) : Option String := do
   let .ok (.loc a) := m.lookup name | none

@@ -86,14 +86,10 @@ private def replay (env : Environment) (c : Closure) : IO Unit := do
 -- Closed review list. A new SDK module does not enter the statement
 -- boundary merely because it is outside Theseus.Logic or Framework.
 private def modelModules : List String := [
-  "Aggregate", "ArrayDeclaration", "Behavior", "CallChains", "ClassPlacement",
-  "ClassShape", "ClassStorage", "ClassTarget", "Concurrency", "Control",
-  "DefaultDeclaration", "Dispatch", "ExceptionSearch", "Exceptions", "Extension",
-  "Float", "GuardOrder", "LocalTarget", "MemberCleanup", "MemberReentry",
-  "Memory", "NestedSlot", "NewArray", "Operators", "Partition", "Placement",
-  "Replacement", "Rollback", "RollbackTrace", "Scalar", "ScalarChoices",
-  "ScalarFragment", "ScalarMachine", "ScalarTarget", "Semantics", "Shuffles",
-  "Syntax", "TreeTransition", "UnionData", "Unions"]
+  "Behavior", "Cleanup", "Control", "Dispatch", "Evaluation", "Float",
+  "Initialization", "MemberReentry", "Memory", "ObjectReplacement",
+  "ObjectStorage", "Operators", "Publication", "RollbackTrace", "Scalar",
+  "Semantics", "Sequencing", "Syntax", "Unions", "Unwinding"]
 
 private def model : Name → Bool
   | .str parent s => parent == `Theseus && modelModules.contains s
@@ -132,7 +128,19 @@ private def checkModel : IO Json := do
   let modules := (imports.map Name.toString).mergeSort
   unless modules == (modelModules.map ("Theseus." ++ ·)).mergeSort do
     throw <| IO.userError s!"Model imports differ from the reviewed set: {modules}"
-  return obj [("modules", toJson modules), ("model", toJson (← modelDigest modules))]
+  -- An import needs both review and a use in the execution model.
+  let c ← collect env [`Theseus.Behavior.MustReach, `Theseus.RollbackTrace.observe] false
+  let mut loaded := 0
+  let mut used := 0
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    unless model mod do continue
+    unless c.modules.contains mod do
+      throw <| IO.userError s!"Unused model import {mod}"
+    loaded := loaded + data.constants.size
+    for decl in data.constants do
+      if c.decls.contains decl.name then used := used + 1
+  return obj [("modules", toJson modules), ("model", toJson (← modelDigest modules)),
+    ("declarations", toJson loaded), ("reachable", toJson used)]
 
 def statement (env : Environment) : IO Json := do
   checkOrigin env `App.Claim `Spec

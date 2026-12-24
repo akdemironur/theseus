@@ -1,3 +1,4 @@
+import Theseus.NewArray
 import Theseus.Semantics
 
 namespace Theseus

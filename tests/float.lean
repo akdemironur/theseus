@@ -1,4 +1,4 @@
-import Theseus.Float
+import Theseus.FloatLaws
 
 open Theseus.FP
 

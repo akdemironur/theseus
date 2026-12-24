@@ -322,7 +322,9 @@ import Theseus.UnwindBoundary
 import Theseus.MemberRollback
 import Theseus.NestedLifetime
 import Theseus.NestedSlot
-import Theseus.MemberReentry
+import Theseus.ClassStorage
+import Theseus.FloatLaws
+import Theseus.SemanticLaws
 import Theseus.ClassIndependence
 import Theseus.ClassLifetime
 import Theseus.ScalarPrefix

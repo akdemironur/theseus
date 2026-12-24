@@ -26,8 +26,6 @@ private theorem allows_iff (h : l.result? = none) :
   · cases j <;> simp [Join.unordered]
     exact Allows.free
 
-abbrev Pick := Action × Context
-
 def Pick.under (u : Unary) (p : Pick) : Pick := (p.1, .under u p.2)
 def Pick.left (j : Join) (r : Term) (p : Pick) : Pick := (p.1, .left j p.2 r)
 def Pick.right (j : Join) (l : Term) (p : Pick) : Pick := (p.1, .right j l p.2)

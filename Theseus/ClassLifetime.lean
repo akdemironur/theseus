@@ -1,3 +1,4 @@
+import Theseus.ClassTarget
 import Theseus.ClassIdentity
 import Theseus.Semantics
 

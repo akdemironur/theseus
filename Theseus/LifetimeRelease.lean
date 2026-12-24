@@ -1,3 +1,4 @@
+import Theseus.MemoryLaws
 import Theseus.LifetimeStorage
 
 /-! Complete storage release, including failed and never-started slots.

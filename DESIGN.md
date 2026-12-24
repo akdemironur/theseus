@@ -112,8 +112,8 @@ fixed executable schedule as well as a bounded search of its unrestricted rules.
   of different parameters of the same call are indeterminately sequenced
   as units. Following the separation of relational choices and executable
   enumeration in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
-  and Cexec, `nestedOrder` uses an inductive [shuffle](Theseus/Shuffles.lean)
-  of [call chains](Theseus/CallChains.lean). Each direct unary free call
+  and Cexec, `nestedOrder` uses an inductive [shuffle](Theseus/Sequencing.lean)
+  of [call chains](Theseus/Evaluation.lean). Each direct unary free call
   around another free call adds a parent stage. A stage runs to completion
   before the next starts. Calls with multiple arguments, receivers and
   temporary materialization stay together. No schedule can split the two
@@ -341,8 +341,8 @@ For N4861 [[class.temporary]/6–7](https://timsong-cpp.github.io/cppwp/n4861/cl
 cleanup until it succeeds. [Under unwinding](https://timsong-cpp.github.io/cppwp/n4861/except.ctor#3)
 a pending mark alone does not reorder cleanup. Completion of an
 array element can change which destructor must run first. After
-success, [the relation](Theseus/Extension.lean) selects the result root
-and all marked roots. [Separated](Theseus/Partition.lean) classifies
+success, [the relation](Theseus/Cleanup.lean) selects the result root
+and all marked roots. [Separated](Theseus/Sequencing.lean) classifies
 each occurrence in order. Its correspondence with list partition,
 multiplicity and filter theorems apply to storage and destructor entries
 separately. `mark_preserves_cleanup` proves that the pending actions and
@@ -371,13 +371,13 @@ has no complete-object destructor. For each completed element,
 and [[class.dtor]/14](https://timsong-cpp.github.io/cppwp/n4861/class.dtor#14)
 require the extended referent through the destructor body.
 
-[GuardOrder](Theseus/GuardOrder.lean) splits the list at the first
+[GuardOrder](Theseus/Sequencing.lean) splits the list at the first
 array cleanup. Its newer prefix becomes the ordinary entries, the
 array cleanup and then the marked entries, retaining order within each
 group. The older suffix is unchanged. Structural rows share their root
 array's action. A member array unwinds through its class. A dynamic
 array uses the full-expression exception for new-initializers.
-[ElementAttachment](Theseus/Rollback.lean) uses a shared checked store
+[ElementAttachment](Theseus/Cleanup.lean) uses a shared checked store
 operation for recording the child, followed by independent order premises.
 Following the Csem and Cexec separation above, the correspondence covers
 faults as well as live states. `Rollback.preserves` proves both lists are
@@ -432,7 +432,7 @@ A [selected base](tests/glvalue_base.cpp) keeps the complete derived
 object. A [pointer expression](tests/glvalue_zero_offset.cpp) can yield
 the same address with no extension.
 
-[ReferencePlan](Theseus/Extension.lean) gives separate rules for a
+[ReferencePlan](Theseus/Cleanup.lean) gives separate rules for a
 simple binding and a full-expression scope. The executable
 `referenceCode` schedules evaluation, then commitment of the marks,
 binding and cleanup. The returned glvalue never selects a root for
@@ -543,7 +543,7 @@ for any remaining implicit destructor obligation.
 
 ### When can an old pointer name a new object?
 
-The first [replacement rules](Theseus/Replacement.lean) separate the
+The first [replacement rules](Theseus/ObjectStorage.lean) separate the
 coordinate used by a pointer from the generation of the live object.
 [Ramananandro and collaborators](https://gallium.inria.fr/~tramanan/cxx/)
 motivate tracking construction state separately from the path selecting
@@ -579,7 +579,7 @@ The [cpp2v reader](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp
 and [BRiCk](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-brick/README.md)
 motivate preserving the typed initializer, including implicit casts.
 Clang's child order does not specify execution order. The [placement
-rules](Theseus/Placement.lean) reserve the new generation before
+rules](Theseus/ObjectReplacement.lean) reserve the new generation before
 evaluation, then use a pending commit instruction to distinguish success
 from propagation. The success path stores the initializer value before
 returning the pointer. On failure [[expr.new]/25,28](https://timsong-cpp.github.io/cppwp/n4861/expr.new#25)
@@ -636,7 +636,7 @@ and [[basic.life]/7–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#7)
 Following the [cpp2v](https://github.com/SkyLabsAI/BRiCk/blob/main/rocq-skylabs-cpp2v/README.md)
 separation of elaboration and semantics, the reader keeps the reference ID
 and the typed lvalue initializer. This leaves any side effects in the
-binding step. The [target rules](Theseus/ScalarTarget.lean) recover the
+binding step. The [target rules](Theseus/ObjectStorage.lean) recover the
 owning declaration from the selected block and check that its current
 binding agrees on both block and index. `IntSlot` still requires the
 owner. Only that ID enters the commit or cancellation continuation.
@@ -671,7 +671,7 @@ distinguishes subobject paths and construction states. For C++20 we
 also need to distinguish successive objects at one path.
 N4861 [[basic.life]/1,6–8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
 permits transparent replacement of this complete object and its ordinary
-corresponding fields. The [store](Theseus/ClassStorage.lean) advances
+corresponding fields. The [store](Theseus/ObjectStorage.lean) advances
 their generations together and retains their addresses. Resetting a
 reference member only clears its binding. The old referent can outlive
 both generations. The [memory notes](docs/Memory.md#what-survives-replacement-of-a-complete-class-object)
@@ -717,7 +717,7 @@ cannot bypass the [earlier implicit call](tests/class_owed_unwind.cpp).
 **Which parts are checked?**
 Following the distinction in [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
 and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
-[inductive rules](Theseus/ClassPlacement.lean) select a checked target
+[inductive rules](Theseus/ObjectReplacement.lean) select a checked target
 and distinguish a fresh constructor, a replacement, and failure.
 The interpreter searches the store and edits its block array by index.
 The equivalences cover invalid transitions and stale continuations.
@@ -748,7 +748,7 @@ we distinguish containment from reference binding. N4861
 [[basic.life]/8](https://timsong-cpp.github.io/cppwp/n4861/basic.life#8)
 applies transparent replacement recursively to corresponding ordinary
 subobjects. Keep the whole checked tree of storage and advance each
-generation on reservation. The [tree rules](Theseus/ClassShape.lean) check
+generation on reservation. The [tree rules](Theseus/ObjectStorage.lean) check
 an ordered, duplicate-free list of descendants independently of phase.
 [Reentry](Theseus/MemberReentry.lean) reuses existing fields. References
 start unbound. Their former targets receive no update through that edge.
@@ -762,7 +762,7 @@ nondelegating constructor leaves the completed prefix to be destroyed.
 A failed explicit destructor body still leaves the members to be destroyed.
 Following [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
 and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
-[the inductive plan](Theseus/MemberCleanup.lean) pushes one action per
+[the inductive plan](Theseus/Cleanup.lean) pushes one action per
 eligible field while the interpreter filters a reversed list. Their
 equivalence includes skipped references, reserved slots and ended members.
 A retaining guard follows the list exactly once. Its separate unwind
@@ -800,9 +800,9 @@ The same binding decision applies to scalars and classes under N4861
 [[expr.type]/1](https://timsong-cpp.github.io/cppwp/n4861/expr.type#1),
 [[dcl.init.ref]/2,5](https://timsong-cpp.github.io/cppwp/n4861/dcl.init.ref#2)
 and [[expr.cond]/1,5](https://timsong-cpp.github.io/cppwp/n4861/expr.cond#5).
-The [shared rule](Theseus/LocalTarget.lean) recovers the original
+The [shared rule](Theseus/ObjectStorage.lean) recovers the original
 declaration from the selected storage. Both names must designate exactly
-the same block and index. The [class rule](Theseus/ClassTarget.lean)
+the same block and index. The [class rule](Theseus/ObjectStorage.lean)
 independently requires a matching binding and an eligible owner slot.
 Only the owner enters a pending commit or retirement. Selection needs
 no value read during the lifetime gap. After transparent replacement,
@@ -918,7 +918,7 @@ separates the selected variant from the storage for the union.
 also motivates keeping lifetime transitions separate from ownership.
 For the [supported scalar unions](docs/Frontend.md#how-are-union-members-selected)
 the observable state fits in one block. Its owner identity stays fixed.
-[UnionData](Theseus/UnionData.lean) holds at most one field declaration
+[UnionData](Theseus/Memory.lean) holds at most one field declaration
 ID and integer value, plus a generation for successive member lifetimes.
 Even two fields of identical type have distinct IDs. The machine never
 assigns them adjacent addresses or exposes the underlying bytes.
@@ -963,7 +963,7 @@ makes that difference observable.
 
 As in the [construction model](https://gallium.inria.fr/~tramanan/cxx/),
 each direct base or field has a destination before its initializer
-runs. [Elements](Theseus/Aggregate.lean) consumes a field and a clause
+runs. [Elements](Theseus/Initialization.lean) consumes a field and a clause
 together. The executable code instead zips the two lists. `elements_iff`
 proves equivalence including the bound, and `Elements.count` rules out
 loss or duplication in the scheduled prefix. `AggregateInit` requires the
@@ -1013,7 +1013,7 @@ existing values. It now requires the exact pending prefix.
 
 Following [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
 and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
-[the rules](Theseus/DefaultDeclaration.lean) distinguish both successful
+[the rules](Theseus/Initialization.lean) distinguish both successful
 paths, malformed declarations and reservation failure. The executable
 branch selects a shape and handles memory errors separately.
 [`DefaultDeclaration.completes`](Theseus/DefaultLifetime.lean) assumes
@@ -1050,7 +1050,7 @@ What should the transition proof establish before the first clause?
 Following the distinction between rules and executable choices in
 [CompCert Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
 and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html),
-[the local array rules](Theseus/ArrayDeclaration.lean) distinguish setup
+[the local array rules](Theseus/Initialization.lean) distinguish setup
 in the current scope from a full-expression scope, then select scalar
 stores, a class element loop or a row pass. The proofs cover both
 directions, including failed reservations and rejected bounds.
@@ -1134,7 +1134,7 @@ and the first initializer sees four. Evaluating all expressions and
 then allocating would also run an initializer when the bound is invalid.
 Following the [Csem](https://compcert.org/doc/html/compcert.cfrontend.Csem.html)
 and [Cexec](https://compcert.org/doc/html/compcert.cfrontend.Cexec.html)
-distinction between a rule and its implementation, [ArrayBound](Theseus/NewArray.lean)
+distinction between a rule and its implementation, [ArrayBound](Theseus/Initialization.lean)
 classifies the result of the bound before any initializer enters the
 continuation. `ArrayBound.short` rules out allocation for a negative
 length or an explicit prefix longer than the array. `short_array_throws`
@@ -1230,7 +1230,7 @@ boundary we choose to unwind to that boundary. A second exception escaping
 destruction during unwinding has a stricter rule. N4861 [except.terminate]/2
 requires stopping before further unwinding. A late stop could run an
 [earlier sibling](tests/class_cleanup_sibling.cpp) and mask termination with
-a spurious fault. The [search](Theseus/ExceptionSearch.lean) therefore
+a spurious fault. The [search](Theseus/Unwinding.lean) therefore
 checks the continuation when an exception object is ready, before the
 next cleanup. The relation traverses frames inductively. The executable
 finds the first suspended exception, matching handler or non-throwing

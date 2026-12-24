@@ -1,25 +1,7 @@
-import Theseus.Control
+import Theseus.Cleanup
+import Theseus.ControlSteps
 
 namespace Theseus
-
-/-- A completed member has a transferred destructor. A started scalar
-    needs an end action as well. A reference never owns its referent. -/
-inductive PendingMember (m : Memory) (f : Member) : String → Addr → Prop where
-  | registered : f.isRef = false → f.binding = some a →
-      m.blocks[a.block]? = some (some b) → b.destructor = some d → PendingMember m f d a
-  | ordinary : f.isRef = false → f.binding = some a →
-      m.blocks[a.block]? = some (some b) → b.destructor = none →
-      b.phase ≠ .reserved → b.phase ≠ .ended → PendingMember m f "" a
-
-/-- Read declarations from first to last, pushing each pending action
-    onto the continuation. Execution therefore starts at the last
-    completed field, including for an incomplete outer constructor. -/
-inductive MemberCleanup (m : Memory) : List Member → Code → Code → Prop where
-  | nil : MemberCleanup m [] k k
-  | skip : (∀ d a, ¬PendingMember m f d a) →
-      MemberCleanup m fs k code → MemberCleanup m (f :: fs) k code
-  | push : PendingMember m f d a →
-      MemberCleanup m fs (.destroy d (.loc a) :: k) code → MemberCleanup m (f :: fs) k code
 
 private theorem differentPhase (x y : Phase) : (x != y) = true ↔ x ≠ y := by
   cases x <;> cases y <;> decide
