@@ -30,7 +30,7 @@ unset EPHYRA_REGRESSIONS_DIR THESEUS THESEUS_FIFO
 export CXX=g++ CLANGXX=clang++-22
 (cd third_party/ring-span-lite && sha256sum -c SHA256SUMS)
 lake build Iris
-lake build
+lake build theseus Theseus
 sha256sum -c --quiet docs/LogicVersion.sha256
 cp .lake/build/bin/theseus "$work/theseus"
 export THESEUS="$work/theseus"
@@ -49,6 +49,27 @@ The [upstream pin](LibraryProbes.md#reproduce)
 is vendored. The native importer writes into a fresh directory and
 independently verifies the committed files. The tutorial builds its own
 source tree and tests a changed postcondition.
+
+## Shared inputs
+
+The CLI emits a complete standalone program for every translation unit.
+The repository stores the repeated definitions of six families in
+[`Theseus/Inputs`](../Theseus/Inputs). These files import only
+`Theseus.Syntax` and contain lists of functions and records. Each caller
+keeps its own metadata, definitions, constant functions and module link.
+It can be compiled without importing the library or another caller.
+
+The [driver](../scripts/library_imports.py) checks the exact common prefix
+and record layouts before sharing them. For each header and caller Lean
+checks `example : savedProgram = fullTranslation := rfl` from source.
+The driver also compares the literal data and program files byte for byte.
+A change in the printer or the header that defeats the comparison stops
+regeneration. No part of this process is used by the installed SDK.
+
+Use `python3 scripts/library_imports.py --family Queue` to check one
+family. With `--write` the driver refreshes the whole family after the
+equality checks. Review the source identities and generated changes before
+updating the source manifest.
 
 ## Fresh kernel replay
 

@@ -1,4 +1,4 @@
-import Theseus.Library.Ring.Observers
+import Theseus.Library.Ring.LinkedObservers
 import Theseus.Logic.Slice
 
 /-! Open calls for the two ends of pop_front. The first helper

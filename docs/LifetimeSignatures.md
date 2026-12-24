@@ -3,7 +3,7 @@
 These are the types printed by Lean for the principal results in
 [CoreLifetime](CoreLifetime.md), [Ledger](Ledger.md) and
 [FixtureProofs](FixtureProofs.md). Names are relative to `Theseus`.
-After `lake build`, print every new public theorem type from the audit with
+After `lake build theseus Theseus`, print every new public theorem type from the audit with
 
 ```sh
 { sed '/^open Theseus$/q' tests/Audit.lean

@@ -1,4 +1,4 @@
-import Theseus.Library.Ring.Observers
+import Theseus.Library.Ring.LinkedObservers
 import Theseus.Logic.SizeArithmetic
 
 /-! The non-full branch grows the count by one. Its slot is the

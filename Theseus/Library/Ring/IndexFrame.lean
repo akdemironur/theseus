@@ -1,4 +1,4 @@
-import Theseus.Library.Ring.Observers
+import Theseus.Library.Ring.LinkedObservers
 import Theseus.Logic.WordSegment
 
 /-! Parameter storage for indexed access and normalization. The

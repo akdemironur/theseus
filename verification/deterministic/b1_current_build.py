@@ -22,7 +22,7 @@ PINS = {"iris": "2875e0dfa76ed81e71d0df8cdd04973b96c711b1",
         "Qq": "18f91fdfbd847b5caa9f53cab0431d61a070bb7e"}
 READERS = [SELF, snap.SELF, "verification/deterministic/b1_registry.py",
            "scripts/framework_accept.py", "scripts/framework_accept_plan.py"]
-COMMANDS = [["lake", "--no-cache", "build", "Iris"], ["lake", "--no-cache", "build"],
+COMMANDS = [["lake", "--no-cache", "build", "Iris"], ["lake", "--no-cache", "build", "theseus", "Theseus"],
             ["sha256sum", "-c", "--quiet", snap.VERSION]]
 
 

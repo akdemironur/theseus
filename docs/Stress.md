@@ -14,7 +14,7 @@ jobs for the final comparison. Use unused output paths.
 
 ```sh
 lake build Iris
-lake build
+lake build theseus Theseus
 python3 -B tests/stress_controls.py
 d=$(mktemp -d)
 python3 -B scripts/framework_stress.py --run "$d/paired"

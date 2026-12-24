@@ -9,12 +9,11 @@ translation can pass lookup and still require a different behavioral proof.
 
 ## Reproduce a lookup on the borrowed queue
 
-After `lake build`, run these read-only checks from the project root.
+After `lake build theseus Theseus`, run these read-only checks from the project root.
 
 ```sh
 set -eu
-.lake/build/bin/theseus import examples/library/queue.hpp Theseus/Library/Queue/Library.lean --name Theseus.Library.Queue.library --library
-.lake/build/bin/theseus import examples/library/queue_b.cpp Theseus/Library/Queue/B.lean --name Theseus.Library.Queue.clientB --link examples/library/queue.hpp
+python3 scripts/library_imports.py --family Queue
 lake env lean --stdin <<'LEAN'
 import Theseus.Library.Queue.Links
 import Theseus.Library.Queue.Syntax

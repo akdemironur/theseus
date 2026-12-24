@@ -50,7 +50,7 @@ PINS = {
     "Theseus/Framework/JointLoop.lean":"1777eb5fb9469c445359553530b2a55a75b0f5d3e480b26f48360738e487ad28",
     "Theseus/Framework/LifetimeGrowth.lean":"c2fabfd288fae60e692943c7d3486c318ed37ef6095446dc16e98e372f4297c2",
     "Theseus/Library/Mini/Witness.lean":"5d213a7346401f31cc03d3643d93602523913c3daba422ba2589c583f0f8716d",
-    "verification/deterministic/b1_cleanup.py":"0dcab4b816f82c0971362af1b738a3bc81dbd22ad1d3657f110d284f73000671",
+    "verification/deterministic/b1_cleanup.py":"0c951d8a8c5c2f8ce193b10633c92a866f6f3e634e3b01b254343adbe671f837",
 }
 
 

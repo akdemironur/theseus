@@ -6,7 +6,7 @@ counts of reachable declarations, registrations used and a separate list
 of machine details found in supporting rules.
 
 ```sh
-lake build
+lake build theseus Theseus
 python3 -B scripts/framework_surface.py --report /tmp/theseus-surface.json
 python3 -B tests/framework_surface.py
 python3 -B tests/framework_audit.py

@@ -19,12 +19,14 @@ TRIALS = {
 WITNESS = TESTS+"JointPartial.Witness."
 REFERENCES = {DIRECT:TEST+"edits/Direct.lean",SHARED:TEST+"edits/SharedLoops.lean"}
 PINS = {
-    "Theseus/Framework/Binding.lean":"bac7a55538c7d4836ba2862b6917f46a9771d115466d435cec61bd181be1ca8b",
+    "Theseus/Framework/Binding.lean":"5a4874863367447748507f8fbdc6c9fb71313f0efc05e80637068cc518564d5e",
     "Theseus/Framework/Dependencies.lean":"2be8678be209e8462dc44bc14aa3058d8058a16eb89d084bf1bf8f8d5a288745",
     "Theseus/Framework/JointLoop.lean":"1777eb5fb9469c445359553530b2a55a75b0f5d3e480b26f48360738e487ad28",
     "Theseus/Framework/Revalidate.lean":"e815c27eda003e72b2960ceb63d4dc8c8d93314c2ddd87120a48e293904167a0",
-    "Theseus/Library/IntList/Library.lean":"d00676d85b64f5ac2ab627afbd7df22adcc71e293ba2dd5a70fd6fcdd5e296e2",
-    "Theseus/Library/Search/Library.lean":"23fd27e792343ecd7c41c856d28dbb47f883c5d660c08c47d1152b05e28f3f34",
+    "Theseus/Inputs/IntList.lean":"3b71699ec08c55d0e58f51e419b19c4d47b2656ee6019abc2d519c8c973fa633",
+    "Theseus/Library/IntList/Library.lean":"7167d468a1c65eaef60dc1e27ad73c028006abbf2fbc7bb2c696d2bf5a69b968",
+    "Theseus/Inputs/Search.lean":"12575413c26b992e09e0f070f5aa7f269c9d1da277e77071c48fb9c989d6bf63",
+    "Theseus/Library/Search/Library.lean":"747a3b39dcbaadd634f4fce8bbd4ab0fd8153d402d808f7478fb4371373745c1",
     "examples/library/int_list.hpp":"8212f0bde2481578f62c717128abb847d759441b0be8ac204c83f10e4a271cca",
     "examples/library/search.hpp":"fc0122b94574085537441ad12405606770140cd5bd938b85aa6c75b2f37f1116",
     "examples/library/search_selection.cpp":"179ae30ac576ab9265e087d78daf449d621f78ad3dc6acbe946b3706aa8e3c38",

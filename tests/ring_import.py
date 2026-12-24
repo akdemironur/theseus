@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 CLI = Path(shutil.which(os.environ.get("THESEUS", ".lake/build/bin/theseus"))).resolve()
@@ -67,13 +68,7 @@ def command(name):
             f"Theseus.Library.Ring.{name.lower()}", *mode, *OPTIONS]
 
 
-def check(name, write):
-    args = command(name)
-    if write:
-        subprocess.run([*args, "--write"], check=True)
-    before = args[3].read_bytes()
-    subprocess.run(args, check=True)
-    assert before == args[3].read_bytes()
+def check(name):
     source, expected = FILES[name]
     if expected is not None:
         result = subprocess.check_output([CLI, "--link", HEADER, *OPTIONS, source], text=True)
@@ -84,13 +79,16 @@ def check(name, write):
 
 
 def controls(directory):
-    # Recreate relative paths and compare to the very same checked files.
+    # Exercise the standalone importer independently of the shared snapshots.
     env = dict(os.environ, ELAN_TOOLCHAIN=Path("lean-toolchain").read_text().strip(),
                LEAN_PATH=subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"],
                                                  text=True).strip())
-    for f in [HEADER, SELECTOR, FILES["Weighted"][0], command("Library")[3], command("Weighted")[3]]:
+    for f in [HEADER, SELECTOR, FILES["Weighted"][0]]:
         (directory / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(f, directory / f)
+
+    for name in ("Library", "Weighted"):
+        subprocess.run([*command(name), "--write"], cwd=directory, env=env, check=True)
 
     def reject(name, reason):
         args = command(name)
@@ -118,8 +116,10 @@ if __name__ == "__main__":
     parser.add_argument("--write", action="store_true", help="regenerate then check each module")
     args = parser.parse_args()
     configuration()
+    subprocess.run([sys.executable, "scripts/library_imports.py", "--family", "Ring",
+                    *(["--write"] if args.write else [])], check=True)
     for name in FILES:
-        check(name, args.write)
+        check(name)
     with tempfile.TemporaryDirectory() as tmp:
         controls(Path(tmp))
     print("Pinned ring imports, layout, fixed and complete executions and three controls passed")

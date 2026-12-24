@@ -5,7 +5,7 @@
 From the repository root run
 
 ```sh
-lake build
+lake build theseus Theseus
 python3 scripts/logic_fixtures.py
 python3 tests/logic_fixtures.py
 ```

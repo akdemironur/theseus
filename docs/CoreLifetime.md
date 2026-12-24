@@ -268,7 +268,7 @@ of frontend correctness or general C++ conformance here.
 From the repository root run
 
 ```sh
-lake build
+lake build theseus Theseus
 scripts/check.sh
 for f in tests/fixtures/lifetime/*.cpp; do echo "$f"; .lake/build/bin/theseus --all "$f"; done
 ```

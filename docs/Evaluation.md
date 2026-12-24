@@ -137,7 +137,7 @@ The completeness witnesses use 2,048 nodes, 160 steps and arity 5. A
 separate frontend test and the CLI runs cover the path from source.
 
 ```sh
-lake build
+lake build theseus Theseus
 scripts/check.sh
 for f in examples/order_*.cpp; do .lake/build/bin/theseus --all "$f"; done
 EPHYRA_SEED=20261218 EPHYRA_REGRESSIONS_DIR="$(mktemp -d)" \

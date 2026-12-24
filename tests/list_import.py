@@ -2,18 +2,14 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 CLI = os.environ.get("THESEUS", ".lake/build/bin/theseus")
 INPUT = Path("examples/library")
-OUTPUT = Path("Theseus/Library/IntList")
 HEADER = INPUT / "int_list.hpp"
 SOURCE = INPUT / "list.cpp"
-NS = "Theseus.Library.IntList"
 
-subprocess.run([CLI, "import", HEADER, OUTPUT / "Library.lean", "--name", NS + ".library",
-                "--library"], check=True)
-subprocess.run([CLI, "import", SOURCE, OUTPUT / "Program.lean", "--name", NS + ".program",
-                "--link", HEADER], check=True)
+subprocess.run([sys.executable, "scripts/library_imports.py", "--family", "IntList"], check=True)
 args = ["--link", HEADER, SOURCE]
 assert subprocess.check_output([CLI, "--all", *args], text=True) == "complete\nok 42\n"
 run = subprocess.run([CLI, "--allocations", *args], text=True, capture_output=True, check=True)

@@ -29,8 +29,8 @@ UNITS = {MINI+"Program":["examples/library/vector.cpp","examples/library/mini_ve
          MINI+"Library":["examples/library/mini_vector.hpp"],UNIQUE+"Library":[HEADER]}
 PINS = {
     "lean-toolchain":"8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
-    "Theseus/Semantics.lean":"a358993e5be27348701c1cc6b35750a8af0ecbe71777bd368d19098ed2f267d0",
-    "Theseus/Control.lean":"c109f88fb27405e56b55f9abc0a0b72fb7d522b674745acd012d1fb3a74ef860",
+    "Theseus/Semantics.lean":"6b08141f8dcf599616df3b299cb71bec5182b2ad465ba9ba2c5797fcbfcd3e87",
+    "Theseus/Control.lean":"d29f7f0782c971cfa4f575f82927b20e4f689ef64954e60bb7cb19f5f2feac34",
     "Theseus/Framework/Join.lean":"dfa78835078424d704509bea4ac6fdb66475d35e1b18d0dcea4966235fee2d9a",
     "Theseus/Framework/Normalize.lean":"8137b47e5bfe7803496e518e235c10f1a18b8a5d0176114c192af69a3618b931",
     "Theseus/Framework/Automatic/Gate.lean":"b090de73f091377ed90923157d8a367890e30bf5fa437e442ed8e43b043c6203",
@@ -43,8 +43,9 @@ PINS = {
     "Theseus/Applications/Owner.lean":"2c73c0d53279c1114381ee634b83ae598963030d18547fdd0a5d8610d58a2923",
     "Theseus/Library/Unique/Library.lean":"36d9a314e7adeea8864cba5d1720e43eac218809c885136bfa54eb6c3edd10a1",
     "Theseus/Library/Unique/EventWitness.lean":"692802c335f796f33825b36d0cfb59bff479a89f0d9468d01fe16c11cebed76d",
-    "Theseus/Library/Mini/Library.lean":"5ae7c11f66a90308cc170931f4766b6327f7b16fc9a606e37967388775c7cec9",
-    "Theseus/Library/Mini/Program.lean":"17fba71351f637527ae5b52fabe516c5a40f273bf2c527726deb52b6d3c9d685",
+    "Theseus/Inputs/Mini.lean":"fd2d046816f76333b6af4f4cb9526710ec4430ccf8831df0599edc6050f72ffd",
+    "Theseus/Library/Mini/Library.lean":"13af97f556f4fbca4a2d398cd9ce9fb188407881bc9486ff18c84fecbc4a1587",
+    "Theseus/Library/Mini/Program.lean":"fd29971e8adfccd69d2023336c077f9fea8a6e8ef7f6728483a47d2787f21615",
     "Theseus/Library/Mini/Implementation.lean":"d00303b13b3e93f4c9680645640926100cb5acb2a64fc2af4ef9c0487071392f",
     "Theseus/Library/Mini/Links.lean":"1fc841d41ab36e280754d3c3aae856d412720198d2a8c7c6ebb3d78d41e994fe",
     "Theseus/Library/Mini/ClientObserve.lean":"22ee067b399b3b4ca22f421cd9e3ce5be9dcfa3eb47c55e6b85583d8cb2c3c4b",
@@ -69,7 +70,7 @@ PINS = {
     "tests/framework/plan/JoinOwnerLink.lean":"b9bcb0cdb5770f32a135ba3ddbb191999ee972b60883a21e9eab01c3299da38b",
     "tests/framework/plan/JoinOwnerWitness.lean":"f94bb467855402fa666b25a9d6df7baf98812e3b0999dd7e84dfa9ce6e05fe75",
     "tests/framework/plan/JoinSaved.lean":"014fe2a7a2623fa7981572c63bfb8d92f12b0125c9c0f23cb077ba316744eabd",
-    "verification/deterministic/b1_cleanup.py":"0dcab4b816f82c0971362af1b738a3bc81dbd22ad1d3657f110d284f73000671",
+    "verification/deterministic/b1_cleanup.py":"0c951d8a8c5c2f8ce193b10633c92a866f6f3e634e3b01b254343adbe671f837",
 }
 
 

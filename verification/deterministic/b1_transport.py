@@ -28,7 +28,7 @@ ARMS = {"prefix-rebuild":"prefix", "manual-parameterization":"manual",
         "stable-name":"stable", "transport":"transport"}
 SITES = {"api-a":("A","BA"), "api-b":("B","AB")}
 PINS = {
-    BASE+"pair/routes.sha256": "f166264168dbe8bdba999d5bef5a42fc1f8b670b8911edab278c2b071192d83a",
+    BASE+"pair/routes.sha256": "789480286bf5b11bb7f258f564b503a7c96243426f95fc74a3d1a2f99b4ca9c3",
     BASE+"pair/routes.sh": "d3e291924799d44473cafec5d8074f5591a87c615eda1f019211adfa8bcc9888",
     BASE+"pair/generate.py": "9662245b77cf4ef7df01a8d2ed70854e3ef10e3da05d10a77bd0e5a6f85d15e5",
     BASE+"pair/route_costs.py": "fb62775048c3f4869c28b903c6e74bdf7d88e29e18b562ec59e623ed4be49802",
@@ -400,7 +400,7 @@ def pair_scope(files, arm):
     whole = sum(files[f] for f in priced)
     inc = sum(added.values())
     same([len(priced),whole,sum(shared.values()),inc],
-         [41,75379,26940,dict(P=4417,M=5242,S=7682,T=7147)[code]],"paired source budget")
+         [41,75409,26940,dict(P=4417,M=5242,S=7682,T=7147)[code]],"paired source budget")
     same(whole,sum(shared.values())+inc+sum(other.values()),"paired coverage")
     return dict(shared=shared,added=added,outside=other,increment=inc,withCommon=26940+inc,scope=whole)
 

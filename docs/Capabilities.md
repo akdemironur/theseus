@@ -160,7 +160,7 @@ This is an open proof with explicit permissions for both calls.
   separate. Run `python3 tests/framework_import.py` to check the
   [overflow, truth-value and narrowing controls](../tests/framework/IntegralControls.lean).
 
-Run `python3 tests/framework_import.py` after `lake build` for the examples
+Run `python3 tests/framework_import.py` after `lake build theseus Theseus` for the examples
 in this section. The [harness](../tests/framework_import.py) imports native
 fixtures into a temporary directory, moves declarations, alters bindings,
 checks failures at the changed source and runs dependency checks. Some

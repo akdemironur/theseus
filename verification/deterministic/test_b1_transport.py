@@ -86,7 +86,7 @@ class Transport(unittest.TestCase):
             texts,case = a.design(folder,slot,self.deps)
             files.update(a.inputs(case,texts))
             self.assertEqual(set(texts),{"ShiftRoutes","ShiftResults","ShiftReject","ShiftAudit"})
-            self.assertEqual((len(case["native"]),len(case["order"]),len(case["graph"])),(13,68,263))
+            self.assertEqual((len(case["native"]),len(case["order"]),len(case["graph"])),(13,68,274))
             self.assertEqual(set(case["native"]),set(gen.UNITS))
             commands = {step["name"]:step for step in a.steps(folder,dict(system=SYSTEM,case=case))}
             self.assertEqual(len(commands),98)

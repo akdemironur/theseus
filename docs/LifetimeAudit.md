@@ -167,7 +167,7 @@ path suffices to refute admission. The general proofs use neither fixture
 addresses nor an execution budget. Lean's reduction settings affect proof
 construction. They are absent from the theorem hypotheses.
 
-Run `lake build` and `scripts/check.sh` from the repository root. To
+Run `lake build theseus Theseus` and `scripts/check.sh` from the repository root. To
 inspect the permitted outcomes of the lifetime fixtures, run
 
 ```sh

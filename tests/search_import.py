@@ -3,29 +3,19 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 CLI = os.environ.get("THESEUS", ".lake/build/bin/theseus")
 INPUT = Path("examples/library")
-OUTPUT = Path("Theseus/Library/Search")
 HEADER = INPUT / "search.hpp"
 SELECTOR = INPUT / "search_selection.cpp"
 OPTIONS = ["--include", INPUT, "--instantiate", SELECTOR]
-NS = "Theseus.Library.Search"
 
 
-def check(name, source, write, answer=None):
-    target = OUTPUT / f"{name}.lean"
-    mode = ["--library"] if answer is None else ["--link", HEADER]
-    cmd = [CLI, "import", source, target, "--name", f"{NS}.{name.lower()}", *mode, *OPTIONS]
-    if write:
-        subprocess.run([*cmd, "--write"], check=True)
-    original = target.read_bytes()
-    subprocess.run(cmd, check=True)
-    assert target.read_bytes() == original
-    if answer is not None:
-        args = [CLI, "--all", "--fuel", "2000", "--nodes", "4000000", *mode, *OPTIONS, source]
-        assert subprocess.check_output(args, text=True) == f"complete\nok {answer}\n"
+def check(source, answer):
+    args = [CLI, "--all", "--fuel", "2000", "--nodes", "4000000", "--link", HEADER, *OPTIONS, source]
+    assert subprocess.check_output(args, text=True) == f"complete\nok {answer}\n"
 
 
 def mismatch(directory, elem, capacity):
@@ -51,9 +41,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    check("Library", HEADER, args.write)
-    check("Pointer", INPUT / "search_pointer.cpp", args.write, 1)
-    check("Cursor", INPUT / "search_cursor.cpp", args.write, 2)
+    subprocess.run([sys.executable, "scripts/library_imports.py", "--family", "Search",
+                    *(["--write"] if args.write else [])], check=True)
+    check(INPUT / "search_pointer.cpp", 1)
+    check(INPUT / "search_cursor.cpp", 2)
     with tempfile.TemporaryDirectory() as path:
         mismatch(Path(path), "int", 2)
         mismatch(Path(path), "unsigned", 4)

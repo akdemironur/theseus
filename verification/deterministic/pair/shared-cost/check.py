@@ -8,7 +8,7 @@ import runpy
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-PIN = "00a4d4b81ef1d7a63ccb482bffced908dcdb5349e7479afcc2671b484f375572"
+PIN = "2de2fcaa308dcfabc5d5efe562e002de56954384c01a2220067d7a3af3e3abc2"
 METER = "scripts/framework_measure.py"
 MATRIX = "verification/deterministic/matrix/plan.json"
 CASES = dict(loop=["scan", "drain", "partial"], map=["api-a", "api-b"], reuse=["edit-a", "edit-b"])

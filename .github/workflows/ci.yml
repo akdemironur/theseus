@@ -47,9 +47,12 @@ jobs:
 
       - name: Build the SDK
         run: |
-          lake build theseus Theseus.SDK
+          lake build
           git diff --exit-code -- lean-toolchain lake-manifest.json
           .lake/build/bin/theseus install "$RUNNER_TEMP/sdk"
+
+      - name: Check shared translations against standalone imports
+        run: CLANGXX=clang++-22 python3 tests/shared_inputs.py
 
       - name: Check compilation databases and declaration selection
         run: |

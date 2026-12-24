@@ -101,8 +101,8 @@ class Build(unittest.TestCase):
         return b.check(self.out, self.src, self.job, REVIEW, self.before, self.registry)
 
     def test_gate(self):
-        self.assertEqual(self.job["argv"], ["lake", "--no-cache", "build"])
-        self.assertEqual(self.logs[0]["argv"], self.job["argv"] + ["Iris"])
+        self.assertEqual(self.job["argv"], ["lake", "--no-cache", "build", "theseus", "Theseus"])
+        self.assertEqual(self.logs[0]["argv"], ["lake", "--no-cache", "build", "Iris"])
         self.assertEqual(self.logs[2]["argv"], ["sha256sum", "-c", "--quiet", "docs/LogicVersion.sha256"])
         self.assertNotIn("THESEUS", self.job["env"])
         self.assertNotIn("LEAN_PATH", self.job["env"])

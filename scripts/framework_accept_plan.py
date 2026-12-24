@@ -222,7 +222,7 @@ def manifest(src):
 
 
 def build(c, src):
-    for args in (["Iris"], []):
+    for args in (["Iris"], ["theseus", "Theseus"]):
         c.call("lake", "--no-cache", "build", *args, cwd=src)
     c.call("sha256sum", "-c", "--quiet", "docs/LogicVersion.sha256", cwd=src)
     exe, pin = src / ".lake/build/bin/theseus", c.out / "theseus"

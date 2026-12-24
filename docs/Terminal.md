@@ -124,7 +124,7 @@ imports of the `Theseus.SDK` module, the terminal examples, their guides
 and [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ```sh
-lake build theseus Theseus.SDK
+lake build
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"

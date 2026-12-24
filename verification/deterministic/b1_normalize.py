@@ -31,7 +31,8 @@ PINS = {
     "Theseus/Framework/SpatialMode.lean":"babc6544cee5078439fec9dcb62fb44d8c2ab29e0ac3576dab78a135d9ae3038",
     "Theseus/Logic/Slice.lean":"71467827ac6d72c917450051ab9c64fb08592d8a96382f0a93bb647d94e859f9",
     "Theseus/Library/Padding.lean":"5e1e48141d8068a2ae5d759898d8e994c68cdeedab8cf02879627fa1d686b397",
-    "Theseus/Library/Search/Library.lean":"23fd27e792343ecd7c41c856d28dbb47f883c5d660c08c47d1152b05e28f3f34",
+    "Theseus/Inputs/Search.lean":"12575413c26b992e09e0f070f5aa7f269c9d1da277e77071c48fb9c989d6bf63",
+    "Theseus/Library/Search/Library.lean":"747a3b39dcbaadd634f4fce8bbd4ab0fd8153d402d808f7478fb4371373745c1",
     "Theseus/Applications/Seek/Selected.lean":"4d78a0db6d5365c6f9efae30228db8b1e28e4fc0dae1dcebd912de49cc085c4a",
     "Theseus/Applications/Seek/Traversal.lean":"9f466255cd5fb0da293dc5804f41a37b87fd350ff4bda96896934265f5444257",
     "tests/framework/plan/NormalizeBorrow.lean":"d229bf68aa747c1ef8c22ea834e3b36a69545526dab863fe87376c5040cc47de",
@@ -42,7 +43,7 @@ PINS = {
     "tests/framework/KernelDeps.lean":"2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
     "tests/framework/AuditModules.lean":"2c5c977158c99b78c82f1d2cc48ad0e83f35af8a19ecd3a6b7b01e4fd7edfb95",
     "tests/framework/invoke/Check.lean":"4622f7435258d33d016fbebfec9b18bbe9f444476be51f0ed50f557d296552d3",
-    "verification/deterministic/b1_cleanup.py":"0dcab4b816f82c0971362af1b738a3bc81dbd22ad1d3657f110d284f73000671",
+    "verification/deterministic/b1_cleanup.py":"0c951d8a8c5c2f8ce193b10633c92a866f6f3e634e3b01b254343adbe671f837",
 }
 
 

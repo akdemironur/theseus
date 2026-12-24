@@ -68,7 +68,7 @@ cp -a .lake/packages "$tree/.lake/"
   cd "$tree"
   unset THESEUS_PROJECT LEAN_PATH
   lake build Iris
-  lake build
+  lake build theseus Theseus
   export LEAN_NUM_THREADS=1
   python3 -B tests/framework_snapshot.py
   python3 -B scripts/framework_snapshot.py --check "$snapshot"

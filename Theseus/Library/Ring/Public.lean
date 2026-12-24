@@ -4,6 +4,12 @@ import Theseus.Memory
 ring-span-lite specialization. No library program or bodies are imported. -/
 namespace Theseus.Library.Ring
 
+def shape (records : List Record) (name : String) :
+    Option (Nat × Nat × List (Nat × Nat)) := do
+  let r ← records.find? (·.name == name)
+  let l ← (Memory.layout records (records.length + 1) r.fields).toOption
+  return (l.size, l.alignment, l.slots)
+
 def ringName :=
   "nonstd::ring_span_lite::ring_span<int, nonstd::ring_span_lite::default_popper<int>, false>"
 

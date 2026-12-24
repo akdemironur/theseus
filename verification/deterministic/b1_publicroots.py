@@ -16,7 +16,7 @@ NAMES = ("translations", "tutorial", "ordinary", "central-replay", "synthetic-re
 KEYS = ["legacy/" + name for name in NAMES]
 RECIPES = {
     "scripts/framework_accept.py": "f984b2df16767bf9010b4a1e83bd1f4510a309aa1f1c3ddd99d1d7e894f4eaba",
-    "scripts/framework_accept_plan.py": "b9dd5aeb5ea15d62d868b2b00f63d0b9fe80fd2bfcb232620da2501029b7d868",
+    "scripts/framework_accept_plan.py": "b0f3a45f415240078218ad93438a19f0b05def71e50dcf189b7e5b4d468f8226",
 }
 TOOLS = "bash printenv dirname cat cp mv mkdir grep sed wc timeout cmp mktemp rm git sha256sum clang++-22".split()
 COVERAGE = "Trace table, outcome counts and proof inventory match COVERAGE.md"

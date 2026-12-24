@@ -73,8 +73,10 @@ also serves the fixed observer. Proving the BA header link directly in the
 observer adds seven common tokens and removes its dependency on the old
 entry body. The per-route additions are unchanged.
 
-The full file union has 75,379 tokens. It includes the eight framework
-files (19,336), additional resumption and example proofs (5,235), local
+The full file union has 75,409 tokens. The direct proof of `Holds.destroyStep`
+adds 30 framework tokens to the earlier 75,379 without changing any
+route's incremental cost. The union includes the eight framework
+files (19,366), additional resumption and example proofs (5,235), local
 cut examples (1,333), controls (2,477) and audit material (2,443). Shared
 lines count once in this union. Common imports outside the listed sources,
 native translation, the harness and build costs are outside this count.

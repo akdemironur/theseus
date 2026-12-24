@@ -432,7 +432,7 @@ theseus replay --target power</code></pre></div>
       <p>Start in a new directory. Lake downloads the pinned dependencies on the first build. Build only projects you trust, since CMake and Lean can run code.</p>
       <div class="code"><div class="bar">Shell</div><pre><code>git clone https://github.com/akdemironur/theseus.git
 cd theseus</code></pre></div>
-      <div class="code"><div class="bar">Shell · Theseus repository</div><pre data-dart="install"><code>lake build theseus Theseus.SDK
+      <div class="code"><div class="bar">Shell · Theseus repository</div><pre data-dart="install"><code>lake build
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"

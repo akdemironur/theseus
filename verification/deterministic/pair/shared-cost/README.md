@@ -89,6 +89,9 @@ and most of transport. The shared arm additionally requires the 128-line,
 1,817 tokens. The report also shows whole files for context, with
 `JointModel` denoting the framework's `JointLoop`. These overlapping
 figures cannot be added to the table as an end-to-end price.
+The direct proof of `Holds.destroyStep` brings the whole `Binding` file
+from 1,646 to 1,676 tokens. The selected regions and their prices are
+unchanged. The timing records still refer to the original runs.
 
 ## Repeated obligations and invalidations
 

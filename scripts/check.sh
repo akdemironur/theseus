@@ -37,7 +37,7 @@ lake env lean tests/LogicClients.lean
 lake env lean tests/LogicInterface.lean
 lake env lean tests/Indexed.lean
 sha256sum -c --quiet docs/LogicVersion.sha256
-lake build
+lake build theseus Theseus
 .lake/build/bin/theseus import tests/framework/signed.cpp Theseus/Applications/SignedProgram.lean --name Theseus.Applications.signedProgram
 python3 tests/framework_measure.py
 python3 -B tests/framework_cost.py

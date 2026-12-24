@@ -104,7 +104,7 @@ class Launch(unittest.TestCase):
         self.assertEqual([s["argv"] for s in pins], [["sha256sum","-c","--quiet","SHA256SUMS"]]*4
                          + [["git","diff","--check"]])
         self.assertEqual([s["argv"] for s in launch], [["lake","--no-cache","build","Iris"],
-            ["lake","--no-cache","build"], ["sha256sum","-c","--quiet","docs/LogicVersion.sha256"]])
+            ["lake","--no-cache","build","theseus","Theseus"], ["sha256sum","-c","--quiet","docs/LogicVersion.sha256"]])
         self.assertTrue(all(s["cwd"] == str(self.project) for s in launch))
         self.assertTrue(all("THESEUS" not in s["env"] for s in pins + launch))
         self.reservations[x.KEYS[0]]["policy"] = "0"*64

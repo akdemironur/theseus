@@ -27,7 +27,7 @@ python3 tests/ring_import.py
 
 The [test driver](../tests/ring_import.py) validates the header and
 license digests before importing. Pass `--write` to regenerate all
-three modules and then check them again. To check the imports and run
+three program modules and their shared inputs. To check the imports and run
 the example directly, use the following commands.
 
 ```sh
@@ -35,12 +35,9 @@ set -e
 root=third_party/ring-span-lite
 (cd "$root" && sha256sum -c SHA256SUMS)
 h="$root/include/nonstd/ring_span.hpp"
-dir=Theseus/Library/Ring
 bin=.lake/build/bin/theseus
 set -- --include "$root/include" --instantiate examples/library/ring_selection.cpp
-"$bin" import "$h" "$dir/Library.lean" --name Theseus.Library.Ring.library --library "$@"
-"$bin" import examples/library/window.cpp "$dir/Window.lean" --name Theseus.Library.Ring.window --link "$h" "$@"
-"$bin" import examples/library/weighted.cpp "$dir/Weighted.lean" --name Theseus.Library.Ring.weighted --link "$h" "$@"
+python3 scripts/library_imports.py --family Ring
 "$bin" --link "$h" "$@" examples/library/window.cpp
 "$bin" --link "$h" "$@" examples/library/weighted.cpp
 "$bin" --all --coalesce --link "$h" "$@" examples/library/window.cpp
@@ -136,7 +133,7 @@ rules and all `Operations` through the same library link.
 
 ## Observer rules
 
-[Four open invocation segments](../Theseus/Library/Ring/Observers.lean)
+[Four open invocation segments](../Theseus/Library/Ring/LinkedObservers.lean)
 prove the selected `size`, `capacity`, `empty` and `full` bodies for
 any program with the shared link certificate. They take an ordinary
 continuation with room for one receiver slot. Each segment covers

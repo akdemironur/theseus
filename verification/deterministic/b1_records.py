@@ -19,7 +19,7 @@ PINS = {
     "lean-toolchain":"8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
     "verification/deterministic/pair/edits.py":"9a01a263784b00c0c33b27f8544f9842bdd2fdac9ce6d6690ceb1133fc23ba0b",
     "Theseus/Framework/Dependencies.lean":"2be8678be209e8462dc44bc14aa3058d8058a16eb89d084bf1bf8f8d5a288745",
-    "Theseus/Framework/Binding.lean":"bac7a55538c7d4836ba2862b6917f46a9771d115466d435cec61bd181be1ca8b",
+    "Theseus/Framework/Binding.lean":"5a4874863367447748507f8fbdc6c9fb71313f0efc05e80637068cc518564d5e",
     "Theseus/Framework/Revalidate.lean":"e815c27eda003e72b2960ceb63d4dc8c8d93314c2ddd87120a48e293904167a0",
     "tests/framework/Shift.lean":"d3c3f32cda6eeb0fbecafec3d59dd0eebccf68afa6bc567b859ccdca5975d3d1",
     "tests/framework/LinkedShift.lean":"2589427d16721600e9c302b01bcd95dbad1086b7684216a43ce2a5f8536243cd",

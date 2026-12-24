@@ -1,5 +1,5 @@
 import Theseus.Logic.Observer
-import Theseus.Library.Ring.Observers
+import Theseus.Library.Ring.LinkedObservers
 
 /-! A small spatial view of the two count fields. Other tickets, in
 particular the entire backing slice and the popper, are framed. -/

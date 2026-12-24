@@ -2,19 +2,15 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 
 CLI = os.environ.get("THESEUS", ".lake/build/bin/theseus")
 INPUT = Path("examples/library")
-OUTPUT = Path("Theseus/Library/Mini")
 HEADER = INPUT / "mini_vector.hpp"
 SOURCE = INPUT / "vector.cpp"
-NS = "Theseus.Library.Mini"
 
-subprocess.run([CLI, "import", HEADER, OUTPUT / "Library.lean", "--name", NS + ".library",
-                "--library"], check=True)
-subprocess.run([CLI, "import", SOURCE, OUTPUT / "Program.lean", "--name", NS + ".program",
-                "--link", HEADER], check=True)
+subprocess.run([sys.executable, "scripts/library_imports.py", "--family", "Mini"], check=True)
 run = subprocess.run([CLI, "--allocations", "--link", HEADER, SOURCE], text=True,
                      capture_output=True, check=True)
 assert run.stdout == "ok 42\n", run
@@ -55,8 +51,6 @@ assert list(events) == ["allocation boundary 0"], run
 
 # The independent history client also grows after clearing both elements.
 source = INPUT / "history.cpp"
-subprocess.run([CLI, "import", source, OUTPUT / "HistoryProgram.lean",
-                "--name", NS + ".historyProgram", "--link", HEADER], check=True)
 run = subprocess.run([CLI, "--allocations", "--link", HEADER, source], text=True,
                      capture_output=True, check=True)
 assert run.stdout == "ok 19\n", run

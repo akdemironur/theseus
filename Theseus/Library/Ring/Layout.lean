@@ -1,16 +1,9 @@
 import Theseus.Library.Ring.Public
-import Theseus.Memory
 import Theseus.Library.Ring.Library
 
 /-! Layout witnesses for the concrete pointer-pair specialization. -/
 
 namespace Theseus.Library.Ring
-
-def shape (records : List Record) (name : String) :
-    Option (Nat × Nat × List (Nat × Nat)) := do
-  let r ← records.find? (·.name == name)
-  let l ← (Memory.layout records (records.length + 1) r.fields).toOption
-  return (l.size, l.alignment, l.slots)
 
 set_option maxRecDepth 4096
 

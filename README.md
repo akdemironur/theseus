@@ -42,10 +42,13 @@ Use x86-64 Linux, Lean 4.37.1 with Lake and `leanchecker`, `clang++-22`,
 GNU coreutils and diffutils, Bash, CMake 3.18 or later, Ninja and `unzip`.
 From the root of the Theseus repository, run the following commands.
 Lake uses the versions in [lake-manifest.json](lake-manifest.json).
+The default build includes the CLI and SDK. For the full set of research
+proofs, translated programs and execution witnesses, run
+`lake build theseus Theseus`. See [development checks](docs/Development.md).
 
 <!-- dart:install -->
 ```bash
-lake build theseus Theseus.SDK
+lake build
 sdk=$(mktemp -d)/sdk
 .lake/build/bin/theseus install "$sdk"
 export PATH="$sdk/bin:$PATH"

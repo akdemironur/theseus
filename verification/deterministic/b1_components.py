@@ -30,7 +30,7 @@ PINS={
     "tests/framework/transfer/SeriesAudit.lean":"a8b4aa9224de56aa60ea46342eae05c14220a1e53e24b0a3e474fe1d0aaa071a",
     "tests/framework/synthesis/RecurrenceCases.lean":"7691a62b25fcafe6e7f65f6ef67162948da8ffd53b1468f205b9425beef45a25",
     "tests/framework/synthesis/RecurrenceSeries.lean":"437f794c4a8f8d19277452403eeb654d570cba7bee0b3466766f6c1383002cc2",
-    "tests/framework/synthesis/RecurrenceActivation.lean":"e1dc9e9be157511eb3334567b599dc2ca7b584b07b7f9b7bae5823c47df900b1",
+    "tests/framework/synthesis/RecurrenceActivation.lean":"84138274807c243fe5463a6a6297693237191b5336bfeab9b8dbb5034f19aa8f",
     "tests/framework/synthesis/RecurrenceSeriesCall.lean":"d52dd69da9b98b50c5f5e3e1e26280abab72d8438143024ef623f58340e2bea8",
     "tests/framework/KernelDeps.lean":"2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
     "tests/framework/AuditModules.lean":"2c5c977158c99b78c82f1d2cc48ad0e83f35af8a19ecd3a6b7b01e4fd7edfb95",

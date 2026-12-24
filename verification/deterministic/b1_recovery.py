@@ -73,7 +73,7 @@ PINS = {
     "tests/framework/AuditModules.lean":"2c5c977158c99b78c82f1d2cc48ad0e83f35af8a19ecd3a6b7b01e4fd7edfb95",
     "tests/framework/KernelDeps.lean":"2126b4370cf28df9d644611e99b190fb9250b6c81287a93a24c0bc2894d912f5",
     "tests/framework/renew.cpp":"ea1ad661e2382077a9b5acaa6aea4f383ae8651ca29488b04fb0ef43f54aa7ca",
-    "verification/deterministic/b1_cleanup.py":"0dcab4b816f82c0971362af1b738a3bc81dbd22ad1d3657f110d284f73000671",
+    "verification/deterministic/b1_cleanup.py":"0c951d8a8c5c2f8ce193b10633c92a866f6f3e634e3b01b254343adbe671f837",
 }
 
 

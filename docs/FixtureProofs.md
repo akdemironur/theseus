@@ -10,7 +10,7 @@ described below. No execution of a host C++ binary supplies proof evidence.
 From the repository root, run
 
 ```sh
-lake build
+lake build theseus Theseus
 python3 scripts/fixtures.py
 python3 tests/fixtures.py
 for f in tests/fixtures/lifetime/*.cpp; do echo "$f"; .lake/build/bin/theseus --all "$f"; done

@@ -170,11 +170,13 @@ The [clean reproduction](LibraryReproduction.md) lists commands for
 building from a local clone, auditing the proofs and comparing
 identical draws with the starting revision.
 
-After `lake build`, run
+After `lake build theseus Theseus`, run
 [`python3 scripts/library_imports.py`](../scripts/library_imports.py)
 from the repository root. It verifies the upstream pins, regenerates all
-30 library translations in a temporary directory, runs the read-only
-import check and compares the files byte for byte.
+46 library translations in a temporary directory and runs the read-only
+import check. It compares the regenerated files with the checkout byte for
+byte. See [shared inputs](LibraryReproduction.md#shared-inputs) for the
+additional equality check on linked programs.
 
 Use the [audit instructions](LogicAudit.md) for the public boundary,
 version hashes and fresh kernel replay. The [engineering record](LibraryChecks.md)

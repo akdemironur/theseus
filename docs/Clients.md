@@ -254,7 +254,7 @@ set -euo pipefail
 export LEAN_NUM_THREADS=1 CLANGXX=clang++-22
 work=$(mktemp -d)
 echo "$work"
-lake build
+lake build theseus Theseus
 export THESEUS="$PWD/.lake/build/bin/theseus"
 python3 -B scripts/library_imports.py
 python3 -B scripts/logic_fixtures.py

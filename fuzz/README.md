@@ -98,7 +98,7 @@ lake build Theseus.Library.Queue.ClientStart Theseus.Library.Queue.Implementatio
 lake build Theseus.Library.Ring.History Theseus.Library.Ring.EndRule Theseus.Library.Ring.Recovery
 lake build Theseus.Library.Concurrent.FifoExtract Theseus.Library.Concurrent.FifoCleanup Theseus.Library.Concurrent.FifoRun
 export THESEUS_FIFO="$PWD/fuzz/fifo-runner"
-lake build
+lake build theseus Theseus
 python3 fuzz/proof_campaign.py --check
 EPHYRA_SEED=20261218 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py
 EPHYRA_SEED=8731209 EPHYRA_TESTS=6 python3 fuzz/proof_campaign.py

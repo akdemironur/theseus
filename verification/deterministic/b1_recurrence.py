@@ -15,7 +15,7 @@ PINS={
     "Theseus/Framework/Recurrence.lean": "d8e227dd4b187efc59bba60a7cdc0970a6caecf44ced28e74505dd0852550288",
     "examples/library/int_list.hpp": "8212f0bde2481578f62c717128abb847d759441b0be8ac204c83f10e4a271cca",
     "tests/framework/synthesis/Recurrence.hpp": "e12715718d1ffa94657764ba712793901f6fe343b27d4e5e51f508c30d8f397a",
-    "tests/framework/synthesis/RecurrenceActivation.lean": "e1dc9e9be157511eb3334567b599dc2ca7b584b07b7f9b7bae5823c47df900b1",
+    "tests/framework/synthesis/RecurrenceActivation.lean": "84138274807c243fe5463a6a6297693237191b5336bfeab9b8dbb5034f19aa8f",
     "tests/framework/synthesis/RecurrenceCall.lean": "17770104a189d462bd5e7272ff57f251588c8dc4e05cd91df130805a4b63370a",
     "tests/framework/synthesis/RecurrenceCases.lean": "7691a62b25fcafe6e7f65f6ef67162948da8ffd53b1468f205b9425beef45a25",
     "tests/framework/synthesis/RecurrenceChecksum.lean": "06ad6ec65e36984c7f748a73a197bafc91be1ce2ff4d5ed75d9f2f1ebe5f7c63",

@@ -44,7 +44,7 @@ class Acceptance(unittest.TestCase):
                 build(dep)
 
         for line in sequence.splitlines():
-            if line == "lake build":
+            if line == "lake build theseus Theseus":
                 break
             if line.startswith("lake build "):
                 for mod in line.split()[2:]:

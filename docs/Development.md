@@ -1,5 +1,21 @@
 # Development checks
 
+| Build | Contents |
+|---|---|
+| `(cd core && lake build)` | The C++ execution model with the pinned Lean toolchain |
+| `lake build` | The native CLI and the import closure of `Theseus.SDK` |
+| `lake build theseus Theseus` | The CLI and every Theseus module, including applications, generated inputs, research proofs and witnesses |
+
+The installer follows the SDK's compiled imports even after a full build.
+The [ring observer rules](../Theseus/Library/Ring/Observers.lean) are part
+of the SDK. The [four proofs for the pinned header](../Theseus/Library/Ring/LinkedObservers.lean)
+and their translated program belong to the full build.
+
+Run `python3 tests/shared_inputs.py` after the default build to exercise a
+fresh translation of the queue and its clients. This test works in a
+temporary directory and also checks that a changed prefix, a different
+layout and stale shared data are rejected.
+
 Run these commands from the repository root. After [installing the SDK](../README.md#build-the-sdk)
 keep the `sdk` variable in the same shell, or set it to the absolute path
 of the installation.
@@ -35,7 +51,7 @@ spec, hidden axiom, unrelated theorem, indirect logic dependency and fixed-only 
 It also checks that importing the scalar scheduler leaves the claim semantic
 while using its enumeration in the claim selects the library profile.
 
-After a full `lake build`, run `lake env lean tests/LogicDependencies.lean`.
+After a full `lake build theseus Theseus`, run `lake env lean tests/LogicDependencies.lean`.
 This also checks the imports of the segment and argument rules, the proof of
 `To.sound`, and the separation of concrete executions from universal proofs.
 

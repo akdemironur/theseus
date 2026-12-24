@@ -10,7 +10,7 @@ From the repository root run
 
 ```sh
 lake build Iris
-lake build
+lake build theseus Theseus
 scripts/check.sh
 sha256sum -c --quiet docs/LogicVersion.sha256
 python3 scripts/logic_tutorial.py --clean
