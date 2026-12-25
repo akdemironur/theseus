@@ -59,6 +59,49 @@ last selected target, initially `default`. `init` changes the common build
 selection. Change it explicitly when switching translation units. See the
 [flag profile](CompilationDatabase.md) and [provenance fields](Selection.md).
 
+## Invariant diagnostics
+
+Import `Theseus.Interface.Induction` and use named definitions for the
+problem, candidate and sample list. The [counting example](Terminal.md#diagnose-a-loop-invariant)
+puts this command in `Proof.lean` before the theorem under construction.
+
+```lean
+cpp_check_invariant exitOnlyFails for scan with exitOnly on probes
+```
+
+`Problem X S` gives Boolean `allowed`, `guard` and `post` predicates, a
+start state and one deterministic iteration. A candidate has type
+`X → S → Bool`. Samples have type `List (X × S)`. Both types must support
+`Inhabited` and `Lean.ToJson`. The caller supplies this model and proves
+how its laws apply to the selected source.
+
+Read `proposals` from `goals --json` or session `{"op":"state","compact":false}`.
+Select `kind = "invariant"` by problem and candidate. A reply can contain
+earlier candidates as well. The second draft contains this proposal.
+
+```json
+{"kind":"invariant","problem":"scan","candidate":"exitOnly","status":"refuted",
+ "phase":"step","samples":10,"sample":3,"theorem":"App.exitOnlyFails",
+ "input":{"data":[7,4,7],"key":7,"expected":2},
+ "constraint":{"ifIncluded":{"i":2,"count":0},"mustInclude":{"i":3,"count":1},
+               "exclude":{"i":2,"count":0},"exclusionTheorem":"App.exitOnlyFails.exclude"}}
+```
+
+`refuted` names a Lean proof of `¬ Valid scan exitOnly`. The zero-based
+`sample` identifies the first failed check. On allowed inputs the repair
+must satisfy the following conditions.
+
+* `entry` requires `include` at initialization.
+* `step` requires `mustInclude` whenever the repair admits `ifIncluded`.
+  If the successor immediately exits with a wrong result, `exclusionTheorem`
+  proves every valid repair must reject the predecessor in `exclude`.
+* `exit` requires rejecting `exclude` because it violates the postcondition.
+
+`not_refuted` reports only that no supplied pair failed. It produces no
+theorem. Always check the outer status, diagnostics and current goal.
+The proposal is feedback. Use the generated Lean declarations and the
+ordinary final replay for evidence.
+
 ## Files and acceptance
 
 * Keep C++ sources, build inputs, author-owned `verification/NAME/Spec.lean`,

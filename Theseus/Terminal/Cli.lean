@@ -155,6 +155,12 @@ private def printAnswer (op : String) (r : Json) : IO Unit := do
       if !text.isEmpty then IO.println (text.take 1000).toString
       else if !(str item "signature").isEmpty then IO.println (str item "signature")
       else IO.println item.compress
+  for item in rows r "proposals" do
+    if str item "kind" == "invariant" then
+      IO.println s!"Invariant {str item "candidate"}  {str item "status"}  {num item "samples"} samples"
+      if str item "status" == "refuted" then
+        IO.println s!"  {str item "phase"}  {(field item "input").compress}  {(field item "constraint").compress}"
+        IO.println s!"  {str item "theorem"}"
   for g in rows r "goals" do
     IO.println s!"{str g "id"}  {str g "state"}  {str g "first"}  ⊢ {(str g "target").take 200}"
   if op == "inspect" && code == "selected" then

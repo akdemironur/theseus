@@ -66,6 +66,11 @@ jobs:
       - name: Check project configuration changes and replay
         run: lake env lean --run tests/terminal/BuildControl.lean "$RUNNER_TEMP/sdk/bin/theseus"
 
+      - name: Refute loop invariants before proving the C++ contract
+        run: |
+          lake env lean -DwarningAsError=true tests/interface/Induction.lean
+          python3 -B "$RUNNER_TEMP/sdk/examples/terminal/search/invariant/run.py"
+
       - name: Reproduce the Dart bug and verify the upstream fix
         run: bash scripts/ci-dart.sh "$RUNNER_TEMP/sdk"
 

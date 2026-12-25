@@ -6,7 +6,7 @@ SDK's `bin` directory to `PATH`. Run the examples in Bash. Use trusted projects
 because Lean metaprograms and project builds can perform I/O.
 
 For a gentler first example on a single helper function, start with the
-[Dart VM walkthrough](DartWalkthrough.md).
+[Dart VM walkthrough](https://akdemironur.github.io/theseus/dart/).
 
 ## How the CLI workflow fits together
 
@@ -110,6 +110,57 @@ theseus replay --target search --json
 Expect `verified` for `App.result : App.Claim App.program`. Read the
 specification to see **which property** that says. A verified weak property
 can still miss a bug. No compiler or binary equivalence is claimed.
+
+## Diagnose a loop invariant
+
+An agent is proving that [`count_equal`](../examples/terminal/search/search.cpp)
+returns the number of occurrences of `key` in an array. Each iteration reads
+`data[i]`, adds one to `count` on a match, and increments `i`. Which facts
+must the agent keep at the top of the loop to justify the return value?
+
+Run the [example](../examples/terminal/search/invariant/run.py) from the SDK
+or repository root after the build. It needs Python 3 and the tools above.
+
+```sh
+python3 -B examples/terminal/search/invariant/run.py
+```
+
+The script builds the C++ file, imports `count_equal` with Clang and locks
+the [existing contract](../examples/terminal/search/count/Spec.lean). It
+leaves out the existing C++ proof. In each draft `theseus goals --json`
+shows the exact obligation still open in `App.result`. Theseus tries ten
+pairs `(i, count)` satisfying `count ≤ i ≤ 3` for `[7, 4, 7]` and key `7`.
+The expected result is 2. An invariant is a claim about every state it
+admits, so the search includes states the running program never visits.
+
+| Agent's candidate | What Theseus finds | Next edit |
+| --- | --- | --- |
+| `count ≤ i ≤ size` | At `i = 3`, the loop can exit under this assumption with `count = 0`. | Require the right result at exit. |
+| Bounds plus the right result at exit | At `i = 2` it still permits `count = 0`. Reading the last 7 gives `count = 1`, violating that new requirement. | Rule out the bad state **before** the last read. |
+| Bounds plus `count = matches in data[0:i]` | The search finds no failure on these ten heads. | Prove initialization, preservation and exit for all allowed inputs. |
+
+The second report gives the agent a concrete test for its next candidate.
+After reading `[7, 4]`, every valid invariant for this problem must accept
+`(2, 1)` and reject `(2, 0)`. [`App.distinguish`](../examples/terminal/search/invariant/Proof.lean)
+proves this using the entry and step laws and the generated exclusion
+theorem. Before introducing the prefix candidate the script independently
+rebuilds and replays both refutations with `leanchecker` in `diagnosis/`.
+That directory has no `App.result` or solution. The two rejected candidates
+say nothing about whether the C++ program has a bug.
+
+To try your own repair, run with `--until exitOnly` and change to the
+printed project directory. Edit `verification/count/Proof.lean`, add your
+candidate and [check it](TerminalAPI.md#invariant-diagnostics), and use
+it in `viaInvariant`. Run `theseus goals --json` again. You can also stop at
+`bounds` or `prefixCount`. Drafts and replies stay in the project root.
+
+The candidates and the deterministic loop model are written by hand.
+[`viaInvariant`](../examples/terminal/search/invariant/Model.lean) proves
+that the three laws plus the bounds suffice for the imported C++ loop.
+The final stage proves those laws for prefix counts and runs `theseus replay`
+with the original lock. This is a library contract for valid input views,
+length at most `INT_MAX` and space for five private slots. It includes
+preservation of the caller's memory.
 
 ## Authoring another contract
 

@@ -180,7 +180,8 @@ private def sdkFiles : List String :=
     "check.sh", "search.cpp"] ++
   sample "restock" ("restock.cpp" :: proof) ++
   sample "ring" ("selector.cpp" :: proof) ++
-  sample "search" ("search.cpp" :: ["automatic", "manual", "count"].flatMap
+  sample "search" (["search.cpp", "invariant/Model.lean", "invariant/Proof.lean", "invariant/run.py"] ++
+    ["automatic", "manual", "count"].flatMap
     fun dir => proof.map fun f => s!"{dir}/{f}") ++
   sample "selection" ["client.cpp", "library files/values.hpp"] ++
   sample "tasks/flag" (proof ++ ["flag.cpp", "tasks.json", "TaskBlue.lean", "TaskExchange.lean",
