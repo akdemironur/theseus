@@ -62,9 +62,7 @@ theorem Cell.commit (C : Cell S T)
 macro "cpp_field_change " laws:term:arg " using " link:term:arg : tactic =>
   `(tactic| (
     apply Cell.commit $laws
-    case ordinary => assumption
-    case before => assumption
-    case room => assumption
+    case ordinary | before | room => assumption
     case target => first | assumption | trivial
     case unit => rfl
     case run =>

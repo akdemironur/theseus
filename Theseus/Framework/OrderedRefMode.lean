@@ -20,15 +20,10 @@ macro "cpp_order_begin" : tactic =>
 macro "cpp_order_increment" : tactic =>
   `(tactic| (
     apply Begin.increments
-    case refAt => cpp_scope_eq
-    case counterAt => cpp_scope_eq
-    case ref => cpp_live_int
-    case counter => cpp_live_int
+    case refAt | counterAt => cpp_scope_eq
+    case ref | counter => cpp_live_int
     case apart => exact of_decide_eq_true rfl
-    case ty₁ => rfl
-    case ty₂ => rfl
-    case first => rfl
-    case second => rfl
+    case ty₁ | ty₂ | first | second => rfl
     case' fits₁ => try unfold Fits; decide +kernel
     case' fits₂ => try unfold Fits; decide +kernel))
 

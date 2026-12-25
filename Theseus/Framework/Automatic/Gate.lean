@@ -30,26 +30,22 @@ theorem Expression.gate (stop : Bool)
       (.live (.eval e :: action :: k) vs m) := by
     cases stop <;> exact Segment.one rfl rfl
   apply start.wp
-  apply test γ (action :: k) vs h (by cases stop <;> exact fun _ _ => ord _ _) hist Q R
-  intro exit out ev
-  unfold result
-  iintro ⟨W,⟨%facts,A⟩,F⟩
-  obtain ⟨rfl,rfl,after⟩ := facts
-  simp only [resume,List.append_nil]
+  have ordinary : Object.Ordinary (action :: k) := by cases stop <;> exact fun _ _ => ord _ _
   rw [← Nat.add_assoc] at next
   cases right with
   | short =>
-    have skip : To p (.live (action :: k) (boolean b :: vs) out)
-        (.live k (boolean b :: vs) out) := by
-      cases b <;> exact To.step rfl rfl (Segment.one rfl rfl)
-    have done := next (.value (boolean b)) out []
-    simp only [resume,List.append_nil] at done
-    iapply skip.wp done
-    unfold result
-    iframe W A F
+    refine test.finishWith (.value (boolean b)) (action :: k) vs h ordinary ?_ hist Q R next
+    intro out _
+    iintro _
     ipureintro
-    exact ⟨rfl,rfl,after⟩
+    cases b <;> exact To.step rfl rfl (Segment.one rfl rfl)
   | more read =>
+    apply test γ (action :: k) vs h ordinary hist Q R
+    intro exit out ev
+    unfold result
+    iintro ⟨W,⟨%facts,A⟩,F⟩
+    obtain ⟨rfl,rfl,after⟩ := facts
+    simp only [resume,List.append_nil]
     have take : To p (.live (action :: k) (boolean (!stop) :: vs) out)
         (.live (.eval f :: k) vs out) := by
       cases stop <;> exact Segment.one rfl rfl
@@ -62,21 +58,12 @@ theorem Expression.negate (test : Expression L p xs n e (boolean b) ys a) :
   have start : To p (.live (.eval (.unary i "!" false e) :: k) vs m)
       (.live (.eval e :: action :: k) vs m) := Segment.one rfl rfl
   apply start.wp
-  apply test γ (action :: k) vs h (fun _ _ => ord _ _) hist Q R
-  intro exit out ev
-  unfold result
-  iintro ⟨W,⟨%facts,A⟩,F⟩
-  obtain ⟨rfl,rfl,after⟩ := facts
-  have neg : To p (.live (action :: k) (boolean b :: vs) out)
-      (.live k (boolean (!b) :: vs) out) := by
-    cases b <;> exact Segment.one rfl rfl
-  have done := next (.value (boolean (!b))) out []
-  simp only [resume,List.append_nil] at done ⊢
-  iapply neg.wp done
-  unfold result
-  iframe W A F
+  refine test.finishWith (.value (boolean (!b))) (action :: k) vs h
+    (fun _ _ => ord _ _) ?_ hist Q R next
+  intro out _
+  iintro _
   ipureintro
-  exact ⟨rfl,rfl,after⟩
+  cases b <;> exact Segment.one rfl rfl
 
 /-- Lift a memory-preserving evaluation into the caller ledger, keeping
 all resources and recording no allocation or exit. -/

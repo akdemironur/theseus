@@ -46,22 +46,11 @@ theorem Flat.leave (h : Flat m) : Flat m.leave := by
 
 theorem Flat.reserve (h : Flat m) {d : Param} (eq : m.reserveLocal d = .ok (out,loc)) :
     Flat out := by
-  by_cases limit : 2147483648 ≤ m.blocks.size
-  · simp [Memory.reserveLocal, Memory.reserve, limit] at eq
-    contradiction
-  cases m with
-  | mk blocks scopes =>
-    cases scopes with
-    | nil =>
-      simp [Memory.reserveLocal,Memory.reserve] at eq
-      change ¬2147483648 ≤ blocks.size at limit
-      simp [limit] at eq
-      contradiction
-    | cons s ss =>
-      change ¬2147483648 ≤ blocks.size at limit
-      simp [Memory.reserveLocal,Memory.reserve,limit] at eq
-      cases eq
-      simpa [Flat] using h
+  rcases m with ⟨blocks,_ | ⟨s,ss⟩⟩ <;>
+    by_cases limit : 2147483648 ≤ blocks.size <;>
+    simp [Memory.reserveLocal, Memory.reserve, limit] at eq <;> try contradiction
+  cases eq
+  simpa [Flat] using h
 
 theorem Flat.write (h : Flat m) (eq : m.write a b = .ok out) : Flat out := by
   unfold Memory.write at eq
@@ -83,20 +72,10 @@ theorem Flat.init (h : Flat m) (eq : m.initScalar loc v = .ok out) : Flat out :=
 theorem Flat.binary (h : Flat m) {op : String} {ty : Ty}
     (eq : binaryOp m ty op a b = .ok (out,v)) : Flat out := by
   unfold binaryOp at eq
-  split at eq
-  · obtain ⟨_,_,e⟩ := bind_ok eq
-    split at e
-    · obtain ⟨_,_,e⟩ := bind_ok e
-      obtain ⟨_,w,e⟩ := bind_ok e
-      cases e
-      exact h.write w
-    · obtain ⟨_,_,e⟩ := bind_ok e
-      obtain ⟨_,_,e⟩ := bind_ok e
-      obtain ⟨_,w,e⟩ := bind_ok e
-      cases e
-      exact h.write w
-  · obtain ⟨_,_,e⟩ := bind_ok eq
-    cases e
+  split at eq <;> obtain ⟨_,_,e⟩ := bind_ok eq
+  · split at e <;> repeat' obtain ⟨_,last,e⟩ := bind_ok e
+    all_goals cases e; exact h.write last
+  · cases e
     exact h
 
 theorem Flat.inc (h : Flat m) (eq : unaryOp m .int "++" false a = .ok (out,v)) :
@@ -104,18 +83,8 @@ theorem Flat.inc (h : Flat m) (eq : unaryOp m .int "++" false a = .ok (out,v)) :
   simp only [unaryOp] at eq
   obtain ⟨_,_,e⟩ := bind_ok eq
   obtain ⟨_,_,e⟩ := bind_ok e
-  split at e
-  · obtain ⟨_,_,e⟩ := bind_ok e
-    obtain ⟨_,_,e⟩ := bind_ok e
-    obtain ⟨_,_,e⟩ := bind_ok e
-    obtain ⟨_,w,e⟩ := bind_ok e
-    cases e
-    exact h.write w
-  · obtain ⟨_,_,e⟩ := bind_ok e
-    obtain ⟨_,_,e⟩ := bind_ok e
-    obtain ⟨_,w,e⟩ := bind_ok e
-    cases e
-    exact h.write w
+  split at e <;> repeat' obtain ⟨_,last,e⟩ := bind_ok e
+  all_goals cases e; exact h.write last
 
 theorem clean_fault (site : String) (f : Fault) : Clean (fault site f) := by
   cases f <;> exact True.intro
@@ -142,23 +111,13 @@ theorem Move.clean {s t : Config} (step : Move s t) (start : Clean s) : Clean t 
       case' perform a => cases a
       all_goals simp only [runCmd]
       case add | cmp => exact clean_comb start _ _ _ _ _ _
-      case reserve =>
-        split
-        · exact start.reserve (by assumption)
-        · exact clean_fault _ _
-      case init =>
-        split
-        · exact clean_fault _ _
-        · split
-          · exact start.init (by assumption)
-          · exact clean_fault _ _
-      case inc =>
-        split
-        · exact clean_fault _ _
-        · unfold storeResult
-          split
-          · exact start.inc (by assumption)
-          · exact clean_fault _ _
+      case reserve | init | inc =>
+        repeat' first | split | unfold storeResult
+        all_goals first
+          | exact clean_fault _ _
+          | exact start.reserve (by assumption)
+          | exact start.init (by assumption)
+          | exact start.inc (by assumption)
       all_goals
         repeat' first
           | split

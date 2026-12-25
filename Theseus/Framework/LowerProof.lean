@@ -48,21 +48,10 @@ private theorem combine_image (i : Info) (op : String) (ord : Order) :
   | [] => exact .empty
   | [_] => exact .single
   | x :: y :: rest =>
-    cases ord
-    · cases e : binaryOp m i.ty op y x with
-      | error f =>
-        simp only [combine, e, storeResult, located]
-        exact .error rfl e
-      | ok pair =>
-        simp only [combine, e, storeResult]
-        exact .ok rfl e
-    · cases e : binaryOp m i.ty op x y with
-      | error f =>
-        simp only [combine, e, storeResult, located]
-        exact .error rfl e
-      | ok pair =>
-        simp only [combine, e, storeResult]
-        exact .ok rfl e
+    cases ord <;> simp only [combine, storeResult] <;> split
+    all_goals first
+      | exact .ok rfl (by assumption)
+      | rw [located]; exact .error rfl (by assumption)
 
 private theorem reserve_image (ord : Order) (d : Init) :
     Step p .all (.live (Cmd.code (.reserve d) :: k.map Cmd.code) vs m)
@@ -141,11 +130,7 @@ theorem step_image (h : Flat m) (ord : Order) (c : Cmd) :
   | evalTick t => exact Step.discard
   | tick t => exact Step.unary
   | inc site =>
-    cases vs with
-    | nil => exact Step.applyUnary
-    | cons v tail =>
-      simp only [runCmd,inc_image]
-      exact Step.applyUnary
+    cases vs <;> simp only [runCmd,inc_image] <;> exact Step.applyUnary
   | evalPlus a => exact Step.discard
   | plus a => exact Step.binary (.assignment (by decide) (by decide) rfl)
   | add s => exact Step.applyBinary (combine_image (intL s) "+=" .right)

@@ -85,18 +85,15 @@ macro "cpp_borrow_effect" : tactic =>
        case nameAt => rfl
        case sel => cpp_borrow_pick)
     | (apply Effect.pass
-       case matchKey => rfl
-       case lookup => rfl
+       case matchKey | lookup => rfl
        case selected => cpp_borrow_pick)
     | (apply Effect.output
-       case matchKey => rfl
-       case lookup => rfl
+       case matchKey | lookup => rfl
        case selected => cpp_borrow_pick
        case cell => rfl
        case target => cpp_borrow_pick)
     | (apply Effect.observe
-       case matchKey => rfl
-       case lookup => rfl
+       case matchKey | lookup => rfl
        case selected => cpp_borrow_pick)
     )
 

@@ -266,31 +266,31 @@ theorem Prefix.initial : D.Prefix γ start start := by
   imodintro
   iexact H
 
-theorem Prefix.advance (history : D.Prefix γ start z)
-    (joint : D.Joint γ site z u v t w) : D.Prefix γ start t := by
-  have change := joint.ownership.change
+theorem Prefix.extend (history : D.Prefix γ start z)
+    (edge : D.Ownership γ z u v t w) : D.Prefix γ start t := by
+  have change := edge.change
   obtain ⟨x,tail⟩ : ∃ x, z.rest = x::t.rest := by
-    have mv : D.Move z t := joint.ownership.seen.change.1
+    have mv : D.Move z t := edge.seen.change.1
     cases mv
     exact ⟨_,rfl⟩
   obtain ⟨gone,eq,retired⟩ := history.split
-  refine ⟨change.scopes.trans history.scopes,
-    fun j h => change.staysDead j (history.dead j h),
-    ⟨gone ++ [x],by simp only [eq,tail,List.append_assoc,List.singleton_append],?_⟩,?_,?_,?_⟩
+  refine ⟨change.scopes.trans history.scopes,fun j h => change.staysDead j (history.dead j h),
+    ⟨gone ++ [x],by simp only [eq,tail,List.append_assoc,List.singleton_append],?_⟩,?_,
+    fun j away => (change.outside j away).trans (history.outside j away),?_⟩
   · intro y hy j covered
     rcases List.mem_append.mp hy with old | here
     · exact change.staysDead j (retired y old j covered)
-    · have same : y = x := List.mem_singleton.mp here
-      subst y
-      exact change.gone x tail j covered
+    · obtain rfl := List.mem_singleton.mp here
+      exact change.gone _ tail j covered
   · intro y hy j covered
-    exact (change.kept y hy j covered).trans
-      (history.kept y (by rw [tail]; exact .tail _ hy) j covered)
-  · intro j away
-    exact (change.outside j away).trans (history.outside j away)
+    exact (change.kept y hy j covered).trans (history.kept y (by rw [tail]; exact .tail _ hy) j covered)
   · iintro H
     imod history.update $$ H with H
     iapply change.update $$ H
+
+theorem Prefix.advance (history : D.Prefix γ start z)
+    (joint : D.Joint γ site z u v t w) : D.Prefix γ start t :=
+  history.extend joint.ownership
 
 structure Finished (D : Model σ α β) (γ : GName) (site : Site p)
     (start z : Cursor σ α) (answer : β) : Prop where
@@ -301,15 +301,16 @@ structure Finished (D : Model σ α β) (γ : GName) (site : Site p)
 /-- Strengthen the invariant of the existing all-orders rule with an
     accumulated update. The update is obtained inside the *same* derivation
     that supplies the endpoint and the exact charge. -/
-theorem Laws.atTest (laws : D.Laws γ site) (init : D.Live start)
-    (phase : Object.Ordinary k) :
-    ∃ z, D.Finished γ site start z (D.answer start) ∧
+theorem Laws.track (laws : D.Laws γ site) (init : D.Live start)
+    (phase : Object.Ordinary k) (I : Cursor σ α → Prop) (first : I start)
+    (next : ∀ {a b}, I a → D.Live a → D.Move a b → I b) :
+    ∃ z, D.Finished γ site start z (D.answer start) ∧ I z ∧
       (D.tested z).blocks.size = (D.store start).blocks.size + D.slots start ∧
       To p (.live (loopTest site.test site.body .skip ++ k) vs (D.store start))
         (.live k vs (D.tested z)) := by
-  let valid := fun z m => D.plan.Live z m ∧ D.Prefix γ start z
-  let done := fun answer v => ∃ z, D.Finished γ site start z answer ∧ v = D.tested z
-  have initial : valid start (D.store start) := ⟨init,Prefix.initial⟩
+  let valid := fun z m => D.plan.Live z m ∧ D.Prefix γ start z ∧ I z
+  let done := fun answer v => ∃ z, D.Finished γ site start z answer ∧ I z ∧ v = D.tested z
+  have initial : valid start (D.store start) := ⟨init,Prefix.initial,first⟩
   have run := While.account (p := p) (test := site.test) (body := site.body) (vs := vs)
     valid (fun z => z.rest.length) D.slots D.answer D.plan.tested done phase initial
   have guard : ∀ a u, valid a u →
@@ -321,22 +322,35 @@ theorem Laws.atTest (laws : D.Laws γ site) (init : D.Live start)
   have body : ∀ a u v, valid a u → D.plan.tested a u true v →
       ∃ b w, CheckedExec p site.body v w ∧ valid b w ∧ b.rest.length < a.rest.length ∧
         D.answer b = D.answer a ∧ w.blocks.size + D.slots b = u.blocks.size + D.slots a := by
-    rintro a u v ⟨live,history⟩ test
-    have seen : D.plan.Seen a u true v := ⟨live,test⟩
+    rintro a u v ⟨live,history,extra⟩ test
+    have hu : u = D.store a := live.holds.2
+    subst u
+    have seen : D.plan.Seen a (D.store a) true v := ⟨live,test⟩
     obtain ⟨b,w,joint⟩ := laws.continueFrom seen
-    exact ⟨b,w,joint.body,⟨joint.remaining,history.advance joint⟩,
+    exact ⟨b,w,joint.body,⟨joint.remaining,history.advance joint,
+      next extra seen.toLive joint.charge.seen.change.1⟩,
       joint.descent,joint.stable,joint.charge.balance⟩
   have finish : ∀ a u v, valid a u → D.plan.tested a u false v →
       done (D.answer a) v ∧ v.blocks.size = u.blocks.size + D.slots a := by
-    rintro a u v ⟨live,history⟩ test
+    rintro a u v ⟨live,history,extra⟩ test
     have hu : u = D.store a := live.holds.2
     have hv : v = D.tested a := test.2
     subst u v
     have seen : D.plan.Seen a (D.store a) false (D.tested a) := ⟨live,test⟩
     have stop := laws.stop seen
-    exact ⟨⟨a,⟨stop,history,rfl⟩,rfl⟩,stop.paid⟩
-  obtain ⟨_,⟨z,endAt,rfl⟩,paid,path⟩ := run guard body finish
-  exact ⟨z,endAt,paid,path⟩
+    exact ⟨⟨a,⟨stop,history,rfl⟩,extra,rfl⟩,stop.paid⟩
+  obtain ⟨_,⟨z,endAt,extra,rfl⟩,paid,path⟩ := run guard body finish
+  exact ⟨z,endAt,extra,paid,path⟩
+
+theorem Laws.atTest (laws : D.Laws γ site) (init : D.Live start)
+    (phase : Object.Ordinary k) :
+    ∃ z, D.Finished γ site start z (D.answer start) ∧
+      (D.tested z).blocks.size = (D.store start).blocks.size + D.slots start ∧
+      To p (.live (loopTest site.test site.body .skip ++ k) vs (D.store start))
+        (.live k vs (D.tested z)) := by
+  obtain ⟨z,ended,_,paid,path⟩ := laws.track (vs := vs) init phase (fun _ => True) trivial
+    (fun _ _ _ => trivial)
+  exact ⟨z,ended,paid,path⟩
 
 /-- Projection to the original public traversal judgment. Here the caller
     can retain a representation-specific release obligation on the shell. -/
@@ -406,6 +420,33 @@ theorem Laws.cleanup (laws : D.Laws γ site) (init : D.Live start)
     exact (Object.holes_at (by rw [base]; exact lt : j < (D.publicStore z).blocks.size)
       (D.finalCount z)).trans (history.outside j away)
 
+/-- Transfer the same endpoint and its resources to the caller. Each
+    traversal supplies its own evidence for the pure postcondition. -/
+theorem Finished.lift (ended : D.Finished γ site start z (D.answer start))
+    {code tail : Code} {args stack : Stack} {entryWord returnWord : Word} {exit : β → Exit}
+    {post : Cursor σ α → Exit → Memory → Word → Prop}
+    (enter : Segment p (.live code args (D.publicStore start))
+      (.live (loopTest site.test site.body .skip ++ tail) stack (D.store start)) entryWord)
+    (path : To p (.live (loopTest site.test site.body .skip ++ tail) stack (D.store start))
+      (.live tail stack (D.tested z)))
+    (leave : Segment p (.live tail stack (D.tested z))
+      (resume k vs (exit (D.answer z)) (D.returned z)) returnWord)
+    (result : post z (exit (D.answer start)) (D.returned z) (entryWord ++ returnWord)) :
+    Rule γ p (.live code args (D.publicStore start)) (D.publicStore start) (D.owns start) k vs
+      (fun e out w => iprop(∃ t, ⌜post t e out w⌝ ∗ D.owns t)) := by
+  rw [ended.result] at leave
+  refine Rule.lift (out := D.returned z) (exit := exit (D.answer start))
+    (word := entryWord ++ returnWord) (enter.trans (path.trans leave)) ?_
+  iintro H
+  imod ended.history.update $$ H with H
+  ihave ⟨W,R⟩ := ended.stop.frame $$ H
+  imodintro
+  iframe W
+  iapply exists_intro z
+  iframe R
+  ipureintro
+  exact result
+
 /-- The adapter still owes the concrete entry and return paths. It cannot
     replace either one by a statement about a memory size. -/
 theorem Laws.rule (laws : D.Laws γ site) (init : D.Live start)
@@ -420,18 +461,7 @@ theorem Laws.rule (laws : D.Laws γ site) (init : D.Live start)
       (fun e out w => iprop(∃ z, ⌜D.Cleanup start z ∧ e = exit (D.answer start) ∧
         out = D.returned z ∧ w = entryWord ++ returnWord⌝ ∗ D.owns z)) := by
   obtain ⟨z,ended,paid,path⟩ := laws.atTest (vs := stack) init phase
-  have last := leave z ended
-  rw [ended.result] at last
-  refine Rule.lift (out := D.returned z) (exit := exit (D.answer start))
-    (word := entryWord ++ returnWord) (enter.trans (path.trans last)) ?_
-  iintro H
-  imod ended.history.update $$ H with H
-  ihave ⟨W,R⟩ := ended.stop.frame $$ H
-  imodintro
-  iframe W
-  iapply exists_intro z
-  iframe R
-  ipureintro
+  refine ended.lift (exit := exit) enter path (leave z ended) ?_
   exact ⟨laws.cleanup init ended paid,rfl,rfl,rfl⟩
 
 end Model

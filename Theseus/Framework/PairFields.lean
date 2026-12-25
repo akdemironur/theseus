@@ -31,28 +31,35 @@ private theorem owner (valid : f.schema.Valid) (nz : f.object.root ≠ 0) (k : N
   simp only [load,Memory.deref,root nz k,Bind.bind,Except.bind]
   rfl
 
+private theorem memberAt (nz : f.object.root ≠ 0) (k : Nat) :
+    (f.stage k).recordAt f.object.loc = .ok (f.object.loc,f.building) := by
+  simp only [Memory.recordAt,root nz,Bind.bind,Except.bind]
+  rfl
+
+/-- Both fields start from the same reserved scalar layout. -/
+private theorem initPending {k offset : Nat} {ty : Ty} {a : Addr} (v : Value)
+    (nz : a.block ≠ 0) (index : a.index = 0)
+    (present : (f.stage k).blocks[a.block]? = some (some (f.pending offset ty))) :
+    (f.stage k).initScalar a v = .ok {(f.stage k) with
+      blocks := (f.stage k).blocks.setIfInBounds a.block (some (f.object.member offset ty v))} := by
+  have element : (f.stage k).element a = .ok (f.pending offset ty) := by
+    simp only [Memory.element,Memory.storageAt,present,nz,↓reduceIte]
+    rw [index]
+    rfl
+  simp only [Memory.initScalar,element,Bind.bind,Except.bind,Pure.pure,Except.pure,index]
+  rfl
+
 theorem init_data (nz : f.object.root ≠ 0) :
     (f.stage 0).initField (.loc f.object.loc) f.schema.data (.num f.value) = .ok (f.stage 1) := by
   have select : (f.stage 0).member (.loc f.object.loc) f.schema.first = .ok (.loc f.object.data) := by
-    have recd : (f.stage 0).recordAt f.object.loc = .ok (f.object.loc,f.building) := by
-      simp only [Memory.recordAt,root nz,Bind.bind,Except.bind]
-      rfl
-    simp only [Memory.member,recd,Bind.bind,Except.bind]
+    simp only [Memory.member,memberAt nz,Bind.bind,Except.bind]
     simp [building,temporary,PairStorage.header,object]
     rfl
   have present : (f.stage 0).blocks[f.object.data.block]? = some (some (f.pending 0 .int)) := by
     simp only [stage,blocks,object,PairStorage.data,Array.getElem?_push,Array.size_push]
     repeat' first | rfl | omega | split
-  have element : (f.stage 0).element f.object.data = .ok (f.pending 0 .int) := by
-    simp only [Memory.element,Memory.storageAt,present,
-      show f.object.data.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
-    rfl
   have init : (f.stage 0).initScalar f.object.data (.num f.value) = .ok (f.stage 1) := by
-    simp only [Memory.initScalar,element,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    have ok : f.object.data.index = 0 ∧ (f.pending 0 .int).size = 1 ∧
-        (f.pending 0 .int).phase = .reserved ∧ (f.pending 0 .int).scalarPrefix = none :=
-      ⟨rfl,rfl,rfl,rfl⟩
-    rw [ite_eq_left ok]
+    rw [initPending (a := f.object.data) (.num f.value) (Nat.succ_ne_zero _) rfl present]
     simp (disch := omega) [stage,blocks,PairStorage.data,object,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
     rfl
   simp only [Memory.initField,Schema.data,select,init,Bind.bind,Except.bind]
@@ -61,26 +68,15 @@ theorem init_data (nz : f.object.root ≠ 0) :
 theorem init_next (valid : f.schema.Valid) (nz : f.object.root ≠ 0) :
     (f.stage 1).initField (.loc f.object.loc) f.schema.link (.ptr f.tail) = .ok (f.stage 2) := by
   have select : (f.stage 1).member (.loc f.object.loc) f.schema.last = .ok (.loc f.object.next) := by
-    have recd : (f.stage 1).recordAt f.object.loc = .ok (f.object.loc,f.building) := by
-      simp only [Memory.recordAt,root nz,Bind.bind,Except.bind]
-      rfl
-    simp only [Memory.member,recd,Bind.bind,Except.bind]
+    simp only [Memory.member,memberAt nz,Bind.bind,Except.bind]
     simp [building,temporary,PairStorage.header,object,
       beq_eq_false_iff_ne.mpr (Ne.symm valid.members)]
     rfl
   have present : (f.stage 1).blocks[f.object.next.block]? = some (some (f.pending 8 f.schema.ptr)) := by
     simp only [stage,blocks,object,PairStorage.next,Array.getElem?_push,Array.size_push]
     repeat' first | rfl | omega | split
-  have element : (f.stage 1).element f.object.next = .ok (f.pending 8 f.schema.ptr) := by
-    simp only [Memory.element,Memory.storageAt,present,
-      show f.object.next.block ≠ 0 from Nat.succ_ne_zero _,↓reduceIte]
-    rfl
   have init : (f.stage 1).initScalar f.object.next (.ptr f.tail) = .ok (f.stage 2) := by
-    simp only [Memory.initScalar,element,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    have ok : f.object.next.index = 0 ∧ (f.pending 8 f.schema.ptr).size = 1 ∧
-        (f.pending 8 f.schema.ptr).phase = .reserved ∧ (f.pending 8 f.schema.ptr).scalarPrefix = none :=
-      ⟨rfl,rfl,rfl,rfl⟩
-    rw [ite_eq_left ok]
+    rw [initPending (a := f.object.next) (.ptr f.tail) (Nat.succ_ne_zero _) rfl present]
     simp (disch := omega) [stage,blocks,PairStorage.next,object,Array.setIfInBounds,Array.set_push,Nat.add_assoc]
     rfl
   simp only [Memory.initField,Schema.link,select,init,Bind.bind,Except.bind]

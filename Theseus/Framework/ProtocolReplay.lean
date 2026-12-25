@@ -124,23 +124,16 @@ theorem Extension.split {head tail : Log O A} (run : Extension d s h u)
     obtain ⟨rfl,rfl⟩ := List.append_eq_nil_iff.mp eq.symm
     exact ⟨_,.empty,.empty⟩
   | @snoc h u e before next ih =>
-    have rev := List.reverse_reverse tail
-    cases val : tail.reverse with
+    revert eq
+    rw [← List.reverse_reverse tail]
+    cases tail.reverse with
     | nil =>
-      rw [val,List.reverse_nil] at rev
-      subst tail
-      rw [List.append_nil] at eq
-      subst head
+      simp only [List.reverse_nil,List.append_nil]
+      rintro rfl
       exact ⟨_,.snoc before next,.empty⟩
     | cons a back =>
-      rw [val,List.reverse_cons] at rev
-      subst tail
-      rw [← List.append_assoc] at eq
-      obtain ⟨same,last⟩ := List.append_inj eq (by
-        have := congrArg List.length eq
-        simp only [List.length_append,List.length_singleton] at this ⊢
-        omega)
-      cases last
+      rw [List.reverse_cons,← List.append_assoc,List.append_singleton_inj]
+      rintro ⟨same,rfl⟩
       obtain ⟨mid,prefixRun,suffix⟩ := ih same
       exact ⟨mid,prefixRun,.snoc suffix next⟩
 
@@ -155,8 +148,7 @@ theorem agree (trace : Trace c d ws h x) : Agreement c d ws h x := by
   obtain ⟨index,run⟩ := derive trace
   have eq : replay c d h = ⟨ws,h,x,index⟩ := run.exact.1
   constructor <;> rw [eq]
-  · exact run
-  all_goals rfl
+  exact run
 
 theorem trace_iff : Trace c d ws h x ↔ Agreement c d ws h x := by
   refine ⟨agree,fun proof => ?_⟩

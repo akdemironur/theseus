@@ -84,15 +84,6 @@ structure Local (D : Model σ α β) (γ : GName) : Prop where
 
 theorem localFacts (laws : D.Laws γ site) : Local D γ := ⟨laws.runtime,laws.change⟩
 
-private theorem oldBlock (D : Model σ α β) (z : Cursor σ α) (n j : Nat) (lt : j < D.extent) :
-    (Method.padded (D.store z) n).blocks[j]? = (D.publicStore z).blocks[j]? := by
-  have base : j < (D.activation z.state).blocks.size := by rw [D.localSize]; omega
-  have inner : j < (D.store z).blocks.size := by
-    rw [Model.store,Method.padded_size]
-    omega
-  exact (Object.holes_at inner n).trans
-    ((Object.holes_at base z.paid).trans (D.prior z.state j lt))
-
 theorem inferResources (facts : Local D γ) : Resources D γ := by
   constructor
   · intro z u v t w edge
@@ -101,12 +92,12 @@ theorem inferResources (facts : Local D γ) : Resources D γ := by
     have hw : w = D.store t := edge.change.2
     subst u v w
     exact ⟨edge,facts.change z t edge.toSeen.toLive edge.change.1,
-      oldBlock D z (D.turn z).fee,oldBlock D t 0⟩
+      fun _ => D.priorTest z,fun _ => D.priorStore t⟩
   · intro z u v seen
     have hu : u = D.store z := seen.holds.2
     have hv : v = D.tested z := seen.checked.2
     subst u v
-    refine ⟨oldBlock D z (D.turn z).fee,
+    refine ⟨fun _ => D.priorTest z,
       (Changes.holes (D.store z) (D.turn z).fee D.writes).retired,?_⟩
     apply sep_mono_left
     apply heap.transport (out := D.returned z) _ (facts.runtime z seen.toLive)
@@ -123,26 +114,7 @@ theorem Resources.history (resources : Resources D γ) (path : Path D start z) :
     D.Prefix γ start z := by
   induction path with
   | nil => exact Model.Prefix.initial
-  | @snoc z t u v w _ edge ih =>
-    have step := (resources.advance edge).change
-    obtain ⟨x,tail⟩ : ∃ x, z.rest = x::t.rest := by
-      have move : D.Move z t := edge.change.1
-      cases move
-      exact ⟨_,rfl⟩
-    obtain ⟨gone,split,dead⟩ := ih.split
-    refine ⟨step.scopes.trans ih.scopes,fun j h => step.staysDead j (ih.dead j h),
-      ⟨gone ++ [x],by simp only [split,tail,List.append_assoc,List.singleton_append],?_⟩,
-      ?_,fun j h => (step.outside j h).trans (ih.outside j h),?_⟩
-    · intro y hy j own
-      rcases List.mem_append.mp hy with old|fresh
-      · exact step.staysDead j (dead y old j own)
-      · obtain rfl := List.mem_singleton.mp fresh
-        exact step.gone _ tail j own
-    · intro y hy j own
-      exact (step.kept y hy j own).trans (ih.kept y (by rw [tail]; exact .tail _ hy) j own)
-    · iintro H
-      imod ih.update $$ H with H
-      iapply step.update $$ H
+  | snoc _ edge ih => exact ih.extend (resources.advance edge)
 
 /-- Common target for the independent passes, local replacements and
     the original joint route. The target fixes the complete selected
@@ -256,18 +228,7 @@ theorem Run.rule (run : Run D γ site) (laws : D.Laws γ site) (init : D.Live st
       (fun e out w => iprop(∃ z, ⌜D.Cleanup start z ∧ e = exit (D.answer start) ∧
         out = D.returned z ∧ w = entryWord ++ returnWord⌝ ∗ D.owns z)) := by
   obtain ⟨z,ended,paid,path⟩ := run.atTest (vs := stack) init phase
-  have last := leave z ended
-  rw [ended.result] at last
-  refine Rule.lift (out := D.returned z) (exit := exit (D.answer start))
-    (word := entryWord ++ returnWord) (enter.trans (path.trans last)) ?_
-  iintro H
-  imod ended.history.update $$ H with H
-  ihave ⟨W,R⟩ := ended.stop.frame $$ H
-  imodintro
-  iframe W
-  iapply exists_intro z
-  iframe R
-  ipureintro
+  refine ended.lift (exit := exit) enter path (leave z ended) ?_
   exact ⟨laws.cleanup init ended paid,rfl,rfl,rfl⟩
 
 end Theseus.Framework.SeparateLoop

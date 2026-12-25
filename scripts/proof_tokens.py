@@ -24,7 +24,7 @@ REVIEWED = {
         "5aa5e0734caea26dc6f01c10b344d4619bf94f96f29d984c986f25bcf5841558",
         {(38, 54): "axiom"}),
     "Theseus/Framework/Pure.lean": (
-        "e7099d7287253d9b4d433099a0114e996a522efa4aca6c49f898ceeea529a3a8",
+        "bf23ab0c263efc495c33058e55decbc70646cac6612fac4be7729065d26a4873",
         {(13, 20): "partial"}),
     "Theseus/Framework/SpatialPlan.lean": (
         "6be616b08cad565ba2fb583ab4dabfed9c2c403fb02062a1e30d5f98973d67ce",

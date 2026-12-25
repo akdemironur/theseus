@@ -56,15 +56,11 @@ theorem Run.ret {d : Nat} {z : Int} (read : Expression L p xs n e (.num z) ys co
   have go : To p (.live (.exec (.ret (some e)) :: End.suffix .normal) [] m)
       (.live (.eval e :: k) [] m) := Segment.one rfl rfl
   apply go.wp
-  refine (read γ k [] before (fun _ _ => rfl)).use ?_
-  intro exit mid w
-  unfold result
-  iintro ⟨W,%facts,A⟩
-  obtain ⟨rfl,rfl,current⟩ := facts
+  refine result.use (read γ k [] before (fun _ _ => rfl)) ?_
+  intro mid current
   have jump : To p (.live k [.num x] mid)
       (.live (.leave :: .jump .ret :: endCall) [.num x] mid) := Segment.one rfl rfl
-  simp only [resume,List.append_nil]
-  iapply jump.wp (cleanup.returned current space finish) $$ [$W $A]
+  exact jump.wp (cleanup.returned current space finish)
 
 theorem recovered (live : m.blocks[j]? = some (some (errorBlock x)))
     (only : ∀ l b, m.blocks[l]? = some (some b) → l = j) :
@@ -180,15 +176,8 @@ theorem Run.raise {d : Nat} {z : Int} (ty : e.info.ty = .int)
     rw [← ty]
     rfl
   apply go.wp
-  refine (read γ k [] before (fun _ _ => rfl)).use ?_
-  intro exit mid w
-  unfold result
-  iintro ⟨W,%facts,A⟩
-  obtain ⟨rfl,rfl,current⟩ := facts
-  simp only [resume,List.append_nil]
-  have run := unwind (i := i) (id := id) (pos := pos) finish current cleanup space
-  unfold handler at run
-  simp only [k,last,End.suffix] at run ⊢
-  iapply run $$ [$W $A]
+  refine result.use (read γ k [] before (fun _ _ => rfl)) ?_
+  intro mid current
+  exact unwind (i := i) (id := id) (pos := pos) finish current cleanup space
 
 end Theseus.Framework.Automatic

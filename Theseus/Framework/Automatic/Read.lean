@@ -27,16 +27,12 @@ theorem Run.branch (test : Expression L p xs n e (boolean b) ys cost)
   have go : To p (.live (.exec (.branch e yes no) :: k) [] m)
       (.live (.eval e :: next) [] m) := Segment.one rfl rfl
   apply go.wp
-  refine (test γ next [] h (fun _ _ => last.ordinary ss _ _)).use ?_
-  intro exit out ev
-  unfold result
-  iintro ⟨W,%facts,A⟩
-  obtain ⟨rfl,rfl,after⟩ := facts
+  refine result.use (test γ next [] h (fun _ _ => last.ordinary ss _ _)) ?_
+  intro out after
   have choose : To p (.live next [boolean b] out)
       (.live (.exec (if b then yes else no) :: k) [] out) := by
     cases b <;> exact Segment.one rfl rfl
-  simp only [resume,List.nil_append]
-  iapply choose.wp (tail γ Q out final after) $$ [$W $A]
+  exact choose.wp (tail γ Q out final after)
 
 def incoming (p : Program) (i : Info) (op : String) (a b : Expr) (m : Memory) (k : Code) (vs : Stack) :=
   CoreLife.outgoing p (.live (.eval (.binary i op a b) :: k) vs m)
@@ -68,18 +64,11 @@ theorem Expression.ordered (left : Expression L p xs n e v ys cost) (right : Sil
         To p (.live K (v :: stack) out) (.live k (z :: vs) out)) →
       iprop(heap γ m ∗ L.resources γ xs ∗ R ⊢ wp p (.live (.eval e :: K) stack m) hist Q) := by
     intro K stack ord suffix
-    apply left γ K stack h ord hist Q R
-    intro exit out ev
-    unfold result
-    iintro ⟨W,⟨%facts,A⟩,F⟩
-    obtain ⟨rfl,rfl,after⟩ := facts
-    have done := next (.value z) out []
-    simp only [resume,List.append_nil] at done ⊢
-    iapply (suffix out after).wp done
-    unfold result
-    iframe W A F
+    refine left.finishWith (.value z) K stack h ord ?_ hist Q R next
+    intro out after
+    iintro _
     ipureintro
-    exact ⟨rfl,rfl,after⟩
+    exact suffix out after
   rcases mem with rfl|rfl <;> simp only [RollbackTrace.observe,List.append_nil]
   · exact finish _ _ (fun _ _ => ordinary _ _) (fun _ ok =>
       (right _ ok.runtime _ _).trans (value ok k vs false))
@@ -122,6 +111,16 @@ theorem compareNull (ty : i.ty = .bool) :
       simp [applyBinary,operands,ty,specified.1,op]
   · cases rev <;> rfl
 
+theorem derefPath (ok : m.designate (.ptr a) = .ok (.loc a) ∧ m.load (.loc a) = .ok v) :
+    To p (.live (.unary l "*" false :: .cast i "LValueToRValue" :: k) (.ptr a :: vs) m)
+      (.live k (v :: vs) m) := by
+  refine To.step (u := .live (.cast i "LValueToRValue" :: k) (.loc a :: vs) m)
+    ?_ rfl (Segment.one ?_ rfl)
+  · change [applyUnary _ "*" false _ _ _] = _
+    simp [applyUnary,pop,unaryOp,ok.1,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
+  · change [applyCast _ "LValueToRValue" _ _ _] = _
+    simp [applyCast,castValue,ok.2,pop,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
+
 theorem Expression.deref (ptr : Expression L p xs n e (.ptr a) ys cost)
     (load : ∀ {out rest γ}, Frame L ys rest (n+cost) out →
       iprop(heap γ out ∗ L.resources γ ys ⊢
@@ -133,25 +132,11 @@ theorem Expression.deref (ptr : Expression L p xs n e (.ptr a) ys cost)
       (.live (.eval (.cast i "LValueToRValue" (.unary l "*" false e)) :: k) vs m)
       (.live (.eval e :: K) vs m) := To.step rfl rfl (Segment.one rfl rfl)
   apply prefixPath.wp
-  apply ptr γ K vs h (fun _ _ => ordinary _ _) hist Q R
-  intro exit out ev
-  unfold result
-  iintro ⟨W,⟨%facts,A⟩,F⟩
-  obtain ⟨rfl,rfl,after⟩ := facts
+  refine ptr.finishWith (.value v) K vs h (fun _ _ => ordinary _ _) ?_ hist Q R next
+  intro out after
+  iintro ⟨W,A⟩
   ihave %ok := load after $$ [$W $A]
-  have read : To p (.live K (.ptr a :: vs) out) (.live k (v :: vs) out) := by
-    refine To.step (u := .live (.cast i "LValueToRValue" :: k) (.loc a :: vs) out)
-      ?_ rfl (Segment.one ?_ rfl)
-    · change [applyUnary _ "*" false _ _ _] = _
-      simp [applyUnary,pop,unaryOp,ok.1,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    · change [applyCast _ "LValueToRValue" _ _ _] = _
-      simp [applyCast,castValue,ok.2,pop,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
-  have done := next (.value v) out []
-  simp only [resume,List.append_nil] at done ⊢
-  iapply read.wp done
-  unfold result
-  iframe W A F
   ipureintro
-  exact ⟨rfl,rfl,after⟩
+  exact derefPath ok
 
 end Theseus.Framework.Automatic

@@ -13,35 +13,22 @@ structure Scan where
 
 def start : Scan := ⟨none,0,0,[]⟩
 
-private def prefer (cfg : Policy) (task : Task) (best : Option Candidate) (x : Candidate) :=
-  if x.task ≠ task ∨ x.law ∈ cfg.disabled then best else
-  match best with
-  | none => some x
-  | some prior =>
-    if prior.priority < x.priority ∨
-      (prior.priority = x.priority ∧ x.cost < prior.cost) then some x else best
-
 /-- Each candidate is visited once. The selected ordinal changes only
 when the winner actually changes, even for duplicate registrations. -/
 def visit (cfg : Policy) (task : Task) (s : Scan) (x : Candidate) : Scan :=
-  let best := prefer cfg task s.answer x
+  let best := cfg.prefer task s.answer x
   ⟨best, if best = s.answer then s.index else s.next, s.next+1, x.law :: s.visited⟩
 
 def run (cfg : Policy) (task : Task) : Scan :=
   if cfg.rules.length > cfg.fuel then start else cfg.rules.foldl (visit cfg task) start
-
-private theorem project (cfg : Policy) (task : Task) (xs : List Candidate) (s : Scan) :
-    (xs.foldl (visit cfg task) s).answer = xs.foldl (prefer cfg task) s.answer := by
-  induction xs generalizing s with
-  | nil => rfl
-  | cons x xs ih => exact ih (visit cfg task s x)
 
 theorem result (cfg : Policy) (task : Task) :
     (run cfg task).answer = cfg.choose task := by
   unfold run Policy.choose
   split
   · rfl
-  · exact project cfg task cfg.rules start
+  · exact (List.foldl_hom Scan.answer (g₁ := visit cfg task) (g₂ := cfg.prefer task)
+      (init := start) (l := cfg.rules) (fun _ _ => rfl)).symm
 
 private theorem order (cfg : Policy) (task : Task) (xs : List Candidate) (s : Scan) :
     (xs.foldl (visit cfg task) s).visited.reverse =
@@ -67,23 +54,12 @@ private theorem extend (cfg : Policy) (t : Task) (s : Scan) (x : Candidate)
   constructor
   · simp [visit,h.1]
   intro c chosen
-  change prefer cfg t s.answer x = some c at chosen
-  by_cases eq : prefer cfg t s.answer x = s.answer
+  change cfg.prefer t s.answer x = some c at chosen
+  by_cases eq : cfg.prefer t s.answer x = s.answer
   · have atIndex := h.2 c (eq.symm.trans chosen)
     have bound : s.index < xs.length := (List.getElem?_eq_some_iff.mp atIndex).choose
     simpa only [visit,ite_eq_left eq,List.getElem?_append_left bound] using atIndex
-  · have selected : prefer cfg t s.answer x = some x := by
-      have options : prefer cfg t s.answer x = s.answer ∨
-          prefer cfg t s.answer x = some x := by
-        unfold prefer
-        split
-        · exact Or.inl rfl
-        · split
-          · exact Or.inr rfl
-          · split
-            · exact Or.inr rfl
-            · exact Or.inl rfl
-      exact options.resolve_left eq
+  · have selected := ((cfg.prefer_cases t s.answer x).resolve_left eq).1
     have same := Option.some.inj (selected.symm.trans chosen)
     subst c
     simp [visit,eq,h.1]

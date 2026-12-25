@@ -69,44 +69,36 @@ private theorem retireLive (valid : Valid m a) (rest : List Scope) :
   cases auto
   simp [retireLocal,live,Memory.expire,retire,Library.Dynamic.released]
 
-private theorem drainFacts (live : ∀ a ∈ zs.map Sum.inr, (T.sum table).valid m a)
+-- The same retirement order proves what remains in the table, how
+-- Memory.leave computes the blocks, and how to release their ownership.
+private theorem drainFacts {γ : GName} (live : ∀ a ∈ zs.map Sum.inr, (T.sum table).valid m a)
     (apart : (T.sum table).separate (zs.map Sum.inr)) (rest : List Scope) :
     (T.sum table).Cleared (zs.map Sum.inr) m (drain m zs) ∧
     (zs.map Item.root).foldl retireLocal {m with scopes := rest} =
-      {(drain m zs) with scopes := rest} := by
+      {(drain m zs) with scopes := rest} ∧
+    (heap γ m ∗ (T.sum table).bundle γ (zs.map Sum.inr) ⊢ |==> heap γ (drain m zs)) := by
   induction zs generalizing m with
   | nil =>
-    exact ⟨⟨rfl,rfl,fun _ _ _ => rfl,fun _ _ h => ⟨h,by simp [Ledger.owns]⟩⟩,rfl⟩
+    refine ⟨⟨rfl,rfl,fun _ _ _ => rfl,fun _ _ h => ⟨h,by simp [Ledger.owns]⟩⟩,rfl,?_⟩
+    rw [drain]
+    iintro ⟨W,-⟩
+    imodintro
+    iexact W
   | cons a zs ih =>
     rw [List.map_cons] at live apart
     obtain ⟨different,sep⟩ := List.pairwise_cons.mp apart
     have head : Valid m a := live _ (.head _)
     have step := (Table.Inclusion.inr T table).step (released head)
     have keep := Table.remaining (fun b w => live b (.tail _ w)) different step
-    obtain ⟨done,eq⟩ := ih keep sep
-    refine ⟨done.cons step,?_⟩
-    rw [List.map_cons,List.foldl_cons,retireLive head,drain]
-    exact eq
-
-private theorem drainHeap (live : ∀ a ∈ zs.map Sum.inr, (T.sum table).valid m a)
-    (apart : (T.sum table).separate (zs.map Sum.inr)) :
-    heap γ m ∗ (T.sum table).bundle γ (zs.map Sum.inr) ⊢ |==> heap γ (drain m zs) := by
-  induction zs generalizing m with
-  | nil =>
-    rw [drain]
-    iintro ⟨W,-⟩
-    imodintro
-    iexact W
-  | cons a zs ih =>
-    rw [List.map_cons] at live apart ⊢
-    obtain ⟨different,sep⟩ := List.pairwise_cons.mp apart
-    have head : Valid m a := live _ (.head _)
-    have step := (Table.Inclusion.inr T table).step (released head)
-    have keep := Table.remaining (fun b w => live b (.tail _ w)) different step
+    obtain ⟨done,eq,release⟩ := ih keep sep
+    refine ⟨done.cons step,?_,?_⟩
+    · rw [List.map_cons,List.foldl_cons,retireLive head,drain]
+      exact eq
+    rw [List.map_cons]
     rw [Table.bundle,drain,show (T.sum table).resource γ (.inr a) = resource γ a from rfl]
     iintro ⟨W,A,Tail⟩
     imod revoke head $$ [$W $A] with W
-    iapply ih keep sep $$ [$W $Tail]
+    iapply release $$ [$W $Tail]
 
 private theorem leaveTail (done : (T.sum table).Cleared ys m mid)
     (scope : m.scopes = (T.sum table).scope (ys ++ zs.map Sum.inr) :: rest)
@@ -172,7 +164,7 @@ theorem cleanupTail (destroy : T.Destructor p)
       obtain ⟨_,present⟩ := S.present (head _ hb) taken
       cases present.symm.trans initialized.1
     · simpa [Memory.constantFloor,done.scopes] using initialized.2
-  obtain ⟨last,left⟩ := drainFacts alive back rest
+  obtain ⟨last,left,release⟩ := drainFacts (γ := γ) alive back rest
   have result := done.append last
   let out := {(drain mid zs) with scopes := rest}
   have finish : To p (.live (.expire :: k) vs mid) (.live k vs out) := by
@@ -182,7 +174,7 @@ theorem cleanupTail (destroy : T.Destructor p)
   have shift : heap γ (drain mid zs) ⊢ heap γ out := heap.transport (fun _ _ h => h) rt
   simp only [resume]
   iapply wp_update
-  imod drainHeap alive back $$ [$W $A] with W
+  imod release $$ [$W $A] with W
   imodintro
   ihave W := shift $$ W
   iapply finish.wp (next .fall out w)

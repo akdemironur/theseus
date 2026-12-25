@@ -26,8 +26,7 @@ elab "cpp_nested_enter " link:term:arg " with " left:term:arg right:term:arg : t
 macro "cpp_nested_step " link:term:arg : tactic =>
   `(tactic| first
     | apply InMethod.compareRoots
-      case left => assumption
-      case right => assumption
+      case left | right => assumption
       case' rootL => try rfl
       case' rootR => try rfl
       case' free => try exact of_decide_eq_true rfl

@@ -54,11 +54,7 @@ macro "cpp_guard_eval_step" : tactic =>
     | (apply Library.Method.val; assumption)
     | exact Eval.var Library.Method.ref
     | (apply methodBinary
-       case order => rfl
-       case flat => rfl
-       case ordinary => rfl
-       case plain => rfl
-       case comma => rfl)
+       case order | flat | ordinary | plain | comma => rfl)
     | (apply methodIndex; case cell => assumption)
     | apply methodElement
     | assumption
@@ -73,8 +69,7 @@ macro "cpp_guard_eval" : tactic => `(tactic| repeat' cpp_guard_eval_step)
 macro "cpp_guard_step" : tactic =>
   `(tactic| first
     | (apply Guarded.early
-       case one => solve | cpp_guard_eval
-       case read => solve | cpp_guard_eval
+       case one | read => solve | cpp_guard_eval
        case idle => rfl)
     | (apply Guarded.allow; case zero => solve | cpp_guard_eval)
     | (apply Guarded.ret; cpp_guard_eval)
@@ -114,10 +109,7 @@ theorem MethodRun.check {d : Definition p} {out mid : Memory} {barrier : Bool}
 macro "cpp_guard_invoke " receiver:term:arg : tactic =>
   `(tactic| (
     apply MethodRun.check $receiver
-    case live => rfl
-    case shape => rfl
-    case plain => rfl
-    case spent => rfl
+    case live | shape | plain | spent => rfl
     case' valid => try trivial))
 
 macro "cpp_guard_run" : tactic => `(tactic| repeat' cpp_guard_step)

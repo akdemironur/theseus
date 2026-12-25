@@ -1,3 +1,4 @@
+import Theseus.Framework.PairFrame
 import Theseus.Framework.Construct
 import Theseus.Library.Direct
 import Theseus.Library.Initializer
@@ -10,36 +11,8 @@ import Theseus.Library.Initializer
 namespace Theseus.Framework.RecordPair
 open Logic Logic.Indexed Library.Method
 
-structure Parameters where
-  cls : String
-  root : Addr
-  first : Param
-  x : Value
-  second : Param
-  y : Value
-
-def params (a : Parameters) :=
-  [⟨"this",.ptr (.record a.cls),false⟩,a.first,a.second]
-
-def scope (a : Parameters) (n : Nat) : Scope :=
-  {names := [(a.second.id,⟨n+2,0⟩),(a.first.id,⟨n+1,0⟩),("this",⟨n,0⟩)],
-   owned := [n+2,n+1,n]}
-
-def extend (a : Parameters) (bs : Object.StorageMap) :=
-  ((bs.push (some (self a.cls a.root))).push (some (param a.first.ty a.x))).push
-    (some (param a.second.ty a.y))
-
-def activation (a : Parameters) (m : Memory) : Memory :=
-  ⟨extend a m.blocks,scope a m.blocks.size :: m.scopes⟩
-
 variable {p : Program} {m : Memory} {a : Parameters} {d : Definition p}
   {k : Code} {vs : Stack} {b : Block}
-
-theorem bindValue {v : Value} {x : Param} (direct : x.isRef = false)
-    (scalar : Memory.scalarElement x.ty = true) :
-    bindParam m x v = m.bind x.id false v (some x.ty) := by
-  simp only [bindParam,direct,Bool.false_eq_true,ite_false]
-  cases t : x.ty <;> rw [t] at scalar <;> first | rfl | contradiction
 
 theorem enter (shape : d.fn.params = params a)
     (returns : d.fn.result = .void) (plain : d.fn.nonThrowing = false)
@@ -49,63 +22,13 @@ theorem enter (shape : d.fn.params = params a)
     (t : Memory.scalarElement a.first.ty = true) (u : Memory.scalarElement a.second.ty = true) :
     enterFunction p d.key [.ptr a.root,a.x,a.y] k vs m =
       .ok (.live (.exec d.fn.body :: .endCall d.key .void :: k) vs (activation a m)) := by
-  have runtime : m.inConstant = false := by simp [Memory.inConstant,direct.runtime]
-  let one : Memory :=
-    ⟨m.blocks.push (some (self a.cls a.root)),
-     {names := [("this",⟨m.blocks.size,0⟩)],owned := [m.blocks.size]} :: m.scopes⟩
-  let two : Memory :=
-    ⟨one.blocks.push (some (param a.first.ty a.x)),
-     {names := [(a.first.id,⟨m.blocks.size+1,0⟩),("this",⟨m.blocks.size,0⟩)],
-      owned := [m.blocks.size+1,m.blocks.size]} :: m.scopes⟩
-  have start : bindParam m.enter ⟨"this",.ptr (.record a.cls),false⟩ (.ptr a.root) =
-      .ok one := by
-    have space : ¬ m.blocks.size ≥ 2^31 := by omega
-    simp [bindParam,Memory.bind,Memory.reserve,Memory.enter,space,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rfl
-  have first : bindParam one a.first a.x = .ok two := by
-    have count : one.blocks.size = m.blocks.size+1 := Array.size_push ..
-    have space : ¬ one.blocks.size ≥ 2^31 := by omega
-    rw [bindValue val1 t]
-    simp [Memory.bind,Memory.reserve,space,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [count]
-    rfl
-  have second : bindParam two a.second a.y = .ok (activation a m) := by
-    have count : two.blocks.size = m.blocks.size+2 := by simp [two,one]
-    have space : ¬ two.blocks.size ≥ 2^31 := by omega
-    rw [bindValue val2 u]
-    simp [Memory.bind,Memory.reserve,space,
-      Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [count]
-    rfl
-  simp [enterFunction,d.found,shape,returns,plain,params,runtime,direct.recordName,
-    List.foldlM,start,first,second,Bind.bind,Except.bind,Pure.pure,Except.pure]
+  simpa only [returns,plain,Bool.false_eq_true,↓reduceIte] using
+    enterFrame (k := k) (vs := vs) d.found shape direct.runtime direct.recordName room val1 val2 t u
 
 theorem release (a : Parameters) (m : Memory) :
-    (activation a m).leave = padded m 3 := by
-  let top : Memory := ⟨extend a m.blocks,m.scopes⟩
-  let mid : Memory := {top with blocks := top.blocks.setIfInBounds (m.blocks.size+2) none}
-  let last : Memory := {mid with blocks := mid.blocks.setIfInBounds (m.blocks.size+1) none}
-  have third : top.blocks[m.blocks.size+2]? = some (some (param a.second.ty a.y)) := by
-    simp only [top,extend,Array.getElem?_push,Array.size_push]
-    rfl
-  have second : mid.blocks[m.blocks.size+1]? = some (some (param a.first.ty a.x)) := by
-    simp only [mid,top,extend,Array.getElem?_push,Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+2 ≠ m.blocks.size+1),Array.size_push]
-    repeat' first | rfl | omega | split
-  have first : last.blocks[m.blocks.size]? = some (some (self a.cls a.root)) := by
-    simp only [last,mid,top,extend,Array.getElem?_push,Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+2 ≠ m.blocks.size),Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+1 ≠ m.blocks.size),Array.size_push]
-    repeat' first | rfl | omega | split
-  change Library.Method.release (Library.Method.release
-    (Library.Method.release top (m.blocks.size+2)) (m.blocks.size+1)) m.blocks.size = _
-  rw [release_param third]
-  change Library.Method.release (Library.Method.release mid (m.blocks.size+1)) m.blocks.size = _
-  rw [release_param second]
-  change Library.Method.release last m.blocks.size = _
-  rw [release_param (t := .ptr (.record a.cls)) first]
-  simp (disch := omega) [last,mid,top,extend,Array.setIfInBounds,Array.set_push,
-    padded,Object.holes,Nat.add_assoc]
-
+    (activation a m).leave = padded m 3 :=
+  Pair.retireThree (m := m) (scope := scope a m.blocks.size) (t := .ptr (.record a.cls))
+    (x := .ptr a.root) (u := a.first.ty) (y := a.x) (r := a.second.ty) (z := a.y) rfl
 
 def canonical (name : String) :=
   match name.toList with

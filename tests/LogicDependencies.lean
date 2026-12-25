@@ -1809,7 +1809,7 @@ private def frameworkImports (shared : List Name) : CoreM (List Name) := do
   let borrowedSupport := [`Theseus.Library.Queue.ClientArray,`Theseus.Library.Reverse.ClientArray,
     `Theseus.Library.ScalarExit,`Theseus.Library.Dynamic.Storage]
   importBarrier borrowed (applications.filter (!borrowedSupport.contains ·) ++ examples)
-  let pairs := [`Theseus.Framework.PairStorage,`Theseus.Framework.PairLaunch,
+  let pairs := [`Theseus.Framework.PairFrame,`Theseus.Framework.PairStorage,`Theseus.Framework.PairLaunch,
     `Theseus.Framework.PairFields,`Theseus.Framework.PairTransfer,`Theseus.Framework.PairSelect]
   let lexical := header.moduleNames.toList.filter fun m =>
     (`Theseus.Framework.Automatic).isPrefixOf m
@@ -1846,6 +1846,7 @@ private def frameworkImports (shared : List Name) : CoreM (List Name) := do
   importBarrier scopedExtras (applications.filter (!extraStorage.contains ·) ++ examples)
   importBarrier scopedMethods (applications.filter (!localStorage.contains ·) ++ examples)
   importBarrier [`Theseus.Framework.AllocatingMethod] (applications.filter (!localStorage.contains ·) ++ examples)
+  importBarrier [`Theseus.Framework.PairFrame] ((applications.erase `Theseus.Library.Method) ++ examples)
   importBarrier pairs (applications.filter
     (![`Theseus.Library.Method,`Theseus.Library.Initializer].contains ·) ++ examples)
   importBarrier [`Theseus.Framework.PairConstructor]

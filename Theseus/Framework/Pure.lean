@@ -106,58 +106,40 @@ def run (Γ : List Affine) : Linear → Option Affine
 
 private theorem correct {v : Env} {Γ : List Affine} {goal : Affine} {t : Linear}
     (ctx : Valid v Γ) (ok : t.run Γ = some goal) : Affine.Holds v goal := by
-  induction t generalizing Γ goal with
-  | cite i =>
-    exact ctx _ (List.mem_of_getElem? ok)
-  | slack k =>
-    simp only [run] at ok
-    split at ok
-    · cases ok
-      rw [Affine.Holds, Affine.eval_const]
-      omega
-    · contradiction
-  | add l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y lOk rOk
-      split at ok
-      · contradiction
-      · cases ok
-        rw [Affine.Holds, Affine.eval_plus]
-        exact Int.add_nonneg (il ctx lOk) (ir ctx rOk)
-    · contradiction
-  | mul k t ih =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x child
-      split at ok
-      · cases ok
-        rw [Affine.Holds, Affine.eval_scale]
-        exact Int.mul_nonneg (by omega) (ih ctx child)
-      · contradiction
-    · contradiction
-  | branch f l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y lOk rOk
-      split at ok
-      · rename_i same
-        cases same
-        cases ok
-        by_cases p : Affine.Holds v f
-        · exact il (ctx.cons p) lOk
-        · exact ir (ctx.cons (Affine.other p)) rOk
-      · contradiction
-    · contradiction
-  | close target t ih =>
-    simp only [run] at ok
-    split at ok
-    · rename_i absurd
-      have bad := ih ctx absurd
-      rw [Affine.Holds, Affine.eval_const] at bad
-      omega
-    · contradiction
-  | missing => contradiction
+  induction t generalizing Γ goal <;> simp only [run] at ok
+  case missing => contradiction
+  case cite => exact ctx _ (List.mem_of_getElem? ok)
+  case slack =>
+    split at ok <;> try contradiction
+    cases ok
+    rw [Affine.Holds, Affine.eval_const]
+    omega
+  case add l r il ir =>
+    repeat' first | contradiction | split at ok
+    rename_i x y lOk rOk _
+    cases ok
+    rw [Affine.Holds, Affine.eval_plus]
+    exact Int.add_nonneg (il ctx lOk) (ir ctx rOk)
+  case mul k t ih =>
+    repeat' first | contradiction | split at ok
+    rename_i x child _
+    cases ok
+    rw [Affine.Holds, Affine.eval_scale]
+    exact Int.mul_nonneg (by omega) (ih ctx child)
+  case branch f l r il ir =>
+    repeat' first | contradiction | split at ok
+    rename_i x y lOk rOk same
+    cases same
+    cases ok
+    by_cases p : Affine.Holds v f
+    · exact il (ctx.cons p) lOk
+    · exact ir (ctx.cons (Affine.other p)) rOk
+  case close target t ih =>
+    repeat' first | contradiction | split at ok
+    rename_i absurd
+    have bad := ih ctx absurd
+    rw [Affine.Holds, Affine.eval_const] at bad
+    omega
 
 def check (Γ : List Affine) (goal : Affine) (t : Linear) : Bool :=
   decide (Γ.length ≤ 64) && decide (cost t ≤ 64) && decide (run Γ t = some goal)
@@ -246,62 +228,31 @@ def run (w : Bits) (Γ : List Edge) : Modular → Option Edge
 
 private theorem correct {w : Bits} {v : Env} {Γ : List Edge} {goal : Edge} {t : Modular}
     (ctx : Equalities v Γ) (ok : t.run w Γ = some goal) : Congruent w v goal := by
-  induction t generalizing goal with
-  | same e =>
-    simp only [run] at ok
+  induction t generalizing goal <;> simp only [run] at ok
+  case rewrite => exact congrArg (· % w.modulus) (ctx _ (List.mem_of_getElem? ok))
+  case missing => contradiction
+  case same => cases ok; rfl
+  case literal | reduce =>
+    split at ok <;> try contradiction
     cases ok
-    rfl
-  | rewrite i =>
-    exact congrArg (· % w.modulus) (ctx _ (List.mem_of_getElem? ok))
-  | literal a b =>
-    simp only [run] at ok
-    split at ok
-    · rename_i same
-      cases ok
-      exact same
-    · contradiction
-  | reduce d e =>
-    simp only [run] at ok
-    split at ok
-    · rename_i dvd
-      cases ok
-      exact Int.emod_emod_of_dvd _ dvd
-    · contradiction
-  | add l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y lOk rOk
-      cases ok
-      have left := il lOk
-      have right := ir rOk
-      simp only [Congruent, Term.eval] at *
-      rw [Int.add_emod, left, right, ← Int.add_emod]
-    · contradiction
-  | sub l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y lOk rOk
-      cases ok
-      have left := il lOk
-      have right := ir rOk
-      simp only [Congruent, Term.eval] at *
-      rw [Int.sub_emod, left, right, ← Int.sub_emod]
-    · contradiction
-  | chain l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y lOk rOk
-      split at ok
-      · rename_i same
-        cases ok
-        have left := il lOk
-        have right := ir rOk
-        unfold Congruent at left right
-        rw [same.1] at left
-        exact left.trans right
-      · contradiction
-    · contradiction
-  | missing => contradiction
+    first | assumption | exact Int.emod_emod_of_dvd _ (by assumption)
+  case add l r il ir | sub l r il ir =>
+    repeat' first | contradiction | split at ok
+    rename_i x y lOk rOk
+    cases ok
+    have left := il lOk
+    have right := ir rOk
+    simp only [Congruent, Term.eval] at left right ⊢
+    first | rw [Int.add_emod, left, right, ← Int.add_emod]
+          | rw [Int.sub_emod, left, right, ← Int.sub_emod]
+  case chain l r il ir =>
+    repeat' first | contradiction | split at ok
+    rename_i x y lOk rOk same
+    cases ok
+    have left := il lOk
+    unfold Congruent at left
+    rw [same.1] at left
+    exact left.trans (ir rOk)
 
 /-- Charge the atoms actually used, including intermediate terms later
 removed by transitivity. A congruence introduces two new operators. -/

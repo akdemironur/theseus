@@ -72,6 +72,14 @@ theorem localChange (w : Worker O A) (change : u.workers = update s.workers t w)
   rw [change,update_other _ _ ne]
   exact waiting
 
+-- Repack the certified trace and the join invariant. Only the resources
+-- for this particular tick remain to be transferred.
+local macro "resume_tick " x:term " with " proof:term ", " done:term : tactic =>
+  `(tactic| (imodintro
+             iexists $x
+             isplitr
+             · ipureintro; exact ⟨$proof,$done⟩))
+
 theorem Plan.step (plan : Plan p c d r Q rate) (tick : Tick p c.toInterface s u) :
     Protected p c d r rate base γ s ⊢ |==> Protected p c d r rate base γ u := by
   unfold Protected
@@ -81,32 +89,20 @@ theorem Plan.step (plan : Plan p c d r Q rate) (tick : Tick p c.toInterface s u)
   have joined := tick.joined done
   cases tick with
   | @start t k go =>
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨cert,joined⟩
+    resume_tick x with cert, joined
     iapply preserve (u:=s.start t k) (s:=s) rfl rfl rfl rfl (fun _ => rfl) (fun _ _ h => h) $$ H
   | @join t k go _ _ =>
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨cert,joined⟩
+    resume_tick x with cert, joined
     iapply preserve (u:=s.join t k) (s:=s) rfl rfl rfl rfl (fun _ => rfl) (fun _ _ h => h) $$ H
   | @call t op os active pc todo =>
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨issue (tr.call pc todo),joined⟩
+    resume_tick x with issue (tr.call pc todo), joined
     have same : bill c d rate (s.call t op).log = bill c d rate s.log := by
       rw [Pool.call,bill_cons tr]
       rfl
     iapply localChange (s:=s) (u:=s.call t op) (t:=t) ((s.workers t).invoke op)
       rfl rfl rfl same (remaining_call pc todo) rfl (fun o => by rw [pc]; intro h; cases h) $$ H
   | @ret t a active pc =>
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨issue (tr.ret pc),joined⟩
+    resume_tick x with issue (tr.ret pc), joined
     have same : bill c d rate (s.ret t a).log = bill c d rate s.log := by
       rw [Pool.ret,bill_cons tr]
       rfl
@@ -116,25 +112,16 @@ theorem Plan.step (plan : Plan p c d r Q rate) (tick : Tick p c.toInterface s u)
     have valid := (tr.legal plan.verified.eligible t).2 op pc
     simp only [Guard,free,show (s.acquire t (c.enter t op m)).owner = some t from rfl]
     imod lock (x:=x) plan.exact plan.reserve valid pc cur $$ H with H
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨cert,joined⟩
+    resume_tick x with cert, joined
     iexact H
   | @instruction t i k vs m b held cur step =>
     simp only [Guard,held,show (s.access t b).owner = some t from held]
-    imodintro
-    iexists x
-    isplitr
-    · ipureintro; exact ⟨cert,joined⟩
+    resume_tick x with cert, joined
     iapply instruction (t:=t) cur step $$ H
   | @unlock t op v m a z held pc cur read =>
     simp only [Guard,held,show (s.release t m a z).owner = none from rfl]
     ihave ⟨%y,%after,H⟩ := unlock cert pc cur read $$ H
-    imodintro
-    iexists y
-    isplitr
-    · ipureintro; exact ⟨after,joined⟩
+    resume_tick y with after, joined
     iexact H
 
 end Theseus.Framework.Protocol

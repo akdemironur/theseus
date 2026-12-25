@@ -45,13 +45,8 @@ theorem Inside.deref (ptr : Inside L p xs n e (.ptr a) ys cost)
       ⌜out.enter.designate (.ptr a) = .ok (.loc a) ∧ out.enter.load (.loc a) = .ok v⌝ :=
     (sep_mono_left back).trans (load after)
   ihave %ok := access $$ [$W $A]
-  have read : To p (.live K (.ptr a :: vs) out.enter) (.live k (v :: vs) out.enter) := by
-    refine To.step (u := .live (.cast i "LValueToRValue" :: k) (.loc a :: vs) out.enter)
-      ?_ rfl (Segment.one ?_ rfl)
-    · change [applyUnary _ "*" false _ _ _] = _
-      simp [applyUnary,pop,unaryOp,ok.1,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    · change [applyCast _ "LValueToRValue" _ _ _] = _
-      simp [applyCast,castValue,ok.2,pop,Theseus.checked,Bind.bind,Except.bind,Pure.pure,Except.pure]
+  have read : To p (.live K (.ptr a :: vs) out.enter) (.live k (v :: vs) out.enter) :=
+    derefPath ok
   have done := next (.value v) out.enter []
   simp only [resume,List.append_nil] at done ⊢
   iapply read.wp done

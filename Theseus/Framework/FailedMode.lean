@@ -98,8 +98,7 @@ macro "cpp_restored " h:term:arg : tactic =>
   `(tactic| repeat' first
     | (apply readRestored $h <;> lifetime_eq)
     | (apply Source.Reads.localInt
-       case lookup => cpp_scope_eq
-       case load => cpp_scope_eq)
+       case lookup | load => cpp_scope_eq)
     | cpp_read_step
     | (unfold Fits; decide +kernel))
 
@@ -123,9 +122,7 @@ macro "cpp_failed_handler" : tactic =>
     case' tail =>
       intro b live
       apply receive
-      case ty => cpp_ctor_eq
-      case read => cpp_ctor_eq
-      case bind => cpp_ctor_eq
+      case ty | read | bind => cpp_ctor_eq
       apply evaluate
       case' read => cpp_restored live
       case' tail =>
@@ -141,27 +138,17 @@ macro "cpp_failed_handler" : tactic =>
 macro "cpp_pending" : tactic =>
   `(tactic| (
     apply Aborted.mk
-    case present => cpp_ctor_eq
-    case active => cpp_ctor_eq
-    case unpublished => cpp_ctor_eq
-    case object => cpp_ctor_eq
+    case present | active | unpublished | object => cpp_ctor_eq
     repeat
       apply Pending.skip
       case owned => rfl
-      case bound => cpp_ctor_eq
-      case present => cpp_ctor_eq
-      case storage => cpp_ctor_eq
-      case absent => cpp_ctor_eq
+      case bound | present | storage | absent => cpp_ctor_eq
       case inactive => first | exact .inl rfl | exact .inr rfl
     apply Pending.taken
     repeat
       apply Completed.cons
       case owned => rfl
-      case bound => cpp_ctor_eq
-      case present => cpp_ctor_eq
-      case storage => cpp_ctor_eq
-      case live => cpp_ctor_eq
-      case named => cpp_ctor_eq
+      case bound | present | storage | live | named => cpp_ctor_eq
       case explicit => rfl
       case valid => exact of_decide_eq_true rfl
     exact Completed.nil))
@@ -194,16 +181,11 @@ elab "cpp_retire_member" : tactic => withMainContext do
   let f ← Term.exprToSyntax (← mkAppM ``checked #[query, ← mkEqRefl (mkConst ``Bool.true)])
   evalTactic (← `(tactic| (
     apply Retire.explicit $f
-    case present => cpp_ctor_eq
-    case live => cpp_ctor_eq
-    case generation => cpp_ctor_eq
-    case _dtor => cpp_ctor_eq
-    case named => cpp_ctor_eq
+    case present | live | generation | _dtor | named => cpp_ctor_eq
     case notMain => exact of_decide_eq_true rfl
     case launch => intros; lifetime_eq
     case body => cpp_member_body
-    case quiet => cpp_ctor_eq
-    case leaf => cpp_ctor_eq)))
+    case quiet | leaf => cpp_ctor_eq)))
 
 macro "cpp_failed_build" : tactic =>
   `(tactic| first
@@ -224,20 +206,15 @@ macro "cpp_failed_build" : tactic =>
     | (apply Build.scalar
        case value => cpp_ctor_var
        case simple => intros; rfl
-       case receiver => cpp_ctor_eq
-       case write => cpp_ctor_eq)
+       case receiver | write => cpp_ctor_eq)
     | refine Build.step (Arguments.leave (by lifetime_eq)) ?_
     | refine Build.fall (of_decide_eq_true rfl) (by lifetime_eq) ?_
     | apply Build.drop
     | apply Build.barrier
     | apply Build.register
     | (apply Build.publish
-       case ty => rfl
-       case owned => rfl
-       case receiver => cpp_scope_eq
-       case adopt => cpp_scope_eq
-       case present => cpp_scope_eq
-       case named => cpp_scope_eq)
+       case ty | owned => rfl
+       case receiver | adopt | present | named => cpp_scope_eq)
     | (apply Build.raise
        case read => cpp_scope_read
        case ty => rfl

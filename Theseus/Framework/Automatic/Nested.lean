@@ -87,13 +87,9 @@ theorem Run.innerExpression (read : Returning L p xs n e (.num z) ys cost)
       (.live (.eval e :: .jump .ret :: .leave :: k) [] m.enter) :=
     Arguments.block.trans (Segment.one rfl rfl)
   apply go.wp
-  refine (read γ k [] before (End.normal.ordinary ss)).use ?_
-  intro exit mid w
-  unfold result
-  iintro ⟨W,%facts,A⟩
-  obtain ⟨rfl,rfl,current⟩ := facts
-  simp only [resume,List.append_nil]
-  iapply (earlyJump ss).wp (cleanup.returned current space finish) $$ [$W $A]
+  refine result.use (read γ k [] before (End.normal.ordinary ss)) ?_
+  intro mid current
+  exact (earlyJump ss).wp (cleanup.returned current space finish)
 
 theorem Run.innerCall {i : Info} {name : String} {args : List Expr}
     (read : Returning L p xs n (.call i name args) (.num z) ys cost)

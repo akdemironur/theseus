@@ -137,41 +137,25 @@ def run (k : Island) : Proof → Option (Tree × Tree)
 
 private theorem sound {k : Island} {a b : Tree} {t : Proof}
     (ok : t.run k = some (a,b)) : Equal k a b := by
-  induction t generalizing a b with
-  | law input =>
-    simp only [run] at ok
-    split at ok
-    · rename_i rhs found
-      split at ok
-      · contradiction
-      · cases ok
-        exact rootSound found
-    · contradiction
-  | congr f t ih =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y child
-      cases ok
-      exact (ih child).congr f
-    · contradiction
-  | back t ih =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y child
-      cases ok
-      exact (ih child).symm
-    · contradiction
-  | via l r il ir =>
-    simp only [run] at ok
-    split at ok
-    · rename_i x y z w left right
-      split at ok
-      · rename_i middle
-        cases ok
-        rw [middle.1] at left
-        exact (il left).trans (ir right)
-      · contradiction
-    · contradiction
+  induction t generalizing a b <;> simp only [run] at ok
+  case law =>
+    repeat' first | contradiction | split at ok
+    cases ok
+    exact rootSound (by assumption)
+  case congr f t ih =>
+    split at ok <;> try contradiction
+    cases ok
+    exact (ih (by assumption)).congr f
+  case back t ih =>
+    split at ok <;> try contradiction
+    cases ok
+    exact (ih (by assumption)).symm
+  case via l r il ir =>
+    repeat' first | contradiction | split at ok
+    rename_i left right middle
+    cases ok
+    rw [middle.1] at left
+    exact (il left).trans (ir right)
 
 /-- Reject cycles even if their repeated vertex is hidden across two
 transitivity nodes. Only well-typed edges survive the separate run check. -/

@@ -109,17 +109,50 @@ def Run (L : Ledger α) (p : Program) (last : End) (xs : List α) (n : Nat)
     iprop(heap γ m ∗ L.resources γ xs ⊢
       wp p (.live (ss.map Instr.exec ++ last.suffix) [] m) [] Q)
 
+/-- A ledger rule publishes one exit and no events. Its continuation
+    receives the updated frame and the resources of exactly that frame. -/
+theorem result.use {state : State} {k : Code} {vs : Stack} {exit : Exit} {hist : Word}
+    (rule : Rule γ p state m (L.resources γ xs) k vs (result L ys rest n γ exit))
+    (next : ∀ out, Frame L ys rest n out →
+      iprop(heap γ out ∗ L.resources γ ys ⊢ wp p (resume k vs exit out) hist Q)) :
+    heap γ m ∗ L.resources γ xs ⊢ wp p state hist Q := by
+  refine rule.use ?_
+  intro actual out events
+  unfold result
+  iintro ⟨W,%facts,A⟩
+  obtain ⟨rfl,rfl,after⟩ := facts
+  rw [List.append_nil]
+  iapply next out after $$ [$W $A]
+
 theorem Run.step {last : End} (line : Command L p xs n s ys cost)
     (tail : Run L p last ys (n+cost) ss x) :
     Run L p last xs n (s::ss) x := by
   intro γ Q m finish before
-  refine (line γ _ before (last.ordinary ss)).use ?_
-  intro exit out w
+  exact result.use (line γ _ before (last.ordinary ss)) (fun out after => tail γ Q out finish after)
+
+/-- Finish an expression with a silent suffix. It can inspect the
+    returned frame, but must leave its ledger, cost and resources intact. -/
+theorem Expression.finishWith {e : Expr} {v : Value} {k : Code} {vs : Stack}
+    (eval : Expression L p xs n e v ys cost) (exit : Exit) (K : Code) (stack : Stack)
+    (h : Frame L xs rest n m) (ordinary : Object.Ordinary K)
+    (suffix : ∀ out, Frame L ys rest (n+cost) out →
+      iprop(heap γ out ∗ L.resources γ ys ⊢
+        ⌜To p (.live K (v :: stack) out) (resume k vs exit out)⌝)) :
+    Rule γ p (.live (.eval e :: K) stack m) m (L.resources γ xs) k vs
+      (result L ys rest (n+cost) γ exit) := by
+  intro hist post R next
+  apply eval γ K stack h ordinary hist post R
+  intro actual out events
   unfold result
-  iintro ⟨W,%facts,A⟩
+  iintro ⟨W,⟨%facts,A⟩,F⟩
   obtain ⟨rfl,rfl,after⟩ := facts
-  simp only [resume,List.append_nil]
-  iapply tail γ Q out finish after $$ [$W $A]
+  ihave %path := suffix out after $$ [$W $A]
+  simp only [resume]
+  iapply path.wp (next exit out [])
+  unfold result
+  iframe W A F
+  ipureintro
+  exact ⟨rfl,rfl,after⟩
 
 theorem Command.discard {e : Expr} {v : Value}
     (eval : Expression L p xs n e v ys cost) :
@@ -128,19 +161,11 @@ theorem Command.discard {e : Expr} {v : Value}
   have start : To p (.live (.exec (.eval e) :: k) [] m)
       (.live (.eval e :: .drop :: k) [] m) := Segment.one rfl rfl
   apply start.wp
-  apply eval γ (.drop :: k) [] ok (fun _ _ => ordinary _ _) h Q R
-  intro exit out w
-  unfold result
-  iintro ⟨W,⟨%facts,A⟩,F⟩
-  obtain ⟨rfl,rfl,after⟩ := facts
-  have drop : To p (.live (.drop :: k) [v] out) (.live k [] out) := Segment.one rfl rfl
-  have clear := next .fall out []
-  simp only [resume] at clear ⊢
-  iapply drop.wp clear
-  unfold result
-  iframe W A F
+  refine eval.finishWith .fall (.drop :: k) [] ok (fun _ _ => ordinary _ _) ?_ h Q R next
+  intro out _
+  iintro _
   ipureintro
-  exact ⟨rfl,rfl,after⟩
+  exact Segment.one rfl rfl
 
 def Entry (p : Program) (ss : List Stmt) :=
   initial p = .live [.exec (.block ss),.endCall "main" .int] [] {}

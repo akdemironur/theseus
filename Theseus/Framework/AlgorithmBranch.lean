@@ -1,3 +1,4 @@
+import Theseus.Framework.CostedWhile
 import Theseus.Framework.AlgorithmFrame
 import Theseus.Logic.ManyRules
 
@@ -10,37 +11,6 @@ open Library Logic Logic.Iter Logic.Indexed CoreLife
 
 variable {p : Program} {d : Dict} {w : Range d} {m out : Memory} {i n paid : Nat} {c : Block}
   {k : Code} {vs : Stack} {xs : List Int} {x y : Int}
-
-private theorem both {l r : Expr} {info : Info}
-    (first : OrdinaryEval p l m (.num x) out)
-    (early : Eval p r m (.num y) m) (late : Eval p r out (.num y) out)
-    (missing : callTree? l = none) (flat : ∀ t, ¬Theseus.Scalar.Form p l t) :
-    OrdinaryEval p (.binary info "==" l r) m (boolean (x == y)) out := by
-  intro k vs phase
-  have compute : binaryOp out info.ty "==" (.num x) (.num y) =
-      .ok (out,boolean (x == y)) := rfl
-  have noneAt : callTree? (.binary info "==" l r) = none := by simp [callTree?,missing]
-  apply Segment.next (w := []) (v := []) (fun _ _ => rfl)
-  intro u hu
-  cases hu with
-  | binary choice =>
-    have plan : binaryCode info "==" l r = [.eval l,.eval r,.binary info "==" false] := by
-      change ordinaryCode info "==" l r = _
-      simp [ordinaryCode,noneAt]
-    rw [← plan_iff.mp choice,plan]
-    refine (first (.eval r :: .binary info "==" false :: k) vs phase).trans
-      ((late _ _).trans (Segment.one ?_ rfl))
-    change [applyBinary info "==" false k (.num y :: .num x :: vs) out] = _
-    simp [applyBinary,operands,compute]
-  | rightFirst =>
-    refine (early _ _).trans ((first (.binary info "==" true :: k) (.num y :: vs) phase).trans
-      (Segment.one ?_ rfl))
-    change [applyBinary info "==" true k (.num x :: .num y :: vs) out] = _
-    simp [applyBinary,operands,compute]
-  | interleave _ ht _ | nestedOrder _ ht _ _ _ => rw [noneAt] at ht; contradiction
-  | scalarOrder _ reg _ =>
-    cases reg.2.1 with
-    | binary _ _ left _ => exact (flat _ left).elim
 
 theorem Operations.compare (ops : Operations p d) (ok : Accepted p d)
     (h : Suffix w m i (x::xs) c)
@@ -63,16 +33,18 @@ theorem Operations.compare (ops : Operations p d) (ok : Accepted p d)
     congrArg Memory.enter Method.padded_add
   change d.compareHole.Run p mid _ (state w m n (paid+a)).enter
   rw [← eq]
-  refine ⟨both (access.eval.load (Method.slot_pad cell) (by simp)) (ok.key h.toReady)
-    (by rw [eq]; exact ok.key h.toReady) rfl ?_,access.cost⟩
-  intro t form
-  cases form with
-  | cast _ _ sub =>
-    change Theseus.Scalar.Form p d.current _ at sub
-    unfold Dict.current at sub
-    cases mode : d.mode <;> rw [mode] at sub
-    · cases sub
-    · cases sub with | invoke _ _ receiver => cases receiver
+  refine ⟨Guard.compareBoth (access.eval.load (Method.slot_pad cell) (by simp)) (ok.key h.toReady)
+    (by rw [eq]; exact ok.key h.toReady) rfl rfl rfl ?_,access.cost⟩
+  intro _ binary
+  cases binary with
+  | binary _ _ form _ =>
+    cases form with
+    | cast _ _ sub =>
+      change Theseus.Scalar.Form p d.current _ at sub
+      unfold Dict.current at sub
+      cases mode : d.mode <;> rw [mode] at sub
+      · cases sub
+      · cases sub with | invoke _ _ receiver => cases receiver
 
 def delta (x key : Int) : Nat := if x = key then 1 else 0
 

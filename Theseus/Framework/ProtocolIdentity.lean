@@ -103,40 +103,38 @@ theorem Grows.saved {r : Option (Entry O A)} {done : Bool}
   | same => exact ⟨_,rfl,id⟩
   | close => exact ⟨_,rfl,fun _ => rfl⟩
 
+private theorem Grows.update {f : Index O A} {j : Nat} {v : Option (Entry O A)}
+    (step : Grows (f t j) v) (w : Bool) (i : Nat) : Grows (f w i) (put f t j v w i) := by
+  unfold put
+  split
+  · rename_i same
+    obtain ⟨rfl,rfl⟩ := same
+    exact step
+  · exact .same _
+
 theorem Correct.grows (ok : Correct s) (event : Allows d s e) (w : Bool) (i : Nat) :
     Grows (s.index w i) ((advance d s e).index w i) := by
   cases event with
   | @call t o rest idle todo =>
-    simp only [advance,put]
-    split
-    · rename_i same
-      obtain ⟨rfl,rfl⟩ := same
-      have prior := (ok t).current
-      rw [idle] at prior
-      rw [show s.index _ _ = none from prior]
-      exact .new _
-    · exact .same _
+    have prior := (ok t).current
+    rw [idle] at prior
+    apply Grows.update
+    rw [show s.index _ _ = none from prior]
+    exact .new _
   | @commit t o b value next waiting effect =>
-    simp only [advance,waiting,put]
-    split
-    · rename_i same
-      obtain ⟨rfl,rfl⟩ := same
-      have prior := (ok t).current
-      rw [waiting] at prior
-      rw [show s.index _ _ = some (.called _ _) from prior]
-      exact .publish ..
-    · exact .same _
+    have prior := (ok t).current
+    rw [waiting] at prior
+    simp only [advance,waiting]
+    apply Grows.update
+    rw [show s.index _ _ = some (.called _ _) from prior]
+    exact .publish ..
   | @ret t b ready =>
-    simp only [advance,put]
-    split
-    · rename_i same
-      obtain ⟨rfl,rfl⟩ := same
-      have prior := (ok t).current
-      rw [ready] at prior
-      obtain ⟨o,j,found⟩ := prior
-      rw [found]
-      exact .close ..
-    · exact .same _
+    have prior := (ok t).current
+    rw [ready] at prior
+    obtain ⟨o,j,found⟩ := prior
+    apply Grows.update
+    rw [found]
+    exact .close ..
 
 theorem Extension.grows (run : Extension d s h u) (ok : Correct s) (t : Bool) (i : Nat) :
     Grows (s.index t i) (u.index t i) := by

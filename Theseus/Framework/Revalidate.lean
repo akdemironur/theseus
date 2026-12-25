@@ -87,13 +87,19 @@ structure Policy where
   fuel : Nat
   deriving DecidableEq, Repr
 
-private def Policy.prefer (cfg : Policy) (task : Task) (best : Option Candidate) (x : Candidate) :=
+def Policy.prefer (cfg : Policy) (task : Task) (best : Option Candidate) (x : Candidate) :=
   if x.task ≠ task ∨ x.law ∈ cfg.disabled then best else
   match best with
   | none => some x
   | some prior =>
     if prior.priority < x.priority ∨
       (prior.priority = x.priority ∧ x.cost < prior.cost) then some x else best
+
+theorem Policy.prefer_cases (cfg : Policy) (task : Task) (best : Option Candidate) (x : Candidate) :
+    cfg.prefer task best x = best ∨
+      cfg.prefer task best x = some x ∧ x.task = task ∧ x.law ∉ cfg.disabled := by
+  unfold prefer
+  split <;> grind
 
 /-- Prefer higher priority, then lower cost, then earlier registration.
     Refuse to select a winner if the budget cannot cover the table. -/
@@ -120,17 +126,12 @@ theorem Policy.selected {cfg : Policy} {task : Task} {c : Candidate}
       | nil => exact ok
       | cons x xs ih =>
         apply ih (fun _ h => sub (List.mem_cons_of_mem _ h))
-        by_cases bad : x.task ≠ task ∨ x.law ∈ cfg.disabled
-        · simpa only [prefer,ite_eq_left bad] using ok
-        · have keep : admissible (some x) := by
-            intro y eq
-            obtain rfl := Option.some.inj eq
-            exact ⟨sub (.head _),Classical.byContradiction fun ne => bad (.inl ne),fun h => bad (.inr h)⟩
-          cases best with
-          | none => simpa only [prefer,ite_eq_right bad] using keep
-          | some y =>
-            simp only [prefer,ite_eq_right bad]
-            split <;> assumption
+        rcases cfg.prefer_cases task best x with prior | ⟨new,good,enabled⟩
+        · exact prior.symm ▸ ok
+        · rw [new]
+          rintro y eq
+          obtain rfl := Option.some.inj eq
+          exact ⟨sub (.head _),good,enabled⟩
     exact go cfg.rules (fun _ h => h) none (by intro _ h; cases h) c picked
 
 /-- A finite syntax tree. Each search leaf has its own rigid goal.
@@ -250,10 +251,8 @@ theorem Checked.use (h : Checked law v r) (now : Matches w r)
 theorem Checked.reconstruct (h : Checked law v r) (now : Matches w r)
     (facts : law.premise w.args) :
     p.resolve w = r.answer ∧ p.Complete (p.resolve w) ∧ law.result w.args (p.resolve w) := by
-  have current := h.revalidate now
-  rw [current.fresh,current.binds]
-  rw [current.binds] at facts
-  exact ⟨rfl,current.complete,current.proof facts⟩
+  obtain ⟨fresh,complete,result⟩ := h.use now facts
+  exact ⟨fresh,fresh.symm ▸ complete,fresh.symm ▸ result⟩
 
 theorem Checked.invalidate (h : Checked law v r) (changed : p.resolve w ≠ r.answer) :
     ¬ Matches w r := fun now => changed (h.revalidate now).fresh

@@ -1,3 +1,4 @@
+import Theseus.Framework.PairFrame
 import Theseus.Framework.PairStorage
 
 /-! Bind the receiver and constructor arguments. The caller proves both
@@ -37,37 +38,15 @@ theorem enter (link : Selected p f.schema) (nz : f.object.root ≠ 0)
     enterFunction p f.schema.ctor [.ptr f.object.loc,.num f.value,.ptr f.tail] k vs f.started =
       .ok (.live (.exec f.schema.definition.body :: .endCall f.schema.ctor .void :: .barrier :: k)
         vs (f.stage 0)) := by
-  have runtime : f.started.inConstant = false := by
-    have ok : f.started.constantFloor = none := rt
-    simp [Memory.inConstant,ok]
-  let one : Memory :=
-    ⟨f.started.blocks.push (some f.receiver),
-     {names := [("this",⟨f.object.root+3,0⟩)], owned := [f.object.root+3]} :: f.started.scopes⟩
-  let two : Memory :=
-    ⟨one.blocks.push (some f.dataArg),
-     {names := [(f.schema.valueArg,⟨f.object.root+4,0⟩),("this",⟨f.object.root+3,0⟩)],
-      owned := [f.object.root+4,f.object.root+3]} :: f.started.scopes⟩
-  have first : bindParam f.started.enter ⟨"this",.ptr f.schema.ty,false⟩ (.ptr f.object.loc) =
-      .ok one := by
-    have size : f.started.blocks.size = f.object.root+3 := by simp [started,blocks,object]
-    have limit : ¬ f.started.blocks.size ≥ 2^31 := by omega
-    simp [Memory.enter,bindParam,Memory.bind,Memory.reserve,limit,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [size]
+  let a : RecordPair.Parameters :=
+    ⟨f.schema.cls,f.object.loc,⟨f.schema.valueArg,.int,false⟩,.num f.value,
+      ⟨f.schema.pointerArg,f.schema.ptr,false⟩,.ptr f.tail⟩
+  have size : f.started.blocks.size = f.object.root + 3 := by simp [started,blocks,object]
+  have frame : RecordPair.activation a f.started = f.stage 0 := by
+    rw [RecordPair.activation,size]
     rfl
-  have second : bindParam one ⟨f.schema.valueArg,.int,false⟩ (.num f.value) = .ok two := by
-    have size : one.blocks.size = f.object.root+4 := by simp [one,started,blocks,object]
-    have limit : ¬ one.blocks.size ≥ 2^31 := by omega
-    simp [bindParam,Memory.bind,Memory.reserve,limit,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [size]
-    rfl
-  have third : bindParam two ⟨f.schema.pointerArg,f.schema.ptr,false⟩ (.ptr f.tail) = .ok (f.stage 0) := by
-    have size : two.blocks.size = f.object.root+5 := by simp [two,one,started,blocks,object]
-    have limit : ¬ two.blocks.size ≥ 2^31 := by omega
-    simp [bindParam,Memory.bind,Memory.reserve,limit,Bind.bind,Except.bind,Pure.pure,Except.pure]
-    rw [size]
-    rfl
-  simp [enterFunction,link.found,Schema.definition,runtime,record_name nz,
-    List.foldlM,first,second,third,Bind.bind,Except.bind,Pure.pure,Except.pure]
+  rw [← frame]
+  exact RecordPair.enterFrame (a := a) link.found rfl rt (record_name nz) (by omega) rfl rfl rfl rfl
 
 def afterCtor (f : Allocation) (heap : Info) (k : Code) : Code :=
   .register "" (.loc f.object.loc) :: .heapObject heap :: k

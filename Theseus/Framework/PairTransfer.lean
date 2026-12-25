@@ -5,38 +5,6 @@ import Theseus.Framework.PairFields
 namespace Theseus.Framework.Pair
 open Library Logic Logic.Indexed
 
-theorem retireThree {m : Memory} {scope : Scope} {t u r : Ty} {x y z : Value}
-    (owned : scope.owned = [m.blocks.size+2,m.blocks.size+1,m.blocks.size]) :
-    (Memory.mk (((m.blocks.push (some (Method.param t x))).push
-      (some (Method.param u y))).push (some (Method.param r z))) (scope :: m.scopes)).leave =
-      Method.padded m 3 := by
-  let before := Memory.mk (((m.blocks.push (some (Method.param t x))).push
-    (some (Method.param u y))).push (some (Method.param r z))) m.scopes
-  let drop := fun (m : Memory) (j : Nat) => {m with blocks := m.blocks.setIfInBounds j none}
-  let second := drop before (m.blocks.size+2)
-  let last := drop second (m.blocks.size+1)
-  have a : before.blocks[m.blocks.size+2]? = some (some (Method.param r z)) := by
-    simp only [before,Array.getElem?_push,Array.size_push]; rfl
-  have b : second.blocks[m.blocks.size+1]? = some (some (Method.param u y)) := by
-    simp only [second,drop,Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+2 ≠ m.blocks.size+1),
-      before,Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
-  have c : last.blocks[m.blocks.size]? = some (some (Method.param t x)) := by
-    simp only [last,second,drop,Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+1 ≠ m.blocks.size),
-      Array.getElem?_setIfInBounds_ne (by omega : m.blocks.size+2 ≠ m.blocks.size),before,
-      Array.getElem?_push,Array.size_push]
-    repeat' first | rfl | omega | split
-  simp only [Memory.leave,owned,List.foldl_cons,List.foldl_nil]
-  change Method.release (Method.release (Method.release before (m.blocks.size+2))
-    (m.blocks.size+1)) m.blocks.size = _
-  rw [Method.release_param a]
-  change Method.release (Method.release second (m.blocks.size+1)) m.blocks.size = _
-  rw [Method.release_param b]
-  change Method.release last m.blocks.size = _
-  rw [Method.release_param c]
-  simp (disch := omega) [Method.padded,Object.holes,last,second,drop,before,Array.setIfInBounds,
-    Array.set_push,Nat.add_assoc]
-
 namespace Allocation
 variable {f : Allocation} {p : Program}
 

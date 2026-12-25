@@ -90,34 +90,28 @@ theorem base : row c c.workers [] = fun a => init a * count c := by
 theorem request (pc : (ws t).pc = .idle) (todo : (ws t).todo = op :: os) :
     row c (update ws t ((ws t).invoke op)) (h ++ [.call t (ws t).seq (ws t).last op]) =
       add (row c ws h) call := by
-  have unchanged := remaining_call pc todo
+  have work := remaining_call pc todo
   funext i
-  cases i
-  case due => simp only [row,add,call]; omega
-  all_goals cases t <;>
+  cases i <;> cases t <;>
     simp [add,row,call,pending,List.countP_append,isCall,isCommit,isRet,update,
-      Worker.invoke,pc,waitingFor,replyingTo] <;> omega
+      Worker.invoke,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
 theorem publish (pc : (ws t).pc = .wait op) :
     row c (update ws t ((ws t).save a z)) (h ++ [.commit t (ws t).seq a]) =
       add (row c ws h) commit := by
-  have less := remaining_wait pc a z
+  have work := remaining_wait pc a z
   funext i
-  cases i
-  case due => simp only [row,add,commit]; omega
-  all_goals cases t <;>
+  cases i <;> cases t <;>
     simp [add,row,commit,pending,List.countP_append,isCall,isCommit,isRet,update,
-      Worker.save,pc,waitingFor,replyingTo] <;> omega
+      Worker.save,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
 theorem reply (pc : (ws t).pc = .reply a) :
     row c (update ws t (ws t).resume) (h ++ [.ret t (ws t).seq a]) = add (row c ws h) (ret t) := by
-  have unchanged := remaining_ret pc
+  have work := remaining_ret pc
   funext i
-  cases i
-  case due => simp only [row,add,ret]; omega
-  all_goals cases t <;>
+  cases i <;> cases t <;>
     simp [add,row,ret,pending,List.countP_append,isCall,isCommit,isRet,update,
-      Worker.resume,pc,waitingFor,replyingTo] <;> omega
+      Worker.resume,pc,waitingFor,replyingTo] at work ⊢ <;> omega
 
 
 theorem Law.sum (e : Law) (u v : Row) : e.eval (add u v) = e.eval u + e.eval v := by

@@ -139,34 +139,11 @@ private def params (m : Memory) (id : String) (n : Int) (other : String) (z : In
 def after (m : Memory) : Memory := {m with blocks := (m.blocks.push none).push none}
 
 private theorem retire : (params m id n other z).leave = after m := by
-  let bs := m.blocks
-  have retire₁ :
-      Memory.retire ((bs.push (some (cell n))).push (some (cell z))).size
-        ((bs.push (some (cell n))).push (some (cell z))) (bs.size+1) =
-      (bs.push (some (cell n))).push none := by
-    rw [Array.size_push, Memory.retire]
-    simp only [Array.getElem?_push, Array.size_push, ↓reduceIte]
-    change ((bs.push (some (cell n))).push _).setIfInBounds (bs.size+1) none = _
-    simp [Array.setIfInBounds, Array.set_push]
-  have retire₀ :
-      Memory.retire ((bs.push (some (cell n))).push none).size
-        ((bs.push (some (cell n))).push none) bs.size =
-      (bs.push none).push none := by
-    rw [Array.size_push, Memory.retire]
-    simp only [Array.getElem?_push, Array.size_push, Nat.ne_add_one, ↓reduceIte]
-    change ((bs.push (some (cell n))).push none).setIfInBounds bs.size none = _
-    simp [Array.setIfInBounds, Array.set_push]
-    omega
-  simp only [Array.size_push] at retire₁ retire₀
-  simp only [Memory.leave, params, sub, Nat.add_zero, List.foldl_cons, List.foldl_nil,
-    Array.getElem?_push, Array.size_push, ↓reduceIte, Memory.expire]
-  rw [retire₁]
-  change (match ((bs.push (some (cell n))).push none)[bs.size]? with
-    | some (some {storage := .member, ..}) => (⟨(bs.push (some (cell n))).push none, m.scopes⟩ : Memory)
-    | _ => (⟨(bs.push (some (cell n))).push none, m.scopes⟩ : Memory).expire bs.size) = _
-  simp only [Array.getElem?_push, Array.size_push, Nat.ne_add_one, ↓reduceIte, Memory.expire]
-  rw [retire₀]
-  rfl
+  have empty (g : Array (Option Block) → Addr → Array (Option Block)) (bs : Array (Option Block)) :
+      Array.foldl g bs #[] 0 0 = bs := rfl
+  simp (disch := omega) [params,sub,Memory.leave,Memory.expire,Memory.retire,cell,
+    Array.getElem?_push,Array.setIfInBounds,Array.set_push,empty,after]
+  omega
 
 private theorem values (different : id ≠ other) (capacity : m.blocks.size ≠ 0)
     (runtime : m.constantFloor = none) :

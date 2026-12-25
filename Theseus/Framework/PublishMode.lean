@@ -14,14 +14,9 @@ elab "cpp_ctor_shape " link:term:arg : tactic => withMainContext do
   let layout ← linkedSource link p (← mkAppM ``Destination.cls #[d]) true
   evalTactic (← `(tactic| (
     apply Destination.Constructor.select $source $layout
-    case matchFn => rfl
-    case matchCls => rfl
-    case record => rfl
-    case body => rfl
+    case matchFn | matchCls | record | body => rfl
     case abi => with_unfolding_all rfl
-    case field => rfl
-    case explicit => rfl
-    case named => rfl
+    case field | explicit | named => rfl
     case notMain => exact of_decide_eq_true rfl
     case' distinct => try simp [Arg.distinct]
     case' simple => try (intros; rfl))))

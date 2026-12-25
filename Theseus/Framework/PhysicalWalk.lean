@@ -124,40 +124,11 @@ theorem Checked.walk (check : Checked T D γ site) (init : D.Live start)
       Summary T D start z xs ∧ D.Cleanup start z ∧
       To p (.live (loopTest site.test site.body .skip ++ k) vs (D.store start))
         (.live k vs (D.tested z)) := by
-  let valid := fun z m => D.plan.Live z m ∧ D.Prefix γ start z ∧ Accumulated T D start z
-  let done := fun answer v => ∃ z xs, D.Finished γ site start z answer ∧
-    v = D.tested z ∧ T.script start.state start.rest = some xs ∧ Edits (D.store start) v xs
-  have initial : valid start (D.store start) :=
-    ⟨init,Model.Prefix.initial,fun ok relation => ⟨_,ok,relation⟩⟩
-  have run := While.account (p := p) (test := site.test) (body := site.body) (vs := vs)
-    valid (fun z => z.rest.length) D.slots D.answer D.plan.tested done phase initial
-  have guard : ∀ a u, valid a u →
-      ∃ b v, D.plan.tested a u b v ∧ OrdinaryEval p site.test u (boolean b) v := by
-    rintro a u ⟨live,_⟩
-    have eq : u = D.store a := live.holds.2
-    subst u
-    exact ⟨_,_,⟨rfl,rfl⟩,check.laws.guard a live⟩
-  have body : ∀ a u v, valid a u → D.plan.tested a u true v →
-      ∃ b w, CheckedExec p site.body v w ∧ valid b w ∧ b.rest.length < a.rest.length ∧
-        D.answer b = D.answer a ∧ w.blocks.size + D.slots b = u.blocks.size + D.slots a := by
-    rintro a u v ⟨live,history,earlier⟩ test
-    have eq : u = D.store a := live.holds.2
-    subst u
-    have seen : D.plan.Seen a (D.store a) true v := ⟨live,test⟩
-    obtain ⟨b,w,joint⟩ := check.laws.continueFrom seen
-    have after : Accumulated T D start b := earlier.extend check seen.toLive joint.charge.seen.change.1
-    exact ⟨b,w,joint.body,⟨joint.remaining,history.advance joint,after⟩,
-      joint.descent,joint.stable,joint.charge.balance⟩
-  have finish : ∀ a u v, valid a u → D.plan.tested a u false v →
-      done (D.answer a) v ∧ v.blocks.size = u.blocks.size + D.slots a := by
-    rintro a u v ⟨live,history,earlier⟩ test
-    have hu : u = D.store a := live.holds.2
-    have hv : v = D.tested a := test.2
-    subst u v
-    have stop := check.laws.stop (z := a) ⟨live,test⟩
-    obtain ⟨xs,plan,edits⟩ := earlier (check.matchesPlan.last test.1) (check.guard a live)
-    exact ⟨⟨a,xs,⟨stop,history,rfl⟩,rfl,plan,edits⟩,stop.paid⟩
-  obtain ⟨_,⟨z,xs,ended,rfl,plan,edits⟩,paid,path⟩ := run guard body finish
+  obtain ⟨z,ended,earlier,paid,path⟩ := check.laws.track (vs := vs) init phase
+    (Accumulated T D start) (fun ok relation => ⟨_,ok,relation⟩)
+    (fun h live move => h.extend check live move)
+  have stop := ended.stop.seen
+  obtain ⟨xs,plan,edits⟩ := earlier (check.matchesPlan.last stop.checked.1) (check.guard z stop.toLive)
   have charge : spent xs = D.slots start := Nat.add_left_cancel (edits.frame.size.symm.trans paid)
   exact ⟨z,xs,ended,⟨plan,by rw [charge,check.matchesPlan.cost]; rfl,edits,charge⟩,
     check.laws.cleanup init ended paid,path⟩
@@ -178,18 +149,7 @@ theorem Checked.rule (check : Checked T D γ site) (init : D.Live start)
         e = exit (D.answer start) ∧ out = D.returned z ∧ w = entryWord ++ returnWord⌝ ∗
         D.owns z)) := by
   obtain ⟨z,xs,ended,summary,cleanup,path⟩ := check.walk (vs := stack) init phase
-  have last := leave z ended
-  rw [ended.result] at last
-  refine Rule.lift (out := D.returned z) (exit := exit (D.answer start))
-    (word := entryWord ++ returnWord) (enter.trans (path.trans last)) ?_
-  iintro H
-  imod ended.history.update $$ H with H
-  ihave ⟨W,R⟩ := ended.stop.frame $$ H
-  imodintro
-  iframe W
-  iapply exists_intro z
-  iframe R
-  ipureintro
+  refine ended.lift (exit := exit) enter path (leave z ended) ?_
   exact ⟨cleanup,⟨xs,summary⟩,rfl,rfl,rfl⟩
 
 end Theseus.Framework.Physical

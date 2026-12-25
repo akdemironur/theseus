@@ -63,8 +63,7 @@ macro "cpp_boundary_step" : tactic =>
 macro "cpp_boundary_handler" : tactic =>
   `(tactic| (
     apply Returned.receive
-    case read => cpp_ctor_eq
-    case bind => cpp_ctor_eq
+    case read | bind => cpp_ctor_eq
     apply Returned.ret
     case read => cpp_boundary_read
     repeat first
