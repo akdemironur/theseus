@@ -9,6 +9,7 @@ under an edge case or an unspecified C++20 evaluation order.
 - **Website & interactive demos:** [akdemironur.github.io/theseus](https://akdemironur.github.io/theseus/)
 - **Walkthrough 1 (edge-case bug):** [Dart VM `IsPowerOfTwo` walkthrough](docs/DartWalkthrough.md) ([browser version](https://akdemironur.github.io/theseus/dart/) · [starter project](site/dart.zip))
 - **Walkthrough 2 (evaluation-order bug & proof rules):** [UTF-8 decoder demo](examples/interface/README.md) ([browser version](https://akdemironur.github.io/theseus/interface/))
+- **Walkthrough 3 (weak loop invariants, open proof):** [Loop invariant diagnosis on `count_equal`](docs/InvariantDiagnosis.md)
 - **Documentation map:** [docs/README.md](docs/README.md)
 
 ## How it works
@@ -31,7 +32,7 @@ You can also run Theseus directly on a single `.cpp` file as an interpreter,
 including `--all` to explore C++20 evaluation orders and `--trace` to inspect
 step-by-step transitions. See [the interpreter guide](docs/Interpreter.md).
 
-## Two concrete examples
+## Three concrete examples
 
 ### 1. Dart VM’s `IsPowerOfTwo` bug (all 2³² inputs)
 
@@ -73,6 +74,33 @@ In one report, Theseus proves three things independently checked by `leanchecker
 conflict under every available rule (`App.missing`), and
 (3) exposing just two 1-bit checks (`E0`, `ED`, cost 2) is the cheapest repair
 (`App.optimal`). See [examples/interface/README.md](examples/interface/README.md).
+
+### 3. Diagnosing a weak loop invariant before the C++ proof exists
+
+For loops over arbitrary-length arrays like
+[`count_equal`](examples/terminal/search/search.cpp#L15-L24), you cannot
+pre-prove `App.result` before diagnosing a candidate invariant. Using
+`cpp_check_invariant`, Theseus refutes weak loop invariants in Lean while
+`App.result` is still open — without assuming or pre-proving that the C++
+function is correct.
+
+On `[7, 4, 7]` with `key = 7` (expected `2`):
+
+| Candidate invariant | What Theseus proves (while `App.result` is open) |
+| --- | --- |
+| `count ≤ i ≤ size` | **Refuted (`exit`):** allows exiting at `i = 3` with `count = 0` (`App.boundsFail`). |
+| Bounds + correct count at exit | **Refuted (`step`):** at `(i = 2, count = 0)`, reading the final `7` reaches `(i = 3, count = 1)`, exiting wrong (`App.exitOnlyFails.exclude`). Every valid invariant must accept `(2, 1)` and reject `(2, 0)`. |
+| Bounds + `count == matches in data[0..i]` | `not_refuted` on the 10 probes (no theorem); universal proof then closes and replays `App.result`. |
+
+Both refutations replay independently with `leanchecker` in an isolated
+directory that contains neither `App.result` nor the repaired invariant. Stop
+right at the second diagnosis with:
+
+```bash
+python3 examples/terminal/search/invariant/run.py --until exitOnly
+```
+
+See [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md).
 
 ## Build the SDK
 
@@ -132,6 +160,7 @@ Start with [docs/README.md](docs/README.md) for the complete guided index.
 | [docs/Interpreter.md](docs/Interpreter.md) | Running the standalone C++20 interpreter (`--trace`, `--all`, `--allocations`) |
 | [docs/Trust.md](docs/Trust.md) | Reviewing semantic contracts and independent `core/` replay (`theseus trust`) |
 | [docs/ProofInterfaces.md](docs/ProofInterfaces.md) | Diagnosing code bugs vs. insufficient proof rules (`scripts/theseus-interface`) |
+| [docs/InvariantDiagnosis.md](docs/InvariantDiagnosis.md) | Refuting weak loop invariants in Lean while `App.result` is still open |
 | [docs/Logic.md](docs/Logic.md) | Iris-Lean separation logic and all-order adequacy theorem |
 | [COVERAGE.md](COVERAGE.md) | Supported C++20 constructs, examples, and exclusions |
 | [DESIGN.md](DESIGN.md) | Semantic design decisions and proof boundary |

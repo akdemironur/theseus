@@ -232,3 +232,105 @@ for (const b of diagButtons) {
   b.addEventListener('click', () => renderDiag(b.dataset.diagMode))
 }
 renderDiag('missing')
+
+// Preview 4: Loop invariant diagnosis while App.result is still open
+const invButtons = document.querySelectorAll('[data-inv-mode]')
+const invTerminal = document.getElementById('home-inv-terminal')
+const invBadge = document.getElementById('home-inv-badge')
+const invSummary = document.getElementById('home-inv-summary')
+const invNotes = document.getElementById('home-inv-notes')
+
+const invViews = {
+  bounds: {
+    badge: 'refuted · phase: exit · App.result still open',
+    differs: true,
+    summary: 'Candidate: count <= i <= size. Even before proving the C++ function, Theseus refutes this invariant at loop exit on [7, 4, 7] (key 7).',
+    lines: [
+      ['// count_equal(const int* data, int size, int key)', 'term-dim'],
+      ['// Candidate 1: bounds  (count <= i && i <= size)', 'term-dim'],
+      ['Open goal  Valid scan bounds   refuted (10 heads supplied)', 'term-warn'],
+      ['  phase   exit   input {"data":[7,4,7],"key":7,"expected":2}', 'term-warn'],
+      ['  exclude {"i":3,"count":0}', 'term-warn'],
+      ['  theorem App.boundsFail : ¬ Valid scan bounds', 'term-ok'],
+      ['  theorem App.boundsFail.exclude : ∀ j, Valid scan j → j input ⟨3,0⟩ = false', 'term-ok']
+    ],
+    notes: [
+      ['phase: exit', 'At i = 3 the loop ends, and bounds alone permits count = 0 when the contract requires 2.'],
+      ['App.boundsFail', 'Lean kernel theorem proving bounds cannot satisfy the loop laws — without assuming count_equal is correct.'],
+      ['App.boundsFail.exclude', 'Proves every valid invariant must reject (i = 3, count = 0).'],
+      ['Next edit', 'Naive patch: add “when the loop exits, count == expected” (try Attempt 2).']
+    ]
+  },
+  exitOnly: {
+    badge: 'refuted · phase: step · forces (2,1) vs (2,0)',
+    differs: true,
+    summary: 'Candidate: bounds && (i < size || count == expected). This fixes exit, but fails one step earlier — and Theseus proves exactly which two states every valid invariant must tell apart.',
+    lines: [
+      ['// Candidate 2: exitOnly  (bounds && (i < size || count == expected))', 'term-dim'],
+      ['Open goal  Valid scan exitOnly   refuted (10 heads supplied)', 'term-warn'],
+      ['  phase      step   input {"data":[7,4,7],"key":7,"expected":2}', 'term-warn'],
+      ['  ifIncluded {"i":2,"count":0}  ->  mustInclude {"i":3,"count":1}', 'term-warn'],
+      ['  exclude    {"i":2,"count":0}', 'term-warn'],
+      ['  theorem App.exitOnlyFails : ¬ Valid scan exitOnly', 'term-ok'],
+      ['  theorem App.exitOnlyFails.exclude : ∀ j, Valid scan j → j input ⟨2,0⟩ = false', 'term-ok'],
+      ['  leanchecker  Imported Spec Model Diagnosis   (no App.result in environment)', 'term-ok']
+    ],
+    notes: [
+      ['phase: step (one step before exit)', 'At (i = 2, count = 0), reading the final 7 steps to (i = 3, count = 1), which immediately exits with the wrong answer 1 != 2.'],
+      ['Must accept (2, 1) and reject (2, 0)', 'After reading [7, 4], entry+step force accepting (i = 2, count = 1) while exitOnlyFails.exclude forces rejecting (i = 2, count = 0).'],
+      ['Reveals the missing state', 'The invariant cannot wait until exit — it must track how many matches have been seen in data[0..i].'],
+      ['Replayed without App.result', 'Both refutations replay in leanchecker inside an isolated directory containing neither App.result nor the repaired invariant.']
+    ]
+  },
+  prefixCount: {
+    badge: 'not_refuted -> universal proof verified',
+    differs: false,
+    summary: 'Candidate: bounds && (count == matches in data[0..i]). No supplied probe fails, and the universal proof closes App.result for every valid array length.',
+    lines: [
+      ['// Candidate 3: prefixCount  (bounds && count == objective (data.take i) key)', 'term-dim'],
+      ['Open goal  Valid scan prefixCount   not_refuted (10 heads supplied)', 'term-ok'],
+      ['// No theorem is emitted from not_refuted alone; now prove Valid scan prefixCount.', 'term-dim'],
+      ['verified  App.result : App.Claim App.program', 'term-ok'],
+      ['replayed  ["Imported", "Spec", "Model", "Proof", "TerminalAudit"]', 'term-ok']
+    ],
+    notes: [
+      ['not_refuted (no theorem)', 'Theseus never turns a finite probe pass into a theorem — it only confirms none of the 10 supplied heads broke the candidate.'],
+      ['Valid scan prefixCount', 'Proves entry, step, and exit universally for all allowed inputs (up to INT_MAX length).'],
+      ['viaInvariant + theseus replay', 'Plugs prefixLaws into the imported C++ loop proof and replays the full contract against the original lock.'],
+      ['Reproduce locally', 'Run python3 examples/terminal/search/invariant/run.py --until exitOnly to stop right at the second diagnosis.']
+    ]
+  }
+}
+
+function renderInv(mode) {
+  const view = invViews[mode]
+  for (const b of invButtons) {
+    b.setAttribute('aria-pressed', String(b.dataset.invMode === mode))
+  }
+  invTerminal.replaceChildren()
+  view.lines.forEach(([text, cls], idx) => {
+    const span = document.createElement('span')
+    span.className = cls
+    span.textContent = text
+    invTerminal.append(span)
+    if (idx < view.lines.length - 1) invTerminal.append('\n')
+  })
+  invBadge.textContent = view.badge
+  invBadge.classList.toggle('differs', view.differs)
+  invSummary.textContent = view.summary
+  invNotes.replaceChildren()
+  for (const [key, desc] of view.notes) {
+    const li = document.createElement('li')
+    const code = document.createElement('code')
+    code.textContent = key
+    const span = document.createElement('span')
+    span.textContent = desc
+    li.append(code, span)
+    invNotes.append(li)
+  }
+}
+
+for (const b of invButtons) {
+  b.addEventListener('click', () => renderInv(b.dataset.invMode))
+}
+renderInv('exitOnly')

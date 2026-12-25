@@ -10,6 +10,7 @@ when you need a specific subsystem.
 | --- | --- |
 | [Dart VM walkthrough](DartWalkthrough.md) | Best first hands-on tutorial: import a real C++ header from CMake, catch a bug, and prove the fix for all 2³² inputs. |
 | [UTF-8 evaluation-order demo](../examples/interface/README.md) | Catch a C++20 argument-order bug missed by tests and see how Theseus distinguishes code bugs from weak proof rules. |
+| [Loop invariant diagnosis](InvariantDiagnosis.md) | Refute weak loop invariants on `count_equal` in Lean *before* proving the C++ program is correct. |
 | [CLI & CMake workflow](Terminal.md) | Verify a function in your own CMake project (`init`, `inspect`, `generate`, `lock`, `session`, `verify`, `replay`). |
 | [Standalone interpreter](Interpreter.md) | Run Theseus directly on a `.cpp` file (`--trace`, `--all`, `--allocations`) without writing Lean proofs. |
 
@@ -22,6 +23,7 @@ when you need a specific subsystem.
 | [Trust & independent replay](Trust.md) | The standalone 20-module `core/` model, `theseus trust`, and reviewing a spec before loading proof code. |
 | [Frontend translation](Frontend.md) | How Clang 22 ASTs are lowered into Theseus’s Lean representation. |
 | [Proof interface diagnosis](ProofInterfaces.md) | Checking whether a failed proof is a C++ bug or an incomplete rule library (`scripts/theseus-interface`). |
+| [Loop invariant refutation](InvariantDiagnosis.md) | Proving a candidate loop invariant is too weak without assuming or pre-proving program correctness (`cpp_check_invariant`). |
 
 ## 3. CLI and workflow reference
 

@@ -45,13 +45,14 @@
 
   <section class="home-section" id="examples">
     <div class="label">Concrete examples</div>
-    <h2>Three things Theseus actually outputs</h2>
-    <p class="section-intro">Tests check a handful of inputs under one compiler evaluation order. Theseus checks the rule you state across all inputs in your specification, across every C++20 evaluation order, and even tells you when a failed proof is caused by weak proof rules rather than broken C++.</p>
+    <h2>Four things Theseus actually outputs</h2>
+    <p class="section-intro">Tests check a handful of inputs under one compiler evaluation order. Theseus checks the rule you state across all inputs in your specification, across every C++20 evaluation order, diagnoses narrow proof interfaces, and even refutes weak loop invariants before the C++ proof exists.</p>
 
     <div class="tabs" role="tablist" aria-label="Example previews">
       <button type="button" role="tab" aria-selected="true" data-preview-tab="dart">1. Edge-case bug (Dart VM)</button>
       <button type="button" role="tab" aria-selected="false" data-preview-tab="order">2. Evaluation-order bug (UTF-8)</button>
-      <button type="button" role="tab" aria-selected="false" data-preview-tab="diag">3. Proof diagnosis (code vs. rules)</button>
+      <button type="button" role="tab" aria-selected="false" data-preview-tab="diag">3. Proof interface (code vs. rules)</button>
+      <button type="button" role="tab" aria-selected="false" data-preview-tab="inv">4. Loop invariant (open proof)</button>
     </div>
 
     <div data-preview-panel="dart">
@@ -128,6 +129,27 @@
         </div>
       </div>
       <p class="caption">Notice both runs keep the exact same <code>lock 2b1c17829ac9</code> — the C++ code never changed. Only the two 1-bit checks (<code>E0</code>, <code>ED</code>) exposed to the proof interface changed. <a href="interface/index.html#diagnose">Try all 16 rule combinations in the interactive demo →</a></p>
+    </div>
+
+    <div data-preview-panel="inv" hidden>
+      <div class="experiment">
+        <div class="versions" role="group" aria-label="Invariant attempt">
+          <button type="button" data-inv-mode="bounds" aria-pressed="false">1. Bounds only</button>
+          <button type="button" data-inv-mode="exitOnly" aria-pressed="true">2. Bounds + exit check</button>
+          <button type="button" data-inv-mode="prefixCount" aria-pressed="false">3. Prefix count</button>
+          <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Full guide ↗</a>
+        </div>
+        <pre class="sample"><code id="home-inv-terminal"></code></pre>
+        <div class="inspect" aria-live="polite">
+          <div class="compare compare-tight">
+            <span>Loop: <code>count_equal([7, 4, 7], 3, 7)</code> · expected <strong>2</strong></span>
+            <b id="home-inv-badge" class="badge differs"></b>
+          </div>
+          <p id="home-inv-summary" class="reason"></p>
+          <ul id="home-inv-notes" class="diag-notes"></ul>
+        </div>
+      </div>
+      <p class="caption">Unlike Example 3, <code>App.result</code> is <strong>still open</strong> during attempts 1 and 2 — Theseus proves an invariant is too weak without assuming or pre-proving that the C++ program is correct (both refutations replay in <code>leanchecker</code> in a separate directory with no <code>App.result</code>). The deterministic loop model and candidates are written by hand; <code>not_refuted</code> checks supplied probes and produces no theorem. <a href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">Read the invariant diagnosis guide ↗</a></p>
     </div>
   </section>
 
@@ -301,6 +323,10 @@ theseus doctor --json</code></pre>
       <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Logic.md">
         <strong>Iris-Lean program logic ↗</strong>
         <span>Separation logic rules and adequacy theorem over all evaluation orders.</span>
+      </a>
+      <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/InvariantDiagnosis.md">
+        <strong>Loop invariant diagnosis ↗</strong>
+        <span>Refute weak loop invariants in Lean while the C++ proof is still open.</span>
       </a>
       <a class="doc-link" href="https://github.com/akdemironur/theseus/blob/master/docs/Development.md">
         <strong>Development &amp; tests ↗</strong>
